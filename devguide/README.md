@@ -1,5 +1,8 @@
 # Developer guide
 
+[Issue tracking](ISSUE_TRACKING.md) records the internal tracker,
+GitHub issue mappings and recovery status.
+
 `devguide/` contains the repository's engineering contracts, current planning,
 implementation references, and explicitly deferred work. It is not a changelog:
 Git and `docs/content/developer/changes_notes.md` already preserve chronology.
