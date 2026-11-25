@@ -2,15 +2,16 @@
 
 ## Resume in one page
 
-**2026-11-18 — current Linux source validation passed. Both teams agreed on
-the bases for 1.0.0. Candidate preparation and final documentation handoff
-are pending.**
+**2026-11-25 — notebook smoke fixes are on Forgejo `main`.
+The two remaining pre-1.0 milestone issues depend on provider receiving.
+Candidate preparation and the final documentation handoff are pending.**
 
 | Area | Current state |
 | --- | --- |
 | MolSysViewer source | [Run 44370662706](https://github.com/uibcdf/molsysviewer/actions/runs/44370662706) passes 4,756 Python cases with 42 recorded skips, 63/63 core browser suites and 25/25 notebooks on MolSysViewer `95d87988` with MolSysMT `4b0b1f8a`. DataCard, Interactions and Movie pass in that attempt. The [terminal receipt](moving_capture_followup_receiving_20261117.json) preserves both original ZIP hashes and the native log digest. |
 | Newer MolSysMT source | The same MolSysViewer code passes 326 scoped local checks with the verified scientific inputs of MolSysMT `7eb24c4f`, including Interactions and H5MSM session recovery. [Joint source evidence](molsysmt_pre_1_0_handoff_20261110.md#coordination-preflight--2026-11-18). |
-| Candidate preparation | Agreed bases are MolSysViewer `95d87988ec9be281139b7d5f1936af77eefe6ddd` and MolSysMT `7eb24c4ff403911939f96899dd6fee76ff4c8ef5`. The provisional coordinates are MolSysViewer 1.0.0 noarch build 0 and MolSysMT 1.0.0 ABI3 build 1. The final producer SHAs, branch refs, metadata, exact source runs and staging artifacts remain pending. [Candidate inputs and version route](molsysmt_pre_1_0_handoff_20261110.md#proposed-candidate-inputs-and-version-checks). |
+| Notebook smoke follow-up | Right-click drag separation and the shared Standard/Cinema playback settings landed through `a57e960e`. [The open milestone issues and their receiving checks](#receiving-the-remaining-pre-10-milestone-issues) track the ArgDigest notice and the MolSysMT add-on map namespace. |
+| Candidate preparation | The 18 November agreement used bases MolSysViewer `95d87988ec9be281139b7d5f1936af77eefe6ddd` and MolSysMT `7eb24c4ff403911939f96899dd6fee76ff4c8ef5`. Both repositories have advanced. Reconcile the base revisions before fixing the final producer SHAs. Provisional coordinates are MolSysViewer 1.0.0 noarch build 0 and MolSysMT 1.0.0 ABI3 build 1. [Candidate inputs and version route](molsysmt_pre_1_0_handoff_20261110.md#proposed-candidate-inputs-and-version-checks). |
 | Documentation and human review | The preliminary reading can start from the recorded snapshots. F2 still needs the technical reconciliation of installation, capabilities, examples and references. The agreed E4 human checks remain postponed. The final reading packet also requires the qualified candidate pair and any remaining applicable technical acceptance under [#315](https://github.com/uibcdf/molsysviewer/issues/315) and [MolSysMT #334](https://github.com/uibcdf/molsysmt/issues/334). |
 
 Start the MolSysViewer reading with [installation](../docs/content/user/introduction/installation.ipynb),
@@ -23,6 +24,10 @@ received for the coordinated candidate pair.
 
 ## What is next
 
+Check [the two receiving conditions](#receiving-the-remaining-pre-10-milestone-issues)
+before closing the notebook smoke follow-up. Continue the preliminary documentation
+review while the provider correction and exact candidate inputs are pending.
+
 1. Finish the [F2 documentation check](pending_proposals/pre_1_0_robustness_audit_and_action_plan_20261106.md#f--stable-public-contract-and-usable-documentation) while the preliminary reading proceeds. Reconcile the remaining Movie, scientific integration and scale acceptance in #315, and prepare the agreed E4 round for the maintainer to resume.
 2. Obtain authorization to prepare the candidates. Review the reciprocal `>=1.0.0` floors, citation metadata and versioned MolSysViewer runtime. Fix the producer SHAs and dispatch refs. Follow the [joint candidate route](molsysmt_pre_1_0_handoff_20261110.md#proposed-candidate-inputs-and-version-checks) for exact version and source checks once their execution is authorized.
 3. When staging is authorized, stage the four MolSysMT files first, then the MolSysViewer file with its recipe test. Verify the five original SHA-256 values, run the single 16-cell staging matrix and receive candidate core CI and the staged Windows launcher checks. Use [the release evidence contract](release_gate_evidence.md).
@@ -32,6 +37,39 @@ Follow the [#315 dashboard](pending_proposals/pre_1_0_robustness_audit_and_actio
 and its [work-item queue](pending_proposals/pre_1_0_robustness_audit_and_action_plan_20261106.md#current-next-actions)
 for individual states and scope decisions. The dated notes below retain
 their own inputs and results.
+
+## Receiving the remaining pre-1.0 milestone issues
+
+[MolSysViewer #349](https://git.uibcdf.org/MolI/molsysviewer/issues/349) awaits
+[ArgDigest #23](https://git.uibcdf.org/MolI/argdigest/issues/23). The 25 November
+fresh-kernel check on `MolI_dev@3.14` used ArgDigest source `3a7cb302` and
+reproduced 23 user notices on the first dialanine display and zero on the
+second. The cells emitted distinct widget references. Run the check with the
+corrected ArgDigest and SMonitor combination in an environment without
+Beartype. The probe uses an actual IPython kernel and observes notebook
+outputs. Confirm the canvas visually in JupyterLab when receiving the correction.
+
+```bash
+MOLSYSVIEWER_OPTIONAL_TYPECHECK_TEST=1 python -m pytest --receptor=llm \
+  tests/test_notebook_optional_typecheck.py::test_optional_typecheck_warns_once_in_a_fresh_notebook_kernel
+```
+
+[MolSysViewer #356](https://git.uibcdf.org/MolI/molsysviewer/issues/356) awaits
+the installed pair. The four MolSysMT tests selected below passed on the local
+development inputs with uncommitted MolSysMT changes. They cover add-on
+discovery, the canonical `element.atom` route and composition with generated
+or absent atom indices. Repeat from a neutral working directory with the
+installed candidate interpreter. Use the owner test file at the exact MolSysMT
+producer revision and record the verified package hashes and site-packages
+origins for `molsysmt`, `molsysviewer` and `molsysviewer_molsysmt`.
+
+```bash
+python -I -m pytest --receptor=llm --import-mode=importlib \
+  -c "$MSV_SOURCE/pyproject.toml" \
+  --confcutdir="$MSM_SOURCE/tests/molsysviewer_molsysmt" \
+  "$MSM_SOURCE/tests/molsysviewer_molsysmt/test_map_and_file_tools.py" \
+  -k 'compose_atom_maps or test_compose'
+```
 
 ## Historical receiving notes
 

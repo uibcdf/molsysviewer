@@ -49,8 +49,8 @@ documents, and historical audits.
 
 ## Current status and planning
 
-The [18 November checkpoint](checkpoints.md#resume-in-one-page) records the
-complete Linux source result, the agreed bases for 1.0.0 and the preliminary
+The [current checkpoint](checkpoints.md#resume-in-one-page) records the Linux
+source evidence, the two remaining smoke follow-up issues and the preliminary
 documentation reading route. It also lists the remaining candidate,
 qualification and final handoff steps.
 
