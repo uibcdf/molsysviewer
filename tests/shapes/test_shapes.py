@@ -1,10 +1,10 @@
 import molsysviewer._pyunitwizard  # noqa: F401 — configures puw
 import pytest
 import pyunitwizard as puw
-from molsysviewer.layers import Shape, _bounding_sphere_nm
+from molsysviewer.layers import Shape, _bounding_sphere
 from molsysviewer.shapes import ShapesManager, SphereShapes
 
-from molsysviewer import MolSysView
+from molsysviewer import MolSysView, demo, load_session
 
 
 class DummyView:
@@ -26,7 +26,7 @@ class DummyView:
 
 
 def test_bounding_sphere_empty_points_returns_scene_fallback():
-    center, radius = _bounding_sphere_nm([])
+    center, radius = _bounding_sphere([], empty_radius=4.0, minimum_radius=0.1)
 
     assert center == [0.0, 0.0, 0.0]
     assert radius == 4.0
@@ -52,6 +52,34 @@ def test_empty_shape_focus_warns_and_zooms_scene_center():
         "radius": 45.0,
         "duration_ms": 0,
     }
+
+
+@pytest.mark.parametrize(("tag", "radius"), [("sphere", 7.0), ("ring", 7.5)])
+def test_shape_focus_uses_physical_bounds_before_and_after_session_restore(tmp_path, tag, radius):
+    path = tmp_path / "shapes.msv"
+
+    def assert_focus(view):
+        view.shapes[tag].focus(duration="0 ms", extra_radius="0.5 nm")
+        message = view._test_message_log[-1]  # noqa: SLF001
+        assert message["op"] == "zoom_to_position"
+        assert message["center"] == pytest.approx([10.0, 20.0, 30.0])
+        assert message["radius"] == pytest.approx(radius)
+        assert message["duration_ms"] == 0
+
+    with demo["dialanine"] as view:
+        view.shapes.add_sphere(center="[1, 2, 3] nm", radius="0.2 nm", tag="sphere")
+        view.shapes.add_rings(
+            centers=puw.quantity([[1, 2, 3]], "nm"),
+            normals=[[0, 0, 1]],
+            radii=puw.quantity([0.2], "nm"),
+            thickness="0.05 nm",
+            tag="ring",
+        )
+        assert_focus(view)
+        view.save_session(path)
+
+    with load_session(path) as recovered:
+        assert_focus(recovered)
 
 
 def test_shapes_exports_and_delegation(monkeypatch):

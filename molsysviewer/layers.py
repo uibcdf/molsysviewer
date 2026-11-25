@@ -18,8 +18,8 @@ from .viewer.utils import quantity_value_in_unit
 _NM_TO_ANGSTROM = puw.conversion_factor("nm", "angstroms")
 
 
-def _extract_shape_points_nm(options: dict, op: str) -> list[list[float]]:
-    """Return a flat list of 3D points (in nm) extracted from any shape message."""
+def _extract_shape_points_angstrom(options: dict, op: str) -> list[list[float]]:
+    """Read 3D coordinates in ångströms from the renderer's shape payload."""
 
     def _flat(seq):
         out = []
@@ -44,6 +44,7 @@ def _extract_shape_points_nm(options: dict, op: str) -> list[list[float]]:
         "add_pharmacophore_features",
         "add_anisotropy_ellipsoids",
         "add_displacement_vectors",
+        "add_rings",
     ):
         # alpha spheres: two sub-arrays (alpha_spheres and atom_spheres)
         if op == "add_pocket_blob":
@@ -102,16 +103,16 @@ def _extract_shape_points_nm(options: dict, op: str) -> list[list[float]]:
     return []
 
 
-def _bounding_sphere_nm(points: list[list[float]]) -> tuple[list[float], float]:
-    """Return (centroid, radius) in nm for a list of 3D points."""
+def _bounding_sphere(points: list[list[float]], *, empty_radius: float, minimum_radius: float) -> tuple[list[float], float]:
+    """Return (centroid, radius) in the same unit as the supplied points."""
     n = len(points)
     if n == 0:
-        return [0.0, 0.0, 0.0], 4.0
+        return [0.0, 0.0, 0.0], empty_radius
     cx = sum(p[0] for p in points) / n
     cy = sum(p[1] for p in points) / n
     cz = sum(p[2] for p in points) / n
     radius = max(math.sqrt((p[0] - cx) ** 2 + (p[1] - cy) ** 2 + (p[2] - cz) ** 2) for p in points)
-    return [cx, cy, cz], max(radius, 0.1)  # at least 0.1 nm
+    return [cx, cy, cz], max(radius, minimum_radius)
 
 
 class LayerHandle:
@@ -159,7 +160,7 @@ class LayerHandle:
         self._assert_current()
         if not points or any(not math.isfinite(value) for point in points for value in point):
             raise ValueError("Focus requires finite physical positions.")
-        center, radius = _bounding_sphere_nm(points)
+        center, radius = _bounding_sphere(points, empty_radius=4.0, minimum_radius=0.1)
         radius = max(radius + quantity_value_in_unit(extra_radius, "nm"), 0.5)
         self._view._send(
             {
@@ -1264,18 +1265,27 @@ class Shape(SceneObject):
         msg = self._require_shape_message()
         op = msg.get("op", "")
         options = msg.get("options") if isinstance(msg.get("options"), dict) else {}
-        points = _extract_shape_points_nm(options, op)
+        points = _extract_shape_points_angstrom(options, op)
         if not points:
             warnings.warn(
                 f"Attempted to focus camera on empty shape {self.tag!r}; focusing on scene center instead.",
                 UserWarning,
                 stacklevel=2,
             )
-        center_nm, radius_nm = _bounding_sphere_nm(points)
-        radius_nm = max(radius_nm + quantity_value_in_unit(extra_radius, "nanometers"), 0.5)
-        # Convert nm → Å (scene coordinates match atomic coordinates which are in Å)
-        center_ang = [v * _NM_TO_ANGSTROM for v in center_nm]
-        radius_ang = radius_nm * _NM_TO_ANGSTROM
+        center_ang, radius_ang = _bounding_sphere(points, empty_radius=40.0, minimum_radius=1.0)
+        if points and op == "add_sphere":
+            radius_ang = max(radius_ang, float(options.get("radius", 0)))
+        if points and op == "add_rings":
+            thickness = options.get("thickness") or []
+            for index, (point, radius) in enumerate(zip(points, options["radii"])):
+                ring_radius = max(0.01, float(radius))
+                tube_radius = thickness[index] if index < len(thickness) else 0
+                if tube_radius <= 0:
+                    # Use the same defaults as the frontend ring geometry.
+                    tube_radius = max(0.05, ring_radius * 0.08)
+                radius_ang = max(radius_ang, math.dist(point, center_ang) + ring_radius + tube_radius)
+        padding_ang = quantity_value_in_unit(extra_radius, "nanometers") * _NM_TO_ANGSTROM
+        radius_ang = max(radius_ang + padding_ang, 5.0)
         self._view._send(
             {  # noqa: SLF001
                 "op": "zoom_to_position",
@@ -1533,7 +1543,7 @@ class Measurement(SceneObject):
                         [float(frame[i, 0]), float(frame[i, 1]), float(frame[i, 2])] for i in range(frame.shape[0])
                     ]
                     if points:
-                        center_nm, radius_nm = _bounding_sphere_nm(points)
+                        center_nm, radius_nm = _bounding_sphere(points, empty_radius=4.0, minimum_radius=0.1)
                         radius_nm = max(radius_nm + quantity_value_in_unit(extra_radius, "nanometers"), 0.5)
                         self._view._send(
                             {  # noqa: SLF001
