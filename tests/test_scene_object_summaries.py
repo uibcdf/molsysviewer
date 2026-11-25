@@ -339,6 +339,7 @@ def test_measurement_summary_reports_the_current_frame_value_in_presentation_uni
         moved,
         structure_indices=0,
         skip_digestion=True,
+        in_place=True,
     )
     view = MolSysView()
     view.widget.send = lambda _message: None  # type: ignore[method-assign]
