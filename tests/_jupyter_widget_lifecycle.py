@@ -33,4 +33,18 @@ print('LIFETIME_CLOSED')
 assert view.closed
 print('LIFETIME_DONE')
 """,
+        """with msv.demo['pentalanine'] as seed, seed.extract(structure_indices=[0, 8, 3]) as source:
+    source.set_structure(1)
+    source.active_selection.set([0, 2])
+    source.save_session('active-selection.msv')
+restored = msv.load_session('active-selection.msv')
+assert restored.active_selection.atom_indices == [0, 2]
+display(restored)
+print('RESTORED_SELECTION_READY')
+""",
+        """assert restored.active_selection.atom_indices == [0, 2]
+assert restored.player.index == 1
+restored.close()
+print('RESTORED_SELECTION_PRESERVED')
+""",
     ]

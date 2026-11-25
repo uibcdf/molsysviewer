@@ -189780,6 +189780,7 @@ function registerInteractionObservers(plugin, notify, openContextMenu, onPrimary
   }
   if (typeof click2?.subscribe === "function") {
     click2.subscribe((ev) => {
+      if (ev?.button === ButtonsType.Flag.None && ev.buttons === ButtonsType.Flag.None && ev.page === void 0) return;
       if (isSecondaryButton(ev)) {
         const payload = normalizeContextInteractionEvent(ev);
         notify?.(payload);
@@ -199559,7 +199560,7 @@ function makeMissingAuthorityReporter(el) {
   };
 }
 function reportSceneRuntimeMismatch(el, sceneVersion) {
-  const runtimeVersion = true ? "0.24.0+97.gdf4bf477.dirty" : "";
+  const runtimeVersion = true ? "0.24.0+501.g2a58c31d" : "";
   if (typeof sceneVersion !== "string" || !sceneVersion || !runtimeVersion) return;
   const release = (version) => version.split("+")[0].split(".dev")[0];
   if (release(sceneVersion) === release(runtimeVersion)) return;

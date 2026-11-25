@@ -193,7 +193,8 @@ test("registerInteractionObservers forwards hover and click notifications", () =
             },
         },
     });
-    subscriptions.click({ current: { loci: null } });
+    subscriptions.click({ button: ButtonsType.Flag.None, buttons: ButtonsType.Flag.None, current: { loci: null } });
+    subscriptions.click({ button: ButtonsType.Flag.Primary, current: { loci: null }, page: [12, 24] });
     subscriptions.click({
         button: ButtonsType.Flag.Secondary,
         current: { loci: { kind: "element-loci", elements: [{ unit: { elements: [7] }, indices: [0] }] } },

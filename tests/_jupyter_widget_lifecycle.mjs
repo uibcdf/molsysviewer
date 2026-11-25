@@ -112,6 +112,17 @@ try {
     assert.deepEqual(observed.witness,initial.witness,'Independent molecular data must survive disposal');
     await cdp.detach();
     await execute(3);await marker('LIFETIME_DONE');
+    stage='lifecycle restored active selection';
+    await execute(4);await marker('RESTORED_SELECTION_READY');await ready(4,62);
+    const restoredSelection=await page.waitForFunction(()=>{
+        const controller=window.__lifecycleControllers.map(ref=>ref.deref()).find(candidate=>candidate?.canvasHost.isConnected);
+        if(controller?.trajectory.getTrajectoryState().currentFrame!==1) return false;
+        return controller.currentActiveSelection?.atom_indices ?? false;
+    });
+    assert.deepEqual(await restoredSelection.jsonValue(),[0,2]);
+    await restoredSelection.dispose();
+    await execute(5);await marker('RESTORED_SELECTION_PRESERVED');
+    evidence.restored_active_selection=true;
     evidence.outcome='passed';
     await writeFile(output+'/lifecycle-observations.json',JSON.stringify(evidence,null,2));
     await writeFile(output+'/observations.json',JSON.stringify({outcome:'passed'}));

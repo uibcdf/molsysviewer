@@ -531,6 +531,7 @@ def test_live_jupyter_controller_release(tmp_path):
     assert observed["retired_callbacks"] == []
     assert all(observed["native_collected"][name] for name in ("structure", "model", "axis", "buffer"))
     assert observed["witness"] == observed["initial"]["witness"]
+    assert observed["restored_active_selection"] is True
     assert not (output / "settings.json").exists()
     assert not (output / "config/jupyter_server_config.py").exists()
 

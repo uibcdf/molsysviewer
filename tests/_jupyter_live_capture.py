@@ -63,6 +63,7 @@ def _safe_browser_summary(path: Path) -> dict:
                 "lifecycle open",
                 "lifecycle close",
                 "lifecycle collection",
+                "lifecycle restored active selection",
                 "moving popup",
                 "background state",
                 "background session",

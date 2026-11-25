@@ -562,6 +562,9 @@ export function registerInteractionObservers(
     }
     if (typeof click?.subscribe === "function") {
         click.subscribe((ev: any) => {
+            // Mol* replays a no-button seed on subscription. It is not an
+            // empty-canvas click and can overwrite Python's restored selection.
+            if (ev?.button === ButtonsType.Flag.None && ev.buttons === ButtonsType.Flag.None && ev.page === undefined) return;
             if (isSecondaryButton(ev)) {
                 const payload = normalizeContextInteractionEvent(ev);
                 notify?.(payload);
