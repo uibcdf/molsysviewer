@@ -3,13 +3,9 @@
 To make your work reproducible, cite the software in addition to any relevant
 scientific papers.
 
-We recommend citing both:
-
-- The Zenodo **concept DOI** (all versions, immutable entry).
-- The Zenodo **version DOI** for the specific version you used.
-
-The concept DOI is stable. Zenodo lists the distinct version DOI after it archives
-each GitHub Release.
+Use the Zenodo **concept DOI** when referring to the project as a whole. For a
+reproducible workflow, find the version you used in the Zenodo record and cite
+its **version DOI**. Zenodo assigns this DOI when it archives a GitHub Release.
 
 ::::{tab-set}
 
@@ -22,6 +18,9 @@ Coming soon...
 
 Concept DOI (all versions):
 [10.5281/zenodo.18072956](https://doi.org/10.5281/zenodo.18072956).
+
+The example and BibTeX below use this documentation's reference version
+and the project DOI. For an exact release citation, use the entry on Zenodo.
 
 Diego Prada-Gracia & Liliana M. Moreno-Vargas. (2026). MolSysViewer
 (Version 0.24.1). Zenodo. https://doi.org/10.5281/zenodo.18072956

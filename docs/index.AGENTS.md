@@ -30,7 +30,8 @@ No contributor or AI agent may alter or remove the following core elements:
      - **Release Badge:** MUST match the release prepared in `CITATION.cff` and the
        package version; hardcoded stale version strings are forbidden.
      - **License Badge:** MUST target `https://github.com/uibcdf/molsysviewer/blob/main/LICENSE`.
-     - **Conda & Python Badges:** Conda channel (`uibcdf`) and supported Python versions (`3.11 | 3.12 | 3.13`).
+     - **Conda & Python Badges:** Conda channel (`uibcdf`) and the admitted Python
+       range for the core package (`3.11–3.14`).
      - **Zenodo DOI Badge:** stable MolSysViewer concept DOI
        (`10.5281/zenodo.18072956`), never a frozen version DOI.
 

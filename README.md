@@ -197,7 +197,7 @@ Install the published package with Conda:
 
 ```bash
 conda create -n molsysviewer-env -c uibcdf -c conda-forge -c ambermd \
-    python=3.14 molsysviewer jupyterlab
+    python=3.14 molsysviewer jupyterlab "ipykernel>=7.4.0"
 conda activate molsysviewer-env
 jupyter lab
 ```

@@ -217,10 +217,10 @@ def _place_docs_light_runtime(app):
     so the next deploy would have broken every view with a green build. See
     `devguide/pending_bugs/docs_lite_views_pinned_to_unpublished_npm_version.md`.
 
-    The views now address `../viewer.js` relative to themselves, and this places
-    it from the installed package: version-exact with the scenes by construction,
-    and no registry, CDN or network involved. It is deliberately the same public
-    call the documentation tells third parties to use.
+    The views address `../viewer.js` relative to themselves. This copies the
+    installed runtime without using a registry or CDN. The scene exports must
+    be regenerated with that same runtime when preparing the release site. The
+    runtime reports a version mismatch if an older scene is left in place.
     """
     from molsysviewer.tools import export_runtime_asset
 

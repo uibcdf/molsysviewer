@@ -40,3 +40,12 @@ Commands
 - Do not edit generated artifacts under `_build/`.
 - Do not edit or read exported HTML under `_static/views/` (treat them as build artifacts).
 - Generate HTML lite views via scripts in `docs/generate_static_views/` (do not generate them inside notebooks).
+
+For a release site, use the same verified MolSysViewer installation to export
+the scenes and build the documentation. Run the generators from
+`docs/generate_static_views/` so their relative output paths resolve correctly.
+Check the registered HTML files against the generator targets, including the two
+workbench scenes produced by `molecular_workbench.py`. Serve the built site under
+its deployment path and check that the embedded viewers load the local shared
+runtime, render, and respond to input. The version-mismatch notice remains
+available to detect a scene left over from another release.

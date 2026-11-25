@@ -84,8 +84,8 @@ interaction set does not delete its analysis or require another calculation
 when you show it again.
 
 See {doc}`addons` for extension availability and {doc}`molsysmt` for the backend
-and Python integration. A redesigned MolSysMT tools add-on is planned; the
-retired legacy add-on is not supported by the current runtime.
+and Python integration. The experimental MolSysMT tools add-on is available in
+compatible development checkouts. The legacy add-on has been retired.
 
 ## Try it (first contact)
 
@@ -95,7 +95,7 @@ Then come back here and try this first “hello world”.
 ```python
 import molsysviewer as msv
 
-view = msv.MolSysView()
+view = msv.demo["dialanine"]
 view.show()
 ```
 

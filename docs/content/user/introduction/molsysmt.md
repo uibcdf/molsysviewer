@@ -17,12 +17,11 @@ visualization tools. You do not enable an add-on to load a system or display
 supported calculated interactions. Additional molecular preparation, editing
 and general analysis tools belong to the scientific library and its add-on
 interface. See {doc}`what` for this boundary and {doc}`addons` for current
-extension availability. The redesigned MolSysMT tools add-on initially provides
-six experimental `basic` queries in compatible source installs. MolSysMT owns
-the [tools reference](https://www.uibcdf.org/molsysmt/content/user/tools/molsysviewer_tools.html).
-Broader tools and editing remain in development; the current host still rejects
-the retired legacy integration. Source support does not qualify an installed
-public package pair.
+extension availability. Compatible source checkouts provide the experimental
+MolSysMT tools add-on. Its expert Python API follows the MolSysMT module
+structure, and selected tools are available in Studio. Check the provider
+reference for the tools, scientific limits, and compatibility notes.
+[MolSysMT tools reference (source snapshot)](https://github.com/uibcdf/molsysmt/blob/7eb24c4ff403911939f96899dd6fee76ff4c8ef5/docs/content/user/tools/molsysviewer_tools.md)
 
 Direct Python edits of the mutable system held by `view.molsys` do not promise
 automatic scene updates. The advanced `view.apply_system_edit(...)` boundary
@@ -45,6 +44,9 @@ region answers the same two questions about its own atoms. Two more
 answer yes or no, and the difference between them is worth having straight:
 
 ```python
+import molsysmt as msm
+import molsysviewer as msv
+
 view = msv.demo["1TCD"]
 
 msm.contains(view, protein=True)                    # True  — there is protein in it

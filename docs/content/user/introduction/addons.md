@@ -98,12 +98,9 @@ limits of its integration; a generic shape renderer does not imply a complete
 scientific workflow. The {doc}`../../showcase/addons` catalogue records current
 provider status.
 
-A redesigned MolSysMT tools add-on has an initial experimental source API with
-six `basic` queries and native molecular `basic.extract()`. Its broader tools,
-bound-system editing and graphical panels remain in
-development. Compatible installs discover the new declaration automatically;
-the old `molsysviewer_molsysmt` root declaration remains retired and rejected.
-Consult the provider reference for exact source/package availability. Current
-public package compatibility is distinct from this new source integration.
-Current loading, selections, Interactions and explicit Python integration
-remain available through their documented APIs.
+The experimental MolSysMT tools add-on is available in compatible source
+checkouts. It supplies an expert Python API, managed molecular edits, and
+selected graphical tools. The host discovers the new package entry point
+automatically when it is installed. The legacy root declaration is retired.
+Use the provider guide in the {doc}`../../showcase/addons` catalogue to check
+which tools and package versions are available.

@@ -12,7 +12,7 @@ Candidate preparation and the final documentation handoff are pending.**
 | Newer MolSysMT source | The same MolSysViewer code passes 326 scoped local checks with the verified scientific inputs of MolSysMT `7eb24c4f`, including Interactions and H5MSM session recovery. [Joint source evidence](molsysmt_pre_1_0_handoff_20261110.md#coordination-preflight--2026-11-18). |
 | Notebook smoke follow-up | Right-click drag separation and the shared Standard/Cinema playback settings landed through `a57e960e`. [The open milestone issues and their receiving checks](#receiving-the-remaining-pre-10-milestone-issues) track the ArgDigest notice and the MolSysMT add-on map namespace. |
 | Candidate preparation | The 18 November agreement used bases MolSysViewer `95d87988ec9be281139b7d5f1936af77eefe6ddd` and MolSysMT `7eb24c4ff403911939f96899dd6fee76ff4c8ef5`. Both repositories have advanced. Reconcile the base revisions before fixing the final producer SHAs. Provisional coordinates are MolSysViewer 1.0.0 noarch build 0 and MolSysMT 1.0.0 ABI3 build 1. [Candidate inputs and version route](molsysmt_pre_1_0_handoff_20261110.md#proposed-candidate-inputs-and-version-checks). |
-| Documentation and human review | The preliminary reading can start from the recorded snapshots. F2 still needs the technical reconciliation of installation, capabilities, examples and references. The agreed E4 human checks remain postponed. The final reading packet also requires the qualified candidate pair and any remaining applicable technical acceptance under [#315](https://github.com/uibcdf/molsysviewer/issues/315) and [MolSysMT #334](https://github.com/uibcdf/molsysmt/issues/334). |
+| Documentation and human review | The [first-contact documentation pass](#first-contact-documentation) covers installation, the add-on introduction and a trajectory tutorial. F2 still needs broader reference and example review. The agreed E4 human checks remain postponed. The final reading packet also requires the qualified candidate pair and remaining technical acceptance under [the robustness plan](https://git.uibcdf.org/MolI/molsysviewer/issues/33) and [MolSysMT #334](https://github.com/uibcdf/molsysmt/issues/334). |
 
 Start the MolSysViewer reading with [installation](../docs/content/user/introduction/installation.ipynb),
 [Studio](../docs/content/user/viewer/studio.md), [sessions](../docs/content/user/export/session.md)
@@ -70,6 +70,34 @@ python -I -m pytest --receptor=llm --import-mode=importlib \
   "$MSM_SOURCE/tests/molsysviewer_molsysmt/test_map_and_file_tools.py" \
   -k 'compose_atom_maps or test_compose'
 ```
+
+## First-contact documentation
+
+The 25 November F2 pass reconciles the admitted Python range, the JupyterLab
+installation recipe and the source availability of the MolSysMT tools add-on.
+Conda metadata identifies 0.24.0 build 1 in the public channel and 0.24.1 in
+staging. The landing page links to published releases and retains the
+prepared citation version. [Published release](https://github.com/uibcdf/molsysviewer/releases/tag/0.24.0)
+
+The hosted MolSysMT tools page returned HTTP 404. The catalogue and
+introduction link to the publicly accessible provider source snapshot
+until the hosted page is available.
+
+The installation and trajectory notebooks ran on `MolI_dev@3.14`. The final
+notebook outputs used an isolated optional Beartype 0.22.9 copy. The trajectory
+tutorial loads 20 samples from 5,000 stored structures and writes a verified
+20-key Movie recipe spanning 4,000 ms. The optional live camera orbit remains
+outside this headless execution. Sphinx compiled the documentation without
+warnings. This pass used the development checkout.
+
+[Forgejo #353](https://git.uibcdf.org/MolI/molsysviewer/issues/353) tracks the
+release asset refresh. All 13 tracked HTML scenes have generator targets in
+`docs/generate_static_views/`, including both outputs from `molecular_workbench.py`.
+Chromium drew and rotated the 181L landing scene, the 1TCD installation scene
+and both workbench scenes with the shared runtime served under a nested site
+path. Each showed the version-mismatch notice. Regenerate the full asset set
+and repeat the deployed-site checks with the frozen release runtime, in
+coordination with [MolSysMT #631](https://git.uibcdf.org/MolI/molsysmt/issues/631).
 
 ## Historical receiving notes
 

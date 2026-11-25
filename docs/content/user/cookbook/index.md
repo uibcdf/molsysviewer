@@ -13,7 +13,7 @@ Each recipe will include: minimal code, expected visuals (static HTML via `view.
 Scientific tutorials (provisional):
 
 - {doc}`molecular_workbench` — progressive and batch loading, regions, interactions and session recovery
-- {doc}`tutorial_trajectory_analysis` — RMSF colouring, region annotation, movie export
+- {doc}`tutorial_trajectory_analysis` — trajectory playback, region colouring and a reusable Movie recipe
 
 Exporting a view and putting it on a website is documented once, in
 {doc}`../export/index`. This chapter does not repeat it.
