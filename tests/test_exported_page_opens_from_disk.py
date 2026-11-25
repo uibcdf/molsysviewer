@@ -60,11 +60,11 @@ pytestmark = pytest.mark.skipif(
 )
 
 
-def _open_from_disk(html_path: Path) -> tuple[str, str]:
+def _open_from_disk(html_path: Path, *scenario: str) -> tuple[str, str]:
     """Return the page's DOM and console output after opening it as a file."""
     helper = Path(__file__).resolve().parents[1] / "devtools/e2e/open_exported_page.mjs"
     completed = subprocess.run(
-        ["node", str(helper), str(html_path.resolve()), CHROME],
+        ["node", str(helper), str(html_path.resolve()), CHROME, *scenario],
         capture_output=True,
         text=True,
         timeout=180,
@@ -178,6 +178,13 @@ def test_the_notice_names_both_versions(tmp_path):
 
     assert shown is not None
     assert "0.19.0" in shown.group(1), "the notice does not name the scene's version"
+
+
+def test_mismatch_notice_dismissal_is_accessible_and_local_to_each_view(tmp_path):
+    stale = _with_scene_version(_self_contained(tmp_path), "0.19.0", "stale.html")
+    _, console = _open_from_disk(stale, "dismiss-version-mismatch")
+    assert "was exported by MolSysViewer 0.19.0" in console
+    assert "was exported by MolSysViewer 999.0.0" in console
 
 
 def test_a_matching_pair_stays_quiet(tmp_path):

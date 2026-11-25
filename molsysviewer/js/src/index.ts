@@ -197,7 +197,7 @@ declare const __MOLSYSVIEWER_VERSION__: string;
  * are merely a patch apart for the sake of the few that are not, and the scene is
  * usually fine — what is not fine is not being told.
  */
-function reportSceneRuntimeMismatch(el: HTMLElement, sceneVersion: unknown) {
+function reportSceneRuntimeMismatch(el: HTMLElement, canvasTarget: HTMLElement, sceneVersion: unknown) {
     const runtimeVersion = typeof __MOLSYSVIEWER_VERSION__ === "string" ? __MOLSYSVIEWER_VERSION__ : "";
     if (typeof sceneVersion !== "string" || !sceneVersion || !runtimeVersion) return;
 
@@ -215,9 +215,27 @@ function reportSceneRuntimeMismatch(el: HTMLElement, sceneVersion: unknown) {
     notice.textContent = message;
     Object.assign(notice.style, {
         position: "absolute", left: "0", right: "0", bottom: "0", zIndex: "2000",
+        display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px",
         padding: "6px 10px", font: "12px/1.4 system-ui, sans-serif",
         background: "rgba(120, 53, 15, 0.92)", color: "#fff",
     });
+    const dismiss = document.createElement("button");
+    dismiss.type = "button";
+    dismiss.textContent = "Dismiss";
+    dismiss.setAttribute("aria-label", "Dismiss version mismatch warning");
+    Object.assign(dismiss.style, {
+        flex: "none", padding: "4px 8px", font: "inherit", cursor: "pointer",
+        color: "inherit", background: "transparent", border: "1px solid currentColor", borderRadius: "4px",
+    });
+    dismiss.addEventListener("click", () => {
+        const restoreFocus = document.activeElement === dismiss;
+        notice.remove();
+        if (restoreFocus) {
+            canvasTarget.tabIndex = -1;
+            canvasTarget.focus({ preventScroll: true });
+        }
+    });
+    notice.appendChild(dismiss);
     el.appendChild(notice);
 }
 
@@ -452,7 +470,7 @@ export async function bootDocsView(opts: {
         }
 
         applyExportedBackground(c, typeof ui.background_mode === "string" ? ui.background_mode : "auto");
-        reportSceneRuntimeMismatch(hostEl, ui.scene_version);
+        reportSceneRuntimeMismatch(hostEl, target, ui.scene_version);
 
         // An exported page has no Python and no test harness, so nothing outside
         // it could observe whether its scene ended up framed — the one property

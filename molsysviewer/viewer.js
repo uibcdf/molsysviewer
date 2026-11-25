@@ -199559,7 +199559,7 @@ function makeMissingAuthorityReporter(el) {
     }, 7e3);
   };
 }
-function reportSceneRuntimeMismatch(el, sceneVersion) {
+function reportSceneRuntimeMismatch(el, canvasTarget, sceneVersion) {
   const runtimeVersion = true ? "0.24.0+501.g2a58c31d" : "";
   if (typeof sceneVersion !== "string" || !sceneVersion || !runtimeVersion) return;
   const release = (version) => version.split("+")[0].split(".dev")[0];
@@ -199575,11 +199575,38 @@ function reportSceneRuntimeMismatch(el, sceneVersion) {
     right: "0",
     bottom: "0",
     zIndex: "2000",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: "8px",
     padding: "6px 10px",
     font: "12px/1.4 system-ui, sans-serif",
     background: "rgba(120, 53, 15, 0.92)",
     color: "#fff"
   });
+  const dismiss = document.createElement("button");
+  dismiss.type = "button";
+  dismiss.textContent = "Dismiss";
+  dismiss.setAttribute("aria-label", "Dismiss version mismatch warning");
+  Object.assign(dismiss.style, {
+    flex: "none",
+    padding: "4px 8px",
+    font: "inherit",
+    cursor: "pointer",
+    color: "inherit",
+    background: "transparent",
+    border: "1px solid currentColor",
+    borderRadius: "4px"
+  });
+  dismiss.addEventListener("click", () => {
+    const restoreFocus = document.activeElement === dismiss;
+    notice.remove();
+    if (restoreFocus) {
+      canvasTarget.tabIndex = -1;
+      canvasTarget.focus({ preventScroll: true });
+    }
+  });
+  notice.appendChild(dismiss);
   el.appendChild(notice);
 }
 async function bootDocsView(opts) {
@@ -199788,7 +199815,7 @@ async function bootDocsView(opts) {
       c8.trajectory.setExpectedFrameCount(trajInfo.frameCount);
     }
     applyExportedBackground(c8, typeof ui.background_mode === "string" ? ui.background_mode : "auto");
-    reportSceneRuntimeMismatch(hostEl, ui.scene_version);
+    reportSceneRuntimeMismatch(hostEl, target, ui.scene_version);
     window.__molsysviewerDocsController = c8;
     const sendSync = (msg) => {
       if (!msg) return;

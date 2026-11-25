@@ -7,6 +7,11 @@ scene. {doc}`state` writes what you built to JSON so you can put it back on a vi
 later, without the molecular system. {doc}`session` writes the scene *and* the system into
 one file that reopens on its own.
 
+If an HTML view was exported with a different MolSysViewer release from the
+runtime that opens it, the view shows a version notice. You can dismiss the
+notice for that view. Regenerate the export with the matching release to avoid
+the notice on future loads.
+
 If you want a workbench-oriented figure-export workflow, start with:
 
 - {doc}`../cookbook/figure_export_workbench`
