@@ -3,7 +3,8 @@
 
 Right-click a molecular group, a shape, an annotation, a measurement or an
 interaction to act on that object. Right-click empty space for scene controls.
-Right-drag still pans the scene.
+The menu opens when you release the right button after a click. Hold and drag
+the right button to pan the scene.
 
 Opening the menu preserves your active selection. The object you right-clicked
 is the **target**; your working selection appears in a separate **Active

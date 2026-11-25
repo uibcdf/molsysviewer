@@ -3,10 +3,7 @@ import test from "node:test";
 
 import { MolSysViewerController } from "../../src/managers/viewer-controller";
 
-// The gesture decision is pure geometry, so it can be exercised without a
-// browser. Right-dragging pans the structure in Mol*, but the browser fires
-// `contextmenu` on button press, so the menu opens before a click can be told
-// apart from a drag; the menu is dismissed once this threshold is crossed.
+// Check the radial threshold that distinguishes a pan from a right click.
 const controller: any = Object.create(MolSysViewerController.prototype);
 const exceeds = (anchor: { x: number; y: number }, x: number, y: number) =>
     controller.exceedsContextMenuDragThreshold(anchor, x, y);
@@ -18,13 +15,13 @@ test("a still right-click does not count as a drag", () => {
 });
 
 test("small jitter still counts as a click, not a drag", () => {
-    // a shaky hand must not dismiss the menu
+    // A small movement should still open the menu on release.
     assert.strictEqual(exceeds(ANCHOR, 103, 100), false);
     assert.strictEqual(exceeds(ANCHOR, 100, 104), false);
     assert.strictEqual(exceeds(ANCHOR, 103, 103), false);
 });
 
-test("clear movement counts as a drag and dismisses the menu", () => {
+test("clear movement counts as a drag and prevents opening the menu", () => {
     assert.strictEqual(exceeds(ANCHOR, 120, 100), true);
     assert.strictEqual(exceeds(ANCHOR, 100, 80), true);
     assert.strictEqual(exceeds(ANCHOR, 90, 90), true);

@@ -190337,9 +190337,7 @@ var MolSysViewerController = class _MolSysViewerController {
     this.releaseContextMenuSuppression = suppressCanvasContextMenu(host, this.canvasHost);
     this.releaseGlobalEscapeHandler = this.installGlobalEscapeHandler();
     if (this.canvasHost) {
-      const handleCanvasContextMenu = (event) => {
-        event.preventDefault();
-        event.stopPropagation();
+      const openCanvasContextMenu = (event) => {
         const canvas = this.plugin.canvas3dContext?.canvas;
         const canvas3d = this.plugin.canvas3d;
         let current2 = this.plugin.behaviors.interaction.hover.value?.current;
@@ -190428,34 +190426,57 @@ var MolSysViewerController = class _MolSysViewerController {
             isCanvasVisible: this.canvasHost.style.display !== "none"
           }
         );
-        armContextMenuDragDismiss(event.clientX, event.clientY);
       };
-      let contextMenuAnchor = null;
-      const disarmContextMenuDragDismiss = () => {
-        contextMenuAnchor = null;
-        window.removeEventListener("pointermove", onPointerMoveWhileMenuOpen, true);
-        window.removeEventListener("pointerup", disarmContextMenuDragDismiss, true);
+      let secondaryPress = null;
+      const cancelSecondaryPress = () => {
+        secondaryPress = null;
+        window.removeEventListener("pointermove", onPointerMove, true);
+        window.removeEventListener("pointerup", onPointerUp, true);
+        window.removeEventListener("pointercancel", onPointerCancel, true);
+        window.removeEventListener("blur", cancelSecondaryPress);
       };
-      const onPointerMoveWhileMenuOpen = (ev) => {
-        if (!contextMenuAnchor) return;
-        if (!this.exceedsContextMenuDragThreshold(contextMenuAnchor, ev.clientX, ev.clientY)) return;
-        disarmContextMenuDragDismiss();
-        this.contextMenu.close();
+      const onPointerMove = (event) => {
+        if (secondaryPress?.pointerId === event.pointerId && this.exceedsContextMenuDragThreshold(secondaryPress, event.clientX, event.clientY)) {
+          cancelSecondaryPress();
+        }
       };
-      const armContextMenuDragDismiss = (x, y) => {
-        contextMenuAnchor = { x, y };
-        window.addEventListener("pointermove", onPointerMoveWhileMenuOpen, true);
-        window.addEventListener("pointerup", disarmContextMenuDragDismiss, true);
+      const onPointerCancel = (event) => {
+        if (secondaryPress?.pointerId === event.pointerId) cancelSecondaryPress();
       };
+      const onPointerUp = (event) => {
+        const press = secondaryPress;
+        if (press?.pointerId !== event.pointerId) return;
+        cancelSecondaryPress();
+        if (event.button === 2 && event.composedPath().includes(this.canvasHost) && !this.exceedsContextMenuDragThreshold(press, event.clientX, event.clientY)) {
+          openCanvasContextMenu(event);
+        }
+      };
+      const onPointerDown = (event) => {
+        if (event.button !== 2) return;
+        cancelSecondaryPress();
+        secondaryPress = { pointerId: event.pointerId, x: event.clientX, y: event.clientY };
+        window.addEventListener("pointermove", onPointerMove, true);
+        window.addEventListener("pointerup", onPointerUp, true);
+        window.addEventListener("pointercancel", onPointerCancel, true);
+        window.addEventListener("blur", cancelSecondaryPress);
+      };
+      const handleCanvasContextMenu = (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        const pointerMenu = event.button === 2 && (!(event instanceof PointerEvent) || !!event.pointerType);
+        if (!event.isTrusted || !pointerMenu) openCanvasContextMenu(event);
+      };
+      this.canvasHost.addEventListener("pointerdown", onPointerDown, true);
       this.canvasHost.addEventListener("contextmenu", handleCanvasContextMenu, true);
       const previousRelease = this.releaseContextMenuSuppression;
       this.releaseContextMenuSuppression = () => {
         previousRelease?.();
-        disarmContextMenuDragDismiss();
+        cancelSecondaryPress();
+        this.canvasHost.removeEventListener("pointerdown", onPointerDown, true);
         this.canvasHost.removeEventListener("contextmenu", handleCanvasContextMenu, true);
       };
     }
-    registerInteractionObservers(plugin, emitInteractionEvent, void 0, (ev) => {
+    registerInteractionObservers(plugin, void 0, void 0, (ev) => {
       if (!this.measurementTools.isActive()) {
         const target = this.normalizeManagedInteractionPayload(normalizeInteractionEvent("click", ev), ev.current?.loci);
         this.activeSelection.handlePrimaryClick(
@@ -191600,8 +191621,8 @@ var MolSysViewerController = class _MolSysViewerController {
   }
   // Message Dispatcher
   /**
-   * Whether the pointer has travelled far enough from where the context menu
-   * was opened to count as a drag rather than a right-click. The small
+   * Whether the pointer has travelled far enough from the initial press
+   * to count as a drag rather than a right-click. The small
    * tolerance keeps a plain right-click working even if the hand shakes.
    */
   exceedsContextMenuDragThreshold(anchor, x, y) {

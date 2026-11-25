@@ -1532,10 +1532,7 @@ export class MolSysViewerController {
         this.releaseGlobalEscapeHandler = this.installGlobalEscapeHandler();
 
         if (this.canvasHost) {
-            const handleCanvasContextMenu = (event: MouseEvent) => {
-                event.preventDefault();
-                event.stopPropagation();
-
+            const openCanvasContextMenu = (event: MouseEvent) => {
                 const canvas = this.plugin.canvas3dContext?.canvas;
                 const canvas3d = this.plugin.canvas3d;
                 let current = this.plugin.behaviors.interaction.hover.value?.current;
@@ -1631,43 +1628,67 @@ export class MolSysViewerController {
                         isCanvasVisible: this.canvasHost.style.display !== "none",
                     }
                 );
-
-                // Right-dragging pans the structure, but the browser fires
-                // `contextmenu` on button press, so the menu is already open before
-                // a click can be told apart from a drag. Watch the pointer and
-                // dismiss the menu as soon as the gesture turns into a drag,
-                // leaving a plain right-click working as before.
-                armContextMenuDragDismiss(event.clientX, event.clientY);
             };
 
-            let contextMenuAnchor: { x: number; y: number } | null = null;
-            const disarmContextMenuDragDismiss = () => {
-                contextMenuAnchor = null;
-                window.removeEventListener("pointermove", onPointerMoveWhileMenuOpen, true);
-                window.removeEventListener("pointerup", disarmContextMenuDragDismiss, true);
+            let secondaryPress: { pointerId: number; x: number; y: number } | null = null;
+            const cancelSecondaryPress = () => {
+                secondaryPress = null;
+                window.removeEventListener("pointermove", onPointerMove, true);
+                window.removeEventListener("pointerup", onPointerUp, true);
+                window.removeEventListener("pointercancel", onPointerCancel, true);
+                window.removeEventListener("blur", cancelSecondaryPress);
             };
-            const onPointerMoveWhileMenuOpen = (ev: PointerEvent) => {
-                if (!contextMenuAnchor) return;
-                if (!this.exceedsContextMenuDragThreshold(contextMenuAnchor, ev.clientX, ev.clientY)) return;
-                disarmContextMenuDragDismiss();
-                this.contextMenu.close();
+            const onPointerMove = (event: PointerEvent) => {
+                if (secondaryPress?.pointerId === event.pointerId
+                    && this.exceedsContextMenuDragThreshold(secondaryPress, event.clientX, event.clientY)) {
+                    cancelSecondaryPress();
+                }
             };
-            const armContextMenuDragDismiss = (x: number, y: number) => {
-                contextMenuAnchor = { x, y };
-                window.addEventListener("pointermove", onPointerMoveWhileMenuOpen, true);
-                window.addEventListener("pointerup", disarmContextMenuDragDismiss, true);
+            const onPointerCancel = (event: PointerEvent) => {
+                if (secondaryPress?.pointerId === event.pointerId) cancelSecondaryPress();
+            };
+            const onPointerUp = (event: PointerEvent) => {
+                const press = secondaryPress;
+                if (press?.pointerId !== event.pointerId) return;
+                cancelSecondaryPress();
+                if (event.button === 2 && event.composedPath().includes(this.canvasHost)
+                    && !this.exceedsContextMenuDragThreshold(press, event.clientX, event.clientY)) {
+                    openCanvasContextMenu(event);
+                }
+            };
+            const onPointerDown = (event: PointerEvent) => {
+                if (event.button !== 2) return;
+                cancelSecondaryPress();
+                secondaryPress = { pointerId: event.pointerId, x: event.clientX, y: event.clientY };
+                window.addEventListener("pointermove", onPointerMove, true);
+                window.addEventListener("pointerup", onPointerUp, true);
+                window.addEventListener("pointercancel", onPointerCancel, true);
+                window.addEventListener("blur", cancelSecondaryPress);
+            };
+            const handleCanvasContextMenu = (event: MouseEvent) => {
+                event.preventDefault();
+                event.stopPropagation();
+                // Native secondary-pointer menus may arrive on press or release.
+                // The pointer sequence owns those. Keyboard and explicit remote
+                // context requests do not have a secondary pointer sequence.
+                const pointerMenu = event.button === 2 && (!(event instanceof PointerEvent) || !!event.pointerType);
+                if (!event.isTrusted || !pointerMenu) openCanvasContextMenu(event);
             };
 
-            this.canvasHost.addEventListener("contextmenu", handleCanvasContextMenu as any, true);
+            this.canvasHost.addEventListener("pointerdown", onPointerDown, true);
+            this.canvasHost.addEventListener("contextmenu", handleCanvasContextMenu, true);
             const previousRelease = this.releaseContextMenuSuppression;
             this.releaseContextMenuSuppression = () => {
                 previousRelease?.();
-                disarmContextMenuDragDismiss();
-                this.canvasHost.removeEventListener("contextmenu", handleCanvasContextMenu as any, true);
+                cancelSecondaryPress();
+                this.canvasHost.removeEventListener("pointerdown", onPointerDown, true);
+                this.canvasHost.removeEventListener("contextmenu", handleCanvasContextMenu, true);
             };
         }
 
-        registerInteractionObservers(plugin, emitInteractionEvent, undefined, (ev) => {
+        // The canvas gesture owns context-target notifications. Mol*'s click
+        // observer supplies hover and primary-pick data through their callbacks.
+        registerInteractionObservers(plugin, undefined, undefined, (ev) => {
             if (!this.measurementTools.isActive()) {
                 const target = this.normalizeManagedInteractionPayload(normalizeInteractionEvent("click", ev), ev.current?.loci);
                 this.activeSelection.handlePrimaryClick(ev,
@@ -2548,8 +2569,8 @@ export class MolSysViewerController {
 
     // Message Dispatcher
     /**
-     * Whether the pointer has travelled far enough from where the context menu
-     * was opened to count as a drag rather than a right-click. The small
+     * Whether the pointer has travelled far enough from the initial press
+     * to count as a drag rather than a right-click. The small
      * tolerance keeps a plain right-click working even if the hand shakes.
      */
     exceedsContextMenuDragThreshold(anchor: { x: number; y: number }, x: number, y: number): boolean {

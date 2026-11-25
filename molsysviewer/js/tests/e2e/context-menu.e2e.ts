@@ -110,6 +110,43 @@ view.close()
         }, messages);
         await page.waitForFunction(() => (window as any).__controller.plugin.canvas3d?.reprCount.value > 0);
 
+        const canvas = page.locator("#root canvas").first();
+        const bounds = await canvas.boundingBox();
+        assert.ok(bounds);
+        const origin = { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 };
+        const canvasMenu = page.locator('#root [data-molsysviewer-context-menu="true"]');
+        const contextEventCount = () => page.evaluate(() => (window as any).__messages
+            .filter((message: any) => message.event === "interaction_context_menu").length);
+        const initialEventCount = await contextEventCount();
+        const cameraBeforeDrag = await page.evaluate(() => (window as any).__controller.getCameraSnapshot());
+        await page.mouse.move(origin.x, origin.y);
+        await page.mouse.down({ button: "right" });
+        assert.equal(await canvasMenu.isVisible(), false, "a pressed button must not open the menu");
+        await page.mouse.move(origin.x + 50, origin.y + 35, { steps: 5 });
+        assert.equal(await canvasMenu.isVisible(), false, "panning must not open the menu");
+        await page.mouse.up({ button: "right" });
+        await page.waitForFunction(before => (window as any).__controller.getCameraSnapshot().target
+            .some((value: number, index: number) => Math.abs(value - before[index]) > 0.01), cameraBeforeDrag.target);
+        assert.equal(await canvasMenu.isVisible(), false, "ending a pan must not open the menu");
+        assert.equal(await contextEventCount(), initialEventCount);
+        await page.mouse.move(origin.x, origin.y);
+        await page.mouse.down({ button: "right" });
+        await page.mouse.move(origin.x + 2, origin.y + 1);
+        assert.equal(await canvasMenu.isVisible(), false);
+        await page.mouse.up({ button: "right" });
+        await canvasMenu.waitFor({ state: "visible" });
+        assert.equal(await contextEventCount(), initialEventCount + 1, "a right click must publish one context target");
+        await page.keyboard.press("Escape");
+        await canvasMenu.waitFor({ state: "hidden" });
+        await page.mouse.move(origin.x, origin.y);
+        await page.mouse.down({ button: "right" });
+        await page.mouse.move(origin.x + 25, origin.y);
+        await page.mouse.move(origin.x, origin.y);
+        await page.mouse.up({ button: "right" });
+        assert.equal(await canvasMenu.isVisible(), false, "returning to the press point must not turn a drag into a click");
+        assert.equal(await contextEventCount(), initialEventCount + 1);
+        await page.evaluate(snapshot => (window as any).__controller.setCameraSnapshot(snapshot, 0), cameraBeforeDrag);
+
         // The System strip opens the same production menu as a canvas pick.
         await page.locator('[data-molsysviewer-group-panel-toggle="true"]').click();
         const firstGroup = page.locator('[data-molsysviewer-group-item="true"]').first();

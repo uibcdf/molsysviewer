@@ -48,7 +48,7 @@ Implementation note:
 
 ### Decided
 
-- right click without drag, when it happens inside the viewer canvas, should open the viewer menu without changing `active_selection`
+- right click without drag opens the viewer menu on release inside the canvas without changing `active_selection`
 - right click without drag should set `context_target`
 - right-drag should remain available for pan/translation
 - the menu should be able to operate on:
