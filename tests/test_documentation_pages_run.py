@@ -224,6 +224,29 @@ def _documentation_blocks() -> list[tuple[str, int, str]]:
     return blocks
 
 
+def test_documented_panel_mode_literals_are_accepted():
+    from molsysviewer._private.exceptions import ArgumentError
+
+    from molsysviewer import MolSysView
+
+    rejected = []
+    with MolSysView() as view:
+        for relative, number, source in _documentation_blocks():
+            for node in ast.walk(ast.parse(source)):
+                if not isinstance(node, ast.Call) or ast.unparse(node.func) != "view.set_panel_mode":
+                    continue
+                panel = next((keyword.value for keyword in node.keywords if keyword.arg == "panel"), None)
+                if panel is None and node.args:
+                    panel = node.args[0]
+                if not isinstance(panel, ast.Constant) or panel.value is Ellipsis:
+                    continue
+                try:
+                    view.set_panel_mode(panel.value, expanded=True)
+                except ArgumentError:
+                    rejected.append(f"{relative}, block {number}: {ast.unparse(panel)}")
+    assert not rejected, "documented panel modes rejected by the public API:\n" + "\n".join(rejected)
+
+
 def test_no_documented_example_calls_a_deprecated_api():
     """What the documentation shows is what a reader will write.
 

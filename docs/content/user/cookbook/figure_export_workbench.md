@@ -8,7 +8,7 @@ The important idea is that figure export in MolSysViewer is no longer just
 "save a screenshot".
 You can now:
 
-- inspect the figure baseline from `Workbench -> Scene`
+- inspect the figure settings under **Studio → Export**
 - inspect the same export baseline from notebook/runtime state
 - capture the current camera into a reusable `FigureSpec`
 - derive small variants from that recipe
@@ -35,12 +35,11 @@ You will:
 import molsysviewer as mv
 
 view = mv.demo["dialanine"]
-view.set_panel_mode(panel="workbench", expanded=True)
+view.set_panel_mode(panel="navigate", expanded=True)
 view
 ```
 
-At this point, `Workbench -> Scene` should already expose the current built-in
-figure baseline:
+Open **Studio → Export** to inspect the current figure settings:
 
 - default figure preset
 - default figure scale
@@ -83,14 +82,14 @@ You are turning the current interactive view into an explicit figure recipe.
 ## 3. Anchor the recipe to the workbench
 
 Now that you have a recipe, tell the workbench about it.
-This step updates `Workbench -> Scene` to reflect your explicit baseline,
+This step updates **Studio → Export** to reflect your figure settings,
 and also ensures the recipe is included in HTML exports:
 
 ```python
 view.set_figure_spec(figure_spec=base_figure)
 ```
 
-After this call, `Workbench -> Scene` will show the chosen preset and scale
+After this call, **Studio → Export** will show the chosen preset and scale
 rather than only the default placeholders.
 
 ## 4. Export one figure from the recipe

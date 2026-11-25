@@ -3,10 +3,10 @@
 
 `Panel mode` is the current structured way to move beyond the resting canvas.
 
-In practice, it is the shared doorway to the workbench:
+It opens the shared panel:
 
-- `Navigate`
-- `Workbench`
+- **Studio** for the core tools
+- **Add-ons** for extensions
 - and, when larger add-ons are available, their workspaces and local panel
   stacks
 
@@ -44,7 +44,7 @@ The current contract is intentionally small:
 
 ```python
 view.set_panel_mode("navigate")
-view.set_panel_mode("workbench")
+view.set_panel_mode("addons")
 view.set_panel_mode(None, expanded=False)
 view.set_workspace("core")
 view.set_workspace("topomt")
@@ -53,8 +53,8 @@ view.set_workspace_panel("topo", workspace="topomt")
 
 This means:
 
-- `panel="navigate"` opens `Navigate`
-- `panel="workbench"` opens `Workbench`
+- `panel="navigate"` opens **Studio**
+- `panel="addons"` opens **Add-ons**
 - `expanded=False` collapses the current panel-mode surface
 - `workspace="core"` selects the native workspace
 - another workspace id selects that add-on workspace when it is available
@@ -81,8 +81,8 @@ The native workspace is still `Core`.
 
 Inside `Core`, panel mode currently gives you the familiar pair:
 
-- `Navigate`
-- `Workbench`
+- **Studio**
+- **Add-ons**
 
 For larger add-ons, the current direction is different:
 
@@ -116,7 +116,7 @@ You should **not** assume yet:
 import molsysviewer as mv
 
 view = mv.demo["dialanine"]
-view.set_panel_mode(panel="workbench", expanded=True)
+view.set_panel_mode(panel="navigate", expanded=True)
 view.set_workspace("core")
 view
 ```
@@ -130,7 +130,7 @@ place where that workspace appears.
 import molsysviewer as mv
 
 view = mv.addon_templates.build_reference_demo_view("topomt")
-view.set_panel_mode("workbench")
+view.set_panel_mode("addons")
 view.set_workspace("topomt")
 view.set_workspace_panel("topo")
 view

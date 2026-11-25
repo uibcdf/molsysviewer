@@ -912,7 +912,7 @@ The current pre-`1.0` shared panel-mode entrypoint is:
 
 This API is intentionally small:
 
-- `panel="navigate"` or `panel="workbench"` opens that panel
+- `panel="navigate"` opens Studio and `panel="addons"` opens Add-ons
 - `expanded=False` collapses the current panel-mode surface
 - `panel=None` lets the frontend reuse its remembered last panel when opening
 - `workspace="core"` selects the native workspace

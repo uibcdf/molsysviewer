@@ -1,8 +1,8 @@
 (User_Cookbook_Workbench_Scientific_Workflow)=
 # Navigate, annotate, measure, and export
 
-This tutorial shows how to use the Navigate and Workbench panels together
-with Python to build an annotated, measured view of a molecular structure.
+This tutorial shows how to use Studio and Python to build an annotated,
+measured view of a molecular structure.
 
 The key idea is that **the Python API and the workbench panels are two views
 of the same reproducible state**:
@@ -15,14 +15,14 @@ of the same reproducible state**:
 
 You will:
 
-1. open a viewer and explore the structure through the Navigate panel
+1. open a viewer and explore the structure through **Studio → System**
 2. create two regions to differentiate structural parts
 3. add persistent annotations on specific residues
 4. measure a backbone bond distance
-5. inspect the collected state from Python and from the Workbench panel
+5. inspect the collected state from Python and Studio
 6. export the annotated view as a self-contained HTML file
 
-## 1. Open the viewer and the Navigate panel
+## 1. Open the viewer and Studio
 
 ```python
 from molsysviewer import demo
@@ -32,8 +32,7 @@ view.set_panel_mode(panel="navigate", expanded=True)
 view
 ```
 
-The Navigate panel opens on the right side of the canvas.
-The **GroupStrip** shows a horizontal lane of residue groups along chain A
+Open **System** in Studio. The **GroupStrip** shows a horizontal lane of groups along chain A
 (here: ACE, ALA, NME).
 
 Click any group cell to focus the camera on that residue.
@@ -92,7 +91,7 @@ view.annotations.add(
 )
 ```
 
-After both calls, look at the Navigate panel.
+After both calls, open **Studio → System**.
 Each annotated residue now shows a small **L** badge on its GroupStrip cell.
 That badge confirms the annotation is anchored to those atoms and registered
 in the workbench.
@@ -119,15 +118,15 @@ The value is the N–Cα bond length in the current conformation.
 
 ## 5. Inspect the workbench state
 
-Switch to the Workbench panel:
+Open Studio:
 
 ```python
-view.set_panel_mode(panel="workbench", expanded=True)
+view.set_panel_mode(panel="navigate", expanded=True)
 ```
 
 Navigate to the **Annotations** section — both labels are listed with their
 tags, text, and anchoring atoms.
-Navigate to the **Measurements** section — the distance measurement is listed
+Open the **Measures** section to see the distance measurement
 with its current value.
 
 The same state is accessible from Python at any time, without touching the UI:
@@ -165,8 +164,7 @@ They are:
 - **replay-safe**: stored in the message history and replayed by any export
 - **rebuild-safe**: atom indices are remapped correctly after MolSysMT-addon
   live edits or loader sugar such as `view.load(..., mode="append_structures")`
-- **panel-visible**: immediately reflected in Navigate GroupStrip badges and
-  Workbench panel sections
+- visible in the GroupStrip and the relevant Studio sections
 
 This means you can hand an exported HTML to a colleague and they will see
 exactly what you built, with no dependency on the original notebook.

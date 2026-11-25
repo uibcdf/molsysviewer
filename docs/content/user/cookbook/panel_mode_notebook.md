@@ -21,7 +21,7 @@ view.workspace_catalog()
 view.workspace_panels("core")
 view.workspace_sections("core")
 view.workspace_runtime()
-view.set_panel_mode("workbench")
+view.set_panel_mode("navigate")
 view.set_workspace("core")
 view.get_panel_mode_state()
 view
@@ -32,10 +32,10 @@ Typical state shape:
 ```python
 {
     "event": "panel_mode_state",
-    "panel": "workbench",
+    "panel": "navigate",
     "expanded": True,
     "workspace": "core",
-    "workspace_panel": "workbench",
+    "workspace_panel": "navigate",
 }
 ```
 
@@ -49,7 +49,7 @@ view.workspace_catalog()
 view.workspace_panels("topomt")
 view.workspace_sections("topomt")
 view.workspace_runtime()
-view.set_panel_mode("workbench")
+view.set_panel_mode("addons")
 view.set_workspace("topomt")
 view.set_workspace_panel("topo")
 view.get_panel_mode_state()
