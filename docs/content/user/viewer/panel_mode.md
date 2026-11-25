@@ -153,6 +153,16 @@ Panel mode is one of the most important bridges between:
 That is why the project treats it as a shared runtime concept, not as a
 notebook-only convenience.
 
+## Playback settings
+
+When the view has at least two structures, open **Playback settings** beside
+the trajectory buttons in Standard or Cinema mode. **Frames per second** sets
+the target playback rate. **Structure stride** sets the number of stored
+structures advanced by each playback step and by Previous or Next. For
+example, a stride of 3 advances through indices 0, 3, 6, and so on. The slider
+still lets you choose an exact structure. Select **Apply** to use the new values
+from the current structure. If playback is paused, it stays paused.
+
 ## Canvas layout preferences
 
 Two constructor arguments let you choose the controls and panel layout:

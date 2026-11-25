@@ -248,20 +248,32 @@ export class TrajectoryHandlers {
     async setTrajectoryPlayback(msg: SetTrajectoryPlaybackMessage) {
         if (this.disposed) return;
         if (!this.acceptNavigationRevision(msg.navigation_revision)) return;
-        const action = msg.action ?? (this.getTrajectoryState().isPlaying ? "play" : "stop");
+        const action = msg.action ?? (this.getTrajectoryState().isPlaying ? "play" : undefined);
         const fps = msg.fps ?? this.playbackOptions.fps;
         const step = msg.step ?? this.playbackOptions.step;
-        const mode = msg.mode ?? this.playbackOptions.mode;
+        const mode = normalizePlaybackMode(msg.mode ?? this.playbackOptions.mode);
         const direction = msg.direction ?? this.playbackOptions.direction;
-        this.playbackOptions = { fps, step, mode: normalizePlaybackMode(mode), direction };
+        const previous = this.playbackOptions;
+        const active = this.activePlaybackOptions;
+        if (msg.action === undefined && fps === previous.fps && step === previous.step
+            && mode === previous.mode && direction === previous.direction
+            && (action !== "play" || (fps === active?.fps && step === active?.step
+                && mode === active?.mode && direction === active?.direction))) return;
+        this.playbackOptions = { fps, step, mode, direction };
         if (action === "play") {
-            await this.playTrajectory({ fps, mode, direction, step });
-        } else {
+            await this.playTrajectory({ fps, mode, direction, step },
+                msg.action === undefined && direction === previous.direction ? this.travelDirection : direction);
+        } else if (action === "stop") {
             await this.stopTrajectoryPlayback();
+        } else {
+            this.updateTrajectoryState();
         }
     }
 
-    async playTrajectory(options: { fps?: number; mode?: PlaybackMode; direction?: "forward" | "backward"; step?: number } = {}) {
+    async playTrajectory(
+        options: { fps?: number; mode?: PlaybackMode; direction?: "forward" | "backward"; step?: number } = {},
+        travelDirection?: "forward" | "backward",
+    ) {
         if (this.disposed) return;
         const frameCount = this.getFrameCount();
         if (frameCount < 2) {
@@ -279,7 +291,7 @@ export class TrajectoryHandlers {
         await this.stopTrajectoryPlayback(false);
         if (this.disposed) return;
         this.activePlaybackOptions = { fps, step, direction, mode };
-        this.travelDirection = direction;
+        this.travelDirection = travelDirection ?? direction;
 
         if (this.follower) {
             this.followerPlaying = true;
@@ -288,7 +300,7 @@ export class TrajectoryHandlers {
         }
 
         const intervalMs = Math.max(1, Math.floor(1000 / Math.max(fps, 1)));
-        let delta = direction === "backward" ? -step : step;
+        let delta = this.travelDirection === "backward" ? -step : step;
         this.framePacingFrame = this.getCurrentFrameIndex();
         this.framePacingSince = performance.now();
         this.firstDrawPending = true;

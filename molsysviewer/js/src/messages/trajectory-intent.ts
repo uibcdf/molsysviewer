@@ -12,7 +12,7 @@ export function trajectorySyncToAuthority(msg: ViewerMessage): Record<string, un
         return {
             event: "interaction_context_action",
             action: msg.op,
-            playback_action: msg.action,
+            playback_action: msg.action ?? "configure",
             ...(msg.fps === undefined ? {} : { fps: msg.fps }),
             ...(msg.step === undefined ? {} : { step: msg.step }),
         };

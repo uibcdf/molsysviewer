@@ -13,7 +13,7 @@ export class ControlsVisibility {
         private readonly host: HTMLElement,
         private readonly surface: HTMLElement,
         private readonly hotspot: HTMLElement,
-        private readonly config: () => { visible: boolean; autohide: boolean; scope: string; suppressed?: boolean },
+        private readonly config: () => { visible: boolean; autohide: boolean; scope: string; suppressed?: boolean; pinned?: boolean },
         private readonly motion?: { shown: string; hidden: string },
     ) {
         hotspot.setAttribute("data-molsysviewer-controls-hotspot", "true");
@@ -91,7 +91,7 @@ export class ControlsVisibility {
 
     refresh(): void {
         if (this.disposed) return;
-        const { visible, autohide, scope, suppressed } = this.config();
+        const { visible, autohide, scope, suppressed, pinned } = this.config();
         const available = visible && !suppressed;
         // Start when controls first become available, including after slow loading.
         // A new mode owns a new lifetime; hover, frame and layout updates do not
@@ -109,7 +109,7 @@ export class ControlsVisibility {
         const focused = this.surface.contains(document.activeElement) || document.activeElement === this.hotspot;
         const hovered = scope === "canvas" ? this.host.matches(":hover")
             : this.hotspot.matches(":hover") || this.surface.matches(":hover");
-        const show = available && (!autohide || this.introducing || hovered || (this.keyboardFocus && focused) || this.touchRevealed);
+        const show = available && (!autohide || this.introducing || pinned || hovered || (this.keyboardFocus && focused) || this.touchRevealed);
         // Fade the entire surface before removing it from painting. Disable all
         // descendants immediately, including buttons with pointerEvents=auto.
         this.surface.style.transitionDelay = this.motion

@@ -32,18 +32,23 @@ def set_trajectory_playback(view: Any, content: Mapping[str, Any]) -> None:
     if action == "stop":
         view.player.pause(skip_digestion=True)
         return
-    if action != "play":
-        raise ValueError("set_trajectory_playback requires playback_action 'play' or 'stop'.")
+    if action not in {"play", "configure"}:
+        raise ValueError("set_trajectory_playback requires playback_action 'play', 'stop', or 'configure'.")
 
     kwargs: dict[str, Any] = {}
     if "fps" in content:
         kwargs["fps"] = _integer(content, "fps")
-        if kwargs["fps"] < 1:
-            raise ValueError("trajectory playback fps must be positive.")
+        if not 1 <= kwargs["fps"] <= 2**53 - 1:
+            raise ValueError("trajectory playback fps must be a positive safe integer.")
     if "step" in content:
         kwargs["step_size"] = _integer(content, "step")
-        if kwargs["step_size"] < 1:
-            raise ValueError("trajectory playback step must be positive.")
+        if not 1 <= kwargs["step_size"] <= 2**53 - 1:
+            raise ValueError("trajectory playback step must be a positive safe integer.")
+    if action == "configure":
+        if not kwargs or "mode" in content or "direction" in content:
+            raise ValueError("Playback timing requires fps, step, or both.")
+        view.player._configure_playback_timing(**kwargs)  # noqa: SLF001
+        return
     if "mode" in content:
         mode = content.get("mode")
         if mode not in {"loop", "once", "ping-pong"}:

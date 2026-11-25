@@ -104,7 +104,11 @@ export class PopupReplayLog {
         if (LAST_WRITE_WINS_OPS.has(op)) {
             const index = this.entries.findIndex(entry => operation(entry) === op);
             if (index >= 0) {
-                this.entries[index] = message;
+                // Timing edits and play/pause commands update different parts
+                // of the same playback state for a newly opened canvas.
+                this.entries[index] = message.op === "set_trajectory_playback"
+                    ? { ...this.entries[index], ...message }
+                    : message;
                 return;
             }
         }

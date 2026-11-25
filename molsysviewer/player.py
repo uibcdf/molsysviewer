@@ -280,6 +280,16 @@ class PlayerManager:
 
     # ── Setters ────────────────────────────────────────────────────────────
 
+    def _configure_playback_timing(self, *, fps: int | None = None, step_size: int | None = None) -> None:
+        """Project a canvas timing edit while retaining the playback state."""
+        if fps is not None:
+            self._fps = fps
+        if step_size is not None:
+            self._step_size = step_size
+        self._store_state()
+        self._send_intent(self._playback_message())
+        self._sync_summary()
+
     @signal(tags=["structures"])
     @digest()
     def set_fps(self, fps: int, skip_digestion: bool = False) -> None:

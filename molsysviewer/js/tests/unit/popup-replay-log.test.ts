@@ -37,6 +37,19 @@ test("popup replay coalesces high-frequency current-state projections", () => {
     ]);
 });
 
+test("late canvas playback combines timing edits with the latest play or pause action", () => {
+    const replay = new PopupReplayLog([{ op: "set_trajectory_playback", fps: 30, step: 1, mode: "once" }]);
+    replay.record({ op: "set_trajectory_playback", action: "play" });
+    replay.record({ op: "set_trajectory_playback", fps: 6, step: 2 });
+    assert.deepEqual(replay.snapshot("canvas"), [
+        { op: "set_trajectory_playback", fps: 6, step: 2, mode: "once", action: "play" },
+    ]);
+    replay.record({ op: "set_trajectory_playback", action: "stop" });
+    assert.deepEqual(replay.snapshot("canvas"), [
+        { op: "set_trajectory_playback", fps: 6, step: 2, mode: "once", action: "stop" },
+    ]);
+});
+
 test("panel popup bootstrap contains only explicit UI projections", () => {
     const replay = new PopupReplayLog([
         message("load_molsys_payload", { payload: { structures: [] } }),

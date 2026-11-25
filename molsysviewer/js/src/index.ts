@@ -482,6 +482,11 @@ export async function bootDocsView(opts: {
 
         const sendSync = (msg: ViewerMessage) => {
             if (!msg) return;
+            if (hasAuthority && msg.op === "set_trajectory_playback" && msg.action === undefined) {
+                const action = trajectorySyncToAuthority(msg);
+                if (action) notifyHost(action);
+                return;
+            }
             popupReplay.record(msg);
             popupMgr.send("molsysviewer-sync-op", msg);
         };

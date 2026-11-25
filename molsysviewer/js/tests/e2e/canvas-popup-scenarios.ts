@@ -294,8 +294,7 @@ export async function checkNotebookCanvasPopup(page: Page, dir: string) {
         // the rendered molecular structure has not changed. Use the real
         // Python player and receive its projected FPS before reading the menu.
         await page.evaluate(() => (window as any).__popupWidgetModel.send({ mirror_fixture: "fps", fps: 17 }));
-        // Compact intentionally has no FPS editor. Read the real popup's
-        // applied projection, without changing its mode or synthetic input.
+        // Read the real popup's applied projection without changing its mode.
         await popup.waitForFunction(() => {
             const state = (window as any).__mirrorController?.trajectory.getTrajectoryState();
             return state?.fps === 17 && state.currentFrame === 0;
@@ -335,6 +334,15 @@ export async function checkNotebookCanvasPopup(page: Page, dir: string) {
         await popup.locator('[data-molsysviewer-trajectory-step="next"]').click();
         await page.waitForFunction(() => document.querySelector('[data-molsysviewer-trajectory-label="true"]')?.textContent === "2 / 3");
         await popup.waitForFunction(() => document.querySelector('[data-molsysviewer-trajectory-label="true"]')?.textContent === "2 / 3");
+        await popup.getByRole("button", { name: "Playback settings" }).click();
+        const popupTiming = popup.getByRole("form", { name: "Playback settings" });
+        await popupTiming.getByLabel("Frames per second").fill("9");
+        await popupTiming.getByLabel("Structure stride").fill("2");
+        await popupTiming.getByRole("button", { name: "Apply" }).click();
+        for (const endpoint of [page, popup]) await endpoint.waitForFunction(() => {
+            const state = (window as any).__mirrorController?.trajectory.getTrajectoryState();
+            return state?.fps === 9 && state.step === 2 && state.currentFrame === 1 && !state.isPlaying;
+        });
         assert.deepEqual(await page.evaluate(() => (window as any).__popupFixtureErrors), []);
         const closed = popup.waitForEvent("close");
         await popup.getByTitle("Close popup", { exact: true }).click({ noWaitAfter: true }).catch(error => {

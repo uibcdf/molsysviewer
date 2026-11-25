@@ -133,6 +133,29 @@ def test_trajectory_context_actions_mutate_python_authority_and_project_summary(
     assert sent[-1]["is_playing"] is False
 
 
+@pytest.mark.parametrize("playing", [False, True])
+def test_canvas_playback_settings_preserve_frame_and_play_state(playing):
+    with demo["pentalanine"] as view:
+        view.player.go_to_structure(1)
+        view.player.set_mode("once")
+        view.player.set_direction("backward")
+        if playing:
+            view.player.play()
+        sent = []
+        view.widget.send = sent.append
+        view._ready = True  # noqa: SLF001
+        dispatch_panel_action(view, {
+            "action": "set_trajectory_playback", "playback_action": "configure", "fps": 6, "step": 3,
+        })
+        assert view.player.index == 1
+        assert view.player.is_playing is playing
+        assert (view.player.fps, view.player.step_size) == (6, 3)
+        projection = next(message for message in sent if message["op"] == "set_trajectory_playback")
+        assert "action" not in projection
+        assert (projection["fps"], projection["step"]) == (6, 3)
+        assert (projection["mode"], projection["direction"]) == ("once", "backward")
+
+
 @pytest.mark.parametrize(
     "content",
     [
@@ -141,6 +164,9 @@ def test_trajectory_context_actions_mutate_python_authority_and_project_summary(
         {"action": "step_trajectory", "by": 0},
         {"action": "set_trajectory_playback", "playback_action": "play", "fps": 0},
         {"action": "set_trajectory_playback", "playback_action": "rewind"},
+        {"action": "set_trajectory_playback", "playback_action": "configure"},
+        {"action": "set_trajectory_playback", "playback_action": "configure", "fps": 12, "step": 1.5},
+        {"action": "set_trajectory_playback", "playback_action": "configure", "fps": 2**53},
     ],
 )
 def test_trajectory_context_actions_reject_invalid_remote_intent(content):

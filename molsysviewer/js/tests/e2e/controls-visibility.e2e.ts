@@ -350,6 +350,24 @@ print(json.dumps({"page": str(output), "single": str(single)}))
         for (const canvas of [page, popup]) await canvas.waitForFunction(frame =>
             document.querySelector<HTMLInputElement>('[data-molsysviewer-trajectory-frame="true"]')?.value === String(frame), nextFrame);
         await popup.waitForFunction(() => !!(window as any).__mirrorController);
+        await popup.getByRole("button", { name: "Playback settings" }).click();
+        const timing = popup.getByRole("form", { name: "Playback settings" });
+        assert.equal(await timing.getByLabel("Frames per second").evaluate(input => input === document.activeElement), true);
+        await timing.getByLabel("Frames per second").fill("0");
+        await timing.getByRole("button", { name: "Apply" }).click();
+        assert.equal(await timing.isVisible(), true, "invalid timing must keep the form open");
+        await timing.getByLabel("Frames per second").fill("6");
+        await timing.getByLabel("Structure stride").fill("2");
+        await timing.getByLabel("Structure stride").press("Enter");
+        await timing.waitFor({ state: "hidden" });
+        for (const endpoint of [page, popup]) await endpoint.waitForFunction(() => {
+            const state = (window as any).__mirrorController.trajectory.getTrajectoryState();
+            return state.fps === 6 && state.step === 2 && !state.isPlaying;
+        });
+        await popup.getByTitle("Next Step", { exact: true }).click();
+        const strideFrame = (nextFrame + 2) % 3;
+        for (const endpoint of [page, popup]) await endpoint.waitForFunction(frame =>
+            document.querySelector<HTMLInputElement>('[data-molsysviewer-trajectory-frame="true"]')?.value === String(frame), strideFrame);
         const popupCanvas = await popup.locator("canvas").boundingBox(); assert.ok(popupCanvas);
         await popup.mouse.click(popupCanvas.x + 20, popupCanvas.y + popupCanvas.height - 30, { button: "right" });
         const exportedMenu = popup.locator('[data-molsysviewer-context-menu="true"]');
@@ -374,10 +392,43 @@ print(json.dumps({"page": str(output), "single": str(single)}))
                 JSON.stringify((window as any).__mirrorController.currentActiveSelection.atom_indices) === JSON.stringify(indices), indices);
         }
         assert.equal(await page.locator('[data-molsysviewer-needs-session="true"]').count(), 0);
+        await reveal();
+        await controls.getByTitle("Play Trajectory", { exact: true }).click();
+        await page.waitForFunction(() => (window as any).__mirrorController.trajectory.getTrajectoryState().isPlaying);
+        await controls.getByRole("button", { name: "Playback settings" }).click();
+        const playingTiming = controls.getByRole("form", { name: "Playback settings" });
+        await playingTiming.getByLabel("Frames per second").fill("4");
+        await playingTiming.getByRole("button", { name: "Apply" }).click();
+        for (const endpoint of [page, popup]) await endpoint.waitForFunction(() => {
+            const state = (window as any).__mirrorController.trajectory.getTrajectoryState();
+            return state.isPlaying && state.fps === 4 && state.step === 2;
+        });
+        await reveal();
+        await controls.getByTitle("Pause Trajectory", { exact: true }).click();
+        await page.waitForFunction(() => !(window as any).__mirrorController.trajectory.getTrajectoryState().isPlaying);
         await selectMode("Cinema");
         await popup.waitForFunction(() => !document.querySelector(".molsysviewer-controls"));
         assert.equal(await popup.locator('[data-molsysviewer-trajectory-controls="true"]').count(), 1);
         await popup.close();
+        await page.locator("#molsysviewer-root").evaluate(root => { root.style.width = "320px"; });
+        await page.waitForFunction(() => document.querySelector("canvas")!.clientWidth <= 320);
+        const cinemaReveal = await page.getByRole("button", { name: "Show trajectory controls" }).boundingBox();
+        assert.ok(cinemaReveal);
+        await page.mouse.move(cinemaReveal.x + cinemaReveal.width / 2, cinemaReveal.y + cinemaReveal.height / 2);
+        const cinemaSettingsButton = page.getByRole("button", { name: "Playback settings" });
+        await cinemaSettingsButton.click();
+        const cinemaSettings = page.getByRole("form", { name: "Playback settings" });
+        assert.equal(await cinemaSettings.getByLabel("Structure stride").inputValue(), "2");
+        const formInsideCanvas = await cinemaSettings.evaluate(form => {
+            const rect = form.getBoundingClientRect();
+            const host = document.querySelector("#molsysviewer-root")!.getBoundingClientRect();
+            return rect.left >= host.left && rect.right <= host.right && rect.top >= host.top && rect.bottom <= host.bottom;
+        });
+        assert.ok(formInsideCanvas, "playback settings must fit a narrow Cinema canvas");
+        await cinemaSettings.getByRole("button", { name: "Apply" }).focus();
+        await page.keyboard.press("Escape");
+        await cinemaSettings.waitFor({ state: "hidden" });
+        assert.equal(await cinemaSettingsButton.evaluate(button => button === document.activeElement), true);
 
         // Single structures retain hidden trajectory buttons in the DOM. They
         // must be skipped when choosing the first keyboard-accessible control.

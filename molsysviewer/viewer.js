@@ -159194,7 +159194,7 @@ function trajectorySyncToAuthority(msg) {
     return {
       event: "interaction_context_action",
       action: msg.op,
-      playback_action: msg.action,
+      playback_action: msg.action ?? "configure",
       ...msg.fps === void 0 ? {} : { fps: msg.fps },
       ...msg.step === void 0 ? {} : { step: msg.step }
     };
@@ -160976,7 +160976,7 @@ var ControlsVisibility = class {
   }
   refresh() {
     if (this.disposed) return;
-    const { visible, autohide, scope, suppressed } = this.config();
+    const { visible, autohide, scope, suppressed, pinned } = this.config();
     const available = visible && !suppressed;
     if (available && !this.introductionStarted) {
       this.introductionStarted = true;
@@ -160990,7 +160990,7 @@ var ControlsVisibility = class {
     }
     const focused = this.surface.contains(document.activeElement) || document.activeElement === this.hotspot;
     const hovered = scope === "canvas" ? this.host.matches(":hover") : this.hotspot.matches(":hover") || this.surface.matches(":hover");
-    const show = available && (!autohide || this.introducing || hovered || this.keyboardFocus && focused || this.touchRevealed);
+    const show = available && (!autohide || this.introducing || pinned || hovered || this.keyboardFocus && focused || this.touchRevealed);
     this.surface.style.transitionDelay = this.motion ? show ? "0s, 0s, 0s" : "0s, 0s, 250ms" : show ? "0s, 0s" : "0s, 200ms";
     this.surface.inert = !show;
     if (this.motion) this.surface.style.transform = show ? this.motion.shown : this.motion.hidden;
@@ -161177,20 +161177,39 @@ var injectStyles = () => {
             -webkit-user-select: none;
             -moz-user-select: none;
         }
-        .molsysviewer-traj-input::-webkit-inner-spin-button,
-        .molsysviewer-traj-input::-webkit-outer-spin-button {
-            -webkit-appearance: none !important;
-            appearance: none !important;
-            -moz-appearance: none !important;
-            margin: 0 !important;
+        .molsysviewer-playback-settings {
+            position: absolute;
+            z-index: 2;
+            box-sizing: border-box;
+            padding: 10px;
+            border: 1px solid rgba(255,255,255,0.2);
+            border-radius: 8px;
+            background: #222228;
+            color: #f4f4f5;
+            font: 12px/1.4 system-ui, sans-serif;
         }
-        .molsysviewer-traj-input {
-            -moz-appearance: textfield !important;
-            appearance: none !important;
-            -webkit-appearance: none !important;
-            color: rgba(255,255,255,0.9);
-            background: rgba(40,40,40,0.6);
-            caret-color: transparent;
+        .molsysviewer-playback-settings:not([hidden]) {
+            display: grid;
+            gap: 8px;
+        }
+        .molsysviewer-playback-settings label {
+            display: grid;
+            gap: 2px;
+        }
+        .molsysviewer-playback-settings input,
+        .molsysviewer-playback-settings button {
+            font: inherit;
+            color: inherit;
+            background: #333338;
+            border: 1px solid #74747b;
+            border-radius: 4px;
+            min-width: 0;
+            padding: 4px;
+        }
+        .molsysviewer-playback-settings button {
+            justify-self: end;
+            padding-inline: 10px;
+            cursor: pointer;
         }
         .molsysviewer-slider {
             background: transparent;
@@ -161324,107 +161343,11 @@ var injectStyles = () => {
             border: 1px solid rgba(255, 255, 255, 0.15);
             border-radius: 6px;
             box-sizing: border-box;
+            min-width: 0;
             box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
         }
     `;
   el.textContent = css;
-};
-var makeNumberControl = (initial, onChange, title, minimal = false) => {
-  const wrapper = document.createElement("div");
-  wrapper.style.position = "relative";
-  wrapper.style.display = "inline-block";
-  wrapper.style.width = minimal ? "42px" : "52px";
-  wrapper.style.height = minimal ? "28px" : "22px";
-  const input = document.createElement("input");
-  input.type = "text";
-  input.value = String(initial);
-  input.style.width = minimal ? "42px" : "52px";
-  input.style.height = minimal ? "28px" : "22px";
-  input.style.fontSize = minimal ? "11px" : "11px";
-  input.style.fontFamily = '"IBM Plex Sans", system-ui, sans-serif';
-  input.style.fontWeight = minimal ? "600" : "normal";
-  input.style.textAlign = "center";
-  input.style.boxSizing = "border-box";
-  if (minimal) {
-    input.style.color = "rgba(255,255,255,0.9)";
-    input.style.background = "rgba(18, 18, 22, 0.75)";
-    input.style.border = "1px solid rgba(255,255,255,0.15)";
-    input.style.borderRadius = "6px";
-    input.style.padding = "0 14px 0 6px";
-  } else {
-    input.style.color = "rgba(255,255,255,0.9)";
-    input.style.background = "rgba(40,40,40,0.6)";
-    input.style.border = "1px solid rgba(255,255,255,0.55)";
-    input.style.borderRadius = "4px";
-    input.style.padding = "0 18px 0 4px";
-  }
-  input.style.appearance = "none";
-  input.style.MozAppearance = "textfield";
-  input.style.WebkitAppearance = "none";
-  input.className = "molsysviewer-traj-input";
-  input.title = title;
-  input.setAttribute("inputmode", "numeric");
-  input.setAttribute("pattern", "[0-9]*");
-  input.onchange = () => {
-    const val = Number(input.value);
-    const n = Number.isFinite(val) && val > 0 ? Math.floor(val) : initial;
-    onChange(n);
-    input.value = String(n);
-  };
-  const spinner = document.createElement("div");
-  spinner.style.position = "absolute";
-  spinner.style.top = "1px";
-  spinner.style.right = "2px";
-  spinner.style.width = minimal ? "12px" : "14px";
-  spinner.style.height = minimal ? "26px" : "18px";
-  spinner.style.display = "flex";
-  spinner.style.flexDirection = "column";
-  spinner.style.alignItems = "center";
-  const mkArrow = (charOrSvg, delta2, extraTop = "0px") => {
-    const btn = document.createElement("div");
-    if (minimal) {
-      btn.innerHTML = charOrSvg;
-      btn.style.display = "flex";
-      btn.style.alignItems = "center";
-      btn.style.justifyContent = "center";
-      btn.style.width = "12px";
-      btn.style.height = "12px";
-    } else {
-      btn.textContent = charOrSvg;
-      btn.style.fontSize = "10px";
-      btn.style.lineHeight = "10px";
-      btn.style.height = "9px";
-    }
-    btn.style.color = "rgba(255, 255, 255, 0.75)";
-    btn.style.background = "transparent";
-    btn.style.border = "none";
-    btn.style.textAlign = "center";
-    btn.style.cursor = "default";
-    btn.style.marginTop = extraTop;
-    btn.onclick = () => {
-      const val = Number(input.value);
-      const next = Number.isFinite(val) ? val + delta2 : delta2;
-      const n = next > 0 ? Math.floor(next) : 1;
-      onChange(n);
-      input.value = String(n);
-    };
-    return btn;
-  };
-  const upBtn = mkArrow(
-    minimal ? `<svg xmlns="http://www.w3.org/2000/svg" width="8" height="6" viewBox="0 0 8 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1.5,4.5 4,2 6.5,4.5"/></svg>` : "\u25B2",
-    1,
-    "0px"
-  );
-  const downBtn = mkArrow(
-    minimal ? `<svg xmlns="http://www.w3.org/2000/svg" width="8" height="6" viewBox="0 0 8 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1.5,1.5 4,4 6.5,1.5"/></svg>` : "\u25BC",
-    -1,
-    minimal ? "2px" : "0px"
-  );
-  spinner.appendChild(upBtn);
-  spinner.appendChild(downBtn);
-  wrapper.appendChild(input);
-  wrapper.appendChild(spinner);
-  return { wrapper, input };
 };
 var buildControls = (c8, model, sendSync, container, onPopClick, opts, onPanelPopClick) => {
   activeBuilds.get(container)?.();
@@ -161512,6 +161435,7 @@ var buildControls = (c8, model, sendSync, container, onPopClick, opts, onPanelPo
     overlay.style.zIndex = "10";
     overlay.style.pointerEvents = "none";
     overlay.style.flexWrap = "nowrap";
+    overlay.style.maxWidth = "calc(100% - 12px)";
     overlay.style.opacity = "0";
     overlay.style.display = "none";
   }
@@ -161527,13 +161451,12 @@ var buildControls = (c8, model, sendSync, container, onPopClick, opts, onPanelPo
   traj.style.paddingLeft = "0px";
   traj.style.borderLeft = "0px";
   traj.style.display = "none";
+  traj.style.position = "relative";
+  traj.style.minWidth = "0";
   let currentStep = 1;
   let currentFps = 30;
   let btnPrev;
   let btnNext;
-  let stepControl = null;
-  let fpsControl = null;
-  let trajCapsule;
   const btnPlayPause = isMinimal ? makeMinimalTrajButton(`<polygon points="5,3 13,8 5,13" fill="currentColor"/>`, "Play Trajectory", async () => {
     const isPlaying = c8.trajectory.getTrajectoryState().isPlaying;
     if (isPlaying) {
@@ -161598,7 +161521,8 @@ var buildControls = (c8, model, sendSync, container, onPopClick, opts, onPanelPo
   slider.value = "0";
   slider.className = isMinimal ? "molsysviewer-slider-minimal" : "molsysviewer-slider";
   slider.style.width = isMinimal ? "100px" : "160px";
-  slider.style.flex = isMinimal ? "0 0 100px" : "0 0 160px";
+  slider.style.flex = isMinimal ? "0 1 100px" : "0 1 160px";
+  slider.style.minWidth = "32px";
   slider.style.background = "transparent";
   slider.style.appearance = "none";
   slider.style.WebkitAppearance = "none";
@@ -161639,7 +161563,7 @@ var buildControls = (c8, model, sendSync, container, onPopClick, opts, onPanelPo
   }
   label2.textContent = "0 / 0";
   if (isMinimal) {
-    trajCapsule = document.createElement("div");
+    const trajCapsule = document.createElement("div");
     trajCapsule.className = "molsysviewer-traj-capsule";
     trajCapsule.appendChild(slider);
     trajCapsule.appendChild(label2);
@@ -161647,58 +161571,104 @@ var buildControls = (c8, model, sendSync, container, onPopClick, opts, onPanelPo
     if (btnPrev) traj.appendChild(btnPrev);
     traj.appendChild(btnPlayPause);
     if (btnNext) traj.appendChild(btnNext);
-    if (isCinema) {
-      stepControl = makeNumberControl(1, async (n) => {
-        currentStep = n;
-        const state = c8.trajectory.getTrajectoryState();
-        if (state.isPlaying) {
-          await c8.playTrajectory({ fps: currentFps, step: currentStep });
-          sendSync({ op: "set_trajectory_playback", action: "play", fps: currentFps, step: currentStep });
-        }
-      }, "Step size", true);
-      fpsControl = makeNumberControl(30, async (n) => {
-        currentFps = n;
-        const state = c8.trajectory.getTrajectoryState();
-        if (state.isPlaying) {
-          await c8.playTrajectory({ fps: currentFps, step: currentStep });
-          sendSync({ op: "set_trajectory_playback", action: "play", fps: currentFps, step: currentStep });
-        }
-      }, "FPS", true);
-      traj.appendChild(stepControl.wrapper);
-      traj.appendChild(fpsControl.wrapper);
-    }
   } else {
-    stepControl = makeNumberControl(1, async (n) => {
-      currentStep = n;
-      const state = c8.trajectory.getTrajectoryState();
-      if (state.isPlaying) {
-        btnPlayPause.setAttribute("data-molsysviewer-trajectory-playback", "stop");
-        await c8.playTrajectory({ fps: currentFps, step: currentStep });
-        sendSync({ op: "set_trajectory_playback", action: "play", fps: currentFps, step: currentStep });
-      }
-    }, "Step size", isMinimal);
-    fpsControl = makeNumberControl(30, async (n) => {
-      currentFps = n;
-      const state = c8.trajectory.getTrajectoryState();
-      if (state.isPlaying) {
-        await c8.playTrajectory({ fps: currentFps, step: currentStep });
-        sendSync({ op: "set_trajectory_playback", action: "play", fps: currentFps, step: currentStep });
-      }
-    }, "FPS", isMinimal);
     if (btnPrev) traj.appendChild(btnPrev);
     traj.appendChild(btnPlayPause);
     if (btnNext) traj.appendChild(btnNext);
     traj.appendChild(slider);
     traj.appendChild(label2);
-    traj.appendChild(stepControl.wrapper);
-    traj.appendChild(fpsControl.wrapper);
   }
+  const settings = document.createElement("form");
+  settings.hidden = true;
+  settings.setAttribute("aria-label", "Playback settings");
+  settings.className = "molsysviewer-playback-settings";
+  const timingInput = (labelText) => {
+    const label3 = document.createElement("label");
+    label3.textContent = labelText;
+    const input = document.createElement("input");
+    input.type = "number";
+    input.required = true;
+    input.min = "1";
+    input.max = String(Number.MAX_SAFE_INTEGER);
+    input.step = "1";
+    label3.appendChild(input);
+    settings.appendChild(label3);
+    return input;
+  };
+  const fpsInput = timingInput("Frames per second");
+  const strideInput = timingInput("Structure stride");
+  const applyTiming = document.createElement("button");
+  applyTiming.type = "submit";
+  applyTiming.textContent = "Apply";
+  settings.appendChild(applyTiming);
+  const placeSettings = () => {
+    if (settings.hidden) return;
+    const host = container.getBoundingClientRect();
+    const trigger = settingsButton.getBoundingClientRect();
+    const bar = traj.getBoundingClientRect();
+    const width = Math.max(0, Math.min(198, container.clientWidth - 12));
+    settings.style.width = `${width}px`;
+    const left = Math.min(trigger.right - width, host.right - width - 6);
+    settings.style.left = `${Math.max(host.left + 6, left) - bar.left}px`;
+    const opensAbove = host.bottom - bar.bottom < settings.offsetHeight + 12 && bar.top > host.top;
+    settings.style.top = opensAbove ? "" : "calc(100% + 6px)";
+    settings.style.bottom = opensAbove ? "calc(100% + 6px)" : "";
+  };
+  const closeSettings = (restoreFocus = false) => {
+    if (settings.hidden) return;
+    if (restoreFocus) settingsButton.focus({ preventScroll: true });
+    settings.hidden = true;
+    settingsButton.setAttribute("aria-expanded", "false");
+    refreshVisibility();
+  };
+  const settingsButton = makeMinimalTrajButton(
+    '<path d="M2 4h12M2 8h12M2 12h12M6 2v4m4 0v4m-5 0v4"/>',
+    "Playback settings",
+    () => {
+      if (!settings.hidden) {
+        closeSettings();
+        return;
+      }
+      fpsInput.value = String(currentFps);
+      strideInput.value = String(currentStep);
+      settings.hidden = false;
+      settingsButton.setAttribute("aria-expanded", "true");
+      refreshVisibility();
+      fpsInput.focus({ preventScroll: true });
+    }
+  );
+  settingsButton.setAttribute("aria-label", "Playback settings");
+  settingsButton.setAttribute("aria-expanded", "false");
+  traj.appendChild(settingsButton);
+  traj.appendChild(settings);
+  listen(settings, "keydown", ((event) => {
+    if (event.key !== "Escape") return;
+    event.preventDefault();
+    event.stopPropagation();
+    closeSettings(true);
+  }));
+  listen(document, "pointerdown", (event) => {
+    const path = event.composedPath();
+    if (!path.includes(settings) && !path.includes(settingsButton)) closeSettings();
+  }, true);
+  listen(settings, "submit", (event) => {
+    event.preventDefault();
+    const fps = fpsInput.valueAsNumber;
+    const step = strideInput.valueAsNumber;
+    if (!Number.isSafeInteger(fps) || fps < 1 || !Number.isSafeInteger(step) || step < 1) return;
+    closeSettings(true);
+    if (fps === currentFps && step === currentStep) return;
+    const message = { op: "set_trajectory_playback", fps, step };
+    void c8.handleMessage(message);
+    sendSync(message);
+  });
   let cinemaHotspot;
   if (isCinema) {
     Object.assign(traj.style, {
       position: "absolute",
       bottom: "12px",
       left: "50%",
+      maxWidth: "calc(100% - 12px)",
       transform: "translateX(-50%)",
       opacity: "0",
       display: "flex",
@@ -161775,11 +161745,9 @@ var buildControls = (c8, model, sendSync, container, onPopClick, opts, onPanelPo
     hasSeenState = true;
     if (state.fps !== void 0 && state.fps !== lastFps) {
       lastFps = currentFps = state.fps;
-      if (fpsControl) fpsControl.input.value = String(state.fps);
     }
     if (state.step !== void 0 && state.step !== lastStep) {
       lastStep = currentStep = state.step;
-      if (stepControl) stepControl.input.value = String(state.step);
     }
     const frameCount = state.frameCount;
     const current2 = state.currentFrame;
@@ -161789,11 +161757,10 @@ var buildControls = (c8, model, sendSync, container, onPopClick, opts, onPanelPo
     updateSliderBg();
     label2.textContent = frameCount > 0 ? `${current2 + 1} / ${frameCount}` : "0 / 0";
     const disabled = !state.hasTrajectory || frameCount <= 1;
-    const elsToDisable = [slider, btnPlayPause];
+    if (disabled) closeSettings();
+    const elsToDisable = [slider, btnPlayPause, settingsButton];
     if (btnPrev) elsToDisable.push(btnPrev);
     if (btnNext) elsToDisable.push(btnNext);
-    if (stepControl) elsToDisable.push(stepControl.input);
-    if (fpsControl) elsToDisable.push(fpsControl.input);
     elsToDisable.forEach((el) => {
       el.disabled = disabled;
     });
@@ -161897,18 +161864,22 @@ var buildControls = (c8, model, sendSync, container, onPopClick, opts, onPanelPo
       visible: hasSeenState && model.get("show_controls") !== false && (!!overlay || c8.trajectory.getTrajectoryState().frameCount > 1),
       autohide: model.get("autohide_controls") !== false,
       scope: model.get("autohide_scope") || "controls",
+      pinned: !settings.hidden,
       suppressed: helpOverlay.isVisible() || !!(c8.sharedShell?.isVisible() && c8.sharedShell.isExpanded && !c8.sharedShell.isSplit && !c8.sharedShell.isAmbient)
     }), isCinema ? {
       shown: "translateX(-50%) translateY(0)",
       hidden: "translateX(-50%) translateY(45px)"
     } : void 0);
     refreshVisibility = () => {
+      surface.style.zIndex = settings.hidden ? "10" : "19";
       placeOverlay();
       visibility2.refresh();
+      placeSettings();
     };
     release.push(() => visibility2.dispose());
     const resizeObserver = new ResizeObserver(refreshVisibility);
     resizeObserver.observe(surface);
+    resizeObserver.observe(container);
     release.push(() => resizeObserver.disconnect());
     listen(document, "fullscreenchange", () => {
       container.style.backgroundColor = document.fullscreenElement ? c8.isDarkMode ? "#101010" : "#ffffff" : "";
@@ -170265,19 +170236,27 @@ var TrajectoryHandlers = class {
   async setTrajectoryPlayback(msg) {
     if (this.disposed) return;
     if (!this.acceptNavigationRevision(msg.navigation_revision)) return;
-    const action = msg.action ?? (this.getTrajectoryState().isPlaying ? "play" : "stop");
+    const action = msg.action ?? (this.getTrajectoryState().isPlaying ? "play" : void 0);
     const fps = msg.fps ?? this.playbackOptions.fps;
     const step = msg.step ?? this.playbackOptions.step;
-    const mode = msg.mode ?? this.playbackOptions.mode;
+    const mode = normalizePlaybackMode(msg.mode ?? this.playbackOptions.mode);
     const direction = msg.direction ?? this.playbackOptions.direction;
-    this.playbackOptions = { fps, step, mode: normalizePlaybackMode(mode), direction };
+    const previous = this.playbackOptions;
+    const active2 = this.activePlaybackOptions;
+    if (msg.action === void 0 && fps === previous.fps && step === previous.step && mode === previous.mode && direction === previous.direction && (action !== "play" || fps === active2?.fps && step === active2?.step && mode === active2?.mode && direction === active2?.direction)) return;
+    this.playbackOptions = { fps, step, mode, direction };
     if (action === "play") {
-      await this.playTrajectory({ fps, mode, direction, step });
-    } else {
+      await this.playTrajectory(
+        { fps, mode, direction, step },
+        msg.action === void 0 && direction === previous.direction ? this.travelDirection : direction
+      );
+    } else if (action === "stop") {
       await this.stopTrajectoryPlayback();
+    } else {
+      this.updateTrajectoryState();
     }
   }
-  async playTrajectory(options = {}) {
+  async playTrajectory(options = {}, travelDirection) {
     if (this.disposed) return;
     const frameCount = this.getFrameCount();
     if (frameCount < 2) {
@@ -170292,14 +170271,14 @@ var TrajectoryHandlers = class {
     await this.stopTrajectoryPlayback(false);
     if (this.disposed) return;
     this.activePlaybackOptions = { fps, step, direction, mode };
-    this.travelDirection = direction;
+    this.travelDirection = travelDirection ?? direction;
     if (this.follower) {
       this.followerPlaying = true;
       this.updateTrajectoryState();
       return;
     }
     const intervalMs = Math.max(1, Math.floor(1e3 / Math.max(fps, 1)));
-    let delta2 = direction === "backward" ? -step : step;
+    let delta2 = this.travelDirection === "backward" ? -step : step;
     this.framePacingFrame = this.getCurrentFrameIndex();
     this.framePacingSince = performance.now();
     this.firstDrawPending = true;
@@ -191103,7 +191082,7 @@ var MolSysViewerController = class _MolSysViewerController {
   }
   installGlobalEscapeHandler() {
     const onKeyDown = (event) => {
-      if ((event.composedPath?.()[0] ?? event.target)?.closest?.("[data-molsysviewer-system-sync]")) return;
+      if ((event.composedPath?.()[0] ?? event.target)?.closest?.("[data-molsysviewer-system-sync], .molsysviewer-playback-settings")) return;
       if (this.host.contains(event.target) && this.contextMenu.handleEscape(event)) return;
       if (event.target?.closest?.("[data-molsysviewer-context-menu]")) return;
       if (event.target?.closest?.("[data-molsysviewer-load-file-picker]")) return;
@@ -196739,7 +196718,7 @@ var PopupReplayLog = class {
     if (LAST_WRITE_WINS_OPS.has(op4)) {
       const index = this.entries.findIndex((entry) => operation(entry) === op4);
       if (index >= 0) {
-        this.entries[index] = message;
+        this.entries[index] = message.op === "set_trajectory_playback" ? { ...this.entries[index], ...message } : message;
         return;
       }
     }
@@ -199840,6 +199819,11 @@ async function bootDocsView(opts) {
     window.__molsysviewerDocsController = c8;
     const sendSync = (msg) => {
       if (!msg) return;
+      if (hasAuthority && msg.op === "set_trajectory_playback" && msg.action === void 0) {
+        const action = trajectorySyncToAuthority(msg);
+        if (action) notifyHost(action);
+        return;
+      }
       popupReplay.record(msg);
       popupMgr.send("molsysviewer-sync-op", msg);
     };

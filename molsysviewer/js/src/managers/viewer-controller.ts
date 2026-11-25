@@ -1988,7 +1988,8 @@ export class MolSysViewerController {
 
     private installGlobalEscapeHandler(): () => void {
         const onKeyDown = (event: KeyboardEvent) => {
-            if (((event.composedPath?.()[0] ?? event.target) as HTMLElement)?.closest?.("[data-molsysviewer-system-sync]")) return;
+            if (((event.composedPath?.()[0] ?? event.target) as HTMLElement)
+                ?.closest?.("[data-molsysviewer-system-sync], .molsysviewer-playback-settings")) return;
             if (this.host.contains(event.target as Node) && this.contextMenu.handleEscape(event)) return;
             if ((event.target as HTMLElement)?.closest?.("[data-molsysviewer-context-menu]")) return;
             if ((event.target as HTMLElement)?.closest?.("[data-molsysviewer-load-file-picker]")) return;

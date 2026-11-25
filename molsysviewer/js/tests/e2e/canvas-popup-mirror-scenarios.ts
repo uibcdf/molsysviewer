@@ -330,8 +330,7 @@ export async function checkCanvasPopupMirror(page: Page, dir: string) {
         });
         await fixture("show");
         await fixture("fps", { fps: 8 });
-        // Compact controls intentionally omit the Classic FPS field. Verify the
-        // playback engine's actual rate in each endpoint, including while live.
+        // Verify the playback engine's actual rate in each endpoint, including while live.
         for (const endpoint of [page, peer]) await endpoint.waitForFunction(() =>
             (window as any).__mirrorController.trajectory.getTrajectoryState().fps === 8);
         progress("shared scene visibility and playback rate received");
