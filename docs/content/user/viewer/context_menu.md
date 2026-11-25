@@ -79,8 +79,12 @@ opens the section appropriate to your target; **Help** opens canvas help.
 
 By default, canvas buttons appear near their area and hide when you leave it.
 When first available on a new canvas or after changing mode, they appear for
-two seconds to show you where they are. They fade together; Cinema's trajectory
-scrubber also slides down. Cinema has no viewport button bar.
+two seconds to show you where they are, then fade together.
+
+In Cinema, you can still use the context menu and keyboard shortcuts. When
+the view has two or more structures, Cinema also shows a playback bar at
+the bottom. It slides down as it fades, and you can reveal it again by
+moving the pointer to the bottom of the canvas with the default reveal setting.
 
 In Settings, choose **Buttons** or **Entire canvas** as the reveal area.
 The Python equivalent is `view.set_controls_visible(True, autohide=True,
