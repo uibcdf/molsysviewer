@@ -1,9 +1,79 @@
 import json
 
+import numpy as np
+import pytest
 from molsysviewer.demo import demo
 from molsysviewer.viewer.panel_actions import dispatch_panel_action
 
 from molsysviewer import pyunitwizard as puw
+
+
+def test_region_section_anchors_use_current_structure_and_stay_fixed():
+    with demo["pentalanine"] as source, source.extract(structure_indices=[0, 8]) as view:
+        view.regions.add(atom_indices=[0, 1, 5], tag="start")
+        view.regions.add(atom_indices=[20, 21, 22], tag="target")
+        coordinates = view.molsys.structures.get_coordinates()
+        positions_nm = puw.get_value(coordinates, to_unit="nm")
+        points = positions_nm[:, [0, 1, 5], :].mean(axis=1)
+        displacements = positions_nm[:, [20, 21, 22], :].mean(axis=1) - points
+        normals = displacements / np.linalg.norm(displacements, axis=1, keepdims=True)
+        assert not np.allclose(points[0], points[1])
+        assert not np.allclose(normals[0], normals[1])
+
+        view.player.go_to_structure(0)
+        first = view.scene.add_section("centroid:start", "toward:target", tag="first")
+        view.player.go_to_structure(1)
+        second = view.scene.add_section("centroid:start", "mouth:target", tag="second")
+
+        for frame, section in enumerate((first, second)):
+            np.testing.assert_allclose(puw.get_value(section.get_point(), to_unit="nm"), points[frame])
+            np.testing.assert_allclose(section.get_normal(), normals[frame])
+
+        state = view.export_state()
+        view.import_state(state)
+        restored = view.scene.sections()
+        assert [section.tag for section in restored] == ["first", "second"]
+        for frame, section in enumerate(restored):
+            np.testing.assert_allclose(puw.get_value(section.get_point(), to_unit="nm"), points[frame])
+            np.testing.assert_allclose(section.get_normal(), normals[frame])
+
+
+def test_dynamic_section_anchor_rejects_an_empty_current_membership():
+    with demo["pentalanine"] as source, source.extract(structure_indices=[0, 8]) as view:
+        view.set_coordinates(
+            puw.quantity([[[0, 0, 0], [0.2, 0, 0]], [[0, 0, 0], [2, 0, 0]]], "nm"),
+            selection=[0, 1],
+        )
+        region = view.regions.add(selection="atom_index==1 within 1 nm without pbc of atom_index==0", tag="near")
+        region.set_mode("dynamic")
+        view.player.go_to_structure(0)
+        first = view.scene.add_section("centroid:near", [0, 0, 1])
+        np.testing.assert_allclose(puw.get_value(first.get_point(), to_unit="nm"), [0.2, 0, 0])
+
+        view.player.go_to_structure(1)
+        before = view.export_state()
+        with pytest.raises(ValueError, match="Region 'near' has no atoms in structure 1"):
+            view.scene.add_section("centroid:near", [0, 0, 1])
+        assert view.export_state() == before
+
+
+def test_section_anchor_reports_ambiguous_tags_and_preserves_shape_anchors():
+    with demo["dialanine"] as view:
+        view.regions.add(atom_indices=[0, 1], tag="shared")
+        shape = view.shapes.add_sphere(center="[1, 2, 3] nm", tag="shared")
+        view.history.clear()
+
+        before = view.export_state()
+        with pytest.raises(ValueError, match="Ambiguous scene tag 'shared'"):
+            view.scene.add_section("centroid:shared", [0, 0, 1])
+        with pytest.raises(ValueError, match="Ambiguous scene tag 'shared'"):
+            view.scene.add_section([0, 0, 0], "toward:shared")
+        assert view.export_state() == before
+        assert view.history.undo() is False
+
+        shape.set_tag("sphere")
+        section = view.scene.add_section("centroid:sphere", [0, 0, 1])
+        np.testing.assert_allclose(puw.get_value(section.get_point(), to_unit="nm"), [1, 2, 3])
 
 
 def test_clipping_plane_survives_save_reload_as_usable_live_object():

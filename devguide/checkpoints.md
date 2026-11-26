@@ -20,6 +20,7 @@ The final documentation handoff and candidate preparation remain pending.**
 | Explicit chemical-state loading | [Forgejo #367](archive/explicit_chemical_state_projection.md) projects one chosen MolSysMT state across the independent view and restores it from a session. Native Chromium checks both transports. |
 | Active selection | [Forgejo #372](archive/active_selection_explicit_indices.md) uses the public index-list route for session restoration and retains Studio index entry. |
 | HTML sidecar replay | [Forgejo #373](archive/exported_html_camera_revision.md) recognizes the camera revision marker in direct controller replay. Chromium verifies the saved camera through direct replay and both HTML export forms. The tutorial now states where to serve the sidecar. |
+| Region-anchored sections | [Forgejo #374](archive/section_region_centroid_anchor.md) resolves tagged regions in the current structure, rejects ambiguous tags and preserves the fixed plane after navigation and restore. The Python and native clipping checks pass. |
 | MolSysSuite policy | [Forgejo #41](https://git.uibcdf.org/MolI/molsysviewer/issues/41) advances the caller to `policy-v1.6.0`. The frozen checker, dependency audit and Ruff gates pass locally. The [hosted receiving step](#molsyssuite-policy-receiving) is pending. |
 | Historical guard reconciliation | [Forgejo #31](archive/qt_studio_load_guard_uses_hidden_form.md) receives visible-input Qt checks and [Forgejo #42](archive/mirror_picking_fixture_camera_clipping.md) receives the full native mirror and covering Linux source lane. |
 | Qt add-on receiving | The panel lifetime regression reported by PharmacophoreMT passes in Qt 6.11.2, including native recipe replay and independent result navigation. [The receiving notes](#qt-add-on-panel-lifetime-and-software-rendering) record the two software profiles and the add-on validation guide. |
@@ -185,10 +186,10 @@ in a fresh kernel on application source `9d540078` with the same frozen
 MolSysMT `853e9760`. Across both passes, the exact current source bytes
 match successful receipts for all 27 notebooks and all 98 code cells.
 
-Unit 19 uses an explicit, unit-bearing centroid from structure 0. The
-documented region-tag shortcut rejects an existing region.
-[Forgejo #374](pending_bugs/section_region_centroid_anchor.md) records
-the reproduction and affected contract.
+Unit 19 now places a section through a tagged region using the corrected
+`centroid:<tag>` path. Its four cells pass again with the fix.
+[Forgejo #374](archive/section_region_centroid_anchor.md) records the original
+failure, the fixed plane semantics and the independent geometric regression.
 
 Unit 27 also passes in JupyterLab and Chromium 143 with software WebGL2.
 The recipe in the notebook produces a 1696 × 960 PNG through Studio,

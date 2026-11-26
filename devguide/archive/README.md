@@ -1,5 +1,6 @@
 # Archived implementation plans
 
+- [Forgejo #374: Region centroid anchors](section_region_centroid_anchor.md) — Sections resolve tagged regions in the current structure and persist the fixed plane through navigation and state recovery.
 - [Forgejo #373: Exported HTML camera revision](exported_html_camera_revision.md) — Direct controller replay accepts the peer revision marker and draws the saved camera without an unknown-operation warning.
 - [Forgejo #372: Active selection indices](active_selection_explicit_indices.md) — Session restoration and public index lists follow the same path and preserve ordered atom identities.
 - [Forgejo #367: Explicit chemical-state loading](explicit_chemical_state_projection.md) — Independent views project and persist one chosen state while retaining source chemistry and correspondence.

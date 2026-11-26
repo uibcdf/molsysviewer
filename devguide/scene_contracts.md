@@ -1231,6 +1231,16 @@ normal and invert flag. `import_state` reconstructs a live `Section` through
 editing. The round-trip is checked both in Python and against Mol*'s real
 `clipObjects` state in Chrome.
 
+To anchor a section to a region, use `point="centroid:<tag>"`. The normal
+reference `toward:<tag>` and its alias `mouth:<tag>` use the same lookup.
+Region anchors use the geometric mean of their atoms in the current
+structure. A dynamic region supplies its membership for that structure.
+Resolve both references against the same frame at creation. Persist the
+result as a point in nm and a unit normal so the plane stays fixed while the
+trajectory advances and after state recovery. An empty region or a tag
+shared by multiple scene entries raises an error. Use a
+unique tag or explicit coordinates and direction to resolve ambiguity.
+
 ### 0.12 Add-on shapes are ordinary shapes — and the panel will let the user delete them
 
 Add-ons do not have a private channel. They create shapes by **calling the public

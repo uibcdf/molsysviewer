@@ -264,8 +264,8 @@ class SceneManager:
             A point on the cutting plane.  Accepts:
 
             * A puw quantity or a plain ``[x, y, z]`` list in nm.
-            * ``"centroid:<tag>"`` — centroid of the scene object with that tag
-              (region, shape, annotation, measurement, …).
+            * ``"centroid:<tag>"`` — geometric centroid of a region or a scene
+              object exposing coordinates.
         normal
             Normal vector of the cutting plane.  Accepts:
 
@@ -278,6 +278,14 @@ class SceneManager:
             Flip which side of the plane is clipped.
         tag
             Optional unique tag.  Auto-generated (``"section1"``, …) if omitted.
+
+        Notes
+        -----
+        Region references use the view's current structure and, for a dynamic
+        region, its membership in that structure. References resolve at creation.
+        The plane stays fixed in world coordinates as the trajectory advances.
+        If multiple scene objects or regions share a referenced tag, use a
+        unique tag or supply the point and direction explicitly.
 
         Returns
         -------
@@ -300,9 +308,11 @@ class SceneManager:
         from . import pyunitwizard as puw  # noqa: PLC0415
         from .layers import Section as _Section  # noqa: PLC0415
 
+        structure_index = self._view.player.index
+
         # ── Resolve point ──────────────────────────────────────────────────
         if isinstance(point, str):
-            point_nm = self._resolve_point_string(point)
+            point_nm = self._resolve_point_string(point, structure_index)
         elif puw.is_quantity(point):
             # `digest_point` canonicalises a single point to shape (1, 3), because its
             # other callers pass batches. One row is still one point.
@@ -320,7 +330,7 @@ class SceneManager:
 
         # ── Resolve normal ─────────────────────────────────────────────────
         if isinstance(normal, str):
-            normal_unit = self._resolve_normal_string(normal, point_nm)
+            normal_unit = self._resolve_normal_string(normal, point_nm, structure_index)
         else:
             n = np.asarray(normal, dtype=float)
             norm = float(np.linalg.norm(n))
@@ -368,36 +378,52 @@ class SceneManager:
 
     # ── String resolution helpers ──────────────────────────────────────────
 
-    def _get_object_centroid_nm(self, tag: str) -> list:
+    def _get_object_centroid_nm(self, tag: str, structure_index: int) -> list[float]:
         """Return the centroid ``[x, y, z]`` in nm for the scene object *tag*."""
         from . import pyunitwizard as puw  # noqa: PLC0415
 
         view = self._view
         matches = [obj for (_kind, object_tag), obj in view._scene_objects.items() if object_tag == tag]  # noqa: SLF001
-        obj = matches[0] if len(matches) == 1 else None
-        if obj is None:
+        region = view.regions.get(tag)
+        if region is not None:
+            matches.append(region)
+        if not matches:
             raise ValueError(f"No scene object found with tag {tag!r}.")
-        if not hasattr(obj, "get_coordinates"):
-            raise TypeError(f"Scene object {tag!r} (type {type(obj).__name__}) does not support get_coordinates().")
-        coords = obj.get_coordinates()
-        arr = puw.get_value(coords, to_unit="nm") if puw.is_quantity(coords) else np.asarray(coords, dtype=float)
-        if arr.ndim == 1:
-            return arr.tolist()
-        if arr.ndim == 2:
-            return arr.mean(axis=0).tolist()
-        raise ValueError(f"Unexpected coordinate shape {arr.shape!r} from object {tag!r}.")
+        if len(matches) > 1:
+            raise ValueError(f"Ambiguous scene tag {tag!r}. Use a unique tag or explicit coordinates.")
+        if region is not None:
+            atoms = region.atom_indices
+            if region.mode == "dynamic" and region.frame_dependent:
+                atoms = view._evaluate_region_provenance(region, structure_index=structure_index)  # noqa: SLF001
+            if not atoms:
+                raise ValueError(f"Region {tag!r} has no atoms in structure {structure_index}.")
+            coords = view.get_coordinates(
+                selection=list(atoms), structure_indices=[structure_index], skip_digestion=True
+            )[0]
+        else:
+            obj = matches[0]
+            if not hasattr(obj, "get_coordinates"):
+                raise TypeError(f"Scene object {tag!r} (type {type(obj).__name__}) does not support get_coordinates().")
+            coords = obj.get_coordinates()
+        arr = np.asarray(puw.get_value(coords, to_unit="nm") if puw.is_quantity(coords) else coords, dtype=float)
+        centroid = arr.mean(axis=0) if arr.ndim == 2 and len(arr) else arr
+        if centroid.shape != (3,):
+            raise ValueError(f"Unexpected coordinate shape {arr.shape!r} from object {tag!r}.")
+        if not np.isfinite(centroid).all():
+            raise ValueError(f"Scene object {tag!r} has a non-finite centroid.")
+        return centroid.tolist()
 
-    def _resolve_point_string(self, s: str) -> list:
+    def _resolve_point_string(self, s: str, structure_index: int) -> list[float]:
         if s.startswith("centroid:"):
             target_tag = s[len("centroid:") :]
-            return self._get_object_centroid_nm(target_tag)
+            return self._get_object_centroid_nm(target_tag, structure_index)
         raise ValueError(f'Unrecognised point string {s!r}. Supported forms: "centroid:<tag>".')
 
-    def _resolve_normal_string(self, s: str, point_nm: list) -> list:
+    def _resolve_normal_string(self, s: str, point_nm: list[float], structure_index: int) -> list[float]:
         if s.startswith("toward:") or s.startswith("mouth:"):
             prefix = "toward:" if s.startswith("toward:") else "mouth:"
             target_tag = s[len(prefix) :]
-            target_centroid = self._get_object_centroid_nm(target_tag)
+            target_centroid = self._get_object_centroid_nm(target_tag, structure_index)
             n = np.array(target_centroid) - np.array(point_nm)
             norm = float(np.linalg.norm(n))
             if norm < 1e-10:
