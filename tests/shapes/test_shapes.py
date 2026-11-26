@@ -54,7 +54,10 @@ def test_empty_shape_focus_warns_and_zooms_scene_center():
     }
 
 
-@pytest.mark.parametrize(("tag", "radius"), [("sphere", 7.0), ("ring", 7.5)])
+@pytest.mark.parametrize(
+    ("tag", "radius"),
+    [("sphere", 7.0), ("ring", 7.5), ("disk", 5 + (15**2 + 1.2**2)**0.5)],
+)
 def test_shape_focus_uses_physical_bounds_before_and_after_session_restore(tmp_path, tag, radius):
     path = tmp_path / "shapes.msv"
 
@@ -75,11 +78,58 @@ def test_shape_focus_uses_physical_bounds_before_and_after_session_restore(tmp_p
             thickness="0.05 nm",
             tag="ring",
         )
+        view.shapes.add_interaction_sites(
+            centers=puw.quantity([[10, 20, 30]], "angstrom"),
+            radii="15 angstrom",
+            kinds=["aromatic"],
+            directions=[[0, 0, 2]],
+            tag="disk",
+        )
         assert_focus(view)
         view.save_session(path)
 
     with load_session(path) as recovered:
         assert_focus(recovered)
+
+
+@pytest.mark.parametrize("time_unit", ["ps", "fs"])
+def test_shape_focus_duration_keeps_integral_and_fractional_milliseconds(time_unit):
+    with demo["dialanine"] as view, puw.context(standard_units=["nm", time_unit, "radians"]):
+        shape = view.shapes.add_sphere(center="[1, 2, 3] nm", radius="0.2 nm")
+        for arguments, expected in (
+            ({"duration": "250 ms"}, 250),
+            ({"duration": "0.25 s"}, 250),
+            ({"duration": "125 ms", "duration_ms": 250}, 250),
+            ({"duration": "0 ms"}, 0),
+            ({"duration": "249.75 ms"}, 249),
+            ({"duration_ms": 249.99999999999997}, 249),
+        ):
+            shape.focus(**arguments)
+            assert view._test_message_log[-1]["duration_ms"] == expected  # noqa: SLF001
+
+            view.camera.focus_on_object(shape.tag, **arguments)
+            assert view._test_message_log[-1]["duration_ms"] == expected  # noqa: SLF001
+
+
+def test_interaction_site_focus_covers_the_full_glyph_batch():
+    with MolSysView() as view:
+        sites = view.shapes.add_interaction_sites(
+            centers=puw.quantity([[0, 0, 0], [10, 0, 0], [20, 0, 0]], "angstrom"),
+            radii=puw.quantity([6, 2, 8], "angstrom"),
+            kinds=["aromatic", "aromatic", "donor"],
+            directions=[[0, 0, 0], [0, 0, 1], [2, 0, 0]],
+        )
+        sites.focus(extra_radius="0 angstrom")
+        message = view._test_message_log[-1]  # noqa: SLF001
+        assert message["center"] == pytest.approx([10.0, 0.0, 0.0])
+        # The head extends to x=20 + 1.2*8 + 0.48*8**2 and has a 1 Å rim.
+        assert message["radius"] == pytest.approx(10 + (40.32**2 + 1)**0.5)
+
+        sphere = view.shapes.add_interaction_sites(
+            centers=puw.quantity([[0, 0, 0]], "angstrom"), radii="8 angstrom", kinds=["aromatic"],
+        )
+        sphere.focus(extra_radius="0 angstrom")
+        assert view._test_message_log[-1]["radius"] == pytest.approx(8)  # noqa: SLF001
 
 
 def test_shapes_exports_and_delegation(monkeypatch):

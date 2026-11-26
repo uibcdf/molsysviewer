@@ -12,6 +12,10 @@ does not (uibcdf/molsysviewer#86).
 
 from .._quantity import digest_quantity
 
+# Scene-object focus sends integer milliseconds. Converting through an application
+# standard first can turn an exact 250 ms into 249.99999999999997 before truncation.
+_OBJECT_FOCUS_CALLERS = {"molsysviewer.layers.focus", "molsysviewer.viewer.camera.focus_on_object"}
+
 _MESSAGE = (
     ' A duration requires explicit units (e.g. "250 ms" or '
     "puw.quantity(250, 'ms')); a bare number is not accepted, because nothing "
@@ -23,4 +27,9 @@ _MESSAGE = (
 def digest_duration(duration, caller=None):
     if duration is None:
         return None
-    return digest_quantity(duration, "duration", {"[T]": 1}, caller=caller, message=_MESSAGE)
+    return _digest_time(duration, "duration", caller, _MESSAGE)
+
+
+def _digest_time(value, argument, caller, message):
+    unit = "ms" if caller in _OBJECT_FOCUS_CALLERS else None
+    return digest_quantity(value, argument, {"[T]": 1}, caller=caller, message=message, to_unit=unit)

@@ -18,6 +18,27 @@ from .viewer.utils import quantity_value_in_unit
 _NM_TO_ANGSTROM = puw.conversion_factor("nm", "angstroms")
 
 
+def _interaction_site_bound(options: dict, centers: list[list[float]], center: list[float]) -> float:
+    """Bound the spheres, disks and directed markers built by buildPharmacophoreMesh."""
+    radii = options.get("radii") or []
+    if len(radii) != len(centers):
+        radii = [0.6] * len(centers)
+    directions = options.get("directions") or []
+    bound = 0.0
+    for index, (point, radius) in enumerate(zip(centers, radii)):
+        extent = abs(radius)
+        direction = directions[index] if index < len(directions) else None
+        if direction is not None and math.hypot(*direction) > 1e-6:
+            if options["kinds"][index].lower() == "aromatic":
+                extent = math.hypot(radius, 0.08 * radius)
+            else:
+                # Mol* starts the head at 1.2r and scales its 0.8r length by
+                # 0.6r. Both end radii default to 1 Å.
+                extent = math.hypot(1.2 * extent + 0.48 * radius**2, 1.0)
+        bound = max(bound, math.dist(point, center) + extent)
+    return bound
+
+
 def _extract_shape_points_angstrom(options: dict, op: str) -> list[list[float]]:
     """Read 3D coordinates in ångströms from the renderer's shape payload."""
 
@@ -1255,8 +1276,11 @@ class Shape(SceneObject):
 
         Parameters
         ----------
+        duration
+            Camera transition duration with explicit time units.
         duration_ms
-            Camera transition duration in milliseconds.
+            Alias in milliseconds that overrides duration. Fractional milliseconds
+            are truncated toward zero.
         extra_radius
             Extra padding added to the bounding radius (nm, default 0.5).
         """
@@ -1275,6 +1299,8 @@ class Shape(SceneObject):
         center_ang, radius_ang = _bounding_sphere(points, empty_radius=40.0, minimum_radius=1.0)
         if points and op == "add_sphere":
             radius_ang = max(radius_ang, float(options.get("radius", 0)))
+        if points and op == "add_pharmacophore_features":
+            radius_ang = max(radius_ang, _interaction_site_bound(options, points, center_ang))
         if points and op == "add_rings":
             thickness = options.get("thickness") or []
             for index, (point, radius) in enumerate(zip(points, options["radii"])):

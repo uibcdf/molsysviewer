@@ -65,3 +65,13 @@ The follow-up now receives exact-source run 41149452645 on 62508cfd: 14/14
 Qt cases, actual rejected/accepted dialog results and no failed deliveries.
 [The follow-up record](qt_load_dialog_completion_readiness.md) retains the
 intermediate failures. Human Load smoke is deferred by the maintainer.
+
+## Forgejo reconciliation — 2026-11-25
+
+The migrated [Forgejo #31](https://git.uibcdf.org/MolI/molsysviewer/issues/31)
+can close against the existing visible-control guard and hosted recovery.
+The current Load round on `e0b7c8a8` also passes the full workbench case on
+Linux with Qt 6.11.2 under Xvfb/SwiftShader. The test reaches the visible
+Load form through QTest, exercises file dialog rejection and acceptance,
+loads the expected demo and verifies navigation to System. Human and
+installed standalone acceptance retain their separate scope.

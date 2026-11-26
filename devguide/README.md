@@ -80,7 +80,7 @@ the causal startup control receives the corrected module-script filter.
 The later Linux
 recovery passes 4,747 Python cases, all 25 notebooks and eight core entries,
 including the corrected scientific mirror under
-[#402](pending_bugs/mirror_picking_fixture_camera_clipping.md), then fails the
+[#402](archive/mirror_picking_fixture_camera_clipping.md), then fails the
 moving test's hold precondition after a successful save. Its corrected focused
 primary setup passes; complete receiving remains pending. The
 [mirror receipt](mirror_camera_clipping_receiving_20261117.json) retains

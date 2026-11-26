@@ -14,7 +14,7 @@ than letting pint's `UndefinedUnitError` out (uibcdf/molsysviewer#86).
 from molsysviewer._pyunitwizard import puw
 
 from ...exceptions import ArgumentError
-from .._quantity import digest_quantity
+from .duration import _digest_time
 
 _PLAIN_MILLISECOND_CALLERS = frozenset(
     {
@@ -54,4 +54,4 @@ def digest_duration_ms(duration_ms, caller=None):
     if not isinstance(duration_ms, bool) and isinstance(duration_ms, (int, float)):
         duration_ms = puw.quantity(float(duration_ms), "ms")
 
-    return digest_quantity(duration_ms, "duration_ms", {"[T]": 1}, caller=caller, message=_MESSAGE)
+    return _digest_time(duration_ms, "duration_ms", caller, _MESSAGE)

@@ -32,14 +32,14 @@ LENGTH_MESSAGE = (
 )
 
 
-def digest_quantity(value, argument, dimensionality, caller=None, message=None):
-    """Return ``value`` as a standardized quantity of *dimensionality*, or raise.
+def digest_quantity(value, argument, dimensionality, caller=None, message=None, *, to_unit=None):
+    """Return a validated quantity in the requested or standard unit, or raise.
 
     The raise is always ``ArgumentError``: whatever PyUnitWizard or pint throws underneath
     is the cause, never what reaches the caller.
     """
     try:
-        return puw.ensure_quantity(value, dimensionality=dimensionality, caller=caller)
+        return puw.ensure_quantity(value, dimensionality=dimensionality, to_unit=to_unit, caller=caller)
     except Exception as exc:
         raise ArgumentError(
             argument,

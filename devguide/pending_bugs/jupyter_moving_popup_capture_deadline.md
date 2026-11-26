@@ -20,7 +20,7 @@ complete actual-Jupyter work-file guard passes in `1018`, and Movie passes
 separately. The later [full Linux source recovery](https://github.com/uibcdf/molsysviewer/actions/runs/44118070148)
 on `0ea58be0` passes Python, all 25 notebooks and eight core entries, including
 the separately corrected scientific mirror under
-[#402](mirror_picking_fixture_camera_clipping.md). It then fails a moving-capture
+[#402](../archive/mirror_picking_fixture_camera_clipping.md). It then fails a moving-capture
 test precondition, described below. Actual-Jupyter diagnostics are not selected
 by that full-source profile. This report retains the intermittent popup
 initialization failures. See [Validation after resumption](#validation-after-resumption)

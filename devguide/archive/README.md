@@ -1,5 +1,9 @@
 # Archived implementation plans
 
+- [Forgejo #370: Shape focus duration](shape_focus_duration_unit_policy.md) — Direct millisecond conversion preserves integer durations under both application unit policies.
+- [Forgejo #371: Interaction-site focus](interaction_site_focus_bounds.md) — Full glyph bounds survive session recovery and fit the native viewport after focus.
+- [Forgejo #42: Mirror picking fixture](mirror_picking_fixture_camera_clipping.md) — The clipping and physical-pixel controls pass the complete hosted Linux core lane.
+
 - [#400: Idle peer-camera echo](multi_canvas_export_startup.md) — Endpoint-local native bounds no longer turn unchanged viewpoints into repeated resets; full plot and bidirectional mirror receiving preserve draw and snapshot semantics.
 - [#394: Focused DataCard receiving](datacard_keyboard_focus_receiving.md) — Real document/input focus and bounded failure observations protect native keys through actual sandbox and Trusted Types popup refusal.
 - [#401: Documentation kernel transport](documentation_kernel_tcp_port_collision.md) — Task-local absolute IPC endpoints preserve four-worker execution and pass all 25 unchanged notebooks after a native TCP bind collision.

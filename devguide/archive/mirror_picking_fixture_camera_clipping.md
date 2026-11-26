@@ -1,9 +1,9 @@
 ---
 summary: Keep scientific mirror picking geometry inside the native camera depth interval.
 issue: uibcdf/molsysviewer#402
-status: partial
+status: resolved
 opened: 2026-11-17
-closed:
+closed: 2026-11-25
 severity: medium
 verification: reproduced
 area: [tests, picking, camera, qualification]
@@ -122,3 +122,17 @@ The scoped reporting/build-route checks pass 552 cases with zero skips, and
 the generated indexes are current. Selected original failures, input manifests,
 native observations and both verified CI ZIPs are hash-verified in Diego's
 approved private custody; the receipt retains the manifest digest.
+
+## Forgejo resolution — 2026-11-25
+
+The later [complete Linux source run](https://github.com/uibcdf/molsysviewer/actions/runs/44370662706)
+passes all 63 core entries, including the canonical scientific mirror, and all
+25 notebooks on MolSysViewer `95d87988` with MolSysMT `4b0b1f8a`. The fixture
+fix `0ea58be0` is an ancestor of that source. The native near/far assertion
+guards the original clipped-sphere failure. The real clicks use the same
+physical pixel as the native hit query and retain both selection markers.
+The [terminal receipt](../moving_capture_followup_receiving_20261117.json)
+preserves the logs and artifact digests. This completes the scoped fixture
+acceptance in [Forgejo #42](https://git.uibcdf.org/MolI/molsysviewer/issues/42).
+The original failures above and final-candidate qualification retain their
+independent scope.
