@@ -8,14 +8,15 @@ annotate spatially.
 ## Quick start
 
 ```python
-from molsysviewer import demo
+from molsysviewer import demo, pyunitwizard as puw
 
 view = demo["181L"]
 view.styles.apply(tag="polymer-and-ligand")
 
 layer = view.shapes.add_interaction_sites(
-    centers=[(2.1, 5.3, 0.8), (5.4, 3.1, 2.0), (8.0, 6.0, 1.5)],
-    kinds=["aromatic", "hydrophobe", "hbond_acceptor"],
+    centers=puw.quantity([(2.1, 5.3, 0.8), (5.4, 3.1, 2.0), (8.0, 6.0, 1.5)], "angstrom"),
+    kinds=["aromatic", "hydrophobe", "acceptor"],
+    directions=[(0, 0, 1), (0, 0, 0), (0, 0, 0)],
     tag="ph4-demo",
 )
 view
@@ -28,12 +29,16 @@ view
 | `"donor"` | blue | sphere |
 | `"acceptor"` | red | sphere |
 | `"hydrophobe"` | amber | sphere |
-| `"aromatic"` | purple | disk |
+| `"aromatic"` | purple | disk with a supplied normal, otherwise sphere |
 | `"positive"` | deep blue | sphere |
 | `"negative"` | pink/red | sphere |
 | `"metal"` | green | sphere |
 
 Any string is accepted; unknown kinds render in grey (`0xcccccc`).
+
+For an aromatic disk, supply its normal through `directions`. An omitted
+direction or zero vector leaves the site spherical. A nonzero direction
+on another kind adds a directed marker to its sphere.
 
 ## Main entry-point
 
@@ -42,7 +47,7 @@ layer = view.shapes.add_interaction_sites(
     centers=centers,          # list of (x, y, z) in Ångstroms
     kinds=kinds,              # one str per center
     radii=1.5,                # float or list — optional
-    directions=None,          # for arrow/disk glyphs — optional
+    directions=None,          # dimensionless normal or marker direction per site
     alphas=0.7,               # float or list — optional
     colors=None,              # hex int list — overrides per-kind defaults
     color_scheme=None,        # named palette — alternative to per-kind defaults
@@ -82,6 +87,9 @@ view.shapes.add_interaction_sites(
 ```
 
 ## Opacity and size
+
+Use `alphas` for per-site opacity from 0 (transparent) to 1 (opaque).
+A scalar applies the same opacity to every site.
 
 ```python
 view.shapes.add_interaction_sites(

@@ -232,6 +232,67 @@ async function run() {
     });
     assert.ok(postReloadEntry, "trajectory shape should register after clear_all + reload");
 
+    const sites = await page.evaluate(async () => {
+        const w = window as any;
+        const controller = w.__controller;
+        const tag = "site-glyphs";
+        await controller.handleMessage({
+            op: "add_pharmacophore_features",
+            options: {
+                tag,
+                centers: [[8, 13, 8], [12, 13, 8], [16, 13, 8], [20, 13, 8]],
+                kinds: ["aromatic", "aromatic", "aromatic", "donor"],
+                radii: [1.5, 1.5, 1.5, 1.5],
+                directions: [[0, 0, 2], [0, 1, 0], [0, 0, 0], [1, 0, 0]],
+                alphas: [0.25, 0.8, 1, 0],
+            },
+        }, { throwOnError: true });
+        const { plugin } = controller;
+        await new Promise<void>((resolve, reject) => {
+            const timer = setTimeout(() => {
+                subscription.unsubscribe();
+                reject(new Error("Interaction sites did not reach a native draw"));
+            }, 15000);
+            let initial = true;
+            const subscription = plugin.canvas3d.didDraw.subscribe(() => {
+                if (initial) return;
+                clearTimeout(timer);
+                subscription.unsubscribe();
+                resolve();
+            });
+            initial = false;
+            plugin.canvas3d.requestDraw();
+        });
+        const ref = w.Harness.inspectTaggedRefs(controller, "shape", tag)[0].ref;
+        const { repr } = plugin.state.data.cells.get(ref).obj.data;
+        const { geometry } = repr.getAllLoci()[0].shape;
+        const groups = geometry.groupBuffer.ref.value;
+        const vertices = geometry.vertexBuffer.ref.value;
+        const bounds = Array.from({ length: 4 }, () => [[Infinity, Infinity, Infinity], [-Infinity, -Infinity, -Infinity]]);
+        for (let i = 0; i < geometry.vertexCount; i++) {
+            const [low, high] = bounds[groups[i]];
+            for (let axis = 0; axis < 3; axis++) {
+                const value = vertices[3 * i + axis];
+                low[axis] = Math.min(low[axis], value);
+                high[axis] = Math.max(high[axis], value);
+            }
+        }
+        const mesh = repr.renderObjects[0];
+        return {
+            extents: bounds.map(([low, high]) => high.map((max, axis) => max - low[axis])),
+            visible: mesh.state.visible,
+            transparency: Array.from(mesh.values.tTransparency.ref.value.array.slice(0, 4)),
+            transparencyEnabled: mesh.values.dTransparency.ref.value,
+        };
+    });
+    assert.ok(sites.visible && sites.transparencyEnabled);
+    assert.ok(sites.extents[0][0] > 2.9 && sites.extents[0][1] > 2.9 && sites.extents[0][2] < 0.3);
+    assert.ok(sites.extents[1][0] > 2.9 && sites.extents[1][1] < 0.3 && sites.extents[1][2] > 2.9);
+    assert.ok(sites.extents[2].every((span: number) => span > 2.9), "a site without a normal must stay spherical");
+    assert.ok(sites.extents[3][0] > 4, "a directed non-aromatic marker must keep its extension");
+    assert.deepEqual(sites.transparency, [191, 50, 0, 255]);
+    console.log("[E2E shapes] Oriented site disks, fallback sphere, marker and per-group GPU opacity pass");
+
     await browser.close();
 
     assert.strictEqual(errors.length, 0, `Console errors: ${errors.join("; ")}`);

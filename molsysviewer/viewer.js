@@ -164881,23 +164881,31 @@ function buildPharmacophoreMesh(data, _props, prev2) {
   data.glyphs.forEach((g2, idx) => {
     state.currentGroup = idx;
     Vec3.set(center2, g2.center[0], g2.center[1], g2.center[2]);
-    addSphere(state, center2, g2.radius, 2);
-    if (g2.direction) {
-      Vec3.set(dir, g2.direction[0], g2.direction[1], g2.direction[2]);
-      if (Vec3.magnitude(dir) > 1e-6) {
-        Vec3.normalize(dir, dir);
-        Vec3.scale(tip, dir, g2.radius * 2);
-        Vec3.add(tip, center2, tip);
-        Vec3.scale(base, dir, g2.radius * 1.2);
-        Vec3.add(base, center2, base);
-        addCylinder(state, center2, base, 1, { radiusTop: g2.radius * 0.3, radiusBottom: g2.radius * 0.3, radialSegments: 10 });
-        addCylinder(state, base, tip, g2.radius * 0.6, {
-          topCap: true,
-          bottomCap: true,
-          radialSegments: 12
-        });
-      }
+    const hasDirection = g2.direction && Vec3.magnitude(Vec3.set(dir, ...g2.direction)) > 1e-6;
+    if (hasDirection && g2.kind.toLowerCase() === "aromatic") {
+      Vec3.normalize(dir, dir);
+      Vec3.scaleAndAdd(base, center2, dir, -g2.radius * 0.08);
+      Vec3.scaleAndAdd(tip, center2, dir, g2.radius * 0.08);
+      addCylinder(state, base, tip, 1, {
+        radiusTop: g2.radius,
+        radiusBottom: g2.radius,
+        radialSegments: 24,
+        topCap: true,
+        bottomCap: true
+      });
+      return;
     }
+    addSphere(state, center2, g2.radius, 2);
+    if (!hasDirection) return;
+    Vec3.normalize(dir, dir);
+    Vec3.scaleAndAdd(tip, center2, dir, g2.radius * 2);
+    Vec3.scaleAndAdd(base, center2, dir, g2.radius * 1.2);
+    addCylinder(state, center2, base, 1, { radiusTop: g2.radius * 0.3, radiusBottom: g2.radius * 0.3, radialSegments: 10 });
+    addCylinder(state, base, tip, g2.radius * 0.6, {
+      topCap: true,
+      bottomCap: true,
+      radialSegments: 12
+    });
   });
   return MeshBuilder.getMesh(state);
 }
@@ -164911,6 +164919,15 @@ function getPharmacophoreShape(_ctx, data, _props, shape) {
 var PharmacophoreVisuals = {
   mesh: (_ctx, _getParams) => ShapeRepresentation(getPharmacophoreShape, Mesh.Utils)
 };
+function applyPharmacophoreTransparency(repr, data) {
+  const loci = repr.getAllLoci().find(Shape.isLoci);
+  if (!loci) return;
+  const layers = data.glyphs.flatMap(({ alpha }, index) => alpha < 1 ? [{
+    loci: ShapeGroup.Loci(loci.shape, [{ ids: OrderedSet2.ofSingleton(index), instance: 0 }]),
+    value: 1 - Math.max(0, alpha)
+  }] : []);
+  repr.setState({ transparency: layers.length ? Transparency("group-loci", layers) : Transparency.Empty });
+}
 function PharmacophoreRepresentation(ctx, getParams) {
   return Representation.createMulti(
     "PharmacophoreFeatures",
@@ -164941,13 +164958,14 @@ var Pharmacophore3D = MSVTransform({
         () => PharmacophoreParams
       );
       await repr.createOrUpdate(params.props, params.data).runInContext(ctx);
-      repr.setState({ alphaFactor: 1 });
+      applyPharmacophoreTransparency(repr, params.data);
       return new PluginStateObject.Shape.Representation3D({ repr, sourceData: params.data }, { label: params.data.name });
     });
   },
   update({ b: b16, newParams }, _plugin) {
     return Task.create("Pharmacophore Features", async (ctx) => {
       await b16.data.repr.createOrUpdate(newParams.props, newParams.data).runInContext(ctx);
+      applyPharmacophoreTransparency(b16.data.repr, newParams.data);
       b16.data.sourceData = newParams.data;
       return Transformer.UpdateResult.Updated;
     });

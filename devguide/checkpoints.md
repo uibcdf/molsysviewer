@@ -11,6 +11,7 @@ Candidate preparation and the final documentation handoff are pending.**
 | MolSysViewer source | [Run 44370662706](https://github.com/uibcdf/molsysviewer/actions/runs/44370662706) passes 4,756 Python cases with 42 recorded skips, 63/63 core browser suites and 25/25 notebooks on MolSysViewer `95d87988` with MolSysMT `4b0b1f8a`. DataCard, Interactions and Movie pass in that attempt. The [terminal receipt](moving_capture_followup_receiving_20261117.json) preserves both original ZIP hashes and the native log digest. |
 | Newer MolSysMT source | The same MolSysViewer code passes 326 scoped local checks with the verified scientific inputs of MolSysMT `7eb24c4f`, including Interactions and H5MSM session recovery. [Joint source evidence](molsysmt_pre_1_0_handoff_20261110.md#coordination-preflight--2026-11-18). |
 | Notebook smoke follow-up | Right-click drag separation and the shared Standard/Cinema playback settings landed through `a57e960e`. [The open milestone issues and their receiving checks](#receiving-the-remaining-pre-10-milestone-issues) track the ArgDigest notice and the MolSysMT add-on map namespace. |
+| Recent integration fixes | [#360](https://git.uibcdf.org/MolI/molsysviewer/issues/360) preserves an application-loaded Pint registry. [#361](https://git.uibcdf.org/MolI/molsysviewer/issues/361) applies aromatic normals and per-site opacity to the native overlay. |
 | Qt add-on receiving | The panel lifetime regression reported by PharmacophoreMT passes in Qt 6.11.2, including native recipe replay and independent result navigation. [The receiving notes](#qt-add-on-panel-lifetime-and-software-rendering) record the two software profiles and the add-on validation guide. |
 | Candidate preparation | The 18 November agreement used bases MolSysViewer `95d87988ec9be281139b7d5f1936af77eefe6ddd` and MolSysMT `7eb24c4ff403911939f96899dd6fee76ff4c8ef5`. Both repositories have advanced. Reconcile the base revisions before fixing the final producer SHAs. Provisional coordinates are MolSysViewer 1.0.0 noarch build 0 and MolSysMT 1.0.0 ABI3 build 1. [Candidate inputs and version route](molsysmt_pre_1_0_handoff_20261110.md#proposed-candidate-inputs-and-version-checks). |
 | Documentation and human review | The [first-contact documentation pass](#first-contact-documentation) covers installation, the add-on introduction and a trajectory tutorial. F2 still needs broader reference and example review. The agreed E4 human checks remain postponed. The final reading packet also requires the qualified candidate pair and remaining technical acceptance under [the robustness plan](https://git.uibcdf.org/MolI/molsysviewer/issues/33) and [MolSysMT #334](https://github.com/uibcdf/molsysmt/issues/334). |
@@ -56,8 +57,11 @@ MOLSYSVIEWER_OPTIONAL_TYPECHECK_TEST=1 python -m pytest --receptor=llm \
 ```
 
 [MolSysViewer #356](https://git.uibcdf.org/MolI/molsysviewer/issues/356) awaits
-the installed pair. The four MolSysMT tests selected below passed on the local
-development inputs with uncommitted MolSysMT changes. They cover add-on
+the installed pair. MolSysMT published the canonical `element.atom` path and
+the matching add-on facade at
+[`8d580c078`](https://git.uibcdf.org/MolI/molsysmt/commit/8d580c07830da9488f7a741435711695064f8553).
+The four tests selected below passed on earlier local development inputs with
+uncommitted MolSysMT changes. They cover add-on
 discovery, the canonical `element.atom` route and composition with generated
 or absent atom indices. Repeat from a neutral working directory with the
 installed candidate interpreter. Use the owner test file at the exact MolSysMT
@@ -129,6 +133,9 @@ peak process-tree RSS within the 3 CPU/3 GiB test scope.
 
 The [add-on validation guide](../docs/content/developer/addon_validation.md)
 publishes the optional software setup and the pixel probe for add-on authors.
+MolSysViewer maintains the source. [MolSysSuite #133](https://git.uibcdf.org/MolI/MolSysSuite/issues/133)
+tracks delivery to member add-ons. [MolI #72](https://git.uibcdf.org/MolI/MolI/issues/72)
+tracks discovery by platform-level teams.
 Standalone remains experimental. Installed artifacts and native platform
 qualification retain their own acceptance under
 [Forgejo #23](https://git.uibcdf.org/MolI/molsysviewer/issues/23).
