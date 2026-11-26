@@ -469,6 +469,29 @@ The source, scientific assertions and operation deadlines were held fixed.
 The tested scope is software rendering on this Linux host. Installed
 qualification and the visible-host check remain pending.
 
+### Passive Chrome 158 on the post-#374 source
+
+The current scoped follow-up passes on MolSysViewer
+`e78aac659f2e7c75b259f16ce77229461fa47aed` with the same frozen MolSysMT
+`853e97600c26e8324c4bc0816558c7e8a8b254d6`. The runtime, passive
+capture harness and native extension match the previously received bytes.
+The actual JupyterLab guard runs in Chrome 158.0.8127.36 with software WebGL2
+and Node 24.22.3. It needs 218.45 seconds, with an eight-CPU, 6 GiB, zero-swap
+scope. The two notebook saves at the public five-second deadline succeed.
+All six stopped roundtrips, six strong restores, four Studio controls and
+eight moving cases pass, including both popup files and independent recovery.
+The late-snapshot cases verify a fresh draw and no file after cancellation
+or expiry. There are no unexpected page errors and all 18 owned processes retire.
+
+The private observation SHA-256 is
+`3c363a7a141e256b396ce57e10ba3589cbbb1fa2f480d5ee2e0df5445dfa04d8`.
+The JUnit SHA-256 is
+`4fec3af1211c65ee986988e852a3d3362ec5a2182918eead4585515e256d11f5`.
+The pass establishes current passive source behavior on the browser that
+previously timed out. The historical timeout's cause remains undetermined.
+Keep the prior failures and receive the frozen installed candidate before
+reconciling closure.
+
 ## MolSysMT coordination checkpoint
 
 On 2026-11-17 the MolSysMT owner reports main

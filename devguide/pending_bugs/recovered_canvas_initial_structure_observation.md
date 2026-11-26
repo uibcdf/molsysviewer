@@ -224,3 +224,90 @@ This establishes current prolonged non-recurrence beyond the original ninth
 cycle, not its lost packet order or a demonstrated production repair. Keep
 #354 partial and the historical cause unknown; final-candidate, installed,
 native Qt and postponed human acceptance remain distinct.
+
+## November 26 current-source receiving
+
+[Forgejo #36](https://git.uibcdf.org/MolI/molsysviewer/issues/36) receives the
+unmodified MolSysMT owner guard from
+`853e97600c26e8324c4bc0816558c7e8a8b254d6` against MolSysViewer
+`e78aac659f2e7c75b259f16ce77229461fa47aed`, Mol* 5.13.1, ipykernel 7.4.0,
+Conda Node 24.22.3 and Chrome 158.0.8127.36 with software WebGL2.
+
+The first one-cycle attempt stops in the kernel's cgroup observation before
+the molecular load. Its dedicated service did not expose `cpu.max`. Enabling
+the CPU controller for that service with an 800% quota exposes the actual
+limit. CPU affinity is restricted to logical CPUs 0–7, with 6 GiB memory,
+zero swap and a 256-task limit. The original owner code, deadlines and
+scientific conditions are unchanged.
+
+The corrected local route passes the one-cycle owner check in 85.23 seconds.
+It observes the real 62-atom by 5,000-structure system, both popups, the
+Python index-1 pre-save assertion, independent session recovery, ten
+distinct frames across 10.20 seconds of active playback, and native
+retirement with the independent witness retained. Actual kernel origins
+match the frozen MolSysMT native extension and add-on.
+The isolated service reaches 1,928,458,240 bytes of charged memory and retires
+with zero swap and no host stop. The private result digest is
+`ef40b684bb6d4feb409cc18219140affa0ed66ec6d730fafe6651bbc47f349fd`.
+
+### Thirty cycles on one kernel
+
+The same unmodified owner guard passes 30/30 cycles in one JupyterLab 4.6.6
+kernel with the same identity, PID and process birth throughout. The browser
+run takes 1,788.989 seconds, with ten-cycle blocks of 590.120, 591.959 and
+587.117 seconds. Pytest passes its one case in 1,794.51 seconds with no failures,
+errors or skips. Actual kernel import receipts match the frozen MolSysViewer,
+MolSysMT, ABI3 extension and MolSysMT add-on in every cycle.
+
+The canvas popup and notebook synchronize to structure 1 before the original
+Python pre-save assertion. The Studio popup also opens and closes correctly.
+Each session recovers in a separate view, with at least 10.0386
+seconds of native playback, 18 draws and nine distinct frames observed per
+cycle. The independent witness remains unchanged and is the only view retained
+after each cycle. The retired molecular controllers, models and arrays all
+pass the owner's weak-reference collection checks. Chrome emits zero page
+errors during the campaign and during its independent plain-notebook check.
+
+The service peaks at 2,635,927,552 charged bytes (2.45 GiB). Host available
+memory stays above 19.26 GiB, swap activity and full memory pressure are zero,
+and the owned service is inactive after completion. Kernel RSS is 475.83 MiB
+at cycle 1, 480.24 MiB at cycle 30 and 481.16 MiB at its sampled peak.
+
+| Browser metric after collection | Cycle 1 | Cycle 30 |
+| --- | ---: | ---: |
+| CDP JavaScript heap used | 85.19 MiB | 115.71 MiB |
+| CDP embedder heap used | 19.85 MiB | 68.47 MiB |
+| CDP backing storage | 40.05 MiB | 40.44 MiB |
+| CDP DOM nodes | 21,232 | 88,971 |
+| CDP JavaScript event listeners | 29,573 | 240,984 |
+
+The browser still accumulates DOM nodes and listeners after collection.
+The per-cycle lifetime checks prove retirement only for the observed
+molecular objects. This run provides functional non-recurrence through
+cycle 30. The historical cause of the frame mismatch remains unknown, and
+E2's aggregate memory comparison and the exact installed candidate remain
+open. The separate host-only control below informs the memory comparison.
+
+| Private receipt | SHA-256 |
+| --- | --- |
+| Browser result | `e65a847de15405c3b641202bb9e57a77fe7b8bb0cb758cb833ca6f19b086af29` |
+| Owner JUnit | `d96f4c58386a64aabeed47776292ba70559bab7559c0dc30cadd883edfeb3622` |
+| Resource envelope and exit | `f4e2073003fd965ed9b7787a03db3791acd8e27655d9bcf1f678dcb42aeeaeff` |
+
+### Plain JupyterLab memory control
+
+The owner's `test_actual_plain_jupyter_memory_baseline` passes in 14.18
+seconds on the same JupyterLab 4.6.6, Chrome 158.0.8127.36 and ipykernel 7.4.0.
+With the default host settings, the same cell runs nine times and clears its
+output each time. The kernel receipt confirms there are no imports of
+MolSysViewer, MolSysMT, the add-on or AnyWidget. After collection, CDP counts
+4,404 additional DOM nodes (8,881 to 13,285) and 13,773 additional JavaScript
+event listeners (16,517 to 30,290). CDP backing storage changes by 29 bytes.
+There are zero page errors and the host settings and installed assets stay
+unchanged. The browser result SHA-256 is
+`5e2d0682677a00a63893a2a732f90c278b418fd3442994226b129c34ace6892e`.
+
+This repeats host-side growth on 4.6.6 and extends the
+[earlier host-control evidence](../jupyter_memory_host_controls_receiving_20261112.json).
+The short plain-notebook control cannot apportion all growth in the 30-cycle
+molecular run. Retain the measurement under E2 and MolSysMT #723.

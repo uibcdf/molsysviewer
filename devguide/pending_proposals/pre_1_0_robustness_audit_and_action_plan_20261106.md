@@ -995,14 +995,19 @@ plan plus #705 evidence.
    changed input or unresolved applicable failure. #702 is owner-merged and #696/#699 are verified
    ancestors of public owner main. Receive changed combined-head gates in one agreed batch,
    without a new hosted matrix or CI run for every incremental commit.
-4. Retain the completed scale anchors and current thirty-cycle campaign,
+4. Retain the completed scale anchors and the
+   [post-#374 thirty-cycle campaign](../pending_bugs/recovered_canvas_initial_structure_observation.md#thirty-cycles-on-one-kernel),
    #356's backing-buffer guard, #363's upstream monitoring and owner-integrated
    PR #721's readiness/import observer. The current canonical #723 protocol
    has actual-kernel provenance and qualified default-host controls. #354's
    original failure was in the Python index assertion before saving. Keep
    the received MolSysMT #754 diagnostics and later complete thirty-cycle run
    with their source identities. The original authority discrepancy's cause
-   remains open. Preserve the `513` and other failed campaigns.
+   remains open. Preserve the `513` and other failed campaigns. Carry
+   the [passive Chrome 158 work-file guard](../pending_bugs/jupyter_moving_popup_capture_deadline.md#passive-chrome-158-on-the-post-374-source)
+   and the prolonged-use control forward to the installed candidate.
+   Compare aggregate settled browser memory against the host-only evidence
+   before closing E2.
    Movie #320 has integrated source receiving in the complete Linux run.
    Complete its applicable host and release qualification. B3.6/E3 remain
    separate recommendations and E4 human workflow checks remain postponed.
