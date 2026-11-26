@@ -1517,7 +1517,7 @@ class StateMixin:
             return
         indices = active.get("atom_indices")
         if isinstance(indices, list) and indices:
-            self.active_selection.set(indices, syntax="Indices", skip_digestion=True)
+            self.active_selection.set(indices, skip_digestion=True)
         else:
             self.active_selection.clear(skip_digestion=True)
         pick = active.get("pick")

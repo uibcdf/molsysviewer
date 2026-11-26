@@ -1,5 +1,6 @@
 # Archived implementation plans
 
+- [Forgejo #372: Active selection indices](active_selection_explicit_indices.md) — Session restoration and public index lists follow the same path and preserve ordered atom identities.
 - [Forgejo #367: Explicit chemical-state loading](explicit_chemical_state_projection.md) — Independent views project and persist one chosen state while retaining source chemistry and correspondence.
 - [Forgejo #370: Shape focus duration](shape_focus_duration_unit_policy.md) — Direct millisecond conversion preserves integer durations under both application unit policies.
 - [Forgejo #371: Interaction-site focus](interaction_site_focus_bounds.md) — Full glyph bounds survive session recovery and fit the native viewport after focus.

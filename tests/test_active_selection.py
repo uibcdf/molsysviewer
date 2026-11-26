@@ -1,10 +1,11 @@
 import molsysmt as msm
 import numpy as np
 import pytest
+from molsysviewer._private.exceptions import ArgumentError
 from molsysviewer.active_selection import _combine
 from molsysviewer.loaders.load_molsysmt import load_from_molsysmt
 
-from molsysviewer import demo
+from molsysviewer import demo, load_session
 
 
 def _seed_group_selection(view, group_index=1):
@@ -92,6 +93,24 @@ def test_active_selection_set_with_empty_match_clears():
     view.active_selection.set('atom_name=="ZZZ"')
 
     assert view.active_selection.is_empty() is True
+
+
+def test_active_selection_index_list_uses_the_same_route_after_session_restore(tmp_path):
+    path = tmp_path / "selection.msv"
+    with demo["dialanine"] as view:
+        assert view.active_selection.set([3, 0, 3]) is view.active_selection
+        recipe = view._active_selection_recipe.copy()  # noqa: SLF001
+        assert recipe[0]["source"] == "indices"
+        assert view.active_selection.atom_indices == [3, 0]
+
+        with pytest.raises(ArgumentError, match="syntax.*Indices"):
+            view.active_selection.set([2], syntax="Indices")
+        assert view.active_selection.atom_indices == [3, 0]
+        view.save_session(path)
+
+    with load_session(path) as restored:
+        assert restored.active_selection.atom_indices == [3, 0]
+        assert restored._active_selection_recipe == recipe  # noqa: SLF001
 
 
 def test_combine_selection_indices_preserves_order_and_supports_shared_ops():

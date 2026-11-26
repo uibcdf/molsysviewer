@@ -211,10 +211,12 @@ class ActiveSelection:
     ) -> "ActiveSelection":
         """Set the active selection to the atoms matching ``selection``.
 
-        ``selection`` is a MolSysMT selection expression or an explicit list of
-        atom indices, both in the **loaded system** (``view._molsys``) index space —
-        the same space the frontend uses. Updates the Python-side active-selection
-        payload and the frontend runtime, mirroring an interaction-driven selection.
+        ``selection`` is a text query or an explicit list of atom indices.
+        Pass index lists directly, such as ``set([3, 0])``. The ``syntax``
+        argument accepts a MolSysMT-supported query language. Both forms address
+        the **loaded system** (``view._molsys``), using the frontend's index space.
+        Updates the Python-side active-selection payload and the frontend
+        runtime, mirroring an interaction-driven selection.
         A selection that resolves to no atoms clears the active selection. Returns
         ``self``. Note: this only *reads* the loaded system (via ``msm.get``) to derive
         metadata; it never mutates it and never queries the original input form.
@@ -228,14 +230,14 @@ class ActiveSelection:
             raise ValueError("No molecular system loaded.")
 
         # Resolve the target to atom indices in _molsys' index space.
-        if syntax == "Indices" or not isinstance(selection, str):
-            raw_indices = [] if selection is None else selection
-            atom_indices = [int(i) for i in raw_indices]
-        else:
+        is_query = isinstance(selection, str)
+        if is_query:
             atom_indices = [
                 int(i)
                 for i in msm.select(molsys, selection=selection, element="atom", syntax=syntax, skip_digestion=True)
             ]
+        else:
+            atom_indices = [int(i) for i in ([] if selection is None else selection)]
         atom_indices = list(dict.fromkeys(atom_indices))  # dedupe, keep incorporation order
         if not atom_indices:
             self.clear(skip_digestion=True)
@@ -292,12 +294,11 @@ class ActiveSelection:
             "count_annotations": 0,
         }
         if hasattr(self._view, "_selection_recipe_step") and hasattr(self._view, "_set_active_selection_recipe"):
-            source = "query" if isinstance(selection, str) and syntax != "Indices" else "indices"
             step = self._view._selection_recipe_step(  # noqa: SLF001
-                source=source,
+                source="query" if is_query else "indices",
                 op="replace",
                 atom_indices=atom_indices,
-                expression=selection if source == "query" else None,
+                expression=selection if is_query else None,
                 syntax=syntax,
                 element="atom",
             )

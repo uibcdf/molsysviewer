@@ -26,10 +26,11 @@ view.active_selection.is_empty()
 `view.whole.select(...)` works here. It replaces whatever was active; `clear()` empties it.
 
 You can also pass explicit atom indices, for example
-`view.active_selection.set([3, 0, 3])`. The selection keeps the first occurrence
-of each atom, giving `[3, 0]`. If a native hierarchy level is unavailable or an
-atom has unknown membership, its group, component, chain, molecule or entity
-metadata stays empty at that level. The selected atoms remain selected; Viewer
+`view.active_selection.set([3, 0, 3])`. Pass the list directly. The `syntax`
+keyword accepts a MolSysMT-supported query language. The selection keeps the
+first occurrence of each atom, giving `[3, 0]`. If a native hierarchy level is
+unavailable or an atom has unknown membership, the corresponding group,
+component, chain, molecule or entity metadata stays empty. The selected atoms remain selected; Viewer
 does not create molecular memberships to complete that metadata.
 
 ## Keeping one
