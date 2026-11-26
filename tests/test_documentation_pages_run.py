@@ -33,6 +33,9 @@ EXECUTABLE_PAGES = (
     "docs/content/user/scene_management/selections.md",
     "docs/content/user/overlays/measurements.md",
     "docs/content/user/export/state.md",
+    "docs/content/user/export/session.md",
+    "docs/content/user/cookbook/movie_recipes.md",
+    "docs/content/user/cookbook/addon_workspace_workbench.md",
 )
 
 BLOCK = re.compile(r"^```python\n(.*?)^```", re.MULTILINE | re.DOTALL)

@@ -41,9 +41,9 @@ view.player.play(fps=15, mode="ping-pong", direction="backward", step_size=10)
 Each has a setter of its own — `set_fps`, `set_mode`, `set_direction`, `set_step_size` —
 for changing one while the rest stand.
 
-`step_size` is the one to reach for on a long trajectory: rendering every tenth frame is
-ten times less work and usually looks the same. {doc}`../troubleshooting/performance` says
-more about when that matters.
+`step_size` skips intermediate structures on long trajectories. Increase it
+when you need fewer draws, and check that the sampled motion still shows the
+changes you want to see. See {doc}`../troubleshooting/performance`.
 
 ## Moving frame by frame
 
@@ -85,19 +85,23 @@ playback state produces no additional event. Closing the view removes callbacks.
 
 ## Playing an authored movie
 
+For a version-2 Movie, use {ref}`the independent-track preview <User_Movie_V2_Preview>`.
+The controls below apply to version-1 keyframes.
+
 `view.movie.play()` sends the timeline to the browser and starts a
 smooth `requestAnimationFrame`-driven animation.
 
 ### Basic usage
 
 ```python
-view.movie.add_keyframe(0, camera=view.camera.get_snapshot())
+view.movie.clear()
 view.movie.add_camera_orbit(duration_ms=5000)
 
 view.movie.play()
 ```
 
-The animation runs in the embedded Mol* canvas.  You can interact
+Display the view and wait for its camera before running this example.
+The animation runs in the embedded Mol* canvas. You can interact
 with the viewer while it plays (zoom, rotate) but the movie will
 override the camera each frame.
 
@@ -119,11 +123,12 @@ view.movie.play(loop=True)
 When `play()` is called:
 
 1. Python sends the keyframe list to JS as a single `play_movie` message.
-2. JS starts a `requestAnimationFrame` loop using wall-clock time.
+2. The browser draws the requested starting state and then starts its
+   `requestAnimationFrame` clock.
 3. Each tick interpolates between the two keyframes that enclose the
    current time and applies the result to the scene.
-4. When the animation ends (non-loop), JS emits a `movie_playback_done`
-   event back to Python.
+4. After the final draw of a non-looping Movie, JS emits
+   `movie_playback_done` back to Python.
 
 Interpolation rules:
 

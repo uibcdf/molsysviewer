@@ -7,7 +7,8 @@ The playback timeline (version 1) is an ordered list of keyframes. Each keyframe
 ## Keyframe fields
 
 Every keyframe has a `time_ms` timestamp (milliseconds).
-All other fields are optional — missing fields mean "keep the current value".
+All other fields are optional. For a continuously interpolated camera or
+structure sweep, provide that channel on each key in the segment.
 
 | Field | Type | Effect |
 |---|---|---|
@@ -22,12 +23,12 @@ Easing values: `"linear"` (default), `"ease-in"`, `"ease-out"`, `"ease-in-out"`.
 ## Adding keyframes manually
 
 ```python
-import molsysviewer as mv
+import molsysviewer as msv
 
-view = mv.demo["dialanine"]
+with msv.demo["pentalanine"] as view_A:
+    view = view_A.extract(structure_indices=list(range(100)))
 
-# Capture the current camera
-snap = view.camera.get_snapshot()
+snap = {"position": [0, 0, 30], "target": [0, 0, 0], "up": [0, 1, 0]}
 
 # Start at t=0 and end at t=5 000 ms
 view.movie.add_keyframe(0, camera=snap)
@@ -50,6 +51,7 @@ Rules:
 
 ```python
 view.movie.clear()
+view.camera.set_snapshot(snap)
 view.movie.add_camera_orbit(duration_ms=6000, n_turns=1, n_keyframes=36)
 # 37 keyframes (36 steps + closing frame), t=0→6 000 ms
 ```
@@ -65,7 +67,9 @@ Key parameters:
 | `easing` | `"linear"` | Easing for each inter-keyframe segment. |
 
 The geometry is computed from the **current camera snapshot** at call time.
-Position, target, and up are taken from `view.camera.get_snapshot()`.
+Display the view and wait for its camera, or set a starting pose with
+`view.camera.set_snapshot(snap)`. Loading a molecular system alone does not
+produce a camera snapshot.
 
 ## Trajectory sweep builder
 
@@ -93,10 +97,14 @@ Key parameters:
 
 ## Visibility transitions
 
-`add_visibility_transition` inserts a step-change in the visibility of a tagged shape.
+`add_visibility_transition` inserts a step change for a tagged shape in
+version 1. To animate a region or another typed target, use an independent
+visibility track.
 
 ```python
-view.movie.add_keyframe(0)
+view.shapes.add_sphere(center="[0, 0, 0] nm", radius="0.3 nm", tag="active-site")
+view.movie.clear()
+view.movie.add_keyframe(0, layer_visibility={"active-site": False})
 view.movie.add_keyframe(6000)
 
 view.movie.add_visibility_transition("active-site", visible=True,  at_time_ms=1000)
@@ -127,13 +135,7 @@ view.movie.duration_ms  # 10 000.0
 
 ```python
 info = view.movie.info()
-# {
-#   'n_keyframes': 137,
-#   'duration_ms': 10000.0,
-#   'has_camera': True,
-#   'has_structure_sweep': True,
-#   'has_visibility_transitions': False,
-# }
+assert info["has_camera"] and info["has_structure_sweep"]
 
 view.movie.duration_ms  # 10000.0
 view.movie.keyframes    # list of detached dictionaries
@@ -146,12 +148,14 @@ referenced structures and scene objects.
 
 ```python
 # Save
-view.movie.save("recipes/orbit_360.json")
+view.movie.save("orbit_360.json")
 
 # Load on a different view
-view2.movie.load("recipes/orbit_360.json")
-view2.movie.play()
+view_A = view.extract()
+view_A.movie.load("orbit_360.json")
 ```
+
+Display `view_A` and run `view_A.movie.play()` in a later notebook cell.
 
 You can edit a recipe independently. `keyframes` and `to_dict()` return detached
 values, and `from_dict()` copies the values you supply.
@@ -162,7 +166,7 @@ values, and `from_dict()` copies the values you supply.
 data = view.movie.to_dict()
 # {'molsysmovie_version': 1, 'keyframes': [...]}
 
-view2.movie.from_dict(data)
+view_A.movie.from_dict(data)
 ```
 
 ## Clearing the timeline
@@ -515,9 +519,10 @@ sample = view.movie.evaluate(500)  # position [5, 0, 5] Å
 ```
 
 The field travels with the recipe, session, preview and export. Omitting it
-keeps the default rotation. This option does not convert legacy keyframes;
-reviewed version-1 migration remains pending.
+keeps the default rotation. To convert an existing version-1 recipe, follow
+the [legacy review](#reviewing-a-legacy-recipe) before choosing a camera path.
 
+(User_Movie_V2_Preview)=
 ### Preview an instant
 
 Display the view and run this from a later notebook cell:

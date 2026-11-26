@@ -9,8 +9,8 @@ Studio is the core visualization and exploration workspace. Supported visual
 requests can include a scientific calculation, such as displaying hydrogen
 bonds. Additional molecular preparation, editing and general analysis tools
 belong to scientific add-on interfaces. See {doc}`../introduction/what` for
-the boundary and {doc}`../introduction/addons` for current availability; the
-redesigned MolSysMT tools add-on is still planned.
+the boundary and {doc}`../introduction/addons` for current availability. The
+experimental MolSysMT tools add-on is available in compatible source checkouts.
 
 ## Choosing a section
 
@@ -31,6 +31,7 @@ Switching sections keeps the current scene and selection.
 | Shapes | Create and manage geometric objects. |
 | Layers | Group scene objects and control their visibility together. |
 | Viewport | Adjust camera, background, lighting and clipping sections. |
+| Movie | Author, preview and export an experimental Movie in a compatible live view. |
 | Export | Download PNG/HTML, save scene states and restore experimental sessions. |
 | Settings | Configure automatic hiding and the reveal area of canvas controls. |
 
@@ -38,6 +39,32 @@ Regions distinguish **Hide/Show** from **Enable/Disable**. A hidden enabled regi
 retains ownership of its atoms in Whole. Disabling it releases that ownership,
 so those atoms can appear in Whole again. Independent representations keep their
 own visibility; see {doc}`../scene_management/regions`.
+
+## Loading a system
+
+Open **Studio → Load**. Enter a **File path or PDB ID**, or use **Browse…**
+to find a file accessible to the Python session. Browse fills the source field.
+Choose **Load system** to apply it. In a remote Jupyter session, both the
+typed paths and the files listed by Browse belong to the machine running Python.
+
+Use **Add source** to enter more than one file or identifier:
+
+- **Independent systems: one per source** combines the sources into Whole and
+  creates a region for each. Coordinates stay in their original reference frames.
+- **Complementary files: one system** reads the files together, for example a
+  topology and its trajectory. Set atom and structure options on the first source.
+
+By default, each source uses all atoms and its first structure. Open its
+**Options** to select atoms or structures. Enter `all` for the complete
+trajectory or an ordered zero-based list such as `0, 8, 3`.
+
+With a system already loaded, **Add to Whole** combines the new system with
+the current one. **Replace Whole** loads a new system in its place.
+**Append structures** adds coordinates to the current system and requires
+compatible atom identity and order. For independent trajectories, pair
+structures explicitly in their listed order. Their selected structure counts
+and times must match, and the current Whole retains its box when adding to it.
+Use **Inspect system** after loading to open **System**.
 
 ## Clearing the view
 
@@ -109,9 +136,8 @@ extend the calculation. Inspect reports the visible structure's observations
 and distances with their units. Scientific metadata is available in a separate
 disclosure. See {doc}`../overlays/interactions` for the experimental contract.
 
-MolSysMT supplies these native scientific operations. You do not register it
-as an addon. Optional domain extensions retain their own **Add-ons** workspaces;
-the Add-ons manager enables them and registers modules supplied by their toolkit.
+Core Interactions uses MolSysMT directly. Use the **Add-ons** button in the
+Studio header to manage optional scientific tools and open their workspaces.
 
 ## Moving the card and using the keyboard
 
@@ -146,14 +172,11 @@ These paths belong to the machine running Python. Relative paths use Python's
 working directory; `~/review.json` refers to that machine's home directory.
 This workflow does not upload a file from your browser or download one to it.
 
-A state JSON saves the scene on the current molecular system. It includes objects,
-settings, camera, structure index and configured PNG preset/scale/background,
-but does not contain coordinates or calculated
-interaction analyses. Load the matching molecular system before restoring it.
-An experimental MSV session includes the system, all loaded structures, named
-interaction analyses and scene. It can reopen without loading a system first,
-but can be as large as the trajectory. Future versions may refuse older MSV
-files: do not use this format as an archive.
+A {doc}`scene state <../export/state>` JSON saves objects, settings, camera,
+structure index and configured PNG options. Load the matching system first to
+restore it. To reopen a scene with its molecular system, loaded structures and
+named analyses, use an {doc}`experimental MSV session <../export/session>`.
+Keep a separate molecular archive for long-term storage.
 
 **Save file** refuses to replace an existing file unless you select
 **Allow overwriting an existing file**. **Restore file…** shows a confirmation:

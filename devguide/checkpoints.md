@@ -23,7 +23,7 @@ The final documentation handoff and candidate preparation remain pending.**
 | Historical guard reconciliation | [Forgejo #31](archive/qt_studio_load_guard_uses_hidden_form.md) receives visible-input Qt checks and [Forgejo #42](archive/mirror_picking_fixture_camera_clipping.md) receives the full native mirror and covering Linux source lane. |
 | Qt add-on receiving | The panel lifetime regression reported by PharmacophoreMT passes in Qt 6.11.2, including native recipe replay and independent result navigation. [The receiving notes](#qt-add-on-panel-lifetime-and-software-rendering) record the two software profiles and the add-on validation guide. |
 | Candidate preparation | The 18 November agreement used bases MolSysViewer `95d87988ec9be281139b7d5f1936af77eefe6ddd` and MolSysMT `7eb24c4ff403911939f96899dd6fee76ff4c8ef5`. Both repositories have advanced. Reconcile the base revisions before fixing the final producer SHAs. Provisional coordinates are MolSysViewer 1.0.0 noarch build 0 and MolSysMT 1.0.0 ABI3 build 1. [Candidate inputs and version route](molsysmt_pre_1_0_handoff_20261110.md#proposed-candidate-inputs-and-version-checks). |
-| Documentation and human review | The [first-contact documentation pass](#first-contact-documentation) covers installation, the add-on introduction and a trajectory tutorial. F2 still needs broader reference and example review. The agreed E4 human checks remain postponed. The final reading packet also requires the qualified candidate pair and remaining technical acceptance under [the robustness plan](https://git.uibcdf.org/MolI/molsysviewer/issues/33) and [MolSysMT #334](https://github.com/uibcdf/molsysmt/issues/334). |
+| Documentation and human review | The [documentation review](#first-contact-documentation) covers first contact, Studio, states and sessions, Movie and add-ons. Broader references and the candidate site remain in F2. The agreed E4 human checks remain postponed. The final reading packet also requires the qualified candidate pair and remaining technical acceptance under [the robustness plan](https://git.uibcdf.org/MolI/molsysviewer/issues/33) and [MolSysMT #334](https://github.com/uibcdf/molsysmt/issues/334). |
 
 Start the MolSysViewer reading with [installation](../docs/content/user/introduction/installation.ipynb),
 [Studio](../docs/content/user/viewer/studio.md), [sessions](../docs/content/user/export/session.md)
@@ -128,6 +128,34 @@ and both workbench scenes with the shared runtime served under a nested site
 path. Each showed the version-mismatch notice. Regenerate the full asset set
 and repeat the deployed-site checks with the frozen release runtime, in
 coordination with [MolSysMT #631](https://git.uibcdf.org/MolI/molsysmt/issues/631).
+
+### Studio, sessions, Movie and add-ons
+
+The 26 November review uses MolSysViewer application source `52745bc0` with
+frozen MolSysMT source `853e9760`. Studio explains Load choices, frame selection,
+Python-host files and the Movie section. State and session pages identify their
+recorded environment, scientific analyses, Movie recipe and chemical state.
+The Movie cookbook uses version-2 tracks for an orbit, structure sweep and
+storyboard. The version-1 export guidance states its blocking host requirement.
+The add-on guides use the bundled Dummy workspace and a runnable minimal panel.
+The public provider-guide snapshot remains the catalogue link.
+
+The executable Markdown guard now covers the session guide and both
+cookbook workflows. The scoped source selection passes 167 cases. One
+optional legacy entry-point case and two native Movie selections retain
+their respective skips in that invocation. The exact cookbook storyboard
+opens without network in Chromium and its native region visibility agrees
+at the initial, intermediate, later and reverse seeks. The minimal add-on
+widget instantiates through the host registry and its example renderer
+displays the documented text in Chromium.
+
+The nine version-1 builder, inspection and recipe examples also run
+headlessly. Actual JupyterLab passes eight Movie authoring cases and ten
+repeated seeks, with the expected provider and native extension inside
+the kernel and no surviving processes. The final documentation and
+reporting selection passes 451 cases. Sphinx builds the source site with
+warnings treated as errors. The candidate site and its regenerated static
+scenes remain a separate release check.
 
 ## Qt add-on panel lifetime and software rendering
 

@@ -7,8 +7,8 @@
 ```python
 import molsysviewer as msv
 
-view = msv.demo["1TCD"]
-view.regions.add(selection='molecule_type=="protein"', tag="prot", representation="cartoon")
+view = msv.demo["dialanine"]
+view.regions.add(atom_indices=[0, 1, 2], tag="site", representation="spacefill")
 
 view.save_session("work.msv")
 ```
@@ -16,8 +16,10 @@ view.save_session("work.msv")
 For an acknowledged live camera and structure, display `view` and use a later
 notebook cell:
 
-```python
-await view.save_session_async("work.msv")
+```{code-block} python
+:caption: Jupyter cell with a connected, displayed view
+
+await view.save_session_async("work-live.msv")
 ```
 
 Studio Save uses the same capture service. It supports coherent moving scenes
@@ -28,13 +30,14 @@ not bound disk serialization. Synchronous `save_session` remains available to
 scripts/headless callers and uses the scene's cached vantage point. See
 {doc}`state` for live-capture and atomic-write semantics.
 
-Later, elsewhere, in a fresh kernel:
+To reopen the session in a fresh kernel, pass the path you saved. Use
+`work-live.msv` if you captured the live view.
 
 ```python
 import molsysviewer as msv
 
 view = msv.load_session("work.msv")
-view.regions.tags()
+assert "site" in view.regions.tags()
 ```
 
 That is the whole difference from {doc}`state`. A state document is applied *onto* a
@@ -46,12 +49,13 @@ structure you must already have loaded and must know to load; a session brings i
 | --- | --- | --- |
 | carries the molecular system | no | **yes** |
 | reopens on its own | no | **yes** |
-| applies to a *different* structure | yes, that is the point | no, it brings its own |
+| can reuse the scene with another system | with compatible atom identities or selection rules | reopens its saved system |
 | size | small — your work, not the data | as large as the trajectory inside it |
 
 Reach for a state document to move a scene *between* structures, or to keep something
-small enough to commit next to a notebook. Reach for a session to put the work down and
-pick it up later, or to hand the whole thing to somebody else.
+small enough to commit next to a notebook. Use a session to reopen or share the
+scene and molecular data together. To replace the system and scene in an existing
+view, call `msv.load_session(path, view=view)`.
 
 ## What is in the file
 
@@ -68,8 +72,9 @@ It is an ordinary zip, so you can look inside one with any tool you already have
 
 H5MSM stores the molecular system with its loaded coordinate structures and
 periodic boxes. With a compatible MolSysMT backend, it also preserves chemical
-states and named interaction analyses. The system's topological fingerprint
-lets the restored scene check that its atom indices refer to the saved system.
+states and named interaction analyses. The writer uses the backend's default
+H5MSM schema. The system's topological fingerprint lets the restored scene
+check that its atom indices refer to the saved system.
 
 (User_Export_Displayed_Chemical_State)=
 ## Keeping a displayed chemical state
@@ -85,6 +90,9 @@ with msv.demo["dialanine"] as view_A:
 
 view.chemical_state_index  # 0
 view.save_session("pose.msv")
+view.close()
+with msv.load_session("pose.msv") as view:
+    assert view.chemical_state_index == 0
 ```
 
 The chosen state supplies the bonds, formal charges and chemical component
@@ -109,10 +117,11 @@ the session does not recalculate the analyses. See
 {doc}`../overlays/interactions` for their experimental contract and how to
 import an analysis stored separately.
 
-A session restores an [experimental Movie recipe](../movie/timeline.md#independent-tracks-experimental)
+A session restores a version-2 [experimental Movie recipe](../movie/timeline.md#independent-tracks-experimental)
 alongside the saved scene. You can evaluate the recipe after reopening the
 session. The saved scene remains at the camera and structure captured by
-`save_session` or `save_session_async`.
+`save_session` or `save_session_async`. Save a version-1 recipe separately with
+`view.movie.save(path)`.
 
 ## No size budget
 

@@ -18,6 +18,9 @@ server or image codec. Play, Pause, Restart and a time slider use the same
 timeline evaluator as preview. Playback starts paused. Seeking restores the
 animated channels; it does not edit the original Python view.
 
+HTML can be generated before displaying the view. In a standalone Python
+script, use `asyncio.run(view.movie.export_async("movie.html"))`.
+
 You can embed the exported file in an ordinary iframe:
 
 ```html
@@ -161,7 +164,13 @@ and stitches the PNG frames into a video file with `imageio`.
 This synchronous compatibility route retains its historical collection and
 sampling behavior. Use `export_async()` for the bounded version-2 workflow.
 
-## Required dependency
+The host must be able to deliver renderer replies during this blocking
+call. A connected canvas alone does not provide that guarantee in Jupyter.
+For notebook media export, use the independent-track workflow above. You can
+review and [migrate a compatible legacy recipe](timeline.md#reviewing-a-legacy-recipe)
+before exporting.
+
+### Legacy dependencies
 
 ```bash
 pip install imageio[ffmpeg]
@@ -171,9 +180,13 @@ GIF output works with just `imageio`.  MP4 and WebM require the ffmpeg
 plugin (`imageio[ffmpeg]`).  The dependency is checked at call time;
 a clear `ImportError` is raised if it is missing.
 
-## Basic usage
+### Basic usage
 
-```python
+With a responsive renderer and a cached starting camera:
+
+```{code-block} python
+:caption: Version 1 with a host that services renderer replies during the call
+
 # Build a timeline first
 view.movie.add_camera_orbit(duration_ms=6000)
 
@@ -182,7 +195,7 @@ path = view.movie.export("orbit.mp4", fps=25)
 print(path)  # PosixPath('/path/to/orbit.mp4')
 ```
 
-## Parameters
+### Parameters
 
 | Parameter | Default | Description |
 |---|---|---|
@@ -192,28 +205,29 @@ print(path)  # PosixPath('/path/to/orbit.mp4')
 | `height_px` | canvas height | Output frame height in pixels. |
 | `format` | — | Validated legacy hint; the filename suffix currently selects its writer. |
 
-## Supported formats
+### Supported formats
 
 | Extension | Codec | Requirements |
 |---|---|---|
 | `.mp4` | H.264 via ffmpeg | `imageio[ffmpeg]` |
-| `.webm` | VP9 via ffmpeg | `imageio[ffmpeg]` |
+| `.webm` | FFmpeg WebM writer default | `imageio[ffmpeg]` |
 | `.gif` | Palette GIF | `imageio` (base) |
 
-## Custom resolution
+### Custom resolution
 
-```python
+```{code-block} python
+:caption: Version 1 with a responsive renderer
+
 view.movie.export("orbit_hd.mp4", fps=30, width_px=1920, height_px=1080)
 ```
 
-## How export works
+### How export works
 
 1. Python computes `total_frames = floor(duration_ms / 1000 × fps) + 1`.
 2. Python sends `play_movie` with `mode="export"` to the browser.
 3. JS iterates frame by frame (no wall clock):
    - Applies the interpolated state for that frame's `time_ms`.
-   - Captures a PNG via the same `viewportScreenshot` helper used by
-     `view.export.image()` (guaranteed complete WebGL render).
+   - Waits for a fresh draw and captures a PNG of that scene.
    - Emits a `movie_frame` event with the PNG as a base64 data URI.
 4. Python decodes each frame and builds a list of numpy arrays.
 5. On `movie_export_done`, Python calls `imageio.mimwrite()` and returns
@@ -223,31 +237,27 @@ This is a **blocking** call.  Python polls for completion at 50 ms intervals.
 A default timeout of `max(60, duration_ms/1000 × 10 + 30)` seconds applies;
 pass `timeout_s=...` to override.
 
-## GIF example
+### GIF example
 
-```python
+```{code-block} python
+:caption: Version 1 with a responsive renderer and ImageIO
+
 view.movie.clear()
 view.movie.add_camera_orbit(duration_ms=3000, n_keyframes=18)
 view.movie.export("orbit_loop.gif", fps=15)
 ```
 
-GIF files are larger than MP4 for the same quality.  Use a lower fps
-and fewer keyframes for small file sizes.
+GIF uses a palette and can be larger than compressed video. Use a smaller
+resolution or a lower output frame rate to reduce the file size.
 
-## Saving a recipe and exporting later
+### Saving a recipe and exporting later
 
-```python
-view.movie.save("recipes/orbit.json")
+```{code-block} python
+:caption: Reload the recipe into a connected view of the compatible scene
+
+view.movie.save("orbit.json")
 
 # On a different view or session:
-view2.movie.load("recipes/orbit.json")
-view2.movie.export("orbit.mp4")
+view_A.movie.load("orbit.json")
+view_A.movie.export("orbit.mp4")
 ```
-
-## Notes
-
-- The export is rendered in the **live Jupyter browser canvas**.
-  The viewer must be visible (in an open notebook output cell) for the
-  export to succeed.
-- For a headless (server-side) export workflow, see the standalone host
-  direction in the developer guide (`devguide/standalone_direction.md`).

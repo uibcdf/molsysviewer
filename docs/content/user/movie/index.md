@@ -102,3 +102,4 @@ export
 - {doc}`timeline` — keyframes, builders, and serialization.
 - {doc}`playback` — the trajectory player (`view.player`) and the movie preview.
 - {doc}`export` — video export and format options.
+- {doc}`../cookbook/movie_recipes` — an orbit, a trajectory sweep and a storyboard you can reopen and share.

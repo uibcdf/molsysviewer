@@ -51,9 +51,11 @@ The MolSysViewer guide explains the shared host: discovery, registration,
 activation, configuration and lifecycle. If you want to create your own add-on,
 start with {doc}`../../developer/addons`.
 
-## Discovery model
+## Discovering installed add-ons
 
-MolSysViewer now has a first explicit add-on registry at the host level:
+MolSysViewer looks for installed add-ons on first use of the registry or when
+you create a view. To refresh installed entry points after adding a package
+to your environment, use:
 
 ```python
 import molsysviewer
@@ -61,12 +63,35 @@ import molsysviewer
 molsysviewer.addons.discover()
 ```
 
-Discovery uses declared package entry points and a maintained list of recognized
-integration modules. Manual registration is also available. Missing optional
-add-ons are ignored without error.
+Automatic discovery also checks recognized MolSysSuite integration modules.
+To include them in an explicit refresh, pass `include_known_modules=True`.
+For an importable development module without installed entry-point metadata,
+use `molsysviewer.addons.register_module(module_name)`. Missing optional
+modules are skipped. Check `molsysviewer.addons.discovery_failures()` if an
+installed provider could not be loaded.
 
-If an add-on is available in the environment, a view can use it without
-re-registering it manually for every viewer instance.
+## Enabling an add-on in a view
+
+Open **Add-ons** from the Studio header. In **Registered Add-ons**, use the
+switch to enable or disable the add-on in this view. Choose **Open** if it
+provides a workspace. Use **Studio** in the Add-ons header to return to the
+core tools.
+
+The host registry supplies the available names. The view keeps its own
+enable and disable choices. This example uses the bundled reference:
+
+```python
+import molsysviewer as msv
+
+msv.addon_templates.register_reference_addon("dummy")
+with msv.demo["dialanine"] as view:
+    assert "dummy" in view.addons.available()
+    view.addons.enable("dummy")
+    assert "dummy" in view.addons.enabled()
+    view.addons.disable("dummy")
+```
+
+## Setting project defaults
 
 Project-level defaults can also be applied explicitly from `_molsysviewer.py`:
 

@@ -23,10 +23,23 @@ For real MolSysSuite teams, a better first milestone is:
 - one context action
 - optional minimal lifecycle hooks
 
-## 1. Create the spec
+## 1. Create the spec and panel
+
+Save this example as `molsysviewer_myaddon.py` in an importable directory.
+The panel's `widget_class` names its Python widget, which supplies the ESM
+renderer to the host.
 
 ```python
-from molsysviewer import AddonPanelSpec, AddonSpec, AddonWorkspaceSpec
+from molsysviewer import AddonPanelSpec, AddonPanelWidget, AddonSpec, AddonWorkspaceSpec
+
+
+class MyPanel(AddonPanelWidget):
+    _esm = """
+    export function render({ el }) {
+        el.textContent = "Hello from My Add-on";
+    }
+    """
+
 
 addon = AddonSpec(
     name="myaddon",
@@ -44,7 +57,7 @@ addon = AddonSpec(
         AddonPanelSpec(
             id="my-panel",
             title="My Panel",
-            entry="molsysviewer_myaddon.panel.main",
+            widget_class="molsysviewer_myaddon.MyPanel",
         ),
     ),
 )
@@ -73,7 +86,7 @@ You can also activate that bundled reference without memorizing module names:
 import molsysviewer
 
 molsysviewer.addon_templates.list_reference_addons()
-molsysviewer.addon_templates.register_reference_addon("topomt")
+molsysviewer.addon_templates.register_reference_addon("dummy")
 ```
 
 If you want the shortest end-to-end smoke path for a downstream team demo, use:
@@ -81,7 +94,7 @@ If you want the shortest end-to-end smoke path for a downstream team demo, use:
 ```python
 import molsysviewer
 
-view = molsysviewer.addon_templates.build_reference_demo_view("topomt")
+view = molsysviewer.addon_templates.build_reference_demo_view("dummy")
 view
 ```
 
@@ -95,6 +108,7 @@ That helper currently does three things for you:
 
 ```python
 import molsysviewer
+from molsysviewer_myaddon import addon
 
 molsysviewer.addons.register(addon)
 ```
@@ -105,6 +119,9 @@ New views now inherit that host-level add-on availability:
 view = molsysviewer.new_view()
 view.addons.available()
 view.addons.panel_specs()
+view.set_panel_mode(panel="addons", expanded=True)
+view.set_workspace("myaddon")
+view
 ```
 
 ## 3. Turn it into an importable add-on module
@@ -135,34 +152,13 @@ If the add-on needs lifecycle hooks, it may also expose:
   - `on_disable`
   - `on_context_action`
 
-Example:
-
-```python
-from molsysviewer import AddonPanelSpec, AddonSpec, AddonWorkspaceSpec
-
-addon = AddonSpec(
-    name="myaddon",
-    package="molsysviewer-myaddon",
-    workspaces=(
-        AddonWorkspaceSpec(
-            id="myaddon",
-            title="My Add-on",
-            entry_panel="my-panel",
-        ),
-    ),
-    panels=(
-        AddonPanelSpec(
-            id="my-panel",
-            title="My Panel",
-            entry="molsysviewer_myaddon.panel.main",
-        ),
-    ),
-)
-```
+The file in step 1 already exposes `addon` and `MyPanel`. If you split it
+into a package, update the panel's dotted `widget_class` to match its module.
 
 ## 4. Register the module explicitly
 
-For local development or unpublished work:
+On a fresh kernel, use module registration as an alternative to the direct
+registration in step 2:
 
 ```python
 import molsysviewer
@@ -251,7 +247,7 @@ If you want a local project to enable or disable add-ons by default, define in
 `_molsysviewer.py`:
 
 ```python
-ADDONS_ENABLED = ["topomt"]
+ADDONS_ENABLED = ["dummy"]
 ADDONS_DISABLED = ["pharmacophoremt"]
 ```
 

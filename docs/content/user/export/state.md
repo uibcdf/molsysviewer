@@ -62,11 +62,11 @@ requires a connected capture-capable renderer and keeps the same state format.
 ## Restoring
 
 ```python
-other = msv.demo["1TCD"]     # the structure comes first
-other.load_state("scene.json")
+view_A = msv.demo["1TCD"]
+view_A.load_state("scene.json")
 
-other.regions.tags()
-other.measurements.tags()
+view_A.regions.tags()
+view_A.measurements.tags()
 ```
 
 ## What is in the file
@@ -75,16 +75,19 @@ other.measurements.tags()
 | --- | --- |
 | regions, with the selection that produced each one | the molecular system |
 | annotations, measurements, shapes | undo/redo history |
-| stored selections and the active selection | global visual settings (background, lighting, fog) |
-| layers and clipping sections | |
+| stored selections and the active selection | named interaction analyses |
+| layers and clipping sections | Movie recipes |
 | the whole's representation and colour | |
 | **the vantage point**: camera, current structure index, playback settings | |
+| configured scene background, ambient/diffuse lighting, box display and PNG options | unrecorded renderer settings such as fog |
 
 The vantage point travels under a `view` key. Use `save_state_async` or Studio
 Save when you need an acknowledged live vantage point. `save_state` can request
 a best-effort camera refresh but cannot wait for a busy notebook to reply;
-`export_state()` records the last camera received. A viewer that has never
-rendered has no camera, so that key is absent.
+`export_state()` records the cached camera when available. A view can also
+receive an explicit Python camera before rendering. If there is no camera,
+the camera entry is absent. The current structure and playback settings can
+still be recorded for a loaded system.
 
 A region is stored as **the rule that produced it** *and* as the atoms that rule resolved
 to. Onto the same structure the atoms are used. Onto a different one the rule is
@@ -100,11 +103,11 @@ The remaining exclusions are deliberate; the boundary is set out in
 By default a load replaces what is there. To add instead:
 
 ```python
-third = msv.demo["1TCD"]
-third.regions.add(selection='molecule_type=="water"', tag="solvent", representation="line")
+view_B = msv.demo["1TCD"]
+view_B.regions.add(selection='molecule_type=="water"', tag="solvent", representation="line")
 
-third.load_state("scene.json", clear_first=False)
-third.regions.tags()
+view_B.load_state("scene.json", clear_first=False)
+view_B.regions.tags()
 ```
 
 Both regions are now in the scene: the one that was there and the one that arrived.
@@ -115,8 +118,8 @@ Loading the same file again collides on `prot`. With `"skip"` the scene keeps wh
 already has:
 
 ```python
-third.load_state("scene.json", clear_first=False, on_conflict="skip")
-third.regions.tags()
+view_B.load_state("scene.json", clear_first=False, on_conflict="skip")
+view_B.regions.tags()
 ```
 
 The default would have refused instead — and refused *before* applying anything, so a
@@ -133,7 +136,7 @@ want to keep the scene in a variable, send it somewhere, or diff two of them:
 
 ```python
 snapshot = view.export_state()
-other.import_state(snapshot)
+view_A.import_state(snapshot)
 ```
 
 `export_state → import_state → export_state` is stable: the second export equals the
@@ -145,12 +148,8 @@ The document carries `version: 2`. A build reads its own version and **refuses**
 one rather than guessing at a migration. If you have archived state files, keep the
 MolSysViewer version that wrote them until a migration path is decided.
 
-## What this is not
+## Sharing the result
 
-**It is not a session.** It carries no molecular system, so reopening it means knowing
-which structure it was built on and loading that first. When you want the file to reopen
-on its own, use {doc}`session` instead.
-
-**It is not a picture.** Global visual settings — background, lighting, fog — are outside
-it, and it makes no claim to reproducing a screenshot. If you want the image, {doc}`html_export`
-carries the scene and its rendering together.
+Use {doc}`session` to share a scene with its molecular system. For a portable
+interactive rendering use {doc}`html_export`. For the actual pixels, export a
+PNG from the canvas.

@@ -1,172 +1,137 @@
 (User_Cookbook_Movie_Recipes)=
 # Movie recipes
 
-Three patterns for `view.movie` — orbit, trajectory sweep, and storyboard —
-and how to combine them.
-
-Install the optional dependency first:
-
-```bash
-pip install imageio[ffmpeg]
-```
-
----
+Use these experimental version-2 recipes to plan an orbit, a trajectory sweep,
+or a scene reveal. You can build and inspect the tracks in Python before displaying
+the view. Preview and media capture use a connected canvas. See {doc}`../movie/export`
+for export formats and optional encoders.
 
 ## Recipe 1 — Camera orbit
 
-Rotate the camera 360° around the current view center and export to MP4.
+Move the camera around a small system by setting four quarter-turn keys at a
+constant distance from the target. The last half-second holds the final pose
+so it appears in a video that samples up to, but excluding, the end time.
 
 ```python
-import molsysviewer as mv
+import molsysviewer as msv
 
-view = mv.demo["tctim"]
-view
+view = msv.demo["dialanine"]
+camera = {"position": [0, 0, 35], "target": [0, 0, 0], "up": [0, 1, 0]}
+view.movie.set_baseline(4500, camera=camera)
 
-# (interact to position the camera where you want the orbit to start)
-
-view.movie.clear()
-view.movie.add_camera_orbit(
-    duration_ms=6000,   # 6-second orbit
-    n_turns=1,
-    n_keyframes=36,     # one keyframe per 10°
-    easing="linear",
-)
-
-# Preview in browser
-view.movie.play()
-
-# Export
-view.movie.export("tctim_orbit.mp4", fps=25)
+orbit_keys = [
+    {"time_ms": time_ms, "value": {**camera, "position": position}}
+    for time_ms, position in [
+        (1000, [35, 0, 0]),
+        (2000, [0, 0, -35]),
+        (3000, [-35, 0, 0]),
+        (4000, [0, 0, 35]),
+    ]
+]
+view.movie.add_track({
+    "tag": "orbit",
+    "target": {"domain": "camera"},
+    "property": "pose",
+    "keys": orbit_keys,
+})
+assert view.movie.evaluate(2000)["camera"]["position"] == [0.0, 0.0, -35.0]
+view.movie.save("orbit.json")
 ```
 
-**Tips:**
+The camera position and target are in Å. The up vector is dimensionless and
+key times are in milliseconds. To slow the orbit down, increase the times and
+the recipe duration.
 
-- `n_keyframes=36` (one per 10°) gives a smooth result at 25 fps.
-- For a slower, more cinematic feel: increase `duration_ms` and keep `n_keyframes`.
-- Save the recipe so you can re-use it on other systems:
+Display `view` in Jupyter. In a later cell, preview the plan and export it
+after playback finishes:
 
-```python
-view.movie.save("recipes/orbit_360.json")
+```{code-block} python
+:caption: Jupyter cell with a connected view and MP4 encoder
 
-# Later on view2:
-view2.movie.load("recipes/orbit_360.json")
-view2.movie.export("system2_orbit.mp4", fps=25)
+await view.movie.play_async()
+result = await view.movie.export_async("orbit.mp4", fps=25)
+print(result["path"])
 ```
-
----
 
 ## Recipe 2 — Trajectory sweep
 
-Step through all trajectory frames while the camera holds still.
+Extract ten structures from pentalanine. The keys use the zero-based indices
+of the new view's structures. The camera stays at its baseline pose.
 
 ```python
-import molsysviewer as mv
+with msv.demo["pentalanine"] as view_A:
+    view_B = view_A.extract(structure_indices=list(range(0, 100, 10)))
 
-view = mv.demo["dialanine"]
-view
-
-view.movie.clear()
-view.movie.add_structure_sweep(
-    from_index=0,
-    to_index=view.player.n_structures - 1,
-    duration_ms=10_000,   # 10 seconds for the full trajectory
-)
-
-view.movie.play()
-view.movie.export("dialanine_sweep.mp4", fps=25)
+view_B.movie.set_baseline(2500, camera=camera)
+view_B.movie.add_track({
+    "tag": "sweep",
+    "target": {"domain": "structure"},
+    "property": "index",
+    "keys": [
+        {"time_ms": 200 * index, "value": index}
+        for index in range(view_B.player.n_structures)
+    ],
+})
+assert view_B.movie.evaluate(1000)["structure_index"] == 5
 ```
 
-**Tips:**
-
-- For very long trajectories, reduce `fps` or select a shorter `from_index`→`to_index` range.
-- Add a camera keyframe at the start to lock the view before the sweep:
-
-```python
-view.movie.clear()
-view.movie.add_keyframe(0, camera=view.camera.get_snapshot())
-view.movie.add_structure_sweep(duration_ms=10_000)
-```
-
----
+For a longer trajectory, choose the structures you need first. Increase the
+interval between keys to leave each structure on screen longer.
 
 ## Recipe 3 — Visibility storyboard
 
-Reveal regions one by one with step transitions at precise times.
+Create two illustrative regions before recording the baseline. Each visibility
+track names the region it controls. The regions appear at 1 and 2 seconds.
 
 ```python
-import molsysviewer as mv
+view_C = msv.demo["dialanine"]
+view_C.regions.add(atom_indices=[0, 1, 2], tag="site", representation="spacefill").hide()
+view_C.regions.add(atom_indices=[5, 6, 7], tag="nearby", representation="ball-and-stick").hide()
+view_C.movie.set_baseline(3000, camera=camera)
+for tag, show_at_ms in [("site", 1000), ("nearby", 2000)]:
+    view_C.movie.add_track({
+        "tag": f"show-{tag}",
+        "target": {"domain": "region", "tag": tag},
+        "property": "visible",
+        "keys": [{"time_ms": show_at_ms, "value": True}],
+    })
 
-view = mv.demo["tctim"]
-
-# Set up two named regions (assumes regions already exist or created here)
-# view.regions.add("...", tag="active-site", representation="ball-and-stick")
-# view.regions.add("...", tag="binding-loop", representation="cartoon")
-
-snap_overview = view.camera.get_snapshot()
-snap_zoom = {"position": [5, 0, 0], "target": [0, 0, 0], "up": [0, 1, 0]}
-
-view.movie.clear()
-
-# t=0: overview, both regions hidden
-view.movie.add_keyframe(0, camera=snap_overview)
-view.movie.add_visibility_transition("active-site",  visible=False, at_time_ms=0)
-view.movie.add_visibility_transition("binding-loop", visible=False, at_time_ms=0)
-
-# t=1 500 ms: show active site
-view.movie.add_visibility_transition("active-site", visible=True, at_time_ms=1500)
-
-# t=3 000 ms: zoom in with ease-in-out
-view.movie.add_keyframe(3000, camera=snap_zoom, easing="ease-in-out")
-
-# t=5 000 ms: show binding loop
-view.movie.add_visibility_transition("binding-loop", visible=True, at_time_ms=5000)
-
-# t=7 000 ms: end frame
-view.movie.add_keyframe(7000)
-
-view.movie.play()
-view.movie.export("storyboard.mp4", fps=25)
+view_C.save_session("storyboard.msv")
+with msv.load_session("storyboard.msv") as view_D:
+    at_1500_ms = {item["tag"]: item["visible"] for item in view_D.movie.evaluate(1500)["visibility"]}
+    assert at_1500_ms["site"] and not at_1500_ms["nearby"]
 ```
 
----
+Keep the session when you want to edit the scene and recipe later. To share
+just the interactive presentation, export HTML. You can run this cell without
+displaying `view_C`. The reader opens the file in a WebGL2 browser.
 
-## Recipe 4 — Combined orbit + sweep
+```{code-block} python
+:name: movie-cookbook-html
 
-Orbit the camera for 5 seconds, then sweep through trajectory frames for 5 seconds.
+result = await view_C.movie.export_async("storyboard.html")
+print(result["path"])
+```
+
+## Recipe 4 — Combined orbit and sweep
+
+Add a camera track to the trajectory from Recipe 2. The camera turns while the
+structure track continues on its own timing.
 
 ```python
-import molsysviewer as mv
-
-view = mv.demo["dialanine"]
-view
-
-view.movie.clear()
-
-# Phase 1: orbit (0 → 5 000 ms)
-view.movie.add_camera_orbit(duration_ms=5000, n_turns=1)
-
-# Phase 2: trajectory sweep (5 000 → 10 000 ms, appends automatically)
-view.movie.add_structure_sweep(duration_ms=5000)
-
-view.movie.info()
-# {'n_keyframes': ..., 'duration_ms': 10000.0,
-#  'has_camera': True, 'has_structure_sweep': True, ...}
-
-view.movie.export("orbit_then_sweep.mp4", fps=25)
+view_B.movie.add_track({
+    "tag": "camera-turn",
+    "target": {"domain": "camera"},
+    "property": "pose",
+    "keys": [{"time_ms": 2000, "value": {**camera, "position": [35, 0, 0]}}],
+})
+sample = view_B.movie.evaluate(2000)
+assert sample["structure_index"] == 9
+assert sample["camera"]["position"] == [35.0, 0.0, 0.0]
 ```
 
----
+## Choosing an output
 
-## GIF variant
-
-For a short, looping GIF (e.g., for a README or poster):
-
-```python
-view.movie.clear()
-view.movie.add_camera_orbit(duration_ms=3000, n_turns=1, n_keyframes=18)
-view.movie.export("orbit_loop.gif", fps=12)
-
-# Preview the loop in browser
-view.movie.play(loop=True)
-view.movie.stop()  # when done
-```
+Use MP4 or WebM for video, a PNG ZIP for frame-by-frame editing, or HTML for
+offline interactive playback. The [version-1 compatibility exporter](../movie/export.md#exporting-legacy-keyframes-version-1)
+also supports GIF on hosts that can process renderer replies while Python waits.
