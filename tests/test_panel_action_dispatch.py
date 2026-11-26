@@ -146,9 +146,15 @@ def test_canvas_playback_settings_preserve_frame_and_play_state(playing):
         sent = []
         view.widget.send = sent.append
         view._ready = True  # noqa: SLF001
-        dispatch_panel_action(view, {
-            "action": "set_trajectory_playback", "playback_action": "configure", "fps": 6, "step": 3,
-        })
+        dispatch_panel_action(
+            view,
+            {
+                "action": "set_trajectory_playback",
+                "playback_action": "configure",
+                "fps": 6,
+                "step": 3,
+            },
+        )
         assert view.player.index == 1
         assert view.player.is_playing is playing
         assert (view.player.fps, view.player.step_size) == (6, 3)

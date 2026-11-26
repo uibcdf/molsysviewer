@@ -484,8 +484,7 @@ def _api_evidence(capability: Capability, inventory: dict[str, Any]) -> tuple[in
         item
         for item in inventory["callables"]
         if any(
-            item["path"].startswith(entry) if entry.endswith(".") else item["path"] == entry
-            for entry in capability.api
+            item["path"].startswith(entry) if entry.endswith(".") else item["path"] == entry for entry in capability.api
         )
     ]
     return len(matching), sum(1 for item in matching if item["digested"])
@@ -689,8 +688,7 @@ def _experimental_sentence(audit: dict[str, Any], unobserved: list[str]) -> str:
     quoted = [f"`{name}`" for name in stable]
     named = quoted[0] if len(quoted) == 1 else ", ".join(quoted[:-1]) + f" and {quoted[-1]}"
     sentences.append(
-        f"{named} {'is' if len(stable) == 1 else 'are'} `stable`. "
-        "The rationale for this classification follows."
+        f"{named} {'is' if len(stable) == 1 else 'are'} `stable`. The rationale for this classification follows."
     )
     return " ".join(sentences)
 

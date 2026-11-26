@@ -16,6 +16,8 @@ handoff and candidate preparation remain pending.**
 | Recent integration fixes | [#360](https://git.uibcdf.org/MolI/molsysviewer/issues/360) preserves an application-loaded Pint registry. [#361](https://git.uibcdf.org/MolI/molsysviewer/issues/361) applies aromatic normals and per-site opacity to the native overlay. |
 | Shape focus | [#370](archive/shape_focus_duration_unit_policy.md) preserves the requested integer duration across unit policies. [#371](archive/interaction_site_focus_bounds.md) frames the full interaction-site geometry, including after session recovery. The scoped Python and reporting selection passes 625 cases. Chromium/WebGL2 validates the applied framing. Exact-candidate CI is pending. |
 | Explicit chemical-state loading | [Forgejo #367](archive/explicit_chemical_state_projection.md) projects one chosen MolSysMT state across the independent view and restores it from a session. Native Chromium checks both transports. |
+| Active selection | [Forgejo #372](archive/active_selection_explicit_indices.md) uses the public index-list route for session restoration and retains Studio index entry. |
+| MolSysSuite policy | [Forgejo #41](https://git.uibcdf.org/MolI/molsysviewer/issues/41) advances the caller to `policy-v1.6.0`. The frozen checker, dependency audit and Ruff gates pass locally. The [hosted receiving step](#molsyssuite-policy-receiving) is pending. |
 | Historical guard reconciliation | [Forgejo #31](archive/qt_studio_load_guard_uses_hidden_form.md) receives visible-input Qt checks and [Forgejo #42](archive/mirror_picking_fixture_camera_clipping.md) receives the full native mirror and covering Linux source lane. |
 | Qt add-on receiving | The panel lifetime regression reported by PharmacophoreMT passes in Qt 6.11.2, including native recipe replay and independent result navigation. [The receiving notes](#qt-add-on-panel-lifetime-and-software-rendering) record the two software profiles and the add-on validation guide. |
 | Candidate preparation | The 18 November agreement used bases MolSysViewer `95d87988ec9be281139b7d5f1936af77eefe6ddd` and MolSysMT `7eb24c4ff403911939f96899dd6fee76ff4c8ef5`. Both repositories have advanced. Reconcile the base revisions before fixing the final producer SHAs. Provisional coordinates are MolSysViewer 1.0.0 noarch build 0 and MolSysMT 1.0.0 ABI3 build 1. [Candidate inputs and version route](molsysmt_pre_1_0_handoff_20261110.md#proposed-candidate-inputs-and-version-checks). |
@@ -44,6 +46,22 @@ Follow the [#315 dashboard](pending_proposals/pre_1_0_robustness_audit_and_actio
 and its [work-item queue](pending_proposals/pre_1_0_robustness_audit_and_action_plan_20261106.md#current-next-actions)
 for individual states and scope decisions. The dated notes below retain
 their own inputs and results.
+
+## MolSysSuite policy receiving
+
+[Forgejo #41](https://git.uibcdf.org/MolI/molsysviewer/issues/41) originally
+targeted `policy-v1.5.12`. The current [central rollout](https://git.uibcdf.org/MolI/MolSysSuite/issues/17)
+uses `policy-v1.6.0`. Forgejo and GitHub resolve the tag to `4d20cfc2e6d2aff783561410f23f69d660bca92e`
+and source `698fbdfd4b0a53b6b7cc49815e1102cd9c117749`. The registered guide
+already matches central `main` at `115f9a8f9c75cf54bd4bf56744616607fec21b3d`.
+The caller changes to that frozen policy; the scientific workflow pins retain
+their qualified inputs. The exact checker, dependency metadata audit, and
+repository Ruff 0.16.5 lint/format checks pass locally after seven formatting
+corrections. The formatted files retain their Python syntax trees.
+
+The public GitHub `main` was observed at `16864388` with the previous caller.
+Verify the hosted administrative gate on the matching public source when the
+agreed synchronization resumes, then close the issue with both scopes recorded.
 
 ## Receiving the remaining pre-1.0 milestone issues
 

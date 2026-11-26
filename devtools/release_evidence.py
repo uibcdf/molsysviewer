@@ -279,7 +279,9 @@ def check_installed_pair(receipt, plan, run, platform, python, label):
     )
     packages = receipt.get("packages")
     files = pair_files(plan, platform)
-    require(isinstance(packages, dict) and packages.keys() == files.keys(), "installed-pair receipt lacks the exact pair")
+    require(
+        isinstance(packages, dict) and packages.keys() == files.keys(), "installed-pair receipt lacks the exact pair"
+    )
     channel = "uibcdf/label/staging" if label == "staging" else "uibcdf"
     channel_url = f"https://conda.anaconda.org/{channel}"
     for name, file in files.items():

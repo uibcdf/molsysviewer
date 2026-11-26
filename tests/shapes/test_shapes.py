@@ -56,7 +56,7 @@ def test_empty_shape_focus_warns_and_zooms_scene_center():
 
 @pytest.mark.parametrize(
     ("tag", "radius"),
-    [("sphere", 7.0), ("ring", 7.5), ("disk", 5 + (15**2 + 1.2**2)**0.5)],
+    [("sphere", 7.0), ("ring", 7.5), ("disk", 5 + (15**2 + 1.2**2) ** 0.5)],
 )
 def test_shape_focus_uses_physical_bounds_before_and_after_session_restore(tmp_path, tag, radius):
     path = tmp_path / "shapes.msv"
@@ -123,10 +123,12 @@ def test_interaction_site_focus_covers_the_full_glyph_batch():
         message = view._test_message_log[-1]  # noqa: SLF001
         assert message["center"] == pytest.approx([10.0, 0.0, 0.0])
         # The head extends to x=20 + 1.2*8 + 0.48*8**2 and has a 1 Å rim.
-        assert message["radius"] == pytest.approx(10 + (40.32**2 + 1)**0.5)
+        assert message["radius"] == pytest.approx(10 + (40.32**2 + 1) ** 0.5)
 
         sphere = view.shapes.add_interaction_sites(
-            centers=puw.quantity([[0, 0, 0]], "angstrom"), radii="8 angstrom", kinds=["aromatic"],
+            centers=puw.quantity([[0, 0, 0]], "angstrom"),
+            radii="8 angstrom",
+            kinds=["aromatic"],
         )
         sphere.focus(extra_radius="0 angstrom")
         assert view._test_message_log[-1]["radius"] == pytest.approx(8)  # noqa: SLF001

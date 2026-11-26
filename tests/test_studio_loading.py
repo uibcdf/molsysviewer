@@ -207,12 +207,18 @@ def test_clear_view_requires_confirmation_for_current_system_and_clears_history(
     view, sent = _view()
     with view:
         dispatch_panel_action(view, _request(sources[0]))
-        old_revision = next(message["system_revision"] for message in reversed(sent) if message["op"] == "set_trajectory_summary")
+        old_revision = next(
+            message["system_revision"] for message in reversed(sent) if message["op"] == "set_trajectory_summary"
+        )
         dispatch_panel_action(view, _request(sources[1], mode="replace"))
-        revision = next(message["system_revision"] for message in reversed(sent) if message["op"] == "set_trajectory_summary")
+        revision = next(
+            message["system_revision"] for message in reversed(sent) if message["op"] == "set_trajectory_summary"
+        )
         assert revision != old_revision and revision == view._molecular_projection_revision
         view.partial_coordinates_update(puw.quantity([[1.0, 2.0, 3.0]], "nm"), selection=[0])
-        edited_revision = next(message["system_revision"] for message in reversed(sent) if message["op"] == "set_trajectory_summary")
+        edited_revision = next(
+            message["system_revision"] for message in reversed(sent) if message["op"] == "set_trajectory_summary"
+        )
         assert edited_revision != revision and edited_revision == view._molecular_projection_revision
         view.annotations.add("before", atom_indices=[0], tag="note")
         view.annotations.set_text("note", "after")
@@ -231,8 +237,12 @@ def test_clear_view_requires_confirmation_for_current_system_and_clears_history(
         sent.clear()
         dispatch_panel_action(view, {**intent, "confirmed": True, "system_revision": edited_revision})
         assert sent[-1] == {
-            "op": "studio_action_result", "action": "clear_view", "domain": "load",
-            "request_id": "clear", "target_endpoint_id": "popup", "ok": True,
+            "op": "studio_action_result",
+            "action": "clear_view",
+            "domain": "load",
+            "request_id": "clear",
+            "target_endpoint_id": "popup",
+            "ok": True,
         }
         assert any(message["op"] == "clear_all" and not message["awaiting_structure"] for message in sent)
         assert view.molsys is None and not view.load_blocks and view.annotations.count() == 0

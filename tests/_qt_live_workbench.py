@@ -569,9 +569,12 @@ def main():
         idle()
         assert not view.history.can_undo() and not view.history.can_redo()
         assert not view.load_blocks and view.annotations.count() == 0
-        assert evaluate(
-            "window.__molsysviewerDocsController.plugin.managers.structure.hierarchy.current.structures.length"
-        ) == 0
+        assert (
+            evaluate(
+                "window.__molsysviewerDocsController.plugin.managers.structure.hierarchy.current.structures.length"
+            )
+            == 0
+        )
         assert evaluate("document.querySelector('[data-molsysviewer-load-status]').textContent") == "View cleared."
         assert evaluate("document.querySelector(" + json.dumps(field_selector) + ").value") == ""
         web_click(field_selector)
@@ -579,9 +582,12 @@ def main():
         web_click("[data-molsysviewer-load-submit]")
         wait(lambda: view.molsys is not None and view.molsys.get_n_atoms() == 62)
         idle()
-        assert evaluate(
-            "window.__molsysviewerDocsController.plugin.managers.structure.hierarchy.current.structures[0].cell.obj.data.elementCount"
-        ) == 62
+        assert (
+            evaluate(
+                "window.__molsysviewerDocsController.plugin.managers.structure.hierarchy.current.structures[0].cell.obj.data.elementCount"
+            )
+            == 62
+        )
         report["studio_clear_view_and_reload"] = True
         view.set_panel_mode(None, expanded=False)
         idle()

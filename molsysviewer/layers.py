@@ -124,7 +124,9 @@ def _extract_shape_points_angstrom(options: dict, op: str) -> list[list[float]]:
     return []
 
 
-def _bounding_sphere(points: list[list[float]], *, empty_radius: float, minimum_radius: float) -> tuple[list[float], float]:
+def _bounding_sphere(
+    points: list[list[float]], *, empty_radius: float, minimum_radius: float
+) -> tuple[list[float], float]:
     """Return (centroid, radius) in the same unit as the supplied points."""
     n = len(points)
     if n == 0:
