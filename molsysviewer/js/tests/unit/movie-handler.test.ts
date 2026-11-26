@@ -58,6 +58,60 @@ test("the original sampler ignores a JSON boolean __proto__ visibility tag", asy
     assert.deepStrictEqual(actions, []);
 });
 
+test("movie playback starts from the requested time after a delayed first draw", async () => {
+    const originalRequest = globalThis.requestAnimationFrame;
+    const originalCancel = globalThis.cancelAnimationFrame;
+    const frames: FrameRequestCallback[] = [];
+    let releaseDraw: (() => void) | undefined;
+    const positions: number[][] = [];
+    const events: string[] = [];
+
+    globalThis.requestAnimationFrame = callback => frames.push(callback);
+    globalThis.cancelAnimationFrame = () => { frames.length = 0; };
+    const advance = (time: number) => {
+        const frame = frames.shift();
+        assert.ok(frame, "Expected a queued animation frame");
+        frame(time);
+    };
+    const flush = () => new Promise<void>(resolve => setImmediate(resolve));
+
+    try {
+        const movie = new MovieHandlers({
+            getCameraSnapshot: () => undefined,
+            waitForDraw: () => new Promise<void>(resolve => { releaseDraw = resolve; }),
+            setCameraSnapshot: async value => { positions.push([...value.position]); },
+            setTrajectoryFrame: async () => {},
+            getImageDataUri: async () => undefined,
+            showLayer: async () => {},
+            hideLayer: async () => {},
+            notify: message => events.push(message.event),
+        });
+        const camera = { target: [0, 0, 0], up: [0, 1, 0] };
+        await movie.play([
+            { time_ms: 0, camera: { ...camera, position: [0, 0, 60] } },
+            { time_ms: 900, camera: { ...camera, position: [60, 0, 0] } },
+        ], false, 225);
+        const late = performance.now() + 2000;
+        advance(late);
+        await flush();
+        assert.deepStrictEqual(positions, [[15, 0, 45]]);
+        assert.strictEqual(frames.length, 0);
+        assert.strictEqual(movie.isCaptureSafe, false);
+        assert.deepStrictEqual(events, []);
+
+        assert.ok(releaseDraw);
+        releaseDraw();
+        await flush();
+        advance(late + 3000);
+        advance(late + 3225);
+        assert.deepStrictEqual(positions.at(-1), [30, 0, 30]);
+        assert.deepStrictEqual(events, []);
+    } finally {
+        globalThis.requestAnimationFrame = originalRequest;
+        globalThis.cancelAnimationFrame = originalCancel;
+    }
+});
+
 test("stop_movie drains an in-flight camera write and restores the stopped position", async () => {
     const originalRequest = globalThis.requestAnimationFrame;
     const originalCancel = globalThis.cancelAnimationFrame;
@@ -94,8 +148,10 @@ test("stop_movie drains an in-flight camera write and restores the stopped posit
             { time_ms: 0, camera: { position: [0, 0, 60], target: [0, 0, 0], up: [0, 1, 0] } },
             { time_ms: 900, camera: { position: [60, 0, 0], target: [0, 0, 0], up: [0, 1, 0] } },
         ]);
-        assert.ok(tick);
-        tick(performance.now() + 300);
+        const start = tick;
+        assert.ok(start);
+        tick = undefined;
+        start(performance.now() + 300);
 
         const stopping = movie.stop();
         assert.deepStrictEqual(position, [0, 0, 60]);
@@ -143,7 +199,19 @@ test("movie_playback_done waits for the final camera write", async () => {
             { time_ms: 900, camera: { position: [60, 0, 0], target: [0, 0, 0], up: [0, 1, 0] } },
         ]);
         assert.ok(tick);
-        tick(performance.now() + 1000);
+        const now = performance.now();
+        tick(now);
+        assert.ok(releaseWrite);
+        releaseWrite();
+        await new Promise(resolve => setTimeout(resolve, 0));
+        assert.ok(releaseDraw);
+        releaseDraw();
+        await new Promise(resolve => setTimeout(resolve, 0));
+        assert.ok(tick);
+        tick(now + 100);
+        assert.ok(releaseWrite);
+        releaseWrite();
+        tick(now + 1100);
         await new Promise(resolve => setTimeout(resolve, 0));
         assert.deepStrictEqual(events, []);
         assert.ok(releaseWrite);
@@ -168,6 +236,7 @@ test("stop_movie waits for a restored draw after the command promise already res
     let releaseDraw: (() => void) | undefined;
     let position = [60, 0, 0];
     let pending: number[] | undefined;
+    let startupSignal: AbortSignal | undefined;
     const requested: number[][] = [];
     globalThis.requestAnimationFrame = callback => { tick = callback; return 1; };
     globalThis.cancelAnimationFrame = () => { tick = undefined; };
@@ -179,7 +248,9 @@ test("stop_movie waits for a restored draw after the command promise already res
                 pending = [...snapshot.position];
                 requested.push(pending);
             },
-            waitForDraw: () => new Promise<void>(resolve => {
+            waitForDraw: signal => new Promise<void>((resolve, reject) => {
+                if (signal) startupSignal = signal;
+                signal?.addEventListener("abort", () => reject(signal.reason), { once: true });
                 releaseDraw = () => { position = pending!; resolve(); };
             }),
             setTrajectoryFrame: async () => {},
@@ -192,8 +263,10 @@ test("stop_movie waits for a restored draw after the command promise already res
             { time_ms: 0, camera: { position: [0, 0, 60], target: [0, 0, 0], up: [0, 1, 0] } },
             { time_ms: 900, camera: { position: [60, 0, 0], target: [0, 0, 0], up: [0, 1, 0] } },
         ]);
-        assert.ok(tick);
-        tick(performance.now() + 300);
+        const start = tick;
+        assert.ok(start);
+        tick = undefined;
+        start(performance.now() + 300);
         await new Promise(resolve => setTimeout(resolve, 0));
         assert.strictEqual(requested.length, 1);
         assert.notDeepStrictEqual(pending, position);
@@ -202,6 +275,7 @@ test("stop_movie waits for a restored draw after the command promise already res
         const stopping = movie.stop().then(() => { stopped = true; });
         await new Promise(resolve => setTimeout(resolve, 0));
         assert.strictEqual(stopped, false, "stop returned before the camera was drawn");
+        assert.strictEqual(startupSignal?.aborted, true);
         assert.strictEqual(requested.length, 2, "resolved-but-unapplied command was not replaced");
         assert.deepStrictEqual(pending, [60, 0, 0]);
         assert.ok(releaseDraw);

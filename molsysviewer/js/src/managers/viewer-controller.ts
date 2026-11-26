@@ -1857,10 +1857,10 @@ export class MolSysViewerController {
             setTrajectoryFrame: async index => { await this.trajectory.setTrajectoryFrame(index); },
             setCameraSnapshot: (snap, durationMs) => this.setCameraSnapshot(snap, durationMs),
             getCameraSnapshot: () => this.getCameraSnapshot(),
-            waitForDraw: async () => {
+            waitForDraw: async signal => {
                 const canvas = this.plugin.canvas3d;
                 if (!canvas) throw new Error("Movie playback has no WebGL canvas.");
-                await waitForCanvasDraw(canvas);
+                await waitForCanvasDraw(canvas, undefined, signal);
             },
             getImageDataUri: async (options) => {
                 const result = await this.getImageDataUri(options);

@@ -135,7 +135,7 @@ async function run() {
         ], loop: false });
         await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
         await Promise.resolve();
-        const submittedTime = controller.movie.lastMovieTime;
+        const submittedCamera = controller.movie.cameraNeedsDraw;
         const pendingPromises = controller.movie.cameraWrites.size;
         let stoppedWhilePaused = false;
         const stopping = controller.handleMessage({ op: "stop_movie" }).then(() => { stoppedWhilePaused = true; });
@@ -150,7 +150,7 @@ async function run() {
         const pausedAfterStop = pos();
 
         return { settled, during, after, done, atCompletion, atStop, afterStop,
-            beforePausedPlayback, submittedTime, pendingPromises, earlyStop, pausedAtStop, pausedAfterStop };
+            beforePausedPlayback, submittedCamera, pendingPromises, earlyStop, pausedAtStop, pausedAfterStop };
     }, PDB_TEXT);
 
     const dist = (a: number[] | null, b: number[] | null) => {
@@ -179,6 +179,8 @@ async function run() {
         result.during.some(([x, y, z]) => x > 1e-6 && z > 1e-6 && Math.abs(y) < 1e-6 && Math.abs(x + z - 60) < 1e-6),
         `No completed draw showed the interpolated camera on its path: ${JSON.stringify(result.during)}`,
     );
+    assert.ok(result.during.some(position => dist(position, [0, 0, 60]) < 1e-6),
+        "No completed draw showed the starting camera");
     assert.ok(
         dist(result.during[0], result.settled) < 1e-6 || dist(result.during[0], end) > 1,
         "The first sample was already the last keyframe, so nothing was interpolated",
@@ -201,7 +203,7 @@ async function run() {
         `Camera kept travelling after stop_movie: moved ${drift}, ${JSON.stringify(result.atStop)} -> ` +
             JSON.stringify(result.afterStop),
     );
-    assert.ok(result.submittedTime > 0 && result.submittedTime < 10000, "paused scenario submitted no movie frame");
+    assert.ok(result.submittedCamera, "paused scenario submitted no movie camera reset");
     assert.equal(result.pendingPromises, 0, "scenario did not reach the resolved-command boundary");
     assert.equal(result.earlyStop, false, "stop_movie returned with an undrawn camera reset");
     assert.ok(dist(result.beforePausedPlayback, result.pausedAtStop) < 1e-6, "stop did not preserve the observed camera");

@@ -5,7 +5,7 @@ export interface MovieContext {
     setTrajectoryFrame: (index: number) => Promise<void>;
     setCameraSnapshot: (snap: any, durationMs: number) => Promise<void>;
     getCameraSnapshot: () => Camera.Snapshot | undefined;
-    waitForDraw: () => Promise<void>;
+    waitForDraw: (signal?: AbortSignal) => Promise<void>;
     getImageDataUri: (options?: { width?: number; height?: number }) => Promise<string | undefined>;
     showLayer: (tag: string) => Promise<void>;
     hideLayer: (tag: string) => Promise<void>;
@@ -66,6 +66,7 @@ export class MovieHandlers {
     private cameraWrites = new Set<Promise<void>>();
     private cameraNeedsDraw = false;
     private playbackGeneration = 0;
+    private playbackStartup?: AbortController;
     private lastStructureIndex?: number;
     private lastMovieTime: number = 0;
     private lastVisibility: Record<string, boolean> = {};
@@ -74,14 +75,16 @@ export class MovieHandlers {
 
     /** Movie timeline/visibility capture needs the separate #320 contract. */
     get isCaptureSafe(): boolean {
-        return this.rafId === undefined && this.cameraWrites.size === 0
+        return this.rafId === undefined && !this.playbackStartup && this.cameraWrites.size === 0
             && !this.cameraNeedsDraw && Object.keys(this.lastVisibility).length === 0;
     }
 
     // ── Browser playback ──────────────────────────────────────────────────
 
     async play(keyframes: MovieKeyframe[], loop: boolean = false, startTimeMs: number = 0.0): Promise<void> {
+        const generation = this.playbackGeneration + 1;
         await this.stop();
+        if (generation !== this.playbackGeneration) return;
         if (keyframes.length < 2) {
             console.warn("[MolSysViewer] play_movie: need at least 2 keyframes");
             return;
@@ -97,11 +100,12 @@ export class MovieHandlers {
         this.lastStructureIndex = undefined;
         this.lastMovieTime = actualStart;
         this.lastVisibility = {};
-        const generation = this.playbackGeneration;
-        const startRealTime = performance.now() - actualStart;
+        const startup = new AbortController();
+        this.playbackStartup = startup;
+        let startRealTime: number | undefined;
 
         const tick = (now: number) => {
-            const elapsed = now - startRealTime;
+            const elapsed = now - (startRealTime ??= now - actualStart);
             if (!loop && elapsed >= totalDuration) {
                 this.rafId = undefined;
                 void (async () => {
@@ -131,11 +135,30 @@ export class MovieHandlers {
             this.rafId = requestAnimationFrame(tick);
         };
 
-        this.rafId = requestAnimationFrame(tick);
+        this.rafId = requestAnimationFrame(() => {
+            this.rafId = undefined;
+            void (async () => {
+                // An early rAF or Mol* draw can be delayed by renderer startup.
+                // Present the starting camera before spending time on the timeline.
+                this.applyState(keyframes, actualStart, baseSnapshot);
+                await this.waitForCameraWrites();
+                if (startup.signal.aborted) return;
+                await this.context.waitForDraw(startup.signal);
+                if (startup.signal.aborted) return;
+                this.cameraNeedsDraw = false;
+                this.rafId = requestAnimationFrame(tick);
+            })().catch(error => {
+                if (!startup.signal.aborted) console.warn("[MolSysViewer] Movie could not draw its first frame", error);
+            }).finally(() => {
+                if (this.playbackStartup === startup) this.playbackStartup = undefined;
+            });
+        });
     }
 
     async stop(): Promise<void> {
         const generation = ++this.playbackGeneration;
+        this.playbackStartup?.abort();
+        this.playbackStartup = undefined;
         if (this.rafId !== undefined) {
             cancelAnimationFrame(this.rafId);
             this.rafId = undefined;
