@@ -4,6 +4,8 @@ import json
 import subprocess
 import sys
 
+import pytest
+
 
 def test_top_level_import_is_lazy_and_public_api_materializes_on_demand():
     code = r"""
@@ -57,3 +59,42 @@ print(json.dumps({"before": before, "materialized": materialized}))
         "addon": "AddonSpec",
         "config": "molsysviewer.config",
     }
+
+
+@pytest.mark.parametrize("startup", ["cold", "pint_loaded", "application_policy"])
+def test_import_preserves_pint_registry_and_application_policy(startup):
+    code = """
+import sys
+import warnings
+
+import pyunitwizard as puw
+
+startup = sys.argv[1]
+puw.configure.set_pint_registry_cache(False)
+assert not puw.configure.has_active_policy()
+if startup != "cold":
+    quantity = puw.quantity(2.0, "nm", form="pint", parser="pint")
+if startup == "application_policy":
+    puw.configure.set_standard_units(["angstrom"], provenance="application")
+
+warnings.filterwarnings("error", message="The pint backend is already loaded", category=RuntimeWarning)
+import molsysviewer
+
+settings = puw.configure.report()
+if startup == "application_policy":
+    assert settings["provenance"] == "application"
+    assert list(puw.configure.get_standard_units()) == ["angstrom"]
+else:
+    assert settings["provenance"] == "molsysviewer"
+    assert puw.configure.get_default_form() == "pint"
+    assert puw.configure.get_default_parser() == "pint"
+
+if startup == "cold":
+    assert puw.configure.get_pint_registry_cache() is not None
+else:
+    assert puw.configure.get_pint_registry_cache() is None
+    another = puw.quantity(3.0, "nm", form="pint", parser="pint")
+    assert puw.get_value(quantity + another, to_unit="nm") == 5.0
+"""
+    result = subprocess.run([sys.executable, "-c", code, startup], capture_output=True, text=True, timeout=30)
+    assert result.returncode == 0, result.stderr
