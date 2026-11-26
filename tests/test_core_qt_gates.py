@@ -46,7 +46,7 @@ def collect(expression):
 def test_actual_core_and_qt_collection_keep_contract_and_chromium_checks():
     core = collect("not qt_runtime")
     qt = collect("qt_runtime")
-    assert len(qt) == 13
+    assert len(qt) == 14
     assert not core & qt
     assert {node.split("::", 1)[1] for node in qt if "test_standalone.py::" in node} == QT_PROBES
     assert all(

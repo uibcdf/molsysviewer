@@ -22,6 +22,14 @@ native Windows/macOS, installed-host and the bounded resource exception remain.
 The 2026-09-28 scope decision keeps the host experimental for 1.0, so those
 remaining observations are outside the core release gate.
 
+On 2026-11-25, PharmacophoreMT's request for a shared Linux software WebGL2
+profile received a client guide and an independent Qt pixel preflight.
+The normal flags selected llvmpipe on the measured host, while ANGLE Vulkan
+with the explicit SwiftShader ICD selected SwiftShader. Both read the
+expected RGBA pixel. The [software receiving notes](../standalone_supported_environment.md#add-on-software-diagnostics--2026-11-25)
+record the scope. The related [panel-lifetime defect](https://git.uibcdf.org/MolI/molsysviewer/issues/369)
+has its own regression. The migration remains active.
+
 ## What
 
 ### Local probe observation — 2026-10-08

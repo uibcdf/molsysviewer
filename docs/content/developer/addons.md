@@ -12,6 +12,10 @@ documents the shared concepts, discovery, registration, activation,
 configuration, lifecycle and extension contracts. The user introduction is
 {doc}`../user/introduction/addons`.
 
+Use the {doc}`add-on validation guide <addon_validation>` to test your
+integration in Jupyter and experimental Qt. You can also
+{download}`download the Markdown guide <addon_validation.md>`.
+
 Keep documentation of your add-on's capabilities and use in its owning project:
 the Python API, graphical tools, installation requirements, scientific methods,
 examples and limitations. Link to that reference from the Viewer catalogue;

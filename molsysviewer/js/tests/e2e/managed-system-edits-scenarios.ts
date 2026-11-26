@@ -74,7 +74,13 @@ export async function checkManagedSystemEdits(browser: any): Promise<void> {
             });
             assert.deepEqual(size, [30, 40, 50]);
         }
-        const readerMount = await bridge.request([], "reader_mount");
+        await first.evaluate(() => (window as any).__messages.length = 0);
+        const selection = await bridge.request([], "reader_workspace");
+        await apply(first, selection.messages);
+        const navigation = await first.evaluate(() => (window as any).__messages.filter((event: any) =>
+            event.event === "panel_navigate" && event.addon === "native-reader" && event.panel === "report"));
+        assert.equal(navigation.length, 1);
+        const readerMount = await bridge.request(navigation);
         const mounted = readerMount.messages.find((item: any) => item.op === "mount_addon_panel");
         assert.deepEqual(mounted.read_only_actions, ["inspect"]);
         await apply(first, readerMount.messages);

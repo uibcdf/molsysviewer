@@ -92,3 +92,8 @@ sections:
     path: "docs/content/developer"
     agents_file: "docs/content/developer/AGENTS.md"
     status: "in_progress"
+    pages:
+      - path: "docs/content/developer/addon_validation.md"
+        agents_file: "docs/content/developer/AGENTS.md"
+        status: "complete"
+        description: "Client add-on validation, panel lifecycle and Linux Qt software WebGL2 preflight."

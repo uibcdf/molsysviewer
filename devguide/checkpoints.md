@@ -11,6 +11,7 @@ Candidate preparation and the final documentation handoff are pending.**
 | MolSysViewer source | [Run 44370662706](https://github.com/uibcdf/molsysviewer/actions/runs/44370662706) passes 4,756 Python cases with 42 recorded skips, 63/63 core browser suites and 25/25 notebooks on MolSysViewer `95d87988` with MolSysMT `4b0b1f8a`. DataCard, Interactions and Movie pass in that attempt. The [terminal receipt](moving_capture_followup_receiving_20261117.json) preserves both original ZIP hashes and the native log digest. |
 | Newer MolSysMT source | The same MolSysViewer code passes 326 scoped local checks with the verified scientific inputs of MolSysMT `7eb24c4f`, including Interactions and H5MSM session recovery. [Joint source evidence](molsysmt_pre_1_0_handoff_20261110.md#coordination-preflight--2026-11-18). |
 | Notebook smoke follow-up | Right-click drag separation and the shared Standard/Cinema playback settings landed through `a57e960e`. [The open milestone issues and their receiving checks](#receiving-the-remaining-pre-10-milestone-issues) track the ArgDigest notice and the MolSysMT add-on map namespace. |
+| Qt add-on receiving | The panel lifetime regression reported by PharmacophoreMT passes in Qt 6.11.2, including native recipe replay and independent result navigation. [The receiving notes](#qt-add-on-panel-lifetime-and-software-rendering) record the two software profiles and the add-on validation guide. |
 | Candidate preparation | The 18 November agreement used bases MolSysViewer `95d87988ec9be281139b7d5f1936af77eefe6ddd` and MolSysMT `7eb24c4ff403911939f96899dd6fee76ff4c8ef5`. Both repositories have advanced. Reconcile the base revisions before fixing the final producer SHAs. Provisional coordinates are MolSysViewer 1.0.0 noarch build 0 and MolSysMT 1.0.0 ABI3 build 1. [Candidate inputs and version route](molsysmt_pre_1_0_handoff_20261110.md#proposed-candidate-inputs-and-version-checks). |
 | Documentation and human review | The [first-contact documentation pass](#first-contact-documentation) covers installation, the add-on introduction and a trajectory tutorial. F2 still needs broader reference and example review. The agreed E4 human checks remain postponed. The final reading packet also requires the qualified candidate pair and remaining technical acceptance under [the robustness plan](https://git.uibcdf.org/MolI/molsysviewer/issues/33) and [MolSysMT #334](https://github.com/uibcdf/molsysmt/issues/334). |
 
@@ -98,6 +99,39 @@ and both workbench scenes with the shared runtime served under a nested site
 path. Each showed the version-mismatch notice. Regenerate the full asset set
 and repeat the deployed-site checks with the frozen release runtime, in
 coordination with [MolSysMT #631](https://git.uibcdf.org/MolI/molsysmt/issues/631).
+
+## Qt add-on panel lifetime and software rendering
+
+On 25 November, the Echo control from
+[Forgejo #369](https://git.uibcdf.org/MolI/molsysviewer/issues/369) reproduced
+the visible button with a retired Python panel on the previous MolSysViewer
+runtime. With two requests queued, opening an already open Add-ons panel
+returned to the catalogue and retired the add-on. The pending mount response
+could still install its controls afterward. The correction makes programmatic
+opening idempotent and accepts mount responses only for the selected add-on
+panel. Explicit navigation still tears down that panel.
+
+`tests/test_qt_live_workbench.py::test_qt_addon_panel_lifecycle_full_render_gpu`
+passed on Linux x86_64 in `MolI_dev@3.14` with canonical Qt/PySide6 6.11.2
+and an Xvfb display. The test received visible Echo responses during initial
+scene delivery and after settling, retired the backend and controls on
+navigation, then received a response from a new panel on return. The preflight
+read RGBA `[64, 128, 191, 255]` with both ANGLE/Mesa llvmpipe and the explicit
+Vulkan SwiftShader ICD.
+
+PharmacophoreMT's own Qt probe at
+`3da4e33218f73e36a483ba99708ce1b621621b42` passed with the SwiftShader profile.
+Its three-structure recipe produced coverage scores `[1, 0, 1]`. The result
+chart sought structure index 1 while the source stayed at index 2 and
+retained its unrelated shape. The result window closed and disposed the
+presentation. The chart seek took 69.7 s from window setup, with 1.79 GiB
+peak process-tree RSS within the 3 CPU/3 GiB test scope.
+
+The [add-on validation guide](../docs/content/developer/addon_validation.md)
+publishes the optional software setup and the pixel probe for add-on authors.
+Standalone remains experimental. Installed artifacts and native platform
+qualification retain their own acceptance under
+[Forgejo #23](https://git.uibcdf.org/MolI/molsysviewer/issues/23).
 
 ## Historical receiving notes
 

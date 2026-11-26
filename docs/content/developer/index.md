@@ -28,6 +28,7 @@ standalone_surfaces.md
 architecture.md
 architecture_full.md
 addons.md
+addon_validation.md
 regions_layers.md
 debugging.md
 ```

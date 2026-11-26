@@ -227,3 +227,20 @@ context in the measured probe. The generic option is described in
 [Qt's rendering documentation](https://doc.qt.io/qtforpython-6.11/overviews/qtwebengine-features.html#hardware-acceleration);
 its suitability for this viewer must still be tested. Native application
 defaults and the separate GPU qualification are unchanged.
+
+## Add-on software diagnostics — 2026-11-25
+
+Use the [add-on validation guide](../docs/content/developer/addon_validation.md)
+for the headless prerequisites, pixel preflight and panel smoke procedure.
+An independent preflight on Linux x86_64 with Qt/PySide6 6.11.2 and Xvfb
+returned `[64, 128, 191, 255]` with the normal software flags. It reported
+ANGLE over Mesa llvmpipe. With ANGLE's Vulkan backend and the locally supplied
+SwiftShader ICD, the same preflight returned the same pixel and identified
+SwiftShader. Record the renderer observed by WebGL with each run.
+
+The Vulkan configuration is an opt-in test profile. Host provisioning supplies
+the ICD and matching driver library. MolSysViewer owns the preflight, test
+procedure and Qt panel lifecycle. Each add-on team owns its representative
+workflow and supported hosts. Native GPU, installed packages and the remaining
+Qt migration checks retain their own evidence under
+[Forgejo #23](https://git.uibcdf.org/MolI/molsysviewer/issues/23).

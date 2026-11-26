@@ -62,6 +62,12 @@ function installFakeDom() {
     };
 }
 
+function selectWidgetPanel(controller: any, addon: string, panel: string) {
+    controller.currentWorkspace = addon;
+    controller.currentWorkspacePanelByWorkspace = new Map([[addon, panel]]);
+    controller.addonPanels = [{ workspaceId: addon, addon, id: panel, widget_class: "fixture.Panel" }];
+}
+
 test("managed synchronization emits immutable bounded addon metadata", async () => {
     const controller: any = Object.create(MolSysViewerController.prototype);
     const events: any[] = [];
@@ -94,6 +100,7 @@ test("addon CSS survives render content replacement", async () => {
     const controller: any = Object.create(MolSysViewerController.prototype);
     let mounted: FakeElement | undefined;
     try {
+        selectWidgetPanel(controller, "css-probe", "main");
         controller.model = undefined;
         controller.activePanelMsgListeners = [];
         controller.activePanelCleanup = null;
@@ -127,6 +134,7 @@ test("paused panel transport admits only declared readers and restores its mount
     const controller: any = Object.create(MolSysViewerController.prototype);
     const events: any[] = [], readers: any[] = [];
     try {
+        selectWidgetPanel(controller, "reader", "report");
         controller.activePanelMsgListeners = [];
         controller.addonListeners = new Map();
         controller.notify = (event: any) => events.push(event);
@@ -177,6 +185,7 @@ test("addon panel render cleanup runs before widget host unmount", async () => {
     try {
         const events: string[] = [];
         const controller: any = Object.create(MolSysViewerController.prototype);
+        selectWidgetPanel(controller, "topomt", "main");
         controller.model = undefined;
         controller.activePanelMsgListeners = [];
         controller.activePanelCleanup = null;
@@ -199,17 +208,22 @@ test("addon panel render cleanup runs before widget host unmount", async () => {
             },
         };
 
-        await controller.handleMessage({
+        const reply = {
             op: "mount_addon_panel",
             addon: "topomt",
             panel: "main",
             esm: `export function render({ el }) { el.textContent = "mounted"; return () => { globalThis.__msvAddonCleanupEvents.push("cleanup"); }; }`,
-        });
+        } as const;
+        await controller.handleMessage(reply);
 
         assert.strictEqual(events.at(-1), "mount");
         events.length = 0;
         (globalThis as any).__msvAddonCleanupEvents = events;
         controller.cleanupActivePanelWidget();
+        assert.deepStrictEqual(events, ["cleanup", "unmount"]);
+        // The Qt queue may still deliver a reply after the workspace was left.
+        controller.currentWorkspace = "core";
+        await controller.handleMessage(reply);
         assert.deepStrictEqual(events, ["cleanup", "unmount"]);
     } finally {
         delete (globalThis as any).__msvAddonCleanupEvents;

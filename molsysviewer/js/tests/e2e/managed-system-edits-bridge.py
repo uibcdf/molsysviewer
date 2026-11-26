@@ -39,6 +39,7 @@ export function render({model,el}) {
 msv.addons.register(
     msv.AddonSpec(
         name="native-reader",
+        workspaces=(msv.AddonWorkspaceSpec(id="native-reader", title="Native box", entry_panel="report"),),
         panels=(msv.AddonPanelSpec(id="report", title="Native box", widget_class=f"{__name__}.NativeReader"),),
     )
 )
@@ -96,8 +97,8 @@ with msv.demo["pentalanine"] as source:
                         )
                 elif family == "late_endpoint":
                     messages.append(view.addons.manager.system_edits._message())
-                elif family == "reader_mount":
-                    view._mount_addon_panel("native-reader", "report")
+                elif family == "reader_workspace":
+                    view.set_workspace("native-reader")
                 elif family == "reader_defer":
                     import numpy as np
 

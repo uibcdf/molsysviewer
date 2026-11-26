@@ -191217,10 +191217,7 @@ var MolSysViewerController = class _MolSysViewerController {
     this.updateWelcomeState();
     this.emitPanelModeState();
   }
-  setPanelMode(panel, expanded, skipToggleCore = false) {
-    if (!skipToggleCore && panel === "addons" && this.currentWorkspace !== "core" && this.lastPanelMode === "addons" && this.addonsPanel.isExpanded()) {
-      this.selectWorkspace("core");
-    }
+  setPanelMode(panel, expanded) {
     const shouldExpand = this.isPanelOnly ? true : expanded !== false;
     if (!shouldExpand) {
       this.collapsePanels();
@@ -191296,7 +191293,7 @@ var MolSysViewerController = class _MolSysViewerController {
     if (this.sharedShell) {
       this.sharedShell.setOnSelectPanel((panelId) => {
         if (panelId === "navigate" || panelId === "addons") {
-          if (panelId === "navigate" && this.currentWorkspace !== "core") {
+          if (this.currentWorkspace !== "core") {
             this.selectWorkspace("core");
           }
           this.setPanelMode(panelId, true);
@@ -192334,7 +192331,7 @@ var MolSysViewerController = class _MolSysViewerController {
           const readOnlyActions = new Set(Array.isArray(msg.read_only_actions) ? msg.read_only_actions.filter((value) => typeof value === "string" && value.length > 0) : []);
           if (!mAddon || !mPanel || !mEsm) break;
           const mKey = `${mAddon}:${mPanel}`;
-          if (this.activePanelWidgetKey === mKey) break;
+          if (this.activePanelWidgetKey === mKey || !this.isSelectedAddonPanel(mAddon, mPanel)) break;
           this.cleanupActivePanelWidget(true);
           const container = document.createElement("div");
           Object.assign(container.style, { display: "flex", flexDirection: "column", width: "100%", minWidth: "0" });
@@ -192492,7 +192489,6 @@ var MolSysViewerController = class _MolSysViewerController {
                 }
               }
             };
-            this.model.on("change:addon_states", onModelChange);
           }
           const blob = new Blob([mEsm], { type: "application/javascript" });
           const blobUrl = URL.createObjectURL(blob);
@@ -192501,6 +192497,11 @@ var MolSysViewerController = class _MolSysViewerController {
               /* @vite-ignore */
               blobUrl
             );
+            if (this.activePanelMsgListeners !== msgListeners || !this.isSelectedAddonPanel(mAddon, mPanel)) {
+              URL.revokeObjectURL(blobUrl);
+              break;
+            }
+            if (this.model && onModelChange) this.model.on("change:addon_states", onModelChange);
             const renderFn = module.default?.render ?? module.render;
             let cleanup;
             if (typeof renderFn === "function") {
@@ -192522,6 +192523,7 @@ var MolSysViewerController = class _MolSysViewerController {
             };
           } catch (err) {
             console.error("[MolSysViewer] Error loading addon panel ESM:", err);
+            if (this.model && onModelChange) this.model.off("change:addon_states", onModelChange);
             URL.revokeObjectURL(blobUrl);
             break;
           }
@@ -193144,6 +193146,10 @@ var MolSysViewerController = class _MolSysViewerController {
   getWorkspacePanels(workspaceId) {
     return this.addonPanels.filter((item2) => item2.workspaceId === workspaceId);
   }
+  isSelectedAddonPanel(addon, panelId) {
+    const workspace = this.currentWorkspace;
+    return workspace !== "core" && this.currentWorkspacePanelByWorkspace.get(workspace) === panelId && this.getWorkspacePanels(workspace).some((panel) => panel.id === panelId && panel.addon === addon && !!panel.widget_class);
+  }
   ensureWorkspacePanelSelection(workspaceId) {
     const panels = this.getWorkspacePanels(workspaceId);
     if (panels.length === 0) {
@@ -193598,7 +193604,7 @@ var MolSysViewerController = class _MolSysViewerController {
           this.notify?.({ event: "panel_navigate", addon: selectedPanel.addon, panel: selectedPanelId });
         }
       }
-      this.setPanelMode("addons", true, true);
+      this.setPanelMode("addons", true);
       this.emitPanelModeState();
       return;
     }

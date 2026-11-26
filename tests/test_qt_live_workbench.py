@@ -68,6 +68,26 @@ def test_qt_channel_identity_is_idempotent_immutable_and_closed_with_its_owner()
 
 
 @pytest.mark.qt_runtime
+def test_qt_addon_panel_lifecycle_full_render_gpu(tmp_path):
+    """A late explicit open preserves Echo's backend through a real Qt mount."""
+    if not os.environ.get("MOLSYSVIEWER_QT_GPU_TEST"):
+        pytest.skip("Set MOLSYSVIEWER_QT_GPU_TEST=1 on a WebGL-capable Qt host.")
+    pytest.importorskip("PySide6.QtWebEngineWidgets")
+    script = Path(__file__).with_name("_qt_addon_panel_lifecycle.py")
+    env = os.environ.copy()
+    env["PYTHONPATH"] = os.pathsep.join(filter(None, [str(Path(__file__).resolve().parents[1]), env.get("PYTHONPATH")]))
+    for timing in ("early", "settled"):
+        result = subprocess.run(
+            [sys.executable, str(script), timing, str(tmp_path)],
+            env=env,
+            text=True,
+            capture_output=True,
+            timeout=105,
+        )
+        assert result.returncode == 0, f"{timing}\n{result.stdout}{result.stderr}"
+
+
+@pytest.mark.qt_runtime
 def test_qt_live_workbench_full_render_gpu(tmp_path):
     """Run actual UI actions and ten replacements in an isolated native window."""
     if not os.environ.get("MOLSYSVIEWER_QT_GPU_TEST"):
