@@ -1,6 +1,6 @@
 ---
 summary: One line, present tense. Becomes the issue title.
-issue: uibcdf/molsysviewer#000
+issue: MolI/molsysviewer#000
 status: open
 opened: 2026-01-01
 closed:

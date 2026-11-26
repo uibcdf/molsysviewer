@@ -34,7 +34,7 @@ CLOSED_STATUSES = frozenset({"resolved", "withdrawn", "superseded"})
 VERIFICATIONS = frozenset({"reproduced", "measured", "inspected", "upstream", "asserted"})
 SEVERITIES = frozenset({"critical", "high", "medium", "low"})
 
-ISSUE = re.compile(r"^uibcdf/[\w.-]+#\d+$")
+ISSUE = re.compile(r"^(?:MolI|uibcdf)/[\w.-]+#\d+$")
 DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 PYTHON_IDENTIFIER = re.compile(r"^[A-Za-z_]\w*$")
 GUARD_POLICY_EFFECTIVE_DATE = "2026-09-20"
@@ -567,7 +567,7 @@ def test_every_queue_entry_carries_a_well_formed_header(path):
     for required in ("summary", "issue", "status", "opened", "verification", "area"):
         assert fields.get(required), f"{required} is missing or empty"
 
-    assert ISSUE.match(fields["issue"]), f"issue must be uibcdf/<repo>#<n>, got {fields['issue']!r}"
+    assert ISSUE.match(fields["issue"]), f"issue must use MolI or uibcdf as its owner, got {fields['issue']!r}"
     assert DATE.match(fields["opened"]), f"opened must be ISO, got {fields['opened']!r}"
     assert fields["verification"] in VERIFICATIONS, fields["verification"]
     assert fields["status"] in OPEN_STATUSES | CLOSED_STATUSES, fields["status"]
@@ -660,8 +660,8 @@ def test_the_report_template_exists_and_starts_unfilled():
     assert template.is_file()
     text = template.read_text(encoding="utf-8")
     assert text.startswith("---\n")
-    assert "uibcdf/molsysviewer#000" in text
-    assert ISSUE.match("uibcdf/molsysviewer#000") is not None  # well formed, but a placeholder
+    assert "MolI/molsysviewer#000" in text
+    assert ISSUE.match("MolI/molsysviewer#000") is not None  # well formed, but a placeholder
 
 
 def test_the_issue_forms_exist_and_carry_the_right_labels():
@@ -724,6 +724,14 @@ def test_the_generated_indexes_are_current():
     assert completed.returncode == 0, (
         completed.stderr or completed.stdout
     ).strip() or "devguide_index.py --check failed"
+
+
+def test_issue_index_routes_current_and_historical_issues_to_their_hosts():
+    import runpy
+
+    render_issue_link = runpy.run_path(str(ROOT / "devtools" / "devguide_index.py"))["_issue_link"]
+    assert render_issue_link("MolI/molsysviewer#374") == "[#374](https://git.uibcdf.org/MolI/molsysviewer/issues/374)"
+    assert render_issue_link("uibcdf/molsysviewer#344") == "[#344](https://github.com/uibcdf/molsysviewer/issues/344)"
 
 
 def test_the_board_check_exists_and_refuses_to_write_state_into_a_document():

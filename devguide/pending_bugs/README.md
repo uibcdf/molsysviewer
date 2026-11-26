@@ -28,9 +28,10 @@ list.
 - [`qt_file_dialog_absolute_path_typing.md`](qt_file_dialog_absolute_path_typing.md) — [#287](https://github.com/uibcdf/molsysviewer/issues/287) — Native Qt file-dialog guard types while its modal window is inactive. *(medium, reproduced)*
 - [`recovered_canvas_initial_structure_observation.md`](recovered_canvas_initial_structure_observation.md) — [#354](https://github.com/uibcdf/molsysviewer/issues/354) — Diagnose the pre-save Python frame assertion in prolonged Jupyter receiving. *(medium, measured)*
 
-### Open (1)
+### Open (2)
 
 - [`qt_dbus_conda_prefix_address.md`](qt_dbus_conda_prefix_address.md) — [#278](https://github.com/uibcdf/molsysviewer/issues/278) — Qt startup reports an invalid D-Bus system address in Conda prefixes containing @. *(low, reproduced)*
+- [`section_region_centroid_anchor.md`](section_region_centroid_anchor.md) — [#374](https://git.uibcdf.org/MolI/molsysviewer/issues/374) — Resolve region centroid anchors for clipping sections. *(low, reproduced)*
 
 <!-- /generated -->
 

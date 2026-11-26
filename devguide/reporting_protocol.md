@@ -28,11 +28,12 @@ not rewritten, and the closing comment states the final truth.
 
 ## Identity
 
-The issue number is the stable identity. Filenames are local names and may change; issue
-numbers may not.
+The tracker, repository and issue number identify a record. Filenames are local
+names and may change.
 
-Cross-repository references are `uibcdf/<repo>#<number>`, never a path into another
-repository's `devguide/`. We learned this the expensive way: a report filed into
+Use `MolI/<repo>#<number>` for Forgejo records and preserve
+`uibcdf/<repo>#<number>` for historical GitHub records. Cross-repository
+references use these issue identities. We learned this the expensive way when a report filed into
 `../argdigest/devguide/pending_bugs/` was consumed by the fix and deleted, and the
 reference to it broke silently. An issue number does not break; it closes.
 

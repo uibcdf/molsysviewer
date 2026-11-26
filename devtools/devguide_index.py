@@ -78,9 +78,10 @@ def _entries(queue: str) -> list[tuple[str, dict[str, str]]]:
 
 
 def _issue_link(reference: str) -> str:
-    """`uibcdf/molsysviewer#34` becomes a link. The number is the stable identity."""
+    """Link Forgejo and historical GitHub records on their owning hosts."""
     repository, _, number = reference.partition("#")
-    return f"[#{number}](https://github.com/{repository}/issues/{number})"
+    host = "git.uibcdf.org" if repository.partition("/")[0].lower() == "moli" else "github.com"
+    return f"[#{number}](https://{host}/{repository}/issues/{number})"
 
 
 def _qualifiers(fields: dict[str, str]) -> str:
