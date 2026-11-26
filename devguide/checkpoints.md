@@ -13,6 +13,7 @@ The final documentation handoff and candidate preparation remain pending.**
 | Newer MolSysMT source | The same MolSysViewer code passes 326 scoped local checks with the verified scientific inputs of MolSysMT `7eb24c4f`, including Interactions and H5MSM session recovery. [Joint source evidence](molsysmt_pre_1_0_handoff_20261110.md#coordination-preflight--2026-11-18). |
 | Mol* and Movie | Local receiving uses Mol* 5.13.1 and MolSysMT `853e9760`. The original `cb47b35e` passes 431 scoped Python tests. Chromium exposed a skipped Movie camera segment. The correction `73482779` passes 497 JavaScript tests, TypeScript, the three corrected-revision Movie scenarios, all six selected native browser suites and eight actual Jupyter authoring cases. The [receipt](molstar_movie_receiving_20261126.json) identifies the results on each revision. |
 | Notebook smoke follow-up | Right-click drag separation and the shared Standard/Cinema playback settings landed through `a57e960e`. [The open milestone issues and their receiving checks](#receiving-the-remaining-pre-10-milestone-issues) track the ArgDigest notice and the MolSysMT add-on map namespace. |
+| Live Jupyter work files | [Forgejo #35](pending_bugs/jupyter_moving_popup_capture_deadline.md#forgejo-35-on-the-november-26-source-pair) passes the passive guard on pinned Chromium 143, including both popup restores. Chrome 158 records two timeouts at the first notebook save during playback and a later pass with additional diagnostics. The issue stays open. |
 | Clearing the view | [#352](https://git.uibcdf.org/MolI/molsysviewer/issues/352) adds **Clear View** in Studio → Load and renames the camera action **Reset Camera**. The [Python guard](../tests/test_studio_loading.py) exercises confirmation against the current molecular revision. Actual JupyterLab, its Studio popup and Qt 6.11.2 under Xvfb passed cancellation, clearing and same-view reload. |
 | Recent integration fixes | [#360](https://git.uibcdf.org/MolI/molsysviewer/issues/360) preserves an application-loaded Pint registry. [#361](https://git.uibcdf.org/MolI/molsysviewer/issues/361) applies aromatic normals and per-site opacity to the native overlay. |
 | Shape focus | [#370](archive/shape_focus_duration_unit_policy.md) preserves the requested integer duration across unit policies. [#371](archive/interaction_site_focus_bounds.md) frames the full interaction-site geometry, including after session recovery. The scoped Python and reporting selection passes 625 cases. Chromium/WebGL2 validates the applied framing. Exact-candidate CI is pending. |
@@ -23,7 +24,7 @@ The final documentation handoff and candidate preparation remain pending.**
 | Historical guard reconciliation | [Forgejo #31](archive/qt_studio_load_guard_uses_hidden_form.md) receives visible-input Qt checks and [Forgejo #42](archive/mirror_picking_fixture_camera_clipping.md) receives the full native mirror and covering Linux source lane. |
 | Qt add-on receiving | The panel lifetime regression reported by PharmacophoreMT passes in Qt 6.11.2, including native recipe replay and independent result navigation. [The receiving notes](#qt-add-on-panel-lifetime-and-software-rendering) record the two software profiles and the add-on validation guide. |
 | Candidate preparation | The 18 November agreement used bases MolSysViewer `95d87988ec9be281139b7d5f1936af77eefe6ddd` and MolSysMT `7eb24c4ff403911939f96899dd6fee76ff4c8ef5`. Both repositories have advanced. Reconcile the base revisions before fixing the final producer SHAs. Provisional coordinates are MolSysViewer 1.0.0 noarch build 0 and MolSysMT 1.0.0 ABI3 build 1. [Candidate inputs and version route](molsysmt_pre_1_0_handoff_20261110.md#proposed-candidate-inputs-and-version-checks). |
-| Documentation and human review | The [documentation review](#first-contact-documentation) covers first contact, Studio, states and sessions, Movie and add-ons. Broader references and the candidate site remain in F2. The agreed E4 human checks remain postponed. The final reading packet also requires the qualified candidate pair and remaining technical acceptance under [the robustness plan](https://git.uibcdf.org/MolI/molsysviewer/issues/33) and [MolSysMT #334](https://github.com/uibcdf/molsysmt/issues/334). |
+| Documentation and human review | The [documentation review](#first-contact-documentation) covers first contact, Studio, state, sessions, Movie, add-ons, and a [pass over the public reference and eight course units](#public-reference-and-course-examples). The other course units and the candidate site remain in F2. The agreed E4 human checks remain postponed. The final reading packet also requires the qualified candidate pair and remaining technical acceptance under [the robustness plan](https://git.uibcdf.org/MolI/molsysviewer/issues/33) and [MolSysMT #334](https://github.com/uibcdf/molsysmt/issues/334). |
 
 Start the MolSysViewer reading with [installation](../docs/content/user/introduction/installation.ipynb),
 [Studio](../docs/content/user/viewer/studio.md), [sessions](../docs/content/user/export/session.md)
@@ -156,6 +157,30 @@ the kernel and no surviving processes. The final documentation and
 reporting selection passes 451 cases. Sphinx builds the source site with
 warnings treated as errors. The candidate site and its regenerated static
 scenes remain a separate release check.
+
+### Public reference and course examples
+
+The November 26 F2 pass updates the [public Python reference](../docs/content/developer/public_api.md)
+for the current imports, camera cache, scene-state fields, experimental session
+manifest versions, Movie signatures and figure controls in Studio. It updates
+the camera entry through the capability inventory generator.
+
+The [course draft](../sandbox/Curso/README.md) follows the current controls and
+Studio layout in Unit 01, scene managers in Units 07–09, 14 and 17, and the
+MolSysMT integration in Units 22 and 24. The remapping example checks that a
+surviving annotation follows its atom after deletion. The updated molecular
+examples use bundled TcTIM and dialanine. All eight notebooks pass strict
+schema validation and run their 30 Python cells in local kernels on
+`MolI_dev@3.14` with frozen MolSysMT `853e9760`. The first 2 GiB batch
+completes seven notebooks before reaching the scope cap. Unit 24 passes
+in isolation after the correction to Whole's selection API. The scoped
+reference, contract, examples, capability, reporting and Jupyter helper tests
+pass 734 cases. Three opt-in live cases are unselected in that invocation.
+Sphinx builds the development site with warnings treated as errors.
+Eighteen of the other nineteen course drafts fail strict notebook schema
+validation, and the rest of the course needs execution and editorial review.
+The Python course exercise covers kernel execution. Live canvas interactions
+and the final candidate site have separate acceptance.
 
 ## Qt add-on panel lifetime and software rendering
 

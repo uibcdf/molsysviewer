@@ -1686,9 +1686,10 @@ Ten original source H5MSM 0.5/1.0 cases pass without skips in `43678661843`;
 that entire run still fails later in the browser budget. This receives those
 scientific source guards, not a new installed pair or final site build.
 The [current documentation review](../checkpoints.md#studio-sessions-movie-and-add-ons)
-now covers Studio, state/session semantics, Movie recipes and add-on use and
-creation. Broader references and final candidate-site reconciliation remain
-pending. Check canonical
+covers Studio, state/session semantics, Movie recipes and add-on use and
+creation. The [public reference and first course pass](../checkpoints.md#public-reference-and-course-examples)
+updates the Python reference and eight course units. The remaining course
+units, broader reference review and exact candidate site are pending. Check canonical
 generated capability judgements against current Movie export, observed
 state/session and native-host evidence before regeneration; stale prose in
 the generator is not an absent implementation. Check canonical

@@ -8,7 +8,7 @@ Este documento define la estructura oficial del tronco común del **Master Cours
 
 ### Unidad 1: El Widget Molecular y Layouts
 *   **Propósito:** Aprender a inicializar el visor dentro de entornos Jupyter y controlar la disposición de la interfaz.
-*   **Conceptos Clave:** Inicialización del objeto `MolSysView`, configuración del lienzo visual, modos de interfaz (`controls_mode='classic'|'minimal'`), y organización de paneles y docking con `view.set_panel_mode()`.
+*   **Conceptos Clave:** Inicializar `MolSysView`, elegir el modo Standard o Cinema con `viewer_mode` y abrir una sección de Studio con `view.set_panel_mode()` y `view.set_workspace_panel()`.
 
 ### Unidad 2: Primera Carga y Metadatos
 *   **Propósito:** Cargar la primera estructura molecular (PDB) en el visor y auditar la composición de la escena molecular.
@@ -32,11 +32,11 @@ Este documento define la estructura oficial del tronco común del **Master Cours
 
 ### Unidad 7: El Registro de Selecciones
 *   **Propósito:** Guardar selecciones atómicas en un registro persistente con nombres personalizados (tags) para su reutilización.
-*   **Conceptos Clave:** Almacenamiento en registro con `view.selections.add_selection()`, activación de selecciones guardadas con `.activate()`, foco de cámara con `.focus()`, y listado mediante `view.selections.tags`.
+*   **Conceptos Clave:** Guardar consultas con `view.selections.add_selection()`, encuadrar una selección con `.focus()`, convertirla en una región y consultar `view.selections.tags()`.
 
 ### Unidad 8: Whole vs Regions (Jerarquía Visual)
 *   **Propósito:** Segmentar una estructura en unidades lógicas independientes para facilitar su manipulación visual.
-*   **Conceptos Clave:** Uso del fondo de visualización global (`view.whole`), creación de regiones con `view.new_region(selection, tag)`, aislamiento visual con `view.isolate()`, y creación masiva automatizada con `view.make_regions_by()`.
+*   **Conceptos Clave:** Usar `view.whole` como representación base, crear regiones por grupo o cadena con `view.regions.add()` y aislar una región con `region.show_only()`.
 
 ### Unidad 9: Representaciones Manuales y Parámetros
 *   **Propósito:** Aprender a definir la geometría visual detallada de las representaciones y controlar su opacidad.
@@ -60,7 +60,7 @@ Este documento define la estructura oficial del tronco común del **Master Cours
 
 ### Unidad 14: Anotaciones de Texto (Etiquetas)
 *   **Propósito:** Documentar la escena agregando etiquetas de texto tridimensionales flotantes ancladas a posiciones atómicas específicas.
-*   **Conceptos Clave:** Inserción de textos con `view.annotations.add_annotation()`, etiquetas dinámicas con `add_label_from_active_selection()`, personalización de estilo (`color`, `size_em`, `background`), y operaciones de visualización (`show()`, `hide()`, `delete()`).
+*   **Conceptos Clave:** Crear etiquetas por grupo o por índices de átomos con `view.annotations.add()`, enumerarlas con `.tags()`, ocultarlas y vaciar el registro.
 
 ### Unidad 15: Medidas de Precisión
 *   **Propósito:** Obtener valores geométricos precisos (distancias, ángulos y diedros) y recuperarlos como cantidades físicas con unidades reales.
@@ -72,7 +72,7 @@ Este documento define la estructura oficial del tronco común del **Master Cours
 
 ### Unidad 17: Organización por Capas (Layers)
 *   **Propósito:** Organizar y controlar el estado visual de múltiples objetos diversos (regiones, formas, etiquetas, medidas) de manera conjunta.
-*   **Conceptos Clave:** Agrupación con `layer_tag`, e interrupción/activación masiva de visibilidad a través de la propiedad de colección `view.layers[layer_tag].hide()|show()`.
+*   **Conceptos Clave:** Crear una capa con `view.layers.add()`, asociar una región con `layer.attach()`, vincular una forma por `layer_tag` y controlar su visibilidad conjunta.
 
 ### Unidad 18: Tiempo y Trayectorias
 *   **Propósito:** Cargar conjuntos de datos dinámicos provenientes de dinámicas moleculares y navegar en el tiempo de forma reproducible.
@@ -100,7 +100,7 @@ Este documento define la estructura oficial del tronco común del **Master Cours
 
 ### Unidad 24: Reconstrucción Topológica (Edición Física)
 *   **Propósito:** Modificar físicamente la topología del sistema molecular (ej. borrar moléculas de agua, realizar mutaciones en residuos) y reconciliar los índices de los elementos visuales creados.
-*   **Conceptos Clave:** Edición del sistema mediante `view.apply_system_edit()`, re-mapeado automático de índices atómicos, y verificación de la supervivencia de etiquetas y mediciones pre-existentes tras la edición.
+*   **Conceptos Clave:** Quitar átomos con MolSysMT, suministrar la correspondencia de índices a `view.apply_system_edit()` y comprobar el anclaje de una etiqueta conservada.
 
 ### Unidad 25: Infraestructura de Add-ons
 *   **Propósito:** Ampliar las capacidades nativas del visor mediante la carga de plugins científicos externos.

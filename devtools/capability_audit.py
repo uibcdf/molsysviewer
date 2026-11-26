@@ -255,8 +255,8 @@ CAPABILITIES: tuple[Capability, ...] = (
         docs="docs/content/user/viewer/camera_and_controls.ipynb",
         unit=("test_camera_snapshot_request.py", "test_zoom.py"),
         e2e=("exported-page-framing",),
-        note="The snapshot is the frontend's state mirrored back, and is None on a view "
-        "that never rendered. Contract S9 holds camera authority.",
+        note="The camera cache stores frontend snapshots and explicit Python snapshots. "
+        "An empty cache returns None. Contract S9 holds camera authority.",
     ),
     Capability(
         name="save_state / load_state",

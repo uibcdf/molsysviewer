@@ -39,13 +39,18 @@ Every unit (Jupyter Notebook) in this course must follow a structured **"Hero's 
 Hook the reader with a concrete biological or chemical problem (e.g., *"How do we identify a binding pocket?"*). Clearly list 3-4 actionable learning objectives.
 
 ### Section 2: Setting the Stage
-Initialize the viewer and load the training molecular systems. This section uses pre-packaged demo datasets (like Crambin `1CRN` or Pentalanine) to avoid external network dependencies.
+Initialize the viewer and load a bundled demo where the task allows it. Use TcTIM
+(`msv.demo["1TCD"]`) or pentalanine to run the example offline. Declare network
+access in any unit that teaches loading by PDB ID.
 
 ### Section 3: Interactive UX Action
 Instruct the student to perform a manual action in the 3D canvas (e.g., click a residue, right-click to create a measurement, or adjust a clipping plane slider).
 
 ### Section 4: Programmatic API Equivalent
-Show how to capture that manual action or reproduce it programmatically using the Python API (e.g., calling `active_selection.save()`, `view.new_region()`, or `view.measurements.add_distance()`).
+Show how to capture or reproduce the action with the Python API. For example,
+save the active selection with `view.active_selection.save()`, create a region
+with `view.regions.add()` or create a distance with
+`view.measurements.add_distance()`.
 
 ### Section 5: Audit & Diagnostics
 Teach the student how to check the internal state of the viewer (e.g., calling `view.info()` or reading `load_blocks` and `js_logs`) to verify their actions.

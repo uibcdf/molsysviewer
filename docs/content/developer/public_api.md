@@ -7,10 +7,10 @@ It also defines which contracts must remain stable.
 
 You treat these as public:
 
-- `molsysviewer.viewer.MolSysView`
-- `molsysviewer.new_view.new_view`
+- `molsysviewer.MolSysView`
+- `molsysviewer.new_view(...)`
+- `molsysviewer.load_session(...)`
 - `molsysviewer.tools.*`
-- `molsysviewer.load.load` (convenience wrapper, if exposed)
 - `molsysviewer.demo` (demo viewers used by docs and tests)
 - `molsysviewer.config.*` (configuration and user presets)
 - `molsysviewer.config.load_project_config`
@@ -448,10 +448,10 @@ annotation, measurement, region, selection, and layer may deliberately share
 the same tag; APIs resolve identity as `(domain, tag)`.
 - `view.movie`
   - `add_keyframe(time_ms, *, camera, structure_index, layer_visibility, easing)`
-  - `add_visibility_transition(layer_tag, visible, *, at_time_ms)`
+  - `add_visibility_transition(tag, visible, at_time_ms)`
   - `add_camera_orbit(duration_ms, *, n_turns, n_keyframes, easing)`
   - `add_structure_sweep(*, from_index, to_index, duration_ms, start_time_ms, end_time_ms)`
-  - `play(loop=False)`
+  - `play(loop=False, start_time_ms=0.0)`
   - `stop()`
   - `clear()`
   - `duration_ms` (property)
@@ -459,7 +459,9 @@ the same tag; APIs resolve identity as `(domain, tag)`.
   - `info()`
   - `to_dict()` / `from_dict(data)`
   - `save(path)` / `load(path)`
-  - `export(path, *, fps, format)` — requires `imageio`; sends `play_movie` with `mode="export"` and collects frames from the JS runtime
+  - `export(path, *, fps, width_px, height_px, format, timeout_s)` is the
+    blocking version-1 video route. It collects rendered frames and encodes
+    them with ImageIO and its FFmpeg support.
   - Experimental version-2 recipes use `set_baseline(duration_ms, *, camera, state=None)`,
     `set_duration(duration_ms)`, `add_track(track)`, `update_track(tag, *, keys)`,
     `remove_track(tag)`, `validate()`, `evaluate(time_ms)`,
@@ -492,10 +494,11 @@ the same tag; APIs resolve identity as `(domain, tag)`.
     background/lighting without new authoring method signatures.
   - `view.movie.export_async()` (method) is experimental and asynchronous.
     It samples version-2 tracks through the live primary renderer and streams
-    MP4/H.264, WebM/VP9 or AV1, and PNG/manifest ZIP output; HTML creates an
-    offline interactive presentation. The keyword-only `codec="auto"` prefers
-    VP9 then AV1 for WebM; explicit codec choices never substitute another
-    encoder. The manifest records the selected policy and executable identity.
+    MP4/H.264, WebM/VP9 or AV1, and PNG/manifest ZIP output. The HTML route
+    creates an offline interactive presentation and can run headlessly.
+    The keyword-only `codec="auto"` prefers VP9 then AV1 for WebM. An explicit
+    codec choice requires that encoder. The manifest records the selected policy
+    and executable identity.
     Media output requires ImageIO and video additionally requires imageio-ffmpeg.
     The [export reference](../user/movie/export.md)
     documents resolution, rational rate, quality, composition, finite waits,
@@ -524,7 +527,8 @@ the same tag; APIs resolve identity as `(domain, tag)`.
     publish successful navigation; callback management retains the existing
     managed-edit guard, while close always releases registered subscribers
 - `view.export_state()` → JSON-serializable dict
-  - captures annotations, measurements, selections, regions, shapes, layers, clipping sections, and whole state
+  - captures the scene objects, clipping sections and Whole, together with
+    recorded background, lighting, figure and box-display settings
 - `view.import_state(state, *, clear_first=True)`
   - replays a state dict onto a viewer with compatible structure
   - `clear_first=True` wipes existing scene objects, clipping sections, selections, and regions before replay
@@ -533,17 +537,20 @@ the same tag; APIs resolve identity as `(domain, tag)`.
   - stores the scene **and the vantage point**: camera, current structure index and
     playback settings travel under a `view` key. Synchronous `save_state` requests a
     best-effort camera refresh; a busy notebook may retain its cached snapshot.
-    `export_state` always records the last snapshot received
-  - the molecular system, undo history and global visual settings are not bundled
+    `export_state` reads the cached snapshot, which can also be set from Python
+  - a state file excludes the molecular system and Undo/Redo history
   - load the same or a compatible structure before calling `load_state()`; onto a
     different structure, region recipes are re-resolved and everything else is matched by
     atom identity, with whatever fails marked broken
-- `view.save_session(path)` / `molsysviewer.load_session(path)`
-  - a `.msv` zip carrying `manifest.json`, `state.json` and `structure.h5msm`
-  - unlike `load_state`, nothing has to be loaded first: `load_session` returns a viewer
-    already showing the system and the scene
-  - no size budget — a session is as large as its trajectory
-  - format `version: 1`, declared **experimental**
+- `view.save_session(path)` / `molsysviewer.load_session(path, *, view=None, **kwargs)`
+  - an **experimental** `.msv` zip carrying `manifest.json`, `state.json` and
+    `structure.h5msm`. A configured version-2 Movie recipe adds `movie.json`.
+  - reference-state views use manifest version 1. Explicit chemical-state
+    projections use version 2. The reader supports both versions. A compatible
+    MolSysMT backend preserves named interaction analyses in the stored system.
+  - `load_session` returns the view containing the saved system and scene.
+    Pass `view` to replace an existing view. Factory options in `kwargs`
+    configure a newly created view. The stored trajectory determines the file size.
 - `await view.save_state_async(path, *, timeout=5.0)` /
   `await view.save_session_async(path, *, timeout=5.0)`
   - explicit live capture from the primary canvas, followed by the same atomic writers
@@ -559,8 +566,9 @@ the same tag; APIs resolve identity as `(domain, tag)`.
     refusal/recovery. Those recorded host scopes do not qualify clean installed
     packages, other platforms or human acceptance
 - `view.camera.get_snapshot(*, pretty=False)` / `view.camera.set_snapshot(snapshot, *, duration="0 ms")`
-  - the camera as a plain dict, mirrored back from the frontend; `None` on a viewer that
-    has never rendered. `pretty=True` returns it as formatted JSON
+  - a detached dict from the camera cache. The frontend updates it, and
+    `set_snapshot()` can populate it before rendering. An empty cache returns
+    `None`. `pretty=True` formats a stored snapshot as JSON.
   - `view.get_camera_snapshot()` and `view.set_camera_snapshot(...)` remain
     compatibility wrappers over this manager; a snapshot read uses the cached camera
 - `view.zoom(selection="all", ..., *, duration="250 ms", extra_radius="4.0 angstroms", min_radius="1.0 angstroms")`
@@ -582,10 +590,6 @@ the same tag; APIs resolve identity as `(domain, tag)`.
 - `view.set_play_speed(fps)`
 - `view.current_structure_id` (property)
   - structure/trajectory navigation controls; `@signal(tags=["structures"])`
-- `add(...)`
-  - lower-level structural merge into `_molsys`
-  - updates additive-load block bookkeeping
-  - does **not** create automatic load-regions
 
 ### Notebook rendering
 
@@ -797,19 +801,9 @@ raw image export. It currently provides:
 - `view.export.figure_publication_set(...)` to export that standard bundle in
   one call
 
-`view.set_figure_spec(figure_spec=FigureSpec(...))` is now public.
-It anchors an explicit `FigureSpec` to the workbench (updates `Workbench -> Scene`)
-and stores the recipe for replay in HTML exports.
-This is the intended way to connect a Python-derived figure recipe to the live
-workbench view.
-
-The runtime `Workbench -> Scene` surface now also reflects the current built-in
-figure baseline so that figure export is visible as part of the workbench
-story, not only as a scripting API.
-
-It is still intentionally modest and should be treated as the first step toward
-the future richer `figure` export contract, not as the final publication export
-system.
+`view.set_figure_spec(figure_spec=FigureSpec(...))` connects a Python figure recipe
+to the controls in **Studio → Export** and stores its settings for HTML replay.
+The panel exposes the style preset, resolution scale and transparent background.
 
 `view.export.html(..., shared_runtime=...)` is a public, user-facing export mode.
 It must remain reproducible.
