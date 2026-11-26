@@ -111,6 +111,7 @@ def _commit_molsysmt_load(view, prepared, *, label=None):
     # Undo/Redo checkpoints. Preparation failures never reach this boundary.
     view.history.clear()
     view._send(view._new_lazy_molecular_projection(label=label))
+    view._sync_trajectory_summary_runtime()
     return view
 
 

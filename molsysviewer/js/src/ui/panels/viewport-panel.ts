@@ -108,7 +108,7 @@ export class ViewportPanel extends BasePanel {
         row.appendChild(info);
 
         // Fast Camera Reset
-        const resetBtn = makeButton("Reset View", () => {
+        const resetBtn = makeButton("Reset Camera", () => {
             this.ctx.onAction("reset_view");
         });
         resetBtn.style.padding = "3px 6px";

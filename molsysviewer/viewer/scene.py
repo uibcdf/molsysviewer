@@ -620,6 +620,7 @@ class SceneMixin:
             self._send_runtime_only({"op": "set_dynamic_region_atoms", "frame": self.player.index, "regions": changed})
         self._sync_measurement_summaries_runtime()
         self.interactions._project()
+        self._sync_trajectory_summary_runtime()
 
     @signal(tags=["viewer"])
     @digest()

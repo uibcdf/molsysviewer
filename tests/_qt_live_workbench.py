@@ -550,6 +550,39 @@ def main():
         )
         report["shared_studio_loading"] = True
         report["visible_studio_loading"] = True
+
+        original = view.molsys
+        view.annotations.add("before", atom_indices=[0], tag="clear-note")
+        view.annotations.set_text("clear-note", "after")
+        assert view.history.undo() and view.history.can_undo() and view.history.can_redo()
+        idle()
+        web_click('[data-molsysviewer-group-panel-tab="load"]')
+        web_click('[data-molsysviewer-clear-view="true"]')
+        wait(lambda: evaluate("document.querySelector('[data-molsysviewer-clear-view-confirmation]').open"))
+        QTest.keyClick(web.focusProxy() or web, Qt.Key.Key_Escape)
+        wait(lambda: not evaluate("document.querySelector('[data-molsysviewer-clear-view-confirmation]').open"))
+        assert view.molsys is original and view.annotations.info("clear-note")["text"] == "before"
+        assert view.history.can_undo() and view.history.can_redo()
+        web_click('[data-molsysviewer-clear-view="true"]')
+        web_click('[data-molsysviewer-clear-view-accept="true"]')
+        wait(lambda: view.molsys is None)
+        idle()
+        assert not view.history.can_undo() and not view.history.can_redo()
+        assert not view.load_blocks and view.annotations.count() == 0
+        assert evaluate(
+            "window.__molsysviewerDocsController.plugin.managers.structure.hierarchy.current.structures.length"
+        ) == 0
+        assert evaluate("document.querySelector('[data-molsysviewer-load-status]').textContent") == "View cleared."
+        assert evaluate("document.querySelector(" + json.dumps(field_selector) + ").value") == ""
+        web_click(field_selector)
+        QTest.keyClicks(web.focusProxy() or web, source_path)
+        web_click("[data-molsysviewer-load-submit]")
+        wait(lambda: view.molsys is not None and view.molsys.get_n_atoms() == 62)
+        idle()
+        assert evaluate(
+            "window.__molsysviewerDocsController.plugin.managers.structure.hierarchy.current.structures[0].cell.obj.data.elementCount"
+        ) == 62
+        report["studio_clear_view_and_reload"] = True
         view.set_panel_mode(None, expanded=False)
         idle()
         print("fullscreen-completed", flush=True)
@@ -677,7 +710,7 @@ if __name__ == "__main__":
     import faulthandler
 
     faulthandler.enable()
-    faulthandler.dump_traceback_later(150)
+    faulthandler.dump_traceback_later(190)
     try:
         main()
     finally:

@@ -20,6 +20,7 @@ Switching sections keeps the current scene and selection.
 
 | Section | Use it to |
 | --- | --- |
+| Load | Load sources into the view, replace the loaded system or clear the view. |
 | System | Inspect molecular organization and select atoms, groups or chains. |
 | Whole | Change the base representation of the complete system. |
 | Selection | Inspect, save and reuse atom selections. |
@@ -37,6 +38,16 @@ Regions distinguish **Hide/Show** from **Enable/Disable**. A hidden enabled regi
 retains ownership of its atoms in Whole. Disabling it releases that ownership,
 so those atoms can appear in Whole again. Independent representations keep their
 own visibility; see {doc}`../scene_management/regions`.
+
+## Clearing the view
+
+In **Studio → Load**, choose **Clear View…** to start with an empty view.
+Confirming removes the system, scene and Undo/Redo history. It also clears
+the input draft in that Load panel so you can load another system in the
+same view. Choose **Cancel** or press **Esc** to keep your work.
+
+Use **Reset Camera** in the canvas context menu or **Studio → Viewport**
+to reframe the current scene.
 
 ## Organizing saved objects
 

@@ -123,10 +123,63 @@ try {
     await restoredSelection.dispose();
     await execute(5);await marker('RESTORED_SELECTION_PRESERVED');
     evidence.restored_active_selection=true;
+
+    stage='Studio clear view and reload';
+    await execute(6);await marker('CLEAR_VIEW_READY');await ready(6,22);
+    const outputPanel=cell(6).locator('[data-molsysviewer-canvas-output]');
+    const loadTab=target=>target.locator('[data-molsysviewer-group-panel-tab="load"]');
+    const compact=target=>target.getByRole('combobox',{name:'Studio section',exact:true});
+    const openLoad=async target=>{
+        await loadTab(target).or(compact(target)).filter({visible:true}).first().waitFor();
+        if(await compact(target).isVisible())await compact(target).selectOption('load');
+        else await loadTab(target).click();
+    };
+    const clear=target=>target.locator('[data-molsysviewer-clear-view="true"]');
+    const confirmation=target=>target.getByRole('dialog',{name:'Clear View',exact:true});
+    if(!await loadTab(outputPanel).isVisible()&&!await compact(outputPanel).isVisible()){
+        const reveal=outputPanel.getByRole('button',{name:'Show canvas controls',exact:true});
+        await reveal.focus();await reveal.press('Enter');
+        await outputPanel.getByTitle('Panel mode (N / W)',{exact:true}).click();
+    }
+    await openLoad(outputPanel);
+    await clear(outputPanel).click();
+    await confirmation(outputPanel).getByRole('button',{name:'Cancel',exact:true}).click();
+    await confirmation(outputPanel).waitFor({state:'hidden'});
+    await execute(7);await marker('CLEAR_VIEW_CANCELLED');
+    const opened=page.waitForEvent('popup');
+    await outputPanel.getByTitle('Popout panel to external window',{exact:true}).click();
+    const panel=await opened;
+    await openLoad(panel);
+    await clear(panel).click();
+    await confirmation(panel).getByRole('button',{name:'Clear View',exact:true}).click();
+    await panel.getByText('View cleared.',{exact:true}).waitFor();
+    assert.equal(await clear(panel).isVisible(),false);
+    await page.waitForFunction(()=>window.__lifecycleControllers.some(ref=>{
+        const controller=ref.deref();
+        return controller?.canvasHost.isConnected&&!controller.getStructureData();
+    }));
+    await execute(8);await marker('CLEAR_VIEW_EMPTY');
+    const source=await page.evaluate(async()=>{
+        const kernel=window.jupyterapp.shell.currentWidget.sessionContext.session.kernel;
+        const request=kernel.requestExecute({code:`import json; print(json.dumps(str(msm.systems['pentalanine']['traj_pentalanine.h5msm'])))`});
+        let path;
+        request.onIOPub=message=>{
+            if(message.header.msg_type==='stream'&&message.content.name==='stdout')path=JSON.parse(message.content.text);
+        };
+        const reply=await request.done;
+        if(reply.content.status!=='ok'||!path)throw new Error('Could not resolve the bundled pentalanine source');
+        return path;
+    });
+    await panel.getByLabel('File path or PDB ID',{exact:true}).fill(source);
+    await panel.getByRole('button',{name:'Load system',exact:true}).click();
+    await ready(6,62);
+    await panel.close();
+    await execute(9);await marker('CLEAR_VIEW_RELOADED');
+    evidence.clear_view_from_studio_popup=true;
     evidence.outcome='passed';
     await writeFile(output+'/lifecycle-observations.json',JSON.stringify(evidence,null,2));
     await writeFile(output+'/observations.json',JSON.stringify({outcome:'passed'}));
-    console.log('Actual Jupyter controller/native model/backing-buffer release and independent witness passed.');
+    console.log('Actual Jupyter lifecycle, Studio cancellation, popup clear and same-view reload passed.');
 }catch(error){
     await writeFile(output+'/observations.json',JSON.stringify({outcome:'failed',stage,error_type:error.name,error:String(error),stack:error.stack},null,2));
     console.error(error);process.exitCode=1;

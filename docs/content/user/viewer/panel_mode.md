@@ -177,7 +177,7 @@ view = mv.MolSysView(
 `controls_mode`:
 
 - `"compact"` — three SVG icons (panel / fullscreen / popup) plus a `?` help button.
-  Scene actions (reset view, background, spin, swing) are available under **View**
+  Scene actions (Reset Camera, background, spin, swing) are available under **View**
   in the context menu, including when you right-click an object.
   Keyboard shortcuts: `H` help overlay, `N` Navigate, `W` Workbench.
 - `"cinema"` — the canvas alone, with the controls out of the way.

@@ -3105,6 +3105,7 @@ class MolSysView(
     def _trajectory_summary_message(self) -> dict[str, Any]:
         return {
             "op": "set_trajectory_summary",
+            "system_revision": self._molecular_projection_revision,
             "frame": int(self._current_structure_index),
             "frame_count": int(self.player.n_structures),
             "is_playing": bool(self.player._is_playing),  # noqa: SLF001

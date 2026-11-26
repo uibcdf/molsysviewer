@@ -86,6 +86,7 @@ def test_trajectory_context_actions_mutate_python_authority_and_project_summary(
         {"op": "set_trajectory_frame", "index": 4, "box_follow": True, "navigation_revision": 1},
         {
             "op": "set_trajectory_summary",
+            "system_revision": view._molecular_projection_revision,
             "frame": 4,
             "frame_count": view.player.n_structures,
             "is_playing": False,
@@ -112,6 +113,7 @@ def test_trajectory_context_actions_mutate_python_authority_and_project_summary(
     assert view.player.is_playing is True
     assert sent[-1] == {
         "op": "set_trajectory_summary",
+        "system_revision": view._molecular_projection_revision,
         "frame": 2,
         "frame_count": view.player.n_structures,
         "is_playing": True,

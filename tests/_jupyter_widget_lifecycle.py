@@ -47,4 +47,29 @@ assert restored.player.index == 1
 restored.close()
 print('RESTORED_SELECTION_PRESERVED')
 """,
+        """clear_view = msv.demo['dialanine']
+clear_view.annotations.add('before', atom_indices=[0], tag='clear-note')
+clear_view.annotations.set_text('clear-note', 'after')
+assert clear_view.history.undo()
+assert clear_view.history.can_undo() and clear_view.history.can_redo()
+original_system = clear_view.molsys
+display(clear_view)
+clear_view.set_panel_mode('navigate', expanded=True)
+print('CLEAR_VIEW_READY')
+""",
+        """assert clear_view.molsys is original_system
+assert clear_view.annotations.info('clear-note')['text'] == 'before'
+assert clear_view.history.can_undo() and clear_view.history.can_redo()
+print('CLEAR_VIEW_CANCELLED')
+""",
+        """assert clear_view.molsys is None and not clear_view.closed
+assert clear_view.annotations.count() == 0 and not clear_view.load_blocks
+assert not clear_view.history.can_undo() and not clear_view.history.can_redo()
+print('CLEAR_VIEW_EMPTY')
+""",
+        """assert clear_view.molsys is not original_system and clear_view.molsys.get_n_atoms() == 62
+assert clear_view.annotations.count() == 0 and not clear_view.history.can_undo()
+clear_view.close()
+print('CLEAR_VIEW_RELOADED')
+""",
     ]

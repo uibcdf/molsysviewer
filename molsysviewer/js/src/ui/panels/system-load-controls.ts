@@ -1,7 +1,8 @@
 import type { PanelContext } from "./types";
 import type { SystemFileBrowseResult } from "../../messages/viewer-messages";
 import { LoadFilePicker } from "./load-file-picker";
-import { makeButton, makeSettingsCard, makeStyledSelect, workflowHelp } from "./ui-helpers";
+import type { StudioActionResult } from "./saved-list-tools";
+import { makeButton, makeSettingsCard, makeStyledSelect, studioRequestId, workflowHelp } from "./ui-helpers";
 
 export interface SystemLoadRow {
     source: string;
@@ -72,6 +73,8 @@ export class SystemLoadControls {
     private readonly pair = document.createElement("input");
     private readonly pairing = document.createElement("div");
     private readonly submitButton: HTMLButtonElement;
+    private readonly clearButton: HTMLButtonElement;
+    private readonly confirmation = document.createElement("dialog");
     private readonly picker: LoadFilePicker;
     private readonly advanced = new WeakMap<SystemLoadRow, boolean>();
     private readonly summaries = new Map<SystemLoadRow, HTMLElement>();
@@ -79,6 +82,8 @@ export class SystemLoadControls {
     private rows: SystemLoadRow[] = [];
     private pickTarget?: SystemLoadRow;
     private pending: string | null = null;
+    private pendingClear: string | null = null;
+    private systemRevision?: number;
     private serial = 0;
     private hasSystem = false;
     private pairingApplicable = false;
@@ -141,7 +146,18 @@ export class SystemLoadControls {
         this.submitButton.type = "submit";
         this.submitButton.style.flex = "0 0 auto";
         this.submitButton.setAttribute("data-molsysviewer-load-submit", "true");
-        footer.appendChild(this.submitButton);
+        const actions = document.createElement("div");
+        Object.assign(actions.style, { display: "flex", gap: "6px", flexWrap: "wrap" });
+        this.submitButton.style.flex = "1 1 auto";
+        this.clearButton = makeButton("Clear View…", () => {
+            if (this.hasSystem && this.systemRevision !== undefined && !this.isPending()) {
+                this.confirmation.showModal();
+            }
+        });
+        this.clearButton.style.flex = "0 0 auto";
+        this.clearButton.setAttribute("data-molsysviewer-clear-view", "true");
+        actions.append(this.submitButton, this.clearButton);
+        footer.appendChild(actions);
         this.status.setAttribute("data-molsysviewer-load-status", "true");
         this.status.setAttribute("role", "status");
         Object.assign(this.status.style, { maxHeight: "48px", overflowY: "auto", overflowWrap: "anywhere", fontSize: "11px" });
@@ -159,17 +175,44 @@ export class SystemLoadControls {
             const index = this.pickTarget ? this.rows.indexOf(this.pickTarget) : -1;
             this.sourceInput(index)?.focus();
         });
-        this.root.append(this.form, this.picker.root);
+        this.confirmation.setAttribute("data-molsysviewer-clear-view-confirmation", "true");
+        this.confirmation.setAttribute("aria-label", "Clear View");
+        Object.assign(this.confirmation.style, {
+            maxWidth: "min(320px, calc(100% - 54px))", margin: "auto", padding: "14px",
+            background: "#232329", color: "#f4f4f5", border: "1px solid #55555d", borderRadius: "8px",
+        });
+        const warning = document.createElement("p");
+        warning.id = studioRequestId("clear-view-warning");
+        warning.textContent = "Clear the loaded system, scene and Undo/Redo history? This cannot be undone.";
+        warning.style.margin = "0 0 12px";
+        this.confirmation.setAttribute("aria-describedby", warning.id);
+        const choices = document.createElement("div");
+        Object.assign(choices.style, { display: "flex", gap: "6px" });
+        const cancel = makeButton("Cancel", () => this.confirmation.close());
+        cancel.autofocus = true;
+        const confirm = makeButton("Clear View", () => this.clear());
+        confirm.setAttribute("data-molsysviewer-clear-view-accept", "true");
+        choices.append(cancel, confirm);
+        this.confirmation.append(warning, choices);
+        this.root.append(this.form, this.picker.root, this.confirmation);
         this.addRow();
     }
 
     open(): void {}
-    isPending(): boolean { return this.pending !== null; }
+    isPending(): boolean { return this.pending !== null || this.pendingClear !== null; }
     updateFiles(result: SystemFileBrowseResult): void { this.picker.update(result); }
+
+    setSystemRevision(revision: number | undefined): void {
+        if (revision === this.systemRevision) return;
+        if (this.confirmation.open) this.confirmation.close();
+        this.systemRevision = revision;
+        this.refreshState();
+    }
 
     setSystemAvailable(available: boolean): void {
         if (!available && this.pending) return; // Rebuilding a submitted load is not a new empty-session choice.
         this.hasSystem = available;
+        if (!available && this.confirmation.open) this.confirmation.close();
         if (!available && this.operation.value === "append_structures") this.operation.value = "add";
         this.refreshState();
     }
@@ -183,6 +226,25 @@ export class SystemLoadControls {
         this.status.textContent = ok ? `Loaded: ${atoms} atoms, ${structures} structures, ${sources} source(s).` : (error || "Loading failed.");
         this.refreshState();
         return true;
+    }
+
+    updateStudioAction(result: StudioActionResult): void {
+        if (result.action !== "clear_view" || result.request_id !== this.pendingClear) return;
+        this.pendingClear = null;
+        this.fields.disabled = false;
+        this.root.setAttribute("aria-busy", "false");
+        this.status.textContent = result.ok ? "View cleared." : (result.error_message || "Could not clear the view.");
+        if (result.ok) {
+            this.hasSystem = false;
+            this.operation.value = "add";
+            this.input.value = "independent";
+            this.pair.checked = false;
+            this.rows = [];
+            this.addRow();
+        } else {
+            this.refreshState();
+            this.clearButton.focus();
+        }
     }
 
     private addRow(): void {
@@ -251,7 +313,9 @@ export class SystemLoadControls {
     private refreshState(): void {
         this.input.style.display = this.rows.length > 1 ? "" : "none";
         this.operation.style.display = this.hasSystem ? "" : "none";
-        this.operation.disabled = this.pending !== null;
+        this.operation.disabled = this.isPending();
+        this.clearButton.style.display = this.hasSystem && this.systemRevision !== undefined ? "" : "none";
+        this.clearButton.disabled = this.isPending();
         const append = this.operation.querySelector('option[value="append_structures"]') as HTMLOptionElement | null;
         if (append) append.disabled = !this.hasSystem || (this.rows.length > 1 && this.input.value === "independent");
         this.pairingApplicable = this.input.value === "independent" && this.rows.length > 1 && this.rows.some(row => {
@@ -271,12 +335,12 @@ export class SystemLoadControls {
             && (!this.hasSystem || multiple);
         this.availability.textContent = invalidAppend ? "Append accepts one system: use complementary files or one source." : "";
         this.availability.style.display = invalidAppend ? "" : "none";
-        this.submitButton.disabled = this.pending !== null || invalidAppend;
+        this.submitButton.disabled = this.isPending() || invalidAppend;
         this.status.style.display = this.status.textContent ? "" : "none";
     }
 
     private submit(): void {
-        if (this.pending) return;
+        if (this.isPending()) return;
         try {
             if (this.operation.value === "append_structures" && !this.hasSystem) throw new Error("Load a system before appending structures.");
             const args = systemLoadArguments(this.rows, this.input.value as SystemInputMode, this.operation.value as SystemLoadMode, this.pairingApplicable && this.pair.checked);
@@ -290,5 +354,17 @@ export class SystemLoadControls {
             this.status.textContent = String(error instanceof Error ? error.message : error);
             this.refreshState();
         }
+    }
+
+    private clear(): void {
+        const revision = this.systemRevision;
+        if (!this.confirmation.open || !this.hasSystem || revision === undefined || this.isPending()) return;
+        this.confirmation.close();
+        this.pendingClear = studioRequestId("clear-view");
+        this.fields.disabled = true;
+        this.root.setAttribute("aria-busy", "true");
+        this.status.textContent = "Clearing…";
+        this.refreshState();
+        this.ctx.onAction("clear_view", { confirmed: true, system_revision: revision, request_id: this.pendingClear });
     }
 }

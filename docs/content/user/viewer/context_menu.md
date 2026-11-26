@@ -74,7 +74,7 @@ but cannot run. Inputs and dropdowns keep their normal keyboard behavior.
 
 ## View modes and discovering controls
 
-**View** offers Reset View, background, rotation, swing and Standard or Cinema
+**View** offers Reset Camera, background, rotation, swing and Standard or Cinema
 mode. Undo/Redo follows the available scene history. **Open Studio**
 opens the section appropriate to your target; **Help** opens canvas help.
 

@@ -201,3 +201,41 @@ def test_real_frontend_event_reports_failure_and_allows_a_later_retry(sources):
     good = _request(sources[:2], multiple=True, labels=["A", "B"], request_id="retry")
     view._handle_frontend_event({"event": "interaction_context_action", **good})
     assert view.molsys.get_n_atoms() == 20 and sent[-1]["ok"] is True
+
+
+def test_clear_view_requires_confirmation_for_current_system_and_clears_history(sources):
+    view, sent = _view()
+    with view:
+        dispatch_panel_action(view, _request(sources[0]))
+        old_revision = next(message["system_revision"] for message in reversed(sent) if message["op"] == "set_trajectory_summary")
+        dispatch_panel_action(view, _request(sources[1], mode="replace"))
+        revision = next(message["system_revision"] for message in reversed(sent) if message["op"] == "set_trajectory_summary")
+        assert revision != old_revision and revision == view._molecular_projection_revision
+        view.partial_coordinates_update(puw.quantity([[1.0, 2.0, 3.0]], "nm"), selection=[0])
+        edited_revision = next(message["system_revision"] for message in reversed(sent) if message["op"] == "set_trajectory_summary")
+        assert edited_revision != revision and edited_revision == view._molecular_projection_revision
+        view.annotations.add("before", atom_indices=[0], tag="note")
+        view.annotations.set_text("note", "after")
+        assert view.history.undo()
+        assert view.history.can_undo() and view.history.can_redo()
+        state = view.export_state()
+        system = view.molsys
+        intent = {"action": "clear_view", "request_id": "clear", "_studio_owner_endpoint_id": "popup"}
+        for confirmed, stamp in [(False, edited_revision), (True, old_revision), (True, revision), (True, True)]:
+            with pytest.raises(ValueError):
+                dispatch_panel_action(view, {**intent, "confirmed": confirmed, "system_revision": stamp})
+            assert sent[-1]["target_endpoint_id"] == "popup" and sent[-1]["ok"] is False
+            assert view.molsys is system and view.export_state() == state
+            assert view.history.can_undo() and view.history.can_redo()
+
+        sent.clear()
+        dispatch_panel_action(view, {**intent, "confirmed": True, "system_revision": edited_revision})
+        assert sent[-1] == {
+            "op": "studio_action_result", "action": "clear_view", "domain": "load",
+            "request_id": "clear", "target_endpoint_id": "popup", "ok": True,
+        }
+        assert any(message["op"] == "clear_all" and not message["awaiting_structure"] for message in sent)
+        assert view.molsys is None and not view.load_blocks and view.annotations.count() == 0
+        assert not view.history.can_undo() and not view.history.can_redo()
+        dispatch_panel_action(view, _request(sources[2]))
+        assert view.molsys.get_n_atoms() == 10 and view.annotations.count() == 0

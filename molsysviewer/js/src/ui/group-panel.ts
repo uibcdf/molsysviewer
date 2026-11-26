@@ -840,6 +840,10 @@ export class GroupPanel {
         this.loadPanel?.updateFiles(result);
     }
 
+    setLoadSystemRevision(revision: number | undefined): void {
+        this.loadPanel?.setSystemRevision(revision);
+    }
+
     updateStudioAction(result: import("./panels/saved-list-tools").StudioActionResult): void {
         // Saved-selection editors can create another domain's object. Only the
         // matching request owner consumes a reply; the domain stays canonical.

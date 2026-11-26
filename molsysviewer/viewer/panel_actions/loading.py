@@ -1,6 +1,19 @@
 """Studio declares loading intent; the public load owner prepares and commits it."""
 
 
+def clear_view(view, content):
+    """Clear the molecular view only after confirmation on the current system."""
+    request_id = content.get("request_id")
+    if not isinstance(request_id, str) or not request_id.strip() or content.get("confirmed") is not True:
+        raise ValueError("Clearing the view requires an explicit confirmation and request identifier.")
+    revision = content.get("system_revision")
+    if type(revision) is not int or revision != view._molecular_projection_revision:
+        raise ValueError("The molecular system changed. Review the current view before clearing it.")
+    if view.molsys is None:
+        raise ValueError("The view is already empty.")
+    view.reset_viewer()
+
+
 def load_systems(view, content):
     request_id = content.get("request_id")
     try:

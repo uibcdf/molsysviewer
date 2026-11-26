@@ -10,7 +10,7 @@ from ._file_selection import HANDLERS as FILE_SELECTION_HANDLERS
 from .addons import HANDLERS as ADDON_HANDLERS
 from .batch import batch_scene_objects
 from .interactions import HANDLERS as INTERACTION_HANDLERS
-from .loading import load_systems
+from .loading import clear_view, load_systems
 from .persistence import HANDLERS as PERSISTENCE_HANDLERS
 from .regions import HANDLERS as REGION_HANDLERS
 from .scene_objects import HANDLERS as SCENE_OBJECT_HANDLERS
@@ -27,6 +27,7 @@ def _sync_system_edits(view, content):
 
 
 STUDIO_RESULT_DOMAINS = {
+    "clear_view": "load",
     "save_work_file": "export",
     "cancel_work_file": "export",
     "restore_work_file": "export",
@@ -77,6 +78,7 @@ def _build_handlers() -> dict[str, PanelActionHandler]:
         INTERACTION_HANDLERS,
         {
             "load_systems": load_systems,
+            "clear_view": clear_view,
             "batch_scene_objects": batch_scene_objects,
             "sync_system_edits": _sync_system_edits,
         },

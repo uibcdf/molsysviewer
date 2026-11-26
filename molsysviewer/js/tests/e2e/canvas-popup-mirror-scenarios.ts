@@ -100,7 +100,7 @@ export async function checkCanvasPopupMirror(page: Page, dir: string) {
                 .some((v: number, i: number) => Math.abs(v - before[i]) > 1e-4), beforeWheel);
             await cameraEqual();
             progress(`camera ${side} wheel received`);
-            for (const action of ["Focus All", "Reset View"]) {
+            for (const action of ["Focus All", "Reset Camera"]) {
                 const before = await canvas.evaluate(() => (window as any).__mirrorController.getCameraSnapshot().position);
                 await menu(canvas, action);
                 await canvas.waitForFunction(before => {

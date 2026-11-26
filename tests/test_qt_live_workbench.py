@@ -98,8 +98,10 @@ def test_qt_live_workbench_full_render_gpu(tmp_path):
     env["MOLSYSVIEWER_QT_PAYLOAD_REF_THRESHOLD"] = "1"
     env["PYTHONPATH"] = os.pathsep.join(filter(None, [str(Path(__file__).resolve().parents[1]), env.get("PYTHONPATH")]))
     try:
+        # The visible clear/reload adds two scene transitions. Allow their
+        # measured cost here and keep each phase's own readiness deadline.
         result = subprocess.run(
-            [sys.executable, str(script), str(tmp_path)], env=env, text=True, capture_output=True, timeout=180
+            [sys.executable, str(script), str(tmp_path)], env=env, text=True, capture_output=True, timeout=240
         )
     except subprocess.TimeoutExpired as error:
         output = (error.stdout or b"") + (error.stderr or b"")
@@ -117,6 +119,7 @@ def test_qt_live_workbench_full_render_gpu(tmp_path):
     assert report["fullscreen_status_details"] is True
     assert report["shared_studio_loading"] is True
     assert report["visible_studio_loading"] is True
+    assert report["studio_clear_view_and_reload"] is True
     assert report["native_file_picker_cancelled"] is True
     assert report["native_file_picker_selected"] is True
     assert [

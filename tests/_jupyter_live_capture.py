@@ -64,6 +64,7 @@ def _safe_browser_summary(path: Path) -> dict:
                 "lifecycle close",
                 "lifecycle collection",
                 "lifecycle restored active selection",
+                "Studio clear view and reload",
                 "moving popup",
                 "background state",
                 "background session",

@@ -127,6 +127,7 @@ def test_panel_snapshot_carries_authoritative_trajectory_state():
 
     assert summary == {
         "op": "set_trajectory_summary",
+        "system_revision": view._molecular_projection_revision,
         "frame": 3,
         "frame_count": view.player.n_structures,
         "is_playing": False,

@@ -469,7 +469,7 @@ export class ViewerContextMenu {
                 }
             }
         } else {
-            main.appendChild(this.makeActionButton("Reset View", "reset_view"));
+            main.appendChild(this.makeActionButton("Reset Camera", "reset_view"));
             main.appendChild(this.makeActionButton("Focus All", "focus_all"));
         }
 
@@ -532,7 +532,7 @@ export class ViewerContextMenu {
         }
         this.appendSeparator(main);
         this.navigation.addSubmenu(main, "View", view => {
-            view.appendChild(this.makeActionButton("Reset View", "reset_view"));
+            view.appendChild(this.makeActionButton("Reset Camera", "reset_view"));
             const scene = this.currentSceneState;
             view.appendChild(this.makeActionButton(scene?.isDarkMode ? "Use Light Background" : "Use Dark Background", "toggle_background", { mode: scene?.isDarkMode ? "light" : "dark" }));
             view.appendChild(this.makeActionButton(scene?.isSpinActive ? "Stop Automatic Rotation" : "Start Automatic Rotation", "toggle_spin", { enabled: !scene?.isSpinActive }));

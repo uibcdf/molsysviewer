@@ -172141,7 +172141,7 @@ var ViewerContextMenu = class {
         }
       }
     } else {
-      main.appendChild(this.makeActionButton("Reset View", "reset_view"));
+      main.appendChild(this.makeActionButton("Reset Camera", "reset_view"));
       main.appendChild(this.makeActionButton("Focus All", "focus_all"));
     }
     if (this.currentSelection && this.currentSelection.source_kind !== "empty") {
@@ -172199,7 +172199,7 @@ var ViewerContextMenu = class {
     }
     this.appendSeparator(main);
     this.navigation.addSubmenu(main, "View", (view2) => {
-      view2.appendChild(this.makeActionButton("Reset View", "reset_view"));
+      view2.appendChild(this.makeActionButton("Reset Camera", "reset_view"));
       const scene = this.currentSceneState;
       view2.appendChild(this.makeActionButton(scene?.isDarkMode ? "Use Light Background" : "Use Dark Background", "toggle_background", { mode: scene?.isDarkMode ? "light" : "dark" }));
       view2.appendChild(this.makeActionButton(scene?.isSpinActive ? "Stop Automatic Rotation" : "Start Automatic Rotation", "toggle_spin", { enabled: !scene?.isSpinActive }));
@@ -175703,7 +175703,7 @@ var ViewportPanel = class extends BasePanel {
     textSpan.textContent = `${modeLabel} \xB7 ${bgLabel}${spinText}${swingText}${clipText}`;
     info.appendChild(textSpan);
     row3.appendChild(info);
-    const resetBtn = makeButton2("Reset View", () => {
+    const resetBtn = makeButton2("Reset Camera", () => {
       this.ctx.onAction("reset_view");
     });
     resetBtn.style.padding = "3px 6px";
@@ -181224,11 +181224,13 @@ var SystemLoadControls = class {
     this.availability = document.createElement("div");
     this.pair = document.createElement("input");
     this.pairing = document.createElement("div");
+    this.confirmation = document.createElement("dialog");
     this.advanced = /* @__PURE__ */ new WeakMap();
     this.summaries = /* @__PURE__ */ new Map();
     this.sourceInputs = /* @__PURE__ */ new Map();
     this.rows = [];
     this.pending = null;
+    this.pendingClear = null;
     this.serial = 0;
     this.hasSystem = false;
     this.pairingApplicable = false;
@@ -181293,7 +181295,18 @@ var SystemLoadControls = class {
     this.submitButton.type = "submit";
     this.submitButton.style.flex = "0 0 auto";
     this.submitButton.setAttribute("data-molsysviewer-load-submit", "true");
-    footer.appendChild(this.submitButton);
+    const actions = document.createElement("div");
+    Object.assign(actions.style, { display: "flex", gap: "6px", flexWrap: "wrap" });
+    this.submitButton.style.flex = "1 1 auto";
+    this.clearButton = makeButton2("Clear View\u2026", () => {
+      if (this.hasSystem && this.systemRevision !== void 0 && !this.isPending()) {
+        this.confirmation.showModal();
+      }
+    });
+    this.clearButton.style.flex = "0 0 auto";
+    this.clearButton.setAttribute("data-molsysviewer-clear-view", "true");
+    actions.append(this.submitButton, this.clearButton);
+    footer.appendChild(actions);
     this.status.setAttribute("data-molsysviewer-load-status", "true");
     this.status.setAttribute("role", "status");
     Object.assign(this.status.style, { maxHeight: "48px", overflowY: "auto", overflowWrap: "anywhere", fontSize: "11px" });
@@ -181311,20 +181324,51 @@ var SystemLoadControls = class {
       const index = this.pickTarget ? this.rows.indexOf(this.pickTarget) : -1;
       this.sourceInput(index)?.focus();
     });
-    this.root.append(this.form, this.picker.root);
+    this.confirmation.setAttribute("data-molsysviewer-clear-view-confirmation", "true");
+    this.confirmation.setAttribute("aria-label", "Clear View");
+    Object.assign(this.confirmation.style, {
+      maxWidth: "min(320px, calc(100% - 54px))",
+      margin: "auto",
+      padding: "14px",
+      background: "#232329",
+      color: "#f4f4f5",
+      border: "1px solid #55555d",
+      borderRadius: "8px"
+    });
+    const warning = document.createElement("p");
+    warning.id = studioRequestId("clear-view-warning");
+    warning.textContent = "Clear the loaded system, scene and Undo/Redo history? This cannot be undone.";
+    warning.style.margin = "0 0 12px";
+    this.confirmation.setAttribute("aria-describedby", warning.id);
+    const choices = document.createElement("div");
+    Object.assign(choices.style, { display: "flex", gap: "6px" });
+    const cancel = makeButton2("Cancel", () => this.confirmation.close());
+    cancel.autofocus = true;
+    const confirm2 = makeButton2("Clear View", () => this.clear());
+    confirm2.setAttribute("data-molsysviewer-clear-view-accept", "true");
+    choices.append(cancel, confirm2);
+    this.confirmation.append(warning, choices);
+    this.root.append(this.form, this.picker.root, this.confirmation);
     this.addRow();
   }
   open() {
   }
   isPending() {
-    return this.pending !== null;
+    return this.pending !== null || this.pendingClear !== null;
   }
   updateFiles(result2) {
     this.picker.update(result2);
   }
+  setSystemRevision(revision2) {
+    if (revision2 === this.systemRevision) return;
+    if (this.confirmation.open) this.confirmation.close();
+    this.systemRevision = revision2;
+    this.refreshState();
+  }
   setSystemAvailable(available) {
     if (!available && this.pending) return;
     this.hasSystem = available;
+    if (!available && this.confirmation.open) this.confirmation.close();
     if (!available && this.operation.value === "append_structures") this.operation.value = "add";
     this.refreshState();
   }
@@ -181337,6 +181381,24 @@ var SystemLoadControls = class {
     this.status.textContent = ok ? `Loaded: ${atoms2} atoms, ${structures} structures, ${sources} source(s).` : error2 || "Loading failed.";
     this.refreshState();
     return true;
+  }
+  updateStudioAction(result2) {
+    if (result2.action !== "clear_view" || result2.request_id !== this.pendingClear) return;
+    this.pendingClear = null;
+    this.fields.disabled = false;
+    this.root.setAttribute("aria-busy", "false");
+    this.status.textContent = result2.ok ? "View cleared." : result2.error_message || "Could not clear the view.";
+    if (result2.ok) {
+      this.hasSystem = false;
+      this.operation.value = "add";
+      this.input.value = "independent";
+      this.pair.checked = false;
+      this.rows = [];
+      this.addRow();
+    } else {
+      this.refreshState();
+      this.clearButton.focus();
+    }
   }
   addRow() {
     this.rows.push({ source: "", label: "", selection: "all", structures: "0" });
@@ -181413,7 +181475,9 @@ var SystemLoadControls = class {
   refreshState() {
     this.input.style.display = this.rows.length > 1 ? "" : "none";
     this.operation.style.display = this.hasSystem ? "" : "none";
-    this.operation.disabled = this.pending !== null;
+    this.operation.disabled = this.isPending();
+    this.clearButton.style.display = this.hasSystem && this.systemRevision !== void 0 ? "" : "none";
+    this.clearButton.disabled = this.isPending();
     const append2 = this.operation.querySelector('option[value="append_structures"]');
     if (append2) append2.disabled = !this.hasSystem || this.rows.length > 1 && this.input.value === "independent";
     this.pairingApplicable = this.input.value === "independent" && this.rows.length > 1 && this.rows.some((row3) => {
@@ -181435,11 +181499,11 @@ var SystemLoadControls = class {
     const invalidAppend = this.operation.value === "append_structures" && (!this.hasSystem || multiple);
     this.availability.textContent = invalidAppend ? "Append accepts one system: use complementary files or one source." : "";
     this.availability.style.display = invalidAppend ? "" : "none";
-    this.submitButton.disabled = this.pending !== null || invalidAppend;
+    this.submitButton.disabled = this.isPending() || invalidAppend;
     this.status.style.display = this.status.textContent ? "" : "none";
   }
   submit() {
-    if (this.pending) return;
+    if (this.isPending()) return;
     try {
       if (this.operation.value === "append_structures" && !this.hasSystem) throw new Error("Load a system before appending structures.");
       const args = systemLoadArguments(this.rows, this.input.value, this.operation.value, this.pairingApplicable && this.pair.checked);
@@ -181456,6 +181520,17 @@ var SystemLoadControls = class {
       this.status.textContent = String(error2 instanceof Error ? error2.message : error2);
       this.refreshState();
     }
+  }
+  clear() {
+    const revision2 = this.systemRevision;
+    if (!this.confirmation.open || !this.hasSystem || revision2 === void 0 || this.isPending()) return;
+    this.confirmation.close();
+    this.pendingClear = studioRequestId("clear-view");
+    this.fields.disabled = true;
+    this.root.setAttribute("aria-busy", "true");
+    this.status.textContent = "Clearing\u2026";
+    this.refreshState();
+    this.ctx.onAction("clear_view", { confirmed: true, system_revision: revision2, request_id: this.pendingClear });
   }
 };
 
@@ -181491,6 +181566,12 @@ var LoadPanel = class {
   }
   updateFiles(result2) {
     this.controls?.updateFiles(result2);
+  }
+  setSystemRevision(revision2) {
+    this.controls?.setSystemRevision(revision2);
+  }
+  updateStudioAction(result2) {
+    this.controls?.updateStudioAction(result2);
   }
   updateResult(requestId, ok, atoms2, structures, sources, error2) {
     return this.controls?.updateResult(requestId, ok, atoms2, structures, sources, error2) ?? false;
@@ -187926,6 +188007,9 @@ var GroupPanel = class {
   updateSystemFiles(result2) {
     this.loadPanel?.updateFiles(result2);
   }
+  setLoadSystemRevision(revision2) {
+    this.loadPanel?.setSystemRevision(revision2);
+  }
   updateStudioAction(result2) {
     for (const { panel } of this.panels.values()) {
       if ("updateStudioAction" in panel) panel.updateStudioAction(result2);
@@ -191103,7 +191187,7 @@ var MolSysViewerController = class _MolSysViewerController {
       if ((event.composedPath?.()[0] ?? event.target)?.closest?.("[data-molsysviewer-system-sync], .molsysviewer-playback-settings")) return;
       if (this.host.contains(event.target) && this.contextMenu.handleEscape(event)) return;
       if (event.target?.closest?.("[data-molsysviewer-context-menu]")) return;
-      if (event.target?.closest?.("[data-molsysviewer-load-file-picker]")) return;
+      if (event.target?.closest?.("[data-molsysviewer-load-file-picker], [data-molsysviewer-clear-view-confirmation]")) return;
       if (event.target?.closest?.("input, textarea, [contenteditable]")) return;
       if (!this.host.contains(event.target)) return;
       if (event.key === "Escape") {
@@ -191817,6 +191901,7 @@ var MolSysViewerController = class _MolSysViewerController {
           break;
         case "set_trajectory_summary":
           this.trajectory.applySummary(msg);
+          this.groupPanel.setLoadSystemRevision(typeof msg.system_revision === "number" ? msg.system_revision : void 0);
           break;
         // Scene Ops
         case "reset_view":

@@ -1992,7 +1992,7 @@ export class MolSysViewerController {
                 ?.closest?.("[data-molsysviewer-system-sync], .molsysviewer-playback-settings")) return;
             if (this.host.contains(event.target as Node) && this.contextMenu.handleEscape(event)) return;
             if ((event.target as HTMLElement)?.closest?.("[data-molsysviewer-context-menu]")) return;
-            if ((event.target as HTMLElement)?.closest?.("[data-molsysviewer-load-file-picker]")) return;
+            if ((event.target as HTMLElement)?.closest?.("[data-molsysviewer-load-file-picker], [data-molsysviewer-clear-view-confirmation]")) return;
             if ((event.target as HTMLElement)?.closest?.("input, textarea, [contenteditable]")) return;
             if (!this.host.contains(event.target as Node)) return;
 
@@ -2728,7 +2728,10 @@ export class MolSysViewerController {
                     break;
                 }
                 case "set_measurement_settings": this.measurements.setSettings(msg.options); break;
-                case "set_trajectory_summary": this.trajectory.applySummary(msg); break;
+                case "set_trajectory_summary":
+                    this.trajectory.applySummary(msg);
+                    this.groupPanel.setLoadSystemRevision(typeof msg.system_revision === "number" ? msg.system_revision : undefined);
+                    break;
 
                 // Scene Ops
                 case "reset_view":

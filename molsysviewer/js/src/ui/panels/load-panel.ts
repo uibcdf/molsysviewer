@@ -2,6 +2,7 @@ import type { PanelContext, StudioPanel } from "./types";
 import { SystemLoadControls } from "./system-load-controls";
 import { makeButton, makeSectionHeader } from "./ui-helpers";
 import type { SystemFileBrowseResult } from "../../messages/viewer-messages";
+import type { StudioActionResult } from "./saved-list-tools";
 
 /** Molecular input workspace; scientific loading remains owned by view.load(). */
 export class LoadPanel implements StudioPanel {
@@ -31,6 +32,8 @@ export class LoadPanel implements StudioPanel {
         if (this.inspect) this.inspect.style.display = available ? "" : "none";
     }
     updateFiles(result: SystemFileBrowseResult): void { this.controls?.updateFiles(result); }
+    setSystemRevision(revision: number | undefined): void { this.controls?.setSystemRevision(revision); }
+    updateStudioAction(result: StudioActionResult): void { this.controls?.updateStudioAction(result); }
     updateResult(requestId: string, ok: boolean, atoms?: number, structures?: number, sources?: number, error?: string): boolean {
         return this.controls?.updateResult(requestId, ok, atoms, structures, sources, error) ?? false;
     }
