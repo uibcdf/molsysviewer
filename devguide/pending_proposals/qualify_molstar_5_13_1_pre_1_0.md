@@ -61,6 +61,20 @@ published native replacement or a separately reviewed dependency update.
 
 ## Current closeout checklist — 2026-11-15
 
+**Current source follow-up — 2026-11-26.** [Forgejo #39](https://git.uibcdf.org/MolI/molsysviewer/issues/39)
+receives the same Mol* 5.13.1 lock against MolSysMT `853e9760`. The local
+baseline `cb47b35e` passes 431 scoped Python tests, including H5MSM sessions
+and explicit chemical-state loading. Native movie playback exposes a separate
+MolSysViewer startup defect. `73482779` starts the legacy playback clock
+after the first Movie draw and passes the browser reproduction. The
+same revision passes six selected Mol* browser suites covering picking,
+controls, native arrays, font uploads, trajectories with shapes and the
+bidirectional canvas popup. Actual Jupyter checks eight Movie authoring
+cases through the regenerated runtime. The
+[receipt](../molstar_movie_receiving_20261126.json) records old and corrected
+runtime hashes, tested flows, encoder and inner-process inputs. The exact
+installed pair and covering candidate qualification remain pending.
+
 The technical assessment and source corrections are delivered in their declared
 scopes. Closing this qualification still requires these three exits:
 

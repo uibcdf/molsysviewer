@@ -2,15 +2,16 @@
 
 ## Resume in one page
 
-**2026-11-25 — notebook smoke fixes are on Forgejo `main`.
+**2026-11-26 — notebook smoke fixes are on Forgejo `main`.
 The notebook smoke milestone follow-ups depend on provider receiving.
-Explicit chemical-state loading is implemented. The final documentation
-handoff and candidate preparation remain pending.**
+Explicit chemical-state loading and the Movie startup repair are implemented.
+The final documentation handoff and candidate preparation remain pending.**
 
 | Area | Current state |
 | --- | --- |
 | MolSysViewer source | [Run 44370662706](https://github.com/uibcdf/molsysviewer/actions/runs/44370662706) passes 4,756 Python cases with 42 recorded skips, 63/63 core browser suites and 25/25 notebooks on MolSysViewer `95d87988` with MolSysMT `4b0b1f8a`. DataCard, Interactions and Movie pass in that attempt. The [terminal receipt](moving_capture_followup_receiving_20261117.json) preserves both original ZIP hashes and the native log digest. |
 | Newer MolSysMT source | The same MolSysViewer code passes 326 scoped local checks with the verified scientific inputs of MolSysMT `7eb24c4f`, including Interactions and H5MSM session recovery. [Joint source evidence](molsysmt_pre_1_0_handoff_20261110.md#coordination-preflight--2026-11-18). |
+| Mol* and Movie | Local receiving uses Mol* 5.13.1 and MolSysMT `853e9760`. The original `cb47b35e` passes 431 scoped Python tests. Chromium exposed a skipped Movie camera segment. The correction `73482779` passes 497 JavaScript tests, TypeScript, the three corrected-revision Movie scenarios, all six selected native browser suites and eight actual Jupyter authoring cases. The [receipt](molstar_movie_receiving_20261126.json) identifies the results on each revision. |
 | Notebook smoke follow-up | Right-click drag separation and the shared Standard/Cinema playback settings landed through `a57e960e`. [The open milestone issues and their receiving checks](#receiving-the-remaining-pre-10-milestone-issues) track the ArgDigest notice and the MolSysMT add-on map namespace. |
 | Clearing the view | [#352](https://git.uibcdf.org/MolI/molsysviewer/issues/352) adds **Clear View** in Studio → Load and renames the camera action **Reset Camera**. The [Python guard](../tests/test_studio_loading.py) exercises confirmation against the current molecular revision. Actual JupyterLab, its Studio popup and Qt 6.11.2 under Xvfb passed cancellation, clearing and same-view reload. |
 | Recent integration fixes | [#360](https://git.uibcdf.org/MolI/molsysviewer/issues/360) preserves an application-loaded Pint registry. [#361](https://git.uibcdf.org/MolI/molsysviewer/issues/361) applies aromatic normals and per-site opacity to the native overlay. |

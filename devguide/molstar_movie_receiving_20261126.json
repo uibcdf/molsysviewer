@@ -1,0 +1,340 @@
+{
+  "schema": "molsysviewer.molstar_movie_receiving@1",
+  "date": "2026-11-26",
+  "issues": [
+    "MolI/molsysviewer#34",
+    "MolI/molsysviewer#39"
+  ],
+  "scope": "Local source receiving on Linux x86_64 with Chromium WebGL2 and SwiftShader.",
+  "sources": {
+    "baseline_viewer": "cb47b35ec32ee33a518717ef083d4db24acbae74",
+    "corrected_viewer": "7348277948e24fbeb6b5044ec929025b4a66c59f",
+    "molsysmt": "853e97600c26e8324c4bc0816558c7e8a8b254d6",
+    "molstar_npm": "5.13.1",
+    "molstar_npm_integrity": "sha512-iExD98bJN2P4JK6+pVMwdJlPePldBH8oNT0pZhs8ucxOp086NU2b/gThKwYMC3SWkdmv++a1g4fGwKfu4Glx1w==",
+    "browser": "Google Chrome 158.0.8127.36",
+    "node": "24.11.1",
+    "conda_environment": "MolI_dev@3.14",
+    "inputs": {
+      "python": "3.14.10 | packaged by conda-forge | (main, Oct 26 2026, 11:35:38) [GCC 15.3.0]",
+      "modules": {
+        "molsysviewer": {
+          "origin": "viewer/molsysviewer/__init__.py",
+          "sha256": "76c5968d9a66d9fe01a475166515f4e0f02c3784b135ec60319cb2bf83b17cd4",
+          "version": "0.24.0+519.gcb47b35e"
+        },
+        "molsysmt": {
+          "origin": "provider/molsysmt/__init__.py",
+          "sha256": "4a74eead2bf62b0b39c7cc10e736cfa67cf85272126e5e7418f6421862d00b9c",
+          "version": "0.23.0+1067.g853e97600"
+        },
+        "molsysmt._rust": {
+          "origin": "provider/molsysmt/_rust.abi3.so",
+          "sha256": "4ffb82e4250a1862fff17dbe7725fb8f0770d613ffef2648370389a66983d345",
+          "version": null
+        },
+        "molsysviewer_molsysmt": {
+          "origin": "provider/molsysviewer_molsysmt/__init__.py",
+          "sha256": "1665840cb208aabed8ea4e6f800c3444e3219c14abb5ed1eb90ae3bfa16ef3f0",
+          "version": null
+        },
+        "imageio_ffmpeg": {
+          "origin": "codec/imageio_ffmpeg/__init__.py",
+          "sha256": "41afc231dfeca422c692f9a219b51778b7560c5c4dffa097bf92f80872d1fd8a",
+          "version": "0.6.0"
+        }
+      },
+      "dependencies": {
+        "numpy": "2.5.5",
+        "pandas": "3.1.1",
+        "h5py": "3.16.0",
+        "ipykernel": "7.4.0",
+        "jupyterlab": "4.6.6",
+        "argdigest": "0.17.1+10.g39e10ff",
+        "smonitor": "0.23.0+7.g0319f65",
+        "pyunitwizard": "0.29.5+5.g4b68ca4",
+        "pytest-receptor": "1.2.3+6.g4687c72",
+        "imageio": "2.38.2",
+        "imageio-ffmpeg": "0.6.0"
+      },
+      "encoder": {
+        "path": "codec/imageio_ffmpeg/binaries/ffmpeg-linux-x86_64-v7.0.2",
+        "version": "ffmpeg version 7.0.2-static https://johnvansickle.com/ffmpeg/  Copyright (c) 2000-2024 the FFmpeg developers",
+        "sha256": "e7e7fb30477f717e6f55f9180a70386c62677ef8a4d4d1a5d948f4098aa3eb99"
+      }
+    },
+    "rust_extension": {
+      "built_from": "4b0b1f8a",
+      "rust_tree": "298cdaead60a5710551d575cb0e30eb04317b319",
+      "identity_check": "No diff for rust/, rust-toolchain.toml or deny.toml between the donor and receiver source."
+    },
+    "encoder_wheel_sha256": "c7e46fcec401dd990405049d2e2f475e2b397779df2519b544b8aab515195282",
+    "encoder_install_scope": "Temporary isolated Python target."
+  },
+  "baseline": {
+    "frontend_sha256": {
+      "molsysviewer/viewer.js": "be64c2b9ac780e04dec93617a93bd808a4f042182e2e5cabb08576373e1213a4",
+      "molsysviewer/js/package-lock.json": "50c7479234a994bf7aefb31ce264ac5f4f323a6c3b6666a538279844a619e476"
+    },
+    "javascript": {
+      "passed": 496,
+      "failed": 0,
+      "skipped": 0,
+      "typescript": "passed"
+    },
+    "python": {
+      "tests": 439,
+      "errors": 0,
+      "failures": 0,
+      "skipped": 8,
+      "passed": 431,
+      "deselected": 1
+    },
+    "movie_browser": {
+      "passed_suites": [
+        "movie-seek",
+        "movie-legacy",
+        "movie-export",
+        "movie-appearance",
+        "movie-studio",
+        "movie-web"
+      ],
+      "movie_playback": "Failed: the original settled camera and final camera drew; no intermediate camera drew.",
+      "movie_composition": "Failed: the first ZIP export reached request_timeout after the active scope was pinned to four logical CPU.",
+      "movie_story": "Unreached in the fail-fast baseline campaign."
+    }
+  },
+  "corrected": {
+    "frontend_sha256": {
+      "molsysviewer/viewer.js": "2194eecad635af4fc4ae096a21c0cbdc944228e79fc40b7340720479e8536136",
+      "molsysviewer/js/package-lock.json": "50c7479234a994bf7aefb31ce264ac5f4f323a6c3b6666a538279844a619e476"
+    },
+    "javascript": {
+      "passed": 497,
+      "failed": 0,
+      "skipped": 0,
+      "typescript": "passed"
+    },
+    "reproduction": "The original handler schedules a synthetic first animation turn over two seconds late and submits the final 900-ms key at once. The corrected handler applies the requested 225-ms position, waits for its draw, and advances from there.",
+    "movie_playback": "1/1",
+    "movie_composition": "1/1",
+    "movie_story": "1/1",
+    "molstar_browser": {
+      "selected": [
+        "native-picking-readiness",
+        "controls-visibility",
+        "array-native-load",
+        "font-atlas-uploads",
+        "shape-trajectory",
+        "canvas-popup-mirror"
+      ],
+      "outcome": "6/6"
+    },
+    "actual_jupyter": {
+      "tests": 1,
+      "errors": 0,
+      "failures": 0,
+      "skipped": 0,
+      "passed": 1,
+      "ipykernel": "7.4.0",
+      "authoring_cases": 8,
+      "process_cleanup": {
+        "tracked": 17,
+        "survivors": [],
+        "errors": []
+      }
+    }
+  },
+  "resource_control": {
+    "memory_max_gib": 6,
+    "memory_swap_max_gib": 0,
+    "cpu": "The systemd user scope had no cpuset controller. Initial CPU affinity was ineffective. Live owned processes were pinned with taskset, and later scopes start under taskset. The corrected build uses four logical CPUs; corrected media/browser uses eight.",
+    "host_memory": "About 30.7 GiB physical; sampled available memory stayed above 20 GiB. Memory PSI remained zero in the recorded checks."
+  },
+  "remaining": [
+    "Covering canonical source/platform evidence on the eventual candidate.",
+    "A clean installed MolSysViewer/MolSysMT pair and the postponed maintainer acceptance."
+  ],
+  "private_log_receipts": [
+    {
+      "name": "source.log",
+      "sha256": "b66a7bda4c7f2f5b0fe97fdcd844f05797b488fe9ee1d366196a71005f05c070",
+      "bytes": 51386
+    },
+    {
+      "name": "source.xml",
+      "sha256": "3ec1b7ba94a7cbedc157f2fd02dd8bba74dd71a4776b78d9675203f05b221df6",
+      "bytes": 61688
+    },
+    {
+      "name": "movie-browser.log",
+      "sha256": "5f498447a2294c1d24ef75b5c30bdaf65ae21fa9b43bfd04bf09c1eb8bec836c",
+      "bytes": 956
+    },
+    {
+      "name": "movie-rest.log",
+      "sha256": "318cdb56269fdbdbd429bbd88def311c020f0dd4f586b5fe33622fa65fb740f6",
+      "bytes": 6948
+    },
+    {
+      "name": "movie-start-before-detail.log",
+      "sha256": "790736167d599214a9bcc6c6bba40064fa05996e897829fdc94641e819a54435",
+      "bytes": 2308
+    },
+    {
+      "name": "movie-start-after.log",
+      "sha256": "63a4f46fd2108718b6b7c7a5ca9cff4cc191e96fd62d6615e6d5d0fd913c6a81",
+      "bytes": 1454
+    },
+    {
+      "name": "corrected-build.log",
+      "sha256": "a3f0337361d6e26209bc4db869b77d54e0385ece388eb1d0b1c2f418c9785f9a",
+      "bytes": 50869
+    },
+    {
+      "name": "browser-affinity-correction.log",
+      "sha256": "1999fad472787ce2b256119cf259cf5cbb4282097787bb6177b0e76496417982",
+      "bytes": 12352
+    },
+    {
+      "name": "movie-playback-corrected.log",
+      "sha256": "867da3676e59701648c0dccfacb68203f5d516892b3e29f01e592cd53f59a769",
+      "bytes": 199
+    },
+    {
+      "name": "movie-composition-corrected.log",
+      "sha256": "b4be90b507ec81d54062de148ab1dcd07d0283aa816e89666116a6810a5f4668",
+      "bytes": 859
+    },
+    {
+      "name": "movie-story-corrected.log",
+      "sha256": "127b4389258aaef53e236088be58339027b7760bf0873dc26be4276151737189",
+      "bytes": 314
+    },
+    {
+      "name": "corrected-media-status.log",
+      "sha256": "649c1d577f6a86fc3f0a336dc3125a43e0806d8cc3c10e71a425f30ec3daa922",
+      "bytes": 34
+    },
+    {
+      "name": "molstar-core-corrected.log",
+      "sha256": "db9985175ab5a6668bc25eae54032963b40f5eab7e87daee120b7023a5601698",
+      "bytes": 7934
+    },
+    {
+      "name": "jupyter.log",
+      "sha256": "4e3aecb05e8d79ae80c76e9126dc96b3e29098a34504d86520fa35316c98f39b",
+      "bytes": 33
+    },
+    {
+      "name": "jupyter.xml",
+      "sha256": "235e71c401673e180f2aad9f412736a35533d3816f5d445838ce6bb22dc6f9e5",
+      "bytes": 345
+    },
+    {
+      "name": "host-status.log",
+      "sha256": "7cabfdfa9cf8b79f244f7fcffe2c0671b4ca8e84efaf60adf3244d969212c616",
+      "bytes": 25
+    },
+    {
+      "name": "imports.31JAVGRP",
+      "sha256": "5dfd2dcc5414b18fc7a5bdc222697259aea3bc5f1a4cce6ceaa039b651c74972",
+      "bytes": 2438
+    },
+    {
+      "name": "imports.4qQopqiz",
+      "sha256": "74125ceff65bf3a72ad675a1250b75b7925831d7698923168383286c9eeb5bf7",
+      "bytes": 796
+    },
+    {
+      "name": "imports.A7EYDoA6",
+      "sha256": "9dd94ff753ba39e0c30d0741dc996d4ef18e92a6d2b79cac1f562cbc309d862c",
+      "bytes": 796
+    },
+    {
+      "name": "imports.JvgeNile",
+      "sha256": "50ec6a21f4e086cbe5b0ecccb9e7085d001b6f4a5140d45ca97091640baa44ee",
+      "bytes": 1941
+    },
+    {
+      "name": "imports.NTGBA0U6",
+      "sha256": "a871ac730988037dd73ba3fa6c602db182d1fb562672e79e09ffa9729049aef9",
+      "bytes": 1127
+    },
+    {
+      "name": "imports.OCKYf54N",
+      "sha256": "789a550728963d0f8801afc68fd3302423d0ad89b29fce981736dadd50d8aed4",
+      "bytes": 796
+    },
+    {
+      "name": "imports.WInA0eQY",
+      "sha256": "dd137b60e4b02d4d0d40cb9087376a59f92c06f9c9094291f6d9e5506e893778",
+      "bytes": 1127
+    },
+    {
+      "name": "imports.WTkdbJ7n",
+      "sha256": "fa55fbe82b7c3601b9c4261bf1e69ee4d4d3fae61562dea981777dc793faf3ea",
+      "bytes": 2704
+    },
+    {
+      "name": "imports.WttENWKM",
+      "sha256": "5348ada7b197fe429e9cbdbdda6fc685634e6f6624b6a0e3013b745513983193",
+      "bytes": 2632
+    },
+    {
+      "name": "imports.cTQtv2Jq",
+      "sha256": "0ee446c0d422d814802881dc142c2f80c80db355fc80d4d9006fb65b3ce543c8",
+      "bytes": 796
+    },
+    {
+      "name": "imports.gYRhXgSX",
+      "sha256": "23486b92d5e2d6a6e832e189ca8300881e98f91d324aad254768b0703261bfe8",
+      "bytes": 961
+    },
+    {
+      "name": "imports.gzhsUGL5",
+      "sha256": "dc083eb6d8297dd6af808c759fe9b5c684a316c1420db962fbefcbe51e6ef5bf",
+      "bytes": 796
+    },
+    {
+      "name": "imports.hJG8YdyK",
+      "sha256": "02c1e9f4916b791bb1696a140bb9ed5567bbd07fa6673ea06dcfb74153c271ed",
+      "bytes": 796
+    },
+    {
+      "name": "imports.jYoVDPaD",
+      "sha256": "b972726579d00aa98264aae78bff9b2ec2dbd3cfc84e9b56621b9ad6b4405b33",
+      "bytes": 1778
+    },
+    {
+      "name": "jupyter/test_live_jupyter_movie_author0/jupyter-movie/kernel-origin.json",
+      "sha256": "65c2a1f73b4724a62696f231307021fee18bd7d9e3d4a9c9f80911e48d490378",
+      "bytes": 956
+    },
+    {
+      "name": "jupyter/test_live_jupyter_movie_authorcurrent/jupyter-movie/kernel-origin.json",
+      "sha256": "65c2a1f73b4724a62696f231307021fee18bd7d9e3d4a9c9f80911e48d490378",
+      "bytes": 956
+    },
+    {
+      "name": "jupyter/test_live_jupyter_movie_author0/jupyter-movie/observations.json",
+      "sha256": "ac373cf69701851ee932aa3ed70e8d7b1bbc0a31454cde231e9368957fb81790",
+      "bytes": 48172
+    },
+    {
+      "name": "jupyter/test_live_jupyter_movie_authorcurrent/jupyter-movie/observations.json",
+      "sha256": "ac373cf69701851ee932aa3ed70e8d7b1bbc0a31454cde231e9368957fb81790",
+      "bytes": 48172
+    },
+    {
+      "name": "jupyter/test_live_jupyter_movie_author0/jupyter-movie/command-result.json",
+      "sha256": "c41eb4fe4f16126467e3e622028683a786d0afebbcfbd769f4cc39b388a837e6",
+      "bytes": 906
+    },
+    {
+      "name": "jupyter/test_live_jupyter_movie_authorcurrent/jupyter-movie/command-result.json",
+      "sha256": "c41eb4fe4f16126467e3e622028683a786d0afebbcfbd769f4cc39b388a837e6",
+      "bytes": 906
+    }
+  ]
+}

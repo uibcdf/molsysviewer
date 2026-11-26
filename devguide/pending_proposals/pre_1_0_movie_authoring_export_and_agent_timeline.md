@@ -210,6 +210,25 @@ it does not itself qualify movie export or solve all animation scheduling.
 
 ## Scope and progress
 
+**Local receiving — 2026-11-26.** [Forgejo #34](https://git.uibcdf.org/MolI/molsysviewer/issues/34)
+now includes a confirmed legacy `play()` startup regression. The original
+wall clock could spend the whole duration before the first callback. The
+controlled test submitted the final camera when starting at 225 ms on a
+900-ms timeline. Commit `73482779` draws the requested starting state
+before advancing time, and Stop cancels that pending startup and waits
+for the restored draw. Real Chromium observes the starting, interpolated
+and final cameras. The corrected runtime also passes composition and the
+integrated story against the same MolSysMT source. Composition timed out on
+the first ZIP with four logical CPUs and completed with eight, retaining
+its operation deadlines. The story compares decoded PNG, MP4 and WebM,
+preserves measured interaction identity and coverage on recovery and verifies
+offline playback. Actual JupyterLab 4.6.6 with ipykernel 7.4.0 passes eight
+authoring checks and ten repeated seeks. It verifies imports and the native
+extension hash inside the kernel and retires all tracked processes. The
+[receiving record](../molstar_movie_receiving_20261126.json)
+preserves the two failures and the scope of each pass. The public recipe
+format and the asynchronous timeline evaluator keep their existing contracts.
+
 **Current source scope:** reviewed version-2 target/frame imports are received
 in [the import receipt](../movie_import_receiving_20261111.json), including
 explicit scientific associations, region-definition checks, private-ticket
