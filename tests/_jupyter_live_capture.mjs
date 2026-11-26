@@ -107,9 +107,17 @@ async function kernel(code){
 
 async function rotate(target){
  await target.evaluate(()=>window.__captureControllers[0].setPanelMode('navigate',false));
- const before=await camera(target),rect=await target.locator('canvas').first().boundingBox();assert.ok(rect);
- const start={x:rect.x+rect.width*.55,y:rect.y+rect.height*.65};
- assert.equal(await target.evaluate(point=>document.elementFromPoint(point.x,point.y)?.tagName,start),'CANVAS','Rotation must hit the exposed molecular canvas.');
+ const handle=await target.evaluateHandle(()=>window.__captureControllers[0].plugin.canvas3dContext?.canvas);
+ let start;
+ try{
+  const canvas=handle.asElement();assert.ok(canvas,'The receiving controller must own a canvas.');
+  await canvas.scrollIntoViewIfNeeded();
+  const rect=await canvas.boundingBox();assert.ok(rect);
+  start={x:rect.x+rect.width*.55,y:rect.y+rect.height*.65};
+  assert.ok(await canvas.evaluate((element,point)=>document.elementFromPoint(point.x,point.y)===element,start),
+   'Rotation must hit the exposed molecular canvas.');
+ }finally{await handle.dispose();}
+ const before=await camera(target);
  await target.mouse.move(start.x,start.y);
  await target.mouse.down();await target.mouse.move(start.x+65,start.y+35,{steps:8});await target.mouse.up();
  await target.waitForFunction(before=>{

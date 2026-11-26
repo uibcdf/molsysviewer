@@ -69,8 +69,18 @@ export async function receiveJupyterMoving({page,kernel,config,report,openWork,o
    'The independent native-draw inspector must load before observing captures.');
   await target.evaluate(()=>{
    const c=window.__captureControllers[0],p=window.__jupMoving={draws:[],frames:[],active:null,readiness:[],captureStarts:[]};
+   const renderClock=()=>{
+    const animation=c.plugin.animationLoop,canvas=c.plugin.canvas3d,element=c.plugin.canvas3dContext?.canvas;
+    return {ms:performance.now(),animating:animation.isAnimating,lastTick:animation.lastTickT,
+     drawTime:canvas.didDraw.value,contextLost:canvas.webgl.isContextLost,drawNotifications:canvas.notifyDidDraw,
+     width:element?.width,height:element?.height,visibility:document.visibilityState};
+   };
    const prepare=c.prepareMovingVisualCapture;
-   c.prepareMovingVisualCapture=function(...args){p.captureStarts.push({ms:performance.now(),frame:c.trajectory.getTrajectoryState().currentFrame});return prepare.apply(this,args);};
+   c.prepareMovingVisualCapture=function(...args){
+    p.captureStarts.push({frame:c.trajectory.getTrajectoryState().currentFrame,...renderClock()});
+    return prepare.apply(this,args);
+   };
+   p.renderClock=renderClock;
    p.releaseFrames=c.onTrajectoryState(state=>{
     if(p.frames.at(-1)!==state.currentFrame)p.frames.push(state.currentFrame);
     if(p.frames.length>64)p.frames.shift();
@@ -182,7 +192,7 @@ export async function receiveJupyterMoving({page,kernel,config,report,openWork,o
     dynamic_inflight:c.dynamicRegionEvaluationInFlight,dynamic_requests:c.dynamicRegionRequests.size,
     interaction_requests:c.interactions.requests.size,requests:wire.requests.length,replies:wire.replies.length,
     held_queries:wire.held.length,draws:p?.draws.length};
-   return {observed,frames:p?.frames,active:p?.active,draws:p?.draws.slice(-2),readiness:p?.readiness,captureStarts:p?.captureStarts,preparation:window.__jupMovingPreparation,operations:window.__captureOperationTrace,protocol:window.__captureProtocolTraffic,kernel_errors:window.__captureKernelErrors,
+   return {observed,frames:p?.frames,active:p?.active,draws:p?.draws.slice(-2),readiness:p?.readiness,captureStarts:p?.captureStarts,renderClock:p?.renderClock(),preparation:window.__jupMovingPreparation,operations:window.__captureOperationTrace,protocol:window.__captureProtocolTraffic,kernel_errors:window.__captureKernelErrors,
     playback:c.trajectory.getTrajectoryState(),sync:c.systemSyncState,
     canvas:{connected:canvas?.isConnected,visibility:canvas&&getComputedStyle(canvas).visibility,rect:canvas?.getBoundingClientRect().toJSON()},
     queries:wire.queries.slice(-12),requests:wire.requests.slice(-4),replies:wire.replies.slice(-4)};
@@ -191,7 +201,7 @@ export async function receiveJupyterMoving({page,kernel,config,report,openWork,o
   if(popup)report.moving_failure.popup=await popup.evaluate(()=>({
    active:window.__jupMoving?.active,frames:window.__jupMoving?.frames,readiness:window.__jupMoving?.readiness,
    draws:window.__jupMoving?.draws,
-   captureStarts:window.__jupMoving?.captureStarts,playback:window.__captureControllers[0].trajectory.getTrajectoryState(),
+   captureStarts:window.__jupMoving?.captureStarts,renderClock:window.__jupMoving?.renderClock(),playback:window.__captureControllers[0].trajectory.getTrajectoryState(),
    capture_target_matches:window.opener.__jupMovingWire.target===window,
   })).catch(failure=>({diagnostic_error:failure.name}));
   throw error;

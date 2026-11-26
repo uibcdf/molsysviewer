@@ -412,6 +412,63 @@ the current product code and the documented deadlines. Both diagnostics use
 processes per invocation without a resource stop. Their original timing
 evidence is in the private supplement identified in the follow-up receipt.
 
+## Forgejo #35 on the November 26 source pair
+
+The [current issue](https://git.uibcdf.org/MolI/molsysviewer/issues/35) stays
+open. The actual JupyterLab guard uses MolSysViewer
+`d6b690fc01edc147b6714233e8a2bc67b9a7f77b`, MolSysMT
+`853e97600c26e8324c4bc0816558c7e8a8b254d6`, Mol* 5.13.1 and ipykernel 7.4.0.
+The inner kernel import receipt matches the frozen provider, whose reused
+native extension has SHA-256
+`4ffb82e4250a1862fff17dbe7725fb8f0770d613ffef2648370389a66983d345`.
+The unchanged viewer runtime has SHA-256
+`c236247d2c87105bca7e2030f6438bc20d5322d420811e4334cc8e2477f7e713`.
+The scoped Linux runs use Node 24.22.3, software WebGL2, eight logical CPUs,
+a 6 GiB memory limit and zero swap.
+
+The first Chrome 158.0.8127.36 attempt stops at the rotation precondition.
+Repeated optional Beartype warnings place the canvas below the visible
+notebook area. The guard now scrolls the controller's own canvas into view and
+checks the identity of the element hit before dragging. The underlying
+warning remains tracked by [MolSysViewer #349](https://git.uibcdf.org/MolI/molsysviewer/issues/349).
+
+Two subsequent Chrome 158 attempts pass all six stopped roundtrips and four
+Studio controls. Both fail before the moving popup cases, at the first
+five-second Python state save from the notebook canvas. The renderer starts
+the request on frame 1. The diagnostic run shows an active animation loop
+and a visible canvas with WebGL available. Its tick time and last native draw
+stay fixed across the capture wait. Scientific frame traffic resumes after
+expiry. The cause of the stalled draws is still open.
+
+An additional diagnostic schedules a single browser animation-frame
+callback at each capture start to look for a stalled scheduling clock.
+With this diagnostic, pinned Chromium 143.0.7499.4 passes the full guard in
+231.22 seconds and Chrome 158 passes in 205.24 seconds. Both pass six stopped
+roundtrips, six strong restores, four Studio controls and eight moving saves.
+Both moving popup cases restore independently. The cancellation and expiry
+cases produce no late file. Every run retires its owned processes. The
+additional callback can affect timing. It is retained in the private
+diagnostic patch only. These results establish successful executions on
+both browsers and leave the earlier Chrome timeouts open.
+
+The final passive guard passes on pinned Chromium 143 in 281.73 seconds,
+including all eight moving cases, authentic draws and both popup restores.
+It checks cancellation and expiry without a late file. All 16 owned
+processes retire. Its observation SHA-256 is
+`df9aace6fdd4b34d4e9cd336928ab3756075e7e0e77ed05e4c36bcb0604de167`.
+The next receiving step is the passive guard on the frozen candidate and
+the Chrome host that exhibited the stall.
+
+Private observation digests are
+`5fe52e769e10786f9a20e0782c9ea93b0d925e1c889f37e3c730f5f0ec97e6ed`
+for diagnostic Chromium and
+`e86c080f43759f32860b60fb3fca726a44e0fd775f635f7a8d850162d987b450`
+for diagnostic Chrome. The Chrome draw-clock failure digest is
+`5f5992701bc0c0de6ca3cb13ab273cffe5112167dfda93b26f76223066d4f407`.
+The source, scientific assertions and operation deadlines were held fixed.
+The tested scope is software rendering on this Linux host. Installed
+qualification and the visible-host check remain pending.
+
 ## MolSysMT coordination checkpoint
 
 On 2026-11-17 the MolSysMT owner reports main
