@@ -28,6 +28,8 @@ def main():
         view.selections.add("saved-selection", atom_indices=[0, 1])
         view.active_selection.set([0, 1])
         view.player.go_to_structure(2)
+        camera = {"position": [20.0, 30.0, 40.0], "target": [1.0, 2.0, 3.0], "up": [0.0, 1.0, 0.0]}
+        view.camera.set_snapshot(camera)
         view.export.html(str(output / "inline.html"))
         view.export.html(str(output / "view #1 %.html"), shared_runtime=str(assets), inline_messages=False)
         print(
@@ -36,6 +38,7 @@ def main():
                     "directory": str(output),
                     "atoms": view.molsys.get_n_atoms(),
                     "images": images,
+                    "camera": camera,
                     "expected": [
                         {"occurrence": occurrence, "frame": frame, "start": start.tolist(), "end": end.tolist()}
                         for occurrence, (frame, start, end) in expected.items()

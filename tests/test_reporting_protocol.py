@@ -62,6 +62,7 @@ NATIVE_PICKING_BROWSER_GUARD = "molsysviewer/js/tests/e2e/native-picking-readine
 DATACARD_BROWSER_GUARD = "molsysviewer/js/tests/e2e/datacard-lifecycle.e2e.ts"
 REGIONS_BROWSER_GUARD = "molsysviewer/js/tests/e2e/region-hide.e2e.ts"
 POPUP_BOOTSTRAP_BROWSER_GUARD = "molsysviewer/js/tests/e2e/popup-scene-bootstrap.e2e.ts"
+EXPORTED_PAGE_FRAMING_BROWSER_GUARD = "molsysviewer/js/tests/e2e/exported-page-framing.e2e.ts"
 GROUP_PANEL_UNIT_GUARD = "molsysviewer/js/tests/unit/group-panel.test.ts"
 ADDON_PANEL_UNIT_GUARD = "molsysviewer/js/tests/unit/addon-panel-lifecycle.test.ts"
 STATE_HANDLER_UNIT_GUARD = "molsysviewer/js/tests/unit/state-handler.test.ts"
@@ -134,6 +135,7 @@ def validate_guard(root: Path, selector: str) -> list[str]:
         DATACARD_BROWSER_GUARD,
         REGIONS_BROWSER_GUARD,
         POPUP_BOOTSTRAP_BROWSER_GUARD,
+        EXPORTED_PAGE_FRAMING_BROWSER_GUARD,
     ):
         return validate_pytest_guard(root, selector)
     js_root = root / "molsysviewer/js"
@@ -258,6 +260,14 @@ def validate_guard(root: Path, selector: str) -> list[str]:
             (js_root / "tests/e2e/moving-capture-scenarios.ts").is_file(),
             (js_root / "tests/e2e/moving-capture-bridge.py").is_file(),
             (js_root / "tests/e2e/moving-canvas-observer.ts").is_file(),
+        )
+    elif selector == EXPORTED_PAGE_FRAMING_BROWSER_GUARD:
+        requirements += (
+            "await checkDirectSidecarReplay(page, origin, fixture);" in entry,
+            "await MolSysViewerController.create(" in entry,
+            "canvas.didDraw.subscribe(" in entry,
+            "direct sidecar replay must recognize the host camera revision" in entry,
+            (js_root / "tests/e2e/exported-page-artifact-bridge.py").is_file(),
         )
     elif selector == BOX_TRAJECTORY_BROWSER_GUARD:
         requirements += (
@@ -814,6 +824,7 @@ def test_browser_guard_resolves_its_build_entrypoint_and_core_lane() -> None:
     assert validate_guard(ROOT, DATACARD_BROWSER_GUARD) == []
     assert validate_guard(ROOT, REGIONS_BROWSER_GUARD) == []
     assert validate_guard(ROOT, POPUP_BOOTSTRAP_BROWSER_GUARD) == []
+    assert validate_guard(ROOT, EXPORTED_PAGE_FRAMING_BROWSER_GUARD) == []
 
 
 def test_group_panel_unit_guard_is_bounded_and_registered() -> None:

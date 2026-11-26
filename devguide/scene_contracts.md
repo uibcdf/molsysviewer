@@ -2113,6 +2113,11 @@ static HTML export is the deliberate exception: Python requests and captures the
 current camera while the host still exists, then embeds it after the canonical
 scene projection because the exported artifact has no host to query later.
 
+The portable scene starts a fresh peer-camera revision domain at zero.
+`CameraSync` consumes its revision marker in hosts with peer synchronization.
+Direct controller replay accepts the marker as metadata and applies the saved
+viewpoint when it receives the separate camera snapshot.
+
 Peer-camera relay compares the transferable viewpoint and its authority
 revision. Mol* derives `radiusMax` from each endpoint's native scene during
 reset; that bound is excluded from relay identity. Distinct local bounds

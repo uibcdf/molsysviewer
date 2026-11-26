@@ -2580,6 +2580,10 @@ export class MolSysViewerController {
             console.warn("[MolSysViewer] message missing 'op'", msg);
             return;
         }
+        // CameraSync hosts consume this marker before scene dispatch. A
+        // controller replaying an export directly has no peers to order.
+        if (msg.op === "set_camera_sync_revision") return;
+
         const changesFrameContext = msg.op === "set_trajectory_frame" && !this.trajectory.isNoOpFrameProjection(msg);
         if ((typeof msg.op === "string" && msg.op.startsWith("load_")) || msg.op === "clear_all"
             || changesFrameContext || msg.op === "partial_coordinates_update") {

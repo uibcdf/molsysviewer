@@ -45,6 +45,41 @@ const __dirname = dirname(__filename);
 /** Mol*'s own default. A camera that has never framed anything reports this. */
 const MOLSTAR_DEFAULT_RADIUS_MAX = 10;
 
+async function checkDirectSidecarReplay(page: Page, origin: string, fixture: { directory: string; camera: unknown }) {
+    await writeFile(join(fixture.directory, "direct-replay.html"),
+        '<!doctype html><html><body><div id="replay" style="width:800px;height:600px"></div></body></html>');
+    const revisionWarnings: string[] = [];
+    await page.goto(origin + "/direct-replay.html");
+    page.on("console", message => {
+        if (message.type() === "warning" && message.text().includes("unknown op: set_camera_sync_revision")) {
+            revisionWarnings.push(message.text());
+        }
+    });
+    const seed = await page.evaluate(async sidecar => {
+        const runtime = new URL("/assets/viewer.js", location.href).href;
+        const { MolSysViewerController } = await import(runtime);
+        const scene = await (await fetch(sidecar)).json();
+        const controller = await MolSysViewerController.create(document.getElementById("replay")!);
+        for (const message of scene.messages) await controller.handleMessage(message, { throwOnError: true });
+        const canvas = controller.plugin.canvas3d;
+        let requested = false;
+        const subscription = canvas.didDraw.subscribe(() => {
+            if (!requested) return;
+            const { position, target, up } = canvas.camera.state;
+            (window as any).__directCameraDraw = { position: Array.from(position), target: Array.from(target), up: Array.from(up) };
+            subscription.unsubscribe();
+        });
+        requested = true;
+        canvas.requestDraw();
+        return scene.messages.find((message: { op: string }) => message.op === "set_camera_sync_revision");
+    }, "/" + encodeURIComponent("view #1 %.html.messages.json"));
+    assert.deepEqual(seed, { op: "set_camera_sync_revision", camera_revision: 0 });
+    const draw = await page.waitForFunction(() => (window as any).__directCameraDraw, undefined, { timeout: 30000 });
+    assert.deepEqual(await draw.jsonValue(), fixture.camera, "direct replay must draw the saved camera");
+    assert.deepEqual(revisionWarnings, [], "direct sidecar replay must recognize the host camera revision");
+    console.log("[E2E exported-page-framing] direct controller accepts the sidecar and draws its saved camera");
+}
+
 async function checkActualArtifacts(page: Page, workspace: string) {
     const produced = spawnSync(process.env.PYTHON_BIN || "python",
         [resolve(__dirname, "exported-page-artifact-bridge.py")],
@@ -73,6 +108,7 @@ async function checkActualArtifacts(page: Page, workspace: string) {
             if (url.startsWith(origin + "/")) await route.continue();
             else { network.push(url); await route.abort(); }
         });
+        await checkDirectSidecarReplay(page, origin, fixture);
         // Observe the actual Mol* draw at the instant readiness is declared. The
         // wrapper calls the real handler and only records its completed operation.
         await page.addInitScript(() => {
@@ -116,6 +152,8 @@ async function checkActualArtifacts(page: Page, workspace: string) {
                     label: c.annotations.hasTag("saved-label"), distance: c.measurements.hasTag("saved-distance"),
                     saved: c.savedSelections.map((item: any) => item.tag),
                     draw: (window as any).__drawAtReady,
+                    camera: Object.fromEntries(["position", "target", "up"].map(key =>
+                        [key, Array.from(c.plugin.canvas3d.camera.state[key])])),
                 };
             });
             assert.equal(initial.atoms, fixture.atoms);
@@ -124,6 +162,7 @@ async function checkActualArtifacts(page: Page, workspace: string) {
             assert.deepEqual(initial.regionTypes, ["spacefill"]);
             assert.ok(initial.sphere && initial.label && initial.distance);
             assert.ok(initial.saved.includes("saved-selection"));
+            assert.deepEqual(initial.camera, fixture.camera, "exported page must draw the saved camera");
             assert.ok(initial.draw.draws > initial.draw.lastMessageDraws,
                 "readiness must follow a new draw after the final scene operation");
             for (const frame of [2, 3, 0]) {

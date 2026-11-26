@@ -94,6 +94,17 @@ protects the reported failure mechanism. See `MOLSYSSUITE_GUIDE.md` and the cano
 `uibcdf/molsyssuite` reporting protocol for the complete contract. A non-pytest guard
 requires a bounded local selector profile before it can be used for a new closure.
 
+### Exported HTML framing browser guard profile
+
+The bounded selector is `molsysviewer/js/tests/e2e/exported-page-framing.e2e.ts`.
+Run `npm run build:runtime` before `npm run test:e2e:core`, or select
+`exported-page-framing` in the registered core runner after building the
+runtime and browser entries. The Python fixture produces actual inline HTML
+and a shared-runtime export with a versioned JSON sidecar. Chromium checks the
+saved camera on a fresh native draw through the direct controller and through
+the exported page, plus the supported sidecar failure states. The static
+validator checks the fixture, replay assertion and build/runner addressability.
+
 ### Movie playback browser guard profile
 
 Actual-notebook Movie receiving uses the ordinary pytest selector

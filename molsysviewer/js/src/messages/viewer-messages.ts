@@ -748,6 +748,11 @@ export type SetCameraSnapshotMessage = {
     duration_ms?: number;
 };
 
+export type SetCameraSyncRevisionMessage = {
+    op: "set_camera_sync_revision";
+    camera_revision: number;
+};
+
 export type SetHoverTelemetryMessage = {
     op: "set_hover_telemetry";
     enabled: boolean;
@@ -1028,6 +1033,7 @@ export type KnownViewerMessage =
     ZoomMessage |
     ZoomToPositionMessage |
     SetCameraSnapshotMessage |
+    SetCameraSyncRevisionMessage |
     SetHoverTelemetryMessage |
     SetPanelModeMessage |
     SetWorkspaceMessage |
