@@ -639,6 +639,7 @@ class SceneMixin:
         self.selection = None
         self.structure_indices = None
         self._molsys = None
+        self._chemical_state = None
         self.structure_mask = None
         for obj in [
             *self._regions.values(),

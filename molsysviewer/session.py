@@ -38,11 +38,14 @@ from depdigest import dep_digest
 from smonitor import signal
 
 from ._private.argdigest import digest
+from ._private.exceptions import ArgumentError
 from ._private.exceptions.interaction_analysis_error import InteractionAnalysisError
 from .interactions import _analysis_signature
+from .loaders._chemical_state import require_projection_state
 
 SESSION_FORMAT = "molsysviewer-session"
-SESSION_VERSION = 1
+SESSION_VERSION = 2
+_REFERENCE_SESSION_VERSION = 1
 
 _MANIFEST_MEMBER = "manifest.json"
 _STATE_MEMBER = "state.json"
@@ -101,14 +104,20 @@ def _read_manifest(archive: zipfile.ZipFile) -> dict:
     if manifest.get("format") != SESSION_FORMAT:
         raise SessionFormatError(f"This file declares format {manifest.get('format')!r}, not {SESSION_FORMAT!r}.")
     version = manifest.get("version")
-    if type(version) is not int or version != SESSION_VERSION:
+    if type(version) is not int or version not in (_REFERENCE_SESSION_VERSION, SESSION_VERSION):
         raise SessionFormatError(
-            f"Unsupported session version: {version!r}. This build reads version {SESSION_VERSION}."
+            f"Unsupported session version: {version!r}. This build reads versions 1 and {SESSION_VERSION}."
         )
+    if version == SESSION_VERSION:
+        index = manifest.get("chemical_state_index")
+        if type(index) is not int or index < 0:
+            raise SessionFormatError("Session version 2 requires a nonnegative chemical_state_index.")
+    elif "chemical_state_index" in manifest:
+        raise SessionFormatError("An explicit chemical_state_index requires session version 2.")
     return manifest
 
 
-def _validate_session_scene(molsys: Any, state: dict) -> None:
+def _validate_session_scene(molsys: Any, state: dict, chemical_state: int | None) -> None:
     """Restore an isolated scene before an existing destination is changed.
 
     Borrow the incoming system rather than copying its trajectory. The scene
@@ -118,6 +127,7 @@ def _validate_session_scene(molsys: Any, state: dict) -> None:
     from .viewer import MolSysView
 
     with MolSysView() as candidate:
+        candidate._chemical_state = chemical_state
         candidate.apply_system_edit(molsys, load_blocks="collapse", interactions_policy="preserve")
         if state.get("sources") is not None and candidate._prepare_source_import(state["sources"]) is None:
             raise SessionFormatError("Session source maps refer to a different ordered molecular system.")
@@ -149,6 +159,8 @@ def _write_session(view: Any, path: str | os.PathLike[str], *, state: dict) -> N
             "save_state(path) to write the scene on its own."
         )
 
+    chemical_state = view._chemical_state
+    require_projection_state(molsys, chemical_state)
     movie = view.movie._session_recipe(state)
     destination = Path(path)
     temporary_path: Path | None = None
@@ -169,8 +181,9 @@ def _write_session(view: Any, path: str | os.PathLike[str], *, state: dict) -> N
             msm.convert(molsys, to_form=str(structure_path), float_precision="double")
         manifest = {
             "format": SESSION_FORMAT,
-            "version": SESSION_VERSION,
+            "version": _REFERENCE_SESSION_VERSION if chemical_state is None else SESSION_VERSION,
             "molsysviewer": __version__,
+            **({"chemical_state_index": chemical_state} if chemical_state is not None else {}),
             **({"interaction_analyses": {"version": 1, "signatures": signatures}} if signatures else {}),
             **({"movie": _MOVIE_MEMBER} if movie is not None else {}),
             "structure": {
@@ -224,9 +237,14 @@ def load_session(
     from .new_view import new_view
     from .viewer._movie_timeline import _MovieTimeline
 
+    if "chemical_state" in kwargs:
+        raise ValueError(
+            "A session uses its recorded chemical state. Load a system directly to select a different state."
+        )
     source = Path(path)
     with zipfile.ZipFile(source) as archive:
         manifest = _read_manifest(archive)
+        chemical_state = manifest.get("chemical_state_index")
         timeline = None
         if "movie" in manifest:
             if manifest["movie"] != _MOVIE_MEMBER:
@@ -263,6 +281,11 @@ def load_session(
             else:
                 molsys = msm.convert(structure_path, to_form="molsysmt.MolSys")
 
+    try:
+        require_projection_state(molsys, chemical_state)
+    except ArgumentError as error:
+        raise SessionFormatError("The session's chemical_state_index is absent from its molecular system.") from error
+
     recorded = manifest.get("interaction_analyses")
     if recorded is not None:
         if (
@@ -288,11 +311,11 @@ def load_session(
             raise SessionFormatError(f"Movie recipe does not match the session: {error}") from error
 
     if view is not None:
-        _validate_session_scene(molsys, state)
+        _validate_session_scene(molsys, state, chemical_state)
 
     restored = new_view(view=view, **kwargs)
     try:
-        restored.load(molsys, mode="replace")
+        restored.load(molsys, mode="replace", chemical_state="reference" if chemical_state is None else chemical_state)
         if state.get("sources") is not None and restored._prepare_source_import(state["sources"]) is None:
             raise SessionFormatError("Session source maps refer to a different ordered molecular system.")
         restored.import_state(state)

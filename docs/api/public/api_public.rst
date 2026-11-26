@@ -22,6 +22,7 @@ MolSysView: core operations & loading
    :nosignatures:
 
    molsysviewer.MolSysView.load
+   molsysviewer.MolSysView.chemical_state_index
    molsysviewer.MolSysView.apply_system_edit
    molsysviewer.MolSysView.reset_viewer
    molsysviewer.MolSysView.zoom

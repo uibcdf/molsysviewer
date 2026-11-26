@@ -75,6 +75,7 @@ def extract(
         structure_indices="all",
         syntax=syntax,
         debug_js=view._debug_js if debug_js is None else debug_js,  # noqa: SLF001
+        chemical_state=view._chemical_state,  # noqa: SLF001
         skip_digestion=True,
     )
     from ...interactions import _indices

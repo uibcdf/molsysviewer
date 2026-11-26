@@ -105,6 +105,16 @@ Invalid or ambiguous required members are rejected before changing an existing
 destination View. These rules do not promise a universal archive-size or memory
 bound; the scientific/source correspondence checks still apply.
 
+### Preserving the displayed chemical state
+
+Sessions that project the MolSys reference state retain manifest version 1.
+An explicit `chemical_state` index is stored as `chemical_state_index` in
+manifest version 2. The reader validates the integer and its availability in
+the recovered H5MSM system before replacing a destination. Readers limited to
+version 1 reject the newer container before presenting it. The embedded MolSys
+retains all of its original state records, reference and frame assignments.
+Scene-only state imports keep the destination's projection.
+
 ### Preserving loaded source occurrences
 
 State v2 carries an additive `sources` extension (version 1): source occurrence

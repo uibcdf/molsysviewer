@@ -27,6 +27,7 @@ def copy(
         selection="all",
         structure_indices="all",
         debug_js=view._debug_js if debug_js is None else debug_js,  # noqa: SLF001
+        chemical_state=view._chemical_state,  # noqa: SLF001
         skip_digestion=True,
     )
     result.import_state(_transfer_state(view, result))

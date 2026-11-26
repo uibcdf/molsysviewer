@@ -501,6 +501,7 @@ class StateMixin:
         baseline = self.export_state()
         with MolSysView() as candidate:
             if self._molsys is not None:
+                candidate._chemical_state = self._chemical_state
                 candidate.apply_system_edit(self._molsys, load_blocks="collapse", interactions_policy="preserve")
             # The borrowed system has the same identity and announced-edit
             # lifetime. Reuse its read-only metadata caches instead of hashing

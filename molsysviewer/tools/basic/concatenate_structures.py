@@ -30,6 +30,9 @@ def concatenate_structures(
     MolSysMT's ``concatenate_structures(...)`` contract.
     """
 
+    if any(isinstance(source, MolSysView) and source._chemical_state is not None for source in molecular_systems):
+        raise ValueError("Concatenating views with an explicit chemical_state requires a state correspondence policy.")
+
     concatenated = msm.concatenate_structures(
         molecular_systems,
         selections=selections,

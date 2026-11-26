@@ -25,7 +25,7 @@ def _finite_array(
     return array
 
 
-def serialize_json_molsys(molsys: Any) -> dict[str, Any]:
+def serialize_json_molsys(molsys: Any, *, chemical_state: int | None = None) -> dict[str, Any]:
     """Build the frontend's portable payload directly from a materialized MolSys."""
 
     n_atoms = int(molsys.get_n_atoms())
@@ -69,7 +69,7 @@ def serialize_json_molsys(molsys: Any) -> dict[str, Any]:
         structure_records.append(record)
 
     return {
-        **serialize_static_molsys_payload(molsys, n_atoms),
+        **serialize_static_molsys_payload(molsys, n_atoms, chemical_state=chemical_state),
         "structures": structure_records,
     }
 
@@ -78,12 +78,13 @@ def build_json_molsys_message(
     molsys: Any,
     *,
     label: str | None,
+    chemical_state: int | None = None,
 ) -> dict[str, Any]:
     """Build the complete existing `load_molsys_payload` wire message."""
 
     return {
         "op": "load_molsys_payload",
-        "payload": serialize_json_molsys(molsys),
+        "payload": serialize_json_molsys(molsys, chemical_state=chemical_state),
         "label": label,
         "multiple_structures": int(molsys.structures.n_structures) > 1,
     }

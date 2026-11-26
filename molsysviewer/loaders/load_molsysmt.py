@@ -93,7 +93,7 @@ def _prepare_molsysmt_load(
     return (converted_molsys, molecular_system, selection, structure_indices, atom_index_mapper, structure_index_mapper)
 
 
-def _commit_molsysmt_load(view, prepared, *, label=None):
+def _commit_molsysmt_load(view, prepared, *, label=None, chemical_state=None):
     (converted_molsys, molecular_system, selection, structure_indices, atom_index_mapper, structure_index_mapper) = (
         prepared
     )
@@ -105,6 +105,7 @@ def _commit_molsysmt_load(view, prepared, *, label=None):
     view._current_structure_index = 0
     view.interactions._system_changed()
     view._molsys = converted_molsys
+    view._chemical_state = chemical_state
     view._invalidate_system_identity()
     # Scene snapshots cannot restore molecular data. Even an initial load into
     # a shape-only view starts a new index space; keep its objects, not its old

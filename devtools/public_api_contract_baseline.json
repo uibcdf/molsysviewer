@@ -2493,6 +2493,13 @@
       "reason": "Pre-1.0 surface outside explicitly established or experimental boundaries; public_api.md",
       "stability": "growing"
     },
+    "molsysviewer.MolSysView.chemical_state_index": {
+      "kind": "property",
+      "readable": true,
+      "reason": "Pre-1.0 surface outside explicitly established or experimental boundaries; public_api.md",
+      "stability": "growing",
+      "writable": false
+    },
     "molsysviewer.MolSysView.clear_decorations": {
       "async": false,
       "kind": "callable",
@@ -3455,6 +3462,15 @@
           },
           "kind": "KEYWORD_ONLY",
           "name": "structure_pairing"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "str",
+            "value": "reference"
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "chemical_state"
         }
       ],
       "reason": "Pre-1.0 surface outside explicitly established or experimental boundaries; public_api.md",
@@ -7923,6 +7939,15 @@
           },
           "kind": "KEYWORD_ONLY",
           "name": "height"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "str",
+            "value": "reference"
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "chemical_state"
         }
       ],
       "reason": "Established public factory; public_api.md",
@@ -13504,6 +13529,13 @@
       "reason": "Explicitly growing object API; public_api.md",
       "stability": "growing"
     },
+    "view.chemical_state_index": {
+      "kind": "property",
+      "readable": true,
+      "reason": "Explicitly growing object API; public_api.md",
+      "stability": "growing",
+      "writable": false
+    },
     "view.clear_decorations": {
       "async": false,
       "kind": "callable",
@@ -18305,6 +18337,15 @@
           },
           "kind": "KEYWORD_ONLY",
           "name": "structure_pairing"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "str",
+            "value": "reference"
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "chemical_state"
         }
       ],
       "reason": "Explicitly growing object API; public_api.md",

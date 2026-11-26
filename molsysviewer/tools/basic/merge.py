@@ -140,6 +140,8 @@ def merge(
     for view in source_views:
         if view._molsys is None:
             raise ValueError("merge requires loaded molecular systems.")
+        if view._chemical_state is not None:
+            raise ValueError("Merging views with an explicit chemical_state requires a state correspondence policy.")
         _validate_renderable(view._molsys)
         _validate_pairing(source_views[0]._molsys, view._molsys, "by_index")
     if any(getattr(view._molsys, "interactions", {}) for view in source_views):

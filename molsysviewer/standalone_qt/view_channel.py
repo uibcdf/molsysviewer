@@ -154,6 +154,7 @@ class QtViewChannel(HasTraits):
             molsys,
             label=message.get("label"),
             multiple_structures=bool(message.get("multiple_structures")),
+            chemical_state=message.chemical_state,
         )
 
     @property

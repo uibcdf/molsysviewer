@@ -28,6 +28,7 @@ class LazyMolecularMessage(dict[str, Any]):
         molecular_revision: int,
         current_revision: Callable[[], int],
         builder: Callable[[], dict[str, Any]],
+        chemical_state: int | None = None,
     ) -> None:
         super().__init__(
             {
@@ -40,6 +41,7 @@ class LazyMolecularMessage(dict[str, Any]):
         self._molecular_revision = molecular_revision
         self._current_revision = current_revision
         self._builder = builder
+        self.chemical_state = chemical_state
         self._materialized: dict[str, Any] | None = None
 
     @property

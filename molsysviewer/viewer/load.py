@@ -9,6 +9,7 @@ from smonitor import signal
 
 from .._private.argdigest import digest
 from .._private.scale_budget import check_structure_scale
+from ..loaders._chemical_state import projection_state_index, require_projection_state
 from ..loaders._composition import (
     _compose_sources,
     _load_record,
@@ -37,6 +38,17 @@ class LoadMixin:
     def load_blocks(self) -> list[dict]:
         """Detached provenance records for independent loaded molecular sources."""
         return self._load_records_snapshot()
+
+    @property
+    def chemical_state_index(self) -> int | None:
+        """Index projected by the view, or ``None`` if no state is resolved."""
+        molsys = self._molsys
+        if molsys is None:
+            return None
+        if self._chemical_state is not None:
+            return self._chemical_state
+        states = molsys.chemical_states
+        return None if states is None else states.reference_chemical_state_index
 
     def _load_records_snapshot(self) -> list[dict]:
         records = deepcopy(self._load_blocks)
@@ -265,6 +277,7 @@ class LoadMixin:
         multiple: bool = False,
         labels: list[str | None] | None = None,
         structure_pairing: str | None = None,
+        chemical_state: int | str = "reference",
     ) -> None:
         """Load one system, or explicitly combine independent sources.
 
@@ -278,7 +291,13 @@ class LoadMixin:
 
         Source occurrence IDs and compact original/current index maps are exposed
         as detached ``load_blocks`` records. Their region links follow region UID.
+
+        An explicit ``chemical_state`` index projects one state across all
+        loaded frames. Use it with a single source in an empty view or with
+        ``mode="replace"``. Selection addresses the source as usual. The
+        source's reference state and assignments by structure are preserved.
         """
+        state_index = projection_state_index(chemical_state)
         if not isinstance(multiple, bool):
             raise ValueError("multiple must be a boolean.")
         if structure_pairing is not None and structure_pairing != "by_index":
@@ -311,6 +330,12 @@ class LoadMixin:
                 structure_indices=structure_indices,
                 syntax=syntax,
             )
+        if state_index is not None and (
+            multiple or mode == "append_structures" or (mode == "add" and self._molsys is not None)
+        ):
+            raise ValueError("Use an explicit chemical_state with one source in an empty view or in replace mode.")
+        if self._chemical_state is not None and mode != "replace":
+            raise ValueError("Replace the system before composing sources in an explicit chemical-state view.")
         if mode == "append_structures":
             if self._molsys is None:
                 raise ValueError("Load a system before calling load(..., mode='append_structures').")
@@ -354,6 +379,7 @@ class LoadMixin:
             records.append(record)
             offset = record["stop"]
         candidate = _compose_sources(target, prepared_sources, structure_pairing)
+        require_projection_state(candidate, state_index)
         if target is not None or len(sources) > 1:
             check_structure_scale(int(candidate.get_n_atoms()), int(candidate.structures.n_structures))
         if target is not None:
@@ -386,7 +412,7 @@ class LoadMixin:
                     None,
                 )
             )
-            _commit_molsysmt_load(self, prepared, label=label)
+            _commit_molsysmt_load(self, prepared, label=label, chemical_state=state_index)
             self._last_label = label
         if target is not None or len(sources) > 1:
             # Original indices now belong to a named source, not one global

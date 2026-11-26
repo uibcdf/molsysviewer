@@ -136,6 +136,16 @@ Current scope clarification for `Style`:
 - `"all"`: the full system loads, the whole baseline is hidden, and a
   region tagged `"selection"` is created for the selection.
 
+`new_view(..., chemical_state=index)` and `view.load(..., chemical_state=index)`
+project a single existing MolSysMT state across the view's structures.
+`view.chemical_state_index` reports the resolved index or `None` when the
+system has no resolved state. The reference policy remains the default. The
+explicit index is available for a single source in an empty view or for a
+replacement. Copy, extract and scene rebuilds of the same MolSys preserve the
+projection. Replacing the system without an index uses the reference policy.
+Composition of independently projected chemical states requires a separate
+correspondence contract. See {ref}`User_Export_Displayed_Chemical_State`.
+
 `molsysviewer.tools.basic` is now a public module. Current public helpers there include:
 
 - `extract(...)`

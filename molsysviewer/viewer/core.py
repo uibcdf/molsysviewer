@@ -40,6 +40,7 @@ from ..exports import ExportManager
 from ..interaction_targets import InteractionTarget
 from ..interactions import InteractionsManager
 from ..layers import Layer, LayersManager, SceneObject
+from ..loaders._chemical_state import require_projection_state
 from ..loaders.array_native_molsys import (
     ARRAY_NATIVE_PROTOCOL_VERSION,
     serialize_array_native_molsys,
@@ -472,6 +473,7 @@ class MolSysView(
         self.selection = None
         self.structure_indices = None
         self._molsys = None
+        self._chemical_state: int | None = None
         self.structure_mask = None
 
         self.shapes = ShapesManager(self)
@@ -1029,12 +1031,14 @@ class MolSysView(
         self.movie._invalidate_observation()
         revision = self._molecular_projection_revision
         molsys = self._molsys
+        chemical_state = self._chemical_state
         return LazyMolecularMessage(
             label=label,
             multiple_structures=int(molsys.structures.n_structures) > 1,
             molecular_revision=revision,
             current_revision=lambda: self._molecular_projection_revision,
-            builder=lambda: build_json_molsys_message(molsys, label=label),
+            builder=lambda: build_json_molsys_message(molsys, label=label, chemical_state=chemical_state),
+            chemical_state=chemical_state,
         )
 
     def _materialize_molecular_projection(
@@ -1103,7 +1107,7 @@ class MolSysView(
         transfer: StructureTransfer | None = None
         manager: StructureTransferManager | None = None
         try:
-            payload = serialize_array_native_molsys(self._molsys)
+            payload = serialize_array_native_molsys(self._molsys, chemical_state=self._chemical_state)
             metadata = payload.metadata
             n_structures = int(metadata["n_structures"])
             bytes_per_structure = max(int(array.nbytes // n_structures) for array in payload.arrays)
@@ -3054,6 +3058,9 @@ class MolSysView(
         """
         if new_molsys is None:
             raise ValueError("apply_system_edit(...) requires a molecular system.")
+        if self._chemical_state is not None and self._molsys is not None and new_molsys is not self._molsys:
+            raise ValueError("Use load(..., mode='replace', chemical_state=...) to choose a state in the new system.")
+        require_projection_state(new_molsys, self._chemical_state)
         from ..loaders._composition import _validate_renderable_presence
 
         _validate_renderable_presence(new_molsys)

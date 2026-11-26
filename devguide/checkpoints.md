@@ -4,8 +4,8 @@
 
 **2026-11-25 — notebook smoke fixes are on Forgejo `main`.
 The notebook smoke milestone follow-ups depend on provider receiving.
-Explicit chemical-state loading needs a product decision before the final
-documentation handoff and candidate preparation.**
+Explicit chemical-state loading is implemented. The final documentation
+handoff and candidate preparation remain pending.**
 
 | Area | Current state |
 | --- | --- |
@@ -15,6 +15,7 @@ documentation handoff and candidate preparation.**
 | Clearing the view | [#352](https://git.uibcdf.org/MolI/molsysviewer/issues/352) adds **Clear View** in Studio → Load and renames the camera action **Reset Camera**. The [Python guard](../tests/test_studio_loading.py) exercises confirmation against the current molecular revision. Actual JupyterLab, its Studio popup and Qt 6.11.2 under Xvfb passed cancellation, clearing and same-view reload. |
 | Recent integration fixes | [#360](https://git.uibcdf.org/MolI/molsysviewer/issues/360) preserves an application-loaded Pint registry. [#361](https://git.uibcdf.org/MolI/molsysviewer/issues/361) applies aromatic normals and per-site opacity to the native overlay. |
 | Shape focus | [#370](archive/shape_focus_duration_unit_policy.md) preserves the requested integer duration across unit policies. [#371](archive/interaction_site_focus_bounds.md) frames the full interaction-site geometry, including after session recovery. The scoped Python and reporting selection passes 625 cases. Chromium/WebGL2 validates the applied framing. Exact-candidate CI is pending. |
+| Explicit chemical-state loading | [Forgejo #367](archive/explicit_chemical_state_projection.md) projects one chosen MolSysMT state across the independent view and restores it from a session. Native Chromium checks both transports. |
 | Historical guard reconciliation | [Forgejo #31](archive/qt_studio_load_guard_uses_hidden_form.md) receives visible-input Qt checks and [Forgejo #42](archive/mirror_picking_fixture_camera_clipping.md) receives the full native mirror and covering Linux source lane. |
 | Qt add-on receiving | The panel lifetime regression reported by PharmacophoreMT passes in Qt 6.11.2, including native recipe replay and independent result navigation. [The receiving notes](#qt-add-on-panel-lifetime-and-software-rendering) record the two software profiles and the add-on validation guide. |
 | Candidate preparation | The 18 November agreement used bases MolSysViewer `95d87988ec9be281139b7d5f1936af77eefe6ddd` and MolSysMT `7eb24c4ff403911939f96899dd6fee76ff4c8ef5`. Both repositories have advanced. Reconcile the base revisions before fixing the final producer SHAs. Provisional coordinates are MolSysViewer 1.0.0 noarch build 0 and MolSysMT 1.0.0 ABI3 build 1. [Candidate inputs and version route](molsysmt_pre_1_0_handoff_20261110.md#proposed-candidate-inputs-and-version-checks). |
@@ -31,50 +32,13 @@ received for the coordinated candidate pair.
 ## What is next
 
 Check [the two receiving conditions](#receiving-the-remaining-pre-10-milestone-issues)
-before closing the notebook smoke follow-up. Set the [scope of explicit
-chemical-state loading](#explicit-chemical-state-loading) before the final
-documentation review. Continue the preliminary reading while provider and
-candidate inputs are pending.
+before closing the notebook smoke follow-up. Continue the preliminary reading
+while provider and candidate inputs are pending.
 
 1. Finish the [F2 documentation check](pending_proposals/pre_1_0_robustness_audit_and_action_plan_20261106.md#f--stable-public-contract-and-usable-documentation) while the preliminary reading proceeds. Reconcile the remaining Movie, scientific integration and scale acceptance in #315, and prepare the agreed E4 round for the maintainer to resume.
 2. Obtain authorization to prepare the candidates. Review the reciprocal `>=1.0.0` floors, citation metadata and versioned MolSysViewer runtime. Fix the producer SHAs and dispatch refs. Follow the [joint candidate route](molsysmt_pre_1_0_handoff_20261110.md#proposed-candidate-inputs-and-version-checks) for exact version and source checks once their execution is authorized.
 3. When staging is authorized, stage the four MolSysMT files first, then the MolSysViewer file with its recipe test. Verify the five original SHA-256 values, run the single 16-cell staging matrix and receive candidate core CI and the staged Windows launcher checks. Use [the release evidence contract](release_gate_evidence.md).
 4. Deliver the final documentation packet after the [handoff criteria](path_to_1_0.md#definition-of-done) are met. Record review corrections against the exact candidate and rerun the gates affected by any replacement. Reserve public numeric tags for authorized releases. The current distribution plan is the coordinated `1.0.0` pair. A numeric MolSysViewer tag starts the [npm publishing workflow](../.github/workflows/npm-publish.yaml).
-
-## Explicit chemical-state loading
-
-[Forgejo #367](https://git.uibcdf.org/MolI/molsysviewer/issues/367) asks for a
-reproducible presentation of one captured pose. The JSON and native-array
-loaders share a static serializer that projects reference-state bonds and
-attributes. A restored session reloads the molecular data through the same
-default. A valid alternate-state pose can therefore recover its coordinates
-with a different chemical graph. The PharmacophoreMT add-on currently refuses
-that presentation.
-
-An independent source probe used three atoms and a frame assigned to state 1.
-The original and restored MolSys retain the alternate 0–2 bond and formal
-charge −1. Both serialized scene transports still emit the reference 0–1
-bond and zero charges. This was observed in `MolI_dev@3.14` with the local
-MolSysMT worktree at base `43c5bb18b`.
-
-The recommended pre-1.0 scope is one explicit state index for an independent
-view, with the reference state as the default. The proposed entry point is
-`new_view(source, chemical_state=1)`, backed by the same load path as Python
-and session restoration. Use MolSysMT's state-aware atom
-query and `ChemicalStates.get_bonds()` with the same resolved index. Keep the
-view's projection choice independent of the source reference and frame
-associations. Preserve atom and frame identities, expose the resolved index and
-store the choice in the session. Existing sessions continue to use the
-reference. A missing state should fail before the current scene is changed.
-
-Qualify a two-state fixture with different bonds and formal charges in both
-transports, a real independent presentation, save/reopen, and readback. Check
-that the default reference view and the original MolSys retain their bonds,
-charges and frame associations. Specify how replace, extract and managed
-rebuild retain or reset the projection before exposing the public argument.
-Per-frame changes to the chemical graph and the composition of independently
-selected states can be considered separately. The public API and session
-schema remain at their current contract until the scope is agreed.
 
 Follow the [#315 dashboard](pending_proposals/pre_1_0_robustness_audit_and_action_plan_20261106.md#current-dashboard)
 and its [work-item queue](pending_proposals/pre_1_0_robustness_audit_and_action_plan_20261106.md#current-next-actions)

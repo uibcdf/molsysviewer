@@ -516,7 +516,7 @@ class QtMessageBridge:
         self.queue.append(entry)
         self._flush()
 
-    def _send_array_native_load(self, molsys, *, label=None, multiple_structures=False) -> bool:
+    def _send_array_native_load(self, molsys, *, label=None, multiple_structures=False, chemical_state=None) -> bool:
         """Own a canonical numeric reference without constructing numeric JSON.
 
         The threshold measures raw structural bytes here. Legacy raw JSON
@@ -529,7 +529,7 @@ class QtMessageBridge:
             return False
         from ..loaders.array_native_molsys import serialize_array_native_molsys
 
-        payload = serialize_array_native_molsys(molsys)
+        payload = serialize_array_native_molsys(molsys, chemical_state=chemical_state)
         if sum(array.nbytes for array in payload.arrays) < self.payload_ref_threshold_bytes:
             return False
         entry = self._make_entry(

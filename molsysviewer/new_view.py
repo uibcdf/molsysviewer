@@ -7,6 +7,7 @@ from smonitor import signal
 
 from ._private.argdigest import digest
 from ._private.smonitor.warnings import EmptySelectionWarning, warn
+from .loaders._chemical_state import projection_state_index
 from .viewer import MolSysView
 
 Selection = Union[str, Sequence[int]]
@@ -51,6 +52,7 @@ def new_view(
     controls_mode: str | None = None,
     panel_mode_style: str | None = None,
     height: str = "480px",
+    chemical_state: int | str = "reference",
 ) -> MolSysView:
     """Create and return a MolSysView, optionally loading a molecular system.
 
@@ -62,6 +64,10 @@ def new_view(
     ----------
     syntax
         Selection syntax understood by MolSysMT.
+    chemical_state
+        Chemical-state index to display, or ``"reference"``. One state is
+        used for every loaded structure. Atom and structure selection retain
+        their usual MolSysMT semantics.
     skip_digestion
         Whether to skip MolSysViewer digestion for this call.
     load_mode
@@ -89,6 +95,7 @@ def new_view(
             structure_indices=structure_indices,
             syntax=syntax,
             load_mode=load_mode,
+            chemical_state=chemical_state,
         )
     except BaseException as error:
         if owns_view:
@@ -110,12 +117,15 @@ def _load_initial_system(
     syntax: str = "MolSysMT",
     load_mode: str = "selection",
     replace: bool = False,
+    chemical_state: int | str = "reference",
 ) -> MolSysView:
     """Shared factory/host loading policy; replacement remains a host decision."""
     if load_mode not in ("selection", "all"):
         raise ValueError("load_mode must be 'selection' or 'all'")
 
     if molecular_system is None:
+        if projection_state_index(chemical_state) is not None:
+            raise ValueError("Load a molecular system to select a chemical_state.")
         return view
 
     # A replacement must reject an invalid visual selection before replacing
@@ -133,6 +143,7 @@ def _load_initial_system(
             syntax=syntax,
             mode="replace" if replace else "add",
             skip_digestion=True,
+            chemical_state=chemical_state,
         )
         return view
 
@@ -143,6 +154,7 @@ def _load_initial_system(
         syntax=syntax,
         mode="replace" if replace else "add",
         skip_digestion=True,
+        chemical_state=chemical_state,
     )
     selected_atoms = list(view.whole.select(selection=selection, syntax=syntax, skip_digestion=True))
     if selected_atoms == []:

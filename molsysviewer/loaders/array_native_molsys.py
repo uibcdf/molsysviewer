@@ -14,6 +14,7 @@ import molsysmt as msm
 import numpy as np
 
 from .._pyunitwizard import puw
+from ._chemical_state import require_projection_state
 
 ARRAY_NATIVE_PROTOCOL_VERSION = 1
 
@@ -58,7 +59,9 @@ def _column(
     return output
 
 
-def _atom_attribute(molsys: Any, attribute: str) -> Any:
+def _atom_attribute(molsys: Any, attribute: str, *, chemical_state: int | None = None) -> Any:
+    if chemical_state is not None:
+        return msm.get(molsys, element="atom", chemical_state=chemical_state, skip_digestion=True, **{attribute: True})
     try:
         return msm.get(
             molsys,
@@ -70,14 +73,15 @@ def _atom_attribute(molsys: Any, attribute: str) -> Any:
         return None
 
 
-def serialize_static_molsys_payload(molsys: Any, n_atoms: int) -> dict[str, Any]:
-    """Return stable inventory and reference-state bonds for both encoders.
+def serialize_static_molsys_payload(molsys: Any, n_atoms: int, *, chemical_state: int | None = None) -> dict[str, Any]:
+    """Return stable inventory and one state's chemistry for both encoders.
 
     Stored edges come from ChemicalStates, independently of Topology. Missing
     chemistry or a collection without states contributes no explicit edges;
     this does not assert complete connectivity. An ambiguous reference raises
     instead of selecting a state or inferring chemistry from coordinates.
     """
+    require_projection_state(molsys, chemical_state)
     group_indices = _atom_attribute(molsys, "group_index")
     chain_indices = _atom_attribute(molsys, "chain_index")
 
@@ -117,17 +121,28 @@ def serialize_static_molsys_payload(molsys: Any, n_atoms: int) -> dict[str, Any]
         },
         "entity_id": _column(_atom_attribute(molsys, "entity_id"), n_atoms, default="1", cast=str),
         "element_symbol": _column(_atom_attribute(molsys, "atom_type"), n_atoms, default="C", cast=str),
-        "formal_charge": _column(_atom_attribute(molsys, "formal_charge"), n_atoms, default=0, cast=int),
+        "formal_charge": _column(
+            _atom_attribute(molsys, "formal_charge", chemical_state=chemical_state), n_atoms, default=0, cast=int
+        ),
         "molecule_id": _column(_atom_attribute(molsys, "molecule_index"), n_atoms, default=0, cast=int),
         "molecule_name": _column(_atom_attribute(molsys, "molecule_name"), n_atoms, default="Molecule", cast=str),
-        "component_id": _column(_atom_attribute(molsys, "component_index"), n_atoms, default=0, cast=int),
-        "component_name": _column(_atom_attribute(molsys, "component_name"), n_atoms, default="Component", cast=str),
+        "component_id": _column(
+            _atom_attribute(molsys, "component_index", chemical_state=chemical_state), n_atoms, default=0, cast=int
+        ),
+        "component_name": _column(
+            _atom_attribute(molsys, "component_name", chemical_state=chemical_state),
+            n_atoms,
+            default="Component",
+            cast=str,
+        ),
         "group_type": _column(_atom_attribute(molsys, "group_type"), n_atoms, default="", cast=str),
     }
 
     states = molsys.chemical_states
     bonds_frame = (
-        states.get_bonds(chemical_state="reference") if states is not None and states.n_chemical_states > 0 else None
+        states.get_bonds(chemical_state="reference" if chemical_state is None else chemical_state)
+        if states is not None and states.n_chemical_states > 0
+        else None
     )
     if bonds_frame is None or len(bonds_frame) == 0:
         return {"atoms": atoms}
@@ -182,7 +197,7 @@ def _descriptor(
     }
 
 
-def serialize_array_native_molsys(molsys: Any) -> ArrayNativeMolSysPayload:
+def serialize_array_native_molsys(molsys: Any, *, chemical_state: int | None = None) -> ArrayNativeMolSysPayload:
     """Prepare a complete materialized MolSys without structural nested lists."""
 
     n_atoms = int(molsys.get_n_atoms())
@@ -239,7 +254,7 @@ def serialize_array_native_molsys(molsys: Any) -> ArrayNativeMolSysPayload:
         "protocol_version": ARRAY_NATIVE_PROTOCOL_VERSION,
         "n_atoms": n_atoms,
         "n_structures": n_structures,
-        **serialize_static_molsys_payload(molsys, n_atoms),
+        **serialize_static_molsys_payload(molsys, n_atoms, chemical_state=chemical_state),
         "structural_arrays": descriptors,
     }
     return ArrayNativeMolSysPayload(metadata=metadata, arrays=tuple(arrays))

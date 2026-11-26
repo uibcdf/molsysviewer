@@ -1,5 +1,6 @@
 # Archived implementation plans
 
+- [Forgejo #367: Explicit chemical-state loading](explicit_chemical_state_projection.md) — Independent views project and persist one chosen state while retaining source chemistry and correspondence.
 - [Forgejo #370: Shape focus duration](shape_focus_duration_unit_policy.md) — Direct millisecond conversion preserves integer durations under both application unit policies.
 - [Forgejo #371: Interaction-site focus](interaction_site_focus_bounds.md) — Full glyph bounds survive session recovery and fit the native viewport after focus.
 - [Forgejo #42: Mirror picking fixture](mirror_picking_fixture_camera_clipping.md) — The clipping and physical-pixel controls pass the complete hosted Linux core lane.

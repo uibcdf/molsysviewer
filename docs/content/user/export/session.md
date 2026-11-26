@@ -71,6 +71,34 @@ periodic boxes. With a compatible MolSysMT backend, it also preserves chemical
 states and named interaction analyses. The system's topological fingerprint
 lets the restored scene check that its atom indices refer to the saved system.
 
+(User_Export_Displayed_Chemical_State)=
+## Keeping a displayed chemical state
+
+For a system that already contains multiple chemical states, choose the state
+to display by its MolSysMT index when opening the view.
+
+```python
+import molsysviewer as msv
+
+with msv.demo["dialanine"] as view_A:
+    view = msv.new_view(view_A.molsys, chemical_state=0)
+
+view.chemical_state_index  # 0
+view.save_session("pose.msv")
+```
+
+The chosen state supplies the bonds, formal charges and chemical component
+metadata across all loaded frames. Atom and frame selections use the usual
+MolSysMT semantics. The view leaves the system's reference state and its
+per-frame assignments intact. With the default `chemical_state="reference"`,
+the view displays the system's reference state.
+
+`load_session("pose.msv")` restores the state choice. A scene-only state file
+does not carry that choice. To switch the projected chemistry, load the
+system with `view.load(source, mode="replace", chemical_state=...)`.
+
+## Named analyses and Movie recipes
+
 Named analyses are saved even when you have not added an interaction
 representation to the scene. Recovery preserves parallel observations,
 occurrence indices, atom and structure maps, and the distinction between an
@@ -94,8 +122,10 @@ trajectory where it already lives.
 
 ## Experimental
 
-The MolSysViewer session container carries `version: 1` and is **experimental**.
-This is separate from the embedded H5MSM schema version, which MolSysMT owns.
+The MolSysViewer session container is **experimental**. Sessions that display
+the reference state use version 1. Sessions with an explicit state index use
+version 2 and require a viewer that supports that version. The session version
+is independent of the embedded H5MSM schema, which MolSysMT owns.
 The session format may change before it is declared stable, and a future
 MolSysViewer may refuse an old session rather than migrate it. `save_state` is
 the stable one. Do not use a session as an archival format yet.
