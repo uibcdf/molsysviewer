@@ -1,6 +1,11 @@
 # Guía de la Estructura del Master Course: Introducción a MolSysViewer
 
-Este documento define la estructura oficial del tronco común del **Master Course de MolSysViewer** (Unidades 1 a 27). Cada unidad está diseñada bajo la filosofía de *"no dejar que la interacción supere a la reproducibilidad"*, conectando acciones interactivas en el lienzo 3D con sus equivalentes programáticos en Python.
+El tronco común del **Master Course de MolSysViewer** reúne 27 notebooks que
+combinan la exploración en el canvas con ejemplos de Python que puedes volver
+a ejecutar. Abre las unidades en JupyterLab con MolSysViewer y MolSysMT
+instalados. Los ejercicios usan datos incluidos en MolSysMT. Las unidades 10
+y 21 usan PyYAML y Biopython, respectivamente. Para las prácticas de canvas
+necesitas un navegador con WebGL2.
 
 ---
 
@@ -11,8 +16,8 @@ Este documento define la estructura oficial del tronco común del **Master Cours
 *   **Conceptos Clave:** Inicializar `MolSysView`, elegir el modo Standard o Cinema con `viewer_mode` y abrir una sección de Studio con `view.set_panel_mode()` y `view.set_workspace_panel()`.
 
 ### Unidad 2: Primera Carga y Metadatos
-*   **Propósito:** Cargar la primera estructura molecular (PDB) en el visor y auditar la composición de la escena molecular.
-*   **Conceptos Clave:** Uso de `view.load(..., mode='replace')`, inspección del registro de carga (`view.load_blocks`), y auditoría del estado del visor con `view.info()`.
+*   **Propósito:** Cargar TcTIM y consultar los datos de su sistema y su escena.
+*   **Conceptos Clave:** `view.load(..., mode="replace")`, `view.load_blocks`, `view.info()` y `view.whole.info()`.
 
 ### Unidad 3: Caja de Simulación y Proyecciones de Cámara
 *   **Propósito:** Visualizar cajas de simulación/celdas unitarias y configurar la perspectiva técnica de la cámara.
@@ -28,7 +33,7 @@ Este documento define la estructura oficial del tronco común del **Master Cours
 
 ### Unidad 6: Selección Programática
 *   **Propósito:** Utilizar el motor de selección de MolSysMT para definir subconjuntos de átomos mediante consultas de texto.
-*   **Conceptos Clave:** Selección programática con `view.select()`, y sintaxis de consulta (ej. `backbone`, `sidechain`, `res_name "TYR"`, `within 5.0 angstroms of...`).
+*   **Conceptos Clave:** `view.whole.select()`, selección del esqueleto de la proteína y de los átomos a menos de 5 Å de un grupo.
 
 ### Unidad 7: El Registro de Selecciones
 *   **Propósito:** Guardar selecciones atómicas en un registro persistente con nombres personalizados (tags) para su reutilización.
@@ -48,7 +53,7 @@ Este documento define la estructura oficial del tronco común del **Master Cours
 
 ### Unidad 11: Esquemas de Color Categóricos
 *   **Propósito:** Colorear representaciones basándose en propiedades discretas o biológicas.
-*   **Conceptos Clave:** Coloreo por cadena (`chain`), por tipo de elemento químico (`element`), y por estructura secundaria (`secondary-structure`) a través de la propiedad `color_scheme`.
+*   **Conceptos Clave:** Esquemas `element_cpk` y `secondary_structure_default` mediante el argumento `color_scheme`.
 
 ### Unidad 12: Mapeo Cuantitativo de Color (Heatmaps)
 *   **Propósito:** Visualizar propiedades cuantitativas continuas (ej. perfiles de fluctuación RMSF, accesibilidad al solvente SASA o conservación) directamente en la superficie molecular.
@@ -68,7 +73,7 @@ Este documento define la estructura oficial del tronco común del **Master Cours
 
 ### Unidad 16: Figuras Geométricas Abstractas
 *   **Propósito:** Dibujar objetos tridimensionales no atómicos en la escena para representar conceptos físicos (ej. centros de masas, esferas de exclusión, direcciones de fuerza).
-*   **Conceptos Clave:** Creación de primitivas geométricas con `view.shapes.add_sphere()`, `add_links()`, y modificación dinámica de sus coordenadas.
+*   **Conceptos Clave:** Dibujar esferas y enlaces entre posiciones en nm con `view.shapes.add_sphere()` y `view.shapes.add_links()`.
 
 ### Unidad 17: Organización por Capas (Layers)
 *   **Propósito:** Organizar y controlar el estado visual de múltiples objetos diversos (regiones, formas, etiquetas, medidas) de manera conjunta.
@@ -84,11 +89,11 @@ Este documento define la estructura oficial del tronco común del **Master Cours
 
 ### Unidad 20: Extracción y Clonación Quirúrgica
 *   **Propósito:** Aislar un subconjunto atómico o duplicar la sesión de visualización completa.
-*   **Conceptos Clave:** Aislamiento de sistemas a nuevas instancias visuales independientes con `view.extract()`, y duplicación exacta de estados de sesión con `view.copy()`.
+*   **Conceptos Clave:** Extraer un subconjunto con `view.extract()` y crear una copia independiente con `molsysviewer.tools.basic.copy(view)`.
 
 ### Unidad 21: Fusión y Alineación Estructural (Superposición)
 *   **Propósito:** Alinear espacialmente dos estructuras tridimensionales y componer múltiples visualizadores en uno solo.
-*   **Conceptos Clave:** Alineación estructural mediante el backend con `msm.structure.align()`, y fusión de sesiones con `msv.tools.basic.merge()`.
+*   **Conceptos Clave:** Alinear dos conformaciones con `msm.structure.least_rmsd_align()` y superponerlas en una vista con `msv.tools.basic.merge()`.
 
 ### Unidad 22: El Motor de Datos (MolSysMT Integration)
 *   **Propósito:** Acceder a la información topológica y realizar consultas analíticas complejas directamente en el backend de Python.
@@ -104,7 +109,7 @@ Este documento define la estructura oficial del tronco común del **Master Cours
 
 ### Unidad 25: Infraestructura de Add-ons
 *   **Propósito:** Ampliar las capacidades nativas del visor mediante la carga de plugins científicos externos.
-*   **Conceptos Clave:** Descubrimiento de extensiones con `msv.addons.available()`, activación de complementos con `view.addons.enable()`, e invocación de cálculos especializados mediante `handle_context_action()`.
+*   **Conceptos Clave:** Descubrir complementos con `msv.addons.available()`, activar el ejemplo Dummy con `view.addons.enable()` y abrir su espacio de trabajo.
 
 ### Unidad 26: Forense y Diagnóstico (SMonitor & JS Logs)
 *   **Propósito:** Auditar el rastro de señales internas del visualizador y resolver advertencias o errores silenciosos de renderizado.
@@ -112,4 +117,4 @@ Este documento define la estructura oficial del tronco común del **Master Cours
 
 ### Unidad 27: Exportables Profesionales (Figuras e HTML)
 *   **Propósito:** Generar imágenes de alta resolución aptas para publicaciones científicas y exportar la sesión 3D en formato HTML interactivo autocontenido.
-*   **Conceptos Clave:** Uso de recetas reutilizables `FigureSpec`, renderizado por lotes, exportación interactiva con `view.export.html(mode='standalone'|'lite')`, y exportación de imágenes fijas con `view.export.image()`.
+*   **Conceptos Clave:** Configurar `FigureSpec`, descargar una figura PNG en **Studio → Export** y crear un HTML autocontenido con `view.export.html()`.

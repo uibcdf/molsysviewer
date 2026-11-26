@@ -24,7 +24,7 @@ The final documentation handoff and candidate preparation remain pending.**
 | Historical guard reconciliation | [Forgejo #31](archive/qt_studio_load_guard_uses_hidden_form.md) receives visible-input Qt checks and [Forgejo #42](archive/mirror_picking_fixture_camera_clipping.md) receives the full native mirror and covering Linux source lane. |
 | Qt add-on receiving | The panel lifetime regression reported by PharmacophoreMT passes in Qt 6.11.2, including native recipe replay and independent result navigation. [The receiving notes](#qt-add-on-panel-lifetime-and-software-rendering) record the two software profiles and the add-on validation guide. |
 | Candidate preparation | The 18 November agreement used bases MolSysViewer `95d87988ec9be281139b7d5f1936af77eefe6ddd` and MolSysMT `7eb24c4ff403911939f96899dd6fee76ff4c8ef5`. Both repositories have advanced. Reconcile the base revisions before fixing the final producer SHAs. Provisional coordinates are MolSysViewer 1.0.0 noarch build 0 and MolSysMT 1.0.0 ABI3 build 1. [Candidate inputs and version route](molsysmt_pre_1_0_handoff_20261110.md#proposed-candidate-inputs-and-version-checks). |
-| Documentation and human review | The [documentation review](#first-contact-documentation) covers first contact, Studio, state, sessions, Movie, add-ons, and a [pass over the public reference and eight course units](#public-reference-and-course-examples). The other course units and the candidate site remain in F2. The agreed E4 human checks remain postponed. The final reading packet also requires the qualified candidate pair and remaining technical acceptance under [the robustness plan](https://git.uibcdf.org/MolI/molsysviewer/issues/33) and [MolSysMT #334](https://github.com/uibcdf/molsysmt/issues/334). |
+| Documentation and human review | The [documentation review](#first-contact-documentation) covers first contact, Studio, state, sessions, Movie, add-ons, the public reference and [all 27 core course notebooks](#public-reference-and-course-examples). Candidate-site and human review remain pending. The final reading packet also requires the qualified candidate pair and remaining technical acceptance under [the robustness plan](https://git.uibcdf.org/MolI/molsysviewer/issues/33) and [MolSysMT #334](https://github.com/uibcdf/molsysmt/issues/334). |
 
 Start the MolSysViewer reading with [installation](../docs/content/user/introduction/installation.ipynb),
 [Studio](../docs/content/user/viewer/studio.md), [sessions](../docs/content/user/export/session.md)
@@ -177,10 +177,32 @@ in isolation after the correction to Whole's selection API. The scoped
 reference, contract, examples, capability, reporting and Jupyter helper tests
 pass 734 cases. Three opt-in live cases are unselected in that invocation.
 Sphinx builds the development site with warnings treated as errors.
-Eighteen of the other nineteen course drafts fail strict notebook schema
-validation, and the rest of the course needs execution and editorial review.
-The Python course exercise covers kernel execution. Live canvas interactions
-and the final candidate site have separate acceptance.
+The second course pass repairs the remaining 19 notebooks, including 18
+with schema defects. It replaces obsolete calls, makes the demonstration
+data available offline and checks the alignment, coordinate edit and
+copy/export examples against the current API. Every changed notebook runs
+in a fresh kernel on application source `9d540078` with the same frozen
+MolSysMT `853e9760`. Across both passes, the exact current source bytes
+match successful receipts for all 27 notebooks and all 98 code cells.
+
+Unit 19 uses an explicit, unit-bearing centroid from structure 0. The
+documented region-tag shortcut rejects an existing region.
+[Forgejo #374](pending_bugs/section_region_centroid_anchor.md) records
+the reproduction and affected contract.
+
+Unit 27 also passes in JupyterLab and Chromium 143 with software WebGL2.
+The recipe in the notebook produces a 1696 × 960 PNG through Studio,
+and the exported file reaches a rendered canvas in an offline browser
+context. The first receiving attempt expired while waiting for the download.
+The final attempt waits for the render verdict before timing file delivery,
+as the existing Studio guard does. The receiving helper retires all
+16 owned processes. This case provides browser evidence for figure export
+and standalone HTML. The other interactive exercises and the final
+candidate site have separate acceptance.
+
+The generated issue index and report validator accept current Forgejo
+records and preserve historical GitHub links. The focused reporting,
+public API and executable documentation selection passes 456 checks.
 
 ## Qt add-on panel lifetime and software rendering
 

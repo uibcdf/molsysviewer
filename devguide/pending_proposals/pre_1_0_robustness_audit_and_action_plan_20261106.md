@@ -1687,9 +1687,10 @@ that entire run still fails later in the browser budget. This receives those
 scientific source guards, not a new installed pair or final site build.
 The [current documentation review](../checkpoints.md#studio-sessions-movie-and-add-ons)
 covers Studio, state/session semantics, Movie recipes and add-on use and
-creation. The [public reference and first course pass](../checkpoints.md#public-reference-and-course-examples)
-updates the Python reference and eight course units. The remaining course
-units, broader reference review and exact candidate site are pending. Check canonical
+creation. The [public reference and course pass](../checkpoints.md#public-reference-and-course-examples)
+updates the Python reference and validates the 27 core course notebooks.
+The broader reference review, human reading and exact candidate site are
+pending. Check canonical
 generated capability judgements against current Movie export, observed
 state/session and native-host evidence before regeneration; stale prose in
 the generator is not an absent implementation. Check canonical
