@@ -76,14 +76,16 @@ async function run() {
         await color.fill("#336699");
         await page.locator('[data-molsysviewer-shape-visibility="site"]').click();
         await page.locator('[data-molsysviewer-shape-delete="site"]').click();
+        await page.locator('[data-molsysviewer-group-panel-tab="whole"]').click();
+        await page.getByTitle("Undo last action", { exact: true }).click();
 
         const events = await page.evaluate(() => ((window as any).__messages || []).filter((message: any) =>
             message.event === "scene_history_coalescing_begin"
             || message.event === "scene_history_coalescing_end"
+            || message.event === "scene_history_undo"
             || (message.event === "interaction_context_action"
                 && ["set_shape_color", "toggle_shape_visibility", "delete_shape"].includes(message.action))
         ));
-        events.push({ event: "scene_history_undo" });
         assert.deepStrictEqual(events.map((event: any) => event.action || event.event), [
             "scene_history_coalescing_begin", "set_shape_color", "scene_history_coalescing_end",
             "toggle_shape_visibility", "delete_shape", "scene_history_undo",
@@ -93,7 +95,11 @@ async function run() {
         assert.strictEqual(lifecycle.states[1].color, "#336699", "Python did not receive the colour");
         assert.strictEqual(lifecycle.states[3].visible, false, "Python visibility stayed true");
         assert.strictEqual(lifecycle.states[4].exists, false, "Python did not delete the shape");
+        assert.strictEqual(lifecycle.states[4].original_resolves, false, "a deleted shape still resolves");
         assert.strictEqual(lifecycle.states[5].exists, true, "undo did not restore the shape");
+        assert.strictEqual(lifecycle.states[5].original_resolves, true, "undo lost the original logical reference");
+        assert.strictEqual(lifecycle.states[5].restored_handle, true, "undo did not renew the runtime handle");
+        assert.strictEqual(lifecycle.states[5].witness_restored, true, "undo lost the untouched witness reference");
 
         await applyMessages(page, lifecycle.message_batches[1]);
         const recolored = await renderedShape(page, "site");

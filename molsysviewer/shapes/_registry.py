@@ -17,7 +17,9 @@ def normalize_new_shape_tag(view, tag: str) -> str:
     return text
 
 
-def register_shape_layer(view, tag: str, layer_tag: str | None = None, meta: dict | None = None) -> Shape:
+def register_shape_layer(
+    view, tag: str, layer_tag: str | None = None, meta: dict | None = None, *, history_reference: str | None = None
+) -> Shape:
     normalized_tag = normalize_new_shape_tag(view, tag)
     normalized_layer_tag = str(layer_tag).strip() if layer_tag is not None else normalized_tag
     if hasattr(view, "_ensure_layer_group"):
@@ -30,10 +32,22 @@ def register_shape_layer(view, tag: str, layer_tag: str | None = None, meta: dic
         layers = getattr(view, "_layers", None)
         if layers is not None and normalized_layer_tag not in layers:
             layers[normalized_layer_tag] = Layer(view, normalized_layer_tag, kind="shape", meta={})
+    return register_shape_handle(view, normalized_tag, normalized_layer_tag, meta, history_reference=history_reference)
+
+
+def register_shape_handle(
+    view, tag: str, layer_tag: str, meta: dict | None, *, history_reference: str | None = None
+) -> Shape:
+    """Register an already validated tag and group, including on the batch path."""
     objects = getattr(view, "_scene_objects", None)
     if objects is None:
         objects = {}
         setattr(view, "_scene_objects", objects)
-    shape = Shape(view, normalized_tag, layer_tag=normalized_layer_tag, meta=dict(meta or {}))
-    objects[("shape", normalized_tag)] = shape
+    shape = Shape(view, tag, layer_tag=layer_tag, meta=dict(meta or {}))
+    if history_reference is not None:
+        shape._reference = history_reference
+    objects[("shape", tag)] = shape
+    manager = getattr(view, "shapes", None)
+    if manager is not None:
+        manager._by_reference[shape.reference] = shape
     return shape

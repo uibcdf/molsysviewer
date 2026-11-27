@@ -322,6 +322,11 @@ class SceneHistory:
         # Like the camera, viewport environment is preserved in work files but
         # must not jump backwards when an unrelated scene object is undone.
         state.pop("environment", None)
+        # Private history data. A work file may reproduce the same geometry
+        # and tags, but it cannot restore identities in this live view.
+        if shapes := state.get("shapes"):
+            tags = (row["tag"] for row in shapes)
+            state["_shape_references"] = {tag: self._view._get_scene_object("shape", tag).reference for tag in tags}
         return state
 
     @staticmethod
@@ -351,4 +356,9 @@ class SceneHistory:
         # Suspend checkpointing so import_state's own mutations do not push
         # new history entries.
         with self.suspended():
-            self._view.import_state(self._decode(snapshot))
+            state = self._decode(snapshot)
+            references = state.pop("_shape_references", None)
+            overlaps = self._view._preflight_state_import(state, clear_first=True, on_conflict="raise")
+            self._view._import_prevalidated_state(
+                state, clear_first=True, on_conflict="raise", overlaps=overlaps, shape_references=references
+            )

@@ -9,9 +9,9 @@ from smonitor import signal
 from .. import pyunitwizard as puw
 from .._private.argdigest import digest
 from ..colors import normalize_color
-from ..layers import Layer, Shape
+from ..layers import Layer
 from ..scene_history import records_scene_history
-from ._registry import normalize_new_shape_tag, register_shape_layer
+from ._registry import normalize_new_shape_tag, register_shape_handle, register_shape_layer
 
 
 def _resolve_batch_tags(view, n: int, tag) -> list[str]:
@@ -202,18 +202,16 @@ class SphereShapes:
         alphas_list = _as_list(alphas, float)
 
         layers = []
-        objects = getattr(self._view, "_scene_objects", {})
         for i, (c, r, col, a, t) in enumerate(
             zip(centers_arr.tolist(), radii_list, colors_list, alphas_list, resolved_tags)
         ):
             normalized_tag = normalize_new_shape_tag(self._view, t)
-            shape = Shape(
+            shape = register_shape_handle(
                 self._view,
                 normalized_tag,
                 layer_tag=shared_layer_tag,
                 meta={"shape_kind": "sphere", "shape_name": "Sphere"},
             )
-            objects[("shape", normalized_tag)] = shape
             self._view._send(  # noqa: SLF001
                 {
                     "op": "add_sphere",

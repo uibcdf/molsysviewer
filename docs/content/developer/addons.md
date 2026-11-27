@@ -463,6 +463,36 @@ an experimental live service. Its callbacks and cards are outside scene
 history, sessions and portable HTML. Use the existing `view.trajectory_plot`
 for series linked to a molecular trajectory.
 
+### Tracking shapes through scene history
+
+Save `shape.reference` when your add-on draws a shape. Resolve it immediately
+before an action that consumes the handle.
+
+```python
+shape = view.shapes.add_sphere(tag="candidate-site")
+site_reference = shape.reference
+
+# Later, including after a Studio Undo or Redo
+current = view.shapes.resolve(site_reference)
+if current is not None:
+    current.focus()
+```
+
+The opaque reference follows the shape through tag and layer changes. Deletion
+returns `None` until the same shape is restored by Undo or Redo. A new shape
+gets its own reference even when it reuses the tag, layer and geometry. A
+history restore can rebuild the handles of other shapes too, so resolve each
+one before use. The restored handle carries the layer and owner of the restored
+scene. Retired handles retain their existing edit restrictions.
+
+This experimental reference is scoped to the live View and its scene history.
+Public state import, session recovery and copying construct new shapes with
+new identities. Replacing the molecular system through Load → Replace, clearing
+the view or closing it ends the old references. Add-ons should keep their own
+scientific object keys in files and acquire fresh references when drawing them.
+An entire shape has one reference. A batch drawn as one shape can track its
+individual scientific items separately.
+
 ### 1. ESM Signature
 The panel entry script must export a `render` function:
 ```javascript

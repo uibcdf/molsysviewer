@@ -2,9 +2,10 @@
 
 ## Resume in one page
 
-**2026-11-26 — notebook smoke fixes are on Forgejo `main`.
+**2026-11-27 — notebook smoke fixes are on Forgejo `main`.
 The notebook smoke milestone follow-ups depend on provider receiving.
 Explicit chemical-state loading and the Movie startup repair are implemented.
+Independent result plots and logical shape references are ready for add-on receiving.
 The final documentation handoff and candidate preparation remain pending.**
 
 | Area | Current state |
@@ -26,6 +27,7 @@ The final documentation handoff and candidate preparation remain pending.**
 | Historical guard reconciliation | [Forgejo #31](archive/qt_studio_load_guard_uses_hidden_form.md) receives visible-input Qt checks and [Forgejo #42](archive/mirror_picking_fixture_camera_clipping.md) receives the full native mirror and covering Linux source lane. |
 | Qt add-on receiving | The panel lifetime regression reported by PharmacophoreMT passes in Qt 6.11.2, including native recipe replay and independent result navigation. [The receiving notes](#qt-add-on-panel-lifetime-and-software-rendering) record the two software profiles and the add-on validation guide. |
 | Independent add-on result plots | [Forgejo #362](https://git.uibcdf.org/MolI/molsysviewer/issues/362) has an experimental [Python contract](../docs/content/developer/addons.md#floating-plots-for-independent-results). Actual JupyterLab and Chromium select equal scores by key, open two separate result Views and inspect a result without geometry from the canvas popup. PharmacophoreMT's saved-run receiving remains open. |
+| Shape identity across Undo and Redo | [Forgejo #375](https://git.uibcdf.org/MolI/molsysviewer/issues/375) adds an experimental live shape reference. The Python and Chromium controls recover the original reference and the untouched witness while renewing their handles. PharmacophoreMT receiving remains open. [Scope and handoff](#shape-identity-across-undo-and-redo). |
 | Candidate preparation | The 18 November agreement used bases MolSysViewer `95d87988ec9be281139b7d5f1936af77eefe6ddd` and MolSysMT `7eb24c4ff403911939f96899dd6fee76ff4c8ef5`. Both repositories have advanced. Reconcile the base revisions before fixing the final producer SHAs. Provisional coordinates are MolSysViewer 1.0.0 noarch build 0 and MolSysMT 1.0.0 ABI3 build 1. [Candidate inputs and version route](molsysmt_pre_1_0_handoff_20261110.md#proposed-candidate-inputs-and-version-checks). |
 | Documentation and human review | The [documentation review](#first-contact-documentation) covers first contact, Studio, state, sessions, Movie, add-ons, the public reference and [all 27 core course notebooks](#public-reference-and-course-examples). Candidate-site and human review remain pending. The final reading packet also requires the qualified candidate pair and remaining technical acceptance under [the robustness plan](https://git.uibcdf.org/MolI/molsysviewer/issues/33) and [MolSysMT #334](https://github.com/uibcdf/molsysmt/issues/334). |
 
@@ -132,6 +134,39 @@ skips. TypeScript and all 497 JavaScript tests pass. The hosted core
 workflow registers the actual-Jupyter profile for its next checkpoint.
 PharmacophoreMT's exact saved-case integration and the native Qt check
 remain pending. [Author contract](../docs/content/developer/addons.md#floating-plots-for-independent-results).
+
+## Shape identity across Undo and Redo
+
+The 27 November [#375](https://git.uibcdf.org/MolI/molsysviewer/issues/375)
+source candidate exposes `Shape.reference` and `view.shapes.resolve(...)`.
+Undo and Redo retain references in private history checkpoints. Public state
+and session restores construct new shapes. The resolver returns `None` for references
+from another view, from a deleted shape and from the source retired by Replace.
+The reference survives rename and regroup. Retired handles keep their existing
+restrictions. [Author contract](../docs/content/developer/addons.md#tracking-shapes-through-scene-history).
+
+Python covers separate layers, Studio action dispatch, same-tag replacements
+with identical geometry, an untouched witness, batch creation and the state and
+session boundaries. The `shapes-subpanel` Chromium control clicks the real
+Whole Undo button, applies the resulting Python messages and checks the Mol*
+node and both logical references. The initial browser attempt timed out before
+dispatch because its fixture did not project the Whole summary. The corrected
+fixture passes on Chrome 158.0.8127.36 with MolSysMT `853e9760` and peaks at
+0.71 GiB charged memory without swap. Browser log SHA-256 is
+`d26981e0929abc3f112280d3fc81a13c7622a189e1b8d57f3be3631c3ac65988`.
+
+The broad Python run first exposed a measurement fixture that discarded the
+MolSysMT `append_structures` return value. Explicit `in_place=True` and an
+actual two-structure precondition restore the intended frame-value assertion.
+The final selection passes 897 tests with 25 warnings and no failures or
+skips. JUnit SHA-256 is
+`50b6aba316704bf6d822b63a89b5a3249cdd8ad6346044273eb8565c6f62d31c`.
+
+PharmacophoreMT can now receive this candidate with its two registered
+overlays and its real Studio history scenario. Its revised integration and
+installed acceptance remain pending. [Forgejo #366](https://git.uibcdf.org/MolI/molsysviewer/issues/366)
+still owns the individual glyph identities inside a batched shape and canvas
+placement gestures.
 
 ## First-contact documentation
 

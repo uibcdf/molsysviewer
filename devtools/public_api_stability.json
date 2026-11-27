@@ -81,6 +81,18 @@
       "reason": "Experimental add-on result plot integration; public_api.md"
     },
     {
+      "route": "view.shapes.resolve",
+      "priority": 100,
+      "stability": "experimental",
+      "reason": "Experimental shape identity across scene history; public_api.md"
+    },
+    {
+      "route": "view.shapes[…].reference",
+      "priority": 100,
+      "stability": "experimental",
+      "reason": "Experimental shape identity across scene history; public_api.md"
+    },
+    {
       "route": "view.save_session",
       "priority": 100,
       "stability": "experimental",

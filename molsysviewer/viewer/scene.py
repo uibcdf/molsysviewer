@@ -404,6 +404,8 @@ class SceneMixin:
         """Clear decorative elements (shapes/styles/labels) without touching the loaded structure or camera."""
         if shapes:
             self._shape_history.clear()
+            for tag in self.shapes.tags(skip_digestion=True):
+                self._unregister_scene_object("shape", tag)
         if labels:
             self._annotation_history.clear()
             annotation_tags = [tag for (kind, tag) in self._scene_objects if kind == "annotation"]
@@ -651,6 +653,7 @@ class SceneMixin:
         dict.clear(self._regions)
         dict.clear(self._layers)
         self._scene_objects.clear()
+        self.shapes._by_reference.clear()
         self._selections.clear()
         for manager in self._tag_managers.values():
             manager.reset()

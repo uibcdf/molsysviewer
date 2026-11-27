@@ -314,6 +314,8 @@ class SceneRegistryMixin:
         if obj is None:
             return
         obj._active = False
+        if kind == "shape":
+            self.shapes._by_reference.pop(obj.reference, None)
         layer_tag = getattr(obj, "layer_tag", None)
         if isinstance(layer_tag, str):
             layer = self._layers.get(layer_tag)

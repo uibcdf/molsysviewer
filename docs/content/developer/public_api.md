@@ -53,6 +53,11 @@ Shapes, annotations, measurements and visual interaction sets expose detached
 Interaction sets focus supported geometry in the visible structure and raise
 when it has no positions. Their scientific contracts remain experimental.
 
+For shapes, the experimental read-only `shape.reference` gives the logical
+identity across scene Undo and Redo. `view.shapes.resolve(reference)` returns
+the current handle or `None` if the original shape is absent. See
+[tracking figures through scene history](addons.md#tracking-shapes-through-scene-history).
+
 Region molecular queries and layer membership queries reject retired handles.
 The default `Region.get(element="system", ...)` scopes atom-dependent results
 to the region; box and time keep the provider's global structural meaning.

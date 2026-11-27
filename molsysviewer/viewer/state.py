@@ -470,14 +470,16 @@ class StateMixin:
         overlaps = self._preflight_state_import(state, clear_first=clear_first, on_conflict=on_conflict)
         self._import_prevalidated_state(state, clear_first=clear_first, on_conflict=on_conflict, overlaps=overlaps)
 
-    def _import_prevalidated_state(self, state, *, clear_first, on_conflict, overlaps):
+    def _import_prevalidated_state(self, state, *, clear_first, on_conflict, overlaps, shape_references=None):
         """Apply an already checked state while retaining its restore diagnostics."""
         previous_phase = getattr(self, "_state_import_phase", None)
         previous_overlaps = getattr(self, "_state_import_warned_overlaps", None)
         self._state_import_phase = "apply"
         self._state_import_warned_overlaps = overlaps
         try:
-            self._restore_state_contents(state, clear_first=clear_first, on_conflict=on_conflict)
+            self._restore_state_contents(
+                state, clear_first=clear_first, on_conflict=on_conflict, shape_references=shape_references
+            )
         finally:
             self._state_import_phase = previous_phase
             self._state_import_warned_overlaps = previous_overlaps
@@ -515,7 +517,14 @@ class StateMixin:
             candidate._restore_state_contents(deepcopy(state), clear_first=clear_first, on_conflict=on_conflict)
             return candidate._state_import_warned_overlaps
 
-    def _restore_state_contents(self, state: dict, *, clear_first: bool, on_conflict: str) -> None:
+    def _restore_state_contents(
+        self,
+        state: dict,
+        *,
+        clear_first: bool,
+        on_conflict: str,
+        shape_references: dict[str, str] | None = None,
+    ) -> None:
         """Restore on an isolated preflight owner or a prevalidated destination."""
         if not isinstance(state, dict):
             raise TypeError(f"state must be a dict, got {type(state).__name__}.")
@@ -680,6 +689,7 @@ class StateMixin:
                     state.get("shapes", []),
                     on_conflict=on_conflict,
                     layer_tag_map=layer_tag_map,
+                    shape_references=shape_references,
                 )
                 for record in interaction_records:
                     tag = self._import_tag("interaction", record["tag"], on_conflict)
@@ -1337,6 +1347,7 @@ class StateMixin:
         *,
         on_conflict: str,
         layer_tag_map: dict[str, str],
+        shape_references: dict[str, str] | None,
     ) -> None:
         for record in records if isinstance(records, list) else []:
             if not isinstance(record, dict) or not str(record.get("op", "")).startswith("add_"):
@@ -1365,6 +1376,7 @@ class StateMixin:
                     tag,
                     layer_tag=registration_layer_tag,
                     meta=options.get("meta"),
+                    history_reference=shape_references.get(original_tag) if shape_references is not None else None,
                 )
             self._send(msg)
             if record.get("hidden"):

@@ -4,6 +4,7 @@ import math
 import warnings
 from copy import deepcopy
 from typing import Any, Dict, Optional
+from uuid import uuid4
 
 from smonitor import signal
 
@@ -722,6 +723,12 @@ class Shape(SceneObject):
         self, view: Any, tag: str, *, layer_tag: str | None = None, meta: Optional[Dict[str, Any]] = None
     ) -> None:
         super().__init__(view, tag, kind="shape", layer_tag=layer_tag, meta=meta)
+        self._reference = uuid4().hex
+
+    @property
+    def reference(self) -> str:
+        """Opaque identity of this shape in the live view's scene history."""
+        return self._reference
 
     @signal(tags=["shape", "query"])
     @digest()

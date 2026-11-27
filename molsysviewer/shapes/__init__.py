@@ -3,10 +3,12 @@
 import warnings
 from copy import deepcopy
 from typing import Any
+from weakref import WeakValueDictionary
 
 from smonitor import signal
 
 from .._private.argdigest import digest
+from ..layers import Shape
 from ..scene_history import records_scene_history
 from .anisotropy_ellipsoids import AnisotropyEllipsoids
 from .channel_tubes import ChannelTubes
@@ -48,6 +50,7 @@ class ShapesManager:
 
     def __init__(self, view) -> None:
         self._view = view
+        self._by_reference: WeakValueDictionary[str, Shape] = WeakValueDictionary()
 
         # Specialized submodules
         self.spheres = SphereShapes(view)
@@ -114,6 +117,24 @@ class ShapesManager:
         if layer is None or getattr(layer, "kind", None) != "shape":
             return None
         return layer
+
+    @signal(tags=["shape", "query"])
+    @digest()
+    def resolve(self, shape_reference: str, *, skip_digestion: bool = False) -> Shape | None:
+        """Resolve an opaque ``Shape.reference`` to its current handle or ``None``.
+
+        References belong to one live view. Undo and Redo can restore the
+        same reference on a fresh handle. Creating, importing or copying a
+        shape creates a distinct reference, even when the tag is reused.
+        """
+        if not isinstance(shape_reference, str) or not shape_reference.strip():
+            raise ValueError("Expected a non-empty shape reference.")
+        if self._view.closed:
+            return None
+        shape = self._by_reference.get(shape_reference)
+        if shape is None or not shape._active or self._view._scene_objects.get(("shape", shape.tag)) is not shape:
+            return None
+        return shape
 
     @signal(tags=["shape"])
     @digest()

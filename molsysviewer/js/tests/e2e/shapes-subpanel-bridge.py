@@ -17,6 +17,7 @@ def _new_view():
     sent: list[dict] = []
     view._ready = True  # noqa: SLF001
     view.widget.send = lambda message: sent.append(message)  # type: ignore[method-assign]
+    view._sync_whole_summary_runtime()  # noqa: SLF001 - the Whole panel owns the Undo control
     view.shapes.add_sphere(
         center=puw.quantity([0.0, 0.0, 0.0], "angstrom"),
         radius=puw.quantity(3.0, "angstrom"),
@@ -41,6 +42,8 @@ def initial_payload() -> dict:
 
 def lifecycle_payload(events: list[dict]) -> dict:
     view, sent = _new_view()
+    original = view.shapes.get("site")
+    witness = view.shapes.get("alpha-set")
     view.history.clear()
     sent.clear()
     message_batches = []
@@ -51,11 +54,17 @@ def lifecycle_payload(events: list[dict]) -> dict:
         sent.clear()
         shape = view.shapes.get("site", skip_digestion=True)
         info = None if shape is None else view.shapes.info("site", skip_digestion=True)
+        resolved = view.shapes.resolve(original.reference)
+        resolved_witness = view.shapes.resolve(witness.reference)
         states.append(
             {
                 "exists": shape is not None,
                 "visible": info["visible"] if info else None,
                 "color": info["color"] if info else None,
+                "original_resolves": resolved is not None and resolved is shape,
+                "restored_handle": resolved is not None and resolved is not original,
+                "witness_restored": resolved_witness is not None and resolved_witness is not witness
+                and resolved_witness is view.shapes.get("alpha-set"),
                 "undo_depth": len(view.history._undo),  # noqa: SLF001
             }
         )
