@@ -909,6 +909,7 @@ class ShapesManager:
         tag=None,
         layer_tag=None,
         name=None,
+        site_keys=None,
         skip_digestion=False,
     ):
         return self.interaction_sites.add_interaction_sites(
@@ -923,6 +924,7 @@ class ShapesManager:
             tag=tag,
             layer_tag=layer_tag,
             name=name,
+            site_keys=site_keys,
             skip_digestion=True,
         )
 

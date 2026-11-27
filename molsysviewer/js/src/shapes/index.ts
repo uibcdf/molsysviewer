@@ -1582,6 +1582,8 @@ export async function addAnisotropyEllipsoidsFromPython(
 
 type PharmKind = "donor" | "acceptor" | "hydrophobe" | "aromatic" | "positive" | "negative" | "metal";
 
+export type SitePickProjection = { shape_reference: string; token: string };
+
 export interface PharmacophoreOptions {
     centers?: Array<[number, number, number]>;
     kinds?: PharmKind[] | string[];
@@ -1594,6 +1596,8 @@ export interface PharmacophoreOptions {
     tag?: string;
     layer_tag?: string;
     name?: string;
+    site_keys?: string[];
+    site_pick?: SitePickProjection;
 }
 
 interface PharmacophoreGlyph {
@@ -1608,6 +1612,10 @@ interface PharmacophoreGlyph {
 interface PharmacophoreData {
     glyphs: PharmacophoreGlyph[];
     name: string;
+    tag?: string;
+    kind?: "pharmacophore";
+    entity_refs?: string[];
+    site_pick?: SitePickProjection;
 }
 
 const PharmColors: Record<string, number> = {
@@ -1789,6 +1797,10 @@ function preparePharmacophoreData(options: PharmacophoreOptions): PharmacophoreD
 
     const name = options.name ?? "Pharmacophore Features";
 
+    if (options.site_keys?.length === glyphs.length) {
+        return { glyphs, name, tag: options.tag, kind: "pharmacophore",
+            entity_refs: [...options.site_keys], site_pick: options.site_pick };
+    }
     return { glyphs, name };
 }
 

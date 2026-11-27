@@ -23,6 +23,19 @@ INTERACTION_COLORS = {
 PHARM_COLORS = INTERACTION_COLORS
 
 
+def _normalize_site_keys(site_keys, n_sites: int) -> list[str]:
+    if not isinstance(site_keys, Sequence) or isinstance(site_keys, (str, bytes)):
+        raise ValueError("site_keys must be an ordered sequence of strings.")
+    keys = list(site_keys)
+    if len(keys) != n_sites or not keys:
+        raise ValueError("Provide one site key for every glyph.")
+    if any(not isinstance(key, str) or not key.strip() for key in keys):
+        raise ValueError("Site keys must be non-empty strings.")
+    if len(set(keys)) != len(keys):
+        raise ValueError("Site keys must be unique within the shape.")
+    return keys
+
+
 class PharmacophoreShapes:
     """API for pharmacophore glyphs (spheres/disks/arrows)."""
 
@@ -67,6 +80,7 @@ class PharmacophoreShapes:
         color_table: Mapping[str, Any] | None = None,
         tag: str | None = None,
         name: str | None = None,
+        site_keys: Sequence[str] | None = None,
     ) -> dict:
         centers_list = self._norm_centers(centers)
         kinds_list = list(kinds)
@@ -126,6 +140,8 @@ class PharmacophoreShapes:
             options["tag"] = tag
         if name is not None:
             options["name"] = name
+        if site_keys is not None:
+            options["site_keys"] = _normalize_site_keys(site_keys, len(centers_list))
         return options
 
     @signal(tags=["shape", "pharmacophore"])
@@ -145,11 +161,10 @@ class PharmacophoreShapes:
         tag: str | None = None,
         layer_tag: str | None = None,
         name: str | None = None,
+        site_keys: Sequence[str] | None = None,
         skip_digestion: bool = False,
     ):
-        """Render standard interaction-site glyphs (sphere/disk/arrow)."""
-        shape_tag = tag or self._view._next_shape_tag()  # noqa: SLF001
-        layer = register_shape_layer(self._view, shape_tag, layer_tag=layer_tag)
+        """Render glyphs with optional per-site keys for live canvas picking."""
         options = self._build_interaction_site_options(
             centers=centers,
             kinds=kinds,
@@ -159,9 +174,12 @@ class PharmacophoreShapes:
             colors=colors,
             color_scheme=color_scheme,
             color_table=color_table,
-            tag=layer.tag,
             name=name,
+            site_keys=site_keys,
         )
+        shape_tag = tag or self._view._next_shape_tag()  # noqa: SLF001
+        layer = register_shape_layer(self._view, shape_tag, layer_tag=layer_tag)
+        options["tag"] = layer.tag
         options["layer_tag"] = layer.layer_tag
         self._view._send({"op": "add_pharmacophore_features", "options": options})
         return layer

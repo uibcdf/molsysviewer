@@ -22,6 +22,7 @@ from ..active_selection import _empty_payload, _selection_projection
 from ..figures import FigureSpec
 from ..regions import Region
 from ..shapes._registry import register_shape_layer
+from ..shapes.pharmacophore import _normalize_site_keys
 
 STATE_VERSION = 2
 
@@ -1360,6 +1361,10 @@ class StateMixin:
             msg.pop("hidden", None)
             msg.pop("layer_tag", None)
             options = dict(msg.get("options") or {})
+            if msg["op"] == "add_pharmacophore_features":
+                options.pop("site_pick", None)
+                if "site_keys" in options:
+                    options["site_keys"] = _normalize_site_keys(options["site_keys"], len(options.get("centers") or []))
             options["tag"] = tag
             requested_layer_tag = record.get("layer_tag") or options.get("layer_tag")
             registration_layer_tag = self._restored_layer_tag(

@@ -54,11 +54,15 @@ layer = view.shapes.add_interaction_sites(
     color_table=None,         # custom {kind: hex_int} mapping
     tag="my-ph4",             # optional label
     layer_tag="overlays",     # optional layer group
+    site_keys=None,           # optional unique string per glyph for live picking
 )
 ```
 
 All lengths must be equal: `centers`, `kinds`, and (if provided) `radii`,
 `directions`, `alphas`, `colors`.
+
+To receive the exact glyph picked in a batch, supply one `site_keys` string
+per center. See [the add-on picking example](../../../developer/addons.md#picking-individual-interaction-sites).
 
 ## Color control
 

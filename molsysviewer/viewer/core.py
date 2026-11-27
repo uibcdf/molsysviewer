@@ -1584,6 +1584,7 @@ class MolSysView(
         )
 
     def _deliver_transport_message(self, message: dict[str, Any]) -> None:
+        message = self._project_site_pick(message)
         if message.get("op") in self._CAMERA_INTENT_OPS and "camera_revision" not in message:
             message = self._prepare_camera_intent_message(message)
         is_molecular = message.get("op") in self._MOLECULAR_LOAD_OPS
@@ -2358,6 +2359,8 @@ class MolSysView(
         return True
 
     def _enrich_interaction_payload(self, payload: dict) -> dict:
+        if payload.get("kind") == "shape" and "site_pick" in payload:
+            return self._receive_site_pick(payload)
         # region_tags are a structure-region concept: only structure picks carry
         # them. Other kinds (annotation, shape, measurement) are left unchanged.
         if payload.get("kind") != "structure":

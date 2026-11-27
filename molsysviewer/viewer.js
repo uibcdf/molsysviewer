@@ -164994,6 +164994,16 @@ function preparePharmacophoreData(options) {
     direction: directions?.[i]
   }));
   const name = options.name ?? "Pharmacophore Features";
+  if (options.site_keys?.length === glyphs.length) {
+    return {
+      glyphs,
+      name,
+      tag: options.tag,
+      kind: "pharmacophore",
+      entity_refs: [...options.site_keys],
+      site_pick: options.site_pick
+    };
+  }
   return { glyphs, name };
 }
 async function addPharmacophoreFromPython(plugin, options) {
@@ -174997,6 +175007,9 @@ function signature(item2) {
     return `${item2.source_kind}:${item2.annotation_kind}:${item2.tag ?? ""}:${item2.group_indices.join(",")}:${item2.chain_indices.join(",")}`;
   }
   if (item2.source_kind === "shape") {
+    if (item2.shape_kind === "pharmacophore" && typeof item2.entity_ref === "string") {
+      return JSON.stringify(["pharmacophore", item2.tag, item2.entity_ref]);
+    }
     return `${item2.source_kind}:${item2.scene_kind ?? "shape"}:${item2.tag ?? ""}:${item2.shape_name ?? item2.shape_kind}`;
   }
   return `${item2.source_kind}:${item2.element_level}:${item2.group_indices.join(",")}:${item2.chain_indices.join(",")}`;
@@ -189793,6 +189806,7 @@ function shapeTargetFromLoci(loci) {
   let shapeName = shape.name;
   let groupAtoms = null;
   let entityRef = void 0;
+  let sitePick;
   if (ShapeGroup.isLoci(loci) && loci.groups.length > 0) {
     try {
       const groupIdx = OrderedSet2.getAt(loci.groups[0].ids, 0);
@@ -189824,6 +189838,8 @@ function shapeTargetFromLoci(loci) {
       } else if (Array.isArray(sourceData.entity_refs) && sourceData.entity_refs[groupIdx] !== void 0) {
         entityRef = sourceData.entity_refs[groupIdx];
       }
+      const projection = sourceData.site_pick;
+      if (projection && typeof entityRef === "string") sitePick = { ...projection, index: groupIdx };
     } catch (e) {
       console.warn("[MolSysViewer] Error getting shape group label:", e);
     }
@@ -189833,7 +189849,8 @@ function shapeTargetFromLoci(loci) {
     atom_indices: groupAtoms ?? atomIndices,
     tag: typeof sourceData.tag === "string" ? sourceData.tag : void 0,
     shape_name: shapeName,
-    ...entityRef !== void 0 ? { entity_ref: entityRef } : {}
+    ...entityRef !== void 0 ? { entity_ref: entityRef } : {},
+    ...sitePick !== void 0 ? { site_pick: sitePick } : {}
   };
 }
 function extractAtomMetadata(loci) {

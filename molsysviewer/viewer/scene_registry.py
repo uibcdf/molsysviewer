@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from uuid import uuid4
+
 from .._pyunitwizard import puw
 from ..layers import Layer, SceneObject
 
@@ -289,6 +291,44 @@ class SceneRegistryMixin:
 
     def _get_scene_object(self, kind: str, tag: str) -> SceneObject | None:
         return self._scene_objects.get(self._scene_object_key(kind, tag))
+
+    def _project_site_pick(self, message: dict) -> dict:
+        """Bind a keyed overlay's rendered projection to its current live handle."""
+        if message.get("op") != "add_pharmacophore_features":
+            return message
+        options = message.get("options") or {}
+        if not options.get("site_keys"):
+            return message
+        shape = self._get_scene_object("shape", options.get("tag"))
+        if shape is None:
+            return message
+        if shape._site_pick_token is None:
+            shape._site_pick_token = uuid4().hex
+        pick = {"shape_reference": shape.reference, "token": shape._site_pick_token}
+        return {**message, "options": {**options, "site_pick": pick}}
+
+    def _receive_site_pick(self, payload: dict) -> dict:
+        """Accept only a current keyed glyph and return the producer's actual key."""
+        pick = payload.pop("site_pick")
+        reported_key = payload.pop("entity_ref", None)
+        payload.pop("tag", None)
+        payload.pop("shape_reference", None)
+        payload["pick_status"] = "stale_shape"
+        if not isinstance(pick, dict):
+            return payload
+        reference, token, index = pick.get("shape_reference"), pick.get("token"), pick.get("index")
+        if not isinstance(reference, str) or not reference.strip() or not isinstance(token, str):
+            return payload
+        shape = self.shapes.resolve(reference, skip_digestion=True)
+        if shape is None or shape._site_pick_token != token:
+            return payload
+        record = self._get_shape_message(shape.tag) or {}
+        keys = (record.get("options") or {}).get("site_keys") or []
+        payload["pick_status"] = "invalid_site"
+        if type(index) is not int or not 0 <= index < len(keys) or keys[index] != reported_key:
+            return payload
+        payload.update(tag=shape.tag, shape_reference=reference, entity_ref=keys[index], pick_status="current")
+        return payload
 
     def _scene_objects_of_kind(self, kind: str):
         for (object_kind, tag), obj in self._scene_objects.items():

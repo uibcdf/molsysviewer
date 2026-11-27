@@ -493,6 +493,38 @@ scientific object keys in files and acquire fresh references when drawing them.
 An entire shape has one reference. A batch drawn as one shape can track its
 individual scientific items separately.
 
+### Picking individual interaction sites
+
+Pass one unique, non-empty string per glyph to `site_keys`. The keys follow the
+order of the supplied centers. Use the add-on's own site identifiers so two
+glyphs of the same kind can open different results.
+
+```python
+sites = view.shapes.add_interaction_sites(
+    centers="[[-2, 0, 0], [2, 0, 0]] nm",
+    kinds=["donor", "donor"],
+    radii="0.45 nm",
+    site_keys=["pose-a:donor-1", "pose-a:donor-2"],
+)
+sites_reference = sites.reference
+
+def inspect_site(event):
+    if event.get("pick_status") == "current" and event.get("shape_reference") == sites_reference:
+        print(event["entity_ref"])
+
+view.on_click(inspect_site)
+# When the add-on unmounts
+view.off_click(inspect_site)
+```
+
+This experimental contract delivers the exact `entity_ref` and the shape's
+current tag from either live canvas. `pick_status` is `stale_shape` when the
+rendered shape has been retired and `invalid_site` if the hit does not match
+the shape's keys. Both diagnostics omit the site key. Undo or Redo renews the
+renderer and preserves the logical shape reference. Keys are stored with the
+geometry in state and sessions. On ordinary restore, find the new shape by its
+tag, take its new reference and register the callback in the destination view.
+
 ### 1. ESM Signature
 The panel entry script must export a `render` function:
 ```javascript

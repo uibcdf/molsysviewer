@@ -352,7 +352,10 @@ class PopupSnapshotMixin:
         messages already represented by the canvas profile are filtered by op
         so one ready event applies each current-state projection once.
         """
-        messages = self._build_canvas_snapshot(include_molecular=include_molecular)
+        messages = [
+            self._project_site_pick(message)
+            for message in self._build_canvas_snapshot(include_molecular=include_molecular)
+        ]
         if self._result_plots._cards:
             messages.append(self._result_plots._message())
         if self._current_figure_spec:

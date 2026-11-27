@@ -19,7 +19,7 @@ from pathlib import Path
 from urllib.error import URLError
 from urllib.request import Request, urlopen
 
-_PROFILES = ("full", "background", "lifecycle", "movie", "result-plots")
+_PROFILES = ("full", "background", "lifecycle", "movie", "result-plots", "site-picks")
 
 
 def _documented_live_state(root: Path) -> str:
@@ -85,6 +85,10 @@ def _safe_browser_summary(path: Path) -> dict:
                 "result plot keyboard",
                 "result plot canvas popup",
                 "result plot replacement and close",
+                "site picks launch",
+                "site picks notebook",
+                "site picks popup",
+                "site picks kernel",
             }
             | {
                 f"{api} {origin} {kind}"
@@ -189,6 +193,7 @@ def _safe_browser_summary(path: Path) -> dict:
     for key in (
         "capture_restore_cases",
         "result_plot_activations",
+        "site_pick_cases",
         "strong_restore_cases",
         "studio_cases",
         "moving_capture_cases",
@@ -484,14 +489,14 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
                     runpy.run_path(str(Path(__file__).with_name("_jupyter_widget_lifecycle.py")))["notebook_cells"]()
                 )
             ]
-        elif profile in {"movie", "result-plots"}:
+        elif profile in {"movie", "result-plots", "site-picks"}:
             import runpy
 
             expected = {
                 name: importlib.util.find_spec(name).origin
                 for name in ("molsysviewer", "molsysmt", "pyunitwizard", "molsysmt._rust")
             }
-            fixture = "_jupyter_movie.py" if profile == "movie" else "_jupyter_result_plots.py"
+            fixture = "_jupyter_" + profile.replace("-", "_") + ".py"
             cells = runpy.run_path(str(Path(__file__).with_name(fixture)))["notebook_cells"](output, expected)
             notebook["cells"] = [
                 {
@@ -540,6 +545,7 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
                     "full": "_jupyter_live_capture.mjs",
                     "movie": "_jupyter_live_capture.mjs",
                     "result-plots": "_jupyter_result_plots.mjs",
+                    "site-picks": "_jupyter_site_picks.mjs",
                 }[profile]
             )
             browser = subprocess.Popen([str(node), str(entry)], env=env, stdout=log, stderr=log)

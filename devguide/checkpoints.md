@@ -5,7 +5,7 @@
 **2026-11-27 — notebook smoke fixes are on Forgejo `main`.
 The notebook smoke milestone follow-ups depend on provider receiving.
 Explicit chemical-state loading and the Movie startup repair are implemented.
-Independent result plots and logical shape references are ready for add-on receiving.
+Independent result plots, logical shape references and individual site keys are ready for add-on receiving.
 The final documentation handoff and candidate preparation remain pending.**
 
 | Area | Current state |
@@ -28,6 +28,7 @@ The final documentation handoff and candidate preparation remain pending.**
 | Qt add-on receiving | The panel lifetime regression reported by PharmacophoreMT passes in Qt 6.11.2, including native recipe replay and independent result navigation. [The receiving notes](#qt-add-on-panel-lifetime-and-software-rendering) record the two software profiles and the add-on validation guide. |
 | Independent add-on result plots | [Forgejo #362](https://git.uibcdf.org/MolI/molsysviewer/issues/362) has an experimental [Python contract](../docs/content/developer/addons.md#floating-plots-for-independent-results). Actual JupyterLab and Chromium select equal scores by key, open two separate result Views and inspect a result without geometry from the canvas popup. PharmacophoreMT's saved-run receiving remains open. |
 | Shape identity across Undo and Redo | [Forgejo #375](https://git.uibcdf.org/MolI/molsysviewer/issues/375) adds an experimental live shape reference. The Python and Chromium controls recover the original reference and the untouched witness while renewing their handles. PharmacophoreMT receiving remains open. [Scope and handoff](#shape-identity-across-undo-and-redo). |
+| Site picking and placement | [Forgejo #366](https://git.uibcdf.org/MolI/molsysviewer/issues/366) adds experimental per-glyph keys to batched interaction sites. Placement gestures and PharmacophoreMT receiving remain open. [Picking contract and check](#individual-interaction-site-picking). |
 | Candidate preparation | The 18 November agreement used bases MolSysViewer `95d87988ec9be281139b7d5f1936af77eefe6ddd` and MolSysMT `7eb24c4ff403911939f96899dd6fee76ff4c8ef5`. Both repositories have advanced. Reconcile the base revisions before fixing the final producer SHAs. Provisional coordinates are MolSysViewer 1.0.0 noarch build 0 and MolSysMT 1.0.0 ABI3 build 1. [Candidate inputs and version route](molsysmt_pre_1_0_handoff_20261110.md#proposed-candidate-inputs-and-version-checks). |
 | Documentation and human review | The [documentation review](#first-contact-documentation) covers first contact, Studio, state, sessions, Movie, add-ons, the public reference and [all 27 core course notebooks](#public-reference-and-course-examples). Candidate-site and human review remain pending. The final reading packet also requires the qualified candidate pair and remaining technical acceptance under [the robustness plan](https://git.uibcdf.org/MolI/molsysviewer/issues/33) and [MolSysMT #334](https://github.com/uibcdf/molsysmt/issues/334). |
 
@@ -164,9 +165,42 @@ skips. JUnit SHA-256 is
 
 PharmacophoreMT can now receive this candidate with its two registered
 overlays and its real Studio history scenario. Its revised integration and
-installed acceptance remain pending. [Forgejo #366](https://git.uibcdf.org/MolI/molsysviewer/issues/366)
-still owns the individual glyph identities inside a batched shape and canvas
-placement gestures.
+installed acceptance remain pending. Individual glyph identities and
+placement gestures are tracked in [Forgejo #366](https://git.uibcdf.org/MolI/molsysviewer/issues/366).
+
+## Individual interaction site picking
+
+Pass the add-on's own `site_keys` alongside the glyphs in one batch. Native
+pick groups supply the original index and Python checks it against the
+current shape handle and key. A retired renderer produces a bounded
+`stale_shape` diagnostic. A mismatched key or glyph index produces
+`invalid_site`. Both omit the key. Scene state and sessions retain the keys
+as part of the geometry. The [author guide](../docs/content/developer/addons.md#picking-individual-interaction-sites)
+shows how to use `view.on_click` and the logical shape reference.
+
+The 27 November receiving ran in `MolI_dev@3.14` with Mol* 5.13.1,
+MolSysMT `853e9760`, Node 24.22.3 and Chrome 158.0.8127.36. Four real
+clicks on two donor glyphs reached the same notebook kernel, in order
+`a, b, b, a`, from the notebook and its canvas popup. Shift selected
+both notebook glyphs. Earlier popup attempts hit a moving projection
+during camera settling. The final guard waits for stable screen coordinates
+and a native GPU hit before each click. The isolated command receipt SHA-256
+is `8fba648bdfd97451de035df4507a6643149b501792aa66e31193142fae2a84df`.
+The run peaks at 1.39 GiB charged memory with four logical CPUs and zero
+swap. Repeat with `MOLSYSVIEWER_JUPYTER_TEST=1` and
+`tests/test_site_picks.py::test_live_glyph_picks`. The core CI workflow
+includes the same profile for its next run.
+
+Python passes 811 scoped tests with four opt-in Jupyter skips. The site
+pick guard is exercised separately above. The session test preserves site
+keys with a fresh shape reference, and the history test rejects hits from
+retired handles even after tag reuse. The Python JUnit SHA-256 is
+`8feeab5bc51d17c95239cd7f1fd0f347d747ae07054c267c97330ef40b43e4ba`.
+TypeScript, the rebuilt runtime, all 497 JavaScript tests and the reporting
+indexes pass.
+
+The gesture for placing a site on the canvas is the remaining part of #366.
+PharmacophoreMT's saved cases and the visible Qt host remain to be checked.
 
 ## First-contact documentation
 

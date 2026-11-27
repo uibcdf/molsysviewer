@@ -389,6 +389,9 @@ function signature(item: ActiveSelectionItem): string {
         return `${item.source_kind}:${item.annotation_kind}:${item.tag ?? ""}:${item.group_indices.join(",")}:${item.chain_indices.join(",")}`;
     }
     if (item.source_kind === "shape") {
+        if (item.shape_kind === "pharmacophore" && typeof item.entity_ref === "string") {
+            return JSON.stringify(["pharmacophore", item.tag, item.entity_ref]);
+        }
         return `${item.source_kind}:${item.scene_kind ?? "shape"}:${item.tag ?? ""}:${item.shape_name ?? item.shape_kind}`;
     }
     return `${item.source_kind}:${item.element_level}:${item.group_indices.join(",")}:${item.chain_indices.join(",")}`;

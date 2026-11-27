@@ -34,7 +34,7 @@ import { InteractionHandlers, type InteractionSummary } from "./handlers/interac
 import { ShapeHandlers, type TrajectoryShapeRenderStatus } from "./handlers/shape-handlers";
 import { BoxDisplayHandler } from "./handlers/box-display";
 import { BOX_TAG, isAutomaticBoxClear } from "../messages/box-display";
-import { addNetworkLinksFromPython } from "../shapes";
+import { addNetworkLinksFromPython, type SitePickProjection } from "../shapes";
 import { SceneHandlers } from "./handlers/scene-handlers";
 import { StateHandlers } from "./handlers/state-handlers";
 import { TrajectoryHandlers, TrajectoryState } from "./handlers/trajectory-handlers";
@@ -74,6 +74,7 @@ type SavedSelectionRecord = SavedSelectionSummary & { atom_indices: number[] };
 
 type InteractionKind = "hover" | "click" | "context";
 type PanelRefreshTarget = "navigate" | "addons";
+type SitePick = SitePickProjection & { index: number };
 
 // A message is not a request to repaint every Studio surface. This map is the
 // audited bridge between protocol operations and the panels they invalidate.
@@ -199,7 +200,7 @@ type InteractionPayload =
             element: string;
         };
     }
-    | { event: "interaction_hover" | "interaction_click"; kind: "shape"; atom_indices: number[]; tag?: string; shape_name?: string; entity_ref?: unknown }
+    | { event: "interaction_hover" | "interaction_click"; kind: "shape"; atom_indices: number[]; tag?: string; shape_name?: string; entity_ref?: unknown; site_pick?: SitePick }
     | { event: "interaction_hover" | "interaction_click"; kind: "interaction"; atom_indices: number[]; tag?: string; shape_name?: string; entity_ref?: unknown }
     | { event: "interaction_hover" | "interaction_click"; kind: "measurement"; atom_indices: number[]; tag?: string; measurement_name?: string }
     | { event: "interaction_hover" | "interaction_click"; kind: "annotation"; atom_indices: number[]; tag: string; text?: string };
@@ -230,7 +231,7 @@ type ContextInteractionPayload =
             element: string;
         };
     }
-    | { event: "interaction_context_menu"; kind: "shape"; atom_indices: number[]; tag?: string; shape_name?: string; entity_ref?: unknown; page_x?: number; page_y?: number }
+    | { event: "interaction_context_menu"; kind: "shape"; atom_indices: number[]; tag?: string; shape_name?: string; entity_ref?: unknown; site_pick?: SitePick; page_x?: number; page_y?: number }
     | { event: "interaction_context_menu"; kind: "interaction"; atom_indices: number[]; tag?: string; shape_name?: string; entity_ref?: unknown; page_x?: number; page_y?: number }
     | { event: "interaction_context_menu"; kind: "measurement"; atom_indices: number[]; tag?: string; measurement_name?: string; page_x?: number; page_y?: number }
     | {
@@ -271,7 +272,7 @@ function lociToAtomIndices(loci: any): number[] {
     return atomIndices;
 }
 
-function shapeTargetFromLoci(loci: any): { kind: "shape" | "interaction"; atom_indices: number[]; tag?: string; shape_name?: string; entity_ref?: unknown } | null {
+function shapeTargetFromLoci(loci: any): { kind: "shape" | "interaction"; atom_indices: number[]; tag?: string; shape_name?: string; entity_ref?: unknown; site_pick?: SitePick } | null {
     const shape = ShapeGroup.isLoci(loci) ? loci.shape : Shape.isLoci(loci) ? loci.shape : null;
     if (!shape) return null;
     const sourceData = (shape.sourceData ?? {}) as Record<string, unknown>;
@@ -282,6 +283,7 @@ function shapeTargetFromLoci(loci: any): { kind: "shape" | "interaction"; atom_i
     let shapeName = shape.name;
     let groupAtoms: number[] | null = null;
     let entityRef: unknown = undefined;
+    let sitePick: SitePick | undefined;
     if (ShapeGroup.isLoci(loci) && loci.groups.length > 0) {
         try {
             const groupIdx = OrderedSet.getAt(loci.groups[0].ids, 0);
@@ -308,6 +310,8 @@ function shapeTargetFromLoci(loci: any): { kind: "shape" | "interaction"; atom_i
             } else if (Array.isArray((sourceData as any).entity_refs) && (sourceData as any).entity_refs[groupIdx] !== undefined) {
                 entityRef = (sourceData as any).entity_refs[groupIdx];
             }
+            const projection = sourceData.site_pick as SitePickProjection | undefined;
+            if (projection && typeof entityRef === "string") sitePick = { ...projection, index: groupIdx };
         } catch (e) {
             console.warn("[MolSysViewer] Error getting shape group label:", e);
         }
@@ -319,6 +323,7 @@ function shapeTargetFromLoci(loci: any): { kind: "shape" | "interaction"; atom_i
         tag: typeof sourceData.tag === "string" ? sourceData.tag : undefined,
         shape_name: shapeName,
         ...(entityRef !== undefined ? { entity_ref: entityRef } : {}),
+        ...(sitePick !== undefined ? { site_pick: sitePick } : {}),
     };
 }
 
