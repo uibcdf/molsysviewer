@@ -19,6 +19,8 @@ from pathlib import Path
 from urllib.error import URLError
 from urllib.request import Request, urlopen
 
+_PROFILES = ("full", "background", "lifecycle", "movie", "result-plots")
+
 
 def _documented_live_state(root: Path) -> str:
     """Receive the exact named live-cell example through the actual kernel."""
@@ -78,6 +80,11 @@ def _safe_browser_summary(path: Path) -> dict:
                 "Movie detached export",
                 "Movie session recovery",
                 "Movie close cancellation",
+                "result plot launch",
+                "result plot pointer",
+                "result plot keyboard",
+                "result plot canvas popup",
+                "result plot replacement and close",
             }
             | {
                 f"{api} {origin} {kind}"
@@ -181,6 +188,7 @@ def _safe_browser_summary(path: Path) -> dict:
             summary["moving_readiness"] = safe
     for key in (
         "capture_restore_cases",
+        "result_plot_activations",
         "strong_restore_cases",
         "studio_cases",
         "moving_capture_cases",
@@ -316,8 +324,8 @@ def _node_runtime(executable=None):
 
 
 def run(output: Path, *, profile: str = "full", node=None) -> int:
-    if profile not in {"full", "background", "lifecycle", "movie"}:
-        raise ValueError("Select the full, background, lifecycle or movie receiving profile.")
+    if profile not in _PROFILES:
+        raise ValueError(f"Select a receiving profile from {_PROFILES}.")
     for name in ("jupyterlab", "ipykernel", "anywidget", "psutil"):
         if importlib.util.find_spec(name) is None:
             raise RuntimeError(f"The live Jupyter guard requires {name}.")
@@ -476,19 +484,18 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
                     runpy.run_path(str(Path(__file__).with_name("_jupyter_widget_lifecycle.py")))["notebook_cells"]()
                 )
             ]
-        elif profile == "movie":
+        elif profile in {"movie", "result-plots"}:
             import runpy
 
             expected = {
                 name: importlib.util.find_spec(name).origin
                 for name in ("molsysviewer", "molsysmt", "pyunitwizard", "molsysmt._rust")
             }
-            cells = runpy.run_path(str(Path(__file__).with_name("_jupyter_movie.py")))["notebook_cells"](
-                output, expected
-            )
+            fixture = "_jupyter_movie.py" if profile == "movie" else "_jupyter_result_plots.py"
+            cells = runpy.run_path(str(Path(__file__).with_name(fixture)))["notebook_cells"](output, expected)
             notebook["cells"] = [
                 {
-                    "id": f"movie-{index}",
+                    "id": f"{profile}-{index}",
                     "cell_type": "code",
                     "metadata": {},
                     "source": source.splitlines(True),
@@ -532,6 +539,7 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
                     "lifecycle": "_jupyter_widget_lifecycle.mjs",
                     "full": "_jupyter_live_capture.mjs",
                     "movie": "_jupyter_live_capture.mjs",
+                    "result-plots": "_jupyter_result_plots.mjs",
                 }[profile]
             )
             browser = subprocess.Popen([str(node), str(entry)], env=env, stdout=log, stderr=log)
@@ -617,7 +625,7 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path)
-    parser.add_argument("--profile", choices=("full", "background", "lifecycle", "movie"), default="full")
+    parser.add_argument("--profile", choices=_PROFILES, default="full")
     parser.add_argument("--node", help="Exact Node executable; otherwise MOLSYSVIEWER_NODE or the existing default.")
     arguments = parser.parse_args()
     selected = arguments.output

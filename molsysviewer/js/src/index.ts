@@ -44,6 +44,13 @@ export { ProjectedTrajectoryControls } from "./ui/projected-trajectory-controls"
 export { RemoteFileControls } from "./ui/remote-file-controls";
 export { compileMovieTimeline } from "./managers/movie-timeline";
 
+function ownCanvasEvent(message: Record<string, unknown>, endpoint: string): Record<string, unknown> {
+    if (message.event === "result_plot_selected" || message.event === "result_plot_closed") {
+        return { ...message, _result_plot_endpoint_id: endpoint };
+    }
+    return ownFrameQuery(message, endpoint);
+}
+
 /**
  * Given an `interaction_measurement_created` event, build the corresponding
  * `add_*_measurement` op that can be replayed in another canvas.
@@ -423,7 +430,7 @@ export async function bootDocsView(opts: {
     const missingAuthority = makeMissingAuthorityReporter(hostEl);
     const controllerPromise = MolSysViewerController.create(target, message => {
         if (hasAuthority) {
-            notifyHost(ownMovieIntent(ownFrameQuery(message, primaryEndpoint), primaryEndpoint, primaryEndpoint));
+            notifyHost(ownMovieIntent(ownCanvasEvent(message, primaryEndpoint), primaryEndpoint, primaryEndpoint));
             return;
         }
         const projection = frontendSceneProjection(message);
@@ -596,7 +603,7 @@ export async function bootDocsView(opts: {
                 case "molsysviewer-popup-interaction":
                     {
                         if (hasAuthority) {
-                            notifyHost(ownMovieIntent(ownFrameQuery(data, popupMessage.channel.popupEndpointId),
+                            notifyHost(ownMovieIntent(ownCanvasEvent(data, popupMessage.channel.popupEndpointId),
                                 popupMessage.channel.popupEndpointId,
                                 popupMessage.channel.mode === "canvas" ? popupMessage.channel.popupEndpointId : primaryEndpoint));
                             break;
@@ -1000,7 +1007,7 @@ export function render({ model, el, runtimeSource }: { model: any; el: HTMLEleme
         const workFileKey = (owner: string, requestId: string) => JSON.stringify([owner, requestId]);
         const sendEndpointAction = (message: Record<string, unknown>, owner: string, canvas: string) => {
             if (studioImages?.handle(owner, canvas, message)) return null;
-            message = ownFrameQuery(message, owner);
+            message = ownCanvasEvent(message, owner);
             message = ownMovieIntent(message, owner, canvas);
             const correlated = message.event === "interaction_context_action"
                 && typeof message.request_id === "string" && message.request_id.trim() !== "";

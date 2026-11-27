@@ -75,6 +75,12 @@
       "reason": "Experimental independent-view integration; public_api.md"
     },
     {
+      "route": "view.addons.manager.result_plots",
+      "priority": 100,
+      "stability": "experimental",
+      "reason": "Experimental add-on result plot integration; public_api.md"
+    },
+    {
       "route": "view.save_session",
       "priority": 100,
       "stability": "experimental",

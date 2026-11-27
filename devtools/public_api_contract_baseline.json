@@ -11585,6 +11585,102 @@
       "reason": "Explicitly growing object API; public_api.md",
       "stability": "growing"
     },
+    "view.addons.manager.result_plots": {
+      "kind": "property",
+      "readable": true,
+      "reason": "Experimental add-on result plot integration; public_api.md",
+      "stability": "experimental",
+      "writable": false
+    },
+    "view.addons.manager.result_plots.close": {
+      "async": false,
+      "kind": "callable",
+      "parameters": [
+        {
+          "default": {
+            "kind": "required"
+          },
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "card_id"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "bool",
+            "value": false
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "skip_digestion"
+        }
+      ],
+      "reason": "Experimental add-on result plot integration; public_api.md",
+      "stability": "experimental"
+    },
+    "view.addons.manager.result_plots.show": {
+      "async": false,
+      "kind": "callable",
+      "parameters": [
+        {
+          "default": {
+            "kind": "required"
+          },
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "addon"
+        },
+        {
+          "default": {
+            "kind": "required"
+          },
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "points"
+        },
+        {
+          "default": {
+            "kind": "required"
+          },
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "callback"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "str",
+            "value": "default"
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "tag"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "str",
+            "value": "Results"
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "title"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "str",
+            "value": "Score"
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "y_label"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "bool",
+            "value": false
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "skip_digestion"
+        }
+      ],
+      "reason": "Experimental add-on result plot integration; public_api.md",
+      "stability": "experimental"
+    },
     "view.addons.manager.shape_provider_specs": {
       "async": false,
       "kind": "callable",

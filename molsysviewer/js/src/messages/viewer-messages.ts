@@ -399,6 +399,11 @@ export type SetTrajectoryPlotMessage = {
     };
 };
 
+export type SetResultPlotsMessage = {
+    op: "set_result_plots";
+    cards: import("../ui/result-plot-overlay").ResultPlotSpec[];
+};
+
 export type SectionEntry = {
     tag: string;
     /** Point on the plane in nm (Python convention). */
@@ -990,6 +995,8 @@ export type KnownViewerMessage =
     LoadPdbIdMessage |
     SetFocusFadeMessage |
     SetTrajectoryPlotMessage |
+    SetResultPlotsMessage |
+    import("../ui/result-plot-overlay").ResultPlotFeedback |
     ClearSceneMessage |
     SetCanvasVisibilityMessage |
     ClearAllMessage |

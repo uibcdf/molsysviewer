@@ -353,6 +353,8 @@ class PopupSnapshotMixin:
         so one ready event applies each current-state projection once.
         """
         messages = self._build_canvas_snapshot(include_molecular=include_molecular)
+        if self._result_plots._cards:
+            messages.append(self._result_plots._message())
         if self._current_figure_spec:
             messages.append(deepcopy(self._current_figure_spec))
         messages.extend(

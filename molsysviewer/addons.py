@@ -1174,11 +1174,16 @@ class _AddonsManagerProxy:
             view._presentations = ViewPresentations(view)
         return view._presentations
 
+    @property
+    def result_plots(self):
+        """Own live floating plots that select independent add-on results."""
+        return self._manager._view._result_plots
+
     def __dir__(self) -> list[str]:
         # Show the management surface defined on the manager class; per-add-on
         # namespaces (resolved via __getattr__) are intentionally not listed here.
         return sorted(
-            {"system_edits", "presentations", *(a for a in dir(type(self._manager)) if not a.startswith("_"))}
+            {"system_edits", "presentations", "result_plots", *(a for a in dir(type(self._manager)) if not a.startswith("_"))}
         )
 
 
@@ -1324,6 +1329,7 @@ class ViewAddonsManager(_AddonAggregationMixin):
             except Exception as exc:
                 self._record_lifecycle_failure(name, "on_disable", exc, notify=False)
         self._active_runtime.discard(name)
+        self._view._result_plots._close_addon(name)
 
     def _sync_runtime(self) -> None:
         desired = set(self._effective_enabled())

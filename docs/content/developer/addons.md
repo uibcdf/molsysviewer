@@ -416,6 +416,53 @@ no zero-copy or universal RAM bound is promised.
 This is source functionality. Published package-pair compatibility, human
 visible Qt observations and installed qualification retain separate gates.
 
+### Floating plots for independent results
+
+Use `view.addons.manager.result_plots` when a point identifies a saved result,
+such as a ranked pose or an evaluation round. Each row has a unique string
+`key`, a finite numeric `value` and a user-facing `label`. The plot lays out
+up to 128 points in input order. Pointer activation and Enter or Space send
+the exact key, including when scores are equal. Arrow keys move focus.
+
+```python
+presentations = view.addons.manager.presentations
+
+def inspect_result(event):
+    result = saved_results[event["key"]]
+    if result.molsys is None:
+        return {"message": result.availability_reason}
+    handle = presentations.prepare(
+        lambda child: msv.new_view(result.molsys, view=child),
+        title=result.label,
+    )
+    return {"presentation_id": handle}
+
+card = view.addons.manager.result_plots.show(
+    addon_name,
+    [{"key": key, "value": result.score, "label": result.label}
+     for key, result in saved_results.items()],
+    inspect_result,
+    title="Saved result scores",
+)
+```
+
+Register and enable `addon_name` on the view first. The synchronous callback
+receives `card_id` and `key`. It can return `None`, a plain-text `message`,
+or a `presentation_id` created by this view's presentation service. The browser
+opens a returned presentation below the source notebook output. The desktop
+route uses a new native window. The add-on owns saved-result lookup, status
+and scientific inputs. An observed score with unavailable geometry can still
+be selected; report its availability through `message`.
+
+Use `show` again with the same `tag` to replace the card for this add-on and
+receive a new card ID. Old IDs stop accepting events. `close(card)` or the
+card's Close button retires that card, along with its callback and any returned
+presentation that is still unpresented. Presented results have independent
+lifetimes. Disabling the owner on the view or closing the view retires its cards. This is
+an experimental live service. Its callbacks and cards are outside scene
+history, sessions and portable HTML. Use the existing `view.trajectory_plot`
+for series linked to a molecular trajectory.
+
 ### 1. ESM Signature
 The panel entry script must export a `render` function:
 ```javascript

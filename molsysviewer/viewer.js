@@ -174361,6 +174361,155 @@ var TrajectoryPlotOverlay = class {
   }
 };
 
+// src/ui/result-plot-overlay.ts
+var svgNamespace = "http://www.w3.org/2000/svg";
+var ResultPlotOverlay = class {
+  constructor(host, notify, canSelect, openResult) {
+    this.host = host;
+    this.notify = notify;
+    this.canSelect = canSelect;
+    this.openResult = openResult;
+    this.entries = /* @__PURE__ */ new Map();
+    this.bottomInset = 0;
+  }
+  set(specs) {
+    const keep = new Set(specs.map((spec) => spec.id));
+    for (const id of this.entries.keys()) {
+      if (!keep.has(id)) this.remove(id);
+    }
+    for (const spec of specs) {
+      if (!this.entries.has(spec.id)) this.makeCard(spec);
+    }
+  }
+  makeCard(spec) {
+    const shift2 = this.entries.size % 4 * 24;
+    const card9 = new FloatingDataCard(this.host, {
+      tag: spec.id,
+      title: spec.title,
+      width: 450,
+      height: 228,
+      left: Math.max(10, (this.host.clientWidth || 800) / 2 - 225 + shift2),
+      top: Math.max(10, 18 + shift2),
+      onClose: () => {
+        this.remove(spec.id);
+        this.notify({ event: "result_plot_closed", card_id: spec.id });
+      }
+    });
+    card9.card.dataset.molsysviewerResultPlot = spec.id;
+    card9.setBottomInset(this.bottomInset);
+    const doc = card9.body.ownerDocument;
+    const body = doc.createElement("div");
+    body.style.cssText = "display:flex;flex-direction:column;box-sizing:border-box;height:100%;min-height:0;padding:10px;gap:6px";
+    const axis = doc.createElement("div");
+    axis.textContent = spec.y_label;
+    const viewport = doc.createElement("div");
+    viewport.style.cssText = "overflow:auto;min-height:72px;flex:1";
+    const plot = doc.createElement("div");
+    plot.style.cssText = `position:relative;height:100%;min-height:60px;min-width:${Math.max(220, spec.points.length * 28)}px`;
+    const svg = doc.createElementNS(svgNamespace, "svg");
+    svg.setAttribute("viewBox", "0 0 100 100");
+    svg.setAttribute("preserveAspectRatio", "none");
+    svg.setAttribute("aria-hidden", "true");
+    svg.style.cssText = "position:absolute;inset:0;width:100%;height:100%;pointer-events:none";
+    const grid = doc.createElementNS(svgNamespace, "path");
+    grid.setAttribute("d", "M 4 14 H 96 M 4 52 H 96 M 4 90 H 96");
+    grid.setAttribute("stroke", "rgba(212,224,241,0.32)");
+    grid.setAttribute("vector-effect", "non-scaling-stroke");
+    svg.append(grid);
+    plot.append(svg);
+    viewport.append(plot);
+    const status = doc.createElement("div");
+    status.setAttribute("role", "status");
+    status.style.cssText = "min-height:1.4em;overflow:auto;max-height:3.8em;overflow-wrap:anywhere";
+    body.append(axis, viewport, status);
+    card9.body.append(body);
+    const entry = { card: card9, status };
+    this.entries.set(spec.id, entry);
+    const scale = Math.max(...spec.points.map((point) => Math.abs(point.value))) || 1;
+    const scaled = spec.points.map((point) => point.value / scale);
+    const min5 = Math.min(...scaled), max5 = Math.max(...scaled);
+    const buttons = spec.points.map((point, index) => {
+      const button2 = doc.createElement("button");
+      const height = max5 === min5 ? 52 : 90 - 76 * (scaled[index] - min5) / (max5 - min5);
+      const left = 5 + 90 * (index + 0.5) / spec.points.length;
+      const label2 = `${point.label} \xB7 ${spec.y_label} ${point.value}`;
+      button2.type = "button";
+      button2.title = label2;
+      button2.setAttribute("aria-label", label2);
+      button2.setAttribute("aria-pressed", "false");
+      button2.tabIndex = index === 0 ? 0 : -1;
+      button2.style.cssText = `position:absolute;left:${left}%;top:${height}%;transform:translate(-50%,-50%);width:24px;height:24px;display:grid;place-items:center;padding:0;border:0;border-radius:50%;background:transparent;cursor:pointer;color:#83d5f4`;
+      const dot = doc.createElement("span");
+      dot.style.cssText = "width:10px;height:10px;border-radius:50%;background:currentColor;pointer-events:none";
+      button2.append(dot);
+      plot.append(button2);
+      return button2;
+    });
+    buttons.forEach((button2, index) => {
+      const focusPoint = (active2) => buttons.forEach((item2, i) => {
+        item2.tabIndex = active2 === i ? 0 : -1;
+      });
+      button2.addEventListener("focus", () => focusPoint(index));
+      button2.addEventListener("keydown", (event) => {
+        const next = event.key === "ArrowRight" ? (index + 1) % buttons.length : event.key === "ArrowLeft" ? (index + buttons.length - 1) % buttons.length : event.key === "Home" ? 0 : event.key === "End" ? buttons.length - 1 : void 0;
+        if (next === void 0) return;
+        event.preventDefault();
+        event.stopPropagation();
+        buttons[next].focus();
+      });
+      button2.addEventListener("click", () => {
+        if (this.entries.get(spec.id) !== entry || entry.request) return;
+        if (!this.canSelect()) {
+          status.textContent = "Update the view before inspecting a result.";
+          return;
+        }
+        const point = spec.points[index];
+        for (const item2 of buttons) {
+          item2.setAttribute("aria-pressed", String(item2 === button2));
+          item2.style.color = item2 === button2 ? "#fbbf72" : "#83d5f4";
+        }
+        status.textContent = `${point.label} \xB7 ${spec.y_label} ${point.value}`;
+        const request = createSecureRuntimeId("result-plot-request");
+        entry.request = request;
+        entry.replyTimer = setTimeout(() => {
+          entry.request = void 0;
+          status.textContent = "The add-on did not respond. Select the result again to retry.";
+        }, 3e4);
+        this.notify({ event: "result_plot_selected", card_id: spec.id, key: point.key, request_id: request });
+      });
+    });
+  }
+  async feedback(reply) {
+    const entry = this.entries.get(reply.card_id);
+    if (!entry || entry.request !== reply.request_id) return;
+    clearTimeout(entry.replyTimer);
+    let message = reply.message;
+    try {
+      if (reply.presentation_id) message = await this.openResult(reply.presentation_id) || message;
+    } catch (error2) {
+      message = error2 instanceof Error ? error2.message : String(error2);
+    }
+    if (this.entries.get(reply.card_id) === entry) {
+      entry.request = void 0;
+      if (message) entry.status.textContent = message;
+    }
+  }
+  setBottomInset(pixels) {
+    this.bottomInset = pixels;
+    for (const { card: card9 } of this.entries.values()) card9.setBottomInset(pixels);
+  }
+  remove(id) {
+    const entry = this.entries.get(id);
+    if (!entry) return;
+    this.entries.delete(id);
+    clearTimeout(entry.replyTimer);
+    entry.card.dispose();
+  }
+  dispose() {
+    for (const id of this.entries.keys()) this.remove(id);
+  }
+};
+
 // src/ui/webgl-status-overlay.ts
 var WebGLStatusOverlay = class {
   constructor(host) {
@@ -190055,6 +190204,15 @@ var MolSysViewerController = class _MolSysViewerController {
       const intent = trajectorySyncToAuthority({ op: "set_trajectory_frame", index: frame2 });
       if (intent) this.notify?.(intent);
     }, void 0, (tag2) => this.notify?.({ event: "trajectory_plot_hidden", tag: tag2 }));
+    this.resultPlotOverlay = new ResultPlotOverlay(
+      host,
+      (message) => this.notify?.(message),
+      () => this.systemSyncState === "synchronized",
+      (id) => {
+        const open = this.presentResult || window.molsysviewer_present_result;
+        return open ? open(id, "notebook") : Promise.reject(new Error("Display the source View again to open its result."));
+      }
+    );
     this.webglStatusOverlay = new WebGLStatusOverlay(host);
     this.systemSyncOverlay = new SystemSyncOverlay(host, () => this.notify?.({
       event: "interaction_context_action",
@@ -191184,6 +191342,7 @@ var MolSysViewerController = class _MolSysViewerController {
     this.toolStatusOverlay.dispose();
     this.legendOverlay.dispose();
     this.trajectoryPlotOverlay.dispose();
+    this.resultPlotOverlay.dispose();
     this.webglStatusOverlay.dispose();
     this.systemSyncOverlay.dispose();
     this.groupPanel.dispose();
@@ -191967,6 +192126,12 @@ var MolSysViewerController = class _MolSysViewerController {
           break;
         case "set_trajectory_plot":
           this.trajectoryPlotOverlay.set(msg.options);
+          break;
+        case "set_result_plots":
+          if (!this.isPanelOnly) this.resultPlotOverlay.set(msg.cards);
+          break;
+        case "result_plot_feedback":
+          if (!this.isPanelOnly) void this.resultPlotOverlay.feedback(msg);
           break;
         case "set_camera_mode":
           await this.scene.setCameraMode(msg);
@@ -193803,6 +193968,7 @@ var MolSysViewerController = class _MolSysViewerController {
   }
   setOverlayBottomInset(pixels) {
     this.trajectoryPlotOverlay.setBottomInset(pixels);
+    this.resultPlotOverlay.setBottomInset(pixels);
     this.legendOverlay.setBottomInset(pixels);
   }
   snapshotMovieOverlays(width, height, required) {
@@ -194600,6 +194766,8 @@ var runtime_actions_default = {
     interaction_context_action: "command",
     interaction_measurement_created: "command",
     addon_panel_action: "command",
+    result_plot_selected: "command",
+    result_plot_closed: "command",
     section_moved: "command",
     scene_history_undo: "command",
     scene_history_redo: "command",
@@ -196810,7 +196978,8 @@ var LAST_WRITE_WINS_OPS = /* @__PURE__ */ new Set([
   "set_panel_mode",
   "set_canvas_visibility",
   "set_legend",
-  "set_trajectory_plot"
+  "set_trajectory_plot",
+  "set_result_plots"
 ]);
 function operation(message) {
   return typeof message.op === "string" ? String(message.op) : "";
@@ -196824,7 +196993,7 @@ var PopupReplayLog = class {
     if (!message || typeof message !== "object") return;
     const op4 = operation(message);
     if (!op4) return;
-    if (op4 === "html_export_ready" || op4 === "studio_action_result" || op4 === "set_movie_state" || op4 === "system_file_browse_result" || op4 === "system_load_result") return;
+    if (op4 === "html_export_ready" || op4 === "studio_action_result" || op4 === "set_movie_state" || op4 === "result_plot_feedback" || op4 === "system_file_browse_result" || op4 === "system_load_result") return;
     if (op4 === "mount_addon_panel" || op4 === "addon_panel_message") return;
     if (isAutomaticBoxClear(message)) return;
     const boxAdd = (value) => value?.op === "add_network_links" && value.options?.tag === BOX_TAG;
@@ -199588,6 +199757,12 @@ async function bootRemoteRenderedClient(options) {
 }
 
 // src/index.ts
+function ownCanvasEvent(message, endpoint) {
+  if (message.event === "result_plot_selected" || message.event === "result_plot_closed") {
+    return { ...message, _result_plot_endpoint_id: endpoint };
+  }
+  return ownFrameQuery(message, endpoint);
+}
 function buildMeasurementOpFromInteractionEvent(event) {
   if (!event || event.event !== "interaction_measurement_created") return null;
   const action = event.action;
@@ -199911,7 +200086,7 @@ async function bootDocsView(opts) {
   const missingAuthority = makeMissingAuthorityReporter(hostEl);
   const controllerPromise = MolSysViewerController.create(target, (message) => {
     if (hasAuthority) {
-      notifyHost(ownMovieIntent(ownFrameQuery(message, primaryEndpoint), primaryEndpoint, primaryEndpoint));
+      notifyHost(ownMovieIntent(ownCanvasEvent(message, primaryEndpoint), primaryEndpoint, primaryEndpoint));
       return;
     }
     const projection = frontendSceneProjection(message);
@@ -200060,7 +200235,7 @@ async function bootDocsView(opts) {
           {
             if (hasAuthority) {
               notifyHost(ownMovieIntent(
-                ownFrameQuery(data, popupMessage.channel.popupEndpointId),
+                ownCanvasEvent(data, popupMessage.channel.popupEndpointId),
                 popupMessage.channel.popupEndpointId,
                 popupMessage.channel.mode === "canvas" ? popupMessage.channel.popupEndpointId : primaryEndpoint
               ));
@@ -200335,7 +200510,7 @@ function render({ model, el, runtimeSource }) {
   const workFileKey = (owner, requestId) => JSON.stringify([owner, requestId]);
   const sendEndpointAction = (message, owner, canvas) => {
     if (studioImages?.handle(owner, canvas, message)) return null;
-    message = ownFrameQuery(message, owner);
+    message = ownCanvasEvent(message, owner);
     message = ownMovieIntent(message, owner, canvas);
     const correlated = message.event === "interaction_context_action" && typeof message.request_id === "string" && message.request_id.trim() !== "";
     const owned = correlated ? { ...message, _studio_owner_endpoint_id: owner } : message;

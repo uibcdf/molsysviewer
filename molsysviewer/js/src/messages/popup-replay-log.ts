@@ -53,6 +53,7 @@ const LAST_WRITE_WINS_OPS = new Set([
     "set_canvas_visibility",
     "set_legend",
     "set_trajectory_plot",
+    "set_result_plots",
 ]);
 
 function operation(message: ViewerMessage): string {
@@ -75,7 +76,7 @@ export class PopupReplayLog {
         // Download replies contain an entire runtime and are endpoint-local effects,
         // never scene history. A late popup must not retain or replay those bytes.
         if (op === "html_export_ready" || op === "studio_action_result"
-            || op === "set_movie_state"
+            || op === "set_movie_state" || op === "result_plot_feedback"
             || op === "system_file_browse_result" || op === "system_load_result") return;
         // Addon widget instances belong to one window; navigation mounts its
         // own instance. Replaying another window's ESM/state violates ownership.

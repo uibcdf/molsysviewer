@@ -50,6 +50,7 @@ import { MeasurementEndpointPolicy, MeasurementToolAction, MeasurementToolContro
 import { ToolStatusOverlay } from "../ui/tool-status";
 import { LegendOverlay } from "../ui/legend-overlay";
 import { TrajectoryPlotOverlay } from "../ui/trajectory-plot-overlay";
+import { ResultPlotOverlay } from "../ui/result-plot-overlay";
 import { WebGLStatusOverlay } from "../ui/webgl-status-overlay";
 import { SystemSyncOverlay } from "../ui/system-sync-overlay";
 import { ActiveSelectionController, ActiveSelectionItem, buildGroupItemsFromStructure, getContextScopeAvailability, type ContextScopeAvailability, type GroupSelectionItem, lociToGroupItems } from "./active-selection";
@@ -610,6 +611,7 @@ export class MolSysViewerController {
     private readonly toolStatusOverlay: ToolStatusOverlay;
     private readonly legendOverlay: LegendOverlay;
     private readonly trajectoryPlotOverlay: TrajectoryPlotOverlay;
+    private readonly resultPlotOverlay: ResultPlotOverlay;
     private readonly webglStatusOverlay: WebGLStatusOverlay;
     private readonly systemSyncOverlay: SystemSyncOverlay;
     private systemSyncState: SystemSyncStateMessage["state"] = "synchronized";
@@ -1143,6 +1145,13 @@ export class MolSysViewerController {
             const intent = trajectorySyncToAuthority({ op: "set_trajectory_frame", index: frame });
             if (intent) this.notify?.(intent);
         }, undefined, tag => this.notify?.({ event: "trajectory_plot_hidden", tag }));
+        this.resultPlotOverlay = new ResultPlotOverlay(host,
+            message => this.notify?.(message),
+            () => this.systemSyncState === "synchronized",
+            id => {
+                const open = this.presentResult || (window as any).molsysviewer_present_result;
+                return open ? open(id, "notebook") : Promise.reject(new Error("Display the source View again to open its result."));
+            });
         this.webglStatusOverlay = new WebGLStatusOverlay(host);
         this.systemSyncOverlay = new SystemSyncOverlay(host, () => this.notify?.({
             event: "interaction_context_action", action: "sync_system_edits",
@@ -1966,6 +1975,7 @@ export class MolSysViewerController {
         this.toolStatusOverlay.dispose();
         this.legendOverlay.dispose();
         this.trajectoryPlotOverlay.dispose();
+        this.resultPlotOverlay.dispose();
         this.webglStatusOverlay.dispose();
         this.systemSyncOverlay.dispose();
         this.groupPanel.dispose();
@@ -2753,6 +2763,8 @@ export class MolSysViewerController {
                 case "set_clip_planes": await this.scene.setClipPlanes(msg as any); break;
                 case "set_legend": this.legendOverlay.set((msg as any).options?.items, (msg as any).options?.position); break;
                 case "set_trajectory_plot": this.trajectoryPlotOverlay.set((msg as any).options); break;
+                case "set_result_plots": if (!this.isPanelOnly) this.resultPlotOverlay.set(msg.cards); break;
+                case "result_plot_feedback": if (!this.isPanelOnly) void this.resultPlotOverlay.feedback(msg); break;
                 case "set_camera_mode": await this.scene.setCameraMode(msg as any); break;
                 case "set_panel_mode": this.setPanelMode((msg as any).panel, (msg as any).expanded); break;
                 case "set_workspace": this.selectWorkspace((msg as any).workspace ?? "core"); break;
@@ -4767,6 +4779,7 @@ export class MolSysViewerController {
 
     setOverlayBottomInset(pixels: number): void {
         this.trajectoryPlotOverlay.setBottomInset(pixels);
+        this.resultPlotOverlay.setBottomInset(pixels);
         this.legendOverlay.setBottomInset(pixels);
     }
 

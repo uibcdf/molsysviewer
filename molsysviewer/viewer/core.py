@@ -49,6 +49,7 @@ from ..loaders.json_molsys import build_json_molsys_message
 from ..measurements import MeasurementsManager
 from ..player import PlayerManager
 from ..regions import Region, RegionsManager
+from ..result_plots import ResultPlots
 from ..scene import SceneManager
 from ..scene_history import SceneHistory, records_scene_history
 from ..selections import Selection, SelectionsManager
@@ -172,6 +173,7 @@ class MolSysView(
         actions = [
             ("pending work-file saves", self._work_file_saves.close),
             ("pending frontend requests", self._frontend_requests.close),
+            ("add-on result plots", self._result_plots._dispose),
         ]
         movie = getattr(self, "movie", None)
         if movie is not None:
@@ -277,6 +279,7 @@ class MolSysView(
         self._close_actions = []
         self._close_callbacks = []
         self._presentations = None
+        self._result_plots = ResultPlots(self)
         self._system_edits = SystemEditsManager(self)
         # `transport` lets a non-Jupyter host (e.g. the standalone Qt shell) inject
         # its own widget-like channel (see standalone_qt.QtViewChannel). It must
@@ -1657,10 +1660,9 @@ class MolSysView(
                 self._pending_camera_intent = pending
             raise
 
-    def _frame_query_target(self, content: Mapping[str, Any]) -> str | None:
-        """Resolve a host-stamped query owner without broadcasting local IDs."""
+    def _canvas_event_target(self, endpoint: Any) -> str | None:
+        """Resolve a host-stamped event owner to a live canvas endpoint."""
         host = f"widget-host:{self._binary_session_id}"
-        endpoint = content.get("_query_endpoint_id", "primary")
         if endpoint in ("primary", host):
             return host
         if isinstance(endpoint, str):
@@ -1668,6 +1670,9 @@ class MolSysView(
             if state is not None and state.mode == "canvas":
                 return endpoint
         return None
+
+    def _frame_query_target(self, content: Mapping[str, Any]) -> str | None:
+        return self._canvas_event_target(content.get("_query_endpoint_id", "primary"))
 
     def _is_read_only_addon_request(self, content: Mapping[str, Any]) -> bool:
         """Classify only a currently mounted, endpoint-owned panel action."""
@@ -1736,6 +1741,7 @@ class MolSysView(
                 "structure_data_error",
                 "request_dynamic_region_evaluation",
                 "request_interaction_frame",
+                "result_plot_closed",
             }
             or movie_intent
         ):
@@ -1790,6 +1796,7 @@ class MolSysView(
                     "structure_data_error",
                     "camera_snapshot",
                     "panel_unmount",
+                    "result_plot_closed",
                     "js_log",
                 }
                 and not self._is_read_only_addon_request(content)
@@ -1845,6 +1852,7 @@ class MolSysView(
             self._unmount_addon_panel(endpoint_id=endpoint_id)
             self._frontend_requests.cancel_endpoint(endpoint_id)
             self._endpoint_transfers.close(endpoint_id)
+            self._result_plots._close_endpoint(endpoint_id)
         elif event == "popup_endpoint_opened":
             # The live Qt host has already authenticated the popup ready event.
             # Widgets register through their canonical snapshot request instead.
@@ -2162,6 +2170,13 @@ class MolSysView(
             if t_id is not None:
                 self._rendered_transactions_acks.add(t_id)
                 self._last_rendered_transaction = t_id
+        elif event in {"result_plot_selected", "result_plot_closed"}:
+            target = self._canvas_event_target(content.get("_result_plot_endpoint_id", "primary"))
+            if target is not None:
+                try:
+                    self._result_plots._receive(content, target)
+                except Exception as exc:
+                    self._send_backend_error_ack(content, exc)
         elif event == "trajectory_plot_hidden":
             tag = content.get("tag")
             if not isinstance(tag, str) or not tag.strip():

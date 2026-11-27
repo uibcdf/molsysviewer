@@ -72,6 +72,8 @@
     "interaction_context_action": "command",
     "interaction_measurement_created": "command",
     "addon_panel_action": "command",
+    "result_plot_selected": "command",
+    "result_plot_closed": "command",
     "section_moved": "command",
     "scene_history_undo": "command",
     "scene_history_redo": "command",

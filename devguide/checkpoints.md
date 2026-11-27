@@ -25,6 +25,7 @@ The final documentation handoff and candidate preparation remain pending.**
 | MolSysSuite policy | [Forgejo #41](https://git.uibcdf.org/MolI/molsysviewer/issues/41) advances the caller to `policy-v1.6.0`. The frozen checker, dependency audit and Ruff gates pass locally. The [hosted receiving step](#molsyssuite-policy-receiving) is pending. |
 | Historical guard reconciliation | [Forgejo #31](archive/qt_studio_load_guard_uses_hidden_form.md) receives visible-input Qt checks and [Forgejo #42](archive/mirror_picking_fixture_camera_clipping.md) receives the full native mirror and covering Linux source lane. |
 | Qt add-on receiving | The panel lifetime regression reported by PharmacophoreMT passes in Qt 6.11.2, including native recipe replay and independent result navigation. [The receiving notes](#qt-add-on-panel-lifetime-and-software-rendering) record the two software profiles and the add-on validation guide. |
+| Independent add-on result plots | [Forgejo #362](https://git.uibcdf.org/MolI/molsysviewer/issues/362) has an experimental [Python contract](../docs/content/developer/addons.md#floating-plots-for-independent-results). Actual JupyterLab and Chromium select equal scores by key, open two separate result Views and inspect a result without geometry from the canvas popup. PharmacophoreMT's saved-run receiving remains open. |
 | Candidate preparation | The 18 November agreement used bases MolSysViewer `95d87988ec9be281139b7d5f1936af77eefe6ddd` and MolSysMT `7eb24c4ff403911939f96899dd6fee76ff4c8ef5`. Both repositories have advanced. Reconcile the base revisions before fixing the final producer SHAs. Provisional coordinates are MolSysViewer 1.0.0 noarch build 0 and MolSysMT 1.0.0 ABI3 build 1. [Candidate inputs and version route](molsysmt_pre_1_0_handoff_20261110.md#proposed-candidate-inputs-and-version-checks). |
 | Documentation and human review | The [documentation review](#first-contact-documentation) covers first contact, Studio, state, sessions, Movie, add-ons, the public reference and [all 27 core course notebooks](#public-reference-and-course-examples). Candidate-site and human review remain pending. The final reading packet also requires the qualified candidate pair and remaining technical acceptance under [the robustness plan](https://git.uibcdf.org/MolI/molsysviewer/issues/33) and [MolSysMT #334](https://github.com/uibcdf/molsysmt/issues/334). |
 
@@ -103,6 +104,34 @@ python -I -m pytest --receptor=llm --import-mode=importlib \
   "$MSM_SOURCE/tests/molsysviewer_molsysmt/test_map_and_file_tools.py" \
   -k 'compose_atom_maps or test_compose'
 ```
+
+## Independent add-on result plots
+
+[Forgejo #362](https://git.uibcdf.org/MolI/molsysviewer/issues/362) now has a
+source candidate at `view.addons.manager.result_plots`. The add-on supplies
+an ordered finite series, unique opaque keys and a selection callback.
+MolSysViewer owns the card, keyboard/pointer activation, live endpoint
+routing and optional presentation of a prepared result. Replacing the card
+retires its old ID. Card retirement releases pending unpresented results
+and preserves already presented Views. The trajectory plot retains its
+separate frame axis.
+
+On JupyterLab 4.6.6 and Chrome 158.0.8127.36, the five scoped tests pass,
+including the actual notebook with MolSysMT `853e9760`. Pointer and keyboard
+open the correct 22- and 62-atom Views from equal scores. The canvas popup
+inspects the zero score with unavailable coordinates and receives the
+feedback locally. The original frame, coordinates and unrelated sphere
+remain intact after replacement and closure. The receipt records three
+activations and zero page errors; charged memory peaks at 2.03 GiB and swap
+is zero. Browser observation SHA-256 is
+`e35b5b4a389b9713ab78977f9d7aab4a86b1235750d0806bf211a71c6c56baa8`.
+Use `MOLSYSVIEWER_JUPYTER_TEST=1` and
+`tests/test_result_plots.py::test_live_independent_result_plot` to repeat.
+The covering local selection passes 640 Python cases with five recorded
+skips. TypeScript and all 497 JavaScript tests pass. The hosted core
+workflow registers the actual-Jupyter profile for its next checkpoint.
+PharmacophoreMT's exact saved-case integration and the native Qt check
+remain pending. [Author contract](../docs/content/developer/addons.md#floating-plots-for-independent-results).
 
 ## First-contact documentation
 

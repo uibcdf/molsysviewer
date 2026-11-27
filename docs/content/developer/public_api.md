@@ -261,6 +261,10 @@ The user-facing translation table is in
   [The addon author contract](addons.md) defines explicit notebook/window
   presentation and lifetime. Native addon extraction/copy still return molecular
   data, and scientific wrappers never display implicitly.
+- `addons.manager.result_plots` — experimental live floating cards for add-on
+  results. `show(addon, points, callback, ...)` returns a card ID and `close(card_id)`
+  retires it. Point activation supplies the original result key to Python. See
+  [floating plots for independent results](addons.md#floating-plots-for-independent-results).
 - `info(output_type="styler" | "dataframe" | "dictionary")`
   - **the scene**: one row per scene object across whole, loads, styles, regions,
     annotations, layers and the active selection. It says nothing about the molecular
