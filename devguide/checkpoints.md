@@ -26,9 +26,9 @@ The final documentation handoff and candidate preparation remain pending.**
 | MolSysSuite policy | [Forgejo #41](https://git.uibcdf.org/MolI/molsysviewer/issues/41) advances the caller to `policy-v1.6.0`. The frozen checker, dependency audit and Ruff gates pass locally. The [hosted receiving step](#molsyssuite-policy-receiving) is pending. |
 | Historical guard reconciliation | [Forgejo #31](archive/qt_studio_load_guard_uses_hidden_form.md) receives visible-input Qt checks and [Forgejo #42](archive/mirror_picking_fixture_camera_clipping.md) receives the full native mirror and covering Linux source lane. |
 | Qt add-on receiving | The panel lifetime regression reported by PharmacophoreMT passes in Qt 6.11.2, including native recipe replay and independent result navigation. [The receiving notes](#qt-add-on-panel-lifetime-and-software-rendering) record the two software profiles and the add-on validation guide. |
-| Independent add-on result plots | [Forgejo #362](https://git.uibcdf.org/MolI/molsysviewer/issues/362) has an experimental [Python contract](../docs/content/developer/addons.md#floating-plots-for-independent-results). Actual JupyterLab and Chromium select equal scores by key, open two separate result Views and inspect a result without geometry from the canvas popup. PharmacophoreMT's saved-run receiving remains open. |
-| Shape identity across Undo and Redo | [Forgejo #375](https://git.uibcdf.org/MolI/molsysviewer/issues/375) adds an experimental live shape reference. The Python and Chromium controls recover the original reference and the untouched witness while renewing their handles. PharmacophoreMT receiving remains open. [Scope and handoff](#shape-identity-across-undo-and-redo). |
-| Site picking and placement | [Forgejo #366](https://git.uibcdf.org/MolI/molsysviewer/issues/366) has experimental per-glyph keys and work-plane placement. MolSysViewer's Jupyter checks pass. PharmacophoreMT and visible Qt receiving remain pending. [Picking](#individual-interaction-site-picking) · [Placement](#work-plane-point-placement). |
+| Independent add-on result plots | [Forgejo #362](https://git.uibcdf.org/MolI/molsysviewer/issues/362) passed with PharmacophoreMT's saved results in JupyterLab and Chromium. Equal scores select distinct poses by key, and the unavailable pose retains its scalar evidence. [Independent receiving](#pharmacophoremt-exact-source-receiving). |
+| Shape identity across Undo and Redo | [Forgejo #375](https://git.uibcdf.org/MolI/molsysviewer/issues/375) passed with two actual PharmacophoreMT overlays in Studio. Undo and Redo recover the original references, and the add-on leaves a same-tag replacement alone. [Independent receiving](#pharmacophoremt-exact-source-receiving). |
+| Site picking and placement | [Forgejo #366](https://git.uibcdf.org/MolI/molsysviewer/issues/366) has experimental per-glyph keys and work-plane placement. MolSysViewer's Jupyter checks and a visible Qt control with a native PharmacophoreMT model pass. The PharmacophoreMT panel action remains pending. [Picking](#individual-interaction-site-picking) · [Placement](#work-plane-point-placement) · [Consumer receiving](#pharmacophoremt-exact-source-receiving). |
 | Candidate preparation | The 18 November agreement used bases MolSysViewer `95d87988ec9be281139b7d5f1936af77eefe6ddd` and MolSysMT `7eb24c4ff403911939f96899dd6fee76ff4c8ef5`. Both repositories have advanced. Reconcile the base revisions before fixing the final producer SHAs. Provisional coordinates are MolSysViewer 1.0.0 noarch build 0 and MolSysMT 1.0.0 ABI3 build 1. [Candidate inputs and version route](molsysmt_pre_1_0_handoff_20261110.md#proposed-candidate-inputs-and-version-checks). |
 | Documentation and human review | The [documentation review](#first-contact-documentation) covers first contact, Studio, state, sessions, Movie, add-ons, the public reference and [all 27 core course notebooks](#public-reference-and-course-examples). Candidate-site and human review remain pending. The final reading packet also requires the qualified candidate pair and remaining technical acceptance under [the robustness plan](https://git.uibcdf.org/MolI/molsysviewer/issues/33) and [MolSysMT #334](https://github.com/uibcdf/molsysmt/issues/334). |
 
@@ -133,8 +133,8 @@ Use `MOLSYSVIEWER_JUPYTER_TEST=1` and
 The covering local selection passes 640 Python cases with five recorded
 skips. TypeScript and all 497 JavaScript tests pass. The hosted core
 workflow registers the actual-Jupyter profile for its next checkpoint.
-PharmacophoreMT's exact saved-case integration and the native Qt check
-remain pending. [Author contract](../docs/content/developer/addons.md#floating-plots-for-independent-results).
+The [independent receiving](#pharmacophoremt-exact-source-receiving) below
+verifies the saved-case integration in Chromium. [Author contract](../docs/content/developer/addons.md#floating-plots-for-independent-results).
 
 ## Shape identity across Undo and Redo
 
@@ -163,10 +163,10 @@ The final selection passes 897 tests with 25 warnings and no failures or
 skips. JUnit SHA-256 is
 `50b6aba316704bf6d822b63a89b5a3249cdd8ad6346044273eb8565c6f62d31c`.
 
-PharmacophoreMT can now receive this candidate with its two registered
-overlays and its real Studio history scenario. Its revised integration and
-installed acceptance remain pending. Individual glyph identities and
-placement gestures are tracked in [Forgejo #366](https://git.uibcdf.org/MolI/molsysviewer/issues/366).
+The [independent receiving](#pharmacophoremt-exact-source-receiving) below
+verifies the revised integration with two registered overlays and Studio
+history. Installed acceptance remains pending. Individual glyph identities
+and placement gestures are tracked in [Forgejo #366](https://git.uibcdf.org/MolI/molsysviewer/issues/366).
 
 ## Individual interaction site picking
 
@@ -199,7 +199,8 @@ retired handles even after tag reuse. The Python JUnit SHA-256 is
 TypeScript, the rebuilt runtime, all 497 JavaScript tests and the reporting
 indexes pass.
 
-PharmacophoreMT's saved cases and the visible Qt host remain to be checked.
+The [visible Qt control](#pharmacophoremt-exact-source-receiving) below
+verifies the keys against distinct native PharmacophoreMT sites.
 
 ## Work-plane point placement
 
@@ -226,8 +227,9 @@ The final isolated command receipt SHA-256 is
 `dd0d7e876c54e3110d82cee2c1bcf1712a73e9f3e370652c125d9262371611c2`.
 Repeat with `MOLSYSVIEWER_JUPYTER_TEST=1` and
 `tests/test_point_placement.py::test_live_point_placement`. The next
-hosted core workflow runs the same profile. PharmacophoreMT model editing
-and a visible Qt smoke remain open for receiving.
+hosted core workflow runs the same profile. The
+[visible Qt control](#pharmacophoremt-exact-source-receiving) below verifies
+the model authoring callback against PharmacophoreMT.
 
 The covering local run passes 892 Python cases with six opt-in checks
 skipped, 498 JavaScript cases, TypeScript, the runtime build and the
@@ -237,6 +239,59 @@ The monitored run uses four logical CPUs and peaks at 1.68 GiB with zero
 swap. The same rebuilt runtime also passes the four live glyph picks from
 the notebook and popup. That command receipt SHA-256 is
 `5324c7f4272035d4ae652dfcf27033f36e078f78d2f77712bb6f4e4944b0f89e`.
+
+## PharmacophoreMT exact-source receiving
+
+The 27 November check fixes MolSysViewer to
+`8fbb17ebf67e2bb714e8d75b2f965af0cd999f15` and PharmacophoreMT to
+`8d97611879c6579b8b3c20954b23a193cadc4787`, with the MolSysMT
+`853e9760` source and matching compiled extension in `MolI_dev@3.14`.
+Both Jupyter kernels verify their actual import paths and file hashes.
+The runtime SHA-256 is
+`fbcbe37b1741f2c70223bc42a8b084cd843d968f03b44cd004dba98b6b375d16`.
+
+The two selected PharmacophoreMT Python controls pass. The first attempt
+failed during collection when the viewer's `tests` package masked the
+add-on's fixture namespace. The corrected path exposes only the selected
+dependency packages alongside the PharmacophoreMT checkout. The passing JUnit
+SHA-256 is `55738431d5b068cbc5a80825f37d45223e9de9aeca3afb1d053de2aa335ab9ca`.
+
+The unchanged [PharmacophoreMT browser probe](https://git.uibcdf.org/MolI/pharmacophoremt/src/commit/8d97611879c6579b8b3c20954b23a193cadc4787/devtools/viewer_addon_browser_probe.mjs)
+passes both scenarios on Chrome 158.0.8127.36, with zero page errors.
+
+| Scenario | Verified result | Original browser receipt SHA-256 |
+| --- | --- | --- |
+| `floating_saved_ranking` (#362) | Pointer and keyboard open the two distinct saved poses with equal scores. The unavailable result preserves its score and explains why geometry is absent. Closing or replacing the chart preserves the source scene and the presented pose. | `23225b5a750fc1da78db0aac25bca710db894f8072a6812c8b23a82f4c193dc2` |
+| `studio_shape_history` (#375) | Studio rename, deletion, Undo and Redo preserve the intended logical references. Focus and visibility work after restore. The add-on leaves a same-tag replacement with the same owner and layer intact. | `b742fbdd01cfef2974e7caa7885e6675c4df929439a5bd958b97b7d002e4cd4a` |
+
+The browser scenarios run serially on one logical CPU, peak at 1.34 GiB
+with zero swap, and release their browser and kernel processes. These
+checks use the paired sources.
+
+For #366, Qt 6.11.2 on the visible desktop (xcb through XWayland) receives
+real Qt pointer and keyboard input. The test arms a plane in an empty View,
+drags and cancels with Escape, and verifies that the original
+PharmacophoreMT model serializes identically. A second drag and explicit
+confirmation use `ph.models.add_site` to create one native revision.
+Native JSON preserves both donor coordinates on reopening. A single
+batch drawn from that native model then returns the exact key for each
+of the two independently clicked donor glyphs. The source add-on panel's
+placement action remains an integration step.
+
+Initial Qt attempts could not read a complex JavaScript observation
+through the raw return value and then failed to observe a preview on
+hover. The passing control uses the Qt JSON observation route, focuses the
+exposed window and checks the preview during a press-and-drag. The process
+reported a GBM fallback notice and two frontend fetch warnings. The
+callback and pick assertions completed and the test
+exited successfully. The monitored run peaks at 0.67 GiB on one logical
+CPU with zero swap.
+
+| Visible Qt evidence | SHA-256 |
+| --- | --- |
+| Native workflow receipt | `9b4e4f2fc1725656a56c774427c5e6a14859e6b458bde01b930b00bd5d1ce33d` |
+| Placement preview capture | `88440fe6be0397c1c5d5c00c25302f798828f0415d96a3f4d0b533978bc43d65` |
+| Confirmed batch and selected glyph capture | `bb365acd2416ca7e526c275cbe50d9ef4dc1b7c7862bb84dfedb7be85245cb50` |
 
 ## First-contact documentation
 
