@@ -35,6 +35,7 @@ import { ShapeHandlers, type TrajectoryShapeRenderStatus } from "./handlers/shap
 import { BoxDisplayHandler } from "./handlers/box-display";
 import { BOX_TAG, isAutomaticBoxClear } from "../messages/box-display";
 import { addNetworkLinksFromPython, type SitePickProjection } from "../shapes";
+import { PointPlacementOverlay } from "../ui/point-placement";
 import { SceneHandlers } from "./handlers/scene-handlers";
 import { StateHandlers } from "./handlers/state-handlers";
 import { TrajectoryHandlers, TrajectoryState } from "./handlers/trajectory-handlers";
@@ -614,6 +615,7 @@ export class MolSysViewerController {
     private readonly activeSelection: ActiveSelectionController;
     private applyingSelectionProjection = false;
     private readonly toolStatusOverlay: ToolStatusOverlay;
+    private readonly pointPlacement: PointPlacementOverlay;
     private readonly legendOverlay: LegendOverlay;
     private readonly trajectoryPlotOverlay: TrajectoryPlotOverlay;
     private readonly resultPlotOverlay: ResultPlotOverlay;
@@ -1071,11 +1073,15 @@ export class MolSysViewerController {
 
     setCanvasVisibility(visible: boolean) {
         if (this.canvasHost) {
+            if (!visible) this.pointPlacement?.cancel();
             this.canvasHost.style.display = visible ? "block" : "none";
             this.sharedShell?.setCanvasHidden(!visible);
             this.updateCanvasInsets();
         }
     }
+
+    /** Retire the gesture while its connector can still deliver cancellation. */
+    cancelPointPlacement(): void { this.pointPlacement.cancel(); }
 
     // Getters for scene state delegated to scene handler
     get isSpinActive() { return this.scene.isSpinActive; }
@@ -1106,6 +1112,8 @@ export class MolSysViewerController {
             this.localPanelModeStyle = initOptions.panelModeStyle;
         }
         this.canvasHost = canvasHost ?? (() => { const d = document.createElement("div"); host.appendChild(d); return d; })();
+        this.pointPlacement = new PointPlacementOverlay(this.canvasHost, event => this.notify?.(event),
+            () => { if (!this.disposed) this.updateWelcomeState(); });
         if (this.isPanelOnly) {
             this.canvasHost.style.display = "none";
         }
@@ -1671,7 +1679,7 @@ export class MolSysViewerController {
                 }
             };
             const onPointerDown = (event: PointerEvent) => {
-                if (event.button !== 2) return;
+                if (event.button !== 2 || this.pointPlacement.active) return;
                 cancelSecondaryPress();
                 secondaryPress = { pointerId: event.pointerId, x: event.clientX, y: event.clientY };
                 window.addEventListener("pointermove", onPointerMove, true);
@@ -1682,6 +1690,7 @@ export class MolSysViewerController {
             const handleCanvasContextMenu = (event: MouseEvent) => {
                 event.preventDefault();
                 event.stopPropagation();
+                if (this.pointPlacement.active) return;
                 // Native secondary-pointer menus may arrive on press or release.
                 // The pointer sequence owns those. Keyboard and explicit remote
                 // context requests do not have a secondary pointer sequence.
@@ -1829,7 +1838,10 @@ export class MolSysViewerController {
 
         this.trajectory = new TrajectoryHandlers(plugin, {
             afterFrameApplied: () => this.annotations.refresh(),
-            onFrameModelApplied: frame => this.prepareFrameDependentQueries(frame),
+            onFrameModelApplied: frame => {
+                this.pointPlacement.cancel();
+                this.prepareFrameDependentQueries(frame);
+            },
             isFrameReady: frame => this.areFrameProjectionsCurrent(frame),
             isFramePresentationRetained: () => this.capturePresentation?.isPending === true
                 && document.visibilityState !== "hidden",
@@ -1947,6 +1959,7 @@ export class MolSysViewerController {
     private handleWebGLContextLost(): void {
         if (this.webglContextLost) return;
         this.webglContextLost = true;
+        this.pointPlacement.cancel();
         this.webglStatusOverlay.show("GPU connection lost. Restoring the scene…");
         this.notify?.({ event: "webgl_context_lost" });
     }
@@ -1977,6 +1990,7 @@ export class MolSysViewerController {
         this.annotations.dispose();
         this.interactions.clear();
         this.measurementTools.dispose();
+        this.pointPlacement.cancel();
         this.toolStatusOverlay.dispose();
         this.legendOverlay.dispose();
         this.trajectoryPlotOverlay.dispose();
@@ -1995,6 +2009,7 @@ export class MolSysViewerController {
     }
 
     private startMeasurementTool(action: MeasurementToolAction, endpointPolicy?: MeasurementEndpointPolicy): void {
+        this.pointPlacement.cancel();
         if (!this.lastContextLoci) return;
         const atoms = endpointPolicy === "atom" ? lociToAtomIndices(this.lastContextLoci) : [];
         if (endpointPolicy === "atom" && atoms.length !== 1) return;
@@ -2012,6 +2027,12 @@ export class MolSysViewerController {
             if (!this.host.contains(event.target as Node)) return;
 
             if (event.key === "Escape") {
+                if (this.pointPlacement.active) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    this.pointPlacement.cancel();
+                    return;
+                }
                 if (this.measurementTools.isActive()) return;
                 if (this.groupPanel.isExpanded() || this.addonsPanel.isExpanded()) {
                     event.preventDefault();
@@ -2600,8 +2621,10 @@ export class MolSysViewerController {
         if (msg.op === "set_camera_sync_revision") return;
 
         const changesFrameContext = msg.op === "set_trajectory_frame" && !this.trajectory.isNoOpFrameProjection(msg);
-        if ((typeof msg.op === "string" && msg.op.startsWith("load_")) || msg.op === "clear_all"
-            || changesFrameContext || msg.op === "partial_coordinates_update") {
+        const changesGeometry = (typeof msg.op === "string" && msg.op.startsWith("load_"))
+            || msg.op === "clear_all" || msg.op === "partial_coordinates_update";
+        if (changesGeometry) this.pointPlacement.cancel();
+        if (changesGeometry || changesFrameContext) {
             this.contextMenu.close();
             this.groupPanel.clearContextInspection();
         }
@@ -2769,6 +2792,26 @@ export class MolSysViewerController {
                 case "set_legend": this.legendOverlay.set((msg as any).options?.items, (msg as any).options?.position); break;
                 case "set_trajectory_plot": this.trajectoryPlotOverlay.set((msg as any).options); break;
                 case "set_result_plots": if (!this.isPanelOnly) this.resultPlotOverlay.set(msg.cards); break;
+                case "set_point_placement": {
+                    if (this.isPanelOnly) break;
+                    if (msg.plane === null) {
+                        this.pointPlacement.clear(msg.placement_id);
+                        break;
+                    }
+                    const canvas = this.plugin.canvas3dContext?.canvas;
+                    const renderer = this.plugin.canvas3d;
+                    const trajectory = this.trajectory.getTrajectoryState();
+                    const frame = this.getStructureData() ? trajectory.currentFrame : null;
+                    if (!canvas || !renderer || this.webglContextLost || frame !== msg.structure_index
+                        || this.canvasHost.style.display === "none" || trajectory.isPlaying) {
+                        this.notify?.({ event: "point_placement_cancelled", placement_id: msg.placement_id });
+                        break;
+                    }
+                    this.contextMenu.close();
+                    this.measurementTools.cancel();
+                    this.pointPlacement.set(msg, canvas, renderer);
+                    break;
+                }
                 case "result_plot_feedback": if (!this.isPanelOnly) void this.resultPlotOverlay.feedback(msg); break;
                 case "set_camera_mode": await this.scene.setCameraMode(msg as any); break;
                 case "set_panel_mode": this.setPanelMode((msg as any).panel, (msg as any).expanded); break;
@@ -3030,6 +3073,7 @@ export class MolSysViewerController {
                         reason: (msg as any).reason ?? null,
                     }));
                     if ((msg as any).state !== "synchronized") {
+                        this.pointPlacement.cancel();
                         await this.trajectory.setTrajectoryPlayback({ op: "set_trajectory_playback", action: "stop" });
                     }
                     break;
@@ -3167,7 +3211,10 @@ export class MolSysViewerController {
                     this.trajectory.applyPlaybackProjection((msg as any).playback_projection,
                         this.trajectory.getTrajectoryState().currentFrame);
                     break;
-                case "set_trajectory_playback": await this.trajectory.setTrajectoryPlayback(msg); break;
+                case "set_trajectory_playback":
+                    await this.trajectory.setTrajectoryPlayback(msg);
+                    if (this.trajectory.getTrajectoryState().isPlaying) this.pointPlacement.cancel();
+                    break;
                 case "partial_coordinates_update":
                     this.resetDynamicRegionEvaluation();
                     await this.trajectory.partialCoordinatesUpdate(msg as any);
@@ -4442,7 +4489,7 @@ export class MolSysViewerController {
         // Showing the card there covers the panels that are the entire point of
         // the window, and offers a "Load Crambin" button that would load into a
         // canvas the user cannot see.
-        if (this.isPanelOnly || this.structureLoadPending) {
+        if (this.isPanelOnly || this.structureLoadPending || this.pointPlacement.active) {
             this.hideWelcomeCard();
             return;
         }

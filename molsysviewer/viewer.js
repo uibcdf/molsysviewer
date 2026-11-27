@@ -167478,6 +167478,200 @@ var BoxDisplayHandler = class {
   }
 };
 
+// src/ui/point-placement.ts
+function intersectWorkPlane(near, far, plane2) {
+  const direction = Vec3.sub(Vec3(), far, near);
+  const normal3 = Vec3.create(...plane2.normal);
+  const denominator = Vec3.dot(direction, normal3);
+  if (Math.abs(denominator) <= 1e-9 * Vec3.magnitude(direction)) return;
+  const distance2 = Vec3.dot(Vec3.sub(Vec3(), Vec3.create(...plane2.point), near), normal3) / denominator;
+  if (!Number.isFinite(distance2) || distance2 < 0 || distance2 > 1) return;
+  const point = Vec3.scaleAndAdd(Vec3(), near, direction, distance2);
+  return point.every(Number.isFinite) ? point : void 0;
+}
+var PointPlacementOverlay = class {
+  constructor(host, notify, refresh) {
+    this.host = host;
+    this.notify = notify;
+    this.refresh = refresh;
+  }
+  get active() {
+    return this.draft !== void 0;
+  }
+  clear(id) {
+    const current2 = this.draft;
+    if (!current2 || id !== void 0 && id !== current2.id) return;
+    this.draft = void 0;
+    current2.remove();
+    this.refresh();
+  }
+  cancel() {
+    const id = this.draft?.id;
+    if (id === void 0) return;
+    this.clear();
+    this.notify({ event: "point_placement_cancelled", placement_id: id });
+  }
+  set(message, canvas, renderer) {
+    const plane2 = message.plane;
+    if (!plane2) {
+      this.clear(message.placement_id);
+      return;
+    }
+    this.clear();
+    const id = message.placement_id;
+    const document2 = this.host.ownerDocument;
+    const previousFocus = document2.activeElement;
+    const root = document2.createElement("div");
+    root.dataset.molsysviewerPointPlacement = "true";
+    root.setAttribute("role", "region");
+    root.setAttribute("aria-label", "Place a point on the work plane");
+    root.tabIndex = -1;
+    Object.assign(root.style, {
+      position: "absolute",
+      inset: "0",
+      zIndex: "9",
+      touchAction: "none",
+      cursor: "crosshair"
+    });
+    const ghost = document2.createElement("div");
+    ghost.dataset.molsysviewerPlacementGhost = "true";
+    ghost.setAttribute("aria-hidden", "true");
+    Object.assign(ghost.style, {
+      display: "none",
+      position: "absolute",
+      width: "15px",
+      height: "15px",
+      boxSizing: "border-box",
+      borderRadius: "50%",
+      border: "2px solid white",
+      background: "rgba(50, 135, 220, .48)",
+      boxShadow: "0 0 0 1px #15314b, 0 0 9px #4b91db",
+      transform: "translate(-50%, -50%)",
+      pointerEvents: "none"
+    });
+    const toolbar = document2.createElement("div");
+    Object.assign(toolbar.style, {
+      position: "absolute",
+      left: "50%",
+      bottom: "16px",
+      transform: "translateX(-50%)",
+      display: "flex",
+      alignItems: "center",
+      gap: "8px",
+      padding: "8px 10px",
+      borderRadius: "10px",
+      color: "white",
+      background: "rgba(18,18,22,.94)",
+      font: "13px system-ui, sans-serif",
+      cursor: "default",
+      maxWidth: "calc(100% - 18px)"
+    });
+    const status = document2.createElement("span");
+    status.dataset.molsysviewerPlacementPosition = "true";
+    status.textContent = "Click or drag on the work plane";
+    const confirm2 = document2.createElement("button");
+    confirm2.type = "button";
+    confirm2.textContent = "Confirm point";
+    confirm2.disabled = true;
+    const cancel = document2.createElement("button");
+    cancel.type = "button";
+    cancel.textContent = "Cancel";
+    toolbar.append(status, confirm2, cancel);
+    root.append(ghost, toolbar);
+    const lifetime = new AbortController();
+    const options = { signal: lifetime.signal };
+    let pointer;
+    let preview;
+    let fixed = false;
+    let inView = false;
+    const paint = () => {
+      const rect = canvas.getBoundingClientRect();
+      const bounds = root.getBoundingClientRect();
+      const projected = preview && renderer.camera.project(Vec4(), preview);
+      inView = !!projected && rect.width > 0 && rect.height > 0 && projected[3] > 0 && projected[2] >= 0 && projected[2] <= 1 && projected[0] >= 0 && projected[0] <= canvas.width && projected[1] >= 0 && projected[1] <= canvas.height;
+      ghost.style.display = inView ? "block" : "none";
+      confirm2.disabled = !inView || !fixed || pointer !== void 0;
+      if (projected && inView) {
+        ghost.style.left = `${rect.left - bounds.left + projected[0] * rect.width / canvas.width}px`;
+        ghost.style.top = `${rect.top - bounds.top + (canvas.height - projected[1]) * rect.height / canvas.height}px`;
+      }
+    };
+    const update10 = (event) => {
+      const rect = canvas.getBoundingClientRect();
+      const u2 = (event.clientX - rect.left) / rect.width;
+      const v5 = (rect.bottom - event.clientY) / rect.height;
+      preview = void 0;
+      if (u2 >= 0 && u2 <= 1 && v5 >= 0 && v5 <= 1) {
+        const x = u2 * canvas.width, y = v5 * canvas.height;
+        const { camera: camera2 } = renderer;
+        preview = intersectWorkPlane(
+          camera2.unproject(Vec3(), Vec3.create(x, y, 0)),
+          camera2.unproject(Vec3(), Vec3.create(x, y, 1)),
+          plane2
+        );
+      }
+      status.textContent = preview ? `${preview.map((value) => value.toFixed(2)).join(", ")} \xC5` : "Work plane is out of reach here";
+      paint();
+    };
+    root.addEventListener("pointerdown", (event) => {
+      if (event.target !== root || event.button !== 0 || pointer !== void 0) return;
+      event.preventDefault();
+      root.focus({ preventScroll: true });
+      pointer = event.pointerId;
+      fixed = false;
+      root.setPointerCapture(pointer);
+      update10(event);
+    }, options);
+    root.addEventListener("pointermove", (event) => {
+      if (event.pointerId === pointer || pointer === void 0 && !fixed && event.target === root) update10(event);
+    }, options);
+    root.addEventListener("pointerup", (event) => {
+      if (event.pointerId !== pointer) return;
+      pointer = void 0;
+      fixed = true;
+      update10(event);
+    }, options);
+    root.addEventListener("pointercancel", (event) => {
+      if (event.pointerId === pointer) this.cancel();
+    }, options);
+    root.addEventListener("lostpointercapture", (event) => {
+      if (event.pointerId === pointer) this.cancel();
+    }, options);
+    root.addEventListener("contextmenu", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+    }, options);
+    confirm2.addEventListener("click", () => {
+      paint();
+      if (!preview || confirm2.disabled) return;
+      const position = [...preview];
+      this.clear(id);
+      this.notify({
+        event: "point_placement_confirmed",
+        placement_id: id,
+        position,
+        unit: "angstrom",
+        structure_index: message.structure_index
+      });
+    }, options);
+    cancel.addEventListener("click", () => this.cancel(), options);
+    document2.defaultView?.addEventListener("pagehide", () => this.cancel(), options);
+    const draws = renderer.didDraw.subscribe(paint);
+    this.draft = { id, remove: () => {
+      lifetime.abort();
+      draws.unsubscribe();
+      const restoreFocus = root.contains(document2.activeElement);
+      root.remove();
+      if (restoreFocus && previousFocus instanceof HTMLElement && previousFocus.isConnected) {
+        previousFocus.focus({ preventScroll: true });
+      }
+    } };
+    this.host.append(root);
+    this.refresh();
+    root.focus({ preventScroll: true });
+  }
+};
+
 // src/themes/physicochemical-color.ts
 var ResidueToClass = {
   // Three letter codes
@@ -190180,6 +190374,13 @@ var MolSysViewerController = class _MolSysViewerController {
       host.appendChild(d6);
       return d6;
     })();
+    this.pointPlacement = new PointPlacementOverlay(
+      this.canvasHost,
+      (event) => this.notify?.(event),
+      () => {
+        if (!this.disposed) this.updateWelcomeState();
+      }
+    );
     if (this.isPanelOnly) {
       this.canvasHost.style.display = "none";
     }
@@ -190728,7 +190929,7 @@ var MolSysViewerController = class _MolSysViewerController {
         }
       };
       const onPointerDown = (event) => {
-        if (event.button !== 2) return;
+        if (event.button !== 2 || this.pointPlacement.active) return;
         cancelSecondaryPress();
         secondaryPress = { pointerId: event.pointerId, x: event.clientX, y: event.clientY };
         window.addEventListener("pointermove", onPointerMove, true);
@@ -190739,6 +190940,7 @@ var MolSysViewerController = class _MolSysViewerController {
       const handleCanvasContextMenu = (event) => {
         event.preventDefault();
         event.stopPropagation();
+        if (this.pointPlacement.active) return;
         const pointerMenu = event.button === 2 && (!(event instanceof PointerEvent) || !!event.pointerType);
         if (!event.isTrusted || !pointerMenu) openCanvasContextMenu(event);
       };
@@ -190872,7 +191074,10 @@ var MolSysViewerController = class _MolSysViewerController {
     });
     this.trajectory = new TrajectoryHandlers(plugin, {
       afterFrameApplied: () => this.annotations.refresh(),
-      onFrameModelApplied: (frame2) => this.prepareFrameDependentQueries(frame2),
+      onFrameModelApplied: (frame2) => {
+        this.pointPlacement.cancel();
+        this.prepareFrameDependentQueries(frame2);
+      },
       isFrameReady: (frame2) => this.areFrameProjectionsCurrent(frame2),
       isFramePresentationRetained: () => this.capturePresentation?.isPending === true && document.visibilityState !== "hidden",
       getLoadedStructure: () => this.loadedStructure,
@@ -191293,10 +191498,15 @@ var MolSysViewerController = class _MolSysViewerController {
   }
   setCanvasVisibility(visible) {
     if (this.canvasHost) {
+      if (!visible) this.pointPlacement?.cancel();
       this.canvasHost.style.display = visible ? "block" : "none";
       this.sharedShell?.setCanvasHidden(!visible);
       this.updateCanvasInsets();
     }
+  }
+  /** Retire the gesture while its connector can still deliver cancellation. */
+  cancelPointPlacement() {
+    this.pointPlacement.cancel();
   }
   // Getters for scene state delegated to scene handler
   get isSpinActive() {
@@ -191329,6 +191539,7 @@ var MolSysViewerController = class _MolSysViewerController {
   handleWebGLContextLost() {
     if (this.webglContextLost) return;
     this.webglContextLost = true;
+    this.pointPlacement.cancel();
     this.webglStatusOverlay.show("GPU connection lost. Restoring the scene\u2026");
     this.notify?.({ event: "webgl_context_lost" });
   }
@@ -191356,6 +191567,7 @@ var MolSysViewerController = class _MolSysViewerController {
     this.annotations.dispose();
     this.interactions.clear();
     this.measurementTools.dispose();
+    this.pointPlacement.cancel();
     this.toolStatusOverlay.dispose();
     this.legendOverlay.dispose();
     this.trajectoryPlotOverlay.dispose();
@@ -191373,6 +191585,7 @@ var MolSysViewerController = class _MolSysViewerController {
     this.plugin.dispose();
   }
   startMeasurementTool(action, endpointPolicy) {
+    this.pointPlacement.cancel();
     if (!this.lastContextLoci) return;
     const atoms2 = endpointPolicy === "atom" ? lociToAtomIndices2(this.lastContextLoci) : [];
     if (endpointPolicy === "atom" && atoms2.length !== 1) return;
@@ -191387,6 +191600,12 @@ var MolSysViewerController = class _MolSysViewerController {
       if (event.target?.closest?.("input, textarea, [contenteditable]")) return;
       if (!this.host.contains(event.target)) return;
       if (event.key === "Escape") {
+        if (this.pointPlacement.active) {
+          event.preventDefault();
+          event.stopPropagation();
+          this.pointPlacement.cancel();
+          return;
+        }
         if (this.measurementTools.isActive()) return;
         if (this.groupPanel.isExpanded() || this.addonsPanel.isExpanded()) {
           event.preventDefault();
@@ -191910,7 +192129,9 @@ var MolSysViewerController = class _MolSysViewerController {
     }
     if (msg.op === "set_camera_sync_revision") return;
     const changesFrameContext = msg.op === "set_trajectory_frame" && !this.trajectory.isNoOpFrameProjection(msg);
-    if (typeof msg.op === "string" && msg.op.startsWith("load_") || msg.op === "clear_all" || changesFrameContext || msg.op === "partial_coordinates_update") {
+    const changesGeometry = typeof msg.op === "string" && msg.op.startsWith("load_") || msg.op === "clear_all" || msg.op === "partial_coordinates_update";
+    if (changesGeometry) this.pointPlacement.cancel();
+    if (changesGeometry || changesFrameContext) {
       this.contextMenu.close();
       this.groupPanel.clearContextInspection();
     }
@@ -192147,6 +192368,25 @@ var MolSysViewerController = class _MolSysViewerController {
         case "set_result_plots":
           if (!this.isPanelOnly) this.resultPlotOverlay.set(msg.cards);
           break;
+        case "set_point_placement": {
+          if (this.isPanelOnly) break;
+          if (msg.plane === null) {
+            this.pointPlacement.clear(msg.placement_id);
+            break;
+          }
+          const canvas = this.plugin.canvas3dContext?.canvas;
+          const renderer = this.plugin.canvas3d;
+          const trajectory = this.trajectory.getTrajectoryState();
+          const frame2 = this.getStructureData() ? trajectory.currentFrame : null;
+          if (!canvas || !renderer || this.webglContextLost || frame2 !== msg.structure_index || this.canvasHost.style.display === "none" || trajectory.isPlaying) {
+            this.notify?.({ event: "point_placement_cancelled", placement_id: msg.placement_id });
+            break;
+          }
+          this.contextMenu.close();
+          this.measurementTools.cancel();
+          this.pointPlacement.set(msg, canvas, renderer);
+          break;
+        }
         case "result_plot_feedback":
           if (!this.isPanelOnly) void this.resultPlotOverlay.feedback(msg);
           break;
@@ -192410,6 +192650,7 @@ var MolSysViewerController = class _MolSysViewerController {
             reason: msg.reason ?? null
           }));
           if (msg.state !== "synchronized") {
+            this.pointPlacement.cancel();
             await this.trajectory.setTrajectoryPlayback({ op: "set_trajectory_playback", action: "stop" });
           }
           break;
@@ -192565,6 +192806,7 @@ var MolSysViewerController = class _MolSysViewerController {
           break;
         case "set_trajectory_playback":
           await this.trajectory.setTrajectoryPlayback(msg);
+          if (this.trajectory.getTrajectoryState().isPlaying) this.pointPlacement.cancel();
           break;
         case "partial_coordinates_update":
           this.resetDynamicRegionEvaluation();
@@ -193662,7 +193904,7 @@ var MolSysViewerController = class _MolSysViewerController {
     this.updateWelcomeState();
   }
   updateWelcomeState() {
-    if (this.isPanelOnly || this.structureLoadPending) {
+    if (this.isPanelOnly || this.structureLoadPending || this.pointPlacement.active) {
       this.hideWelcomeCard();
       return;
     }
@@ -194785,6 +195027,8 @@ var runtime_actions_default = {
     addon_panel_action: "command",
     result_plot_selected: "command",
     result_plot_closed: "command",
+    point_placement_confirmed: "command",
+    point_placement_cancelled: "command",
     section_moved: "command",
     scene_history_undo: "command",
     scene_history_redo: "command",
@@ -197010,7 +197254,7 @@ var PopupReplayLog = class {
     if (!message || typeof message !== "object") return;
     const op4 = operation(message);
     if (!op4) return;
-    if (op4 === "html_export_ready" || op4 === "studio_action_result" || op4 === "set_movie_state" || op4 === "result_plot_feedback" || op4 === "system_file_browse_result" || op4 === "system_load_result") return;
+    if (op4 === "html_export_ready" || op4 === "studio_action_result" || op4 === "set_movie_state" || op4 === "result_plot_feedback" || op4 === "set_point_placement" || op4 === "system_file_browse_result" || op4 === "system_load_result") return;
     if (op4 === "mount_addon_panel" || op4 === "addon_panel_message") return;
     if (isAutomaticBoxClear(message)) return;
     const boxAdd = (value) => value?.op === "add_network_links" && value.options?.tag === BOX_TAG;
@@ -199778,6 +200022,9 @@ function ownCanvasEvent(message, endpoint) {
   if (message.event === "result_plot_selected" || message.event === "result_plot_closed") {
     return { ...message, _result_plot_endpoint_id: endpoint };
   }
+  if (message.event === "point_placement_confirmed" || message.event === "point_placement_cancelled") {
+    return { ...message, _point_placement_endpoint_id: endpoint };
+  }
   return ownFrameQuery(message, endpoint);
 }
 function buildMeasurementOpFromInteractionEvent(event) {
@@ -200300,6 +200547,7 @@ async function bootDocsView(opts) {
     notifyHost({ event: "ready", capabilities: {
       array_native_molsys_ref: [1],
       visual_state_capture: [1, 2],
+      point_placement: [1],
       movie_preview: [1],
       movie_frame_capture: [1],
       movie_overlay_capture: [1],
@@ -200689,6 +200937,7 @@ function render({ model, el, runtimeSource }) {
     });
   };
   const panelModeStyle = model.get("panel_mode_style") || "drawer";
+  let releasePointPlacement;
   const controllerPromise = MolSysViewerController.create(target, (msg) => {
     sendEndpointAction(msg, envelopeAdapter.widgetHostEndpoint, envelopeAdapter.widgetHostEndpoint);
     if (msg?.event === "interaction_measurement_created") {
@@ -200755,6 +201004,7 @@ function render({ model, el, runtimeSource }) {
     }
   );
   controllerPromise.then((c8) => {
+    releasePointPlacement = () => c8.cancelPointPlacement();
     if (disposed) {
       c8.dispose();
       return;
@@ -201081,6 +201331,7 @@ function render({ model, el, runtimeSource }) {
           max_buffer_bytes: 16 * 1024 * 1024,
           transferable_array_buffer: false,
           visual_state_capture: [1, 2],
+          point_placement: [1],
           movie_preview: [1],
           movie_frame_capture: [1],
           movie_overlay_capture: [1],
@@ -201211,6 +201462,7 @@ function render({ model, el, runtimeSource }) {
       );
     }
     pendingWorkFileSaves.clear();
+    releasePointPlacement?.();
     pendingSceneSnapshots.dispose();
     studioImages?.dispose();
     visualStateCaptures.dispose();

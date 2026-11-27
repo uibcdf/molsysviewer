@@ -1,10 +1,10 @@
 {
   "totals": {
-    "public_callables": 762,
-    "digested": 762,
+    "public_callables": 764,
+    "digested": 764,
     "undigested": 0,
     "exempt": 0,
-    "declared_digesters": 473,
+    "declared_digesters": 476,
     "missing_digesters": 0
   },
   "undigested": [],

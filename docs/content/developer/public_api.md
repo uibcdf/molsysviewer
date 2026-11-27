@@ -270,6 +270,10 @@ The user-facing translation table is in
   results. `show(addon, points, callback, ...)` returns a card ID and `close(card_id)`
   retires it. Point activation supplies the original result key to Python. See
   [floating plots for independent results](addons.md#floating-plots-for-independent-results).
+- `addons.manager.point_placement` — experimental live placement of a point
+  on an explicit molecular plane. `arm(addon, plane_point, normal, callback, ...)`
+  returns a draft ID. `cancel(placement_id)` retires it. See
+  [placing a point on a work plane](addons.md#placing-a-point-on-a-work-plane).
 - `info(output_type="styler" | "dataframe" | "dictionary")`
   - **the scene**: one row per scene object across whole, loads, styles, regions,
     annotations, layers and the active selection. It says nothing about the molecular

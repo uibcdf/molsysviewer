@@ -5,7 +5,7 @@
 **2026-11-27 — notebook smoke fixes are on Forgejo `main`.
 The notebook smoke milestone follow-ups depend on provider receiving.
 Explicit chemical-state loading and the Movie startup repair are implemented.
-Independent result plots, logical shape references and individual site keys are ready for add-on receiving.
+Independent result plots, logical shape references, site keys and work-plane placement are ready for add-on receiving.
 The final documentation handoff and candidate preparation remain pending.**
 
 | Area | Current state |
@@ -28,7 +28,7 @@ The final documentation handoff and candidate preparation remain pending.**
 | Qt add-on receiving | The panel lifetime regression reported by PharmacophoreMT passes in Qt 6.11.2, including native recipe replay and independent result navigation. [The receiving notes](#qt-add-on-panel-lifetime-and-software-rendering) record the two software profiles and the add-on validation guide. |
 | Independent add-on result plots | [Forgejo #362](https://git.uibcdf.org/MolI/molsysviewer/issues/362) has an experimental [Python contract](../docs/content/developer/addons.md#floating-plots-for-independent-results). Actual JupyterLab and Chromium select equal scores by key, open two separate result Views and inspect a result without geometry from the canvas popup. PharmacophoreMT's saved-run receiving remains open. |
 | Shape identity across Undo and Redo | [Forgejo #375](https://git.uibcdf.org/MolI/molsysviewer/issues/375) adds an experimental live shape reference. The Python and Chromium controls recover the original reference and the untouched witness while renewing their handles. PharmacophoreMT receiving remains open. [Scope and handoff](#shape-identity-across-undo-and-redo). |
-| Site picking and placement | [Forgejo #366](https://git.uibcdf.org/MolI/molsysviewer/issues/366) adds experimental per-glyph keys to batched interaction sites. Placement gestures and PharmacophoreMT receiving remain open. [Picking contract and check](#individual-interaction-site-picking). |
+| Site picking and placement | [Forgejo #366](https://git.uibcdf.org/MolI/molsysviewer/issues/366) has experimental per-glyph keys and work-plane placement. MolSysViewer's Jupyter checks pass. PharmacophoreMT and visible Qt receiving remain pending. [Picking](#individual-interaction-site-picking) · [Placement](#work-plane-point-placement). |
 | Candidate preparation | The 18 November agreement used bases MolSysViewer `95d87988ec9be281139b7d5f1936af77eefe6ddd` and MolSysMT `7eb24c4ff403911939f96899dd6fee76ff4c8ef5`. Both repositories have advanced. Reconcile the base revisions before fixing the final producer SHAs. Provisional coordinates are MolSysViewer 1.0.0 noarch build 0 and MolSysMT 1.0.0 ABI3 build 1. [Candidate inputs and version route](molsysmt_pre_1_0_handoff_20261110.md#proposed-candidate-inputs-and-version-checks). |
 | Documentation and human review | The [documentation review](#first-contact-documentation) covers first contact, Studio, state, sessions, Movie, add-ons, the public reference and [all 27 core course notebooks](#public-reference-and-course-examples). Candidate-site and human review remain pending. The final reading packet also requires the qualified candidate pair and remaining technical acceptance under [the robustness plan](https://git.uibcdf.org/MolI/molsysviewer/issues/33) and [MolSysMT #334](https://github.com/uibcdf/molsysmt/issues/334). |
 
@@ -199,8 +199,44 @@ retired handles even after tag reuse. The Python JUnit SHA-256 is
 TypeScript, the rebuilt runtime, all 497 JavaScript tests and the reporting
 indexes pass.
 
-The gesture for placing a site on the canvas is the remaining part of #366.
 PharmacophoreMT's saved cases and the visible Qt host remain to be checked.
+
+## Work-plane point placement
+
+The second [#366](https://git.uibcdf.org/MolI/molsysviewer/issues/366)
+source delivery adds `view.addons.manager.point_placement`. The add-on
+chooses a plane in the molecular coordinate system and one live canvas.
+Pointer movement and drag update a transient marker and coordinate readout.
+Python checks the canvas, placement ID, system revision, structure index and
+plane before delivering one explicit confirmation. The add-on applies its
+own scientific validation and decides whether to commit to its model.
+[Author contract](../docs/content/developer/addons.md#placing-a-point-on-a-work-plane).
+
+The 27 November JupyterLab run on Chrome 158.0.8127.36 uses Mol* 5.13.1
+and MolSysMT `853e9760`. Two live drags on a fixed plane reach Python
+after confirmation, one in an empty notebook canvas and one in a popup
+showing structure 2. Escape, popup closure and removal of the notebook
+output retire the other drafts without invoking their callback. The
+kernel confirms the units, endpoint and exact frame and verifies that
+source coordinates are unchanged. The first live attempt exposed the
+welcome card intercepting the empty-canvas pointer. The controller now
+hides that card while the gesture is armed.
+
+The final isolated command receipt SHA-256 is
+`dd0d7e876c54e3110d82cee2c1bcf1712a73e9f3e370652c125d9262371611c2`.
+Repeat with `MOLSYSVIEWER_JUPYTER_TEST=1` and
+`tests/test_point_placement.py::test_live_point_placement`. The next
+hosted core workflow runs the same profile. PharmacophoreMT model editing
+and a visible Qt smoke remain open for receiving.
+
+The covering local run passes 892 Python cases with six opt-in checks
+skipped, 498 JavaScript cases, TypeScript, the runtime build and the
+reporting index. Its JUnit SHA-256 is
+`2d9f439464d0c800f6098971fbbbae3532142648148361444e52b7018b6a2dbf`.
+The monitored run uses four logical CPUs and peaks at 1.68 GiB with zero
+swap. The same rebuilt runtime also passes the four live glyph picks from
+the notebook and popup. That command receipt SHA-256 is
+`5324c7f4272035d4ae652dfcf27033f36e078f78d2f77712bb6f4e4944b0f89e`.
 
 ## First-contact documentation
 

@@ -849,6 +849,7 @@ class StateMixin:
         self._structure_identity_memo = None
         self._atom_identities_memo = None
         self._source_binding_memo = None
+        self._point_placement._retire(notify=False)
 
     def _export_focus_overlays(self) -> dict:
         """Which regions are focus overlays, and the style each was given.
@@ -1153,6 +1154,7 @@ class StateMixin:
                     raise ValueError(f"Cannot import {domain} tag {tag!r}: it already exists.")
 
     def _clear_state_for_import(self) -> None:
+        self._point_placement._retire()
         self.interactions.clear(skip_digestion=True)
         self.shapes.clear(skip_digestion=True)
         self.annotations.clear(skip_digestion=True)

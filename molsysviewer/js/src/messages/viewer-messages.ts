@@ -996,6 +996,7 @@ export type KnownViewerMessage =
     SetFocusFadeMessage |
     SetTrajectoryPlotMessage |
     SetResultPlotsMessage |
+    import("../ui/point-placement").SetPointPlacement |
     import("../ui/result-plot-overlay").ResultPlotFeedback |
     ClearSceneMessage |
     SetCanvasVisibilityMessage |

@@ -48,6 +48,7 @@ from ..loaders.array_native_molsys import (
 from ..loaders.json_molsys import build_json_molsys_message
 from ..measurements import MeasurementsManager
 from ..player import PlayerManager
+from ..point_placement import PointPlacement
 from ..regions import Region, RegionsManager
 from ..result_plots import ResultPlots
 from ..scene import SceneManager
@@ -174,6 +175,7 @@ class MolSysView(
             ("pending work-file saves", self._work_file_saves.close),
             ("pending frontend requests", self._frontend_requests.close),
             ("add-on result plots", self._result_plots._dispose),
+            ("point placement draft", self._point_placement._retire),
         ]
         movie = getattr(self, "movie", None)
         if movie is not None:
@@ -280,6 +282,7 @@ class MolSysView(
         self._close_callbacks = []
         self._presentations = None
         self._result_plots = ResultPlots(self)
+        self._point_placement = PointPlacement(self)
         self._system_edits = SystemEditsManager(self)
         # `transport` lets a non-Jupyter host (e.g. the standalone Qt shell) inject
         # its own widget-like channel (see standalone_qt.QtViewChannel). It must
@@ -1743,6 +1746,8 @@ class MolSysView(
                 "request_dynamic_region_evaluation",
                 "request_interaction_frame",
                 "result_plot_closed",
+                "point_placement_cancelled",
+                "point_placement_confirmed",
             }
             or movie_intent
         ):
@@ -1798,6 +1803,7 @@ class MolSysView(
                     "camera_snapshot",
                     "panel_unmount",
                     "result_plot_closed",
+                    "point_placement_cancelled",
                     "js_log",
                 }
                 and not self._is_read_only_addon_request(content)
@@ -1854,6 +1860,7 @@ class MolSysView(
             self._frontend_requests.cancel_endpoint(endpoint_id)
             self._endpoint_transfers.close(endpoint_id)
             self._result_plots._close_endpoint(endpoint_id)
+            self._point_placement._close_endpoint(endpoint_id)
         elif event == "popup_endpoint_opened":
             # The live Qt host has already authenticated the popup ready event.
             # Widgets register through their canonical snapshot request instead.
@@ -2178,6 +2185,13 @@ class MolSysView(
                     self._result_plots._receive(content, target)
                 except Exception as exc:
                     self._send_backend_error_ack(content, exc)
+        elif event in {"point_placement_confirmed", "point_placement_cancelled"}:
+            target = self._canvas_event_target(content.get("_point_placement_endpoint_id", "primary"))
+            if target is not None:
+                try:
+                    self._point_placement._receive(content, target)
+                except Exception as exc:
+                    self._send_backend_error_ack(content, exc)
         elif event == "trajectory_plot_hidden":
             tag = content.get("tag")
             if not isinstance(tag, str) or not tag.strip():
@@ -2193,6 +2207,8 @@ class MolSysView(
             # Emitted by TS when playback stops; update Python-side frame index and NPT box.
             previous = (self.player.index, self.player.is_playing)
             frame = int(content.get("frame", 0))
+            if frame != previous[0] or content.get("is_playing") is True:
+                self._point_placement._retire()
             self._current_structure_index = frame
             self.player._is_playing = bool(content.get("is_playing", False))  # noqa: SLF001
             self.player._store_state()  # noqa: SLF001

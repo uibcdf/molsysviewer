@@ -525,6 +525,47 @@ renderer and preserves the logical shape reference. Keys are stored with the
 geometry in state and sessions. On ordinary restore, find the new shape by its
 tag, take its new reference and register the callback in the destination view.
 
+### Placing a point on a work plane
+
+Choose a point with length units and a dimensionless normal in the molecular
+coordinate system. The plane stays fixed when the camera changes. The canvas
+projects the pointer onto that plane and shows a moveable preview marker.
+Click or drag where the plane is within the camera's visible depth, then
+choose **Confirm point**.
+
+```python
+from molsysviewer import pyunitwizard as puw
+
+placement = view.addons.manager.point_placement
+
+def confirm_site(event):
+    position = event["position"]
+    structure_index = event["structure_index"]
+    # Validate and apply the position to the add-on's own model here.
+
+draft_id = placement.arm(
+    "my-addon",
+    plane_point=puw.quantity([1.0, 0.0, 2.0], "nm"),
+    normal=[0, 0, 1],
+    callback=confirm_site,
+)
+```
+
+Arm after the live canvas is ready and the add-on is enabled. By default the
+primary canvas owns the gesture. Select `canvas="popup"` for the currently
+open canvas popup. An empty canvas is supported and returns
+`structure_index=None`. A loaded canvas returns the zero-based structure
+index. The callback also receives the live `view`, the selected `canvas`
+and the `placement_id`.
+
+Confirm consumes the draft and calls the callback once. Each view has one
+draft. A new arm replaces it. Cancel or Escape, a structure change, disabling
+the add-on, or closing the owning canvas ends the draft. Call
+`placement.cancel(draft_id)` when leaving the add-on's placement workflow.
+An earlier draft ID cannot cancel its replacement. The preview and its
+callback are live-only. The add-on owns scientific validation and any change
+to its model or persistent scene.
+
 ### 1. ESM Signature
 The panel entry script must export a `render` function:
 ```javascript

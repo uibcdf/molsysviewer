@@ -43,6 +43,10 @@ class PlayerManager:
 
     def _send_intent(self, message: dict) -> None:
         """Correlate renderer feedback with the latest accepted Python intent."""
+        if message.get("action") == "play" or (
+            message.get("op") == "set_trajectory_frame" and message["index"] != self.index
+        ):
+            self._view._point_placement._retire()
         revision = self._intent_revision + 1
         self._view._send({**message, "navigation_revision": revision})  # noqa: SLF001
         self._intent_revision = revision

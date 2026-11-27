@@ -81,6 +81,12 @@
       "reason": "Experimental add-on result plot integration; public_api.md"
     },
     {
+      "route": "view.addons.manager.point_placement",
+      "priority": 100,
+      "stability": "experimental",
+      "reason": "Experimental canvas work-plane gesture; public_api.md"
+    },
+    {
       "route": "view.shapes.resolve",
       "priority": 100,
       "stability": "experimental",

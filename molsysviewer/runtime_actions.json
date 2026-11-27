@@ -74,6 +74,8 @@
     "addon_panel_action": "command",
     "result_plot_selected": "command",
     "result_plot_closed": "command",
+    "point_placement_confirmed": "command",
+    "point_placement_cancelled": "command",
     "section_moved": "command",
     "scene_history_undo": "command",
     "scene_history_redo": "command",

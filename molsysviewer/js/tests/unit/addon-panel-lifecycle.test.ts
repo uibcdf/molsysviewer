@@ -2,6 +2,7 @@ import assert from "node:assert";
 import test from "node:test";
 
 import { MolSysViewerController } from "../../src/managers/viewer-controller";
+import { PointPlacementOverlay } from "../../src/ui/point-placement";
 
 class FakeElement {
     public readonly style: Record<string, string> = {};
@@ -73,6 +74,7 @@ test("managed synchronization emits immutable bounded addon metadata", async () 
     const events: any[] = [];
     const playback: any[] = [];
     controller.addonListeners = new Map();
+    controller.pointPlacement = new PointPlacementOverlay(controller.host, () => {}, () => {});
     controller.systemSyncOverlay = { setState() {} };
     controller.trajectory = { async setTrajectoryPlayback(value: any) { playback.push(value); } };
     controller.applyWorkbenchMessage = () => {};

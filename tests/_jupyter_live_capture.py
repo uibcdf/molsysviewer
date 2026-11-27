@@ -19,7 +19,7 @@ from pathlib import Path
 from urllib.error import URLError
 from urllib.request import Request, urlopen
 
-_PROFILES = ("full", "background", "lifecycle", "movie", "result-plots", "site-picks")
+_PROFILES = ("full", "background", "lifecycle", "movie", "result-plots", "site-picks", "point-placement")
 
 
 def _documented_live_state(root: Path) -> str:
@@ -89,6 +89,13 @@ def _safe_browser_summary(path: Path) -> dict:
                 "site picks notebook",
                 "site picks popup",
                 "site picks kernel",
+                "point placement launch",
+                "point placement empty",
+                "point placement cancel",
+                "point placement loaded popup",
+                "point placement close popup",
+                "point placement clear output",
+                "point placement kernel",
             }
             | {
                 f"{api} {origin} {kind}"
@@ -194,6 +201,7 @@ def _safe_browser_summary(path: Path) -> dict:
         "capture_restore_cases",
         "result_plot_activations",
         "site_pick_cases",
+        "point_placement_cases",
         "strong_restore_cases",
         "studio_cases",
         "moving_capture_cases",
@@ -489,7 +497,7 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
                     runpy.run_path(str(Path(__file__).with_name("_jupyter_widget_lifecycle.py")))["notebook_cells"]()
                 )
             ]
-        elif profile in {"movie", "result-plots", "site-picks"}:
+        elif profile in {"movie", "result-plots", "site-picks", "point-placement"}:
             import runpy
 
             expected = {
@@ -546,6 +554,7 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
                     "movie": "_jupyter_live_capture.mjs",
                     "result-plots": "_jupyter_result_plots.mjs",
                     "site-picks": "_jupyter_site_picks.mjs",
+                    "point-placement": "_jupyter_point_placement.mjs",
                 }[profile]
             )
             browser = subprocess.Popen([str(node), str(entry)], env=env, stdout=log, stderr=log)

@@ -48,6 +48,9 @@ function ownCanvasEvent(message: Record<string, unknown>, endpoint: string): Rec
     if (message.event === "result_plot_selected" || message.event === "result_plot_closed") {
         return { ...message, _result_plot_endpoint_id: endpoint };
     }
+    if (message.event === "point_placement_confirmed" || message.event === "point_placement_cancelled") {
+        return { ...message, _point_placement_endpoint_id: endpoint };
+    }
     return ownFrameQuery(message, endpoint);
 }
 
@@ -649,7 +652,7 @@ export async function bootDocsView(opts: {
             await player.initialize();
         }
         notifyHost({ event: "ready", capabilities: {
-            array_native_molsys_ref: [1], visual_state_capture: [1, 2], movie_preview: [1], movie_frame_capture: [1], movie_overlay_capture: [1], movie_appearance: [1], movie_environment_capture: [1],
+            array_native_molsys_ref: [1], visual_state_capture: [1, 2], point_placement: [1], movie_preview: [1], movie_frame_capture: [1], movie_overlay_capture: [1], movie_appearance: [1], movie_environment_capture: [1],
         } });
     } catch (err) {
         console.error("[MolSysViewer docs] Init error:", err);
@@ -1219,6 +1222,7 @@ export function render({ model, el, runtimeSource }: { model: any; el: HTMLEleme
 
         // 3. Initialize Controller
         const panelModeStyle = (model.get("panel_mode_style") as string) || "drawer";
+        let releasePointPlacement: (() => void) | undefined;
         const controllerPromise = MolSysViewerController.create(target, msg => {
             sendEndpointAction(msg, envelopeAdapter.widgetHostEndpoint, envelopeAdapter.widgetHostEndpoint);
             // Sync interactive measurements to popup: the host already has them (created in-place),
@@ -1292,6 +1296,7 @@ export function render({ model, el, runtimeSource }: { model: any; el: HTMLEleme
 
         // 4. Build UI Controls & Setup Sync
         controllerPromise.then(c => {
+            releasePointPlacement = () => c.cancelPointPlacement();
             if (disposed) { c.dispose(); return; }
             c.presentResult = (id, destination) => presentResult(model.get("presentation_host_id"), id, destination);
             // Auto-expand Jupyter/VS Code cell output area to prevent scrolling of molsysviewer.
@@ -1678,6 +1683,7 @@ export function render({ model, el, runtimeSource }: { model: any; el: HTMLEleme
                         max_buffer_bytes: 16 * 1024 * 1024,
                         transferable_array_buffer: false,
                         visual_state_capture: [1, 2],
+                        point_placement: [1],
                         movie_preview: [1],
                         movie_frame_capture: [1],
                         movie_overlay_capture: [1],
@@ -1842,6 +1848,7 @@ export function render({ model, el, runtimeSource }: { model: any; el: HTMLEleme
                     endpoint.owner, endpoint.canvas);
             }
             pendingWorkFileSaves.clear();
+            releasePointPlacement?.();
             pendingSceneSnapshots.dispose();
             studioImages?.dispose();
             visualStateCaptures.dispose();

@@ -17,6 +17,7 @@ import "./shape-handler.test";
 import "./shapes-panel.test";
 import "./interaction-calculation-controls.test";
 import "./viewer-interaction.test";
+import "./point-placement.test";
 import "./popup-host.test";
 import "./popup-scene-snapshots.test";
 import "./popup-logic.test";
