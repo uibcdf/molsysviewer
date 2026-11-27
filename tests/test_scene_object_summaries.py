@@ -338,11 +338,13 @@ def test_measurement_summary_reports_the_current_frame_value_in_presentation_uni
         molsys,
         moved,
         structure_indices=0,
+        in_place=True,
         skip_digestion=True,
     )
     view = MolSysView()
     view.widget.send = lambda _message: None  # type: ignore[method-assign]
     view.load(molsys)
+    assert view.player.n_structures == 2
     view.measurements.add_distance([0], [1], tag="d1")
     expected_quantity = puw.standardize(view.measurements.series("d1"))
     expected = puw.get_value(expected_quantity)[1]
