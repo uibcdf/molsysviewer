@@ -334,6 +334,31 @@ path. Each showed the version-mismatch notice. Regenerate the full asset set
 and repeat the deployed-site checks with the frozen release runtime, in
 coordination with [MolSysMT #631](https://git.uibcdf.org/MolI/molsysmt/issues/631).
 
+The [documented regeneration and browser check](../docs/content/developer/documentation/web/build_and_layout.md#qualifying-the-published-scenes)
+are ready for that run. The check compares the built inventory to the tracked
+exports, requires the expected runtime SHA-256 and exact exporter version, and
+observes native molecular geometry and a new camera draw after a mouse drag.
+It serves the site under `/release-preview/molsysviewer/` and exercises the
+landing, installation and two workbench iframes. The historical
+`docs/content/user/cookbook/1l2y_trajectory.html` has no authored reference and
+was absent from the built site.
+
+In the isolated source rehearsal, all 12 generators produced 13 scenes and
+Sphinx finished with warnings treated as errors. The preview used MolSysViewer
+`caf46f76` and MolSysMT `853e9760`, with local exporter and runtime label
+`0.24.0+docs353.caf46f76` and shared runtime SHA-256
+`0c8d7f734cce601ba92dd6148a1c177f1f16d9cea1af9ed8ec6357a4dbde5337`.
+The static Python suite passed 30 cases within 485 passing documentation,
+export, runtime and reporting checks. The browser-suite inventory passed its
+10 checks and the probe passes strict TypeScript. Chromium 158.0.8127.36 passed all
+17 direct and embedded checks in 167.35 seconds at 2 CPU and a 3 GiB cap.
+The first run's external 170-second watchdog interrupted the final embed
+after 16 passes. The historical site uses its expected `0.24.0+501.g2a58c31d`
+runtime bytes and fails all 17 cases on the exporter version. The inventory
+and runtime-hash controls reject a missing scene and an incorrect hash before
+browser launch. The issue remains open for the regeneration and browser check
+using the approved 1.0 runtime.
+
 ### Studio, sessions, Movie and add-ons
 
 The 26 November review uses MolSysViewer application source `52745bc0` with

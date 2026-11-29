@@ -41,11 +41,38 @@ Commands
 - Do not edit or read exported HTML under `_static/views/` (treat them as build artifacts).
 - Generate HTML lite views via scripts in `docs/generate_static_views/` (do not generate them inside notebooks).
 
-For a release site, use the same verified MolSysViewer installation to export
-the scenes and build the documentation. Run the generators from
-`docs/generate_static_views/` so their relative output paths resolve correctly.
-Check the registered HTML files against the generator targets, including the two
-workbench scenes produced by `molecular_workbench.py`. Serve the built site under
-its deployment path and check that the embedded viewers load the local shared
-runtime, render, and respond to input. The version-mismatch notice remains
-available to detect a scene left over from another release.
+### Qualifying the published scenes
+
+Use the same verified MolSysViewer installation to export the scenes and build
+the site. Set `PYTHON` to that installation's interpreter and run these commands
+from the documentation checkout. Use an absolute path for `BUILT_SITE`.
+
+```bash
+(
+  cd docs/generate_static_views
+  for generator in *.py; do
+    "$PYTHON" -I "$generator" || exit
+  done
+)
+SPHINXWORKING=True "$PYTHON" -I -m sphinx -b html -j 1 -W docs "$BUILT_SITE"
+```
+
+Run the browser check from the checkout root with the intended exact version
+and the SHA-256 of `viewer.js` from the verified installation. Use the runtime
+version already checked for the candidate. Obtain the comparison hash from
+the installation.
+
+```bash
+runtime_sha=$("$PYTHON" -I -c 'import hashlib; from importlib.resources import files; print(hashlib.sha256(files("molsysviewer").joinpath("viewer.js").read_bytes()).hexdigest())')
+npm --prefix molsysviewer/js run test:docs-scenes -- \
+  --site "$BUILT_SITE" --version "$EXPECTED_VERSION" --runtime-sha256 "$runtime_sha"
+```
+
+The check serves the built site on loopback under a nested path. It opens
+every tracked scene and enters the actual iframes on the landing page, the
+installation guide and the two workbench examples. Each must load the same
+local runtime, preserve its transparent background, draw molecular geometry
+and draw a changed camera after a mouse drag. A missing asset, a version
+mismatch or a failed interaction makes the check fail. Set `PW_CHROMIUM_BIN`
+to select the local Chromium executable.
+The site remains intact so the receipt applies to the exact bytes checked.

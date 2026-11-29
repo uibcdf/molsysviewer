@@ -45,6 +45,17 @@ def test_there_are_views_to_check():
     assert _views(), f"no exported views under {VIEWS}"
 
 
+def test_every_view_has_one_generator_target():
+    targets = []
+    for path in sorted((DOCS / "generate_static_views").glob("*.py")):
+        targets.extend(
+            Path(node.value).name
+            for node in ast.walk(ast.parse(path.read_text(encoding="utf-8")))
+            if isinstance(node, ast.Constant) and isinstance(node.value, str) and node.value.endswith(".html")
+        )
+    assert sorted(targets) == [path.name for path in _views()]
+
+
 @pytest.mark.parametrize("view", _views(), ids=lambda p: p.name)
 def test_view_does_not_reach_the_network_for_its_runtime(view):
     """The regression that broke us: a URL to a package version nobody published.
