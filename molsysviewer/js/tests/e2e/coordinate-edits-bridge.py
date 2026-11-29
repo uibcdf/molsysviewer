@@ -11,6 +11,12 @@ import molsysviewer as msv
 from molsysviewer import pyunitwizard as puw
 
 view = msv.new_view(msv.demo["pentalanine"].molsys, structure_indices=[0, 8, 3])
+with view.attributed_to("cavity-receiving"):
+    view.shapes.add_sphere(tag="independent")
+    with view.shapes.derived_from(0):
+        view.shapes.add_sphere(tag="derived-initial")
+    with view.shapes.derived_from(2):
+        view.shapes.add_sphere(tag="derived-later")
 initial = view._build_embedded_runtime_snapshot()
 before = puw.get_value(view.get_coordinates(), to_unit="nm")
 view._ready = True

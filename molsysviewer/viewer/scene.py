@@ -164,7 +164,8 @@ class SceneMixin:
             raise ValueError("MolSysMT did not apply the requested box. This edit requires a compatible provider.")
         if analyses:
             self._molsys.interactions = reconciled
-        self.apply_system_edit(self._molsys, interactions_policy="preserve", skip_digestion=True)
+        self.shapes._retire_derived(frames, deliver=False)
+        self._apply_system_edit(self._molsys, interactions_policy="preserve", retire_derived=False)
 
     def _refresh_box_display(self):
         """Regenerate visible box edges from the current scientific cell."""
@@ -525,11 +526,11 @@ class SceneMixin:
         """Replace atom coordinates in the loaded molecular system and update the canvas."""
         if self._molsys is None:
             raise ValueError("No molecular system loaded.")
-        atoms, structures, _ = self._edit_coordinates(coordinates, selection, structure_indices, syntax)
+        atoms, structures, _ = self._edit_coordinates(coordinates, selection, structure_indices, syntax, deliver=False)
         if atoms and structures:
-            self.apply_system_edit(self._molsys, interactions_policy="preserve", skip_digestion=True)
+            self._apply_system_edit(self._molsys, interactions_policy="preserve", retire_derived=False)
 
-    def _edit_coordinates(self, coordinates, selection, structure_indices, syntax):
+    def _edit_coordinates(self, coordinates, selection, structure_indices, syntax, *, deliver):
         """Validate before writing and reconcile derived scientific state."""
         from .._pyunitwizard import puw
         from ..interactions import _indices
@@ -566,10 +567,13 @@ class SceneMixin:
         )
         if analyses:
             self._molsys.interactions = reconciled
+        try:
+            self.history.clear()
+        finally:
+            self.shapes._retire_derived(structures, deliver=deliver)
         self.measurements._refresh_values_after_coordinate_edit(atoms, structures)  # noqa: SLF001
         self.interactions._system_changed()
         self._source_binding_memo = None
-        self.history.clear()
         self._clear_dynamic_region_cache()
         self._current_molecular_projection = self._new_lazy_molecular_projection(label=self._last_label)
         return atoms, structures, (values * _NM_TO_ANGSTROM).tolist()
@@ -599,13 +603,14 @@ class SceneMixin:
             selection,
             structure_indices,
             syntax,
+            deliver=not pending_transfer,
         )
         if not atom_indices or not structures:
             return
         if pending_transfer:
             # Supersede old native buffers and their lazy fallback before
             # sending edits; transport defers the edit behind the new model.
-            self.apply_system_edit(self._molsys, interactions_policy="preserve", skip_digestion=True)
+            self._apply_system_edit(self._molsys, interactions_policy="preserve", retire_derived=False)
 
         self._send(
             {

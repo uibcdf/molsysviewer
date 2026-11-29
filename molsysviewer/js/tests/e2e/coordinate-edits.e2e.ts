@@ -34,15 +34,24 @@ async function run() {
             return position;
         }, frame);
         const close = (actual: number[], expected: number[]) => actual.forEach((value, i) => assert.ok(Math.abs(value - expected[i] * 10) < 1e-4));
+        const shapesPresent = async () => page.evaluate(() => {
+            const { Harness, __controller: controller } = window as any;
+            return ["independent", "derived-initial", "derived-later"].map(
+                tag => Harness.inspectTaggedRefs(controller, "shape", tag).length > 0,
+            );
+        });
         await apply(fixture.initial);
         close(await atom(0), fixture.before[0][2]);
+        assert.deepEqual(await shapesPresent(), [true, true, true]);
         await apply(fixture.stages[0].messages);
         close(await atom(0), fixture.before[0][2]);
         close(await atom(2), fixture.stages[0].after[2][2]);
+        assert.deepEqual(await shapesPresent(), [true, true, false]);
         await apply(fixture.stages[1].messages);
         close(await atom(2), fixture.stages[1].after[2][2]);
         close(await atom(0), fixture.stages[1].after[0][2]);
         close(await atom(1), fixture.before[1][2]);
+        assert.deepEqual(await shapesPresent(), [true, false, false]);
         const acknowledgments = await page.evaluate(() => ((window as any).__messages || []).filter((item: any) => item.event === "trajectory_frame_rendered"));
         assert.deepEqual(acknowledgments.map((item: any) => item.transaction_id), ["edit-0", "edit-1"]);
         for (const stage of fixture.box_stages) {

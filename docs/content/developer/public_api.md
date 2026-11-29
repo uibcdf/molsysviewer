@@ -57,6 +57,9 @@ For shapes, the experimental read-only `shape.reference` gives the logical
 identity across scene Undo and Redo. `view.shapes.resolve(reference)` returns
 the current handle or `None` if the original shape is absent. See
 [tracking figures through scene history](addons.md#tracking-shapes-through-scene-history).
+The experimental `view.shapes.derived_from(structure_indices)` context binds
+new shapes to molecular inputs for automatic retirement on accepted edits.
+See [drawing results derived from molecular coordinates](addons.md#drawing-results-derived-from-molecular-coordinates).
 
 Region molecular queries and layer membership queries reject retired handles.
 The default `Region.get(element="system", ...)` scopes atom-dependent results

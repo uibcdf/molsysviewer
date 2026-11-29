@@ -1360,6 +1360,7 @@ class StateMixin:
             if tag is None:
                 continue
             msg = deepcopy(record)
+            inputs = msg.pop("_derived_from", None)
             msg.pop("hidden", None)
             msg.pop("layer_tag", None)
             options = dict(msg.get("options") or {})
@@ -1383,8 +1384,11 @@ class StateMixin:
                     tag,
                     layer_tag=registration_layer_tag,
                     meta=options.get("meta"),
+                    restored=True,
                     history_reference=shape_references.get(original_tag) if shape_references is not None else None,
                 )
+            if shape_references is not None:
+                shape._derived_from = tuple(inputs) if isinstance(inputs, list) else inputs
             self._send(msg)
             if record.get("hidden"):
                 shape.hide(skip_digestion=True)

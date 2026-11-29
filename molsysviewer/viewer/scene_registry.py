@@ -346,7 +346,7 @@ class SceneRegistryMixin:
             dict.pop(self._layers, old_tag, None)
         dict.__setitem__(self._layers, new_tag, layer)
 
-    def _unregister_scene_object(self, kind: str, tag: str) -> None:
+    def _unregister_scene_object(self, kind: str, tag: str, *, notify: bool = True) -> None:
         status = getattr(self, "_shape_render_status", None)
         if isinstance(status, dict):
             status.pop(tag, None)
@@ -361,24 +361,22 @@ class SceneRegistryMixin:
             layer = self._layers.get(layer_tag)
             if isinstance(layer, Layer) and len(layer.members) == 0 and layer.provenance == "auto":
                 dict.pop(self._layers, layer_tag, None)
-        self._sync_scene_object_summaries_for_message({"op": "delete_layer", "kind": kind})
+        if notify:
+            self._sync_scene_object_summaries_for_message({"op": "delete_layer", "kind": kind})
 
     def _reregister_scene_object(self, old_tag: str, new_tag: str, obj: SceneObject) -> None:
         self._scene_objects.pop(self._scene_object_key(obj.kind, old_tag), None)
         self._scene_objects[self._scene_object_key(obj.kind, new_tag)] = obj
         self._sync_scene_object_summaries_for_message({"op": "set_layer_tag", "kind": obj.kind})
 
-    def _sync_layer_group_hidden_state(self, layer_tag: str) -> None:
+    def _sync_layer_group_hidden_state(self, layer_tag: str, *, notify: bool = True) -> None:
         layer = self._layers.get(layer_tag)
         if layer is None:
             return
         members = getattr(layer, "members", {})
-        if len(members) == 0:
-            layer._hidden = False  # noqa: SLF001
+        layer._hidden = bool(members) and all(getattr(item, "_hidden", False) for item in members.values())  # noqa: SLF001
+        if notify:
             self._sync_layer_summaries_runtime()
-            return
-        layer._hidden = all(getattr(item, "_hidden", False) for item in members.values())  # noqa: SLF001
-        self._sync_layer_summaries_runtime()
 
     def _update_scene_object_history_layer_tag(self, kind: str, tag: str, layer_tag: str) -> None:
         def rewrite(history: list[dict]) -> list[dict]:

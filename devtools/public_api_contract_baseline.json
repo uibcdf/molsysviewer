@@ -27607,6 +27607,30 @@
       "reason": "Explicitly growing object API; public_api.md",
       "stability": "growing"
     },
+    "view.shapes.derived_from": {
+      "async": false,
+      "kind": "callable",
+      "parameters": [
+        {
+          "default": {
+            "kind": "required"
+          },
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "structure_indices"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "bool",
+            "value": false
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "skip_digestion"
+        }
+      ],
+      "reason": "Experimental molecular input validity for derived shapes; public_api.md",
+      "stability": "experimental"
+    },
     "view.shapes.ellipsoids.add_anisotropy_ellipsoids": {
       "async": false,
       "kind": "callable",

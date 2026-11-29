@@ -1,6 +1,8 @@
 # molsysviewer/shapes/__init__.py
 
 import warnings
+from contextlib import contextmanager
+from contextvars import ContextVar
 from copy import deepcopy
 from typing import Any
 from weakref import WeakValueDictionary
@@ -8,6 +10,7 @@ from weakref import WeakValueDictionary
 from smonitor import signal
 
 from .._private.argdigest import digest
+from ..interactions import _indices, _is_all
 from ..layers import Shape
 from ..scene_history import records_scene_history
 from .anisotropy_ellipsoids import AnisotropyEllipsoids
@@ -51,6 +54,7 @@ class ShapesManager:
     def __init__(self, view) -> None:
         self._view = view
         self._by_reference: WeakValueDictionary[str, Shape] = WeakValueDictionary()
+        self._derivation = ContextVar("shape_derivation", default=None)
 
         # Specialized submodules
         self.spheres = SphereShapes(view)
@@ -64,6 +68,68 @@ class ShapesManager:
         self.rings = Rings(view)
         self.ellipsoids = AnisotropyEllipsoids(view)
         self.interaction_sites = PharmacophoreShapes(view)
+
+    @contextmanager
+    @signal(tags=["shape"])
+    @digest()
+    def derived_from(self, structure_indices: Any, *, skip_digestion: bool = False):
+        """Bind new shapes to the current molecular input (experimental).
+
+        Supply local structure indices or ``"all"``. Use this scope when
+        drawing a result already checked against the view's current system.
+        An accepted coordinate or box edit retires shapes depending on any
+        edited structure. A general molecular reconciliation retires all
+        declared shapes. Use ``resolve(reference)`` to check a live reference.
+        The declaration affects the entire shape and is independent of
+        visibility. It survives scene Undo/Redo within this view.
+        """
+        count = int(self._view.player.n_structures)
+        if self._view.molsys is None or not count:
+            raise ValueError("Load a molecular system before declaring shape inputs.")
+        inputs = (
+            "all"
+            if _is_all(structure_indices)
+            else tuple(_indices(structure_indices, count, "structure_indices").tolist())
+        )
+        if not inputs:
+            raise ValueError("A derived shape requires at least one input structure.")
+        token = self._derivation.set((self._view._molecular_projection_revision, inputs))
+        try:
+            yield
+        finally:
+            self._derivation.reset(token)
+
+    def _active_derivation(self):
+        scope = self._derivation.get()
+        if scope is None:
+            return None
+        revision, inputs = scope
+        if revision != self._view._molecular_projection_revision:
+            raise ValueError("Molecular input changed inside the shape derivation scope.")
+        return inputs
+
+    def _retire_derived(self, structure_indices=None, *, deliver):
+        edited = None if structure_indices is None else set(structure_indices)
+        retired = [
+            (tag, shape.layer_tag)
+            for tag, shape in self._view._scene_objects_of_kind("shape")
+            if (inputs := shape._derived_from) is not None
+            and (edited is None or inputs == "all" or not edited.isdisjoint(inputs))
+        ]
+        if not retired:
+            return
+        tags = {tag for tag, _ in retired}
+        view = self._view
+        view._shape_history = [row for row in view._shape_history if view._tag_from_message(row) not in tags]
+        for tag, _ in retired:
+            view._unregister_scene_object("shape", tag, notify=False)
+        for layer_tag in dict.fromkeys(layer_tag for _, layer_tag in retired):
+            view._sync_layer_group_hidden_state(layer_tag, notify=False)
+        if deliver:
+            for tag, _ in retired:
+                view._send_runtime_only({"op": "delete_layer", "kind": "shape", "tag": tag})
+            view._sync_scene_object_summaries_for_message({"op": "delete_layer", "kind": "shape"})
+            view._sync_layer_summaries_runtime()
 
     def __getitem__(self, tag: str):
         layer = self.get(tag, skip_digestion=True)

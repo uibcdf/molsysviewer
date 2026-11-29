@@ -59,6 +59,66 @@ def test_coordinate_edits_invalidate_only_edited_structures_and_refresh_projecti
         np.testing.assert_allclose(message["coordinates"], values * 10)
 
 
+@pytest.mark.parametrize("method", ["set_coordinates", "partial_coordinates_update", "set_box"])
+def test_molecular_edits_retire_registered_geometry_selectively(view, method):
+    if method == "set_box":
+        view.set_box(puw.quantity(4.0 * np.eye(3), "nm"))
+    with view.attributed_to("cavity-receiver"):
+        independent = view.shapes.add_sphere(tag="independent", layer_tag="cavity")
+        with view.shapes.derived_from([2, 0]):
+            first, second = view.shapes.add_sphere(
+                center="[[0,0,0],[1,0,0]] nm", tag=["first", "second"], layer_tag="cavity"
+            )
+        with view.shapes.derived_from(1):
+            other = view.shapes.add_sphere(tag="other-frame")
+        with view.shapes.derived_from("all"):
+            whole = view.shapes.add_sphere(tag="all-frames")
+    first.hide()
+    assert view.history.undo() and view.history.redo()
+    for shape in (independent, first, second, other, whole):
+        assert view.shapes.resolve(shape.reference) is not None
+    view.set_structure(2)
+    view.set_structure(0)
+    assert not view.shapes.resolve(first.reference).info()["visible"]
+    before = view.export_state()
+    with pytest.raises(ValueError):
+        getattr(view, method)(puw.quantity([1, 1], "nm"), structure_indices=[0])
+    assert view.export_state() == before
+    assert view.history.can_undo()
+
+    if method == "set_box":
+        view.set_box(puw.quantity(5.0 * np.eye(3), "nm"), structure_indices=0)
+    else:
+        value = view.get_coordinates(selection=[2], structure_indices=0) + puw.quantity([0.1, 0, 0], "nm")
+        getattr(view, method)(value, selection=[2], structure_indices=0)
+
+    for shape in (first, second, whole):
+        assert view.shapes.resolve(shape.reference) is None
+    for shape in (independent, other):
+        assert view.shapes.resolve(shape.reference) is view.shapes[shape.tag]
+    assert {row["tag"] for row in view.export_state()["shapes"]} == {"independent", "other-frame"}
+    replay = view.build_popup_scene_snapshot("canvas", include_molecular=False)
+    assert {row["options"]["tag"] for row in replay if row["op"] == "add_sphere"} == {"independent", "other-frame"}
+    assert not view.history.can_undo() and not view.history.can_redo()
+    replacement = view.shapes.add_sphere(tag="first")
+    assert replacement.reference != first.reference
+    with msv.demo["dialanine"] as source:
+        view.load(source.molsys, mode="replace")
+    assert view.shapes.resolve(other.reference) is None
+
+
+def test_derivation_scope_rejects_invalid_indices_and_creation_after_edit(view):
+    for indices in (None, [], True, [False], -1, [3], [0.5]):
+        with pytest.raises(ValueError), view.shapes.derived_from(indices):
+            pytest.fail("An invalid structure selection opened a derivation scope.")
+    with view.shapes.derived_from(0):
+        coordinates = view.get_coordinates(selection=[0], structure_indices=0)
+        view.partial_coordinates_update(coordinates + puw.quantity(0.1, "nm"), selection=[0])
+        with pytest.raises(ValueError, match="input changed"):
+            view.shapes.add_sphere(tag="late")
+    assert "late" not in view.shapes.tags()
+
+
 @pytest.mark.parametrize(
     "structures, values",
     [
@@ -84,6 +144,10 @@ def test_rejected_coordinate_edits_preserve_system_analysis_and_history(view, st
 
 
 def test_edit_supersedes_pending_native_buffers_before_lazy_fallback(view):
+    with view.shapes.derived_from(0):
+        retired = view.shapes.add_sphere(tag="affected")
+    with view.shapes.derived_from(1):
+        retained = view.shapes.add_sphere(tag="unaffected")
     sent = []
     view.widget.send = lambda message, buffers=None: sent.append(dict(message))
     view._handle_frontend_event(
@@ -96,5 +160,7 @@ def test_edit_supersedes_pending_native_buffers_before_lazy_fallback(view):
     view.partial_coordinates_update(puw.quantity(values, "nm"), selection=[2], structure_indices=[0])
     assert manager.active is not old
     assert any(m.get("op") == "structure_data_cancel" for m in sent)
+    assert view.shapes.resolve(retired.reference) is None
+    assert view.shapes.resolve(retained.reference) is retained
     projection = view._materialize_molecular_projection(view._current_molecular_projection)
     np.testing.assert_allclose(projection["payload"]["structures"][0]["coordinates"][2], values[0, 0] * 10)

@@ -2893,14 +2893,6 @@ class MolSysView(
 
         self._clear_dynamic_region_cache()
 
-        # Force the next visibility update to send a full state (the frontend is
-        # reset by the rebuild, so a delta against the old mask would be wrong).
-        # The undo/redo snapshots reference the pre-edit index space; a system
-        # edit invalidates them.
-        history = getattr(self, "history", None)
-        if history is not None:
-            history.clear()
-
         self._send({"op": "clear_all", "awaiting_structure": True})
         self._send(molecular_projection)
 
@@ -3089,7 +3081,32 @@ class MolSysView(
             conservatively when the edit supplies no affected-frame metadata.
             ``"preserve"`` declares that attached analyses already correspond
             to the edited system, for example after a pure extraction or reorder.
+
+        Shapes declared with ``view.shapes.derived_from(...)`` are retired
+        because this operation does not specify which scientific inputs changed.
         """
+        self._apply_system_edit(
+            new_molsys,
+            atom_index_map=atom_index_map,
+            structure_index_map=structure_index_map,
+            label=label,
+            load_blocks=load_blocks,
+            appended_n_atoms=appended_n_atoms,
+            interactions_policy=interactions_policy,
+        )
+
+    def _apply_system_edit(
+        self,
+        new_molsys,
+        *,
+        atom_index_map=None,
+        structure_index_map=None,
+        label=None,
+        load_blocks="keep",
+        appended_n_atoms=None,
+        interactions_policy="invalidate",
+        retire_derived=True,
+    ) -> None:
         if new_molsys is None:
             raise ValueError("apply_system_edit(...) requires a molecular system.")
         if self._chemical_state is not None and self._molsys is not None and new_molsys is not self._molsys:
@@ -3126,6 +3143,11 @@ class MolSysView(
             structure_index_map,
         )
         self.interactions._prepare_system_edit(new_molsys, interactions_policy)
+        # Commit scene retirement before the rebuild can deliver any messages.
+        # The old Undo/Redo checkpoints describe the previous scientific input.
+        if retire_derived:
+            self.shapes._retire_derived(deliver=False)
+        self.history.clear()
         self.interactions._system_changed()
         self._molsys = new_molsys
         self.molecular_system = new_molsys

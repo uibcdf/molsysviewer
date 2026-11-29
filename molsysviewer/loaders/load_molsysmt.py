@@ -111,6 +111,7 @@ def _commit_molsysmt_load(view, prepared, *, label=None, chemical_state=None):
     # a shape-only view starts a new index space; keep its objects, not its old
     # Undo/Redo checkpoints. Preparation failures never reach this boundary.
     view.history.clear()
+    view.shapes._retire_derived(deliver=True)
     view._send(view._new_lazy_molecular_projection(label=label))
     view._sync_trajectory_summary_runtime()
     return view

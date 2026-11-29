@@ -87,6 +87,12 @@
       "reason": "Experimental canvas work-plane gesture; public_api.md"
     },
     {
+      "route": "view.shapes.derived_from",
+      "priority": 100,
+      "stability": "experimental",
+      "reason": "Experimental molecular input validity for derived shapes; public_api.md"
+    },
+    {
       "route": "view.shapes.resolve",
       "priority": 100,
       "stability": "experimental",

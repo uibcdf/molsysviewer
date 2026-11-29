@@ -73,8 +73,13 @@ def remap_trajectory_cards(cards, frames):
 
 def prepare_structure_edit(view, frames):
     """Prepare every structure-bound owner before publishing molecular adoption."""
+    retiring = {tag for tag, shape in view._scene_objects_of_kind("shape") if shape._derived_from is not None}
     return {
-        "shapes": [remap_shape_structures(record, frames) for record in view._shape_history],
+        "shapes": [
+            remap_shape_structures(record, frames)
+            for record in view._shape_history
+            if view._tag_from_message(record) not in retiring
+        ],
         "filters": [
             (obj, remap_structure_filter(obj._filter["structure_indices"], frames))
             for obj in view.interactions._objects()

@@ -725,6 +725,7 @@ class Shape(SceneObject):
         super().__init__(view, tag, kind="shape", layer_tag=layer_tag, meta=meta)
         self._reference = uuid4().hex
         self._site_pick_token: str | None = None
+        self._derived_from: tuple[int, ...] | str | None = None
 
     @property
     def reference(self) -> str:

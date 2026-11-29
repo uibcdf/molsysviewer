@@ -200,6 +200,10 @@ class _SceneCheckpoint:
                     vars(obj).pop(name, None)
             if hasattr(obj, "_payload_key"):
                 obj._payload_key = None
+        view.shapes._by_reference.clear()
+        view.shapes._by_reference.update(
+            (shape.reference, shape) for _, shape in view._scene_objects_of_kind("shape")
+        )
         view._invalidate_system_identity()
         view._clear_dynamic_region_cache()
 

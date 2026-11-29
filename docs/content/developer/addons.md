@@ -493,6 +493,41 @@ scientific object keys in files and acquire fresh references when drawing them.
 An entire shape has one reference. A batch drawn as one shape can track its
 individual scientific items separately.
 
+### Drawing results derived from molecular coordinates
+
+Use the experimental `view.shapes.derived_from(structure_indices)` context
+when drawing a result whose inputs you have checked against the current View.
+Use local frame indices even if the source trajectory used a different order.
+Pass `"all"` for a result that depends on every frame.
+
+```python
+with view.attributed_to(addon_name), view.shapes.derived_from([0, 4]):
+    cavity = view.shapes.add_sphere(tag="cavity", center=center, radius=radius)
+cavity_reference = cavity.reference
+
+# After a molecular edit, check before acting on the overlay.
+live_cavity = view.shapes.resolve(cavity_reference)
+```
+
+The context declares scientific inputs for each new shape. Frame visibility is
+configured separately. An accepted coordinate or box edit retires the whole
+shape if any of its input frames was edited. A general `apply_system_edit()`
+retires every declared shape. A managed edit with `update_view=False` applies
+that rule when its scene synchronizes. Rejected edits leave the declarations
+and shape references intact. Frame navigation leaves shapes in place.
+Independent shapes follow the existing scene policy for each operation.
+
+This applies even when the add-on panel is closed. Retired shapes disappear
+from the scene, new popup projections and new exports. Scene Undo and Redo
+carry the declaration within the same live View. State exports and sessions
+capture geometry as a snapshot. When an add-on resumes ownership of a restored
+result, it should check the molecular input and draw fresh declared shapes.
+
+Keep the scientific result in the add-on so it can still be inspected or used
+to produce a fresh overlay. Creating a new shape requires inputs checked
+against the current system. For direct edits on `view.molsys`, explicitly
+reconcile the View with `view.apply_system_edit(view.molsys)`.
+
 ### Picking individual interaction sites
 
 Pass one unique, non-empty string per glyph to `site_keys`. The keys follow the

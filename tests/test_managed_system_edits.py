@@ -46,6 +46,43 @@ def test_uncertain_scientific_write_is_not_recognized_from_unchanged_counts(view
     assert manager.get_status()["state"] == "synchronized"
 
 
+def test_managed_edit_keeps_derived_shapes_on_rejection_and_retires_on_sync(view):
+    manager = view.addons.manager.system_edits
+    with view.shapes.derived_from(0):
+        cavity = view.shapes.add_sphere(tag="cavity")
+    independent = view.shapes.add_sphere(tag="independent")
+
+    def reject(target):
+        def run():
+            raise ValueError("Rejected scientific input")
+
+        return {"run": run, "changed": True, "failure_atomic": True}
+
+    with pytest.raises(ValueError, match="Rejected scientific input"):
+        manager.execute(reject, name="receiving.cavity-rejection")
+    assert manager.get_status()["state"] == "synchronized"
+    assert view.shapes.resolve(cavity.reference) is cavity
+
+    def translate(target):
+        coordinates = target.structures.coordinates + msm.pyunitwizard.quantity(0.1, "nm")
+        return {
+            "run": lambda: msm.set(target, coordinates=coordinates),
+            "changed": True,
+            "interactions_policy": "preserve",
+        }
+
+    manager.execute(translate, name="receiving.cavity-translation", update_view=False)
+    assert manager.get_status()["state"] == "pending"
+    with pytest.raises(SystemEditPendingError):
+        view.export_state()
+    manager.synchronize()
+    assert manager.get_status()["state"] == "synchronized"
+    assert view.shapes.resolve(cavity.reference) is None
+    assert view.shapes.resolve(independent.reference) is independent
+    assert view.shapes.tags() == ["independent"]
+    assert not view.history.can_undo()
+
+
 @pytest.mark.parametrize("write", [False, True])
 def test_reviewed_plan_finalizes_its_effect_after_one_native_call(view, write):
     manager = view.addons.manager.system_edits

@@ -49,7 +49,7 @@ def digest_structure_indices(structure_indices, caller=None):
                 structure_indices, np.iinfo(np.int64).max, "structure_indices", unique=not caller.endswith(".load")
             )
 
-    if caller and caller.endswith((".partial_coordinates_update", ".set_coordinates", ".set_box")):
+    if caller and caller.endswith((".partial_coordinates_update", ".set_coordinates", ".set_box", ".derived_from")):
         if structure_indices is not None and not is_all(structure_indices):
             from molsysviewer.interactions import _indices
 

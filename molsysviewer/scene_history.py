@@ -325,8 +325,13 @@ class SceneHistory:
         # Private history data. A work file may reproduce the same geometry
         # and tags, but it cannot restore identities in this live view.
         if shapes := state.get("shapes"):
-            tags = (row["tag"] for row in shapes)
-            state["_shape_references"] = {tag: self._view._get_scene_object("shape", tag).reference for tag in tags}
+            references = {}
+            for row in shapes:
+                shape = self._view._get_scene_object("shape", row["tag"])
+                references[shape.tag] = shape.reference
+                if shape._derived_from is not None:
+                    row["_derived_from"] = shape._derived_from
+            state["_shape_references"] = references
         return state
 
     @staticmethod

@@ -180,6 +180,8 @@ class SphereShapes:
         if n == 0:
             return []
 
+        manager = getattr(self._view, "shapes", None)
+        inputs = None if manager is None else manager._active_derivation()
         # Shared layer tag
         shared_layer_tag = str(layer_tag).strip() if layer_tag is not None else self._view._next_layer_tag()  # noqa: SLF001
         if hasattr(self._view, "_ensure_layer_group"):
@@ -211,6 +213,7 @@ class SphereShapes:
                 normalized_tag,
                 layer_tag=shared_layer_tag,
                 meta={"shape_kind": "sphere", "shape_name": "Sphere"},
+                derived_from=inputs,
             )
             self._view._send(  # noqa: SLF001
                 {
