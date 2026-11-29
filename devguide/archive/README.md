@@ -1,5 +1,6 @@
 # Archived implementation plans
 
+- [Forgejo #349: Missing Beartype notice](notebook_missing_beartype_notice.md) — A fresh JupyterLab kernel shows the installation notice once and renders both dialanine views on the integrated development branches.
 - [Forgejo #366: Add-on site placement and picking](addon_site_placement_and_picking.md) — Real PharmacophoreMT controls confirm points in empty and loaded canvases and pick individual sites by key across presentations.
 - [Forgejo #375: Logical shape references](addon_shape_references.md) — Add-ons resolve restored logical shapes through Studio history and preserve unrelated same-tag replacements.
 - [Forgejo #362: Independent add-on results](independent_addon_result_plots.md) — Floating plots use opaque keys for tied saved poses and for results with unavailable geometry.

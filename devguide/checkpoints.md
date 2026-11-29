@@ -3,7 +3,7 @@
 ## Resume in one page
 
 **2026-11-28 — notebook smoke fixes are on Forgejo `main`.
-The notebook smoke milestone follow-ups depend on provider receiving.
+The notebook smoke milestone retains installed receiving for atom-map composition.
 Explicit chemical-state loading and the Movie startup repair are implemented.
 PharmacophoreMT source receiving passed for independent result plots, logical shape references, site keys and work-plane placement.
 The final documentation handoff and candidate preparation remain pending.**
@@ -13,7 +13,7 @@ The final documentation handoff and candidate preparation remain pending.**
 | MolSysViewer source | [Run 44370662706](https://github.com/uibcdf/molsysviewer/actions/runs/44370662706) passes 4,756 Python cases with 42 recorded skips, 63/63 core browser suites and 25/25 notebooks on MolSysViewer `95d87988` with MolSysMT `4b0b1f8a`. DataCard, Interactions and Movie pass in that attempt. The [terminal receipt](moving_capture_followup_receiving_20261117.json) preserves both original ZIP hashes and the native log digest. |
 | Newer MolSysMT source | The same MolSysViewer code passes 326 scoped local checks with the verified scientific inputs of MolSysMT `7eb24c4f`, including Interactions and H5MSM session recovery. [Joint source evidence](molsysmt_pre_1_0_handoff_20261110.md#coordination-preflight--2026-11-18). |
 | Mol* and Movie | Local receiving uses Mol* 5.13.1 and MolSysMT `853e9760`. The original `cb47b35e` passes 431 scoped Python tests. Chromium exposed a skipped Movie camera segment. The correction `73482779` passes 497 JavaScript tests, TypeScript, the three corrected-revision Movie scenarios, all six selected native browser suites and eight actual Jupyter authoring cases. The [receipt](molstar_movie_receiving_20261126.json) identifies the results on each revision. |
-| Notebook smoke follow-up | Right-click drag separation and the shared Standard/Cinema playback settings landed through `a57e960e`. The [Beartype notice fix](#receiving-the-remaining-pre-10-milestone-issues) passes the fresh-kernel guard and renders both dialanine views in JupyterLab with integrated SMonitor source. Published packages carrying the fix and installed receiving for the MolSysMT add-on map namespace remain pending. |
+| Notebook smoke follow-up | Right-click drag separation and the shared Standard/Cinema playback settings landed through `a57e960e`. [Forgejo #349](archive/notebook_missing_beartype_notice.md) closes after the fresh-kernel guard and both dialanine views pass on the current ArgDigest and SMonitor development branches. The candidate retains the installed notice and atom-map checks. |
 | Live Jupyter work files | [Forgejo #35](pending_bugs/jupyter_moving_popup_capture_deadline.md#passive-chrome-158-on-the-post-374-source) passes the full passive guard on Chrome 158 with `e78aac65`/MolSysMT `853e9760`. All eight moving cases pass, including both popup restores. The earlier Chrome timeouts retain their unknown cause. Final installed qualification is pending. |
 | Prolonged Jupyter use | [Forgejo #36](pending_bugs/recovered_canvas_initial_structure_observation.md#thirty-cycles-on-one-kernel) passes 30/30 cycles on the post-#374 pair. The [matched cell-toolbar control](pending_bugs/recovered_canvas_initial_structure_observation.md#matched-cell-toolbar-control) on the current source attributes nearly all measured DOM and listener growth to the JupyterLab extension. Both three-cycle arms release their retired native objects. The original frame mismatch has not recurred. Default-host receiving on the installed pair remains pending. |
 | Clearing the view | [#352](https://git.uibcdf.org/MolI/molsysviewer/issues/352) adds **Clear View** in Studio → Load and renames the camera action **Reset Camera**. The [Python guard](../tests/test_studio_loading.py) exercises confirmation against the current molecular revision. Actual JupyterLab, its Studio popup and Qt 6.11.2 under Xvfb passed cancellation, clearing and same-view reload. |
@@ -42,9 +42,9 @@ received for the coordinated candidate pair.
 
 ## What is next
 
-Check [the two receiving conditions](#receiving-the-remaining-pre-10-milestone-issues)
-before closing the notebook smoke follow-up. Continue the preliminary reading
-while provider and candidate inputs are pending.
+Carry the [notebook smoke checks](#receiving-the-remaining-pre-10-milestone-issues)
+into installed-candidate receiving. Continue the preliminary reading while
+candidate inputs are pending.
 
 1. Continue the preliminary reading with the [F2 documentation check](pending_proposals/pre_1_0_robustness_audit_and_action_plan_20261106.md#f--stable-public-contract-and-usable-documentation). Reconcile the remaining Movie, scientific integration and scale acceptance under [Forgejo #33](https://git.uibcdf.org/MolI/molsysviewer/issues/33). Carry the [paired memory control](pending_bugs/recovered_canvas_initial_structure_observation.md#matched-cell-toolbar-control) into the installed-pair interpretation. Prepare the agreed E4 round for the maintainer to resume.
 2. Obtain authorization to prepare the candidates. Review the reciprocal `>=1.0.0` floors, citation metadata and versioned MolSysViewer runtime. Fix the producer SHAs and dispatch refs. Follow the [joint candidate route](molsysmt_pre_1_0_handoff_20261110.md#proposed-candidate-inputs-and-version-checks) for exact version and source checks once their execution is authorized.
@@ -74,48 +74,11 @@ agreed synchronization resumes, then close the issue with both scopes recorded.
 
 ## Receiving the remaining pre-1.0 milestone issues
 
-[MolSysViewer #349](https://git.uibcdf.org/MolI/molsysviewer/issues/349) and
-[ArgDigest #23](https://git.uibcdf.org/MolI/argdigest/issues/23) track
-the installed receiving of [SMonitor PR #44](https://git.uibcdf.org/MolI/smonitor/pulls/44).
-ArgDigest `399d4e27` opts its missing Beartype notice into the new console
-policy. The original 28 November comparison on `MolI_dev@3.14` uses ArgDigest
-`6ab0b8ba`, MolSysViewer checkpoint `9011b8b2` and ipykernel 7.4.0, with
-Beartype absent. The first and second cells produce 23 and zero notices
-with SMonitor `ff489d61`, then one and zero with the proposed patch on it.
-Both cells emit distinct widget references and the one notice includes the
-installation hint. The passing notebook JUnit SHA-256 is
-`21a01f430e417e5382742034cfdce0ac7dbe9b32e8fefaf714091c291bb11495`.
-
-SMonitor PR head `007d9ae03c39cd61604e30bf4eafdbe43d34eeb9` retains the
-exact proposed patch from ArgDigest. Its full local suite passes 991 tests
-including the collective integration. Ruff and the canonical documentation
-build with warnings treated as errors pass. SMonitor subsequently integrated
-the change at `39b93d4de8c7ba4aa0f64a20c9c87ac973aebbaf`. The owner reports
-993 passing tests and an ArgDigest check with a local SMonitor wheel that
-preserves both the installation hint and structured events from each call.
-
-Independent receiving of that exact SMonitor commit passes both the fresh
-kernel guard and real JupyterLab 4.6.6 with Chrome 158.0.8127.36. The two
-dialanine canvases have distinct identities and each records a completed
-Mol* draw of its 22 atoms. The first cell shows one notice and one hint,
-and the second shows zero. The browser records zero page errors. In-kernel
-origins and hashes match ArgDigest `6ab0b8ba`, SMonitor `39b93d4d`,
-MolSysViewer `a753d97f` and the frozen MolSysMT `853e9760` source.
-The fresh-kernel JUnit SHA-256 is
-`056153213f076ce5c62c2f0fd3eebeeed97a77a005b2c7aaa8dec86689937799`.
-The browser receipt SHA-256 is
-`67c32362bbfc29792c59a64b4d17d118e9b415e95f3674ef8c3e5ee3faa20f57`.
-The serial run peaks at 1.24 GiB on one logical CPU, uses zero swap and
-retires all 18 owned processes.
-
-The public Conda channel still carries SMonitor 0.23.0 and ArgDigest 0.17.1
-from before the two fixes. Repeat the kernel guard and browser check with
-published packages that include both changes before closing #349.
-
-```bash
-MOLSYSVIEWER_OPTIONAL_TYPECHECK_TEST=1 python -m pytest --receptor=llm \
-  tests/test_notebook_optional_typecheck.py::test_optional_typecheck_warns_once_in_a_fresh_notebook_kernel
-```
+[MolSysViewer #349](archive/notebook_missing_beartype_notice.md) closes with
+development-branch evidence on ArgDigest `780a740d` and SMonitor `39b93d4d`.
+The test sees one installation notice in the first cell and both dialanine
+canvases render in JupyterLab. Carry the archived notebook guard into 1.0
+qualification with the published packages that include both provider changes.
 
 [MolSysViewer #356](https://git.uibcdf.org/MolI/molsysviewer/issues/356) awaits
 the installed pair. MolSysMT published the canonical `element.atom` path and
