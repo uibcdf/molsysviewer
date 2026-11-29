@@ -89,6 +89,9 @@ async function run() {
         await new Promise(r => setTimeout(r, 400));
         const panelText = (document.getElementById("panel")!.textContent ?? "");
 
+        // A detached panel receives its initial mode as a controller message.
+        await panel.handleMessage({ op: "set_panel_mode", panel: "addons", expanded: true });
+
         return {
             panelCards, viewerCards, panelReady: !!panel, viewerReady: !!viewer,
             panelAnimating: panel.plugin.animationLoop.isAnimating,
@@ -105,6 +108,13 @@ async function run() {
             screenWidth: window.screen?.availWidth ?? null,
         };
     });
+
+    const panelRoot = page.locator("#panel");
+    assert.equal(await panelRoot.locator('[data-molsysviewer-panel-stack-current="addons"]').isVisible(), true,
+        "the shared header must select the panel opened by replay");
+    await panelRoot.locator('[data-molsysviewer-panel-stack-option="navigate"]').click();
+    await panelRoot.locator('[data-molsysviewer-group-panel-body="true"]').waitFor({ state: "visible" });
+    console.log("[E2E panel-popup-welcome] Replayed Add-ons mode and Studio return verified");
 
     // ── The size the controller computes is the size the window opens at ─────
     // Asserted through `PopupHostManager.open` with `window.open` intercepted,

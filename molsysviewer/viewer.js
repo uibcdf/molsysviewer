@@ -191710,10 +191710,7 @@ var MolSysViewerController = class _MolSysViewerController {
   handlePanelExpansionChanged(source, expanded) {
     if (this.syncingPanelExpansion) return;
     if (expanded) {
-      this.lastPanelMode = source;
-      if (this.currentWorkspace === "core") {
-        this.lastCorePanelMode = source;
-      }
+      this.rememberPanelMode(source);
     }
     if (!expanded) {
       this.updateCanvasInsets();
@@ -191733,6 +191730,20 @@ var MolSysViewerController = class _MolSysViewerController {
     this.updateCanvasInsets();
     this.updateWelcomeState();
     this.emitPanelModeState();
+  }
+  rememberPanelMode(mode) {
+    const changed = this.lastPanelMode !== mode;
+    this.lastPanelMode = mode;
+    if (this.currentWorkspace === "core") {
+      this.lastCorePanelMode = mode;
+    }
+    if (changed) this.updateSharedPanelStack();
+  }
+  updateSharedPanelStack() {
+    this.sharedShell?.setPanelOptions([
+      { id: "navigate", title: "Studio", active: this.lastPanelMode === "navigate" },
+      { id: "addons", title: "Add-ons", active: this.lastPanelMode === "addons" }
+    ]);
   }
   setPanelMode(panel, expanded) {
     const shouldExpand = this.isPanelOnly ? true : expanded !== false;
@@ -191767,10 +191778,7 @@ var MolSysViewerController = class _MolSysViewerController {
         this.sharedShell.setVisible(true);
         this.sharedShell.setExpanded(true);
       }
-      this.lastPanelMode = target;
-      if (this.currentWorkspace === "core") {
-        this.lastCorePanelMode = target;
-      }
+      this.rememberPanelMode(target);
     } finally {
       this.syncingPanelExpansion = false;
     }
@@ -191806,7 +191814,6 @@ var MolSysViewerController = class _MolSysViewerController {
     this.addonsPanel.setWorkspaces(workspaceOptions, this.currentWorkspace, (workspaceId) => {
       this.selectWorkspace(workspaceId);
     });
-    const activeMode = this.lastPanelMode;
     if (this.sharedShell) {
       this.sharedShell.setOnSelectPanel((panelId) => {
         if (panelId === "navigate" || panelId === "addons") {
@@ -191817,10 +191824,7 @@ var MolSysViewerController = class _MolSysViewerController {
           this.refreshPanelWorkspaceChrome();
         }
       });
-      this.sharedShell.setPanelOptions([
-        { id: "navigate", title: "Studio", active: activeMode === "navigate" },
-        { id: "addons", title: "Add-ons", active: activeMode === "addons" }
-      ]);
+      this.updateSharedPanelStack();
     }
     this.groupPanel.setPanelStack([
       { id: "navigate", title: "Studio", active: true },

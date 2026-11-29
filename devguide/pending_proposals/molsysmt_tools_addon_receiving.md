@@ -14,6 +14,81 @@ supersedes: []
 
 # Receiving the redesigned MolSysMT tools addon
 
+## Managed edits and atom maps on Forgejo main — 2026-11-29
+
+The current scoped receiving for [MolSysViewer #27](https://git.uibcdf.org/MolI/molsysviewer/issues/27)
+and [#356](https://git.uibcdf.org/MolI/molsysviewer/issues/356) uses clean,
+detached MolSysViewer `0bcf315db698b5d3bfe704d56ab60efeceb5d032` and
+MolSysMT `33a454e00068f5c4770b8f0bb2ffafe0c969c35f`. The test processes
+confirmed the origins and hashes of the two packages and the provider-owned
+`molsysviewer_molsysmt` package. Entry-point metadata comes from the
+`MolI_dev@3.14` development environment and matches the provider declaration.
+The reused ABI3 extension has SHA-256
+`4ffb82e4250a1862fff17dbe7725fb8f0770d613ffef2648370389a66983d345`.
+The Rust tree `298cdaead60a5710551d575cb0e30eb04317b319`, toolchain file
+and build metadata are byte-identical to MolSysMT `853e97600`, where that
+extension was built and received.
+
+| Selection | Result |
+| --- | --- |
+| Four targeted cases in the provider's `test_map_and_file_tools.py` | 4 pass. The canonical `element.atom` route works before loading a system, preserves generated and absent positions, leaves the input maps unchanged and retains native errors. |
+| MolSysViewer edits, composition, source records, H5MSM sessions, Interactions and add-on lifecycle | 281 pass. The retired-entry-point case skips because the legacy add-on is absent. |
+| MolSysMT add-on maps, file operations, composition, bond edits, independent results, element utilities, continuous-session prefix and System panel | 382 pass, including the four map cases above. The first collection attempt found the other repository's top-level `tests` package. Running the provider selection with its own pytest configuration and test import root corrected collection without changing either checkout. |
+
+JUnit and origin evidence is retained locally in the `checks/` directory
+under `.pytest_cache/receive-27-356-20261129.VrtLDGfU/`. The headless runs
+were sequential with one thread per numerical backend and a 3 GiB memory
+limit with no scope swap.
+
+The original continuous JupyterLab scenario confirmed composition, removal
+with review and cancellation, independent preparation and scientific queries.
+At the fifth step, the external canvas opened with Add-ons visible under a
+header marking Studio active. The Studio selection was a noninteractive
+current label, and the Interactions control was present in a hidden body.
+The failure occurred before detaching Studio or recovering the session.
+The initial kernel observation identifies MolSysViewer and MolSysMT, with the
+provider add-on and native extension still unloaded at that observation.
+
+The shared header was rebuilt before workspace replay applied its panel
+mode. The controller now updates the header when it records each panel-mode
+transition. The new assertion in
+`molsysviewer/js/tests/e2e/panel-popup-welcome.e2e.ts` reproduces the mismatched
+header on the original controller. It checks the active Add-ons marker and
+the return to Studio through the header control.
+
+With the controller correction, JupyterLab and Chrome 158 pass all seven
+continuous-session steps and record nine scientific checkpoints. Both popups
+inspect the named interactions. Reopening the session preserves the scene
+and named analysis, and subsequent coordinate editing invalidates the
+affected coverage while preserving evaluated structure zero. The kernel
+observer matches all four expected module paths and hashes after editing
+and again after recovery. The browser reports zero uncaught errors.
+The outcome JSON has SHA-256
+`1ea163bf23b3c58f99d4b2a9a046ff84e598715e5566772900648fb4930d4e9a`.
+The corrected Jupyter run used two logical CPUs and peaked at 2.38 GiB
+with no swap. On the original run, the requested systemd CPU affinity did
+not take effect, so the processes were pinned explicitly during the run.
+
+TypeScript and 498 JavaScript tests pass. The Chromium replay assertion passes
+with the corrected controller. The covering suite with MolSysMT `33a454e00`
+then stops before the empty-view popup opens. Its readiness snapshot fails
+while resolving `molsysmt.h5msm.read_layers`, leaving the canvas controls
+hidden. The public H5MSM-first import also fails in a fresh process without
+MolSysViewer on `33a454e00` and `58d663af`. Native-first and the earlier
+provider `853e97600` pass the corresponding controls.
+[MolSysMT #691](https://git.uibcdf.org/MolI/molsysmt/issues/691) owns the
+import cycle. The complete popup suite passes with MolSysMT `853e97600` and
+the corrected runtime, including the empty canvas, shape ownership and both
+popup lifecycles. The bundle used for this Chromium run matches the committed
+artifact, SHA-256
+`ca4f26ee7a4b3b18ba3a1a5726842184a989eff5ae3bed406d946d6df0cd4647`.
+Repeat the empty add-on workspace and popup run on the first provider revision
+that fixes the import.
+
+Carry the [installed atom-map check](../checkpoints.md#receiving-the-remaining-pre-10-milestone-issues)
+into the coordinated 1.0 qualification. The broader #27 acceptance also
+retains candidate host and installed-package checks.
+
 ## Public post-integration receiving — 2026-11-09
 
 The current pair is public MolSysMT `efbe67e1c6042078144bce1db24aa80bb565dbd2`
