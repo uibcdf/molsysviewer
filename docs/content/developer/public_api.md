@@ -60,6 +60,9 @@ the current handle or `None` if the original shape is absent. See
 The experimental `view.shapes.derived_from(structure_indices)` context binds
 new shapes to molecular inputs for automatic retirement on accepted edits.
 See [drawing results derived from molecular coordinates](addons.md#drawing-results-derived-from-molecular-coordinates).
+The experimental `view.on_molecular_change(callback)` and
+`view.off_molecular_change(callback)` let add-ons track accepted changes to
+their scientific inputs on one live view.
 
 Region molecular queries and layer membership queries reject retired handles.
 The default `Region.get(element="system", ...)` scopes atom-dependent results

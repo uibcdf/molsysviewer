@@ -48,6 +48,8 @@ def test_uncertain_scientific_write_is_not_recognized_from_unchanged_counts(view
 
 def test_managed_edit_keeps_derived_shapes_on_rejection_and_retires_on_sync(view):
     manager = view.addons.manager.system_edits
+    events = []
+    view.on_molecular_change(events.append)
     with view.shapes.derived_from(0):
         cavity = view.shapes.add_sphere(tag="cavity")
     independent = view.shapes.add_sphere(tag="independent")
@@ -62,6 +64,7 @@ def test_managed_edit_keeps_derived_shapes_on_rejection_and_retires_on_sync(view
         manager.execute(reject, name="receiving.cavity-rejection")
     assert manager.get_status()["state"] == "synchronized"
     assert view.shapes.resolve(cavity.reference) is cavity
+    assert not events
 
     def translate(target):
         coordinates = target.structures.coordinates + msm.pyunitwizard.quantity(0.1, "nm")
@@ -73,10 +76,12 @@ def test_managed_edit_keeps_derived_shapes_on_rejection_and_retires_on_sync(view
 
     manager.execute(translate, name="receiving.cavity-translation", update_view=False)
     assert manager.get_status()["state"] == "pending"
+    assert not events
     with pytest.raises(SystemEditPendingError):
         view.export_state()
     manager.synchronize()
     assert manager.get_status()["state"] == "synchronized"
+    assert events == [{"event": "molecular_changed", "structure_indices": None}]
     assert view.shapes.resolve(cavity.reference) is None
     assert view.shapes.resolve(independent.reference) is independent
     assert view.shapes.tags() == ["independent"]

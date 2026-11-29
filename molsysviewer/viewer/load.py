@@ -353,10 +353,11 @@ class LoadMixin:
             records = self.load_blocks
             # Native append validates atom identity and preserves the existing
             # geometry/analysis prefix; only the new structures are unevaluated.
-            self.apply_system_edit(candidate, interactions_policy="preserve")
+            self._apply_system_edit(candidate, interactions_policy="preserve")
             # Native append keeps the existing frame prefix. New frames do not
             # acquire fabricated original-frame correspondence for old sources.
             self._replace_load_records(records)
+            self._notify_molecular_change()
             return
 
         target = self._molsys if mode == "add" else None
@@ -393,7 +394,7 @@ class LoadMixin:
                         syntax=provenance.get("syntax", "MolSysMT"),
                         skip_digestion=True,
                     )
-            self.apply_system_edit(candidate, label=label, skip_digestion=True)
+            self._apply_system_edit(candidate, label=label)
         else:
             # A replacement clears plots/overlays only after source preparation.
             if mode == "replace":
@@ -421,6 +422,7 @@ class LoadMixin:
             self.selection = self.structure_indices = "all"
         self._replace_load_records(records)
         self._ensure_load_regions_after_addition()
+        self._notify_molecular_change()
 
     @signal(tags=["config"])
     @digest()

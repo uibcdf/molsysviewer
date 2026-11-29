@@ -166,6 +166,7 @@ class SceneMixin:
             self._molsys.interactions = reconciled
         self.shapes._retire_derived(frames, deliver=False)
         self._apply_system_edit(self._molsys, interactions_policy="preserve", retire_derived=False)
+        self._notify_molecular_change(frames)
 
     def _refresh_box_display(self):
         """Regenerate visible box edges from the current scientific cell."""
@@ -529,6 +530,7 @@ class SceneMixin:
         atoms, structures, _ = self._edit_coordinates(coordinates, selection, structure_indices, syntax, deliver=False)
         if atoms and structures:
             self._apply_system_edit(self._molsys, interactions_policy="preserve", retire_derived=False)
+            self._notify_molecular_change(structures)
 
     def _edit_coordinates(self, coordinates, selection, structure_indices, syntax, *, deliver):
         """Validate before writing and reconcile derived scientific state."""
@@ -628,12 +630,16 @@ class SceneMixin:
         self._sync_measurement_summaries_runtime()
         self.interactions._project()
         self._sync_trajectory_summary_runtime()
+        self._notify_molecular_change(structures)
 
     @signal(tags=["viewer"])
     @digest()
     def reset_viewer(self, skip_digestion: bool = False) -> None:
         """Fully clear the viewer and reset internal state (requires a new `load(...)`)."""
+        had_molecular_system = self._molsys is not None
         self._reset_viewer()
+        if had_molecular_system:
+            self._notify_molecular_change()
 
     def _reset_viewer(self, *, awaiting_structure: bool = False) -> None:
         self._point_placement._retire()

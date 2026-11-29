@@ -138,4 +138,6 @@ def load_from_molsysmt(
         syntax=syntax,
     )
     view.trajectory_plot._check_structure_axis(prepared[0].structures.n_structures)
-    return _commit_molsysmt_load(view, prepared, label=label)
+    _commit_molsysmt_load(view, prepared, label=label)
+    view._notify_molecular_change()
+    return view

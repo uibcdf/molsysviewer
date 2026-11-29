@@ -1230,8 +1230,8 @@ class Region:
         """Remove this region and its representations."""
         if not self._active:
             return
-        self._active = False
         self._send("delete_region")
+        self._active = False
         self._view._drop_atom_color_layer(self.tag)  # noqa: SLF001
         self._view._unregister_region(self.tag)  # noqa: SLF001
         if isinstance(self._layer, str):

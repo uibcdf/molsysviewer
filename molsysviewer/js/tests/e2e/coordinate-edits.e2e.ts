@@ -40,18 +40,26 @@ async function run() {
                 tag => Harness.inspectTaggedRefs(controller, "shape", tag).length > 0,
             );
         });
+        const hasLining = async () => page.evaluate(() => {
+            const c = (window as any).__controller;
+            const region = c.state.regionIndex.get("derived-lining");
+            return !!region?.representations.some((ref: string) => c.plugin.state.data.cells.has(ref));
+        });
         await apply(fixture.initial);
         close(await atom(0), fixture.before[0][2]);
         assert.deepEqual(await shapesPresent(), [true, true, true]);
+        assert.ok(await hasLining());
         await apply(fixture.stages[0].messages);
         close(await atom(0), fixture.before[0][2]);
         close(await atom(2), fixture.stages[0].after[2][2]);
         assert.deepEqual(await shapesPresent(), [true, true, false]);
+        assert.ok(await hasLining());
         await apply(fixture.stages[1].messages);
         close(await atom(2), fixture.stages[1].after[2][2]);
         close(await atom(0), fixture.stages[1].after[0][2]);
         close(await atom(1), fixture.before[1][2]);
         assert.deepEqual(await shapesPresent(), [true, false, false]);
+        assert.equal(await hasLining(), false);
         const acknowledgments = await page.evaluate(() => ((window as any).__messages || []).filter((item: any) => item.event === "trajectory_frame_rendered"));
         assert.deepEqual(acknowledgments.map((item: any) => item.transaction_id), ["edit-0", "edit-1"]);
         for (const stage of fixture.box_stages) {

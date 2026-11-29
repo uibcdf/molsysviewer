@@ -87,6 +87,30 @@
       "reason": "Experimental canvas work-plane gesture; public_api.md"
     },
     {
+      "route": "molsysviewer.MolSysView.on_molecular_change",
+      "priority": 100,
+      "stability": "experimental",
+      "reason": "Experimental add-on molecular input notifications; public_api.md"
+    },
+    {
+      "route": "molsysviewer.MolSysView.off_molecular_change",
+      "priority": 100,
+      "stability": "experimental",
+      "reason": "Experimental add-on molecular input notifications; public_api.md"
+    },
+    {
+      "route": "view.on_molecular_change",
+      "priority": 100,
+      "stability": "experimental",
+      "reason": "Experimental add-on molecular input notifications; public_api.md"
+    },
+    {
+      "route": "view.off_molecular_change",
+      "priority": 100,
+      "stability": "experimental",
+      "reason": "Experimental add-on molecular input notifications; public_api.md"
+    },
+    {
       "route": "view.shapes.derived_from",
       "priority": 100,
       "stability": "experimental",

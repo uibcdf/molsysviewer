@@ -114,6 +114,10 @@ def _scene_call_guard(args, kwargs, name, *, function=None):
             "handle_context_action",
             "resolve_panel_widget",
         }
+        subscription_cleanup = owner is view and (
+            getattr(function, "__module__", None),
+            getattr(function, "__qualname__", None),
+        ) == ("molsysviewer.viewer.interaction", "InteractionMixin.off_molecular_change")
         with manager._locked():
             if name == "close" and owner is view:
                 with manager._internal():
@@ -125,7 +129,7 @@ def _scene_call_guard(args, kwargs, name, *, function=None):
                 and (getattr(function, "__module__", None), getattr(function, "__qualname__", None))
                 in _SELECTION_READERS
             )
-            if manager._blocked() and not (camera_only or management or preparation_read):
+            if manager._blocked() and not (camera_only or management or preparation_read or subscription_cleanup):
                 raise SystemEditPendingError(manager._reason())
             yield
         return
@@ -201,9 +205,7 @@ class _SceneCheckpoint:
             if hasattr(obj, "_payload_key"):
                 obj._payload_key = None
         view.shapes._by_reference.clear()
-        view.shapes._by_reference.update(
-            (shape.reference, shape) for _, shape in view._scene_objects_of_kind("shape")
-        )
+        view.shapes._by_reference.update((shape.reference, shape) for _, shape in view._scene_objects_of_kind("shape"))
         view._invalidate_system_identity()
         view._clear_dynamic_region_cache()
 

@@ -17,6 +17,16 @@ with view.attributed_to("cavity-receiving"):
         view.shapes.add_sphere(tag="derived-initial")
     with view.shapes.derived_from(2):
         view.shapes.add_sphere(tag="derived-later")
+    view.regions.add([0, 1], tag="derived-lining", representation="sticks")
+
+
+def retire_lining(event):
+    if 0 in (event["structure_indices"] or ()):
+        with view.history.suspended():
+            view.regions.delete("derived-lining")
+
+
+view.on_molecular_change(retire_lining)
 initial = view._build_embedded_runtime_snapshot()
 before = puw.get_value(view.get_coordinates(), to_unit="nm")
 view._ready = True
