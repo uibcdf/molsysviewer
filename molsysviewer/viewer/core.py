@@ -193,6 +193,7 @@ class MolSysView(
         actions.extend(("close callback", callback) for callback in callbacks)
         actions.append(("frame callbacks", self._frame_change_callbacks.clear))
         actions.append(("frame events", self.player._frame_events.clear))
+        actions.append(("molecular change callbacks", self._molecular_change_callbacks.clear))
         for name in ("_hover_callbacks", "_click_callbacks", "_context_callbacks"):
             actions.append((name, getattr(self, name).clear))
 
@@ -370,6 +371,7 @@ class MolSysView(
         self._click_callbacks: list = []
         self._context_callbacks: list = []
         self._frame_change_callbacks: list = []
+        self._molecular_change_callbacks: list = []
         self._last_active_selection_event: dict | None = None
         self._active_selection_recipe: list[dict[str, Any]] = []
         self._last_tool_state_event: dict | None = None
@@ -3094,6 +3096,7 @@ class MolSysView(
             appended_n_atoms=appended_n_atoms,
             interactions_policy=interactions_policy,
         )
+        self._notify_molecular_change()
 
     def _apply_system_edit(
         self,
@@ -3157,10 +3160,13 @@ class MolSysView(
             self._last_label = label
         if structure_edit is not None:
             apply_structure_edit(self, structure_edit)
-        self._rebuild_view_from_current_molsys(
-            label=effective_label,
-            atom_index_map=atom_index_map,
-        )
+        # Replaying retained representations is part of reconciliation. A
+        # checkpoint made here could still hold overlays add-ons must retire.
+        with self.history.suspended(skip_digestion=True):
+            self._rebuild_view_from_current_molsys(
+                label=effective_label,
+                atom_index_map=atom_index_map,
+            )
 
     def _local_structure_index_for_player(self) -> int:
         return int(self._current_structure_index)

@@ -114,6 +114,7 @@ def _commit_molsysmt_load(view, prepared, *, label=None, chemical_state=None):
     view.shapes._retire_derived(deliver=True)
     view._send(view._new_lazy_molecular_projection(label=label))
     view._sync_trajectory_summary_runtime()
+    view._notify_molecular_change()
     return view
 
 

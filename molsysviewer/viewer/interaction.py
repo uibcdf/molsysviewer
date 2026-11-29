@@ -186,6 +186,57 @@ class InteractionMixin:
         except ValueError:
             pass
 
+    @signal(tags=["viewer", "callback"])
+    @digest()
+    def on_molecular_change(self, callback, *, skip_digestion: bool = False) -> None:
+        """Observe accepted molecular changes after the scene is reconciled.
+
+        The callback receives a dict with the event name ``"molecular_changed"``
+        and ``structure_indices``. The indices are an immutable tuple of local
+        frames for coordinate or box edits. A load, reset or general molecular
+        edit supplies ``None`` to indicate a change to the whole input.
+        Notifications describe Python scene state. Scene history and frame
+        navigation leave molecular inputs untouched. Managed edits notify
+        after synchronization, when scene commands are available again.
+        Call :meth:`off_molecular_change` or close the view to unsubscribe.
+        """
+        if self.closed:
+            raise RuntimeError("Cannot register molecular change callbacks on a closed view.")
+        if not callable(callback):
+            raise TypeError("A molecular change callback must be callable.")
+        if callback not in self._molecular_change_callbacks:
+            self._molecular_change_callbacks.append(callback)
+
+    @signal(tags=["viewer", "callback"])
+    @digest()
+    def off_molecular_change(self, callback, *, skip_digestion: bool = False) -> None:
+        """Remove a previously registered molecular change callback."""
+        if callback in self._molecular_change_callbacks:
+            self._molecular_change_callbacks.remove(callback)
+
+    def _notify_molecular_change(self, structure_indices=None) -> None:
+        if not self._molecular_change_callbacks:
+            return
+        event = {
+            "event": "molecular_changed",
+            "structure_indices": None if structure_indices is None else tuple(structure_indices),
+        }
+
+        def deliver():
+            for callback in tuple(self._molecular_change_callbacks):
+                if self.closed:
+                    break
+                if callback not in self._molecular_change_callbacks:
+                    continue
+                try:
+                    callback(dict(event))
+                except Exception as error:
+                    from .._private.smonitor_emit import emit_suppressed_exception
+
+                    emit_suppressed_exception("MolSysView.molecular_change_callback", error)
+
+        self._system_edits._after_unlock(deliver)
+
 
 InteractionMixin.__module__ = "molsysviewer.viewer"
 for _name, _value in InteractionMixin.__dict__.items():

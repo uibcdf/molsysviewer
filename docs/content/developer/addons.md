@@ -528,6 +528,18 @@ to produce a fresh overlay. Creating a new shape requires inputs checked
 against the current system. For direct edits on `view.molsys`, explicitly
 reconcile the View with `view.apply_system_edit(view.molsys)`.
 
+To update an add-on's own result or retire its derived region after an edit,
+register a callback with `view.on_molecular_change(callback)`. The event's
+`structure_indices` contains the affected local frames for coordinate and box
+edits. A load, reset or general edit sends `None`. The callback runs after
+successful scene reconciliation, including a later synchronization of a
+deferred managed edit. Rejected requests, frame navigation and scene-only
+Undo/Redo do not call it. Remove the callback with
+`view.off_molecular_change(callback)`; closing the view also releases it.
+
+When removing derived regions in a callback, use `with view.history.suspended():`
+so the edit cannot create a scene checkpoint that restores old geometry.
+
 ### Picking individual interaction sites
 
 Pass one unique, non-empty string per glyph to `site_keys`. The keys follow the

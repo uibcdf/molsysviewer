@@ -81,9 +81,12 @@ def test_molecular_edits_retire_registered_geometry_selectively(view, method):
     view.set_structure(0)
     assert not view.shapes.resolve(first.reference).info()["visible"]
     before = view.export_state()
+    notifications = []
+    view.on_molecular_change(notifications.append)
     with pytest.raises(ValueError):
         getattr(view, method)(puw.quantity([1, 1], "nm"), structure_indices=[0])
     assert view.export_state() == before
+    assert not notifications
     assert view.history.can_undo()
 
     if method == "set_box":
@@ -96,6 +99,7 @@ def test_molecular_edits_retire_registered_geometry_selectively(view, method):
         assert view.shapes.resolve(shape.reference) is None
     for shape in (independent, other):
         assert view.shapes.resolve(shape.reference) is view.shapes[shape.tag]
+    assert notifications == [{"event": "molecular_changed", "structure_indices": (0,)}]
     assert {row["tag"] for row in view.export_state()["shapes"]} == {"independent", "other-frame"}
     replay = view.build_popup_scene_snapshot("canvas", include_molecular=False)
     assert {row["options"]["tag"] for row in replay if row["op"] == "add_sphere"} == {"independent", "other-frame"}
@@ -105,6 +109,47 @@ def test_molecular_edits_retire_registered_geometry_selectively(view, method):
     with msv.demo["dialanine"] as source:
         view.load(source.molsys, mode="replace")
     assert view.shapes.resolve(other.reference) is None
+
+
+def test_molecular_changes_notify_the_view_through_load_edit_and_reset(view):
+    events = []
+
+    def record(event):
+        # In a managed reconciliation this reader requires the outer edit to
+        # have committed both target and projection.
+        status = view.addons.manager.system_edits.get_status()
+        events.append((event["structure_indices"], status["state"], view.molsys))
+
+    view.on_molecular_change(record)
+    view.set_structure(1)
+    view.regions.add([0, 1], tag="retained-region", representation="sticks")
+    view.shapes.add_sphere(tag="history-only")
+    assert view.history.undo() and view.history.redo()
+    assert not events
+
+    target = view.molsys
+    edits = view.addons.manager.system_edits
+    edits.execute(
+        lambda molsys: {"changed": True, "run": lambda: None},
+        name="reconcile-molecular-input",
+        update_view=False,
+    )
+    assert not events
+    edits.synchronize()
+    assert events == [(None, "synchronized", target)]
+    assert view.regions.tags() == ["retained-region"]
+    assert not view.history.can_undo() and not view.history.can_redo()
+
+    view.load(msv.demo["pentalanine"].molsys, mode="replace")
+    replacement = view.molsys
+    assert replacement is not target
+    assert events[-1] == (None, "synchronized", replacement)
+    view.reset_viewer()
+    assert events[-1] == (None, "synchronized", None)
+    assert len(events) == 3
+    view.off_molecular_change(record)
+    view.load(msv.demo["pentalanine"].molsys)
+    assert len(events) == 3
 
 
 def test_derivation_scope_rejects_invalid_indices_and_creation_after_edit(view):
