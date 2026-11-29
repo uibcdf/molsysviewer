@@ -273,13 +273,13 @@ memory stays above 19.26 GiB, swap activity and full memory pressure are zero,
 and the owned service is inactive after completion. Kernel RSS is 475.83 MiB
 at cycle 1, 480.24 MiB at cycle 30 and 481.16 MiB at its sampled peak.
 
-| Browser metric after collection | Cycle 1 | Cycle 30 |
-| --- | ---: | ---: |
-| CDP JavaScript heap used | 85.19 MiB | 115.71 MiB |
-| CDP embedder heap used | 19.85 MiB | 68.47 MiB |
-| CDP backing storage | 40.05 MiB | 40.44 MiB |
-| CDP DOM nodes | 21,232 | 88,971 |
-| CDP JavaScript event listeners | 29,573 | 240,984 |
+| Browser metric after collection | Cycle 1 | Cycle 10 | Cycle 20 | Cycle 30 |
+| --- | ---: | ---: | ---: | ---: |
+| CDP JavaScript heap used | 85.19 MiB | 95.51 MiB | 105.71 MiB | 115.71 MiB |
+| CDP embedder heap used | 19.85 MiB | 34.81 MiB | 52.03 MiB | 68.47 MiB |
+| CDP backing storage | 40.05 MiB | 40.17 MiB | 40.30 MiB | 40.44 MiB |
+| CDP DOM nodes | 21,232 | 42,256 | 65,616 | 88,971 |
+| CDP JavaScript event listeners | 29,573 | 95,184 | 168,084 | 240,984 |
 
 The browser still accumulates DOM nodes and listeners after collection.
 The per-cycle lifetime checks prove retirement only for the observed
@@ -311,3 +311,20 @@ This repeats host-side growth on 4.6.6 and extends the
 [earlier host-control evidence](../jupyter_memory_host_controls_receiving_20261112.json).
 The short plain-notebook control cannot apportion all growth in the 30-cycle
 molecular run. Retain the measurement under E2 and MolSysMT #723.
+
+The 28 November receipt review finds nearly the same DOM and listener
+increments in each of the three molecular blocks. The modest changes in
+kernel RSS and backing storage and the explicit retirement of the observed
+molecular objects narrow the next diagnostic to browser retention. The
+plain notebook confirms a host contribution. Its nine executions and the
+molecular run's view, popup and output operations give different exposure to
+cell activity, so a subtraction of their totals cannot identify the residual.
+
+For the next comparison, repeat a short, identical molecular sequence with
+the default toolbar and with the cell-toolbar extension disabled in an
+isolated diagnostic server. Hold host versions, notebook execution and output
+clearing, popup actions, frame operations and sampling points fixed. Record
+the applied extension state, settled and post-collection browser counters,
+and native retirement for each cycle. Compare that difference with the
+earlier host ablation before committing another 30-cycle run. Preserve the
+default host settings for installed acceptance.

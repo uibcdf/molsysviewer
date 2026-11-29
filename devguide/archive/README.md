@@ -1,5 +1,8 @@
 # Archived implementation plans
 
+- [Forgejo #366: Add-on site placement and picking](addon_site_placement_and_picking.md) — Real PharmacophoreMT controls confirm points in empty and loaded canvases and pick individual sites by key across presentations.
+- [Forgejo #375: Logical shape references](addon_shape_references.md) — Add-ons resolve restored logical shapes through Studio history and preserve unrelated same-tag replacements.
+- [Forgejo #362: Independent add-on results](independent_addon_result_plots.md) — Floating plots use opaque keys for tied saved poses and for results with unavailable geometry.
 - [Forgejo #374: Region centroid anchors](section_region_centroid_anchor.md) — Sections resolve tagged regions in the current structure and persist the fixed plane through navigation and state recovery.
 - [Forgejo #373: Exported HTML camera revision](exported_html_camera_revision.md) — Direct controller replay accepts the peer revision marker and draws the saved camera without an unknown-operation warning.
 - [Forgejo #372: Active selection indices](active_selection_explicit_indices.md) — Session restoration and public index lists follow the same path and preserve ordered atom identities.

@@ -2,10 +2,10 @@
 
 ## Resume in one page
 
-**2026-11-27 — notebook smoke fixes are on Forgejo `main`.
+**2026-11-28 — notebook smoke fixes are on Forgejo `main`.
 The notebook smoke milestone follow-ups depend on provider receiving.
 Explicit chemical-state loading and the Movie startup repair are implemented.
-Independent result plots, logical shape references, site keys and work-plane placement are ready for add-on receiving.
+PharmacophoreMT source receiving passed for independent result plots, logical shape references, site keys and work-plane placement.
 The final documentation handoff and candidate preparation remain pending.**
 
 | Area | Current state |
@@ -26,9 +26,9 @@ The final documentation handoff and candidate preparation remain pending.**
 | MolSysSuite policy | [Forgejo #41](https://git.uibcdf.org/MolI/molsysviewer/issues/41) advances the caller to `policy-v1.6.0`. The frozen checker, dependency audit and Ruff gates pass locally. The [hosted receiving step](#molsyssuite-policy-receiving) is pending. |
 | Historical guard reconciliation | [Forgejo #31](archive/qt_studio_load_guard_uses_hidden_form.md) receives visible-input Qt checks and [Forgejo #42](archive/mirror_picking_fixture_camera_clipping.md) receives the full native mirror and covering Linux source lane. |
 | Qt add-on receiving | The panel lifetime regression reported by PharmacophoreMT passes in Qt 6.11.2, including native recipe replay and independent result navigation. [The receiving notes](#qt-add-on-panel-lifetime-and-software-rendering) record the two software profiles and the add-on validation guide. |
-| Independent add-on result plots | [Forgejo #362](https://git.uibcdf.org/MolI/molsysviewer/issues/362) passed with PharmacophoreMT's saved results in JupyterLab and Chromium. Equal scores select distinct poses by key, and the unavailable pose retains its scalar evidence. [Independent receiving](#pharmacophoremt-exact-source-receiving). |
-| Shape identity across Undo and Redo | [Forgejo #375](https://git.uibcdf.org/MolI/molsysviewer/issues/375) passed with two actual PharmacophoreMT overlays in Studio. Undo and Redo recover the original references, and the add-on leaves a same-tag replacement alone. [Independent receiving](#pharmacophoremt-exact-source-receiving). |
-| Site picking and placement | [Forgejo #366](https://git.uibcdf.org/MolI/molsysviewer/issues/366) has experimental per-glyph keys and work-plane placement. MolSysViewer's Jupyter checks and a visible Qt control with a native PharmacophoreMT model pass. The PharmacophoreMT panel action remains pending. [Picking](#individual-interaction-site-picking) · [Placement](#work-plane-point-placement) · [Consumer receiving](#pharmacophoremt-exact-source-receiving). |
+| Independent add-on result plots | [Forgejo #362](archive/independent_addon_result_plots.md) passed with PharmacophoreMT's saved results in JupyterLab and Chromium. Equal scores select distinct poses by key, and the unavailable pose retains its scalar evidence. [Independent receiving](#pharmacophoremt-exact-source-receiving). |
+| Shape identity across Undo and Redo | [Forgejo #375](archive/addon_shape_references.md) passed with two actual PharmacophoreMT overlays in Studio. Undo and Redo recover the original references, and the add-on leaves a same-tag replacement alone. [Independent receiving](#pharmacophoremt-exact-source-receiving). |
+| Site picking and placement | [Forgejo #366](archive/addon_site_placement_and_picking.md) passed with the actual PharmacophoreMT panel in JupyterLab and its bound API in the loaded canvas popup. The visible Qt API control also passes. [Picking](#individual-interaction-site-picking) · [Placement](#work-plane-point-placement) · [Consumer receiving](#pharmacophoremt-exact-source-receiving). |
 | Candidate preparation | The 18 November agreement used bases MolSysViewer `95d87988ec9be281139b7d5f1936af77eefe6ddd` and MolSysMT `7eb24c4ff403911939f96899dd6fee76ff4c8ef5`. Both repositories have advanced. Reconcile the base revisions before fixing the final producer SHAs. Provisional coordinates are MolSysViewer 1.0.0 noarch build 0 and MolSysMT 1.0.0 ABI3 build 1. [Candidate inputs and version route](molsysmt_pre_1_0_handoff_20261110.md#proposed-candidate-inputs-and-version-checks). |
 | Documentation and human review | The [documentation review](#first-contact-documentation) covers first contact, Studio, state, sessions, Movie, add-ons, the public reference and [all 27 core course notebooks](#public-reference-and-course-examples). Candidate-site and human review remain pending. The final reading packet also requires the qualified candidate pair and remaining technical acceptance under [the robustness plan](https://git.uibcdf.org/MolI/molsysviewer/issues/33) and [MolSysMT #334](https://github.com/uibcdf/molsysmt/issues/334). |
 
@@ -46,7 +46,7 @@ Check [the two receiving conditions](#receiving-the-remaining-pre-10-milestone-i
 before closing the notebook smoke follow-up. Continue the preliminary reading
 while provider and candidate inputs are pending.
 
-1. Finish the [F2 documentation check](pending_proposals/pre_1_0_robustness_audit_and_action_plan_20261106.md#f--stable-public-contract-and-usable-documentation) while the preliminary reading proceeds. Reconcile the remaining Movie, scientific integration and scale acceptance in #315, and prepare the agreed E4 round for the maintainer to resume.
+1. Finish the [F2 documentation check](pending_proposals/pre_1_0_robustness_audit_and_action_plan_20261106.md#f--stable-public-contract-and-usable-documentation) while the preliminary reading proceeds. Reconcile the remaining Movie, scientific integration and scale acceptance under [Forgejo #33](https://git.uibcdf.org/MolI/molsysviewer/issues/33). For scale, start with the [short paired browser memory control](pending_bugs/recovered_canvas_initial_structure_observation.md#plain-jupyterlab-memory-control). Prepare the agreed E4 round for the maintainer to resume.
 2. Obtain authorization to prepare the candidates. Review the reciprocal `>=1.0.0` floors, citation metadata and versioned MolSysViewer runtime. Fix the producer SHAs and dispatch refs. Follow the [joint candidate route](molsysmt_pre_1_0_handoff_20261110.md#proposed-candidate-inputs-and-version-checks) for exact version and source checks once their execution is authorized.
 3. When staging is authorized, stage the four MolSysMT files first, then the MolSysViewer file with its recipe test. Verify the five original SHA-256 values, run the single 16-cell staging matrix and receive candidate core CI and the staged Windows launcher checks. Use [the release evidence contract](release_gate_evidence.md).
 4. Deliver the final documentation packet after the [handoff criteria](path_to_1_0.md#definition-of-done) are met. Record review corrections against the exact candidate and rerun the gates affected by any replacement. Reserve public numeric tags for authorized releases. The current distribution plan is the coordinated `1.0.0` pair. A numeric MolSysViewer tag starts the [npm publishing workflow](../.github/workflows/npm-publish.yaml).
@@ -275,8 +275,8 @@ PharmacophoreMT model serializes identically. A second drag and explicit
 confirmation use `ph.models.add_site` to create one native revision.
 Native JSON preserves both donor coordinates on reopening. A single
 batch drawn from that native model then returns the exact key for each
-of the two independently clicked donor glyphs. The source add-on panel's
-placement action remains an integration step.
+of the two independently clicked donor glyphs. This Qt check drives the
+bound placement API.
 
 Initial Qt attempts could not read a complex JavaScript observation
 through the raw return value and then failed to observe a preview on
@@ -292,6 +292,26 @@ CPU with zero swap.
 | Native workflow receipt | `9b4e4f2fc1725656a56c774427c5e6a14859e6b458bde01b930b00bd5d1ce33d` |
 | Placement preview capture | `88440fe6be0397c1c5d5c00c25302f798828f0415d96a3f4d0b533978bc43d65` |
 | Confirmed batch and selected glyph capture | `bb365acd2416ca7e526c275cbe50d9ef4dc1b7c7862bb84dfedb7be85245cb50` |
+
+On 28 November the PharmacophoreMT provider advances to
+`60d1e01f0543917ecfc677f53112341245a70330`, including its panel action
+from `61a08ad80c9d6817c8bb01335a066b11e434071e`. The MolSysViewer runtime
+source, runtime bytes, MolSysMT source and compiled extension match the
+27 November pair. Both new notebook kernels verify actual package origins
+and hashes. The unchanged provider probe passes both scenarios in actual
+JupyterLab with Chrome 158.0.8127.36 and zero page errors.
+
+| Scenario | Verified result | Original browser receipt SHA-256 |
+| --- | --- | --- |
+| `site_placement` | **Place on canvas** in the actual panel confirms a sphere on the declared plane in the empty notebook canvas. The bound Python API places a cylinder in the loaded popup on structure 2 and extends the selected native revision. Cancel, popup closure and structure changes leave the scientific revisions and source coordinates intact. | `636226c7d14b819a563d4aa5b18871fa7ec370bceb0b4c420f002c56b10f0e17` |
+| `site_center_picking` | Both distinct site keys are picked from one same-feature batch. Picking the first glyph in the popup updates the notebook panel. The retired renderer cannot select a site, and clearing the batch preserves the unrelated caller shape. | `21c10fb128c593a71dc7c35fdcaceeec0310f70f5e7cac10131d4052746c2530` |
+
+Both browser scenarios run serially on one logical CPU, peak at 1.6 GiB
+charged memory and use zero swap. The owned browser and kernel processes
+retire in both cases. Three scoped provider pytest cases pass, with JUnit
+SHA-256 `db96300f3cf727070df0a54086734bfc6300c5178f14e711c67cd9c509b8f2c8`.
+The panel result is from JupyterLab. The earlier visible Qt result covers
+the bound API. Installed package qualification remains separate.
 
 ## First-contact documentation
 
