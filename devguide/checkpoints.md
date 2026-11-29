@@ -3,7 +3,7 @@
 ## Resume in one page
 
 **2026-11-29 — notebook smoke fixes are on Forgejo `main`.
-Atom-map composition and managed molecular edits pass on the current source pair.
+Atom-map composition and empty-workspace popups pass on the corrected source pair.
 The notebook smoke milestone retains installed receiving for atom-map composition.
 Explicit chemical-state loading and the Movie startup repair are implemented.
 PharmacophoreMT source receiving passed for independent result plots, logical shape references, site keys and work-plane placement.
@@ -15,7 +15,7 @@ The final documentation handoff and candidate preparation remain pending.**
 | Newer MolSysMT source | The same MolSysViewer code passes 326 scoped local checks with the verified scientific inputs of MolSysMT `7eb24c4f`, including Interactions and H5MSM session recovery. [Joint source evidence](molsysmt_pre_1_0_handoff_20261110.md#coordination-preflight--2026-11-18). |
 | Mol* and Movie | Local receiving uses Mol* 5.13.1 and MolSysMT `853e9760`. The [November 26 receipt](molstar_movie_receiving_20261126.json) records the legacy startup correction, the scoped Python/JS/browser checks and eight actual Jupyter authoring cases. The [complete scientific story](pending_proposals/pre_1_0_movie_authoring_export_and_agent_timeline.md#complete-scientific-story-in-jupyterlab) also passes in actual JupyterLab, including decoded 720p PNG/MP4/WebM, independent session recovery and offline HTML. |
 | Notebook smoke follow-up | Right-click drag separation and the shared Standard/Cinema playback settings landed through `a57e960e`. [Forgejo #349](archive/notebook_missing_beartype_notice.md) closes after the fresh-kernel guard and both dialanine views pass on the current ArgDigest and SMonitor development branches. The candidate retains the installed notice and atom-map checks. |
-| MolSysMT add-on and atom maps | [Forgejo #27 and #356](#receiving-the-remaining-pre-10-milestone-issues) pass the scoped headless checks on MolSysViewer `0bcf315d` and MolSysMT `33a454e00`. The popup header correction unblocks all seven steps in the continuous JupyterLab session. Final installed receiving remains pending. |
+| MolSysMT add-on and atom maps | [Forgejo #27 and #356](#receiving-the-remaining-pre-10-milestone-issues) pass the empty workspace, both popups, H5MSM-first and atom-map checks on MolSysViewer `77cd7712` and MolSysMT `5e1e6e450`. The [source receipt](pending_proposals/molsysmt_tools_addon_receiving.md#empty-workspace-and-popups-after-the-h5msm-import-fix) records the correction of MolSysMT #691. Final installed receiving remains pending. |
 | Live Jupyter work files | [Forgejo #35](pending_bugs/jupyter_moving_popup_capture_deadline.md#passive-chrome-158-on-the-post-374-source) passes the full passive guard on Chrome 158 with `e78aac65`/MolSysMT `853e9760`. All eight moving cases pass, including both popup restores. The earlier Chrome timeouts retain their unknown cause. Final installed qualification is pending. |
 | Prolonged Jupyter use | [Forgejo #36](pending_bugs/recovered_canvas_initial_structure_observation.md#thirty-cycles-on-one-kernel) passes 30/30 cycles on the post-#374 pair. The [matched cell-toolbar control](pending_bugs/recovered_canvas_initial_structure_observation.md#matched-cell-toolbar-control) on the current source attributes nearly all measured DOM and listener growth to the JupyterLab extension. Both three-cycle arms release their retired native objects. The original frame mismatch has not recurred. Default-host receiving on the installed pair remains pending. |
 | Clearing the view | [#352](https://git.uibcdf.org/MolI/molsysviewer/issues/352) adds **Clear View** in Studio → Load and renames the camera action **Reset Camera**. The [Python guard](../tests/test_studio_loading.py) exercises confirmation against the current molecular revision. Actual JupyterLab, its Studio popup and Qt 6.11.2 under Xvfb passed cancellation, clearing and same-view reload. |
@@ -91,11 +91,12 @@ and [#356](https://git.uibcdf.org/MolI/molsysviewer/issues/356) received a
 on MolSysViewer `0bcf315d` and MolSysMT `33a454e00`. The MolSysMT revision
 contains the canonical `element.atom` path and matching add-on facade from
 [`8d580c078`](https://git.uibcdf.org/MolI/molsysmt/commit/8d580c07830da9488f7a741435711695064f8553).
-All four selected cases pass with clean source checkouts, including add-on
-discovery and composition with generated or absent atom indices. Repeat
-from a neutral working directory with the
-installed candidate interpreter. Use the owner test file at the exact MolSysMT
-producer revision and record the verified package hashes and site-packages
+The [follow-up on MolSysMT #691](pending_proposals/molsysmt_tools_addon_receiving.md#empty-workspace-and-popups-after-the-h5msm-import-fix)
+passes the previously blocked empty-workspace/popup regression and repeats all
+four atom-map cases on the corrected provider. Repeat the applicable checks from
+a neutral working directory with the installed candidate interpreter. Use the
+owner test file at the exact MolSysMT producer revision and record the
+verified package hashes and site-packages
 origins for `molsysmt`, `molsysviewer` and `molsysviewer_molsysmt`.
 
 ```bash

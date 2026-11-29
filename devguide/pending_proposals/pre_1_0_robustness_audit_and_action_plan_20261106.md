@@ -1062,11 +1062,12 @@ Movie startup, add-on endpoints and popup panel replay.
 Run these parts as one coordinated checkpoint with the following dependencies.
 
 1. **Before fixing the producers.** Prepare the installed test selection,
-   including the complete JupyterLab Movie story. [MolSysMT #691](https://git.uibcdf.org/MolI/molsysmt/issues/691)
-   is open. On the provider fix, verify H5MSM-first in a fresh process and rerun
-   the empty-view/Studio/popup regression. The previous Jupyter session with
-   TcTIM and the older-provider empty view keep their
-   [respective evidence](molsysmt_tools_addon_receiving.md#managed-edits-and-atom-maps-on-forgejo-main--2026-11-29).
+   including the complete JupyterLab Movie story, the atom-map cases and the
+   empty-view/Studio/popup regression. [MolSysMT #691](https://git.uibcdf.org/MolI/molsysmt/issues/691)
+   closed on `5e1e6e450`. The [consumer source check](molsysmt_tools_addon_receiving.md#empty-workspace-and-popups-after-the-h5msm-import-fix)
+   verifies H5MSM-first, the empty Studio workspace, both popups and atom-map
+   composition with that correction. The earlier continuous TcTIM
+   JupyterLab session retains its own source identities.
    When the 1.0 export/runtime identity is approved, regenerate and verify
    [#353's scenes](../checkpoints.md#first-contact-documentation) so the final
    qualified source includes them.

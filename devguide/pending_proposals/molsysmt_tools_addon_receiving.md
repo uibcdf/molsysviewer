@@ -14,9 +14,44 @@ supersedes: []
 
 # Receiving the redesigned MolSysMT tools addon
 
+## Empty workspace and popups after the H5MSM import fix
+
+**2026-11-29.** [MolSysMT #691](https://git.uibcdf.org/MolI/molsysmt/issues/691)
+closed on `5e1e6e450bdaf1218b8b92a7a118b55d43e05c6c`. In separate
+fresh Python processes, the previous `58d663af` still raises the
+`DIGEST_OPTIONS` import error, and the corrected source exposes
+`msm.h5msm.read_layers` before loading `molsysmt.native`. All ten named-column
+tests pass, including the two import orders and the on-disk round trips
+with nonconsecutive repeated structure indices and units.
+
+On MolSysViewer `77cd77123df159ad886b30c9e616280a9f0c5214` and the corrected
+MolSysMT source, `npm run test:e2e:panel-popup-welcome` passes in Chrome
+158.0.8127.36 with Mol* 5.13.1. The empty primary canvas and its popup show
+Quick Start. Studio opens on the empty canvas and keeps molecular
+calculation disabled. The detached Studio/Add-ons panel has no welcome
+overlay, and the header correctly follows replayed modes. Render, Clear and
+remount work in the workspace while preserving the caller's independent
+shape, and loading dialanine updates both canvases. The same pair passes
+the four provider atom-map cases, including signature, digestion,
+absent/generated indices and native errors.
+
+The Python worker that served Chromium reports source imports from both
+detached checkouts, including the corrected H5MSM and argument-registry
+modules. The bundled Viewer runtime has SHA-256
+`ca4f26ee7a4b3b18ba3a1a5726842184a989eff5ae3bed406d946d6df0cd4647`. The
+reused ABI3 extension and its build inputs match the earlier receiving
+below. The browser run used two logical CPUs, a 3 GiB cap and no scope swap.
+The scope peaked at 1.20 GiB. Logs and origin evidence are in
+`.pytest_cache/receive-691-20261129.frv9M2C2/checks/`; the browser log's
+SHA-256 is `1318332450aa05b62cf14727e7d2ccfb0fd01994b147bc491c82e0eecef5faa9`.
+[MolSysViewer #27](https://git.uibcdf.org/MolI/molsysviewer/issues/27) and
+[#356](https://git.uibcdf.org/MolI/molsysviewer/issues/356) retain the
+installed-pair and applicable host checks. The continuous actual JupyterLab
+session below retains its earlier source identities.
+
 ## Managed edits and atom maps on Forgejo main — 2026-11-29
 
-The current scoped receiving for [MolSysViewer #27](https://git.uibcdf.org/MolI/molsysviewer/issues/27)
+The earlier scoped receiving for [MolSysViewer #27](https://git.uibcdf.org/MolI/molsysviewer/issues/27)
 and [#356](https://git.uibcdf.org/MolI/molsysviewer/issues/356) uses clean,
 detached MolSysViewer `0bcf315db698b5d3bfe704d56ab60efeceb5d032` and
 MolSysMT `33a454e00068f5c4770b8f0bb2ffafe0c969c35f`. The test processes
@@ -76,14 +111,14 @@ while resolving `molsysmt.h5msm.read_layers`, leaving the canvas controls
 hidden. The public H5MSM-first import also fails in a fresh process without
 MolSysViewer on `33a454e00` and `58d663af`. Native-first and the earlier
 provider `853e97600` pass the corresponding controls.
-[MolSysMT #691](https://git.uibcdf.org/MolI/molsysmt/issues/691) owns the
+[MolSysMT #691](https://git.uibcdf.org/MolI/molsysmt/issues/691) tracked the
 import cycle. The complete popup suite passes with MolSysMT `853e97600` and
 the corrected runtime, including the empty canvas, shape ownership and both
 popup lifecycles. The bundle used for this Chromium run matches the committed
 artifact, SHA-256
 `ca4f26ee7a4b3b18ba3a1a5726842184a989eff5ae3bed406d946d6df0cd4647`.
-Repeat the empty add-on workspace and popup run on the first provider revision
-that fixes the import.
+The [later run](#empty-workspace-and-popups-after-the-h5msm-import-fix)
+receives the provider correction.
 
 Carry the [installed atom-map check](../checkpoints.md#receiving-the-remaining-pre-10-milestone-issues)
 into the coordinated 1.0 qualification. The broader #27 acceptance also
