@@ -8,48 +8,20 @@ import io
 import json
 import os
 import runpy
-import subprocess
 import sys
 import traceback
 import zipfile
 from pathlib import Path
 
 import imageio.v2 as imageio
-import imageio_ffmpeg
 import molsysmt as msm
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
 from molsysviewer._pyunitwizard import puw
+from tests._movie_story import read_movie_video as _video
 
 import molsysviewer as msv
-
-
-def _video(path):
-    reader = imageio_ffmpeg.read_frames(str(path), input_params=["-threads", "1"], output_params=["-threads", "1"])
-    try:
-        metadata = next(reader)
-        width, height = metadata["size"]
-        frames = [np.frombuffer(raw, dtype=np.uint8).reshape(height, width, 3) for raw in reader]
-    finally:
-        reader.close()
-    result = subprocess.run(
-        [imageio_ffmpeg.get_ffmpeg_exe(), "-v", "error", "-threads", "1", "-i", str(path), "-f", "ffmetadata", "-"],
-        capture_output=True,
-        check=True,
-        timeout=10,
-    )
-    line = next(line for line in result.stdout.decode().splitlines() if line.lower().startswith("comment="))
-    value = line.split("=", 1)[1]
-    decoded = []
-    escaped = False
-    for char in value:
-        if not escaped and char == "\\":
-            escaped = True
-        else:
-            decoded.append(char)
-            escaped = False
-    return metadata, frames, json.loads("".join(decoded))
 
 
 def main():

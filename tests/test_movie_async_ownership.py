@@ -266,12 +266,15 @@ def test_export_rejects_a_plan_changed_while_the_real_encoder_is_prepared(view, 
     asyncio.run(exercise())
 
 
-def test_actual_notebook_movie_guard_is_registered_in_core_ci():
+@pytest.mark.parametrize("profile", ["movie", "movie-story"])
+def test_actual_notebook_movie_guard_is_registered_in_core_ci(profile):
     import yaml
 
     workflow = yaml.safe_load((Path(__file__).parents[1] / ".github/workflows/CI_e2e.yaml").read_text())
     steps = [step for job in workflow["jobs"].values() for step in job.get("steps", [])]
-    selected = [step for step in steps if step.get("run") == "python tests/_jupyter_live_capture.py --profile movie"]
+    selected = [
+        step for step in steps if step.get("run") == f"python tests/_jupyter_live_capture.py --profile {profile}"
+    ]
     assert len(selected) == 1
     assert "inputs.e2e_lane == 'core'" in selected[0]["if"]
     assert not selected[0].get("continue-on-error", False)

@@ -1,9 +1,11 @@
 """Receive an explicit molecular story without conflating controls with simulation."""
 
 import asyncio
+import json
 import os
 import subprocess
 from pathlib import Path
+from runpy import run_path
 
 import numpy as np
 import pytest
@@ -58,3 +60,24 @@ def test_native_integrated_molecular_movie():
         check=True,
         timeout=360,
     )
+
+
+@pytest.mark.jupyter_runtime
+def test_live_jupyter_movie_story(tmp_path):
+    if os.environ.get("MOLSYSVIEWER_JUPYTER_TEST") != "1":
+        pytest.skip("Select MOLSYSVIEWER_JUPYTER_TEST=1 for the actual Jupyter Movie story.")
+    output = tmp_path / "jupyter-movie-story"
+    run = run_path(str(Path(__file__).with_name("_jupyter_live_capture.py")))["run"]
+    assert run(output, profile="movie-story") == 0, f"Private Movie story diagnostics: {output}"
+    receipt = json.loads((output / "command-result.json").read_text())
+    assert receipt["browser_summary"]["movie_story_cases"] == 3
+    observed = json.loads((output / "movie-story-observations.json").read_text())
+    assert observed["both_views_closed"]
+    assert len(observed["exports"]) == 3
+    assert len(observed["snapshots"]) == 9
+    assert (
+        observed["restored"]["origin"]["analysis_signatures"] == observed["metadata"]["origin"]["analysis_signatures"]
+    )
+    assert receipt["process_cleanup"]["survivors"] == receipt["process_cleanup"]["errors"] == []
+    assert not (output / "settings.json").exists()
+    assert not (output / "config/jupyter_server_config.py").exists()

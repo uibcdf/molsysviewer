@@ -210,6 +210,43 @@ it does not itself qualify movie export or solve all animation scheduling.
 
 ## Scope and progress
 
+### Complete scientific story in JupyterLab
+
+**Local source receiving, 2026-11-29.** On MolSysViewer `b3e35965` with the
+receiver changes below, Mol* 5.13.1 and MolSysMT `853e97600`, the complete
+lysozyme/HED story passed in Chromium with JupyterLab 4.6.6 and ipykernel
+7.4.0. The same fixture and browser assertions are shared with the existing
+transport-bridge test. The actual Jupyter profile edits a label in Studio and
+observes nine forward and reverse poses. At the rendered playheads it checks
+occurrence identity, units and evaluated frames with results, evaluated-empty
+frames and unevaluated frames. Both named analyses and the original coordinates
+retain their recorded values during playback.
+
+The original run exported six 1280 × 720 frames at 2 fps. PNG ZIP, H.264 MP4
+and VP9 WebM passed frame-by-frame comparisons with their rendered references.
+The largest per-frame mean absolute RGB errors on the 0–255 scale were
+0.001, 0.682 and 0.993, respectively, rounded up. A fresh view in the same
+kernel recovered the session and its analysis signatures. The standalone HTML
+then drew and played in a fresh browser context without HTTP requests. The
+kernel confirmed import paths and hashes at both views, including the MolSysMT
+native extension. Both controllers disposed of their scenes, all 25 tracked
+processes retired and there were no browser page errors.
+
+The local `movie-story-observations.json` has SHA-256
+`a7ab52eedec28ebef382e224b77bd0daace86d297cc1451be7e5a98723f28880`. Its
+companion `command-result.json` records three passing phases and process cleanup
+under `.pytest_cache/movie-story-jupyter-20261129.a2ct4F6Q/checks/live/`. The
+run took 322 seconds with four logical CPUs, a 4 GiB memory cap and swap
+disabled for the test scope. The adapted-transport Chromium regression passed
+with the shared scenario and its independent Python authority for recovery.
+The 107 scoped Python checks passed with two opt-in live checks skipped in
+that selection. The Jupyter `movie` authoring and `movie-story` profiles
+are both registered in the core browser workflow.
+The [joint Movie and Mol* closeout](pre_1_0_robustness_audit_and_action_plan_20261106.md#joint-movie-and-mol-closeout)
+retains hosted, exact installed pair, applicable Qt and human acceptance.
+
+### Earlier receiving
+
 **Local receiving — 2026-11-26.** [Forgejo #34](https://git.uibcdf.org/MolI/molsysviewer/issues/34)
 now includes a confirmed legacy `play()` startup regression. The original
 wall clock could spend the whole duration before the first callback. The
@@ -228,11 +265,6 @@ extension hash inside the kernel and retires all tracked processes. The
 [receiving record](../molstar_movie_receiving_20261126.json)
 preserves the two failures and the scope of each pass. The public recipe
 format and the asynchronous timeline evaluator keep their existing contracts.
-
-Use the [joint Movie and Mol* closeout](pre_1_0_robustness_audit_and_action_plan_20261106.md#joint-movie-and-mol-closeout)
-for the remaining checks. The end-to-end scientific story and the actual
-Jupyter authoring profile have different receiving scopes. The joint plan
-retains both and calls for the complete story through the actual kernel.
 
 **Current source scope:** reviewed version-2 target/frame imports are received
 in [the import receipt](../movie_import_receiving_20261111.json), including

@@ -7,11 +7,19 @@ prepared lysozyme/HED example supplies the chemistry and coordinates. A relaxed
 Structures 1 and 2 are labeled synthetic controls, not a simulated trajectory.
 """
 
+import base64
 import hashlib
+import json
+import subprocess
+import sys
+import zipfile
+from contextlib import contextmanager
 from pathlib import Path
 
 import molsysmt as msm
+import numpy as np
 from molsysviewer._pyunitwizard import puw
+from molsysviewer.interactions import _analysis_signature
 
 import molsysviewer as msv
 
@@ -173,3 +181,161 @@ def make_story_view():
     except BaseException:
         view.close()
         raise
+
+
+def read_movie_video(path):
+    import imageio_ffmpeg
+
+    reader = imageio_ffmpeg.read_frames(str(path), input_params=["-threads", "1"], output_params=["-threads", "1"])
+    try:
+        metadata = next(reader)
+        width, height = metadata["size"]
+        frames = [np.frombuffer(raw, dtype=np.uint8).reshape(height, width, 3) for raw in reader]
+    finally:
+        reader.close()
+    result = subprocess.run(
+        [imageio_ffmpeg.get_ffmpeg_exe(), "-v", "error", "-threads", "1", "-i", str(path), "-f", "ffmetadata", "-"],
+        capture_output=True,
+        check=True,
+        timeout=10,
+    )
+    line = next(line for line in result.stdout.decode().splitlines() if line.lower().startswith("comment="))
+    value = line.split("=", 1)[1]
+    decoded = []
+    escaped = False
+    for char in value:
+        if not escaped and char == "\\":
+            escaped = True
+        else:
+            decoded.append(char)
+            escaped = False
+    return metadata, frames, json.loads("".join(decoded))
+
+
+@contextmanager
+def receive_movie_story(view, context, work, identity, *, evidence=None):
+    """Check the same scientific state and real media on either widget transport."""
+    import imageio.v2 as imageio
+
+    references = []
+    scientific = view.interactions.get_analysis(ANALYSIS)
+    scientific_hash = _analysis_signature(scientific)
+    all_science = {
+        name: (analysis, _analysis_signature(analysis)) for name, analysis in view.molsys.interactions.items()
+    }
+    coordinates = puw.get_value(view.get_coordinates(), to_unit="nm").copy()
+    scientific_calls = []
+    previous = sys.getprofile()
+
+    def profile(frame, event, argument):
+        if previous:
+            previous(frame, event, argument)
+        if event == "call" and frame.f_code.co_name in {
+            "get_buch_hbonds",
+            "add_missing_hydrogens",
+            "reconcile_protonation",
+        }:
+            if frame.f_globals.get("__name__", "").startswith("molsysmt."):
+                scientific_calls.append(frame.f_code.co_name)
+
+    def unchanged():
+        assert view.interactions.get_analysis(ANALYSIS) is scientific
+        assert _analysis_signature(scientific) == scientific_hash
+        assert set(view.molsys.interactions) == set(all_science)
+        assert all(
+            view.molsys.interactions[name] is analysis and _analysis_signature(analysis) == signature
+            for name, (analysis, signature) in all_science.items()
+        )
+        np.testing.assert_array_equal(puw.get_value(view.get_coordinates(), to_unit="nm"), coordinates)
+        assert scientific_calls == [], scientific_calls
+
+    def expected(at):
+        sample = view.movie.evaluate(at)
+        projected = view.interactions._frame(view.interactions["contacts"], sample["structure_index"])
+        return {
+            "sample": sample,
+            "interaction": {key: projected[key] for key in ("status", "n_observations", "links")},
+            "measurement_nm": context["distances_nm"][sample["structure_index"]],
+        }
+
+    identity = {
+        **identity,
+        "analysis_signature": scientific_hash,
+        "analysis_signatures": {name: signature for name, (_, signature) in all_science.items()},
+    }
+    if evidence:
+        (evidence / ("restored-origin.json" if identity["restored"] else "producer-origin.json")).write_text(
+            json.dumps(identity, indent=2)
+        )
+
+    async def operation(event):
+        nonlocal references
+        action = event["action"]
+        if action == "metadata":
+            result = {
+                "ok": True,
+                "context": context,
+                "expected": {str(at): expected(at) for at in [*TIMES, 3000]},
+                "recipe": view.movie.to_dict(),
+                "frame": view.player.index,
+                "origin": identity,
+            }
+        elif action == "references":
+            references = [imageio.imread(base64.b64decode(uri.split(",", 1)[1]))[:, :, :3] for uri in event["images"]]
+            assert len(references) == 6
+            result = {"ok": True}
+        elif action == "seek":
+            sample = await view.movie.seek_async(event["time_ms"], timeout=30)
+            result = {"ok": True, "sample": sample}
+        elif action == "play":
+            sample = await view.movie.play_async(start_time_ms=0, timeout=30)
+            result = {"ok": True, "sample": sample}
+        elif action == "save":
+            await view.save_session_async(work / "story.msv", timeout=30)
+            with msv.load_session(work / "story.msv") as restored:
+                assert restored.movie.to_dict() == view.movie.to_dict()
+                assert _analysis_signature(restored.interactions.get_analysis(ANALYSIS)) == scientific_hash
+                np.testing.assert_array_equal(puw.get_value(restored.get_coordinates(), to_unit="nm"), coordinates)
+            result = {"ok": True, "frame": view.player.index, "recipe": view.movie.to_dict()}
+        elif action == "export":
+            path = work / ("story" + event["suffix"])
+            answer = await view.movie.export_async(
+                path, fps=2, width_px=1280, height_px=720, sample_level=0, timeout=30
+            )
+            assert answer["manifest"]["recipe"] == view.movie.to_dict()
+            if event["suffix"] == ".html":
+                result = {"ok": True, "manifest": answer["manifest"]}
+            else:
+                if event["suffix"] == ".zip":
+                    with zipfile.ZipFile(path) as archive:
+                        manifest = json.loads(archive.read("manifest.json"))
+                        images = [imageio.imread(archive.read(f"frames/{i:08d}.png"))[:, :, :3] for i in range(6)]
+                else:
+                    metadata, images, manifest = read_movie_video(path)
+                    assert metadata["size"] == (1280, 720) and metadata["fps"] == 2
+                    assert abs(metadata["duration"] - 3) < 0.01
+                assert manifest == answer["manifest"] and len(images) == len(references) == 6
+                errors = [
+                    float(np.abs(actual.astype(float) - reference.astype(float)).mean())
+                    for actual, reference in zip(images, references, strict=True)
+                ]
+                assert max(errors) < (0.5 if event["suffix"] == ".zip" else 6), errors
+                assert manifest["composition"]["source_context"]["plots"][0]["series"][0]["observation"] == context
+                result = {"ok": True, "manifest": manifest, "reference_mean_rgb_errors": errors}
+                if evidence:
+                    for index in (0, 2, 4, 5):
+                        imageio.imwrite(evidence / f"decoded-{index}{event['suffix']}.png", images[index], format="png")
+            if evidence:
+                (evidence / path.name).write_bytes(path.read_bytes())
+        else:
+            raise ValueError(action)
+        unchanged()
+        result["scientific_unchanged"] = True
+        result["scientific_calls_during_playback"] = list(scientific_calls)
+        return result
+
+    sys.setprofile(profile)
+    try:
+        yield operation
+    finally:
+        sys.setprofile(previous)

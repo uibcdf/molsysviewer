@@ -159,8 +159,14 @@ structure meanings. Actual Studio form edits, native geometry, occurrence
 identities, measurement units, both named analyses, unchanged coordinates,
 decoded media versus independent reference pixels and offline playback are
 checked. The accompanying ordinary headless test receives session/recipe/context
-preservation. An unselected skip or build/core registration is not actual-host,
-installed, covering hosted or human acceptance.
+preservation. The same story runs through a real JupyterLab kernel with
+`tests/test_movie_story.py::test_live_jupyter_movie_story` and
+`MOLSYSVIEWER_JUPYTER_TEST=1`, or
+`python tests/_jupyter_live_capture.py --profile movie-story`. Core E2E
+registers that profile separately from Movie authoring and the adapted
+transport. Start with the [local story receiving](pending_proposals/pre_1_0_movie_authoring_export_and_agent_timeline.md#complete-scientific-story-in-jupyterlab)
+when assessing the scope of a pass. Installed, visible Qt and human
+acceptance require their own observations.
 
 For rendered Movie camera completion and interruption, the bounded frontend profile
 also accepts exactly `molsysviewer/js/tests/e2e/movie-playback.e2e.ts`. From

@@ -19,7 +19,7 @@ from pathlib import Path
 from urllib.error import URLError
 from urllib.request import Request, urlopen
 
-_PROFILES = ("full", "background", "lifecycle", "movie", "result-plots", "site-picks", "point-placement")
+_PROFILES = ("full", "background", "lifecycle", "movie", "movie-story", "result-plots", "site-picks", "point-placement")
 
 
 def _documented_live_state(root: Path) -> str:
@@ -80,6 +80,13 @@ def _safe_browser_summary(path: Path) -> dict:
                 "Movie detached export",
                 "Movie session recovery",
                 "Movie close cancellation",
+                "Movie story launch",
+                "Movie story authoring",
+                "Movie story preview",
+                "Movie story media",
+                "Movie story save",
+                "Movie story restore",
+                "Movie story offline",
                 "result plot launch",
                 "result plot pointer",
                 "result plot keyboard",
@@ -206,6 +213,7 @@ def _safe_browser_summary(path: Path) -> dict:
         "studio_cases",
         "moving_capture_cases",
         "movie_authoring_cases",
+        "movie_story_cases",
     ):
         value = report.get(key)
         if type(value) is int and 0 <= value <= 100:
@@ -497,13 +505,18 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
                     runpy.run_path(str(Path(__file__).with_name("_jupyter_widget_lifecycle.py")))["notebook_cells"]()
                 )
             ]
-        elif profile in {"movie", "result-plots", "site-picks", "point-placement"}:
+        elif profile in {"movie", "movie-story", "result-plots", "site-picks", "point-placement"}:
             import runpy
 
-            expected = {
-                name: importlib.util.find_spec(name).origin
-                for name in ("molsysviewer", "molsysmt", "pyunitwizard", "molsysmt._rust")
-            }
+            modules = ("molsysviewer", "molsysmt", "pyunitwizard", "molsysmt._rust")
+            if profile == "movie-story":
+                modules += ("imageio", "imageio_ffmpeg")
+            expected = {}
+            for name in modules:
+                spec = importlib.util.find_spec(name)
+                if spec is None or spec.origin is None:
+                    raise RuntimeError(f"The {profile} receiving profile requires {name}.")
+                expected[name] = spec.origin
             fixture = "_jupyter_" + profile.replace("-", "_") + ".py"
             cells = runpy.run_path(str(Path(__file__).with_name(fixture)))["notebook_cells"](output, expected)
             notebook["cells"] = [
@@ -552,6 +565,7 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
                     "lifecycle": "_jupyter_widget_lifecycle.mjs",
                     "full": "_jupyter_live_capture.mjs",
                     "movie": "_jupyter_live_capture.mjs",
+                    "movie-story": "_jupyter_live_capture.mjs",
                     "result-plots": "_jupyter_result_plots.mjs",
                     "site-picks": "_jupyter_site_picks.mjs",
                     "point-placement": "_jupyter_point_placement.mjs",
@@ -566,7 +580,7 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
             # that last roundtrip and the final camera/cancellation controls;
             # retain each operation's 30-second readiness bound, public
             # five-second capture default and explicit ten-second delays.
-            result["browser_timeout_seconds"] = 420 if profile == "full" else 240
+            result["browser_timeout_seconds"] = {"full": 420, "movie-story": 360}.get(profile, 240)
             deadline = time.monotonic() + result["browser_timeout_seconds"]
             while browser.poll() is None:
                 if _track_owned_processes(owned):

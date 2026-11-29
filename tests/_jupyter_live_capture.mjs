@@ -3,6 +3,7 @@ import {createRequire} from 'node:module';
 import {readFile, writeFile} from 'node:fs/promises';
 import {receiveJupyterMoving} from './_jupyter_moving_capture.mjs';
 import {receiveJupyterMovie} from './_jupyter_movie.mjs';
+import {receiveJupyterMovieStory} from './_jupyter_movie_story.mjs';
 
 const config=JSON.parse(await readFile(process.env.MOLSYSVIEWER_JUPYTER_CAPTURE_SETTINGS,'utf8'));
 const {chromium}=createRequire(config.viewer_root+'/molsysviewer/js/package.json')('playwright');
@@ -320,7 +321,12 @@ try{
  await page.waitForFunction(()=>window.jupyterapp?.shell.currentWidget?.sessionContext.session?.kernel);
  stage='plain-kernel baseline';await kernel("import json; print('MSV_CAPTURE_JSON '+json.dumps(True))");
  report.plain_kernel_page_errors=report.page_errors.length;
+ if(config.profile==='movie-story')stage='Movie story launch';
  await cell.locator('.cm-content').click();await page.getByRole('button',{name:/Run this cell and advance/}).click();
+ if(config.profile==='movie-story'){
+  await cell.locator('[data-molsysviewer-canvas-output] canvas').waitFor();
+  await receiveJupyterMovieStory({browser,page,kernel,config,report,setStage:value=>{stage=value;}});
+ }else{
  await page.waitForFunction(()=>window.__captureControllers?.[0]?.getStructureData()?.elementCount===62);
  await observeDraws(page);
  await page.evaluate(()=>{
@@ -377,6 +383,7 @@ try{
  // Delay actual rendered replies, never supply fake camera/scientific data.
  await page.bringToFront();const work=await openWork(page);
  await delayedReply(work,'cancel');await delayedReply(work,'timeout');
+ }
  }
  report.known_host_diagnostics=report.page_errors.filter(error=>error.message==='No active debugger session');
  report.unexpected_page_errors=report.page_errors.filter(error=>error.message!=='No active debugger session');
