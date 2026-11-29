@@ -1036,6 +1036,70 @@ agreed resumption.
 | F — public contract and documentation | F3 current handoff source-delivered; F2 broad documentation remains pending; the additional F1 compatibility snapshot is source-received | Viewer; #315 | Named stable/experimental contracts, verified references and one usable current handoff |
 | G — covering artifact and installed qualification | Pending; candidate/publication actions paused | Viewer #294; coordinated provider/downstream receiving | Authorized exact producer/files, clean installed checks and required distribution evidence |
 
+### Joint Movie and Mol* closeout
+
+[Forgejo #33](https://git.uibcdf.org/MolI/molsysviewer/issues/33) coordinates
+the remaining acceptance for [Movie #34](https://git.uibcdf.org/MolI/molsysviewer/issues/34),
+[the Mol* assessment #38](https://git.uibcdf.org/MolI/molsysviewer/issues/38)
+and [Mol* 5.13.1 qualification #39](https://git.uibcdf.org/MolI/molsysviewer/issues/39).
+At this review, Forgejo main is MolSysViewer `a0093772` and MolSysMT `b2c11ecc0`.
+The latest recorded complete Linux checkpoint
+([44370662706](https://github.com/uibcdf/molsysviewer/actions/runs/44370662706))
+is green on `95d87988` / `4b0b1f8a`. The earlier three-host checkpoint
+([43748320908](https://github.com/uibcdf/molsysviewer/actions/runs/43748320908))
+is green on `3aff1d48` / `bc5a9297`. The changes since those runs include
+Movie startup, add-on endpoints and popup panel replay.
+
+| Acceptance | Evidence to carry forward | What can still change the verdict |
+| --- | --- | --- |
+| #34 — M1 timeline and persistence | Shared Python/JS version-2 evaluation, explicit target/frame review, legacy migration and session recovery have [regressions and receipts](pre_1_0_movie_authoring_export_and_agent_timeline.md#scope-and-progress). The admitted channels cover the pocket story. | Verify the saved recipe and source associations in the final pair. Reconcile the [documented appearance and export limits](../../docs/content/user/movie/export.md#exporting-independent-tracks-experimental). Keep broader channels under their recorded scope. |
+| #34 — M2/M3 authoring and playback | [Actual Jupyter receiving](../molstar_movie_receiving_20261126.json) covers eight authoring cases and ten repeated seeks, native draws, Python/Studio pause, detached PNG ZIP export, recovery and cancellation. The corrected legacy startup is observed in Chromium. | Run the existing `tests/_jupyter_live_capture.py --profile movie` on the final host inputs. Include the pending human authoring/keyboard review in E4. |
+| #34 — M4/M5 media, complete story and recovery | The [integrated story receipt](../movie_story_receiving_20261112.json) receives the scientific story, decoded media, independent session recovery and offline HTML in Chromium with the adapted widget transport. The [November 26 correction](../molstar_movie_receiving_20261126.json) repeats the story on corrected playback. | Prepare a bounded actual-Jupyter extension using the same story fixture and the existing kernel/browser receiver. In one workflow, author or refine the story, check native seeks and present/evaluated-empty/unevaluated frames, reopen the session and inspect encoded media and offline HTML. Retain the measured 720p composition case and frame-by-frame export checks. Reuse the current native codec tests for platform coverage and record executable, selected codec, media timing and pixel evidence. |
+| #34 — M6 user contract | The [Movie guide](../../docs/content/user/movie/index.md) and [export page](../../docs/content/user/movie/export.md) state the experimental surfaces and optional encoder requirements. | Match final installed behavior and docs, including renderer/codec refusal and unchanged destinations. Retain the experimental Qt host scope and its applicable independent observations. |
+| #38 — assessment and adopted findings | The [dated comparison and disposition ledger](../molstar_integration_review_20261112.md#disposition-ledger) accounts for the original 5.4.1 input, published 5.13.1 and exact upstream development. R1/R6 have build/type guards. #39 owns the remaining adopted v5 receiving for R2–R4/R7. | Reconcile the final compatibility record and close #38 with the adopted findings and #39. #25 retains v6/evolution and #37 tracks a published native cache replacement. |
+| #39 — Q1–Q6 dependency, native rendering and host behavior | [Exact 5.13.1 and scoped receiving](qualify_molstar_5_13_1_pre_1_0.md#ordered-execution-and-acceptance) cover build/rollback, the renderer tuple, cache/saccharides, font pixels/uploads/restoration and native motion. The latest complete Linux run covers core browsing and the later scoped receipts cover changes. | Receive the final source/platform and hosted core gates, exact package runtime and compatibility docs. Carry #35's moving captures and #36's same-kernel release check into the final host run using the current passive guards and unchanged deadlines. |
+
+Run these parts as one coordinated checkpoint with the following dependencies.
+
+1. **Before fixing the producers.** Prepare the actual-Jupyter story coverage
+   and the installed test selection. [MolSysMT #691](https://git.uibcdf.org/MolI/molsysmt/issues/691)
+   is open. On the provider fix, verify H5MSM-first in a fresh process and rerun
+   the empty-view/Studio/popup regression. The previous Jupyter session with
+   TcTIM and the older-provider empty view keep their
+   [respective evidence](molsysmt_tools_addon_receiving.md#managed-edits-and-atom-maps-on-forgejo-main--2026-11-29).
+   When the 1.0 export/runtime identity is approved, regenerate and verify
+   [#353's scenes](../checkpoints.md#first-contact-documentation) so the final
+   qualified source includes them.
+2. **Exact source and hosted browser.** At the agreed checkpoint, use the
+   [source-pair workflow](../../.github/workflows/ci-python-314-source-pair.yaml)
+   for the declared native platforms, Python and notebooks. Carry the whole
+   core lane, including the nine Movie suites, through the applicable existing
+   gate. The release evidence reader requires `CI_e2e.yaml` at the candidate
+   commit and its successful `Run core E2E tests` step. That workflow also
+   owns separate live Jupyter work-file and Movie authoring receipts. Verify
+   the observed staged build and archive hash against the agreed pair because
+   that workflow selects MolSysMT by version. Record the source and runtime
+   actually used.
+3. **Exact installed pair and actual hosts.** After approval and verified
+   original files, use one [16-cell staging matrix](../release_gate_evidence.md#independent-checks).
+   Review its exercised selectors before dispatch. The current provider
+   validator checks versions, provenance, native code, supported loads and
+   packaged resources. Add or schedule the focused installed checks for
+   #27/#356 and Movie in the corresponding clean environments. Use the actual
+   packaged runtime with a neutral working directory and verified
+   `site-packages` imports inside the kernel or worker. On the applicable
+   browser host, receive the story, #35's moving captures and #36's 30
+   same-kernel cycles. Use the matched toolbar control to interpret resource
+   measurements. Retain the existing Windows launcher and native encoder
+   checks in their own platform scope.
+4. **Close the records and prepare the handoff.** Reconcile the observed
+   results with the individual issue criteria and the
+   [handoff definition](../path_to_1_0.md#definition-of-done). Qualify the
+   documentation on that pair, including the deployed-site scene check for
+   #353. Complete the applicable E4 observations or record the maintainer's
+   scoped disposition. The original 46-outcome audit retains its own
+   acceptance count.
+
 ### Execution progress
 
 **Additional maintainer requirement, 2026-11-06:** [#320's movie authoring,

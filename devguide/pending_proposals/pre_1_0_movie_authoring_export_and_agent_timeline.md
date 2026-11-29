@@ -229,6 +229,11 @@ extension hash inside the kernel and retires all tracked processes. The
 preserves the two failures and the scope of each pass. The public recipe
 format and the asynchronous timeline evaluator keep their existing contracts.
 
+Use the [joint Movie and Mol* closeout](pre_1_0_robustness_audit_and_action_plan_20261106.md#joint-movie-and-mol-closeout)
+for the remaining checks. The end-to-end scientific story and the actual
+Jupyter authoring profile have different receiving scopes. The joint plan
+retains both and calls for the complete story through the actual kernel.
+
 **Current source scope:** reviewed version-2 target/frame imports are received
 in [the import receipt](../movie_import_receiving_20261111.json), including
 explicit scientific associations, region-definition checks, private-ticket
