@@ -5,6 +5,10 @@ Use Studio to organize your molecular scene and inspect the objects you have
 created. Open it with the canvas panel button or **Open Studio…** in the
 {doc}`context_menu`.
 
+The dedicated **Load** section, **Clear View** and the Studio Movie editor
+were added after MolSysViewer 0.24.0. See {doc}`../introduction/installation`
+to check which version your kernel is running.
+
 Studio is the core visualization and exploration workspace. Supported visual
 requests can include a scientific calculation, such as displaying hydrogen
 bonds. Additional molecular preparation, editing and general analysis tools

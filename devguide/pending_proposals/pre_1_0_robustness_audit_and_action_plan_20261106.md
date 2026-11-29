@@ -1006,8 +1006,11 @@ plan plus #705 evidence.
    remains open. Preserve the `513` and other failed campaigns. Carry
    the [passive Chrome 158 work-file guard](../pending_bugs/jupyter_moving_popup_capture_deadline.md#passive-chrome-158-on-the-post-374-source)
    and the prolonged-use control forward to the installed candidate.
-   Compare aggregate settled browser memory against the host-only evidence
-   before closing E2.
+   The [matched cell-toolbar control](../pending_bugs/recovered_canvas_initial_structure_observation.md#matched-cell-toolbar-control)
+   attributes the observed DOM/listener growth primarily to the JupyterLab
+   extension. Its remaining heap growth is unclassified. Use the comparison
+   when reviewing the exact installed pair's default-host observations before
+   closing E2.
    Movie #320 has integrated source receiving in the complete Linux run.
    Complete its applicable host and release qualification. B3.6/E3 remain
    separate recommendations and E4 human workflow checks remain postponed.

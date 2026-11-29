@@ -320,11 +320,47 @@ plain notebook confirms a host contribution. Its nine executions and the
 molecular run's view, popup and output operations give different exposure to
 cell activity, so a subtraction of their totals cannot identify the residual.
 
-For the next comparison, repeat a short, identical molecular sequence with
-the default toolbar and with the cell-toolbar extension disabled in an
-isolated diagnostic server. Hold host versions, notebook execution and output
-clearing, popup actions, frame operations and sampling points fixed. Record
-the applied extension state, settled and post-collection browser counters,
-and native retirement for each cycle. Compare that difference with the
-earlier host ablation before committing another 30-cycle run. Preserve the
-default host settings for installed acceptance.
+### Matched cell-toolbar control
+
+On 28 November, the unchanged MolSysMT `853e97600c26e8324c4bc0816558c7e8a8b254d6`
+receiver runs three cycles per arm on MolSysViewer application source
+`8fbb17ebf67e2bb714e8d75b2f965af0cd999f15` at checkpoint `d9f5c1fe`.
+Both arms use JupyterLab 4.6.6, Chrome 158.0.8127.36, ipykernel 7.4.0 and
+Mol* 5.13.1. The served JupyterLab configuration differs only by the addition
+of `@jupyterlab/cell-toolbar-extension` to the disabled extensions. Kernel
+observations after each of the six cycles match the frozen source imports,
+including MolSysMT's native extension and its add-on. The runtime digest is
+`fbcbe37b1741f2c70223bc42a8b084cd843d968f03b44cd004dba98b6b375d16`.
+
+Both arms pass all three cycles with both popups, exact frame and coordinate
+checks, and session save and recovery. Each cycle observes at least ten
+seconds of native playback. The retired molecular controllers, models and
+coordinate buffers collect, leaving the unchanged independent witness.
+Both arms record zero browser page errors.
+
+| CDP metric after collection | Default, cycles 1 to 3 | Extension disabled, cycles 1 to 3 |
+| --- | ---: | ---: |
+| DOM nodes | 21,237 → 25,909 (+4,672) | 18,631 → 18,654 (+23) |
+| JavaScript event listeners | 29,573 → 44,154 (+14,581) | 21,415 → 21,416 (+1) |
+| JavaScript heap used, change | +4.68 MiB | +2.92 MiB |
+| Embedder heap used, change | +4.06 MiB | +0.36 MiB |
+| Backing storage, change | +0.03 MiB | +0.03 MiB |
+
+The extension accounts for nearly all of the observed DOM and listener
+growth in this matched source workflow, consistent with the earlier plain
+notebook and molecular controls. The JavaScript heap still grows in the
+disabled arm. These short runs leave its retaining paths and long-run plateau
+unmeasured. The historical pre-save frame discrepancy remains unexplained.
+Keep the ordinary host configuration for the exact installed-candidate
+campaign and use these paired measurements to interpret its browser counters.
+Retain the existing 30-cycle result for the post-#374 source checkpoint.
+
+The sequential arms peak at 1.88 and 1.87 GiB charged memory under four
+logical CPUs and a 6 GiB limit. Both scopes retire with zero swap and no
+resource stop. The browser durations are 241.90 and 244.62 seconds.
+
+| Private original receipt | Default SHA-256 | Extension disabled SHA-256 |
+| --- | --- | --- |
+| Browser result | `9050549792f7f24cba6ddc6fafdd31cd243e3634941812d57e64ef97ffeebf57` | `02d5237bddb9bbfe7e78fe2a681399d2ddacaa234a56779e683aa8a429a332f2` |
+| Served configuration | `734b33995a5183f8455a3ebcab1ef66530794519014fd6932178ea66e095e0cf` | `b3b3825ed2836b0d00e3a7b568b0003ee2767a3d73ef378f1cc049ef56c33ce9` |
+| Resource envelope | `1c0d2503782d1879a8fd4f7fa209bba8053ae7cb17be48f7c1b4720b40578a73` | `10e5f9f3bc5944ed59a24d0fde4b2e961765adc78b82acc05b71452c3069e898` |

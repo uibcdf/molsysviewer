@@ -4,6 +4,10 @@
 `save_session` writes the scene **and the system it was built on** to a single file, and
 `load_session` reopens it — with nothing loaded first.
 
+MolSysViewer 0.24.0 supports synchronous `save_session` and `load_session`.
+The acknowledged live capture and explicit chemical-state examples below use
+APIs added after 0.24.0.
+
 ```python
 import molsysviewer as msv
 

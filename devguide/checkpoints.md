@@ -15,7 +15,7 @@ The final documentation handoff and candidate preparation remain pending.**
 | Mol* and Movie | Local receiving uses Mol* 5.13.1 and MolSysMT `853e9760`. The original `cb47b35e` passes 431 scoped Python tests. Chromium exposed a skipped Movie camera segment. The correction `73482779` passes 497 JavaScript tests, TypeScript, the three corrected-revision Movie scenarios, all six selected native browser suites and eight actual Jupyter authoring cases. The [receipt](molstar_movie_receiving_20261126.json) identifies the results on each revision. |
 | Notebook smoke follow-up | Right-click drag separation and the shared Standard/Cinema playback settings landed through `a57e960e`. [The open milestone issues and their receiving checks](#receiving-the-remaining-pre-10-milestone-issues) track the ArgDigest notice and the MolSysMT add-on map namespace. |
 | Live Jupyter work files | [Forgejo #35](pending_bugs/jupyter_moving_popup_capture_deadline.md#passive-chrome-158-on-the-post-374-source) passes the full passive guard on Chrome 158 with `e78aac65`/MolSysMT `853e9760`. All eight moving cases pass, including both popup restores. The earlier Chrome timeouts retain their unknown cause. Final installed qualification is pending. |
-| Prolonged Jupyter use | [Forgejo #36](pending_bugs/recovered_canvas_initial_structure_observation.md#thirty-cycles-on-one-kernel) passes 30/30 cycles in one kernel on the same pair, with 5,000 structures, both popups, save/reopen and native object retirement. The original frame mismatch did not recur. Aggregate browser memory grew and keeps E2's comparison open. |
+| Prolonged Jupyter use | [Forgejo #36](pending_bugs/recovered_canvas_initial_structure_observation.md#thirty-cycles-on-one-kernel) passes 30/30 cycles on the post-#374 pair. The [matched cell-toolbar control](pending_bugs/recovered_canvas_initial_structure_observation.md#matched-cell-toolbar-control) on the current source attributes nearly all measured DOM and listener growth to the JupyterLab extension. Both three-cycle arms release their retired native objects. The original frame mismatch has not recurred. Default-host receiving on the installed pair remains pending. |
 | Clearing the view | [#352](https://git.uibcdf.org/MolI/molsysviewer/issues/352) adds **Clear View** in Studio → Load and renames the camera action **Reset Camera**. The [Python guard](../tests/test_studio_loading.py) exercises confirmation against the current molecular revision. Actual JupyterLab, its Studio popup and Qt 6.11.2 under Xvfb passed cancellation, clearing and same-view reload. |
 | Recent integration fixes | [#360](https://git.uibcdf.org/MolI/molsysviewer/issues/360) preserves an application-loaded Pint registry. [#361](https://git.uibcdf.org/MolI/molsysviewer/issues/361) applies aromatic normals and per-site opacity to the native overlay. |
 | Shape focus | [#370](archive/shape_focus_duration_unit_policy.md) preserves the requested integer duration across unit policies. [#371](archive/interaction_site_focus_bounds.md) frames the full interaction-site geometry, including after session recovery. The scoped Python and reporting selection passes 625 cases. Chromium/WebGL2 validates the applied framing. Exact-candidate CI is pending. |
@@ -46,7 +46,7 @@ Check [the two receiving conditions](#receiving-the-remaining-pre-10-milestone-i
 before closing the notebook smoke follow-up. Continue the preliminary reading
 while provider and candidate inputs are pending.
 
-1. Finish the [F2 documentation check](pending_proposals/pre_1_0_robustness_audit_and_action_plan_20261106.md#f--stable-public-contract-and-usable-documentation) while the preliminary reading proceeds. Reconcile the remaining Movie, scientific integration and scale acceptance under [Forgejo #33](https://git.uibcdf.org/MolI/molsysviewer/issues/33). For scale, start with the [short paired browser memory control](pending_bugs/recovered_canvas_initial_structure_observation.md#plain-jupyterlab-memory-control). Prepare the agreed E4 round for the maintainer to resume.
+1. Continue the preliminary reading with the [F2 documentation check](pending_proposals/pre_1_0_robustness_audit_and_action_plan_20261106.md#f--stable-public-contract-and-usable-documentation). Reconcile the remaining Movie, scientific integration and scale acceptance under [Forgejo #33](https://git.uibcdf.org/MolI/molsysviewer/issues/33). Carry the [paired memory control](pending_bugs/recovered_canvas_initial_structure_observation.md#matched-cell-toolbar-control) into the installed-pair interpretation. Prepare the agreed E4 round for the maintainer to resume.
 2. Obtain authorization to prepare the candidates. Review the reciprocal `>=1.0.0` floors, citation metadata and versioned MolSysViewer runtime. Fix the producer SHAs and dispatch refs. Follow the [joint candidate route](molsysmt_pre_1_0_handoff_20261110.md#proposed-candidate-inputs-and-version-checks) for exact version and source checks once their execution is authorized.
 3. When staging is authorized, stage the four MolSysMT files first, then the MolSysViewer file with its recipe test. Verify the five original SHA-256 values, run the single 16-cell staging matrix and receive candidate core CI and the staged Windows launcher checks. Use [the release evidence contract](release_gate_evidence.md).
 4. Deliver the final documentation packet after the [handoff criteria](path_to_1_0.md#definition-of-done) are met. Record review corrections against the exact candidate and rerun the gates affected by any replacement. Reserve public numeric tags for authorized releases. The current distribution plan is the coordinated `1.0.0` pair. A numeric MolSysViewer tag starts the [npm publishing workflow](../.github/workflows/npm-publish.yaml).
@@ -414,6 +414,19 @@ candidate site have separate acceptance.
 The generated issue index and report validator accept current Forgejo
 records and preserve historical GitHub links. The focused reporting,
 public API and executable documentation selection passes 456 checks.
+
+The 28 November F2 follow-up checks the public registry and release again.
+Conda's `main` label contains 0.24.0 build `py_1` and the published site
+documents 0.24.0. Both 0.24.1 builds remain in staging. Installation now
+shows how to identify the version in the running kernel and find published
+documentation. Studio and Sessions identify the controls and APIs added
+after 0.24.0. The current installation guide explicitly retains separate
+native Qt qualification and the unsupported remote preview status.
+The installation, executable examples, API reference and reporting selection
+passes 461 checks. Sphinx builds an isolated copy of the source site with
+warnings treated as errors.
+[Conda registry](https://anaconda.org/uibcdf/molsysviewer/files) ·
+[Published release](https://github.com/uibcdf/molsysviewer/releases/tag/0.24.0).
 
 ## Qt add-on panel lifetime and software rendering
 
