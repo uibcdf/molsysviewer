@@ -463,6 +463,42 @@ an experimental live service. Its callbacks and cards are outside scene
 history, sessions and portable HTML. Use the existing `view.trajectory_plot`
 for series linked to a molecular trajectory.
 
+### Delivering worker completions
+
+Use the experimental `view.addons.manager.post_to_owner(callback)` to deliver
+one completed worker job on the View's existing Jupyter or Qt event loop.
+The callback takes no arguments and runs synchronously when dispatched.
+Submission queues the work even from the owner thread. A `True` result means
+it was queued. A closed View rejects a submission with `False` and retires
+its queued callbacks. An open View with no supported event loop raises
+`RuntimeError`.
+
+Keep the scientific calculation on detached input and pass only its completed
+future to the callback. Check that the result still belongs to the current
+molecular input before updating the scene or panel.
+
+```python
+def completed(future):
+    def receive():
+        if not binding_is_current():
+            return
+        try:
+            result = future.result()
+        except Exception as error:
+            show_job_error(error)
+            return
+        with view.attributed_to(addon_name):
+            show_result(result)
+
+    view.addons.manager.post_to_owner(receive)
+
+future.add_done_callback(completed)
+```
+
+The add-on supplies the executor, completion handlers and current-binding
+check. Apply any attribution scope inside the callback. The host loop remains
+available for input while the worker is doing scientific work.
+
 ### Tracking shapes through scene history
 
 Save `shape.reference` when your add-on draws a shape. Resolve it immediately

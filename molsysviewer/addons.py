@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import traceback
 from collections.abc import Callable
+from contextvars import Context
 from dataclasses import dataclass, field
 from importlib import import_module
 from importlib.metadata import entry_points as metadata_entry_points
@@ -18,6 +19,7 @@ from smonitor.integrations import emit_from_catalog
 
 from ._private.argdigest import digest
 from ._private.smonitor import CATALOG, META, PACKAGE_ROOT
+from ._private.smonitor_emit import emit_suppressed_exception
 from ._version import __version__ as MOLSYSVIEWER_VERSION
 from .config.project_config import load_project_config
 
@@ -1184,6 +1186,48 @@ class _AddonsManagerProxy:
         """Select a molecular position on an explicit plane in a live canvas."""
         return self._manager._view._point_placement
 
+    @signal(tags=["addon", "callback"])
+    @digest()
+    def post_to_owner(self, callback, *, skip_digestion: bool = False) -> bool:
+        """Queue a synchronous callback on this View's host loop (experimental).
+
+        The callback takes no arguments and is always queued, including on the
+        owner thread. A worker may call this while an edit owns the scene lock.
+        ``True`` means queued. Closing the View retires pending callbacks, and
+        a post to a closed View returns ``False``. An open View without a host
+        that can dispatch callbacks raises ``RuntimeError``.
+
+        Add-ons own worker execution, error handling and checking whether a
+        result still belongs to the current molecular input before applying it.
+        Open an attribution scope inside the callback when needed.
+        """
+        if not callable(callback):
+            raise TypeError("An owner-loop callback must be callable.")
+        view = self._manager._view
+        if view.closed:
+            return False
+        post = getattr(view.widget, "_post_to_owner", None)
+        if not callable(post):
+            raise RuntimeError("This View's transport has no owner-loop callback support.")
+
+        def deliver():
+            if view.closed:
+                return
+            try:
+                callback()
+            except Exception as error:
+                emit_suppressed_exception("ViewAddonsManager.post_to_owner", error)
+
+        # A completion is a new operation on the owner. Worker context may
+        # contain a now-expired edit exemption or an attribution scope.
+        context = Context()
+        try:
+            return post(lambda: context.run(deliver))
+        except RuntimeError:
+            if view.closed:
+                return False
+            raise
+
     def __dir__(self) -> list[str]:
         # Show the management surface defined on the manager class; per-add-on
         # namespaces (resolved via __getattr__) are intentionally not listed here.
@@ -1193,6 +1237,7 @@ class _AddonsManagerProxy:
                 "presentations",
                 "result_plots",
                 "point_placement",
+                "post_to_owner",
                 *(a for a in dir(type(self._manager)) if not a.startswith("_")),
             }
         )

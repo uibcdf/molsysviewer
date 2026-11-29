@@ -77,6 +77,9 @@ class QtViewChannel(HasTraits):
         self._scheduled_callbacks = set()
         self._callbacks_closed = False
         self._channel_closed = False
+        self._callback_owner_signal = getattr(getattr(bridge, "webview", None), "destroyed", None)
+        if self._callback_owner_signal is not None:
+            self._callback_owner_signal.connect(self._retire_callback_owner)
         self._callback_thread_ident = get_ident()
         self._receiving_ui = False
         self._msg_callbacks: list[Callable[..., Any]] = []
@@ -209,6 +212,34 @@ class QtViewChannel(HasTraits):
             raise
         return handle
 
+    def _post_to_owner(self, callback) -> bool:
+        with self._callbacks_lock:
+            if self._callbacks_closed or getattr(self._bridge, "_closed", False):
+                return False
+            parent = self._bridge.webview
+            post = getattr(self._bridge.QTimer, "singleShot", None)
+            if parent is None or self._callback_owner_signal is None or not callable(post):
+                raise RuntimeError("The Qt view channel has no GUI callback owner.")
+            handle = _ScheduledCallback(self._scheduled_callbacks, callback, self._callbacks_lock)
+        try:
+            post(0, parent, handle)
+        except BaseException as error:
+            handle.cancel()
+            if isinstance(error, RuntimeError) and self._callbacks_closed:
+                return False
+            raise
+        return True
+
+    def _retire_callback_owner(self, *_):
+        self._cancel_host_callbacks()
+        self._callback_owner_signal = None
+
+    def _cancel_host_callbacks(self):
+        with self._callbacks_lock:
+            self._callbacks_closed = True
+            for handle in tuple(self._scheduled_callbacks):
+                handle.cancel()
+
     def _require_async_capture_host(self):
         """Refuse asyncio that cannot dispatch this native GUI's events.
 
@@ -246,10 +277,10 @@ class QtViewChannel(HasTraits):
         """Detach callbacks and the bridge event sink owned by this channel."""
         if self._channel_closed:
             return
-        with self._callbacks_lock:
-            self._callbacks_closed = True
-            for handle in tuple(self._scheduled_callbacks):
-                handle.cancel()
+        self._cancel_host_callbacks()
+        if self._callback_owner_signal is not None:
+            self._callback_owner_signal.disconnect(self._retire_callback_owner)
+            self._callback_owner_signal = None
         self._msg_callbacks.clear()
         self.unobserve(self._send_ui_state, names=list(self._SYNC_TRAITS))
         if getattr(self._bridge, "event_sink", None) is self._event_sink:

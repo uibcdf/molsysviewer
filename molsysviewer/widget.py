@@ -264,6 +264,16 @@ class MolSysViewerWidget(anywidget.AnyWidget):
             raise
         return handle
 
+    def _post_to_owner(self, callback) -> bool:
+        try:
+            self._schedule_callback(0, callback)
+        except RuntimeError:
+            with self._callbacks_lock:
+                if self._callbacks_closed:
+                    return False
+            raise
+        return True
+
     @signal()
     @digest()
     def close(self, *, skip_digestion: bool = False):

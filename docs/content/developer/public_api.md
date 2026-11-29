@@ -63,6 +63,9 @@ See [drawing results derived from molecular coordinates](addons.md#drawing-resul
 The experimental `view.on_molecular_change(callback)` and
 `view.off_molecular_change(callback)` let add-ons track accepted changes to
 their scientific inputs on one live view.
+The experimental `view.addons.manager.post_to_owner(callback)` queues an
+add-on worker completion on the owning host loop. See
+[delivering worker completions](addons.md#delivering-worker-completions).
 
 Region molecular queries and layer membership queries reject retired handles.
 The default `Region.get(element="system", ...)` scopes atom-dependent results

@@ -11531,6 +11531,30 @@
       "reason": "Experimental canvas work-plane gesture; public_api.md",
       "stability": "experimental"
     },
+    "view.addons.manager.post_to_owner": {
+      "async": false,
+      "kind": "callable",
+      "parameters": [
+        {
+          "default": {
+            "kind": "required"
+          },
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "callback"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "bool",
+            "value": false
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "skip_digestion"
+        }
+      ],
+      "reason": "Experimental add-on host-loop completion dispatch; public_api.md",
+      "stability": "experimental"
+    },
     "view.addons.manager.presentations": {
       "kind": "property",
       "readable": true,

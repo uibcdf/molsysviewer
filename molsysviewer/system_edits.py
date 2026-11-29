@@ -50,6 +50,14 @@ class SystemEditSyncError(RuntimeError):
 @contextmanager
 def _scene_call_guard(args, kwargs, name, *, function=None):
     """Guard before digestion/history so skip_digestion cannot bypass ownership."""
+    if (getattr(function, "__module__", None), getattr(function, "__qualname__", None)) == (
+        "molsysviewer.addons",
+        "_AddonsManagerProxy.post_to_owner",
+    ):
+        # Enqueueing host work takes only the connector lock, even if the
+        # callable itself holds a reference to a View.
+        yield
+        return
     for owner in (*args[:2], kwargs.get("view")):
         fields = getattr(owner, "__dict__", {})
         view = owner if "_system_edits" in fields else fields.get("_view")
