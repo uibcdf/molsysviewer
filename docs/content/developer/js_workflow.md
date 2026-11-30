@@ -19,10 +19,11 @@ npm ci
 npm run build:runtime
 ```
 
-The qualified build routes use Node 22; Mol* 5.13.1 requires Node >=22.
-`npm ci` receives the locked dependency closure. Change the manifest/lock
-deliberately when updating a dependency. Python users receive the prebuilt
-runtime and do not need Node merely to display a View.
+The current runtime pins Mol* to `5.13.1`. The build verifies the Mol* version
+and native source bytes used by its component-cache adapter. The qualified
+build routes use Node 22, and Mol* 5.13.1 requires Node 22 or later. Use
+`npm ci` to reproduce the locked dependency closure. Python users receive
+the prebuilt runtime and can display a View without Node.
 
 `npm run build:runtime` is the normal development rebuild. It regenerates
 `molsysviewer/viewer.js` and `molsysviewer/viewer.js.map` from TypeScript

@@ -14,9 +14,9 @@ supersedes: []
 
 # Mol* integration and capability review before 1.0
 
-**Technical assessment delivered; 5.13.1 qualification adopted before 1.0
-under [#372](qualify_molstar_5_13_1_pre_1_0.md), still open before the
-documentation-review handoff.** The
+**Technical assessment delivered. [The follow-up below](#finding-reconciliation--2026-11-29)
+accounts for all seven findings. Final 5.13.1 qualification remains open
+under [Forgejo #39](qualify_molstar_5_13_1_pre_1_0.md).** The
 [dated review](../molstar_integration_review_20261112.md) contains the eight-area
 matrix, measured comparisons, dispositions and a concrete migration proposal.
 The principal maintainer adopted this requirement on 2026-11-12:
@@ -26,10 +26,40 @@ remain useful evidence, but do not establish that the complete integration is
 current, efficient or making appropriate use of upstream capabilities.
 
 The owning issue is [#369](https://github.com/uibcdf/molsysviewer/issues/369).
+Continue internal work in [Forgejo #38](https://git.uibcdf.org/MolI/molsysviewer/issues/38).
 The [1.0 closure route](../path_to_1_0.md#closure-route) and
 [robustness programme](pre_1_0_robustness_audit_and_action_plan_20261106.md)
 include this additional requirement. It does not alter the original 46-outcome
 denominator or count as delivered work merely because this record exists.
+
+## Finding reconciliation — 2026-11-29
+
+The [dated assessment](../molstar_integration_review_20261112.md#disposition-ledger)
+retains its three original comparison inputs. Current source declares and
+locks npm Mol* **5.13.1** and the local installed package matches. The
+[latest source-pair preflight](../checkpoints.md#current-source-pair-preflight)
+uses MolSysViewer `825f125b` and MolSysMT `a8bf1f17a`.
+On documentation checkpoint `f6634589`, the 24 build, project and native-input
+guard cases pass with Node 24.22.3 in `MolI_dev@3.14`.
+
+| Finding | Decision and verified source evidence | Remaining acceptance |
+| --- | --- | --- |
+| R1 · Build provenance | [Forgejo #321](https://git.uibcdf.org/MolI/molsysviewer/issues/321) is closed. The runtime, unit and browser-harness builders select the locked package even when a sibling Mol* source checkout exists. The build guard also rejects an incompatible version or changed native adapter inputs. | Carry the selected lock and runtime digest through candidate build and package verification in Q1/Q6. |
+| R2 · Renderer tuple and migration | The exact 5.13.1 dependency is selected. The renderer hook forwards the complete native tuple and preserves presentation before render. Its unit guard and the [November 26 native checks](../molstar_movie_receiving_20261126.json) retain their source identities. The current preflight passes native picking, export and popup checks. | Receive Q2/Q4 and the exact build/runtime in Q6. |
+| R3 · Disposal and cache lifetime | [The corrected original-package comparison](../molstar_integration_review_20261112.md#r3--lifecycle-real-native-difference-bounded-consumer-control) observes both child disposal callbacks on 5.13.1. Retain the exact-byte cache repair and the [prolonged-use evidence](../pending_bugs/recovered_canvas_initial_structure_observation.md#thirty-cycles-on-one-kernel). | Q2/Q5 retain lifetime and installed default-host checks. [Forgejo #37](https://git.uibcdf.org/MolI/molsysviewer/issues/37) owns eventual native replacement. |
+| R4 · Font quality and uploads | The selected default is native quality 3. Explicit quality remains available. Q3 records the atlas allocation, glyph pixels, style and context-restoration checks. The complete Linux source run covers the corrected coordinate-only upload guard. | Q3/Q6 retain applicable native and host checks on the covering pair. |
+| R5 · v6 and periodic transforms | The upstream architecture comparison is delivered. The agreed release scope is 5.13.1. | [Forgejo #25](https://git.uibcdf.org/MolI/molsysviewer/issues/25) owns later v6 and periodic/backend work. |
+| R6 · TypeScript library declarations | [Forgejo #322](https://git.uibcdf.org/MolI/molsysviewer/issues/322) is closed. The ordinary project check verifies the declared standard and DOM libraries without overriding the configured libraries or changing the ES2019 emit target. | Carry the ordinary project check into the covering build gate in Q6. |
+| R7 · Spin and Rock | Q2 retains complete native motion parameters and independent vector defaults. The current mirror preflight observes Start/Stop and camera convergence on both native canvases. | Q4/Q6 retain the motion checks on the covering pair. |
+
+The opportunities in the original matrix retain their stated scope. The
+current scene and scientific owners cover the required workflows. Advanced
+MolViewSpec interoperability remains under
+[Forgejo #5](https://git.uibcdf.org/MolI/molsysviewer/issues/5).
+
+Steps 1–5 and the finding dispositions are recorded. Close the parent after
+[the remaining Q4–Q6 evidence](qualify_molstar_5_13_1_pre_1_0.md#candidate-acceptance)
+and applicable Q1–Q3 guards have been reconciled on the candidate.
 
 ## Questions the review must answer
 

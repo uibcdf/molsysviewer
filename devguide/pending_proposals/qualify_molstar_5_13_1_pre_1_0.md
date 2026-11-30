@@ -57,7 +57,31 @@ published native replacement or a separately reviewed dependency update.
 | Q3 | Compare default/explicit font quality, allocation and actual label readability; receive glyph pixels, context restoration and disposal. | Retain native default quality 3 and explicit choices. Corrected original-package allocations and glyph/style controls pass; GPU upload/pixel/restoration controls pass. Full/host/installed/human scopes remain separate. |
 | Q4 | Receive native molecular identity/bonds/boxes/trajectories, rendering/picking, measurements/interactions, cameras and popups. | Current Linux source receiving: 63/63 core suites in 44370662706 on 95d87988/4b0b1f8a, including DataCard, all interaction calculations and Movie. |
 | Q5 | Receive session/H5MSM, Movie/encoders/offline output, actual-host lifecycle and prolonged use with unchanged scientific assertions. | Current source scopes received: earlier named-session/H5MSM, Movie/encoder/offline and actual-host controls retain their exact inputs; canonical default-Jupyter reference and retained/released controls pass, followed by 30/30 same-kernel cycles in 809 on a72c92ba. Covering and installed acceptance remain separate. |
-| Q6 | Consolidate applicable source/platform/browser CI, installed candidate and maintained compatibility documentation before freeze. | The earlier three-host baseline and the current full Linux source follow-up are verified. The exact installed pair and remaining compatibility and host exits are pending. |
+| Q6 | Consolidate applicable source/platform/browser CI, installed-candidate and host evidence, and maintained compatibility documentation before the documentation handoff. | The earlier three-host baseline and full Linux source follow-up are verified on their recorded sources. The exact candidate and corresponding host exits are pending. |
+
+## Candidate acceptance
+
+The [finding reconciliation for Forgejo #38](pre_1_0_molstar_integration_review.md#finding-reconciliation--2026-11-29)
+maps the adopted changes to Q1–Q6. The
+[November 29 preflight](../checkpoints.md#current-source-pair-preflight)
+adds focused source evidence for Q4/Q5 on `825f125b` / `a8bf1f17a`.
+It receives native Studio exports, the scientific canvas mirror, live
+state/session capture and the full JupyterLab Movie story, including recovery
+and offline HTML. The earlier 63/63 Linux core result retains its original
+source pair. Keep the observed first-attempt render deadlines visible in the
+next covering run.
+
+| Exit | Record for the selected candidate |
+| --- | --- |
+| Exact build inputs and package | Record both producer commits, versions, builds, archive names and SHA-256 values. Verify the locked 5.13.1 package, guarded native inputs, compiler configuration and the runtime bytes shipped in MolSysViewer. Carry the existing real build/type guards. |
+| Covering source and browser CI | Receive the agreed source/platform checks and complete hosted core browser lane on the MolSysViewer producer. Retain the actual resolved MolSysMT archive identity from the browser job. `CI_e2e.yaml` currently requests a version, and staging can contain multiple builds of that version. Credit the run to the agreed pair after verifying the build and archive digest. |
+| Installed and actual-host checks | Reuse the single [16-cell installed matrix](../release_gate_evidence.md#independent-checks). Run the focused Movie story, moving capture and same-kernel recovery/lifetime checks from a clean installation on the applicable browser host. Record the inner kernel's package origins, runtime bytes and encoder evidence. [Forgejo #34](https://git.uibcdf.org/MolI/molsysviewer/issues/34), [#35](https://git.uibcdf.org/MolI/molsysviewer/issues/35) and [#36](https://git.uibcdf.org/MolI/molsysviewer/issues/36) retain their individual acceptance. |
+| Documentation and human acceptance | Match the compatibility claims to the selected runtime. Regenerate and receive the [documentation scenes under #353](https://git.uibcdf.org/MolI/molsysviewer/issues/353) with the approved runtime identity for the final producer. Record the previously agreed human observations or their explicit disposition. Qt retains its experimental scope. |
+
+Close [Forgejo #39](https://git.uibcdf.org/MolI/molsysviewer/issues/39) and
+reconcile its evidence in the parent review after these exits. The
+[current route to 1.0](../checkpoints.md#what-is-next) governs the order of
+candidate preparation and staging.
 
 ## Current closeout checklist — 2026-11-15
 
