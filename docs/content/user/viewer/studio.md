@@ -48,8 +48,9 @@ own visibility; see {doc}`../scene_management/regions`.
 
 Open **Studio → Load**. Enter a **File path or PDB ID**, or use **Browse…**
 to find a file accessible to the Python session. Browse fills the source field.
-Choose **Load system** to apply it. In a remote Jupyter session, both the
-typed paths and the files listed by Browse belong to the machine running Python.
+Choose **Load system**, or press **Enter** while the source field has focus.
+In a remote Jupyter session, the paths you type and the files listed by Browse
+belong to the machine running Python.
 
 Use **Add source** to enter more than one file or identifier:
 

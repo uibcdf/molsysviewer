@@ -150,6 +150,14 @@ Current scope clarification for `Style`:
 - `"all"`: the full system loads, the whole baseline is hidden, and a
   region tagged `"selection"` is created for the selection.
 
+`MolSysView(background=...)` and `new_view(..., background=...)` set the
+initial canvas background. Pass `"dark"`, `"light"` or a custom color such
+as `"#1a1a2e"`. Omit the argument or pass `None` to use the default scene
+background. If you pass an existing `view` to `new_view()`, `None` preserves
+that view's background and an explicit color or preset applies after a
+successful load. Change the background later with
+`view.scene.set_background(...)`.
+
 `new_view(..., chemical_state=index)` and `view.load(..., chemical_state=index)`
 project a single existing MolSysMT state across the view's structures.
 `view.chemical_state_index` reports the resolved index or `None` when the

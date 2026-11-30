@@ -7,7 +7,8 @@ Atom-map composition and empty-workspace popups pass on the corrected source pai
 The notebook smoke milestone retains installed receiving for atom-map composition.
 Explicit chemical-state loading and the Movie startup repair are implemented.
 PharmacophoreMT source receiving passed for independent result plots, logical shape references, site keys and work-plane placement.
-The joint Studio review can resume in TIMs on the synchronized Ixtlilton clones.
+The joint Studio review is paused at the verified TIMs checkpoint.
+The current source pair has a focused preflight for preparation of the coordinated 1.0 candidates.
 The final documentation handoff and candidate preparation remain pending.**
 
 | Area | Current state |
@@ -15,6 +16,7 @@ The final documentation handoff and candidate preparation remain pending.**
 | MolSysViewer source | [Run 44370662706](https://github.com/uibcdf/molsysviewer/actions/runs/44370662706) passes 4,756 Python cases with 42 recorded skips, 63/63 core browser suites and 25/25 notebooks on MolSysViewer `95d87988` with MolSysMT `4b0b1f8a`. DataCard, Interactions and Movie pass in that attempt. The [terminal receipt](moving_capture_followup_receiving_20261117.json) preserves both original ZIP hashes and the native log digest. |
 | Newer MolSysMT source | The same MolSysViewer code passes 326 scoped local checks with the verified scientific inputs of MolSysMT `7eb24c4f`, including Interactions and H5MSM session recovery. [Joint source evidence](molsysmt_pre_1_0_handoff_20261110.md#coordination-preflight--2026-11-18). |
 | TIMs Studio review | Ixtlilton uses MolSysViewer `86f450e0` and MolSysMT `a8bf1f17a`. The [combined runtime](https://git.uibcdf.org/MolI/molsysviewer/commit/86f450e0205b16ddc780bd5bba497c6872139b4b) includes the local color, add-on title and result plot changes. A private JupyterLab run on Ixtlilton with the TIMs kernelspec opened 181L through **Load** using Enter, applied the dark background, verified the right-hand canvas while docked, opened **Structures → Measurements** and selected the last result in a 256-point graph. The isolated processes were retired. Resume hands-on review with a fresh kernel. [MolSysMT #693](https://git.uibcdf.org/MolI/molsysmt/issues/693) still tracks the missing H5MSM file reader in the expert API. |
+| Current source-pair preflight | The [focused local checks](#current-source-pair-preflight) pass on Forgejo MolSysViewer `825f125b` and MolSysMT `a8bf1f17a`, including the native Studio and popup entries and the complete JupyterLab Movie story. Full current-source CI and installed-candidate checks remain pending. |
 | Mol* and Movie | Local receiving uses Mol* 5.13.1 and MolSysMT `853e9760`. The [November 26 receipt](molstar_movie_receiving_20261126.json) records the legacy startup correction, the scoped Python/JS/browser checks and eight actual Jupyter authoring cases. The [complete scientific story](pending_proposals/pre_1_0_movie_authoring_export_and_agent_timeline.md#complete-scientific-story-in-jupyterlab) also passes in actual JupyterLab, including decoded 720p PNG/MP4/WebM, independent session recovery and offline HTML. |
 | Notebook smoke follow-up | Right-click drag separation and the shared Standard/Cinema playback settings landed through `a57e960e`. [Forgejo #349](archive/notebook_missing_beartype_notice.md) closes after the fresh-kernel guard and both dialanine views pass on the current ArgDigest and SMonitor development branches. The candidate retains the installed notice and atom-map checks. |
 | MolSysMT add-on and atom maps | [Forgejo #27 and #356](#receiving-the-remaining-pre-10-milestone-issues) pass the empty workspace, both popups, H5MSM-first and atom-map checks on MolSysViewer `77cd7712` and MolSysMT `5e1e6e450`. The [source receipt](pending_proposals/molsysmt_tools_addon_receiving.md#empty-workspace-and-popups-after-the-h5msm-import-fix) records the correction of MolSysMT #691. Final installed receiving remains pending. |
@@ -49,7 +51,9 @@ received for the coordinated candidate pair.
 
 ## What is next
 
-Carry the [notebook smoke checks](#receiving-the-remaining-pre-10-milestone-issues)
+Take the [current source-pair preflight](#current-source-pair-preflight) into
+the next candidate coordination review. Carry the
+[notebook smoke checks](#receiving-the-remaining-pre-10-milestone-issues)
 into installed-candidate receiving. Continue the preliminary reading while
 candidate inputs are pending.
 
@@ -62,6 +66,59 @@ Follow the [#315 dashboard](pending_proposals/pre_1_0_robustness_audit_and_actio
 and its [work-item queue](pending_proposals/pre_1_0_robustness_audit_and_action_plan_20261106.md#current-next-actions)
 for individual states and scope decisions. The dated notes below retain
 their own inputs and results.
+
+## Current source-pair preflight
+
+On 29 November, the verified Forgejo main commits were MolSysViewer
+`825f125b05dcfb58dcd3a5bde4f2c6abd3025cdc` and
+MolSysMT `a8bf1f17a94032216e7dcd9b924b2fdba6892375`.
+The tests used `MolI_dev@3.14` with Python 3.14.10 and the committed
+Mol* 5.13.1 runtime. The MolSysViewer bundle has SHA-256
+`a198488357143693e66266b6a1517df7130269a10cc78bcf2741dc19c5195494`.
+The local MolSysMT ABI3 binary matches the owner's
+[29 November source receipt](https://git.uibcdf.org/MolI/molsysmt/src/commit/a8bf1f17a94032216e7dcd9b924b2fdba6892375/devtools/data/loop_provider_comparison_20261129.json).
+The Rust tree, toolchain and build metadata are unchanged between the receipt's
+source and the tested commit.
+
+The focused Python selection passes 298 cases with six recorded skips.
+It covers factory and load behavior, composition, popup state, add-on
+registration and plots, H5MSM session recovery and Interactions, and the
+headless Movie contracts. Another 48 cases verify the Python reference,
+public signatures, add-on discovery and color layers. Four MolSysMT add-on
+cases pass for the canonical `element.atom.compose_atom_maps` route.
+The two reference edits document Enter in the Studio source field and
+`background=` for both Python entry points. A strict Sphinx build of an
+isolated copy and 446 reporting checks pass.
+
+Chromium 158 passes the native composite-load entry, including batch and
+progressive loading, failed-load recovery, session reopening and independent
+region visibility. The full native popup mirror entry passes in 390 seconds
+with the CI suite budget. It covers the two-way camera, native picks, local
+Dock, shared playback and exact frame-specific interaction geometry.
+The separate Studio live-capture entry also passes. It saves and restores
+state and sessions on the primary canvas, in the canvas popup and from
+detached Studio, including correlated camera/frame capture and cancellation.
+Initial outer watchdogs cut short the combined Studio and popup launches.
+The split CI-style Studio layout entry later reached the PNG
+encoding phase at 181.2 seconds, after its unchanged 180-second render
+deadline, with all input events present and WebGL context intact. This
+resembles the rendering phase in [Forgejo #176](https://git.uibcdf.org/MolI/molsysviewer/issues/176).
+The solo layout run on four logical CPUs passes with the same render deadline,
+preserving the native PNG dimensions and alpha checks along with HTML,
+floating and docked layout, and add-on navigation.
+
+The base environment lacks the optional `imageio-ffmpeg` extra. The Movie
+check uses the already verified ImageIO-FFmpeg 0.6.0 overlay and FFmpeg 7.0.2
+bytes from the [previous receiving record](molstar_movie_receiving_20261126.json).
+In the first codec-enabled run, all three media exports and the session were
+written. The 360-second global guard stopped the browser during recovery.
+With one browser run active at a time, the unchanged Movie guard passes in
+253.88 seconds on six logical CPUs. It verifies nine native snapshots,
+decoded PNG/MP4/WebM exports, independent session recovery and offline HTML.
+The original and recovered kernel observations match the expected module
+origins and hashes, including the ABI3 binary and encoder module. Both views
+close, and cleanup retires all 25 tracked processes. Logs are retained under
+`.pytest_cache/pre-1.0-current-pair.ZgrXoy4N/`.
 
 ## MolSysSuite policy receiving
 
