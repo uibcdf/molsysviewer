@@ -188062,8 +188062,8 @@ var GroupPanel = class {
     }, this.hasAuthority);
     const registryMap = /* @__PURE__ */ new Map([
       ["system", ["System", "Molecular Hierarchy & Sequence", this.systemSection, this.systemPanel]],
-      ["whole", ["Whole", "Overall Representation & Presets", this.wholeSection, this.wholePanel]],
       ["selection", ["Selections", "None", this.selectionSection, this.selectionPanel]],
+      ["whole", ["Whole", "Overall Representation & Presets", this.wholeSection, this.wholePanel]],
       ["regions", ["Regions", "0", this.regionsSection, this.regionsPanel]],
       ["annotations", ["Annotations", "0", this.annotationsSection, this.annotationsPanel]],
       ["measures", ["Measures", "0", this.measuresSection, this.measuresPanel]],
@@ -188080,8 +188080,8 @@ var GroupPanel = class {
     const defaultOrder = [
       ...this.hasAuthority ? ["load"] : [],
       "system",
-      "whole",
       "selection",
+      "whole",
       "regions",
       "annotations",
       "measures",

@@ -89,6 +89,13 @@ async function run() {
         }, payload);
 
         await page.locator('[data-molsysviewer-group-panel-toggle="true"]').click();
+        const expectedOrder = ["load", "system", "selection", "whole", "regions"];
+        const tabs = page.locator("[data-molsysviewer-group-panel-tab]");
+        assert.deepEqual(await tabs.evaluateAll(items => items.slice(0, 5)
+            .map(item => item.getAttribute("data-molsysviewer-group-panel-tab"))), expectedOrder);
+        const compactOptions = page.getByLabel("Studio section", { exact: true }).locator("option");
+        assert.deepEqual(await compactOptions.evaluateAll(items => items.slice(0, 5)
+            .map(item => item.getAttribute("value"))), expectedOrder);
         await page.locator('[data-molsysviewer-group-panel-tab="selection"]').click();
 
         // Query request and backend response.

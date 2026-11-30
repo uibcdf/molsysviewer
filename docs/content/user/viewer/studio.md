@@ -26,8 +26,8 @@ Switching sections keeps the current scene and selection.
 | --- | --- |
 | Load | Load sources into the view, replace the loaded system or clear the view. |
 | System | Inspect molecular organization and select atoms, groups or chains. |
+| Selections | Inspect, save and reuse atom selections. |
 | Whole | Change the base representation of the complete system. |
-| Selection | Inspect, save and reuse atom selections. |
 | Regions | Create atom subsets and manage their representations and visibility. |
 | Measures | Create and inspect distances, angles and dihedrals. |
 | Annotations | Add text anchored to atoms or coordinates. |

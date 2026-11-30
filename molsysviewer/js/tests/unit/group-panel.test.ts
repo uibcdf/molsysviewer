@@ -105,14 +105,17 @@ function findFirstGroupButton(root: FakeElement): FakeElement | null {
     return findFirstByAttribute(root, "data-molsysviewer-group-item");
 }
 
-test("GroupPanel chooses Load only as the empty live entry and respects explicit navigation", () => {
+test("GroupPanel starts with Load, System and Selections and chooses the appropriate live entry", () => {
     const restore = installFakeDom();
     try {
         for (const initialHasSystem of [false, true]) {
             const host = new FakeElement() as any;
             const panel = new GroupPanel(host, () => {}, () => {}, () => {}, () => {}, () => {}, () => {}, () => {},
                 () => {}, () => {}, { initialHasSystem });
-            const selected = () => collectByAttribute(host, "data-molsysviewer-group-panel-tab")
+            const tabs = () => collectByAttribute(host, "data-molsysviewer-group-panel-tab");
+            assert.deepEqual(tabs().slice(0, 5).map(tab => tab.getAttribute("data-molsysviewer-group-panel-tab")),
+                ["load", "system", "selection", "whole", "regions"]);
+            const selected = () => tabs()
                 .find(tab => tab.getAttribute("aria-current") === "page")?.getAttribute("data-molsysviewer-group-panel-tab");
             assert.equal(selected(), initialHasSystem ? "system" : "load");
             panel.openSection("shapes");
