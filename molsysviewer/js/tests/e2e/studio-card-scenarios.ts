@@ -11,6 +11,22 @@ export async function checkStudioCardDefaults(page: Page) {
             hostWidth: host.clientWidth, hostHeight: host.clientHeight,
             background: style.backgroundColor, opacity: style.opacity };
     });
+    const waitForCanvasLayout = (docked: boolean) => page.waitForFunction(docked => {
+        const controller = (window as any).__controller;
+        const shell = controller.sharedShell;
+        const host = shell.root.parentElement.getBoundingClientRect();
+        const panel = shell.panel.getBoundingClientRect();
+        const canvas = controller.plugin.canvas3dContext.canvas.getBoundingClientRect();
+        const native = controller.plugin.canvas3d;
+        const bufferWidth = native.webgl.gl.drawingBufferWidth;
+        const expectedLeft = docked ? panel.right : host.left;
+        if (Math.abs(canvas.left - expectedLeft) > 1 || Math.abs(canvas.right - host.right) > 1 ||
+            canvas.width <= 0 || bufferWidth === 0 || native.camera.viewport.width !== bufferWidth) return false;
+        const center = controller.getStructureData().boundary.sphere.center;
+        const projected = native.camera.project([0, 0, 0, 0], center);
+        const centerX = canvas.left + projected[0] * canvas.width / bufferWidth;
+        return centerX > canvas.left && centerX < canvas.right;
+    }, docked, { timeout: 10_000 });
     const initial = await state();
     assert.ok(Math.abs(initial.width - initial.hostWidth * 0.86) < 1);
     assert.ok(Math.abs(initial.height - Math.min(initial.hostHeight * 0.88, initial.hostHeight - 96)) < 1);
@@ -24,8 +40,22 @@ export async function checkStudioCardDefaults(page: Page) {
     }
     await page.getByTitle("Toggle opacity", { exact: true }).click();
     await page.getByTitle("Dock panel (Split)", { exact: true }).click();
+    await waitForCanvasLayout(true);
     assert.equal((await state()).opacity, "0.9");
+    await page.locator('[data-molsysviewer-panel-stack-option="addons"]').click();
+    await waitForCanvasLayout(true);
     await page.getByTitle("Float panel", { exact: true }).click();
+    await waitForCanvasLayout(false);
+    await page.getByTitle("Dock panel (Split)", { exact: true }).click();
+    await waitForCanvasLayout(true);
+    await page.evaluate(() => {
+        (window as any).__controller.sharedShell.panel.style.width = "380px";
+    });
+    await waitForCanvasLayout(true);
+    await page.locator('[data-molsysviewer-panel-stack-option="navigate"]').click();
+    await waitForCanvasLayout(true);
+    await page.getByTitle("Float panel", { exact: true }).click();
+    await waitForCanvasLayout(false);
     assert.equal((await state()).opacity, "0.9");
     await page.getByTitle("Toggle opacity", { exact: true }).click();
     await page.getByTitle("Toggle opacity", { exact: true }).click();

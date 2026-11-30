@@ -44,6 +44,11 @@ export class FloatingPanelShell {
         return 0;
     }
 
+    get dockedInset(): number {
+        if (!this.isSplit || !this.visible || !this.expanded || this.isPanelOnly) return 0;
+        return this.panel.offsetLeft + this.panel.offsetWidth;
+    }
+
     get toggleWidth(): number {
         return 0;
     }

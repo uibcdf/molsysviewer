@@ -187370,6 +187370,10 @@ var FloatingPanelShell = class {
     }
     return 0;
   }
+  get dockedInset() {
+    if (!this.isSplit || !this.visible || !this.expanded || this.isPanelOnly) return 0;
+    return this.panel.offsetLeft + this.panel.offsetWidth;
+  }
   get toggleWidth() {
     return 0;
   }
@@ -190533,7 +190537,10 @@ var MolSysViewerController = class _MolSysViewerController {
       });
       sharedShell.setVisible(true);
       this.sharedShell = sharedShell;
-      sharedShell.onLayoutChange = (state) => this.triggerLayoutChange(state);
+      sharedShell.onLayoutChange = (state) => {
+        this.updateCanvasInsets();
+        this.triggerLayoutChange(state);
+      };
       if (floatingUnified && !this.isPanelOnly) {
         sharedShell.onResize = () => {
           this.updateCanvasInsets();
@@ -191578,6 +191585,10 @@ var MolSysViewerController = class _MolSysViewerController {
     this.cancelImageDownload();
     this.imageExportLifetime.abort();
     this.disposed = true;
+    if (this.canvasInsetAnimFrame !== null) {
+      cancelAnimationFrame(this.canvasInsetAnimFrame);
+      this.canvasInsetAnimFrame = null;
+    }
     this.capturePresentation?.dispose();
     this.moviePreviewClock.release();
     this.trajectory?.dispose();
@@ -191699,11 +191710,21 @@ var MolSysViewerController = class _MolSysViewerController {
     this.emitPanelModeState();
   }
   updateCanvasInsets() {
-    const leftOpen = this.groupPanel.isVisible() && this.groupPanel.isExpanded();
-    const rightOpen = this.addonsPanel.isVisible() && this.addonsPanel.isExpanded();
-    const toLeft = leftOpen ? this.groupPanel.panelContentWidth : 0;
-    const toRight = rightOpen ? this.addonsPanel.panelContentWidth : 0;
+    if (this.disposed || this.isPanelOnly) return;
+    let toLeft = 0;
+    let toRight = 0;
+    if (this.sharedShell) {
+      toLeft = this.sharedShell.dockedInset;
+    } else {
+      if (this.groupPanel.isVisible() && this.groupPanel.isExpanded()) {
+        toLeft = this.groupPanel.panelContentWidth;
+      }
+      if (this.addonsPanel.isVisible() && this.addonsPanel.isExpanded()) {
+        toRight = this.addonsPanel.panelContentWidth;
+      }
+    }
     if (this.canvasInsetAnimFrame !== null) {
+      if (this.canvasInsetTo.left === toLeft && this.canvasInsetTo.right === toRight) return;
       cancelAnimationFrame(this.canvasInsetAnimFrame);
       this.canvasInsetAnimFrame = null;
     }
