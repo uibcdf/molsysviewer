@@ -797,7 +797,7 @@ class GlobalAddonsRegistry(_AddonAggregationMixin):
     def __init__(self) -> None:
         self._registry: dict[str, AddonSpec] = {}
         self._enabled: set[str] = set()
-        self._module_sources: dict[str, str] = {}
+        self._provider_sources: dict[str, str] = {}
         self._lifecycles: dict[str, AddonLifecycleSpec] = {}
         self._discovery_failures: dict[str, dict[str, str]] = {}
         self._project_enabled_defaults: set[str] = set()
@@ -887,7 +887,7 @@ class GlobalAddonsRegistry(_AddonAggregationMixin):
             _load_addon_spec_from_module(imported),
             lifecycle=_load_addon_lifecycle_from_module(imported),
         )
-        self._module_sources[addon.name] = getattr(imported, "__name__", addon.name)
+        self._provider_sources[addon.name] = imported.__name__
         return addon
 
     def _record_discovery_failure(self, source: str, exc: Exception) -> None:
@@ -950,12 +950,26 @@ class GlobalAddonsRegistry(_AddonAggregationMixin):
         finally:
             self._discovery_in_progress = False
 
+    def _addon_from_source(self, target: str | None) -> AddonSpec | None:
+        return next(
+            (self._registry[name] for name, registered in self._provider_sources.items() if registered == target), None
+        )
+
     def _load_discovery_sources(self, sources: list[tuple[str, str | None, Any | None]]) -> list[AddonSpec]:
         discovered: list[AddonSpec] = []
 
         import sys
 
         for source, module_name, entry_point in sources:
+            # Include the attribute in callable entry-point identities so that
+            # two different factories from the same module can still conflict.
+            target = getattr(entry_point, "value", module_name)
+            existing = self._addon_from_source(target)
+            if existing is not None:
+                self._deferred_sources.pop(source, None)
+                self._discovery_failures.pop(source, None)
+                discovered.append(existing)
+                continue
             imported_mod = sys.modules.get(module_name) if module_name is not None else None
             if getattr(getattr(imported_mod, "__spec__", None), "_initializing", False):
                 # Preserve the exact entry point, including a callable attribute.
@@ -970,14 +984,14 @@ class GlobalAddonsRegistry(_AddonAggregationMixin):
                 if entry_point is not None and hasattr(entry_point, "load"):
                     loaded = entry_point.load()
                     if isinstance(loaded, ModuleType):
-                        addon = self.register_module(loaded)
+                        addon = self._addon_from_source(loaded.__name__) or self.register_module(loaded)
                     else:
                         addon = self.register(
                             _coerce_addon_spec(loaded, source),
                             lifecycle=_lifecycle_from_callable(loaded),
                         )
                         if module_name is not None:
-                            self._module_sources[addon.name] = module_name
+                            self._provider_sources[addon.name] = target
                 else:
                     addon = self.register_module(module_name or source)
             except Exception as exc:
@@ -992,7 +1006,7 @@ class GlobalAddonsRegistry(_AddonAggregationMixin):
     def unregister(self, name: str, skip_digestion: bool = False) -> None:
         self._registry.pop(name, None)
         self._enabled.discard(name)
-        self._module_sources.pop(name, None)
+        self._provider_sources.pop(name, None)
         self._lifecycles.pop(name, None)
 
     @signal(tags=["addon"])
@@ -1020,7 +1034,7 @@ class GlobalAddonsRegistry(_AddonAggregationMixin):
     def clear(self, skip_digestion: bool = False) -> None:
         self._registry.clear()
         self._enabled.clear()
-        self._module_sources.clear()
+        self._provider_sources.clear()
         self._lifecycles.clear()
         self._discovery_failures.clear()
         self._project_enabled_defaults.clear()
@@ -1040,7 +1054,7 @@ class GlobalAddonsRegistry(_AddonAggregationMixin):
             record["enabled"] = name in enabled
             record["project_default_enabled"] = name in self._project_enabled_defaults
             record["project_default_disabled"] = name in self._project_disabled_defaults
-            record["module"] = self._module_sources.get(name)
+            record["module"] = self.module_for(name, skip_digestion=True)
             lifecycle = self._lifecycles.get(name)
             record["lifecycle"] = (
                 lifecycle.info()
@@ -1073,7 +1087,8 @@ class GlobalAddonsRegistry(_AddonAggregationMixin):
     @signal(tags=["addon"])
     @digest()
     def module_for(self, name: str, skip_digestion: bool = False) -> str | None:
-        return self._module_sources.get(name)
+        source = self._provider_sources.get(name)
+        return source.split(":", 1)[0].strip() if source else None
 
     @signal(tags=["addon"])
     @digest()

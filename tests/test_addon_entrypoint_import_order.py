@@ -138,3 +138,53 @@ assert registry.contains("review-import-order")
 """
     completed = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
     assert completed.returncode == 0, completed.stdout + completed.stderr
+
+
+@pytest.mark.parametrize("target", ["review_rescan_provider", "review_rescan_provider:get_addon"])
+def test_autodetect_reuses_provider_and_reports_distinct_entry_point_conflicts(tmp_path, target):
+    (tmp_path / "review_rescan_provider.py").write_text(
+        "from molsysviewer import AddonSpec\n"
+        "calls = 0\n"
+        "def get_addon():\n"
+        "    global calls\n"
+        "    calls += 1\n"
+        '    return AddonSpec(name="review-rescan", package="original")\n'
+        "def other_addon():\n"
+        '    return AddonSpec(name="review-rescan", package="other")\n',
+        encoding="utf-8",
+    )
+    metadata = tmp_path / "review_rescan_provider-0.1.dist-info"
+    metadata.mkdir()
+    (metadata / "METADATA").write_text("Metadata-Version: 2.1\nName: review-rescan-provider\nVersion: 0.1\n")
+    (metadata / "entry_points.txt").write_text(
+        f"[molsysviewer.addons]\nreview-rescan = {target}\nreview-conflict = review_rescan_provider:other_addon\n",
+        encoding="utf-8",
+    )
+    code = f"""
+import sys
+sys.path[:0] = [{str(tmp_path)!r}, {str(ROOT)!r}]
+import molsysviewer as msv
+import review_rescan_provider as provider
+from molsysviewer.viewer.panel_actions.addons import addon_rescan
+
+with msv.MolSysView() as view:
+    registry = msv.addons
+    original = registry.get("review-rescan")
+    assert original.package == "original"
+    assert registry.module_for("review-rescan") == provider.__name__
+    registry.disable("review-rescan")
+    for _ in range(2):
+        addon_rescan(view, {{}})
+        assert registry.get("review-rescan") is original
+        assert not view.addons.is_enabled("review-rescan")
+        assert provider.calls == 1
+        failures = {{item["source"]: item["reason"] for item in view.addons.discovery_failures()}}
+        assert "entry-point:review-rescan" not in failures
+        assert failures["entry-point:review-conflict"] == "Add-on namespace 'review-rescan' is already registered."
+    registry.unregister("review-rescan")
+    registry.discover()
+    assert provider.calls == 2
+    assert registry.get("review-rescan") is not original
+"""
+    completed = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=40)
+    assert completed.returncode == 0, completed.stdout + completed.stderr
