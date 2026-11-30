@@ -30,6 +30,8 @@ def _text(value, limit, name):
 class ResultPlots:
     """Floating result cards owned by enabled add-ons on this View."""
 
+    max_points = 256
+
     def __init__(self, view):
         self._view = view
         self._cards: dict[str, _Card] = {}
@@ -45,9 +47,14 @@ class ResultPlots:
         tag: str = "default",
         title: str = "Results",
         y_label: str = "Score",
+        x_label: str | None = None,
         skip_digestion: bool = False,
     ) -> str:
         """Show ordered ``{key, value, label}`` rows and return a new card ID.
+
+        Provide an optional ``x_tick`` on points for representative tick labels
+        and set ``x_label`` to describe the horizontal axis. The chart fits the
+        card width and preserves the input order.
 
         ``callback({"card_id": ..., "key": ...})`` may return ``None`` or a
         mapping with a plain-text ``message`` and/or a ``presentation_id``
@@ -65,13 +72,18 @@ class ResultPlots:
         tag = _text(tag, 200, "tag")
         title = _text(title, 200, "title")
         y_label = _text(y_label, 100, "y_label")
-        if not isinstance(points, Sequence) or not 1 <= len(points) <= 128:
-            raise ValueError("Provide between 1 and 128 ordered result points.")
+        if x_label is not None:
+            x_label = _text(x_label, 100, "x_label")
+        if not isinstance(points, Sequence) or not 1 <= len(points) <= self.max_points:
+            raise ValueError(f"Provide between 1 and {self.max_points} ordered result points.")
         rows = []
         keys = set()
         for point in points:
-            if not isinstance(point, Mapping) or set(point) != {"key", "value", "label"}:
-                raise ValueError("Each point requires exactly key, value and label.")
+            if not isinstance(point, Mapping) or set(point) not in (
+                {"key", "value", "label"},
+                {"key", "value", "label", "x_tick"},
+            ):
+                raise ValueError("Each point requires key, value and label, with an optional x_tick.")
             key = _text(point["key"], 512, "key")
             if key in keys:
                 raise ValueError("Result point keys must be unique within a card.")
@@ -85,10 +97,15 @@ class ResultPlots:
             if not isfinite(value):
                 raise ValueError("Result point values must be finite numbers.")
             keys.add(key)
-            rows.append({"key": key, "value": value, "label": _text(point["label"], 200, "label")})
+            row = {"key": key, "value": value, "label": _text(point["label"], 200, "label")}
+            if "x_tick" in point:
+                row["x_tick"] = _text(point["x_tick"], 48, "x_tick")
+            rows.append(row)
 
         card_id = token_urlsafe(24)
         spec = {"id": card_id, "addon": addon, "tag": tag, "title": title, "y_label": y_label, "points": rows}
+        if x_label is not None:
+            spec["x_label"] = x_label
         retired = [key for key, card in self._cards.items() if (card.spec["addon"], card.spec["tag"]) == (addon, tag)]
         try:
             self._retire(retired)

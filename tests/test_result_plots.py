@@ -82,6 +82,25 @@ def test_failed_replacement_retains_card_and_disabling_owner_retires_it(source):
         service.show("result-card-control", POINTS, events.append)
 
 
+def test_dense_result_plot_preserves_axis_labels_and_point_keys(source):
+    plots = source.addons.manager.result_plots
+    points = [
+        {"key": f"pose/{index}", "value": 0.5, "label": f"Pose {index}", "x_tick": str(index)}
+        for index in range(plots.max_points)
+    ]
+    events = []
+    card = plots.show("result-card-control", points, events.append, x_label="Pose index")
+    message = plots._message()["cards"][0]
+    assert message["x_label"] == "Pose index"
+    assert message["points"] == points
+    select(source, card, points[-1]["key"])
+    assert events == [{"card_id": card, "key": points[-1]["key"]}]
+
+    with pytest.raises(ValueError, match="ordered result points"):
+        plots.show("result-card-control", [*points, POINTS[0]], events.append)
+    assert plots._message()["cards"][0]["id"] == card
+
+
 def test_retiring_a_card_discards_unpresented_child_only(source):
     plots = source.addons.manager.result_plots
     presentations = source.addons.manager.presentations

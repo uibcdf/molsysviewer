@@ -420,8 +420,10 @@ visible Qt observations and installed qualification retain separate gates.
 
 Use `view.addons.manager.result_plots` when a point identifies a saved result,
 such as a ranked pose or an evaluation round. Each row has a unique string
-`key`, a finite numeric `value` and a user-facing `label`. The plot lays out
-up to 128 points in input order. Pointer activation and Enter or Space send
+`key`, a finite numeric `value` and a user-facing `label`. The plot fits up
+to `result_plots.max_points` points in input order. Supply optional `x_tick`
+labels on the points and an `x_label` to identify the horizontal axis.
+Pointer activation and Enter or Space send
 the exact key, including when scores are equal. Arrow keys move focus.
 
 ```python

@@ -7,6 +7,7 @@ from smonitor import signal
 
 from ._private.argdigest import digest
 from ._private.exceptions import ArgumentError
+from ._private.variables import is_all
 from ._pyunitwizard import puw
 
 MOLSTAR_COLOR_NAMES: dict[str, int] = {
@@ -698,8 +699,8 @@ def expand_values_to_atoms(
         Normalization range ``[vmin, vmax]``. Physical values require compatible
         explicit units on this range. Auto-computed when ``None``.
     scope_atom_indices
-        If given, only atoms in this list are considered and only elements that
-        have at least one atom here are included.
+        An explicit list limits the scope to those atoms. None or ``"all"``
+        uses the whole system. Only elements with atoms in scope are included.
 
     Returns
     -------
@@ -711,6 +712,8 @@ def expand_values_to_atoms(
     import molsysmt as msm  # lazy import
 
     color_list = scalar_to_color_list(values, palette=palette, value_range=value_range)
+    if scope_atom_indices is not None:
+        scope_atom_indices = None if is_all(scope_atom_indices) else [int(index) for index in scope_atom_indices]
 
     if element == "atom":
         if scope_atom_indices is not None:

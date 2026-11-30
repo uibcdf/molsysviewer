@@ -132,6 +132,7 @@ const PANEL_REFRESH_BY_OPERATION: Partial<Record<KnownViewerMessage["op"], reado
 };
 type AddonRuntimeSummary = {
     name: string;
+    title?: string;
     workspaceTitles: string[];
     panelTitles: string[];
     workbenchTitles: string[];
@@ -4106,9 +4107,16 @@ export class MolSysViewerController {
         const contextActionSpecs = Array.isArray(msg?.context_action_specs) ? msg.context_action_specs : [];
         const exportHelperSpecs = Array.isArray(msg?.export_helper_specs) ? msg.export_helper_specs : [];
 
+        const workspaceTitle = (name: string, workspaces: any[]) => {
+            const titled = workspaces.filter((item) => typeof item?.title === "string" && item.title.trim());
+            return (titled.find((item) => item.id === name) ?? titled[0])?.title;
+        };
+
         if (records.length > 0) {
             return records.map((rec: any) => ({
                 name: rec.name,
+                title: workspaceTitle(rec.name, Array.isArray(rec.workspaces) ? rec.workspaces : [])
+                    ?? workspaceTitle(rec.name, workspaceSpecs.filter((item: any) => item?.addon === rec.name)),
                 enabled: rec.enabled !== false,
                 description: rec.description || "",
                 workspaceTitles: workspaceSpecs
@@ -4136,6 +4144,7 @@ export class MolSysViewerController {
         return names
             .map((name) => ({
                 name,
+                title: workspaceTitle(name, workspaceSpecs.filter((item: any) => item?.addon === name)),
                 enabled: true,
                 description: "",
                 workspaceTitles: workspaceSpecs

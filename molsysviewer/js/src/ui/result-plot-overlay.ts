@@ -7,7 +7,8 @@ export type ResultPlotSpec = {
     tag: string;
     title: string;
     y_label: string;
-    points: Array<{ key: string; value: number; label: string }>;
+    x_label?: string;
+    points: Array<{ key: string; value: number; label: string; x_tick?: string }>;
 };
 
 export type ResultPlotFeedback = {
@@ -50,11 +51,14 @@ export class ResultPlotOverlay {
 
     private makeCard(spec: ResultPlotSpec): void {
         const shift = (this.entries.size % 4) * 24;
+        const tickPoints = spec.points.flatMap((point, index) => point.x_tick ? [{ index, label: point.x_tick }] : []);
+        let redrawTicks: (width: number) => void = () => {};
         const card = new FloatingDataCard(this.host, {
             tag: spec.id,
             title: spec.title,
             width: 450,
-            height: 228,
+            height: spec.x_label || tickPoints.length ? 258 : 228,
+            onResize: (width) => redrawTicks(width),
             left: Math.max(10, (this.host.clientWidth || 800) / 2 - 225 + shift),
             top: Math.max(10, 18 + shift),
             onClose: () => {
@@ -70,9 +74,10 @@ export class ResultPlotOverlay {
         const axis = doc.createElement("div");
         axis.textContent = spec.y_label;
         const viewport = doc.createElement("div");
-        viewport.style.cssText = "overflow:auto;min-height:72px;flex:1";
+        viewport.style.cssText = "overflow:hidden;min-height:60px;min-width:0;flex:1";
         const plot = doc.createElement("div");
-        plot.style.cssText = `position:relative;height:100%;min-height:60px;min-width:${Math.max(220, spec.points.length * 28)}px`;
+        plot.dataset.molsysviewerResultPlotArea = "true";
+        plot.style.cssText = "position:relative;width:100%;height:100%";
         const svg = doc.createElementNS(svgNamespace, "svg");
         svg.setAttribute("viewBox", "0 0 100 100");
         svg.setAttribute("preserveAspectRatio", "none");
@@ -88,7 +93,35 @@ export class ResultPlotOverlay {
         const status = doc.createElement("div");
         status.setAttribute("role", "status");
         status.style.cssText = "min-height:1.4em;overflow:auto;max-height:3.8em;overflow-wrap:anywhere";
-        body.append(axis, viewport, status);
+        const pointX = (index: number) => 5 + 90 * (index + 0.5) / spec.points.length;
+        body.append(axis, viewport);
+        if (tickPoints.length) {
+            const ticks = doc.createElement("div");
+            ticks.dataset.molsysviewerResultPlotTicks = "true";
+            ticks.style.cssText = "position:relative;flex:none;height:1.2em;font-size:11px";
+            redrawTicks = (width) => {
+                const count = Math.min(tickPoints.length, Math.max(2, Math.min(6, Math.floor(width / 75))));
+                const labels = Array.from({ length: count }, (_, i) => {
+                    const { index, label } = tickPoints[count === 1 ? 0 : Math.round(i * (tickPoints.length - 1) / (count - 1))];
+                    const tick = doc.createElement("span");
+                    tick.textContent = label;
+                    tick.title = label;
+                    const offset = count === 1 ? -50 : i === 0 ? 0 : i === count - 1 ? -100 : -50;
+                    tick.style.cssText = `position:absolute;left:${pointX(index)}%;transform:translateX(${offset}%);white-space:nowrap;max-width:27%;overflow:hidden;text-overflow:ellipsis`;
+                    return tick;
+                });
+                ticks.replaceChildren(...labels);
+            };
+            redrawTicks(card.body.clientWidth || 450);
+            body.append(ticks);
+        }
+        if (spec.x_label) {
+            const xAxis = doc.createElement("div");
+            xAxis.style.cssText = "text-align:center;flex:none";
+            xAxis.textContent = spec.x_label;
+            body.append(xAxis);
+        }
+        body.append(status);
         card.body.append(body);
         const entry: Entry = { card, status };
         this.entries.set(spec.id, entry);
@@ -96,26 +129,55 @@ export class ResultPlotOverlay {
         const scale = Math.max(...spec.points.map(point => Math.abs(point.value))) || 1;
         const scaled = spec.points.map(point => point.value / scale);
         const min = Math.min(...scaled), max = Math.max(...scaled);
+        const heights = scaled.map(value => max === min ? 52 : 90 - 76 * (value - min) / (max - min));
+        const labels = spec.points.map(point => `${point.label} · ${spec.y_label} ${point.value}`);
         const buttons = spec.points.map((point, index) => {
             const button = doc.createElement("button");
-            const height = max === min ? 52 : 90 - 76 * (scaled[index] - min) / (max - min);
-            const left = 5 + 90 * (index + 0.5) / spec.points.length;
-            const label = `${point.label} · ${spec.y_label} ${point.value}`;
+            const left = pointX(index), height = heights[index];
+            const label = labels[index];
             button.type = "button";
             button.title = label;
             button.setAttribute("aria-label", label);
             button.setAttribute("aria-pressed", "false");
             button.tabIndex = index === 0 ? 0 : -1;
-            button.style.cssText = `position:absolute;left:${left}%;top:${height}%;transform:translate(-50%,-50%);width:24px;height:24px;display:grid;place-items:center;padding:0;border:0;border-radius:50%;background:transparent;cursor:pointer;color:#83d5f4`;
+            button.style.cssText = `position:absolute;left:${left}%;top:${height}%;transform:translate(-50%,-50%);width:min(24px, ${90 / spec.points.length}%);height:24px;display:grid;place-items:center;padding:0;border:0;border-radius:50%;background:transparent;cursor:pointer;color:#83d5f4`;
             const dot = doc.createElement("span");
-            dot.style.cssText = "width:10px;height:10px;border-radius:50%;background:currentColor;pointer-events:none";
+            const size = spec.points.length > 40 ? 4 : 10;
+            dot.style.cssText = `width:${size}px;height:${size}px;border-radius:50%;background:currentColor;pointer-events:none`;
             button.append(dot);
             plot.append(button);
             return button;
         });
+        const nearestPoint = (event: MouseEvent) => {
+            const bounds = plot.getBoundingClientRect();
+            let closest = -1, best = 12 ** 2;
+            for (let i = 0; i < buttons.length; i++) {
+                const x = bounds.left + bounds.width * pointX(i) / 100;
+                const y = bounds.top + bounds.height * heights[i] / 100;
+                const distance = (event.clientX - x) ** 2 + (event.clientY - y) ** 2;
+                if (distance < best) {
+                    best = distance;
+                    closest = i;
+                }
+            }
+            return closest;
+        };
+        plot.addEventListener("pointermove", event => {
+            if (spec.points.length <= 40 || entry.request) return;
+            const index = nearestPoint(event);
+            if (index >= 0 && status.textContent !== labels[index]) status.textContent = labels[index];
+        });
+        plot.addEventListener("click", event => {
+            if (event.target !== plot) return;
+            const index = nearestPoint(event);
+            if (index >= 0) buttons[index].click();
+        });
         buttons.forEach((button, index) => {
             const focusPoint = (active: number) => buttons.forEach((item, i) => { item.tabIndex = active === i ? 0 : -1; });
-            button.addEventListener("focus", () => focusPoint(index));
+            button.addEventListener("focus", () => {
+                focusPoint(index);
+                if (!entry.request) status.textContent = labels[index];
+            });
             button.addEventListener("keydown", event => {
                 const next = event.key === "ArrowRight" ? (index + 1) % buttons.length
                     : event.key === "ArrowLeft" ? (index + buttons.length - 1) % buttons.length
@@ -133,7 +195,7 @@ export class ResultPlotOverlay {
                     item.setAttribute("aria-pressed", String(item === button));
                     item.style.color = item === button ? "#fbbf72" : "#83d5f4";
                 }
-                status.textContent = `${point.label} · ${spec.y_label} ${point.value}`;
+                status.textContent = labels[index];
                 const request = createSecureRuntimeId("result-plot-request");
                 entry.request = request;
                 entry.replyTimer = setTimeout(() => {

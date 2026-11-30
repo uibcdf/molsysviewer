@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import json
+
 import pytest
 from molsysviewer._private.exceptions import ArgumentError
 from molsysviewer.demo import demo
@@ -76,6 +78,24 @@ def test_region_color_layer_overrides_whole_only_on_region_atoms():
     assert view._atom_color_map[1] == 0x222222  # noqa: SLF001
     assert view._atom_color_map[2] == 0x111111  # noqa: SLF001
     assert set(view._atom_color_map) == set(range(n_atoms))  # noqa: SLF001
+
+
+def test_region_scalar_colors_survive_html_export(tmp_path):
+    with demo["dialanine"] as view:
+        region = view.regions.add(atom_indices=[0, 2], tag="mapped-response")
+        region.set_color_by_values([0.0, 1.0], palette=[0x112233, 0xDDEEFF])
+        output = tmp_path / "mapped-response.html"
+        view.export.html(str(output))
+
+    marker = '<script id="molsysviewer-messages" type="application/json">'
+    _, _, scene = output.read_text(encoding="utf-8").partition(marker)
+    messages = json.loads(scene.split("</script>", 1)[0])
+    assert {
+        "op": "set_atom_colors",
+        "atom_indices": [0, 2],
+        "colors": [0x112233, 0xDDEEFF],
+        "replace": True,
+    } in messages
 
 
 def test_region_reset_colors_reveals_whole_layer_underneath():
