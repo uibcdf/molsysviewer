@@ -30,30 +30,9 @@ import { ShapesPanel, ShapeRenderStatus, ShapeSummary } from "./panels/shapes-pa
 import { PanelShell } from "./panel-shell";
 import { CompactPanelNavigation } from "./compact-panel-navigation";
 import { FloatingPanelShell } from "./floating-panel-shell";
+import { enablePanelTabReordering, readPanelTabOrder, writePanelTabOrder } from "./panel-tab-order";
 
 const TAB_ORDER_STORAGE_KEY = "molsysviewer-studio-tab-order";
-
-// localStorage must be reached inside a try/catch, not merely guarded for existence:
-// in a document with an opaque origin (the e2e harness, file://, a sandboxed iframe)
-// *reading the property itself* throws SecurityError. Guarding `window.localStorage`
-// and then touching it is exactly the bug that took three e2e suites down.
-function readTabOrderStorage(): string | null {
-    try {
-        return typeof window === "undefined" ? null : window.localStorage.getItem(TAB_ORDER_STORAGE_KEY);
-    } catch {
-        return null;   // tab order is a convenience; never let it break the viewer
-    }
-}
-
-function writeTabOrderStorage(order: TabKey[]): void {
-    try {
-        if (typeof window !== "undefined") {
-            window.localStorage.setItem(TAB_ORDER_STORAGE_KEY, JSON.stringify(order));
-        }
-    } catch {
-        // ignore: the order simply will not persist
-    }
-}
 
 export type NavigateItem = {
     key?: string;
@@ -330,6 +309,10 @@ export class GroupPanel {
             flex: "1 1 0",
         });
         this.leftColumn.appendChild(this.tabsContainer);
+        enablePanelTabReordering(this.tabsContainer, () => {
+            writePanelTabOrder(TAB_ORDER_STORAGE_KEY, this.getTabOrder());
+            this.updateCompactNavigation();
+        });
 
         // Container for bottom settings tab
         const bottomContainer = document.createElement("div");
@@ -515,21 +498,13 @@ export class GroupPanel {
             "export",
         ];
         let tabOrder = [...defaultOrder];
-        const savedOrder = readTabOrderStorage();
-        if (savedOrder) {
-            try {
-                const parsed = JSON.parse(savedOrder);
-                if (Array.isArray(parsed) && new Set(parsed).size === parsed.length
-                    && parsed.every(k => k === "load" || defaultOrder.includes(k as TabKey))) {
-                    const retained = parsed.filter(k => defaultOrder.includes(k as TabKey));
-                    tabOrder = [...retained, ...defaultOrder.filter(k => !retained.includes(k))] as TabKey[];
-                    if (this.hasAuthority && !parsed.includes("load")) {
-                        tabOrder = tabOrder.filter(key => key !== "load");
-                        tabOrder.splice(Math.max(0, tabOrder.indexOf("system")), 0, "load");
-                    }
-                }
-            } catch (e) {
-                // Ignore parsing errors
+        const savedOrder = readPanelTabOrder(TAB_ORDER_STORAGE_KEY);
+        if (savedOrder?.every(k => k === "load" || defaultOrder.includes(k as TabKey))) {
+            const retained = savedOrder.filter((k): k is TabKey => defaultOrder.includes(k as TabKey));
+            tabOrder = [...retained, ...defaultOrder.filter(k => !retained.includes(k))];
+            if (this.hasAuthority && !savedOrder.includes("load")) {
+                tabOrder = tabOrder.filter(key => key !== "load");
+                tabOrder.splice(Math.max(0, tabOrder.indexOf("system")), 0, "load");
             }
         }
 
@@ -643,75 +618,7 @@ export class GroupPanel {
             transition: "all 0.15s ease-in-out",
         });
 
-        // Enable Drag & Drop
         button.draggable = true;
-
-        button.addEventListener("dragstart", (e) => {
-            if (e.dataTransfer) {
-                e.dataTransfer.setData("text/plain", key);
-                e.dataTransfer.effectAllowed = "move";
-            }
-            button.style.opacity = "0.4";
-        });
-
-        button.addEventListener("dragend", () => {
-            button.style.opacity = "1";
-            for (const tab of this.tabs.values()) {
-                tab.button.style.borderTop = "0";
-                tab.button.style.borderBottom = "0";
-            }
-        });
-
-        button.addEventListener("dragover", (e) => {
-            e.preventDefault();
-            if (e.dataTransfer) {
-                e.dataTransfer.dropEffect = "move";
-            }
-            const rect = button.getBoundingClientRect();
-            const midpoint = rect.top + rect.height / 2;
-            if (e.clientY < midpoint) {
-                button.style.borderTop = "2px solid #6366f1";
-                button.style.borderBottom = "0";
-            } else {
-                button.style.borderBottom = "2px solid #6366f1";
-                button.style.borderTop = "0";
-            }
-        });
-
-        button.addEventListener("dragleave", () => {
-            button.style.borderTop = "0";
-            button.style.borderBottom = "0";
-        });
-
-        button.addEventListener("drop", (e) => {
-            e.preventDefault();
-            button.style.borderTop = "0";
-            button.style.borderBottom = "0";
-            
-            const draggedKey = e.dataTransfer ? e.dataTransfer.getData("text/plain") : "";
-            if (!draggedKey || draggedKey === key) return;
-            
-            const order = this.getTabOrder();
-            const draggedIdx = order.indexOf(draggedKey as TabKey);
-            let targetIdx = order.indexOf(key);
-            if (draggedIdx === -1 || targetIdx === -1) return;
-            
-            order.splice(draggedIdx, 1);
-            
-            const rect = button.getBoundingClientRect();
-            const midpoint = rect.top + rect.height / 2;
-            if (e.clientY >= midpoint) {
-                targetIdx = order.indexOf(key);
-                order.splice(targetIdx + 1, 0, draggedKey as TabKey);
-            } else {
-                targetIdx = order.indexOf(key);
-                order.splice(targetIdx, 0, draggedKey as TabKey);
-            }
-            
-            writeTabOrderStorage(order);
-
-            this.reorderTabsDOM(order);
-        });
 
         button.addEventListener("mouseenter", () => {
             if (this.activeTab !== key) {
@@ -1239,16 +1146,6 @@ export class GroupPanel {
             }
         }
         return order;
-    }
-
-    private reorderTabsDOM(order: TabKey[]): void {
-        for (const key of order) {
-            const tab = this.tabs.get(key);
-            if (tab) {
-                this.tabsContainer.appendChild(tab.button);
-            }
-        }
-        this.updateCompactNavigation();
     }
 
     private updateCompactNavigation(): void {

@@ -94,6 +94,15 @@ async function checkInitialView(page: Page, workspace: string, args: string[], e
             if (expected === "failed") {
                 assert.equal(await page.evaluate(() => (window as any).__popupWidgetModel.get("has_molecular_system")), true,
                     "failure cleanup is tested after a genuinely declared initial load");
+            } else {
+                await welcome.getByRole("button", { name: "Close welcome card", exact: true }).press("Enter");
+                assert.equal(await welcome.count(), 0);
+                await page.evaluate(() => {
+                    const controller = (window as any).__initialWelcomeController;
+                    controller.setPanelMode("addons", true);
+                    controller.setPanelMode("addons", false);
+                });
+                assert.equal(await welcome.count(), 0, "Welcome stays dismissed after opening and closing Add-ons");
             }
         }
         console.log(`[E2E initial Welcome] ${expected} ${args.join(" ") || "bundled TcTIM / binary"}: passed`);

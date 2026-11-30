@@ -8,9 +8,68 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { chromium } from "./e2e-browser";
 import { PythonFixtureBridge } from "./python-fixture-bridge";
-import type { Download } from "playwright";
+import type { Download, Page } from "playwright";
 
 const dir = dirname(fileURLToPath(import.meta.url));
+
+async function checkNavigationOrder(page: Page) {
+    const url = "http://molsysviewer.test/navigation";
+    await page.route(url, route => route.fulfill({
+        contentType: "text/html",
+        body: '<div id="root" style="position:relative;width:1050px;height:760px"></div>',
+    }));
+    const workspaces = [
+        { id: "external", addon: "external" },
+        { id: "opencastp", addon: "opencastp" },
+        { id: "elastnetmt", addon: "elastnetmt" },
+        { id: "pharmacophoremt", addon: "pharmacophoremt" },
+        { id: "bindingmt", addon: "bindingmt" },
+        { id: "topomt", addon: "topomt" },
+        { id: "molsysmt-tools", addon: "molsysmt" },
+    ];
+    const summary = {
+        op: "set_addon_runtime_summary",
+        workspace_specs: workspaces.map((item, order) => ({ ...item, title: item.addon, order })),
+        panel_specs: workspaces.map(({ addon }) => ({ id: "panel", title: "Panel", addon })),
+    };
+    const mount = async () => {
+        await page.goto(url);
+        await page.addScriptTag({ path: resolve(dir, "harness.bundle.js") });
+        await page.evaluate(async summary => {
+            const controller = await (window as any).Harness.createController("root", { panelModeStyle: "floating-unified" });
+            await controller.handleMessage(summary, { throwOnError: true });
+            controller.setPanelMode("addons", true);
+        }, summary);
+    };
+    const addonAttribute = "data-molsysviewer-addon-workspace-tab";
+    const tabs = page.locator(`[${addonAttribute}]`);
+    const tab = (id: string) => page.locator(`[${addonAttribute}="${id}"]`);
+    const readOrder = () => tabs.evaluateAll((buttons, attribute) => buttons.map(button => button.getAttribute(attribute)),
+        addonAttribute);
+    await mount();
+    const preferred = ["molsysmt-tools", "topomt", "bindingmt", "pharmacophoremt", "elastnetmt", "opencastp", "external", "core"];
+    assert.deepEqual(await readOrder(), preferred);
+    assert.equal(await tab("core").getAttribute("draggable"), null);
+    await tab("opencastp").dragTo(tab("molsysmt-tools"), { targetPosition: { x: 15, y: 4 } });
+    const customized = ["opencastp", ...preferred.filter(id => id !== "opencastp")];
+    assert.deepEqual(await readOrder(), customized);
+    await tab("topomt").click();
+    assert.equal(await tab("topomt").getAttribute("aria-current"), "page");
+    assert.deepEqual(await readOrder(), customized, "Navigating between workspaces preserves the user's order");
+    assert.deepEqual(await page.locator('select[aria-label="Addon workspace"] option')
+        .evaluateAll(options => options.map(option => (option as HTMLOptionElement).value)), customized);
+    await mount();
+    assert.deepEqual(await readOrder(), customized, "A fresh controller restores the browser preference");
+
+    await page.evaluate(() => (window as any).__controller.setPanelMode("navigate", true));
+    const studioAttribute = "data-molsysviewer-group-panel-tab";
+    const load = page.locator(`[${studioAttribute}="load"]`);
+    const selections = page.locator(`[${studioAttribute}="selection"]`);
+    await selections.dragTo(load, { targetPosition: { x: 15, y: 4 } });
+    assert.equal(await page.locator(`[${studioAttribute}]`).first().getAttribute(studioAttribute), "selection");
+    assert.deepEqual(await readOrder(), customized, "Studio and Add-ons retain independent preferences");
+    await page.evaluate(() => (window as any).__controller.dispose());
+}
 
 async function run() {
     const bridge = new PythonFixtureBridge(resolve(dir, "studio-usability-bridge.py"), resolve(dir, "../../../.."));
@@ -320,6 +379,7 @@ async function run() {
             finally { await livePage.close(); }
         }
         await checkTrajectoryShapeRefresh(page, dir);
+        await checkNavigationOrder(page);
         assert.deepEqual(errors, []);
         console.log("[E2E Studio] real PNG/HTML downloads, transparency, native labels, compact navigation, floating bounds, disposal and discovered addon catalogue passed");
     } finally {

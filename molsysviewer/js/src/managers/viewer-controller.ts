@@ -917,6 +917,7 @@ export class MolSysViewerController {
     private lastMeasurementSummary: LastMeasurementSummary | null = null;
     private measurementTagCounter = 0;
     private welcomeCard: HTMLDivElement | null = null;
+    private welcomeDismissed = false;
     private structureLoadPending = false;
     private readonly model?: any;
 
@@ -4495,7 +4496,7 @@ export class MolSysViewerController {
         // Showing the card there covers the panels that are the entire point of
         // the window, and offers a "Load Crambin" button that would load into a
         // canvas the user cannot see.
-        if (this.isPanelOnly || this.structureLoadPending || this.pointPlacement.active) {
+        if (this.welcomeDismissed || this.isPanelOnly || this.structureLoadPending || this.pointPlacement.active) {
             this.hideWelcomeCard();
             return;
         }
@@ -4550,6 +4551,32 @@ export class MolSysViewerController {
             gap: "16px",
             pointerEvents: "auto",
         });
+
+        const close = document.createElement("button");
+        close.type = "button";
+        close.title = "Close welcome card";
+        close.setAttribute("aria-label", close.title);
+        close.textContent = "×";
+        Object.assign(close.style, {
+            position: "absolute",
+            top: "10px",
+            right: "10px",
+            width: "28px",
+            height: "28px",
+            padding: "0",
+            borderRadius: "6px",
+            border: "1px solid rgba(255,255,255,0.14)",
+            background: "rgba(255,255,255,0.08)",
+            color: "inherit",
+            font: "20px/1 system-ui, sans-serif",
+            cursor: "pointer",
+        });
+        close.addEventListener("click", event => {
+            event.stopPropagation();
+            this.welcomeDismissed = true;
+            this.hideWelcomeCard();
+        });
+        card.appendChild(close);
 
         // 3D SVG Isotype (The three branded spheres representing atoms)
         const svgContainer = document.createElement("div");

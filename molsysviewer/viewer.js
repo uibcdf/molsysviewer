@@ -187818,23 +187818,80 @@ var FloatingPanelShell = class {
   }
 };
 
+// src/ui/panel-tab-order.ts
+function readPanelTabOrder(key3) {
+  try {
+    const value = JSON.parse(window.localStorage.getItem(key3) ?? "null");
+    if (Array.isArray(value) && value.every((item2) => typeof item2 === "string") && new Set(value).size === value.length) return value;
+  } catch {
+  }
+  return null;
+}
+function writePanelTabOrder(key3, order) {
+  try {
+    window.localStorage.setItem(key3, JSON.stringify(order));
+  } catch {
+  }
+}
+function enablePanelTabReordering(container, onReorder) {
+  let dragged = null;
+  let dropTarget = null;
+  const tabFor = (event) => {
+    const button2 = event.target?.closest("button[draggable=true]");
+    return button2?.parentElement === container ? button2 : null;
+  };
+  const dropBefore = (button2, event) => {
+    const rect = button2.getBoundingClientRect();
+    return event.clientY < rect.top + rect.height / 2;
+  };
+  const clearMarker = () => {
+    if (dropTarget) dropTarget.style.boxShadow = "";
+    dropTarget = null;
+  };
+  const endDrag = () => {
+    if (dragged) dragged.style.opacity = "";
+    dragged = null;
+    clearMarker();
+  };
+  container.addEventListener("dragstart", (event) => {
+    const button2 = tabFor(event);
+    if (!button2 || !event.dataTransfer) return;
+    endDrag();
+    dragged = button2;
+    event.dataTransfer.setData("application/x-molsysviewer-panel-tab", "move");
+    event.dataTransfer.effectAllowed = "move";
+    button2.style.opacity = "0.4";
+  });
+  container.addEventListener("dragend", endDrag);
+  container.addEventListener("dragover", (event) => {
+    const button2 = tabFor(event);
+    clearMarker();
+    if (!dragged || !button2 || button2 === dragged) return;
+    event.preventDefault();
+    if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
+    dropTarget = button2;
+    const offset4 = dropBefore(button2, event) ? "2px" : "-2px";
+    button2.style.boxShadow = `inset 0 ${offset4} #6366f1`;
+  });
+  container.addEventListener("dragleave", (event) => {
+    const button2 = tabFor(event);
+    if (button2 === dropTarget && !button2?.contains(event.relatedTarget)) clearMarker();
+  });
+  container.addEventListener("drop", (event) => {
+    const button2 = tabFor(event);
+    const source = dragged;
+    endDrag();
+    if (!source || !button2 || source === button2) return;
+    event.preventDefault();
+    const focused = source.ownerDocument.activeElement === source;
+    container.insertBefore(source, dropBefore(button2, event) ? button2 : button2.nextSibling);
+    if (focused) source.focus();
+    onReorder();
+  });
+}
+
 // src/ui/group-panel.ts
 var TAB_ORDER_STORAGE_KEY = "molsysviewer-studio-tab-order";
-function readTabOrderStorage() {
-  try {
-    return typeof window === "undefined" ? null : window.localStorage.getItem(TAB_ORDER_STORAGE_KEY);
-  } catch {
-    return null;
-  }
-}
-function writeTabOrderStorage(order) {
-  try {
-    if (typeof window !== "undefined") {
-      window.localStorage.setItem(TAB_ORDER_STORAGE_KEY, JSON.stringify(order));
-    }
-  } catch {
-  }
-}
 var GroupPanel = class {
   constructor(host, onSelect, onInteraction, onFocus, onHover, onContext, onAnnotationContext, onActivateSavedSelection, onFocusRegion, onAction, options) {
     this.host = host;
@@ -187931,6 +187988,10 @@ var GroupPanel = class {
       flex: "1 1 0"
     });
     this.leftColumn.appendChild(this.tabsContainer);
+    enablePanelTabReordering(this.tabsContainer, () => {
+      writePanelTabOrder(TAB_ORDER_STORAGE_KEY, this.getTabOrder());
+      this.updateCompactNavigation();
+    });
     const bottomContainer = document.createElement("div");
     Object.assign(bottomContainer.style, {
       display: "flex",
@@ -188093,19 +188154,13 @@ var GroupPanel = class {
       "export"
     ];
     let tabOrder = [...defaultOrder];
-    const savedOrder = readTabOrderStorage();
-    if (savedOrder) {
-      try {
-        const parsed = JSON.parse(savedOrder);
-        if (Array.isArray(parsed) && new Set(parsed).size === parsed.length && parsed.every((k) => k === "load" || defaultOrder.includes(k))) {
-          const retained = parsed.filter((k) => defaultOrder.includes(k));
-          tabOrder = [...retained, ...defaultOrder.filter((k) => !retained.includes(k))];
-          if (this.hasAuthority && !parsed.includes("load")) {
-            tabOrder = tabOrder.filter((key3) => key3 !== "load");
-            tabOrder.splice(Math.max(0, tabOrder.indexOf("system")), 0, "load");
-          }
-        }
-      } catch (e) {
+    const savedOrder = readPanelTabOrder(TAB_ORDER_STORAGE_KEY);
+    if (savedOrder?.every((k) => k === "load" || defaultOrder.includes(k))) {
+      const retained = savedOrder.filter((k) => defaultOrder.includes(k));
+      tabOrder = [...retained, ...defaultOrder.filter((k) => !retained.includes(k))];
+      if (this.hasAuthority && !savedOrder.includes("load")) {
+        tabOrder = tabOrder.filter((key3) => key3 !== "load");
+        tabOrder.splice(Math.max(0, tabOrder.indexOf("system")), 0, "load");
       }
     }
     for (const key3 of tabOrder) {
@@ -188219,62 +188274,6 @@ var GroupPanel = class {
       transition: "all 0.15s ease-in-out"
     });
     button2.draggable = true;
-    button2.addEventListener("dragstart", (e) => {
-      if (e.dataTransfer) {
-        e.dataTransfer.setData("text/plain", key3);
-        e.dataTransfer.effectAllowed = "move";
-      }
-      button2.style.opacity = "0.4";
-    });
-    button2.addEventListener("dragend", () => {
-      button2.style.opacity = "1";
-      for (const tab of this.tabs.values()) {
-        tab.button.style.borderTop = "0";
-        tab.button.style.borderBottom = "0";
-      }
-    });
-    button2.addEventListener("dragover", (e) => {
-      e.preventDefault();
-      if (e.dataTransfer) {
-        e.dataTransfer.dropEffect = "move";
-      }
-      const rect = button2.getBoundingClientRect();
-      const midpoint = rect.top + rect.height / 2;
-      if (e.clientY < midpoint) {
-        button2.style.borderTop = "2px solid #6366f1";
-        button2.style.borderBottom = "0";
-      } else {
-        button2.style.borderBottom = "2px solid #6366f1";
-        button2.style.borderTop = "0";
-      }
-    });
-    button2.addEventListener("dragleave", () => {
-      button2.style.borderTop = "0";
-      button2.style.borderBottom = "0";
-    });
-    button2.addEventListener("drop", (e) => {
-      e.preventDefault();
-      button2.style.borderTop = "0";
-      button2.style.borderBottom = "0";
-      const draggedKey = e.dataTransfer ? e.dataTransfer.getData("text/plain") : "";
-      if (!draggedKey || draggedKey === key3) return;
-      const order = this.getTabOrder();
-      const draggedIdx = order.indexOf(draggedKey);
-      let targetIdx = order.indexOf(key3);
-      if (draggedIdx === -1 || targetIdx === -1) return;
-      order.splice(draggedIdx, 1);
-      const rect = button2.getBoundingClientRect();
-      const midpoint = rect.top + rect.height / 2;
-      if (e.clientY >= midpoint) {
-        targetIdx = order.indexOf(key3);
-        order.splice(targetIdx + 1, 0, draggedKey);
-      } else {
-        targetIdx = order.indexOf(key3);
-        order.splice(targetIdx, 0, draggedKey);
-      }
-      writeTabOrderStorage(order);
-      this.reorderTabsDOM(order);
-    });
     button2.addEventListener("mouseenter", () => {
       if (this.activeTab !== key3) {
         button2.style.background = "rgba(255,255,255,0.04)";
@@ -188733,15 +188732,6 @@ var GroupPanel = class {
     }
     return order;
   }
-  reorderTabsDOM(order) {
-    for (const key3 of order) {
-      const tab = this.tabs.get(key3);
-      if (tab) {
-        this.tabsContainer.appendChild(tab.button);
-      }
-    }
-    this.updateCompactNavigation();
-  }
   updateCompactNavigation() {
     this.compactNavigation?.update([...this.getTabOrder(), "settings"].map((value) => ({
       value,
@@ -188751,6 +188741,11 @@ var GroupPanel = class {
 };
 
 // src/ui/addons-panel.ts
+var WORKSPACE_TAB = "data-molsysviewer-addon-workspace-tab";
+var WORKSPACE_ORDER_STORAGE_KEY = "molsysviewer-addon-workspace-order";
+var DEFAULT_ADDON_RANK = new Map(
+  ["molsysmt", "topomt", "bindingmt", "pharmacophoremt", "elastnetmt", "opencastp"].map((name, index) => [name, index])
+);
 var AddonsPanel = class {
   constructor(host, options) {
     this.host = host;
@@ -188759,6 +188754,7 @@ var AddonsPanel = class {
     this.registrationDraft = "";
     // State
     this.workspaceItems = [];
+    this.workspaceOrder = [];
     this.workspacePanelItems = [];
     this.addonsList = [];
     this.addonSearch = new ListSearch();
@@ -189619,7 +189615,7 @@ var AddonsPanel = class {
     const createWorkspaceButton = (workspace) => {
       const btn = document.createElement("button");
       btn.type = "button";
-      btn.setAttribute("data-molsysviewer-addon-workspace-tab", workspace.id);
+      btn.setAttribute(WORKSPACE_TAB, workspace.id);
       Object.assign(btn.style, {
         display: "flex",
         flexDirection: "column",
@@ -189685,16 +189681,35 @@ var AddonsPanel = class {
       });
       return btn;
     };
-    for (const workspace of this.workspaceItems) {
-      if (workspace.id === "core") continue;
-      topContainer.appendChild(createWorkspaceButton(workspace));
+    this.workspaceOrder = readPanelTabOrder(WORKSPACE_ORDER_STORAGE_KEY) ?? this.workspaceOrder;
+    const savedRank = new Map(this.workspaceOrder.map((id, index) => [id, index]));
+    const priority = (workspace) => savedRank.get(workspace.id) ?? savedRank.size + (DEFAULT_ADDON_RANK.get(workspace.addon ?? workspace.id) ?? DEFAULT_ADDON_RANK.size);
+    const workspaces = this.workspaceItems.filter((w) => w.id !== "core").sort((a8, b16) => priority(a8) - priority(b16));
+    for (const workspace of workspaces) {
+      const button2 = createWorkspaceButton(workspace);
+      button2.draggable = true;
+      topContainer.appendChild(button2);
     }
     const coreWorkspace = this.workspaceItems.find((w) => w.id === "core") || {
       id: "core",
       title: "Settings"
     };
     bottomContainer.appendChild(createWorkspaceButton(coreWorkspace));
-    this.compactNavigation?.update([...this.workspaceItems.filter((w) => w.id !== "core"), coreWorkspace].map((w) => ({ value: w.id, label: w.id === "core" ? "Add-ons manager" : w.title })), this.currentWorkspaceId);
+    const updateCompactOrder = (order) => {
+      this.compactNavigation?.update([
+        ...order.map((w) => ({ value: w.id, label: w.title })),
+        { value: coreWorkspace.id, label: "Add-ons manager" }
+      ], this.currentWorkspaceId);
+    };
+    updateCompactOrder(workspaces);
+    enablePanelTabReordering(topContainer, () => {
+      const order = Array.from(topContainer.children, (button2) => button2.getAttribute(WORKSPACE_TAB));
+      const visible = new Set(order);
+      this.workspaceOrder = [...order, ...this.workspaceOrder.filter((id) => !visible.has(id))];
+      writePanelTabOrder(WORKSPACE_ORDER_STORAGE_KEY, this.workspaceOrder);
+      const byId = new Map(workspaces.map((w) => [w.id, w]));
+      updateCompactOrder(order.map((id) => byId.get(id)));
+    });
   }
   // ── Right Column: Fixed Header with Subpanels & Sections ───────
   renderAddonHeader(activeWorkspace) {
@@ -190345,6 +190360,7 @@ var MolSysViewerController = class _MolSysViewerController {
     this.lastMeasurementSummary = null;
     this.measurementTagCounter = 0;
     this.welcomeCard = null;
+    this.welcomeDismissed = false;
     this.structureLoadPending = false;
     this.localViewerMode = "standard";
     this.localControlsMode = "compact";
@@ -193908,7 +193924,7 @@ var MolSysViewerController = class _MolSysViewerController {
     this.updateWelcomeState();
   }
   updateWelcomeState() {
-    if (this.isPanelOnly || this.structureLoadPending || this.pointPlacement.active) {
+    if (this.welcomeDismissed || this.isPanelOnly || this.structureLoadPending || this.pointPlacement.active) {
       this.hideWelcomeCard();
       return;
     }
@@ -193958,6 +193974,31 @@ var MolSysViewerController = class _MolSysViewerController {
       gap: "16px",
       pointerEvents: "auto"
     });
+    const close = document.createElement("button");
+    close.type = "button";
+    close.title = "Close welcome card";
+    close.setAttribute("aria-label", close.title);
+    close.textContent = "\xD7";
+    Object.assign(close.style, {
+      position: "absolute",
+      top: "10px",
+      right: "10px",
+      width: "28px",
+      height: "28px",
+      padding: "0",
+      borderRadius: "6px",
+      border: "1px solid rgba(255,255,255,0.14)",
+      background: "rgba(255,255,255,0.08)",
+      color: "inherit",
+      font: "20px/1 system-ui, sans-serif",
+      cursor: "pointer"
+    });
+    close.addEventListener("click", (event) => {
+      event.stopPropagation();
+      this.welcomeDismissed = true;
+      this.hideWelcomeCard();
+    });
+    card9.appendChild(close);
     const svgContainer = document.createElement("div");
     svgContainer.innerHTML = `
         <svg width="80" height="40" viewBox="0 0 160 80" style="margin: 0 auto 4px auto; display: block;">

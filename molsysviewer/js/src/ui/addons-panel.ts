@@ -5,6 +5,14 @@ import { CompactPanelNavigation } from "./compact-panel-navigation";
 import { makeSwitch } from "./panels/ui-helpers";
 import { PanelShell } from "./panel-shell";
 import { FloatingPanelShell } from "./floating-panel-shell";
+import { enablePanelTabReordering, readPanelTabOrder, writePanelTabOrder } from "./panel-tab-order";
+
+const WORKSPACE_TAB = "data-molsysviewer-addon-workspace-tab";
+const WORKSPACE_ORDER_STORAGE_KEY = "molsysviewer-addon-workspace-order";
+const DEFAULT_ADDON_RANK = new Map(
+    ["molsysmt", "topomt", "bindingmt", "pharmacophoremt", "elastnetmt", "opencastp"]
+        .map((name, index) => [name, index]),
+);
 
 export type AddonDiagnosticSummary = {
     kind?: string;
@@ -86,6 +94,7 @@ export class AddonsPanel {
 
     // State
     private workspaceItems: WorkspaceOption[] = [];
+    private workspaceOrder: string[] = [];
     private workspacePanelItems: WorkspacePanelOption[] = [];
     private addonsList: any[] = [];
     private addonSearch = new ListSearch();
@@ -1037,7 +1046,7 @@ export class AddonsPanel {
         const createWorkspaceButton = (workspace: WorkspaceOption) => {
             const btn = document.createElement("button");
             btn.type = "button";
-            btn.setAttribute("data-molsysviewer-addon-workspace-tab", workspace.id);
+            btn.setAttribute(WORKSPACE_TAB, workspace.id);
             Object.assign(btn.style, {
                 display: "flex",
                 flexDirection: "column",
@@ -1111,20 +1120,37 @@ export class AddonsPanel {
             return btn;
         };
 
-        // Render add-ons at the top
-        for (const workspace of this.workspaceItems) {
-            if (workspace.id === "core") continue;
-            topContainer.appendChild(createWorkspaceButton(workspace));
+        this.workspaceOrder = readPanelTabOrder(WORKSPACE_ORDER_STORAGE_KEY) ?? this.workspaceOrder;
+        const savedRank = new Map(this.workspaceOrder.map((id, index) => [id, index]));
+        const priority = (workspace: WorkspaceOption) =>
+            savedRank.get(workspace.id) ??
+            (savedRank.size + (DEFAULT_ADDON_RANK.get(workspace.addon ?? workspace.id) ?? DEFAULT_ADDON_RANK.size));
+        const workspaces = this.workspaceItems.filter(w => w.id !== "core").sort((a, b) => priority(a) - priority(b));
+        for (const workspace of workspaces) {
+            const button = createWorkspaceButton(workspace);
+            button.draggable = true;
+            topContainer.appendChild(button);
         }
 
-        // Render Settings/Catalog at the bottom
+        // Keep the manager available at the bottom, outside the reorderable list.
         const coreWorkspace = this.workspaceItems.find((w) => w.id === "core") || {
             id: "core",
             title: "Settings",
         };
         bottomContainer.appendChild(createWorkspaceButton(coreWorkspace));
-        this.compactNavigation?.update([...this.workspaceItems.filter(w => w.id !== "core"), coreWorkspace]
-            .map(w => ({ value: w.id, label: w.id === "core" ? "Add-ons manager" : w.title })), this.currentWorkspaceId);
+        const updateCompactOrder = (order: WorkspaceOption[]) => {
+            this.compactNavigation?.update([...order.map(w => ({ value: w.id, label: w.title })),
+                { value: coreWorkspace.id, label: "Add-ons manager" }], this.currentWorkspaceId);
+        };
+        updateCompactOrder(workspaces);
+        enablePanelTabReordering(topContainer, () => {
+            const order = Array.from(topContainer.children, button => button.getAttribute(WORKSPACE_TAB)!);
+            const visible = new Set(order);
+            this.workspaceOrder = [...order, ...this.workspaceOrder.filter(id => !visible.has(id))];
+            writePanelTabOrder(WORKSPACE_ORDER_STORAGE_KEY, this.workspaceOrder);
+            const byId = new Map(workspaces.map(w => [w.id, w]));
+            updateCompactOrder(order.map(id => byId.get(id)!));
+        });
     }
 
     // ── Right Column: Fixed Header with Subpanels & Sections ───────
