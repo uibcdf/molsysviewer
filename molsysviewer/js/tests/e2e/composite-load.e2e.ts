@@ -118,11 +118,12 @@ async function checkStudioLoading(page: any) {
         const structure = c.plugin.managers.structure.hierarchy.current.structures[0].cell.obj.data;
         return { atoms: structure.elementCount, regions: Object.keys((window as any).Harness.inspectScene(c).regions).length };
     });
-    const submit = async (navigateWhilePending?: string) => {
+    const submit = async (navigateWhilePending?: string, viaKeyboard = false) => {
         await page.evaluate(() => { (window as any).__loadFormBefore = document.querySelector('[data-molsysviewer-system-load="true"]'); });
         const count = await page.evaluate(() => (window as any).__messages.filter((m: any) => m.action === "load_systems").length);
         try {
-            await page.locator('[data-molsysviewer-load-submit="true"]').click();
+            if (viaKeyboard) await row(0, "source").press("Enter");
+            else await page.locator('[data-molsysviewer-load-submit="true"]').click();
         } catch (error) {
             console.error("Load-button layout", await page.evaluate(() => {
                 let element = document.querySelector('[data-molsysviewer-load-submit="true"]') as HTMLElement | null;
@@ -245,7 +246,16 @@ async function checkStudioLoading(page: any) {
         assert.deepEqual(await rendered(), { atoms: 88, regions: 4 });
         assert.equal(await row(0, "source").inputValue(), fixture.paths[0] + ".missing");
         await row(0, "source").fill(fixture.paths[0]);
-        await submit();
+        // A notebook host can cancel the native default action for Enter.
+        await page.evaluate(() => {
+            document.addEventListener("keydown", event => {
+                if (event.key === "Enter" && (event.target as HTMLElement).matches('[data-molsysviewer-load-field="source"]')) {
+                    event.preventDefault();
+                }
+            });
+        });
+        const keyboardLoad = await submit(undefined, true);
+        assert.equal(keyboardLoad.request.molecular_system, fixture.paths[0]);
         assert.deepEqual(await rendered(), { atoms: 110, regions: 5 });
         await page.locator('[data-molsysviewer-load-operation="true"]').selectOption("replace");
         await submit();

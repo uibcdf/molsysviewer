@@ -181799,7 +181799,15 @@ var SystemLoadControls = class {
         control.type = "text";
         control.value = row3[key3];
         control.setAttribute("data-molsysviewer-load-field", key3);
-        if (key3 === "source") this.sourceInputs.set(row3, control);
+        if (key3 === "source") {
+          this.sourceInputs.set(row3, control);
+          control.addEventListener("keydown", (event) => {
+            if (event.key !== "Enter" || event.isComposing || event.shiftKey || event.ctrlKey || event.altKey || event.metaKey) return;
+            event.preventDefault();
+            event.stopPropagation();
+            if (!event.repeat) this.submitButton.click();
+          });
+        }
         Object.assign(control.style, { width: "100%", boxSizing: "border-box", background: "rgba(255,255,255,0.05)", color: "#f4f4f5", border: "1px solid rgba(255,255,255,0.15)", borderRadius: "4px", padding: "4px" });
         control.addEventListener("input", () => {
           row3[key3] = control.value;
