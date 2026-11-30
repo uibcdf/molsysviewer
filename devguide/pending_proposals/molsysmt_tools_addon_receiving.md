@@ -14,6 +14,88 @@ supersedes: []
 
 # Receiving the redesigned MolSysMT tools addon
 
+## Candidate test selection — 2026-11-29
+
+[MolSysViewer #27](https://git.uibcdf.org/MolI/molsysviewer/issues/27) uses the
+accepted [D6 families](pre_1_0_robustness_audit_and_action_plan_20261106.md#d--scientific-prerequisites-and-the-complete-approved-task-ledger)
+and the owner's [task-family plan](https://git.uibcdf.org/MolI/molsysmt/issues/59).
+The source rehearsal uses MolSysViewer `f296d0a56eb39b8eff4a94f86de4adf15ef485cf`
+and a frozen copy of MolSysMT `a8bf1f17a94032216e7dcd9b924b2fdba6892375`,
+with the already received ABI3 module. The nine current Studio panels route
+their task groups exactly once. The full selected provider set passes **243**
+cases with zero skips. The separate Viewer host set passes **85** cases with
+one legacy-entry-point skip. Origin checks before and after pytest verify
+the add-on, package and ABI3 inputs in the provider set.
+
+The first fixture-only copy omitted transitive fixtures under `tests/build`
+and `tests/native`. Use the full owner `tests/` tree. When the editable
+MolSysMT checkout moved to a development branch, the fixed-source run
+replaced that attempt as evidence for `main`. The working branch was
+preserved. The installed-artifact import guard rejects the fixed-source
+overlay. Rehearsal logs, JUnit, origin hashes and raw inventory are retained
+under `.pytest_cache/addon27-preflight.yTIKrvp0/`.
+
+### Expert facade inventory
+
+The owner collector identifies **253 exposed of 260 implemented** paths in
+its reviewed scopes. Two further native paths are unconditional MD stubs
+and have an explicit exclusion. [MolSysMT #693](https://git.uibcdf.org/MolI/molsysmt/issues/693)
+tracks the H5MSM column reader. The six remaining implemented paths concern
+Build and PBC and now have [MolSysMT #695](https://git.uibcdf.org/MolI/molsysmt/issues/695).
+They require an owner disposition and parity evidence. The exposure inventory
+and the accepted graphical families keep their own completion criteria.
+
+### Headless receiving from a clean installation
+
+Use a clean receiving environment for an applicable cell of the agreed
+16-cell pair. Install the same two exact archives with the test and engine
+prerequisites from the owner's maintained test environment, including
+Pytest Receptor, OpenMM, PDBFixer and RDKit. Verify the package URLs,
+versions, builds and SHA-256 records after solving and retain the receiving
+environment's explicit package list. Use absolute paths for the candidate
+interpreter and the two checked-out producer revisions. Run from a neutral
+directory with a private evidence destination. Reuse the host's
+installed-mode checks and the owner's test fixtures in separate processes.
+
+| Scope | Test selection |
+| --- | --- |
+| Viewer host | `test_addons.py`, `test_addon_panel_endpoints.py`, `test_addon_factory_failures.py`, `test_managed_system_edits.py`, `test_session_h5msm_migration.py` under the Viewer's `tests/`. Use `devtools/qualify_installed_interactions.py --tests` with the exact distribution versions and a JUnit destination. |
+| Provider routing, edit recovery and independent results | `test_module_panels.py`, `test_continuous_session.py`, and `test_system_panel.py` nodes `test_stale_review_rejects_before_science`, `test_projection_failure_exposes_completed_science_and_core_retry_only`, and `test_independent_result_tasks_preserve_source_and_order`. |
+| D6.1–D6.3 · rotation, references, cells | `test_geometry_panel.py::test_rotation_centers_selection_order_units_and_independent_ownership`, `test_geometry_panel.py::test_principal_axis_panel_matches_independent_tensor_invariants`, `test_external_reference_panel.py::test_external_reference_matches_analytic_pose_and_preserves_both_systems`, `test_periodic_panel.py::test_gui_general_wrapping_uses_the_stored_row_basis`, and `test_periodic_panel.py::test_gui_general_unwrap_uses_each_previous_selected_cell`. |
+| D6.4–D6.6 · preparation, construction, refinement | `test_chemistry_repair_panel.py::test_explicit_native_output_source_preservation_and_bounded_provenance`, `test_construction_panel.py::test_water_cell_starts_empty_with_explicit_typed_cell`, `test_construction_panel.py::test_ion_counts_native_seed_and_full_report_survive_in_result`, and `test_minimization_panel.py::test_independent_minimum_matches_direct_openmm_and_preserves_source`. |
+| D6.7–D6.8 · observables and reports | `test_analysis_panel.py::test_native_distances_extrema_order_and_units_against_coordinate_oracle`, `test_contacts_panel.py::test_contact_maps_match_coordinates_retain_boolean_axes_and_units`, and `test_property_analysis_panel.py::test_native_reports_keep_source_axes_and_original_system`. |
+| D6.9–D6.10 · interactions, mechanics, visual adoption | `test_interaction_analysis_panel.py::test_nine_native_detectors_keep_sparse_axes_units_and_independent_result`, `test_physical_model_panel.py::test_every_mechanical_report_retains_separate_inspection_and_source_structure`, `test_analysis_visual_adoption.py::test_quantity_colors_use_exact_destination_order_units_and_one_core_undo`, and `test_analysis_panel.py::test_deliberate_structure_plot_uses_core_axis_ownership_and_survives_clear`. |
+
+For the provider slice, populate a private fixture directory with
+`git archive "$MSM_SHA" tests` from the MolSysMT producer. Insert only that
+directory into the isolated Python process's search path. Pass its absolute
+nodes under `tests/molsysviewer_molsysmt` to pytest with
+`--receptor=llm --import-mode=importlib`, the exact owner's pytest config and
+`--confcutdir` set to that test directory. Reuse
+`qualify_installed_interactions.verify_imports` before and after pytest for
+the two distribution versions and require the add-on and native module to
+resolve to the same installed prefix. Record their origins and hashes along
+with JUnit. Keep the [four atom-map cases](../checkpoints.md#receiving-the-remaining-pre-10-milestone-issues)
+in the same installed receiving. The accepted headless selection exercises
+real outcomes across families; the broader family gates retain their scope.
+
+### Actual Jupyter and popup receiving
+
+The owner suite already supplies `test_actual_continuous_scientific_session_and_recovery`
+and `test_actual_jupyter_prolonged_memory_campaign` in
+`tests/molsysviewer_molsysmt/jupyter_receiving_guard.py`. The continuous case
+receives the scientific workflow and both popups. The prolonged case receives
+the installed host and same-kernel lifecycle scope shared with
+[MolSysViewer #36](https://git.uibcdf.org/MolI/molsysviewer/issues/36).
+Run the applicable checks once on the exact installed pair and retain
+inner-kernel import and runtime evidence.
+
+The existing launcher selects both scientific packages from source by
+explicit `PYTHONPATH` and kernel import assertions. Its current result is
+source evidence. [MolSysMT #694](https://git.uibcdf.org/MolI/molsysmt/issues/694)
+owns an installed mode for those same checks. Complete that mode and the
+subsequent installed run before claiming #27's Jupyter acceptance.
+
 ## Empty workspace and popups after the H5MSM import fix
 
 **2026-11-29.** [MolSysMT #691](https://git.uibcdf.org/MolI/molsysmt/issues/691)

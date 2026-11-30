@@ -1457,8 +1457,11 @@ contracts and do not add unreviewed Viewer scientific features.
 
 ## D — scientific prerequisites and the complete approved task ledger
 
-The addon mirrors native methods and scientific results. Its 251/253 reviewed
-paths, with two unconditional native MD stubs omitted, establish exposure only.
+The addon mirrors native methods and scientific results. The
+[November 29 inventory and test selection](molsysmt_tools_addon_receiving.md#candidate-test-selection--2026-11-29)
+receives 253 exposed of 260 implemented paths and two explicitly omitted MD
+stubs. MolSysMT #693 and #695 own the seven unexposed paths. Coverage of the
+accepted GUI families and installed behavior keep their own evidence.
 The provider owns algorithms, physical definitions, validation and units. Keep
 expert Python headless/composable and the GUI task-oriented; do not narrow expert
 signatures to the fields needed by one form.
