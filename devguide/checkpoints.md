@@ -2,7 +2,7 @@
 
 ## Resume in one page
 
-**2026-11-29 — notebook smoke fixes are on Forgejo `main`.
+**2026-11-30 — notebook smoke fixes are on Forgejo `main`.
 Atom-map composition and empty-workspace popups pass on the corrected source pair.
 The notebook smoke milestone retains installed receiving for atom-map composition.
 Explicit chemical-state loading and the Movie startup repair are implemented.
@@ -21,7 +21,7 @@ The final documentation handoff and candidate preparation remain pending.**
 | Mol* and Movie | Local receiving uses Mol* 5.13.1 and MolSysMT `853e9760`. The [November 26 receipt](molstar_movie_receiving_20261126.json) records the legacy startup correction, the scoped Python/JS/browser checks and eight actual Jupyter authoring cases. The [complete scientific story](pending_proposals/pre_1_0_movie_authoring_export_and_agent_timeline.md#complete-scientific-story-in-jupyterlab) also passes in actual JupyterLab, including decoded 720p PNG/MP4/WebM, independent session recovery and offline HTML. |
 | Notebook smoke follow-up | Right-click drag separation and the shared Standard/Cinema playback settings landed through `a57e960e`. [Forgejo #349](archive/notebook_missing_beartype_notice.md) closes after the fresh-kernel guard and both dialanine views pass on the current ArgDigest and SMonitor development branches. The candidate retains the installed notice and atom-map checks. |
 | MolSysMT add-on and atom maps | [Forgejo #27 and #356](#receiving-the-remaining-pre-10-milestone-issues) pass the empty workspace, both popups, H5MSM-first and atom-map checks on MolSysViewer `77cd7712` and MolSysMT `5e1e6e450`. The [source receipt](pending_proposals/molsysmt_tools_addon_receiving.md#empty-workspace-and-popups-after-the-h5msm-import-fix) records the correction of MolSysMT #691. Final installed receiving remains pending. |
-| Add-on candidate test selection | [Forgejo #27](pending_proposals/molsysmt_tools_addon_receiving.md#candidate-test-selection--2026-11-29) records the headless selection and the Jupyter acceptance plan. On fixed sources `f296d0a5` / `a8bf1f17a`, 243 provider cases and 85 host cases pass. [MolSysMT #694](https://git.uibcdf.org/MolI/molsysmt/issues/694) tracks an installed mode for the owner Jupyter receiver. [#693](https://git.uibcdf.org/MolI/molsysmt/issues/693) and [#695](https://git.uibcdf.org/MolI/molsysmt/issues/695) track the seven unexposed expert routes. |
+| Add-on candidate test selection | [Forgejo #27](pending_proposals/molsysmt_tools_addon_receiving.md#candidate-test-selection--2026-11-29) records the headless selection and the Jupyter acceptance plan. On fixed sources `f296d0a5` / `a8bf1f17a`, 243 provider cases and 85 host cases pass. [MolSysMT PR #696](https://git.uibcdf.org/MolI/molsysmt/pulls/696) supplies the installed Jupyter route in draft, with focused tests and actual browser evidence from sources. [#693](https://git.uibcdf.org/MolI/molsysmt/issues/693) and [#695](https://git.uibcdf.org/MolI/molsysmt/issues/695) track the seven unexposed expert routes. |
 | Live Jupyter work files | [Forgejo #35](pending_bugs/jupyter_moving_popup_capture_deadline.md#passive-chrome-158-on-the-post-374-source) passes the full passive guard on Chrome 158 with `e78aac65`/MolSysMT `853e9760`. All eight moving cases pass, including both popup restores. The earlier Chrome timeouts retain their unknown cause. Final installed qualification is pending. |
 | Prolonged Jupyter use | [Forgejo #36](pending_bugs/recovered_canvas_initial_structure_observation.md#thirty-cycles-on-one-kernel) passes 30/30 cycles on the post-#374 pair. The [matched cell-toolbar control](pending_bugs/recovered_canvas_initial_structure_observation.md#matched-cell-toolbar-control) on the current source attributes nearly all measured DOM and listener growth to the JupyterLab extension. Both three-cycle arms release their retired native objects. The original frame mismatch has not recurred. Default-host receiving on the installed pair remains pending. |
 | Clearing the view | [#352](https://git.uibcdf.org/MolI/molsysviewer/issues/352) adds **Clear View** in Studio → Load and renames the camera action **Reset Camera**. The [Python guard](../tests/test_studio_loading.py) exercises confirmation against the current molecular revision. Actual JupyterLab, its Studio popup and Qt 6.11.2 under Xvfb passed cancellation, clearing and same-view reload. |
@@ -61,13 +61,35 @@ candidate inputs are pending.
 
 1. Follow the [joint Movie and Mol* closeout](pending_proposals/pre_1_0_robustness_audit_and_action_plan_20261106.md#joint-movie-and-mol-closeout). Include the complete JupyterLab Movie story in the focused installed-pair selections. Continue the preliminary [F2 documentation check](pending_proposals/pre_1_0_robustness_audit_and_action_plan_20261106.md#f--stable-public-contract-and-usable-documentation) and prepare the agreed E4 round for the maintainer to resume.
 2. Obtain authorization to prepare the candidates. Review the reciprocal `>=1.0.0` floors, citation metadata and versioned MolSysViewer runtime. Fix the producer SHAs and dispatch refs. Follow the [joint candidate route](molsysmt_pre_1_0_handoff_20261110.md#proposed-candidate-inputs-and-version-checks) for exact version and source checks once their execution is authorized.
-3. When staging is authorized, stage the four MolSysMT files first, then the MolSysViewer file with its recipe test. Verify the five original SHA-256 values, run the single 16-cell staging matrix and receive candidate core CI and the staged Windows launcher checks. Use [the release evidence contract](release_gate_evidence.md).
+3. When staging is authorized, follow the [candidate acceptance checklist](#candidate-acceptance-checklist) for the staged artifacts, covering CI and actual-host checks.
 4. Deliver the final documentation packet after the [handoff criteria](path_to_1_0.md#definition-of-done) are met. Record review corrections against the exact candidate and rerun the gates affected by any replacement. Reserve public numeric tags for authorized releases. The current distribution plan is the coordinated `1.0.0` pair. A numeric MolSysViewer tag starts the [npm publishing workflow](../.github/workflows/npm-publish.yaml).
 
 Follow the [#315 dashboard](pending_proposals/pre_1_0_robustness_audit_and_action_plan_20261106.md#current-dashboard)
 and its [work-item queue](pending_proposals/pre_1_0_robustness_audit_and_action_plan_20261106.md#current-next-actions)
 for individual states and scope decisions. The dated notes below retain
 their own inputs and results.
+
+## Candidate acceptance checklist
+
+The `pre-1.0` milestone on the [Forgejo board](https://git.uibcdf.org/MolI/molsysviewer/milestones)
+tracks #27, #33–#36, #38–#39, #353 and #356. The table maps each remaining
+operation to the issues it can receive. Keep tested source SHAs, workflow
+attempts, package URLs and SHA-256 values with each result. Retain skips,
+failures and unreached checks in the evidence for their original inputs.
+
+| Order | Check and evidence to keep | Issues served |
+| --- | --- | --- |
+| 1. Agree the producers | Reconcile the current source bases with MolSysMT. Confirm the owner disposition of #693/#695, review of PR #696, applicable dependency floors, ABI3/noarch builds, citations and the exact Mol* 5.13.1 runtime. Once the export/runtime identity is fixed, regenerate the inventoried documentation scenes before fixing the final producer SHAs and dispatch refs. Follow the [joint preparation route](molsysmt_pre_1_0_handoff_20261110.md#proposed-candidate-inputs-and-version-checks). | #27, #33, #38, #39, #353 |
+| 2. Build and identify the staged pair | Build the four MolSysMT ABI3 archives first and then the single MolSysViewer noarch archive with its recipe test enabled. Verify all five original filenames, URLs and SHA-256 values against the [release evidence contract](release_gate_evidence.md#candidate-declaration). | #33, #39 |
+| 3. Cover the candidate source and package | Receive the applicable native, scientific, Python, notebook and full core browser gates. Verify the exact MolSysMT **build and digest** in the hosted MolSysViewer core run. Run one 16-cell installed matrix and the staged Windows launcher verifier. Keep original attempt receipts and diagnostics. | #33, #38, #39 |
+| 4. Receive the installed add-on | Use the [headless selectors](pending_proposals/molsysmt_tools_addon_receiving.md#headless-receiving-from-a-clean-installation), including H5MSM migration, the four `element.atom.compose_atom_maps` cases and independent prefix checks. Run real continuous Jupyter receiving with both popups, scientific results and session recovery. Check the [missing-Beartype notebook notice](archive/notebook_missing_beartype_notice.md) with the applicable released providers. Keep the installed matrix receipt and the kernel startup and recovery provenance together. | #27, #356 |
+| 5. Receive installed Movie and Jupyter lifetimes | Run the complete [Jupyter Movie story](pending_proposals/pre_1_0_movie_authoring_export_and_agent_timeline.md#complete-scientific-story-in-jupyterlab), [eight moving captures](pending_bugs/jupyter_moving_popup_capture_deadline.md#passive-chrome-158-on-the-post-374-source) and [30 cycles on one kernel](pending_bugs/recovered_canvas_initial_structure_observation.md#thirty-cycles-on-one-kernel). Retain the native draws, decoded media, offline playback, encoder identity and recovery/resource evidence. Use the same prolonged run as the add-on's host lifetime evidence. Record the applicability of the agreed bounded scale and lifetime checks under #33. | #27, #33–#36, #39 |
+| 6. Receive the candidate documentation and handoff | Qualify the regenerated scenes in the built site under a nested path using the [published-scene check](../docs/content/developer/documentation/web/build_and_layout.md#qualifying-the-published-scenes). Match the course and API examples to the candidate, receive the agreed human observations or dispositions and assemble the [final review packet](path_to_1_0.md#definition-of-done). | #33, #34, #353 |
+
+[Forgejo #41](https://git.uibcdf.org/MolI/molsysviewer/issues/41) retains the
+administrative verification of the MolSysSuite policy on the publicly
+synchronized revision. The accepted candidate, staging and publication
+decisions follow the [joint release plan](molsysmt_pre_1_0_handoff_20261110.md).
 
 ## Current source-pair preflight
 

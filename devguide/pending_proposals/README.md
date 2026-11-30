@@ -49,13 +49,12 @@ archived documents link there; its location does not reopen its release scope.
 - [`molsysmt_docs_pipeline_analysis.md`](molsysmt_docs_pipeline_analysis.md) — [#41](https://github.com/uibcdf/molsysviewer/issues/41) — MolSysMT's documentation pipeline read at the scale it is about to reach. *(measured)*
 - [`pytest_xdist_receiver_thread_report.md`](pytest_xdist_receiver_thread_report.md) — [#80](https://github.com/uibcdf/molsysviewer/issues/80) — Decide whether to report pytest-xdist receiver-thread warning imports upstream *(inspected)*
 
-### Deferred until after 1.0 (23)
+### Deferred until after 1.0 (22)
 
 - [`agent_token_cost_of_non_pytest_tests.md`](post_1.0/agent_token_cost_of_non_pytest_tests.md) — [#43](https://github.com/uibcdf/molsysviewer/issues/43) — Study the token cost of non-pytest test output for agent consumers.
 - [`annotations_mvs_machinery.md`](post_1.0/annotations_mvs_machinery.md) — [#44](https://github.com/uibcdf/molsysviewer/issues/44) — Advanced annotations on Mol*'s MVS machinery.
 - [`canvas_picking_level.md`](post_1.0/canvas_picking_level.md) — [#45](https://github.com/uibcdf/molsysviewer/issues/45) — Configurable canvas picking granularity via the context menu.
 - [`chemical_metadata_loss_sdf_pdb.md`](post_1.0/chemical_metadata_loss_sdf_pdb.md) — [#46](https://github.com/uibcdf/molsysviewer/issues/46) — Preserve enriched chemical metadata from SDF and MOL2.
-- [`export_rework_rough_edges.md`](post_1.0/export_rework_rough_edges.md) — [#47](https://github.com/uibcdf/molsysviewer/issues/47) — Rough edges of the 2026-08 export rework, to review cold.
 - [`interactions_domain.md`](post_1.0/interactions_domain.md) — [#48](https://github.com/uibcdf/molsysviewer/issues/48) — An Interactions domain for derived atom-atom relations.
 - [`multiview_split_screen.md`](post_1.0/multiview_split_screen.md) — [#49](https://github.com/uibcdf/molsysviewer/issues/49) — Multi-view split-screen viewport synchronization.
 - [`proteinview_external_review_and_ideas.md`](post_1.0/proteinview_external_review_and_ideas.md) — [#50](https://github.com/uibcdf/molsysviewer/issues/50) — Idea inventory from an external terminal viewer.

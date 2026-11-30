@@ -19,7 +19,7 @@ backlog or progress denominator. The audit's source-delivery percentage is
 not a percentage of release readiness or an estimate of remaining time.
 
 Resume from the [current checkpoint](checkpoints.md#resume-in-one-page) for
-the preliminary reading route and the next steps. The
+the preliminary reading route and the [candidate acceptance checklist](checkpoints.md#candidate-acceptance-checklist). The
 [joint coordination preflight](molsysmt_pre_1_0_handoff_20261110.md#coordination-preflight--2026-11-18)
 records current scientific source checks and the order for agreeing producers,
 staging original artifacts and qualifying the exact installed pair.

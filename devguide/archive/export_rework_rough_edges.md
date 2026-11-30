@@ -1,18 +1,46 @@
 ---
 summary: Rough edges of the 2026-08 export rework, to review cold.
 issue: uibcdf/molsysviewer#47
-status: open
+status: resolved
 opened: 2026-08-04
-closed:
-verification: inspected
+closed: 2026-11-30
+verification: measured
 area: [export]
-guard:
+guard: molsysviewer/js/tests/e2e/exported-page-framing.e2e.ts
 normative:
 blocked_by: []
 supersedes: []
 ---
 
-# Rough edges of the 2026-08 export rework, to review cold
+# Exported-page follow-up — resolved
+
+**2026-11-30.** [Forgejo #8](https://git.uibcdf.org/MolI/molsysviewer/issues/8)
+completes the cold review.
+
+- Keep the documented loopback preview for shared-runtime documentation
+  builds. The maintainer tools and troubleshooting pages use it, and the
+  server tests cover serving, port selection and cleanup.
+- The required core Chromium lane now relocates the real self-contained
+  Python export to an otherwise empty directory and opens it offline.
+  The guard checks that it requests no sibling file or HTTP(S) resource,
+  renders and frames the molecule, and keeps usable framing after changing
+  the whole representation. The same entry still covers shared-runtime
+  and sidecar replay in the subsequent online check.
+- Shared exports use the packaged local runtime by default. A caller can
+  choose another runtime location explicitly. The self-contained form
+  carries the runtime in the HTML.
+- Keep the small inline bootstrap in the exporter. Its shipped HTML now
+  has direct Chromium coverage across inline and shared forms, including
+  camera replay and failed scene input. Revisit extraction if the
+  bootstrap develops a separate lifecycle or its maintenance starts
+  requiring independently deployed code.
+
+Chrome 158 passes the full `npm run test:e2e:exported-framing` entry,
+including the offline file, frame-specific periodic observations and
+invalid-sidecar controls. This is source evidence. The corresponding gate
+runs on the final candidate through the core browser lane.
+
+## Original review notes — 2026-08-04
 
 **Status:** post-1.0 review. Nothing here is broken and nothing here blocks
 anybody. These are the places where the export rework of 2026-08-04 chose an
@@ -21,7 +49,7 @@ fresh so that a later reader can look for a better one without re-deriving the
 problem.
 
 **Origin:** asked for on 2026-08-04, at the end of the work recorded in
-[`../embedding_views_in_external_documentation.md`](../../archive/embedding_views_in_external_documentation.md)
+[`../embedding_views_in_external_documentation.md`](embedding_views_in_external_documentation.md)
 §8. The judgement then was: good work overall, with one piece that should be
 removed if nobody uses it, one test that does not run where it should, one small
 wart, and one smell that predates all of it.
@@ -49,7 +77,7 @@ digesters for `port`, `open_browser` and `serve_forever` that exist only for it.
 `python -m http.server` (free, but the failure it prevents is exactly the one
 authors do not know they have); a Sphinx-only solution (leaves everyone else
 out); making the shared shape openable from disk, which is
-[`../classic_script_runtime_for_offline_bundles.md`](../classic_script_runtime_for_offline_bundles.md).
+[`../classic_script_runtime_for_offline_bundles.md`](../pending_proposals/classic_script_runtime_for_offline_bundles.md).
 
 **The decision rule proposed then:** if nobody has used it after six months,
 delete it without ceremony. Check first whether the user page and the
@@ -75,7 +103,7 @@ browser goes green having verified nothing about the property that matters most.
 - install Chromium in the CI image and let the test run everywhere. Cheapest to
   reason about, and it makes the suite depend on a browser;
 - run it only in a dedicated job, next to
-  [`qt_render_check_on_a_gpu_runner.md`](qt_render_check_on_a_gpu_runner.md) —
+  [`qt_render_check_on_a_gpu_runner.md`](../pending_proposals/post_1.0/qt_render_check_on_a_gpu_runner.md) —
   the same problem for the same reason, and the same self-hosted machine could
   answer both;
 - accept it and mark it explicitly as an environment-gated check, with the gate
@@ -143,7 +171,7 @@ The pattern in both: **the repository was consistent with itself and wrong about
 the product.** Tests asserted what the code does, documentation described what we
 meant, and neither of them opened the artifact a user would receive. This is the
 same finding as
-[`../first_read_comprehension_gaps_2026_08.md`](../../archive/first_read_comprehension_gaps_2026_08.md)
+[`../first_read_comprehension_gaps_2026_08.md`](first_read_comprehension_gaps_2026_08.md)
 from the other side — that one was about a reader misunderstanding the
 repository, this one is about the repository misunderstanding its own output.
 

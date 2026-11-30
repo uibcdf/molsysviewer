@@ -1,5 +1,6 @@
 # Archived implementation plans
 
+- [Forgejo #8: Exported-page cold review](export_rework_rough_edges.md) — The core Chromium lane verifies the real HTML on its own, offline and without external requests.
 - [Forgejo #349: Missing Beartype notice](notebook_missing_beartype_notice.md) — A fresh JupyterLab kernel shows the installation notice once and renders both dialanine views on the integrated development branches.
 - [Forgejo #366: Add-on site placement and picking](addon_site_placement_and_picking.md) — Real PharmacophoreMT controls confirm points in empty and loaded canvases and pick individual sites by key across presentations.
 - [Forgejo #379: Worker completion delivery](addon_owner_loop_completions.md) — The add-on API posts once to the actual kernel or Qt owner loop and retires pending jobs on View close.

@@ -90,11 +90,14 @@ the installed host and same-kernel lifecycle scope shared with
 Run the applicable checks once on the exact installed pair and retain
 inner-kernel import and runtime evidence.
 
-The existing launcher selects both scientific packages from source by
-explicit `PYTHONPATH` and kernel import assertions. Its current result is
-source evidence. [MolSysMT #694](https://git.uibcdf.org/MolI/molsysmt/issues/694)
-owns an installed mode for those same checks. Complete that mode and the
-subsequent installed run before claiming #27's Jupyter acceptance.
+The owner main launcher selects both scientific packages from source by
+explicit `PYTHONPATH` and kernel import assertions. [MolSysMT PR #696](https://git.uibcdf.org/MolI/molsysmt/pulls/696)
+adds the installed route for MolSysMT #694. Its 67 focused checks and the
+real JupyterLab continuous and single-cycle prolonged runs have passed with
+source and test-prefix evidence. The draft awaits owner review and the
+actual installed acceptance on the final pair. Run the two selected
+scenarios from the [candidate checklist](../checkpoints.md#candidate-acceptance-checklist)
+with the exact Conda matrix receipt once the owner integrates the route.
 
 ## Empty workspace and popups after the H5MSM import fix
 

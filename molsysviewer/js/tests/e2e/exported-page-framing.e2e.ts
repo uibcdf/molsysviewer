@@ -35,7 +35,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { dirname, resolve, extname, join } from "node:path";
 import { createServer } from "node:http";
-import { readFile, writeFile, rename } from "node:fs/promises";
+import { mkdir, readFile, readdir, rename, writeFile } from "node:fs/promises";
 import type { Page } from "playwright";
 import { chromium } from "./e2e-browser";
 
@@ -257,8 +257,21 @@ async function run(workspace: string) {
         const errors: string[] = [];
         page.on("pageerror", err => errors.push(String(err)));
 
-        // Opened as a file, deliberately: that is how a reader opens it.
-        await page.goto(pathToFileURL(exported.page).href);
+        // Open the same artifact a reader can receive and move on its own.
+        const download = join(workspace, "download");
+        const filename = "view #1 %.html";
+        await mkdir(download);
+        await rename(exported.page, join(download, filename));
+        assert.deepEqual(await readdir(download), [filename]);
+        const fileUrl = pathToFileURL(join(download, filename)).href;
+        const externalRequests: string[] = [];
+        const observeRequest = (request: { url: () => string }) => {
+            const url = request.url();
+            if (url !== fileUrl && /^(?:https?|file):/.test(url)) externalRequests.push(url);
+        };
+        page.on("request", observeRequest);
+        await page.context().setOffline(true);
+        await page.goto(fileUrl);
 
         await page.waitForFunction(
             () => !!(window as any).__molsysviewerDocsController,
@@ -374,6 +387,9 @@ async function run(workspace: string) {
         );
 
         assert.deepStrictEqual(errors, [], "the exported page raised errors while framing");
+        assert.deepEqual(externalRequests, [], "the standalone file requested a network or sibling asset");
+        page.off("request", observeRequest);
+        await page.context().setOffline(false);
         console.log("[E2E exported-page-framing]   initial and post-representation framing are usable");
         await checkActualArtifacts(page, workspace);
     } finally {
