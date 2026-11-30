@@ -49,10 +49,10 @@ documents, and historical audits.
 
 ## Current status and planning
 
-The [current checkpoint](checkpoints.md#resume-in-one-page) records the Linux
-source evidence, the two remaining smoke follow-up issues and the preliminary
-documentation reading route. It also lists the remaining candidate,
-qualification and final handoff steps.
+The [current checkpoint](checkpoints.md#resume-in-one-page) records the
+source revisions, provider handoff and current issue milestone. The
+[candidate checklist](checkpoints.md#candidate-acceptance-checklist) maps
+the remaining staging, installed and documentation checks to their issues.
 
 ### Dated status and receiving records
 

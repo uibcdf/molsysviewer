@@ -2,72 +2,64 @@
 
 ## Resume in one page
 
-**2026-11-30 — notebook smoke fixes are on Forgejo `main`.
-Atom-map composition and empty-workspace popups pass on the corrected source pair.
-The notebook smoke milestone retains installed receiving for atom-map composition.
-Explicit chemical-state loading and the Movie startup repair are implemented.
-PharmacophoreMT source receiving passed for independent result plots, logical shape references, site keys and work-plane placement.
-The joint Studio review is paused at the verified TIMs checkpoint.
-The current source pair has a focused preflight for preparation of the coordinated 1.0 candidates.
-The final documentation handoff and candidate preparation remain pending.**
+**2026-11-30 — resume with the coordinated 1.0 candidate review.** The
+focused source checks and the installed acceptance checklist are ready.
+The final producer revisions, installed qualification and maintainer
+documentation handoff remain pending.
 
-| Area | Current state |
+Work from the Forgejo clone at `~/repos@MolI/molsysviewer` in
+`MolI_dev@3.14`. Use the [private tracker](ISSUE_TRACKING.md) for new work.
+Commit reviewed MolSysViewer changes to `main` with `[skip ci]` for
+incremental checkpoints. Deliver MolSysMT changes through owner-reviewed PRs.
+
+| Area | State at this checkpoint |
 | --- | --- |
-| MolSysViewer source | [Run 44370662706](https://github.com/uibcdf/molsysviewer/actions/runs/44370662706) passes 4,756 Python cases with 42 recorded skips, 63/63 core browser suites and 25/25 notebooks on MolSysViewer `95d87988` with MolSysMT `4b0b1f8a`. DataCard, Interactions and Movie pass in that attempt. The [terminal receipt](moving_capture_followup_receiving_20261117.json) preserves both original ZIP hashes and the native log digest. |
-| Newer MolSysMT source | The same MolSysViewer code passes 326 scoped local checks with the verified scientific inputs of MolSysMT `7eb24c4f`, including Interactions and H5MSM session recovery. [Joint source evidence](molsysmt_pre_1_0_handoff_20261110.md#coordination-preflight--2026-11-18). |
-| TIMs Studio review | Ixtlilton uses MolSysViewer `86f450e0` and MolSysMT `a8bf1f17a`. The [combined runtime](https://git.uibcdf.org/MolI/molsysviewer/commit/86f450e0205b16ddc780bd5bba497c6872139b4b) includes the local color, add-on title and result plot changes. A private JupyterLab run on Ixtlilton with the TIMs kernelspec opened 181L through **Load** using Enter, applied the dark background, verified the right-hand canvas while docked, opened **Structures → Measurements** and selected the last result in a 256-point graph. The isolated processes were retired. Resume hands-on review with a fresh kernel. [MolSysMT #693](https://git.uibcdf.org/MolI/molsysmt/issues/693) still tracks the missing H5MSM file reader in the expert API. |
-| Current source-pair preflight | The [focused local checks](#current-source-pair-preflight) pass on Forgejo MolSysViewer `825f125b` and MolSysMT `a8bf1f17a`, including the native Studio and popup entries and the complete JupyterLab Movie story. Full current-source CI and installed-candidate checks remain pending. |
-| Mol* assessment | [Forgejo #38](pending_proposals/pre_1_0_molstar_integration_review.md#finding-reconciliation--2026-11-29) accounts for all seven findings. [Forgejo #39](pending_proposals/qualify_molstar_5_13_1_pre_1_0.md#candidate-acceptance) tracks the remaining candidate and host evidence for 5.13.1. [#25](https://git.uibcdf.org/MolI/molsysviewer/issues/25) retains v6. |
-| Mol* and Movie | Local receiving uses Mol* 5.13.1 and MolSysMT `853e9760`. The [November 26 receipt](molstar_movie_receiving_20261126.json) records the legacy startup correction, the scoped Python/JS/browser checks and eight actual Jupyter authoring cases. The [complete scientific story](pending_proposals/pre_1_0_movie_authoring_export_and_agent_timeline.md#complete-scientific-story-in-jupyterlab) also passes in actual JupyterLab, including decoded 720p PNG/MP4/WebM, independent session recovery and offline HTML. |
-| Notebook smoke follow-up | Right-click drag separation and the shared Standard/Cinema playback settings landed through `a57e960e`. [Forgejo #349](archive/notebook_missing_beartype_notice.md) closes after the fresh-kernel guard and both dialanine views pass on the current ArgDigest and SMonitor development branches. The candidate retains the installed notice and atom-map checks. |
-| MolSysMT add-on and atom maps | [Forgejo #27 and #356](#receiving-the-remaining-pre-10-milestone-issues) pass the empty workspace, both popups, H5MSM-first and atom-map checks on MolSysViewer `77cd7712` and MolSysMT `5e1e6e450`. The [source receipt](pending_proposals/molsysmt_tools_addon_receiving.md#empty-workspace-and-popups-after-the-h5msm-import-fix) records the correction of MolSysMT #691. Final installed receiving remains pending. |
-| Add-on candidate test selection | [Forgejo #27](pending_proposals/molsysmt_tools_addon_receiving.md#candidate-test-selection--2026-11-29) records the headless selection and the Jupyter acceptance plan. On fixed sources `f296d0a5` / `a8bf1f17a`, 243 provider cases and 85 host cases pass. [MolSysMT PR #696](https://git.uibcdf.org/MolI/molsysmt/pulls/696) supplies the installed Jupyter route in draft, with focused tests and actual browser evidence from sources. [#693](https://git.uibcdf.org/MolI/molsysmt/issues/693) and [#695](https://git.uibcdf.org/MolI/molsysmt/issues/695) track the seven unexposed expert routes. |
-| Live Jupyter work files | [Forgejo #35](pending_bugs/jupyter_moving_popup_capture_deadline.md#passive-chrome-158-on-the-post-374-source) passes the full passive guard on Chrome 158 with `e78aac65`/MolSysMT `853e9760`. All eight moving cases pass, including both popup restores. The earlier Chrome timeouts retain their unknown cause. Final installed qualification is pending. |
-| Prolonged Jupyter use | [Forgejo #36](pending_bugs/recovered_canvas_initial_structure_observation.md#thirty-cycles-on-one-kernel) passes 30/30 cycles on the post-#374 pair. The [matched cell-toolbar control](pending_bugs/recovered_canvas_initial_structure_observation.md#matched-cell-toolbar-control) on the current source attributes nearly all measured DOM and listener growth to the JupyterLab extension. Both three-cycle arms release their retired native objects. The original frame mismatch has not recurred. Default-host receiving on the installed pair remains pending. |
-| Clearing the view | [#352](https://git.uibcdf.org/MolI/molsysviewer/issues/352) adds **Clear View** in Studio → Load and renames the camera action **Reset Camera**. The [Python guard](../tests/test_studio_loading.py) exercises confirmation against the current molecular revision. Actual JupyterLab, its Studio popup and Qt 6.11.2 under Xvfb passed cancellation, clearing and same-view reload. |
-| Recent integration fixes | [#360](https://git.uibcdf.org/MolI/molsysviewer/issues/360) preserves an application-loaded Pint registry. [#361](https://git.uibcdf.org/MolI/molsysviewer/issues/361) applies aromatic normals and per-site opacity to the native overlay. |
-| Shape focus | [#370](archive/shape_focus_duration_unit_policy.md) preserves the requested integer duration across unit policies. [#371](archive/interaction_site_focus_bounds.md) frames the full interaction-site geometry, including after session recovery. The scoped Python and reporting selection passes 625 cases. Chromium/WebGL2 validates the applied framing. Exact-candidate CI is pending. |
-| Explicit chemical-state loading | [Forgejo #367](archive/explicit_chemical_state_projection.md) projects one chosen MolSysMT state across the independent view and restores it from a session. Native Chromium checks both transports. |
-| Active selection | [Forgejo #372](archive/active_selection_explicit_indices.md) uses the public index-list route for session restoration and retains Studio index entry. |
-| HTML sidecar replay | [Forgejo #373](archive/exported_html_camera_revision.md) recognizes the camera revision marker in direct controller replay. Chromium verifies the saved camera through direct replay and both HTML export forms. The tutorial now states where to serve the sidecar. |
-| Region-anchored sections | [Forgejo #374](archive/section_region_centroid_anchor.md) resolves tagged regions in the current structure, rejects ambiguous tags and preserves the fixed plane after navigation and restore. The Python and native clipping checks pass. |
-| MolSysSuite policy | [Forgejo #41](https://git.uibcdf.org/MolI/molsysviewer/issues/41) advances the caller to `policy-v1.6.0`. The frozen checker, dependency audit and Ruff gates pass locally. The [hosted receiving step](#molsyssuite-policy-receiving) is pending. |
-| Historical guard reconciliation | [Forgejo #31](archive/qt_studio_load_guard_uses_hidden_form.md) receives visible-input Qt checks and [Forgejo #42](archive/mirror_picking_fixture_camera_clipping.md) receives the full native mirror and covering Linux source lane. |
-| Qt add-on receiving | The panel lifetime regression reported by PharmacophoreMT passes in Qt 6.11.2, including native recipe replay and independent result navigation. [The receiving notes](#qt-add-on-panel-lifetime-and-software-rendering) record the two software profiles and the add-on validation guide. |
-| Independent add-on result plots | [Forgejo #362](archive/independent_addon_result_plots.md) passed with PharmacophoreMT's saved results in JupyterLab and Chromium. Equal scores select distinct poses by key, and the unavailable pose retains its scalar evidence. [Independent receiving](#pharmacophoremt-exact-source-receiving). |
-| Shape identity across Undo and Redo | [Forgejo #375](archive/addon_shape_references.md) passed with two actual PharmacophoreMT overlays in Studio. Undo and Redo recover the original references, and the add-on leaves a same-tag replacement alone. [Independent receiving](#pharmacophoremt-exact-source-receiving). |
-| Molecular validity for derived shapes | [Forgejo #376](archive/derived_addon_shape_validity.md) binds explicitly declared overlays to molecular inputs. Python and Chromium verified a real OpenCASTp result for 181L, including retirement on a same-frame edit and preservation of the independent sphere and original scientific result. |
-| Add-on molecular notifications | [Forgejo #377](archive/molecular_change_notifications.md) exposes accepted molecular changes and fixes the live deletion of a derived region. The OpenCASTp receiving observes the scene and the scientific result independently. |
-| Add-on worker completion delivery | [Forgejo #379](archive/addon_owner_loop_completions.md) receives one posted completion on real Jupyter and Qt owner loops. Success, failed futures, close and destroyed Qt owners are exercised from sources. |
-| Site picking and placement | [Forgejo #366](archive/addon_site_placement_and_picking.md) passed with the actual PharmacophoreMT panel in JupyterLab and its bound API in the loaded canvas popup. The visible Qt API control also passes. [Picking](#individual-interaction-site-picking) · [Placement](#work-plane-point-placement) · [Consumer receiving](#pharmacophoremt-exact-source-receiving). |
-| Candidate preparation | The 18 November agreement used bases MolSysViewer `95d87988ec9be281139b7d5f1936af77eefe6ddd` and MolSysMT `7eb24c4ff403911939f96899dd6fee76ff4c8ef5`. Both repositories have advanced. Reconcile the base revisions before fixing the final producer SHAs. Provisional coordinates are MolSysViewer 1.0.0 noarch build 0 and MolSysMT 1.0.0 ABI3 build 1. [Candidate inputs and version route](molsysmt_pre_1_0_handoff_20261110.md#proposed-candidate-inputs-and-version-checks). |
-| Documentation and human review | The [documentation review](#first-contact-documentation) covers first contact, Studio, state, sessions, Movie, add-ons, the public reference and [all 27 core course notebooks](#public-reference-and-course-examples). Candidate-site and human review remain pending. The final reading packet also requires the qualified candidate pair and remaining technical acceptance under [the robustness plan](https://git.uibcdf.org/MolI/molsysviewer/issues/33) and [MolSysMT #334](https://github.com/uibcdf/molsysmt/issues/334). |
+| Source revisions | MolSysViewer `ea515a2a7377b50343af0ec1d78e8753da3f0846` is the reference for the application and the new offline export guard. MolSysMT Forgejo main was verified at `a8bf1f17a94032216e7dcd9b924b2fdba6892375`. The earlier complete [hosted source run](https://github.com/uibcdf/molsysviewer/actions/runs/44370662706) and the [current focused rehearsal](#current-source-pair-preflight) retain their own tested pairs. |
+| MolSysMT review | [PR #696](https://git.uibcdf.org/MolI/molsysmt/pulls/696) is a draft at `fc12e4cdd9e8fc248ccdd45159ac4eb3f3558caf`. It adds the installed-prefix Jupyter route for [#694](https://git.uibcdf.org/MolI/molsysmt/issues/694). Its 67 focused checks, seven continuous browser checks and one real prolonged cycle passed with test-prefix or source inputs. Forgejo reports failures in the two shared policy and Conda workflow checks, with their causes still unverified. [#693](https://git.uibcdf.org/MolI/molsysmt/issues/693) and [#695](https://git.uibcdf.org/MolI/molsysmt/issues/695) remain open for the owner's disposition of seven expert routes. |
+| MolSysViewer issue queue | The `pre-1.0` milestone now contains the [nine issues in the checklist](#candidate-acceptance-checklist). [Forgejo #8](archive/export_rework_rough_edges.md) was advanced from the post-1.0 queue and closed on `ea515a2a`. Real Chromium passes the offline relocated HTML test and the rest of the export entry. The accompanying reporting, link, architecture and preview selection passes 461 checks. |
+| Mol* and Movie | The [review of all seven Mol* findings](pending_proposals/pre_1_0_molstar_integration_review.md#finding-reconciliation--2026-11-29) uses the agreed **5.13.1** scope. The [complete Jupyter Movie story](pending_proposals/pre_1_0_movie_authoring_export_and_agent_timeline.md#complete-scientific-story-in-jupyterlab) has source evidence for decoded PNG/MP4/WebM, session recovery and offline HTML. Candidate browser and installed host evidence remain due under #34 and #38/#39. [#25](https://git.uibcdf.org/MolI/molsysviewer/issues/25) tracks the later v6 evaluation. |
+| Add-on and Jupyter | The [headless selection](pending_proposals/molsysmt_tools_addon_receiving.md#candidate-test-selection--2026-11-29) passes 243 owner cases and 85 host cases with one legacy skip. The [smoke and atom-map route](#receiving-the-remaining-pre-10-milestone-issues), [eight moving captures](pending_bugs/jupyter_moving_popup_capture_deadline.md#passive-chrome-158-on-the-post-374-source) and [30-cycle source control](pending_bugs/recovered_canvas_initial_structure_observation.md#thirty-cycles-on-one-kernel) already have source evidence. Carry their applicable checks into the clean installed candidate. |
+| Candidate and publication | The proposed coordinates are MolSysViewer **1.0.0 noarch build 0** and MolSysMT **1.0.0 ABI3 build 1**. Producer SHAs and dispatch branches await coordination and authorization. The older MolSysMT 1.0.0 build 0 predates this source pair. Public tagging, promotion and publication await their own decision. [Joint preparation record](molsysmt_pre_1_0_handoff_20261110.md#proposed-candidate-inputs-and-version-checks). |
+| Documentation and human review | The [initial internal reading](#first-contact-documentation) covers first contact, Studio, sessions, Movie, add-ons, the API reference and [27 course notebooks](#public-reference-and-course-examples). [#353](https://git.uibcdf.org/MolI/molsysviewer/issues/353) retains the 13-scene refresh and deployed-path browser check using the fixed runtime. Human receiving remains paused at the TIMs checkpoint below. |
+| Suite policy | [Forgejo #41](https://git.uibcdf.org/MolI/molsysviewer/issues/41) has local `policy-v1.6.0` evidence. Its [hosted verification](#molsyssuite-policy-receiving) follows synchronization to the public repository. |
 
-Start the MolSysViewer reading with [installation](../docs/content/user/introduction/installation.ipynb),
+The TIMs Studio review is paused on Ixtlilton at MolSysViewer `86f450e0`
+and MolSysMT `a8bf1f17a`. The verified control loaded 181L by pressing
+Enter, applied the dark background, kept the docked canvas on the right,
+and selected the last of 256 plot points under **Structures → Measurements**.
+Resume there with a fresh kernel. The [PharmacophoreMT receiving](#pharmacophoremt-exact-source-receiving)
+retains the independent plot, logical shape reference, site key and placement
+evidence. The [Qt notes](#qt-add-on-panel-lifetime-and-software-rendering)
+retain the experimental host evidence.
+
+Start the preliminary MolSysViewer reading with
+[installation](../docs/content/user/introduction/installation.ipynb),
 [Studio](../docs/content/user/viewer/studio.md), [sessions](../docs/content/user/export/session.md)
 and [Movie](../docs/content/user/movie/index.md). Use the
-[MolSysMT documentation snapshot](https://github.com/uibcdf/molsysmt/tree/7eb24c4ff403911939f96899dd6fee76ff4c8ef5/docs)
-and its owner's reading packet for MolSysMT. Record review findings against
-the exact document revision. The final packet will use the site and examples
-received for the coordinated candidate pair.
+[MolSysMT source documentation](https://git.uibcdf.org/MolI/molsysmt/src/commit/a8bf1f17a94032216e7dcd9b924b2fdba6892375/docs)
+with its owner's reading packet. Record findings against the exact revision.
 
 ## What is next
 
-Take the [current source-pair preflight](#current-source-pair-preflight) into
-the next candidate coordination review. Carry the
-[notebook smoke checks](#receiving-the-remaining-pre-10-milestone-issues)
-into installed-candidate receiving. Continue the preliminary reading while
-candidate inputs are pending.
+1. Agree the candidate bases with MolSysMT. Confirm the owner disposition of
+   #693/#695, review of PR #696 and the applicable hosted checks. Continue
+   preliminary documentation review while those decisions are pending.
+2. After preparation is authorized, follow the
+   [joint candidate route](molsysmt_pre_1_0_handoff_20261110.md#proposed-candidate-inputs-and-version-checks).
+   Review dependency floors, citations and the versioned MolSysViewer
+   runtime. Refresh the documented scenes against that runtime before fixing
+   producer SHAs and dispatch refs.
+3. After staging is authorized, run the [candidate checklist](#candidate-acceptance-checklist).
+   Verify the five original Conda artifacts, use one 16-cell matrix and
+   collect the installed Jupyter, browser, Windows and documentation evidence.
+4. Receive the agreed human observations when the maintainer resumes the round,
+   then deliver the final reading packet after the
+   [handoff criteria](path_to_1_0.md#definition-of-done) are met. Record any
+   resulting corrections against the exact candidate and rerun affected checks.
 
-1. Follow the [joint Movie and Mol* closeout](pending_proposals/pre_1_0_robustness_audit_and_action_plan_20261106.md#joint-movie-and-mol-closeout). Include the complete JupyterLab Movie story in the focused installed-pair selections. Continue the preliminary [F2 documentation check](pending_proposals/pre_1_0_robustness_audit_and_action_plan_20261106.md#f--stable-public-contract-and-usable-documentation) and prepare the agreed E4 round for the maintainer to resume.
-2. Obtain authorization to prepare the candidates. Review the reciprocal `>=1.0.0` floors, citation metadata and versioned MolSysViewer runtime. Fix the producer SHAs and dispatch refs. Follow the [joint candidate route](molsysmt_pre_1_0_handoff_20261110.md#proposed-candidate-inputs-and-version-checks) for exact version and source checks once their execution is authorized.
-3. When staging is authorized, follow the [candidate acceptance checklist](#candidate-acceptance-checklist) for the staged artifacts, covering CI and actual-host checks.
-4. Deliver the final documentation packet after the [handoff criteria](path_to_1_0.md#definition-of-done) are met. Record review corrections against the exact candidate and rerun the gates affected by any replacement. Reserve public numeric tags for authorized releases. The current distribution plan is the coordinated `1.0.0` pair. A numeric MolSysViewer tag starts the [npm publishing workflow](../.github/workflows/npm-publish.yaml).
-
-Follow the [#315 dashboard](pending_proposals/pre_1_0_robustness_audit_and_action_plan_20261106.md#current-dashboard)
-and its [work-item queue](pending_proposals/pre_1_0_robustness_audit_and_action_plan_20261106.md#current-next-actions)
-for individual states and scope decisions. The dated notes below retain
-their own inputs and results.
+The [robustness dashboard](pending_proposals/pre_1_0_robustness_audit_and_action_plan_20261106.md#current-dashboard)
+and its [work queue](pending_proposals/pre_1_0_robustness_audit_and_action_plan_20261106.md#current-next-actions)
+own individual states and scope decisions.
 
 ## Candidate acceptance checklist
 
