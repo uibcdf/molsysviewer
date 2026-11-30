@@ -13,6 +13,14 @@ if TYPE_CHECKING:
     from .layers import Section
 
 
+def _normalize_background(color: Any) -> str | int:
+    if isinstance(color, str):
+        mode = color.strip().lower()
+        if mode in ("light", "dark"):
+            return mode
+    return normalize_color(color)
+
+
 class SceneManager:
     """Programmatic control over viewer scene settings.
 
@@ -48,11 +56,11 @@ class SceneManager:
             - An integer (0xRRGGBB): ``0x1a1a2e``.
             - A named CSS/Mol* color: ``"skyblue"``, ``"white"``, etc.
         """
-        if isinstance(color, str) and color.strip().lower() in ("light", "dark"):
-            self._view._send({"op": "toggle_background", "mode": color.strip().lower()})  # noqa: SLF001
+        background = _normalize_background(color)
+        if isinstance(background, str):
+            self._view._send({"op": "toggle_background", "mode": background})  # noqa: SLF001
             return
-        color_int = normalize_color(color)
-        self._view._send({"op": "set_background_color", "color": color_int})  # noqa: SLF001
+        self._view._send({"op": "set_background_color", "color": background})  # noqa: SLF001
 
     @signal()
     @digest()

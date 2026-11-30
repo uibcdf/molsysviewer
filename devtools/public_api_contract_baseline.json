@@ -2323,6 +2323,15 @@
           },
           "kind": "KEYWORD_ONLY",
           "name": "transport"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "NoneType",
+            "value": null
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "background"
         }
       ],
       "reason": "Pre-1.0 surface outside explicitly established or experimental boundaries; public_api.md",
@@ -8010,6 +8019,15 @@
           },
           "kind": "KEYWORD_ONLY",
           "name": "chemical_state"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "NoneType",
+            "value": null
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "background"
         }
       ],
       "reason": "Established public factory; public_api.md",

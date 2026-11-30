@@ -6,6 +6,7 @@ from depdigest import dep_digest
 from smonitor import signal
 
 from ._private.argdigest import digest
+from ._private.argdigest.argument.background import digest_background
 from ._private.smonitor.warnings import EmptySelectionWarning, warn
 from .loaders._chemical_state import projection_state_index
 from .viewer import MolSysView
@@ -53,6 +54,7 @@ def new_view(
     panel_mode_style: str | None = None,
     height: str = "480px",
     chemical_state: int | str = "reference",
+    background: Any = None,
 ) -> MolSysView:
     """Create and return a MolSysView, optionally loading a molecular system.
 
@@ -68,6 +70,12 @@ def new_view(
         Chemical-state index to display, or ``"reference"``. One state is
         used for every loaded structure. Atom and structure selection retain
         their usual MolSysMT semantics.
+    background
+        Canvas background, as accepted by ``view.scene.set_background()``.
+        Use ``"dark"``, ``"light"``, or a custom color. With ``None``, a new
+        view uses the default background and a supplied view keeps its own.
+        An explicit background is applied to a supplied view after loading
+        succeeds.
     skip_digestion
         Whether to skip MolSysViewer digestion for this call.
     load_mode
@@ -86,9 +94,13 @@ def new_view(
             controls_mode=controls_mode,
             panel_mode_style=panel_mode_style,
             height=height,
+            background=background,
         )
+    elif background is not None and skip_digestion is True:
+        background = digest_background(background, caller="molsysviewer.new_view.new_view")
+
     try:
-        return _load_initial_system(
+        loaded_view = _load_initial_system(
             view,
             molecular_system,
             selection=selection,
@@ -97,6 +109,9 @@ def new_view(
             load_mode=load_mode,
             chemical_state=chemical_state,
         )
+        if not owns_view and background is not None:
+            loaded_view.scene.set_background(background, skip_digestion=True)
+        return loaded_view
     except BaseException as error:
         if owns_view:
             try:

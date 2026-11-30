@@ -21,6 +21,7 @@ from smonitor.integrations import context_extra, emit_from_catalog
 
 from .. import config
 from .._private.argdigest import digest
+from .._private.argdigest.argument.background import digest_background
 from .._private.argdigest.argument.controls_mode import digest_controls_mode
 from .._private.argdigest.argument.viewer_mode import digest_viewer_mode
 from .._private.smonitor import CATALOG, META, PACKAGE_ROOT
@@ -277,7 +278,17 @@ class MolSysView(
         panel_mode_style: str | None = None,
         height: str = "480px",
         transport: Any = None,
+        background: Any = None,
     ) -> None:
+        """Create an empty view with an optional initial canvas background.
+
+        `background` accepts the same values as `scene.set_background()`,
+        including `"dark"`, `"light"`, and custom colors. A value of `None`
+        uses the renderer's default.
+        """
+        if background is not None:
+            background = digest_background(background, caller="molsysviewer.viewer.MolSysView.__init__")
+
         self._closed = False
         self._close_in_progress = False
         self._close_actions = []
@@ -520,6 +531,8 @@ class MolSysView(
 
         # Apply viewer_mode, controls_mode, and panel_mode_style presets
         self._apply_view_modes(viewer_mode=viewer_mode, controls_mode=controls_mode, panel_mode_style=panel_mode_style)
+        if background is not None:
+            self.scene.set_background(background, skip_digestion=True)
 
     @contextmanager
     @signal()

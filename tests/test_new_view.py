@@ -13,6 +13,37 @@ def source():
         yield view.molsys
 
 
+@pytest.mark.parametrize("factory", [False, True], ids=["constructor", "factory"])
+@pytest.mark.parametrize(
+    "background,environment,message",
+    [
+        (" DARK ", {"mode": "dark"}, {"op": "toggle_background", "mode": "dark"}),
+        ("#1a1a2e", {"color": 0x1A1A2E}, {"op": "set_background_color", "color": 0x1A1A2E}),
+    ],
+)
+def test_initial_background_is_in_scene_and_canvas_bootstrap(source, factory, background, environment, message):
+    view = msv.new_view(source, background=background) if factory else msv.MolSysView(background=background)
+    with view:
+        assert view.export_state()["environment"]["background"] == environment
+        assert message in view.build_popup_scene_snapshot("canvas", include_molecular=False)
+
+
+def test_new_view_background_can_be_applied_to_a_supplied_view(source):
+    with msv.MolSysView(background="dark") as view:
+        assert msv.new_view(source, view=view) is view
+        assert view.export_state()["environment"]["background"] == {"mode": "dark"}
+        assert msv.new_view(view=view, background="light") is view
+        assert view.export_state()["environment"]["background"] == {"mode": "light"}
+
+
+@pytest.mark.parametrize("factory", [msv.MolSysView, msv.new_view])
+def test_invalid_initial_background_does_not_allocate_widgets(factory):
+    baseline = set(_instances)
+    with pytest.raises(ArgumentError, match="background"):
+        factory(background="not-a-color")
+    assert set(_instances) == baseline
+
+
 def test_new_view_selection_mode_loads_selection(source):
     with msv.new_view(source, selection=[0, 1], load_mode="selection") as view:
         assert view.whole.get(n_atoms=True) == 2
@@ -91,13 +122,14 @@ def test_failed_factory_releases_newly_owned_widgets(source, tmp_path, load_mode
 @pytest.mark.parametrize("load_mode", ["selection", "all"])
 def test_failed_factory_preserves_the_caller_view_and_unrelated_widgets(source, tmp_path, load_mode):
     with msv.new_view(source) as caller, msv.new_view(source) as witness:
+        caller.scene.set_background("light")
         region = caller.regions.add([0, 1], tag="keep")
         state = caller.export_state()
         system = caller.molsys
         baseline = set(_instances)
 
         with pytest.raises(Exception):
-            msv.new_view(tmp_path / "missing.pdb", load_mode=load_mode, view=caller)
+            msv.new_view(tmp_path / "missing.pdb", load_mode=load_mode, view=caller, background="dark")
 
         assert not caller.closed
         assert not witness.closed
