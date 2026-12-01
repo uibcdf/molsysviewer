@@ -182,8 +182,11 @@ records known optional module names, not a guarantee that each toolkit
 currently distributes or qualifies its integration. **None of them is production-ready
 today.** Discover optional addons explicitly when their toolkit provides them.
 
-The former `molsysviewer_molsysmt` addon is retired. Automatic discovery ignores
-its legacy entry point, and explicit registration explains the native API route.
+The experimental MolSysMT tools add-on is available in compatible source
+checkouts through `molsysviewer_molsysmt.tools`. Automatic discovery skips the
+retired `molsysviewer_molsysmt` root entry point. The
+[add-on catalogue](docs/content/showcase/addons.md) links to the provider guide
+for availability and supported tools.
 
 ### Canvas UX modes
 - `controls_mode="minimal"` — 3-icon cluster + keyboard shortcuts (N/W/H)

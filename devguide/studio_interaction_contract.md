@@ -8,13 +8,19 @@ qualified visual operation may request a scientific calculation, including the
 existing Interactions route. Additional molecular editing/preparation and
 general analysis tools belong to add-on/scientific interfaces. User intent and
 effects determine placement; a drawable output alone does not make a specialized
-workflow core. The redesigned MolSysMT tools add-on remains proposed, and the
-current legacy refusal below remains implemented behavior.
+workflow core.
 
 Studio presents the native scene domains; optional domain extensions use the
-Add-ons surface. MolSysMT is the required scientific backend. Its former addon
-is retired: automatic discovery skips its legacy entry point before import,
-and explicit registration reports the native route. Legacy `remove_selection`
+Add-ons surface. MolSysMT is the required scientific backend. In compatible
+source checkouts, its experimental tools add-on uses
+`molsysviewer_molsysmt.tools` to provide selected Studio tools and the
+`view.addons.molsysmt` Python namespace. The
+[receiving contract](molsysmt_addon_receiving_contract.md) tracks the implemented
+scope and pending installed qualification.
+
+Automatic discovery skips the retired `molsysviewer_molsysmt` root entry point
+before import. Explicit registration of the root module directs callers to
+`molsysviewer_molsysmt.tools`. Legacy `remove_selection`
 does not mutate atoms or clear the active selection. Molecular editing remains
 with the scientific owner and the existing explicit system-edit/loading contracts.
 

@@ -1763,7 +1763,10 @@ that entire run still fails later in the browser budget. This receives those
 scientific source guards, not a new installed pair or final site build.
 The [current documentation review](../checkpoints.md#studio-sessions-movie-and-add-ons)
 covers Studio, state/session semantics, Movie recipes and add-on use and
-creation. The [public reference and course pass](../checkpoints.md#public-reference-and-course-examples)
+creation. The [Studio contract](../studio_interaction_contract.md#product-boundary)
+and README now identify the experimental MolSysMT tools integration available
+in compatible source checkouts and name the retired entry point precisely.
+The [public reference and course pass](../checkpoints.md#public-reference-and-course-examples)
 updates the Python reference and validates the 27 core course notebooks.
 The broader reference review, human reading and exact candidate site are
 pending. Check canonical

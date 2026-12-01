@@ -84,8 +84,8 @@ See [the approved add-on direction](molsysmt_tools_addon_plan.md): preserve nati
 mutation/return semantics, synchronize bound-system edits by default and adopt
 independent results only explicitly. Deferred synchronization requires qualified
 maps, safe pending state and recovery without repeating completed science.
-Exact receiving APIs, installation/discovery and panel layout still need
-implementation contracts and qualification.
+The [receiving contract](molsysmt_addon_receiving_contract.md) records the
+implemented interfaces and the remaining host and installed qualification.
 The runtime still refuses the retired legacy MolSysMT root entry point under
 uibcdf/molsysviewer#186. The redesigned provider-owned source integration uses
 `molsysviewer_molsysmt.tools` for discovery. Its experimental source facade
