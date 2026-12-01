@@ -1,8 +1,8 @@
-"""`format` overrides the movie container inferred from the output path.
+"""Validate the output format accepted by each Movie exporter.
 
-`None` means "infer it from the suffix", which is what most callers want. When given it
-must be one of the three the exporter can write; a fourth would reach the encoder and fail
-there, naming the encoder rather than the argument.
+The legacy exporter validates the hint and selects its writer from the output
+path. The asynchronous exporter accepts an explicit format and infers it from
+the suffix when the format is omitted.
 """
 
 from molsysviewer._private.exceptions import ArgumentError

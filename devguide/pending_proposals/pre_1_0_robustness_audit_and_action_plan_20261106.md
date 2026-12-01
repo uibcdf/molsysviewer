@@ -1764,8 +1764,11 @@ scientific source guards, not a new installed pair or final site build.
 The [current documentation review](../checkpoints.md#studio-sessions-movie-and-add-ons)
 covers Studio, state/session semantics, Movie recipes and add-on use and
 creation. The [Studio contract](../studio_interaction_contract.md#product-boundary)
-and README now identify the experimental MolSysMT tools integration available
+and README identify the experimental MolSysMT tools integration available
 in compatible source checkouts and name the retired entry point precisely.
+The README also uses the current Standard and Cinema presets and describes
+the HTML, PNG, Movie and session outputs exposed by the public API. The legacy
+Movie export docstring identifies the filename suffix as the writer selector.
 The [public reference and course pass](../checkpoints.md#public-reference-and-course-examples)
 updates the Python reference and validates the 27 core course notebooks.
 The broader reference review, human reading and exact candidate site are

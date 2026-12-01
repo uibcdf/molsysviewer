@@ -770,14 +770,14 @@ class MovieManager:
         Parameters
         ----------
         path
-            Output file path.  Format is inferred from the extension
-            (``.mp4``, ``.gif``, ``.webm``).  ``format`` overrides this.
+            Output file path. The suffix selects the writer
+            (``.mp4``, ``.gif``, ``.webm``).
         fps
             Frames per second.
         width_px, height_px
             Output resolution.  Defaults to the current canvas size.
         format
-            Explicit format string (``"mp4"``, ``"gif"``, ``"webm"``).
+            Validated legacy hint (``"mp4"``, ``"gif"``, ``"webm"``).
         timeout_s
             Maximum seconds to wait for all frames.  Defaults to
             ``max(60, duration_ms/1000 × 10 + 30)``.

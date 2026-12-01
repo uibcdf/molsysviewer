@@ -149,11 +149,17 @@ before calling `load_state()`.
 - Active selection bridge: canvas selection → named region/selection/label
 
 ### Export and embedding
-- `view.export.html(...)` — portable interactive HTML (self-contained or CDN-lite)
-- `view.export.figure(...)` — publication-quality PNG/SVG snapshots
-- `view.export.figure_publication_set(...)` — full light/dark/transparent bundle
-- `view.movie.export(...)` — animated GIF or MP4 from trajectory frames
-- State serialisation: `view.export_state()` / `view.import_state()`
+- `view.export.html(...)` writes interactive HTML. It embeds its runtime by
+  default and can share a runtime across views.
+- `view.export.figure(...)` writes a PNG with publication presets.
+  `view.export.figure_publication_set(...)` writes light, dark and transparent
+  PNG variants.
+- `view.movie.export(...)` exports a version-1 keyframe timeline to MP4, GIF or
+  WebM. See the [Movie guide](docs/content/user/movie/index.md) for experimental
+  version-2 exports and host requirements.
+- `view.export_state()` and `view.import_state()` transfer scene state.
+  `view.save_session(...)` and `molsysviewer.load_session(...)` preserve the scene
+  with its molecular system.
 
 ### Addon system
 MolSysViewer has a first-class addon API that lets external packages add
@@ -188,9 +194,15 @@ retired `molsysviewer_molsysmt` root entry point. The
 [add-on catalogue](docs/content/showcase/addons.md) links to the provider guide
 for availability and supported tools.
 
-### Canvas UX modes
-- `controls_mode="minimal"` — 3-icon cluster + keyboard shortcuts (N/W/H)
-- `panel_mode_style="floating"` — centred overlay panel, no viewport shift
+### Canvas controls
+- `viewer_mode="standard"` uses compact canvas controls and the integrated
+  Studio layout by default.
+- `viewer_mode="cinema"` keeps the canvas clear and provides keyboard access to
+  the panels and Help.
+- `panel_mode_style="floating"` places Studio over the canvas without shifting it.
+
+See [canvas layout preferences](docs/content/user/viewer/panel_mode.md#canvas-layout-preferences)
+for constructor options.
 
 ---
 
