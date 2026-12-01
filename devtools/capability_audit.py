@@ -274,10 +274,11 @@ CAPABILITIES: tuple[Capability, ...] = (
             "test_live_state_capture.py",
         ),
         e2e=("moving-state-capture", "moving-capture-lifecycle"),
-        note="The stable version-2 JSON format stores the scene and its vantage point, "
-        "and can resolve saved atom references against another compatible structure. "
-        "The growing async save API captures a coherent live frame and view. Native "
-        "browser tests verify the captured presentation and its independent restoration.",
+        note="The stable version-2 JSON format stores the scene and its vantage point. "
+        "It can resolve saved atom references against another compatible structure. "
+        "Published 0.24.0 provides synchronous state saving and loading. Development "
+        "source adds asynchronous capture of a coherent live frame and view. Browser "
+        "tests verify the captured presentation and its independent restoration.",
     ),
     Capability(
         name="save_session / load_session",
@@ -289,13 +290,14 @@ CAPABILITIES: tuple[Capability, ...] = (
         e2e=("moving-state-capture", "moving-capture-lifecycle", "movie-story"),
         status="experimental",
         note="The experimental `.msv` container stores the scene and H5MSM molecular "
-        "data for independent reopening. Tests exercise schema 0.5 and 1.0, named "
+        "data for independent reopening. Published 0.24.0 provides synchronous session "
+        "saving and loading. Development tests cover H5MSM schemas 0.5 and 1.0, named "
         "analyses, live capture, recovery and a saved Movie recipe. Size depends on "
         "the molecular system and trajectory included in the session.",
     ),
     Capability(
         name="HTML export and replay",
-        api=("view.export.",),
+        api=("view.export.html",),
         anchor="molsysviewer/exports.py",
         provenance=PYTHON,
         docs="docs/content/user/export/index.md",
@@ -306,6 +308,9 @@ CAPABILITIES: tuple[Capability, ...] = (
             "test_static_export_snapshot.py",
         ),
         e2e=("export-replay", "exported-page-framing", "exported-page-colour"),
+        note="The core browser framing suite opens a relocated self-contained HTML "
+        "file offline. PNG figures have their own "
+        "[export API documentation](../docs/content/developer/public_api.md#exports).",
     ),
     Capability(
         name="Popup",
@@ -338,24 +343,11 @@ CAPABILITIES: tuple[Capability, ...] = (
         ),
         e2e=("remote-client-rendering", "remote-session"),
         status="experimental",
-        note="The count is four because the walk inventories instances rather than "
-        "classes, and the eleven classes in `__all__` are constructed by the host "
-        "rather than held by a user. The surface a user actually types is the "
-        "`molsysviewer-server` console script declared in `pyproject.toml`, and its "
-        "page is the row's documentation. Client-side rendering is exercised by "
-        "`remote-client-rendering.e2e.ts`. Server-side rendering was first "
-        "certified on spika on 2026-09-05 by `remote-session.e2e.ts`, using WebGL2 "
-        "with `ANGLE (NVIDIA Corporation, NVIDIA GeForce GTX 1080/PCIe/SSE2, "
-        "OpenGL ES 3.2)` (uibcdf/molsysviewer#84). This is evidence for that host, "
-        "not a claim that every deployment has a working GPU path. All four "
-        "callables are digested and their five argument names declared, which is "
-        "what closed uibcdf/molsysviewer#83 and returned the inventory baseline to "
-        "zero. The packet a validator judges is passed through untouched on "
-        "purpose: a digester that raised on a hostile packet would take away the "
-        "structured rejection the validator exists to produce. "
-        "Experimental is the page's own word: the "
-        "Python API, command-line options, transport protocol and deployment "
-        "configuration may change.",
+        note="The `molsysviewer-server` entry point is an unsupported preview for 1.0. "
+        "Client and managed worker diagnostics run in the separate `remote-portable` "
+        "and `server-gpu` lanes. The 2026-09-05 server-side observation on spika "
+        "records working WebGL2 on that host (uibcdf/molsysviewer#84). Supported remote "
+        "workflows and release qualification are post-1.0 (uibcdf/molsysviewer#100).",
     ),
     Capability(
         name="Standalone (Qt host)",
@@ -546,11 +538,13 @@ def _markdown(audit: dict[str, Any]) -> str:
         "`python devtools/capability_audit.py --write`; the judgement lives in",
         "`devtools/capability_audit.py`, everything else is read from the repository.",
         "",
-        "One row per capability, so that README, the documentation, the paper and a",
-        "release cannot make slightly different claims about the same thing. `Public` and",
-        "`digested` count the public callables of that surface; `Since` is the first tag",
-        "containing the commit that added its anchor module, read from git rather than",
-        "remembered.",
+        "Each row describes a capability in the current source. `Public` and `Digested`",
+        "count its public callables. `Since` dates the anchor module using the first",
+        "eligible Git tag that contains its introduction. A row can include methods",
+        "added after that tag. The evidence labels identify test coverage and recorded",
+        "observations. See the",
+        "[installed-artifact evidence](installed_artifact_qualification.md) for exact",
+        "package versions, platforms and installed checks.",
         "",
         "`Provenance` answers what the paper needs: whether MolSysViewer *decides* the",
         "behaviour, delegates it, or merely hosts it.",

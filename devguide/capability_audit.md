@@ -4,11 +4,13 @@
 `python devtools/capability_audit.py --write`; the judgement lives in
 `devtools/capability_audit.py`, everything else is read from the repository.
 
-One row per capability, so that README, the documentation, the paper and a
-release cannot make slightly different claims about the same thing. `Public` and
-`digested` count the public callables of that surface; `Since` is the first tag
-containing the commit that added its anchor module, read from git rather than
-remembered.
+Each row describes a capability in the current source. `Public` and `Digested`
+count its public callables. `Since` dates the anchor module using the first
+eligible Git tag that contains its introduction. A row can include methods
+added after that tag. The evidence labels identify test coverage and recorded
+observations. See the
+[installed-artifact evidence](installed_artifact_qualification.md) for exact
+package versions, platforms and installed checks.
 
 `Provenance` answers what the paper needs: whether MolSysViewer *decides* the
 behaviour, delegates it, or merely hosts it.
@@ -22,7 +24,7 @@ behaviour, delegates it, or merely hosts it.
 | Representations, styles and presets | `view.styles.`, `view.whole.set_representation` | 35 | 35 | Mol* (rendering authority) | [page](../docs/content/user/representations/types.md) | contract-tested, browser-observed | stable | 0.18.0 |
 | Annotations | `view.annotations.` | 21 | 21 | MolSysViewer (Python authority) | [page](../docs/content/user/overlays/labels.md) | contract-tested, browser-observed | stable | 0.9.0 |
 | Measurements | `view.measurements.` | 20 | 20 | MolSysViewer (Python authority) | [page](../docs/content/user/overlays/measurements.md) | contract-tested, browser-observed | stable | 0.9.0 |
-| Shapes | `view.shapes.` | 50 | 50 | MolSysViewer (Python authority) | [page](../docs/content/user/overlays/shapes/index.md) | contract-tested, browser-observed | stable | 0.1.0 |
+| Shapes | `view.shapes.` | 52 | 52 | MolSysViewer (Python authority) | [page](../docs/content/user/overlays/shapes/index.md) | contract-tested, browser-observed | stable | 0.1.0 |
 | Interactions | `view.interactions.`, `view.interactions[…].` | 48 | 48 | MolSysMT (scientific authority) | [page](../docs/content/user/overlays/interactions.md) | contract-tested, browser-observed, benchmarked | experimental | 0.24.0 |
 | Trajectories and frames | `view.player.` | 11 | 11 | MolSysViewer (Python authority) | [page](../docs/content/user/movie/playback.md) | contract-tested, browser-observed, benchmarked | stable | 0.18.0 |
 | Trajectory plot | `view.trajectory_plot.` | 5 | 5 | MolSysViewer (Python authority) | [page](../docs/content/user/overlays/trajectory_plot.md) | contract-tested, browser-observed | experimental | 0.19.0 |
@@ -30,11 +32,11 @@ behaviour, delegates it, or merely hosts it.
 | Camera | `view.camera.`, `view.get_camera_snapshot`, `view.set_camera_snapshot`, `view.zoom` | 11 | 11 | Frontend (mirrored to Python) | [page](../docs/content/user/viewer/camera_and_controls.ipynb) | contract-tested, browser-observed | stable | 0.18.0 |
 | save_state / load_state | `view.save_state`, `view.save_state_async`, `view.load_state`, `view.export_state`, `view.import_state` | 5 | 5 | MolSysViewer (Python authority) | [page](../docs/content/user/export/state.md) | contract-tested, browser-observed | stable | 0.19.0 |
 | save_session / load_session | `view.save_session`, `view.save_session_async`, `molsysviewer.load_session` | 3 | 3 | MolSysViewer (Python authority) | [page](../docs/content/user/export/session.md) | contract-tested, browser-observed | experimental | 0.22.0 |
-| HTML export and replay | `view.export.` | 5 | 5 | MolSysViewer (Python authority) | [page](../docs/content/user/export/index.md) | contract-tested, browser-observed | stable | 0.9.0 |
+| HTML export and replay | `view.export.html` | 1 | 1 | MolSysViewer (Python authority) | [page](../docs/content/user/export/index.md) | contract-tested, browser-observed | stable | 0.9.0 |
 | Popup | `view.build_popup_scene_snapshot` | 1 | 1 | MolSysViewer (Python authority) | [page](../docs/content/developer/standalone_surfaces.md) | contract-tested, browser-observed, benchmarked | stable | 0.20.1 |
 | Remote sessions | `molsysviewer.remote.` | 38 | 38 | MolSysViewer (Python authority) | [page](../docs/content/user/remote/index.md) | contract-tested, browser-observed | experimental | 0.23.0 |
 | Standalone (Qt host) | `molsysviewer.launch_standalone_qt0`, `molsysviewer.create_standalone_qt0_window` | 2 | 2 | MolSysViewer (Python authority) | [page](../docs/content/developer/standalone_surfaces.md) | contract-tested, browser-observed, benchmarked, human-observed | experimental | 0.19.0 |
-| Add-ons | `molsysviewer.addons.`, `view.addons.` | 63 | 63 | Add-on (external owner) | [page](../docs/content/developer/addons.md) | contract-tested, browser-observed | stable | 0.10.0 |
+| Add-ons | `molsysviewer.addons.`, `view.addons.` | 68 | 68 | Add-on (external owner) | [page](../docs/content/developer/addons.md) | contract-tested, browser-observed | stable | 0.10.0 |
 | Managed system edits | `view.addons.manager.system_edits.` | 5 | 5 | MolSysViewer (Python authority) | [page](../docs/content/developer/addons.md) | contract-tested, browser-observed | experimental | unreleased |
 | MolSysMT integration | `view.extract`, `view.whole.get`, `view.whole.convert`, `view.regions[…].get`, `view.regions[…].convert` | 5 | 5 | MolSysMT (scientific authority) | [page](../docs/content/user/introduction/molsysmt.md) | contract-tested, browser-observed | stable | 0.19.0 |
 | Units | `molsysviewer.config.set_default_standard_units` | 1 | 1 | PyUnitWizard (unit authority) | [page](../docs/content/user/introduction/units.md) | contract-tested | stable | 0.5.0 |
@@ -48,9 +50,10 @@ behaviour, delegates it, or merely hosts it.
 - **Trajectory plot** — Observed drawing since 2026-09-05: the card, one polyline per series with a point per frame, and the labels the caller asked for.
 - **Movie** — Version 1 covers the published legacy timeline. The development version-2 timeline evaluates independent tracks in Python and JavaScript, supports live Studio authoring and preview, and saves with the molecular session. The core Movie story exercises PNG ZIP, MP4, WebM, independent session recovery and offline HTML playback. Version-2 authoring and export are experimental development features.
 - **Camera** — The camera cache stores frontend snapshots and explicit Python snapshots. An empty cache returns None. Contract S9 holds camera authority.
-- **save_state / load_state** — The stable version-2 JSON format stores the scene and its vantage point, and can resolve saved atom references against another compatible structure. The growing async save API captures a coherent live frame and view. Native browser tests verify the captured presentation and its independent restoration.
-- **save_session / load_session** — The experimental `.msv` container stores the scene and H5MSM molecular data for independent reopening. Tests exercise schema 0.5 and 1.0, named analyses, live capture, recovery and a saved Movie recipe. Size depends on the molecular system and trajectory included in the session.
-- **Remote sessions** — The count is four because the walk inventories instances rather than classes, and the eleven classes in `__all__` are constructed by the host rather than held by a user. The surface a user actually types is the `molsysviewer-server` console script declared in `pyproject.toml`, and its page is the row's documentation. Client-side rendering is exercised by `remote-client-rendering.e2e.ts`. Server-side rendering was first certified on spika on 2026-09-05 by `remote-session.e2e.ts`, using WebGL2 with `ANGLE (NVIDIA Corporation, NVIDIA GeForce GTX 1080/PCIe/SSE2, OpenGL ES 3.2)` (uibcdf/molsysviewer#84). This is evidence for that host, not a claim that every deployment has a working GPU path. All four callables are digested and their five argument names declared, which is what closed uibcdf/molsysviewer#83 and returned the inventory baseline to zero. The packet a validator judges is passed through untouched on purpose: a digester that raised on a hostile packet would take away the structured rejection the validator exists to produce. Experimental is the page's own word: the Python API, command-line options, transport protocol and deployment configuration may change.
+- **save_state / load_state** — The stable version-2 JSON format stores the scene and its vantage point. It can resolve saved atom references against another compatible structure. Published 0.24.0 provides synchronous state saving and loading. Development source adds asynchronous capture of a coherent live frame and view. Browser tests verify the captured presentation and its independent restoration.
+- **save_session / load_session** — The experimental `.msv` container stores the scene and H5MSM molecular data for independent reopening. Published 0.24.0 provides synchronous session saving and loading. Development tests cover H5MSM schemas 0.5 and 1.0, named analyses, live capture, recovery and a saved Movie recipe. Size depends on the molecular system and trajectory included in the session.
+- **HTML export and replay** — The core browser framing suite opens a relocated self-contained HTML file offline. PNG figures have their own [export API documentation](../docs/content/developer/public_api.md#exports).
+- **Remote sessions** — The `molsysviewer-server` entry point is an unsupported preview for 1.0. Client and managed worker diagnostics run in the separate `remote-portable` and `server-gpu` lanes. The 2026-09-05 server-side observation on spika records working WebGL2 on that host (uibcdf/molsysviewer#84). Supported remote workflows and release qualification are post-1.0 (uibcdf/molsysviewer#100).
 - **Standalone (Qt host)** — The Chromium reload suite covers the transport contract. The separate Qt workflow exercises the experimental host with software WebGL, and actual local Qt/WebEngine/NVIDIA receiving covers moving capture and resource ownership. See core_qt_qualification.md and qt_native_moving_identity_receiving_20261108.json. Native host qualification remains experimental for 1.0.
 - **Add-ons** — MolSysViewer owns the host contract; each toolkit owns and ships its integration. Maturity is declared per add-on. The managed-edit source receiver is experimental and is classified separately below.
 - **Managed system edits** — Source receiving for provider-owned retained-axis edits, map composition, pending-state gates and projection retry. This does not qualify every provider writer or a published package pair; molecular Undo and raw external write observation are outside the contract. Capability rows can overlap: the Add-ons navigation prefix also reaches these five controls.

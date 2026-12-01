@@ -1786,7 +1786,10 @@ and the experimental Qt host's observed scope. Its public-callable counts use
 exact matching for named methods and prefix matching for namespaces. The
 MolSysMT integration row therefore counts its five declared callables.
 Regeneration, the report checks and public API documentation passed all
-219 scoped tests. Broader public documentation reconciliation remains pending.
+219 scoped tests. The audit limits its HTML row to the HTML export callable and
+links to the figure API. It also distinguishes published state and session APIs
+from live capture in development source and records the remote preview lanes.
+Broader public documentation reconciliation remains pending.
 
 The [Movie overview](../../docs/content/user/movie/index.md) now gives the
 preview and export calls for each recipe version. The Qt qualification guide
