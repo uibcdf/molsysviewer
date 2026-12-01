@@ -89,6 +89,25 @@ def test_browser_ack_and_retry_reuse_result_and_source_close_preserves_it():
     assert set(_instances) == baseline
 
 
+def test_close_while_opening_retires_the_window_reservation():
+    with msv.demo["dialanine"] as source:
+        service = source.addons.manager.presentations
+        handle = service.prepare(lambda child: None)
+        result = service.get(handle)
+        service._show(handle, "window", request=1, client_id="notebook")
+        surface = service._output
+        messages = []
+        surface.send = messages.append
+
+        service.close(handle)
+        assert result.closed
+        assert service.records() == []
+        assert not surface.items
+        assert messages == [
+            {"type": "response", "request_id": 1, "client_id": "notebook", "closed": handle}
+        ]
+
+
 def test_source_closure_discards_unpresented_result_and_refuses_new_work():
     with msv.demo["dialanine"] as source:
         service = source.addons.manager.presentations

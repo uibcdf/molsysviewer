@@ -57,6 +57,57 @@ async function run() {
         await create.click(); await reply(await lastAction("create_shape"));
         await page.waitForFunction(() => (window as any).Harness.inspectTaggedRefs((window as any).__controller, "shape", "snapshot-arrow").some((item: any) => item.exists));
 
+        // Check the actual mesh in both Y directions and for a tilted vector.
+        const geometry = await page.evaluate(async () => {
+            const controller = (window as any).__controller;
+            const tag = "scaled-vector-endpoints";
+            await controller.handleMessage({
+                op: "add_displacement_vectors",
+                options: {
+                    origins: [[0, 0, 0], [1, 1, 1], [2, 2, 2], [3, 3, 3]],
+                    vectors: [[2, 0, 0], [0, 4, 0], [0, -4, 0], [1, -1, 2]],
+                    length_scale: 2, max_length: 6, radial_segments: 4, tag,
+                },
+            }, { throwOnError: true });
+            const cells = [...controller.plugin.state.data.cells.values()] as any[];
+            const { repr, sourceData } = cells.find(cell => cell.transform.tags?.includes(tag)).obj.data;
+            const { aPosition, aGroup, uVertexCount } = repr.renderObjects[0].values;
+            const positions = aPosition.ref.value;
+            const groups = aGroup.ref.value;
+            const rendered = sourceData.arrows.map(({ start, end }: { start: number[]; end: number[] }, group: number) => {
+                const offset = end.map((coordinate, axis) => coordinate - start[axis]);
+                const length = Math.hypot(...offset);
+                const direction = offset.map(coordinate => coordinate / length);
+                const shaftRadius = Math.max(0.01, length * sourceData.radiusScale);
+                const headRadius = shaftRadius * 1.8;
+                const headLength = Math.min(length * 0.6, Math.max(length * 0.2, headRadius * 2.5));
+                let tipRadius = 0, baseRadius = 0, tipVertices = 0;
+                for (let i = 0; i < uVertexCount.ref.value; i++) {
+                    if (groups[i] !== group) continue;
+                    const point = start.map((coordinate, axis) => positions[3 * i + axis] - coordinate);
+                    const axial = point.reduce((sum, coordinate, axis) => sum + coordinate * direction[axis], 0);
+                    const radial = Math.hypot(...point.map((coordinate, axis) => coordinate - axial * direction[axis]));
+                    if (Math.abs(axial - length) < 1e-5) {
+                        tipVertices++;
+                        tipRadius = Math.max(tipRadius, radial);
+                    }
+                    if (Math.abs(axial - (length - headLength)) < 1e-5) {
+                        baseRadius = Math.max(baseRadius, radial);
+                    }
+                }
+                return { length, tipRadius, baseRadius, headRadius, tipVertices };
+            });
+            await controller.handleMessage({ op: "delete_layer", kind: "shape", tag }, { throwOnError: true });
+            return rendered;
+        });
+        const expectedLengths = [3, 6, 6, 1.5 * Math.sqrt(6)];
+        assert.equal(geometry.length, expectedLengths.length);
+        for (const [index, arrow] of geometry.entries()) {
+            assert.ok(Math.abs(arrow.length - expectedLengths[index]) < 1e-5);
+            assert.ok(arrow.tipVertices > 0 && arrow.tipRadius < 1e-5, "The tip must be at the vector endpoint");
+            assert.ok(Math.abs(arrow.baseRadius - arrow.headRadius) < 1e-5, "The wide base must meet the shaft");
+        }
+
         // Searching and marking rows leave molecular selection and scene actions unchanged.
         const messageCount = await page.evaluate(() => (window as any).__messages.length);
         const search = section("shapes").getByLabel("Search saved shapes", { exact: true });

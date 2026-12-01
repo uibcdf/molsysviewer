@@ -34,7 +34,7 @@ import { Mesh } from "molstar/lib/mol-geo/geometry/mesh/mesh";
 import { Lines } from "molstar/lib/mol-geo/geometry/lines/lines";
 import { MeshBuilder } from "molstar/lib/mol-geo/geometry/mesh/mesh-builder";
 import { addSphere } from "molstar/lib/mol-geo/geometry/mesh/builder/sphere";
-import { addCylinder, addFixedCountDashedCylinder, BasicCylinderProps } from "molstar/lib/mol-geo/geometry/mesh/builder/cylinder";
+import { addCylinder, addFixedCountDashedCylinder, addSimpleCylinder, BasicCylinderProps } from "molstar/lib/mol-geo/geometry/mesh/builder/cylinder";
 import { addTube } from "molstar/lib/mol-geo/geometry/mesh/builder/tube";
 
 import { Shape, ShapeGroup } from "molstar/lib/mol-model/shape";
@@ -3512,8 +3512,8 @@ function buildDisplacementVectorMesh(
         const radialSegments = Math.max(3, Math.floor(data.radialSegments));
         const shaftRadius = Math.max(0.01, length * data.radiusScale);
         const headRadius = shaftRadius * 1.8;
-        const headLength = Math.max(length * 0.2, headRadius * 2.5);
-        const shaftLength = Math.max(0, length - headLength);
+        const headLength = Math.min(length * 0.6, Math.max(length * 0.2, headRadius * 2.5));
+        const shaftLength = length - headLength;
 
         Vec3.scale(dir, dir, 1 / length);
         Vec3.scaleAndAdd(tipBase, start, dir, shaftLength);
@@ -3524,10 +3524,12 @@ function buildDisplacementVectorMesh(
             radialSegments,
         });
 
-        addCylinder(state, tipBase, end, 1, {
-            radiusTop: 0.0001,
+        // This builder preserves the start-to-end axis of the tapered head.
+        addSimpleCylinder(state, tipBase, end, {
+            radiusTop: 0,
             radiusBottom: headRadius,
-            radialSegments,
+            bottomCap: true,
+            radialSegments: Math.max(5, radialSegments),
         });
     }
 
@@ -3727,10 +3729,10 @@ function prepareDisplacementVectorData(
         const scaledLength = entry.magnitude * lengthScale * normalization;
         if (scaledLength < minLength) continue;
 
-        const direction = Vec3.scale(Vec3(), entry.vector, (lengthScale * normalization) / entry.magnitude);
+        const displacement = Vec3.scale(Vec3(), entry.vector, lengthScale * normalization);
         const start = Vec3.create(entry.start[0], entry.start[1], entry.start[2]);
         const end = Vec3.create(entry.start[0], entry.start[1], entry.start[2]);
-        Vec3.add(end, end, direction);
+        Vec3.add(end, end, displacement);
 
         const value = colorMode === "component" ? entry.vector[colorComponent] : entry.magnitude;
 
