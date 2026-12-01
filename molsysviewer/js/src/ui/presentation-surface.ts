@@ -27,7 +27,7 @@ export const presentationSurface = {
         let disposed = false, sequence = 0, queue = Promise.resolve();
         const entries = new Map<string, any>();
         const reservations = new Map<string, Window>();
-        const requests = new Map<number, { resolve(notice?: string): void; reject(error: Error): void; timer: any }>();
+        const requests = new Map<number, { resultId: string; resolve(notice?: string): void; reject(error: Error): void; timer: any }>();
 
         async function popupApi(element: HTMLElement, selector: string): Promise<any> {
             const deadline = Date.now() + 30000;
@@ -68,24 +68,37 @@ export const presentationSurface = {
             return new Promise<string | void>((resolve, reject) => {
                 const timer = setTimeout(() => {
                     requests.delete(request);
-                    const win = reservations.get(resultId);
-                    if (win && !entries.get(resultId)?.win) win.close();
-                    reservations.delete(resultId);
+                    releaseReservation(resultId);
                     reject(new Error("Presentation did not complete. The result can be recovered from Python."));
                 }, 60000);
-                requests.set(request, { resolve, reject, timer });
+                requests.set(request, { resultId, resolve, reject, timer });
                 model.send({ type: "show", id: resultId, destination, request_id: request, client_id: clientId });
             });
         };
         surfaces.set(id, open);
 
+        function releaseReservation(resultId: string) {
+            const win = reservations.get(resultId);
+            reservations.delete(resultId);
+            if (win && entries.get(resultId)?.win !== win) win.close();
+        }
+
+        function retireResult(resultId: string) {
+            releaseReservation(resultId);
+            const entry = entries.get(resultId);
+            if (!entry) return;
+            entry.retired = true;
+            entry.win?.close();
+            entry.view.remove();
+            entry.element.remove();
+            entries.delete(resultId);
+        }
+
         async function synchronize() {
             if (disposed) return;
             const items = (model.get("items") || []).filter((item: any) => item.client_id === clientId);
             const live = new Set(items.map((item: any) => item.id));
-            for (const [key, entry] of entries) if (!live.has(key)) {
-                entry.retired = true; entry.view.remove(); entry.element.remove(); entry.win?.close(); entries.delete(key);
-            }
+            for (const key of entries.keys()) if (!live.has(key)) retireResult(key);
             for (const item of items) {
                 if (disposed) return;
                 let entry = entries.get(item.id);
@@ -116,19 +129,21 @@ export const presentationSurface = {
                     if (item.destination === "window") {
                         const win = reservations.get(item.id);
                         if (!win || win.closed) throw new Error("Click Open in new window to grant browser permission.");
-                        reservations.delete(item.id);
                         if (!entry.win || entry.win.closed) {
                             // Keep the authority rendered at a real size. Its external
                             // canvas uses the same qualified popup transport as other Views.
                             entry.element.style.cssText = "position:fixed;left:-100000px;top:0;width:960px;height:520px";
                             const child = await popupApi(entry.view.el, "[data-molsysviewer-presentation-surface]");
+                            if (entry.retired) continue;
                             const opened = await child.molsysviewerOpenPopup(win);
+                            if (entry.retired) { (opened || win).close(); continue; }
                             child.molsysviewerOnPopupClosed = () => {
                                 if (!disposed && !entry.retired && entry.destination === "window") model.send({ type: "close", id: item.id });
                             };
                             entry.win = opened || win;
                             entry.win.document.title = item.title;
                         } else entry.win.focus();
+                        reservations.delete(item.id);
                     } else {
                         // Moving the same authority back keeps its data/controls;
                         // closing its external mirror must not close the View.
@@ -145,7 +160,7 @@ export const presentationSurface = {
                     model.send({ type: "shown", id: item.id, request_id: item.request_id, client_id: clientId,
                         notice: hiddenByFullscreen ? "Result added to the notebook. Leave fullscreen to see it." : "" });
                 } catch (error) {
-                    reservations.get(item.id)?.close(); reservations.delete(item.id);
+                    releaseReservation(item.id);
                     model.send({ type: "shown", id: item.id, request_id: item.request_id, client_id: clientId, error: String(error) });
                 }
             }
@@ -157,7 +172,11 @@ export const presentationSurface = {
             const pending = requests.get(message.request_id);
             if (!pending) return;
             clearTimeout(pending.timer); requests.delete(message.request_id);
-            if (message.error) pending.reject(new Error(message.error)); else pending.resolve(message.notice);
+            if (message.closed === pending.resultId) retireResult(pending.resultId);
+            if (message.error) {
+                releaseReservation(pending.resultId);
+                pending.reject(new Error(message.error));
+            } else pending.resolve(message.notice);
         };
         model.on("change:items", changed); model.on("change:source_closed", changed); model.on("msg:custom", response);
         await synchronize();

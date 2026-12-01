@@ -248,6 +248,15 @@ class ViewPresentations:
                 window.close()
                 window.deleteLater()
         self._publish()
+        if record is not None and record["state"] == "opening" and self._output is not None:
+            self._output.send(
+                {
+                    "type": "response",
+                    "request_id": record["request"],
+                    "client_id": record.get("client_id"),
+                    "closed": handle,
+                }
+            )
         source = self._source()
         if source is not None and not source.closed:
             for _, _, panel in list(source._active_panel_widgets.values()):
