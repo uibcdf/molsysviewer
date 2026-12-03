@@ -1,4 +1,4 @@
-"""Pre-1.0 scale guard for materialized structures.
+"""Coordinate size advisories for materialized structures and session files.
 
 MolSysViewer 1.0 materializes every selected structure: `view.molsys` is the
 complete selected system, and scientific operations, add-ons and measurements
@@ -17,7 +17,7 @@ large trajectory, and only the user knows their machine.
 
 from smonitor.integrations import context_extra
 
-from .smonitor.warnings import StructureScaleWarning, warn
+from .smonitor.warnings import SessionSizeWarning, StructureScaleWarning, warn
 
 #: Coordinate bytes on the wire per atom per structure: float32 x, y, z.
 _BYTES_PER_ATOM_STRUCTURE = 3 * 4
@@ -27,11 +27,36 @@ _BYTES_PER_ATOM_STRUCTURE = 3 * 4
 #: tend to put a browser tab under real pressure — and a canvas popup doubles
 #: the renderer-side cost, because two Mol* instances each keep their own axes.
 DEFAULT_COORDINATE_BUDGET_BYTES = 256 * 1024 * 1024
+DEFAULT_SESSION_COORDINATE_BUDGET_BYTES = 256 * 1024 * 1024
 
 
 def coordinate_bytes(n_atoms: int, n_structures: int) -> int:
     """Wire size of the coordinates for a complete materialized selection."""
     return int(n_atoms) * int(n_structures) * _BYTES_PER_ATOM_STRUCTURE
+
+
+def session_size_advisory(molsys) -> SessionSizeWarning | None:
+    """Estimate the float64 coordinate volume from the saved system's dimensions."""
+    if molsys is None:
+        return None
+    n_atoms = int(molsys.get_n_atoms())
+    n_structures = int(molsys.structures.n_structures or 0)
+    total = n_atoms * n_structures * 3 * 8
+    if total <= DEFAULT_SESSION_COORDINATE_BUDGET_BYTES:
+        return None
+    return SessionSizeWarning(
+        extra=context_extra(
+            caller="molsysviewer.session._write_session",
+            operation="save-session",
+            extra={
+                "structures": n_structures,
+                "atoms": n_atoms,
+                "size_mib": f"{total / (1024 * 1024):.1f}",
+                "coordinate_bytes": total,
+                "budget_bytes": DEFAULT_SESSION_COORDINATE_BUDGET_BYTES,
+            },
+        ),
+    )
 
 
 def _human(n_bytes: float) -> str:

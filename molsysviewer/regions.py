@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from copy import deepcopy
 from types import MappingProxyType
 from typing import Any, Dict, List, Optional
@@ -17,6 +18,14 @@ from ._private.smonitor_emit import emit_suppressed_exception
 from ._private.variables import is_all
 from .colors import expand_values_to_atoms, normalize_color
 from .scene_history import records_scene_history
+
+
+def _uses_local_indices(recipe: dict) -> bool:
+    expression = recipe.get("expression")
+    return recipe.get("kind") == "split" or (
+        recipe.get("kind") == "query"
+        and (not isinstance(expression, str) or re.search(r"\b\w+_index\b", expression) is not None)
+    )
 
 
 class Region:
@@ -1253,6 +1262,7 @@ class Region:
         self._tag = new_tag
         dict.__setitem__(self._view._regions, new_tag, self)  # noqa: SLF001
         dict.pop(self._view._regions, old_tag, None)  # noqa: SLF001
+        self._view.styles._rename_focus_region(old_tag, new_tag)
         self._view._rename_atom_color_layer(old_tag, new_tag)  # noqa: SLF001
         self._view._sync_region_summaries_runtime()  # noqa: SLF001
 

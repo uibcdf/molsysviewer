@@ -4856,6 +4856,149 @@
       "reason": "Pre-1.0 surface outside explicitly established or experimental boundaries; public_api.md",
       "stability": "growing"
     },
+    "molsysviewer.MolSysView.set_structure_comparison": {
+      "async": false,
+      "kind": "callable",
+      "parameters": [
+        {
+          "default": {
+            "kind": "required"
+          },
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "self"
+        },
+        {
+          "default": {
+            "kind": "required"
+          },
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "molecular_system"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "int",
+            "value": 0
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "structure_index"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "NoneType",
+            "value": null
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "reference_atom_pairs"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "NoneType",
+            "value": null
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "label"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "str",
+            "value": "ball-and-stick"
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "representation"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "bool",
+            "value": false
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "sync_cameras"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "NoneType",
+            "value": null
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "reference_camera"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "NoneType",
+            "value": null
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "observation"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "bool",
+            "value": false
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "skip_digestion"
+        }
+      ],
+      "reason": "Pre-1.0 surface outside explicitly established or experimental boundaries; public_api.md",
+      "stability": "growing"
+    },
+    "molsysviewer.MolSysView.set_trajectory_comparison": {
+      "async": false,
+      "kind": "callable",
+      "parameters": [
+        {
+          "default": {
+            "kind": "required"
+          },
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "self"
+        },
+        {
+          "default": {
+            "kind": "required"
+          },
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "structure_index"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "bool",
+            "value": true
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "sync_cameras"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "NoneType",
+            "value": null
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "reference_camera"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "bool",
+            "value": false
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "skip_digestion"
+        }
+      ],
+      "reason": "Pre-1.0 surface outside explicitly established or experimental boundaries; public_api.md",
+      "stability": "growing"
+    },
     "molsysviewer.MolSysView.set_workspace": {
       "async": false,
       "kind": "callable",
@@ -8081,6 +8224,30 @@
       "reason": "Pre-1.0 surface outside explicitly established or experimental boundaries; public_api.md",
       "stability": "growing"
     },
+    "molsysviewer.read_figure_evidence": {
+      "async": false,
+      "kind": "callable",
+      "parameters": [
+        {
+          "default": {
+            "kind": "required"
+          },
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "filename"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "bool",
+            "value": false
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "skip_digestion"
+        }
+      ],
+      "reason": "Pre-1.0 surface outside explicitly established or experimental boundaries; public_api.md",
+      "stability": "growing"
+    },
     "molsysviewer.remote.EndpointRegistration": {
       "async": false,
       "kind": "class",
@@ -11080,6 +11247,13 @@
       "reason": "Explicitly growing object API; public_api.md",
       "stability": "growing"
     },
+    "view.active_selection.picking_level": {
+      "kind": "property",
+      "readable": true,
+      "reason": "Explicitly growing object API; public_api.md",
+      "stability": "growing",
+      "writable": false
+    },
     "view.active_selection.save": {
       "async": false,
       "kind": "callable",
@@ -11125,6 +11299,30 @@
           },
           "kind": "KEYWORD_ONLY",
           "name": "syntax"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "bool",
+            "value": false
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "skip_digestion"
+        }
+      ],
+      "reason": "Explicitly growing object API; public_api.md",
+      "stability": "growing"
+    },
+    "view.active_selection.set_picking_level": {
+      "async": false,
+      "kind": "callable",
+      "parameters": [
+        {
+          "default": {
+            "kind": "required"
+          },
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "picking_level"
         },
         {
           "default": {
@@ -14133,6 +14331,73 @@
       "reason": "Explicitly growing object API; public_api.md",
       "stability": "growing"
     },
+    "view.export.figure_bundle": {
+      "async": false,
+      "kind": "callable",
+      "parameters": [
+        {
+          "default": {
+            "kind": "required"
+          },
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "output_directory"
+        },
+        {
+          "default": {
+            "kind": "required"
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "observation"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "str",
+            "value": "figure"
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "stem"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "NoneType",
+            "value": null
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "figure_spec"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "NoneType",
+            "value": null
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "description"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "NoneType",
+            "value": null
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "filename"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "bool",
+            "value": false
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "skip_digestion"
+        }
+      ],
+      "reason": "Explicitly growing object API; public_api.md",
+      "stability": "growing"
+    },
     "view.export.figure_publication_set": {
       "async": false,
       "kind": "callable",
@@ -15568,6 +15833,66 @@
       "reason": "Experimental scientific interaction integration; public_api.md",
       "stability": "experimental"
     },
+    "view.interactions.contact_persistence": {
+      "async": false,
+      "kind": "callable",
+      "parameters": [
+        {
+          "default": {
+            "kind": "required"
+          },
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "tag"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "NoneType",
+            "value": null
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "weights"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "NoneType",
+            "value": null
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "group_pair"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "int",
+            "value": 0
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "offset"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "int",
+            "value": 12
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "limit"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "bool",
+            "value": false
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "skip_digestion"
+        }
+      ],
+      "reason": "Experimental scientific interaction integration; public_api.md",
+      "stability": "experimental"
+    },
     "view.interactions.contains": {
       "async": false,
       "kind": "callable",
@@ -16595,6 +16920,39 @@
       "reason": "Experimental scientific interaction integration; public_api.md",
       "stability": "experimental"
     },
+    "view.interactions.interface_report": {
+      "async": false,
+      "kind": "callable",
+      "parameters": [
+        {
+          "default": {
+            "kind": "required"
+          },
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "tag"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "NoneType",
+            "value": null
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "structure_index"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "bool",
+            "value": false
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "skip_digestion"
+        }
+      ],
+      "reason": "Experimental scientific interaction integration; public_api.md",
+      "stability": "experimental"
+    },
     "view.interactions.ionic.get_ionic_interactions": {
       "async": false,
       "kind": "callable",
@@ -16910,6 +17268,76 @@
           },
           "kind": "KEYWORD_ONLY",
           "name": "profile"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "bool",
+            "value": false
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "skip_digestion"
+        }
+      ],
+      "reason": "Experimental scientific interaction integration; public_api.md",
+      "stability": "experimental"
+    },
+    "view.interactions.observation_frames": {
+      "async": false,
+      "kind": "callable",
+      "parameters": [
+        {
+          "default": {
+            "kind": "required"
+          },
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "tag"
+        },
+        {
+          "default": {
+            "kind": "required"
+          },
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "occurrence_index"
+        },
+        {
+          "default": {
+            "kind": "required"
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "structure_index"
+        },
+        {
+          "default": {
+            "kind": "required"
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "analysis_revision"
+        },
+        {
+          "default": {
+            "kind": "required"
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "query_revision"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "int",
+            "value": 0
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "offset"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "int",
+            "value": 50
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "limit"
         },
         {
           "default": {
@@ -19231,6 +19659,30 @@
             "value": false
           },
           "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "skip_digestion"
+        }
+      ],
+      "reason": "Explicitly growing object API; public_api.md",
+      "stability": "growing"
+    },
+    "view.measurements.frame_series": {
+      "async": false,
+      "kind": "callable",
+      "parameters": [
+        {
+          "default": {
+            "kind": "required"
+          },
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "tag"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "bool",
+            "value": false
+          },
+          "kind": "KEYWORD_ONLY",
           "name": "skip_digestion"
         }
       ],
@@ -25103,6 +25555,135 @@
             "value": false
           },
           "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "skip_digestion"
+        }
+      ],
+      "reason": "Explicitly growing object API; public_api.md",
+      "stability": "growing"
+    },
+    "view.set_structure_comparison": {
+      "async": false,
+      "kind": "callable",
+      "parameters": [
+        {
+          "default": {
+            "kind": "required"
+          },
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "molecular_system"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "int",
+            "value": 0
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "structure_index"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "NoneType",
+            "value": null
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "reference_atom_pairs"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "NoneType",
+            "value": null
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "label"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "str",
+            "value": "ball-and-stick"
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "representation"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "bool",
+            "value": false
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "sync_cameras"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "NoneType",
+            "value": null
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "reference_camera"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "NoneType",
+            "value": null
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "observation"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "bool",
+            "value": false
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "skip_digestion"
+        }
+      ],
+      "reason": "Explicitly growing object API; public_api.md",
+      "stability": "growing"
+    },
+    "view.set_trajectory_comparison": {
+      "async": false,
+      "kind": "callable",
+      "parameters": [
+        {
+          "default": {
+            "kind": "required"
+          },
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "structure_index"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "bool",
+            "value": true
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "sync_cameras"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "NoneType",
+            "value": null
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "reference_camera"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "bool",
+            "value": false
+          },
+          "kind": "KEYWORD_ONLY",
           "name": "skip_digestion"
         }
       ],

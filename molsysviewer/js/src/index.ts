@@ -644,6 +644,13 @@ export async function bootDocsView(opts: {
         const canvas = controller.plugin.canvas3d;
         if (!canvas) throw new Error("Exported scene has no WebGL canvas.");
         await waitForCanvasDraw(canvas);
+        if (ui.headless_image) {
+            const png = await controller.getImageDataUri(ui.headless_image);
+            if (typeof png !== "string" || !png.startsWith("data:image/png;base64,")) {
+                throw new Error(png && typeof png === "object" ? png.message : "Mol* did not produce a PNG.");
+            }
+            hostEl.dataset.molsysviewerPng = png;
+        }
         if (ui.movie_presentation !== undefined) {
             if (hasAuthority) throw new Error("A portable Movie cannot own a live Python host.");
             const player = new MovieWebPlayer(controller, target, ui.movie_presentation);

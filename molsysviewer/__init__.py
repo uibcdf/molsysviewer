@@ -35,6 +35,7 @@ _LAZY_ATTRIBUTES = {
     "shape_adapters": ".shape_adapters",
     "Style": (".styles", "Style"),
     "FigureSpec": (".figures", "FigureSpec"),
+    "read_figure_evidence": (".figures", "read_figure_evidence"),
     "MolSysView": (".viewer", "MolSysView"),
 }
 
@@ -140,6 +141,7 @@ __all__ = [
     "addons",
     "Style",
     "FigureSpec",
+    "read_figure_evidence",
     "entity_ref_payload",
     "IndexedEdgeGeometry",
     "IndexedTriangleGeometry",

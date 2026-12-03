@@ -26,7 +26,10 @@ def _sync_system_edits(view, content):
     view.addons.manager.system_edits.synchronize()
 
 
+PYTHON_COPY_ACTIONS = {"copy_region_python": "regions", "copy_annotation_python": "annotations", "copy_figure_python": "export"}
+
 STUDIO_RESULT_DOMAINS = {
+    **PYTHON_COPY_ACTIONS,
     "clear_view": "load",
     "save_work_file": "export",
     "cancel_work_file": "export",
@@ -35,6 +38,7 @@ STUDIO_RESULT_DOMAINS = {
     "create_region_from_saved_selection": "regions",
     "save_selection": "selections",
     "rename_selection": "selections",
+    "apply_selection_focus_style": "selections",
     "create_label_from_saved_selection": "annotations",
     "addon_register_module": "addons",
     "create_shape": "shapes",
@@ -132,14 +136,13 @@ CONTEXT_ONLY_ACTIONS = frozenset(
         "focus_picked_interaction",
         "preview_selection_query",
         "remove_selection",
-        "set_trajectory_frame",
         "set_trajectory_playback",
         "step_trajectory",
     }
 )
 
 
-def _studio_result(view, content, domain, error=None):
+def _studio_result(view, content, domain, error=None, *, python_code=None):
     message = {
         "op": "studio_action_result",
         "action": content["action"],
@@ -151,6 +154,8 @@ def _studio_result(view, content, domain, error=None):
         message["error_message"] = str(error)
         if isinstance(error, (WorkFileSaveCancelled, MovieStudioCancelled)):
             message["cancelled"] = True
+    elif python_code is not None:
+        message["python_code"] = python_code
     owner = content.get("_studio_owner_endpoint_id", content.get("_work_file_owner_endpoint_id"))
     if isinstance(owner, str) and owner:
         message["target_endpoint_id"] = f"widget-host:{view._binary_session_id}" if owner == "primary" else owner
@@ -196,7 +201,7 @@ def dispatch_panel_action(view: Any, content: Mapping[str, Any]):
 
                 pending.add_done_callback(completed)
                 return pending
-            _studio_result(view, content, domain)
+            _studio_result(view, content, domain, python_code=pending if action in PYTHON_COPY_ACTIONS else None)
     else:
         handler(view, content)
 

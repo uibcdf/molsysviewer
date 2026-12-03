@@ -41,6 +41,7 @@ structure** — the structure itself is not part of the document (`import_state`
 requires a compatible structure already loaded). The document carries:
 
 - annotations (structured anchors, style, visibility and broken state),
+- the scene colour legend, including ordered labels, RGB colours and position,
   measurements (recipes, visibility and broken state), saved selections and
   literal shape payloads;
 - user-created layers, including their provenance, visibility, kind and metadata;
@@ -60,6 +61,22 @@ Regions are restored in **topological order** (a recipe's operands, referenced
 by `uid`, exist before the dependent is rebuilt). A corrupt graph (a cycle or a
 missing operand) raises rather than loading half a session.
 
+A dynamic positional region retains its query and the uniquely resolvable atom
+identities for the saved frame. A moving capture obtains those identities at the
+frame acknowledged by the initiating canvas. Another canvas may already have
+requested the same region at a different frame. The scene barrier still detects
+edits to the query, its topology or its static membership.
+
+On a changed topology, fixed and positional region memberships, active and
+named selections, atom annotations, measurement picks and atom colour maps
+require unique source and destination atom identities. Semantic region
+expressions can be evaluated anew. Save the full population of a centroid or
+representative-atom pick and the representative chosen at creation. An
+unresolved fixed member invalidates that region and dependent recipes,
+including complements. A persisted broken anchor keeps its original evidence
+through another JSON or MSV round trip. Omit its drawable geometry and all
+cached measurement values until the user supplies valid endpoints.
+
 Direct `import_state` and JSON `load_state` validate the complete requested
 restoration on an isolated scene before publishing it to the destination. The
 candidate borrows the current scientific system and receives the existing scene
@@ -75,9 +92,14 @@ arbitrary transport/runtime failure after a valid import. Guards:
 `tests/test_state_rejection.py` and `tests/test_session_rejection.py`.
 
 `save_state(path)` writes that same document atomically as UTF-8 JSON, and
-`load_state(path)` parses it before delegating to `import_state`. These helpers
-do not define a `.msv` bundle and do not broaden the reproducible unit: the
-molecular system, camera and undo history remain outside the file.
+`load_state(path)` parses it before delegating to `import_state`. The scene
+document can carry the displayed frame and camera. A trajectory comparison
+also carries its reference frame, camera-sync setting and the last observed
+independent reference camera. Acknowledged live capture checks the reference
+camera against the current comparison revision and frame on the initiating
+canvas. Earlier work files with one camera seed the reference from the saved
+primary viewpoint. The molecular system and undo history remain outside the
+JSON file.
 
 ## The session file
 
@@ -196,12 +218,13 @@ measured, and guarded by
 purpose, so a reader — a person, a tool, a future migration — can tell what is in
 the file without parsing the scene.
 
-**Still open: size.** A session is as large as its trajectory (a 5,000-frame
-pentalanine is 3.5 MB before compression; a solvated protein trajectory is not).
-There is no budget, no warning and no downsampling. `scale_budget.py` already has
-the machinery for the equivalent question on load, and reusing it here is the
-obvious first move — but the threshold is a policy decision, not an
-implementation detail, so it is recorded here rather than guessed.
+**Session size advisory.** Python warns before writing and Studio displays
+the same advisory when MSV is selected. The threshold is 256 MiB of estimated
+uncompressed float64 coordinates, computed as atoms × structures × 24 bytes.
+This threshold measures the saved system independently of the configurable
+float32 transport budget. Compression, topology, named analyses and the scene
+also affect archive size. The session still saves every loaded structure.
+[Measured demo sessions](pre_1_0_expansion_work_plan.md#first-block-evidence)
 
 ## The rule for every future change
 

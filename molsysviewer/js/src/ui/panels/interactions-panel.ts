@@ -3,13 +3,15 @@ import { ListSearch } from "../list-search";
 import { BasePanel } from "./base-panel";
 import type { PanelContext } from "./types";
 import { makeButton, makeSectionHeader, studioRequestId, workflowHelp } from "./ui-helpers";
-import type { InteractionSummary, InteractionAnalysisSummary, InteractionInspection, InteractionSummariesMessage, InteractionCalculationFamily } from "../../managers/handlers/interaction-handlers";
+import type { InteractionSummary, InteractionAnalysisSummary, InteractionInspection, InteractionSummariesMessage,
+    InteractionCalculationFamily, InteractionInterfaceReport, InterfaceResidue, ContactPair, ContactPersistenceReport } from "../../managers/handlers/interaction-handlers";
 import type { ActiveSelectionPayload } from "../../managers/active-selection";
 import type { SavedSelectionSummary, SelectionQueryPreview } from "../group-panel";
 import { ManualQueryComposer } from "../query-composer";
 import { renderSelectionDock } from "./selection-dock";
 import { calculationCriteria, initialCalculationCriterion, scientificParameters, changeScientificUnit,
     type ScientificValues } from "./interaction-calculation-controls";
+import { persistenceMatrix, persistenceFrames, persistenceGroupLabel, persistenceStatistics } from "./interaction-persistence-controls";
 
 const box = () => {
     const el = document.createElement("div");
@@ -97,7 +99,14 @@ export class InteractionsPanel extends BasePanel {
     private composer: ManualQueryComposer;
     private editing: string | null = null;
     private inspecting: string | null = null;
+    private seekingObservation: { tag: string; frame: number; revision: string } | null = null;
     private inspection: InteractionInspection | null = null;
+    private interfaceRequest: { tag: string; id: string } | null = null;
+    private interfaceReport: InteractionInterfaceReport | null = null;
+    private persistenceAvailable = false;
+    private persistence: { tag: string; id: string; weights: number[] | null; mapOffset: number;
+        report?: ContactPersistenceReport; error?: string } | null = null;
+    private persistenceWeightDraft = "";
     private requestId = 0;
     private error = "";
     private creationRequest = 0;
@@ -125,7 +134,7 @@ export class InteractionsPanel extends BasePanel {
     private color = "#34d399";
     private radius = "0.025";
     private alpha = "0.85";
-    constructor(private ctx: PanelContext) {
+    constructor(private ctx: PanelContext, private hasAuthority: boolean) {
         super(); this.savedListTools = new SavedListTools("interactions", ctx, () => this.scheduleRender()); this.composer = new ManualQueryComposer("interactions", details => ctx.onAction("selection_query_preview_request", details), undefined, { buttonLabel: "Select" });
     }
     setSummary(message: InteractionSummariesMessage) {
@@ -136,10 +145,32 @@ export class InteractionsPanel extends BasePanel {
         if (this.frame !== message.frame || (this.inspecting && previous?.query_revision !== next?.query_revision)) {
             this.inspection = null; this.inspecting = null; this.requestId++;
         }
+        const reportTag = this.interfaceRequest?.tag;
+        if (reportTag) {
+            const previousSet = this.items.find(item => item.tag === reportTag);
+            const nextSet = message.interactions.find(item => item.tag === reportTag);
+            if (this.frame !== message.frame || !nextSet || previousSet?.query_revision !== nextSet.query_revision) {
+                this.interfaceRequest = null;
+                this.interfaceReport = null;
+            }
+        }
         this.backendAvailable = message.backend_available ?? this.backendAvailable;
+        this.persistenceAvailable = message.contact_persistence_available ?? this.persistenceAvailable;
+        if (this.persistence) {
+            const { tag } = this.persistence;
+            const previousSet = this.items.find(item => item.tag === tag);
+            const nextSet = message.interactions.find(item => item.tag === tag);
+            if (!this.persistenceAvailable || !nextSet || previousSet?.query_revision !== nextSet.query_revision
+                || previousSet?.analysis_revision !== nextSet.analysis_revision) this.persistence = null;
+        }
         this.families = message.calculation_families ?? this.families;
         if (this.families.length && !this.families.some(family => family.kind === this.kind)) this.kind = this.families[0].kind;
         this.items = message.interactions; this.analyses = message.analyses; this.loaded = message.system_loaded; this.frame = message.frame;
+        const seek = this.seekingObservation;
+        if (seek && seek.frame === this.frame) {
+            this.seekingObservation = null;
+            if (this.items.some(item => item.tag === seek.tag && item.analysis_revision === seek.revision)) this.inspect(seek.tag);
+        }
         if (!this.analyses.some(item => item.name === this.stored)) this.stored = this.analyses[0]?.name ?? "";
         this.ctx.setBadge(String(this.items.length)); this.scheduleRender();
     }
@@ -197,6 +228,152 @@ export class InteractionsPanel extends BasePanel {
         const item = this.items.find(item => item.tag === result.tag);
         if (!item || item.analysis_revision !== result.analysis_revision || item.query_revision !== result.query_revision) return;
         this.inspection = result; this.scheduleRender();
+    }
+    updateInterfaceReport(requestId: string, report: InteractionInterfaceReport): void {
+        if (requestId !== this.interfaceRequest?.id || report.frame !== this.frame || report.tag !== this.interfaceRequest.tag) return;
+        const item = this.items.find(item => item.tag === report.tag);
+        if (!item || item.analysis_revision !== report.analysis_revision || item.query_revision !== report.query_revision) return;
+        this.interfaceReport = report;
+        this.scheduleRender();
+    }
+
+    private toggleInterface(tag: string): void {
+        if (this.interfaceRequest?.tag === tag) {
+            this.interfaceRequest = null;
+            this.interfaceReport = null;
+            this.scheduleRender();
+            return;
+        }
+        const id = studioRequestId("interaction-interface");
+        this.interfaceRequest = { tag, id };
+        this.interfaceReport = null;
+        this.emit("inspect_interaction_interface", { tag, frame: this.frame, request_id: id });
+    }
+
+    private renderInterface(): HTMLElement {
+        const panel = box();
+        panel.setAttribute("data-molsysviewer-interface-report", "true");
+        const report = this.interfaceReport;
+        if (!report) {
+            panel.appendChild(note("Requesting interface residues…"));
+            return panel;
+        }
+        panel.appendChild(note(`${report.analysis_name} · Structure ${report.frame}`));
+        const empty = {
+            evaluated: "No residues participate in interchain observations for this filter.",
+            unevaluated: "Evaluation is unavailable for this structure.",
+            excluded: "The display filter excludes this structure.",
+            broken: "The source analysis is unavailable.",
+            "report-limit": "The interface report exceeds its size limit. Narrow the display filter.",
+        };
+        if (!report.residues.length) {
+            panel.appendChild(note(empty[report.status]));
+            return panel;
+        }
+        const chains = new Map<number, InterfaceResidue[]>();
+        const labelCounts = new Map<string, number>();
+        for (const residue of report.residues) {
+            const chain = chains.get(residue.chain_index);
+            if (chain) {
+                chain.push(residue);
+            } else {
+                chains.set(residue.chain_index, [residue]);
+                const label = residue.chain_id || String(residue.chain_index);
+                labelCounts.set(label, (labelCounts.get(label) ?? 0) + 1);
+            }
+        }
+        for (const [index, residues] of chains) {
+            const chain = residues[0].chain_id || String(index);
+            const label = (labelCounts.get(chain) ?? 0) > 1 ? `${chain} (index ${index})` : chain;
+            panel.appendChild(note(`Chain ${label} · ${residues.length} ${residues.length === 1 ? "residue" : "residues"}`));
+            for (const residue of residues) {
+                const name = [residue.group_name, residue.group_id].filter(value => value != null).join(" ").trim()
+                    || `Group ${residue.group_index}`;
+                const button = makeButton(name, () => this.emit("focus_interaction_residue", {
+                    tag: report.tag, frame: report.frame, system_revision: report.system_revision,
+                    analysis_revision: report.analysis_revision, query_revision: report.query_revision,
+                    chain_index: index, group_index: residue.group_index,
+                }));
+                button.setAttribute("aria-label", `Focus ${name} in chain ${label}, group index ${residue.group_index}`);
+                button.setAttribute("data-molsysviewer-interface-residue", `${index}:${residue.group_index}`);
+                panel.appendChild(button);
+            }
+        }
+        return panel;
+    }
+    updateContactPersistence(id: string, report?: ContactPersistenceReport, error?: string): void {
+        if (this.persistence?.id !== id) return;
+        if (report) {
+            const item = this.items.find(candidate => candidate.tag === this.persistence?.tag);
+            if (!item || report.tag !== item.tag || report.analysis_revision !== item.analysis_revision
+                || report.query_revision !== item.query_revision) return;
+        }
+        Object.assign(this.persistence, { report, error });
+        this.scheduleRender();
+    }
+    private requestPersistence(tag: string, weights: number[] | null, offset = 0, pair?: ContactPair): void {
+        const id = studioRequestId("contact-persistence");
+        this.persistence = { tag, id, weights, mapOffset: pair ? this.persistence?.mapOffset ?? 0 : offset };
+        this.emit("inspect_contact_persistence", { tag, weights, group_pair: pair, offset, request_id: id });
+    }
+    private togglePersistence(tag: string): void {
+        if (this.persistence?.tag === tag) {
+            this.persistence = null;
+            this.scheduleRender();
+        } else {
+            this.persistenceWeightDraft = "";
+            this.requestPersistence(tag, null);
+        }
+    }
+    private renderPersistence(state: NonNullable<InteractionsPanel["persistence"]>): HTMLElement {
+        const panel = box();
+        panel.setAttribute("data-molsysviewer-contact-persistence", "true");
+        field(panel, "Weights by loaded structure, comma-separated (blank for uniform)", this.persistenceWeightDraft,
+            "persistence-weights", value => { this.persistenceWeightDraft = value; });
+        panel.appendChild(makeButton("Apply weights", () => {
+            const draft = this.persistenceWeightDraft.trim();
+            const weights = draft ? draft.split(",").map(value => value.trim() ? Number(value) : NaN) : null;
+            if (weights?.some(weight => !Number.isFinite(weight) || weight < 0)) {
+                this.persistenceWeightDraft = draft;
+                state.error = "Enter finite, nonnegative weights.";
+                this.scheduleRender();
+            } else {
+                this.requestPersistence(state.tag, weights);
+            }
+        }));
+        if (state.error) panel.appendChild(note(state.error));
+        const report = state.report;
+        if (!report) {
+            if (!state.error) panel.appendChild(note("Calculating contact persistence…"));
+            return panel;
+        }
+        panel.appendChild(note(`${report.n_evaluated} / ${report.n_sampled} sampled structures evaluated · Denominator ${report.denominator}`));
+        if (report.denominator === 0) panel.appendChild(note("Persistence is undefined with zero evaluated weight."));
+        if (report.n_unprojectable_occurrences) panel.appendChild(note(`${report.n_unprojectable_occurrences} matching observations cannot be assigned to exactly two groups.`));
+        const pair = report.frames ? report.pairs[0].group_indices : undefined;
+        const page = (offset: number) => this.requestPersistence(state.tag, state.weights, offset, pair);
+        const actions = row();
+        if (pair && report.frames) {
+            actions.appendChild(makeButton("Back to map", () => this.requestPersistence(state.tag, state.weights, state.mapOffset)));
+            const selected = report.pairs[0];
+            const labels = pair.map(group => persistenceGroupLabel(report, group));
+            panel.appendChild(note(`${labels.join(" × ")} · ${selected.n_present} structures present · Weighted numerator ${selected.numerator}`));
+            panel.appendChild(persistenceFrames(report.frames, frame => {
+                this.emit("select_contact_persistence_frame", { tag: report.tag, frame, group_pair: pair, weights: state.weights,
+                    analysis_revision: report.analysis_revision, query_revision: report.query_revision, system_revision: report.system_revision });
+            }));
+        } else if (report.pairs.length) {
+            panel.appendChild(persistenceMatrix(report, selected => this.requestPersistence(state.tag, state.weights, 0, selected)));
+            panel.appendChild(persistenceStatistics(report));
+            panel.appendChild(note(`Pairs ${report.offset + 1}–${report.offset + report.pairs.length} of ${report.total}`));
+        } else {
+            panel.appendChild(note("No residue pairs have matching observations in the sampled structures."));
+        }
+        if (report.offset > 0) actions.appendChild(makeButton("Previous", () => page(Math.max(0, report.offset - 12))));
+        const next = report.next_offset;
+        if (next !== null) actions.appendChild(makeButton("Next", () => page(next)));
+        panel.appendChild(actions);
+        return panel;
     }
     updateCreationResult(requestId: number, ok: boolean, name?: string, error?: string) {
         if (requestId !== this.busy) return;
@@ -411,7 +588,18 @@ export class InteractionsPanel extends BasePanel {
             const actions = row();
             for (const [text, action] of [["Focus", "focus_interaction"], [item.hidden ? "Show" : "Hide", "toggle_interaction_visibility"], ["Delete", "delete_interaction"]] as const) { const button = makeButton(text, () => this.emit(action, { tag: item.tag })); if (action === "focus_interaction") button.disabled = !item.n_supported; actions.appendChild(button); }
             actions.appendChild(makeButton("Edit", () => this.openObject(item.tag)));
-            actions.appendChild(makeButton("Inspect", () => this.inspect(item.tag))); card.appendChild(actions);
+            actions.appendChild(makeButton("Inspect", () => this.inspect(item.tag)));
+            if (this.hasAuthority && this.backendAvailable) {
+                const open = this.interfaceRequest?.tag === item.tag;
+                actions.appendChild(makeButton(open ? "Hide interface report" : "Interface report", () => this.toggleInterface(item.tag)));
+                if (this.persistenceAvailable && item.status !== "broken") {
+                    const open = this.persistence?.tag === item.tag;
+                    actions.appendChild(makeButton(open ? "Hide contact persistence" : "Contact persistence", () => this.togglePersistence(item.tag)));
+                }
+            }
+            card.appendChild(actions);
+            if (this.interfaceRequest?.tag === item.tag) card.appendChild(this.renderInterface());
+            if (this.persistence?.tag === item.tag) card.appendChild(this.renderPersistence(this.persistence));
             if (this.inspecting === item.tag) {
                 if (!this.inspection) card.appendChild(note("Requesting current structure observations…"));
                 else {
@@ -431,7 +619,27 @@ export class InteractionsPanel extends BasePanel {
                             button.setAttribute("data-molsysviewer-interaction-observation-action", action);
                             actions.appendChild(button);
                         }
-                        detail.appendChild(actions); card.appendChild(detail);
+                        const frames = (offset: number) => this.emit("inspect_interaction_trajectory",
+                            { ...identity, offset, request_id: ++this.requestId });
+                        actions.appendChild(makeButton("Source frames", () => frames(Math.floor(data.frame / 20) * 20)));
+                        detail.appendChild(actions);
+                        const timeline = data.timeline;
+                        if (timeline?.occurrence_index === observation.occurrence_index) {
+                            for (const sample of timeline.rows) {
+                                const count = sample.count === null ? "" : ` · ${sample.count} occurrences`;
+                                const label = `Frame ${sample.frame} · source ${sample.source_frame ?? "unknown"} · ${sample.status}${count}`;
+                                detail.appendChild(makeButton(label, () => {
+                                    if (sample.frame === this.frame) this.inspect(item.tag);
+                                    else {
+                                        this.seekingObservation = { tag: item.tag, frame: sample.frame, revision: data.analysis_revision };
+                                        this.emit("set_trajectory_frame", { index: sample.frame });
+                                    }
+                                }));
+                            }
+                            if (timeline.offset > 0) detail.appendChild(makeButton("Previous frames", () => frames(Math.max(0, timeline.offset - 20))));
+                            if (timeline.next_offset !== null) detail.appendChild(makeButton("Next frames", () => frames(timeline.next_offset!)));
+                        }
+                        card.appendChild(detail);
                     }
                     const pagination = row(); if (data.offset) pagination.appendChild(makeButton("Previous", () => this.inspect(item.tag, Math.max(0, data.offset - 50))));
                     if (data.status !== "inspection-limit" && data.next_offset != null) pagination.appendChild(makeButton("Next", () => this.inspect(item.tag, data.next_offset!))); card.appendChild(pagination);

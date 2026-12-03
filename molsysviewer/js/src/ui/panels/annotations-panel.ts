@@ -4,6 +4,7 @@ import type { ActiveSelectionPayload } from "../../managers/active-selection";
 import type { SavedSelectionSummary, SelectionQueryPreview } from "../group-panel";
 import { BasePanel } from "./base-panel";
 import { advancedFields } from "./panel-disclosures";
+import { StudioPythonCopy } from "./python-copy";
 import type { PanelContext } from "./types";
 import { makeButton, makeSectionHeader, makeStyledSelect } from "./ui-helpers";
 import { ManualQueryComposer } from "../query-composer";
@@ -87,6 +88,7 @@ function resolvedStyle(style: AnnotationLabelStyle): Required<AnnotationLabelSty
 
 export class AnnotationsPanel extends BasePanel {
     private creation = new CreationFeedback("create_annotation", "annotations");
+    private readonly pythonCopy: StudioPythonCopy;
     readonly key = "annotations";
     private annotations: AnnotationSummary[] = [];
     private settings: AnnotationSettings = { systemLoaded: false, activeSelectionCount: 0 };
@@ -116,9 +118,14 @@ export class AnnotationsPanel extends BasePanel {
         private readonly ctx: PanelContext,
         private readonly onFocus: (atomIndices: number[]) => void,
         private readonly hasAuthority = true,
-    ) { super(); this.savedListTools = new SavedListTools("annotations", ctx, () => this.scheduleRender()); }
+    ) {
+        super();
+        this.savedListTools = new SavedListTools("annotations", ctx, () => this.scheduleRender());
+        this.pythonCopy = new StudioPythonCopy(ctx, "copy_annotation_python", "annotations", "Python annotation code");
+    }
 
     override updateStudioAction(result: StudioActionResult): void {
+        if (this.pythonCopy.update(result)) return;
         super.updateStudioAction(result);
         const outcome = this.creation.update(result);
         if (!outcome) return;
@@ -138,7 +145,9 @@ export class AnnotationsPanel extends BasePanel {
     setAnnotations(items: AnnotationSummary[], settings: AnnotationSettings): void {
         this.annotations = [...items];
         this.reconcileEditorTargets(items.map(item => item.tag));
-        if (this.editDetailsTag && !items.some(item => item.tag === this.editDetailsTag)) this.editDetailsTag = null;
+        const editing = items.find(item => item.tag === this.editDetailsTag);
+        if (!editing || editing.broken) this.pythonCopy.reset();
+        if (!editing) this.editDetailsTag = null;
         if (this.editTextTag && !items.some(item => item.tag === this.editTextTag)) { this.editTextTag = null; this.endCoalescing(); }
         this.settings = settings;
         if (this.selectedTag && !items.some(item => item.tag === this.selectedTag)) {
@@ -811,6 +820,7 @@ export class AnnotationsPanel extends BasePanel {
         eye.setAttribute("data-molsysviewer-annotation-visibility", item.tag);
 
         const editBtn = makeButton("Edit", () => {
+            this.pythonCopy.reset();
             this.selectedTag = item.tag;
             this.editDetailsTag = this.editDetailsTag === item.tag ? null : item.tag;
             this.scheduleRender();
@@ -1027,6 +1037,7 @@ export class AnnotationsPanel extends BasePanel {
 
         editor.appendChild(this.styleRow("Background", background));
         editor.appendChild(this.styleRow("Background opacity", opacity));
+        if (this.hasAuthority && !item.broken) editor.appendChild(this.pythonCopy.controls(item.tag));
 
         return editor;
     }

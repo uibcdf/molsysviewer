@@ -8,7 +8,7 @@ import { Shape, ShapeGroup } from "molstar/lib/mol-model/shape";
 
 export type ActiveSelectionItem = {
     source_kind: "element";
-    element_level: "group";
+    element_level: "atom" | "group";
     atom_indices: number[];
     group_indices: number[];
     component_indices?: number[];
@@ -89,7 +89,7 @@ export type ActiveSelectionPayload = {
     event: "interaction_active_selection_changed";
     source_kind: "empty" | "element" | "annotation" | "shape" | "mixed";
     target_level: "none" | "annotation" | "shape" | "mixed";
-    element_level: "none" | "group";
+    element_level: "none" | "group" | "atom" | "mixed";
     items: ActiveSelectionItem[];
     atom_indices: number[];
     group_indices: number[];
@@ -208,7 +208,7 @@ function normalizeToElementLoci(rawLoci: any): any {
     }
 }
 
-export function lociToGroupItems(rawLoci: any, restrictToAtomIndices?: Set<number>): GroupSelectionItem[] {
+export function lociToGroupItems(rawLoci: any, restrictToAtomIndices?: Set<number>, level: "atom" | "group" = "group"): GroupSelectionItem[] {
     const loci = normalizeToElementLoci(rawLoci);
     if (!StructureElement.Loci.is(loci)) return [];
 
@@ -250,12 +250,14 @@ export function lociToGroupItems(rawLoci: any, restrictToAtomIndices?: Set<numbe
             const groupIndex = residueIndexByAtom[atomIndex];
             const chainIndex = chainIndexByAtom[atomIndex];
             const entityIndex = modelIndex.getEntityFromChain(chainIndex);
-            const key = `${model.id}:${chainIndex}:${groupIndex}`;
+            const key = `${model.id}:${chainIndex}:${level === "atom" ? atomIndex : groupIndex}`;
             if (seen.has(key)) continue;
             seen.add(key);
 
             const atomIndices: number[] = [];
-            for (let j = residueOffsets[groupIndex], jl = residueOffsets[groupIndex + 1]; j < jl; j++) {
+            const start = level === "atom" ? atomIndex : residueOffsets[groupIndex];
+            const end = level === "atom" ? atomIndex + 1 : residueOffsets[groupIndex + 1];
+            for (let j = start; j < end; j++) {
                 const source = sourceAtomIndex(model, j);
                 if (!restrictToAtomIndices || restrictToAtomIndices.has(source)) {
                     atomIndices.push(source);
@@ -282,7 +284,7 @@ export function lociToGroupItems(rawLoci: any, restrictToAtomIndices?: Set<numbe
 
             const item: GroupSelectionItem = {
                 source_kind: "element",
-                element_level: "group",
+                element_level: level,
                 atom_indices: atomIndices,
                 group_indices: [sourceGroupIndex(model, groupIndex)],
                 chain_indices: [sourceChainIndex(model, chainIndex)],
@@ -394,6 +396,7 @@ function signature(item: ActiveSelectionItem): string {
         }
         return `${item.source_kind}:${item.scene_kind ?? "shape"}:${item.tag ?? ""}:${item.shape_name ?? item.shape_kind}`;
     }
+    if (item.element_level === "atom") return `atom:${item.atom_indices.join(",")}`;
     return `${item.source_kind}:${item.element_level}:${item.group_indices.join(",")}:${item.chain_indices.join(",")}`;
 }
 
@@ -411,6 +414,7 @@ function buildPayload(items: ActiveSelectionItem[]): ActiveSelectionPayload {
 
     const sourceKinds = new Set(items.map((item) => item.source_kind));
     const sourceKind = sourceKinds.size > 1 ? "mixed" : items[0].source_kind;
+    const levels = new Set(items.flatMap(item => item.source_kind === "element" ? [item.element_level] : []));
 
     const atomIndices: number[] = [];
     const groupIndices: number[] = [];
@@ -437,7 +441,7 @@ function buildPayload(items: ActiveSelectionItem[]): ActiveSelectionPayload {
     return {
         event: "interaction_active_selection_changed",
         source_kind: sourceKind,
-        element_level: sourceKind === "element" || sourceKind === "mixed" ? "group" : "none",
+        element_level: levels.size > 1 ? "mixed" : levels.values().next().value ?? "none",
         target_level:
             sourceKind === "annotation"
                 ? "annotation"
@@ -461,6 +465,7 @@ function buildPayload(items: ActiveSelectionItem[]): ActiveSelectionPayload {
 }
 
 export class ActiveSelectionController {
+    pickingLevel: "group" | "atom" = "group";
     private items: ActiveSelectionItem[] = [];
     private allAvailableItems: GroupSelectionItem[] = [];
     private anchorItem: ActiveSelectionItem | null = null;
@@ -487,8 +492,10 @@ export class ActiveSelectionController {
     handlePrimaryClick(ev: any, shapeTarget?: { kind?: string; tag?: string; atom_indices: number[]; entity_ref?: unknown }): void {
         const shift = !!ev?.modifiers?.shift;
         const alt = !!ev?.modifiers?.alt;
+        const loci = normalizeToElementLoci(ev?.current?.loci);
+        if (this.pickingLevel === "atom" && StructureElement.Loci.is(loci) && StructureElement.Loci.size(loci) > 1) return;
         const pickedItems: ActiveSelectionItem[] = [
-            ...lociToGroupItems(ev?.current?.loci),
+            ...lociToGroupItems(ev?.current?.loci, undefined, this.pickingLevel),
             ...lociToShapeItems(ev?.current?.loci),
         ];
         for (const item of pickedItems) {
@@ -514,7 +521,7 @@ export class ActiveSelectionController {
 
         const current = pickedItems[0]; // Take first pick for simplicity in range logic
 
-        if (shift && alt && this.anchorItem && this.anchorItem.source_kind === "element" && current.source_kind === "element") {
+        if (shift && alt && this.anchorItem?.source_kind === "element" && this.anchorItem.element_level === "group" && current.source_kind === "element" && current.element_level === "group") {
             // Range selection logic
             if (this.anchorItem.chain_name === current.chain_name) {
                 const rangeItems = this.getRangeItems(this.anchorItem, current);
@@ -534,7 +541,7 @@ export class ActiveSelectionController {
     handleItemClick(item: ActiveSelectionItem, modifiers: { shift: boolean; alt: boolean }): void {
         const { shift, alt } = modifiers;
 
-        if (shift && alt && this.anchorItem && this.anchorItem.source_kind === "element" && item.source_kind === "element") {
+        if (shift && alt && this.anchorItem?.source_kind === "element" && this.anchorItem.element_level === "group" && item.source_kind === "element" && item.element_level === "group") {
             if (this.anchorItem.chain_name === item.chain_name) {
                 const rangeItems = this.getRangeItems(this.anchorItem, item);
                 if (rangeItems.length > 0) {

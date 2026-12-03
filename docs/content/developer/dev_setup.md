@@ -38,9 +38,13 @@ Use nvm-windows:
 
 ## Python environment
 
-For routine Linux development in MolSysSuite, activate the qualified shared
-`molsyssuite@uibcdf_3.14` environment. Its canonical recipe and eligibility rules
-are maintained by MolSysSuite; see `MOLSYSSUITE_GUIDE.md` at the repository root.
+For local MolSysViewer development with the maintainer, activate the provisioned
+MolI environment and check its scientific and test imports.
+
+```bash
+conda activate MolI_dev@3.14
+python -c "import molsysmt, pytest_receptor"
+```
 
 For an isolated component environment, use the maintained Python 3.14 recipe:
 

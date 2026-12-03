@@ -8,6 +8,7 @@ from smonitor import signal
 
 from ._private.annotation_vectors import annotation_vector
 from ._private.argdigest import digest
+from ._private.python_snippets import python_call, python_data
 from .layers import Annotation
 from .scene_history import records_scene_history
 
@@ -47,6 +48,35 @@ class AnnotationsManager:
         if layer is None:
             raise ValueError(f"No annotation layer found for tag {tag!r}.")
         return layer
+
+    def _creation_python(self, tag: str) -> str:
+        annotation = self._require_annotation_layer(tag)
+        if annotation.broken:
+            raise ValueError(f"Reattach annotation {tag!r} before copying its Python code.")
+        options = annotation._require_annotation_record()["options"]  # noqa: SLF001
+        kwargs: dict[str, Any] = {"tag": tag}
+        if options.get("position") is not None:
+            position = python_data(options["position"])
+            kwargs["position"] = f"{position!r} angstrom"
+        elif options.get("atom_indices"):
+            kwargs["atom_indices"] = options["atom_indices"]
+        else:
+            raise ValueError(f"Annotation {tag!r} has no replayable anchor.")
+
+        group = self._view.layers.get(annotation.layer_tag)
+        if annotation.layer_tag != tag or (group is not None and group.provenance == "user"):
+            kwargs["layer_tag"] = annotation.layer_tag
+        for name in ("offset_mode", "leader_line", "leader_line_style"):
+            if name in options:
+                kwargs[name] = options[name]
+        if "offset" in options:
+            offset = python_data(options["offset"])
+            kwargs["offset"] = f"{offset!r} angstrom" if options.get("offset_mode") == "world" else offset
+        if options.get("style"):
+            kwargs["label_style"] = options["style"]
+
+        call = python_call("view.annotations.add", (options["text"],), kwargs)
+        return f"annotation = {call}\nannotation.hide()" if annotation._hidden else call  # noqa: SLF001
 
     def _resolve_anchor_atom_indices(
         self,

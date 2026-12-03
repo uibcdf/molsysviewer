@@ -29,6 +29,9 @@ def _scene_key(state: dict, *, version: int = 1) -> str:
     # Passive camera telemetry may arrive while awaiting the explicit reply.
     # It must neither invalidate nor replace the requested camera.
     comparable.get("view", {}).pop("camera", None)
+    comparison = comparable.get("view", {}).get("trajectory_comparison")
+    if comparison is not None:
+        comparison.pop("reference_camera", None)
     if version == 2:
         temporal = comparable.get("view", {})
         temporal.pop("structure_index", None)
@@ -36,6 +39,11 @@ def _scene_key(state: dict, *, version: int = 1) -> str:
         if not temporal:
             comparable.pop("view", None)
         comparable.get("box_display", {}).pop("structure_index", None)
+        # These identities follow the frame. The query, topology and scene edits
+        # still participate in the barrier and are validated before publication.
+        for region in comparable.get("regions", []):
+            if region.get("mode") == "dynamic" and "atom_indices" not in region:
+                region.pop("identity", None)
     return hashlib.sha256(json.dumps(comparable, sort_keys=True, allow_nan=False).encode()).hexdigest()
 
 
@@ -94,6 +102,18 @@ def _camera(snapshot) -> dict:
         raise FrontendRequestError(reason="invalid_camera") from error
 
 
+def _comparison_camera(comparison: dict, revision: int, reading) -> dict:
+    if (
+        not isinstance(reading, dict)
+        or type(reading.get("comparison_revision")) is not int
+        or reading["comparison_revision"] != revision
+        or type(reading.get("structure_index")) is not int
+        or reading["structure_index"] != comparison["structure_index"]
+    ):
+        raise FrontendRequestError(reason="invalid_camera")
+    return _camera(reading.get("snapshot"))
+
+
 @dataclass(frozen=True)
 class CapturedState:
     state: dict
@@ -104,6 +124,7 @@ class CapturedState:
     box_definition_revision: int = 0
     scene_edit_revision: int = 0
     analysis_keys: tuple = ()
+    comparison_revision: int = 0
 
     def validate(self, view) -> None:
         if view.closed:
@@ -113,6 +134,7 @@ class CapturedState:
         if (
             view.molsys is not self.molecular_system
             or view._molecular_projection_revision != self.molecular_revision
+            or view._trajectory_comparison_revision != self.comparison_revision
             or (
                 self.protocol_version == 2
                 and (
@@ -151,6 +173,7 @@ def freeze_live_capture(view, *, version):
         view._box_definition_revision,
         view.history._edit_revision,
         _analysis_keys(view) if version == 2 else (),
+        view._trajectory_comparison_revision,
     )
 
 
@@ -201,6 +224,13 @@ def send_live_capture(
 def finish_live_capture(view, captured: CapturedState, reply: dict) -> CapturedState:
     with view._system_edits._locked():
         captured.validate(view)
+        view_state = captured.state.get("view", {})
+        comparison = view_state.get("trajectory_comparison")
+        reference_camera = None
+        if comparison is not None and not comparison["sync_cameras"]:
+            reference_camera = _comparison_camera(
+                comparison, captured.comparison_revision, reply.get("comparison_camera")
+            )
         if captured.protocol_version == 2:
             if type(reply.get("capture_version")) is not int or reply["capture_version"] != 2:
                 raise FrontendRequestError(reason="invalid_capture_version")
@@ -214,8 +244,13 @@ def finish_live_capture(view, captured: CapturedState, reply: dict) -> CapturedS
                 raise FrontendRequestError(reason="unexpected_box_display")
             # Validate the whole reply before touching even the detached recipe.
             captured.state.setdefault("view", {}).update(camera=camera, structure_index=frame, playback=playback)
+            if reference_camera is not None:
+                comparison["reference_camera"] = reference_camera
             if box is not None:
                 box["structure_index"] = box_frame
+            for region in captured.state.get("regions", []):
+                if region.get("mode") == "dynamic" and "atom_indices" not in region:
+                    view._set_dynamic_region_identity(region, frame)
             return captured
         expected = captured.state.get("view", {}).get("structure_index")
         if expected is not None and (
@@ -223,6 +258,8 @@ def finish_live_capture(view, captured: CapturedState, reply: dict) -> CapturedS
         ):
             raise FrontendRequestError(reason="frame_changed")
         captured.state.setdefault("view", {})["camera"] = _camera(reply.get("snapshot"))
+        if reference_camera is not None:
+            comparison["reference_camera"] = reference_camera
     return captured
 
 

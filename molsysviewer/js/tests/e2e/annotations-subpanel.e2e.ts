@@ -64,7 +64,12 @@ async function run() {
     } as any);
     const page = await browser.newPage({ viewport: { width: 1100, height: 800 } });
     try {
-        await page.setContent('<div id="root" style="width:1000px;height:760px"></div>');
+        const url = "http://localhost/annotations-subpanel";
+        await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: new URL(url).origin });
+        await page.route(url, route => route.fulfill({
+            contentType: "text/html", body: '<div id="root" style="width:1000px;height:760px"></div>',
+        }));
+        await page.goto(url);
         await page.addScriptTag({ path: resolve(__dirname, "harness.bundle.js") });
         await page.evaluate(async pdb => {
             const controller = await (window as any).Harness.createController("root");
@@ -126,6 +131,24 @@ async function run() {
             const state = (window as any).__controller.plugin.state.data;
             return previous.every((item: any) => !state.tree.transforms.has(item.ref));
         }, visibleRefs), "hide left the label representation alive");
+
+        await page.locator('[data-molsysviewer-annotation-more="note"]').click();
+        const row = page.locator('[data-molsysviewer-annotation-tag="note"]');
+        await row.getByRole("button", { name: "Copy Python", exact: true }).click();
+        const request = await page.evaluate(() => (window as any).__messages.findLast((message: any) =>
+            message.action === "copy_annotation_python"));
+        assert.equal(request.tag, "note");
+        const copied = await runBridge([...events, request]);
+        const messages = copied.message_batches.at(-1);
+        const result = messages.find((message: any) => message.op === "studio_action_result");
+        assert.equal(result.request_id, request.request_id);
+        assert.match(result.python_code, /^annotation = view\.annotations\.add\('Gate closed', tag='note', atom_indices=\[0\]/);
+        assert.match(result.python_code, /\nannotation\.hide\(\)$/);
+        assert.equal(copied.states.at(-1).undo_depth, 2);
+        await applyMessages(page, messages);
+        await row.getByText("Python copied.", { exact: true }).waitFor();
+        assert.equal(await page.evaluate(() => navigator.clipboard.readText()), result.python_code);
+
         await applyMessages(page, [{ op: "show_layer", kind: "annotation", tag: "note" }]);
         const restoredRefs = await page.evaluate(() =>
             (window as any).Harness.inspectTaggedRefs((window as any).__controller, "annotation", "note")

@@ -16,6 +16,9 @@ from __future__ import annotations
 
 import pytest
 from molsysviewer.demo import demo
+from molsysviewer.viewer.panel_actions import dispatch_panel_action
+
+import molsysviewer as msv
 
 
 def _mute(view):
@@ -82,3 +85,46 @@ def test_a_focus_overlay_stays_out_of_the_regions_the_user_manages():
     summarised = [record.get("tag") for record in view._region_summary_records()]  # noqa: SLF001
 
     assert "focus1" not in summarised
+
+
+def test_studio_focus_style_preserves_the_exact_atoms_through_history_and_session(tmp_path):
+    with demo["dialanine"] as view:
+        view.whole.set_representation("ball-and-stick")
+        baseline = view.export_state()["whole"]
+        view.styles.focus("element-cpk", atom_indices=[10], tag="other")
+        view.active_selection.set([0, 1], skip_digestion=True)
+        assert len(view.active_selection.group_indices) == 1
+
+        dispatch_panel_action(view, {"action": "apply_selection_focus_style", "preset": "element-cpk"})
+        tag = next(tag for tag in view.styles.focus_tags() if tag != "other")
+        assert view.regions[tag].atom_indices == (0, 1)
+        overlay = view.export_state()["focus"][tag]
+        assert overlay["style"] == view.export_state()["focus"]["other"]["style"]
+        assert view.export_state()["whole"] == baseline
+
+        dispatch_panel_action(view, {"action": "remove_focus_overlay", "tag": tag})
+        assert view.styles.focus_tags() == ["other"]
+        assert tag not in view.regions
+        assert view.history.undo()
+        assert view.regions[tag].atom_indices == (0, 1)
+        assert view.export_state()["focus"][tag] == overlay
+        assert view.history.redo()
+        assert view.styles.focus_tags() == ["other"]
+        assert view.history.undo()
+        assert view.history.undo()
+        assert view.styles.focus_tags() == ["other"]
+        assert view.history.redo()
+        assert view.export_state()["focus"][tag] == overlay
+
+        path = tmp_path / "focus.msv"
+        view.save_session(path)
+    with msv.load_session(path) as restored:
+        assert restored.regions[tag].atom_indices == (0, 1)
+        assert restored.export_state()["focus"][tag] == overlay
+        assert restored.export_state()["whole"] == baseline
+        restored.active_selection.set([3], skip_digestion=True)
+        dispatch_panel_action(restored, {"action": "apply_selection_focus_style", "preset": "element-cpk"})
+        assert len(restored.styles.focus_tags()) == 3
+        dispatch_panel_action(restored, {"action": "remove_focus_overlay", "tag": tag})
+        assert tag not in restored.styles.focus_tags()
+        assert restored.regions["other"].atom_indices == (10,)

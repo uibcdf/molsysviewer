@@ -1,13 +1,15 @@
 from __future__ import annotations
 
 import json
+import os
 import sys
 from pathlib import Path
 
 import numpy as np
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
-sys.path.insert(0, str(REPO_ROOT))
+if os.environ.get("MOLSYSVIEWER_TEST_INSTALLED") != "1":
+    sys.path.insert(0, str(REPO_ROOT))
 
 import molsysviewer as msv
 from molsysviewer import pyunitwizard as puw
@@ -17,9 +19,11 @@ def _new_view():
     with msv.demo["pentalanine"] as seed:
         view = msv.new_view(seed.molsys, structure_indices=[0, 8, 3])
     sent: list[dict] = []
+    view.partial_coordinates_update(puw.quantity(np.zeros((2, 3)), "nm"), selection=[9, 18], structure_indices=[1])
     view._ready = True  # noqa: SLF001
     view.widget.send = lambda message: sent.append(message)  # type: ignore[method-assign]
     view.measurements.add_distance([0], [5], tag="d1")
+    view.measurements.add_dihedral([0], [9], [18], [5], tag="signed")
     return view, sent
 
 
@@ -73,8 +77,17 @@ def lifecycle_payload(events: list[dict]) -> dict:
 
 def main() -> None:
     raw = sys.stdin.read().strip()
-    with puw.context(standard_units=["nm", "ps"]):
-        payload = lifecycle_payload(json.loads(raw)) if raw else initial_payload()
+    with puw.context(standard_units=["nm", "ps", "degree"]):
+        request = json.loads(raw) if raw else None
+        if isinstance(request, dict):
+            view, sent = _new_view()
+            with view:
+                view.player.go_to_structure(request["frame"])
+                sent.clear()
+                view._handle_frontend_event(request["event"])
+                payload = {"messages": sent, "frame": view.player.index}
+        else:
+            payload = lifecycle_payload(request) if request else initial_payload()
     print(json.dumps(payload, default=lambda value: value.item()))
 
 

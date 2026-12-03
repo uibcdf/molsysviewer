@@ -1,6 +1,9 @@
 """Live measures agree with independent coordinates and native torsion orientation."""
 
+import json
+import zipfile
 from copy import deepcopy
+from pathlib import Path
 
 import molsysmt as msm
 import numpy as np
@@ -49,23 +52,32 @@ def test_signed_dihedral_matches_projected_bonds_and_native_atoms(view, endpoint
     assert np.all(expected < 0) if reverse_axis else np.all(expected > 0)
 
 
-@pytest.mark.parametrize("route", ["state", "session"])
-def test_recovery_recomputes_legacy_opposite_sign_values(view, tmp_path, route):
+def test_state_recovery_recomputes_legacy_opposite_sign_values(view):
     endpoints = [[0], [5], [9], [18]]
     view.measurements.add_dihedral(*endpoints, tag="torsion")
     expected = torsions(points(view, endpoints))
-    # Emulate the cached values of an actual old state, without altering atoms.
     view._measurement_history[0]["options"]["value_series"] = (-expected).tolist()
     view._measurement_history[0]["options"]["value"] = float(-expected[0])
-    if route == "session":
-        path = tmp_path / "old-torsion.msv"
-        view.save_session(path)
-        restored = msv.load_session(path)
-    else:
-        restored = msv.new_view(view.molsys)
+    with msv.new_view(view.molsys) as restored:
         restored.import_state(deepcopy(view.export_state()))
-    with restored:
         np.testing.assert_allclose(puw.get_value(restored.measurements.series("torsion"), to_unit="degrees"), expected)
+
+
+def test_session_from_public_024_recomputes_signed_torsions():
+    # Immutable output of the distributed Viewer 0.24.0 / MolSysMT 0.23.0 pair.
+    path = Path(__file__).with_name("fixtures") / "pentalanine-0.24.0.msv"
+    with zipfile.ZipFile(path) as archive:
+        assert json.loads(archive.read("manifest.json"))["molsysviewer"] == "0.24.0"
+        measurement, = json.loads(archive.read("state.json"))["measurements"]
+    endpoints = [[0], [5], [9], [18]]
+    assert measurement["options"]["picks_atom_indices"] == endpoints
+    with msv.load_session(path) as view:
+        expected = torsions(points(view, endpoints))
+        np.testing.assert_allclose(measurement["options"]["value_series"], -expected)
+        series = view.measurements.frame_series("legacy")
+        assert series["unit"] == "degree" and series["statuses"] == ["valid"] * 3
+        np.testing.assert_allclose(series["values"], expected)
+        np.testing.assert_allclose(puw.get_value(view.measurements.series("legacy"), to_unit="degree"), expected)
 
 
 @pytest.mark.parametrize("method", ["set_coordinates", "partial_coordinates_update"])
@@ -120,7 +132,7 @@ def test_focus_includes_mixed_centroid_population_in_visible_structure(view):
     assert not np.allclose(zoom["center"], coordinates[-1])
 
 
-def test_rejected_edit_keeps_measurement_cache_and_degenerate_edit_discards_value(view):
+def test_rejected_edit_keeps_measurement_cache_and_degenerate_edit_only_invalidates_its_frame(view):
     view.measurements.add_angle([0], [5], [9], tag="angle")
     original = puw.get_value(view.get_coordinates(), to_unit="angstrom").copy()
     cached = deepcopy(view.measurements.records())
@@ -132,13 +144,72 @@ def test_rejected_edit_keeps_measurement_cache_and_degenerate_edit_discards_valu
     # can remain cached; repairing the same frame makes the series usable again.
     view.partial_coordinates_update(puw.quantity(np.zeros((2, 3)), "angstrom"), selection=[0, 5], structure_indices=[2])
     assert view.measurements.series("angle") is None
+    assert puw.get_value(view.measurements.info("angle")["value"], to_unit="degree") == pytest.approx(
+        cached[0]["options"]["value_series"][0]
+    )
+    view.player.go_to_structure(2)
     assert view.measurements.info("angle")["value"] is None
+    assert view.measurements.info("angle")["value_status"] == "undefined-geometry"
     view.partial_coordinates_update(
         puw.quantity(original[2, [0, 5]], "angstrom"), selection=[0, 5], structure_indices=[2]
     )
     np.testing.assert_allclose(
         puw.get_value(view.measurements.series("angle"), to_unit="degrees"), cached[0]["options"]["value_series"]
     )
+
+
+def test_torsion_gap_reopens_and_follows_repeated_source_frames(view, tmp_path):
+    picks = [[0], [5], [9], [18]]
+    expected = torsions(points(view, picks))
+    view.measurements.add_dihedral(*picks, tag="signed")
+    view.partial_coordinates_update(puw.quantity(np.zeros((2, 3)), "angstrom"), selection=[5, 9], structure_indices=[1])
+    view.player.go_to_structure(1)
+    reading = view.measurements.frame_series("signed")
+    assert reading["unit"] == "degree"
+    assert reading["statuses"] == ["valid", "undefined-geometry", "valid"]
+    assert reading["values"] == [pytest.approx(expected[0]), None, pytest.approx(expected[2])]
+    assert json.loads(json.dumps(reading, allow_nan=False)) == reading
+    studio = view._measurement_series_payload("signed")
+    assert studio["n_valid"] == 2 and studio["n_frames"] == 3
+    assert studio["rows"][1] == {"frame": 1, "status": "undefined-geometry", "value": None}
+    assert studio["unit"] == "radian"
+    assert studio["mean"] == pytest.approx(np.deg2rad(expected[[0, 2]]).mean())
+    view.trajectory_plot.show(reading["values"], y_label="Signed torsion (degree)", tag="trace")
+    view.measurements.hide("signed")
+    assert view.history.undo()
+    assert view.measurements.info("signed")["visible"]
+    assert view.measurements.frame_series("signed") == reading
+    path = tmp_path / "gapped.msv"
+    view.save_session(path)
+    with msv.load_session(path) as reopened:
+        recovered = reopened.measurements.frame_series("signed")
+        assert recovered["statuses"] == reading["statuses"]
+        assert recovered["sources"] == reading["sources"]
+        with reopened.extract(structure_indices=[2, 1, 2, 0]) as extracted:
+            series = extracted.measurements.frame_series("signed")
+            assert series["values"] == [
+                pytest.approx(expected[2]),
+                None,
+                pytest.approx(expected[2]),
+                pytest.approx(expected[0]),
+            ]
+            assert extracted.trajectory_plot.records()[0]["series"][0]["values"] == series["values"]
+            assert len(series["sources"]) == 1
+            runs = next(iter(series["sources"].values()))["runs"]
+            source_frames = {local + i: source + i for source, local, length in runs for i in range(length)}
+            assert [source_frames[i] for i in range(4)] == [3, 8, 3, 0]
+
+
+def test_missing_atom_coordinates_are_distinct_from_undefined_geometry(view):
+    picks = [[0], [5], [9], [18]]
+    expected = torsions(points(view, picks))
+    coordinates = view.get_coordinates(selection=[9], structure_indices=[1]).copy()
+    coordinates[0, 0, 0] = puw.quantity(float("nan"), puw.get_unit(coordinates))
+    msm.set(view.molsys, selection=[9], structure_indices=[1], coordinates=coordinates)
+    view.measurements.add_dihedral(*picks, tag="missing")
+    result = view.measurements.frame_series("missing")
+    assert result["statuses"] == ["valid", "missing-coordinates", "valid"]
+    assert result["values"] == [pytest.approx(expected[0]), None, pytest.approx(expected[2])]
 
 
 def test_representative_coordinates_follow_effective_atoms_and_retired_handles_fail(view):

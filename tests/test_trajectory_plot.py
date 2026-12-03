@@ -77,6 +77,31 @@ def test_colors_by_cvd_safe_scheme_name():
     assert series[1]["color"] == 0x56B4E9
 
 
+@pytest.mark.parametrize("values", [[None, 1.0, None], [None, None, None]])
+def test_gaps_keep_the_frame_axis_after_reopen(molecular_plot, tmp_path, values):
+    from molsysviewer import load_session
+
+    molecular_plot.trajectory_plot.show(values, x=[0, 8, 3], tag="source")
+    session = tmp_path / "gaps.msv"
+    molecular_plot.save_session(session)
+    with load_session(session) as retrieved:
+        record = retrieved.trajectory_plot.records()[0]
+        assert record["series"][0]["values"] == values
+        assert record["x"] == [0, 8, 3]
+
+
+@pytest.mark.parametrize("axis,value", [("x", None), ("x", float("nan")), ("series", float("inf")), ("series", float("nan"))])
+def test_nonfinite_input_preserves_existing_plot(molecular_plot, axis, value):
+    plot = molecular_plot.trajectory_plot
+    plot.show([1, 2, 3])
+    before = plot.records()
+    args = {"series": [1, 2, 3], "x": [0, 1, 2]}
+    args[axis][1] = value
+    with pytest.raises(ArgumentError):
+        plot.show(**args)
+    assert plot.records() == before
+
+
 def test_events_are_normalized_and_range_checked():
     view, sent = _view_with_capture()
     view.trajectory_plot.show([0, 1, 2, 3], events=[{"frame": 2, "label": "bind", "color": "red"}])

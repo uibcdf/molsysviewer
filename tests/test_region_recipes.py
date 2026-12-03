@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import molsysmt as msm
+import numpy as np
 import pytest
 from molsysviewer.demo import demo
 
@@ -55,6 +57,24 @@ def test_active_and_saved_selection_regions_are_static_index_recipes():
     assert saved_region.mode == "static"
     assert saved_region.provenance["kind"] == "saved_selection"
     assert saved_region.provenance["atom_indices"] == [2, 3]
+
+
+@pytest.mark.parametrize("endpoint", ["primary", "canvas-popup-test"])
+def test_late_canvas_acknowledgments_preserve_reused_region(endpoint):
+    with demo["dialanine"] as view:
+        old = view.regions.add(selection="atom_index < 2", tag="site")
+        old.delete()
+        current = view.regions.add(selection="atom_index > 2", tag="site")
+        before = view.export_state()["regions"]
+        for payload in (
+            {"event": "region_ack", "atom_indices": [0, 1], "selection": old.selection},
+            {"event": "region_deleted"},
+        ):
+            view._handle_frontend_event({**payload, "tag": "site", "_source_endpoint_id": endpoint})
+            assert view.regions["site"] is current
+            assert view.export_state()["regions"] == before
+        view._handle_frontend_event({"event": "interaction_context_action", "action": "delete_region", "tag": "site"})
+        assert "site" not in view.regions
 
 
 def test_region_atom_indices_are_read_only_public_state():
@@ -139,3 +159,101 @@ def test_apply_system_edit_reevaluates_query_region_instead_of_remapping():
     n_atoms = int(view.molsys.get_n_atoms())
     assert region.atom_indices == tuple(range(2, n_atoms))
     assert region.atom_indices != tuple(index - 1 for index in old_indices)
+
+
+def _copy_region_python(view, tag):
+    sent = []
+    view.widget.send = sent.append
+    view._ready = True
+    before = view.export_state()
+    view._handle_frontend_event(
+        {
+            "event": "interaction_context_action",
+            "action": "copy_region_python",
+            "tag": tag,
+            "request_id": "copy-region",
+            "_studio_owner_endpoint_id": "primary",
+        }
+    )
+    assert before == view.export_state()
+    assert len(sent) == 1
+    result = sent[0]
+    assert result["target_endpoint_id"] == f"widget-host:{view._binary_session_id}"
+    assert result["op"] == "studio_action_result"
+    assert result["request_id"] == "copy-region"
+    assert result["ok"], result
+    return result["python_code"]
+
+
+@pytest.mark.parametrize(
+    "style",
+    [
+        {},
+        {"representation": "inherit", "alpha": 0.4, "color": "#336699"},
+        {"representation": "line", "quality": "high"},
+        {"preset": "atomic-detail", "color_scheme": "chain_default"},
+    ],
+)
+def test_copy_fixed_region_python_recreates_membership_and_style(style):
+    with _quiet(demo["dialanine"]) as source, _quiet(demo["dialanine"]) as destination:
+        region = source.regions.add(atom_indices=[0, 3, 4], tag="ligand's site")
+        if style:
+            region.set_representation(**style)
+        region.hide()
+        region.disable()
+        code = _copy_region_python(source, region.tag)
+        assert code.startswith("region = view.regions.add(atom_indices=[0, 3, 4]")
+        exec(code, {"view": destination})
+        restored = destination.regions[region.tag]
+        assert restored.atom_indices == region.atom_indices
+        assert restored.mode == "static"
+        assert restored.representation == region.representation
+        assert restored.preset == region.preset
+        assert restored.repr_params == region.repr_params
+        assert not restored.enabled
+        assert not restored.visible
+        restored.enable()
+        assert not restored.visible
+
+
+@pytest.mark.parametrize("composed", [False, True], ids=["query", "compound-recipe"])
+def test_copy_dynamic_region_python_replays_recipe_on_each_destination_frame(composed):
+    with _quiet(demo["pentalanine"]) as original:
+        coordinates = msm.pyunitwizard.get_value(original.get_coordinates(structure_indices=[0, 8]), to_unit="nm")
+        distances = np.linalg.norm(coordinates - coordinates[:, [0]], axis=-1)
+        atom = int(np.argmax(np.abs(distances[0] - distances[1])))
+        frames = [0, 8] if distances[0, atom] < distances[1, atom] else [8, 0]
+        threshold = float((distances[0, atom] + distances[1, atom]) / 2)
+        expression = f"atom_index=={atom} within {threshold:.17g} nm without pbc of atom_index==0"
+
+        with _quiet(original.extract(structure_indices=frames)) as source:
+            region = source.regions.add(selection=expression, tag="nearby")
+            region.set_mode("dynamic")
+            if composed:
+                anchor = source.regions.add(selection="atom_index == 0", tag="anchor")
+                anchor.set_mode("dynamic")
+                union = region.union(anchor, tag="near-union")
+                complement = union.new_complementary_region(tag="outside")
+                region = complement.duplicate(tag="kept", skip_digestion=True)
+            region.set_representation("spacefill", alpha=0.46)
+            source._evaluate_dynamic_regions_for_frame(0)
+            frame_zero = region.atom_indices
+            source._evaluate_dynamic_regions_for_frame(1)
+            frame_one = region.atom_indices
+            assert frame_one != frame_zero
+            assert source.regions["nearby"].atom_indices == ()
+
+            code = _copy_region_python(source, region.tag)
+            with _quiet(original.extract(structure_indices=frames)) as destination:
+                destination.player.go_to_structure(1)
+                exec(code, {"view": destination})
+                restored = destination.regions[region.tag]
+                assert restored.atom_indices == frame_one
+                assert restored.mode == "dynamic"
+                assert restored.frame_dependent
+                assert restored.representation == region.representation
+                assert restored.repr_params == region.repr_params
+                assert destination.regions["nearby"].atom_indices == ()
+                assert destination.regions["nearby"].provenance["expression"] == expression
+                destination._evaluate_dynamic_regions_for_frame(0)
+                assert restored.atom_indices == frame_zero

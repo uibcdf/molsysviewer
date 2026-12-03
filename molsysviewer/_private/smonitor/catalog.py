@@ -169,6 +169,12 @@ CATALOG = {
         "category": "performance",
         "level": "WARNING",
     },
+    "session_size_over_budget": {
+        "code": "MOLSYSVIEWER-SESSION-SIZE-OVER-BUDGET",
+        "source": "molsysviewer.session",
+        "category": "performance",
+        "level": "WARNING",
+    },
     "state_structure_index_out_of_range": {
         "code": "MOLSYSVIEWER-STATE-STRUCTURE-INDEX-OUT-OF-RANGE",
         "source": "molsysviewer.state",
@@ -378,6 +384,12 @@ MESSAGES = {
         "example structure_indices=range(0, {structures}, {stride}) ({kept} structures). "
         "Raise the ceiling with molsysviewer.config.set_structure_scale_budget(bytes) if "
         "this machine can hold it."
+    ),
+    "session_size_over_budget": (
+        "This session saves {structures} structures of {atoms} atoms, about {size_mib} MiB "
+        "of uncompressed coordinates at float64 precision. The compressed MSV size depends "
+        "on compression and the remaining session data. Save a scene state JSON to keep "
+        "the molecular data in its existing file."
     ),
     "state_structure_index_out_of_range": (
         "This state was saved at structure {saved_index}, but the loaded system has "

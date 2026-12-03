@@ -40,6 +40,7 @@ _PANEL_OPS_ALREADY_IN_CANVAS = frozenset(
     {
         "save_selection",
         "set_active_selection",
+        "set_picking_level",
         "set_measurement_settings",
         "set_addon_runtime_summary",
         "set_addon_context_items",
@@ -174,6 +175,8 @@ class PopupSnapshotMixin:
         for record in self.selections.records(skip_digestion=True):
             messages.append(deepcopy(record))
         messages.append(_selection_projection(self._last_active_selection_event))
+        if self.active_selection.picking_level != "group":
+            messages.append({"op": "set_picking_level", "level": self.active_selection.picking_level})
 
         # 11. measurement settings.
         messages.append(
@@ -213,7 +216,10 @@ class PopupSnapshotMixin:
         # their current catalogue; existing widget instances remain endpoint-local.
         messages.extend(self._build_addon_snapshot(mode="canvas"))
 
-        # 14. camera is host-local ephemeral state, never in the Python snapshot.
+        if self._trajectory_comparison is not None:
+            messages.append(self._trajectory_comparison_message(restore_camera=True))
+
+        # The primary camera follows the host's camera channel.
         return messages
 
     # -- panel ----------------------------------------------------------------
@@ -261,6 +267,7 @@ class PopupSnapshotMixin:
                 **deepcopy(self.measurements.settings(skip_digestion=True)),
             },
             _selection_projection(self._last_active_selection_event),
+            {"op": "set_picking_level", "level": self.active_selection.picking_level},
             {
                 "op": "set_history_state",
                 "can_undo": self.history.can_undo(),
@@ -315,7 +322,7 @@ class PopupSnapshotMixin:
         messages = [
             msg
             for msg in self._build_canvas_snapshot(include_molecular=True)
-            if msg.get("op") != "set_interaction_frame"
+            if msg.get("op") not in {"set_interaction_frame", "set_trajectory_comparison"}
         ]
         messages.extend(
             msg
@@ -403,9 +410,11 @@ class PopupSnapshotMixin:
         for record in self.shapes.records(skip_digestion=True):
             out.append(self._with_export_layer_tag(deepcopy(record)))
         for record in self.annotations.records(skip_digestion=True):
-            out.append(self._with_export_layer_tag(deepcopy(record)))
+            if not record.get("broken"):
+                out.append(self._with_export_layer_tag(deepcopy(record)))
         for record in self.measurements.records():
-            out.append(self._with_export_layer_tag(deepcopy(record)))
+            if not record.get("broken"):
+                out.append(self._with_export_layer_tag(deepcopy(record)))
         out.extend(self.interactions._messages())
         return out
 

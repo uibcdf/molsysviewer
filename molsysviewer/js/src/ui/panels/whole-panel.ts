@@ -2,6 +2,7 @@ import type { WholeDetails, WholeSummary } from "../group-panel";
 import { nameControls, makeButton, makeSectionHeader, makeStyledSelect, scalarColorRangeFromInput } from "./ui-helpers";
 import { PanelContext, StudioPanel } from "./types";
 import { FALLBACK_PRESETS, FALLBACK_REPRESENTATIONS, bindContinuousHistory, createStyleDraftControls } from "./style-composer";
+import { makePythonCopy } from "./python-copy";
 
 function labelFromToken(value: string): string {
     return value
@@ -342,6 +343,9 @@ export class WholePanel implements StudioPanel {
 
         section.appendChild(controls.opacityRow);
         section.appendChild(controls.qualityRow);
+
+        const python = summary.representation_python;
+        if (python) section.appendChild(makePythonCopy(() => python, "Python representation code"));
 
         if (summary.inheriting_region_count > 0) {
             section.appendChild(note(`${summary.inheriting_region_count} region(s) inherit this representation and will follow it.`));

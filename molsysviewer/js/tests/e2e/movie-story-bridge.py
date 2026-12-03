@@ -10,11 +10,13 @@ import traceback
 from pathlib import Path
 
 root = Path(__file__).resolve().parents[4]
-sys.path.insert(0, str(root))
+if os.environ.get("MOLSYSVIEWER_TEST_INSTALLED") != "1":
+    sys.path.insert(0, str(root))
 from molsysviewer.interactions import _to_plain
-from tests._movie_story import make_story_view, receive_movie_story
 
 import molsysviewer as msv
+
+story_fixture = runpy.run_path(str(root / "tests/_movie_story.py"))
 
 
 def main():
@@ -44,7 +46,7 @@ def main():
         view = msv.load_session(restoring)
         context = view.trajectory_plot.records()[0]["series"][0]["observation"]
     else:
-        view, context = make_story_view()
+        view, context = story_fixture["make_story_view"]()
     transport = runpy.run_path(str(Path(__file__).with_name("canvas-popup-bridge.py")))
     identity = {
         "python": sys.version,
@@ -53,7 +55,7 @@ def main():
         "native_sha256": native_sha,
         "restored": bool(restoring),
     }
-    with view, receive_movie_story(view, context, work, identity, evidence=evidence) as operation:
+    with view, story_fixture["receive_movie_story"](view, context, work, identity, evidence=evidence) as operation:
         result, task = None, None
 
         async def receive(event):

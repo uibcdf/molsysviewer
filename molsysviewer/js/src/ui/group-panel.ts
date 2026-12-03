@@ -25,7 +25,8 @@ import { WholePanel } from "./panels/whole-panel";
 import { MeasuresPanel, MeasurementSeries, MeasurementSettings, MeasurementSummary } from "./panels/measures-panel";
 import { AnnotationsPanel, AnnotationSettings, AnnotationSummary } from "./panels/annotations-panel";
 import { InteractionsPanel } from "./panels/interactions-panel";
-import type { InteractionSummariesMessage, InteractionInspection, InteractionSummary } from "../managers/handlers/interaction-handlers";
+import type { InteractionSummariesMessage, InteractionInspection, InteractionInterfaceReport, InteractionSummary, ContactPersistenceReport } from "../managers/handlers/interaction-handlers";
+import type { SetTrajectoryComparisonMessage } from "../messages/viewer-messages";
 import { ShapesPanel, ShapeRenderStatus, ShapeSummary } from "./panels/shapes-panel";
 import { PanelShell } from "./panel-shell";
 import { CompactPanelNavigation } from "./compact-panel-navigation";
@@ -118,6 +119,7 @@ export type WholeSummary = {
     representation?: string | null;
     preset?: string | null;
     params: Record<string, unknown>;
+    representation_python?: string;
     visible: boolean;
     color_scheme?: string | null;
     scene_style_name?: string | null;
@@ -128,6 +130,9 @@ export type WholeSummary = {
     covering_layer_count: number;
     composition?: Record<string, number>;
     contains?: Record<string, boolean>;
+    session_size_warning?: string;
+    focus_presets?: string[];
+    focus_overlays?: string[];
 };
 export type WholeDetails = {
     request_id?: number;
@@ -222,7 +227,7 @@ export class GroupPanel {
         private readonly onActivateSavedSelection: (tag: string) => void,
         private readonly onFocusRegion: (tag: string) => void,
         private readonly onAction: ((action: string, details?: any) => void) | undefined,
-        options?: { floating?: boolean; sharedShell?: FloatingPanelShell; model?: any; hasAuthority?: boolean; initialHasSystem?: boolean },
+        options?: { floating?: boolean; sharedShell?: FloatingPanelShell; model?: any; hasAuthority?: boolean; initialHasSystem?: boolean; canCompare?: boolean },
     ) {
         this.model = options?.model;
         this.hasAuthority = options?.hasAuthority !== false;
@@ -405,8 +410,9 @@ export class GroupPanel {
         this.wholePanel = new WholePanel(this.makePanelContext("whole"));
         this.selectionSection = this.createSection("selection");
         this.regionsSection = this.createSection("regions");
-        this.regionsPanel = new RegionsPanel(this.makePanelContext("regions"), this.onFocusRegion);
-        this.selectionPanel = new SelectionPanel(this.makePanelContext("selection"), this.onSelect, this.onActivateSavedSelection, (tag) => this.regionsPanel.hasRegion(tag));
+        this.regionsPanel = new RegionsPanel(this.makePanelContext("regions"), this.onFocusRegion, this.hasAuthority);
+        this.selectionPanel = new SelectionPanel(this.makePanelContext("selection"), this.onSelect,
+            this.onActivateSavedSelection, (tag) => this.regionsPanel.hasRegion(tag), this.hasAuthority);
         this.measuresSection = this.createSection("measures");
         this.measuresPanel = new MeasuresPanel(this.makePanelContext("measures"));
         this.annotationsSection = this.createSection("annotations");
@@ -423,13 +429,13 @@ export class GroupPanel {
             this.hasAuthority,
         );
         this.interactionsSection = this.createSection("interactions");
-        this.interactionsPanel = new InteractionsPanel(this.makePanelContext("interactions"));
+        this.interactionsPanel = new InteractionsPanel(this.makePanelContext("interactions"), this.hasAuthority);
         this.shapesSection = this.createSection("shapes");
         this.shapesPanel = new ShapesPanel(this.makePanelContext("shapes"));
         this.layersSection = this.createSection("layers");
         this.layersPanel = new LayersPanel(this.makePanelContext("layers"));
         this.viewportSection = this.createSection("viewport");
-        this.viewportPanel = new ViewportPanel(this.makePanelContext("viewport"));
+        this.viewportPanel = new ViewportPanel(this.makePanelContext("viewport"), options?.canCompare);
         const movieSection = this.hasAuthority ? this.createSection("movie") : undefined;
         if (movieSection) this.moviePanel = new MoviePanel(this.makePanelContext("movie"));
         this.exportSection = this.createSection("export");
@@ -824,6 +830,8 @@ export class GroupPanel {
         this.regionsPanel.updateHistory(state);
     }
 
+    setPickingLevel(level: "atom" | "group"): void { this.selectionPanel.setPickingLevel(level); }
+
     setSavedSelections(items: SavedSelectionSummary[]): void {
         this.selectionPanel.setSavedSelections(items);
         this.regionsPanel.setSavedSelections(items);
@@ -855,6 +863,8 @@ export class GroupPanel {
     setWholeSummary(summary: WholeSummary | null): void {
         this.wholePanel.setSummary(summary);
         this.systemPanel.setColorScheme(summary?.color_scheme === "physicochemical" ? "physicochemical" : "neutral");
+        this.exportPanel.setSessionSizeWarning(summary?.session_size_warning ?? "");
+        this.selectionPanel.setFocusStyles(summary?.focus_presets ?? [], summary?.focus_overlays ?? []);
     }
 
     updateWholeDetails(details: WholeDetails): void {
@@ -870,6 +880,12 @@ export class GroupPanel {
     setInteractions(message: InteractionSummariesMessage): void { this.interactionsPanel.setSummary(message); }
     setInteractionFrame(items: InteractionSummary[], frame: number): void { this.interactionsPanel.setFrame(items, frame); }
     updateInteractionInspection(requestId: number, result: InteractionInspection): void { this.interactionsPanel.updateInspection(requestId, result); }
+    updateInteractionInterface(requestId: string, result: InteractionInterfaceReport): void {
+        this.interactionsPanel.updateInterfaceReport(requestId, result);
+    }
+    updateContactPersistence(requestId: string, result?: ContactPersistenceReport, error?: string): void {
+        this.interactionsPanel.updateContactPersistence(requestId, result, error);
+    }
 
     setShapes(items: ShapeSummary[], renderStatuses?: ReadonlyMap<string, ShapeRenderStatus>): void {
         this.shapesPanel.setShapes(items, renderStatuses);
@@ -918,6 +934,10 @@ export class GroupPanel {
         this.measuresPanel.setMeasurements(items, settings);
     }
 
+    refreshExpandedMeasurementSeries(tags: Set<string>): void {
+        this.measuresPanel.refreshExpandedSeries(tags);
+    }
+
     updateMeasurementSeries(payload: MeasurementSeries): void {
         this.measuresPanel.updateSeries(payload);
     }
@@ -925,6 +945,14 @@ export class GroupPanel {
     setScene(state: SceneState): void {
         this.viewportPanel.setScene(state);
         this.exportPanel.setScene(state);
+    }
+
+    setTrajectoryComparison(comparison: SetTrajectoryComparisonMessage["comparison"], frame: number, frameCount: number): void {
+        this.viewportPanel.setTrajectoryComparison(comparison, frame, frameCount);
+    }
+
+    setComparisonPick(atoms: number, paired: number): void {
+        this.viewportPanel.setComparisonPick(atoms, paired);
     }
 
     setImageDimensions(width: number, height: number): void {

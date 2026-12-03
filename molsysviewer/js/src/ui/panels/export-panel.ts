@@ -2,6 +2,7 @@ import type { SceneState } from "../group-panel";
 import { BasePanel } from "./base-panel";
 import { PanelContext } from "./types";
 import { WorkFileControls } from "./work-file-controls";
+import { StudioPythonCopy } from "./python-copy";
 import type { StudioActionResult } from "./saved-list-tools";
 import { makeButton, makeCheckboxRow, makeSectionHeader, makeStyledSelect } from "./ui-helpers";
 
@@ -26,9 +27,12 @@ export class ExportPanel extends BasePanel {
     private imageMessage = "";
     private imageSource: "local" | "associated" | "unavailable" = "local";
     private workFiles: WorkFileControls;
+    private readonly pythonCopy: StudioPythonCopy;
 
     setSystemLoaded(loaded: boolean): void { this.workFiles.setSystemLoaded(loaded); }
+    setSessionSizeWarning(message: string): void { this.workFiles.setSessionSizeWarning(message); }
     override updateStudioAction(result: StudioActionResult): void {
+        if (this.pythonCopy.update(result)) return;
         super.updateStudioAction(result);
         if (this.workFiles.updateResult(result)) this.onRestoreComplete?.();
     }
@@ -53,6 +57,7 @@ export class ExportPanel extends BasePanel {
         private readonly onRestoreComplete?: () => void) {
         super();
         this.workFiles = new WorkFileControls(ctx, hasAuthority);
+        this.pythonCopy = new StudioPythonCopy(ctx, "copy_figure_python", "export", "Python figure recipe");
     }
 
     setScene(state: SceneState): void {
@@ -196,6 +201,8 @@ export class ExportPanel extends BasePanel {
         figureCard.appendChild(makeCheckboxRow("Transparent Background", isTransparent, (checked) => {
             updateFigureSpec(currentPreset, currentScale, checked);
         }));
+
+        if (this.hasAuthority) figureCard.appendChild(this.pythonCopy.controls("figure"));
 
         // Action Buttons
         const downloadRow = document.createElement("div");

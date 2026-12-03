@@ -173,6 +173,25 @@ def reply(ticket, frame, *, box_frame=None):
     }
 
 
+@pytest.mark.parametrize("initial,authority,sampled", [(0, 1, 2), (1, 0, 1), (1, 1, 2)])
+def test_dynamic_positional_identity_belongs_to_the_acknowledged_canvas_frame(view, tmp_path, initial, authority, sampled):
+    view._endpoint_transfers.register("other-canvas", "canvas")
+    view.player.go_to_structure(initial)
+    captured, request = prepare_live_capture(view, endpoint_id="other-canvas", timeout=5)
+    try:
+        view._handle_frontend_event({"event": "trajectory_frame_changed", "frame": authority, "is_playing": True})
+        view._handle_dynamic_region_evaluation_request({"frame": authority})
+        finish_live_capture(view, captured, reply(request, sampled))
+        path = tmp_path / "selected-frame.json"
+        write_captured_state(view, captured, path, kind="state")
+        record = next(row for row in json.loads(path.read_text())["regions"] if row["tag"] == "near")
+        assert "atom_indices" not in record
+        assert record.get("identity") == (view._identities_for([1]) if sampled != 1 else None)
+        assert view.player.index == authority
+    finally:
+        view._frontend_requests.cancel(request)
+
+
 @pytest.mark.parametrize("kind", ["state", "session"])
 @pytest.mark.parametrize("entry", ["python", "studio", "studio-popup"])
 def test_save_retains_sampled_frame_context_while_the_live_view_advances(view, tmp_path, kind, entry):
@@ -325,6 +344,41 @@ def test_invalid_moving_reply_cannot_partially_change_the_detached_recipe(view, 
         finish_live_capture(view, captured, message)
     assert captured.state == original
     assert view.player.index == 0
+
+
+def test_comparison_capture_correlates_the_reference_camera_without_freezing_telemetry(view, tmp_path):
+    reference = {**CAMERA, "position": [-13.0, 20.0, 30.0]}
+    view.set_trajectory_comparison(2, sync_cameras=False)
+    captured, ticket = prepare_live_capture(view, timeout=5)
+    reading = {
+        "comparison_revision": view._trajectory_comparison_revision,
+        "structure_index": 2,
+        "snapshot": reference,
+    }
+    passive = {**reading, "snapshot": {**reference, "position": [5.0, 12.0, 16.0]}}
+    view._handle_frontend_event({"event": "camera_snapshot", "comparison_camera": passive})
+    assert view.export_state()["view"]["trajectory_comparison"]["reference_camera"] == passive["snapshot"]
+    original = deepcopy(captured.state)
+    for field, value in (("structure_index", 0), ("comparison_revision", 0), ("snapshot", {"position": [1, 2, 3]})):
+        with pytest.raises(FrontendRequestError):
+            finish_live_capture(view, captured, {**reply(ticket, 1), "comparison_camera": {**reading, field: value}})
+        assert captured.state == original
+
+    finish_live_capture(view, captured, {**reply(ticket, 1), "comparison_camera": reading})
+    path = tmp_path / "paired-cameras.msv"
+    write_captured_state(view, captured, path, kind="session")
+    with msv.load_session(path) as restored:
+        state = restored.export_state()["view"]
+        assert state["camera"] == CAMERA
+        assert state["trajectory_comparison"]["reference_camera"] == reference
+        assert state["structure_index"] == 1
+
+    view.set_trajectory_comparison(0, sync_cameras=False)
+    view.set_trajectory_comparison(2, sync_cameras=False)
+    view._handle_frontend_event({"event": "camera_snapshot", "comparison_camera": reading})
+    assert view.export_state()["view"]["trajectory_comparison"]["reference_camera"] == passive["snapshot"]
+    with pytest.raises(FrontendRequestError, match="changed"):
+        write_captured_state(view, captured, path, kind="session")
 
 
 @pytest.mark.parametrize("kind", ["state", "session"])

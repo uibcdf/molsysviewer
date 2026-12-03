@@ -39,9 +39,9 @@ as pull requests. Its development team owns review and integration. Do not push
 directly to MolSysMT `main` or merge those pull requests from this session.
 
 For local development with the principal maintainer, use the Conda environment
-`molsyssuite@uibcdf_3.14`. Select its interpreter explicitly or activate it for
-each command; do not rely on the shell's default `python`. Separate installed
-artifact qualification environments retain their own recorded provenance.
+`MolI_dev@3.14`. Activate it or select its Python interpreter explicitly for
+each command. Installed artifact qualification uses separate environments with
+their own recorded provenance.
 
 For nested scientific receiving, verify actual inner-process import origins
 and hashes against the frozen inputs before attributing a source commit.

@@ -1,13 +1,16 @@
 """Keep the real notebook authority alive for canvas-popup browser checks."""
 
+import argparse
 import asyncio
 import base64
 import json
+import os
 import sys
 import traceback
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
+if os.environ.get("MOLSYSVIEWER_TEST_INSTALLED") != "1":
+    sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
 from molsysviewer.interactions import _to_plain
 from molsysviewer.runtime_contract import wrap_outbound
 
@@ -74,6 +77,12 @@ def serve(view=None, fixture_event_handler=None, *, async_processing=False):
                         view.player.set_fps(event["fps"])
                     elif action == "frame":
                         view.player.go_to_structure(event["index"])
+                    elif action == "reorder-frames":
+                        frames = event["indices"]
+                        view.apply_system_edit(
+                            view.molsys.extract(structure_indices=frames),
+                            structure_index_map=frames,
+                        )
                     elif action == "update-label":
                         view.annotations["mirror-label"].set_text("Mirror revised")
                     elif action == "hide":
@@ -124,4 +133,9 @@ def serve(view=None, fixture_event_handler=None, *, async_processing=False):
 
 
 if __name__ == "__main__":
-    serve()
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--serve", action="store_true")
+    parser.add_argument("--async-transport", action="store_true")
+    parser.add_argument("--session", type=Path)
+    args = parser.parse_args()
+    serve(msv.load_session(args.session) if args.session else None, async_processing=args.async_transport)

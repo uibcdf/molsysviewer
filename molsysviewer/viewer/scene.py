@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import json
+from copy import deepcopy
 from typing import Any
 
 import molsysmt as msm
@@ -459,6 +461,167 @@ class SceneMixin:
         """Jump to a specific structure (frame) index."""
         self.player.go_to_structure(int(index), skip_digestion=True)
 
+    @signal(tags=["scene", "structures"])
+    @digest()
+    def set_trajectory_comparison(
+        self, structure_index: int | None, *, sync_cameras: bool = True, reference_camera: dict | None = None,
+        skip_digestion: bool = False,
+    ) -> None:
+        """Compare the active structure with another index in the loaded trajectory.
+
+        Pass ``None`` to return to a single viewport. The primary frame remains
+        owned by ``player``. The reference index and synchronization setting
+        travel with saved work files. Supply a Mol* camera snapshot as
+        ``reference_camera`` to set the independent right viewpoint explicitly.
+        """
+        if type(sync_cameras) is not bool:
+            raise ArgumentError("sync_cameras", value=sync_cameras)
+        comparison = None
+        if structure_index is not None:
+            if (
+                isinstance(structure_index, (bool, np.bool_))
+                or not isinstance(structure_index, (int, np.integer))
+                or self.player.n_structures < 2
+                or not 0 <= structure_index < self.player.n_structures
+            ):
+                raise ArgumentError(
+                    "structure_index",
+                    value=structure_index,
+                    message="Trajectory comparison needs at least two loaded structures and a valid reference index.",
+                )
+            comparison = {"structure_index": int(structure_index), "sync_cameras": sync_cameras}
+        self._set_comparison(comparison, reference_camera)
+
+    @signal(tags=["scene", "structures"])
+    @digest()
+    def set_structure_comparison(
+        self, molecular_system: Any, *, structure_index: int = 0, reference_atom_pairs=None,
+        label: str | None = None, representation: str = "ball-and-stick", sync_cameras: bool = False,
+        reference_camera: dict | None = None, observation: dict | None = None, skip_digestion: bool = False,
+    ) -> None:
+        """Draw a structure from an independent system beside the loaded system.
+
+        Each pair lists a loaded primary atom index followed by an atom index
+        in the reference input. Supply a partial one-to-one map to link picks.
+        The reference uses its supplied coordinates. Apply any scientific
+        alignment to your reference input before calling this method. An
+        optional JSON observation records the caller's method and sources.
+        """
+        from .._private.argdigest.argument.reference_atom_pairs import digest_reference_atom_pairs
+        from ..loaders.json_molsys import serialize_json_molsys
+
+        if self.molsys is None:
+            raise ValueError("Load a primary molecular system before comparing another system.")
+        if isinstance(structure_index, (bool, np.bool_)) or not isinstance(structure_index, (int, np.integer)):
+            raise ValueError("The reference structure index must be a nonnegative integer.")
+        count = msm.get(molecular_system, n_structures=True)
+        if not 0 <= structure_index < count:
+            raise ValueError("The reference structure index is outside the supplied system.")
+        snapshot = msm.convert(
+            molecular_system, to_form="molsysmt.MolSys", structure_indices=[int(structure_index)]
+        )
+        comparison = {
+            "structure_index": int(structure_index),
+            "sync_cameras": sync_cameras,
+            "reference": {
+                "label": label or "Reference system",
+                "representation": self._normalize_representation_type(representation),
+                "primary_identity": self._structure_identity(),
+                "atom_pairs": digest_reference_atom_pairs(reference_atom_pairs),
+                "payload": serialize_json_molsys(snapshot),
+                **({"observation": observation} if observation is not None else {}),
+            },
+        }
+        self._restore_structure_comparison(comparison, reference_camera)
+
+    def _restore_structure_comparison(self, comparison: dict, reference_camera=None) -> None:
+        from .._private.argdigest.argument.reference_atom_pairs import digest_reference_atom_pairs
+
+        reference = comparison["reference"]
+        if self.molsys is None or not isinstance(reference, dict) or reference.get("primary_identity") != self._structure_identity():
+            raise ValueError("The comparison reference requires the original primary atom axis.")
+        if not isinstance(reference.get("label"), str) or not reference["label"].strip():
+            raise ValueError("The comparison reference requires a label.")
+        if reference.get("representation") not in {"cartoon", "ball-and-stick", "line", "spacefill"}:
+            raise ValueError("Choose cartoon, ball-and-stick, line or spacefill for the reference.")
+        payload = reference.get("payload")
+        atoms = payload.get("atoms", {}).get("atom_id") if isinstance(payload, dict) else None
+        structures = payload.get("structures") if isinstance(payload, dict) else None
+        if not isinstance(atoms, list) or not atoms or not isinstance(structures, list) or len(structures) != 1:
+            raise ValueError("The comparison reference requires atoms and exactly one structure.")
+        coordinates = np.asarray(structures[0]["coordinates"], dtype=float)
+        if coordinates.shape != (len(atoms), 3) or not np.isfinite(coordinates).all():
+            raise ValueError("The comparison reference requires finite coordinates for every atom.")
+        pairs = digest_reference_atom_pairs(reference.get("atom_pairs"))
+        left, right = zip(*pairs, strict=True) if pairs else ((), ())
+        if (
+            len(left) != len(set(left)) or len(right) != len(set(right))
+            or any(not 0 <= atom < self.molsys.get_n_atoms() for atom in left)
+            or any(not 0 <= atom < len(atoms) for atom in right)
+        ):
+            raise ValueError("Comparison atom pairs must be in range and one-to-one.")
+        clean_reference = {**reference, "atom_pairs": pairs}
+        if "observation" in reference:
+            if not isinstance(reference["observation"], dict):
+                raise ValueError("The comparison observation must be a JSON object.")
+            clean_reference["observation"] = json.loads(json.dumps(reference["observation"], allow_nan=False))
+        self._set_comparison({**comparison, "reference": clean_reference}, reference_camera)
+
+    def _set_comparison(self, comparison: dict | None, reference_camera=None) -> None:
+        sync_cameras = comparison is not None and comparison["sync_cameras"]
+        if type(sync_cameras) is not bool:
+            raise ArgumentError("sync_cameras", value=sync_cameras)
+        if reference_camera is not None:
+            if comparison is None or sync_cameras:
+                raise ValueError("A reference camera requires an active comparison with camera synchronization off.")
+            reference_camera = self._validate_reference_camera(reference_camera)
+        if comparison is None or not self._trajectory_comparison or (
+            self._trajectory_comparison.get("reference") is not comparison.get("reference")
+        ):
+            self._last_reference_camera = None
+        self._trajectory_comparison = comparison
+        self._trajectory_comparison_revision += 1
+        if comparison is None or sync_cameras:
+            self._last_reference_camera = None
+        elif reference_camera is not None:
+            self._last_reference_camera = reference_camera
+        self._send_runtime_only(self._trajectory_comparison_message(restore_camera=reference_camera is not None))
+
+    @staticmethod
+    def _validate_reference_camera(snapshot) -> dict:
+        from .frontend_requests import FrontendRequestError
+        from .visual_capture import _camera
+
+        try:
+            return _camera(snapshot)
+        except FrontendRequestError as error:
+            raise ValueError("Invalid reference camera snapshot.") from error
+
+    def _receive_reference_camera(self, reading) -> None:
+        from .frontend_requests import FrontendRequestError
+        from .visual_capture import _comparison_camera
+
+        if self._trajectory_comparison is None or self._trajectory_comparison["sync_cameras"] or reading is None:
+            return
+        try:
+            self._last_reference_camera = _comparison_camera(
+                self._trajectory_comparison, self._trajectory_comparison_revision, reading
+            )
+        except FrontendRequestError:
+            # Ignore stale or malformed telemetry.
+            return
+
+    def _trajectory_comparison_message(self, *, restore_camera=False) -> dict:
+        comparison = self._trajectory_comparison
+        message = {
+            "op": "set_trajectory_comparison",
+            "comparison": deepcopy(comparison),
+            "comparison_revision": self._trajectory_comparison_revision,
+        }
+        if restore_camera and self._last_reference_camera is not None:
+            message["reference_camera"] = deepcopy(self._last_reference_camera)
+        return message
+
     @signal(tags=["structures"])
     @digest()
     def play(
@@ -663,6 +826,7 @@ class SceneMixin:
         ]:
             obj._active = False
         dict.clear(self._regions)
+        self.styles._focus_registry.clear()
         dict.clear(self._layers)
         self._scene_objects.clear()
         self.shapes._by_reference.clear()
@@ -690,6 +854,9 @@ class SceneMixin:
         self._last_label = None
         self._current_figure_spec = None
         self._current_structure_index = 0
+        self._trajectory_comparison = None
+        self._trajectory_comparison_revision += 1
+        self._last_reference_camera = None
         self._reset_load_blocks()
         # Retired scene objects must not be recoverable over an empty or later
         # replacement system through the scene-only history.

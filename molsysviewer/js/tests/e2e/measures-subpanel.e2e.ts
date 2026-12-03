@@ -65,6 +65,22 @@ async function run() {
         await applyMessages(page, initial.frame_messages);
         assert.strictEqual(await value.innerText(), initial.expected_text[1], "the row kept the frame-zero value");
 
+        await page.locator('[data-molsysviewer-measurement-series-toggle="signed"]').click();
+        const request = await page.evaluate(() => (window as any).__messages.findLast((event: any) =>
+            event.action === "request_measurement_series" && event.tag === "signed"));
+        assert.ok(Number.isInteger(request.request_id));
+        const series = await runBridge({ frame: 1, event: request });
+        await applyMessages(page, series.messages);
+        const table = page.getByRole("table", { name: "Measurement values near the current frame" });
+        const rows = table.locator("tbody tr");
+        assert.equal(await rows.count(), 3);
+        assert.deepEqual(await rows.nth(1).locator("td").allTextContents(), ["1", "—", "undefined geometry"]);
+        assert.equal(await table.getByRole("button", { name: "Go to frame 1" }).getAttribute("aria-current"), "true");
+        await table.getByRole("button", { name: "Go to frame 2" }).click();
+        const seek = await page.evaluate(() => (window as any).__messages.findLast((event: any) =>
+            event.action === "set_trajectory_frame"));
+        assert.equal((await runBridge({ frame: 1, event: seek })).frame, 2);
+
         await page.locator('[data-molsysviewer-measurement-visibility="d1"]').click();
         await page.locator('[data-molsysviewer-measurement-delete="d1"]').click();
         const actions = await page.evaluate(() => ((window as any).__messages || []).filter((message: any) =>

@@ -85,6 +85,10 @@ def delete_annotation(view: Any, content: Mapping[str, Any]) -> None:
     view.annotations.delete(_tag(content, "delete_annotation"), skip_digestion=True)
 
 
+def copy_annotation_python(view: Any, content: Mapping[str, Any]) -> str:
+    return view.annotations._creation_python(_tag(content, "copy_annotation_python"))
+
+
 def toggle_annotation_visibility(view: Any, content: Mapping[str, Any]) -> None:
     tag = _tag(content, "toggle_annotation_visibility")
     annotation = view.annotations.get(tag, skip_digestion=True)
@@ -530,6 +534,7 @@ HANDLERS = {
     "set_annotation_layer": set_annotation_layer,
     "reanchor_annotation": reanchor_annotation,
     "set_annotation_style": set_annotation_style,
+    "copy_annotation_python": copy_annotation_python,
     "show_all_annotations": show_all_annotations,
     "hide_all_annotations": hide_all_annotations,
     "clear_annotations": clear_annotations,

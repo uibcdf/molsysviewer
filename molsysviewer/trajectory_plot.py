@@ -68,7 +68,7 @@ class TrajectoryPlotManager:
                 values = item.get("values")
                 if not _is_sequence(values) or not len(values):
                     raise ArgumentError("series", value=values)
-                item["values"] = self._finite_values(values, "series")
+                item["values"] = self._finite_values(values, "series", allow_gaps=True)
                 if "observation" in item:
                     rows = item.get("observation_rows")
                     count = item.get("observation_count")
@@ -137,12 +137,12 @@ class TrajectoryPlotManager:
     # -- normalization helpers ------------------------------------------------
 
     @staticmethod
-    def _finite_values(values, argument):
+    def _finite_values(values, argument, *, allow_gaps=False):
         try:
-            result = [float(value) for value in values]
+            result = [None if allow_gaps and value is None else float(value) for value in values]
         except (TypeError, ValueError, OverflowError) as exc:
             raise ArgumentError(argument, value=values, message="Plot values must be finite numbers.") from exc
-        if not all(np.isfinite(value) for value in result):
+        if not all(value is None or np.isfinite(value) for value in result):
             raise ArgumentError(argument, value=values, message="Plot values must be finite numbers.")
         return result
 
@@ -167,7 +167,7 @@ class TrajectoryPlotManager:
         for label, values in items:
             if not _is_sequence(values):
                 raise ValueError(f"series {label!r} must be a sequence of numbers")
-            floats = TrajectoryPlotManager._finite_values(values, "series")
+            floats = TrajectoryPlotManager._finite_values(values, "series", allow_gaps=True)
             if length is None:
                 length = len(floats)
             elif len(floats) != length:

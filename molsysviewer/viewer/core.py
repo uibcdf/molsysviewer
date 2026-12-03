@@ -47,7 +47,7 @@ from ..loaders.array_native_molsys import (
     serialize_array_native_molsys,
 )
 from ..loaders.json_molsys import build_json_molsys_message
-from ..measurements import MeasurementsManager
+from ..measurements import MeasurementsManager, _set_samples
 from ..player import PlayerManager
 from ..point_placement import PointPlacement
 from ..regions import Region, RegionsManager
@@ -406,6 +406,9 @@ class MolSysView(
         self._load_blocks: list[dict[str, Any]] = []
         self._load_structure_count = 0
         self._current_structure_index: int = 0
+        self._trajectory_comparison: dict[str, Any] | None = None
+        self._trajectory_comparison_revision = 0
+        self._last_reference_camera: dict | None = None
         self._atom_index_mapper = None
         self._structure_index_mapper = None
         self._rendered_transactions_acks: set = set()
@@ -725,7 +728,7 @@ class MolSysView(
         else:
             self._send_runtime_only(error_payload)
 
-    def _parse_selection_query_indices(self, expression: Any, syntax: str) -> list[int]:
+    def _parse_selection_query_indices(self, expression: Any, syntax: str, *, element="atom", mask=None) -> list[int]:
         if self._molsys is None:
             raise ValueError("No molecular system loaded.")
         if syntax == "Indices":
@@ -751,16 +754,7 @@ class MolSysView(
         selection = expression
         if not isinstance(selection, str) or selection.strip() == "":
             raise ValueError("Selection query requires a non-empty expression.")
-        return [
-            int(item)
-            for item in msm.select(
-                self._molsys,
-                selection=selection.strip(),
-                syntax=syntax,
-                element="atom",
-                skip_digestion=True,
-            )
-        ]
+        return self.selections._resolve_atoms(selection.strip(), element=element, mask=mask, syntax=syntax)
 
     @staticmethod
     def _copy_selection_recipe(recipe: Any) -> list[dict[str, Any]]:
@@ -818,6 +812,8 @@ class MolSysView(
                 resolved = self._parse_selection_query_indices(
                     updated.get("expression"),
                     str(updated.get("syntax") or "MolSysMT"),
+                    element=updated.get("element") or "atom",
+                    mask=updated.get("mask"),
                 )
             except Exception:
                 raw_indices = updated.get("atom_indices")
@@ -1886,17 +1882,6 @@ class MolSysView(
             mode = content.get("mode")
             if isinstance(endpoint_id, str) and endpoint_id and mode in ("canvas", "panel"):
                 self._endpoint_transfers.register(endpoint_id, mode)
-        elif event == "region_ack":
-            tag = content.get("tag")
-            if tag and tag in self._regions:
-                region = self._regions[tag]
-                region._set_atom_indices(content.get("atom_indices") or region.atom_indices)  # noqa: SLF001
-                if content.get("selection") is not None:
-                    region.selection = content.get("selection")
-        elif event == "region_deleted":
-            tag = content.get("tag")
-            if tag:
-                self._unregister_region(tag)
         elif event == "layer_ack":
             tag = content.get("tag")
             # Ignore acks for tags that are already registered as individual scene
@@ -1917,8 +1902,10 @@ class MolSysView(
             tag = content.get("tag")
             if tag and content.get("kind") != "interaction":
                 self._unregister_layer(tag)
-        elif event == "registry_cleared":
-            pass  # frontend acknowledged clear_all; Python state is managed explicitly
+        elif event in {"region_ack", "region_deleted", "registry_cleared"}:
+            # A canvas acknowledges a Python projection. Its reply can arrive
+            # after the same tag was restored or its membership changed.
+            pass
         elif event == "js_log" and self._debug_js:
             level = str(content.get("level", "info")).upper()
             message = content.get("message", "")
@@ -1929,6 +1916,8 @@ class MolSysView(
             snapshot = content.get("snapshot")
             if isinstance(snapshot, dict):
                 self._last_camera_snapshot = snapshot
+            if content.get("_source_endpoint_id") in (None, "primary", f"widget-host:{self._binary_session_id}"):
+                self._receive_reference_camera(content.get("comparison_camera"))
         elif event == "image_export":
             self._last_image_export_event = dict(content)
             self._complete_remote_image_download(content)
@@ -2587,7 +2576,7 @@ class MolSysView(
     def _remap_annotation_message(self, msg: dict, atom_index_map: dict[int, int] | None) -> dict:
         remapped = dict(msg)
         options = remapped.get("options")
-        if msg.get("op") != "add_label" or not isinstance(options, dict):
+        if msg.get("op") != "add_label" or msg.get("broken") or not isinstance(options, dict):
             return remapped
 
         options = dict(options)
@@ -2619,6 +2608,9 @@ class MolSysView(
             return remapped
         options = dict(options)
         remapped["options"] = options
+        if msg.get("broken"):
+            _set_samples(options, None, 0)
+            return remapped
         picks = options.get("picks_atom_indices")
         if not isinstance(picks, list):
             return remapped
@@ -2639,18 +2631,31 @@ class MolSysView(
             missing = sorted({index for pick in original_picks for index in pick if index not in atom_index_map})
         options["picks_atom_indices"] = remapped_picks
 
-        options.pop("value", None)
-        options.pop("value_series", None)
+        _set_samples(options, None, 0)
         broken_reason = None
-        if not remapped_picks or any(not pick for pick in remapped_picks):
+        policy = self.measurements._normalize_endpoint_policy(options.get("endpoint_policy"))  # noqa: SLF001
+        representatives = None
+        if policy == "representative_atom" and isinstance(options.get("endpoint_atom_indices"), list):
+            representatives = [self._remap_indices(group, atom_index_map) for group in options["endpoint_atom_indices"]]
+            options["endpoint_atom_indices"] = representatives
+        if (
+            not remapped_picks
+            or any(not pick for pick in remapped_picks)
+            or (
+                representatives is not None
+                and any(
+                    not group or group[0] not in pick
+                    for group, pick in zip(representatives, remapped_picks, strict=True)
+                )
+            )
+        ):
             broken_reason = self._broken_anchor_reason(
                 missing,
                 empty=not missing,
             )
         else:
-            policy = self.measurements._normalize_endpoint_policy(options.get("endpoint_policy"))  # noqa: SLF001
             endpoint_kinds, endpoint_labels, endpoint_atom_indices = self.measurements._resolve_endpoint_metadata(
-                remapped_picks, policy
+                remapped_picks, policy, representatives
             )  # noqa: SLF001
             options["endpoint_policy"] = policy
             options["endpoint_kinds"] = endpoint_kinds
@@ -2665,8 +2670,7 @@ class MolSysView(
             if series is None or len(series) == 0:
                 broken_reason = "Measurement value cannot be derived from its current anchors."
             else:
-                options["value"] = float(series[0])
-                options["value_series"] = [float(value) for value in series]
+                _set_samples(options, series, self.measurements._active_series_index(len(series)))
 
         remapped["broken"] = broken_reason is not None
         remapped["broken_reason"] = broken_reason
@@ -2884,6 +2888,8 @@ class MolSysView(
             if region.atom_indices is None:
                 continue
             provenance = dict(region.provenance)
+            if "unresolved_anchor" in provenance:
+                continue
             if atom_index_map is not None:
                 if provenance.get("kind") == "query" and not isinstance(provenance.get("expression"), str):
                     # Explicit atom lists are identities in the old system,
@@ -3025,6 +3031,9 @@ class MolSysView(
 
         for msg in self._player_replay_messages():
             self._send_replay(msg)
+        if self._trajectory_comparison is not None:
+            self._trajectory_comparison_revision += 1
+            self._send_runtime_only(self._trajectory_comparison_message(restore_camera=True))
 
         self._restore_region_isolation(isolated_region)
 
@@ -3176,6 +3185,16 @@ class MolSysView(
             self._last_label = label
         if structure_edit is not None:
             apply_structure_edit(self, structure_edit)
+        if self._trajectory_comparison is not None:
+            comparison = self._trajectory_comparison
+            reference = comparison.get("reference")
+            if reference is not None:
+                if reference["primary_identity"] != self._structure_identity():
+                    self._trajectory_comparison = None
+            elif self._load_structure_count < 2 or comparison["structure_index"] >= self._load_structure_count:
+                self._trajectory_comparison = None
+        if self._trajectory_comparison is None:
+            self._last_reference_camera = None
         # Replaying retained representations is part of reconciliation. A
         # checkpoint made here could still hold overlays add-ons must retire.
         with self.history.suspended(skip_digestion=True):
@@ -3725,6 +3744,8 @@ class MolSysView(
         height_px: int | None = None,
         scale: float = 1.0,
         transparent: bool = False,
+        preset: str = "current",
+        camera_snapshot: dict | None = None,
         timeout_s: float = 15.0,
     ) -> None:
         """Render the scene without a live Jupyter frontend and save a PNG.
@@ -3749,6 +3770,8 @@ class MolSysView(
                 height_px=height_px,
                 scale=scale,
                 transparent=transparent,
+                preset=preset,
+                camera_snapshot=camera_snapshot,
                 timeout_s=timeout_s,
             )
             return
@@ -3765,6 +3788,8 @@ class MolSysView(
                 height_px=height_px,
                 scale=scale,
                 transparent=transparent,
+                preset=preset,
+                camera_snapshot=camera_snapshot,
                 timeout_s=timeout_s,
             )
             return
@@ -3781,6 +3806,32 @@ class MolSysView(
             "  playwright install chromium"
         )
 
+    def _headless_image_page(self, runtime_url, width, height, scale, transparent, preset, camera_snapshot):
+        return self._build_lite_html(
+            title="MolSysViewer Headless Export",
+            include_controls=False,
+            include_popout=False,
+            messages=self._build_export_messages(),
+            inline_messages=True,
+            runtime_urls=[runtime_url],
+            headless_image={
+                "width": width,
+                "height": height,
+                "scale": scale,
+                "transparent": transparent,
+                "preset": preset,
+                "cameraSnapshot": camera_snapshot,
+            },
+        )
+
+    @staticmethod
+    def _write_png_data_uri(output_filename, data_uri):
+        if not isinstance(data_uri, str) or not data_uri.startswith("data:image/png;base64,"):
+            raise RuntimeError("Frontend image export did not return a PNG data URI.")
+        image_bytes = base64.b64decode(data_uri.split(",", 1)[1], validate=True)
+        with open(output_filename, "wb") as stream:
+            stream.write(image_bytes)
+
     def _export_image_headless_qt(
         self,
         output_filename: str,
@@ -3789,6 +3840,8 @@ class MolSysView(
         height_px: int | None = None,
         scale: float = 1.0,
         transparent: bool = False,
+        preset: str = "current",
+        camera_snapshot: dict | None = None,
         timeout_s: float = 15.0,
     ) -> None:
         """Headless render via Qt WebEngine (PySide6_uibcdf or PySide6)."""
@@ -3801,7 +3854,7 @@ class MolSysView(
         # Enable SwiftShader software WebGL so Mol* renders without a GPU.
         os.environ.setdefault(
             "QTWEBENGINE_CHROMIUM_FLAGS",
-            "--use-gl=swiftshader --disable-gpu",
+            "--use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader",
         )
 
         # Prefer the canonical binding; retain the UIBCDF stack as a fallback.
@@ -3827,15 +3880,9 @@ class MolSysView(
         if not viewer_js.exists():
             raise RuntimeError(f"Cannot find bundled viewer.js at {viewer_js}")
 
-        messages = self._build_export_messages()
-        html = self._build_lite_html(
-            title="MolSysViewer Headless Export",
-            include_controls=False,
-            include_popout=False,
-            messages=messages,
-            inline_messages=True,
-            # Qt WebEngine can load file:// imports from the same local origin.
-            runtime_urls=[viewer_js.resolve().as_uri()],
+        w, h = int(width_px or 1280), int(height_px or 720)
+        html = self._headless_image_page(
+            viewer_js.resolve().as_uri(), w, h, scale, transparent, preset, camera_snapshot
         )
 
         with tempfile.NamedTemporaryFile(mode="w", suffix=".html", delete=False, encoding="utf-8") as _f:
@@ -3843,9 +3890,6 @@ class MolSysView(
             tmp_html = _f.name
 
         try:
-            w = int(width_px or 1280)
-            h = int(height_px or 720)
-
             _app = QApplication.instance() or QApplication(sys.argv)  # type: ignore[misc]
 
             loop = QEventLoop()
@@ -3853,18 +3897,21 @@ class MolSysView(
             view.resize(w, h)
             view.show()
 
-            state: dict[str, Any] = {"done": False, "error": None}
+            state: dict[str, Any] = {}
 
             def _check_rendered() -> None:
                 def _cb(result: Any) -> None:
-                    if result:
-                        state["done"] = True
+                    if state:
+                        return
+                    if isinstance(result, str) and result:
+                        state["png" if result.startswith("data:") else "error"] = result
                         loop.quit()
                     else:
                         QTimer.singleShot(200, _check_rendered)
 
                 view.page().runJavaScript(  # type: ignore[union-attr]
-                    "!!document.getElementById('molsysviewer-root')?.getAttribute('data-molsysviewer-rendered')",
+                    "document.getElementById('molsysviewer-root')?.dataset.molsysviewerPng || "
+                    "document.getElementById('molsysviewer-root')?.dataset.molsysviewerImageError || ''",
                     _cb,
                 )
 
@@ -3876,20 +3923,22 @@ class MolSysView(
                 QTimer.singleShot(300, _check_rendered)
 
             def _on_timeout() -> None:
-                if not state["done"]:
+                if not state:
                     state["error"] = "Timeout waiting for viewer to render (Qt backend)."
                     loop.quit()
 
             view.loadFinished.connect(_on_load)  # type: ignore[attr-defined]
             view.setUrl(QUrl.fromLocalFile(tmp_html))  # type: ignore[union-attr]
-            QTimer.singleShot(int(timeout_s * 1000), _on_timeout)
+            deadline = QTimer()
+            deadline.setSingleShot(True)
+            deadline.timeout.connect(_on_timeout)
+            deadline.start(int(timeout_s * 1000))
             loop.exec()
-
-            if state["error"]:
+            deadline.stop()
+            view.close()
+            if state.get("error"):
                 raise RuntimeError(state["error"])
-
-            pixmap = view.grab()
-            pixmap.save(output_filename, "PNG")
+            self._write_png_data_uri(output_filename, state.get("png"))
         finally:
             try:
                 os.unlink(tmp_html)
@@ -3904,6 +3953,8 @@ class MolSysView(
         height_px: int | None = None,
         scale: float = 1.0,
         transparent: bool = False,
+        preset: str = "current",
+        camera_snapshot: dict | None = None,
         timeout_s: float = 15.0,
     ) -> None:
         """Headless render via playwright (shared Chromium browser binary)."""
@@ -3923,13 +3974,9 @@ class MolSysView(
             raise RuntimeError(f"Cannot find bundled viewer.js at {viewer_js_path}")
 
         with runtime_html_server(viewer_js_path) as host:
-            html = self._build_lite_html(
-                title="MolSysViewer Headless Export",
-                include_controls=False,
-                include_popout=False,
-                messages=self._build_export_messages(),
-                inline_messages=True,
-                runtime_urls=[f"{host.origin}/viewer.js"],
+            w, h = int(width_px or 1280), int(height_px or 720)
+            html = self._headless_image_page(
+                f"{host.origin}/viewer.js", w, h, scale, transparent, preset, camera_snapshot
             )
             (host.directory / "view.html").write_text(html, encoding="utf-8")
             with sync_playwright() as pw:
@@ -3939,15 +3986,15 @@ class MolSysView(
                     args=["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"]
                 )
                 try:
-                    page = browser.new_page(
-                        viewport={"width": int(width_px or 1280), "height": int(height_px or 720)},
-                        device_scale_factor=max(0.1, float(scale)),
-                    )
+                    page = browser.new_page(viewport={"width": w, "height": h})
                     if not page.evaluate("document.createElement('canvas').getContext('webgl2') !== null"):
                         raise RuntimeError("Headless PNG export requires a working WebGL2 rendering context.")
                     page.goto(f"{host.origin}/view.html", timeout=int(timeout_s * 1000))
-                    page.wait_for_selector("[data-molsysviewer-rendered]", timeout=int(timeout_s * 1000))
-                    page.screenshot(path=output_filename, full_page=False, omit_background=bool(transparent))
+                    root = page.locator("[data-molsysviewer-png], [data-molsysviewer-image-error]")
+                    root.wait_for(state="attached", timeout=int(timeout_s * 1000))
+                    if error := root.get_attribute("data-molsysviewer-image-error"):
+                        raise RuntimeError(error)
+                    self._write_png_data_uri(output_filename, root.get_attribute("data-molsysviewer-png"))
                 finally:
                     browser.close()
 
@@ -3973,13 +4020,14 @@ class MolSysView(
             camera_snapshot=camera_snapshot,
         )
         if not event:
-            # No live frontend — fall back to headless playwright rendering
             self._export_image_headless(
                 output_filename,
                 width_px=width_px,
                 height_px=height_px,
                 scale=scale,
                 transparent=transparent,
+                preset=preset,
+                camera_snapshot=camera_snapshot,
             )
             return
 
@@ -3989,13 +4037,7 @@ class MolSysView(
                 message = "Frontend image export failed."
             raise ValueError(message)
 
-        data_uri = event.get("data_uri")
-        if not isinstance(data_uri, str) or not data_uri.startswith("data:image/png;base64,"):
-            raise RuntimeError("Frontend image export did not return a PNG data URI.")
-
-        image_bytes = base64.b64decode(data_uri.split(",", 1)[1])
-        with open(output_filename, "wb") as f:
-            f.write(image_bytes)
+        self._write_png_data_uri(output_filename, event.get("data_uri"))
 
     def _export_figure_impl(
         self,
@@ -4051,6 +4093,7 @@ class MolSysView(
         host_event_transport: str | None = None,
         messages_url: str | None = None,
         movie_presentation: dict | None = None,
+        headless_image: dict | None = None,
     ) -> str:
         """Create an HTML page that boots the runtime and replays the scene.
 
@@ -4099,6 +4142,8 @@ class MolSysView(
             ui_config["movie_presentation"] = movie_presentation
 
         messages_json = self._json_for_html_script(messages) if inline_messages else "[]"
+        if headless_image is not None:
+            ui_config["headless_image"] = headless_image
         ui_json = self._json_for_html_script(ui_config)
 
         if runtime_source is not None:
@@ -4245,6 +4290,7 @@ class MolSysView(
     if (!booted) {{
       console.error("[MolSysViewer docs] Failed to load runtime.", lastError);
       el.setAttribute("data-molsysviewer-error", "true");
+      if (ui.headless_image) el.dataset.molsysviewerImageError = String(lastError || "Headless image export failed.");
       el.textContent = "MolSysViewer failed to load. See console for details.";
     }}
   </script>

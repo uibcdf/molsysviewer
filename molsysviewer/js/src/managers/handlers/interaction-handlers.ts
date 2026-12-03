@@ -5,6 +5,7 @@ import { setSubtreeVisibility } from "molstar/lib/mol-plugin/behavior/static/sta
 
 export type InteractionParticipant = { role: string; atom_indices: number[] };
 export type InteractionObservation = {
+    relation_index?: number;
     occurrence_index: number; interaction_type: string; participants: InteractionParticipant[];
     query_offset?: number;
     measurements: Record<string, number | null>; measure_units?: Record<string, string>;
@@ -34,6 +35,7 @@ export type InteractionSummariesMessage = {
     op: "set_interaction_summaries"; interactions: InteractionSummary[]; analyses: InteractionAnalysisSummary[];
     projection_revision?: number; frame: number; system_loaded: boolean; backend_available?: boolean;
     calculation_families?: InteractionCalculationFamily[];
+    contact_persistence_available?: boolean;
 };
 export type InteractionCalculationFamily = { kind: string; label: string; default_parameters: Record<string, unknown> };
 export type InteractionInspection = {
@@ -41,7 +43,30 @@ export type InteractionInspection = {
     parameters: Record<string, unknown>; software: Record<string, string>; evaluation_scope: unknown;
     measure_units: Record<string, string>; offset: number; total: number; status: string;
     observations: InteractionObservation[]; limit_reason?: string | null;
+    timeline?: { relation_index: number; occurrence_index: number; offset: number; next_offset: number | null;
+        rows: Array<{ frame: number; source_frame: number | null; status: string; count: number | null }> };
     next_offset?: number | null;
+};
+export type InterfaceResidue = {
+    chain_index: number; chain_id: string | null;
+    group_index: number; group_id: string | number | null; group_name: string | null;
+    atom_indices: number[];
+};
+export type InteractionInterfaceReport = {
+    tag: string; frame: number; analysis_name: string; analysis_revision: string;
+    query_revision: string; system_revision: number;
+    status: "evaluated" | "unevaluated" | "excluded" | "broken" | "report-limit";
+    residues: InterfaceResidue[];
+};
+export type ContactPair = [number, number];
+export type ContactPersistenceReport = {
+    tag: string; analysis_revision: string; query_revision: string; system_revision: number;
+    n_sampled: number; n_evaluated: number; denominator: number; n_unprojectable_occurrences: number;
+    offset: number; next_offset: number | null; total: number;
+    groups: Record<number, { group_id: number | string | null; group_name: string | null; chain_id: string | null }>;
+    pairs: Array<{ group_indices: ContactPair; fraction: number | null; numerator: number; n_present: number }>;
+    frames?: Array<{ frame: number; source_frame: number | null;
+        status: "observed" | "evaluated-absent" | "unevaluated" | "excluded"; count: number | null; weight: number | null }>;
 };
 const escapeLabel = (value: string) => value.replace(/[&<>"']/g, c => ({"&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"}[c]!));
 

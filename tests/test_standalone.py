@@ -176,6 +176,9 @@ def test_configure_qt_webengine_environment_uses_conda_split_layout(monkeypatch,
         "QTWEBENGINE_RESOURCES_PATH",
         "QTWEBENGINE_LOCALES_PATH",
     ):
+        # Register even an originally absent variable for restoration after
+        # the real helper has populated it with this test's temporary path.
+        monkeypatch.setenv(env_name, "")
         monkeypatch.delenv(env_name, raising=False)
 
     standalone_qt._configure_qt_webengine_environment(tmp_path)

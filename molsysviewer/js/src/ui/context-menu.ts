@@ -22,6 +22,7 @@ type BaseTarget =
 export type ContextMenuTarget = BaseTarget & { focusable?: boolean };
 
 export type ContextMenuAction =
+    | "set_picking_level"
     | "distance"
     | "angle"
     | "dihedral"
@@ -81,7 +82,7 @@ export type ContextActionDetails = {
     text?: string;
     tag?: string;
     new_tag?: string;
-    level?: "group" | "component" | "molecule" | "chain" | "entity" | "spatial";
+    level?: "atom" | "group" | "component" | "molecule" | "chain" | "entity" | "spatial";
     distance_angstroms?: number;
     camera_forward?: [number, number, number];
     label_style?: { color?: string; size_em?: number };
@@ -96,6 +97,7 @@ export type ContextActionDetails = {
 };
 
 export type ContextMenuSceneState = {
+    pickingLevel?: "atom" | "group";
     isSpinActive?: boolean;
     isSwingActive?: boolean;
     isDarkMode?: boolean;
@@ -366,6 +368,15 @@ export class ViewerContextMenu {
         header.textContent = targetTitle(target);
         Object.assign(header.style, { padding: "6px 8px 8px", fontWeight: "600", borderBottom: "1px solid rgba(255,255,255,0.10)", marginBottom: "6px" });
         main.appendChild(header);
+        const picking = this.currentSceneState?.pickingLevel;
+        if (picking) this.navigation.addSubmenu(main, `Picking level (${picking})`, page => {
+            for (const level of ["atom", "group"] as const) {
+                const choice = this.makeActionButton(level === "atom" ? "Atom" : "Group", "set_picking_level", { level });
+                choice.setAttribute("role", "menuitemradio");
+                choice.setAttribute("aria-checked", String(level === picking));
+                page.appendChild(choice);
+            }
+        });
         const objectDescription = target.kind === "shape" ? "Shape"
             : target.kind === "measurement" ? target.measurement_name?.trim() || "Measurement" : null;
         if ((target.kind === "shape" || target.kind === "measurement") && target.tag?.trim()) {

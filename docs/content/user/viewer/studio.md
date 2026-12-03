@@ -34,7 +34,7 @@ Switching sections keeps the current scene and selection.
 | Interactions | Calculate, load, display and inspect experimental interaction analyses. |
 | Shapes | Create and manage geometric objects. |
 | Layers | Group scene objects and control their visibility together. |
-| Viewport | Adjust camera, background, lighting and clipping sections. |
+| Viewport | Compare trajectory frames and adjust the camera, background, lighting and clipping sections. |
 | Movie | Author, preview and export an experimental Movie in a compatible live view. |
 | Export | Download PNG/HTML, save scene states and restore experimental sessions. |
 | Settings | Configure automatic hiding and the reveal area of canvas controls. |
@@ -43,6 +43,53 @@ Regions distinguish **Hide/Show** from **Enable/Disable**. A hidden enabled regi
 retains ownership of its atoms in Whole. Disabling it releases that ownership,
 so those atoms can appear in Whole again. Independent representations keep their
 own visibility; see {doc}`../scene_management/regions`.
+
+## Choosing the canvas picking level
+
+In **Selections**, the **Canvas picking level** control switches between a
+whole group and an individual atom. The canvas context menu exposes the same
+choice. Atom mode requires a representation with an individually resolved atom
+under the pointer, such as spacefill. The choice belongs to that viewer and
+reopens with its MSV. The corresponding Python call is
+`view.active_selection.set_picking_level("atom")`.
+
+## Copying a figure or representation to Python
+
+**Export → Copy Python** copies the workbench figure preset, scale, background
+and the primary camera snapshot when available. Run it with a variable named
+`view` that holds the intended molecular scene. The generated `spec` can be
+passed to `view.export.figure(..., figure_spec=spec)`.
+
+In the development viewer, choose a representation or preset in **Studio →
+Whole**, then click **Copy Python** in the **Representation** card. Paste the
+call into a notebook with a loaded `view` to apply the same base representation
+and its parameters, including opacity, quality and the color theme. For a named
+user preset, load the same preset definitions before running the call in a
+fresh kernel.
+
+If the browser blocks clipboard access, Studio displays the Python code and
+selects it so you can copy it manually.
+
+In **Studio → Regions**, open a region’s **Style** controls and click
+**Copy Python**. Run the fragment in a fresh `view` loaded with the same
+molecular system. The fragment recreates the region’s tag, selection,
+representation and parameters, along with its visibility and enabled state.
+An inheriting region follows **Whole** in the destination view.
+
+A fixed region uses its stored atom indices. A dynamic region uses its
+selection recipe and includes the region recipes it depends on. The viewer
+evaluates that recipe on the destination frame and follows later frame
+changes. Run a dynamic fragment in a fresh view because importing scene
+state resets Undo and Redo.
+
+## Copying a label to Python
+
+In the development viewer, open **Studio → Annotations**, click **Edit** on a
+label, then click **Copy Python**. The call recreates the edited text, anchor,
+style, offset, leader line, layer membership and requested visibility. Atom
+anchors use the stored indices on the same molecular system. Coordinate
+anchors carry explicit length units and can be recreated in an empty view.
+Reattach a label with a broken anchor before copying it.
 
 ## Loading a system
 
@@ -80,6 +127,62 @@ same view. Choose **Cancel** or press **Esc** to keep your work.
 
 Use **Reset Camera** in the canvas context menu or **Studio → Viewport**
 to reframe the current scene.
+
+## Comparing trajectory frames
+
+With at least two structures loaded, choose **Studio → Viewport → Compare
+frames** in the development viewer. The two zero-based structure controls
+address frames of the same loaded trajectory. The left side follows playback
+and shows the managed scene, including regions and overlays. The right side
+applies the base representations and colors from **Whole** to the reference
+structure. The base style, custom atom colors and **Whole** visibility update
+in both views.
+
+Keep **Synchronize cameras** enabled to move both viewpoints together. Turn
+it off to move either camera independently. Click an atom in either view to
+update the shared molecular selection. Use **Close comparison** to return to
+the full-width scene at the current left structure.
+
+Use `view.set_trajectory_comparison(8)` in Python to compare with loaded
+structure 8, or pass `None` to close the comparison. Pass `sync_cameras=False`
+to start with independent cameras. An MSV saved through Studio or
+`await view.save_session_async(...)` restores both frames, the sync setting
+and the camera of each view. Synchronous `view.save_session(...)` uses the
+latest camera snapshots received by Python. When a file contains just one
+camera, the reference view starts at that saved viewpoint.
+During an edit with a structure map, the right view follows the retained
+reference frame. Removing that frame returns the viewer to one viewport.
+
+### Comparing two independent systems
+
+Call `set_structure_comparison` from Python to display a single structure
+from a second molecular system in the right pane. Its coordinates, topology
+and base representation are independent. Studio shows the reference name and
+source structure index, lets you synchronize the cameras and closes the
+comparison when you return to a single view.
+
+```python
+view.set_structure_comparison(
+    reference_molsys,
+    structure_index=0,
+    label="Reference",
+    representation="cartoon",
+    reference_atom_pairs=[(15, 42), (118, 163)],
+    sync_cameras=True,
+)
+```
+
+Each pair gives a loaded primary atom index and an atom index in the supplied
+reference. Use a verified, one-to-one correspondence. Clicking an unmatched
+reference atom highlights it locally and reports that it has no mapped
+partner. A primary selection highlights only its mapped atoms on the right.
+For comparisons in a common coordinate system, apply an explicitly chosen
+alignment before supplying the reference.
+
+An MSV stores the reference snapshot and correspondence and restores both
+cameras when captured from a live view. The comparison follows the original
+primary atom axis. Replacing or extracting a different primary topology
+retires it. Right-side unmatched highlights are local to the current canvas.
 
 ## Organizing saved objects
 

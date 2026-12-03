@@ -19,7 +19,8 @@ import zipfile
 
 import molsysmt as msm
 import pytest
-from molsysviewer._private.smonitor.warnings import StateStructureDiffersWarning
+from molsysviewer._private import scale_budget
+from molsysviewer._private.smonitor.warnings import SessionSizeWarning, StateStructureDiffersWarning
 from molsysviewer.demo import demo
 from molsysviewer.session import SESSION_VERSION, SessionFormatError
 
@@ -68,19 +69,130 @@ def test_the_reopened_session_does_not_warn_about_its_own_structure(tmp_path):
         _mute(msv.load_session(path))
 
 
-def test_a_trajectory_survives_whole_not_only_its_current_frame(tmp_path):
+def test_a_trajectory_survives_whole_after_the_size_advisory(tmp_path, monkeypatch):
     """Saving one frame would make the saved structure index meaningless."""
-    source = _mute(demo["pentalanine"])
-    source.player.go_to_structure(500)
+    monkeypatch.setattr(scale_budget, "DEFAULT_SESSION_COORDINATE_BUDGET_BYTES", 1024 * 1024)
     path = tmp_path / "trajectory.msv"
-    source.save_session(path)
+    with demo["pentalanine"] as source:
+        source.player.go_to_structure(500)
+        advisory = source._whole_summary_record()["session_size_warning"]
+        with pytest.warns(SessionSizeWarning, match="5000 structures of 62 atoms, about 7.1 MiB") as captured:
+            source.save_session(path)
+        (warning,) = captured
+        assert str(warning.message) == advisory
+        assert warning.message.extra["coordinate_bytes"] == 7_440_000
+        original_bytes = path.read_bytes()
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", SessionSizeWarning)
+            with pytest.raises(SessionSizeWarning):
+                source.save_session(path)
+        assert path.read_bytes() == original_bytes
 
-    restored = _mute(msv.load_session(path))
+    with msv.load_session(path) as restored:
+        assert restored.molsys.structures.n_structures == 5000
+        assert restored.player.index == 500
 
-    n_before = int(msm.get(source._molsys, element="system", n_structures=True))  # noqa: SLF001
-    n_after = int(msm.get(restored._molsys, element="system", n_structures=True))  # noqa: SLF001
-    assert n_after == n_before == 5000
-    assert restored.player.index == 500
+
+def test_a_small_session_has_no_size_advisory(tmp_path, monkeypatch):
+    monkeypatch.setattr(scale_budget, "DEFAULT_SESSION_COORDINATE_BUDGET_BYTES", 1024 * 1024)
+    path = tmp_path / "small.msv"
+    with demo["dialanine"] as source, warnings.catch_warnings():
+        warnings.simplefilter("error", SessionSizeWarning)
+        assert "session_size_warning" not in source._whole_summary_record()
+        source.save_session(path)
+    assert path.is_file()
+
+
+def test_atom_picking_is_per_view_and_reopens_with_the_molecular_work_file(tmp_path):
+    with demo["dialanine"] as view, demo["pentalanine"] as other:
+        view.active_selection.set_picking_level("atom")
+        assert other.active_selection.picking_level == "group"
+        assert view.export_state()["view"]["picking_level"] == "atom"
+        for messages in (view._build_embedded_runtime_snapshot(), view._build_static_export_snapshot()):
+            assert {"op": "set_picking_level", "level": "atom"} in messages
+        with pytest.raises(ValueError):
+            view.active_selection.set_picking_level("unknown")
+        path = tmp_path / "picking.msv"
+        view.save_session(path)
+        with msv.load_session(path) as restored:
+            assert restored.active_selection.picking_level == "atom"
+            legacy = restored.export_state()
+            del legacy["view"]["picking_level"]
+            restored.import_state(legacy)
+            assert restored.active_selection.picking_level == "group"
+
+
+def test_session_restores_both_trajectory_indices_and_camera_sync(tmp_path):
+    primary_camera = {"position": [1.0, 2.0, 3.0], "target": [1.0, 2.0, 0.0], "up": [0.0, 1.0, 0.0]}
+    with demo["pentalanine"] as source:
+        with msv.new_view(source.molsys, structure_indices=list(range(9))) as view:
+            view.player.go_to_structure(3)
+            view.camera.set_snapshot(primary_camera)
+            view.set_trajectory_comparison(8, sync_cameras=False)
+            before = view.export_state()["view"]
+            assert "reference_camera" not in before["trajectory_comparison"]
+            for index in (True, -1, 9):
+                with pytest.raises(ValueError, match="reference index"):
+                    view.set_trajectory_comparison(index)
+            assert view.export_state()["view"] == before
+            path = tmp_path / "comparison.msv"
+            view.save_session(path)
+
+    with msv.load_session(path) as view:
+        assert view.player.index == 3
+        assert view.export_state()["view"]["trajectory_comparison"] == {
+            "structure_index": 8,
+            "sync_cameras": False,
+            "reference_camera": primary_camera,
+        }
+        compare = next(
+            msg for msg in view._build_embedded_runtime_snapshot() if msg["op"] == "set_trajectory_comparison"
+        )
+        assert compare["comparison"]["structure_index"] == 8
+        assert compare["reference_camera"] == primary_camera
+        assert all(msg["op"] != "set_trajectory_comparison" for msg in view._build_static_export_snapshot())
+        with msv.tools.extract(view, structure_indices=[8, 3]) as extracted:
+            state = extracted.export_state()["view"]
+            assert state["structure_index"] == 1
+            assert state["trajectory_comparison"] == {
+                "structure_index": 0,
+                "sync_cameras": False,
+                "reference_camera": primary_camera,
+            }
+
+        sent = []
+        view._ready = True
+        view.widget.send = sent.append
+        edited = msm.extract(view.molsys, structure_indices=[8, 3, 7])
+        view.apply_system_edit(edited, structure_index_map=[8, 3, 7])
+        assert view.player.index == 1
+        assert view.export_state()["view"]["trajectory_comparison"]["structure_index"] == 0
+        compare = next(msg for msg in sent if msg["op"] == "set_trajectory_comparison")
+        assert compare["comparison"] == {"structure_index": 0, "sync_cameras": False}
+        edited = msm.extract(view.molsys, structure_indices=[1, 2])
+        view.apply_system_edit(edited, structure_index_map=[1, 2])
+        assert "trajectory_comparison" not in view.export_state()["view"]
+
+
+def test_independent_comparison_keeps_its_source_axis_through_session_and_frame_extraction(tmp_path):
+    with msv.demo["dialanine"] as view, msv.demo["pentalanine"] as reference:
+        view.set_structure_comparison(reference.molsys, structure_index=8, reference_atom_pairs=[(2, 18)])
+        original = view.export_state()["view"]["trajectory_comparison"]
+        assert original["reference"]["atom_pairs"] == [[2, 18]]
+        for pair in ([(2, 18), (2, 19)], [(20, 62)]):
+            with pytest.raises(ValueError, match="one-to-one"):
+                view.set_structure_comparison(reference.molsys, reference_atom_pairs=pair)
+            assert view.export_state()["view"]["trajectory_comparison"] == original
+        path = tmp_path / "independent-comparison.msv"
+        view.save_session(path)
+    with msv.load_session(path) as view:
+        assert view.export_state()["view"]["trajectory_comparison"] == original
+        with msv.tools.extract(view, structure_indices=[0]) as extracted:
+            assert extracted.export_state()["view"]["trajectory_comparison"] == original
+        with msv.tools.extract(view, selection=[2, 3, 4]) as extracted:
+            assert "trajectory_comparison" not in extracted.export_state()["view"]
+        view.set_trajectory_comparison(None)
+        assert "trajectory_comparison" not in view.export_state()["view"]
 
 
 def test_saving_a_session_without_a_system_says_so_instead_of_writing_one(tmp_path):

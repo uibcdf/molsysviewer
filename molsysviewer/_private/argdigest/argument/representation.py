@@ -32,6 +32,7 @@ def digest_representation(representation, caller=None):
         "molsysviewer.selections.new_region",
         "molsysviewer.viewer.MolSysView.make_regions_by",
         "molsysviewer.viewer.make_regions_by",
+        "molsysviewer.viewer.set_structure_comparison",
         "molsysviewer.whole.Whole.set_representation",
         "molsysviewer.regions.Region.set_representation",
         "molsysviewer.whole.set_representation",

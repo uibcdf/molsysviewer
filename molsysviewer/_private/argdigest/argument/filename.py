@@ -5,6 +5,12 @@ from ...exceptions import ArgumentError
 
 def digest_filename(filename, caller=None):
 
+    if caller in {"molsysviewer.exports.figure_bundle", "molsysviewer.figures.read_figure_evidence"}:
+        if isinstance(filename, PathLike):
+            return fspath(filename)
+        if filename is None and caller.endswith("figure_bundle"):
+            return None
+
     if caller and caller.startswith("molsysviewer.interactions.") and isinstance(filename, PathLike):
         return fspath(filename)
 

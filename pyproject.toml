@@ -63,6 +63,7 @@ dev = [
 ]
 # YAML support for user presets (msv.config.load_user_presets with .yaml files)
 yaml = ["pyyaml>=6.0"]
+figures = ["Pillow>=9.2"]
 # Movie export (view.movie.export)
 movie = ["imageio>=2.16.0", "imageio-ffmpeg>=0.6.0"]
 # The standalone Qt host prefers canonical PySide6 with Qt WebEngine. The

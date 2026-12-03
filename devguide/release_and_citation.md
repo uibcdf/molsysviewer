@@ -87,7 +87,7 @@ packages. Record the exact commit, purpose and owner in the annotation. Such a
 tag is not a package version, GitHub Release, citation-preserved public release
 or authorization to build/upload/promote. Keep it fixed once pushed.
 
-The archive-capable policy caller is pinned to `policy-v1.5.7` and runs on every
+The [adopted suite policy caller](checkpoints.md#molsyssuite-policy-receiving) runs on every
 tag (`tags: ["**"]`). Versioningit excludes `archive/*`, preserving derivation
 from canonical release tags. The npm publisher excludes archive tags and
 rejects noncanonical dispatch input before package commands. Conda's existing

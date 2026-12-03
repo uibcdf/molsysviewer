@@ -262,3 +262,11 @@ def test_selection_frontend_actions():
         }
     )
     assert view.annotations.contains("label-g0") is True
+
+
+def test_bond_chain_and_whole_system_selections_address_atoms():
+    with demo["dialanine"] as view:
+        all_atoms = list(range(view.molsys.get_n_atoms()))
+        assert view.selections.add_selection("bond", [0], element="bond").atom_indices == [0, 1]
+        assert view.selections.add_selection("chain", [0], element="chain").atom_indices == all_atoms
+        assert view.selections.add_selection("system", "all", element="system").atom_indices == all_atoms

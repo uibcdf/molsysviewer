@@ -234,17 +234,10 @@ class SceneManager:
             else:
                 label, color = item[0], item[1]
             entries.append({"label": str(label), "color": int(color)})
-        self._view._send(  # noqa: SLF001
-            {
-                "op": "set_legend",
-                "options": {
-                    "items": entries,
-                    # `digest_position` canonicalises to ["bottom", "left"]; the wire
-                    # format is the hyphenated spelling.
-                    "position": "-".join(position) if isinstance(position, (list, tuple)) else str(position),
-                },
-            }
-        )
+        from ._scene_environment import validate_legend
+
+        corner = "-".join(position) if isinstance(position, (list, tuple)) else position
+        self._view._send({"op": "set_legend", "options": validate_legend({"items": entries, "position": corner})})
 
     # ── Sectioning ────────────────────────────────────────────────────────
 

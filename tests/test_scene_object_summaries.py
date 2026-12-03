@@ -192,6 +192,7 @@ def test_shape_panel_capability_matrix_only_exposes_working_mutators():
         "vertices": [[[0.0, 0.0, 0.0]] * 3],
         "colors": [0x112233],
         "radii": [1.0],
+        "alpha_spheres": {"centers": [[0.0, 0.0, 0.0]], "radii": [1.0], "color": 0x112233, "alpha": 0.5},
         "tag": "shape",
         "layer_tag": "shape",
     }

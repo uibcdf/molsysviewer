@@ -106,6 +106,17 @@ async function run() {
     assert.ok(Math.abs((xCoordinates[1] - xCoordinates[0]) / (xCoordinates[2] - xCoordinates[0]) - 0.1) < 1e-9);
     assert.equal(xCoordinates[2], xCoordinates[4], "repeated x retains coincident positions");
 
+    await page.evaluate(async () => {
+        const c = (window as any).__controller;
+        await c.handleMessage({ op: "set_trajectory_plot", options: { cards: [{
+            tag: "rmsd", n_frames: 5, series: [{ label: "signed", values: [null, 4, null, -2, null] }],
+        }] } });
+        c.trajectoryPlotOverlay.setFrame(2);
+    });
+    assert.equal(await card.locator("svg polyline").count(), 0);
+    assert.equal(await card.locator('circle[data-molsysviewer-plot-sample="isolated"]').count(), 2);
+    assert.match(await card.locator('[data-molsysviewer-plot-value="readout"]').getAttribute("aria-label") ?? "", /y: —/);
+
     // The canonical message reconstructs all tagged cards and retains hidden data.
     const cards = [
         { tag: "rmsd", visible: true, title: "RMSD", n_frames: 5, series: [{ label: "rmsd", values: [0, 1, 2, 3, 4] }] },

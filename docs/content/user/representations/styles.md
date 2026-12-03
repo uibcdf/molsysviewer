@@ -256,6 +256,12 @@ view.styles.builtin_focus_records()
 
 ### Apply a built-in focus style
 
+In Studio, select atoms, open **Selection**, choose a **Focus style**, and
+click **Apply focus style**. The overlay uses the selected atoms, including
+partial residues. Use **Remove** on an overlay to delete it, or use scene
+Undo/Redo to step through edits. Saved scene states and MSV sessions retain
+the overlays.
+
 ```python
 from molsysviewer import demo
 

@@ -40,7 +40,9 @@ async function renderedShape(page: any, tag: string) {
         const controller = (window as any).__controller;
         return (window as any).Harness.inspectTaggedRefs(controller, "shape", shapeTag).map((item: any) => {
             const cell = controller.plugin.state.data.cells.get(item.ref);
-            return { ...item, color: cell?.transform?.params?.color };
+            const repr = cell?.obj?.data?.repr;
+            const shape = repr?.getAllLoci().find((loci: any) => loci.shape)?.shape;
+            return { ...item, color: cell?.transform?.params?.color, shapeColor: shape?.getColor(0), alpha: repr?.state?.alphaFactor };
         });
     }, tag);
 }
@@ -68,8 +70,8 @@ async function run() {
         await page.locator('[data-molsysviewer-group-panel-toggle="true"]').click();
         await page.locator('[data-molsysviewer-group-panel-tab="shapes"]').click();
         await page.locator('[data-molsysviewer-shape-more="alpha-set"]').click();
-        assert.strictEqual(await page.locator('[data-molsysviewer-shape-no-style="alpha-set"]').count(), 1);
-        assert.strictEqual(await page.locator('[data-molsysviewer-shape-style="alpha-set"] input').count(), 0);
+        assert.strictEqual(await page.locator('[data-molsysviewer-shape-color="alpha-set"]').inputValue(), "#00ff00");
+        assert.strictEqual(await page.locator('[data-molsysviewer-shape-alpha="alpha-set"]').inputValue(), "0.3");
 
         await page.locator('[data-molsysviewer-shape-more="site"]').click();
         const color = page.locator('[data-molsysviewer-shape-color="site"]');
@@ -113,6 +115,22 @@ async function run() {
         assert.ok((await renderedShape(page, "site")).every((item: any) => !item.exists), "delete left a Mol* node");
         await applyMessages(page, lifecycle.message_batches[5]);
         assert.ok((await renderedShape(page, "site")).some((item: any) => item.exists), "undo did not restore the Mol* node");
+
+        for (const [tag, surfaceCount] of [["pocket", 1], ["pocket-multi", 2], ["alpha-set", 1]] as const) {
+            const changes = await runBridge([
+                { event: "interaction_context_action", action: "set_shape_color", tag, color: "#aaccee" },
+                { event: "interaction_context_action", action: "set_shape_alpha", tag, alpha: 0.75 },
+            ]);
+            for (const batch of changes.message_batches) await applyMessages(page, batch);
+            const rendered = (await renderedShape(page, tag)).filter((item: any) => item.exists);
+            const styled = rendered.filter((item: any) => item.shapeColor === 0xaaccee && item.alpha === 0.75);
+            assert.strictEqual(styled.length, surfaceCount, `${tag} did not apply color and opacity in Mol*`);
+            assert.strictEqual(rendered.length, surfaceCount + (tag === "alpha-set" ? 1 : 0));
+            if (tag === "alpha-set") {
+                assert.ok(rendered.some((item: any) => item.shapeColor === 0x556677 && item.alpha === 0.6),
+                    "supporting sphere edits changed the contact atoms");
+            }
+        }
         console.log("[E2E shapes-subpanel] passed");
     } finally {
         await browser.close();

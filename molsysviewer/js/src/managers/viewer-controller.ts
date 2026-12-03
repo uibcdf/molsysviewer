@@ -1,4 +1,4 @@
-import { sourceAtomIndex, sourceGroupIndex } from "../plugin/atom-indices";
+import { atomIndicesToLoci, sourceAtomIndex, sourceGroupIndex } from "../plugin/atom-indices";
 import { getFloatingPanelSize } from "../ui/floating-panel-layout";
 import { PluginContext } from "molstar/lib/mol-plugin/context";
 import { createSecureRuntimeId } from "../messages/popup-channel";
@@ -9,7 +9,7 @@ import { dynamicRegionReplyAction } from "../messages/frame-query";
 import { DefaultPluginSpec } from "molstar/lib/mol-plugin/spec";
 import { PluginBehaviors } from "molstar/lib/mol-plugin/behavior";
 import { StateObjectRef } from "molstar/lib/mol-state";
-import { Structure, StructureElement, Unit } from "molstar/lib/mol-model/structure";
+import { Structure, StructureElement } from "molstar/lib/mol-model/structure";
 import { Shape, ShapeGroup } from "molstar/lib/mol-model/shape";
 import { Loci } from "molstar/lib/mol-model/loci";
 import { StructureComponentRef } from "molstar/lib/mol-plugin-state/manager/structure/hierarchy-state";
@@ -17,14 +17,13 @@ import { Camera } from "molstar/lib/mol-canvas3d/camera";
 import { Task } from "molstar/lib/mol-task";
 import { PluginCommands } from "molstar/lib/mol-plugin/commands";
 import { OrderedSet } from "molstar/lib/mol-data/int/ordered-set";
-import { SortedArray } from "molstar/lib/mol-data/int/sorted-array";
 import { ButtonsType } from "molstar/lib/mol-util/input/input-observer";
 import { Vec2, Vec3 } from "molstar/lib/mol-math/linear-algebra";
 import { normalizeControlsMode, normalizeViewerMode } from "../ui/local-ui-model";
 
 import { VARELA_ROUND_WOFF2_DATA_URL } from "../assets/varela-round/font-data";
 import { disposeControls } from "../ui/controls";
-import { ViewerMessage, KnownViewerMessage, type SystemSyncStateMessage } from "../messages/viewer-messages";
+import { ViewerMessage, KnownViewerMessage, type SetTrajectoryComparisonMessage, type SystemSyncStateMessage } from "../messages/viewer-messages";
 import { LoadedStructure } from "../plugin/structure";
 import { installFontAtlasUploads } from "../plugin/font-atlas-uploads";
 import { LoaderHandlers } from "./handlers/loader-handlers";
@@ -39,6 +38,7 @@ import { PointPlacementOverlay } from "../ui/point-placement";
 import { SceneHandlers } from "./handlers/scene-handlers";
 import { StateHandlers } from "./handlers/state-handlers";
 import { TrajectoryHandlers, TrajectoryState } from "./handlers/trajectory-handlers";
+import { TrajectoryComparison } from "./trajectory-comparison";
 import { MovieHandlers } from "./handlers/movie-handlers";
 import { MoviePreviewClock } from "./movie-preview-clock";
 import { drawMovieOverlays, overlaySnapshot, MovieOverlayError, type MovieOverlaySnapshot, type OverlayId } from "../ui/movie-overlay-composition";
@@ -908,6 +908,9 @@ export class MolSysViewerController {
     public readonly scene: SceneHandlers;
     public readonly state: StateHandlers;
     public readonly trajectory: TrajectoryHandlers;
+    private readonly comparison: TrajectoryComparison;
+    private comparisonSettings: SetTrajectoryComparisonMessage["comparison"] = null;
+    private comparisonRevision = 0;
     public readonly movie: MovieHandlers;
     public readonly moviePreviewClock = new MoviePreviewClock();
 
@@ -1268,6 +1271,20 @@ export class MolSysViewerController {
         }
 
         this.activeSelection = new ActiveSelectionController(emitInteractionEvent);
+        this.comparison = new TrajectoryComparison(plugin, () => this.state.getComparisonStyles(), (event, frame, reference) => {
+            if (this.measurementTools.isActive() || this.pointPlacement.active) return;
+            if (reference) {
+                const atoms = lociToAtomIndices(event.current?.loci);
+                const picked = new Set(atoms);
+                const mapped = reference.atom_pairs.filter(([, right]) => picked.has(right)).map(([left]) => left);
+                if (mapped.length) this.activeSelection.setFromAtomIndices(mapped, this.getStructureData());
+                this.comparison.markReference(atoms);
+                this.groupPanel.setComparisonPick(atoms.length, mapped.length);
+                return;
+            }
+            this.activeSelection.handlePrimaryClick(event);
+            emitInteractionEvent({ ...normalizeInteractionEvent("click", event), structure_index: frame, viewport: "reference" });
+        }, comparison_camera => emitInteractionEvent({ event: "camera_snapshot", comparison_camera }));
         this.groupPanel = new GroupPanel(host, (items, op) => {
             this.activeSelection.setItems(items, op);
         }, (item, modifiers) => {
@@ -1350,7 +1367,8 @@ export class MolSysViewerController {
             });
         }, { sharedShell, floating: floatingPanels, model: this.model,
              hasAuthority: this.initOptions?.hasAuthority !== false,
-             initialHasSystem: this.initOptions?.hasInitialStructures });
+             initialHasSystem: this.initOptions?.hasInitialStructures,
+             canCompare: this.hasPythonAuthority() && !this.isPanelOnly });
         const addonsOptions: any = sharedShell ? { sharedShell } : (floatingPanels ? { floating: true } : {});
         addonsOptions.model = this.model;
         addonsOptions.onAction = (action: string, details: any) => {
@@ -1540,6 +1558,7 @@ export class MolSysViewerController {
                 || action === "create_section_from_selection"
                 || action === "add_label_from_selection"
                 || action === "expand_selection"
+                || action === "set_picking_level"
                 || action === "addon_context_action"
                 || action === "undo_scene"
                 || action === "redo_scene"
@@ -1560,6 +1579,7 @@ export class MolSysViewerController {
 
         if (this.canvasHost) {
             const openCanvasContextMenu = (event: MouseEvent) => {
+                if (this.comparison.ownsReferencePoint(event.clientX)) return;
                 const canvas = this.plugin.canvas3dContext?.canvas;
                 const canvas3d = this.plugin.canvas3d;
                 let current = this.plugin.behaviors.interaction.hover.value?.current;
@@ -1644,6 +1664,7 @@ export class MolSysViewerController {
                     {
                         isSpinActive: this.scene.isSpinActive,
                         canMeasure: !this.isPanelOnly && this.lastContextLoci !== null,
+                        pickingLevel: this.initOptions?.hasAuthority === false ? undefined : this.activeSelection.pickingLevel,
                         canFocusAll: !!this.getStructureData(),
                         canHelp: !!this.helpOpener,
                         ...this.contextHistoryState,
@@ -1834,8 +1855,10 @@ export class MolSysViewerController {
             clearGlobalRepresentations: () => this.state.clearGlobalRepresentations(),
             captureCurrentStructure: () => this.captureCurrentStructure(),
             setLoadedStructure: (ls) => {
+                if (this.loadedStructure !== ls) this.comparison.close();
                 this.loadedStructure = ls;
                 this.resetDynamicRegionEvaluation();
+                if (ls && this.comparisonSettings) void this.applyComparison().catch(error => this.showToast(String(error)));
             },
             getLoadedStructure: () => this.loadedStructure,
             setExpectedFrameCount: (n) => this.trajectory.setExpectedFrameCount(n),
@@ -1905,6 +1928,7 @@ export class MolSysViewerController {
         let contextFrame = this.trajectory.getTrajectoryState().currentFrame;
         this.trajectory.onTrajectoryState(
             (state) => {
+                this.groupPanel.setTrajectoryComparison(this.comparisonSettings, state.currentFrame, state.frameCount);
                 // Playback options also publish trajectory state. They do not
                 // invalidate a pick in the unchanged molecular structure.
                 if (state.currentFrame !== contextFrame) {
@@ -1982,6 +2006,7 @@ export class MolSysViewerController {
         this.cancelImageDownload();
         this.imageExportLifetime.abort();
         this.disposed = true;
+        this.comparison.close();
         if (this.canvasInsetAnimFrame !== null) {
             cancelAnimationFrame(this.canvasInsetAnimFrame);
             this.canvasInsetAnimFrame = null;
@@ -2387,6 +2412,7 @@ export class MolSysViewerController {
             {
                 isSpinActive: this.scene.isSpinActive,
                 canMeasure: !this.isPanelOnly && this.lastContextLoci !== null,
+                pickingLevel: this.initOptions?.hasAuthority === false ? undefined : this.activeSelection.pickingLevel,
                 canFocusAll: !!this.getStructureData(),
                 canHelp: !!this.helpOpener,
                 ...this.contextHistoryState,
@@ -2427,6 +2453,7 @@ export class MolSysViewerController {
             this.addonContextItems,
             {
                 isSpinActive: this.scene.isSpinActive,
+                pickingLevel: this.initOptions?.hasAuthority === false ? undefined : this.activeSelection.pickingLevel,
                 canFocusAll: !!this.getStructureData(),
                 canHelp: !!this.helpOpener,
                 ...this.contextHistoryState,
@@ -2577,26 +2604,11 @@ export class MolSysViewerController {
 
     private atomIndicesToLoci(atomIndices: number[]): StructureElement.Loci | null {
         const structure = this.getStructureData();
-        if (!structure) return null;
-        const target = new Set(atomIndices);
-        const lociElements: { unit: Unit.Atomic; indices: any }[] = [];
-        for (const unit of structure.units) {
-            if (!Unit.isAtomic(unit)) continue;
-            const elements = unit.elements;
-            const count = OrderedSet.size(elements);
-            const matched: number[] = [];
-            for (let i = 0; i < count; i++) {
-                if (target.has(sourceAtomIndex(unit.model, OrderedSet.getAt(elements, i)))) matched.push(i);
-            }
-            if (matched.length > 0) {
-                lociElements.push({ unit, indices: SortedArray.ofSortedArray(matched) });
-            }
-        }
-        if (lociElements.length === 0) return null;
-        return StructureElement.Loci(structure, lociElements as any);
+        return structure ? atomIndicesToLoci(structure, atomIndices) : null;
     }
 
     private syncVisualSelection(selection: ActiveSelectionPayload): void {
+        this.comparison.setSelection(selection.atom_indices ?? []);
         this.plugin.managers.interactivity.lociSelects.deselectAll();
         if (!selection || selection.source_kind === "empty" || selection.items.length === 0) return;
         const orderedItems = [...selection.items].sort((a, b) => {
@@ -2625,6 +2637,15 @@ export class MolSysViewerController {
             this.plugin.managers.interactivity.lociSelects.select({ loci }, true);
         }
     }
+
+    private async applyComparison(referenceCamera?: Camera.Snapshot, refreshStyles = false): Promise<void> {
+        await this.comparison.apply(this.comparisonSettings, this.comparisonRevision,
+            this.loadedStructure, referenceCamera, refreshStyles);
+        const trajectory = this.trajectory.getTrajectoryState();
+        this.groupPanel.setTrajectoryComparison(this.comparisonSettings, trajectory.currentFrame, trajectory.frameCount);
+    }
+
+    getComparisonCamera() { return this.comparison.getCamera(this.comparisonRevision); }
 
     // Message Dispatcher
     /**
@@ -2760,6 +2781,8 @@ export class MolSysViewerController {
                     break;
                 case "set_movie_state": this.groupPanel.setMovieState(msg); break;
                 case "interaction_inspection": this.groupPanel.updateInteractionInspection(msg.request_id, msg.result); break;
+                case "interaction_interface_report": this.groupPanel.updateInteractionInterface(msg.request_id, msg.result); break;
+                case "interaction_contact_persistence": this.groupPanel.updateContactPersistence(msg.request_id, msg.result, msg.error); break;
                 case "add_network_links":
                     if (msg.options?.tag === BOX_TAG && msg.options.box_display) {
                         await this.boxDisplay.define(msg.options, msg.options.box_display);
@@ -2868,6 +2891,8 @@ export class MolSysViewerController {
                         this.checkCameraAfterSceneMutation("clear_scene");
                     break;
                 case "clear_all":
+                    this.comparisonSettings = null;
+                    this.comparison.close();
                     this.resetDynamicRegionEvaluation();
                     this.boxDisplay.forget();
                     this.setStructureLoadPending(msg.awaiting_structure === true);
@@ -2990,6 +3015,7 @@ export class MolSysViewerController {
                         hidden: !!item.hidden,
                         atomIndices: Array.isArray(item.atom_indices) ? item.atom_indices.filter((value: unknown): value is number => typeof value === "number") : [],
                         value: typeof item.value === "number" ? item.value : null,
+                        valueStatus: typeof item.value_status === "string" ? item.value_status : undefined,
                         unit: typeof item.unit === "string" ? item.unit : "",
                         endpointLabels: Array.isArray(item.endpoint_labels) ? item.endpoint_labels.filter((value: unknown): value is string => typeof value === "string") : [],
                         endpointPolicy: typeof item.endpoint_policy === "string" ? item.endpoint_policy : "centroid",
@@ -3009,6 +3035,7 @@ export class MolSysViewerController {
                         structureIndex: typeof (msg as any).structure_index === "number" ? (msg as any).structure_index : 0,
                         systemLoaded: !!(msg as any).system_loaded,
                     };
+                    this.groupPanel.refreshExpandedMeasurementSeries(new Set(this.measurementSummaries.map(item => item.tag)));
                     break;
                 }
                 case "measurement_series": {
@@ -3017,6 +3044,9 @@ export class MolSysViewerController {
                         requestId: typeof (msg as any).request_id === "number" ? (msg as any).request_id : null,
                         unit: typeof (msg as any).unit === "string" ? (msg as any).unit : "",
                         nFrames: typeof (msg as any).n_frames === "number" ? (msg as any).n_frames : 0,
+                        nValid: msg.n_valid,
+                        mean: msg.mean,
+                        rows: msg.rows,
                         sparkline: Array.isArray((msg as any).sparkline) ? (msg as any).sparkline.filter((value: unknown): value is number => typeof value === "number") : [],
                         sparklineIndices: Array.isArray((msg as any).sparkline_indices) ? (msg as any).sparkline_indices.filter((value: unknown): value is number => typeof value === "number") : [],
                         seriesIndex: typeof (msg as any).series_index === "number" ? (msg as any).series_index : null,
@@ -3162,22 +3192,27 @@ export class MolSysViewerController {
                     break;
                 case "set_atom_colors":
                     await this.state.setAtomColors(msg as any);
+                    if (this.comparisonSettings) await this.applyComparison(undefined, true);
                     this.groupPanel.render();
                     break;
                 case "clear_atom_colors":
                     await this.state.clearAtomColors(msg as any);
+                    if (this.comparisonSettings) await this.applyComparison(undefined, true);
                     this.groupPanel.render();
                     break;
                 case "set_whole_representation":
                     await this.state.setWholeRepresentation(msg);
+                    if (this.comparisonSettings) await this.applyComparison(undefined, true);
                     this.checkCameraAfterSceneMutation("set_whole_representation");
                     break;
                 case "show_whole":
                     await this.state.showWhole(msg);
+                    if (this.comparisonSettings) await this.applyComparison(undefined, true);
                     this.refreshNavigatePanel(false);
                     break;
                 case "hide_whole":
                     await this.state.hideWhole(msg);
+                    if (this.comparisonSettings) await this.applyComparison(undefined, true);
                     this.refreshNavigatePanel(false);
                     break;
                 case "zoom": await this.state.zoom(msg, options.cameraIntent); break;
@@ -3191,6 +3226,10 @@ export class MolSysViewerController {
                     break;
                 case "clear_active_selection":
                     this.activeSelection.clear();
+                    break;
+                case "set_picking_level":
+                    this.activeSelection.pickingLevel = msg.level;
+                    this.groupPanel.setPickingLevel(msg.level);
                     break;
                 case "set_active_selection":
                     this.applyingSelectionProjection = true;
@@ -3225,6 +3264,12 @@ export class MolSysViewerController {
                     break;
 
                 // Trajectory Ops
+                case "set_trajectory_comparison":
+                    if (this.isPanelOnly || !this.hasPythonAuthority()) break;
+                    this.comparisonSettings = msg.comparison;
+                    this.comparisonRevision = msg.comparison_revision;
+                    await this.applyComparison(msg.reference_camera);
+                    break;
                 case "step_trajectory": await this.trajectory.stepTrajectory(msg); break;
                 case "set_trajectory_frame":
                     if (!await this.trajectory.setTrajectoryFrame(msg)) break;
@@ -3244,6 +3289,9 @@ export class MolSysViewerController {
                 case "partial_coordinates_update":
                     this.resetDynamicRegionEvaluation();
                     await this.trajectory.partialCoordinatesUpdate(msg as any);
+                    if (this.comparisonSettings) {
+                        await this.applyComparison(undefined, true);
+                    }
                     break;
 
                 // Movie Ops
@@ -3544,6 +3592,9 @@ export class MolSysViewerController {
                     break;
                 }
 
+                case "set_figure_spec":
+                    // The shared workbench projection below owns the figure settings.
+                    break;
                 case "set_canvas_visibility": {
                     const visible = (msg as any).visible !== false;
                     this.setCanvasVisibility(visible);
@@ -5280,6 +5331,7 @@ export class MolSysViewerController {
     }
 
     prepareMovingVisualCapture(): void {
+        this.comparison.requestDraw();
         this.assertLiveCaptureCanvas();
         const frame = this.trajectory.getTrajectoryState().currentFrame;
         // A read must not invalidate membership already applied to this frame.
@@ -5311,8 +5363,11 @@ export class MolSysViewerController {
         if (!this.areFrameProjectionsCurrent(frame)) return;
         const snapshot = this.getCameraSnapshot();
         if (!snapshot) return;
+        const comparison_camera = this.getComparisonCamera();
+        if (this.comparisonSettings?.sync_cameras === false && !comparison_camera) return;
         const box = this.boxDisplay.structureIndex;
         return { snapshot, structure_index: frame, playback: this.trajectory.getPlaybackSnapshot(),
+            ...(comparison_camera ? { comparison_camera } : {}),
             ...(box === undefined ? {} : { box_structure_index: box }) };
     }
 

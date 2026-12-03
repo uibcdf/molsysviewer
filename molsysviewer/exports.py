@@ -223,6 +223,60 @@ class ExportManager:
             camera_snapshot=resolved_camera_snapshot,
         )
 
+    @signal(tags=["export", "figure"])
+    @digest()
+    def figure_bundle(
+        self,
+        output_directory,
+        *,
+        observation,
+        stem="figure",
+        figure_spec=None,
+        description=None,
+        filename=None,
+        skip_digestion=False,
+    ) -> Path:
+        """Write a PNG with a recoverable observation and its sibling MSV in a new directory.
+
+        By default the PNG is rendered from the saved scene. Pass an existing
+        producer PNG as filename for a scientific plot with its own rendering.
+        """
+        from tempfile import TemporaryDirectory
+
+        from ._private.figure_bundle import encode
+        from ._private.figure_observation import normalize_observation
+        from .figures import _workbench_figure_spec, read_figure_evidence
+        from .session import load_session
+
+        observation = normalize_observation(observation)
+        if stem in {".", ".."} or any(c in stem for c in ("/", "\\", ":")):
+            raise ValueError("Use a single filename stem for the figure and session.")
+        if filename is not None and figure_spec is not None:
+            raise ValueError("A producer-rendered PNG supplies its own rendering recipe in the observation.")
+        directory = Path(output_directory)
+        if directory.exists():
+            raise FileExistsError(directory)
+        directory.parent.mkdir(parents=True, exist_ok=True)
+        with TemporaryDirectory(dir=directory.parent) as scratch:
+            bundle = Path(scratch) / "bundle"
+            bundle.mkdir()
+            session = bundle / f"{stem}.msv"
+            png = bundle / f"{stem}.png"
+            self._view.save_session(session)
+            recipe = None
+            if filename is None:
+                with load_session(session) as restored:
+                    spec = figure_spec or _workbench_figure_spec(restored)
+                    source = Path(scratch) / "render.png"
+                    restored.export.figure(str(source), figure_spec=spec)
+                    recipe = spec.info()
+            else:
+                source = Path(filename)
+            encode(source, png, session, recipe, observation, description)
+            read_figure_evidence(png)
+            bundle.rename(directory)
+        return directory / png.name
+
     @signal(tags=["export", "figure"], extra_factory=_export_figure_variants_signal_extra)
     @digest()
     def figure_variants(

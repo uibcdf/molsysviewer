@@ -40,6 +40,8 @@ from smonitor import signal
 from ._private.argdigest import digest
 from ._private.exceptions import ArgumentError
 from ._private.exceptions.interaction_analysis_error import InteractionAnalysisError
+from ._private.scale_budget import session_size_advisory
+from ._private.smonitor.warnings import warn
 from .interactions import _analysis_signature
 from .loaders._chemical_state import require_projection_state
 
@@ -162,6 +164,9 @@ def _write_session(view: Any, path: str | os.PathLike[str], *, state: dict) -> N
     chemical_state = view._chemical_state
     require_projection_state(molsys, chemical_state)
     movie = view.movie._session_recipe(state)
+    advisory = session_size_advisory(molsys)
+    if advisory is not None:
+        warn(advisory, stacklevel=3)
     destination = Path(path)
     temporary_path: Path | None = None
     with tempfile.TemporaryDirectory() as workspace:

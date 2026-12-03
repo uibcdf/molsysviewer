@@ -206,6 +206,104 @@ That is exactly the kind of workflow MolSysViewer should encourage before
 - `view.export.figure_variants(...)`
 - `view.export.figure_publication_set(...)`
 
+## Verifying the TcTIM dimer interface from a figure
+
+A colleague receiving a figure for a MolI scientific briefing can trace its
+highlighted residues back to the underlying observations. The downloadable
+recipe uses the bundled TcTIM dimer (PDB 1TCD). Each orange sphere on chain A
+and each blue sphere on chain B marks a protein Cα within 8 Å of a protein Cα
+in the other chain. The calculation uses Cartesian distances at frame 0 and
+disables periodic boundary conditions.
+
+Download {download}`tctim_interface_figure.py <tctim_interface_figure.py>`
+and run the following commands in an environment with MolSysViewer, a
+MolSysMT provider supporting named interactions in H5MSM, NumPy and Pillow.
+Creation also needs a working headless PNG backend.
+
+Both headless backends use the Mol* PNG renderer after it has drawn the
+restored scene. It applies the requested dimensions, scale, background and
+camera, and keeps Studio notifications out of the image.
+
+```bash
+python tctim_interface_figure.py create tctim-evidence
+python tctim_interface_figure.py verify tctim-evidence/tctim-interface.png
+```
+
+The first command writes a PNG and a self-contained MSV to a new directory.
+Keep the two files together. The PNG embeds the sibling filename and SHA-256,
+the named interaction set and analysis revisions, the camera and figure
+settings, and the scientific observation. In a new Python process, the second
+command reads the PNG, reopens the referenced session, recovers each residue
+and recomputes all chain A × chain B Cα distances from its stored coordinates.
+It checks which pairs satisfy the cutoff and compares their distances to a
+2 × 10⁻⁵ Å absolute tolerance.
+
+For this structure the result is **103 pairs and 68 distinct residues**, 34
+on each chain. The JSON output includes their chain IDs, residue names and
+numbers, contributing atom indices, and the largest distance discrepancy.
+This example characterizes geometric proximity in one deposited structure.
+The hashes detect changes to the supplied files and pixels. Keep the original
+PNG when using an editor or publication system that strips PNG metadata.
+
+To turn that table into an editable two-second Movie, use the verified PNG as
+input. The recipe labels the first reported residue in each chain, selects its
+contributing Cα and uses the two captions as the legend. Playback reveals the
+two labels in sequence over the same frame and camera. Reopening the MSV gives
+you the named calculation and both individually editable labels.
+
+```bash
+python tctim_interface_figure.py story tctim-evidence/tctim-interface.png residues.msv
+```
+
+## Sharing a plotted measurement with a gap
+
+Use `view.export.figure_bundle(directory, observation=record, figure_spec=spec)`
+to render the saved molecular scene and write a PNG and its sibling MSV.
+Supply a producer-owned `schema` in the observation. For a data figure rendered
+by another tool, pass its PNG as `filename` and include the plotting method and
+units in the observation. The optional `figures` extra provides Pillow.
+Download {download}`trajectory_gap_figure.py <trajectory_gap_figure.py>` and
+run it in an environment with Matplotlib.
+
+```bash
+python trajectory_gap_figure.py create build/torsion-bundle
+python trajectory_gap_figure.py verify build/torsion-bundle/signed-torsion.png
+```
+
+The example takes pentalanine frames 0, 8 and 3, then deliberately collapses
+the central bond at source frame 8. The verifier reopens the MSV, compares the
+saved plot and measurement, and recalculates the signed dihedral from the
+vectors projected perpendicular to the central bond. In your own receiving
+code, `molsysviewer.read_figure_evidence(png)` checks the pixels and sibling
+session digest. Use your producer's method to verify the scientific result.
+
+## Comparing two TIM dimers with the same camera
+
+Download {download}`tim_homolog_figures.py <tim_homolog_figures.py>` and the
+deposited mmCIFs for [TcTIM 1TCD](https://www.rcsb.org/structure/1TCD) and
+[human TIM 1HTI](https://www.rcsb.org/structure/1HTI). The recipe accepts
+plain or gzip-compressed mmCIF and checks each uncompressed SHA-256.
+
+```bash
+python tim_homolog_figures.py create 1TCD.cif.gz 1HTI.cif.gz build/tim-pair
+python tim_homolog_figures.py verify 1TCD.cif.gz 1HTI.cif.gz build/tim-pair
+```
+
+The fit uses 16 named chain-A Cα pairs, retains both subunits in each image
+and records unpaired author residues, the rigid transform and both input
+hashes. The 16-point RMSD is 1.4917 Å. Blue spheres show the fitted landmarks.
+Each PNG recovers its own session. Verification compares both cameras,
+landmark selections and all recovered coordinates against the input and transform.
+
+To inspect both aligned dimers in a live viewer, create a comparison MSV
+from the same inputs. Its reference carries the explicit atom
+correspondence and transform. Open the MSV in a notebook to pick paired
+landmarks and rotate the two structures together.
+
+```bash
+python tim_homolog_figures.py compare 1TCD.cif.gz 1HTI.cif.gz build/tim-comparison.msv
+```
+
 ## See also
 
 - {doc}`../export/index`

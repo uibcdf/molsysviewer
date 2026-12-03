@@ -34,9 +34,9 @@ SHAPE_STYLE_CAPABILITIES: dict[str, frozenset[str]] = {
     "add_anisotropy_ellipsoids": frozenset({"set_colors", "set_alpha"}),
     "add_pharmacophore_features": frozenset({"set_colors", "set_alpha", "set_radii"}),
     "add_displacement_vectors": frozenset({"set_radius_scale", "set_length_scale"}),
-    "add_pocket_blob": frozenset({"set_alpha", "set_radii", "set_radius_scale"}),
+    "add_pocket_blob": frozenset({"set_colors", "set_alpha", "set_radii", "set_radius_scale"}),
     "add_pocket_surface": frozenset({"set_alpha"}),
-    "add_alpha_sphere_set": frozenset(),
+    "add_alpha_sphere_set": frozenset({"set_colors", "set_alpha"}),
     "add_hbonds": frozenset(),
     "add_rings": frozenset(),
     "add_scalar_isosurface": frozenset(),
@@ -385,6 +385,16 @@ class ShapesManager:
                 "broken": False if layer is None else bool(getattr(layer, "broken", False)),
                 "broken_reason": None if layer is None else getattr(layer, "broken_reason", None),
             }
+
+            if op == "add_pocket_blob":
+                entry["color"] = _hex(_first(options.get("iso_colors")))
+                iso_alphas = options.get("iso_alphas")
+                entry["alpha"] = _first(iso_alphas) if iso_alphas else options.get("alpha", 0.5)
+                entry["n_colors"] = len(options.get("iso_levels") or ()) or 1
+            elif op == "add_alpha_sphere_set":
+                spheres = options.get("alpha_spheres") or {}
+                entry["color"] = _hex(spheres.get("color", 0x00FF00))
+                entry["alpha"] = spheres.get("alpha", 0.3)
 
             from .. import pyunitwizard as puw
 

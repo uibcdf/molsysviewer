@@ -1,6 +1,5 @@
 """Transfer the canonical scene with explicit atom and structure correspondences."""
 
-import re
 from copy import deepcopy
 
 from ..._private.structure_correspondence import (
@@ -8,9 +7,11 @@ from ..._private.structure_correspondence import (
     remap_shape_structures,
     remap_structure_filter,
     remap_trajectory_cards,
+    remap_trajectory_comparison,
 )
 from ...interactions import _analysis_signature
 from ...loaders._source_records import _remap_source_records
+from ...regions import _uses_local_indices
 
 
 def _transfer_state(source, target, atom_map=None, frames=None, *, merge=False):
@@ -38,18 +39,11 @@ def _transfer_state(source, target, atom_map=None, frames=None, *, merge=False):
         record["atom_indices"] = atoms(region.atom_indices or [])
         record["color_layer"] = colors(record.get("color_layer", {}))
         recipe = record["provenance"]
-        expression = recipe.get("expression", "")
         if recipe.get("kind") == "active_selection":
             recipe["atom_indices"] = atoms(recipe.get("atom_indices", []))
         # Local hierarchy indices and a source-wide query cannot be replayed in
         # a different index space. Preserve the original recipe as evidence.
-        if changed_indices and (
-            recipe.get("kind") == "split"
-            or (
-                recipe.get("kind") == "query"
-                and (merge or not isinstance(expression, str) or re.search(r"\b\w+_index\b", expression))
-            )
-        ):
+        if changed_indices and (_uses_local_indices(recipe) or (merge and recipe.get("kind") == "query")):
             record["provenance"] = {
                 "kind": "transferred",
                 "source_recipe": recipe,
@@ -63,7 +57,11 @@ def _transfer_state(source, target, atom_map=None, frames=None, *, merge=False):
     needed = set()
     for record in state["regions"]:
         needed.update(source.regions[record["tag"]]._dependency_uids_from_provenance(record["provenance"]))
-    state["regions"] = [r for r in state["regions"] if r.get("atom_indices", True) or r["uid"] in needed]
+    state["regions"] = [
+        r
+        for r in state["regions"]
+        if r.get("atom_indices", True) or r["uid"] in needed or "unresolved_anchor" in r["provenance"]
+    ]
     shapes = []
     for record in state["shapes"]:
         if frames is not None:
@@ -75,7 +73,7 @@ def _transfer_state(source, target, atom_map=None, frames=None, *, merge=False):
     annotations = []
     for record in state["annotations"]:
         anchor = record["anchor"]
-        if anchor.get("type") == "position":
+        if anchor.get("type") == "position" or record.get("broken"):
             annotations.append(record)
             continue
         anchor["indices"] = atoms(anchor["indices"])
@@ -92,6 +90,8 @@ def _transfer_state(source, target, atom_map=None, frames=None, *, merge=False):
             selections.append(remapped)
     state["selections"] = selections
     state["active_selection"]["atom_indices"] = atoms(state["active_selection"]["atom_indices"])
+    if changed_indices:
+        state["active_selection"].pop("pick", None)
     for record in state.get("interactions", []):
         scope = record["filter"]
         missing = False
@@ -107,9 +107,16 @@ def _transfer_state(source, target, atom_map=None, frames=None, *, merge=False):
             record["broken"] = True
         else:
             record["analysis_revision"] = _analysis_signature(analysis)
+    view = state.get("view", {})
+    comparison = view.get("trajectory_comparison")
+    reference = comparison.get("reference") if comparison is not None else None
+    if reference is not None and reference["primary_identity"] != target._structure_identity():
+        view.pop("trajectory_comparison")
     if frames is not None:
-        view = state.get("view", {})
         view["structure_index"] = remap_current_structure(view.get("structure_index", 0), frames)
+        comparison = remap_trajectory_comparison(view.pop("trajectory_comparison", None), frames)
+        if comparison is not None:
+            view["trajectory_comparison"] = comparison
         if "box_display" in state:
             display = state["box_display"]
             display["structure_index"] = remap_current_structure(display["structure_index"], frames)

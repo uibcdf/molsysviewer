@@ -82,6 +82,8 @@ _FRAME_BYTE_LIMIT = 8 * 1024 * 1024
 _INSPECTION_BYTE_LIMIT = 512 * 1024
 _DETAIL_ATOM_LIMIT = 4096
 _DETAIL_PARTICIPANT_LIMIT = 64
+_INTERFACE_ATOM_LIMIT = 16384
+_INTERFACE_RESIDUE_LIMIT = 512
 _PROJECTION_BATCH_OCCURRENCES = 128
 _PROJECTION_BATCH_ATOMS = 16384
 
@@ -149,6 +151,70 @@ def _materialization_fits(query, result):
     # and the maximum participant images per occurrence. Include copy overhead.
     row_bytes = 32 + evidence_width + 8 * len(result.measurements) + 12 * max_participants
     return count * row_bytes * 2 <= _FRAME_BYTE_LIMIT
+
+
+def _inspection_scope(obj, result, frame):
+    if result is None or obj.broken:
+        return "broken"
+    if obj._filter["structure_indices"] != "all" and frame not in obj._filter["structure_indices"]:
+        return "excluded"
+    return "evaluated" if frame in result.evaluated_structure_indices else "unevaluated"
+
+
+def _interface_residues(molsys, result, query):
+    """Project distinct residues from all matching interchain relations in one frame."""
+    if not _materialization_fits(query, result):
+        return None
+    relation_indices = np.unique(query.to_dict()["relation_indices"])
+    offsets = result.relation_participant_offsets
+    atom_offsets = result.participant_atom_offsets
+    atom_counts = atom_offsets[offsets[relation_indices + 1]] - atom_offsets[offsets[relation_indices]]
+    if np.sum(atom_counts) > _INTERFACE_ATOM_LIMIT:
+        return None
+    relations = [result.relation(int(index), skip_digestion=True)["participants"] for index in relation_indices]
+    atoms = sorted({int(atom) for parts in relations for part in parts for atom in part["atom_indices"]})
+    if not atoms:
+        return []
+    metadata = msm.get(
+        molsys,
+        element="atom",
+        selection=atoms,
+        output_type="dictionary",
+        chain_index=True,
+        chain_id=True,
+        group_index=True,
+        group_id=True,
+        group_name=True,
+        skip_digestion=True,
+    )
+    identities = {}
+    labels = {}
+    for offset, atom in enumerate(atoms):
+        chain, group = metadata["chain_index"][offset], metadata["group_index"][offset]
+        if chain is None or group is None or chain < 0 or group < 0:
+            continue
+        key = (int(chain), int(group))
+        identities[atom] = key
+        labels[key] = {
+            "chain_index": key[0],
+            "group_index": key[1],
+            "chain_id": metadata["chain_id"][offset],
+            "group_id": metadata["group_id"][offset],
+            "group_name": metadata["group_name"][offset],
+        }
+
+    residues = {}
+    for parts in relations:
+        participants = [[int(atom) for atom in part["atom_indices"] if int(atom) in identities] for part in parts]
+        participants = [atoms for atoms in participants if atoms]
+        if len(participants) < 2 or len({identities[atom][0] for atoms in participants for atom in atoms}) < 2:
+            continue
+        for atoms in participants:
+            for atom in atoms:
+                residues.setdefault(identities[atom], set()).add(atom)
+        if len(residues) > _INTERFACE_RESIDUE_LIMIT:
+            return None
+    return [{**labels[key], "atom_indices": sorted(residues[key])} for key in sorted(residues)]
 
 
 def _analysis_signature(result):
@@ -1560,6 +1626,9 @@ class InteractionsManager(ScientificInteractionsManager):
             "frame": self._view.player.index,
             "system_loaded": self._view.molsys is not None,
             "backend_available": _provider_available(),
+            "contact_persistence_available": any(
+                callable(getattr(result, "temporal_presence", None)) for result in self._collection().values()
+            ),
             "calculation_families": self.calculation_families(skip_digestion=True),
         }
 
@@ -1587,6 +1656,15 @@ class InteractionsManager(ScientificInteractionsManager):
         self._project()
         return result
 
+    def _inspection_frame(self, structure_index):
+        if structure_index is not None and (
+            isinstance(structure_index, (bool, np.bool_)) or not isinstance(structure_index, (int, np.integer))
+        ):
+            raise ArgumentError("structure_index", value=structure_index)
+        frame = self._view.player.index if structure_index is None else int(structure_index)
+        _indices([frame], self._system().structures.n_structures, "structure_index")
+        return frame
+
     @signal(tags=["interaction", "query"])
     @digest()
     def inspect(self, tag, *, structure_index=None, offset=0, limit=50, skip_digestion=False):
@@ -1594,28 +1672,13 @@ class InteractionsManager(ScientificInteractionsManager):
             raise ValueError("Inspection needs a nonnegative offset and a limit between 1 and 200.")
         obj = self[tag]
         obj._inspected_page = None
-        if structure_index is not None and (
-            isinstance(structure_index, (bool, np.bool_)) or not isinstance(structure_index, (int, np.integer))
-        ):
-            raise ArgumentError("structure_index", value=structure_index)
-        frame = self._view.player.index if structure_index is None else int(structure_index)
-        _indices([frame], self._system().structures.n_structures, "structure_index")
+        frame = self._inspection_frame(structure_index)
         result = self.get_analysis(obj.analysis_name, skip_digestion=True)
         self._revision(obj)
         observations = []
         scope = dict(obj._filter)
         scope["structure_indices"] = [frame]
-        status = (
-            "broken"
-            if obj.broken
-            else (
-                "excluded"
-                if obj._filter["structure_indices"] != "all" and frame not in obj._filter["structure_indices"]
-                else "evaluated"
-                if frame in result.evaluated_structure_indices
-                else "unevaluated"
-            )
-        )
+        status = _inspection_scope(obj, result, frame)
         excluded = status in {"excluded", "broken"}
         query = None if excluded else self.query(obj.analysis_name, **scope, skip_digestion=True)
         total = 0 if query is None else query.n_interactions
@@ -1712,6 +1775,167 @@ class InteractionsManager(ScientificInteractionsManager):
             obj._inspected_page = deepcopy(reply)
         return reply
 
+    @signal(tags=["interaction", "query"])
+    @digest()
+    def interface_report(self, tag, *, structure_index=None, skip_digestion=False):
+        """List residues in interchain observations matching a saved set's filter.
+
+        Uses the current structure unless a structure index is provided. Rows
+        are ordered by canonical chain and group index, with distinct contributing
+        atoms for each residue. The report preserves frame coverage and uses
+        stored observations, including those without drawable geometry.
+        """
+        obj = self[tag]
+        frame = self._inspection_frame(structure_index)
+        result = self._revision(obj)
+        record = next(item for item in self.records(skip_digestion=True) if item["tag"] == tag)
+        status = _inspection_scope(obj, result, frame)
+        report = {
+            "tag": tag,
+            "analysis_name": obj.analysis_name,
+            "analysis_revision": record["analysis_revision"],
+            "query_revision": record["query_revision"],
+            "system_revision": self._view._molecular_projection_revision,
+            "frame": frame,
+            "status": status,
+            "residues": [],
+        }
+        if status == "evaluated":
+            scope = {**obj._filter, "structure_indices": [frame]}
+            query = self.query(obj.analysis_name, **scope, skip_digestion=True)
+            rows = _interface_residues(self._system(), result, query)
+            if rows is not None:
+                report["residues"] = rows
+            if (
+                rows is None
+                or len(json.dumps(_to_plain(report), allow_nan=False).encode("utf-8")) > _INSPECTION_BYTE_LIMIT
+            ):
+                report.update(status="report-limit", residues=[])
+        return report
+
+    @signal(tags=["interaction", "query"])
+    @digest()
+    def contact_persistence(self, tag, *, weights=None, group_pair=None, offset=0, limit=12, skip_digestion=False):
+        """Read a bounded MolSysMT residue-pair persistence page for a named set.
+
+        Weights address the loaded structure axis. With a group pair, page
+        through the complete loaded axis to distinguish observed, evaluated
+        absent, unevaluated and excluded structures. Occurrence counts remain
+        distinct from one-presence-per-structure statistics.
+        """
+        if type(offset) is not int or offset < 0 or type(limit) is not int or not 1 <= limit <= 50:
+            raise ValueError("Persistence needs a nonnegative offset and a limit between 1 and 50.")
+        obj = self[tag]
+        result = self._revision(obj)
+        if result is None or obj.broken:
+            raise ValueError("The interaction set needs a current source analysis.")
+        if not callable(getattr(result, "temporal_presence", None)):
+            raise ValueError("The installed MolSysMT does not provide temporal interaction presence.")
+        molsys = self._system()
+        groups = msm.get(molsys, element="atom", group_index=True, skip_digestion=True)
+        if groups is None:
+            raise ValueError("The loaded system has no group axis.")
+        group_indices = np.asarray([int(group) if group is not None else -1 for group in groups], dtype=np.int64)
+        if group_pair is not None:
+            group_pair = _indices(group_pair, int(group_indices.max(initial=-1)) + 1, "group_pair")
+            if len(group_pair) != 2 or not np.isin(group_pair, group_indices).all():
+                raise ValueError("Supply two distinct loaded group indices.")
+        scope = dict(obj._filter)
+        sampled = self._structures(scope["structure_indices"], molsys)
+        query = self.query(obj.analysis_name, **scope, skip_digestion=True)
+        page = query.temporal_presence(
+            sampled, weights=weights, atom_group_indices=group_indices, group_pair=group_pair,
+            offset=offset if group_pair is None else 0, limit=limit if group_pair is None else 1,
+        )
+        record = next(item for item in self.records(skip_digestion=True) if item["tag"] == tag)
+        report = {
+            "tag": tag, "analysis_name": obj.analysis_name, "analysis_revision": record["analysis_revision"],
+            "query_revision": record["query_revision"], "system_revision": self._view._molecular_projection_revision,
+            "method": page["method"], "source_id": page["source_id"], "parameters": page["parameters"],
+            "measure_units": page["measure_units"], "software": page["software"],
+            "evaluation_mode": page["evaluation_scope"]["mode"], "filter": scope,
+            "n_sampled": len(page["structure_indices"]), "n_evaluated": len(page["evaluated_structure_indices"]),
+            "denominator": page["denominator"], "n_unprojectable_occurrences": page["n_unprojectable_occurrences"],
+            "offset": offset, "next_offset": page["next_offset"], "total": page["total"],
+            "pairs": page["rows"], "groups": {},
+        }
+        named_groups = sorted({group for row in page["rows"] for group in row["group_indices"]})
+        if named_groups:
+            metadata = msm.get(
+                molsys, element="group", selection=named_groups, output_type="dictionary",
+                group_id=True, group_name=True, chain_id=True, skip_digestion=True,
+            )
+            report["groups"] = {
+                group: {key: metadata[key][i] if metadata[key] is not None else None
+                        for key in ("group_id", "group_name", "chain_id")}
+                for i, group in enumerate(named_groups)
+            }
+        if group_pair is not None:
+            pair = page["rows"][0]
+            counts = pair.pop("observation_counts")
+            relations = pair.pop("relations_by_structure")
+            sampled_weights = dict(zip(page["structure_indices"], page["weights"], strict=True))
+            evaluated = set(page["evaluated_structure_indices"])
+            stop = min(offset + limit, result.n_structures)
+            frames = []
+            for frame in range(offset, stop):
+                count = counts.get(frame, 0)
+                status = (
+                    ("observed" if count else "evaluated-absent") if frame in evaluated
+                    else ("unevaluated" if frame in sampled_weights else "excluded")
+                )
+                source = int(result.structure_source_indices[frame])
+                frames.append({
+                    "frame": frame, "source_frame": source if source >= 0 else None, "status": status,
+                    "count": count if frame in evaluated else None,
+                    "weight": float(sampled_weights[frame]) if frame in sampled_weights else None,
+                    "relation_indices": relations.get(frame, []),
+                })
+            report.update(frames=frames, next_offset=stop if stop < result.n_structures else None)
+        return report
+
+    def _select_persistence_frame(self, tag, frame, group_pair, weights, identity):
+        if group_pair is None or type(frame) is not int or not 0 <= frame < self._system().structures.n_structures:
+            raise ValueError("Supply a current loaded structure index.")
+        if any(identity.get(key) is None for key in ("analysis_revision", "query_revision", "system_revision")):
+            raise ValueError("Open a current persistence map before selecting a structure.")
+        current = self.contact_persistence(tag, weights=weights, group_pair=group_pair, offset=frame, limit=1)
+        if any(identity[key] != current[key] for key in ("analysis_revision", "query_revision", "system_revision")):
+            raise ValueError("The persistence map is stale. Open it for the current interaction set.")
+        row = current["frames"][0]
+        result = self.get_analysis(current["analysis_name"], skip_digestion=True)
+        atoms = sorted({
+            int(atom) for index in row["relation_indices"] for participant in result.relation(index)["participants"]
+            for atom in participant["atom_indices"]
+        })
+        self._view.player.go_to_structure(frame, skip_digestion=True)
+        self._view.active_selection.set(atoms, skip_digestion=True)
+
+    def _focus_interface_residue(self, tag, frame, chain_index, group_index, identity):
+        if (
+            type(frame) is not int
+            or frame != self._view.player.index
+            or identity.get("system_revision") != self._view._molecular_projection_revision
+        ):
+            raise ValueError("Interface report is stale. Open the report for the current structure.")
+        report = self.interface_report(tag, structure_index=frame, skip_digestion=True)
+        if any(identity.get(key) != report[key] for key in ("analysis_revision", "query_revision")):
+            raise ValueError("Interface report is stale. Open the report for the current filter.")
+        if type(chain_index) is not int or type(group_index) is not int:
+            raise ValueError("Interface focus requires canonical chain and group indices.")
+        residue = next(
+            (
+                row
+                for row in report["residues"]
+                if (row["chain_index"], row["group_index"]) == (chain_index, group_index)
+            ),
+            None,
+        )
+        if residue is None:
+            raise ValueError("The residue is absent from the current interface report.")
+        atoms = self._view._atoms_for_selection_level(residue["atom_indices"], "group")
+        self._view.focus_selection(atoms, structure_indices=[frame], skip_digestion=True)
+
     def _inspect_picked_occurrence(self, tag, identity):
         """Resolve a graphical pick through one bounded, identity-checked page.
 
@@ -1805,6 +2029,49 @@ class InteractionsManager(ScientificInteractionsManager):
         return sorted(
             {int(atom) for participant in observation["participants"] for atom in participant["atom_indices"]}
         )
+
+    @signal(tags=["interaction", "query"])
+    @digest()
+    def observation_frames(
+        self, tag, occurrence_index, *, structure_index, analysis_revision, query_revision,
+        offset=0, limit=50, skip_digestion=False,
+    ):
+        """Follow an inspected relation through a page of source-mapped frames.
+
+        Parallel occurrences remain distinct. An absent relation in an evaluated
+        frame has a zero count. An excluded or unevaluated frame has no count.
+        """
+        if type(offset) is not int or offset < 0 or type(limit) is not int or not 1 <= limit <= 200:
+            raise ValueError("Frame inspection needs a nonnegative offset and a limit between 1 and 200.")
+        atoms = self._observation_atoms(tag, occurrence_index, structure_index, analysis_revision, query_revision)
+        obj = self[tag]
+        page = obj._inspected_page
+        observation = next(row for row in page["observations"] if row["occurrence_index"] == occurrence_index)
+        relation = observation["relation_index"]
+        result = self.get_analysis(obj.analysis_name)
+        rows = []
+        stop = min(offset + limit, result.n_structures)
+        for frame in range(offset, stop):
+            status = _inspection_scope(obj, result, frame)
+            count = None
+            if status == "evaluated":
+                # The inspected relation already matches all frame-independent
+                # atom, kind and role filters. Provider rows are sorted by frame.
+                start, end = np.searchsorted(result.occurrence_structures, [frame, frame + 1])
+                count = sum(
+                    int(np.count_nonzero(result.occurrence_relations[i : min(i + 4096, end)] == relation))
+                    for i in range(start, end, 4096)
+                )
+                status = "observed" if count else "evaluated-absent"
+            source = int(result.structure_source_indices[frame])
+            rows.append({"frame": frame, "source_frame": source if source >= 0 else None, "status": status, "count": count})
+        return {
+            "tag": tag, "analysis_name": obj.analysis_name, "analysis_revision": analysis_revision,
+            "query_revision": query_revision, "relation_index": relation, "atom_indices": atoms,
+            "source_id": result.source_id, "method": page["method"], "parameters": deepcopy(page["parameters"]),
+            "measure_units": dict(page["measure_units"]), "filter": deepcopy(obj._filter),
+            "offset": offset, "next_offset": stop if stop < result.n_structures else None, "rows": rows,
+        }
 
     @signal(tags=["interaction", "selection"])
     @digest()

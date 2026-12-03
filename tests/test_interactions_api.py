@@ -133,6 +133,40 @@ def test_nonconsecutive_frames_preserve_parallel_identity_and_empty_coverage(vie
     assert view.interactions.query("contacts", structure_indices=2).to_dict()["evaluated_structure_indices"].size == 0
 
 
+def test_reduction_reference_separates_parallel_empty_unknown_and_excluded_frames():
+    with demo["pentalanine"] as source, msv.new_view(source.molsys, structure_indices=[0, 1, 2, 3]) as view:
+        participants = [
+            {"role": role, "atom_indices": [index]} for index, role in enumerate(("donor", "hydrogen", "acceptor"))
+        ]
+        records = [
+            {
+                "structure_index": 0,
+                "interaction_type": "hbond",
+                "participants": participants,
+                "measurements": {"distance": distance},
+            }
+            for distance in (0.2, 0.21)
+        ]
+        result = msm.Interactions.from_records(
+            records,
+            n_atoms=view.molsys.get_n_atoms(),
+            n_structures=4,
+            evaluated_structure_indices=[0, 1, 3],
+            method="synthetic_reduction_fixture",
+            measure_units={"distance": "nm"},
+        )
+        view.interactions.attach(result, name="coverage", assume_aligned=True)
+        selected = view.interactions.query("coverage", structure_indices=[0, 1, 2]).to_dict()
+        assert selected["evaluated_structure_indices"].tolist() == [0, 1]
+        assert selected["structure_indices"].tolist() == [0, 0]
+        assert selected["occurrence_indices"].tolist() == [0, 1]
+        assert view.interactions.query("coverage", structure_indices=[1]).n_interactions == 0
+        unknown = view.interactions.query("coverage", structure_indices=[2]).to_dict()
+        excluded = view.interactions.query("coverage", structure_indices=[3]).to_dict()
+        assert unknown["evaluated_structure_indices"].size == 0
+        assert excluded["evaluated_structure_indices"].tolist() == [3]
+
+
 def test_atom_queries_include_hydrogen_and_all_group_members(view):
     _attach(view)
     assert view.interactions.query("contacts", selection=1).n_interactions == 2

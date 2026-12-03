@@ -3,7 +3,7 @@ import { overlayBounds, plotSvgForMovie, svgDocument, svgNode, MovieOverlayError
 
 export interface TrajectoryPlotSeries {
     label: string;
-    values: number[];
+    values: (number | null)[];
     color?: number;
     observation?: Record<string, unknown>;
     observation_rows?: number[];
@@ -239,17 +239,21 @@ export class TrajectoryPlotOverlay {
                 const xRaw = xValue !== undefined ? `x: ${rawValue(xValue)}` : `frame: ${clamped}`;
                 let display: string;
                 let raw: string;
+                const reading = (series: TrajectoryPlotSeries, raw: boolean) => {
+                    const value = series.values[clamped];
+                    if (value == null) return "—";
+                    return raw ? rawValue(value) : formatValue(value, entry.yPrecision);
+                };
                 if (opts.series.length === 1) {
-                    const val = opts.series[0].values[clamped];
-                    const valStr = val !== undefined ? formatValue(val, entry.yPrecision) : "—";
+                    const valStr = reading(opts.series[0], false);
                     display = opts.x ? `x: ${xValStr} · y: ${valStr}` : `${xValStr} · y: ${valStr}`;
-                    raw = `${xRaw} · y: ${val !== undefined ? rawValue(val) : "—"}`;
+                    raw = `${xRaw} · y: ${reading(opts.series[0], true)}`;
                 } else {
                     const seriesStr = opts.series
-                        .map((s) => `${s.label}: ${s.values[clamped] !== undefined ? formatValue(s.values[clamped], entry.yPrecision) : "—"}`)
+                        .map((s) => `${s.label}: ${reading(s, false)}`)
                         .join(" · ");
                     display = `${opts.x ? "x: " : ""}${xValStr} · ${seriesStr}`;
-                    raw = `${xRaw} · ${opts.series.map(s => `${s.label}: ${s.values[clamped] !== undefined ? rawValue(s.values[clamped]) : "—"}`).join(" · ")}`;
+                    raw = `${xRaw} · ${opts.series.map(s => `${s.label}: ${reading(s, true)}`).join(" · ")}`;
                 }
                 this.setNumericText(entry.readoutText, display, raw);
                 entry.frameInput?.setAttribute("aria-valuetext", `Structure ${clamped + 1} of ${entry.nFrames}; index ${clamped}; ${raw}${opts.y_label ? `; ${opts.y_label}` : ""}`);
@@ -358,6 +362,7 @@ export class TrajectoryPlotOverlay {
         let max = -Infinity;
         for (const s of opts.series!) {
             for (const v of s.values) {
+                if (v === null) continue;
                 if (v < min) min = v;
                 if (v > max) max = v;
             }
@@ -399,15 +404,34 @@ export class TrajectoryPlotOverlay {
 
         // Series polylines
         opts.series!.forEach((s, i) => {
-            const pts = s.values
-                .map((v, idx) => `${this.frameToX(idx, entry)},${yOf(v)}`)
-                .join(" ");
-            const poly = document.createElementNS(SVG_NS, "polyline");
-            poly.setAttribute("points", pts);
-            poly.setAttribute("fill", "none");
-            poly.setAttribute("stroke", hex(s.color, hex(DEFAULT_COLORS[i % DEFAULT_COLORS.length], "#4477aa")));
-            poly.setAttribute("stroke-width", "1.5");
-            svg.appendChild(poly);
+            const color = hex(s.color, hex(DEFAULT_COLORS[i % DEFAULT_COLORS.length], "#4477aa"));
+            let points: string[] = [];
+            const flush = () => {
+                if (!points.length) return;
+                if (points.length === 1) {
+                    const [cx, cy] = points[0].split(",");
+                    const dot = document.createElementNS(SVG_NS, "circle");
+                    dot.setAttribute("data-molsysviewer-plot-sample", "isolated");
+                    dot.setAttribute("cx", cx);
+                    dot.setAttribute("cy", cy);
+                    dot.setAttribute("r", "2");
+                    dot.setAttribute("fill", color);
+                    svg.appendChild(dot);
+                } else {
+                    const poly = document.createElementNS(SVG_NS, "polyline");
+                    poly.setAttribute("points", points.join(" "));
+                    poly.setAttribute("fill", "none");
+                    poly.setAttribute("stroke", color);
+                    poly.setAttribute("stroke-width", "1.5");
+                    svg.appendChild(poly);
+                }
+                points = [];
+            };
+            s.values.forEach((value, frame) => {
+                if (value === null) flush();
+                else points.push(`${this.frameToX(frame, entry)},${yOf(value)}`);
+            });
+            flush();
         });
 
         // Playhead line

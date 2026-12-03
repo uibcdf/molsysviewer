@@ -57,6 +57,32 @@ between two residues means nothing until you have said which atoms it runs betwe
 
 ## Reading the values
 
+`view.measurements.frame_series(tag)` returns one local structure index, value and
+status per frame. Distances use angstroms and angles and signed dihedrals use
+degrees. A valid zero is numeric. An undefined angle or dihedral has value
+`None` and status `undefined-geometry`. Other missing readings distinguish
+`missing-coordinates` and a `broken` attachment. The `sources` dictionary
+maps each contributing load to runs of `[original_start, local_start, length]`.
+Repeated or reordered extractions retain those original indices.
+
+Signed dihedrals follow `molsysmt.structure.get_dihedral_angles` for the same
+ordered quartet. MolSysViewer 0.24.0 cached the opposite sign. Opening an MSV
+recalculates the measurement from its saved coordinates. For example, the
+pentalanine quartet `[0, 5, 9, 18]` on source frame 0 reads +43.210564°,
+where the 0.24.0 session stored −43.210564°. When comparing with an old
+figure, keep the atom order and the viewer version with the reported value.
+
+```python
+reading = view.measurements.frame_series("a1")
+view.trajectory_plot.show(reading["values"], tag="angle-trace", y_label="Angle (degree)")
+```
+
+In **Studio → Measures → Show Trajectory Series**, the table shows the active
+frame and its neighbours. Select a frame number to inspect it. The arithmetic
+mean uses every valid sample and the count shows its denominator. The plot
+keeps the values at the time you create it. After a coordinate edit, obtain
+a fresh reading and call `trajectory_plot.update` to replace that observation.
+
 ```python
 view.measurements.info("d1")
 view.measurements.records()
@@ -66,7 +92,9 @@ view.measurements.records()
 whether it is `broken` — a measurement whose endpoints no longer exist after an edit says
 so rather than reporting a stale number.
 
-For a trajectory, `series` gives the value per structure:
+For a complete trajectory, `series` returns a unit-bearing array. It returns
+`None` when any frame lacks a reading. Use `frame_series` to recover the
+defined neighbours and the reason for each gap.
 
 ```python
 view.measurements.series("d1")

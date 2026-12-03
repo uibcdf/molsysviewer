@@ -80,6 +80,7 @@ view_A.measurements.tags()
 | the whole's representation and colour | |
 | **the vantage point**: camera, current structure index, playback settings | |
 | configured scene background, ambient/diffuse lighting, box display and PNG options | unrecorded renderer settings such as fog |
+| colour legend labels, RGB colours and viewport corner | |
 
 The vantage point travels under a `view` key. Use `save_state_async` or Studio
 Save when you need an acknowledged live vantage point. `save_state` can request
@@ -89,11 +90,25 @@ receive an explicit Python camera before rendering. If there is no camera,
 the camera entry is absent. The current structure and playback settings can
 still be recorded for a loaded system.
 
-A region is stored as **the rule that produced it** *and* as the atoms that rule resolved
-to. Onto the same structure the atoms are used. Onto a different one the rule is
-re-resolved, because replaying the indices would address different atoms — which is what
-used to happen. Anything without a rule is re-resolved by atom identity instead, and what
-cannot be resolved either way arrives marked broken, with a warning naming the mismatch.
+When the topology changes, a semantic region query runs against the new system.
+For a fixed region, an index-based query, a selection, an atom annotation or a
+measurement, the viewer looks up the saved chain ID, residue ID, residue name
+and atom name. Use this transfer for related structures where these labels
+refer to the same atoms. Each atom in a saved group must have a unique match. For
+example, removing the first residue of 181L shifts the carbonyl carbon of
+chain A, ASN 2, from index 10 to 2. A region and an active selection saved on
+that carbon both follow it to index 2. A positional region query retains the
+matched membership as a static region and keeps its original recipe.
+
+An unresolved fixed region and the regions calculated from it stay empty.
+An unresolved active selection clears. Atom colours require the same unique
+correspondence. An annotation or measurement that loses its anchor stays
+marked as broken across another save and reopen. Its geometry is absent and
+the measurement has no value or series. Use `view.annotations.set_anchor`
+with a verified atom selection to repair a label. Recreate a measurement
+with the intended endpoints to measure again. Older v2 records can lack atom
+identities. When an archived document also lacks the topology fingerprint,
+load it with its original system.
 
 The remaining exclusions are deliberate; the boundary is set out in
 `devguide/archive/what_save_state_promises.md`.

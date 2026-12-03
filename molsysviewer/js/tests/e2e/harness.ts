@@ -31,7 +31,7 @@ import { HelpOverlay } from "../../src/ui/help-overlay";
 import { ModelSymmetry } from "molstar/lib/mol-model-formats/structure/property/symmetry";
 import { probeNativePickingReadiness } from "./native-picking-readiness-scenarios";
 
-export { RemoteInputAdapter, probeNativePickingReadiness };
+export { OrderedSet, RemoteInputAdapter, probeNativePickingReadiness };
 
 /** Read the native contract independently of its property-storage strategy. */
 export function inspectNativeModelCell(model: any) {
@@ -2414,13 +2414,24 @@ export async function probeWidgetSeam(): Promise<{
         Array.isArray(readyMessage?.capabilities?.binary_structure_data)
         && readyMessage.capabilities.binary_structure_data.includes(1);
 
-    // An ordinary outbound event must leave enveloped.
+    // Drag the widget's bottom edge. A browser-window resize alone does not
+    // change the widget height or produce a widget_resize event.
     sent.length = 0;
-    window.dispatchEvent(new Event("resize"));
-    await new Promise(resolve => setTimeout(resolve, 400));
-    const outboundEnveloped = sent.some(
-        m => m?.protocolVersion === 1 && m?.direction === "event" && m?.payload?.event,
-    );
+    const rect = el.getBoundingClientRect();
+    const edge = { bubbles: true, clientX: rect.left + rect.width / 2, clientY: rect.bottom - 4 };
+    const handle = document.elementFromPoint(edge.clientX, edge.clientY);
+    if (!handle || !el.contains(handle)) throw new Error("Widget resize handle is outside the host");
+    const expectedHeight = el.clientHeight + 24;
+    handle.dispatchEvent(new PointerEvent("pointerdown", edge));
+    window.dispatchEvent(new PointerEvent("pointermove", { ...edge, clientY: edge.clientY + 24 }));
+    window.dispatchEvent(new PointerEvent("pointerup", edge));
+    const resizeMessages = sent.filter(m => m?.action === "widget_resize" || m?.event === "widget_resize");
+    const [resize] = resizeMessages;
+    const outboundEnveloped = resizeMessages.length === 1 && el.clientHeight === expectedHeight
+        && resize.protocolVersion === 1 && resize.direction === "event"
+        && resize.viewerId === viewerId && resize.sessionId === sessionId
+        && resize.payload?.event === "widget_resize"
+        && resize.payload.height === expectedHeight && resize.payload.width === el.clientWidth;
 
     const projection = (overrides: Record<string, unknown> = {}) => ({
         protocolVersion: 1,

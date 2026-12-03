@@ -40,7 +40,7 @@ These concepts are user-visible and must remain stable.
   - layers: `tag -> { refs, kind/meta }`
 - whole reps: `globalReprs` internally, exposed through `set_whole_representation`, `show_whole`, and `hide_whole`.
 - Handlers: create/set/show/hide/delete region; same for layers; set/hide/show whole; clear/reset/load cleans registries and notifies Python.
-- Acks to Python: `region_ack` (includes `atom_indices` and `selection`), `layer_ack`, `registry_cleared`.
+- Each canvas confirms region creation with `region_ack` and deletion with `region_deleted`. Python owns the region's lifetime, selection and membership. A delayed confirmation can refer to an earlier use of the same tag. Layers and registry clears have their own acknowledgements.
 - Shapes: are tagged and registered as layers via `tagIndex`.
 
 ## Visibility (whole vs regions vs display)

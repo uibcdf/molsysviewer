@@ -172,6 +172,23 @@ calculation scope. Compound participants remain inspectable even when their
 graphic representation is unsupported. Inspect the recorded measurement and unit
 when interpreting a guide or candidate link.
 
+### Exploring an interface by residue
+
+In the development version, open **Interface report** on a saved set in live
+Studio. It lists the residues in interchain observations that match the set's
+filter for the current structure. Click a residue to focus the camera on the
+whole residue. The analysis name and structure stay visible above the list.
+
+Each residue has one row per canonical chain and group, even when it participates
+in several observations. The report uses participants with chain and group
+identities. It includes observations with unavailable graphics and distinguishes
+an empty evaluated interface from a structure outside the analysis or display
+scope. For a report that reaches its size limit, narrow the set's display filter.
+
+Use `view.interactions.interface_report(tag, structure_index=...)` in Python
+to read the same rows. Their atom indices identify the contributing atoms.
+When you reopen an MSV, generate the report from its saved analysis and set.
+
 ### Reading another inspection page
 
 `inspect` returns a bounded page of observations for one structure. Its `total`
@@ -236,3 +253,55 @@ explicitly when that budget is exceeded. Overlapping sets currently repeat that
 geometry. The scientific inspector requires a live Python session.
 
 See {doc}`../cookbook/interactions_workbench` for the executable Python workflow.
+
+## Following an observed contact through a trajectory
+
+In **Studio → Interactions → Inspect**, choose **Source frames** on an
+occurrence. The table follows that particular relation and retains duplicate
+observations in its count. An evaluated frame where the relation was absent
+shows zero. Unevaluated frames and frames excluded by the displayed filter
+have no count. Select a frame to move the viewer and inspect the observations
+there. **Select participants** and **Focus participants** use the displayed
+occurrence and its current analysis and query revisions.
+
+```python
+page = view.interactions.inspect("contacts")
+row = page["observations"][0]
+frames = view.interactions.observation_frames(
+    "contacts", row["occurrence_index"], structure_index=page["frame"],
+    analysis_revision=page["analysis_revision"], query_revision=page["query_revision"],
+    offset=0, limit=20,
+)
+```
+
+Each row includes the local frame, the provider's source frame when mapped,
+the coverage status and the occurrence count. Use `next_offset` for the next
+page. The result also records the source, filter, method, parameters and
+measurement units. Multiple atom relations can refer to the same residue pair.
+
+## Mapping contact persistence
+
+Open **Contact persistence** on a named interaction set in a live Studio
+connected to a MolSysMT backend that supplies `Interactions.temporal_presence`.
+The map and **Pair statistics** list summarize observed residue pairs in that
+set's filter. They show the fraction of evaluated structure weight in which a
+pair was observed. Parallel observations and distinct atom-level relations for
+the same pair contribute one presence per structure. An evaluated structure
+with no matching observation contributes to the denominator. Unevaluated and
+filter-excluded structures do not contribute. A zero denominator yields an
+undefined fraction.
+
+Select a cell to see local and source structure indices, coverage, counts
+and weights. Click a structure to move the viewer and replace the active
+selection with the participating atoms for that pair and structure. Weights
+default to one. Enter one nonnegative weight per loaded structure in local
+order to apply custom weights. Reapply custom weights when you reopen a
+session. The map is sparse and paginated. It counts
+observations that project to two distinct MolSysMT groups, such as residues
+or ligands. Studio reports the number outside that projection.
+
+Use `view.interactions.contact_persistence(tag)` for the same summary in
+Python. Pass `weights=` to use explicit weights, or `group_pair=(a, b)` with
+two loaded group indices to retrieve their timeline. Pages provide
+`next_offset`, and the Python result retains contributing catalog relation
+indices, the analysis and query identities, and scientific provenance.

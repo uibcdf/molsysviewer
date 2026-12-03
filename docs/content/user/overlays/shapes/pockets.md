@@ -56,11 +56,24 @@ Pass `iso_levels` (list) to extract several nested surfaces:
 layer = view.shapes.add_pocket_blob(
     centers=centers,
     radii=radii,
-    # NOTE: iso_levels / iso_colors are passed through the frontend
-    # for blobs that support multi-level rendering
+    iso_levels=[0.1, 0.2],
+    iso_colors=[0x4488ff, 0xff8844],
     tag="nested-pocket",
 )
 ```
+
+Use `layer.set_colors()` to update the existing blob. Pass a single color for
+all levels or one color per level in `iso_levels` order. `layer.set_alpha()`
+sets the opacity of all levels. Both edits preserve the shape's logical reference.
+
+```python
+layer.set_colors(["#2255aa", "#66bbff"])
+layer.set_alpha(0.7)
+```
+
+The handle returned by `add_set_alpha_spheres()` uses the same setters for a
+single supporting-sphere color and opacity. The contact-atom spheres keep their
+separate appearance.
 
 ## Pocket surface
 

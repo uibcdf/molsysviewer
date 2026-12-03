@@ -40,6 +40,7 @@ test("scene-object summaries drive panels and visibility goes through Python", a
         setAnnotations: (items: any[], settings: any) => { annotationRows = items; annotationSettings = settings; },
         setMeasurements: (items: any[], settings: any) => { measurementRows = items; measurementSettings = settings; },
         updateMeasurementSeries: (_payload: any) => {},
+        refreshExpandedMeasurementSeries: (tags: Set<string>) => { assert.ok(tags instanceof Set); },
         setShapes: (items: any[]) => { shapeRows = items; },
         setLayerObjects: (items: any[]) => { layerRows = items; },
         setLayers: (items: any[]) => { layers = items; },

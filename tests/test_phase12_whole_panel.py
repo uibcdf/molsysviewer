@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import molsysmt as msm
+import pytest
+from molsysviewer.config.user_presets import user_presets
 from molsysviewer.demo import demo
 from molsysviewer.styles import STRUCTURAL_COLOR_SCHEMES
 
@@ -28,6 +30,7 @@ def test_whole_summary_carries_contract_fields_and_color_schemes():
     assert record["representation"] is None
     assert record["preset"] is None
     assert isinstance(record["params"], dict)
+    assert record["representation_python"] is None
     assert record["visible"] is True
     assert record["color_scheme"] is None
     assert isinstance(record["available_attributes"], list)
@@ -35,6 +38,38 @@ def test_whole_summary_carries_contract_fields_and_color_schemes():
     assert record["inheriting_region_count"] == 0
     assert record["none_state_region_count"] == 0
     assert record["covering_layer_count"] == 0
+
+
+@pytest.mark.parametrize(
+    "style",
+    [
+        {"representation": "vdw", "params": {"alpha": 0.45, "quality": "high", "color": "#336699"}},
+        {"preset": "automatic", "params": {"color_scheme": "chain_default"}},
+        {"preset": "review's-preset", "params": {"quality": "high"}},
+        {"params": {"alpha": 0.7}},
+        {"representation": "sticks", "params": {"ignoreHydrogens": True, "native-option": [None, False, "a'\\\né"]}},
+    ],
+)
+def test_whole_copy_python_replays_the_accepted_recipe_in_a_fresh_view(style, monkeypatch):
+    monkeypatch.setitem(user_presets, "review's-preset", {"base": "empty", "rules": [{"atom_indices": [0, 2]}]})
+    with _fresh_view() as source, _fresh_view() as destination:
+        source._handle_frontend_event(
+            {"event": "interaction_context_action", "action": "set_whole_representation", **style}
+        )
+        before = source.export_state()
+        summary = source._whole_summary_record()
+        snippet = summary["representation_python"]
+        assert snippet.startswith("view.whole.set_representation(")
+        assert source.export_state() == before
+
+        sent = _capture(destination)
+        exec(snippet, {"view": destination})
+        assert destination.whole.representation == summary["representation"]
+        assert destination.whole.preset == summary["preset"]
+        assert destination.whole.params == summary["params"]
+        rendered = next(message for message in sent if message["op"] == "set_whole_representation")
+        if summary["preset"] == "review's-preset":
+            assert rendered["user_preset"]["rules"][0]["atom_indices"] == [0, 2]
 
 
 def test_whole_summary_counters_move_when_regions_change():

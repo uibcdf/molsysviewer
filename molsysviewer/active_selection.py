@@ -117,6 +117,21 @@ class ActiveSelection:
 
     def __init__(self, view: Any) -> None:
         self._view = view
+        self._picking_level = "group"
+
+    @property
+    def picking_level(self) -> str:
+        """Granularity used for primary clicks on molecular representations."""
+        return self._picking_level
+
+    @signal(tags=["selection"])
+    @digest()
+    def set_picking_level(self, picking_level: str, *, skip_digestion: bool = False) -> None:
+        """Pick whole groups or individual resolved atoms in this view."""
+        if picking_level not in {"atom", "group"}:
+            raise ValueError("Choose atom or group for the picking level.")
+        self._picking_level = picking_level
+        self._view._send_runtime_only({"op": "set_picking_level", "level": picking_level})
 
     def _event(self) -> dict[str, Any]:
         event = self._view.get_last_active_selection_event()

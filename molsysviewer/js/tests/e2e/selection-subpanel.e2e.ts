@@ -221,6 +221,26 @@ async function run() {
         await page.waitForFunction(() =>
             ((window as any).__messages || []).some((m: any) => m.event === "scene_history_redo"));
 
+        const realScene = await bridge.request([]);
+        await page.evaluate(async messages => {
+            for (const message of messages) await (window as any).__controller.handleMessage(message, { throwOnError: true });
+        }, realScene.initial_messages);
+        await page.locator('[data-molsysviewer-group-panel-tab="selection"]').click();
+        await reply({ action: "apply_selection_query", expression: "atom_index in [0, 1]", syntax: "MolSysMT", op: "replace" });
+        const focusControls = page.locator("[data-molsysviewer-selection-focus]");
+        await focusControls.getByLabel("Focus style", { exact: true }).selectOption("element-cpk");
+        await focusControls.getByRole("button", { name: "Apply focus style", exact: true }).click();
+        const apply = await latestAction(page, "apply_selection_focus_style");
+        assert.strictEqual(apply.preset, "element-cpk");
+        await reply(apply);
+        const remove = focusControls.getByRole("button", { name: "Remove focus overlay focus1", exact: true });
+        await remove.waitFor({ state: "visible" });
+        await page.waitForFunction(() => ((window as any).__messages || []).some((m: any) =>
+            m.event === "region_ack" && m.tag === "focus1" && JSON.stringify(m.atom_indices) === "[0,1]"));
+        await remove.click();
+        await reply(await latestAction(page, "remove_focus_overlay"));
+        await remove.waitFor({ state: "hidden" });
+
         assert.strictEqual(errors.length, 0, `Browser errors: ${errors.join("; ")}`);
         console.log("[E2E] Selection subpanel integration test passed");
     } finally {

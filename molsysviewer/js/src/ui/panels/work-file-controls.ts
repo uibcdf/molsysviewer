@@ -8,6 +8,8 @@ export class WorkFileControls {
     private kind: HTMLSelectElement;
     private path = document.createElement("input");
     private description = document.createElement("div");
+    private sizeWarning = document.createElement("div");
+    private sessionSizeWarning = "";
     private status = document.createElement("div");
     private confirmation = document.createElement("div");
     private save: HTMLButtonElement;
@@ -49,7 +51,9 @@ export class WorkFileControls {
         this.status.setAttribute("data-molsysviewer-work-file-status", "true");
         this.status.setAttribute("role", "status");
         this.status.style.overflowWrap = "anywhere";
-        this.root.append(this.kind, this.description, pathLabel, location, overwriteRow, this.save, this.cancelSave, this.restore,
+        this.sizeWarning.setAttribute("data-molsysviewer-session-size-warning", "true");
+        this.sizeWarning.setAttribute("role", "status");
+        this.root.append(this.kind, this.description, this.sizeWarning, pathLabel, location, overwriteRow, this.save, this.cancelSave, this.restore,
             this.confirmation, this.status, workflowHelp("work-files", [
                 "State example: review.json saves scene settings and objects. Restore it after loading the matching molecular system; it contains no coordinates or calculated analyses.",
                 "Session example: review.msv saves the molecular system, all loaded structures, named interaction analyses and scene. MSV is experimental, may be large, and is not an archival format.",
@@ -59,6 +63,12 @@ export class WorkFileControls {
     }
 
     setSystemLoaded(loaded: boolean): void { this.systemLoaded = loaded; this.update(); }
+
+    setSessionSizeWarning(message: string): void {
+        if (message === this.sessionSizeWarning) return;
+        this.sessionSizeWarning = message;
+        this.update();
+    }
 
     updateResult(result: StudioActionResult & { cancelled?: boolean }): boolean {
         const request = this.pending;
@@ -137,6 +147,9 @@ export class WorkFileControls {
         this.description.textContent = session
             ? "Experimental MSV: molecular system, structures, named analyses and scene. Future versions may reject older session files."
             : "JSON: scene settings and objects. Restore on the matching molecular system; molecular data and analyses are not included.";
+        const warning = session && this.hasAuthority && this.systemLoaded ? this.sessionSizeWarning : "";
+        this.sizeWarning.hidden = !warning;
+        if (this.sizeWarning.textContent !== warning) this.sizeWarning.textContent = warning;
         this.path.placeholder = session ? "review.msv" : "review.json";
         for (const control of [this.kind, this.path, this.overwrite]) control.disabled = busy || !this.hasAuthority;
         const missingPath = !this.path.value.trim();

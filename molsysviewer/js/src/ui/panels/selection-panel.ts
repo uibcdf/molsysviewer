@@ -6,7 +6,7 @@ import { ManualQueryComposer } from "../query-composer";
 import type { SavedSelectionSummary, SelectionQueryPreview } from "../group-panel";
 import { BasePanel } from "./base-panel";
 import { PanelContext } from "./types";
-import { makeButton, makeSectionHeader } from "./ui-helpers";
+import { makeButton, makeSectionHeader, makeStyledSelect } from "./ui-helpers";
 
 /**
  * Studio -> Selection subpanel.
@@ -19,14 +19,16 @@ import { makeButton, makeSectionHeader } from "./ui-helpers";
  */
 export class SelectionPanel extends BasePanel {
     private readonly creation = new CreationFeedback("save_selection", "selections");
+    private readonly focusCreation = new CreationFeedback("apply_selection_focus_style", "selections", "Applying…");
     private editorFeedback: CreationFeedback | null = null;
     updateStudioAction(result: StudioActionResult): void {
         super.updateStudioAction(result);
         const outcome = this.creation.update(result);
         const editorOutcome = this.editorFeedback?.update(result);
+        const focusOutcome = this.focusCreation.update(result);
         if (outcome === "success") { this.showActiveSelectionSaveForm = false; this.activeSaveDraft = ""; }
         if (editorOutcome === "success") { this.savedEditor = null; this.editorFeedback = null; }
-        if (outcome || editorOutcome) this.scheduleRender();
+        if (outcome || editorOutcome || focusOutcome) this.scheduleRender();
     }
     readonly key = "selection";
     private static readonly SELECTION_STYLE_ID = "molsysviewer-selection-panel-design-system";
@@ -36,6 +38,9 @@ export class SelectionPanel extends BasePanel {
     private savedEditor: { tag: string; mode: "rename" | "region" | "label"; value: string } | null = null;
     private activeSaveDraft = "";
     private savedSelections: SavedSelectionSummary[] = [];
+    private focusPresets: string[] = [];
+    private focusOverlays: string[] = [];
+    private focusPreset = "";
 
     // View state
     private selectionQueryComposer: ManualQueryComposer | null = null;
@@ -46,12 +51,19 @@ export class SelectionPanel extends BasePanel {
 
     private showActiveSelectionSaveForm = false;
     private activeSelectionSaveInput: HTMLInputElement | null = null;
+    private pickingLevel: "atom" | "group" = "group";
+
+    setPickingLevel(level: "atom" | "group"): void {
+        this.pickingLevel = level;
+        this.scheduleRender();
+    }
 
     constructor(
         private readonly ctx: PanelContext,
         private readonly onSelect: (items: ActiveSelectionItem[], op: ActiveSelectionSetOperation) => void,
         private readonly onActivateSavedSelection: (tag: string) => void,
         private readonly regionExists: (tag: string) => boolean,
+        private readonly hasAuthority: boolean,
     ) {
         super(); this.savedListTools = new SavedListTools("selections", ctx, () => this.scheduleRender());
     }
@@ -90,6 +102,13 @@ export class SelectionPanel extends BasePanel {
         this.reconcileEditorTargets(items.map(item => item.tag));
         if (this.savedEditor && !items.some(item => item.tag === this.savedEditor!.tag)) this.savedEditor = null;
         this.updateBadge();
+        this.scheduleRender();
+    }
+
+    setFocusStyles(presets: string[], overlays: string[]): void {
+        this.focusPresets = presets;
+        this.focusOverlays = overlays;
+        if (!presets.includes(this.focusPreset)) this.focusPreset = presets[0] ?? "";
         this.scheduleRender();
     }
 
@@ -307,6 +326,15 @@ export class SelectionPanel extends BasePanel {
 
         // Title and line separator
         this.host.appendChild(makeSectionHeader("Selections"));
+        if (this.hasAuthority) {
+            const label = document.createElement("label");
+            label.textContent = "Canvas picking level ";
+            const select = makeStyledSelect(["group", "atom"], this.pickingLevel,
+                level => this.ctx.onAction("set_picking_level", { level }));
+            select.setAttribute("aria-label", "Canvas picking level");
+            label.appendChild(select);
+            this.host.appendChild(label);
+        }
 
         // A. Active Selection Card
         this.host.appendChild(this.renderActiveSelectionCard());
@@ -796,7 +824,39 @@ export class SelectionPanel extends BasePanel {
             card.appendChild(form);
         }
 
+        if (this.hasAuthority && this.focusPresets.length) card.appendChild(this.renderFocusStyles(hasActive));
         return card;
+    }
+
+    private renderFocusStyles(hasActive: boolean): HTMLElement {
+        const controls = document.createElement("div");
+        controls.setAttribute("data-molsysviewer-selection-focus", "true");
+        Object.assign(controls.style, { display: "flex", flexDirection: "column", gap: "6px" });
+        const form = document.createElement("div");
+        Object.assign(form.style, { display: "flex", flexWrap: "wrap", gap: "6px" });
+        const presets = makeStyledSelect(this.focusPresets, this.focusPreset, value => { this.focusPreset = value; });
+        presets.setAttribute("aria-label", "Focus style");
+        presets.disabled = !hasActive;
+        const apply = makeButton("Apply focus style", () => {
+            this.focusCreation.submit({ preset: this.focusPreset }, this.ctx.onAction);
+            this.scheduleRender();
+        });
+        apply.disabled = !hasActive;
+        form.append(presets, apply);
+        this.focusCreation.mount(form);
+        controls.appendChild(form);
+
+        for (const tag of this.focusOverlays) {
+            const overlay = document.createElement("div");
+            Object.assign(overlay.style, { display: "flex", alignItems: "center", gap: "6px" });
+            const label = document.createElement("span");
+            label.textContent = tag;
+            const remove = makeButton("Remove", () => this.ctx.onAction("remove_focus_overlay", { tag }));
+            remove.setAttribute("aria-label", `Remove focus overlay ${tag}`);
+            overlay.append(label, remove);
+            controls.appendChild(overlay);
+        }
+        return controls;
     }
 
     private renderSelectionQueryComposer(): HTMLDivElement {

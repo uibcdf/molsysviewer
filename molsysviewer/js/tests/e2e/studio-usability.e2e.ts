@@ -12,6 +12,94 @@ import type { Download, Page } from "playwright";
 
 const dir = dirname(fileURLToPath(import.meta.url));
 
+async function checkRepresentationCopy(page: Page, bridge: PythonFixtureBridge, initial: unknown[]) {
+    const secure = "http://localhost/studio-copy-python";
+    const insecure = "http://molsysviewer.test/studio-copy-python";
+    const apply = (messages: unknown[]) => page.evaluate(async messages => {
+        const controller = (window as any).__controller;
+        for (const message of messages) await controller.handleMessage(message, { throwOnError: true });
+    }, messages);
+    const mount = async (url: string) => {
+        await page.route(url, route => route.fulfill({
+            contentType: "text/html",
+            body: '<div id="root" style="position:relative;width:1050px;height:760px"></div>',
+        }));
+        await page.goto(url);
+        await page.addScriptTag({ path: resolve(dir, "harness.bundle.js") });
+        await page.evaluate(() => (window as any).Harness.createController("root", { panelModeStyle: "floating-unified" }));
+        await apply(initial);
+        await page.evaluate(() => {
+            const controller = (window as any).__controller;
+            controller.setPanelMode("navigate", true);
+            controller.groupPanel.openSection("whole");
+        });
+    };
+    const copy = page.getByRole("button", { name: "Copy Python", exact: true });
+    await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: new URL(secure).origin });
+    await mount(secure);
+    await page.getByLabel("Representation", { exact: true }).selectOption("spacefill");
+    const action = await page.evaluate(() => (window as any).__messages.findLast((message: any) =>
+        message.action === "set_whole_representation"));
+    assert.equal(action?.representation, "spacefill");
+    const [messages] = (await bridge.request([action])).message_batches;
+    const snippet = messages.find((message: any) => message.op === "set_whole_summary")?.representation_python;
+    assert.match(snippet, /^view\.whole\.set_representation\('spacefill', /);
+    await apply(messages);
+    await copy.click();
+    await page.getByText("Python copied.", { exact: true }).waitFor();
+    assert.equal(await page.evaluate(() => navigator.clipboard.readText()), snippet);
+
+    const tag = "copy-pocket";
+    const regionActions = [
+        { action: "create_region_from_query", tag, expression: "atom_index in [0, 3]", representation: "inherit" },
+        { action: "set_region_representation", tag, representation: "line", params: { alpha: 0.55, quality: "high" } },
+    ];
+    const regionSetup = (await bridge.request(regionActions)).message_batches.flat();
+    const openRegion = async () => {
+        await apply(regionSetup);
+        await page.evaluate(() => (window as any).__controller.groupPanel.openSection("regions"));
+        await page.locator(`[data-molsysviewer-region-style="${tag}"]`).click();
+    };
+    const style = page.locator(`[data-molsysviewer-region-style-composer="${tag}"]`);
+    const requestRegion = async () => {
+        await style.getByRole("button", { name: "Copy Python", exact: true }).click();
+        return page.evaluate(() => (window as any).__messages.findLast((message: any) => message.action === "copy_region_python"));
+    };
+    await openRegion();
+    const secureRequest = await requestRegion();
+    const secureReply = (await bridge.request([...regionActions, secureRequest])).message_batches.at(-1);
+    const expectedRegion = secureReply.find((message: any) => message.action === "copy_region_python").python_code;
+    assert.match(expectedRegion, /view\.regions\.add\(atom_indices=\[0, 3\].*\nregion\.set_representation\('line', alpha=0\.55, quality='high'\)/);
+    await apply(secureReply);
+    await style.getByText("Python copied.", { exact: true }).waitFor();
+    assert.equal(await page.evaluate(() => navigator.clipboard.readText()), expectedRegion);
+
+    await mount(insecure);
+    await apply(messages);
+    await copy.click();
+    await page.getByText("Select and copy the Python code.", { exact: true }).waitFor();
+    const code = page.getByRole("textbox", { name: "Python representation code", exact: true });
+    assert.equal(await code.inputValue(), snippet);
+    assert.ok(await code.evaluate((field: HTMLTextAreaElement) => field.readOnly
+        && document.activeElement === field && field.selectionStart === 0 && field.selectionEnd === field.value.length));
+
+    await openRegion();
+    const oldRequest = await requestRegion();
+    const currentRequest = await requestRegion();
+    assert.equal(currentRequest.tag, tag);
+    assert.notEqual(currentRequest.request_id, oldRequest.request_id);
+    const batches = (await bridge.request([...regionActions, oldRequest, currentRequest])).message_batches;
+    await apply(batches.at(-2));
+    assert.ok(await style.getByText("Preparing Python code…", { exact: true }).isVisible());
+    await apply(batches.at(-1));
+    const regionCode = style.getByRole("textbox", { name: "Python region code", exact: true });
+    await regionCode.waitFor();
+    assert.equal(await regionCode.inputValue(), expectedRegion);
+    assert.ok(await regionCode.evaluate((field: HTMLTextAreaElement) => field.readOnly
+        && document.activeElement === field && field.selectionStart === 0 && field.selectionEnd === field.value.length));
+    console.log("[E2E Studio Copy Python] Whole and Regions copied accepted styles with clipboard and selected-text paths");
+}
+
 async function checkNavigationOrder(page: Page) {
     const url = "http://molsysviewer.test/navigation";
     await page.route(url, route => route.fulfill({
@@ -380,6 +468,7 @@ async function run() {
         }
         await checkTrajectoryShapeRefresh(page, dir);
         await checkNavigationOrder(page);
+        await checkRepresentationCopy(page, bridge, fixture.initial_messages);
         assert.deepEqual(errors, []);
         console.log("[E2E Studio] real PNG/HTML downloads, transparency, native labels, compact navigation, floating bounds, disposal and discovered addon catalogue passed");
     } finally {

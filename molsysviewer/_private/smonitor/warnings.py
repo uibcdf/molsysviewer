@@ -70,6 +70,12 @@ class StructureScaleWarning(MolSysViewerCatalogWarning, UserWarning):
     catalog_entry = "structure_scale_over_budget"
 
 
+class SessionSizeWarning(MolSysViewerCatalogWarning, UserWarning):
+    """A session whose estimated coordinate volume exceeds the advisory threshold."""
+
+    catalog_entry = "session_size_over_budget"
+
+
 class RegionOverlapWarning(MolSysViewerCatalogWarning, UserWarning):
     """Two visible regions draw the same atoms, which z-fights."""
 

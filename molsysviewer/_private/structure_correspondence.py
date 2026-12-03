@@ -37,6 +37,18 @@ def remap_current_structure(index, frames):
     return next((new for new, old in enumerate(frames) if old == index), 0)
 
 
+def remap_trajectory_comparison(comparison, frames):
+    """Keep the first retained copy of the reference, or close the comparison."""
+    if comparison is None:
+        return None
+    if "reference" in comparison:
+        return comparison
+    if len(frames) < 2:
+        return None
+    index = next((new for new, old in enumerate(frames) if old == comparison["structure_index"]), None)
+    return None if index is None else {**comparison, "structure_index": index}
+
+
 def remap_shape_structures(record, frames):
     result = deepcopy(record)
     options = result.get("options", {})
@@ -86,6 +98,7 @@ def prepare_structure_edit(view, frames):
         ],
         "cards": remap_trajectory_cards(view.trajectory_plot._cards(), frames),
         "index": remap_current_structure(view.player.index, frames),
+        "comparison": remap_trajectory_comparison(view._trajectory_comparison, frames),
     }
 
 
@@ -99,3 +112,4 @@ def apply_structure_edit(view, prepared):
             "options": {"cards": prepared["cards"]},
         }
     view._current_structure_index = prepared["index"]
+    view._trajectory_comparison = prepared["comparison"]

@@ -7,8 +7,8 @@ something else here.
 
 The design in one line: an atom index is where an atom sat, not what it is. A document
 carries both -- indices for the fast path back onto the same system, and identity
-(`chain_id`, `group_id`, `group_name`, `atom_name`) for everything else. Regions carry
-neither: Contract R already says a region *is* its recipe, so a region is re-evaluated.
+(`chain_id`, `group_id`, `group_name`, `atom_name`) across topologies. Regions retain
+their recipes. Fixed and positional memberships also carry the atoms' identities.
 
 An earlier draft of this work refused the import outright when the atom counts differed.
 That was both too strict, since loading onto a related structure is a capability
@@ -19,6 +19,7 @@ a system of the same size whose indices address different atoms.
 from __future__ import annotations
 
 import warnings
+from copy import deepcopy
 
 import molsysmt as msm
 import pytest
@@ -26,6 +27,151 @@ from molsysviewer._private.smonitor.warnings import StateStructureDiffersWarning
 from molsysviewer.demo import demo
 
 import molsysviewer as msv
+from tests._edit_helpers import apply_remove
+
+
+@pytest.mark.parametrize("route", ["state", "session"])
+def test_unresolved_anchors_survive_another_save_and_reopen(tmp_path, route):
+    with demo["181L"] as source, demo["dialanine"] as target:
+        source.annotations.add("MET 1", atom_indices=[0, 1], tag="site")
+        source.measurements.add_distance([0], [1], tag="pair")
+        original = source.export_state()
+        with pytest.warns(StateStructureDiffersWarning):
+            target.import_state(original)
+        saved = target.export_state()
+        assert saved["annotations"][0]["anchor"] == original["annotations"][0]["anchor"]
+        assert (
+            saved["measurements"][0]["options"]["endpoint_identity"]
+            == original["measurements"][0]["options"]["endpoint_identity"]
+        )
+        assert target.measurements.series("pair") is None
+        if route == "state":
+            restored = msv.new_view(target.molsys)
+            restored.import_state(saved)
+        else:
+            file = tmp_path / "lost-anchors.msv"
+            target.save_session(file)
+            restored = msv.load_session(file)
+        with restored:
+            assert restored.annotations.info("site")["broken"]
+            assert restored.measurements.info("pair")["broken"]
+            assert restored.measurements.info("pair")["value"] is None
+            assert restored.measurements.series("pair") is None
+            assert not {"value", "value_series"} & restored.measurements.records()[0]["options"].keys()
+            creations = restored.build_popup_scene_snapshot("canvas")
+            assert not any(item["op"] in {"add_label", "add_distance_measurement"} for item in creations)
+            # Only an explicit new anchor gives this label a location again.
+            restored.annotations.set_anchor("site", atom_indices=[1])
+            anchor = restored.export_state()["annotations"][0]["anchor"]
+            assert anchor["indices"] == [1] and anchor["identity"] != original["annotations"][0]["anchor"]["identity"]
+            assert not restored.annotations.info("site")["broken"]
+
+
+def test_fixed_region_active_selection_and_measurement_follow_reordered_atoms(shifted_181l):
+    with demo["181L"] as source, msv.new_view(shifted_181l) as target:
+        query = "chain_id=='A' and group_id==2 and atom_name=='C'"
+        old = int(msm.select(source.molsys, selection=query)[0])
+        new = int(msm.select(target.molsys, selection=query)[0])
+        assert (old, new) == (10, 2)
+        source.active_selection.set([old])
+        source.selections.add("named", atom_indices=[old])
+        source.selections.add_selection(selection=f"atom_index=={old}", tag="named-index")
+        source.selections.add_selection("residue", query, element="group")
+        source.selections.add_selection("masked", "atom_name=='CA'", element="group", mask=[1])
+        for tag in ("residue", "masked"):
+            assert source.selections[tag].atom_indices == list(range(8, 16))
+        region = source.regions.add(atom_indices=[old], tag="fixed")
+        region.set_color(0x123456)
+        source.regions.add(selection=[old], tag="index-query")
+        source.measurements.add_distance([old, old + 1], [old + 2], tag="centroid")
+        measure = source.measurements.series("centroid")
+        with pytest.warns(StateStructureDiffersWarning):
+            target.import_state(source.export_state())
+        assert target.active_selection.atom_indices == target.selections["named"].atom_indices == [new]
+        named = next(s for s in target.export_state()["selections"] if s["tag"] == "named-index")
+        assert named["atom_indices"] == [new] and named["element_level"] == "atom"
+        assert not named["items"] and not named.get("recipe")
+        for tag in ("residue", "masked"):
+            assert target.selections[tag].atom_indices == list(range(8))
+        for name in ["fixed", "index-query"]:
+            assert target.regions[name].atom_indices == (new,)
+        assert target.regions["fixed"].provenance["atom_indices"] == [new]
+        assert target.export_state()["regions"][0]["color_layer"] == {str(new): 0x123456}
+        assert target.measurements.info("centroid")["picks_atom_indices"] == [[new, new + 1], [new + 2]]
+        assert target.measurements.series("centroid").tolist() == measure.tolist()
+        target.import_state(target.export_state())
+        assert target.regions["fixed"].atom_indices == (new,)
+        assert target.active_selection.atom_indices == [new]
+        apply_remove(source, selection="group_index==0")
+        for tag in ("residue", "masked"):
+            assert source.selections[tag].atom_indices == list(range(8))
+
+
+def test_missing_or_legacy_region_membership_stays_empty_in_dependent_recipes():
+    with demo["181L"] as source, demo["dialanine"] as target:
+        source.active_selection.set([0])
+        fixed = source.regions.add(atom_indices=[0], tag="fixed")
+        source.regions.add(complement_of_regions=[fixed.tag], tag="complement")
+        original = source.export_state()
+        for legacy in (False, True):
+            state = deepcopy(original)
+            if legacy:
+                state["regions"][0].pop("identity")
+                state["active_selection"].pop("identity")
+            with pytest.warns(StateStructureDiffersWarning):
+                target.import_state(state)
+            for _ in range(2):
+                assert target.active_selection.atom_indices == []
+                for tag in ("fixed", "complement"):
+                    assert target.regions[tag].atom_indices == ()
+                    assert target.regions[tag].provenance["broken"]
+                target.import_state(target.export_state())
+
+
+def test_saved_representative_survives_new_preferences_and_legacy_incomplete_picks_break(shifted_181l):
+    with demo["181L"] as source, msv.new_view(shifted_181l) as target:
+        asn = [int(i) for i in msm.select(source.molsys, selection="chain_id=='A' and group_id==2")]
+        carbon = int(msm.select(source.molsys, selection="chain_id=='A' and group_id==2 and atom_name=='C'")[0])
+        source.measurements.set_representative_atom("protein", "C")
+        source.measurements.add_distance(asn, [asn[-1] + 1], endpoint_policy="representative_atom", tag="distance")
+        source.measurements.set_representative_atom("protein", "N")
+        original = source.export_state()
+        assert original["measurements"][0]["options"]["endpoint_atom_indices"][0] == [carbon]
+        with pytest.warns(StateStructureDiffersWarning):
+            target.import_state(original)
+        restored = target.measurements.info("distance")
+        assert restored["endpoint_atom_indices"][0] == [2]
+        assert restored["endpoint_labels"][0] == "C"
+        assert target.measurements.series("distance").tolist() == source.measurements.series("distance").tolist()
+        original["measurements"][0]["options"].pop("pick_identity")
+        with pytest.warns(StateStructureDiffersWarning):
+            target.import_state(original)
+        assert target.measurements.info("distance")["broken"]
+        assert target.measurements.series("distance") is None
+        apply_remove(source, selection="group_index==0")
+        assert source.measurements.info("distance")["endpoint_atom_indices"][0] == [2]
+        apply_remove(source, selection=[2])
+        assert source.measurements.info("distance")["broken"]
+        assert source.measurements.series("distance") is None
+
+
+def test_ambiguous_source_anchor_stays_broken_after_conflict_rename():
+    with demo["dialanine"] as target:
+        with msv.new_view(msm.merge([target.molsys, target.molsys])) as source:
+            source.annotations.add("which copy?", atom_indices=[0], tag="site")
+            source.measurements.add_distance([0], [1], tag="pair")
+            original = source.export_state()
+        assert "identity" not in original["annotations"][0]["anchor"]
+        target.annotations.add("known", atom_indices=[0], tag="site")
+        target.measurements.add_distance([0], [1], tag="pair")
+        with pytest.warns(StateStructureDiffersWarning):
+            target.import_state(original, clear_first=False, on_conflict="rename")
+        target.import_state(target.export_state())
+        assert not target.annotations.info("site")["broken"]
+        assert target.annotations.info("site_2")["broken"]
+        assert target.measurements.series("pair") is not None
+        assert target.measurements.info("pair_2")["broken"]
+        assert target.measurements.series("pair_2") is None
 
 
 def _mute(view):

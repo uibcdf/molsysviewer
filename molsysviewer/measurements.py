@@ -22,6 +22,20 @@ _REPRESENTATIVE_DEFAULTS = {
     "lipid": "P",
     "other": "",
 }
+_EndpointMetadata = tuple[list[str], list[str], list[list[int]]]
+_Sample = float | str
+
+
+def _set_samples(options: dict, samples: list[_Sample] | None, index: int) -> None:
+    """Keep the dense cache for complete series and explicit reasons for gaps."""
+    for name in ("value", "value_series", "frame_samples"):
+        options.pop(name, None)
+    if samples:
+        key = "frame_samples" if any(isinstance(value, str) for value in samples) else "value_series"
+        options[key] = samples
+        active = samples[index]
+        if not isinstance(active, str):
+            options["value"] = active
 
 
 class MeasurementsManager:
@@ -173,23 +187,29 @@ class MeasurementsManager:
         self,
         picks_atom_indices: list[list[int]],
         endpoint_policy: str,
-    ) -> tuple[list[str], list[str], list[list[int]]]:
+        saved_endpoints: list[list[int]] | None = None,
+    ) -> _EndpointMetadata:
         endpoint_kinds: list[str] = []
         endpoint_labels: list[str] = []
         endpoint_atom_indices: list[list[int]] = []
-        for pick in picks_atom_indices:
+        if saved_endpoints is not None and len(saved_endpoints) != len(picks_atom_indices):
+            raise ValueError("A saved measurement must identify each representative endpoint.")
+        for index, pick in enumerate(picks_atom_indices):
             clean_pick = [int(item) for item in pick]
             if len(clean_pick) == 0:
                 endpoint_kinds.append("atom")
                 endpoint_labels.append("atom")
                 endpoint_atom_indices.append([])
                 continue
-            if len(clean_pick) == 1:
-                metadata = self._atom_metadata_for_pick(clean_pick)
+            if len(clean_pick) == 1 or saved_endpoints is not None:
+                selected = clean_pick if saved_endpoints is None else saved_endpoints[index]
+                if len(selected) != 1 or selected[0] not in clean_pick:
+                    raise ValueError("A saved representative must be one of its picked atoms.")
+                metadata = self._atom_metadata_for_pick(selected)
                 atom_name = str(metadata["atom_name"][0]).strip() if metadata["atom_name"] else "atom"
-                endpoint_kinds.append("atom")
+                endpoint_kinds.append("atom" if len(clean_pick) == 1 else "representative_atom")
                 endpoint_labels.append(atom_name or "atom")
-                endpoint_atom_indices.append([clean_pick[0]])
+                endpoint_atom_indices.append(list(selected))
                 continue
             if endpoint_policy == "centroid":
                 endpoint_kinds.append("centroid")
@@ -223,12 +243,13 @@ class MeasurementsManager:
         *,
         layer_tag: str | None = None,
         endpoint_policy: str | None = None,
+        endpoint_metadata: _EndpointMetadata | None = None,
         value: float | None = None,
-        value_series: list[float] | None = None,
+        value_series: list[_Sample] | None = None,
         style: dict | None = None,
     ) -> dict:
         policy = self._normalize_endpoint_policy(endpoint_policy)
-        endpoint_kinds, endpoint_labels, endpoint_atom_indices = self._resolve_endpoint_metadata(
+        endpoint_kinds, endpoint_labels, endpoint_atom_indices = endpoint_metadata or self._resolve_endpoint_metadata(
             picks_atom_indices, policy
         )
         options: dict = {
@@ -243,7 +264,7 @@ class MeasurementsManager:
         if value is not None:
             options["value"] = float(value)
         if value_series is not None:
-            options["value_series"] = [float(item) for item in value_series]
+            _set_samples(options, value_series, self._active_series_index(len(value_series)))
         if style:
             options["style"] = dict(style)
         return {
@@ -260,8 +281,10 @@ class MeasurementsManager:
         *,
         layer_tag: str | None = None,
         endpoint_policy: str | None = None,
+        endpoint_metadata: _EndpointMetadata | None = None,
+        send: bool = False,
         value: float | None = None,
-        value_series: list[float] | None = None,
+        value_series: list[_Sample] | None = None,
         style: dict | None = None,
     ) -> Measurement:
         layer = self._ensure_layer(tag, layer_tag=layer_tag)
@@ -271,11 +294,18 @@ class MeasurementsManager:
             tag,
             layer_tag=getattr(layer, "layer_tag", tag),
             endpoint_policy=endpoint_policy,
+            endpoint_metadata=endpoint_metadata,
             value=value,
             value_series=value_series,
             style=style,
         )
-        self._view._record_measurement_message(msg)  # noqa: SLF001
+        if not send and value_series is None and self._view._molsys is not None:
+            options = msg["options"]
+            samples = self._compute_measurement_series(
+                op, picks_atom_indices, options["endpoint_atom_indices"], options["endpoint_policy"]
+            )
+            if samples:
+                _set_samples(options, samples, self._active_series_index(len(samples)))
         self._view._last_measurement_created_event = {  # noqa: SLF001
             "event": "interaction_measurement_created",
             "action": {
@@ -291,6 +321,10 @@ class MeasurementsManager:
             "endpoint_atom_indices": msg["options"]["endpoint_atom_indices"],
             "tag": tag,
         }
+        if send:
+            self._view._send(msg)  # noqa: SLF001
+        else:
+            self._view._record_measurement_message(msg)  # noqa: SLF001
         return layer
 
     def _endpoint_positions_nm(
@@ -349,7 +383,7 @@ class MeasurementsManager:
         endpoint_policy: str,
         *,
         structure_indices: Any = "all",
-    ) -> "np.ndarray | None":
+    ) -> list[_Sample] | None:
         positions = []
         for i, pick in enumerate(picks_atom_indices):
             ea = endpoint_atom_indices[i] if i < len(endpoint_atom_indices) else []
@@ -359,41 +393,43 @@ class MeasurementsManager:
             positions.append(pos)
 
         try:
-            frame_count = min(pos.shape[0] for pos in positions)
-            if frame_count == 0:
+            if not positions or len({len(pos) for pos in positions}) != 1:
                 return None
-            positions = [pos[:frame_count] for pos in positions]
+            finite_coordinates = np.isfinite(positions).all(axis=(0, 2))
             if op == "add_distance_measurement" and len(positions) == 2:
-                return np.linalg.norm(positions[1] - positions[0], axis=1) * _NM_TO_ANGSTROM  # nm -> Å
-            if op == "add_angle_measurement" and len(positions) == 3:
+                values = np.linalg.norm(positions[1] - positions[0], axis=1) * _NM_TO_ANGSTROM
+            elif op == "add_angle_measurement" and len(positions) == 3:
                 v1 = positions[0] - positions[1]
                 v2 = positions[2] - positions[1]
                 n1 = np.linalg.norm(v1, axis=1)
                 n2 = np.linalg.norm(v2, axis=1)
                 denom = n1 * n2
-                if np.any(denom == 0):
-                    return None
-                cosines = np.einsum("ij,ij->i", v1, v2) / denom
-                return np.degrees(np.arccos(np.clip(cosines, -1.0, 1.0)))
-            if op == "add_dihedral_measurement" and len(positions) == 4:
-                values = []
-                for p0, p1, p2, p3 in zip(*positions):
-                    b1 = p1 - p0
-                    b2 = p2 - p1
-                    b3 = p3 - p2
-                    n1 = np.cross(b1, b2)
-                    n2 = np.cross(b2, b3)
-                    nn1, nn2 = np.linalg.norm(n1), np.linalg.norm(n2)
-                    if nn1 == 0 or nn2 == 0:
-                        return None
-                    n1 /= nn1
-                    n2 /= nn2
-                    # Same ordered, signed torsion as MolSysMT and Mol*.
-                    m1 = np.cross(b2 / (np.linalg.norm(b2) or 1), n1)
-                    x = np.dot(n1, n2)
-                    y = np.dot(m1, n2)
-                    values.append(float(np.degrees(np.arctan2(y, x))))
-                return np.asarray(values, dtype=float)
+                cosines = np.full(len(denom), np.nan)
+                np.divide(np.einsum("ij,ij->i", v1, v2), denom, out=cosines, where=denom > 0)
+                values = np.degrees(np.arccos(np.clip(cosines, -1.0, 1.0)))
+            elif op == "add_dihedral_measurement" and len(positions) == 4:
+                b1, b2, b3 = np.diff(positions, axis=0)
+                n1, n2 = np.cross(b1, b2), np.cross(b2, b3)
+                length = np.linalg.norm(b2, axis=1)
+                axis = np.zeros_like(b2)
+                np.divide(b2, length[:, None], out=axis, where=length[:, None] > 0)
+                x = np.einsum("ij,ij->i", n1, n2)
+                y = np.einsum("ij,ij->i", np.cross(axis, n1), n2)
+                values = np.degrees(np.arctan2(y, x))
+                values[(np.linalg.norm(n1, axis=1) == 0) | (np.linalg.norm(n2, axis=1) == 0)] = np.nan
+            else:
+                return None
+            if np.all(np.isfinite(values)) and np.all(finite_coordinates):
+                return values.tolist()
+            samples = []
+            for value, available in zip(values, finite_coordinates, strict=True):
+                if not available:
+                    samples.append("missing-coordinates")
+                elif np.isfinite(value):
+                    samples.append(float(value))
+                else:
+                    samples.append("undefined-geometry")
+            return samples
         except Exception as exc:
             emit_suppressed_exception(
                 "MeasurementsManager._compute_measurement_series",
@@ -401,7 +437,6 @@ class MeasurementsManager:
                 context={"op": op, "endpoint_policy": endpoint_policy},
             )
             return None
-        return None
 
     def _refresh_values_after_coordinate_edit(self, atoms: list[int], structures: list[int]) -> None:
         """Repair live values, reading only edited frames when a full cache exists."""
@@ -418,8 +453,8 @@ class MeasurementsManager:
             ]
             if not any(edited.intersection(endpoint) for endpoint in effective):
                 continue
-            cached = options.pop("value_series", None)
-            options.pop("value", None)
+            cached = options.get("frame_samples", options.get("value_series"))
+            _set_samples(options, None, 0)
             layer = self._measurement_layer(record.get("tag"))
             if layer is not None and layer.broken:
                 continue
@@ -431,28 +466,12 @@ class MeasurementsManager:
                 policy,
                 structure_indices=structures if has_full_cache else "all",
             )
-            if values is None:
-                continue
             if has_full_cache:
-                for index, value in zip(structures, values):
-                    cached[index] = float(value)
+                for index, value in zip(structures, values or ["missing-coordinates"] * len(structures), strict=True):
+                    cached[index] = value
             else:
-                cached = values.tolist()
-            options["value_series"] = cached
-            if cached:
-                options["value"] = float(cached[self._active_series_index(len(cached))])
-
-    def _compute_measurement_value(
-        self,
-        op: str,
-        picks_atom_indices: list[list[int]],
-        endpoint_atom_indices: list[list[int]],
-        endpoint_policy: str,
-    ) -> float | None:
-        series = self._compute_measurement_series(op, picks_atom_indices, endpoint_atom_indices, endpoint_policy)
-        if series is None or len(series) == 0:
-            return None
-        return float(series[0])
+                cached = values
+            _set_samples(options, cached, self._active_series_index(len(cached)) if cached else 0)
 
     def _active_series_index(self, series_length: int) -> int:
         if series_length <= 1:
@@ -468,40 +487,27 @@ class MeasurementsManager:
         *,
         layer_tag: str | None = None,
         endpoint_policy: str | None = None,
+        saved_endpoints: list[list[int]] | None = None,
         value: float | None = None,
-        value_series: list[float] | None = None,
+        value_series: list[_Sample] | None = None,
         style: dict | None = None,
     ) -> Measurement:
+        policy = self._normalize_endpoint_policy(endpoint_policy)
+        metadata = self._resolve_endpoint_metadata(picks_atom_indices, policy, saved_endpoints)
         if value is None and value_series is None:
-            policy = self._normalize_endpoint_policy(endpoint_policy)
-            _, _, ea_indices = self._resolve_endpoint_metadata(picks_atom_indices, policy)
-            series = self._compute_measurement_series(op, picks_atom_indices, ea_indices, policy)
-            if series is not None and len(series) > 0:
-                value = float(series[0])
-                value_series = [float(item) for item in series]
-        layer = self._record_measurement(
+            value_series = self._compute_measurement_series(op, picks_atom_indices, metadata[2], policy)
+        return self._record_measurement(
             op,
             picks_atom_indices,
             tag,
             layer_tag=layer_tag,
             endpoint_policy=endpoint_policy,
+            endpoint_metadata=metadata,
+            send=True,
             value=value,
             value_series=value_series,
             style=style,
         )
-        self._view._send(
-            self._build_measurement_message(
-                op,
-                picks_atom_indices,
-                tag,
-                layer_tag=getattr(layer, "layer_tag", tag),
-                endpoint_policy=endpoint_policy,
-                value=value,
-                value_series=value_series,
-                style=style,
-            )
-        )  # noqa: SLF001
-        return layer
 
     def _sync_frontend_settings(self) -> None:
         self._view._send(  # noqa: SLF001
@@ -622,12 +628,13 @@ class MeasurementsManager:
             endpoint_labels = record.get("options", {}).get("endpoint_labels", [])
             endpoint_atom_indices = record.get("options", {}).get("endpoint_atom_indices", [])
             options = record.get("options") if isinstance(record.get("options"), dict) else {}
-            raw_series = options.get("value_series")
+            raw_series = options.get("frame_samples", options.get("value_series"))
             raw_value = options.get("value")
             if isinstance(raw_series, list) and len(raw_series) > 0:
                 active_index = self._active_series_index(len(raw_series))
                 raw_value = raw_series[active_index]
-            if raw_value is not None:
+            status = raw_value if isinstance(raw_value, str) else None
+            if raw_value is not None and status is None:
                 v = float(raw_value)
                 unit = "angstrom" if kind == "distance" else "degrees"
                 stored_value = puw.standardize(puw.quantity(v, unit))
@@ -641,6 +648,7 @@ class MeasurementsManager:
                 # the worst outcome in this codebase: an error is loud, a missing value is
                 # visible, but a believable wrong one ends up in a paper.
                 stored_value = None
+                status = "broken"
             items.append(
                 {
                     "kind": kind,
@@ -658,6 +666,7 @@ class MeasurementsManager:
                     if isinstance(endpoint_atom_indices, list)
                     else [],
                     "value": stored_value,
+                    **({"value_status": status} if isinstance(raw_value, str) else {}),
                     "visible": False if layer is None else not getattr(layer, "_hidden", False),
                     "active": False if layer is None else bool(getattr(layer, "_active", False)),
                     "broken": False if layer is None else bool(getattr(layer, "broken", False)),
@@ -674,6 +683,9 @@ class MeasurementsManager:
     @digest()
     def series(self, tag: str, *, skip_digestion: bool = False):
         """Return the stored or recomputed measurement time series for *tag*."""
+        layer = self._measurement_layer(tag)
+        if layer is not None and layer.broken:
+            return None
         record = next((item for item in self._view._measurement_history if item.get("tag") == tag), None)  # noqa: SLF001
         if record is None:
             raise ValueError(f"No measurement layer found for tag {tag!r}.")
@@ -685,6 +697,8 @@ class MeasurementsManager:
         }.get(op, "measurement")
         unit = "angstrom" if kind == "distance" else "degrees"
         options = record.get("options") if isinstance(record.get("options"), dict) else {}
+        if "frame_samples" in options:
+            return None
         raw_series = options.get("value_series")
         if isinstance(raw_series, list) and len(raw_series) > 0:
             return puw.standardize(puw.quantity([float(item) for item in raw_series], unit))
@@ -702,9 +716,52 @@ class MeasurementsManager:
         ):
             return None
         series = self._compute_measurement_series(op, picks, endpoint_atom_indices, endpoint_policy)
-        if series is None or len(series) == 0:
+        if not series or any(isinstance(item, str) for item in series):
             return None
         return puw.standardize(puw.quantity([float(item) for item in series], unit))
+
+    @signal(tags=["measurement", "query"])
+    @digest()
+    def frame_series(self, tag: str, *, skip_digestion: bool = False) -> dict:
+        """Read one value and status per local structure, with source frame correspondence.
+
+        Values use the explicit unit in the record. A missing value is None.
+        Source runs encode [original start, local start, length] for each loaded source.
+        """
+        record = next((item for item in self._view._measurement_history if item.get("tag") == tag), None)
+        if record is None:
+            raise ValueError(f"No measurement layer found for tag {tag!r}.")
+        options = record["options"]
+        layer = self._measurement_layer(tag)
+        count = self._view.player.n_structures
+        samples = options.get("frame_samples", options.get("value_series"))
+        if layer is not None and layer.broken:
+            samples = ["broken"] * count
+        elif samples is None or len(samples) != count:
+            samples = (
+                self._compute_measurement_series(
+                    record["op"],
+                    options["picks_atom_indices"],
+                    options["endpoint_atom_indices"],
+                    options["endpoint_policy"],
+                )
+                or ["missing-coordinates"] * count
+            )
+        endpoints = "picks_atom_indices" if options.get("endpoint_policy") == "centroid" else "endpoint_atom_indices"
+        atoms = {atom for group in options.get(endpoints, []) for atom in group}
+        sources = {
+            source["source_id"]: source["structure_map"]
+            for source in self._view.load_blocks
+            if any(start <= atom < start + length for _, start, length in source["atom_map"]["runs"] for atom in atoms)
+        }
+        return {
+            "tag": tag,
+            "unit": "angstrom" if record["op"] == "add_distance_measurement" else "degree",
+            "structure_indices": list(range(len(samples))),
+            "values": [None if isinstance(value, str) else value for value in samples],
+            "statuses": [value if isinstance(value, str) else "valid" for value in samples],
+            "sources": sources,
+        }
 
     @signal(tags=["measurement"])
     @digest()

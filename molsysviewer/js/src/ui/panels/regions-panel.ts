@@ -7,6 +7,7 @@ import { BasePanel } from "./base-panel";
 import { PanelAction, PanelContext } from "./types";
 import { makeButton, makeSectionHeader, makeStyledSelect, scalarColorRangeFromInput } from "./ui-helpers";
 import { FALLBACK_PRESETS, bindContinuousHistory, createStyleDraftControls, makeStyleControlRow } from "./style-composer";
+import { StudioPythonCopy } from "./python-copy";
 import { ManualQueryComposer } from "../query-composer";
 
 /**
@@ -19,7 +20,9 @@ import { ManualQueryComposer } from "../query-composer";
  */
 export class RegionsPanel extends BasePanel {
     private readonly creation = new CreationFeedback("create_region_from_selection", "regions");
+    private readonly pythonCopy: StudioPythonCopy;
     updateStudioAction(result: StudioActionResult): void {
+        if (this.pythonCopy.update(result)) return;
         super.updateStudioAction(result);
         const outcome = this.creation.update(result);
         if (!outcome) return;
@@ -59,8 +62,10 @@ export class RegionsPanel extends BasePanel {
     constructor(
         private readonly ctx: PanelContext,
         private readonly onFocusRegion: (tag: string) => void,
+        private readonly hasAuthority = true,
     ) {
         super(); this.savedListTools = new SavedListTools("regions", ctx, () => this.scheduleRender());
+        this.pythonCopy = new StudioPythonCopy(ctx, "copy_region_python", "regions", "Python region code");
     }
 
     private scheduleExternalRender(): void {
@@ -92,6 +97,7 @@ export class RegionsPanel extends BasePanel {
         }
         if (this.activeStyleRegionTag && !tags.includes(this.activeStyleRegionTag)) {
             this.activeStyleRegionTag = null;
+            this.pythonCopy.reset();
         }
         this.ctx.setBadge(String(items.length));
         this.scheduleExternalRender();
@@ -489,6 +495,7 @@ export class RegionsPanel extends BasePanel {
         renameBtn.setAttribute("data-molsysviewer-region-rename", item.tag);
 
         const styleBtn = makeButton("Style", () => {
+            this.pythonCopy.reset();
             if (this.activeStyleRegionTag === item.tag) {
                 this.activeStyleRegionTag = null;
                 this.regionStyleBackups.delete(item.tag);
@@ -805,6 +812,7 @@ export class RegionsPanel extends BasePanel {
         container.appendChild(controls.qualityRow);
         container.appendChild(controls.colorRow);
         container.appendChild(controls.opacityRow);
+        if (this.hasAuthority) container.appendChild(this.pythonCopy.controls(tag));
 
         const attributeRow = document.createElement("div");
         Object.assign(attributeRow.style, {

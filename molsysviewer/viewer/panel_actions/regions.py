@@ -265,6 +265,10 @@ def toggle_region_visibility(view: Any, content: Mapping[str, Any]) -> None:
     (region.show if region._hidden else region.hide)(skip_digestion=True)
 
 
+def copy_region_python(view: Any, content: Mapping[str, Any]) -> str:
+    return view._region_creation_python(_region(view, content, "copy_region_python"))
+
+
 def toggle_region_enabled(view: Any, content: Mapping[str, Any]) -> None:
     region = _region(view, content, "toggle_region_enabled")
     (region.disable if region.enabled else region.enable)(skip_digestion=True)
@@ -318,6 +322,7 @@ HANDLERS = {
     "ungroup_layer": ungroup_layer,
     "delete_layer_and_contents": delete_layer_and_contents,
     "get_region_details": get_region_details,
+    "copy_region_python": copy_region_python,
     "toggle_region_visibility": toggle_region_visibility,
     "toggle_region_enabled": toggle_region_enabled,
     "delete_region": delete_region,

@@ -5,6 +5,26 @@ from copy import deepcopy
 from numbers import Real
 
 
+def validate_legend(legend):
+    if not isinstance(legend, dict) or legend.get("position") not in (
+        "top-left",
+        "top-right",
+        "bottom-left",
+        "bottom-right",
+    ):
+        raise ValueError("A scene legend requires a viewport corner.")
+    items = legend.get("items")
+    if not isinstance(items, list) or any(
+        not isinstance(item, dict)
+        or not isinstance(item.get("label"), str)
+        or type(item.get("color")) is not int
+        or not 0 <= item["color"] <= 0xFFFFFF
+        for item in items
+    ):
+        raise ValueError("Each legend item requires a text label and a 24-bit RGB colour.")
+    return {"position": legend["position"], "items": [{"label": i["label"], "color": i["color"]} for i in items]}
+
+
 def validate_environment(value):
     if not isinstance(value, dict) or set(value) - {"background", "lighting"}:
         raise ValueError("Scene environment supports background and lighting only.")

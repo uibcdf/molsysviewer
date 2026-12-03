@@ -2,7 +2,7 @@ import molsysviewer._pyunitwizard  # noqa: F401 — configures puw
 import pytest
 import pyunitwizard as puw
 
-from molsysviewer import MolSysView
+from molsysviewer import MolSysView, demo, load_session
 
 # Materialize the public view before importing the shape package.
 # isort: split
@@ -116,6 +116,45 @@ def test_public_shapes_manager_accepts_pocket_blob_multi_iso_options():
     )
 
     assert layer.tag == "multi-iso"
+
+
+def test_pocket_style_edits_keep_logical_identity_and_survive_session(tmp_path):
+    with demo["dialanine"] as view:
+        with view.attributed_to("pocket-test"):
+            shape = view.shapes.add_pocket_blob(
+                centers=puw.quantity([[0, 0, 0]], "angstrom"),
+                radii=puw.quantity([2.0], "angstrom"),
+                iso_levels=[0.1, 0.2],
+                iso_colors=[0x112233, 0x445566],
+                iso_alphas=[0.3, 0.5],
+                tag="pocket",
+                layer_tag="cavities",
+            )
+        shape.hide()
+        reference = shape.reference
+        original = view.shapes.records()[0]["options"]
+        with pytest.raises(ValueError, match="Expected 1 or 2 values"):
+            shape.set_colors(["red", "blue", "green"])
+
+        shape.set_colors(["#aa8844", "#336699"])
+        assert view.shapes.resolve(reference) is shape
+        assert view.shapes.records()[0]["options"]["iso_alphas"] == [0.3, 0.5]
+        shape.set_alpha(0.7)
+        assert view.shapes.resolve(reference) is shape
+        edited = view.shapes.records()[0]["options"]
+        assert edited == {**original, "iso_colors": [0xAA8844, 0x336699], "alpha": 0.7, "iso_alphas": [0.7, 0.7]}
+        assert (shape.owner, shape.layer_tag, shape.info()["visible"]) == ("pocket-test", "cavities", False)
+
+        assert view.history.undo()
+        assert view.shapes.resolve(reference) is view.shapes.get("pocket")
+        assert view.shapes.records()[0]["options"]["iso_alphas"] == [0.3, 0.5]
+        assert view.history.redo()
+        assert view.shapes.resolve(reference) is view.shapes.get("pocket")
+        path = tmp_path / "pocket.msv"
+        view.save_session(path)
+        with load_session(path) as restored:
+            assert restored.shapes.records()[0]["options"] == edited
+            assert not restored.shapes.get("pocket").info()["visible"]
 
 
 @pytest.mark.parametrize(

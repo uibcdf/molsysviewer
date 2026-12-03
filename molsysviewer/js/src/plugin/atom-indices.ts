@@ -1,4 +1,7 @@
 import type { Model } from "molstar/lib/mol-model/structure/model";
+import { Structure, StructureElement, Unit } from "molstar/lib/mol-model/structure";
+import { OrderedSet } from "molstar/lib/mol-data/int/ordered-set";
+import { SortedArray } from "molstar/lib/mol-data/int/sorted-array";
 
 // Mol* sorts atomic rows into its own group/chain hierarchy. Python and the
 // MolSys wire protocol retain the original source axis. The hierarchy is shared
@@ -26,6 +29,24 @@ export function modelAtomIndex(model: Model, sourceIndex: number): number | unde
     }
     const index = inverse[sourceIndex];
     return index < 0 ? undefined : index;
+}
+
+export function atomIndicesToLoci(structure: Structure, atomIndices: readonly number[]): StructureElement.Loci | null {
+    if (!atomIndices.length) return null;
+    const target = new Set(atomIndices);
+    const elements: StructureElement.Loci["elements"][number][] = [];
+    for (const unit of structure.units) {
+        if (!Unit.isAtomic(unit)) continue;
+        const count = OrderedSet.size(unit.elements);
+        const matched: StructureElement.UnitIndex[] = [];
+        for (let index = 0; index < count; index++) {
+            if (target.has(sourceAtomIndex(unit.model, OrderedSet.getAt(unit.elements, index)))) {
+                matched.push(index as StructureElement.UnitIndex);
+            }
+        }
+        if (matched.length) elements.push({ unit, indices: SortedArray.ofSortedArray(matched) });
+    }
+    return elements.length ? StructureElement.Loci(structure, elements) : null;
 }
 
 /** Native label_* columns carry explicit positional axes, not author IDs. */

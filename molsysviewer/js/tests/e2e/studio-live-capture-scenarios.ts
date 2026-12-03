@@ -13,7 +13,8 @@ import { checkStudioCaptureInDraw } from "./studio-capture-draw-scenario";
 /** Actual widget/authority receiving, including correlated canvas and file bytes. */
 export async function checkStudioLiveCapture(page: Page, dir: string, workspace: string) {
     const progress = (phase: string) => console.log(`[E2E Studio live] ${phase}`);
-    const bridge = new PythonFixtureBridge(resolve(dir, "studio-live-capture-bridge.py"), resolve(dir, "../../../.."));
+    const bridge = new PythonFixtureBridge(resolve(dir, "studio-live-capture-bridge.py"), resolve(dir, "../../../.."),
+        90000, { args: ["--exercise-session-size-advisory"] });
     const errors: string[] = [];
     const onError = (error: Error) => errors.push(String(error));
     page.on("pageerror", onError);
@@ -223,6 +224,13 @@ export async function checkStudioLiveCapture(page: Page, dir: string, workspace:
             const boxMark = await boxDrawMark(canvas);
             const work = await openWork(owner);
             await work.getByLabel("Work file format", { exact: true }).selectOption(kind);
+            const advisory = work.locator('[data-molsysviewer-session-size-warning]');
+            if (kind === "session") {
+                await advisory.waitFor({ state: "visible" });
+                assert.match(await advisory.innerText(), /saves 3 structures of 62 atoms/);
+            } else {
+                await advisory.waitFor({ state: "hidden" });
+            }
             await work.getByLabel("Path in Python session", { exact: true }).fill(path);
             const outboundStart = await page.evaluate(() => (window as any).__studioCaptureTransport.outbound.length);
             const result = await submit(owner, "save_work_file");
@@ -274,6 +282,13 @@ export async function checkStudioLiveCapture(page: Page, dir: string, workspace:
         };
 
         let work = await openWork(page);
+        const fileKind = work.getByLabel("Work file format", { exact: true });
+        const advisory = work.locator('[data-molsysviewer-session-size-warning]');
+        await fileKind.selectOption("session");
+        await advisory.waitFor({ state: "visible" });
+        assert.match(await advisory.innerText(), /Save a scene state JSON/);
+        await fileKind.selectOption("state");
+        await advisory.waitFor({ state: "hidden" });
         const missing = resolve(workspace, "missing-directory", "review.json");
         await work.getByLabel("Path in Python session", { exact: true }).fill(missing);
         assert.equal((await submit(page, "save_work_file")).ok, false);

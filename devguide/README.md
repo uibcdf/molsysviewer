@@ -49,10 +49,16 @@ documents, and historical audits.
 
 ## Current status and planning
 
-The [current checkpoint](checkpoints.md#resume-in-one-page) records the
-source revisions, provider handoff and current issue milestone. The
+The [0.25.0 work plan](next_tag_0_25.md) records the implemented scientific
+workflows, installed wheel identities, topology benchmarks and outstanding
+release decisions for the next pre-1.0 tag.
+The [November checkpoint](checkpoints.md#resume-in-one-page) records the
+source revisions, provider handoff and joint 1.0 issue milestone. The
 [candidate checklist](checkpoints.md#candidate-acceptance-checklist) maps
 the remaining staging, installed and documentation checks to their issues.
+
+The [1.0 scope expansion work plan](pre_1_0_expansion_work_plan.md) sets the
+proposed implementation order and acceptance cases for the expanded release.
 
 ### Dated status and receiving records
 

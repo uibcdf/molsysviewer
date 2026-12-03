@@ -24,7 +24,7 @@ def growth(view, axis, *, update=True, added=None):
     native = msm.add if axis == "atoms" else msm.append_structures
     return view.addons.manager.system_edits.execute(
         lambda target: {
-            "run": lambda: native(target, source),
+            "run": lambda: native(target, source, in_place=True),
             "changed": True,
             "added_count": count if added is None else added,
             "interactions_policy": "preserve",

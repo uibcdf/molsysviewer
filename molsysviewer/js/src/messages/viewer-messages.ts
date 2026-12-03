@@ -1,4 +1,4 @@
-import type { InteractionFrame, InteractionSeries, InteractionSummariesMessage, InteractionInspection } from "../managers/handlers/interaction-handlers";
+import type { InteractionFrame, InteractionSeries, InteractionSummariesMessage, InteractionInspection, InteractionInterfaceReport, ContactPersistenceReport } from "../managers/handlers/interaction-handlers";
 import type { BoxDisplayProjection } from "./box-display";
 import type { PlaybackSnapshot } from "./visual-state-snapshot";
 import type { MoviePanelState } from "../ui/panels/movie-panel";
@@ -40,6 +40,22 @@ export type SystemSyncStateMessage = {
     integration_revision: number;
     pending_operations: number;
     reason: string | null;
+};
+
+export type SetTrajectoryComparisonMessage = {
+    op: "set_trajectory_comparison";
+    comparison: {
+        structure_index: number;
+        sync_cameras: boolean;
+        reference?: {
+            label: string;
+            payload: import("../plugin/structure").MolSysPayload;
+            representation: "cartoon" | "ball-and-stick" | "line" | "spacefill";
+            atom_pairs: Array<[number, number]>;
+        };
+    } | null;
+    comparison_revision: number;
+    reference_camera?: import("molstar/lib/mol-canvas3d/camera").Camera.Snapshot;
 };
 
 export type AddSphereMessage = {
@@ -389,7 +405,7 @@ export type SetTrajectoryPlotMessage = {
     op: "set_trajectory_plot";
     options?: {
         visible?: boolean;
-        series?: Array<{ label: string; values: number[]; color?: number }>;
+        series?: Array<{ label: string; values: (number | null)[]; color?: number }>;
         n_frames?: number;
         x?: number[];
         events?: Array<{ frame: number; label?: string; color?: number }>;
@@ -562,6 +578,7 @@ export type SetWholeSummaryMessage = {
     representation?: string | null;
     preset?: string | null;
     params?: Record<string, unknown>;
+    representation_python?: string | null;
     visible?: boolean;
     color_scheme?: string | null;
     scene_style_name?: string | null;
@@ -572,6 +589,9 @@ export type SetWholeSummaryMessage = {
     covering_layer_count?: number;
     composition?: Record<string, number>;
     contains?: Record<string, boolean>;
+    session_size_warning?: string;
+    focus_presets?: string[];
+    focus_overlays?: string[];
 };
 
 export type SetAnnotationSummariesMessage = {
@@ -604,6 +624,7 @@ export type SetMeasurementSummariesMessage = {
         n_picks?: number;
         atom_indices?: number[];
         value?: number | null;
+        value_status?: string;
         unit?: string | null;
         endpoint_labels?: string[];
         endpoint_policy?: string;
@@ -625,6 +646,9 @@ export type MeasurementSeriesMessage = {
     unit?: string;
     n_frames?: number;
     sparkline?: number[];
+    n_valid?: number;
+    mean?: number | null;
+    rows?: Array<{ frame: number; value: number | null; status: string }>;
     sparkline_indices?: number[];
     series_index?: number | null;
 };
@@ -952,6 +976,7 @@ export type PartialCoordinatesUpdateMessage = {
 };
 
 export type KnownViewerMessage =
+    SetTrajectoryComparisonMessage | { op: "set_picking_level"; level: "atom" | "group" } |
     MoviePanelState |
     PartialCoordinatesUpdateMessage |
     SetAtomColorsMessage |
@@ -973,9 +998,11 @@ export type KnownViewerMessage =
     { op: "interaction_action_result"; request_id: number; ok: boolean; analysis_name?: string; error_message?: string } |
     { op: "system_load_result"; request_id: string; ok: boolean; n_atoms?: number; n_structures?: number; n_sources?: number; error_message?: string } |
     SystemFileBrowseResult |
-    { op: "studio_action_result"; action: string; request_id: string; domain: string; ok: boolean; error_message?: string; image_data_uri?: string } |
+    { op: "studio_action_result"; action: string; request_id: string; domain: string; ok: boolean; error_message?: string; image_data_uri?: string; python_code?: string } |
     InteractionFrame | InteractionSeries | InteractionSummariesMessage |
     { op: "interaction_inspection"; request_id: number; result: InteractionInspection } |
+    { op: "interaction_interface_report"; request_id: string; result: InteractionInterfaceReport } |
+    { op: "interaction_contact_persistence"; request_id: string; result?: ContactPersistenceReport; error?: string } |
     { op: "interaction_frame_complete"; request_id: number } |
     AddNetworkLinksMessage |
     AddHbondsMessage |

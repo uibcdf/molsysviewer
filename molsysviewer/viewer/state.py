@@ -20,7 +20,7 @@ from .._private.smonitor.warnings import (
 from .._private.smonitor_emit import emit_suppressed_exception
 from ..active_selection import _empty_payload, _selection_projection
 from ..figures import FigureSpec
-from ..regions import Region
+from ..regions import Region, _uses_local_indices
 from ..shapes._registry import register_shape_layer
 from ..shapes.pharmacophore import _normalize_site_keys
 
@@ -185,14 +185,20 @@ class StateMixin:
                 "hidden": bool(region._hidden),  # noqa: SLF001
                 "enabled": region.enabled,
                 # Colour layer owned by this region, keyed by atom index.
-                "color_layer": self._color_layer_record(tag),
+                **self._color_layer_record(tag),
             }
             if region.owner is not None:
                 record["owner"] = region.owner
-            if not (region.mode == "dynamic" and Region._is_reevaluable_provenance(provenance)):  # noqa: SLF001
-                # atom_indices is authoritative for static/click-born regions. For
-                # dynamic regions it is a runtime frame cache and must be re-derived.
+            if region.mode == "dynamic" and Region._is_reevaluable_provenance(provenance):
+                self._set_dynamic_region_identity(record, self.player.index)
+            else:
                 record["atom_indices"] = list(region.atom_indices)
+                if "unresolved_anchor" not in provenance and (
+                    not Region._is_reevaluable_provenance(provenance) or _uses_local_indices(provenance)
+                ):
+                    identity = self._identities_for(region.atom_indices)
+                    if identity:
+                        record["identity"] = identity
             regions.append(record)
 
         annotations = []
@@ -212,15 +218,17 @@ class StateMixin:
             # Beside the indices, not instead of them: the indices stay the fast path
             # when the document comes back to the same system, and the identities are
             # what makes it survive a different one.
-            identity = self._identities_for(atom_indices) if anchor["type"] == "atoms" else None
-            if identity:
+            annotation = self.annotations.get(str(record.get("tag")), skip_digestion=True)
+            broken = bool(getattr(annotation, "broken", record.get("broken", False)))
+            if broken:
+                anchor = record.get("anchor", anchor)
+            elif anchor["type"] == "atoms" and (identity := self._identities_for(atom_indices)):
                 anchor["identity"] = identity
             record["anchor"] = anchor
-            annotation = self.annotations.get(str(record.get("tag")), skip_digestion=True)
             record["hidden"] = bool(getattr(annotation, "_hidden", False))
             if getattr(annotation, "owner", None) is not None:
                 record["owner"] = annotation.owner
-            record["broken"] = bool(getattr(annotation, "broken", False))
+            record["broken"] = broken
             record["broken_reason"] = getattr(annotation, "broken_reason", None)
             annotations.append(record)
 
@@ -229,17 +237,24 @@ class StateMixin:
             record = deepcopy(raw)
             measurement = self.measurements.get(str(record.get("tag")), skip_digestion=True)
             record["hidden"] = bool(getattr(measurement, "_hidden", False))
-            if measurement.owner is not None:
+            if getattr(measurement, "owner", None) is not None:
                 record["owner"] = measurement.owner
-            record["broken"] = bool(getattr(measurement, "broken", False))
+            record["broken"] = bool(getattr(measurement, "broken", record.get("broken", False)))
             record["broken_reason"] = getattr(measurement, "broken_reason", None)
             options = dict(record.get("options") or {})
             endpoints = options.get("endpoint_atom_indices")
-            if isinstance(endpoints, list):
+            if not record["broken"] and isinstance(endpoints, list):
                 identity = [self._identities_for(group or []) for group in endpoints]
                 if all(entry is not None for entry in identity):
                     options["endpoint_identity"] = identity
-                    record["options"] = options
+                picks = options.get("picks_atom_indices")
+                if isinstance(picks, list) and picks != endpoints:
+                    options["pick_identity"] = [self._identities_for(group) for group in picks]
+            if record["broken"]:
+                options.pop("value", None)
+                options.pop("value_series", None)
+                options.pop("frame_samples", None)
+            record["options"] = options
             measurements.append(record)
 
         shapes = []
@@ -275,6 +290,8 @@ class StateMixin:
             layers.append(record)
 
         active = {"atom_indices": list(self.active_selection.atom_indices)}
+        if active["atom_indices"] and (identity := self._identities_for(active["atom_indices"])):
+            active["identity"] = identity
         portable_pick = _selection_projection(self._last_active_selection_event)
         if "items" in portable_pick:
             event = self._last_active_selection_event or {}
@@ -287,7 +304,7 @@ class StateMixin:
             "params": dict(self.whole.params),
             "visible": bool(self.whole.visible),
             "color_scheme": self.whole.color_scheme,
-            "color_layer": self._color_layer_record("whole"),
+            **self._color_layer_record("whole"),
         }
 
         from .._scene_environment import export_environment
@@ -307,6 +324,7 @@ class StateMixin:
                 **({"sources": sources} if (sources := self._export_source_state()) else {}),
                 "annotations": annotations,
                 "measurements": measurements,
+                **({"legend": legend} if (legend := self._scene_look.get("legend", {}).get("options")) else {}),
                 **(
                     {"trajectory_plots": self.trajectory_plot.records(skip_digestion=True)}
                     if self.trajectory_plot._cards()
@@ -436,7 +454,10 @@ class StateMixin:
 
     def _color_layer_record(self, owner: str) -> dict:
         layer = self._atom_color_layers.get(owner, {})
-        return {str(int(index)): int(color) for index, color in layer.items()}
+        record = {"color_layer": {str(int(index)): int(color) for index, color in layer.items()}}
+        if layer and (identity := self._identities_for(sorted(layer))):
+            record["color_identity"] = identity
+        return record
 
     @signal(tags=["state"])
     @digest()
@@ -509,7 +530,12 @@ class StateMixin:
             # The borrowed system has the same identity and announced-edit
             # lifetime. Reuse its read-only metadata caches instead of hashing
             # the unchanged trajectory again for each isolated validation.
-            for name in ("_structure_identity_memo", "_atom_identities_memo", "_source_binding_memo"):
+            for name in (
+                "_structure_identity_memo",
+                "_atom_identities_memo",
+                "_atom_lookup_memo",
+                "_source_binding_memo",
+            ):
                 setattr(candidate, name, getattr(self, name, None))
             candidate._state_import_phase = "seed"
             candidate._restore_state_contents(baseline, clear_first=True, on_conflict="raise")
@@ -536,9 +562,10 @@ class StateMixin:
                 f"version {STATE_VERSION}; version 1 documents are no longer supported."
             )
         figure_spec = self._prepare_figure_import(state.get("figure"))
-        from .._scene_environment import apply_environment, validate_environment
+        from .._scene_environment import apply_environment, validate_environment, validate_legend
 
         environment = validate_environment(state["environment"]) if "environment" in state else None
+        legend = validate_legend(state["legend"]) if "legend" in state else None
         box_display = self._prepare_box_display_import(state.get("box_display"))
         if box_display is not None and box_display["structure_index"] >= self.player.n_structures:
             raise ValueError("State box display refers to a structure outside the loaded system.")
@@ -672,7 +699,11 @@ class StateMixin:
                         restored_region = self._restore_region_v2(
                             restored_record, structure_index=region_structure_index
                         )
-                        if record.get("show_only"):
+                        if (
+                            record.get("show_only")
+                            and restored_region is not None
+                            and "unresolved_anchor" not in restored_region.provenance
+                        ):
                             isolated_region = restored_region
                 else:
                     isolated_region = None
@@ -736,6 +767,11 @@ class StateMixin:
                 self._restore_active_selection(state.get("active_selection"))
                 self._restore_focus_overlays(state.get("focus"))
                 self.trajectory_plot._replace(plot_cards)
+                if legend is not None:
+                    self.scene.set_legend(**legend, skip_digestion=True)
+                elif clear_first and "legend" in self._scene_look:
+                    self.scene.set_legend(skip_digestion=True)
+                    self._scene_look.pop("legend")
                 if environment is not None:
                     apply_environment(self, environment)
                 self._restore_view_state(state.get("view"))
@@ -848,6 +884,7 @@ class StateMixin:
         """An announced edit can change identity without changing object or size."""
         self._structure_identity_memo = None
         self._atom_identities_memo = None
+        self._atom_lookup_memo = None
         self._source_binding_memo = None
         self._point_placement._retire(notify=False)
 
@@ -914,6 +951,9 @@ class StateMixin:
         the nearest available frame would answer a question nobody asked, so the frame is
         left where it is and the discrepancy is reported.
         """
+        picking = recorded.get("picking_level", "group") if isinstance(recorded, dict) else "group"
+        if picking != self.active_selection.picking_level:
+            self.active_selection.set_picking_level(picking)
         if not isinstance(recorded, dict):
             return
 
@@ -962,6 +1002,47 @@ class StateMixin:
                 except Exception:
                     pass
 
+        comparison = recorded.get("trajectory_comparison")
+        if comparison is not None:
+            if (
+                not isinstance(comparison, dict)
+                or type(comparison.get("structure_index")) is not int
+                or comparison["structure_index"] < 0
+                or type(comparison.get("sync_cameras")) is not bool
+            ):
+                raise ValueError(
+                    "State trajectory comparison requires a reference structure index and camera sync setting."
+                )
+            if "reference" in comparison:
+                restored = deepcopy(comparison)
+                self._restore_structure_comparison(restored, restored.pop("reference_camera", None))
+                return
+            reference = comparison["structure_index"]
+            n_structures = int(player.n_structures or 0)
+            if n_structures > 1 and reference < n_structures:
+                reference_camera = comparison.get("reference_camera")
+                if reference_camera is None:
+                    self._last_reference_camera = None
+                    if not comparison["sync_cameras"] and isinstance(camera, dict) and camera:
+                        try:
+                            reference_camera = self._validate_reference_camera(camera)
+                        except ValueError:
+                            # Older state documents may carry a partial primary camera.
+                            pass
+                self.set_trajectory_comparison(
+                    reference, sync_cameras=comparison["sync_cameras"], reference_camera=reference_camera
+                )
+                return
+            if reference >= n_structures and getattr(self, "_state_import_phase", None) not in {"seed", "apply"}:
+                warn(
+                    StateStructureIndexOutOfRangeWarning(
+                        extra={"saved_index": reference, "n_structures": n_structures}
+                    ),
+                    stacklevel=4,
+                )
+        if self._trajectory_comparison is not None:
+            self.set_trajectory_comparison(None)
+
     def _export_view_state(self) -> dict:
         """Where the user was looking and what they were looking at.
 
@@ -981,9 +1062,16 @@ class StateMixin:
         ready (a viewer never displayed, a headless run) and no system is loaded.
         """
         view_state: dict[str, Any] = {}
+        if self.active_selection.picking_level != "group":
+            view_state["picking_level"] = self.active_selection.picking_level
         camera = getattr(self, "_last_camera_snapshot", None)
         if isinstance(camera, dict) and camera:
             view_state["camera"] = dict(camera)
+        if self._trajectory_comparison is not None:
+            comparison = deepcopy(self._trajectory_comparison)
+            if self._last_reference_camera is not None:
+                comparison["reference_camera"] = deepcopy(self._last_reference_camera)
+            view_state["trajectory_comparison"] = comparison
         player = getattr(self, "player", None)
         if player is not None and self._molsys is not None:
             try:
@@ -1042,15 +1130,49 @@ class StateMixin:
         self._atom_identities_memo = (marker, identities)
         return identities
 
+    def _set_dynamic_region_identity(self, record, frame):
+        """Keep cross-topology anchors tied to the frame represented in this file."""
+        if not _uses_local_indices(record["provenance"]):
+            return
+        members = self._dynamic_region_cache.get((record["uid"], frame))
+        if members is None:
+            members = self._evaluate_region_provenance(self.regions[record["tag"]], structure_index=frame)
+        record.pop("identity", None)
+        if members is not None and (identity := self._identities_for(members)):
+            record["identity"] = identity
+
     def _identities_for(self, atom_indices) -> list[list[str]] | None:
         """The identity block an exported object carries beside its atom indices."""
         identities = self._atom_identities()
         if not identities:
             return None
         try:
-            return [list(identities[int(i)]) for i in atom_indices]
+            indices = [int(i) for i in atom_indices]
+            table = self._unique_atom_lookup(identities)
+            if any(i < 0 or table.get(identities[i]) != i for i in indices):
+                return None
+            return [list(identities[i]) for i in indices]
         except (IndexError, ValueError, TypeError):
             return None
+
+    def _unique_atom_lookup(self, identities):
+        cached = getattr(self, "_atom_lookup_memo", None)
+        if cached is not None and cached[0] is identities:
+            return cached[1]
+        table = {}
+        for index, identity in enumerate(identities):
+            if any(field not in (None, "", "None") for field in identity):
+                table[identity] = None if identity in table else index
+        self._atom_lookup_memo = (identities, table)
+        return table
+
+    def _resolve_saved_atoms(self, indices, identity):
+        """Keep local indices only when the state refers to the same topology."""
+        if not getattr(self, "_state_reindexing", False):
+            return list(indices)
+        if not isinstance(identity, list) or len(identity) != len(indices):
+            return None
+        return self._reindex_by_identity(identity)
 
     def _reindex_by_identity(self, recorded_identities) -> list[int] | None:
         """Resolve saved atom identities against the loaded system.
@@ -1068,9 +1190,7 @@ class StateMixin:
         identities = self._atom_identities()
         if not identities:
             return None
-        table: dict[tuple, int | None] = {}
-        for index, identity in enumerate(identities):
-            table[identity] = None if identity in table else index
+        table = self._unique_atom_lookup(identities)
         resolved = []
         for entry in recorded_identities:
             if not isinstance(entry, (list, tuple)) or len(entry) != 4:
@@ -1227,37 +1347,34 @@ class StateMixin:
                 atom_indices = list(anchor.get("indices") or [])
             else:
                 atom_indices = list(options.get("atom_indices") or [])
-            unresolved = False
-            if not coordinate_anchor and getattr(self, "_state_reindexing", False):
-                # The indices were written for another system, so they are not evidence
-                # of anything here. Either the identities resolve, or the annotation is
-                # broken -- restoring it at the old indices would put a label on whatever
-                # atoms happen to occupy those slots, which is the failure this whole
-                # mechanism exists to prevent.
-                resolved = self._reindex_by_identity(anchor.get("identity") if isinstance(anchor, dict) else None)
-                if resolved is None:
-                    unresolved = True
-                else:
-                    atom_indices = resolved
-            missing = self._missing_anchor_indices(atom_indices)
-            if not coordinate_anchor and (not atom_indices or missing or unresolved):
-                history_record = deepcopy(record)
-                history_options = dict(history_record.get("options") or {})
-                history_options["atom_indices"] = atom_indices
-                history_record["options"] = history_options
+            if not coordinate_anchor:
+                atom_indices = self._resolve_saved_atoms(
+                    atom_indices, anchor.get("identity") if isinstance(anchor, dict) else None
+                )
+            missing = self._missing_anchor_indices(atom_indices or [])
+            if not coordinate_anchor and (record.get("broken") or not atom_indices or missing):
                 with self._state_owner_context(record):
                     annotation = self.annotations._ensure_layer(  # noqa: SLF001
                         tag,
                         layer_tag=layer_tag,
                     )
                 annotation.broken = True
-                annotation.broken_reason = (
+                annotation.broken_reason = record.get("broken_reason") or (
                     "Its atoms could not be found in the loaded system."
-                    if unresolved
+                    if atom_indices is None
                     else self._broken_anchor_reason(missing, empty=not atom_indices)
                 )
                 annotation._hidden = bool(record.get("hidden"))  # noqa: SLF001
-                self._annotation_history.append(history_record)
+                options.update(tag=tag, layer_tag=annotation.layer_tag, atom_indices=[])
+                self._annotation_history.append(
+                    {
+                        **deepcopy(record),
+                        "tag": tag,
+                        "options": options,
+                        "broken": True,
+                        "broken_reason": annotation.broken_reason,
+                    }
+                )
                 continue
             with self._state_owner_context(record):
                 annotation = self.annotations._ensure_layer(tag, layer_tag=layer_tag)
@@ -1279,13 +1396,13 @@ class StateMixin:
         on_conflict: str,
         layer_tag_map: dict[str, str],
     ) -> None:
-        kinds = {
-            "add_distance_measurement": "distance",
-            "add_angle_measurement": "angle",
-            "add_dihedral_measurement": "dihedral",
+        endpoint_counts = {
+            "add_distance_measurement": 2,
+            "add_angle_measurement": 3,
+            "add_dihedral_measurement": 4,
         }
         for record in records if isinstance(records, list) else []:
-            if not isinstance(record, dict) or record.get("op") not in kinds:
+            if not isinstance(record, dict) or record.get("op") not in endpoint_counts:
                 continue
             original_tag = str(record.get("tag") or "")
             tag = self._import_tag("measurement", original_tag, on_conflict)
@@ -1298,48 +1415,72 @@ class StateMixin:
                 layer_tag_map=layer_tag_map,
             )
             picks = [list(item) for item in options.get("picks_atom_indices", [])]
-            unresolved = False
-            if getattr(self, "_state_reindexing", False):
-                identity = options.get("endpoint_identity")
-                resolved = None
-                if isinstance(identity, list) and len(identity) == len(picks):
-                    resolved = [self._reindex_by_identity(group) for group in identity]
-                    if any(group is None for group in resolved):
-                        resolved = None
-                if resolved is None:
-                    unresolved = True
-                else:
-                    picks = resolved
-                    options["picks_atom_indices"] = picks
-                    options["endpoint_atom_indices"] = picks
-            missing = self._missing_anchor_indices([index for pick in picks for index in pick])
-            if not picks or any(not pick for pick in picks) or missing or unresolved:
+            # Older records describe only the effective endpoints. Those establish
+            # the original picks only when both populations coincide.
+            identities = options.get("pick_identity")
+            if identities is None and picks == options.get("endpoint_atom_indices"):
+                identities = options.get("endpoint_identity")
+            resolved = [
+                self._resolve_saved_atoms(
+                    pick, identities[i] if isinstance(identities, list) and i < len(identities) else None
+                )
+                for i, pick in enumerate(picks)
+            ]
+            missing = self._missing_anchor_indices([atom for group in resolved if group for atom in group])
+            if record.get("broken") or not resolved or not all(resolved) or missing:
                 with self._state_owner_context(record):
                     measurement = self.measurements._ensure_layer(  # noqa: SLF001
                         tag,
                         layer_tag=layer_tag,
                     )
                 measurement.broken = True
-                measurement.broken_reason = (
+                measurement.broken_reason = record.get("broken_reason") or (
                     "Its endpoints could not be found in the loaded system."
-                    if unresolved
+                    if None in resolved
                     else self._broken_anchor_reason(
                         missing,
                         empty=not picks or any(not pick for pick in picks),
                     )
                 )
                 measurement._hidden = bool(record.get("hidden"))  # noqa: SLF001
-                self._measurement_history.append(deepcopy(record))
-                continue
-            with self._state_owner_context(record):
-                measurement = self.measurements.add(
-                    kinds[str(record["op"])],
-                    *picks,
+                options.pop("value", None)
+                options.pop("value_series", None)
+                options.pop("frame_samples", None)
+                options.update(
                     tag=tag,
+                    layer_tag=measurement.layer_tag,
+                    picks_atom_indices=[[] for _ in picks],
+                    endpoint_atom_indices=[[] for _ in picks],
+                )
+                self._measurement_history.append(
+                    {
+                        **deepcopy(record),
+                        "tag": tag,
+                        "options": options,
+                        "broken": True,
+                        "broken_reason": measurement.broken_reason,
+                    }
+                )
+                continue
+            if len(resolved) != endpoint_counts[record["op"]]:
+                raise ValueError("Saved measurement has an unexpected number of endpoints.")
+            saved_endpoints = None
+            if options.get("endpoint_policy") == "representative_atom" and "endpoint_atom_indices" in options:
+                correspondence = {
+                    old: new for pick, group in zip(picks, resolved) for old, new in zip(pick, group, strict=True)
+                }
+                saved_endpoints = [
+                    [correspondence[atom] for atom in group] for group in options["endpoint_atom_indices"]
+                ]
+            with self._state_owner_context(record):
+                measurement = self.measurements._send_measurement(
+                    record["op"],
+                    resolved,
+                    tag,
                     layer_tag=layer_tag,
                     endpoint_policy=options.get("endpoint_policy"),
-                    measurement_style=dict(options.get("style") or {}),
-                    skip_digestion=True,
+                    saved_endpoints=saved_endpoints,
+                    style=dict(options.get("style") or {}),
                 )
             if record.get("hidden"):
                 measurement.hide(skip_digestion=True)
@@ -1400,21 +1541,16 @@ class StateMixin:
             tag = self._import_tag("selection", str(record.get("tag") or ""), on_conflict)
             if tag is None:
                 continue
-            atom_indices = list(record.get("atom_indices") or [])
-            if getattr(self, "_state_reindexing", False):
-                resolved = self._reindex_by_identity(record.get("identity"))
-                if resolved is None:
-                    # Unlike an annotation or a measurement, a saved selection has no
-                    # broken state to fall into -- until now it was restored holding
-                    # whatever indices the document carried, out of range or not. Not
-                    # restoring it is the honest outcome: an empty tag would claim the
-                    # selection survived the change of system, and it did not.
-                    continue
-                atom_indices = resolved
+            atom_indices = self._resolve_saved_atoms(record.get("atom_indices") or [], record.get("identity"))
+            if atom_indices is None:
+                continue
             # History restores the same index space: preserve the actual saved
             # descriptor rather than changing atom/query selections into groups.
-            metadata = {}
-            if not getattr(self, "_state_reindexing", False):
+            if getattr(self, "_state_reindexing", False):
+                # A source pick or recipe step can refer to hierarchy indices
+                # outside the final membership. Only the resolved atoms travel.
+                metadata = {"element_level": "atom"}
+            else:
                 metadata = {
                     key: deepcopy(record[key])
                     for key in (
@@ -1429,16 +1565,12 @@ class StateMixin:
                         "expression",
                         "syntax",
                         "element",
+                        "items",
+                        "recipe",
                     )
                     if key in record
                 }
-            self.selections._store_selection_record(
-                tag,
-                atom_indices,
-                items=list(record.get("items") or []),
-                recipe=deepcopy(record.get("recipe") or []),
-                **metadata,
-            )
+            self.selections._store_selection_record(tag, atom_indices, **metadata)
 
     def _restore_sections(self, records: Any, *, on_conflict: str) -> None:
         for record in records if isinstance(records, list) else []:
@@ -1538,13 +1670,13 @@ class StateMixin:
     def _restore_active_selection(self, active: Any) -> None:
         if not isinstance(active, dict):
             return
-        indices = active.get("atom_indices")
+        indices = self._resolve_saved_atoms(active.get("atom_indices") or [], active.get("identity"))
         if isinstance(indices, list) and indices:
             self.active_selection.set(indices, skip_digestion=True)
         else:
             self.active_selection.clear(skip_digestion=True)
         pick = active.get("pick")
-        if isinstance(pick, dict):
+        if isinstance(pick, dict) and not getattr(self, "_state_reindexing", False):
             projection = _selection_projection(pick)
             if "items" in projection and projection["atom_indices"] == list(indices or []):
                 self._last_active_selection_event = deepcopy(pick)
@@ -1571,7 +1703,7 @@ class StateMixin:
             self.whole.hide(skip_digestion=True)
         elif whole.get("visible") is True:
             self.whole.show(skip_digestion=True)
-        base_layer = self._decode_color_layer(whole.get("color_layer"))
+        base_layer = self._restore_atom_colors(whole)
         if base_layer:
             self._atom_color_layers["whole"] = base_layer
 
@@ -1588,14 +1720,34 @@ class StateMixin:
             # Keep their public metadata and the next export faithful without
             # replaying source indices from transferred/non-query recipes.
             selection = deepcopy(expression) if provenance.get("kind") == "query" and expression is not None else "all"
-        if getattr(self, "_state_reindexing", False) and Region._is_reevaluable_provenance(provenance):  # noqa: SLF001
-            # Contract R: a region is its recipe, not the atoms the recipe happened to
-            # select. The document has carried the expression all along; until now
-            # import replayed the indices instead, so a region built on one system
-            # arrived on another still holding the first one's atoms -- indices past the
-            # end of the system it had just been loaded into. Re-evaluating is what the
-            # contract always said this record meant.
-            atom_indices = None
+        if "unresolved_anchor" in provenance:
+            atom_indices = []
+        elif getattr(self, "_state_reindexing", False):
+            missing_operands = [
+                uid
+                for uid in Region._dependency_uids_from_provenance(provenance)
+                if (operand := self._region_by_uid(uid)) is None or "unresolved_anchor" in operand.provenance
+            ]
+            if missing_operands:
+                provenance.update(broken=True, unresolved_anchor={"operands": missing_operands})
+                atom_indices = []
+            elif _uses_local_indices(provenance) or not Region._is_reevaluable_provenance(provenance):
+                identity = record.get("identity")
+                if atom_indices is None:
+                    # Dynamic positional recipes store the identities of their
+                    # visible members without treating cached indices as a recipe.
+                    atom_indices = self._reindex_by_identity(identity)
+                else:
+                    atom_indices = self._resolve_saved_atoms(atom_indices, identity)
+                if atom_indices is None:
+                    provenance.update(broken=True, unresolved_anchor={"identity": identity})
+                    atom_indices = []
+                elif _uses_local_indices(provenance):
+                    provenance = {"kind": "transferred", "source_recipe": provenance, "broken": True}
+                if provenance.get("kind") == "active_selection":
+                    provenance["atom_indices"] = list(atom_indices)
+            else:
+                atom_indices = None
         if not isinstance(atom_indices, list):
             if Region._is_reevaluable_provenance(provenance):  # noqa: SLF001
                 with self._state_owner_context(record):
@@ -1618,7 +1770,11 @@ class StateMixin:
         # Empty membership does not invalidate a recipe or its isolation. An
         # over-budget evaluation can freeze it to static while it is empty;
         # restore that snapshot without dropping its identity or changing mode.
-        if len(atom_indices) == 0 and not Region._is_reevaluable_provenance(provenance):
+        if (
+            not atom_indices
+            and "unresolved_anchor" not in provenance
+            and not Region._is_reevaluable_provenance(provenance)
+        ):
             return
         with self._state_owner_context(record):
             region = Region(
@@ -1669,16 +1825,21 @@ class StateMixin:
         if isinstance(layer, str) and layer:
             region._set_layer_membership(layer)  # noqa: SLF001
 
-        color_layer = self._decode_color_layer(record.get("color_layer"))
+        color_layer = self._restore_atom_colors(record) if "unresolved_anchor" not in provenance else {}
         if color_layer:
             self._atom_color_layers[tag] = color_layer
         return region
 
-    @staticmethod
-    def _decode_color_layer(raw: Any) -> dict:
+    def _restore_atom_colors(self, record: dict) -> dict:
+        raw = record.get("color_layer")
         if not isinstance(raw, dict):
             return {}
-        return {int(index): int(color) for index, color in raw.items()}
+        colors = {int(index): int(color) for index, color in raw.items()}
+        if not colors or not getattr(self, "_state_reindexing", False):
+            return colors
+        ordered = sorted(colors)
+        resolved = self._resolve_saved_atoms(ordered, record.get("color_identity"))
+        return dict(zip(resolved, (colors[i] for i in ordered), strict=True)) if resolved is not None else {}
 
 
 StateMixin.__module__ = "molsysviewer.viewer"

@@ -6,7 +6,7 @@ import { readMovieEnvironment } from "../managers/movie-environment";
 import { isStudioImageRequest } from "../managers/studio-image-exports";
 
 type RequestController = Pick<MolSysViewerController, "getCameraSnapshot" | "getImageDataUri" | "onTrajectoryState" | "plugin">
-    & Partial<Pick<MolSysViewerController, "moviePreviewClock" | "readMovieExportOverlays" | "snapshotMovieOverlays">>
+    & Partial<Pick<MolSysViewerController, "moviePreviewClock" | "readMovieExportOverlays" | "snapshotMovieOverlays" | "getComparisonCamera">>
     & { prepareMovingVisualCapture?(): void; readMovingVisualState?(): MovingVisualSnapshot | undefined;
         retainMovingCapturePresentation?(capture: Promise<unknown>): () => void };
 
@@ -145,13 +145,14 @@ export async function handleFrontendRequest(controller: RequestController, messa
             }
             // Read inside the didDraw callback. A Promise continuation can run
             // after another subscriber has advanced the model or camera.
-            const { snapshot, structure_index } = await readCanvasDraw(canvas, () => {
+            const { snapshot, structure_index, comparison_camera } = await readCanvasDraw(canvas, () => {
                 let structure_index: number | undefined;
                 const release = controller.onTrajectoryState(state => { structure_index = state.currentFrame; }, { immediate: true });
                 release();
-                return { snapshot: controller.getCameraSnapshot(), structure_index };
+                return { snapshot: controller.getCameraSnapshot(), structure_index, comparison_camera: controller.getComparisonCamera?.() };
             }, Number.isFinite(timeout) && timeout > 0 ? Math.min(timeout, 30000) : 5000, capture?.signal);
-            if (!capture?.signal.aborted) send({ ...correlation, ok: !!snapshot, snapshot, structure_index });
+            if (!capture?.signal.aborted) send({ ...correlation, ok: !!snapshot, snapshot, structure_index,
+                ...(comparison_camera ? { comparison_camera } : {}) });
         } catch (error) {
             if (!capture?.signal.aborted) send({ ...correlation, ok: false, error_type: error instanceof Error ? error.name : "Error" });
         } finally {
@@ -161,7 +162,8 @@ export async function handleFrontendRequest(controller: RequestController, messa
     }
     if (message.op === "request_camera_snapshot") {
         const snapshot = controller.getCameraSnapshot();
-        if (snapshot) send({ event: "camera_snapshot", snapshot });
+        const comparison_camera = controller.getComparisonCamera?.();
+        if (snapshot) send({ event: "camera_snapshot", snapshot, ...(comparison_camera ? { comparison_camera } : {}) });
         return;
     }
     if (message.op !== "request_image_export") throw new Error("Unknown frontend request.");

@@ -12,6 +12,8 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(ROOT))
 
+from molsysviewer._private import scale_budget
+
 import molsysviewer as msv
 from molsysviewer import FigureSpec
 
@@ -41,6 +43,8 @@ def inspect_artifact(view, event):
 
 
 def main():
+    if "--exercise-session-size-advisory" in sys.argv:
+        scale_budget.DEFAULT_SESSION_COORDINATE_BUDGET_BYTES = 4096
     source = msv.demo["pentalanine"]
     try:
         view = msv.new_view(source.molsys, structure_indices=[0, 8, 3], controls_mode="compact")

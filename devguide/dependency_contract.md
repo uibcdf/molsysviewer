@@ -102,6 +102,14 @@ overrides under #289. They affect only coverage tooling; remove them when its
 maintained dependency ranges admit unaffected versions and requalify traversal,
 unit execution and the full audit.
 
+On 2026-12-02 the live audit reported three affected packages in the coverage
+toolchain. The lockfile now selects `cross-spawn` 7.1.2, `glob` 14.0.7,
+`minimatch` 11.0.10 and the latter tools' `@isaacs/nonrecursive-glob-match`
+1.1.0. A clean install returned zero registry advisories. All 498 unit tests
+passed, including actual file traversal with exclusions and negation. The
+coverage run measured 1,184 executed functions in 121 production source files.
+The locked Mol* runtime stayed at 5.13.1. [Offline regression guard](../tests/test_javascript_dependency_audit.py)
+
 JavaScript source coverage uses linked esbuild maps and c8 post-remap filtering
 under #290. Accept only reports whose source records resolve to existing
 `molsysviewer/js/src/**/*.ts`, whose LCOV line/function counters agree with the

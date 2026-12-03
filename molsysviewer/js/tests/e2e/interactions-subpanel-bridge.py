@@ -26,10 +26,15 @@ def replay(events, family, fixture_root):
     import molsysmt as msm
     from molsysviewer.interactions import _to_plain
 
+    from test_interactions_scene import make_interface_view
     from test_interactions_scene import view as scene_fixture
 
     fixture_file = None
-    if family == "pentalanine_scope":
+    if family == "interface_report":
+        view = make_interface_view()
+    elif family == "contact_persistence":
+        view = make_interface_view(source_frames=[4, 9, 18, 25])
+    elif family == "pentalanine_scope":
         import molsysviewer as msv
 
         demo = msv.demo["pentalanine"]

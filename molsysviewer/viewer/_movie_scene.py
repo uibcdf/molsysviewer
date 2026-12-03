@@ -5,12 +5,13 @@ import json
 from copy import deepcopy
 
 # Editor/navigation state is not a rendered molecular-scene definition.
-# DOM plots retain their explicit export composition policy.
+# DOM plots and the colour legend have their own export composition policy.
 _EDITOR_FIELDS = {
     "view",
     "active_selection",
     "selections",
     "figure",
+    "legend",
     "trajectory_plots",
     "order_high_water_mark",
     "uid_high_water_mark",

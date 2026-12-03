@@ -933,6 +933,15 @@ class Shape(SceneObject):
         next_options["layer_tag"] = self.layer_tag
         self._replace_shape_and_refresh_runtime({"op": "add_pocket_surface", "options": next_options})
 
+    def _apply_alpha_sphere_style(self, options: dict, **updates: Any) -> None:
+        spheres = options["alpha_spheres"]
+        self._replace_shape_and_refresh_runtime(
+            {
+                "op": "add_alpha_sphere_set",
+                "options": {**options, "alpha_spheres": {**spheres, **updates}},
+            }
+        )
+
     def _apply_pocket_centers_update(self, op: str, centers) -> None:
         msg = self._require_shape_message()
         if msg.get("op") != op:
@@ -1136,7 +1145,14 @@ class Shape(SceneObject):
             self._apply_pharmacophore_update(alphas=self._normalize_to_count(alpha, count, float))
             return
         if op == "add_pocket_blob":
-            self._apply_pocket_blob_update(alpha=float(alpha))
+            value = float(alpha)
+            updates: dict[str, Any] = {"alpha": value}
+            if options.get("iso_alphas"):
+                updates["iso_alphas"] = [value] * len(options["iso_alphas"])
+            self._apply_pocket_blob_update(**updates)
+            return
+        if op == "add_alpha_sphere_set":
+            self._apply_alpha_sphere_style(options, alpha=float(alpha))
             return
         if op == "add_pocket_surface":
             self._apply_pocket_surface_update(alpha=float(alpha))
@@ -1196,6 +1212,14 @@ class Shape(SceneObject):
         if op == "add_triangle_faces":
             count = self._shape_element_count(options, "vertices", "atom_triplets", "atomTriplets", "colors")
             self._apply_triangle_faces_update(colors=self._normalize_to_count(colors, count, _cast_color))
+            return
+        if op == "add_pocket_blob":
+            count = len(options.get("iso_levels") or ()) or 1
+            self._apply_pocket_blob_update(iso_colors=self._normalize_to_count(colors, count, _cast_color))
+            return
+        if op == "add_alpha_sphere_set":
+            (color,) = self._normalize_to_count(colors, 1, _cast_color)
+            self._apply_alpha_sphere_style(options, color=color)
             return
         raise NotImplementedError(f"set_colors is not implemented for shape op {op!r}.")
 

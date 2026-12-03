@@ -17,11 +17,14 @@ import imageio.v2 as imageio
 import molsysmt as msm
 import numpy as np
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
+root = Path(__file__).resolve().parents[4]
+if os.environ.get("MOLSYSVIEWER_TEST_INSTALLED") != "1":
+    sys.path.insert(0, str(root))
 from molsysviewer._pyunitwizard import puw
-from tests._movie_story import read_movie_video as _video
 
 import molsysviewer as msv
+
+_video = runpy.run_path(str(root / "tests/_movie_story.py"))["read_movie_video"]
 
 
 def main():

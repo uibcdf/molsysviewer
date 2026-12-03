@@ -1,4 +1,5 @@
 import type { SceneState, SectionSettings, SectionSummary } from "../group-panel";
+import type { SetTrajectoryComparisonMessage } from "../../messages/viewer-messages";
 import { BasePanel } from "./base-panel";
 import { PanelContext } from "./types";
 import { formatUnitLabel, makeButton, makeCheckboxRow, makeSectionHeader, makeStyledSelect } from "./ui-helpers";
@@ -23,9 +24,27 @@ export class ViewportPanel extends BasePanel {
     private sections: SectionSummary[] = [];
     private sectionSettings: SectionSettings = { activeSelectionCount: 0, systemLoaded: false };
     private coalescing = false;
+    private comparison: SetTrajectoryComparisonMessage["comparison"] = null;
+    private frameCount = 0;
+    private frame = 0;
+    private referencePick = "";
 
-    constructor(private readonly ctx: PanelContext) {
+    constructor(private readonly ctx: PanelContext, private readonly canCompare = false) {
         super();
+    }
+
+    setTrajectoryComparison(comparison: SetTrajectoryComparisonMessage["comparison"], frame: number, frameCount: number): void {
+        const repaint = this.comparison !== comparison || this.frameCount !== frameCount || (!!comparison && this.frame !== frame);
+        if (this.comparison?.reference !== comparison?.reference) this.referencePick = "";
+        this.comparison = comparison;
+        this.frame = frame;
+        this.frameCount = frameCount;
+        if (repaint && this.canCompare) this.scheduleRender();
+    }
+
+    setComparisonPick(atoms: number, paired: number): void {
+        this.referencePick = atoms === 0 ? "" : `${atoms} picked · ${paired} paired`;
+        this.host?.querySelector("[data-molsysviewer-reference-pick]")?.replaceChildren(this.referencePick);
     }
 
     setScene(state: SceneState): void {
@@ -53,6 +72,7 @@ export class ViewportPanel extends BasePanel {
         // 1. Section Header & Global Status Card
         this.host.appendChild(makeSectionHeader("Viewport"));
         this.host.appendChild(this.renderGlobalStatusCard());
+        if (this.canCompare && (this.comparison || this.frameCount > 1)) this.host.appendChild(this.renderComparison());
 
         // 2. Camera & Environment Section
         this.host.appendChild(makeSectionHeader("Camera & Environment"));
@@ -60,6 +80,57 @@ export class ViewportPanel extends BasePanel {
 
         // 3. Clipping Sections Section
         this.host.appendChild(this.renderSectionsSection());
+    }
+
+    private renderComparison(): HTMLElement {
+        const panel = card();
+        panel.setAttribute("data-molsysviewer-trajectory-comparison", "true");
+        const comparison = this.comparison;
+        const apply = (structure_index: number | null, sync_cameras: boolean) =>
+            this.ctx.onAction("set_trajectory_comparison", { structure_index, sync_cameras });
+        if (!comparison) {
+            panel.appendChild(makeButton("Compare frames", () => {
+                const next = this.frame + 1 < this.frameCount ? this.frame + 1 : this.frame - 1;
+                apply(next, true);
+            }));
+            return panel;
+        }
+        const frameField = (label: string, value: number, changed: (index: number) => void) => {
+            const row = document.createElement("label");
+            row.textContent = label;
+            Object.assign(row.style, { display: "flex", justifyContent: "space-between", alignItems: "center", gap: "6px" });
+            const input = document.createElement("input");
+            input.type = "number"; input.min = "0"; input.max = String(this.frameCount - 1); input.step = "1";
+            input.setAttribute("aria-label", label);
+            input.value = String(value);
+            input.style.width = "6em";
+            input.addEventListener("change", () => {
+                const index = input.valueAsNumber;
+                if (Number.isInteger(index) && index >= 0 && index < this.frameCount) changed(index);
+                else input.value = String(value);
+            });
+            row.appendChild(input);
+            return row;
+        };
+        if (this.frameCount > 1) {
+            panel.append(frameField("Left structure", this.frame, index => this.ctx.onAction("set_trajectory_frame", { index })));
+        }
+        if (comparison.reference) {
+            const label = document.createElement("div");
+            label.textContent = `Right · ${comparison.reference.label} · structure ${comparison.structure_index}`;
+            const pick = document.createElement("div");
+            pick.setAttribute("role", "status");
+            pick.setAttribute("data-molsysviewer-reference-pick", "true");
+            pick.textContent = this.referencePick;
+            panel.append(label, pick);
+        } else {
+            panel.append(frameField("Right structure", comparison.structure_index, index => apply(index, comparison.sync_cameras)));
+        }
+        panel.append(
+            makeCheckboxRow("Synchronize cameras", comparison.sync_cameras, checked => apply(comparison.structure_index, checked)),
+            makeButton("Close comparison", () => apply(null, comparison.sync_cameras)),
+        );
+        return panel;
     }
 
     private renderGlobalStatusCard(): HTMLDivElement {

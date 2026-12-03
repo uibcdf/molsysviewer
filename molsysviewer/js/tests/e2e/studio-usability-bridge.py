@@ -2,12 +2,14 @@
 
 import contextlib
 import json
+import os
 import sys
 import traceback
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[4]
-sys.path.insert(0, str(ROOT))
+if os.environ.get("MOLSYSVIEWER_TEST_INSTALLED") != "1":
+    sys.path.insert(0, str(ROOT))
 
 
 def replay(events, family=None):
@@ -19,7 +21,8 @@ def replay(events, family=None):
 
     source = msv.demo["pentalanine"]
     try:
-        view = msv.new_view(source.molsys, structure_indices=[0, 8, 3])
+        indices = list(range(9)) if family == "trajectory-comparison" else [0, 8, 3]
+        view = msv.new_view(source.molsys, structure_indices=indices)
     finally:
         source.close()
     try:
@@ -49,6 +52,44 @@ def replay(events, family=None):
                 }
             )
         view.whole.set_representation("ball-and-stick")
+        if family in {"trajectory-comparison", "structure-comparison"}:
+            oracle = {}
+            if family == "structure-comparison":
+                with msv.demo["dialanine"] as reference:
+                    view.set_structure_comparison(
+                        reference.molsys, label="Dialanine",
+                        reference_atom_pairs=[(61 - i, i) for i in range(0, 22, 2)],
+                    )
+                    oracle["reference_coordinates"] = msv.pyunitwizard.get_value(
+                        reference.get_coordinates(), to_unit="angstroms"
+                    )[0]
+            initial = view._build_embedded_runtime_snapshot()
+            sent = []
+            view.widget.send = sent.append
+            view._ready = True
+            batches = []
+            for event in events:
+                if "reopen_comparison" in event:
+                    view.save_session(event["reopen_comparison"])
+                    with msv.load_session(event["reopen_comparison"]) as restored:
+                        return _to_plain(
+                            {
+                                "initial_messages": restored._build_embedded_runtime_snapshot(),
+                                "state": restored.export_state(),
+                            }
+                        )
+                dispatch_panel_action(view, event)
+                batches.append(sent[:])
+                sent.clear()
+            return _to_plain(
+                {
+                    "initial_messages": initial,
+                    "message_batches": batches,
+                    "state": view.export_state(),
+                    "coordinates": msv.pyunitwizard.get_value(view.get_coordinates(), to_unit="angstroms"),
+                    **oracle,
+                }
+            )
         view.set_figure_spec(FigureSpec(scale=1.5, background="white"))
         view.interactions.hbonds.get_buch_hbonds(name="review", structure_indices="all", distance_threshold="0.4 nm")
         view.interactions.add("review", tag="hbonds")

@@ -2,6 +2,8 @@ import molsysviewer._pyunitwizard  # noqa: F401 — configures puw
 import pyunitwizard as puw
 from molsysviewer.shapes import SphereShapes
 
+from molsysviewer import demo
+
 
 class DummyView:
     def __init__(self) -> None:
@@ -75,3 +77,25 @@ def test_add_set_alpha_spheres_requires_matching_lengths():
         pass
     else:
         raise AssertionError("Expected ValueError for mismatched lengths")
+
+
+def test_edit_supporting_spheres_preserves_contact_spheres():
+    with demo["dialanine"] as view:
+        shape = view.shapes.add_set_alpha_spheres(
+            centers=puw.quantity([[0, 0, 0]], "angstrom"),
+            radii=puw.quantity([2.0], "angstrom"),
+            atom_centers=puw.quantity([[3, 0, 0]], "angstrom"),
+            color_atoms=0x556677,
+            alpha_atoms=0.6,
+            tag="support",
+        )
+        before = view.shapes.records()[0]["options"]
+        shape.set_colors("#113355")
+        assert view.shapes.resolve(shape.reference) is shape
+        shape.set_alpha(0.0)
+        assert view.shapes.resolve(shape.reference) is shape
+        assert view.shapes.records()[0]["options"] == {
+            **before,
+            "alpha_spheres": {**before["alpha_spheres"], "color": 0x113355, "alpha": 0.0},
+        }
+        assert (shape.info()["color"], shape.info()["alpha"]) == ("#113355", 0.0)

@@ -1,8 +1,9 @@
 import molsysviewer._pyunitwizard  # noqa: F401
 import pytest
 import pyunitwizard as puw
+from molsysviewer.viewer.panel_actions import dispatch_panel_action
 
-from molsysviewer import demo
+from molsysviewer import MolSysView, demo
 
 
 def test_group_label_registers_annotation_layer_and_export_message():
@@ -286,3 +287,78 @@ def test_add_annotation_partial_style_only_includes_provided_keys():
     assert record["options"]["style"] == {"color": "#00FF00"}
     assert "size_em" not in record["options"]["style"]
     assert "background" not in record["options"]["style"]
+
+
+@pytest.mark.parametrize("coordinate_anchor", [False, True], ids=["atom-camera", "position-world"])
+def test_copy_annotation_python_recreates_current_anchor_and_style(coordinate_anchor):
+    tag = "site's label"
+    anchor = {"position": "[1.125, -2.5, 0.375] angstrom"} if coordinate_anchor else {"atom_indices": [0, 2]}
+    with MolSysView() if coordinate_anchor else demo["dialanine"] as source:
+        annotation = source.annotations.add(
+            "Initial label",
+            tag=tag,
+            layer_tag=tag if coordinate_anchor else "analysis",
+            offset_mode="world" if coordinate_anchor else "camera",
+            offset="[0.125, 0.25, -0.875] angstrom" if coordinate_anchor else [0.5, 1.0, -0.25],
+            leader_line=True,
+            leader_line_style="dotted",
+            **anchor,
+        )
+        if not coordinate_anchor:
+            annotation.set_anchor(atom_indices=[1, 3])
+        annotation.set_text("O'Brien\nquoted \\α")
+        annotation.set_style({"color": "#33aaff", "size_em": 1.75, "background": False, "background_opacity": 0.4})
+        if coordinate_anchor:
+            annotation.hide()
+
+        sent = []
+        source.widget.send = sent.append
+        source._ready = True
+        before = source.export_state()
+        undo_depth = len(source.history._undo)
+        source._handle_frontend_event(
+            {
+                "event": "interaction_context_action",
+                "action": "copy_annotation_python",
+                "tag": tag,
+                "request_id": "copy-note",
+                "_studio_owner_endpoint_id": "primary",
+            }
+        )
+        assert source.export_state() == before
+        assert len(source.history._undo) == undo_depth
+        assert len(sent) == 1
+        result = sent[0]
+        assert result["op"] == "studio_action_result" and result["ok"]
+        assert result["request_id"] == "copy-note"
+        assert result["target_endpoint_id"] == f"widget-host:{source._binary_session_id}"
+
+        with MolSysView() if coordinate_anchor else demo["dialanine"] as destination:
+            exec(result["python_code"], {"view": destination})
+            assert destination.annotations.records()[0]["options"] == source.annotations.records()[0]["options"]
+            assert destination.annotations.info(tag) == source.annotations.info(tag)
+            assert destination.layers[annotation.layer_tag].provenance == source.layers[annotation.layer_tag].provenance
+
+
+def test_copy_annotation_python_requires_an_existing_anchor():
+    with demo["dialanine"] as view:
+        view.annotations.add("Broken after restore", atom_indices=[0], tag="note")
+        state = view.export_state()
+        state["annotations"][0]["anchor"]["indices"] = [999]
+        view.import_state(state)
+        assert view.annotations["note"].broken
+        sent = []
+        view.widget.send = sent.append
+        view._ready = True
+        with pytest.raises(ValueError, match="Reattach annotation"):
+            dispatch_panel_action(view, {"action": "copy_annotation_python", "tag": "note", "request_id": "broken"})
+        assert sent == [
+            {
+                "op": "studio_action_result",
+                "action": "copy_annotation_python",
+                "domain": "annotations",
+                "request_id": "broken",
+                "ok": False,
+                "error_message": "Reattach annotation 'note' before copying its Python code.",
+            }
+        ]

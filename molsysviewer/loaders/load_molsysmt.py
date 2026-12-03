@@ -103,6 +103,8 @@ def _commit_molsysmt_load(view, prepared, *, label=None, chemical_state=None):
     view._atom_index_mapper = atom_index_mapper
     view._structure_index_mapper = structure_index_mapper
     view._current_structure_index = 0
+    if view._trajectory_comparison is not None:
+        view.set_trajectory_comparison(None)
     view.interactions._system_changed()
     view._molsys = converted_molsys
     view._chemical_state = chemical_state

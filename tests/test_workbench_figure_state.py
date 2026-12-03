@@ -67,3 +67,15 @@ def test_legacy_state_and_explicit_reset_keep_existing_contracts(view):
     assert view._current_figure_spec["figure_scale"] == 1.5
     view.reset_viewer()
     assert view._current_figure_spec is None
+
+
+def test_copied_workbench_figure_recipe_replays_camera_and_export_settings():
+    from molsysviewer.viewer.panel_actions.viewport import copy_figure_python
+
+    with msv.demo["dialanine"] as source, msv.demo["dialanine"] as fresh:
+        source.set_camera_snapshot({"position": [1, 2, 30], "up": [0, 1, 0], "target": [1, 2, 0]})
+        source.set_figure_spec(msv.FigureSpec(scale=1.5, background="dark", preset="publication-dark"))
+        code = copy_figure_python(source, {})
+        exec(code, {"view": fresh})
+        assert fresh.get_camera_snapshot() == source.get_camera_snapshot()
+        assert fresh.export_state()["figure"] == source.export_state()["figure"]

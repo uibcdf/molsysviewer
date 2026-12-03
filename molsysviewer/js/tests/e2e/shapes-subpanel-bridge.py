@@ -29,9 +29,20 @@ def _new_view():
     view.shapes.add_set_alpha_spheres(
         centers=puw.quantity([[5.0, 0.0, 0.0]], "angstrom"),
         radii=puw.quantity([1.0], "angstrom"),
+        atom_centers=puw.quantity([[8.0, 0.0, 0.0]], "angstrom"),
+        color_atoms=0x556677,
+        alpha_atoms=0.6,
         tag="alpha-set",
         skip_digestion=True,
     )
+    for tag, levels in (("pocket", [0.1]), ("pocket-multi", [0.1, 0.4])):
+        view.shapes.add_pocket_blob(
+            centers=puw.quantity([[0.0, 0.0, 0.0]], "angstrom"),
+            radii=puw.quantity([3.0], "angstrom"),
+            iso_levels=levels,
+            iso_alphas=[0.3] * len(levels),
+            tag=tag,
+        )
     return view, sent
 
 
@@ -63,7 +74,8 @@ def lifecycle_payload(events: list[dict]) -> dict:
                 "color": info["color"] if info else None,
                 "original_resolves": resolved is not None and resolved is shape,
                 "restored_handle": resolved is not None and resolved is not original,
-                "witness_restored": resolved_witness is not None and resolved_witness is not witness
+                "witness_restored": resolved_witness is not None
+                and resolved_witness is not witness
                 and resolved_witness is view.shapes.get("alpha-set"),
                 "undo_depth": len(view.history._undo),  # noqa: SLF001
             }

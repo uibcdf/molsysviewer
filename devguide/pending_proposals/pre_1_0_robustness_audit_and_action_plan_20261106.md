@@ -1668,8 +1668,8 @@ No original 46-outcome counter or installed/final acceptance advances.
 | Actual detector control | `devtools/benchmarks/interactions_detector.py --family hbond`: 62 atoms and 5,000 real structures, with the tool's twenty queries; this family does not take a `--structures` option |
 | Scene history ownership | `devtools/benchmarks/scene_history_memory.py --case ordinary --case literal-overlay --repeats 3`, retaining its twenty-five checkpoints per case |
 
-Invoke Python entrypoints with the selected `molsyssuite@uibcdf_3.14`
-interpreter, recording its exact path privately and its version/provider
+Invoke Python entrypoints with the [local development interpreter](../../AGENTS.md),
+recording its exact path privately and its version/provider
 identities in the receipt. Reuse the
 [representative baseline](../performance/representative_scale_gate_2026_08.md)
 and [Interactions measurements](../interactions_performance.md); qualify the

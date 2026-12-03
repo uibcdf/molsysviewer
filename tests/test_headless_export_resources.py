@@ -66,7 +66,9 @@ assert pathlib.Path(msv.__file__).resolve().is_relative_to(pathlib.Path(sys.argv
 import molsysmt as msm
 assert pathlib.Path(msm.__file__).resolve() == pathlib.Path(sys.argv[3]).resolve()
 with msv.demo["dialanine"] as view:
-    view._export_image_headless_playwright(sys.argv[2], width_px=320, height_px=240, timeout_s=45)
+    view._export_image_headless_playwright(
+        sys.argv[2], width_px=160, height_px=120, scale=2, transparent=True, timeout_s=45,
+    )
 """
     try:
         result = subprocess.run(
@@ -88,8 +90,9 @@ with msv.demo["dialanine"] as view:
         )
         assert result.returncode == 0, result.stdout + result.stderr
         image = imageio.imread(output)
-        assert image.shape[:2] == (240, 320)
-        assert image[..., :3].max() > image[..., :3].min()
+        assert image.shape == (240, 320, 4)
+        assert image[0, 0, 3] == 0
+        assert (image[24:-24, 32:-32, 3] > 0).sum() > 100
         assert not list(package.glob("tmp*.html"))
     finally:
         for directory in directories:

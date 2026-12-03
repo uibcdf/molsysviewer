@@ -1,0 +1,436 @@
+# MolSysViewer 1.0 Scope Expansion Work Plan
+
+The [0.25.0 work plan](next_tag_0_25.md) selects the next pre-1.0 increment
+from these workstreams and uses the source evidence recorded here.
+
+**Proposed execution plan.** The expanded 1.0 target lets a researcher inspect a
+cavity, compare structures side by side, explore interactions across a
+trajectory, inspect an interface by residue, and reproduce the result as a
+session, Python code, or a figure. The first scope review uses evidence from
+cavity editing, the viewport proof and the interaction reduction. The adopted
+release gates are defined in the [release plan](path_to_1_0.md) and
+[candidate checklist](checkpoints.md#candidate-acceptance-checklist).
+
+## First work block
+
+Use the development interpreter specified in the repository instructions.
+Check imports of Viewer, MolSysMT and pytest-receptor before running tests.
+Record the Viewer and MolSysMT source revisions, actual Python import origins,
+browser version and Mol* package identity. Restore the locked JavaScript
+dependencies with `npm ci --prefix molsysviewer/js` where needed. Verify that
+the build uses the installed Mol* 5.13.1 package and record the source revision
+separately when consulting the Mol* checkout. [Repository instructions](../AGENTS.md) ·
+[Engineering rules](engineering_rules.md#receiving-provenance-and-diagnostic-attribution)
+
+1. **Deliver pocket style editing.** Reuse the Shape setters for Pocket Blob
+   isosurface color and supporting-sphere color and opacity. Extend the 181L
+   OpenCASTp check to assert that each of those three edits preserves the
+   edited shape's logical reference, geometry, owner, tag, layer and visibility.
+   The existing identity assertion covers fill opacity. Check that replacing a
+   shape with one bearing the same tag fails the new identity assertion. In
+   real Mol* inspect the applied color and opacity for one and several
+   isosurfaces and for supporting spheres, including a set with separately
+   styled contact-atom spheres. Exercise Undo/Redo in the same view and style
+   restoration in a reopened session. Extend the Viewer shapes panel and
+   `test_studio_cavity_appearance_can_be_configured_and_changed_live` for the
+   respective browser and consumer assertions. Track the Viewer setters and
+   their OpenCASTp adoption separately. The add-on calls the new setters when
+   available and retains its replacement path for earlier Viewer versions.
+   [Viewer #387](https://git.uibcdf.org/MolI/molsysviewer/issues/387)
+2. **Prove two viewports in one WebGL context.** Use Mol* 5.13.1 in Chromium
+   to compare two known frames of one system first. Observe native drawing,
+   independent frame navigation, coordinate-correct picking on each side,
+   resizing, camera sync in both directions, and continued rendering after one
+   viewport is removed. Keep a separate live viewer as a control. Repeat with
+   two independent models to verify source and selection isolation. Record the
+   two outcomes separately so the same-system workflow can enter 1.0 on its own
+   evidence. [Viewer #10](https://git.uibcdf.org/MolI/molsysviewer/issues/10) ·
+   [Mol* 5.13.1 Canvas3D](https://github.com/molstar/molstar/blob/v5.13.1/src/mol-canvas3d/canvas3d.ts)
+3. **Settle the interaction reduction contract.** Start with a small case that
+   includes two occurrences of one relation in a frame, an evaluated empty
+   frame, an unevaluated frame, and a frame excluded by the query. Agree with
+   MolSysMT which counts the public result exposes, how relation identity is
+   mapped, and which frames enter the persistence denominator. Use that result
+   as the reference for the table and plot. In Viewer, advance the Studio
+   filters and navigation over existing results while MolSysMT reviews the
+   reduction. [Viewer #9](https://git.uibcdf.org/MolI/molsysviewer/issues/9) ·
+   [Interactions contract](interactions_compatibility_contract.md)
+4. **Measure the session warning.** Compare a small session and a trajectory
+   session using existing demo systems. Decide what can be estimated from
+   metadata and when the estimate warrants a warning. Record the difference
+   between coordinate volume and compressed archive size before setting the
+   warning threshold. [Session size](session_reproducibility.md#the-session-file)
+
+Run these focused Viewer checks from the repository root after adding the
+assertions for the first shape change.
+
+```bash
+python -m pytest --receptor=llm -o 'receptor_rerun_command=python -m pytest' \
+  tests/shapes/test_pocket_blob.py tests/shapes/test_alpha_sphere_set.py \
+  tests/test_shape_references.py
+npm --prefix molsysviewer/js run build:runtime
+npm --prefix molsysviewer/js run test:e2e:shapes-panel
+```
+
+### First block evidence
+
+The #387 Viewer setters and Studio controls have source and Chromium evidence.
+The browser check observes one and several isosurfaces and verifies independent
+contact-atom style. The 181L acceptance passed on an isolated copy with the
+OpenCASTp adaptation. The OpenCASTp checkout is awaiting authorization for the
+two consumer edits. Installed-candidate qualification follows the release checklist.
+
+The [native viewport probe](../sandbox/shared-webgl-viewport.probe.ts) used Mol*
+5.13.1 from the lockfile, Chromium 158 with SwiftShader, pentalanine frames 0
+and 8, and a dialanine control model. It picked atom 0 in both viewports before
+and after a 400-to-640-pixel resize. Replacing the right model changed its
+62-atom identity to the 22-atom dialanine identity while the left selection
+stayed on pentalanine. Copying camera snapshots propagated position changes in
+both directions, and the left pane rendered after disposal of the right pane.
+A separate Viewer on the same page retained both atoms and its render object
+after the comparison was disposed, with its WebGL context still active. The
+probe uses native shape representations over the supplied atom coordinates.
+Viewer frame authority, input event routing and session recovery remain
+integration checks under [#10](https://git.uibcdf.org/MolI/molsysviewer/issues/10).
+
+The reduction reference in `tests/test_interactions_api.py` retains both observed
+occurrences at frame 0, evaluated-empty frame 1, unknown frame 2 and evaluated
+frame 3 excluded by the selected query. Use the query's effective coverage from
+`to_dict()` for that check. MolSysMT still owns the relation-count and persistence
+decision. [#9](https://git.uibcdf.org/MolI/molsysviewer/issues/9)
+
+The session preflight used MolSysMT source `a8bf1f17a94032216e7dcd9b924b2fdba6892375`
+in `MolI_dev@3.14`. The reference coordinate volume uses three float64 values per
+atom and frame. Measure the warning policy independently of archive compression.
+
+| Demo | Atoms | Frames | Reference coordinate bytes | Saved MSV bytes |
+| --- | ---: | ---: | ---: | ---: |
+| Dialanine | 22 | 1 | 528 | 7,484 |
+| Pentalanine | 62 | 5,000 | 7,440,000 | 4,123,562 |
+| 1TCD | 3,983 | 1 | 95,592 | 196,337 |
+
+The session writer and Studio now share a 256 MiB advisory based on this
+coordinate estimate. Archive writes keep the original format and all loaded
+structures. The Chromium `studio-live-capture` suite observed the advisory
+before saving in docked Studio, the canvas popup and detached Studio. Python
+reopened all 5,000 pentalanine frames and preserved the existing destination
+when the warning was promoted to an error. The local validation used
+`MolI_dev@3.14` with the source checkout.
+[Session size policy](session_reproducibility.md#the-session-file)
+
+## First scope review
+
+Review the #387 native and OpenCASTp results, the two viewport outcomes and the
+interaction reference case at the end of the first work block. Record any
+outstanding provider decision against its owner. The principal maintainer
+decides which slices to admit to the candidate, continue as experiments or
+carry into post-1.0. In each owning issue or linked record, identify the
+implementer, dependency, acceptance check and evidence, supported surface and
+scope decision. Apply the same review to the measured topology proposal before
+production integration. [Reporting protocol](reporting_protocol.md) ·
+[Candidate checklist](checkpoints.md#candidate-acceptance-checklist)
+
+The 2026-12-01 Forgejo check found #9, #10, #17 and #387 open. The imported
+descriptions in #9, #10 and #17 retain their original post-1.0 scope. The
+following proposals use current source evidence and await the maintainer's
+candidate decision.
+
+| Slice | Proposed scope | Evidence needed next |
+| --- | --- | --- |
+| Cavity style editing | Consider the Viewer setters and Studio controls. Track add-on adoption with OpenCASTp separately. | Run the 181L consumer test in its owning checkout and then on the exact installed Viewer/add-on pair. [#387](https://git.uibcdf.org/MolI/molsysviewer/issues/387) |
+| Two frames of one system | Advance a live same-system comparison to integration review. | Exercise independent frame authority, input routing and close/reopen behavior in Viewer. [#10](https://git.uibcdf.org/MolI/molsysviewer/issues/10) |
+| Two independent models | Keep the native same-context result as a separate experiment during same-system integration. | Exercise independent source maps, selection, loading and state restoration through Viewer. [#10](https://git.uibcdf.org/MolI/molsysviewer/issues/10) |
+| Interaction reduction | Keep the count plot and persistence table pending MolSysMT's general public reduction contract. | Use the owner reference and verify filtering and remapping against it. [Viewer #9](https://git.uibcdf.org/MolI/molsysviewer/issues/9) · [MolSysMT #665](https://git.uibcdf.org/MolI/molsysmt/issues/665) |
+
+MolSysMT #665 supplies an executable three-structure reference. Two
+occurrences of one relation in structure 0 contribute one presence.
+Structure 1 is evaluated and empty, and structure 2 is unevaluated. Running
+the owner's script at `4326f837d9d8d6cbd3643fc4a4e4b933e571b8d3` reproduced
+the uniform fraction `1/2` and weighted fraction `2/3` after writing and
+reading H5MSM. MolSysSketcher has also received the owner's packaged
+reference in Chromium and Qt. Viewer's fourth frame adds the case of a
+frame evaluated by the analysis and excluded by the display query. Confirm
+that scope and the relation identities after filtering and remapping with
+the owner before exposing general statistics. [MolSysMT #665](https://git.uibcdf.org/MolI/molsysmt/issues/665) ·
+[MolSysSketcher receiving evidence](https://git.uibcdf.org/MolI/molsyssketcher/src/commit/d4816ec45f65a6e0cf67b1665ba52ca244d33566/devguide/evidence/owner_references_20261128.json)
+
+## Feature delivery
+
+Start selection, cavity modes and session work while the comparison proof and
+interaction reduction are under review. The interface report and Studio filters
+can use existing named results. Schedule the comparison and trajectory analytics
+slices when their respective proofs support them.
+
+### Selection and navigation
+
+Viewer owns picking, `GroupStrip`, demo loading and focus styles in Studio. Add
+atom and group modes first, then chain and entity. Build range drag and region
+and measurement marks on the existing selection state. Use the existing
+catalogue and loading action for **Load** demos. Native clicks must produce the
+expected indices at each admitted level. Check explicit Python selections,
+atom picks for measurements, range shortcuts and the popup. Drag and overlays
+follow the selected chain and frame. Demo loading preserves the requested load
+intent. [Picking #6](https://git.uibcdf.org/MolI/molsysviewer/issues/6) ·
+[GroupStrip](strips.md#future-growth) · [Demos #29](https://git.uibcdf.org/MolI/molsysviewer/issues/29)
+
+Add an action that applies an existing focus preset to the active atom selection
+through `view.styles.focus()`. Check that a subset of atoms within a residue
+keeps its exact indices. Apply and remove the overlay, exercise Undo/Redo and
+reopen the saved scene. Verify the preset and its scope while preserving the
+base representation and other overlays. This slice can use the current selection
+model before additional picking levels arrive. [Focus styles](../docs/content/user/representations/styles.md#focus-styles)
+
+Studio now applies built-in focus styles to the exact active atom selection
+and can remove each overlay by tag. Applying and removing one overlay each
+create a scene history step. The dialanine check uses two atoms in one
+residue, exercises both history directions, and reopens an MSV with the same
+overlay, base representation and second overlay. Chromium `selection-subpanel`
+received the two exact indices from the native renderer after the Python
+action and verified removal from Studio.
+
+### Cavities and surfaces
+
+Viewer owns generic shape style and rendering. OpenCASTp owns the mode controls,
+scientific geometry, measurements and property provenance. Inventory the
+primitives with 181L alongside the #387 adoption, then integrate solid and wireframe
+fill, multiple isosurface levels, a clipped wall, mouths and supporting spheres.
+Introduce a generic drawing change when a representative cavity or channel
+reveals a gap. Switch modes with the same scientific cavity, camera and unrelated
+scene objects. Reopen the scene to check its chosen appearance and layer
+visibility. [Viewer #20](https://git.uibcdf.org/MolI/molsysviewer/issues/20) ·
+[OpenCASTp #22](https://git.uibcdf.org/MolI/opencastp/issues/22) · [Ownership](core_and_addon_boundary.md)
+
+### Comparison
+
+Viewer owns the two-pane scene and shared WebGL context. After the same-system
+proof, define the frame, camera and selection owner for each pane and implement
+a frame selector and camera sync control. Admit independent models separately
+after their source maps and event routing pass. For each admitted variant, pick
+and navigate on both sides, toggle synchronization, close one pane and reopen
+the comparison state. If only the same-system proof passes, keep that scope for
+the candidate and track the independent-model result under #10. If the first
+proof needs further rendering work, carry the split-screen experiment under #10
+and use matched-camera figure exports for the conformational example.
+[Comparison design](pending_proposals/post_1.0/multiview_split_screen.md)
+
+The live integration uses one Mol* context for the current managed scene and
+a reference frame of the same trajectory. The reference applies native Whole
+representations and atom colors to its own coordinates. The primary scene owns
+regions and overlays. Python owns the primary frame, reference index and
+camera-sync setting. Both viewports address the same canonical atom selection.
+The reference has its own input subscription lifetime. Work files recover the
+layout and requested frames. With synchronization off, the initiating canvas
+samples both viewpoints for live saves. Earlier files with one camera seed the
+reference from the restored primary viewpoint.
+
+Chromium 158 with Mol* 5.13.1 picked native atoms in pentalanine frames 0 and
+8, advanced the primary to frame 3 and retained frame 8 on the right. It
+exercised independent and synchronized camera drags, resize, return to one
+viewport, survival of an independent viewer and MSV recovery. The live widget
+and its canvas popup restored the same comparison and received changes
+initiated in the popup. A live structure-map edit remapped the primary and
+reference indices in both windows. Both viewports rendered spacefill and the
+same custom atom color, returned to the base color, and followed Whole
+visibility. A popup with independent cameras saved an MSV that reopened in a
+fresh widget at both recorded camera poses and frame indices. Python checked
+extraction, removal of the reference frame, files with only the primary camera
+and rejection of stale reference snapshots. The development-source tests used
+the real Python scene dispatcher and MolSysMT
+`4326f837d9d8d6cbd3643fc4a4e4b933e571b8d3` in `MolI_dev@3.14`.
+[Studio comparison](../docs/content/user/viewer/studio.md#comparing-trajectory-frames) ·
+[Browser test](../molsysviewer/js/tests/e2e/trajectory-comparison.e2e.ts)
+
+### Trajectory interactions and interfaces
+
+Viewer owns filters, presentation and navigation. MolSysMT owns the scientific
+result and the public reduction contract. Deliver filters over existing named
+analyses and displays first. Use the agreed reduction for the navigable count
+plot and persistence table. Test the reference counts and denominators, show
+provenance and distinguish evaluated empty, unevaluated and excluded frames.
+Plot navigation updates the Python frame and rendered geometry. Preserve the
+analysis and display in the session. [Studio #17](https://git.uibcdf.org/MolI/molsysviewer/issues/17) ·
+[Domain design](pending_proposals/post_1.0/interactions_domain.md)
+
+Treat external import as a separate slice. Use one versioned external fixture
+and an explicit atom and frame map. Check the mapped participants, roles and
+coverage against a reference result. Surface missing or ambiguous mappings
+before attaching the analysis. Admit the imported format on its own result.
+
+Add a navigable interface report for a stored result with two chains. Group
+participants by chain and residue using their canonical identities. Show the
+source analysis and frame, and focus a residue when the user selects its row.
+Compare the displayed rows with known distinct participants and check that
+repeated occurrences and duplicate residue names across chains preserve the
+right grouping. Reuse the stored result for the report and navigation.
+[Interface report design](pending_proposals/post_1.0/proteinview_external_review_and_ideas.md#3-interface-as-an-aggregate-report-not-an-edge-set)
+
+The report in development source works on a named set's current frame and
+filter. Its headless and Studio paths use the same residue rows. The TcTIM
+guard uses synthetic parallel observations on real 1TCD axes, including two
+LYS 4 residues on distinct chains and a same-chain observation. Python
+checks the coverage states, report limit, stale focus rejection and MSV
+restoration. The report recomputes from the restored analysis and set.
+Chromium 158 received both rows through the real Python action, focused the
+chain B residue in Mol*, and ignored an old reply after the report closed.
+The selected interaction subpanel and geometry browser suites passed.
+The source checks used MolSysMT `4326f837d9d8d6cbd3643fc4a4e4b933e571b8d3`
+in `MolI_dev@3.14` and the locked Mol* 5.13.1 runtime.
+
+### Sessions and figures
+
+Viewer owns the size estimate, Studio feedback and write lifecycle. Reuse one
+estimate for normal and live save and present its warning in Python and in the
+initiating **Save in Studio** flow before the archive write. Verify a quiet
+small save, a visible warning for a large save, the frame count after reopening,
+and destination preservation on a failed or cancelled write before commit.
+Use the measured relationship between coordinate volume and compressed archive
+size to explain the estimate. [Session contract](session_reproducibility.md) ·
+[Studio file actions](../molsysviewer/viewer/panel_actions/persistence.py)
+
+**Copy Python** for Whole representations uses the accepted Python recipe in
+the Whole summary. The copied call preserves the representation or preset name
+and its parameters, including the structural color theme. A custom preset uses
+its existing registry name. Studio offers selected source text when clipboard
+access is unavailable. [Copy Python #26](https://git.uibcdf.org/MolI/molsysviewer/issues/26) ·
+[Studio guide](../docs/content/user/viewer/studio.md#copying-a-representation-to-python)
+
+Fresh dialanine views replayed the copied calls through the public Python API.
+The checks covered native representations, built-in and user presets, opacity,
+quality, themes and quoted parameters. Chromium 158 copied the current
+representation after a Studio edit and selected the same text on an origin
+without clipboard access. [Python guard](../tests/test_phase12_whole_panel.py) ·
+[Browser guard](../molsysviewer/js/tests/e2e/studio-usability.e2e.ts)
+
+**Copy Python** for Regions requests a single current recipe from the Python
+authority. Fixed regions replay through `view.regions.add` and the region's
+public representation API. Dynamic regions replay through the scene state
+reader with the dependency recipes needed for reevaluation. Fresh pentalanine
+views recovered a coordinate query with empty membership and a compound
+union, complement and duplicate that follows frame changes. The copied
+fragment retains the target's style, visibility and enablement. Chromium
+copied the fragment to the clipboard, selected it when clipboard access was
+unavailable and ignored the reply to an earlier copy request.
+[Python guard](../tests/test_region_recipes.py) ·
+[Browser guard](../molsysviewer/js/tests/e2e/studio-usability.e2e.ts) ·
+[Studio guide](../docs/content/user/viewer/studio.md#copying-a-representation-to-python)
+
+**Copy Python** for labels uses the current annotation record and the public
+`view.annotations.add` call. It preserves atom or coordinate anchors, text,
+style, layer membership and requested visibility. Position and world offset
+use explicit length units. Replay checks include an edited atom anchor,
+an absolute label on an empty view, and refusal while the anchor is broken.
+Chromium copied the edited text and hidden state after a Studio edit.
+[Python guard](../tests/test_annotations.py) ·
+[Browser guard](../molsysviewer/js/tests/e2e/annotations-subpanel.e2e.ts) ·
+[Studio guide](../docs/content/user/viewer/studio.md#copying-a-label-to-python)
+
+Extend Copy Python to named styles through their native operation owner. Run
+the generated snippet in a fresh view and compare the accepted parameters and
+selection. Reuse `FigureSpec` for Studio and Python recipes. Reopen a figure
+recipe and check the exported camera and style.
+[Figure workflow](../docs/content/user/cookbook/figure_export_workbench.md)
+
+### Large systems
+
+Viewer owns the projection, transport and benchmarks. Bring any new scientific
+source API needs to MolSysMT. Before implementing topology v2, record a baseline
+and agree the minimum worthwhile improvement and maximum acceptable regression
+on a small control. Pick the primary measure from the baseline bottleneck and
+record exact thresholds with the workload. Use the same versions, resources and
+representations for A/B runs on 104,856 and 314,568 atoms and a many-frame case.
+Measure transfer size, first native draw and peak and retained memory. Separate
+cold and warm runs and first visits and revisits. Review the results before
+production adoption and evaluate a projection cache by source generation on
+the same basis. [Viewer #15](https://git.uibcdf.org/MolI/molsysviewer/issues/15) ·
+[Benchmarks and execution order](pending_proposals/post_1.0/representative_scale_followups.md#9-recommended-execution-order)
+
+Check topology, atom order, units and coordinate equality across transport paths
+and source replacements. Exercise fallback and cancellation of obsolete
+transfers. A production slice needs the pre-agreed improvement and correctness
+results on the selected workloads.
+
+## Runtime and file compatibility
+
+Record the demonstrated availability of each admitted slice. Extend the runtime
+checks when a feature is advertised on additional surfaces.
+
+| Work | Core surfaces to check | Export and experimental coverage |
+| --- | --- | --- |
+| Selection, focus and cavities | Headless scene operations, Jupyter canvas and popup. Load demos through a live backend. | Replay saved visual state in exported HTML. Check each OpenCASTp control against the exact add-on and Viewer revisions used for delivery. |
+| Comparison | Jupyter and its Python authority. Validate frame and selection routing to the popup when offered. | Record which admitted layouts and controls a reopened session or HTML export can restore. |
+| Interactions and interface report | Python result queries and Studio navigation in Jupyter. Verify projection of the selected frame and residues in the popup. | Reopen the stored analysis, frame and visible results. Check recorded visual content on HTML export. |
+| Sessions, figures and Copy Python | Python save and Jupyter **Save**, including the warning at its initiating surface. Verify copy and replay for the live UI that offers it. | Check the figure output and HTML replay with the backend capabilities declared by each export. |
+| Topology transport | Python projection and real Mol* in Jupyter and the popup, including the existing fallback. | Verify that the current HTML loading and replay paths still render the same scene. |
+
+For each changed persistence contract, reopen a representative file from the
+previous supported writer and round-trip a file made by the candidate. Keep the
+earlier file's producer, version and digest with the test. Check expected
+frames, selection, visible layers and style where applicable. Qt and embedded
+hosts retain their own experimental results and exact platform evidence.
+[Distribution and host scope](public_distribution_contract.md) ·
+[Session files](../docs/content/user/export/session.md)
+
+## Experimental features
+
+Run these as independent proofs with the same supported Viewer and Mol*
+baseline. Review their distribution scope when each proof has an executable
+acceptance case.
+
+| Experiment | Owner and input | Result required for consideration |
+| --- | --- | --- |
+| **Data-driven annotations** | Viewer and one real table with stable row-to-element mapping. | Update table-driven text or a tooltip in a running scene and observe the changed result in Mol*. Verify the adopted editing and persistence behavior before selecting the public surface. [Viewer #5](https://git.uibcdf.org/MolI/molsysviewer/issues/5) |
+| **Live Python embedding** | Viewer owns the integration contract and a consumer supplies the host and reproduction. | Mount a view, map selection in both directions, and test resize, hide/show, temporary detachment and final close. Check survival of an independent view and use the corrected lifecycle receiver to attribute retained resources. [Viewer #358](https://git.uibcdf.org/MolI/molsysviewer/issues/358) · [Lifecycle #386](https://git.uibcdf.org/MolI/molsysviewer/issues/386) |
+| **Terminal snapshot** | Viewer and an existing image backend in a clean prefix. | Render a chosen frame and show it in one documented terminal mode. Verify terminal state and file output on failure. [Viewer #19](https://git.uibcdf.org/MolI/molsysviewer/issues/19) |
+
+## Integrated scientific examples
+
+Develop the examples alongside the features and use their exact inputs for
+automated runs, documentation and the human review.
+
+1. **Cavity in 181L.** Switch between fill, wall, mouth and sphere views. Change
+   style, apply a focus preset to the selected atoms, reopen the scene and
+   export a figure.
+2. **Conformational comparison.** Use two reproducible structures. For the
+   admitted split-screen variant, synchronize the camera, change one frame and
+   verify a known selection and measurement in each pane. Use matched-camera
+   figures if the split-screen experiment stays open.
+3. **Trajectory interactions.** Use a short reproducible trajectory and a named
+   result with a recorded method and producer version. Filter and navigate
+   contacts and reopen the result. Include the plot and persistence value when
+   the provider reduction has been accepted. Use filters and frame navigation
+   over the stored result while the reduction remains under review.
+   Exercise the interface report with a stored result that has two chains and
+   verified residue identities.
+
+   The bundled 1TCD example links a rendered dimer interface to the named
+   `ca-contacts` result in a sibling MSV. Its verifier starts with the PNG,
+   recovers the frame, units, recipe and residue identities and compares every
+   stored pair and distance with a fresh calculation from the reopened
+   coordinates. This single evaluated frame covers the TcTIM interface use
+   case for MolI. Multi-frame persistence has its own acceptance criteria.
+   [TcTIM figure recipe](../docs/content/user/cookbook/figure_export_workbench.md#verifying-the-tctim-dimer-interface-from-a-figure)
+
+The initial implementations and browser checks can run before the visual
+review. Prepare one review round with the three examples so the maintainer can
+check the distinctions between cavity modes, the comparison layout and the
+trajectory plot in use. [Scientific tutorials](path_to_1_0.md#post-10--optimización-avanzada-y-distribución)
+
+## Candidate scope and qualification
+
+Open a focused Viewer issue for the session warning, `GroupStrip`, the interface
+report or Studio focus styles when the work needs its own record. Track the
+remaining scope of each partially admitted feature, including the provider
+contract for partial structure residency and the separate remote qualification.
+[Reporting protocol](reporting_protocol.md) ·
+[Structure residency #16](https://git.uibcdf.org/MolI/molsysviewer/issues/16) ·
+[Remote qualification #22](https://git.uibcdf.org/MolI/molsysviewer/issues/22)
+
+After the admitted slices have passed their focused checks, review the evidence
+for the final scope, fix the Viewer runtime and regenerate the inventoried
+documentation scenes. Agree the exact Viewer and MolSysMT producer revisions,
+then run the applicable hosted source, installed-package, browser, Jupyter and
+human checks through the existing candidate route. Include the integrated
+examples on the supported surfaces and report experimental host coverage with
+the exact artifacts tested. [Documentation scenes #353](https://git.uibcdf.org/MolI/molsysviewer/issues/353) ·
+[Candidate checklist](checkpoints.md#candidate-acceptance-checklist) ·
+[Release evidence](release_gate_evidence.md)

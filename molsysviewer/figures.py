@@ -3,11 +3,31 @@ from __future__ import annotations
 import math
 from copy import deepcopy
 from dataclasses import dataclass, replace
+from pathlib import Path
 from typing import Any
 
 from smonitor import signal
 
 from ._private.argdigest import digest
+
+
+def _workbench_figure_spec(view):
+    settings = view._current_figure_spec or {}
+    return FigureSpec.from_view(
+        view,
+        scale=settings.get("figure_scale", 2.0),
+        background=settings.get("figure_background", "white"),
+        preset=settings.get("figure_preset", "publication-light"),
+    )
+
+
+@signal(tags=["export", "figure"])
+@digest()
+def read_figure_evidence(filename, *, skip_digestion=False) -> dict:
+    """Verify PNG pixels and sibling MSV bytes and return the producer's observation and recipe."""
+    from ._private.figure_bundle import read
+
+    return read(Path(filename))
 
 
 @dataclass(frozen=True)

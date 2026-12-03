@@ -10,6 +10,7 @@ from . import pyunitwizard as puw
 from ._private.argdigest import digest
 from ._private.delegated_errors import as_our_argument_error
 from ._private.exceptions import ArgumentError
+from ._private.python_snippets import python_call
 from .colors import expand_values_to_atoms, normalize_color
 from .scene_history import records_scene_history
 
@@ -57,6 +58,18 @@ class Whole:
         """Name of the active scene style, if the current whole style came from one."""
         styles = getattr(self._view, "styles", None)
         return getattr(styles, "active_name", None)
+
+    def _representation_python(self) -> str | None:
+        """Render the accepted representation as a call to its public owner."""
+        if not (self._representation or self._preset or self._repr_params):
+            # The loader may have chosen a native preset without a Python recipe.
+            return None
+        args = (self._representation,) if self._representation is not None else ()
+        options = {"preset": self._preset, **self._repr_params} if self._preset is not None else self._repr_params
+        try:
+            return python_call("view.whole.set_representation", args, options)
+        except (TypeError, ValueError, RecursionError):
+            return None
 
     @signal(
         tags=["representation", "whole"],

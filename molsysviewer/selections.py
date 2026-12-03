@@ -466,6 +466,24 @@ class SelectionsManager:
             raise ValueError("Persistent selections require non-empty atom indices.")
         return self._store_selection_record(tag, resolved, items=items)
 
+    def _resolve_atoms(self, selection, *, element="atom", mask=None, syntax="MolSysMT") -> list[int]:
+        """Expand the selected elements into the atom index space used by the scene."""
+        molsys = self._view.molsys
+        if molsys is None:
+            raise ValueError("No molecular system loaded.")
+        if element == "system" and isinstance(selection, str) and selection.strip().lower() == "all":
+            selection = [0]
+        indices = msm.select(
+            molsys, selection=selection, element=element, mask=mask, syntax=syntax, skip_digestion=True
+        )
+        if element == "atom" or len(indices) == 0:
+            return [int(i) for i in indices]
+        if element == "system":
+            return list(range(molsys.get_n_atoms())) if 0 in indices else []
+        attribute = "bonded_atoms" if element == "bond" else "atom_index"
+        members = msm.get(molsys, element=element, selection=indices, **{attribute: True}, skip_digestion=True)
+        return sorted(set(self._view._flatten_atom_index_result(members)))
+
     @records_scene_history
     @signal(tags=["selection"])
     @digest()
@@ -500,46 +518,30 @@ class SelectionsManager:
         syntax
             Selection syntax (default ``"MolSysMT"``).
         """
-        if self._view._molsys is None:  # noqa: SLF001
-            raise ValueError("No molecular system loaded.")
-        resolved = [
-            int(i)
-            # `msm.select` directly: the viewer's own `select` was removed in
-            # uibcdf/molsysviewer#71, and internal code has no reason to reach MolSysMT
-            # through a public façade.
-            for i in msm.select(
-                self._view._molsys,  # noqa: SLF001
-                selection=selection,
-                element=element,
-                mask=mask,
-                syntax=syntax,
-                skip_digestion=True,
-            )
-        ]
+        resolved = self._resolve_atoms(selection, element=element, mask=mask, syntax=syntax)
         if len(resolved) == 0:
             raise ValueError("Persistent selections require non-empty atom indices.")
         source = "query" if isinstance(selection, str) and syntax != "Indices" else "indices"
-        recipe = (
-            [
-                self._view._selection_recipe_step(  # noqa: SLF001
-                    source=source,
-                    op="replace",
-                    atom_indices=resolved,
-                    expression=selection if source == "query" else None,
-                    syntax=syntax,
-                    element=element,
-                )
-            ]
-            if hasattr(self._view, "_selection_recipe_step")
-            else None
+        # Explicit element masks belong to the source index space. Keep their
+        # selected atoms when a later edit supplies an atom correspondence.
+        replay_query = source == "query" and (mask is None or isinstance(mask, str))
+        step = self._view._selection_recipe_step(
+            source="query" if replay_query else "indices",
+            op="replace",
+            atom_indices=resolved,
+            expression=selection if replay_query else None,
+            syntax=syntax,
+            element=element,
         )
+        if replay_query and mask is not None:
+            step["mask"] = mask
         return self._store_selection_record(
             tag,
             resolved,
             expression=selection if source == "query" else None,
             syntax=syntax,
             element=element,
-            recipe=recipe,
+            recipe=[step],
         )
 
     @records_scene_history

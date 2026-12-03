@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from math import fsum
 from uuid import uuid4
 
 from .._pyunitwizard import puw
@@ -78,6 +79,7 @@ class SceneRegistryMixin:
                     "n_picks": int(record.get("n_picks") or 0),
                     "atom_indices": atom_indices,
                     "value": None if value is None else float(standardized_value),
+                    **({"value_status": record["value_status"]} if "value_status" in record else {}),
                     "unit": unit,
                     "endpoint_labels": list(record.get("endpoint_labels") or []),
                     "endpoint_policy": record.get("endpoint_policy"),
@@ -105,23 +107,39 @@ class SceneRegistryMixin:
         return [value for _, value in sampled], [index for index, _ in sampled]
 
     def _measurement_series_payload(self, tag: str, request_id: int | None = None) -> dict:
-        info = self.measurements.info(tag)
-        record = info
-        kind = str(record.get("kind") or "measurement")
         quantity = self.measurements.series(tag)
-        source_unit = "angstrom" if kind == "distance" else "degree"
-        standardized, unit = _standardized_payload(puw.quantity([], source_unit) if quantity is None else quantity)
+        if quantity is None:
+            reading = self.measurements.frame_series(tag)
+            statuses = reading["statuses"]
+            indices = [i for i, value in enumerate(reading["values"]) if value is not None]
+            quantity = puw.quantity([reading["values"][i] for i in indices], reading["unit"])
+        else:
+            statuses = None
+        standardized, unit = _standardized_payload(quantity)
         values = [float(value) for value in standardized]
-        sparkline, sparkline_indices = self._minmax_downsample(values)
+        if statuses is None:
+            statuses = ["valid"] * len(values)
+            indices = range(len(values))
+        sparkline, sampled = self._minmax_downsample(values)
+        n_frames = len(statuses)
+        active = self.measurements._active_series_index(n_frames)
+        start = max(0, min(active - 4, n_frames - 9))
+        rows = [{"frame": i, "value": None, "status": statuses[i]} for i in range(start, min(start + 9, n_frames))]
+        for frame, value in zip(indices, values, strict=True):
+            if start <= frame < start + len(rows):
+                rows[frame - start]["value"] = value
         return {
             "op": "measurement_series",
             "tag": tag,
             "request_id": request_id,
             "unit": unit,
-            "n_frames": len(values),
+            "n_frames": n_frames,
+            "n_valid": len(values),
+            "mean": fsum(values) / len(values) if values else None,
+            "rows": rows,
             "sparkline": sparkline,
-            "sparkline_indices": sparkline_indices,
-            "series_index": self.measurements._active_series_index(len(values)) if values else None,  # noqa: SLF001
+            "sparkline_indices": [indices[i] for i in sampled],
+            "series_index": active if n_frames else None,
         }
 
     def _shape_summary_records(self) -> list[dict]:

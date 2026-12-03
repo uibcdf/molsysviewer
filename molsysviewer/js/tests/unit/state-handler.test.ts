@@ -119,6 +119,12 @@ test("state handler preserves whole summary fields through the backend seam", ()
         none_state_region_count: 2,
         covering_layer_count: 1,
     });
+
+    const python = "view.whole.set_representation('line')";
+    handler.setWholeSummary({ op: "set_whole_summary", representation: "line", representation_python: python });
+    assert.equal(handler.getWholeSummary()?.representation_python, python);
+    handler.setWholeSummary({ op: "set_whole_summary", representation_python: null });
+    assert.equal(Object.hasOwn(handler.getWholeSummary()!, "representation_python"), false);
 });
 
 test("state handler accepts authoritative enriched region summaries", () => {

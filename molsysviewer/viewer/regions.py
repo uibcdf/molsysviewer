@@ -3,6 +3,7 @@ from __future__ import annotations
 import re
 import time
 from contextlib import contextmanager
+from pprint import pformat
 from typing import Any, Mapping
 
 import molsysmt as msm
@@ -10,6 +11,8 @@ from smonitor import signal
 from smonitor.integrations import emit_from_catalog
 
 from .._private.argdigest import digest
+from .._private.python_snippets import python_call, python_data
+from .._private.scale_budget import session_size_advisory
 from .._private.smonitor import CATALOG, META, PACKAGE_ROOT
 from .._private.smonitor.warnings import RegionOverlapWarning, warn
 from .._private.smonitor_emit import emit_suppressed_exception
@@ -459,6 +462,7 @@ class RegionsMixin:
                     candidate._freeze_broken_recipe(missing_uid)  # noqa: SLF001
                     self._clear_dynamic_region_cache(candidate.uid)
         dict.pop(self._regions, tag, None)
+        self.styles._forget_focus_region(tag)
         self._refresh_region_dynamic_modes()
 
     def _refresh_region_dynamic_modes(self) -> None:
@@ -616,6 +620,74 @@ class RegionsMixin:
             )
         return records
 
+    def _region_creation_python(self, region: Region) -> str:
+        if region.mode == "dynamic" or not region.atom_indices:
+            return self._region_recipe_python(region)
+
+        create = python_call("view.regions.add", kwargs={"atom_indices": region.atom_indices, "tag": region.tag})
+        lines = [f"region = {create}"]
+        if region.representation is not None or region.preset is not None:
+            args = (region.representation,) if region.representation is not None else ()
+            params = dict(region.repr_params)
+            if region.preset is not None:
+                params = {"preset": region.preset, **params}
+            lines.append(python_call("region.set_representation", args, params))
+        if region._hidden:  # noqa: SLF001
+            lines.append("region.hide()")
+        if not region.enabled:
+            lines.append("region.disable()")
+        return "\n".join(lines)
+
+    def _region_recipe_python(self, region: Region) -> str:
+        from .state import STATE_VERSION
+
+        # The state reader evaluates each saved recipe on the destination frame.
+        # It can restore a region even when that frame currently selects no atoms.
+        records = {}
+        pending = [region]
+        while pending:
+            current = pending.pop()
+            if current.uid in records:
+                continue
+            provenance = dict(current.provenance)
+            fixed_atoms = current.atom_indices if current.mode == "static" else None
+            if fixed_atoms:
+                provenance = {"kind": "active_selection", "atom_indices": list(fixed_atoms)}
+            elif not Region._is_reevaluable_provenance(provenance):  # noqa: SLF001
+                raise ValueError(f"Region {current.tag!r} has no replayable selection.")
+            record = {
+                "uid": f"copy-python:{current.tag}",
+                "tag": current.tag,
+                "mode": current.mode,
+                "provenance": provenance,
+            }
+            if current.mode == "static":
+                record["atom_indices"] = list(current.atom_indices or ())
+            records[current.uid] = record
+            for uid in Region._dependency_uids_from_provenance(provenance):  # noqa: SLF001
+                operand = self._region_by_uid(uid)
+                if operand is None:
+                    raise ValueError(f"Region {current.tag!r} has a missing recipe operand.")
+                pending.append(operand)
+
+        for record in records.values():
+            provenance = record["provenance"]
+            if provenance["kind"] == "duplicate":
+                provenance["of"] = records[str(provenance["of"])]["uid"]
+            elif provenance["kind"] in {"complement", "boolean"}:
+                key = "of" if provenance["kind"] == "complement" else "operands"
+                provenance[key] = [records[str(uid)]["uid"] for uid in provenance[key]]
+
+        records[region.uid].update(
+            representation=region.representation,
+            preset=region.preset,
+            params=dict(region.repr_params),
+            hidden=region._hidden,  # noqa: SLF001
+            enabled=region.enabled,
+        )
+        recipe = python_data({"version": STATE_VERSION, "regions": list(records.values())})
+        return f"region_state = {pformat(recipe, sort_dicts=False)}\nview.import_state(region_state, clear_first=False)"
+
     def _sync_region_summaries_runtime(self) -> None:
         if getattr(self, "_region_batch_depth", 0) > 0:
             self._region_batch_summary_dirty = True
@@ -690,10 +762,12 @@ class RegionsMixin:
                     )
                 except Exception:
                     contains[token] = 0
+        advisory = session_size_advisory(self._molsys)
         return {
             "representation": self.whole.representation,
             "preset": self.whole.preset,
             "params": self.whole.params,
+            "representation_python": self.whole._representation_python() if self._molsys is not None else None,  # noqa: SLF001
             "visible": self.whole.visible,
             "color_scheme": self.whole.color_scheme,
             "scene_style_name": self.whole.scene_style_name,
@@ -706,6 +780,9 @@ class RegionsMixin:
             "covering_layer_count": covering_layer_count,
             "composition": composition,
             "contains": contains,
+            **({"session_size_warning": str(advisory)} if advisory is not None else {}),
+            "focus_presets": self.styles.builtin_focus_tags(skip_digestion=True),
+            "focus_overlays": self.styles.focus_tags(skip_digestion=True),
         }
 
     def _sync_whole_summary_runtime(self, available_attributes: list[str] | None = None) -> None:

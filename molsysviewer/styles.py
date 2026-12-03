@@ -8,6 +8,7 @@ from smonitor import signal
 
 from ._private.argdigest import digest
 from .config.user_presets import user_presets
+from .scene_history import records_scene_history
 from .viewer.presets import ALLOWED_PRESETS, PRESET_ALIASES
 from .viewer.representations import (
     ALLOWED_REPRESENTATIONS,
@@ -564,9 +565,13 @@ class StylesManager:
         return current.info()
 
     def _next_focus_tag(self) -> str:
-        self._focus_counter += 1
-        return f"focus{self._focus_counter}"
+        while True:
+            self._focus_counter += 1
+            tag = f"focus{self._focus_counter}"
+            if tag not in self._focus_registry and tag not in self._view.regions:
+                return tag
 
+    @records_scene_history
     @signal(tags=["style", "focus"])
     @digest()
     def focus(
@@ -623,25 +628,33 @@ class StylesManager:
             **resolved.params,
         )
         self._focus_registry[resolved_tag] = {"style": resolved, "region_tag": region.tag}
+        self._view._sync_whole_summary_runtime()
         return resolved_tag
 
+    @records_scene_history
     @signal(tags=["style", "focus"])
     @digest()
     def clear_focus(self, tag: "str | None" = None, skip_digestion: bool = False) -> None:
         """Remove one focus overlay or all active focus overlays."""
-        if tag is not None:
-            entry = self._focus_registry.pop(tag, None)
+        tags = list(self._focus_registry) if tag is None else [tag]
+        for focus_tag in tags:
+            entry = self._focus_registry.get(focus_tag)
             if entry is None:
-                return
+                continue
             region = self._view.regions.get(entry["region_tag"])
             if region is not None:
                 region.delete(skip_digestion=True)
-        else:
-            for entry in list(self._focus_registry.values()):
-                region = self._view.regions.get(entry["region_tag"])
-                if region is not None:
-                    region.delete(skip_digestion=True)
-            self._focus_registry.clear()
+            else:
+                self._focus_registry.pop(focus_tag)
+
+    def _forget_focus_region(self, region_tag: str) -> None:
+        for tag in [tag for tag, entry in self._focus_registry.items() if entry["region_tag"] == region_tag]:
+            self._focus_registry.pop(tag)
+
+    def _rename_focus_region(self, old_tag: str, new_tag: str) -> None:
+        for entry in self._focus_registry.values():
+            if entry["region_tag"] == old_tag:
+                entry["region_tag"] = new_tag
 
     @signal(tags=["style", "query"])
     @digest()

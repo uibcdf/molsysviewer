@@ -383,7 +383,12 @@ def test_context_action_hide_measurement_executes_python_bridge():
 
     assert "dist-1" in view.layers
     assert view.layers["dist-1"]._hidden is True  # noqa: SLF001
-    assert view.measurements.info("dist-1") == {
+    record = view.measurements.info("dist-1")
+    reference = msm.structure.get_distances(view.molsys, selection=[0], selection_2=[1], pbc=False)
+    assert puw.get_value(record.pop("value"), to_unit="angstrom") == pytest.approx(
+        puw.get_value(reference, to_unit="angstrom")[0, 0, 0]
+    )
+    assert record == {
         "kind": "distance",
         "tag": "dist-1",
         "owner": None,
@@ -394,7 +399,6 @@ def test_context_action_hide_measurement_executes_python_bridge():
         "endpoint_policy": "centroid",
         "endpoint_labels": endpoint_labels,
         "endpoint_atom_indices": [[0], [1]],
-        "value": None,
         "visible": False,
         "active": True,
         "broken": False,

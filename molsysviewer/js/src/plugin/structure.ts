@@ -195,7 +195,32 @@ export async function loadStructureFromMolSysPayload(
     options?: LoadStructureOptions
 ): Promise<LoadedStructure> {
     await recyclePreviousNode(plugin, options?.previous);
+    const trajectory = await createMolSysPayloadTrajectory(plugin, payload, label);
+    const builder = plugin.build();
+    const trajectoryNode = builder
+        .toRoot()
+        .insert(InsertMolSysTrajectory, {
+            trajectory,
+            props: {
+                label: label ?? "MolSysMT Trajectory",
+                description: `${trajectory.frameCount} model${trajectory.frameCount === 1 ? "" : "s"}`,
+            },
+        });
+    await PluginCommands.State.Update(plugin, {
+        state: plugin.state.data,
+        tree: builder,
+        options: { doNotLogTiming: true },
+    });
 
+    const preset = await plugin.builders.structure.hierarchy.applyPreset(trajectoryNode.ref, "default", { showUnitcell: false });
+    return {
+        boxVectors: copyJsonBoxVectors(payload.structures),
+        trajectory: trajectoryNode.ref,
+        structure: preset?.structure?.ref,
+    };
+}
+
+export async function createMolSysPayloadTrajectory(plugin: PluginContext, payload: MolSysPayload, label?: string) {
     if (!payload?.atoms || !payload.structures || payload.structures.length === 0) {
         throw new Error("MolSys payload requires atoms and at least one structure");
     }
@@ -238,34 +263,10 @@ export async function loadStructureFromMolSysPayload(
         { value: offset, unit }
     );
 
-    const trajectory = await plugin.runTask(
+    return plugin.runTask(
         Model.trajectoryFromTopologyAndCoordinates(topology, coordinates),
         { useOverlay: false }
     );
-
-    const builder = plugin.build();
-    const trajectoryNode = builder
-        .toRoot()
-        .insert(InsertMolSysTrajectory, {
-            trajectory,
-            props: {
-                label: label ?? "MolSysMT Trajectory",
-                description: `${trajectory.frameCount} model${trajectory.frameCount === 1 ? "" : "s"}`,
-            },
-        });
-    await PluginCommands.State.Update(plugin, {
-        state: plugin.state.data,
-        tree: builder,
-        options: { doNotLogTiming: true },
-    });
-
-    const preset = await plugin.builders.structure.hierarchy.applyPreset(trajectoryNode.ref, "default", { showUnitcell: false });
-
-    return {
-        boxVectors: copyJsonBoxVectors(payload.structures),
-        trajectory: trajectoryNode.ref,
-        structure: preset?.structure?.ref,
-    };
 }
 
 export async function loadStructureFromArrayNativeMolSys(

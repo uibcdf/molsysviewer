@@ -185,3 +185,10 @@ for the original structure axis, so hiding them does not remove this check.
 Plot data is supplied by you and is not recalculated after coordinate edits.
 Keeping cards when replacing a system with the same structure count declares
 that their values still correspond to its local structure order.
+
+## Missing values in a trajectory
+
+Use `None` for an unavailable y value. The line breaks at that frame and a
+single valid point between two gaps remains visible. The frame readout shows
+an em dash for a missing sample. Keep each x coordinate finite so that every
+frame has a defined position on the axis.

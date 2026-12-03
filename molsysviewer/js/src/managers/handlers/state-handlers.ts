@@ -1,4 +1,5 @@
 import { sourceAtomIndex } from "../../plugin/atom-indices";
+import type { ComparisonStyle } from "../trajectory-comparison";
 import { PluginContext } from "molstar/lib/mol-plugin/context";
 import { PluginCommands } from "molstar/lib/mol-plugin/commands";
 import { StateObjectRef, StateObjectSelector, StateSelection, StateTransform } from "molstar/lib/mol-state";
@@ -99,6 +100,7 @@ export interface WholeSummary {
     representation?: string | null;
     preset?: string | null;
     params: Record<string, unknown>;
+    representation_python?: string;
     visible: boolean;
     color_scheme?: string | null;
     scene_style_name?: string | null;
@@ -109,6 +111,9 @@ export interface WholeSummary {
     covering_layer_count: number;
     composition?: Record<string, number>;
     contains?: Record<string, boolean>;
+    session_size_warning?: string;
+    focus_presets?: string[];
+    focus_overlays?: string[];
 }
 
 export interface StateCallbacks {
@@ -518,6 +523,16 @@ export class StateHandlers {
             if (resolved && this.plugin.state.data.cells.has(resolved)) refs.push(resolved);
         });
         return refs;
+    }
+
+    getComparisonStyles(): ComparisonStyle[] {
+        if (this.isWholeHidden()) return [];
+        return this.currentGlobalRepresentationRefs().flatMap(ref => {
+            const cell = this.plugin.state.data.cells.get(ref);
+            if (!cell?.obj || !PluginStateObject.Molecule.Structure.Representation3D.is(cell.obj)) return [];
+            const params = cell.transform.params as ComparisonStyle["params"];
+            return [{ structure: cell.obj.data.sourceData, params }];
+        });
     }
 
     private filteredTransparencyBundle(layers: Array<{ bundle: StructureElement.Bundle; value: number }>, structure: Structure) {
@@ -1244,11 +1259,23 @@ export class StateHandlers {
             none_state_region_count: typeof msg.none_state_region_count === "number" ? msg.none_state_region_count : 0,
             covering_layer_count: typeof msg.covering_layer_count === "number" ? msg.covering_layer_count : 0,
         };
+        if (typeof msg.representation_python === "string") {
+            this.wholeSummary.representation_python = msg.representation_python;
+        }
         if (msg.composition && typeof msg.composition === "object") {
             this.wholeSummary.composition = { ...(msg.composition as Record<string, number>) };
         }
         if (msg.contains && typeof msg.contains === "object") {
             this.wholeSummary.contains = { ...(msg.contains as Record<string, boolean>) };
+        }
+        if (typeof msg.session_size_warning === "string") {
+            this.wholeSummary.session_size_warning = msg.session_size_warning;
+        }
+        if (Array.isArray(msg.focus_presets)) {
+            this.wholeSummary.focus_presets = msg.focus_presets.filter(value => typeof value === "string");
+        }
+        if (Array.isArray(msg.focus_overlays)) {
+            this.wholeSummary.focus_overlays = msg.focus_overlays.filter(value => typeof value === "string");
         }
     }
 

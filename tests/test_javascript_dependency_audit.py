@@ -1,4 +1,4 @@
-"""Guard observed advisory ranges, including later body-parser findings."""
+"""Guard the affected ranges found in the locked runtime and coverage tools."""
 
 import json
 from pathlib import Path
@@ -15,14 +15,18 @@ ROOT = Path(__file__).resolve().parents[1]
 # body-parser 2.x also includes GHSA-27r3-jxmh-p828 (uibcdf/molsysviewer#266).
 # The 2026-11-02 coverage graph adds GHSA-3g3m-2fjr-6pw4 and
 # GHSA-g3hv-75wg-m249 (uibcdf/molsysviewer#289).
+# The 2026-12-02 audit adds GHSA-ghv9-86vm-4v8m (cross-spawn),
+# GHSA-qxr8-q827-836c (glob) and three overlapping minimatch ranges ending
+# at 11.0.7 (GHSA-cf2h-pxjq-68xw, GHSA-c859-jr93-m5j4, GHSA-hqmv-qgp3-jx75).
 KNOWN_AFFECTED = {
     "body-parser": ">=2.0.0,<2.4.0",
     "brace-expansion": ">=2.0.0,<2.1.7",
     "compression": "<1.8.2",
+    "cross-spawn": ">=7.0.0,<7.1.0",
     "form-data": ">=4.0.0,<4.0.6",
     "immutable": ">=5.0.0-beta.1,<5.1.8",
-    "glob": ">=9.0.0,<=14.0.1",
-    "minimatch": "<11.0.1",
+    "glob": ">=9.0.0,<=14.0.5",
+    "minimatch": "<=11.0.7",
     "path-to-regexp": ">=8.0.0,<8.4.0",
     "proxy-addr": ">=1.1.0,<2.0.8",
     "qs": "<6.16.0",

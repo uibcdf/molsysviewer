@@ -127,11 +127,16 @@ session. The saved scene remains at the camera and structure captured by
 `save_session` or `save_session_async`. Save a version-1 recipe separately with
 `view.movie.save(path)`.
 
-## No size budget
+## Large sessions
 
-A session is as large as what it contains. A long trajectory makes a large file, and
-nothing truncates it for you. If that matters, save a state document instead and keep the
-trajectory where it already lives.
+Studio displays a size advisory when you choose MSV for a system whose
+coordinates would occupy more than 256 MiB at float64 precision. Python
+emits the same warning before writing the session. The estimate uses the atom
+count and all loaded structures. The final compressed file size also depends
+on how well the data compress and on the saved topology, analyses and scene.
+
+MSV saves all loaded structures. To keep the trajectory in its existing file,
+choose Scene state in Studio or use `view.save_state(path)` in Python.
 
 ## Experimental
 

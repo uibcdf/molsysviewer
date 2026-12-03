@@ -17,6 +17,7 @@ export type MeasurementSummary = {
     hidden: boolean;
     atomIndices: number[];
     value: number | null;
+    valueStatus?: string;
     unit: string;
     endpointLabels: string[];
     endpointPolicy: string;
@@ -36,6 +37,9 @@ export type MeasurementSeries = {
     requestId: number | null;
     unit: string;
     nFrames: number;
+    nValid?: number;
+    mean?: number | null;
+    rows?: Array<{ frame: number; value: number | null; status: string }>;
     sparkline: number[];
     sparklineIndices: number[];
     seriesIndex: number | null;
@@ -226,6 +230,23 @@ export class MeasuresPanel extends BasePanel {
         if (expected === undefined || payload.requestId !== expected) return;
         this.seriesByTag.set(payload.tag, payload);
         this.scheduleRender();
+    }
+
+    refreshExpandedSeries(tags: Set<string>): void {
+        for (const tag of this.expandedSeries) {
+            if (tags.has(tag)) this.requestSeries(tag);
+            else {
+                this.expandedSeries.delete(tag);
+                this.expectedSeriesRequest.delete(tag);
+                this.seriesByTag.delete(tag);
+            }
+        }
+    }
+
+    private requestSeries(tag: string): void {
+        const requestId = this.nextSeriesRequest++;
+        this.expectedSeriesRequest.set(tag, requestId);
+        this.ctx.onAction("request_measurement_series", { tag, request_id: requestId });
     }
 
     /** Query composer previews for measures. */
@@ -847,6 +868,7 @@ export class MeasuresPanel extends BasePanel {
         Object.assign(head.style, { display: "flex", alignItems: "center", gap: "8px" });
         const value = document.createElement("div");
         value.textContent = formatValue(item);
+        if (item.valueStatus) value.append(` (${item.valueStatus.replace(/-/g, " ")})`);
         value.setAttribute("data-molsysviewer-measurement-value", item.tag);
         Object.assign(value.style, {
             flex: "1 1 0", fontSize: "18px", fontWeight: "700",
@@ -957,9 +979,7 @@ export class MeasuresPanel extends BasePanel {
                 this.expandedSeries.delete(item.tag);
             } else {
                 this.expandedSeries.add(item.tag);
-                const reqId = this.nextSeriesRequest++;
-                this.expectedSeriesRequest.set(item.tag, reqId);
-                this.ctx.onAction("request_measurement_series", { tag: item.tag, request_id: reqId });
+                this.requestSeries(item.tag);
             }
             this.scheduleRender();
         });
@@ -980,8 +1000,30 @@ export class MeasuresPanel extends BasePanel {
             const sparkText = document.createElement("div");
             sparkText.style.fontSize = "10px";
             sparkText.style.color = "rgba(244,244,245,0.7)";
-            sparkText.textContent = `Trajectory (${seriesData.nFrames} frames): avg ${seriesData.sparkline.length > 0 ? (seriesData.sparkline.reduce((a, b) => a + b, 0) / seriesData.sparkline.length).toFixed(2) : "—"} ${formatUnitLabel(seriesData.unit)}`;
+            sparkText.textContent = seriesData.nValid === undefined ? `Trajectory (${seriesData.nFrames} frames)`
+                : `${seriesData.nValid}/${seriesData.nFrames} valid · Mean ${seriesData.mean?.toFixed(2) ?? "—"} ${formatUnitLabel(seriesData.unit)}`;
             sparklineBox.appendChild(sparkText);
+            if (seriesData.rows?.length) {
+                const table = document.createElement("table");
+                table.setAttribute("aria-label", "Measurement values near the current frame");
+                const heading = table.createTHead().insertRow();
+                for (const label of ["Frame", formatUnitLabel(seriesData.unit), "Status"]) {
+                    const th = document.createElement("th");
+                    th.textContent = label;
+                    heading.append(th);
+                }
+                const body = table.createTBody();
+                for (const sample of seriesData.rows) {
+                    const tr = body.insertRow();
+                    const go = makeButton(String(sample.frame), () => this.ctx.onAction("set_trajectory_frame", { index: sample.frame }));
+                    go.setAttribute("aria-label", `Go to frame ${sample.frame}`);
+                    if (sample.frame === seriesData.seriesIndex) go.setAttribute("aria-current", "true");
+                    tr.insertCell().append(go);
+                    tr.insertCell().textContent = sample.value?.toFixed(3) ?? "—";
+                    tr.insertCell().textContent = sample.status.replace(/-/g, " ");
+                }
+                sparklineBox.append(table);
+            }
             row.appendChild(sparklineBox);
         }
 

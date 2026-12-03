@@ -2,6 +2,10 @@
 
 ## Resume in one page
 
+**2026-12-02 — the next proposed tag is 0.25.0.** Use the
+[0.25.0 work plan](next_tag_0_25.md) for implementation order, scope decisions
+and qualification. The November entry below describes the later joint 1.0 candidate.
+
 **2026-11-30 — resume with the coordinated 1.0 candidate review.** The
 focused source checks and the installed acceptance checklist are ready.
 The final producer revisions, installed qualification and maintainer

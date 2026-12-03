@@ -16,6 +16,7 @@ const SUITES = [
     "studio-live-capture",
     "studio-image-export",
     "box-trajectory",
+    "trajectory-comparison",
     "moving-state-capture",
     "moving-capture-lifecycle",
     "popup-scene-bootstrap",

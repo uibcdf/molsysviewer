@@ -150,9 +150,10 @@ Current package-level fixes also include:
 
 ## Main Development Environment And Isolated Qt Probes
 
-The shared Linux `molsyssuite@uibcdf_3.14` development environment now
-uses the official conda-forge 6.11.2 family after a clean Qt-pinned
-solve and targeted runtime tests (`uibcdf/molsyssuite#52`). A separate
+The earlier Linux Qt checks used `molsyssuite@uibcdf_3.14` with the official
+conda-forge 6.11.2 family after a clean Qt-pinned solve and targeted runtime
+tests (`uibcdf/molsyssuite#52`). For current development, follow the
+[repository instructions](../AGENTS.md). A separate
 clean Qt environment remains useful for isolating native-runtime
 problems or comparing a newer candidate before changing the shared
 environment.

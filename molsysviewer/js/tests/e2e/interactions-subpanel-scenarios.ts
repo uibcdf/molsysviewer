@@ -345,6 +345,128 @@ async function inspect(page: any) {
         });
     });
 }
+async function checkInterfaceReport(page: any) {
+    const family = "interface_report";
+    const fixture = await bridge([], family);
+    await freshController(page);
+    await apply(page, fixture.initial_messages);
+    await page.locator('[data-molsysviewer-group-panel-toggle="true"]').click();
+    await page.locator('[data-molsysviewer-group-panel-tab="interactions"]').click();
+    const card = page.locator('[data-molsysviewer-interaction-set="interface"]');
+    const reportButton = card.getByRole("button", { name: "Interface report", exact: true });
+    const latest = (action: string) => page.evaluate(action => [...((window as any).__messages || [])].reverse()
+        .find((message: any) => message.action === action), action);
+    await reportButton.click();
+    const request = await latest("inspect_interaction_interface");
+    assert.equal(request.frame, 0);
+    const inspected = await bridge([request], family);
+    await apply(page, inspected.message_batches[0]);
+    const report = card.locator("[data-molsysviewer-interface-report]");
+    assert.match(await report.innerText(), /contacts · Structure 0/);
+    const rows = report.locator("[data-molsysviewer-interface-residue]");
+    assert.deepEqual(await rows.allTextContents(), ["LYS 4", "LYS 4"]);
+    assert.deepEqual(await rows.evaluateAll(elements => elements.map(element => element.getAttribute("data-molsysviewer-interface-residue"))), ["0:0", "1:249"]);
+    await report.getByRole("button", { name: "Focus LYS 4 in chain B, group index 249", exact: true }).click();
+    const focus = await latest("focus_interaction_residue");
+    assert.equal(focus.chain_index, 1);
+    assert.equal(focus.group_index, 249);
+    const before = await page.evaluate(() => (window as any).__controller.getCameraSnapshot().target);
+    const focused = await bridge([request, focus], family);
+    const zoom = focused.message_batches[1].find((message: any) => message.op === "zoom");
+    assert.ok(zoom && zoom.atom_indices.length > 1);
+    const chainB = inspected.message_batches[0].find((message: any) => message.op === "interaction_interface_report").result.residues[1];
+    assert.ok(zoom.atom_indices.includes(chainB.atom_indices[0]));
+    await apply(page, focused.message_batches[1]);
+    await page.waitForFunction(target => (window as any).__controller.getCameraSnapshot().target
+        .some((value: number, index: number) => Math.abs(value - target[index]) > 0.1), before);
+    await card.getByRole("button", { name: "Hide interface report", exact: true }).click();
+    await apply(page, inspected.message_batches[0]);
+    await report.waitFor({ state: "hidden" });
+    await card.getByRole("button", { name: "Inspect", exact: true }).click();
+    const inspectSet = await latest("inspect_interaction");
+    const details = await bridge([inspectSet], family);
+    await apply(page, details.message_batches[0]);
+    const matching = details.message_batches[0].find((msg: any) => msg.op === "interaction_inspection")
+        .result.observations.find((obs: any) => Math.abs(obs.measurements.distance - 0.30) < 1e-6);
+    await card.locator(`[data-molsysviewer-interaction-observation="${matching.occurrence_index}"]`)
+        .getByRole("button", { name: "Source frames", exact: true }).click();
+    const follow = await latest("inspect_interaction_trajectory");
+    const followed = await bridge([inspectSet, follow], family);
+    await apply(page, followed.message_batches[1]);
+    for (const text of ["source 0 · observed · 2 occurrences", "source 1 · evaluated-absent · 0 occurrences",
+        "source 2 · unevaluated", "source 3 · excluded"]) {
+        assert.equal(await card.getByRole("button", { name: new RegExp(text) }).count(), 1);
+    }
+    await card.getByRole("button", { name: /source 1 · evaluated-absent/ }).click();
+    const navigate = await latest("set_trajectory_frame");
+    assert.equal(navigate.index, 1);
+}
+
+async function checkContactPersistence(page: any, requireProvider: boolean) {
+    const family = "contact_persistence";
+    const fixture = await bridge([], family);
+    await freshController(page);
+    await apply(page, fixture.initial_messages);
+    await page.locator('[data-molsysviewer-group-panel-toggle="true"]').click();
+    await page.locator('[data-molsysviewer-group-panel-tab="interactions"]').click();
+    const card = page.locator('[data-molsysviewer-interaction-set="interface"]');
+    const start = card.getByRole("button", { name: "Contact persistence", exact: true });
+    if (!fixture.summary.contact_persistence_available) {
+        assert.ok(!requireProvider, "MolSysMT temporal presence is required for this receiving run");
+        assert.equal(await start.count(), 0);
+        return;
+    }
+    const latest = (action: string) => page.evaluate(action => [...((window as any).__messages || [])].reverse()
+        .find((message: any) => message.action === action), action);
+    await start.click();
+    const uniform = await latest("inspect_contact_persistence");
+    const uniformResponse = (await bridge([uniform], family)).message_batches[0];
+    await apply(page, uniformResponse);
+    const panel = card.locator('[data-molsysviewer-contact-persistence="true"]');
+    assert.match(await panel.innerText(), /2 \/ 3 sampled structures evaluated · Denominator 2/);
+    const pair = panel.locator('[data-molsysviewer-persistence-pair="0:249"]');
+    assert.equal(await pair.innerText(), "50%");
+    await panel.locator('[data-molsysviewer-interaction-field="persistence-weights"]').fill("2,1,50,100");
+    await panel.getByRole("button", { name: "Apply weights" }).click();
+    const weighted = await latest("inspect_contact_persistence");
+    assert.deepEqual(weighted.weights, [2, 1, 50, 100]);
+    await apply(page, (await bridge([weighted], family)).message_batches[0]);
+    await apply(page, uniformResponse);
+    assert.equal(await pair.innerText(), "66.67%");
+    assert.match(await panel.innerText(), /Denominator 3/);
+    await panel.getByText("Pair statistics", { exact: true }).click();
+    const stats = panel.getByRole("table", { name: "Residue-pair statistics" });
+    assert.deepEqual((await stats.getByRole("row").last().getByRole("cell").allTextContents()).slice(1), ["1", "2", "66.67%"]);
+    await pair.click();
+    const selected = await latest("inspect_contact_persistence");
+    assert.deepEqual(selected.group_pair, [0, 249]);
+    await apply(page, (await bridge([selected], family)).message_batches[0]);
+    const timeline = panel.getByRole("table", { name: "Residue-pair structure timeline" });
+    await timeline.waitFor({ state: "visible" });
+    for (const values of [["4", "Observed", "3", "2"], ["9", "Evaluated, absent", "0", "1"],
+        ["18", "Unevaluated", "—", "50"], ["25", "Excluded", "—", "—"]]) {
+        const index = ["4", "9", "18", "25"].indexOf(values[0]);
+        assert.deepEqual((await timeline.getByRole("row").nth(index + 1).getByRole("cell").allTextContents()).slice(1), values);
+    }
+    await timeline.getByRole("button", { name: "Go to structure 1", exact: true }).click();
+    const absent = await latest("select_contact_persistence_frame");
+    const navigated = await bridge([absent], family);
+    assert.equal(navigated.summary.frame, 1);
+    assert.deepEqual(navigated.state.active_selection.atom_indices, []);
+    await apply(page, navigated.message_batches[0]);
+    await page.waitForFunction(() => (window as any).__controller.trajectory.getTrajectoryState().currentFrame === 1);
+    await timeline.getByRole("button", { name: "Go to structure 0", exact: true }).click();
+    const observed = await latest("select_contact_persistence_frame");
+    const returned = await bridge([absent, observed], family);
+    assert.equal(returned.summary.frame, 0);
+    assert.equal(returned.state.active_selection.atom_indices.length, 3);
+    await apply(page, returned.message_batches[1]);
+    await page.waitForFunction(() => (window as any).__controller.trajectory.getTrajectoryState().currentFrame === 0);
+    await panel.getByRole("button", { name: "Back to map" }).click();
+    assert.deepEqual((await latest("inspect_contact_persistence")).weights, [2, 1, 50, 100]);
+    console.log("[E2E contact persistence] weighted map, source frames, stale response and navigation passed");
+}
+
 export async function runInteractionsSuite(chromium: typeof import("./e2e-browser").chromium, mode: "lifecycle" | "geometry" | "calculation") {
     const started = Date.now();
     fixtureWorker = new PythonFixtureBridge(resolve(dir, "interactions-subpanel-bridge.py"), resolve(dir, "../../../.."));
@@ -353,6 +475,11 @@ export async function runInteractionsSuite(chromium: typeof import("./e2e-browse
     const page = await browser.newPage({ viewport: { width: 1100, height: 800 } });
     const errors: string[] = []; page.on("pageerror", error => errors.push(String(error)));
     try {
+        if (process.argv.includes("--contact-persistence")) {
+            await checkContactPersistence(page, true);
+            assert.deepEqual(errors, []);
+            return;
+        }
         if (mode === "calculation" || process.argv.includes("--calculation-forms")) {
             await checkCalculationAndDisplayScopes(page);
             const count = await checkCalculationForms(page);
@@ -523,6 +650,8 @@ export async function runInteractionsSuite(chromium: typeof import("./e2e-browse
         assert.equal(resetModeEvent.filter.exclusive, false); history.push(resetModeEvent);
         const resetMode = await bridge(history); await apply(page, resetMode.message_batches.at(-1));
         assert.equal(await page.locator('[data-molsysviewer-interaction-set="mode-reset"]').count(), 1);
+        await checkInterfaceReport(page);
+        await checkContactPersistence(page, false);
         assert.deepEqual(errors, []);
         console.log("[E2E interactions-subpanel] passed");
     } finally {

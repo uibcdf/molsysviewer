@@ -168,6 +168,10 @@ def apply_selection_query(view: Any, content: Mapping[str, Any]) -> None:
     view._apply_selection_query_action(content)
 
 
+def set_picking_level(view: Any, content: Mapping[str, Any]) -> None:
+    view.active_selection.set_picking_level(content.get("level"))
+
+
 def set_active_selection_operation(view: Any, content: Mapping[str, Any]) -> None:
     view._apply_active_selection_operation(str(content.get("operation") or ""))
 
@@ -210,6 +214,22 @@ def focus_selection(view: Any, content: Mapping[str, Any]) -> None:
     view.camera.zoom(selection=atom_indices, skip_digestion=True)
 
 
+def apply_selection_focus_style(view: Any, content: Mapping[str, Any]) -> None:
+    preset = _required_text(content, "preset", "apply_selection_focus_style")
+    atom_indices = list(view.active_selection.atom_indices)
+    if not atom_indices:
+        raise ValueError("Select atoms before applying a focus style.")
+    style = view.styles.get_builtin_focus(preset, skip_digestion=True)
+    if style is None:
+        raise ValueError(f"Unknown focus style {preset!r}.")
+    view.styles.focus(style, atom_indices=atom_indices, skip_digestion=True)
+
+
+def remove_focus_overlay(view: Any, content: Mapping[str, Any]) -> None:
+    tag = _required_text(content, "tag", "remove_focus_overlay")
+    view.styles.clear_focus(tag, skip_digestion=True)
+
+
 def clear_selection(view: Any, content: Mapping[str, Any]) -> None:
     del content
     view.active_selection.clear(skip_digestion=True)
@@ -229,10 +249,13 @@ HANDLERS = {
     "create_label_from_saved_selection": create_label_from_saved_selection,
     "apply_selection_query": apply_selection_query,
     "set_active_selection_operation": set_active_selection_operation,
+    "set_picking_level": set_picking_level,
     "preview_selection_query": preview_selection_query,
     "expand_selection": expand_selection,
     "remove_selection": remove_selection,
     "focus_target": focus_target,
     "focus_selection": focus_selection,
+    "apply_selection_focus_style": apply_selection_focus_style,
+    "remove_focus_overlay": remove_focus_overlay,
     "clear_selection": clear_selection,
 }

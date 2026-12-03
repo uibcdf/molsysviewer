@@ -22,9 +22,9 @@ inspection, executed cleanup and historical attribution are different evidence.
 
 ## Development, documentation, build and qualification
 
-Development environment `molsyssuite@uibcdf_3.14`, source checkouts and human
-notebooks are deliberately persistent, shared resources. This task does not
-remove them or another session's files. Qt/native browser provisioning has its
+The local development environment, source checkouts and human notebooks are
+persistent, shared resources. Preserve them and other sessions' files during
+scratch cleanup. Qt/native browser provisioning has its
 own owner; a failed launch is a failed observation, not a cleanup waiver or
 passing scientific result.
 

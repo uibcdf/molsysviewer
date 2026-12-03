@@ -68,6 +68,18 @@ def set_camera_mode(view: Any, content: Mapping[str, Any]) -> None:
     view.scene.set_projection(str(content.get("mode") or "perspective"))
 
 
+def set_trajectory_comparison(view: Any, content: Mapping[str, Any]) -> None:
+    index = content["structure_index"]
+    sync_cameras = content.get("sync_cameras", True)
+    comparison = view._trajectory_comparison
+    if index is not None and comparison and "reference" in comparison:
+        if index != comparison["structure_index"]:
+            raise ValueError("The reference structure changed. Update the active comparison.")
+        view._set_comparison({**comparison, "sync_cameras": sync_cameras})
+    else:
+        view.set_trajectory_comparison(index, sync_cameras=sync_cameras)
+
+
 def set_fog(view: Any, content: Mapping[str, Any]) -> None:
     view.scene.set_fog(
         enabled=bool(content.get("enable", True)),
@@ -139,6 +151,18 @@ def remove_section(view: Any, content: Mapping[str, Any]) -> None:
     _section(view, content, "remove_section").delete(skip_digestion=True)
 
 
+def copy_figure_python(view: Any, content: Mapping[str, Any]) -> str:
+    from ..._private.python_snippets import python_call
+    from ...figures import _workbench_figure_spec
+
+    spec = _workbench_figure_spec(view)
+    lines = ["from molsysviewer import FigureSpec", "spec = " + python_call("FigureSpec", kwargs=spec.info())]
+    if spec.camera_snapshot is not None:
+        lines.append("view.set_camera_snapshot(spec.camera_snapshot)")
+    lines.append("view.set_figure_spec(spec)")
+    return "\n".join(lines)
+
+
 def set_figure_spec(view: Any, content: Mapping[str, Any]) -> None:
     preset = str(content.get("figure_preset") or "publication-light")
     background = "dark" if "dark" in preset else "white"
@@ -182,6 +206,7 @@ HANDLERS = {
     "toggle_spin": toggle_spin,
     "toggle_swing": toggle_swing,
     "set_camera_mode": set_camera_mode,
+    "set_trajectory_comparison": set_trajectory_comparison,
     "set_fog": set_fog,
     "create_section_from_selection": create_section_from_selection,
     "set_section_visibility": set_section_visibility,
@@ -190,6 +215,7 @@ HANDLERS = {
     "set_section_invert": set_section_invert,
     "remove_section": remove_section,
     "set_figure_spec": set_figure_spec,
+    "copy_figure_python": copy_figure_python,
     "download_image": download_image,
     "export_html": export_html,
 }

@@ -172,14 +172,13 @@ The table below lists optional module names known to the host.
 | Import as | Shipped by | What it adds | Maturity |
 |---|---|---|---|
 | `molsysviewer_topomt` | TopoMT | Pocket detection and topography visualisation | undeclared |
-| `molsysviewer_elastnetmt` | ElastNetMT | GNM/ANM elastic network modes and contact network overlays | skeleton |
-| `molsysviewer_pharmacophoremt` | PharmacophoresMT | Structure-based pharmacophore glyph overlays | minimal |
+| `molsysviewer_elastnetmt` | ElastNetMT | GNM/ANM elastic network modes and contact network overlays | development |
+| `molsysviewer_pharmacophoremt` | PharmacophoresMT | Structure-based pharmacophore glyph overlays | undeclared |
 
 **Maturity is what each add-on declares about itself**, so the column reports rather than
 grades. The shared vocabulary is `experimental`, `development`, `beta` and `stable`, decided in
 [`devguide/archive/addon_maturity_and_ownership.md`](devguide/archive/addon_maturity_and_ownership.md);
-each toolkit adopts it when it re-declares. Provider-specific terms such as
-`skeleton` and `minimal` are reproduced verbatim and retain their provider's meaning.
+each toolkit adopts it when it re-declares.
 `undeclared` indicates that the add-on supplies no status.
 
 MolSysMT is a required backend of MolSysViewer. Loading, selection and interaction
@@ -254,8 +253,8 @@ the repository and ships inside the wheel/conda package so that users never need
 a Node.js toolchain.
 
 ```bash
-# Use the provisioned suite development environment
-conda activate molsyssuite@uibcdf_3.14
+# Use the provisioned MolI development environment
+conda activate MolI_dev@3.14
 python -m pip install --no-deps -e .
 
 # Rebuild the JS bundle (only needed when editing TypeScript sources)
@@ -271,7 +270,8 @@ npm --prefix molsysviewer/js run test:js   # JS unit tests
 
 Developer guide: https://www.uibcdf.org/molsysviewer/content/developer/
 
-Current development work and acceptance: [pre-1.0 action ledger](devguide/pending_proposals/pre_1_0_robustness_audit_and_action_plan_20261106.md#current-dashboard).
+The [0.25.0 work plan](devguide/next_tag_0_25.md) sets the priorities for the next tag.
+The [pre-1.0 action ledger](devguide/pending_proposals/pre_1_0_robustness_audit_and_action_plan_20261106.md#current-dashboard) tracks the broader release work.
 
 ---
 
