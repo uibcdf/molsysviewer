@@ -114,8 +114,9 @@ The local MolSysViewer wheel `0.25.0+3.g2a85400f` has SHA-256
 The MolSysMT review wheel `0.23.0+1123.g3b9ecaf4a` has SHA-256
 `d84e3c050cc1f313937c3d63b926cf62eac17ef736025fae068d3a2abb0d30bb`.
 The environment inherited support dependencies from `MolI_dev@3.14`.
-JUnit and import provenance are in the local receipt directory
-`build/0.25-rehearsal/qualification/issue-27-356-installed/`.
+JUnit and import provenance are in the shared receipt directory
+`qualification/0.25/evidence/rehearsal-0.25/qualification/issue-27-356-installed/`.
+[Shared development data inventory](../development_data.md#validation-evidence)
 
 [MolSysViewer #356](https://git.uibcdf.org/MolI/molsysviewer/issues/356)
 retains the exact final-pair atom-map check.

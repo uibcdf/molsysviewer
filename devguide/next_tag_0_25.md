@@ -2,6 +2,11 @@
 
 **Proposed on 2026-12-02.** Aim for an installable pre-1.0 release with which a scientist can follow a result through a trajectory, compare structures, and hand a colleague a figure that leads back to the underlying calculation. Use the previously selected minor version `0.25.0`. Select the producer after reviewing the implementation and its dependencies. The November joint 1.0 checklist remains the reference for that later release. [Version decision](stabilization_025_preparation_20261009.md) · [Expansion work and source evidence](pre_1_0_expansion_work_plan.md) · [Joint checklist](checkpoints.md#candidate-acceptance-checklist)
 
+The shared development data holds the rehearsal and source tag receipts in
+`qualification/0.25/evidence/rehearsal-0.25/` and the seven frozen sessions in
+`qualification/0.25/visual/`.
+[Paths and SHA-256 manifests](development_data.md#validation-evidence)
+
 ## Maintainer decision for the 0.25.0 tag
 
 Publish the annotated source tag `0.25.0` on the authoritative Forgejo
@@ -78,7 +83,7 @@ scoped source runs passed 78 MolSysMT tests, 561 MolSysViewer tests and 498 Java
 unit tests. Chromium exercised the weighted cell, frame selection and response
 ordering through the live Python bridge. The internal Python worker confirmed
 the frozen provider, MolSysViewer and native-extension bytes. The review patch and
-the TcTIM review session are in `build/0.25-rehearsal/`. MolSysViewer gates the control
+the TcTIM review session are in the shared rehearsal directory. MolSysViewer gates the control
 on the provider capability. [MolSysMT #665](https://git.uibcdf.org/MolI/molsysmt/issues/665)
 
 The development wheels for `molsysmt-0.23.0+1115.g1fbec0fa6` and
@@ -88,7 +93,7 @@ from the MolSysViewer wheel. It displayed 50% and 66.67%, navigated to the empty
 observed structures, then selected atoms 0, 1 and 1912 on the observed one.
 The bridge loaded the six checked Python and native modules from the wheels.
 The installed file hashes and browser receipt are under
-`build/0.25-rehearsal/qualification/`. The final candidate still needs the
+`qualification/` in the shared rehearsal directory. The final candidate still needs the
 owner-reviewed MolSysMT artifact, candidate-specific receiving and the
 visible Studio review.
 
@@ -103,7 +108,7 @@ in Chromium using the installed MolSysViewer runtime, and all 23 installed
 OpenCASTp adapter tests in the same Python 3.14 environment. The test cell
 selected atoms 0, 1 and 1912 after returning to the observed structure.
 The wheel hashes, import receipts and prepared review patch are under
-`build/0.25-rehearsal/`. This is a tested development combination for the
+the shared rehearsal directory. This is a tested development combination for the
 MolSysMT owner to review. [MolSysMT #665](https://git.uibcdf.org/MolI/molsysmt/issues/665)
 
 The tested commit `3b9ecaf4a` is open for owner review against MolSysMT
@@ -258,7 +263,7 @@ and figure recovery, contact persistence, comparison and selection, and cavity
 rendering. Shared session, region and widget changes are included, along with
 the release documentation and the exploratory topology benchmark. The
 `sandbox/shared-webgl-viewport.probe.ts` experiment remains in the development
-checkout. The source patch is `build/0.25-rehearsal/viewer-0.25-review-source.patch`.
+checkout. The source patch is `viewer-0.25-review-source.patch` in the shared rehearsal directory.
 The runtime rebuilt with the recorded development version matched the earlier
 bundle byte for byte.
 
@@ -266,7 +271,7 @@ The scoped validation on Linux/Python 3.14 passed 996 Python tests, all 498
 JavaScript unit tests, TypeScript checking, and seven core Chromium suites
 covering independent comparison, widget transport, measurements, interactions,
 regions, shapes and trajectory plots. Logs are under
-`build/0.25-rehearsal/qualification/` with the `viewer-review-` prefix.
+`qualification/` in the shared rehearsal directory with the `viewer-review-` prefix.
 
 The first pass found two figure checks that loaded the installed MolSysViewer in
 their child process. The launcher's search order put the MolSysMT installation
@@ -278,10 +283,10 @@ ordinary interaction inspection and the capability-specific diagnostic.
 
 The following seven sessions reopened against the review snapshot and the
 MolSysMT wheel from PR #716. Their observed values and SHA-256 are in
-`build/0.25-rehearsal/qualification/viewer-review-visual-fixtures.json`.
+`qualification/viewer-review-visual-fixtures.json` in the shared rehearsal directory.
 Use the sessions to review Jupyter, its popup, and the native Qt/GPU host.
 
-| Session under `build/0.25-rehearsal/` | Visible acceptance |
+| Session under `qualification/0.25/visual/` | Visible acceptance |
 | --- | --- |
 | `trajectory-gap/signed-torsion.msv` | The plot shows 43.210564°, a gap and 55.699174° for source structures 0, 8 and 3. The Studio table labels the equivalent values 0.754 and 0.972 rad and marks the middle geometry as undefined. |
 | `tctim-contact-persistence.msv` | On the `interface` interaction set, the pair `[0, 249]` shows 50% with uniform weights and 66.67% with `2,1,50,100`. The four source structures show observed, evaluated-absent, unevaluated and excluded. |
@@ -297,7 +302,7 @@ source's development version before regenerating the runtime. OpenCASTp
 `169c15d`, reconstructed from the retained build inputs on top of `ced98cb`,
 produced `0.1.0+349.g169c15d`. All 100 compared OpenCASTp product and license
 files matched the earlier wheel. The three exact wheel hashes and source
-identities are in `build/0.25-rehearsal/qualification/linux-review-wheels.json`.
+identities are in `qualification/linux-review-wheels.json` in the shared rehearsal directory.
 [MolSysMT PR #716](https://git.uibcdf.org/MolI/molsysmt/pulls/716)
 
 In a fresh Linux x86-64/Python 3.14 environment, the three wheels passed 82
@@ -306,7 +311,7 @@ MolSysViewer runtime from the wheel and reproduced 50% and 66.67% for the TcTIM
 contact, the four coverage states on source structures 4, 9, 18 and 25, and
 selection of atoms 0, 1 and 1912 in both Python and the browser. The Python
 worker verified the origins and hashes of the eight modules in that run.
-`build/0.25-rehearsal/qualification/linux-review-receipt.json` binds the
+`qualification/linux-review-receipt.json` in the shared rehearsal directory binds the
 results to these development artifacts. An eventual package release uses
 artifacts from the integrated MolSysMT commit and its accepted MolSysViewer
 producer.
@@ -318,7 +323,7 @@ molecular picking cases and three plot activations across the notebook and
 its popup. Each inner kernel reported import origins and hashes matching the
 wheel inputs and the installed MolSysViewer runtime. The three isolated server,
 kernel and browser groups shut down without surviving processes. See
-`build/0.25-rehearsal/qualification/linux-review-jupyter-receipt.json`.
+`qualification/linux-review-jupyter-receipt.json` in the shared rehearsal directory.
 
 All seven scientific sessions reopened in the installed JupyterLab widget and
 its canvas popup. The remote screenshot review confirmed the torsion gap, the
@@ -334,10 +339,10 @@ warning. The MolSysViewer correction limits the plot's Python intent to connecte
 hosts. The Chromium guard checks real coordinates after a plot click and
 keyboard navigation, the absence of the warning in static HTML and the
 existing Python callbacks in the live viewer and popup. The local log is
-`build/0.25-rehearsal/qualification/offline-trajectory-e2e.log`. The static export
+`qualification/offline-trajectory-e2e.log` in the shared rehearsal directory. The static export
 projects the primary TIM pane by design. The `.msv` session carries both TIM
 panes for live review. Evidence and screenshot hashes are in
-`build/0.25-rehearsal/qualification/linux-review-visual/receipt.json`.
+`qualification/linux-review-visual/receipt.json` in the shared rehearsal directory.
 Visible Qt/GPU acceptance still requires an active desktop. The SSH host had
 accessible GPUs with their displays disabled and no active X11 or Wayland
 desktop.
