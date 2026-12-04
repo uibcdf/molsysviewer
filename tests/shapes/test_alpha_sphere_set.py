@@ -2,7 +2,7 @@ import molsysviewer._pyunitwizard  # noqa: F401 — configures puw
 import pyunitwizard as puw
 from molsysviewer.shapes import SphereShapes
 
-from molsysviewer import demo
+from molsysviewer import demo, load_session
 
 
 class DummyView:
@@ -79,7 +79,7 @@ def test_add_set_alpha_spheres_requires_matching_lengths():
         raise AssertionError("Expected ValueError for mismatched lengths")
 
 
-def test_edit_supporting_spheres_preserves_contact_spheres():
+def test_edit_supporting_spheres_preserves_contact_spheres(tmp_path):
     with demo["dialanine"] as view:
         shape = view.shapes.add_set_alpha_spheres(
             centers=puw.quantity([[0, 0, 0]], "angstrom"),
@@ -88,14 +88,32 @@ def test_edit_supporting_spheres_preserves_contact_spheres():
             color_atoms=0x556677,
             alpha_atoms=0.6,
             tag="support",
+            layer_tag="support-overlay",
         )
         before = view.shapes.records()[0]["options"]
         shape.set_colors("#113355")
         assert view.shapes.resolve(shape.reference) is shape
         shape.set_alpha(0.0)
         assert view.shapes.resolve(shape.reference) is shape
-        assert view.shapes.records()[0]["options"] == {
+        after = {
             **before,
             "alpha_spheres": {**before["alpha_spheres"], "color": 0x113355, "alpha": 0.0},
         }
+        assert view.shapes.records()[0]["options"] == after
         assert (shape.info()["color"], shape.info()["alpha"]) == ("#113355", 0.0)
+
+        reference = shape.reference
+        assert view.history.undo()
+        assert view.shapes.resolve(reference) is view.shapes.get("support")
+        assert view.shapes.records()[0]["options"]["alpha_spheres"]["alpha"] == before["alpha_spheres"]["alpha"]
+        assert view.history.redo()
+        redone = view.shapes.records()[0]["options"]
+        assert {key: redone[key] for key in after} == after
+        assert view.shapes.get("support").layer_tag == "support-overlay"
+
+        path = tmp_path / "support.msv"
+        view.save_session(path)
+        with load_session(path) as restored:
+            recovered = restored.shapes.records()[0]["options"]
+            assert {key: recovered[key] for key in after} == after
+            assert restored.shapes.get("support").layer_tag == "support-overlay"
