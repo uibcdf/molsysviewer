@@ -15,6 +15,8 @@ import pytest
 from molsysviewer._private.exceptions import ArgumentError
 from molsysviewer.demo import demo
 
+from molsysviewer import MolSysView
+
 
 @pytest.fixture
 def view():
@@ -99,3 +101,28 @@ def test_the_conditional_rule_stays_in_the_body(view):
     """
     with pytest.raises(ValueError, match="requires appended_n_atoms"):
         view.apply_system_edit(view.molsys, load_blocks="append")
+
+
+@pytest.mark.parametrize(
+    ("dimensions", "expected"),
+    [
+        ({"height": "720px"}, ("560px", "720px")),
+        ({"width": "80%"}, ("80%", "480px")),
+        ({"width": "800px", "height": "75%"}, ("800px", "75%")),
+        ({}, ("560px", "480px")),
+    ],
+)
+def test_set_dimensions_accepts_independent_css_sizes(dimensions, expected):
+    with MolSysView() as view:
+        layout = view.widget.layout
+        layout.width, layout.height = "560px", "480px"
+        view.set_dimensions(**dimensions)
+        assert (layout.width, layout.height) == expected
+
+
+def test_set_dimensions_refuses_an_invalid_height_before_updating_width():
+    with MolSysView() as view:
+        before = (view.widget.layout.width, view.widget.layout.height)
+        with pytest.raises(ArgumentError, match="height"):
+            view.set_dimensions(width="810px", height=True)
+        assert (view.widget.layout.width, view.widget.layout.height) == before

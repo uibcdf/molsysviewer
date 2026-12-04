@@ -2,12 +2,12 @@ from molsysviewer._pyunitwizard import puw
 
 from ...exceptions import ArgumentError
 
-# `width` is a physical length almost everywhere in this library (shapes, boxes),
-# but an iframe attribute is CSS: "100%", "480px". Same name, different domain,
-# so the caller decides which one is being asked for.
+# `width` is usually a physical length (shapes, boxes),
+# but iframe and widget layouts use CSS lengths such as "100%" and "480px".
 _CSS_WIDTH_CALLERS = {
     "molsysviewer.tools.embed.embed_iframe",
     "molsysviewer.tools.embed_iframe",
+    "molsysviewer.viewer.set_dimensions",
 }
 
 
