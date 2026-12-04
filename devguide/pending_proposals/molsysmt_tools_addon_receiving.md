@@ -99,6 +99,31 @@ actual installed acceptance on the final pair. Run the two selected
 scenarios from the [candidate checklist](../checkpoints.md#candidate-acceptance-checklist)
 with the exact Conda matrix receipt once the owner integrates the route.
 
+### Installed Linux wheel preflight on 4 December 2026
+
+On Linux x86-64 and CPython 3.14.10, 100 host checks passed for add-on
+loading, panel endpoints, H5MSM recovery, widget dimensions and shape
+styles. The retired add-on entry point was skipped because it was absent.
+The four canonical atom-map checks and the nonconsecutive pentalanine
+session recovery test also passed using the test sources from MolSysMT
+`600e76ad4`. The application, add-on and native provider modules resolved
+to the same installed prefix and matched their wheel members by SHA-256.
+
+The local MolSysViewer wheel `0.25.0+3.g2a85400f` has SHA-256
+`b100dbd743a308138b9108457b6ea4d6bb648757011a820db3497521805665f4`.
+The MolSysMT review wheel `0.23.0+1123.g3b9ecaf4a` has SHA-256
+`d84e3c050cc1f313937c3d63b926cf62eac17ef736025fae068d3a2abb0d30bb`.
+The environment inherited support dependencies from `MolI_dev@3.14`.
+JUnit and import provenance are in the local receipt directory
+`build/0.25-rehearsal/qualification/issue-27-356-installed/`.
+
+[MolSysViewer #356](https://git.uibcdf.org/MolI/molsysviewer/issues/356)
+retains the exact final-pair atom-map check.
+[MolSysViewer #27](https://git.uibcdf.org/MolI/molsysviewer/issues/27)
+also retains the continuous Jupyter and same-kernel lifetime checks on
+the final installed pair, using the receiver from
+[MolSysMT PR #696](https://git.uibcdf.org/MolI/molsysmt/pulls/696).
+
 ## Empty workspace and popups after the H5MSM import fix
 
 **2026-11-29.** [MolSysMT #691](https://git.uibcdf.org/MolI/molsysmt/issues/691)
