@@ -53,6 +53,14 @@ Read `MOLSYSSUITE_GUIDE.md` before development. It is the synchronized, read-onl
 suite-governance guide owned by `uibcdf/molsyssuite` and routes shared policies,
 cross-component feedback, and issue ownership.
 
+## Shared development data
+
+Use `/fast_data_2/MolI/molsysviewer/local_data/` on Ixtlilton for reusable
+benchmark, test and qualification inputs kept outside Git. Read files from
+that location and verify the recorded SHA-256. Keep transient runs and private
+receipts under per-user scratch. Follow the [site layout and MolSysViewer
+manifest](devguide/development_data.md) when adding or changing shared inputs.
+
 ## 🚫 Do *Not* Modify Generated Files
 
 The following files **must not be edited manually**:

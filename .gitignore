@@ -19,6 +19,9 @@ wheels/
 *.egg-info/
 pip-wheel-metadata/
 
+# Optional reference to external development data
+/local_data
+
 # Virtual envs
 .env
 .venv

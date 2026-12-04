@@ -9,6 +9,9 @@ Git and `docs/content/developer/changes_notes.md` already preserve chronology.
 
 ## Read first
 
+The [shared development data inventory](development_data.md) gives the
+Ixtlilton path and verified identities of reusable inputs kept outside Git.
+
 For a new session aimed at 1.0, start at the
 [current checkpoint](checkpoints.md#resume-in-one-page) and its
 [ordered next actions](checkpoints.md#what-is-next). The

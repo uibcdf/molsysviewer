@@ -1,0 +1,55 @@
+# Shared development data
+
+On Ixtlilton, use `/fast_data_2/MolI/molsysviewer/local_data/`. The site alias
+`/storage/ssd-work/MolI` reaches the same storage. Other hosts use their
+configured shared-data root or a verified copy of the required files. Read
+shared inputs in place so developer clones can reuse the same bytes. An
+optional `local_data` link from a clone can point to that directory. Git
+ignores the link and its contents. The regular test suite uses the tracked
+fixtures and installed dependencies specified by each test.
+[Ixtlilton site profile](https://git.uibcdf.org/MolI/MolI-git/src/branch/main/devguide/entornos/uibcdf/README.md#datos-de-desarrollo-compartidos)
+
+The site grants access through `moli-users`. Use setgid directories (`2770`)
+and `umask 0007` for collaborative creation. The top-level site directory
+sets the group inherited by new files. Keep working copies, environments,
+caches, browser profiles and private diagnostic receipts in per-user scratch.
+On Ixtlilton, personal runs can use `/fast_data_2/scratch/<user>/molsysviewer/`
+with the corresponding account's access permissions.
+[Site permissions](https://git.uibcdf.org/MolI/MolI-Infraestructura/issues/2)
+
+## Verify inputs from a clone
+
+Run this from the MolSysViewer checkout. Set `data_root` to the shared root
+for the host running the check. The [SHA-256 manifest](development_data.sha256)
+lists paths relative to the component's `local_data` directory.
+
+```bash
+checkout=$(pwd)
+data_root=/fast_data_2/MolI
+(
+    cd "$data_root/molsysviewer/local_data" || exit 1
+    sha256sum --check "$checkout/devguide/development_data.sha256"
+)
+```
+
+Use a new path for a new revision of an already qualified input. Record the
+producer and its revision, relative path and SHA-256 before replacing a local
+copy with the verified shared input. Review active runs before retiring old
+copies. A compatibility link can preserve a path named by a retained receipt.
+[MolI data verification procedure](https://git.uibcdf.org/MolI/MolI-git/src/branch/main/MOLI_GIT_GUIDE.md#shared-development-data)
+
+## MolSysViewer 0.25 rehearsal
+
+The `qualification/0.25/visual/` directory contains the seven frozen MSV files
+from the December 2026 visual rehearsal. They cover the pentalanine signed
+torsion with a missing value, TcTIM contact persistence, TIM correspondence
+and the four 181L cavity representations. These filenames identify this
+reviewed set. The manifest identifies each exact MSV archive. The installed
+Linux review used the following wheels from `qualification/0.25/wheels/linux-review/`.
+[Review and fixture scope](next_tag_0_25.md#december-3-source-and-visual-review)
+
+| Component | Wheel version | Producer revision |
+| --- | --- | --- |
+| MolSysViewer | `0.24.0+568.g3796c9e4` | `3796c9e4704f649fa1e0ea4be3eb365e31f184e8` |
+| MolSysMT | `0.23.0+1123.g3b9ecaf4a` | `3b9ecaf4a2e8d21689384ab805c6717639fa7347` |
+| OpenCASTp | `0.1.0+349.g169c15d` | `169c15db967fae8a329fb521c2b4198203da1df3` |

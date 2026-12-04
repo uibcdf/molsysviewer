@@ -66,6 +66,10 @@ depends on the work at hand, not on a blanket rule.
 
 ## Writing in this directory
 
+When recording a reusable input kept outside Git, update the [development
+data inventory](development_data.md) and its SHA-256 manifest with the exact
+revision and path. Keep private run receipts in per-user scratch.
+
 Board reconciliation must acquire the complete paginated issue inventory before
 declaring a record's issue missing. Deliberately capped exploration is not an
 exhaustive audit; retain partial/acquisition failure status instead of treating
