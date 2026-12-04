@@ -61,6 +61,15 @@ that location and verify the recorded SHA-256. Keep transient runs and private
 receipts under per-user scratch. Follow the [site layout and MolSysViewer
 manifest](devguide/development_data.md) when adding or changing shared inputs.
 
+## Close out temporary development resources
+
+Create one-off test and qualification environments, builds and caches in
+task-owned scratch outside the checkout. At closeout, retain the verified
+artifacts and diagnostic receipts, then remove the owned temporary resources
+that have no remaining use. Record the next use and owner for anything
+retained across sessions. Follow the [local closeout
+procedure](devguide/temporary_resource_lifecycle.md#disposable-environments-and-caches).
+
 ## 🚫 Do *Not* Modify Generated Files
 
 The following files **must not be edited manually**:

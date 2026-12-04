@@ -57,6 +57,29 @@ must be retained before hosted artifact expiry. Shared build/upload lifecycle
 belongs to `uibcdf/action-build-and-upload-conda-packages`; this review does not
 claim an audit of that provider's internal implementation.
 
+### Disposable environments and caches
+
+Create a task-owned directory outside the checkout for one-off qualification
+environments, extracted wheels, temporary builds and task-specific caches.
+On Ixtlilton, use per-user scratch for disk-backed runs and a managed temporary
+directory for short-lived fixtures. Route a one-off pytest run's `--basetemp`
+and `-o cache_dir=...` into that workspace when they belong to the run. Put
+receipts and retained artifacts outside any directory the tooling will remove
+at exit.
+
+Review the owned paths after the last required check, including on failure.
+Verify that the test and browser processes have exited and that the wheel
+bytes, import provenance and required diagnostics are retained. Remove the
+disposable environment and its caches once that evidence is in place and
+there is no remaining use. For a follow-up that needs the original installed
+environment, record the exact path, owner and next check that requires it.
+Review that retention again after the check.
+
+Keep caches used for ongoing development and dependencies used by active
+checkouts within their normal lifecycle. Check ownership and consumers of
+older paths individually. On a shared filesystem, count space by unique
+inodes when hard-linked package copies would inflate the apparent saving.
+
 ## Bounded experimental and hard-termination limits
 
 These are implementation exceptions, not certification of the affected routes.
