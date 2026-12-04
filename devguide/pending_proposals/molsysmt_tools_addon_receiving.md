@@ -124,6 +124,34 @@ also retains the continuous Jupyter and same-kernel lifetime checks on
 the final installed pair, using the receiver from
 [MolSysMT PR #696](https://git.uibcdf.org/MolI/molsysmt/pulls/696).
 
+### Exact development wheels in JupyterLab
+
+The local Linux x86-64 and CPython 3.14.10 pair used MolSysViewer
+`2a85400f59aeff6d03586a5aa064d91b5709c5c9` and MolSysMT
+`600e76ad4f915fea9cdb9053eda03b170e16df09`. The [development data
+manifest](../development_data.sha256) records the MolSysViewer wheel.
+The MolSysMT wheel has SHA-256
+`04ba05b4182d1e94125e7196df0dfd1adf1c30a5f41bebb18423bc9d26ac3e6d`.
+The receiver is [MolSysMT PR #696](https://git.uibcdf.org/MolI/molsysmt/pulls/696)
+at `45b0a46f3a8e6ba4c241d94c1d32cf507bbac8bc`.
+
+All four atom-map cases passed with both wheels installed. The continuous
+JupyterLab and Chromium test passed all seven checks in 119.68 seconds,
+including both popups and recovery in the original kernel. The receiver
+verified 1,091 loaded modules at startup and 2,493 after recovery. The first
+launch identified missing JupyterLab frontend registrations in the test
+environment. The successful launch used the anywidget and Jupyter Widgets
+manager assets from `MolI_dev@3.14`, with the same wheels and deadlines.
+
+The prolonged test passed 30 cycles and 30 same-kernel recoveries in
+2,064.69 seconds. The kernel verified up to 1,823 loaded modules against the
+wheel bytes. Chromium reported zero JavaScript errors and the cgroup rejected
+zero tasks. The unit peaked at 2.4 GiB with zero swap. The private receiving
+archive retains the paired hashes, JUnit reports and kernel receipts. These
+results qualify the development wheel pair. The final installed-pair checks
+remain tracked under [#27](https://git.uibcdf.org/MolI/molsysviewer/issues/27)
+and [#356](https://git.uibcdf.org/MolI/molsysviewer/issues/356).
+
 ## Empty workspace and popups after the H5MSM import fix
 
 **2026-11-29.** [MolSysMT #691](https://git.uibcdf.org/MolI/molsysmt/issues/691)

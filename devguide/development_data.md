@@ -53,3 +53,8 @@ Linux review used the following wheels from `qualification/0.25/wheels/linux-rev
 | MolSysViewer | `0.24.0+568.g3796c9e4` | `3796c9e4704f649fa1e0ea4be3eb365e31f184e8` |
 | MolSysMT | `0.23.0+1123.g3b9ecaf4a` | `3b9ecaf4a2e8d21689384ab805c6717639fa7347` |
 | OpenCASTp | `0.1.0+349.g169c15d` | `169c15db967fae8a329fb521c2b4198203da1df3` |
+
+The MolSysViewer wheel `0.25.0+3.g2a85400f` from `2a85400f59aeff6d03586a5aa064d91b5709c5c9`
+is in `qualification/0.25/wheels/installed-pair/`. The receiver used it for
+the later exact Linux wheel-pair check with MolSysMT `600e76ad4`.
+[Installed receiving record](pending_proposals/molsysmt_tools_addon_receiving.md#exact-development-wheels-in-jupyterlab)
