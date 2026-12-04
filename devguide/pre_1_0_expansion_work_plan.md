@@ -80,7 +80,7 @@ contact-atom style. The 181L acceptance passed on an isolated copy with the
 OpenCASTp adaptation. The OpenCASTp checkout is awaiting authorization for the
 two consumer edits. Installed-candidate qualification follows the release checklist.
 
-The [native viewport probe](../sandbox/shared-webgl-viewport.probe.ts) used Mol*
+The local native viewport probe `sandbox/shared-webgl-viewport.probe.ts` used Mol*
 5.13.1 from the lockfile, Chromium 158 with SwiftShader, pentalanine frames 0
 and 8, and a dialanine control model. It picked atom 0 in both viewports before
 and after a 400-to-640-pixel resize. Replacing the right model changed its

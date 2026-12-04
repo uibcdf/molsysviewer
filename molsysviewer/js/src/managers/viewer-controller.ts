@@ -1160,8 +1160,10 @@ export class MolSysViewerController {
             void this.trajectory.setTrajectoryFrame(frame);
             // A plot click is the same user navigation intent as the slider.
             // Keep raw/render projections silent to avoid authority feedback.
-            const intent = trajectorySyncToAuthority({ op: "set_trajectory_frame", index: frame });
-            if (intent) this.notify?.(intent);
+            if (this.hasPythonAuthority()) {
+                const intent = trajectorySyncToAuthority({ op: "set_trajectory_frame", index: frame });
+                if (intent) this.notify?.(intent);
+            }
         }, undefined, tag => this.notify?.({ event: "trajectory_plot_hidden", tag }));
         this.resultPlotOverlay = new ResultPlotOverlay(host,
             message => this.notify?.(message),

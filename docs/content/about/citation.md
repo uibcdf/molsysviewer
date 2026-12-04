@@ -23,7 +23,7 @@ The example and BibTeX below use this documentation's reference version
 and the project DOI. For an exact release citation, use the entry on Zenodo.
 
 Diego Prada-Gracia & Liliana M. Moreno-Vargas. (2026). MolSysViewer
-(Version 0.24.1). Zenodo. https://doi.org/10.5281/zenodo.18072956
+(Version 0.25.0). Zenodo. https://doi.org/10.5281/zenodo.18072956
 
 {download}`BibTeX <../../_static/bibtex/software.bib>`
 

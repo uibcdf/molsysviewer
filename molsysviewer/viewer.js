@@ -191470,8 +191470,10 @@ var MolSysViewerController = class _MolSysViewerController {
     this.legendOverlay = new LegendOverlay(host);
     this.trajectoryPlotOverlay = new TrajectoryPlotOverlay(host, (frame2) => {
       void this.trajectory.setTrajectoryFrame(frame2);
-      const intent = trajectorySyncToAuthority({ op: "set_trajectory_frame", index: frame2 });
-      if (intent) this.notify?.(intent);
+      if (this.hasPythonAuthority()) {
+        const intent = trajectorySyncToAuthority({ op: "set_trajectory_frame", index: frame2 });
+        if (intent) this.notify?.(intent);
+      }
     }, void 0, (tag2) => this.notify?.({ event: "trajectory_plot_hidden", tag: tag2 }));
     this.resultPlotOverlay = new ResultPlotOverlay(
       host,
@@ -201314,7 +201316,7 @@ function makeMissingAuthorityReporter(el) {
   };
 }
 function reportSceneRuntimeMismatch(el, canvasTarget, sceneVersion) {
-  const runtimeVersion = true ? "0.24.0+567.gacf2edd2.dirty" : "";
+  const runtimeVersion = true ? "0.25.0" : "";
   if (typeof sceneVersion !== "string" || !sceneVersion || !runtimeVersion) return;
   const release = (version) => version.split("+")[0].split(".dev")[0];
   if (release(sceneVersion) === release(runtimeVersion)) return;

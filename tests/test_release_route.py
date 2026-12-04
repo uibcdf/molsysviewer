@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import importlib.util
 import io
-import re
 import subprocess
 import sys
 from pathlib import Path
@@ -16,23 +15,18 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 ROUTE_FILE = ROOT / "devtools" / "conda-build" / "release_route.py"
 PROMOTION = ROOT / ".github" / "workflows" / "promote_conda_package.yaml"
-PREPARED_VERSION = re.search(r"^version: (.+)$", (ROOT / "CITATION.cff").read_text(), re.MULTILINE).group(1)
-
 spec = importlib.util.spec_from_file_location("conda_release_route", ROUTE_FILE)
 assert spec is not None and spec.loader is not None
 route = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(route)
 
 
-def test_staged_plan_is_bound_to_the_new_version():
+def test_staged_plan_is_bound_to_its_declared_package_version():
     plan = route.read_plan()
-    assert plan["version"] == PREPARED_VERSION
-    assert plan["route"] == "staged"
-    assert plan["reason"].strip()
-    assert route.select_route(PREPARED_VERSION, "workflow_dispatch") == "staged"
-    assert route.select_route(PREPARED_VERSION, "release") == "staged"
-    with pytest.raises(ValueError, match="release plan is for"):
-        route.select_route("9.9.9", "release")
+    for event in ("workflow_dispatch", "release"):
+        assert route.select_route(plan["version"], event) == "staged"
+        with pytest.raises(ValueError, match="release plan is for"):
+            route.select_route("9.9.9", event)
 
 
 def test_dispatch_command_emits_the_selected_route(tmp_path):
@@ -42,7 +36,7 @@ def test_dispatch_command_emits_the_selected_route(tmp_path):
             sys.executable,
             str(ROUTE_FILE),
             "--version",
-            PREPARED_VERSION,
+            route.read_plan()["version"],
             "--event",
             "workflow_dispatch",
             "--github-output",

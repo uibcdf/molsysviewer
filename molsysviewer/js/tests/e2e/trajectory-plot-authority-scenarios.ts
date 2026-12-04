@@ -311,6 +311,12 @@ export async function checkTrajectoryPlotAuthority(context: BrowserContext, dir:
                 await calculationDetails(staticPage, observation);
                 await clickSample(staticPage, 1);
                 await rendered(staticPage, 1, state.coordinates);
+                const missingSession = staticPage.locator('[data-molsysviewer-needs-session="true"]');
+                assert.equal(await missingSession.count(), 0);
+                const slider = staticPage.locator('[data-molsysviewer-plot-navigation="authority-plot"] input');
+                await slider.press("End");
+                await rendered(staticPage, 2, state.coordinates);
+                assert.equal(await missingSession.count(), 0);
                 // The exported file is self-contained and independent of the
                 // retained notebook authority, including its public callbacks.
                 state = await inspect(bridge, source);
