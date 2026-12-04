@@ -2,7 +2,8 @@
 
 Keep code, documentation, tests and other inputs that are versioned with
 MolSysViewer in the checkout and deliver them through Forgejo. Put reusable
-development inputs managed outside Git in the component's shared area.
+development inputs and retained validation evidence managed outside Git in
+the component's shared area.
 
 On Ixtlilton, use `/fast_data_2/MolI/molsysviewer/local_data/`. The site alias
 `/storage/ssd-work/MolI` reaches the same storage. Other hosts use their
@@ -15,11 +16,12 @@ fixtures and installed dependencies specified by each test.
 
 The site grants access through `moli-users`. Use setgid directories (`2770`)
 and `umask 0007` for collaborative creation. The top-level site directory
-sets the group inherited by new files. On Ixtlilton, use
-`/fast_data_2/scratch/<user>/molsysviewer/` for private diagnostics and as
-scratch for large one-off runs. Regenerable, disposable files can remain in
-the checkout while locally useful. Review them during [task
-closeout](temporary_resource_lifecycle.md#disposable-environments-and-caches).
+sets the group inherited by new files. Retained receipts go in shared data
+or alongside the versioned record in Forgejo. Use temporary run workspaces
+for browser profiles and credentials. Retain the useful, shareable parts of
+diagnostics in the receipt. Regenerable, disposable files can remain in the
+checkout while locally useful. Review them during
+[task closeout](temporary_resource_lifecycle.md#disposable-environments-and-caches).
 [Site permissions](https://git.uibcdf.org/MolI/MolI-Infraestructura/issues/2)
 
 ## Verify inputs from a clone
@@ -36,6 +38,10 @@ data_root=/fast_data_2/MolI
     sha256sum --check "$checkout/devguide/development_data.sha256"
 )
 ```
+
+For an evidence directory, verify its manifest from inside that directory
+with `sha256sum --check SHA256SUMS`. The checkout manifest records each
+evidence manifest's hash.
 
 Use a new path for a new revision of an already qualified input. Record the
 producer and its revision, relative path and SHA-256 before replacing a local
@@ -63,3 +69,13 @@ The MolSysViewer wheel `0.25.0+3.g2a85400f` from `2a85400f59aeff6d03586a5aa064d9
 is in `qualification/0.25/wheels/installed-pair/`. The receiver used it for
 the later exact Linux wheel-pair check with MolSysMT `600e76ad4`.
 [Installed receiving record](pending_proposals/molsysmt_tools_addon_receiving.md#exact-development-wheels-in-jupyterlab)
+
+### Validation evidence
+
+The shared `qualification/0.25/evidence/` directory holds the following records.
+
+| Directory | Evidence |
+| --- | --- |
+| `installed-600e76ad4-2a85400f/` | Original JUnit reports, import and kernel receipts, the seven continuous checks and the 30 recovery cycles. `pair-shared.json` selects the same wheel bytes at the shared paths. `pair.json` and `original.sha256` preserve the original run record. |
+| `pocket-style-387/` | Tests and browser diagnostics for the `bf4785bf` rehearsal of [MolSysViewer #387](https://git.uibcdf.org/MolI/molsysviewer/issues/387). `evidence/review-source.bundle` preserves that revision for replay from MolSysViewer `4f11fb4c`. |
+| `molsysmt-manual-697-701/` | Source integration receipts for MolSysMT #697 through #701 and the follow-up Build/signature checks. The review bundles use MolSysMT `a8bf1f17a` or its recorded descendants. The associated MolSysViewer revision is `4f11fb4c`. |

@@ -146,9 +146,12 @@ manager assets from `MolI_dev@3.14`, with the same wheels and deadlines.
 The prolonged test passed 30 cycles and 30 same-kernel recoveries in
 2,064.69 seconds. The kernel verified up to 1,823 loaded modules against the
 wheel bytes. Chromium reported zero JavaScript errors and the cgroup rejected
-zero tasks. The unit peaked at 2.4 GiB with zero swap. The private receiving
-archive retains the paired hashes, JUnit reports and kernel receipts. These
-results qualify the development wheel pair. The final installed-pair checks
+zero tasks. The unit peaked at 2.4 GiB with zero swap. The shared validation
+directory `qualification/0.25/evidence/installed-600e76ad4-2a85400f/` holds
+the paired hashes, JUnit reports and kernel receipts. These results qualify
+the development wheel pair. See the
+[shared development data inventory](../development_data.md#validation-evidence).
+The final installed-pair checks
 remain tracked under [#27](https://git.uibcdf.org/MolI/molsysviewer/issues/27)
 and [#356](https://git.uibcdf.org/MolI/molsysviewer/issues/356).
 

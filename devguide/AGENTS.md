@@ -68,7 +68,8 @@ depends on the work at hand, not on a blanket rule.
 
 When recording a reusable input kept outside Git, update the [development
 data inventory](development_data.md) and its SHA-256 manifest with the exact
-revision and path. Keep private run receipts in per-user scratch.
+revision and path. Keep retained run receipts in shared data or version them
+in Forgejo when they belong with the maintained record.
 
 Board reconciliation must acquire the complete paginated issue inventory before
 declaring a record's issue missing. Deliberately capped exploration is not an

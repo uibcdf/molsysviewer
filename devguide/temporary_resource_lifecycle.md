@@ -62,16 +62,20 @@ claim an audit of that provider's internal implementation.
 Use a task-owned workspace for one-off qualification environments, extracted
 wheels, temporary builds and task-specific caches. Regenerable, disposable
 files and caches can stay in the checkout while they have a local use. On
-Ixtlilton, prefer per-user scratch for large runs and isolated environments.
+Ixtlilton, use a temporary task workspace for large runs and isolated environments.
 Route a one-off pytest run's `--basetemp` and `-o cache_dir=...` into that
-workspace when they belong to the run. Put receipts and retained artifacts
-outside any directory the tooling will remove at exit.
+workspace when they belong to the run. Set the destination for retained
+receipts and artifacts to [shared development data](development_data.md) or
+the versioned record in Forgejo. Keep that destination outside any directory
+the tooling will remove at exit.
 
 Review the owned paths after the last required check, including on failure.
 Verify that the test and browser processes have exited and that the wheel
-bytes, import provenance and required diagnostics are retained. Remove the
-disposable environment and its caches once that evidence is in place and
-there is no remaining use. For a follow-up that needs the original installed
+bytes, import provenance and required diagnostics are retained. Keep the
+useful, shareable diagnostics and retire the transient browser state and
+credentials with the run workspace. Remove the disposable environment and
+its caches once that evidence is in place and their last use has ended.
+For a follow-up that needs the original installed
 environment, record the exact path, owner and next check that requires it.
 Review that retention again after the check.
 
