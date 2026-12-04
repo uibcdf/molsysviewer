@@ -1,5 +1,9 @@
 # Shared development data
 
+Keep code, documentation, tests and other inputs that are versioned with
+MolSysViewer in the checkout and deliver them through Forgejo. Put reusable
+development inputs managed outside Git in the component's shared area.
+
 On Ixtlilton, use `/fast_data_2/MolI/molsysviewer/local_data/`. The site alias
 `/storage/ssd-work/MolI` reaches the same storage. Other hosts use their
 configured shared-data root or a verified copy of the required files. Read
@@ -11,10 +15,11 @@ fixtures and installed dependencies specified by each test.
 
 The site grants access through `moli-users`. Use setgid directories (`2770`)
 and `umask 0007` for collaborative creation. The top-level site directory
-sets the group inherited by new files. Keep working copies, environments,
-caches, browser profiles and private diagnostic receipts in per-user scratch.
-On Ixtlilton, personal runs can use `/fast_data_2/scratch/<user>/molsysviewer/`
-with the corresponding account's access permissions.
+sets the group inherited by new files. On Ixtlilton, use
+`/fast_data_2/scratch/<user>/molsysviewer/` for private diagnostics and as
+scratch for large one-off runs. Regenerable, disposable files can remain in
+the checkout while locally useful. Review them during [task
+closeout](temporary_resource_lifecycle.md#disposable-environments-and-caches).
 [Site permissions](https://git.uibcdf.org/MolI/MolI-Infraestructura/issues/2)
 
 ## Verify inputs from a clone

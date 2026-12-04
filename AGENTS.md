@@ -53,21 +53,24 @@ Read `MOLSYSSUITE_GUIDE.md` before development. It is the synchronized, read-onl
 suite-governance guide owned by `uibcdf/molsyssuite` and routes shared policies,
 cross-component feedback, and issue ownership.
 
-## Shared development data
+## Development files and temporary resources
+
+Keep work intended for version control in the checkout and deliver it on
+Forgejo `main` or an appropriate temporary branch through the normal review
+and integration workflow.
 
 Use `/fast_data_2/MolI/molsysviewer/local_data/` on Ixtlilton for reusable
 benchmark, test and qualification inputs kept outside Git. Read files from
-that location and verify the recorded SHA-256. Keep transient runs and private
-receipts under per-user scratch. Follow the [site layout and MolSysViewer
-manifest](devguide/development_data.md) when adding or changing shared inputs.
+that location and verify the recorded SHA-256. Follow the [site layout and
+MolSysViewer manifest](devguide/development_data.md) when adding or changing
+shared inputs.
 
-## Close out temporary development resources
-
-Create one-off test and qualification environments, builds and caches in
-task-owned scratch outside the checkout. At closeout, retain the verified
-artifacts and diagnostic receipts, then remove the owned temporary resources
-that have no remaining use. Record the next use and owner for anything
-retained across sessions. Follow the [local closeout
+Regenerable, disposable caches and temporary files can stay in the checkout
+while they have a local use. Prefer task-owned scratch for large one-off runs
+and isolated environments. At closeout, retain the verified artifacts and
+required diagnostic receipts, then remove the owned temporary resources that
+have no remaining use. Record the next use and owner for anything retained
+across sessions. Follow the [local closeout
 procedure](devguide/temporary_resource_lifecycle.md#disposable-environments-and-caches).
 
 ## 🚫 Do *Not* Modify Generated Files

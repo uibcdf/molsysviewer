@@ -59,13 +59,13 @@ claim an audit of that provider's internal implementation.
 
 ### Disposable environments and caches
 
-Create a task-owned directory outside the checkout for one-off qualification
-environments, extracted wheels, temporary builds and task-specific caches.
-On Ixtlilton, use per-user scratch for disk-backed runs and a managed temporary
-directory for short-lived fixtures. Route a one-off pytest run's `--basetemp`
-and `-o cache_dir=...` into that workspace when they belong to the run. Put
-receipts and retained artifacts outside any directory the tooling will remove
-at exit.
+Use a task-owned workspace for one-off qualification environments, extracted
+wheels, temporary builds and task-specific caches. Regenerable, disposable
+files and caches can stay in the checkout while they have a local use. On
+Ixtlilton, prefer per-user scratch for large runs and isolated environments.
+Route a one-off pytest run's `--basetemp` and `-o cache_dir=...` into that
+workspace when they belong to the run. Put receipts and retained artifacts
+outside any directory the tooling will remove at exit.
 
 Review the owned paths after the last required check, including on failure.
 Verify that the test and browser processes have exited and that the wheel
