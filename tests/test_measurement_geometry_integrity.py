@@ -158,6 +158,29 @@ def test_rejected_edit_keeps_measurement_cache_and_degenerate_edit_only_invalida
     )
 
 
+@pytest.mark.parametrize("creation_frame", [0, 2])
+def test_exported_distance_follows_active_frame_across_session_reopen(view, tmp_path, creation_frame):
+    endpoints = [[0], [2]]
+    coordinates = points(view, endpoints)
+    distances = np.linalg.norm(coordinates[:, 0] - coordinates[:, 1], axis=1)
+    assert distances[0] != pytest.approx(distances[2])
+    view.player.go_to_structure(creation_frame)
+    view.measurements.add_distance(*endpoints, tag="distance")
+    view.player.go_to_structure(2)
+
+    path = tmp_path / "distance.msv"
+    view.save_session(path)
+    with zipfile.ZipFile(path) as archive:
+        saved = json.loads(archive.read("state.json"))
+    assert saved["view"]["structure_index"] == 2
+    assert saved["measurements"][0]["options"]["value"] == pytest.approx(distances[2])
+    assert saved["measurements"][0]["options"]["value_series"] == pytest.approx(distances)
+
+    with msv.load_session(path) as reopened:
+        assert reopened.player.index == 2
+        assert reopened.export_state()["measurements"] == saved["measurements"]
+
+
 def test_torsion_gap_reopens_and_follows_repeated_source_frames(view, tmp_path):
     picks = [[0], [5], [9], [18]]
     expected = torsions(points(view, picks))
@@ -179,9 +202,12 @@ def test_torsion_gap_reopens_and_follows_repeated_source_frames(view, tmp_path):
     assert view.history.undo()
     assert view.measurements.info("signed")["visible"]
     assert view.measurements.frame_series("signed") == reading
+    assert "value" not in view.export_state()["measurements"][0]["options"]
     path = tmp_path / "gapped.msv"
     view.save_session(path)
     with msv.load_session(path) as reopened:
+        assert reopened.player.index == 1
+        assert "value" not in reopened.export_state()["measurements"][0]["options"]
         recovered = reopened.measurements.frame_series("signed")
         assert recovered["statuses"] == reading["statuses"]
         assert recovered["sources"] == reading["sources"]

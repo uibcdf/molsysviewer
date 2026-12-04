@@ -479,6 +479,12 @@ class MeasurementsManager:
         index = int(getattr(self._view, "_current_structure_index", 0))
         return min(max(index, 0), series_length - 1)
 
+    def _active_sample(self, options: dict) -> _Sample | None:
+        samples = options.get("frame_samples", options.get("value_series"))
+        if isinstance(samples, list) and samples:
+            return samples[self._active_series_index(len(samples))]
+        return options.get("value")
+
     def _send_measurement(
         self,
         op: str,
@@ -628,11 +634,7 @@ class MeasurementsManager:
             endpoint_labels = record.get("options", {}).get("endpoint_labels", [])
             endpoint_atom_indices = record.get("options", {}).get("endpoint_atom_indices", [])
             options = record.get("options") if isinstance(record.get("options"), dict) else {}
-            raw_series = options.get("frame_samples", options.get("value_series"))
-            raw_value = options.get("value")
-            if isinstance(raw_series, list) and len(raw_series) > 0:
-                active_index = self._active_series_index(len(raw_series))
-                raw_value = raw_series[active_index]
+            raw_value = self._active_sample(options)
             status = raw_value if isinstance(raw_value, str) else None
             if raw_value is not None and status is None:
                 v = float(raw_value)
