@@ -80,3 +80,13 @@ The shared `qualification/0.25/evidence/` directory holds the following records.
 | `pocket-style-387/` | Tests and browser diagnostics for the `bf4785bf` rehearsal of [MolSysViewer #387](https://git.uibcdf.org/MolI/molsysviewer/issues/387). `evidence/review-source.bundle` preserves that revision for replay from MolSysViewer `4f11fb4c`. |
 | `molsysmt-manual-697-701/` | Source integration receipts for MolSysMT #697 through #701 and the follow-up Build/signature checks. The review bundles use MolSysMT `a8bf1f17a` or its recorded descendants. The associated MolSysViewer revision is `4f11fb4c`. |
 | `rehearsal-0.25/` | Review patches, scientific inputs, preflight JUnit and import reports, visual captures, and Linux/Python 3.14 qualification receipts for the `8d016bbc` source tag and its rehearsals. The archive preserves the original relative paths under `qualification/`. |
+
+## Sabueso Qt add-on receiving
+
+`qualification/issue-390/qt-3ptb-843b802f.json` records the original 3PTB
+archive, imported modules and served runtime for the BindingMT Docking
+Explorer review. The original client blocked the panel module. The fixed
+client restored all five pose rows and `pose_1` at position 4 and frame 0
+after closing and reopening the model. The native interaction filter
+preserved the stored three hydrogen bonds and two hydrophobic observations.
+[MolSysViewer #390](https://git.uibcdf.org/MolI/molsysviewer/issues/390) · [Sabueso #154](https://git.uibcdf.org/MolI/sabueso/issues/154)
