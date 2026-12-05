@@ -59,6 +59,13 @@ async def main() -> None:
             if command == "open-workbench":
                 view.set_panel_mode("addons")
                 continue
+            if command == "client-structure":
+                await asyncio.wait_for(service.client_structure_complete.wait(), timeout=30)
+                print(
+                    "MSV_CLIENT_RENDER_STRUCTURE=" + json.dumps({"registrations": service.client_registration_count}),
+                    flush=True,
+                )
+                continue
             if command == "camera":
                 for _ in range(20):
                     if view._last_camera_snapshot is not None:  # noqa: SLF001

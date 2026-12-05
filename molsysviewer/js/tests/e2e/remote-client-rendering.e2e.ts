@@ -4,6 +4,7 @@ import { once } from "node:events";
 import { createInterface } from "node:readline";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import type { Page } from "playwright";
 
 import { chromium } from "./e2e-browser";
 
@@ -103,7 +104,35 @@ async function runAddonPanel() {
     }
 }
 
-async function run() {
+async function checkPngDownload(page: Page) {
+    // Exercise the portable download at native viewport resolution. The
+    // default 2× export has separate renderer timing evidence under #22.
+    const scale = page.getByRole("combobox", { name: "Resolution Scale" });
+    await scale.selectOption("1");
+    const expectedSize = await page.locator("canvas").evaluate((canvas: HTMLCanvasElement) => [canvas.width, canvas.height]);
+    const [pngDownload] = await Promise.all([
+        page.waitForEvent("download", { timeout: 60_000 }),
+        page.locator('[data-molsysviewer-export-image="true"]').click(),
+    ]);
+    assert.equal(pngDownload.suggestedFilename(), "molsysviewer.png");
+    const pngStream = await pngDownload.createReadStream();
+    assert.ok(pngStream, "local PNG download must expose a byte stream");
+    const chunks: Buffer[] = [];
+    for await (const chunk of pngStream) chunks.push(Buffer.from(chunk));
+    const png = Buffer.concat(chunks);
+    assert.deepEqual([...png.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10]);
+    assert.equal(png.toString("ascii", 12, 16), "IHDR");
+    const decodedSize = await page.evaluate(async encoded => {
+        const bytes = Uint8Array.from(atob(encoded), value => value.charCodeAt(0));
+        const image = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
+        try { return [image.width, image.height]; }
+        finally { image.close(); }
+    }, png.toString("base64"));
+    assert.deepEqual(decodedSize, expectedSize);
+    console.log(`[E2E remote-client-rendering] PNG downloaded and decoded at ${decodedSize.join("×")} px`);
+}
+
+async function run(pngOnly: boolean) {
     const bridge = spawn(
         process.env.PYTHON || "python",
         [resolve(__dirname, "remote-client-rendering-bridge.py")],
@@ -149,6 +178,24 @@ async function run() {
         assert.equal(surface.varelaLoaded, true);
         assert.equal(surface.externalFontLinks, 0);
         assert.equal(surface.status, "ready");
+
+        const structure = await requestBridge(bridge, lines, "client-structure", "MSV_CLIENT_RENDER_STRUCTURE=");
+        assert.equal(structure.registrations, 1);
+        const panelToggle = page.locator('[data-molsysviewer-group-panel-toggle="true"]');
+        await panelToggle.click();
+        await page.locator('[data-molsysviewer-group-panel-tab="export"]').click();
+        await checkPngDownload(page);
+        if (pngOnly) {
+            const stopped = once(bridge, "exit");
+            const result = await requestBridge(bridge, lines, "stop", "MSV_CLIENT_RENDER_RESULT=");
+            assert.equal(result.structure_complete, true);
+            assert.equal(result.n_atoms, 62);
+            assert.equal(result.service_failure, null);
+            assert.deepEqual(errors, []);
+            assert.deepEqual(await stopped, [0, null]);
+            return;
+        }
+        await panelToggle.click();
 
         await page.evaluate(() => {
             const runtime = (window as any).__molsysviewerRemoteClient;
@@ -233,6 +280,9 @@ async function run() {
         });
 
         const trajectorySlider = page.locator('[data-molsysviewer-trajectory-frame="true"]');
+        const controls = await page.getByRole("button", { name: "Show canvas controls" }).boundingBox();
+        assert.ok(controls);
+        await page.mouse.move(controls.x + controls.width / 2, controls.y + controls.height / 2);
         await trajectorySlider.waitFor({ state: "visible", timeout: 10_000 });
         await trajectorySlider.fill("7");
         await page.waitForFunction(() =>
@@ -246,24 +296,6 @@ async function run() {
         );
 
         await page.locator('[data-molsysviewer-group-panel-tab="export"]').click();
-        const pngDownloadPromise = page.waitForEvent("download", { timeout: 30_000 });
-        await page.locator('[data-molsysviewer-export-image="true"]').click();
-        const pngDownload = await pngDownloadPromise;
-        assert.equal(pngDownload.suggestedFilename(), "molsysviewer.png");
-        const pngStream = await pngDownload.createReadStream();
-        assert.ok(pngStream, "local PNG download must expose a byte stream");
-        const pngHeader = await new Promise<Buffer>((resolveHeader, rejectHeader) => {
-            pngStream!.once("data", chunk => resolveHeader(Buffer.from(chunk).subarray(0, 8)));
-            pngStream!.once("error", rejectHeader);
-        });
-        assert.deepEqual([...pngHeader], [137, 80, 78, 71, 13, 10, 26, 10]);
-        // Reading one chunk leaves the artifact attached to the browser, and closing the
-        // browser then rejects that pending read as an unhandled `TargetClosedError` --
-        // after every assertion has passed and the suite has printed that it did. Node
-        // turns the rejection into a non-zero exit, so the runner reported a failure for
-        // a suite that succeeded.
-        pngStream!.destroy();
-
         const htmlDownloadPromise = page.waitForEvent("download", { timeout: 30_000 });
         await page.locator('[data-molsysviewer-export-html="true"]').click();
         const htmlDownload = await htmlDownloadPromise;
@@ -335,8 +367,12 @@ async function run() {
 }
 
 async function main() {
+    if (process.argv.includes("--png-only")) {
+        await run(true);
+        return;
+    }
     await runAddonPanel();
-    if (!process.argv.includes("--addon-panel")) await run();
+    if (!process.argv.includes("--addon-panel")) await run(false);
 }
 
 main().catch(error => {

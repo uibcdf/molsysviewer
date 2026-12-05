@@ -85,6 +85,28 @@ archived report.
 - Hosted failure at a 30-second PNG wait does not establish that exporting is
   broken: the same scenario completed its PNG and HTML downloads locally.
 
+## Forgejo #22 PNG review — 2026-12-05
+
+On MolSysViewer `9ebff14c`, Chrome `158.0.8127.88` and SwiftShader, the original
+remote client produced the default 2× PNG at 1440 × 1600 px in 62.5 s. Mol*'s
+WebGL pixel read took 56.2 s and PNG encoding took 0.30 s. At 1× the same
+workflow downloaded a 720 × 800 px PNG in 29.7 s, including 22.2 s for the
+pixel read. The trace observed the download link only after those steps.
+Both diagnostic runs completed the HTML download and molecular file upload.
+
+The portable regression runs the PNG check immediately after the initial
+structure arrives. It uses Studio's 1× control, consumes the entire PNG and
+decodes it to verify its viewport dimensions within a 60 s download deadline.
+Run the focal check with `node tests/e2e/remote-client-rendering.e2e.js --png-only`
+after building the E2E entries. On Ixtlilton it decoded 720 × 800 px, and the
+independent remote-input entry passed on SwiftShader. The full portable entry
+still checks reconnection, molecular selection, HTML export and upload.
+
+The managed render worker loaded the structure using ANGLE on an NVIDIA
+GeForce RTX 2080 Ti on Ixtlilton. The server-GPU suite reached its 180 s
+watchdog before finishing. Hosted remote evidence remains open.
+[Forgejo #22](https://git.uibcdf.org/MolI/molsysviewer/issues/22)
+
 ## Resolution
 
 Lane selection and exact-commit hosted core validation are implemented;
