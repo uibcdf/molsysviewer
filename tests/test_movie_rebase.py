@@ -121,6 +121,29 @@ def test_changed_scene_is_rejected_before_seek_changes_or_frontend_reservation(a
     assert authored.export_state() == state and not authored._frontend_requests._pending
 
 
+def test_measurement_frame_value_does_not_redefine_movie_scene(authored):
+    camera = authored.movie.to_dict()["baseline"]["camera"]
+    authored.measurements.add_distance([0], [12], tag="distance")
+    authored.movie.set_baseline(1000, camera=camera)
+    first = authored.export_state()["measurements"][0]["options"]
+
+    authored.player.go_to_structure(1)
+    second = authored.export_state()["measurements"][0]["options"]
+    assert second["value"] != pytest.approx(first["value"])
+    assert second["value_series"] == first["value_series"]
+    authored.movie.validate()
+    assert [row["domain"] for row in authored.movie.review_rebase()["changes"]] == ["structure"]
+
+    edited = authored.export_state()
+    edited["measurements"][0]["options"]["value_series"][1] += 1
+    with pytest.raises(ValueError, match="untracked changes"):
+        authored.movie._timeline.check_scene(edited)
+
+    authored.measurements.set_tag("distance", "renamed")
+    with pytest.raises(ValueError, match="untracked changes"):
+        authored.movie.validate()
+
+
 def test_rebase_camera_is_explicit_and_navigation_alone_does_not_redefine_it(authored):
     old = authored.movie.to_dict()["baseline"]["camera"]
     authored.player.go_to_structure(2)

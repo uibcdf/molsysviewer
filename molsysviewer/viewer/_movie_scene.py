@@ -33,6 +33,12 @@ def scene_definition(scene, tracks, collections, *, for_review=False):
         result.pop(key, None)
     for collection in collections.values():
         result[collection] = {row["tag"]: row for row in result.get(collection, [])}
+    for measurement in result.get("measurements", {}).values():
+        options = measurement.get("options", {})
+        # The scalar is a projection of the series onto the current frame.
+        # Keep the series, and keep scalar-only measurements in the definition.
+        if options.get("frame_samples", options.get("value_series")):
+            options.pop("value", None)
     if not for_review:
         # Aggregate group flags are derived from member visibility, not another
         # writer of scene content. Retain the independent member definitions.
