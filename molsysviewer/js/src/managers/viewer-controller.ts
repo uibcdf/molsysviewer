@@ -3367,11 +3367,17 @@ export class MolSysViewerController {
                     const mAddon = (msg as any).addon as string | undefined;
                     const mPanel = (msg as any).panel as string | undefined;
                     const mEsm = (msg as any).esm as string | undefined;
+                    const mEsmUrl = (msg as any).esm_url as unknown;
                     const mCss = (msg as any).css as string | undefined;
                     const readOnlyActions = new Set<string>(Array.isArray((msg as any).read_only_actions)
                         ? (msg as any).read_only_actions.filter((value: unknown) => typeof value === "string" && value.length > 0)
                         : []);
-                    if (!mAddon || !mPanel || !mEsm) break;
+                    if (!mAddon || !mPanel) break;
+                    if (mEsmUrl === undefined) {
+                        if (!mEsm) break;
+                    } else if (typeof mEsmUrl !== "string" || !/^\/session\/addon-modules\/[A-Za-z0-9_-]{32}\.js$/.test(mEsmUrl)) {
+                        break;
+                    }
                     const mKey = `${mAddon}:${mPanel}`;
                     if (this.activePanelWidgetKey === mKey || !this.isSelectedAddonPanel(mAddon, mPanel)) break;
                     this.cleanupActivePanelWidget(true);
@@ -3527,12 +3533,17 @@ export class MolSysViewerController {
                         };
                     }
 
-                    const blob = new Blob([mEsm], { type: "application/javascript" });
-                    const blobUrl = URL.createObjectURL(blob);
+                    let blobUrl: string | undefined;
+                    const releaseModule = () => {
+                        if (blobUrl !== undefined) URL.revokeObjectURL(blobUrl);
+                    };
                     try {
-                        const module = await import(/* @vite-ignore */ blobUrl);
+                        const moduleUrl = mEsmUrl ?? (blobUrl = URL.createObjectURL(
+                            new Blob([mEsm!], { type: "application/javascript" }),
+                        ));
+                        const module = await import(/* @vite-ignore */ moduleUrl);
                         if (this.activePanelMsgListeners !== msgListeners || !this.isSelectedAddonPanel(mAddon, mPanel)) {
-                            URL.revokeObjectURL(blobUrl);
+                            releaseModule();
                             break;
                         }
                         if (this.model && onModelChange) this.model.on("change:addon_states", onModelChange);
@@ -3548,12 +3559,12 @@ export class MolSysViewerController {
                             if (this.model && onModelChange) {
                                 this.model.off("change:addon_states", onModelChange);
                             }
-                            URL.revokeObjectURL(blobUrl);
+                            releaseModule();
                         };
                     } catch (err) {
                         console.error("[MolSysViewer] Error loading addon panel ESM:", err);
                         if (this.model && onModelChange) this.model.off("change:addon_states", onModelChange);
-                        URL.revokeObjectURL(blobUrl);
+                        releaseModule();
                         break;
                     }
                     this.activePanelWidgetKey = mKey;

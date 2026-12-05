@@ -69,6 +69,17 @@ broadcast of every provider's arbitrary panel-local message.
 guarded by `tests/test_addon_panel_endpoints.py`, the popup replay unit test and
 the real Render/Clear/navigation/closing browser scenario above.
 
+### Client-rendered remote sessions
+
+`RemoteSessionService(render_on="client")` serves the ESM for each registered
+panel mount as an authenticated JavaScript resource on the session origin.
+The client keeps `script-src 'self'`. Each mount receives a fresh module URL,
+so module state follows the panel instance. The service keeps a bounded set
+of recent mounts for in-flight imports and clears it when the client detaches.
+The add-on uses the ordinary `AddonPanelWidget` contract. Gateway tests cover
+access and retirement, and the remote-client browser test covers initial
+Python state, cleanup and remount. [MolSysViewer #390](https://git.uibcdf.org/MolI/molsysviewer/issues/390)
+
 ## Context
 
 ### Render content, diagnostics and managed synchronization
@@ -453,7 +464,7 @@ The following work has been fully implemented in MolSysViewer to support this co
 
 3. **Panel host embedding and state proxy** in the TS canvas: ✓
    - `workspaceAddonWidgetHost` div inside `WorkbenchPanel`.
-   - Dynamic ESM import via Blob URL in `viewer-controller.ts`.
+   - Dynamic ESM import in `viewer-controller.ts`. Client-rendered remote sessions use a same-origin module URL. Local widget transports use a Blob URL.
    - Backbone-compatible model proxy simulating `model.get()`, `model.set()`, and `model.on("change:key")` listeners.
    - Namespace-isolated state routing: maps local panel keys into `addon_states[addon_name]` and synchronizes them to Python using `model.save_changes()`.
    - Environment independence: falls back automatically to a local state store when running in standalone, popup, or exported HTML pages where the Backbone widget connection is not present.

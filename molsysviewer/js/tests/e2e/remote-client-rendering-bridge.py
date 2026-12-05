@@ -4,16 +4,48 @@ import asyncio
 import json
 import sys
 
+from molsysviewer import AddonPanelSpec, AddonPanelWidget, AddonSpec, AddonWorkspaceSpec, addons
 from molsysviewer.demo import demo
 from molsysviewer.remote import RemoteSessionService
 from molsysviewer.viewer import MolSysView
+
+
+class RemoteReportPanel(AddonPanelWidget):
+    _esm = """
+let mounts = 0;
+export function render({model, el}) {
+    el.dataset.remotePanelMounts = String(++mounts);
+    const output = document.createElement('output');
+    output.dataset.remotePanelState = 'true';
+    el.appendChild(output);
+    const receive = message => {
+        if (message.type === 'state') output.textContent = message.state.summary;
+    };
+    model.on('msg:custom', receive);
+    return () => {
+        model.off('msg:custom', receive);
+        document.body.dataset.remotePanelUnmounted = 'true';
+    };
+}
+"""
+
+    def on_mount(self, view, *, skip_digestion=False):
+        self.push_state({"summary": "Panel state from Python"})
 
 
 async def main() -> None:
     source_view = demo["pentalanine"]
     service = RemoteSessionService(render_on="client")
     view = MolSysView(transport=service.channel)
+    addons.register(
+        AddonSpec(
+            name="remote-report",
+            workspaces=(AddonWorkspaceSpec(id="remote-report", title="Remote report", entry_panel="report"),),
+            panels=(AddonPanelSpec(id="report", title="Report", widget_class=f"{__name__}.RemoteReportPanel"),),
+        )
+    )
     try:
+        view.addons.enable("remote-report")
         view.load(source_view.molsys, skip_digestion=True)
         client_url = await service.start()
         print("MSV_CLIENT_RENDER_SESSION=" + json.dumps({"client_url": client_url}), flush=True)
@@ -21,6 +53,9 @@ async def main() -> None:
             command = (await asyncio.to_thread(sys.stdin.readline)).strip()
             if command == "stop" or not command:
                 break
+            if command == "open-workbench":
+                view.set_panel_mode("addons")
+                continue
             if command == "camera":
                 for _ in range(20):
                     if view._last_camera_snapshot is not None:  # noqa: SLF001
@@ -76,6 +111,7 @@ async def main() -> None:
         await service.close()
         view.close()
         source_view.close()
+        addons.unregister("remote-report")
 
 
 asyncio.run(main())

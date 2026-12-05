@@ -28,6 +28,8 @@ _VIEWER_JS = Path(__file__).resolve().parents[1] / "viewer.js"
 _MAX_UPLOAD_BYTES = 64 * 1024 * 1024
 _MAX_DOWNLOAD_BYTES = 32 * 1024 * 1024
 _MAX_DOWNLOAD_ARTIFACTS = 4
+_ADDON_MODULE_PATH = "/session/addon-modules"
+_MAX_ADDON_MODULES = 16
 _MAX_AUTH_BODY_BYTES = 4 * 1024
 _MAX_CLIENT_MESSAGE_BYTES = 1024 * 1024
 _MAX_AUTH_FAILURES = 8
@@ -151,6 +153,7 @@ class RemoteSessionService:
         self.worker_recovery_count = 0
         self.worker_recovery_state = "idle"
         self._downloads: OrderedDict[str, tuple[str, str, bytes]] = OrderedDict()
+        self._addon_modules: OrderedDict[str, str] = OrderedDict()
 
     @property
     def worker_host(self) -> InternalRenderWorkerHost:
@@ -199,6 +202,8 @@ class RemoteSessionService:
                 web.get("/session/ws", self._accept_client),
             ]
         )
+        if self.render_on == "client":
+            app.router.add_get(f"{_ADDON_MODULE_PATH}/{{module_id}}.js", self._serve_addon_module)
         runner = web.AppRunner(app, access_log=None)
         await runner.setup()
         site = web.TCPSite(runner, self._listen_host, self._listen_port)
@@ -321,6 +326,7 @@ class RemoteSessionService:
             completion.cancel()
         self._pending_client_control.clear()
         self._downloads.clear()
+        self._addon_modules.clear()
         self.channel.download_publisher = None
         if self._host is not None:
             await self._host.close()
@@ -417,6 +423,14 @@ class RemoteSessionService:
         response.content_type = "text/javascript"
         response.headers.update(self._security_headers())
         return response
+
+    async def _serve_addon_module(self, request: web.Request) -> web.Response:
+        if not self._authorized(request):
+            raise web.HTTPForbidden()
+        source = self._addon_modules.get(request.match_info["module_id"])
+        if source is None:
+            raise web.HTTPNotFound()
+        return web.Response(text=source, content_type="text/javascript", headers=self._security_headers())
 
     def _publish_download(self, filename: str, media_type: str, data: bytes) -> str:
         if not isinstance(data, bytes) or not data:
@@ -558,6 +572,7 @@ class RemoteSessionService:
                 completion.cancel()
             while not self._client_render_queue.empty():
                 self._client_render_queue.get_nowait()
+            self._addon_modules.clear()
             if registered:
                 if self._host is not None:
                     self._host.send_worker_wire({"kind": "peer-stop"})
@@ -734,7 +749,7 @@ class RemoteSessionService:
             while not socket.closed:
                 kind, payload = await self._client_render_queue.get()
                 if kind == "control":
-                    await socket.send_json(payload)
+                    await socket.send_json(self._client_render_control(payload))
                     continue
                 header, buffers = payload
                 await socket.send_json(header)
@@ -746,6 +761,29 @@ class RemoteSessionService:
             self.failure = f"browser render transport failed: {error}"
             if not socket.closed:
                 await socket.close(code=1011, message=b"client render transport failed")
+
+    def _client_render_control(self, wire: dict[str, Any]) -> dict[str, Any]:
+        envelope = wire["envelope"]
+        if (
+            envelope.get("action") != "mount_addon_panel"
+            or envelope.get("direction") != "projection"
+            or envelope.get("endpointId") != self.channel.router.python_endpoint
+        ):
+            return wire
+
+        payload = dict(envelope["payload"])
+        source = payload.pop("esm", None)
+        if not isinstance(source, str) or not source:
+            return wire
+
+        # A new URL per mount gives each widget its own module instance. Keep
+        # recent mounts available while the browser applies queued projections.
+        module_id = secrets.token_urlsafe(24)
+        self._addon_modules[module_id] = source
+        if len(self._addon_modules) > _MAX_ADDON_MODULES:
+            self._addon_modules.popitem(last=False)
+        payload["esm_url"] = f"{_ADDON_MODULE_PATH}/{module_id}.js"
+        return {**wire, "envelope": {**envelope, "payload": payload}}
 
     def _security_headers(self) -> dict[str, str]:
         return {

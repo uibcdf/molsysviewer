@@ -170,6 +170,30 @@ def test_client_rendering_uses_the_same_authenticated_gateway_without_a_worker()
                         "op": "set_panel_mode",
                         "mode": "studio",
                     }
+
+                    esm = "export function render() {}"
+                    mount = {"op": "mount_addon_panel", "addon": "receipt", "panel": "report", "esm": esm}
+                    service.channel.send(mount)
+                    wire = await socket.receive_json(timeout=2)
+                    payload = wire["envelope"]["payload"]
+                    module_path = payload.pop("esm_url")
+                    assert payload == {"op": "mount_addon_panel", "addon": "receipt", "panel": "report"}
+                    assert mount["esm"] == esm
+                    async with session.get(f"{service.origin}{module_path}") as response:
+                        assert response.status == 200
+                        assert response.content_type == "text/javascript"
+                        assert response.headers["Cache-Control"] == "no-store"
+                        assert "script-src 'self';" in response.headers["Content-Security-Policy"]
+                        assert await response.text() == esm
+                    async with aiohttp.ClientSession() as unauthenticated:
+                        async with unauthenticated.get(f"{service.origin}{module_path}") as response:
+                            assert response.status == 403
+
+                async with asyncio.timeout(2):
+                    while service.client_registered.is_set():
+                        await asyncio.sleep(0.01)
+                async with session.get(f"{service.origin}{module_path}") as response:
+                    assert response.status == 404
         finally:
             await service.close()
             view.close()
