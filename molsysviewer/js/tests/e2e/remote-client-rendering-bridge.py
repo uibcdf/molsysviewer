@@ -67,10 +67,11 @@ async def main() -> None:
                 )
                 continue
             if command == "camera":
-                for _ in range(20):
-                    if view._last_camera_snapshot is not None:  # noqa: SLF001
-                        break
-                    await asyncio.sleep(0.05)
+                previous = view._last_camera_snapshot  # noqa: SLF001
+                view._request_camera_snapshot(timeout_s=0)  # noqa: SLF001
+                async with asyncio.timeout(10):
+                    while view._last_camera_snapshot is previous:  # noqa: SLF001
+                        await asyncio.sleep(0.025)
                 print(
                     "MSV_CLIENT_RENDER_CAMERA=" + json.dumps(view._last_camera_snapshot),  # noqa: SLF001
                     flush=True,

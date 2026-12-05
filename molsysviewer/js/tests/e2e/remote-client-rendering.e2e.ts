@@ -182,7 +182,12 @@ async function run(pngOnly: boolean) {
         const structure = await requestBridge(bridge, lines, "client-structure", "MSV_CLIENT_RENDER_STRUCTURE=");
         assert.equal(structure.registrations, 1);
         const panelToggle = page.locator('[data-molsysviewer-group-panel-toggle="true"]');
-        await panelToggle.click();
+        const openStudio = async () => {
+            const collapsed = panelToggle.filter({ hasText: /^>$/ });
+            if (await collapsed.isVisible()) await collapsed.click();
+            await panelToggle.filter({ hasText: /^<$/ }).waitFor();
+        };
+        await openStudio();
         await page.locator('[data-molsysviewer-group-panel-tab="export"]').click();
         await checkPngDownload(page);
         if (pngOnly) {
@@ -209,6 +214,8 @@ async function run(pngOnly: boolean) {
                 && runtime.registered === true
                 && document.querySelectorAll("canvas").length === 1;
         }, undefined, { timeout: 30_000 });
+        const reconnected = await requestBridge(bridge, lines, "client-structure", "MSV_CLIENT_RENDER_STRUCTURE=");
+        assert.equal(reconnected.registrations, 2);
 
         const cameraBefore = await requestBridge(
             bridge,
@@ -230,7 +237,6 @@ async function run(pngOnly: boolean) {
             { steps: 12 },
         );
         await page.mouse.up();
-        await page.waitForTimeout(700);
         const cameraAfter = await requestBridge(
             bridge,
             lines,
@@ -260,7 +266,7 @@ async function run(pngOnly: boolean) {
         }
         assert.ok(pickedSelectionCount > 0, "local canvas click must produce an authoritative molecular pick");
 
-        await page.locator('[data-molsysviewer-group-panel-toggle="true"]').click();
+        await openStudio();
         await page.locator('[data-molsysviewer-group-panel-tab="whole"]').click();
         const representation = page.locator('select[data-molsysviewer-whole-representation="true"]');
         await representation.waitFor({ state: "visible", timeout: 10_000 });

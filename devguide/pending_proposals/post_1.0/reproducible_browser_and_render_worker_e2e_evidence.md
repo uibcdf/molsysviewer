@@ -104,7 +104,17 @@ still checks reconnection, molecular selection, HTML export and upload.
 
 The managed render worker loaded the structure using ANGLE on an NVIDIA
 GeForce RTX 2080 Ti on Ixtlilton. The server-GPU suite reached its 180 s
-watchdog before finishing. Hosted remote evidence remains open.
+watchdog before finishing. In the diagnostic repeat it reached the worker's
+one-restart limit before the 330 s suite watchdog.
+
+The initial shared-browser portable run reached molecular picking and then
+found a Studio tab outside the viewport. A browser trace showed the panel
+already open after reconnect. The test's blind toggle closed it, translating
+the tab to x = −550 px. The test now opens the panel only when it is closed
+and asks Python to confirm a fresh camera on each side of the drag. The two
+portable remote suites pass in one Chrome process on SwiftShader, including
+reconnection, authenticated add-on remount, molecular selection, PNG/HTML and
+file upload. Hosted remote and the complete server-GPU verdict remain open.
 [Forgejo #22](https://git.uibcdf.org/MolI/molsysviewer/issues/22)
 
 ## Resolution
