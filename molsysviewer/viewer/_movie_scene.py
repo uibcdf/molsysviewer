@@ -4,6 +4,8 @@ import hashlib
 import json
 from copy import deepcopy
 
+from ..measurements import _measurement_series
+
 # Editor/navigation state is not a rendered molecular-scene definition.
 # DOM plots and the colour legend have their own export composition policy.
 _EDITOR_FIELDS = {
@@ -37,7 +39,7 @@ def scene_definition(scene, tracks, collections, *, for_review=False):
         options = measurement.get("options", {})
         # The scalar is a projection of the series onto the current frame.
         # Keep the series, and keep scalar-only measurements in the definition.
-        if options.get("frame_samples", options.get("value_series")):
+        if _measurement_series(options) is not None:
             options.pop("value", None)
     if not for_review:
         # Aggregate group flags are derived from member visibility, not another

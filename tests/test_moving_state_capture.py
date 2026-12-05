@@ -485,12 +485,19 @@ def test_renderer_box_metadata_cannot_invent_an_unrequested_cell_display(view):
 
 
 def test_a_later_frame_does_not_rewrite_the_already_sampled_file_context(view, tmp_path):
+    first = view.export_state()["measurements"][0]["options"]
     captured, ticket = prepare_live_capture(view, timeout=5)
     finish_live_capture(view, captured, reply(ticket, 2))
     view.player.go_to_structure(1)
+    live = view.export_state()["measurements"][0]["options"]
+    assert live["value"] != pytest.approx(first["value"])
     path = tmp_path / "sampled.json"
     write_captured_state(view, captured, path, kind="state")
-    assert json.loads(path.read_text())["view"]["structure_index"] == 2
+    saved = json.loads(path.read_text())
+    assert saved["view"]["structure_index"] == 2
+    saved_measurement = saved["measurements"][0]["options"]
+    assert saved_measurement["value_series"] == first["value_series"]
+    assert saved_measurement["value"] == first["value_series"][2]
     assert view.player.index == 1
 
 

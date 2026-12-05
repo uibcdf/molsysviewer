@@ -11,6 +11,7 @@ from copy import deepcopy
 from dataclasses import dataclass
 from numbers import Real
 
+from ..measurements import _measurement_series
 from .frontend_requests import FrontendRequestError
 
 
@@ -44,6 +45,10 @@ def _scene_key(state: dict, *, version: int = 1) -> str:
         for region in comparable.get("regions", []):
             if region.get("mode") == "dynamic" and "atom_indices" not in region:
                 region.pop("identity", None)
+        for measurement in comparable.get("measurements", []):
+            options = measurement.get("options", {})
+            if _measurement_series(options) is not None:
+                options.pop("value", None)
     return hashlib.sha256(json.dumps(comparable, sort_keys=True, allow_nan=False).encode()).hexdigest()
 
 
@@ -251,6 +256,8 @@ def finish_live_capture(view, captured: CapturedState, reply: dict) -> CapturedS
             for region in captured.state.get("regions", []):
                 if region.get("mode") == "dynamic" and "atom_indices" not in region:
                     view._set_dynamic_region_identity(region, frame)
+            for measurement in captured.state.get("measurements", []):
+                view.measurements._project_value(measurement.get("options", {}), structure_index=frame)
             return captured
         expected = captured.state.get("view", {}).get("structure_index")
         if expected is not None and (

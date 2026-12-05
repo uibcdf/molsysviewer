@@ -26,6 +26,11 @@ _EndpointMetadata = tuple[list[str], list[str], list[list[int]]]
 _Sample = float | str
 
 
+def _measurement_series(options: dict) -> list[_Sample] | None:
+    samples = options.get("frame_samples", options.get("value_series"))
+    return samples if isinstance(samples, list) and samples else None
+
+
 def _set_samples(options: dict, samples: list[_Sample] | None, index: int) -> None:
     """Keep the dense cache for complete series and explicit reasons for gaps."""
     for name in ("value", "value_series", "frame_samples"):
@@ -473,17 +478,24 @@ class MeasurementsManager:
                 cached = values
             _set_samples(options, cached, self._active_series_index(len(cached)) if cached else 0)
 
-    def _active_series_index(self, series_length: int) -> int:
+    def _active_series_index(self, series_length: int, *, structure_index: int | None = None) -> int:
         if series_length <= 1:
             return 0
-        index = int(getattr(self._view, "_current_structure_index", 0))
-        return min(max(index, 0), series_length - 1)
+        if structure_index is None:
+            structure_index = int(getattr(self._view, "_current_structure_index", 0))
+        return min(max(structure_index, 0), series_length - 1)
 
-    def _active_sample(self, options: dict) -> _Sample | None:
-        samples = options.get("frame_samples", options.get("value_series"))
-        if isinstance(samples, list) and samples:
-            return samples[self._active_series_index(len(samples))]
+    def _active_sample(self, options: dict, *, structure_index: int | None = None) -> _Sample | None:
+        if samples := _measurement_series(options):
+            return samples[self._active_series_index(len(samples), structure_index=structure_index)]
         return options.get("value")
+
+    def _project_value(self, options: dict, *, structure_index: int | None = None) -> None:
+        sample = self._active_sample(options, structure_index=structure_index)
+        if sample is None or isinstance(sample, str):
+            options.pop("value", None)
+        else:
+            options["value"] = sample
 
     def _send_measurement(
         self,

@@ -255,11 +255,7 @@ class StateMixin:
                 options.pop("value_series", None)
                 options.pop("frame_samples", None)
             else:
-                sample = self.measurements._active_sample(options)  # noqa: SLF001
-                if sample is None or isinstance(sample, str):
-                    options.pop("value", None)
-                else:
-                    options["value"] = sample
+                self.measurements._project_value(options)  # noqa: SLF001
             record["options"] = options
             measurements.append(record)
 
