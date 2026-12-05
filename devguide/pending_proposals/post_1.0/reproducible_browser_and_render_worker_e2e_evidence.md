@@ -122,6 +122,23 @@ reconnection, authenticated add-on remount, molecular selection, PNG/HTML and
 file upload. Hosted remote and the complete server-GPU verdict remain open.
 [Forgejo #22](https://git.uibcdf.org/MolI/molsysviewer/issues/22)
 
+## Next server-GPU diagnostic
+
+Run `npm run test:e2e:server-gpu` from `molsysviewer/js` on the GPU host
+and record the browser and reported renderer. Align the worker's document,
+process and WebSocket events with peer connection state and the first decoded
+frame. Determine what precedes close code 1001 and whether a new worker
+registration overlaps the disconnect. Timestamp both the first disconnect
+and any later restart requested by the test. Compare the event sequence
+with `remote-server-gpu-socket.log`. [Shared December 5 receipt](../../development_data.md#december-5-installed-linux-preflight)
+
+After a targeted fix, require decoded 1080p video, a new process and restored
+video after the suite's controlled restart, and completion of its input and
+export checks. Run `npm run test:e2e:remote-portable` if the fix reaches the
+shared browser client. Record the hosted portable result for the chosen
+revision and retain any unreached hardware assertions with their original
+outcome.
+
 ## Resolution
 
 Lane selection and exact-commit hosted core validation are implemented;

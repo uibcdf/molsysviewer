@@ -2,13 +2,13 @@
 
 ## Resume in one page
 
-**2026-12-05 — installed Linux preflight.** MolSysViewer `925b4d96` with
-MolSysMT `600e76ad4` receives the Jupyter capture and Movie story controls
-on Python 3.14. See the [December 5 preflight](#december-5-installed-linux-preflight).
+**2026-12-05 — development paused.** Start with the [resumption plan](#what-is-next).
+MolSysViewer `925b4d96` and MolSysMT `600e76ad4` passed the December 5
+installed Linux checks. [Tested scopes and evidence](#december-5-installed-linux-preflight)
 
-**2026-12-02 — the next proposed tag is 0.25.0.** Use the
-[0.25.0 work plan](next_tag_0_25.md) for implementation order, scope decisions
-and qualification. The November entry below describes the later joint 1.0 candidate.
+**0.25.0 source checkpoint.** The Forgejo tag points to `8d016bbc`.
+Its implementation, scope decisions and qualification are recorded in the
+[0.25.0 work plan](next_tag_0_25.md).
 
 **2026-11-30 — resume with the coordinated 1.0 candidate review.** The
 focused source checks and the installed acceptance checklist are ready.
@@ -48,6 +48,35 @@ and [Movie](../docs/content/user/movie/index.md). Use the
 with its owner's reading packet. Record findings against the exact revision.
 
 ## What is next
+
+### Resume development
+
+1. Verify the current Forgejo `main` and the MolSysMT provider before
+   choosing test inputs. The pre-pause documentation checkpoint is
+   `93275d04`. Preserve local work and use `MolI_dev@3.14` for routine
+   development. The [shared artifacts and receipts](development_data.md#december-5-installed-linux-preflight)
+   preserve the exact installed pair for comparison.
+2. Resume [#22](https://git.uibcdf.org/MolI/molsysviewer/issues/22) at the
+   server-render worker disconnect before the first decoded frame. The two
+   portable suites passed on `dbebb578`. Capture the first worker lifecycle
+   and socket events at the same time as the client's video state, then repeat
+   the full hardware run after a targeted fix. Keep hosted portable evidence
+   with its own run identity. [Worker investigation plan](pending_proposals/post_1.0/reproducible_browser_and_render_worker_e2e_evidence.md#next-server-gpu-diagnostic)
+3. Resume the visible Qt/GPU review when an active graphical session is
+   available. Use the current Qt recipe, record the installed pair and Qt,
+   WebEngine and GPU versions, and check molecular framing, rotation and
+   picking in a visible window. Exercise capture and reopening against a known
+   scene and record what the reviewer sees. The December 5 check found no
+   active graphical seat on Ixtlilton. [Qt recipe](standalone_supported_environment.md) ·
+   [Manual review procedure](what_needs_a_human_2026_08.md)
+
+The installed Linux preflight covers Movie, eight captures during playback,
+30 recoveries in one kernel, Mol* 5.13.1 and all 17 documentation scene checks.
+Reuse these results for their recorded inputs. Repeat affected checks when
+their inputs change and apply the full candidate checklist to the selected
+release pair. [Preflight details](#december-5-installed-linux-preflight)
+
+### Coordinated 1.0 candidate
 
 1. Review [PRs #697–#701 and the combined source evidence](#molsysmt-add-on-review-and-forgejo-checks)
    with MolSysMT before fixing the candidate bases. Record the owner's
