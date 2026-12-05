@@ -2,6 +2,10 @@
 
 ## Resume in one page
 
+**2026-12-05 — installed Linux preflight.** MolSysViewer `925b4d96` with
+MolSysMT `600e76ad4` receives the Jupyter capture and Movie story controls
+on Python 3.14. See the [December 5 preflight](#december-5-installed-linux-preflight).
+
 **2026-12-02 — the next proposed tag is 0.25.0.** Use the
 [0.25.0 work plan](next_tag_0_25.md) for implementation order, scope decisions
 and qualification. The November entry below describes the later joint 1.0 candidate.
@@ -128,6 +132,27 @@ failures and unreached checks in the evidence for their original inputs.
 administrative verification of the MolSysSuite policy on the publicly
 synchronized revision. The accepted candidate, staging and publication
 decisions follow the [joint release plan](molsysmt_pre_1_0_handoff_20261110.md).
+
+## December 5 installed Linux preflight
+
+The Ixtlilton development pair uses MolSysViewer `925b4d96`, MolSysMT
+`600e76ad4`, Python 3.14.10, JupyterLab 4.6.6, Chromium 158.0.8127.88 and
+the pinned Mol* 5.13.1 runtime. Browser receiving used ANGLE/EGL on a
+GeForce RTX 2080 Ti. The [shared receipt](development_data.md#december-5-installed-linux-preflight)
+records the wheel and runtime hashes, exact tests and observed outcomes.
+
+| Check | Local result |
+| --- | --- |
+| [#34 · Movie](https://git.uibcdf.org/MolI/molsysviewer/issues/34) | The Movie scene guard had mistaken the displayed measurement sample for an edit to the measurement series. The fix keeps changes to the series and the measurement definition detectable. The installed story passes authored preview, decoded ZIP/MP4/WebM comparison, independent recovery and offline HTML. Studio passes eight authoring, preview, export and lifecycle checks and ten repeated seeks in one kernel. |
+| [#35 · Capture](https://git.uibcdf.org/MolI/molsysviewer/issues/35) | Capture version 2 validates the measurement series across playback and writes the sample for the acknowledged frame. The installed guard passes six full save/reopen cases, four Studio cases and eight captures during playback. The eight include both public five-second controls and all six deliberately delayed controls with their own unchanged deadlines. |
+| [#36 · Recovery](https://git.uibcdf.org/MolI/molsysviewer/issues/36) | The Jupyter lifecycle guard passes native disposal and restores the correct active selection. MolSysMT's installed guard passes 30/30 cycles in the same kernel in 18 minutes. It verifies the original molecular witness and retires both the original and recovered controllers in each cycle. It verifies host and provider import bytes at startup and after every recovery. |
+| [#38/#39 · Mol*](pending_proposals/qualify_molstar_5_13_1_pre_1_0.md) | TypeScript, 498 JS unit tests, 98 focused Python checks and 138 Python capture, Movie, measurement and Qt transport checks pass. Four real Chromium entries cover native selection, periodic cells, glyph uploads and export replay. |
+| [#353 · Documentation](https://git.uibcdf.org/MolI/molsysviewer/issues/353) | Twelve generators produce all 13 scenes. Strict Sphinx and 17 direct/embedded Chromium checks pass with exporter `0.25.0+16.g925b4d96` and the shared runtime served under the preview deployment path. |
+| [Visible Qt/GPU](standalone_supported_environment.md) | Ixtlilton offers GPU rendering in headless Chromium. Its graphics seat has no active visible session, so the human Qt review remains open. |
+
+These are development wheel results. The coordinated release producer,
+covering CI and the release documentation handoff still follow the
+[candidate acceptance checklist](#candidate-acceptance-checklist).
 
 ## Current source-pair preflight
 

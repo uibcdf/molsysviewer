@@ -105,7 +105,12 @@ still checks reconnection, molecular selection, HTML export and upload.
 The managed render worker loaded the structure using ANGLE on an NVIDIA
 GeForce RTX 2080 Ti on Ixtlilton. The server-GPU suite reached its 180 s
 watchdog before finishing. In the diagnostic repeat it reached the worker's
-one-restart limit before the 330 s suite watchdog.
+one-restart limit before the 330 s suite watchdog. A later socket trace saw
+the internal worker close with code 1001 before the browser reported any
+decoded video. The monitor recovered once and then saw a second disconnect.
+The suite had yet to request its controlled restart. The trace establishes
+the first failing boundary; the reason the worker document disconnected
+still needs confirmation.
 
 The initial shared-browser portable run reached molecular picking and then
 found a Studio tab outside the viewport. A browser trace showed the panel

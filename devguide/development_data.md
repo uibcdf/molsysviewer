@@ -90,3 +90,15 @@ client restored all five pose rows and `pose_1` at position 4 and frame 0
 after closing and reopening the model. The native interaction filter
 preserved the stored three hydrogen bonds and two hydrophobic observations.
 [MolSysViewer #390](https://git.uibcdf.org/MolI/molsysviewer/issues/390) · [Sabueso #154](https://git.uibcdf.org/MolI/sabueso/issues/154)
+
+## December 5 installed Linux preflight
+
+`qualification/pre-1.0/2026-12-05-linux/` holds the three MolSysViewer wheels
+used for the original and corrected observations on Ixtlilton. The common
+MolSysMT wheel remains in that component's shared area. `receiving.json`
+identifies each run's wheel, renderer, import hashes, media checks and scene
+inventory. `pair-shared.json` selects the corrected wheels for MolSysMT's
+installed Jupyter guard. `SHA256SUMS` covers the retained artifacts. The small source
+bundle preserves the original comparison wheel's producer `092e10d0`;
+the two subsequent producers `4b8c50ec` and `925b4d96` are on Forgejo.
+[Checkpoint and remaining acceptance](checkpoints.md#december-5-installed-linux-preflight)
