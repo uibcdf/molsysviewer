@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
+import { once } from "node:events";
 import { createInterface } from "node:readline";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -46,6 +47,62 @@ function requestBridge(
     return response;
 }
 
+async function runAddonPanel() {
+    const bridge = spawn(process.env.PYTHON || "python", [
+        resolve(__dirname, "remote-client-rendering-bridge.py"), "--addon-panel",
+    ], { stdio: ["pipe", "pipe", "inherit"] });
+    const lines = createInterface({ input: bridge.stdout });
+    const exited = once(bridge, "exit");
+    let browser: Awaited<ReturnType<typeof chromium.launch>> | undefined;
+    try {
+        const session = await waitForJson(lines, "MSV_CLIENT_RENDER_SESSION=");
+        browser = await chromium.launch();
+        const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+        const errors: string[] = [];
+        page.on("pageerror", error => errors.push(String(error)));
+        page.on("console", message => {
+            if (message.type() === "error") errors.push(message.text());
+        });
+        const response = await page.goto(session.client_url, { waitUntil: "domcontentloaded" });
+        assert.match(response?.headers()["content-security-policy"] ?? "", /(?:^|; )script-src 'self';/);
+        await page.locator('[data-molsysviewer-remote-status="ready"]').waitFor({ state: "attached" });
+        bridge.stdin.write("open-workbench\n");
+
+        const workspace = page.locator('[data-molsysviewer-addon-workspace-tab="remote-report"]');
+        const core = page.locator('[data-molsysviewer-addon-workspace-tab="core"]');
+        const reportState = page.locator('[data-remote-panel-state="true"]');
+        const mount = async () => {
+            const [module] = await Promise.all([
+                page.waitForResponse(response =>
+                    new URL(response.url()).pathname.startsWith("/session/addon-modules/") && response.ok()),
+                workspace.click(),
+            ]);
+            await reportState.waitFor({ state: "visible" });
+            await page.waitForFunction(() =>
+                document.querySelector("[data-remote-panel-state]")?.textContent === "Panel state from Python");
+            assert.equal(await page.locator("[data-remote-panel-mounts]").getAttribute("data-remote-panel-mounts"), "1");
+            return module.url();
+        };
+        const firstUrl = await mount();
+        await core.click();
+        await reportState.waitFor({ state: "detached" });
+        assert.equal(await page.locator("body").getAttribute("data-remote-panel-unmounted"), "true");
+        assert.notEqual(await mount(), firstUrl);
+        assert.deepEqual(errors, []);
+
+        const finished = waitForJson(lines, "MSV_CLIENT_RENDER_RESULT=");
+        bridge.stdin.write("stop\n");
+        const result = await finished;
+        assert.equal(result.structure_complete, true);
+        assert.equal(result.service_failure, null);
+        assert.deepEqual(await exited, [0, null]);
+        console.log("[E2E remote-client-rendering] authenticated add-on mount, cleanup and remount passed");
+    } finally {
+        await browser?.close();
+        if (bridge.exitCode === null) bridge.kill("SIGTERM");
+    }
+}
+
 async function run() {
     const bridge = spawn(
         process.env.PYTHON || "python",
@@ -63,8 +120,7 @@ async function run() {
         page.on("console", message => {
             if (message.type() === "error") errors.push(message.text());
         });
-        const clientPage = await page.goto(session.client_url, { waitUntil: "domcontentloaded" });
-        assert.match(clientPage?.headers()["content-security-policy"] ?? "", /(?:^|; )script-src 'self';/);
+        await page.goto(session.client_url, { waitUntil: "domcontentloaded" });
         await page.waitForFunction(() => {
             const runtime = (window as any).__molsysviewerRemoteClient;
             const canvas = document.querySelector("canvas") as HTMLCanvasElement | null;
@@ -177,9 +233,6 @@ async function run() {
         });
 
         const trajectorySlider = page.locator('[data-molsysviewer-trajectory-frame="true"]');
-        const controlsHotspot = await page.getByRole("button", { name: "Show canvas controls" }).boundingBox();
-        assert.ok(controlsHotspot);
-        await page.mouse.move(controlsHotspot.x + controlsHotspot.width / 2, controlsHotspot.y + controlsHotspot.height / 2);
         await trajectorySlider.waitFor({ state: "visible", timeout: 10_000 });
         await trajectorySlider.fill("7");
         await page.waitForFunction(() =>
@@ -249,32 +302,6 @@ async function run() {
             /client-upload\.pdb: 4 atoms · 1 frame/,
         );
 
-        bridge.stdin.write("open-workbench\n");
-        const reportWorkspace = page.locator('[data-molsysviewer-addon-workspace-tab="remote-report"]');
-        const reportState = page.locator('[data-remote-panel-state="true"]');
-        const moduleResponse = () => page.waitForResponse(response =>
-            new URL(response.url()).pathname.startsWith("/session/addon-modules/") && response.ok(),
-        );
-        const firstResponse = moduleResponse();
-        await reportWorkspace.click();
-        await reportState.waitFor({state: "visible"});
-        await page.waitForFunction(() =>
-            document.querySelector("[data-remote-panel-state]")?.textContent === "Panel state from Python",
-        );
-        const firstModule = await firstResponse;
-        await page.locator('[data-molsysviewer-addon-workspace-tab="core"]').click();
-        await reportState.waitFor({state: "detached"});
-        assert.equal(await page.locator("body").getAttribute("data-remote-panel-unmounted"), "true");
-
-        const secondResponse = moduleResponse();
-        await reportWorkspace.click();
-        await reportState.waitFor({state: "visible"});
-        const secondModule = await secondResponse;
-        assert.notEqual(secondModule.url(), firstModule.url());
-        assert.equal(await page.locator("[data-remote-panel-mounts]").getAttribute("data-remote-panel-mounts"), "1");
-        await page.locator('[data-molsysviewer-addon-workspace-tab="core"]').click();
-        await reportState.waitFor({state: "detached"});
-
         bridge.stdin.write("stop\n");
         const result = await waitForJson(lines, "MSV_CLIENT_RENDER_RESULT=");
         const {
@@ -300,14 +327,19 @@ async function run() {
             { timeout: 5_000 },
         );
         assert.deepEqual(errors, []);
-        console.log("[E2E remote-client-rendering] local WebGL, reconnect, actions, exports, upload and add-on remount passed");
+        console.log("[E2E remote-client-rendering] local WebGL, reconnect, actions, exports and upload passed");
     } finally {
         await browser?.close();
         if (!bridge.killed) bridge.kill("SIGTERM");
     }
 }
 
-run().catch(error => {
+async function main() {
+    await runAddonPanel();
+    if (!process.argv.includes("--addon-panel")) await run();
+}
+
+main().catch(error => {
     console.error(error);
     process.exit(1);
 });

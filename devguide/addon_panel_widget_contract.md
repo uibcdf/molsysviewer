@@ -77,8 +77,9 @@ The client keeps `script-src 'self'`. Each mount receives a fresh module URL,
 so module state follows the panel instance. The service keeps a bounded set
 of recent mounts for in-flight imports and clears it when the client detaches.
 The add-on uses the ordinary `AddonPanelWidget` contract. Gateway tests cover
-access and retirement, and the remote-client browser test covers initial
-Python state, cleanup and remount. [MolSysViewer #390](https://git.uibcdf.org/MolI/molsysviewer/issues/390)
+access and retirement. `npm run test:e2e:remote-client-rendering -- --addon-panel`
+covers initial Python state, cleanup and remount in Chromium.
+[MolSysViewer #390](https://git.uibcdf.org/MolI/molsysviewer/issues/390)
 
 ## Context
 
