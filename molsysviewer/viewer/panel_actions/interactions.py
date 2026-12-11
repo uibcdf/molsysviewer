@@ -183,15 +183,27 @@ def inspect_contact_persistence(view, content):
     message = {"op": "interaction_contact_persistence", "request_id": content.get("request_id")}
     try:
         result = view.interactions.contact_persistence(
-            _tag(content, "inspect_contact_persistence"), weights=content.get("weights"),
-            group_pair=content.get("group_pair"), offset=content.get("offset", 0),
+            _tag(content, "inspect_contact_persistence"),
+            weights=content.get("weights"),
+            group_pair=content.get("group_pair"),
+            offset=content.get("offset", 0),
         )
     except ValueError as error:
         view._send_runtime_only({**message, "error": str(error)})
         return
     keys = (
-        "tag", "analysis_revision", "query_revision", "system_revision", "n_sampled", "n_evaluated", "denominator",
-        "n_unprojectable_occurrences", "offset", "next_offset", "total", "groups",
+        "tag",
+        "analysis_revision",
+        "query_revision",
+        "system_revision",
+        "n_sampled",
+        "n_evaluated",
+        "denominator",
+        "n_unprojectable_occurrences",
+        "offset",
+        "next_offset",
+        "total",
+        "groups",
     )
     report = {key: result[key] for key in keys}
     report["pairs"] = [
@@ -199,15 +211,19 @@ def inspect_contact_persistence(view, content):
     ]
     if "frames" in result:
         report["frames"] = [
-            {key: frame[key] for key in ("frame", "source_frame", "status", "count", "weight")} for frame in result["frames"]
+            {key: frame[key] for key in ("frame", "source_frame", "status", "count", "weight")}
+            for frame in result["frames"]
         ]
     view._send_runtime_only({**message, "result": _to_plain(report)})
 
 
 def select_contact_persistence_frame(view, content):
     view.interactions._select_persistence_frame(
-        _tag(content, "select_contact_persistence_frame"), content.get("frame"),
-        content.get("group_pair"), content.get("weights"), content,
+        _tag(content, "select_contact_persistence_frame"),
+        content.get("frame"),
+        content.get("group_pair"),
+        content.get("weights"),
+        content,
     )
 
 
@@ -216,15 +232,24 @@ def inspect_interaction_trajectory(view, content):
 
     tag = _tag(content, "inspect_interaction_trajectory")
     timeline = view.interactions.observation_frames(
-        tag, content.get("occurrence_index"), structure_index=content.get("frame"),
-        analysis_revision=content.get("analysis_revision"), query_revision=content.get("query_revision"),
-        offset=content.get("offset", 0), limit=20,
+        tag,
+        content.get("occurrence_index"),
+        structure_index=content.get("frame"),
+        analysis_revision=content.get("analysis_revision"),
+        query_revision=content.get("query_revision"),
+        offset=content.get("offset", 0),
+        limit=20,
     )
     page = view.interactions[tag]._inspected_page
     summary = {key: timeline[key] for key in ("relation_index", "offset", "next_offset", "rows")}
     summary["occurrence_index"] = content["occurrence_index"]
-    view._send_runtime_only({"op": "interaction_inspection", "request_id": content.get("request_id"),
-                             "result": _to_plain({**page, "timeline": summary})})
+    view._send_runtime_only(
+        {
+            "op": "interaction_inspection",
+            "request_id": content.get("request_id"),
+            "result": _to_plain({**page, "timeline": summary}),
+        }
+    )
 
 
 def focus_interaction_residue(view, content):

@@ -57,7 +57,8 @@ def replay(events, family=None):
             if family == "structure-comparison":
                 with msv.demo["dialanine"] as reference:
                     view.set_structure_comparison(
-                        reference.molsys, label="Dialanine",
+                        reference.molsys,
+                        label="Dialanine",
                         reference_atom_pairs=[(61 - i, i) for i in range(0, 22, 2)],
                     )
                     oracle["reference_coordinates"] = msv.pyunitwizard.get_value(

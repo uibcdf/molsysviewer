@@ -91,7 +91,9 @@ def make_interface_view(*, second_relation_frame=0, source_frames=None):
     return view
 
 
-@pytest.mark.skipif(not hasattr(msm.Interactions, "temporal_presence"), reason="MolSysMT temporal presence API unavailable")
+@pytest.mark.skipif(
+    not hasattr(msm.Interactions, "temporal_presence"), reason="MolSysMT temporal presence API unavailable"
+)
 def test_persistence_report_edits_leave_filter_and_saved_coverage_intact(tmp_path):
     path = tmp_path / "unchanged.msv"
     options = {"group_pair": (249, 0), "weights": [2, 1, 50, 100]}
@@ -116,7 +118,9 @@ def test_persistence_report_edits_leave_filter_and_saved_coverage_intact(tmp_pat
         assert edited["pairs"][0]["fraction"] == 1
 
 
-@pytest.mark.skipif(not hasattr(msm.Interactions, "temporal_presence"), reason="MolSysMT temporal presence API unavailable")
+@pytest.mark.skipif(
+    not hasattr(msm.Interactions, "temporal_presence"), reason="MolSysMT temporal presence API unavailable"
+)
 def test_contact_persistence_weighting_navigation_and_reload(tmp_path):
     path = tmp_path / "persistence.msv"
     with make_interface_view(source_frames=[4, 9, 18, 25]) as view:
@@ -127,19 +131,26 @@ def test_contact_persistence_weighting_navigation_and_reload(tmp_path):
         report = view.interactions.contact_persistence("interface", weights=[2, 1, 50, 100], group_pair=(249, 0))
         assert report["query_revision"] == uniform["query_revision"]
         assert (report["n_evaluated"], report["n_sampled"], report["denominator"]) == (2, 3, 3)
-        row, = report["pairs"]
+        (row,) = report["pairs"]
         assert row["group_indices"] == [0, 249]
         assert (row["n_present"], row["numerator"], row["fraction"]) == (1, 2, 2 / 3)
         assert [(row["source_frame"], row["status"], row["count"]) for row in report["frames"]] == [
-            (4, "observed", 3), (9, "evaluated-absent", 0), (18, "unevaluated", None), (25, "excluded", None),
+            (4, "observed", 3),
+            (9, "evaluated-absent", 0),
+            (18, "unevaluated", None),
+            (25, "excluded", None),
         ]
         with view.extract(structure_indices=[2, 0, 3, 1]) as extracted:
-            reordered = extracted.interactions.contact_persistence("interface", weights=[50, 2, 100, 1], group_pair=np.array([0, 249]))
+            reordered = extracted.interactions.contact_persistence(
+                "interface", weights=[50, 2, 100, 1], group_pair=np.array([0, 249])
+            )
             assert [row["source_frame"] for row in reordered["frames"]] == [18, 4, 25, 9]
             assert reordered["pairs"][0]["fraction"] == 2 / 3
         action = {
             **{key: report[key] for key in ("tag", "analysis_revision", "query_revision", "system_revision")},
-            "group_pair": [0, 249], "action": "select_contact_persistence_frame", "weights": [2, 1, 50, 100],
+            "group_pair": [0, 249],
+            "action": "select_contact_persistence_frame",
+            "weights": [2, 1, 50, 100],
         }
         view.player.go_to_structure(3)
         dispatch_panel_action(view, {**action, "frame": 0})
@@ -212,14 +223,19 @@ def test_observation_frames_preserve_coverage_parallel_occurrences_and_source_id
             extracted.player.go_to_structure(1)
             page = extracted.interactions.inspect("interface")
             row = next(item for item in page["observations"] if np.isclose(item["measurements"]["distance"], 0.30))
-            identity = dict(structure_index=1, analysis_revision=page["analysis_revision"], query_revision=page["query_revision"])
+            identity = dict(
+                structure_index=1, analysis_revision=page["analysis_revision"], query_revision=page["query_revision"]
+            )
             follow = extracted.interactions.observation_frames
             first = follow("interface", row["occurrence_index"], limit=2, **identity)
             second = follow("interface", row["occurrence_index"], offset=first["next_offset"], limit=2, **identity)
             assert second["next_offset"] is None
             rows = first["rows"] + second["rows"]
             assert [(r["source_frame"], r["status"], r["count"]) for r in rows] == [
-                (2, "unevaluated", None), (0, "observed", 2), (3, "excluded", None), (1, "evaluated-absent", 0),
+                (2, "unevaluated", None),
+                (0, "observed", 2),
+                (3, "excluded", None),
+                (1, "evaluated-absent", 0),
             ]
             atoms = sorted(atom for part in row["participants"] for atom in part["atom_indices"])
             assert first["atom_indices"] == atoms
@@ -242,8 +258,11 @@ def test_distinct_relations_in_one_residue_pair_keep_their_own_source_frames(tmp
             page = view.interactions.inspect("interface")
             row = next(r for r in page["observations"] if np.isclose(r["measurements"]["distance"], distance))
             trace = view.interactions.observation_frames(
-                "interface", row["occurrence_index"], structure_index=anchor,
-                analysis_revision=page["analysis_revision"], query_revision=page["query_revision"],
+                "interface",
+                row["occurrence_index"],
+                structure_index=anchor,
+                analysis_revision=page["analysis_revision"],
+                query_revision=page["query_revision"],
             )
             residues = view.interactions.interface_report("interface")["residues"]
             assert [(r["chain_id"], r["group_index"]) for r in residues] == [("A", 0), ("B", 249)]
@@ -252,7 +271,8 @@ def test_distinct_relations_in_one_residue_pair_keep_their_own_source_frames(tmp
         first, second = observations
         assert first["atom_indices"] != second["atom_indices"]
         assert [[r["count"] for r in trace["rows"]] for trace in observations] == [
-            [2, 0, None, None], [0, 1, None, None],
+            [2, 0, None, None],
+            [0, 1, None, None],
         ]
         # The independent denominator omits the unevaluated and filtered frames.
         weights = [2.0, 1.0, 100.0, 200.0]
@@ -266,22 +286,43 @@ def test_distinct_relations_in_one_residue_pair_keep_their_own_source_frames(tmp
 
 def test_contact_trajectory_from_molsysmt_distances(view):
     a, b = 0, 18
-    values = puw.get_value(msm.structure.get_distances(view.molsys, selection=[a], selection_2=[b], pbc=False), to_unit="angstrom").ravel()
+    values = puw.get_value(
+        msm.structure.get_distances(view.molsys, selection=[a], selection_2=[b], pbc=False), to_unit="angstrom"
+    ).ravel()
     cutoff = float(np.median(values))
-    result = msm.Interactions.from_records([
-        {"structure_index": i, "interaction_type": "contact",
-         "participants": [{"role": "atom", "atom_indices": [atom]} for atom in [a, b]], "measurements": {"distance": float(v)}}
-        for i, v in enumerate(values) if v <= cutoff
-    ], n_atoms=view.molsys.get_n_atoms(), n_structures=3, evaluated_structure_indices=[0, 1, 2],
-        structure_source_indices=[0, 8, 3], source_n_structures=9, source_id="pentalanine",
-        measure_units={"distance": "angstrom"}, method="molsysmt.structure.get_distances", parameters={"pbc": False, "cutoff_angstrom": cutoff})
+    result = msm.Interactions.from_records(
+        [
+            {
+                "structure_index": i,
+                "interaction_type": "contact",
+                "participants": [{"role": "atom", "atom_indices": [atom]} for atom in [a, b]],
+                "measurements": {"distance": float(v)},
+            }
+            for i, v in enumerate(values)
+            if v <= cutoff
+        ],
+        n_atoms=view.molsys.get_n_atoms(),
+        n_structures=3,
+        evaluated_structure_indices=[0, 1, 2],
+        structure_source_indices=[0, 8, 3],
+        source_n_structures=9,
+        source_id="pentalanine",
+        measure_units={"distance": "angstrom"},
+        method="molsysmt.structure.get_distances",
+        parameters={"pbc": False, "cutoff_angstrom": cutoff},
+    )
     view.interactions.attach(result, name="ca-control", assume_aligned=True)
     view.interactions.add("ca-control", tag="observed-distance")
     anchor = int(np.argmin(values))
     view.player.go_to_structure(anchor)
     page = view.interactions.inspect("observed-distance")
-    trace = view.interactions.observation_frames("observed-distance", page["observations"][0]["occurrence_index"], structure_index=anchor,
-                                                analysis_revision=page["analysis_revision"], query_revision=page["query_revision"])
+    trace = view.interactions.observation_frames(
+        "observed-distance",
+        page["observations"][0]["occurrence_index"],
+        structure_index=anchor,
+        analysis_revision=page["analysis_revision"],
+        query_revision=page["query_revision"],
+    )
     assert [row["source_frame"] for row in trace["rows"]] == [0, 8, 3]
     assert [row["count"] for row in trace["rows"]] == (values <= cutoff).astype(int).tolist()
     if hasattr(msm.Interactions, "temporal_presence"):

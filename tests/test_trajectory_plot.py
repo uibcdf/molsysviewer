@@ -90,7 +90,9 @@ def test_gaps_keep_the_frame_axis_after_reopen(molecular_plot, tmp_path, values)
         assert record["x"] == [0, 8, 3]
 
 
-@pytest.mark.parametrize("axis,value", [("x", None), ("x", float("nan")), ("series", float("inf")), ("series", float("nan"))])
+@pytest.mark.parametrize(
+    "axis,value", [("x", None), ("x", float("nan")), ("series", float("inf")), ("series", float("nan"))]
+)
 def test_nonfinite_input_preserves_existing_plot(molecular_plot, axis, value):
     plot = molecular_plot.trajectory_plot
     plot.show([1, 2, 3])

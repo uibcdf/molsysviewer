@@ -47,7 +47,9 @@ def digest_structure_index(structure_index, caller=None):
     if caller and caller.endswith(".set_trajectory_comparison"):
         if structure_index is None or isinstance(structure_index, (int, np.integer)):
             return structure_index
-        raise ArgumentError("structure_index", value=structure_index, caller=caller, message="Supply a valid reference index.")
+        raise ArgumentError(
+            "structure_index", value=structure_index, caller=caller, message="Supply a valid reference index."
+        )
     if (
         caller in _OPTIONAL_STRUCTURE_INDEX_CALLERS or (caller and caller.startswith("molsysviewer.interactions."))
     ) and structure_index is None:

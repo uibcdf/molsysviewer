@@ -142,10 +142,14 @@ def test_figure_is_the_entry_point_after_moving_the_files(tmp_path):
         assert [entry["color"] for entry in legend] == [0xD55E00, 0x0072B2]
         assert captions == [view.annotations.info(tag)["text"] for tag in tags]
         for at, expected in [(0, [False, False]), (500, [True, False]), (1250, [True, True])]:
-            assert [row["visible"] for row in view.movie.evaluate(at)["visibility"] if row["domain"] == "annotation"] == expected
+            assert [
+                row["visible"] for row in view.movie.evaluate(at)["visibility"] if row["domain"] == "annotation"
+            ] == expected
         captions[0] += " (reviewed)"
         assert recipe["set_story_labels"](view, zip(rows, captions, strict=True)) == tags
-        assert view.annotations.info(tags[0])["text"] == view.export_state()["legend"]["items"][0]["label"] == captions[0]
+        assert (
+            view.annotations.info(tags[0])["text"] == view.export_state()["legend"]["items"][0]["label"] == captions[0]
+        )
     with Image.open(png) as original:
         key = recipe["PNG_KEY"]
         evidence = json.loads(original.info[key])

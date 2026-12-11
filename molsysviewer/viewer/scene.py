@@ -464,7 +464,11 @@ class SceneMixin:
     @signal(tags=["scene", "structures"])
     @digest()
     def set_trajectory_comparison(
-        self, structure_index: int | None, *, sync_cameras: bool = True, reference_camera: dict | None = None,
+        self,
+        structure_index: int | None,
+        *,
+        sync_cameras: bool = True,
+        reference_camera: dict | None = None,
         skip_digestion: bool = False,
     ) -> None:
         """Compare the active structure with another index in the loaded trajectory.
@@ -495,9 +499,17 @@ class SceneMixin:
     @signal(tags=["scene", "structures"])
     @digest()
     def set_structure_comparison(
-        self, molecular_system: Any, *, structure_index: int = 0, reference_atom_pairs=None,
-        label: str | None = None, representation: str = "ball-and-stick", sync_cameras: bool = False,
-        reference_camera: dict | None = None, observation: dict | None = None, skip_digestion: bool = False,
+        self,
+        molecular_system: Any,
+        *,
+        structure_index: int = 0,
+        reference_atom_pairs=None,
+        label: str | None = None,
+        representation: str = "ball-and-stick",
+        sync_cameras: bool = False,
+        reference_camera: dict | None = None,
+        observation: dict | None = None,
+        skip_digestion: bool = False,
     ) -> None:
         """Draw a structure from an independent system beside the loaded system.
 
@@ -517,9 +529,7 @@ class SceneMixin:
         count = msm.get(molecular_system, n_structures=True)
         if not 0 <= structure_index < count:
             raise ValueError("The reference structure index is outside the supplied system.")
-        snapshot = msm.convert(
-            molecular_system, to_form="molsysmt.MolSys", structure_indices=[int(structure_index)]
-        )
+        snapshot = msm.convert(molecular_system, to_form="molsysmt.MolSys", structure_indices=[int(structure_index)])
         comparison = {
             "structure_index": int(structure_index),
             "sync_cameras": sync_cameras,
@@ -538,7 +548,11 @@ class SceneMixin:
         from .._private.argdigest.argument.reference_atom_pairs import digest_reference_atom_pairs
 
         reference = comparison["reference"]
-        if self.molsys is None or not isinstance(reference, dict) or reference.get("primary_identity") != self._structure_identity():
+        if (
+            self.molsys is None
+            or not isinstance(reference, dict)
+            or reference.get("primary_identity") != self._structure_identity()
+        ):
             raise ValueError("The comparison reference requires the original primary atom axis.")
         if not isinstance(reference.get("label"), str) or not reference["label"].strip():
             raise ValueError("The comparison reference requires a label.")
@@ -555,7 +569,8 @@ class SceneMixin:
         pairs = digest_reference_atom_pairs(reference.get("atom_pairs"))
         left, right = zip(*pairs, strict=True) if pairs else ((), ())
         if (
-            len(left) != len(set(left)) or len(right) != len(set(right))
+            len(left) != len(set(left))
+            or len(right) != len(set(right))
             or any(not 0 <= atom < self.molsys.get_n_atoms() for atom in left)
             or any(not 0 <= atom < len(atoms) for atom in right)
         ):
@@ -575,8 +590,10 @@ class SceneMixin:
             if comparison is None or sync_cameras:
                 raise ValueError("A reference camera requires an active comparison with camera synchronization off.")
             reference_camera = self._validate_reference_camera(reference_camera)
-        if comparison is None or not self._trajectory_comparison or (
-            self._trajectory_comparison.get("reference") is not comparison.get("reference")
+        if (
+            comparison is None
+            or not self._trajectory_comparison
+            or (self._trajectory_comparison.get("reference") is not comparison.get("reference"))
         ):
             self._last_reference_camera = None
         self._trajectory_comparison = comparison

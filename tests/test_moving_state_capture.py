@@ -174,7 +174,9 @@ def reply(ticket, frame, *, box_frame=None):
 
 
 @pytest.mark.parametrize("initial,authority,sampled", [(0, 1, 2), (1, 0, 1), (1, 1, 2)])
-def test_dynamic_positional_identity_belongs_to_the_acknowledged_canvas_frame(view, tmp_path, initial, authority, sampled):
+def test_dynamic_positional_identity_belongs_to_the_acknowledged_canvas_frame(
+    view, tmp_path, initial, authority, sampled
+):
     view._endpoint_transfers.register("other-canvas", "canvas")
     view.player.go_to_structure(initial)
     captured, request = prepare_live_capture(view, endpoint_id="other-canvas", timeout=5)

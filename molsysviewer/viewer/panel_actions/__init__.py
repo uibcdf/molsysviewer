@@ -26,7 +26,11 @@ def _sync_system_edits(view, content):
     view.addons.manager.system_edits.synchronize()
 
 
-PYTHON_COPY_ACTIONS = {"copy_region_python": "regions", "copy_annotation_python": "annotations", "copy_figure_python": "export"}
+PYTHON_COPY_ACTIONS = {
+    "copy_region_python": "regions",
+    "copy_annotation_python": "annotations",
+    "copy_figure_python": "export",
+}
 
 STUDIO_RESULT_DOMAINS = {
     **PYTHON_COPY_ACTIONS,

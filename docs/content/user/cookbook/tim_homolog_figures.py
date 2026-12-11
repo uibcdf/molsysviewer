@@ -135,8 +135,12 @@ def run(action, tc_path, hs_path, directory):
             with msv.load_session(directory) as restored:
                 comparison = restored.export_state()["view"]["trajectory_comparison"]
                 assert comparison["reference"]["observation"] == common
-                np.testing.assert_allclose(comparison["reference"]["payload"]["structures"][0]["coordinates"],
-                                           registered["1HTI"], rtol=0, atol=1e-4)
+                np.testing.assert_allclose(
+                    comparison["reference"]["payload"]["structures"][0]["coordinates"],
+                    registered["1HTI"],
+                    rtol=0,
+                    atol=1e-4,
+                )
                 np.testing.assert_allclose(xyz(restored), registered["1TCD"], rtol=0, atol=1e-4)
             return rmsd
         if action == "create":

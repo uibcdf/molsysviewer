@@ -4,10 +4,11 @@ import asyncio
 import json
 import sys
 
-from molsysviewer import AddonPanelSpec, AddonPanelWidget, AddonSpec, AddonWorkspaceSpec, addons
 from molsysviewer.demo import demo
 from molsysviewer.remote import RemoteSessionService
 from molsysviewer.viewer import MolSysView
+
+from molsysviewer import AddonPanelSpec, AddonPanelWidget, AddonSpec, AddonWorkspaceSpec, addons
 
 
 class RemoteReportPanel(AddonPanelWidget):

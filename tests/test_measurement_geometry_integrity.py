@@ -68,7 +68,7 @@ def test_session_from_public_024_recomputes_signed_torsions():
     path = Path(__file__).with_name("fixtures") / "pentalanine-0.24.0.msv"
     with zipfile.ZipFile(path) as archive:
         assert json.loads(archive.read("manifest.json"))["molsysviewer"] == "0.24.0"
-        measurement, = json.loads(archive.read("state.json"))["measurements"]
+        (measurement,) = json.loads(archive.read("state.json"))["measurements"]
     endpoints = [[0], [5], [9], [18]]
     assert measurement["options"]["picks_atom_indices"] == endpoints
     with msv.load_session(path) as view:

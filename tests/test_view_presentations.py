@@ -103,9 +103,7 @@ def test_close_while_opening_retires_the_window_reservation():
         assert result.closed
         assert service.records() == []
         assert not surface.items
-        assert messages == [
-            {"type": "response", "request_id": 1, "client_id": "notebook", "closed": handle}
-        ]
+        assert messages == [{"type": "response", "request_id": 1, "client_id": "notebook", "closed": handle}]
 
 
 def test_source_closure_discards_unpresented_result_and_refuses_new_work():

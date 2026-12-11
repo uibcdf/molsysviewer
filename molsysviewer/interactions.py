@@ -1846,29 +1846,53 @@ class InteractionsManager(ScientificInteractionsManager):
         sampled = self._structures(scope["structure_indices"], molsys)
         query = self.query(obj.analysis_name, **scope, skip_digestion=True)
         page = query.temporal_presence(
-            sampled, weights=weights, atom_group_indices=group_indices, group_pair=group_pair,
-            offset=offset if group_pair is None else 0, limit=limit if group_pair is None else 1,
+            sampled,
+            weights=weights,
+            atom_group_indices=group_indices,
+            group_pair=group_pair,
+            offset=offset if group_pair is None else 0,
+            limit=limit if group_pair is None else 1,
         )
         report = {
-            "tag": tag, "analysis_name": obj.analysis_name, "analysis_revision": record["analysis_revision"],
-            "query_revision": record["query_revision"], "system_revision": self._view._molecular_projection_revision,
-            "method": page["method"], "source_id": page["source_id"], "parameters": page["parameters"],
-            "measure_units": page["measure_units"], "software": page["software"],
-            "evaluation_mode": page["evaluation_scope"]["mode"], "filter": scope,
-            "n_sampled": len(page["structure_indices"]), "n_evaluated": len(page["evaluated_structure_indices"]),
-            "denominator": page["denominator"], "n_unprojectable_occurrences": page["n_unprojectable_occurrences"],
-            "offset": offset, "next_offset": page["next_offset"], "total": page["total"],
-            "pairs": page["rows"], "groups": {},
+            "tag": tag,
+            "analysis_name": obj.analysis_name,
+            "analysis_revision": record["analysis_revision"],
+            "query_revision": record["query_revision"],
+            "system_revision": self._view._molecular_projection_revision,
+            "method": page["method"],
+            "source_id": page["source_id"],
+            "parameters": page["parameters"],
+            "measure_units": page["measure_units"],
+            "software": page["software"],
+            "evaluation_mode": page["evaluation_scope"]["mode"],
+            "filter": scope,
+            "n_sampled": len(page["structure_indices"]),
+            "n_evaluated": len(page["evaluated_structure_indices"]),
+            "denominator": page["denominator"],
+            "n_unprojectable_occurrences": page["n_unprojectable_occurrences"],
+            "offset": offset,
+            "next_offset": page["next_offset"],
+            "total": page["total"],
+            "pairs": page["rows"],
+            "groups": {},
         }
         named_groups = sorted({group for row in page["rows"] for group in row["group_indices"]})
         if named_groups:
             metadata = msm.get(
-                molsys, element="group", selection=named_groups, output_type="dictionary",
-                group_id=True, group_name=True, chain_id=True, skip_digestion=True,
+                molsys,
+                element="group",
+                selection=named_groups,
+                output_type="dictionary",
+                group_id=True,
+                group_name=True,
+                chain_id=True,
+                skip_digestion=True,
             )
             report["groups"] = {
-                group: {key: metadata[key][i] if metadata[key] is not None else None
-                        for key in ("group_id", "group_name", "chain_id")}
+                group: {
+                    key: metadata[key][i] if metadata[key] is not None else None
+                    for key in ("group_id", "group_name", "chain_id")
+                }
                 for i, group in enumerate(named_groups)
             }
         if group_pair is not None:
@@ -1882,16 +1906,21 @@ class InteractionsManager(ScientificInteractionsManager):
             for frame in range(offset, stop):
                 count = counts.get(frame, 0)
                 status = (
-                    ("observed" if count else "evaluated-absent") if frame in evaluated
+                    ("observed" if count else "evaluated-absent")
+                    if frame in evaluated
                     else ("unevaluated" if frame in sampled_weights else "excluded")
                 )
                 source = int(result.structure_source_indices[frame])
-                frames.append({
-                    "frame": frame, "source_frame": source if source >= 0 else None, "status": status,
-                    "count": count if frame in evaluated else None,
-                    "weight": float(sampled_weights[frame]) if frame in sampled_weights else None,
-                    "relation_indices": relations.get(frame, []),
-                })
+                frames.append(
+                    {
+                        "frame": frame,
+                        "source_frame": source if source >= 0 else None,
+                        "status": status,
+                        "count": count if frame in evaluated else None,
+                        "weight": float(sampled_weights[frame]) if frame in sampled_weights else None,
+                        "relation_indices": relations.get(frame, []),
+                    }
+                )
             report.update(frames=frames, next_offset=stop if stop < result.n_structures else None)
         return report
 
@@ -1905,10 +1934,14 @@ class InteractionsManager(ScientificInteractionsManager):
             raise ValueError("The persistence map is stale. Open it for the current interaction set.")
         row = current["frames"][0]
         result = self.get_analysis(current["analysis_name"], skip_digestion=True)
-        atoms = sorted({
-            int(atom) for index in row["relation_indices"] for participant in result.relation(index)["participants"]
-            for atom in participant["atom_indices"]
-        })
+        atoms = sorted(
+            {
+                int(atom)
+                for index in row["relation_indices"]
+                for participant in result.relation(index)["participants"]
+                for atom in participant["atom_indices"]
+            }
+        )
         self._view.player.go_to_structure(frame, skip_digestion=True)
         self._view.active_selection.set(atoms, skip_digestion=True)
 
@@ -2034,8 +2067,16 @@ class InteractionsManager(ScientificInteractionsManager):
     @signal(tags=["interaction", "query"])
     @digest()
     def observation_frames(
-        self, tag, occurrence_index, *, structure_index, analysis_revision, query_revision,
-        offset=0, limit=50, skip_digestion=False,
+        self,
+        tag,
+        occurrence_index,
+        *,
+        structure_index,
+        analysis_revision,
+        query_revision,
+        offset=0,
+        limit=50,
+        skip_digestion=False,
     ):
         """Follow an inspected relation through a page of source-mapped frames.
 
@@ -2065,13 +2106,24 @@ class InteractionsManager(ScientificInteractionsManager):
                 )
                 status = "observed" if count else "evaluated-absent"
             source = int(result.structure_source_indices[frame])
-            rows.append({"frame": frame, "source_frame": source if source >= 0 else None, "status": status, "count": count})
+            rows.append(
+                {"frame": frame, "source_frame": source if source >= 0 else None, "status": status, "count": count}
+            )
         return {
-            "tag": tag, "analysis_name": obj.analysis_name, "analysis_revision": analysis_revision,
-            "query_revision": query_revision, "relation_index": relation, "atom_indices": atoms,
-            "source_id": result.source_id, "method": page["method"], "parameters": deepcopy(page["parameters"]),
-            "measure_units": dict(page["measure_units"]), "filter": deepcopy(obj._filter),
-            "offset": offset, "next_offset": stop if stop < result.n_structures else None, "rows": rows,
+            "tag": tag,
+            "analysis_name": obj.analysis_name,
+            "analysis_revision": analysis_revision,
+            "query_revision": query_revision,
+            "relation_index": relation,
+            "atom_indices": atoms,
+            "source_id": result.source_id,
+            "method": page["method"],
+            "parameters": deepcopy(page["parameters"]),
+            "measure_units": dict(page["measure_units"]),
+            "filter": deepcopy(obj._filter),
+            "offset": offset,
+            "next_offset": stop if stop < result.n_structures else None,
+            "rows": rows,
         }
 
     @signal(tags=["interaction", "selection"])
