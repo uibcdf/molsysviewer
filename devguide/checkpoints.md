@@ -2,10 +2,12 @@
 
 ## Resume in one page
 
-**2026-12-11 — development resumed.** The [0.26.0 work plan](next_tag_0_26.md)
-records the scientific fixes and [next installed checks](#what-is-next).
-The development source pair started at MolSysViewer `d32f1da2` and
-MolSysMT `5e7703e57`. Check the current revisions before each new run.
+**2026-12-11 — development checkpoint.** The [0.26.0 work plan](next_tag_0_26.md)
+covers scientific integrity, installed integration, linked exploration
+and experimental embedding. The [installed Jupyter checks](development_data.md#december-11-installed-jupyter-and-documentation-checks)
+and [Qt walkthrough](development_data.md#december-11-embedded-host-checks)
+used MolSysViewer `61f37ee0` and MolSysMT `600e76ad4`.
+Check the current inputs before [resuming development](#resume-development).
 
 **Previous installed evidence.**
 MolSysViewer `925b4d96` and MolSysMT `600e76ad4` passed the December 5
@@ -56,14 +58,16 @@ with its owner's reading packet. Record findings against the exact revision.
 
 ### Resume development
 
-1. Use the [December 11 wheel receipt](development_data.md#december-11-installed-integrity-checks)
-   for the [0.26.0 plan's Jupyter checks](next_tag_0_26.md). The headless
-   atom-map and trajectory controls passed on that pair. The
-   [December 5 artifacts](development_data.md#december-5-installed-linux-preflight)
-   preserve the earlier installed pair for comparison.
-2. Advance linked exploration, embedding, trajectory scale and the 181L
-   comparison in that order. Reconcile each issue against the resulting
-   user workflow and record unfinished acceptance explicitly.
+1. Start with trajectory scale in the [0.26.0 plan](next_tag_0_26.md).
+   Measure first draw, seek, revisit, cancellation and retained memory
+   with reproducible inputs before changing frame residency or transport.
+   Keep the [Jupyter retention diagnostic](pending_bugs/recovered_canvas_initial_structure_observation.md#december-11-installed-development-pair)
+   separate from the large-trajectory benchmark. Identify the closed
+   Python instance observed from cycle 20 and trace its retaining path.
+2. Continue with the 181L surface comparison and controller maintenance.
+   Use the [December 11 inputs](development_data.md#december-11-installed-integrity-checks)
+   for exact comparisons. Reconcile each issue against the user workflow
+   and record unfinished acceptance explicitly.
 
 ### Parallel host investigations
 

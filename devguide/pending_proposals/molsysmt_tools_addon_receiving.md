@@ -127,6 +127,15 @@ the final installed pair, using the receiver from
 
 ### Exact development wheels in JupyterLab
 
+**December 11.** The [new installed pair](../development_data.md#december-11-installed-jupyter-and-documentation-checks)
+uses MolSysViewer `61f37ee0` with MolSysMT `600e76ad4` and the same
+receiver from PR #696. The seven scientific controls and all 30 same-kernel
+recoveries passed. The continuous session verified 1,091 modules on entry
+and 2,493 after recovery. The prolonged run verified 1,823 modules at
+each recovery. [Browser and Python retention](../pending_bugs/recovered_canvas_initial_structure_observation.md#december-11-installed-development-pair)
+remains under review.
+
+**Earlier pair.**
 The local Linux x86-64 and CPython 3.14.10 pair used MolSysViewer
 `2a85400f59aeff6d03586a5aa064d91b5709c5c9` and MolSysMT
 `600e76ad4f915fea9cdb9053eda03b170e16df09`. The [development data

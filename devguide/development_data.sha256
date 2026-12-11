@@ -15,4 +15,6 @@ d84e3c050cc1f313937c3d63b926cf62eac17ef736025fae068d3a2abb0d30bb  qualification/
 828b247b8dd0da0a9b6ab38ee0f55f978fb2282b64c7be73b5f6f9eff857f210  qualification/0.25/wheels/linux-review/opencastp-0.1.0+349.g169c15d-py3-none-any.whl
 b88b44ae46f7ddaae3738866bb448c768db8112cc7848617054c6a11cedf823d  qualification/issue-390/qt-3ptb-843b802f.json
 f1aa335c4c482d4eab1b90d570f0fbaa2bf4e617e945a3cdc624c79f6f8be7aa  qualification/pre-1.0/2026-12-05-linux/SHA256SUMS
+e4d55dd76515855fb8aba1eb2fd5be549af79a4b7149089ca7af8aec3375e616  qualification/pre-1.0/2026-12-11-embedding/SHA256SUMS
 8e068b5ec0c7022ef8b2f01dcdc57cf92e4a88419593ad7e512617d6a96b3231  qualification/pre-1.0/2026-12-11-integrity/SHA256SUMS
+aaef5c071bbdf0e366c2566ea253234f2de0dc3cd5973b783b2f12b2a177047e  qualification/pre-1.0/2026-12-11-jupyter/SHA256SUMS

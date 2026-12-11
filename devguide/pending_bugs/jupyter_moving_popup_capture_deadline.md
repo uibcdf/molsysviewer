@@ -64,6 +64,17 @@ preservation. Do not increase the product deadline, repair-seek, suppress
 scientific dependencies or combine seven passing cases with a different
 invocation to declare the full guard passed.
 
+## December 11 installed controls
+
+The [installed development pair](../development_data.md#december-11-installed-jupyter-and-documentation-checks)
+passed the full profile in 199.23 seconds. All six stationary and
+eight moving captures recovered independently. The moving cases
+preserved the source identity and coordinates. Two used Python's public
+deadline and six held real queries through two frame changes. No late
+write followed cancellation or timeout. The first attempt stopped at
+`moving_harness_missing` before moving setup completed. The repeated
+profile used the same deadlines with the compiled test harness in place.
+
 ## Passive popup timing — 2026-11-17
 
 Instrumented `1008` retains the original full owner, all scientific assertions

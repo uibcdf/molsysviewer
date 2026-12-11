@@ -29,6 +29,58 @@ and [`transport_state_ownership.md`](transport_state_ownership.md). If they
 disagree, those normative contracts win until amended deliberately in the same
 change.
 
+## Embedding a live client in another application
+
+The [experimental host example](../molsysviewer/js/tests/e2e/embedded-session-bridge.py)
+uses a Python view per model. The host supplies a loader to `open_panel`.
+It can load a public structure or delegate validation and scene creation
+to a provider. The [Sabueso adapter](https://git.uibcdf.org/MolI/sabueso/src/commit/2bb4bcb5124b333b2c83db92a1d766192441832b/sabueso/explorer/_molecular.py)
+does the latter for H5BDM. Keep the provider's file and entry identity
+separate from the runtime and from any correspondence with host records.
+
+1. Create `RemoteSessionService(render_on="client")` on the host's event
+   loop and pass `transport=service.channel` to `MolSysView`. Load the
+   model before `await service.start()`. The returned URL contains a
+   credential. Pass it directly to the intended web surface and exclude
+   it from output, screenshots and saved settings. Admit only the exact
+   loopback origin in the host's frame policy. Keep the client's own
+   script policy in force for add-on panels.
+2. Await `service.client_render_ready` and `service.client_structure_complete`
+   with a timeout. Verify the actual panel before interacting. A structure
+   transfer can finish before the first draw. Use `view.active_selection`
+   for selection and `view.on_click` and `view.off_click` for pick events.
+   The host leaves molecular data transfer and message routing to MolSysViewer.
+3. Keep the same iframe attached for a resize, hide/show or movement
+   through layout. Hiding does not guarantee that playback or rendering
+   stops. If a workflow needs playback to stop, pause it explicitly.
+   Temporary detachment and background suspension with camera recovery
+   remain open under [#358](https://git.uibcdf.org/MolI/molsysviewer/issues/358).
+4. On final close, retire the iframe and the Python resources. Always
+   close the view even if service cleanup fails. For a fresh opening,
+   verify the retained input, bind a new service to the previously admitted
+   origin and use the new URL. Decline the opening if that origin cannot
+   be recovered. Reopening the initial file discards transient edits.
+   An independent native window needs its own service and view. One
+   service admits one interactive client.
+
+Run the [browser example](../molsysviewer/js/tests/e2e/remote-client-rendering.e2e.ts)
+from `molsysviewer/js` with the development Python on `PATH` and an installed
+MolSysViewer, including its remote dependencies.
+
+```bash
+npm run test:e2e:remote-client-rendering -- --embedded-host
+```
+
+In two successive pentalanine panels, Python selects atoms 0 and 18 and
+Studio selects 1 and 19. The active marker compares the exact saved atom
+list. The dialanine panel keeps its own selection across both closures
+and accepts a further change. The [channel regression](../tests/test_remote_view_channel.py)
+also tries a delayed command and a data event from the first session
+against the replacement. The [provider walkthrough](https://git.uibcdf.org/MolI/bindingmt/src/commit/9d248d422b61544fcfbd4eacd4768c036fadd9b0/devguide/validation/e4_qt_final_walkthrough.md)
+owns the expected docking results. See the
+[Qt reproduction inputs](development_data.md#december-11-embedded-host-checks)
+for the six original cases.
+
 ---
 
 ## 1. Product decision

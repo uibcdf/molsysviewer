@@ -46,7 +46,7 @@ These are scoped development results. The MolSysMT checkout changed during
 the work, so use the wheel receipt below for exact pair attribution.
 Hosted CI remains outstanding.
 
-## 3. In progress — installed integration with MolSysMT
+## 3. Verified on the development wheels — installed integration with MolSysMT
 
 **Headless controls passed.** The [frozen wheel pair](development_data.md#december-11-installed-integrity-checks)
 uses MolSysViewer `61f37ee0` and MolSysMT `600e76ad4`. On Linux and Python
@@ -63,12 +63,28 @@ wheel hashes on entry and exit. The contact scenario covers stale
 responses, weights, atom selection and navigation. Measures covers the
 circular summary, gap, frame selection, visibility, deletion and undo.
 
-**Next.** Supply the shared pair receipt to the installed Jupyter receiver
-in [MolSysMT #696](https://git.uibcdf.org/MolI/molsysmt/pulls/696) with
-`--installed-pair-receipt`. Verify the files imported in the actual kernel
-before and after recovery. Run both popups, the complete Movie story with decoded outputs,
-eight moving captures and 30 recoveries in one kernel. Share the installed
-receipt with [MolSysMT #694](https://git.uibcdf.org/MolI/molsysmt/issues/694).
+**Installed JupyterLab.** The [December 11 receipt](development_data.md#december-11-installed-jupyter-and-documentation-checks)
+uses the receiver from [MolSysMT #696](https://git.uibcdf.org/MolI/molsysmt/pulls/696)
+for [#694](https://git.uibcdf.org/MolI/molsysmt/issues/694).
+The continuous session passed seven scientific checks including both
+popups and recovery. In the prolonged run all 30 saves and recoveries
+passed on one kernel. Browser counters still grew while the molecular
+objects under observation were collected. Follow the
+[retention diagnostic](pending_bugs/recovered_canvas_initial_structure_observation.md#december-11-installed-development-pair).
+
+Studio Movie passed ten seek cycles, mixed Python and Studio pause,
+session recovery and late cancellation. The complete Movie story
+decoded six frames each from the PNG archive, MP4 and WebM. All three
+retained the scientific inputs without recalculation during playback.
+The offline HTML and both restored analyses passed.
+
+The lifecycle control restored the active selection and collected the
+monitored structure, model, coordinate axis and buffer. All six stationary
+and eight moving state/session captures reopened independently. Two moving
+requests used the public deadline and six delayed requests spanned two
+frame changes each. Cancellation and timeout left no late output. MolSysMT
+received the shared manifest and the passive Movie and capture observer.
+
 Keep [#27](https://git.uibcdf.org/MolI/molsysviewer/issues/27),
 [#356](https://git.uibcdf.org/MolI/molsysviewer/issues/356) and
 [#34–36](checkpoints.md#candidate-acceptance-checklist) tied to their actual
@@ -109,22 +125,49 @@ remaining [scientific](pending_proposals/post_1.0/interactions_domain.md)
 and [Studio](pending_proposals/post_1.0/studio_interactions_subpanel_ui_design.md)
 proposals. The recipe deliberately creates a historical plot in Python.
 
-## 5–8. Proposed increments for the next source checkpoint
+## 5. Experimental embedding with Sabueso and BindingMT
+
+The [host example](remote_rendering_plan.md#embedding-a-live-client-in-another-application)
+uses the public preview service. In Chromium, two pentalanine openings
+passed bidirectional selection, hide/show, layout changes and retirement
+while a separate dialanine view continued to work. The 38 Python channel,
+router and service tests include rejection of stale messages after an
+endpoint name is reused.
+
+The [Qt walkthrough](development_data.md#december-11-embedded-host-checks)
+for [#390](https://git.uibcdf.org/MolI/molsysviewer/issues/390) distinguishes
+the **fourth** row of reordered 3PTB from the **first** row of retained
+3PTB. Both have five rows and open on `pose_1`, saved rank 1, frame 0.
+In Qt WebEngine 6.11.2 offscreen, Enter inspected an unmapped pose and
+the filter changed 3/2 to 3/0 with the stored inventory still at 3/2.
+Both 3PTB inputs and the four named 181L entries restored the original
+table after iframe removal. The host rejected an incorrect version, an
+invalid association, a large archive without an entry and an unknown entry.
+
+Keep [#358](https://git.uibcdf.org/MolI/molsysviewer/issues/358) open for
+the supported API, camera and suspension semantics and temporary detachment.
+[Public artifacts](https://git.uibcdf.org/MolI/molsysviewer/issues/357)
+and [2D depiction](https://git.uibcdf.org/MolI/molsysviewer/issues/359)
+are independent requests.
+
+## 6–8. Proposed increments for the next source checkpoint
 
 Work in order of scientific value. Each row can land independently once
 its example and rejection cases work through Python and the relevant host.
 
 | Order and owner | Deliverable and acceptance |
 | --- | --- |
-| 5. MolSysViewer with Sabueso and BindingMT · embedding | Turn the [#390](https://git.uibcdf.org/MolI/molsysviewer/issues/390) receipt into a repeatable host example for [#358](https://git.uibcdf.org/MolI/molsysviewer/issues/358). Reopen both original 3PTB files and four 181L inputs after iframe retirement. Require five saved poses, pose_1 at position 4 and frame 0, Enter inspection and 3/2 → 3/0 filtering with inventory unchanged. Preserve host policy and reject late messages from the retired endpoint. Treat [public artifact](https://git.uibcdf.org/MolI/molsysviewer/issues/357) and [2D depiction](https://git.uibcdf.org/MolI/molsysviewer/issues/359) requests separately. |
 | 6. MolSysViewer with MolSysMT · trajectory scale | Measure first draw, random seek, revisit, cancellation and peak and retained memory at 104,856 and 314,568 atoms. Prototype bounded frame residency under [#16](https://git.uibcdf.org/MolI/molsysviewer/issues/16). Reject stale responses after replacement, preserve source maps and handle missing boxes and times. Keep protocol v1 until exact reconstruction and the [4× bytes and 3× encoding targets](next_tag_0_25.md#topology-transport-decision) hold. The earlier prototype reached 3.46× and 1.72×. |
 | 7. MolSysViewer with OpenCASTp and TopoMT · surfaces and annotations | Reuse the shared 181L scenes for [#20](https://git.uibcdf.org/MolI/molsysviewer/issues/20). Compare solid, wireframe and level surfaces with identical coordinates and camera. Verify picked cavity, lining atoms, units, legend and session identity. Providers own geometry and analysis. Evaluate source-bound labels under [#5](https://git.uibcdf.org/MolI/molsysviewer/issues/5) and homolog comparison under [#10](https://git.uibcdf.org/MolI/molsysviewer/issues/10). |
 | 8. MolSysViewer · maintainability | Extract one controller responsibility at a time, starting with measurement series transport and PNG lifecycle. Compare the public inventory, Python message producers, TypeScript consumers, cancellation and stale replies before and after extraction. Evaluate [#18](https://git.uibcdf.org/MolI/molsysviewer/issues/18) against the existing inventory. Keep Mol* 5.13.1 fixed while comparing behavior under [#38 and #39](pending_proposals/qualify_molstar_5_13_1_pre_1_0.md). |
 
 ## 9. Documentation and decision on the next tag
 
-Refresh the 13 scenes with the selected runtime and repeat the 17 browser
-checks under the nested deployment path for [#353](https://git.uibcdf.org/MolI/molsysviewer/issues/353).
+The December 11 installed pair regenerated the 13 scenes in temporary
+storage. The strict Sphinx build and all 17 Chromium checks passed under
+`/release-preview/molsysviewer/`, including four embedded pages. Refresh
+the scenes and repeat these checks with the selected release runtime
+for [#353](https://git.uibcdf.org/MolI/molsysviewer/issues/353).
 Review the TIMs walkthrough, visible picking, annotations and the relocated
 figure with a fresh kernel. Record the exact producer, Python metadata,
 runtime hash, browser, provider and any excluded checks. Prepare Linux

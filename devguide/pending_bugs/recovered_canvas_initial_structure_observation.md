@@ -15,6 +15,45 @@ supersedes: []
 
 # Pre-save frame assertion — corrected diagnosis, still open
 
+## December 11 installed development pair
+
+The [installed receiver](../development_data.md#december-11-installed-jupyter-and-documentation-checks)
+passed 30 cycles in 2,267.48 seconds on MolSysViewer `61f37ee0` and
+MolSysMT `600e76ad4`. One kernel retained its identity, PID and process
+birth. All 30 MSV digests matched the native ledger. Each cycle observed
+at least three distinct frames in ten seconds of playback. The original
+pre-save assertion passed in every cycle. There were zero page errors.
+
+The 3,983-atom witness stayed open. After each collection, both retired
+62-atom controllers, structures, models, coordinate arrays and 3,720,000-byte
+buffers were unreachable through the monitored weak references. Python
+reported one open view throughout, but two total view instances after
+collection in cycles 20–30. Kernel RSS ranged from 448.94 to 542.52 MiB.
+The [December 5 ledger](../development_data.md#december-5-installed-linux-preflight)
+recorded one instance throughout with the same receiver revision and
+a different MolSysViewer build. The counts alone cannot identify which
+closed instance survived each observation.
+
+| Chromium 158.0.8127.88 after collection | Cycle 1 | Cycle 10 | Cycle 20 | Cycle 30 |
+| --- | ---: | ---: | ---: | ---: |
+| JavaScript heap used, MiB | 67.36 | 79.27 | 89.45 | 99.41 |
+| Backing storage, MiB | 30.29 | 30.40 | 30.54 | 30.67 |
+| DOM nodes | 20,935 | 41,959 | 65,314 | 88,674 |
+| JavaScript event listeners | 28,790 | 94,400 | 167,300 | 240,200 |
+
+The same-day plain notebook ran nine executions without molecular or
+AnyWidget imports in its kernel. DOM nodes went from 8,432 to 12,813,
+listeners from 15,767 to 29,534 and heap use from 25.13 to 27.85 MiB.
+The workload differs from the molecular one. Subtracting the totals
+would give a misleading estimate of MolSysViewer's contribution.
+
+Keep aggregate retention open. The [matched toolbar comparison](#matched-cell-toolbar-control)
+identified a host contribution on the earlier source pair. Trace the
+extra closed Python instance and the remaining browser references
+independently before attributing growth to a particular owner.
+
+## Original diagnosis
+
 **Qualification correction — 2026-11-14:** the original report described a
 recovered frontend stuck at structure zero. Exact reinspection of the retained
 failure, notebook body and matching original receiver source disproves that

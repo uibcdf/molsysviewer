@@ -125,3 +125,108 @@ The receipt lists the 43 passing cases, loaded module hashes and the two
 supporting packages from `MolI_dev@3.14`. Both scientific distributions
 and the add-on loaded from the temporary environment's own site-packages.
 The environment has been retired.
+
+## December 11 embedded host checks
+
+`qualification/pre-1.0/2026-12-11-embedding/` holds the rebuilt provider
+wheel, `receiving.json`, the Qt screenshots, controller results and module
+hashes from the window and Python service in each run. The first retained
+3PTB attempt timed out on the 15-second CDP frame-tree query before
+the table observation. It passed on eight CPUs with the same deadline.
+
+For the [embedding example](remote_rendering_plan.md#embedding-a-live-client-in-another-application),
+use the [development wheel pair](#december-11-installed-integrity-checks).
+The Qt run used the following additional inputs. Paths are relative to
+`/fast_data_2/MolI/` on Ixtlilton. Check each listed manifest and run
+`sha256sum --check SHA256SUMS` in its directory before use.
+
+| Input | Revision or SHA-256 of its manifest |
+| --- | --- |
+| Sabueso host and driver | [2bb4bcb5](https://git.uibcdf.org/MolI/sabueso/src/commit/2bb4bcb5124b333b2c83db92a1d766192441832b) |
+| BindingMT provider and add-on | [a127e0db](https://git.uibcdf.org/MolI/bindingmt/src/commit/a127e0dbd6093691d5b00d4b976a26830c53624f) |
+| `sabueso/local_data/bindingmt/h5bdm-viewer-390-controller-2026-12-05/` | `34b940b61877b6c4566dd2d4abc3cdf9f77dc6ea5983128da28befaa1706aebb` |
+| `sabueso/local_data/bindingmt/h5bdm-receiving-2026-12-04/` | `3d60e7e2fde46eff9b4faca081ae5568e1c103502c2e488ae0e385bfeaa2a9f5` |
+
+The [provider walkthrough](https://git.uibcdf.org/MolI/bindingmt/src/commit/9d248d422b61544fcfbd4eacd4768c036fadd9b0/devguide/validation/e4_qt_final_walkthrough.md)
+gives the three original H5BDM hashes and expected tables. Follow the
+controller README in a temporary directory. Place Sabueso's `sabueso/`
+and `devtools/standalone_probe/cdp_driver.mjs` from that revision under
+`source/`. Link `env` to the Python environment and `fixture` to
+`fixtures/3ptb-reconstructed` in the second archive. Run the two
+`qt-3ptb.mjs` commands and the `qt-181l.mjs` command from the README.
+
+For this run the environment supplied the installed MolSysViewer and
+MolSysMT wheels. Only a temporary observation directory and the separate
+BindingMT installation were on `PYTHONPATH`. The locally rebuilt BindingMT
+wheel has SHA-256 `4e6e39106c159b24bbba66c23dbd82e6064a52d67ebf07cb3f831a61ff02e171`.
+All 103 installed provider and add-on files matched its archive. Of those,
+102 matched the source files and one was the generated version module.
+Use the process receipts for module origins. The base environment also
+contains editable distributions whose metadata can refer to other revisions.
+
+## December 11 installed Jupyter and documentation checks
+
+`qualification/pre-1.0/2026-12-11-jupyter/` contains `receiving.json`,
+JUnit results, kernel snapshots, selected decoded Movie frames and
+the test overlays. The [linked-contact example](https://git.uibcdf.org/MolI/molsysviewer/src/commit/42fef8278ee623e40ea33e0e6793d29188337114/docs/content/user/cookbook/contact_timeline.py)
+and [final browser tests](https://git.uibcdf.org/MolI/molsysviewer/src/commit/656f30397d8dce56114211b722b7ccfad436300d/molsysviewer/js/tests/e2e)
+exercise the installed development pair. The receipt also identifies
+the failed preparation attempts and a separate Mesa popup timeout.
+The [30-cycle measurements](pending_bugs/recovered_canvas_initial_structure_observation.md#december-11-installed-development-pair)
+cover the ordinary JupyterLab configuration.
+
+Use the [December 11 integrity receipt](#december-11-installed-integrity-checks)
+for both wheels. The Linux run used Python 3.14.10, JupyterLab 4.6.6,
+Chrome 158.0.8127.88 with SwiftShader and Mol* 5.13.1. The server and
+kernel used isolated Python. The temporary environment inherited supporting
+dependencies from `MolI_dev@3.14` through `--system-site-packages`.
+
+**Widget assets.** Python package discovery alone left the first canvas
+unavailable in this environment. Make both `anywidget` and `@jupyter-widgets`
+available under the environment's `share/jupyter/labextensions/`. This
+run linked those directories from the base environment. Verify that
+`jupyterlab_server.config.get_federated_extensions` on
+`jupyter_core.paths.jupyter_path("labextensions")` finds `anywidget` and
+`@jupyter-widgets/jupyterlab-manager` before starting the test server.
+
+**Scientific sessions.** Extract `tests/__init__.py` and
+`tests/molsysviewer_molsysmt/` from the [MolSysMT receiver](https://git.uibcdf.org/MolI/molsysmt/src/commit/45b0a46f3a8e6ba4c241d94c1d32cf507bbac8bc)
+outside the checkout. Set `MOLSYSVIEWER_ROOT` to the MolSysViewer test
+tree and `MOLSYSVIEWER_INSTALLED_PAIR_RECEIPT` to the verified
+`2026-12-11-integrity/pair-shared.json`. Leave the source provider overlay
+unset. Select the following pytest nodes in the extracted
+`tests/molsysviewer_molsysmt/jupyter_receiving_guard.py`. The wrapper
+passes `--installed-pair-receipt` to the launcher.
+
+- `test_actual_continuous_scientific_session_and_recovery`
+- `test_actual_jupyter_prolonged_memory_campaign`
+
+**Movie and capture.** Start with the [MolSysViewer test tree](https://git.uibcdf.org/MolI/molsysviewer/src/commit/96a259011e0b3f249fd078675cde904fd0a3091c).
+Copy the tests, their JS scenarios, documentation fixtures and pytest
+configuration into a temporary workspace. Run `npm run build:harness`
+under `molsysviewer/js`. Make `node_modules` and the resulting
+`tests/e2e/harness.bundle.js` available at the corresponding paths in
+the temporary JS tree. A Git archive alone omitted the harness and
+stopped the first capture attempt after six stationary round trips.
+Set `MOLSYSVIEWER_TEST_INSTALLED=1` and `MOLSYSVIEWER_JUPYTER_TEST=1`.
+The receipt includes `launcher.patch`
+and `host-observe.py.txt`. Apply the patch inside the temporary tree.
+Set `work` to its parent directory, copy the observer to
+`$work/host-observe.py` and use `$work/guards` for the extracted MolSysMT
+test tree. The overlay used `-I -B` for the server and
+kernel. It read the modules already present after the first cell and
+again on kernel exit. It checked their bytes and the widget runtime
+against the two wheels, allowing additional imports. The scientific
+receiver above explicitly loads all six required modules. Keep those
+coverage claims separate. The Movie encoder was the temporary
+imageio-ffmpeg 0.6.0 binary identified in the receipt. The temporary
+environment and browser profiles are disposable.
+
+**Documentation.** Twelve Python generators produced 13 temporary
+scenes. The strict Sphinx build included the downloadable contact
+example with matching bytes. `npm run test:docs-scenes` exercised the
+13 scenes and four embedded pages under the nested deployment path.
+Some generators reported an unavailable optional `bindingmt.rigid_body`
+module during add-on discovery in the base environment. These scenes
+use no BindingMT data. The separate Qt checks pinned that provider.
+Use the selected release runtime for the publication refresh.
