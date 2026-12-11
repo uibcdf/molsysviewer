@@ -1,6 +1,10 @@
 # Development roadmap
 
-**Current objective — 2026-11-12:** reach the
+**Current objective, 2026-12-11.** Follow the [0.26.0 work plan](next_tag_0_26.md)
+and the [current checkpoint](checkpoints.md#resume-in-one-page). The
+0.25.0 source tag is fixed at `8d016bbc`.
+
+**Joint 1.0 objective.** Reach the
 [documentation-review handoff](path_to_1_0.md#documentation-review-handoff):
 implementation, required acceptance, exact-pair qualification and internally
 reviewed documentation complete before the maintainer's final reading and paper.

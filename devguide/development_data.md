@@ -102,3 +102,26 @@ installed Jupyter guard. `SHA256SUMS` covers the retained artifacts. The small s
 bundle preserves the original comparison wheel's producer `092e10d0`;
 the two subsequent producers `4b8c50ec` and `925b4d96` are on Forgejo.
 [Checkpoint and remaining acceptance](checkpoints.md#december-5-installed-linux-preflight)
+
+## December 11 installed integrity checks
+
+`qualification/pre-1.0/2026-12-11-integrity/` contains the Linux development
+wheel for MolSysViewer [61f37ee0](https://git.uibcdf.org/MolI/molsysviewer/src/commit/61f37ee0d3c3c11354144c2cdfc102944d06ae0f),
+`pair-shared.json`, `verified.json` and `SHA256SUMS`. Check the outer manifest
+above, then the inner one. Verify the MolSysMT wheel against the separate
+digest in the pair receipt before reuse. It stays in MolSysMT's shared area.
+
+The MolSysViewer wheel has SHA-256
+`824212a35a04a67494db38a8db643279ffa7cfb98b4f9a1c0357c4ca78505d01`.
+Its runtime matches the Git blob committed in
+[30221296](https://git.uibcdf.org/MolI/molsysviewer/src/commit/302212969093085f325a5309e4576fc29a6a9ac9).
+Build from an isolated source tree with dependencies directly under
+`molsysviewer/js/node_modules`. A symlink to another checkout produced a
+different bundle with the same embedded version. Byte equality was checked
+again after rebuilding and repeating the tests.
+
+The receipt lists the 43 passing cases, loaded module hashes and the two
+[shared session checks](next_tag_0_26.md). The environment inherited
+supporting packages from `MolI_dev@3.14`. Both scientific distributions
+and the add-on loaded from the temporary environment's own site-packages.
+The environment has been retired.

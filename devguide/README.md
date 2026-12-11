@@ -12,7 +12,8 @@ Git and `docs/content/developer/changes_notes.md` already preserve chronology.
 The [shared development data inventory](development_data.md) gives the
 Ixtlilton path and verified identities of reusable inputs kept outside Git.
 
-For a new session aimed at 1.0, start at the
+For the next increment, start with the [0.26.0 work plan](next_tag_0_26.md).
+For the joint 1.0 review, use the
 [current checkpoint](checkpoints.md#resume-in-one-page) and its
 [ordered next actions](checkpoints.md#what-is-next). The
 [release plan](path_to_1_0.md#documentation-review-handoff) defines the goal
@@ -52,10 +53,11 @@ documents, and historical audits.
 
 ## Current status and planning
 
-The [0.25.0 work plan](next_tag_0_25.md) records the implemented scientific
-workflows, installed wheel identities, topology benchmarks and outstanding
-release decisions for the next pre-1.0 tag.
-The [November checkpoint](checkpoints.md#resume-in-one-page) records the
+The [0.26.0 work plan](next_tag_0_26.md) starts with scientific integrity,
+installed integration and linked exploration. The [0.25.0 work plan](next_tag_0_25.md)
+retains the scientific examples, wheel identities and topology benchmarks
+behind the existing Forgejo source tag.
+The [current checkpoint](checkpoints.md#resume-in-one-page) records the
 source revisions, provider handoff and joint 1.0 issue milestone. The
 [candidate checklist](checkpoints.md#candidate-acceptance-checklist) maps
 the remaining staging, installed and documentation checks to their issues.
@@ -647,9 +649,8 @@ Earlier navigation and native repair receiving retains its
 
 - [Studio coverage review](studio_coverage_20261010.md): #223–#225/#227 complete focus, visibility, work files, figure persistence and examples; #226 defers Copy Python.
 
-The next agreed version is [0.25.0](stabilization_025_preparation_20261009.md);
-further changes remain, so its producer and staging qualification are not frozen.
-Both 1.0 publications remain paused.
+The [0.25.0 preparation](stabilization_025_preparation_20261009.md) preceded
+the Forgejo source tag. Both 1.0 publications remain paused.
 
 - [Public Python API review](public_api_review_20261010.md): the final source round covers #210–#216 and optional handle parity #217; exact candidate and installed qualification remain separate.
 - [Public API follow-up](public_api_followup_20261010.md): #218–#222 close query scope, retired reads, mode history, handle annotations and visual-state ownership before freezing a candidate.

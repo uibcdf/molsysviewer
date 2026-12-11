@@ -2,7 +2,12 @@
 
 ## Resume in one page
 
-**2026-12-05 — development paused.** Start with the [resumption plan](#what-is-next).
+**2026-12-11 — development resumed.** The [0.26.0 work plan](next_tag_0_26.md)
+records the scientific fixes and [next installed checks](#what-is-next).
+The development source pair started at MolSysViewer `d32f1da2` and
+MolSysMT `5e7703e57`. Check the current revisions before each new run.
+
+**Previous installed evidence.**
 MolSysViewer `925b4d96` and MolSysMT `600e76ad4` passed the December 5
 installed Linux checks. [Tested scopes and evidence](#december-5-installed-linux-preflight)
 
@@ -10,7 +15,7 @@ installed Linux checks. [Tested scopes and evidence](#december-5-installed-linux
 Its implementation, scope decisions and qualification are recorded in the
 [0.25.0 work plan](next_tag_0_25.md).
 
-**2026-11-30 — resume with the coordinated 1.0 candidate review.** The
+**Joint 1.0 review.** The
 focused source checks and the installed acceptance checklist are ready.
 The final producer revisions, installed qualification and maintainer
 documentation handoff remain pending.
@@ -22,8 +27,8 @@ incremental checkpoints. Deliver MolSysMT changes through owner-reviewed PRs.
 
 | Area | State at this checkpoint |
 | --- | --- |
-| Source revisions | MolSysViewer `ea515a2a7377b50343af0ec1d78e8753da3f0846` is the reference for the application and the new offline export guard. MolSysMT Forgejo main was verified at `a8bf1f17a94032216e7dcd9b924b2fdba6892375`. The earlier complete [hosted source run](https://github.com/uibcdf/molsysviewer/actions/runs/44370662706) and the [current focused rehearsal](#current-source-pair-preflight) retain their own tested pairs. |
-| MolSysMT review | [The API review block](#molsysmt-add-on-review-and-forgejo-checks) covers five open drafts, #697–#701, across [#693](https://git.uibcdf.org/MolI/molsysmt/issues/693) and [#695](https://git.uibcdf.org/MolI/molsysmt/issues/695). Their combined inventory exposes 257 of 260 implemented routes. The owner still needs to review the drafts and decide the three remaining Build routes. [PR #696](https://git.uibcdf.org/MolI/molsysmt/pulls/696) separately adds the installed-prefix Jupyter route for [#694](https://git.uibcdf.org/MolI/molsysmt/issues/694). Its 67 focused checks, seven continuous browser checks and one prolonged cycle passed with test-prefix or source inputs. The exact Conda pair is still due. |
+| Source revisions | The [hosted source run](https://github.com/uibcdf/molsysviewer/actions/runs/44370662706), [November rehearsal](#current-source-pair-preflight) and [December installed checks](#december-5-installed-linux-preflight) each identify their own inputs. |
+| MolSysMT review | [#697–#701 are integrated](#molsysmt-add-on-review-and-forgejo-checks). The owner closed [#693](https://git.uibcdf.org/MolI/molsysmt/issues/693). Three experimental Build routes remain under [#695](https://git.uibcdf.org/MolI/molsysmt/issues/695). [PR #696](https://git.uibcdf.org/MolI/molsysmt/pulls/696) remains open for installed Jupyter receiving under [#694](https://git.uibcdf.org/MolI/molsysmt/issues/694). |
 | MolSysViewer issue queue | The `pre-1.0` milestone now contains the [nine issues in the checklist](#candidate-acceptance-checklist). [Forgejo #8](archive/export_rework_rough_edges.md) was advanced from the post-1.0 queue and closed on `ea515a2a`. Real Chromium passes the offline relocated HTML test and the rest of the export entry. The accompanying reporting, link, architecture and preview selection passes 461 checks. |
 | Mol* and Movie | The [review of all seven Mol* findings](pending_proposals/pre_1_0_molstar_integration_review.md#finding-reconciliation--2026-11-29) uses the agreed **5.13.1** scope. The [complete Jupyter Movie story](pending_proposals/pre_1_0_movie_authoring_export_and_agent_timeline.md#complete-scientific-story-in-jupyterlab) has source evidence for decoded PNG/MP4/WebM, session recovery and offline HTML. Candidate browser and installed host evidence remain due under #34 and #38/#39. [#25](https://git.uibcdf.org/MolI/molsysviewer/issues/25) tracks the later v6 evaluation. |
 | Add-on and Jupyter | The [headless selection](pending_proposals/molsysmt_tools_addon_receiving.md#candidate-test-selection--2026-11-29) passes 243 owner cases and 85 host cases with one legacy skip. The [smoke and atom-map route](#receiving-the-remaining-pre-10-milestone-issues), [eight moving captures](pending_bugs/jupyter_moving_popup_capture_deadline.md#passive-chrome-158-on-the-post-374-source) and [30-cycle source control](pending_bugs/recovered_canvas_initial_structure_observation.md#thirty-cycles-on-one-kernel) already have source evidence. Carry their applicable checks into the clean installed candidate. |
@@ -51,19 +56,26 @@ with its owner's reading packet. Record findings against the exact revision.
 
 ### Resume development
 
-1. Verify the current Forgejo `main` and the MolSysMT provider before
-   choosing test inputs. The pre-pause documentation checkpoint is
-   `93275d04`. Preserve local work and use `MolI_dev@3.14` for routine
-   development. The [shared artifacts and receipts](development_data.md#december-5-installed-linux-preflight)
-   preserve the exact installed pair for comparison.
-2. Resume [#22](https://git.uibcdf.org/MolI/molsysviewer/issues/22) at the
+1. Use the [December 11 wheel receipt](development_data.md#december-11-installed-integrity-checks)
+   for the [0.26.0 plan's Jupyter checks](next_tag_0_26.md). The headless
+   atom-map and trajectory controls passed on that pair. The
+   [December 5 artifacts](development_data.md#december-5-installed-linux-preflight)
+   preserve the earlier installed pair for comparison.
+2. Advance linked exploration, embedding, trajectory scale and the 181L
+   comparison in that order. Reconcile each issue against the resulting
+   user workflow and record unfinished acceptance explicitly.
+
+### Parallel host investigations
+
+1. Resume [#22](https://git.uibcdf.org/MolI/molsysviewer/issues/22) at the
    server-render worker disconnect before the first decoded frame. The two
    portable suites passed on `dbebb578`. Capture the first worker lifecycle
    and socket events at the same time as the client's video state, then repeat
    the full hardware run after a targeted fix. Keep hosted portable evidence
    with its own run identity. [Worker investigation plan](pending_proposals/post_1.0/reproducible_browser_and_render_worker_e2e_evidence.md#next-server-gpu-diagnostic)
-3. Resume the visible Qt/GPU review when an active graphical session is
-   available. Use the current Qt recipe, record the installed pair and Qt,
+2. Resume the visible Qt/GPU review when an active graphical session is
+   available and [Infrastructure #14](https://git.uibcdf.org/MolI/MolI-Infraestructura/issues/14)
+   has been checked. Use the current Qt recipe, record the installed pair and Qt,
    WebEngine and GPU versions, and check molecular framing, rotation and
    picking in a visible window. Exercise capture and reopening against a known
    scene and record what the reviewer sees. The December 5 check found no
@@ -78,9 +90,9 @@ release pair. [Preflight details](#december-5-installed-linux-preflight)
 
 ### Coordinated 1.0 candidate
 
-1. Review [PRs #697–#701 and the combined source evidence](#molsysmt-add-on-review-and-forgejo-checks)
-   with MolSysMT before fixing the candidate bases. Record the owner's
-   disposition of #693/#695, review PR #696 and coordinate the applicable
+1. Confirm [the integrated API changes](#molsysmt-add-on-review-and-forgejo-checks)
+   in the selected MolSysMT revision. Record the owner's
+   disposition of #695, review PR #696 and coordinate the applicable
    Linux checks on Ixtlilton. Continue preliminary documentation review.
 2. After preparation is authorized, follow the
    [joint candidate route](molsysmt_pre_1_0_handoff_20261110.md#proposed-candidate-inputs-and-version-checks).
@@ -101,10 +113,14 @@ own individual states and scope decisions.
 
 ## MolSysMT add-on review and Forgejo checks
 
-The five open drafts share MolSysMT base `a8bf1f17a94032216e7dcd9b924b2fdba6892375`.
-Review their scope together before choosing the producer revision.
+**Integrated.** The owner confirmed #697, #698, #700 and temporal presence
+[#716](https://git.uibcdf.org/MolI/molsysmt/pulls/716) in [600e76ad4](https://git.uibcdf.org/MolI/molsysmt/src/commit/600e76ad4f915fea9cdb9053eda03b170e16df09),
+#699 in [75f033ae3](https://git.uibcdf.org/MolI/molsysmt/src/commit/75f033ae309927934595859c2697832bdc4100be)
+and #701 in [17c1c6783](https://git.uibcdf.org/MolI/molsysmt/src/commit/17c1c6783eba2187cb07dd55394be082e4053e77).
+The following combined tests and Forgejo diagnostics describe the earlier
+review on MolSysMT base `a8bf1f17a`.
 
-| Change | Draft PR |
+| Change | Integrated PR |
 | --- | --- |
 | Read a named structure column from an explicit H5MSM file | [#697](https://git.uibcdf.org/MolI/molsysmt/pulls/697) |
 | Reduce an explicit triclinic box and return its basis maps | [#698](https://git.uibcdf.org/MolI/molsysmt/pulls/698) |
