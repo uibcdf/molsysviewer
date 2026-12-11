@@ -5,6 +5,8 @@ import json
 import sys
 import zipfile
 from copy import deepcopy
+from pathlib import Path
+from runpy import run_path
 
 import molsysmt as msm
 import numpy as np
@@ -282,6 +284,62 @@ def test_distinct_relations_in_one_residue_pair_keep_their_own_source_frames(tmp
         assert len(present[0]) / len(evaluated) == 1 / 2
         assert sum(weights[i] for i in present[0]) / sum(weights[i] for i in evaluated) == 2 / 3
         assert set.union(*present) == evaluated
+
+
+@pytest.mark.skipif(
+    not hasattr(msm.Interactions, "temporal_presence"), reason="MolSysMT temporal presence API unavailable"
+)
+def test_linked_contact_timeline_preserves_local_samples_and_comparison(tmp_path):
+    recipe = run_path(str(Path(__file__).parents[1] / "docs/content/user/cookbook/contact_timeline.py"))
+    path = tmp_path / "contact.msv"
+    with recipe["make_view"]() as view:
+        view.save_session(path)
+
+    with msv.load_session(path) as view, demo["pentalanine"] as source:
+        assert view.player.index == 3
+        assert view.active_selection.atom_indices == [0, 18]
+        expected = [0, 8, 3, 0, 8]
+        xyz = puw.get_value(source.get_coordinates(selection=[0, 18]), to_unit="angstrom")[expected]
+        distances = np.linalg.norm(xyz[:, 0] - xyz[:, 1], axis=1)
+        np.testing.assert_allclose(view.measurements.frame_series("distance")["values"], distances)
+        report = view.interactions.contact_persistence("contact", group_pair=(0, 2))
+        counts = [int(value <= 7.2) if i in (0, 1, 3) else None for i, value in enumerate(distances)]
+        assert counts == [1, 0, None, 1, None]
+        assert report["pairs"][0]["fraction"] == 2 / 3
+        plot = view.trajectory_plot.records()[0]["series"][0]
+        assert plot["values"] == counts
+        assert plot["observation"]["source_frames"] == expected
+        assert plot["observation"]["coverage"] == [
+            "observed",
+            "evaluated-absent",
+            "unevaluated",
+            "observed",
+            "excluded",
+        ]
+        action = {
+            **{key: report[key] for key in ("tag", "analysis_revision", "query_revision", "system_revision")},
+            "group_pair": [0, 2],
+            "action": "select_contact_persistence_frame",
+        }
+        for i in range(len(expected)):
+            row = report["frames"][i]
+            assert (row["frame"], row["source_frame"], row["count"]) == (i, expected[i], counts[i])
+            assert row["status"] == plot["observation"]["coverage"][i]
+            dispatch_panel_action(view, {**action, "frame": i})
+            assert view.player.index == i
+            assert view.active_selection.atom_indices == ([0, 18] if counts[i] else [])
+            state = view.export_state()
+            assert state["view"]["trajectory_comparison"] == {"structure_index": 1, "sync_cameras": True}
+            assert view.measurements.records()[0]["options"]["value"] == pytest.approx(distances[i])
+
+        view.interactions["contact"].set_filter(structure_indices=[0, 1])
+        updated = view.interactions.contact_persistence("contact", group_pair=(0, 2))
+        assert updated["pairs"][0]["fraction"] == 1 / 2
+        assert updated["frames"][3]["status"] == "excluded"
+        with pytest.raises(ValueError, match="stale"):
+            dispatch_panel_action(view, {**action, "frame": 3})
+        assert view.player.index == 4 and view.active_selection.atom_indices == []
+        assert view.trajectory_plot.records()[0]["series"][0] == plot
 
 
 def test_contact_trajectory_from_molsysmt_distances(view):

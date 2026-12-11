@@ -402,6 +402,50 @@ async function checkInterfaceReport(page: any) {
     assert.equal(navigate.index, 1);
 }
 
+async function checkLinkedContactTimeline(page: any) {
+    const family = "contact_timeline";
+    const fixture = await bridge([], family);
+    await freshController(page);
+    await apply(page, fixture.initial_messages);
+    const checkSample = async (frame: number, value: string) => {
+        await page.waitForFunction(({ frame, value }) => {
+            const c = (window as any).__controller;
+            const readout = document.querySelector('[data-molsysviewer-plot-value="readout"]');
+            return c.trajectory.getTrajectoryState().currentFrame === frame
+                && c.comparison.frame === 1 && c.comparison.pane?.reprCount.value > 0
+                && readout?.getAttribute("aria-label") === `frame: ${frame} · y: ${value}`;
+        }, { frame, value });
+    };
+    await checkSample(3, "1");
+    await page.locator('[data-molsysviewer-group-panel-toggle="true"]').click();
+    await page.locator('[data-molsysviewer-group-panel-tab="interactions"]').click();
+    const card = page.locator('[data-molsysviewer-interaction-set="contact"]');
+    const history: unknown[] = [];
+    const activate = async (button: any, action: string) => {
+        const before = await page.evaluate(() => (window as any).__messages.length);
+        await button.press("Enter");
+        const event = await page.evaluate(({ before, action }) =>
+            (window as any).__messages.slice(before).find((m: any) => m.action === action), { before, action });
+        assert.ok(event, `Keyboard activation must dispatch ${action}`);
+        history.push(event);
+        const response = await bridge(history, family);
+        await apply(page, response.message_batches.at(-1));
+        return response;
+    };
+    await activate(card.getByRole("button", { name: "Contact persistence", exact: true }), "inspect_contact_persistence");
+    await activate(card.locator('[data-molsysviewer-persistence-pair="0:2"]'), "inspect_contact_persistence");
+    const table = card.getByRole("table", { name: "Residue-pair structure timeline" });
+    for (const [frame, source, count] of [[1, 8, "0"], [2, 3, "—"], [0, 0, "1"], [4, 8, "—"], [3, 0, "1"]] as const) {
+        const button = table.getByRole("button", { name: `Go to structure ${frame}`, exact: true });
+        assert.equal(await table.getByRole("row").nth(frame + 1).getByRole("cell").nth(1).innerText(), String(source));
+        const response = await activate(button, "select_contact_persistence_frame");
+        assert.equal(response.summary.frame, frame);
+        assert.deepEqual(response.state.active_selection.atom_indices, count === "1" ? [0, 18] : []);
+        await checkSample(frame, count);
+    }
+    console.log("[E2E contact timeline] Reopened comparison, keyboard selection, repeated sources and plot gaps passed");
+}
+
 async function checkContactPersistence(page: any, requireProvider: boolean) {
     const family = "contact_persistence";
     const fixture = await bridge([], family);
@@ -465,6 +509,7 @@ async function checkContactPersistence(page: any, requireProvider: boolean) {
     await panel.getByRole("button", { name: "Back to map" }).click();
     assert.deepEqual((await latest("inspect_contact_persistence")).weights, [2, 1, 50, 100]);
     console.log("[E2E contact persistence] weighted map, source frames, stale response and navigation passed");
+    await checkLinkedContactTimeline(page);
 }
 
 export async function runInteractionsSuite(chromium: typeof import("./e2e-browser").chromium, mode: "lifecycle" | "geometry" | "calculation") {

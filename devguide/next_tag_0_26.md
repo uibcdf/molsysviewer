@@ -82,14 +82,40 @@ MolSysMT owns the reusable operation under
 units, valid counts and cancellation before replacing that display code
 when a supported provider offers the operation.
 
-## 4–8. Proposed increments for the next source checkpoint
+## 4. Implemented — linked exploration
+
+The [pentalanine recipe](../docs/content/user/cookbook/contact_timeline.py)
+uses the existing Studio actions and a retained plot. The
+[walkthrough](../docs/content/user/overlays/interactions.md#following-a-contact-across-repeated-frames)
+compares the selected structure with local structure 1. Source frames
+0, 8, 3, 0 and 8 correspond to five loaded positions. Counts of 1, 0,
+a gap, 1 and a gap preserve the difference between an evaluated absence,
+an unevaluated position and an excluded position. The duplicated source
+frame contributes twice to the 2/3 presence fraction.
+
+The [independent check](../tests/test_interactions_scene.py) reads the
+original coordinates and verifies all five distance samples, selected
+atoms and the saved reference after reopening. The
+[Chromium check](../molsysviewer/js/tests/e2e/interactions-subpanel-scenarios.ts)
+activates each timeline button with Enter and checks the displayed local
+index, count or gap and fixed reference pane. Run the built
+`interactions-subpanel.e2e.js` entry with `--contact-persistence` to
+require a provider with temporal presence. Both checks passed with the
+December 11 installed pair. The browser entry uses the source test harness.
+
+[MolI/molsysviewer#9](https://git.uibcdf.org/MolI/molsysviewer/issues/9)
+and [#17](https://git.uibcdf.org/MolI/molsysviewer/issues/17) retain the
+remaining [scientific](pending_proposals/post_1.0/interactions_domain.md)
+and [Studio](pending_proposals/post_1.0/studio_interactions_subpanel_ui_design.md)
+proposals. The recipe deliberately creates a historical plot in Python.
+
+## 5–8. Proposed increments for the next source checkpoint
 
 Work in order of scientific value. Each row can land independently once
 its example and rejection cases work through Python and the relevant host.
 
 | Order and owner | Deliverable and acceptance |
 | --- | --- |
-| 4. MolSysViewer · linked exploration | Connect the contact timeline, selection, trajectory plot and comparison to the same local and source frames. Drive the example with keyboard navigation, repeated source frames and a gap. Check the displayed sample, selected atoms and restored comparison against an independent calculation. Reconcile existing coverage of [#9](https://git.uibcdf.org/MolI/molsysviewer/issues/9) and [#17](https://git.uibcdf.org/MolI/molsysviewer/issues/17) before expanding the panel. |
 | 5. MolSysViewer with Sabueso and BindingMT · embedding | Turn the [#390](https://git.uibcdf.org/MolI/molsysviewer/issues/390) receipt into a repeatable host example for [#358](https://git.uibcdf.org/MolI/molsysviewer/issues/358). Reopen both original 3PTB files and four 181L inputs after iframe retirement. Require five saved poses, pose_1 at position 4 and frame 0, Enter inspection and 3/2 → 3/0 filtering with inventory unchanged. Preserve host policy and reject late messages from the retired endpoint. Treat [public artifact](https://git.uibcdf.org/MolI/molsysviewer/issues/357) and [2D depiction](https://git.uibcdf.org/MolI/molsysviewer/issues/359) requests separately. |
 | 6. MolSysViewer with MolSysMT · trajectory scale | Measure first draw, random seek, revisit, cancellation and peak and retained memory at 104,856 and 314,568 atoms. Prototype bounded frame residency under [#16](https://git.uibcdf.org/MolI/molsysviewer/issues/16). Reject stale responses after replacement, preserve source maps and handle missing boxes and times. Keep protocol v1 until exact reconstruction and the [4× bytes and 3× encoding targets](next_tag_0_25.md#topology-transport-decision) hold. The earlier prototype reached 3.46× and 1.72×. |
 | 7. MolSysViewer with OpenCASTp and TopoMT · surfaces and annotations | Reuse the shared 181L scenes for [#20](https://git.uibcdf.org/MolI/molsysviewer/issues/20). Compare solid, wireframe and level surfaces with identical coordinates and camera. Verify picked cavity, lining atoms, units, legend and session identity. Providers own geometry and analysis. Evaluate source-bound labels under [#5](https://git.uibcdf.org/MolI/molsysviewer/issues/5) and homolog comparison under [#10](https://git.uibcdf.org/MolI/molsysviewer/issues/10). |

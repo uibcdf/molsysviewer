@@ -1,10 +1,10 @@
 ---
 summary: An Interactions domain for derived atom-atom relations.
 issue: uibcdf/molsysviewer#48
-status: open
+status: partial
 opened: 2026-07-30
 closed:
-verification: inspected
+verification: measured
 area: [interaction, scene]
 guard:
 normative:
@@ -14,7 +14,16 @@ supersedes: []
 
 # Proposal: `Interactions` — a scene domain for derived atom–atom relations
 
-**Status:** approved post-1.0 design (finalized 2026-07-20).
+**Partial delivery, 2026-12-11.** [MolI/molsysviewer#9](https://git.uibcdf.org/MolI/molsysviewer/issues/9)
+retains the remaining post-1.0 design. The development pair supports
+`contact_persistence()` for distinct group pairs through MolSysMT's
+`temporal_presence()`. The [five-structure example](../../../docs/content/user/cookbook/contact_timeline.py)
+demonstrates which repeated source frames enter the denominator. It retains
+observed counts, evaluated zeros and gaps in a saved comparison.
+The [scientific check](../../../tests/test_interactions_scene.py) recomputes
+the distances from the original trajectory. Per-edge residence statistics,
+other table formats and dynamic calculation remain separate proposals.
+The API sketches below record the original design from July 2026.
 
 **Delivered baseline — 2026-10-07:** native Interactions, all nine advertised
 family wrappers and minimal Studio are published and qualified in Viewer 0.24.0 /

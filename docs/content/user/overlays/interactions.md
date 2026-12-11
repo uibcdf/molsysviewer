@@ -308,3 +308,42 @@ indices, the analysis and query identities, and scientific provenance.
 You can edit a returned report without changing the scene. Use
 `view.interactions[tag].set_filter(structure_indices=[0, 2])` to change
 the set's sampled structures explicitly.
+
+### Following a contact across repeated frames
+
+Download the {download}`pentalanine example <../cookbook/contact_timeline.py>`
+and place it beside your notebook. Use a MolSysMT build that provides
+`Interactions.temporal_presence`. The example uses a distance threshold of
+7.2 Å between atoms 0 and 18 without periodic wrapping. This threshold
+separates two example structures and has no chemical interpretation.
+
+```python
+from contact_timeline import make_view
+
+view = make_view()
+view
+```
+
+Open **Interactions → Contact persistence** on the **contact** set.
+Choose the **ACE 1 × ALA 3** cell. Focus a structure button and press
+**Enter**. Watch the left pane, the active selection and the plot while
+the right pane stays on loaded structure 1.
+
+| Loaded structure | Source frame | Coverage | Plotted count |
+| --- | --- | --- | --- |
+| 0 | 0 | Observed | 1 |
+| 1 | 8 | Evaluated, absent | 0 |
+| 2 | 3 | Unevaluated | Gap |
+| 3 | 0 | Observed | 1 |
+| 4 | 8 | Excluded by the display filter | Gap |
+
+Structures 0 and 3 both select atoms 0 and 18 at about 7.127 Å. At
+structure 1 their distance is about 7.308 Å and the selection clears.
+The plot uses loaded indices so the two copies of source frame 0 stay
+distinct. Both count toward the example's 2/3 persistence. Repeating
+frames this way changes their statistical weight.
+
+Save the comparison with `view.save_session("contact.msv")`. When you
+reopen it, the plot retains the original counts and coverage. If you
+change the filter, reopen the persistence map to inspect the new sample.
+The saved plot still describes the original one.

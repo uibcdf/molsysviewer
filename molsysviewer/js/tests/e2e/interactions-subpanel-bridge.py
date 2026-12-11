@@ -34,6 +34,15 @@ def replay(events, family, fixture_root):
         view = make_interface_view()
     elif family == "contact_persistence":
         view = make_interface_view(source_frames=[4, 9, 18, 25])
+    elif family == "contact_timeline":
+        import molsysviewer as msv
+
+        recipe = run_path(str(ROOT / "docs/content/user/cookbook/contact_timeline.py"))
+        with tempfile.TemporaryDirectory(dir=fixture_root) as scratch:
+            path = Path(scratch) / "contact.msv"
+            with recipe["make_view"]() as original:
+                original.save_session(path)
+            view = msv.load_session(path)
     elif family == "pentalanine_scope":
         import molsysviewer as msv
 

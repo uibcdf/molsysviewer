@@ -1,10 +1,10 @@
 ---
 summary: Studio subpanel for Interactions.
 issue: uibcdf/molsysviewer#56
-status: open
+status: partial
 opened: 2026-07-30
 closed:
-verification: inspected
+verification: measured
 area: [interaction, ui]
 guard:
 normative:
@@ -14,7 +14,17 @@ supersedes: []
 
 # Studio Subpanel — Interactions (UI Design Specification)
 
-**Status:** Post-1.0 UI specification (2026-07-24). Companion to [the Interactions domain spec](interactions_domain.md).
+**Partial delivery, 2026-12-11.** [MolI/molsysviewer#17](https://git.uibcdf.org/MolI/molsysviewer/issues/17)
+retains the advanced controls proposed below. Studio offers a sparse
+group-pair map, explicit weights, pair statistics and a paged timeline
+when the provider supplies temporal presence. The
+[keyboard check](../../../molsysviewer/js/tests/e2e/interactions-subpanel-scenarios.ts)
+follows all five rows of a reopened comparison through the live contact
+selection and a retained plot. The [example](../../../docs/content/user/overlays/interactions.md#following-a-contact-across-repeated-frames)
+creates the plot in Python. A filter change leaves that historical plot
+intact. Automatic sparklines, threshold filtering and third-party table
+imports remain proposals. The July 2026 sketches follow the
+[Interactions domain design](interactions_domain.md).
 **Review 2026-10-03:** the current minimal subpanel already contains native family
 calculation controls, stored analyses/visual sets, bounded occurrence pages and
 row selection/focus. This record owns advanced growth, not implementation of a
