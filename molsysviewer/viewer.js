@@ -183835,15 +183835,20 @@ var MeasuresPanel = class extends BasePanel {
       const sparkText = document.createElement("div");
       sparkText.style.fontSize = "10px";
       sparkText.style.color = "rgba(244,244,245,0.7)";
-      sparkText.textContent = seriesData.nValid === void 0 ? `Trajectory (${seriesData.nFrames} frames)` : `${seriesData.nValid}/${seriesData.nFrames} valid \xB7 Mean ${seriesData.mean?.toFixed(2) ?? "\u2014"} ${formatUnitLabel(seriesData.unit)}`;
+      const circular = seriesData.meanKind === "circular";
+      const label2 = circular ? "Circular mean" : "Mean";
+      const mean = seriesData.mean == null ? "\u2014" : `${seriesData.mean.toFixed(2)} ${formatUnitLabel(seriesData.unit)}`;
+      const length2 = circular ? ` \xB7 R ${seriesData.resultantLength?.toFixed(3) ?? "\u2014"}` : "";
+      sparkText.textContent = seriesData.nValid === void 0 ? `Trajectory (${seriesData.nFrames} frames)` : `${seriesData.nValid}/${seriesData.nFrames} valid \xB7 ${label2} ${mean}${length2}`;
+      if (circular) sparkText.title = "R is the mean resultant length. A circular mean is undefined when directions cancel.";
       sparklineBox.appendChild(sparkText);
       if (seriesData.rows?.length) {
         const table = document.createElement("table");
         table.setAttribute("aria-label", "Measurement values near the current frame");
         const heading = table.createTHead().insertRow();
-        for (const label2 of ["Frame", formatUnitLabel(seriesData.unit), "Status"]) {
+        for (const label3 of ["Frame", formatUnitLabel(seriesData.unit), "Status"]) {
           const th = document.createElement("th");
-          th.textContent = label2;
+          th.textContent = label3;
           heading.append(th);
         }
         const body = table.createTBody();
@@ -193679,6 +193684,8 @@ var MolSysViewerController = class _MolSysViewerController {
             nFrames: typeof msg.n_frames === "number" ? msg.n_frames : 0,
             nValid: msg.n_valid,
             mean: msg.mean,
+            meanKind: msg.mean_kind,
+            resultantLength: msg.resultant_length,
             rows: msg.rows,
             sparkline: Array.isArray(msg.sparkline) ? msg.sparkline.filter((value) => typeof value === "number") : [],
             sparklineIndices: Array.isArray(msg.sparkline_indices) ? msg.sparkline_indices.filter((value) => typeof value === "number") : [],
@@ -201327,7 +201334,7 @@ function makeMissingAuthorityReporter(el) {
   };
 }
 function reportSceneRuntimeMismatch(el, canvasTarget, sceneVersion) {
-  const runtimeVersion = true ? "0.25.0+3.g2a85400f" : "";
+  const runtimeVersion = true ? "0.25.0+21.g61f37ee0" : "";
   if (typeof sceneVersion !== "string" || !sceneVersion || !runtimeVersion) return;
   const release = (version) => version.split("+")[0].split(".dev")[0];
   if (release(sceneVersion) === release(runtimeVersion)) return;
