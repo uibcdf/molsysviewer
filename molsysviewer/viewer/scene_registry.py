@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from math import fsum
+from math import atan2, cos, fsum, hypot, sin
 from uuid import uuid4
 
 from .._pyunitwizard import puw
@@ -128,6 +128,20 @@ class SceneRegistryMixin:
         for frame, value in zip(indices, values, strict=True):
             if start <= frame < start + len(rows):
                 rows[frame - start]["value"] = value
+        if self.measurements.info(tag, skip_digestion=True)["kind"] == "dihedral":
+            # Signed torsions wrap at half a turn. Opposite directions can
+            # cancel to floating point noise, leaving no meaningful mean.
+            mean = length = None
+            if values:
+                radians = puw.get_value(quantity, to_unit="radian")
+                x = fsum(map(cos, radians)) / len(values)
+                y = fsum(map(sin, radians)) / len(values)
+                length = min(1.0, hypot(x, y))
+                if length > 1e-12:
+                    mean = float(puw.get_value(puw.quantity(atan2(y, x), "radian"), to_unit=unit))
+            summary = {"mean_kind": "circular", "mean": mean, "resultant_length": length}
+        else:
+            summary = {"mean_kind": "arithmetic", "mean": fsum(values) / len(values) if values else None}
         return {
             "op": "measurement_series",
             "tag": tag,
@@ -135,7 +149,7 @@ class SceneRegistryMixin:
             "unit": unit,
             "n_frames": n_frames,
             "n_valid": len(values),
-            "mean": fsum(values) / len(values) if values else None,
+            **summary,
             "rows": rows,
             "sparkline": sparkline,
             "sparkline_indices": [indices[i] for i in sampled],

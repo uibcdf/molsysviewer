@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from copy import deepcopy
+
 from smonitor import signal
 
 from .._private.argdigest import digest
@@ -43,49 +45,37 @@ class InteractionMixin:
                 "atom_indices": [],
                 "telemetry_enabled": True,
             }
-        return dict(self._last_hover_event)
+        return deepcopy(self._last_hover_event)
 
     @signal(tags=["interaction", "query"])
     @digest()
     def get_last_click_event(self, *, skip_digestion: bool = False) -> dict | None:
-        if self._last_click_event is None:
-            return None
-        return dict(self._last_click_event)
+        return deepcopy(self._last_click_event)
 
     @signal(tags=["interaction", "query"])
     @digest()
     def get_last_context_event(self, *, skip_digestion: bool = False) -> dict | None:
-        if self._last_context_event is None:
-            return None
-        return dict(self._last_context_event)
+        return deepcopy(self._last_context_event)
 
     @signal(tags=["interaction", "query"])
     @digest()
     def get_last_context_action_event(self, *, skip_digestion: bool = False) -> dict | None:
-        if self._last_context_action_event is None:
-            return None
-        return dict(self._last_context_action_event)
+        return deepcopy(self._last_context_action_event)
 
     @signal(tags=["interaction", "query"])
     @digest()
     def get_last_active_selection_event(self, *, skip_digestion: bool = False) -> dict | None:
-        if self._last_active_selection_event is None:
-            return None
-        return dict(self._last_active_selection_event)
+        return deepcopy(self._last_active_selection_event)
 
     @signal(tags=["interaction", "query"])
     @digest()
     def get_last_tool_state_event(self, *, skip_digestion: bool = False) -> dict | None:
-        if self._last_tool_state_event is None:
-            return None
-        return dict(self._last_tool_state_event)
+        return deepcopy(self._last_tool_state_event)
 
     @signal(tags=["interaction", "query"])
     @digest()
     def get_last_measurement_created_event(self, *, skip_digestion: bool = False) -> dict | None:
-        if self._last_measurement_created_event is None:
-            return None
-        return dict(self._last_measurement_created_event)
+        return deepcopy(self._last_measurement_created_event)
 
     @signal(tags=["interaction", "callback"])
     @digest()

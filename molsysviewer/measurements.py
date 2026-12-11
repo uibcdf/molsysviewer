@@ -604,7 +604,18 @@ class MeasurementsManager:
     @signal(tags=["measurement", "query"])
     @digest()
     def records(self, *, skip_digestion: bool = False) -> list[dict]:
-        return deepcopy(self._view._measurement_history)  # noqa: SLF001
+        """Return detached replay records with the current structure's sample."""
+        records = deepcopy(self._view._measurement_history)  # noqa: SLF001
+        for record in records:
+            layer = self._measurement_layer(record.get("tag"))
+            options = record.get("options", {})
+            if getattr(layer, "broken", record.get("broken", False)):
+                record["broken"] = True
+                for key in ("value", "value_series", "frame_samples"):
+                    options.pop(key, None)
+            else:
+                self._project_value(options)
+        return records
 
     @signal(tags=["measurement", "query"])
     @digest()
@@ -680,7 +691,7 @@ class MeasurementsManager:
                     if isinstance(endpoint_atom_indices, list)
                     else [],
                     "value": stored_value,
-                    **({"value_status": status} if isinstance(raw_value, str) else {}),
+                    **({"value_status": status} if status is not None else {}),
                     "visible": False if layer is None else not getattr(layer, "_hidden", False),
                     "active": False if layer is None else bool(getattr(layer, "_active", False)),
                     "broken": False if layer is None else bool(getattr(layer, "broken", False)),

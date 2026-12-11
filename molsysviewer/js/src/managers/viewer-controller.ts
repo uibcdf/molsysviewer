@@ -3048,6 +3048,8 @@ export class MolSysViewerController {
                         nFrames: typeof (msg as any).n_frames === "number" ? (msg as any).n_frames : 0,
                         nValid: msg.n_valid,
                         mean: msg.mean,
+                        meanKind: msg.mean_kind,
+                        resultantLength: msg.resultant_length,
                         rows: msg.rows,
                         sparkline: Array.isArray((msg as any).sparkline) ? (msg as any).sparkline.filter((value: unknown): value is number => typeof value === "number") : [],
                         sparklineIndices: Array.isArray((msg as any).sparkline_indices) ? (msg as any).sparkline_indices.filter((value: unknown): value is number => typeof value === "number") : [],

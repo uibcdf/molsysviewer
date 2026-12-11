@@ -93,6 +93,9 @@ from .state import StateMixin
 from .visibility import VisibilityMixin
 from .work_file_saves import WorkFileSaves
 
+# A cold Qt software renderer can take over 15 s to draw the TcTIM figure.
+_HEADLESS_RENDER_TIMEOUT_S = 45.0
+
 
 class MolSysView(
     SceneRegistryMixin,
@@ -1929,22 +1932,25 @@ class MolSysView(
         elif event == "interaction_hover":
             if not self._hover_telemetry_active:
                 return
-            self._last_hover_event = self._enrich_interaction_payload(dict(content))
+            pick = self._enrich_interaction_payload(dict(content))
+            self._last_hover_event = pick
             for cb in list(self._hover_callbacks):
-                cb(self._last_hover_event)
+                cb(deepcopy(pick))
         elif event == "interaction_click":
-            self._last_click_event = self._enrich_interaction_payload(dict(content))
+            pick = self._enrich_interaction_payload(dict(content))
+            self._last_click_event = pick
             for cb in list(self._click_callbacks):
-                cb(self._last_click_event)
+                cb(deepcopy(pick))
         elif event == "interaction_context_menu":
             source_endpoint_id = content.get("_source_endpoint_id")
             payload = dict(content)
             payload.pop("_source_endpoint_id", None)
-            self._last_context_event = self._enrich_interaction_payload(payload)
+            pick = self._enrich_interaction_payload(payload)
+            self._last_context_event = pick
             for cb in list(self._context_callbacks):
-                cb(self._last_context_event)
+                cb(deepcopy(pick))
             self._project_remote_context_target(
-                self._last_context_event,
+                pick,
                 source_endpoint_id=source_endpoint_id,
             )
         elif event == "selection_query_preview_request":
@@ -2004,7 +2010,7 @@ class MolSysView(
                     )
                     section.set_geometry(point=point, normal=normal, skip_digestion=True)
         elif event == "interaction_active_selection_changed":
-            enriched = dict(content)
+            enriched = deepcopy(dict(content))
             atom_indices = list(content.get("atom_indices") or [])
             enriched["atom_indices"] = list(atom_indices)
 
@@ -2148,7 +2154,7 @@ class MolSysView(
             addons = getattr(self, "addons", None)
             if addons is not None and hasattr(addons, "refresh_context_items"):
                 try:
-                    addons.refresh_context_items(enriched)
+                    addons.refresh_context_items(deepcopy(enriched))
                 except Exception as exc:
                     emit_suppressed_exception(
                         "MolSysView._handle_frontend_event.addon_context_refresh",
@@ -3746,7 +3752,7 @@ class MolSysView(
         transparent: bool = False,
         preset: str = "current",
         camera_snapshot: dict | None = None,
-        timeout_s: float = 15.0,
+        timeout_s: float = _HEADLESS_RENDER_TIMEOUT_S,
     ) -> None:
         """Render the scene without a live Jupyter frontend and save a PNG.
 
@@ -3798,13 +3804,7 @@ class MolSysView(
         except Exception as exc:
             errors.append(f"playwright backend failed: {exc}")
 
-        raise RuntimeError(
-            "Headless image export failed — no rendering backend is available.\n"
-            + "\n".join(f"  • {e}" for e in errors)
-            + "\n\nTo enable headless export, install playwright and its browser:\n"
-            "  pip install playwright\n"
-            "  playwright install chromium"
-        )
+        raise RuntimeError("Headless image export failed.\n" + "\n".join(f"  • {e}" for e in errors))
 
     def _headless_image_page(self, runtime_url, width, height, scale, transparent, preset, camera_snapshot):
         return self._build_lite_html(
@@ -3842,7 +3842,7 @@ class MolSysView(
         transparent: bool = False,
         preset: str = "current",
         camera_snapshot: dict | None = None,
-        timeout_s: float = 15.0,
+        timeout_s: float = _HEADLESS_RENDER_TIMEOUT_S,
     ) -> None:
         """Headless render via Qt WebEngine (PySide6_uibcdf or PySide6)."""
         import os
@@ -3885,21 +3885,24 @@ class MolSysView(
             viewer_js.resolve().as_uri(), w, h, scale, transparent, preset, camera_snapshot
         )
 
-        with tempfile.NamedTemporaryFile(mode="w", suffix=".html", delete=False, encoding="utf-8") as _f:
-            _f.write(html)
-            tmp_html = _f.name
-
-        try:
+        with tempfile.TemporaryDirectory(prefix="molsysviewer-qt-") as directory:
+            tmp_html = pathlib.Path(directory) / "view.html"
+            tmp_html.write_text(html, encoding="utf-8")
             _app = QApplication.instance() or QApplication(sys.argv)  # type: ignore[misc]
 
             loop = QEventLoop()
             view = QWebEngineView()
-            view.resize(w, h)
-            view.show()
-
+            poll = QTimer(view)
+            poll.setSingleShot(True)
+            deadline = QTimer(view)
+            deadline.setSingleShot(True)
             state: dict[str, Any] = {}
+            stage = "loading the page"
 
             def _check_rendered() -> None:
+                if state:
+                    return
+
                 def _cb(result: Any) -> None:
                     if state:
                         return
@@ -3907,7 +3910,7 @@ class MolSysView(
                         state["png" if result.startswith("data:") else "error"] = result
                         loop.quit()
                     else:
-                        QTimer.singleShot(200, _check_rendered)
+                        poll.start(200)
 
                 view.page().runJavaScript(  # type: ignore[union-attr]
                     "document.getElementById('molsysviewer-root')?.dataset.molsysviewerPng || "
@@ -3916,34 +3919,40 @@ class MolSysView(
                 )
 
             def _on_load(ok: bool) -> None:
+                nonlocal stage
+                if state:
+                    return
                 if not ok:
                     state["error"] = "Qt WebEngine failed to load the page."
                     loop.quit()
                     return
-                QTimer.singleShot(300, _check_rendered)
+                stage = "rendering the PNG"
+                poll.start(300)
 
             def _on_timeout() -> None:
                 if not state:
-                    state["error"] = "Timeout waiting for viewer to render (Qt backend)."
+                    state["error"] = f"Timed out after {timeout_s:g} s while {stage}."
                     loop.quit()
 
-            view.loadFinished.connect(_on_load)  # type: ignore[attr-defined]
-            view.setUrl(QUrl.fromLocalFile(tmp_html))  # type: ignore[union-attr]
-            deadline = QTimer()
-            deadline.setSingleShot(True)
-            deadline.timeout.connect(_on_timeout)
-            deadline.start(int(timeout_s * 1000))
-            loop.exec()
-            deadline.stop()
-            view.close()
+            try:
+                view.resize(w, h)
+                view.show()
+                view.loadFinished.connect(_on_load)
+                poll.timeout.connect(_check_rendered)
+                deadline.timeout.connect(_on_timeout)
+                deadline.start(max(1, int(timeout_s * 1000)))
+                view.setUrl(QUrl.fromLocalFile(str(tmp_html)))
+                loop.exec()
+            finally:
+                state["finished"] = True
+                deadline.stop()
+                poll.stop()
+                view.stop()
+                view.close()
+                view.deleteLater()
             if state.get("error"):
                 raise RuntimeError(state["error"])
             self._write_png_data_uri(output_filename, state.get("png"))
-        finally:
-            try:
-                os.unlink(tmp_html)
-            except OSError:
-                pass
 
     def _export_image_headless_playwright(
         self,
@@ -3955,7 +3964,7 @@ class MolSysView(
         transparent: bool = False,
         preset: str = "current",
         camera_snapshot: dict | None = None,
-        timeout_s: float = 15.0,
+        timeout_s: float = _HEADLESS_RENDER_TIMEOUT_S,
     ) -> None:
         """Headless render via playwright (shared Chromium browser binary)."""
         import pathlib

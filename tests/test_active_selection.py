@@ -31,6 +31,23 @@ def _seed_group_selection(view, group_index=1):
     return atom_indices
 
 
+def test_active_selection_snapshots_cannot_change_export_or_recovery(tmp_path):
+    path = tmp_path / "selection.msv"
+    with demo["dialanine"] as view:
+        view.active_selection.set([0, 1])
+        view.active_selection.info()["atom_indices"].pop()
+        view.get_last_active_selection_event()["group_indices"].clear()
+        assert view.active_selection.atom_indices == [0, 1]
+        assert view.active_selection.group_indices == [0]
+        assert view.active_selection.info()["count_atoms"] == 2
+        assert view.export_state()["active_selection"]["atom_indices"] == [0, 1]
+        view.save_session(path)
+    with load_session(path) as restored:
+        assert restored.active_selection.atom_indices == [0, 1]
+        restored.active_selection.set([1])
+        assert restored.active_selection.atom_indices == [1]
+
+
 def test_active_selection_exposes_current_payload_and_helpers():
     view = demo["dialanine"]
     atom_indices = _seed_group_selection(view, 1)

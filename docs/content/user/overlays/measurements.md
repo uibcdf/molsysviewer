@@ -78,9 +78,15 @@ view.trajectory_plot.show(reading["values"], tag="angle-trace", y_label="Angle (
 ```
 
 In **Studio → Measures → Show Trajectory Series**, the table shows the active
-frame and its neighbours. Select a frame number to inspect it. The arithmetic
-mean uses every valid sample and the count shows its denominator. The plot
-keeps the values at the time you create it. After a coordinate edit, obtain
+frame and its neighbours. Select a frame number to inspect it. The count
+shows how many samples contribute to the mean. Distances and bond angles
+use the arithmetic mean. Signed dihedrals use the circular mean, so +179°
+and −179° average to half a turn (±180°). **R** is the length of the mean
+unit vector. It ranges from zero for cancelling directions to one for
+identical directions. Studio shows a dash for the mean if R is at most
+10⁻¹² or if all readings are missing.
+
+The plot keeps the values at the time you create it. After a coordinate edit, obtain
 a fresh reading and call `trajectory_plot.update` to replace that observation.
 
 ```python
@@ -89,8 +95,9 @@ view.measurements.records()
 ```
 
 `info` gives one measurement in full, including the atoms each endpoint resolved to and
-whether it is `broken` — a measurement whose endpoints no longer exist after an edit says
-so rather than reporting a stale number.
+whether it is `broken`. The detached records returned by `records()` keep
+the series and report the active sample in `options["value"]`. A gap omits
+this key. A broken measurement has neither a value nor a usable series.
 
 For a complete trajectory, `series` returns a unit-bearing array. It returns
 `None` when any frame lacks a reading. Use `frame_series` to recover the

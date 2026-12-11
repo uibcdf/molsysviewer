@@ -1259,7 +1259,7 @@ class InteractionsManager(ScientificInteractionsManager):
             "mode": mode,
             "exclusive": exclusive,
             "structure_indices": "all" if indices is None else indices.tolist(),
-            "interaction_types": [types] if isinstance(types, str) else types,
+            "interaction_types": [types] if isinstance(types, str) else deepcopy(types),
         }
         self.query(name, **result, skip_digestion=True)
         return result
@@ -1821,7 +1821,8 @@ class InteractionsManager(ScientificInteractionsManager):
         Weights address the loaded structure axis. With a group pair, page
         through the complete loaded axis to distinguish observed, evaluated
         absent, unevaluated and excluded structures. Occurrence counts remain
-        distinct from one-presence-per-structure statistics.
+        distinct from one-presence-per-structure statistics. The returned
+        filter is detached. Use the interaction set's set_filter() to edit it.
         """
         if type(offset) is not int or offset < 0 or type(limit) is not int or not 1 <= limit <= 50:
             raise ValueError("Persistence needs a nonnegative offset and a limit between 1 and 50.")
@@ -1840,14 +1841,14 @@ class InteractionsManager(ScientificInteractionsManager):
             group_pair = _indices(group_pair, int(group_indices.max(initial=-1)) + 1, "group_pair")
             if len(group_pair) != 2 or not np.isin(group_pair, group_indices).all():
                 raise ValueError("Supply two distinct loaded group indices.")
-        scope = dict(obj._filter)
+        record = next(item for item in self.records(skip_digestion=True) if item["tag"] == tag)
+        scope = record["filter"]
         sampled = self._structures(scope["structure_indices"], molsys)
         query = self.query(obj.analysis_name, **scope, skip_digestion=True)
         page = query.temporal_presence(
             sampled, weights=weights, atom_group_indices=group_indices, group_pair=group_pair,
             offset=offset if group_pair is None else 0, limit=limit if group_pair is None else 1,
         )
-        record = next(item for item in self.records(skip_digestion=True) if item["tag"] == tag)
         report = {
             "tag": tag, "analysis_name": obj.analysis_name, "analysis_revision": record["analysis_revision"],
             "query_revision": record["query_revision"], "system_revision": self._view._molecular_projection_revision,

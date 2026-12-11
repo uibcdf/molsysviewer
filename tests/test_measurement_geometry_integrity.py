@@ -181,6 +181,79 @@ def test_exported_distance_follows_active_frame_across_session_reopen(view, tmp_
         assert reopened.export_state()["measurements"] == saved["measurements"]
 
 
+def test_measurement_records_and_snapshots_project_active_samples(view):
+    view.measurements.add_distance([0], [2], tag="d")
+    view.measurements.add_dihedral([0], [5], [9], [18], tag="signed")
+    view.partial_coordinates_update(puw.quantity(np.zeros((2, 3)), "angstrom"), selection=[5, 9], structure_indices=[1])
+    series = {tag: view.measurements.frame_series(tag)["values"] for tag in ("d", "signed")}
+    assert series["signed"][1] is None
+    assert series["d"][0] != series["d"][2]
+    for index in [2, 1, 0]:
+        view.player.go_to_structure(index)
+        for messages in (
+            view.measurements.records(),
+            view.build_popup_scene_snapshot("canvas"),
+            view._build_embedded_runtime_snapshot(),
+            view._build_export_messages(),
+        ):
+            records = {m["tag"]: m["options"] for m in messages if m["op"].endswith("_measurement")}
+            assert records.keys() == series.keys()
+            for tag, options in records.items():
+                if series[tag][index] is None:
+                    assert "value" not in options
+                else:
+                    assert options["value"] == pytest.approx(series[tag][index])
+        view.measurements.records()[0]["options"]["value_series"].clear()
+        assert view.measurements.frame_series("d")["values"] == series["d"]
+    view.measurements.hide("d")
+    view.player.go_to_structure(2)
+    assert view.measurements.records()[0]["options"]["value"] == pytest.approx(series["d"][2])
+
+
+@pytest.mark.parametrize("angles", [(179, -179), (0, 180), (30, 90), (-30, -90)])
+@pytest.mark.parametrize("unit", ["radian", "degree"])
+def test_studio_signed_torsion_summary_uses_valid_directions(view, angles, unit):
+    xyz = [[[0, 1, 0], [0, 0, 0], [1, 0, 0], [1, np.cos(a), np.sin(a)]] for a in np.deg2rad(angles)]
+    xyz.insert(1, np.zeros((4, 3)))
+    view.set_coordinates(puw.quantity(np.asarray(xyz), "angstrom"), selection=[0, 5, 9, 18])
+    view.measurements.add_dihedral([0], [5], [9], [18], tag="signed")
+    with puw.context(standard_units=[unit]):
+        summary = view._measurement_series_payload("signed")
+    assert summary["unit"] == unit
+    assert summary["n_valid"] == 2 and summary["mean_kind"] == "circular"
+    assert summary["rows"][1]["value"] is None
+    assert summary["resultant_length"] == pytest.approx(abs(np.cos(np.deg2rad(angles[0] - angles[1]) / 2)))
+    if angles == (0, 180):
+        assert summary["mean"] is None
+    else:
+        wrapped = angles[0] == 179
+        expected = 180 if wrapped else np.mean(angles)
+        actual = abs(summary["mean"]) if wrapped else summary["mean"]
+        assert actual == pytest.approx(np.deg2rad(expected) if unit == "radian" else expected)
+    assert view.measurements.frame_series("signed")["values"][::2] == pytest.approx(angles)
+
+
+def test_studio_empty_directions_and_linear_distance(view):
+    view.set_coordinates(puw.quantity(np.zeros((3, 2, 3)), "angstrom"), selection=[5, 9])
+    view.measurements.add_dihedral([0], [5], [9], [18], tag="signed")
+    view.measurements.add_distance([0], [2], tag="d")
+    empty = view._measurement_series_payload("signed")
+    assert empty["n_valid"] == 0 and empty["mean"] is None and empty["resultant_length"] is None
+    distance = view._measurement_series_payload("d")
+    assert distance["mean_kind"] == "arithmetic" and "resultant_length" not in distance
+    assert distance["mean"] == pytest.approx(np.mean(puw.get_value(view.measurements.series("d"))))
+
+
+def test_studio_one_valid_torsion_retains_its_direction(view):
+    view.measurements.add_dihedral([0], [5], [9], [18], tag="signed")
+    expected = puw.get_value(view.measurements.series("signed"), to_unit="radian")[1]
+    view.set_coordinates(puw.quantity(np.zeros((2, 2, 3)), "angstrom"), selection=[5, 9], structure_indices=[0, 2])
+    summary = view._measurement_series_payload("signed")
+    assert summary["n_valid"] == 1
+    assert summary["mean"] == pytest.approx(expected)
+    assert summary["resultant_length"] == pytest.approx(1)
+
+
 def test_torsion_gap_reopens_and_follows_repeated_source_frames(view, tmp_path):
     picks = [[0], [5], [9], [18]]
     expected = torsions(points(view, picks))
@@ -259,6 +332,8 @@ def test_incomplete_extraction_retains_broken_measure_without_inventing_position
     with view.extract(selection=[5]) as extracted:
         measurement = extracted.measurements["distance"]
         assert measurement.broken
+        assert extracted.measurements.info("distance")["value_status"] == "broken"
+        assert "value" not in extracted.measurements.records()[0]["options"]
         with pytest.raises(ValueError, match="no resolvable endpoint atoms"):
             measurement.get_coordinates()
         with pytest.raises(ValueError, match="no resolvable endpoint atoms"):

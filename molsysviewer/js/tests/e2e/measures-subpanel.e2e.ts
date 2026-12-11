@@ -71,6 +71,8 @@ async function run() {
         assert.ok(Number.isInteger(request.request_id));
         const series = await runBridge({ frame: 1, event: request });
         await applyMessages(page, series.messages);
+        const text = await page.locator('[data-molsysviewer-measurement-series="signed"]').innerText();
+        assert.match(text, /2\/3 valid · Circular mean -?\d+\.\d{2} .* · R 0\.\d{3}/);
         const table = page.getByRole("table", { name: "Measurement values near the current frame" });
         const rows = table.locator("tbody tr");
         assert.equal(await rows.count(), 3);

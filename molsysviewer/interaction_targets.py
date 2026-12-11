@@ -28,7 +28,7 @@ class InteractionTarget:
         event = getter()
         if event is None:
             return _empty_payload(self._empty_event_name)
-        return dict(event)
+        return event
 
     @property
     def event(self) -> str:

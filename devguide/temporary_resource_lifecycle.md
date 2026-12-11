@@ -11,6 +11,7 @@ inspection, executed cleanup and historical attribution are different evidence.
 | Operation | Resource owner and useful lifetime | Exit and caller protection | Verification |
 | --- | --- | --- | --- |
 | Headless Playwright PNG | `_private.html_server.runtime_html_server` owns HTML scratch, loopback HTTP socket and serving thread; the adapter owns Chromium until the screenshot finishes | Managed directory and explicit browser/server close on success/failure. Runtime remains in the package; requested PNG remains caller-owned. Cleanup errors propagate. Port zero avoids reserve/rebind races. | Real server success/failure checks and read-only package PNG in `tests/test_headless_export_resources.py`; #228. |
+| Headless Qt PNG | Each export owns a temporary directory, WebEngine view and two timers. The application can serve another export. | Stop both timers and the page on exit, close the view, schedule its deletion and clean the directory. Preserve the caller's output. | Timeout followed by a fresh PNG in one process in `tests/test_headless_export_resources.py` and the relocated TcTIM figure in `tests/test_tctim_figure_evidence.py`. MolI/molsysviewer#394. |
 | Session ZIP/H5MSM and JSON state | `session.py`, `viewer/state.py`, `interactions.py` own managed extraction/write workspaces and same-parent atomic temporary files | Context/finally cleanup; completed destination stays caller-owned. Failed atomic writes remove only their own scratch; unlink failures are visible. No directory supplied by the caller is recursively deleted. | Session rejection/bundle, state and Interactions public-completion guards. Source inspection covers error paths. |
 | Loaded views/widgets/plots | View owns runtime callbacks, endpoint/binary transfers and its widgets/layout; plots own their figures | `close()`/context exit release owned resources. Test teardown closes stranded registered widgets and prints cleanup failures. Caller molecular systems remain caller-owned. | `tests/test_view_lifecycle.py`, `tests/test_trajectory_plot_lifecycle.py` and browser endpoint/popup guards. |
 | Blocking preview | `tools.preview` owns its server socket until Ctrl-C/serving-loop exit | Close socket after the loop exits. Calling `shutdown()` on that same thread would deadlock. Previewed directory is never removed. | Actual subprocess Ctrl-C/socket refusal in `tests/test_preview_server.py`; #230. |
@@ -88,10 +89,8 @@ inodes when hard-linked package copies would inflate the apparent saving.
 
 These are implementation exceptions, not certification of the affected routes.
 
-- **Experimental Qt — uibcdf/molsysviewer#109.** Qt image export still uses a
-  named HTML file, suppresses unlink errors and does not explicitly dispose its
-  WebEngine window/timer callbacks on all outcomes. Qt standalone implicit HTML
-  output may also survive a failed initialization. Owner: Viewer maintainers.
+- **Experimental Qt — uibcdf/molsysviewer#109.** Qt standalone implicit HTML
+  output may survive a failed initialization. MolSysViewer maintainers own this exception.
   Interim procedure: keep Qt observations in an isolated host/process, record
   the exact created HTML path, stop the host before reviewing/removing only its
   owned scratch, preserve explicit outputs. Review: 2026-11-10, or before any Qt

@@ -233,8 +233,7 @@ class StateMixin:
             annotations.append(record)
 
         measurements = []
-        for raw in self.measurements.records():
-            record = deepcopy(raw)
+        for record in self.measurements.records():
             measurement = self.measurements.get(str(record.get("tag")), skip_digestion=True)
             record["hidden"] = bool(getattr(measurement, "_hidden", False))
             if getattr(measurement, "owner", None) is not None:
@@ -250,12 +249,6 @@ class StateMixin:
                 picks = options.get("picks_atom_indices")
                 if isinstance(picks, list) and picks != endpoints:
                     options["pick_identity"] = [self._identities_for(group) for group in picks]
-            if record["broken"]:
-                options.pop("value", None)
-                options.pop("value_series", None)
-                options.pop("frame_samples", None)
-            else:
-                self.measurements._project_value(options)  # noqa: SLF001
             record["options"] = options
             measurements.append(record)
 

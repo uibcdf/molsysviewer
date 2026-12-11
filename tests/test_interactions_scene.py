@@ -92,6 +92,31 @@ def make_interface_view(*, second_relation_frame=0, source_frames=None):
 
 
 @pytest.mark.skipif(not hasattr(msm.Interactions, "temporal_presence"), reason="MolSysMT temporal presence API unavailable")
+def test_persistence_report_edits_leave_filter_and_saved_coverage_intact(tmp_path):
+    path = tmp_path / "unchanged.msv"
+    options = {"group_pair": (249, 0), "weights": [2, 1, 50, 100]}
+    with make_interface_view(source_frames=[4, 9, 18, 25]) as view:
+        query = view.interactions.contact_persistence
+        initial = deepcopy(query("interface", **options))
+        assert initial["pairs"][0]["fraction"] == 2 / 3
+        for report in (query("interface", **options), query("interface")):
+            report["filter"]["structure_indices"].remove(1)
+            report["pairs"][0]["group_indices"].clear()
+            report["measure_units"].clear()
+            assert view.interactions["interface"].filter == initial["filter"]
+            assert query("interface", **options) == initial
+        view.save_session(path)
+    with msv.load_session(path) as restored:
+        report = restored.interactions.contact_persistence("interface", **options)
+        for key in ("filter", "query_revision", "analysis_revision", "frames", "pairs", "denominator"):
+            assert report[key] == initial[key]
+        restored.interactions["interface"].set_filter(structure_indices=[0, 2])
+        edited = restored.interactions.contact_persistence("interface", **options)
+        assert edited["query_revision"] != initial["query_revision"]
+        assert edited["pairs"][0]["fraction"] == 1
+
+
+@pytest.mark.skipif(not hasattr(msm.Interactions, "temporal_presence"), reason="MolSysMT temporal presence API unavailable")
 def test_contact_persistence_weighting_navigation_and_reload(tmp_path):
     path = tmp_path / "persistence.msv"
     with make_interface_view(source_frames=[4, 9, 18, 25]) as view:
@@ -632,6 +657,14 @@ def test_session_rejects_invalid_scientific_scene_before_replacing_destination(v
         assert destination.export_state() == original
         assert destination.annotations.get("keep") is handle
         assert set(_instances) == widgets
+
+
+def test_filter_owns_the_submitted_interaction_types(view):
+    obj = view.interactions.add("contacts")
+    types = ["hbond"]
+    obj.set_filter(interaction_types=types, skip_digestion=True)
+    types.append("pi_stacking")
+    assert obj.filter["interaction_types"] == ["hbond"]
 
 
 def test_invalid_visual_edits_leave_valid_configuration(view):

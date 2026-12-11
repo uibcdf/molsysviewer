@@ -5,6 +5,22 @@ from molsysviewer import MolSysView, demo, new_view
 from molsysviewer import pyunitwizard as puw
 
 
+def test_scalar_only_interactive_measurement_keeps_its_value_in_detached_records():
+    with MolSysView() as view:
+        view._handle_frontend_event(
+            {
+                "event": "interaction_measurement_created",
+                "action": "distance",
+                "picks_atom_indices": [[0], [1]],
+                "value": 1.25,
+            }
+        )
+        options = view.measurements.records()[0]["options"]
+        assert "frame_samples" not in options and "value_series" not in options
+        assert options.pop("value") == 1.25
+        assert view.measurements.records()[0]["options"]["value"] == 1.25
+
+
 def test_interactive_measurement_is_registered_automatically():
     view = MolSysView()
     event = {

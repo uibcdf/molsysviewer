@@ -46,6 +46,10 @@ def test_frontend_interaction_events_are_stored_on_view():
     assert view.get_last_active_selection_event() == active_selection
     assert view.get_last_tool_state_event() == tool_state
     assert view.get_last_measurement_created_event() == {**measurement, "tag": "measurement1"}
+    view.get_last_context_action_event()["context"]["atom_indices"].clear()
+    view.get_last_measurement_created_event()["picks_atom_indices"][1].clear()
+    assert view.get_last_context_action_event()["context"]["atom_indices"] == [4]
+    assert view.get_last_measurement_created_event()["picks_atom_indices"][1] == [2, 3]
 
 
 def test_hover_and_context_targets_expose_lightweight_public_wrappers():
@@ -154,6 +158,23 @@ def test_shape_targets_and_shape_active_selection_are_exposed_in_python():
     assert view.active_selection.target_level == "shape"
     assert view.active_selection.is_empty() is False
     assert view.active_selection.info() == active_selection
+    view.active_selection.items[0]["atom_indices"].clear()
+    assert view.active_selection.info()["items"][0]["atom_indices"] == [8, 9]
+
+
+@pytest.mark.parametrize("name,event", [("click", "click"), ("context", "context_menu"), ("hover", "hover")])
+def test_subscribers_and_queries_receive_independent_picks(name, event):
+    with demo["dialanine"] as view:
+        received = []
+        subscribe = getattr(view, f"on_{name}")
+        read = getattr(view, f"get_last_{name}_event")
+        subscribe(lambda pick: pick["atom_indices"].clear())
+        subscribe(received.append)
+        view._handle_frontend_event({"event": f"interaction_{event}", "kind": "structure", "atom_indices": [0, 1]})
+        assert received[0]["atom_indices"] == [0, 1]
+        received[0]["atom_indices"].pop()
+        read()["atom_indices"].clear()
+        assert read()["atom_indices"] == [0, 1]
 
 
 def test_on_hover_callback_is_called_with_event_dict():

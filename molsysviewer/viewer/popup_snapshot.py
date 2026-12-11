@@ -414,7 +414,7 @@ class PopupSnapshotMixin:
                 out.append(self._with_export_layer_tag(deepcopy(record)))
         for record in self.measurements.records():
             if not record.get("broken"):
-                out.append(self._with_export_layer_tag(deepcopy(record)))
+                out.append(self._with_export_layer_tag(record))
         out.extend(self.interactions._messages())
         return out
 

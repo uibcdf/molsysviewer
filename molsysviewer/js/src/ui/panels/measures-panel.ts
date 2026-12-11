@@ -39,6 +39,8 @@ export type MeasurementSeries = {
     nFrames: number;
     nValid?: number;
     mean?: number | null;
+    meanKind?: "arithmetic" | "circular";
+    resultantLength?: number | null;
     rows?: Array<{ frame: number; value: number | null; status: string }>;
     sparkline: number[];
     sparklineIndices: number[];
@@ -1000,8 +1002,13 @@ export class MeasuresPanel extends BasePanel {
             const sparkText = document.createElement("div");
             sparkText.style.fontSize = "10px";
             sparkText.style.color = "rgba(244,244,245,0.7)";
+            const circular = seriesData.meanKind === "circular";
+            const label = circular ? "Circular mean" : "Mean";
+            const mean = seriesData.mean == null ? "—" : `${seriesData.mean.toFixed(2)} ${formatUnitLabel(seriesData.unit)}`;
+            const length = circular ? ` · R ${seriesData.resultantLength?.toFixed(3) ?? "—"}` : "";
             sparkText.textContent = seriesData.nValid === undefined ? `Trajectory (${seriesData.nFrames} frames)`
-                : `${seriesData.nValid}/${seriesData.nFrames} valid · Mean ${seriesData.mean?.toFixed(2) ?? "—"} ${formatUnitLabel(seriesData.unit)}`;
+                : `${seriesData.nValid}/${seriesData.nFrames} valid · ${label} ${mean}${length}`;
+            if (circular) sparkText.title = "R is the mean resultant length. A circular mean is undefined when directions cancel.";
             sparklineBox.appendChild(sparkText);
             if (seriesData.rows?.length) {
                 const table = document.createElement("table");

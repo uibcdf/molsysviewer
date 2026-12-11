@@ -220,6 +220,10 @@ and run the following commands in an environment with MolSysViewer, a
 MolSysMT provider supporting named interactions in H5MSM, NumPy and Pillow.
 Creation also needs a working headless PNG backend.
 
+MolSysViewer tries Qt WebEngine first and then Playwright with Chromium.
+The default render wait is 45 seconds to accommodate software rendering.
+If both attempts fail, the error lists the outcome for each backend.
+
 Both headless backends use the Mol* PNG renderer after it has drawn the
 restored scene. It applies the requested dimensions, scale, background and
 camera, and keeps Studio notifications out of the image.

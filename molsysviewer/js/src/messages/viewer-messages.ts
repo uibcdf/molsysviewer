@@ -648,6 +648,8 @@ export type MeasurementSeriesMessage = {
     sparkline?: number[];
     n_valid?: number;
     mean?: number | null;
+    mean_kind?: "arithmetic" | "circular";
+    resultant_length?: number | null;
     rows?: Array<{ frame: number; value: number | null; status: string }>;
     sparkline_indices?: number[];
     series_index?: number | null;

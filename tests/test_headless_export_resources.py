@@ -1,5 +1,7 @@
 """Real HTTP and Chromium checks for disposable PNG rendering resources."""
 
+import hashlib
+import importlib.util
 import os
 import shutil
 import subprocess
@@ -43,6 +45,60 @@ def test_html_server_releases_socket_thread_and_workspace_on_exit(tmp_path, fail
     assert not host.thread.is_alive()
     assert host.server.socket.fileno() == -1
     assert caller_file.read_text() == "caller output"
+
+
+@pytest.mark.qt_runtime
+@pytest.mark.skipif(
+    not any(importlib.util.find_spec(name) for name in ("PySide6", "PySide6_uibcdf")),
+    reason="Optional Qt WebEngine backend",
+)
+def test_qt_timeout_cleans_page_and_next_export_can_complete(tmp_path):
+    # Run Qt in its own process but reuse its application for both requests.
+    core = Path(msv.__file__).resolve().parent / "viewer/core.py"
+    script = """
+import hashlib, pathlib, sys, tempfile
+import molsysmt as msm
+import molsysviewer as msv
+import molsysviewer.viewer.core as core
+assert pathlib.Path(core.__file__).resolve() == pathlib.Path(sys.argv[1])
+assert hashlib.sha256(pathlib.Path(core.__file__).read_bytes()).hexdigest() == sys.argv[2]
+assert pathlib.Path(msm.__file__).resolve() == pathlib.Path(sys.argv[3])
+directory = pathlib.Path(tempfile.gettempdir())
+output = directory / "second.png"
+with msv.demo["dialanine"] as view:
+    try:
+        view._export_image_headless_qt(str(output), timeout_s=0.001)
+    except RuntimeError as error:
+        assert "Timed out after 0.001 s while " in str(error), error
+    else:
+        raise AssertionError("Expected the first render to time out")
+    assert not output.exists()
+    assert not list(directory.glob("molsysviewer-qt-*"))
+    view._export_image_headless_qt(str(output), width_px=320, height_px=240)
+    assert not list(directory.glob("molsysviewer-qt-*"))
+"""
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            script,
+            str(core),
+            hashlib.sha256(core.read_bytes()).hexdigest(),
+            str(Path(msm.__file__).resolve()),
+        ],
+        env={
+            **os.environ,
+            "PYTHONPATH": os.pathsep.join(dict.fromkeys(str(Path(path or ".").resolve()) for path in sys.path)),
+            "TMPDIR": str(tmp_path),
+            "QT_QPA_PLATFORM": "offscreen",
+        },
+        cwd=tmp_path,
+        text=True,
+        capture_output=True,
+        timeout=90,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert imageio.imread(tmp_path / "second.png").shape[:2] == (240, 320)
 
 
 @pytest.mark.skipif(os.name == "nt", reason="POSIX read-only directory permission guard")

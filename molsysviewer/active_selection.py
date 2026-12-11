@@ -137,7 +137,7 @@ class ActiveSelection:
         event = self._view.get_last_active_selection_event()
         if event is None:
             return _empty_payload()
-        return dict(event)
+        return event
 
     @property
     def source_kind(self) -> str:
@@ -182,7 +182,7 @@ class ActiveSelection:
     @signal(tags=["selection", "query"])
     @digest()
     def info(self, skip_digestion: bool = False) -> dict[str, Any]:
-        """Return the current active-selection payload."""
+        """Return a detached snapshot of the current active selection."""
         return self._event()
 
     @signal(tags=["selection", "query"])

@@ -305,3 +305,6 @@ Python. Pass `weights=` to use explicit weights, or `group_pair=(a, b)` with
 two loaded group indices to retrieve their timeline. Pages provide
 `next_offset`, and the Python result retains contributing catalog relation
 indices, the analysis and query identities, and scientific provenance.
+You can edit a returned report without changing the scene. Use
+`view.interactions[tag].set_filter(structure_indices=[0, 2])` to change
+the set's sampled structures explicitly.
