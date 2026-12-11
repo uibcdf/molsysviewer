@@ -53,6 +53,7 @@ async def main() -> None:
         view.load(source_view.molsys, skip_digestion=True)
         client_url = await service.start()
         print("MSV_CLIENT_RENDER_SESSION=" + json.dumps({"client_url": client_url}), flush=True)
+        picks = asyncio.Queue()
         while True:
             command = (await asyncio.to_thread(sys.stdin.readline)).strip()
             if command == "stop" or not command:
@@ -78,9 +79,27 @@ async def main() -> None:
                     flush=True,
                 )
                 continue
-            if command == "selection-count":
+            if command == "arm-pick":
+                view.on_click(picks.put_nowait)
+                print("MSV_PICK_READY=true", flush=True)
+                continue
+            if command == "molecular-pick":
+                try:
+                    async with asyncio.timeout(10):
+                        pick = await picks.get()
+                        while pick["kind"] == "structure" and not view.active_selection.atom_indices:
+                            await asyncio.sleep(0.025)
+                finally:
+                    view.off_click(picks.put_nowait)
                 print(
-                    "MSV_CLIENT_RENDER_SELECTION=" + json.dumps({"count": len(view.active_selection.atom_indices)}),
+                    "MSV_CLIENT_RENDER_SELECTION="
+                    + json.dumps(
+                        {
+                            "kind": pick["kind"],
+                            "picked": pick.get("atom_indices", []),
+                            "selected": view.active_selection.atom_indices,
+                        }
+                    ),
                     flush=True,
                 )
                 continue

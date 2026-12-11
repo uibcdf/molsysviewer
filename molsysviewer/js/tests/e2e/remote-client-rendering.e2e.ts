@@ -132,6 +132,47 @@ async function checkPngDownload(page: Page) {
     console.log(`[E2E remote-client-rendering] PNG downloaded and decoded at ${decodedSize.join("×")} px`);
 }
 
+async function molecularTarget(page: Page) {
+    // The remote client exposes no Mol* controller. Find an interior pixel
+    // in the actual pentalanine draw, then let Python identify the click.
+    const canvas = page.locator("canvas");
+    const png = await canvas.screenshot({ scale: "css" });
+    return canvas.evaluate(async (element, encoded) => {
+        const bytes = Uint8Array.from(atob(encoded), c => c.charCodeAt(0));
+        const image = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
+        const { width, height } = image;
+        const context = new OffscreenCanvas(width, height).getContext("2d")!;
+        try { context.drawImage(image, 0, 0); }
+        finally { image.close(); }
+        const box = element.getBoundingClientRect();
+        if (Math.round(box.width) !== width || Math.round(box.height) !== height) {
+            throw new Error("Canvas changed dimensions during the molecular pick");
+        }
+        const pixels = context.getImageData(0, 0, width, height).data;
+        // The fixture has a uniform light background. Ignore the margins
+        // containing controls and the thin antialiased edges of the molecule.
+        const foreground = (x: number, y: number) => {
+            const i = 4 * (y * width + x);
+            return Math.max(pixels[i], pixels[i + 1], pixels[i + 2]) < 215;
+        };
+        let nearest = Infinity;
+        let point: { x: number; y: number } | undefined;
+        for (let y = Math.floor(height / 4); y < height * 0.75; y += 2) {
+            for (let x = Math.floor(width / 4); x < width * 0.75; x += 2) {
+                const distance = (x - width / 2) ** 2 + (y - height / 2) ** 2;
+                if (distance >= nearest || !foreground(x, y)
+                    || !foreground(x - 5, y) || !foreground(x + 5, y)
+                    || !foreground(x, y - 5) || !foreground(x, y + 5)) continue;
+                if (document.elementFromPoint(box.x + x, box.y + y) !== element) continue;
+                point = { x, y };
+                nearest = distance;
+            }
+        }
+        if (!point) throw new Error("No unobscured pentalanine target in the reconnected canvas");
+        return point;
+    }, png.toString("base64"));
+}
+
 async function run(pngOnly: boolean) {
     const bridge = spawn(
         process.env.PYTHON || "python",
@@ -217,6 +258,12 @@ async function run(pngOnly: boolean) {
         const reconnected = await requestBridge(bridge, lines, "client-structure", "MSV_CLIENT_RENDER_STRUCTURE=");
         assert.equal(reconnected.registrations, 2);
 
+        // Registration precedes restoration of the Studio drawer. Establish
+        // its layout before measuring the canvas for a real camera drag.
+        await openStudio();
+        await page.locator('[data-molsysviewer-group-panel-tab="whole"]').click();
+        const canvas = page.locator("canvas");
+        await canvas.hover({ trial: true });
         const cameraBefore = await requestBridge(
             bridge,
             lines,
@@ -224,7 +271,7 @@ async function run(pngOnly: boolean) {
             "MSV_CLIENT_RENDER_CAMERA=",
         );
         assert.ok(cameraBefore, "Python must observe the initial client camera snapshot");
-        const canvasBox = await page.locator("canvas").boundingBox();
+        const canvasBox = await canvas.boundingBox();
         assert.ok(canvasBox, "the local Mol* canvas must have a visible bounding box");
         await page.mouse.move(
             canvasBox.x + canvasBox.width * 0.5,
@@ -245,26 +292,14 @@ async function run(pngOnly: boolean) {
         );
         assert.notDeepEqual(cameraAfter, cameraBefore, "local canvas drag must update Python camera state");
 
-        let pickedSelectionCount = 0;
-        for (const y of [0.4, 0.5, 0.6]) {
-            for (const x of [0.35, 0.45, 0.5, 0.55, 0.65]) {
-                await page.mouse.click(
-                    canvasBox.x + canvasBox.width * x,
-                    canvasBox.y + canvasBox.height * y,
-                );
-                await page.waitForTimeout(100);
-                const selection = await requestBridge(
-                    bridge,
-                    lines,
-                    "selection-count",
-                    "MSV_CLIENT_RENDER_SELECTION=",
-                );
-                pickedSelectionCount = selection.count;
-                if (pickedSelectionCount > 0) break;
-            }
-            if (pickedSelectionCount > 0) break;
-        }
-        assert.ok(pickedSelectionCount > 0, "local canvas click must produce an authoritative molecular pick");
+        await requestBridge(bridge, lines, "arm-pick", "MSV_PICK_READY=");
+        const position = await molecularTarget(page);
+        await canvas.click({ position });
+        const selection = await requestBridge(bridge, lines, "molecular-pick", "MSV_CLIENT_RENDER_SELECTION=");
+        assert.equal(selection.kind, "structure", JSON.stringify({ position, selection }));
+        assert.ok(selection.picked.length > 0 && selection.selected.length > 0);
+        assert.ok(selection.picked.some((atom: number) => selection.selected.includes(atom)),
+            "The Python selection must contain an atom from the clicked molecule");
 
         await openStudio();
         await page.locator('[data-molsysviewer-group-panel-tab="whole"]').click();
@@ -340,8 +375,8 @@ async function run(pngOnly: boolean) {
             /client-upload\.pdb: 4 atoms · 1 frame/,
         );
 
-        bridge.stdin.write("stop\n");
-        const result = await waitForJson(lines, "MSV_CLIENT_RENDER_RESULT=");
+        const stopped = once(bridge, "exit");
+        const result = await requestBridge(bridge, lines, "stop", "MSV_CLIENT_RENDER_RESULT=");
         const {
             active_selection_count: activeSelectionCount,
             trajectory_frame: trajectoryFrame,
@@ -364,11 +399,12 @@ async function run(pngOnly: boolean) {
             undefined,
             { timeout: 5_000 },
         );
+        assert.deepEqual(await stopped, [0, null]);
         assert.deepEqual(errors, []);
         console.log("[E2E remote-client-rendering] local WebGL, reconnect, actions, exports and upload passed");
     } finally {
         await browser?.close();
-        if (!bridge.killed) bridge.kill("SIGTERM");
+        if (bridge.exitCode === null) bridge.kill("SIGTERM");
     }
 }
 

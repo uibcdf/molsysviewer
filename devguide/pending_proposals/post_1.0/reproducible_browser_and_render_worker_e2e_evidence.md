@@ -122,6 +122,25 @@ reconnection, authenticated add-on remount, molecular selection, PNG/HTML and
 file upload. Hosted remote and the complete server-GPU verdict remain open.
 [Forgejo #22](https://git.uibcdf.org/MolI/molsysviewer/issues/22)
 
+## Portable reconnect and molecular picking — 2026-12-11
+
+**Passed locally, 2/2.** The [installed pair](../../development_data.md#december-11-installed-integrity-checks)
+ran in Chrome 158.0.8127.88 with SwiftShader. Both Python bridges checked
+their import paths and wheel member hashes on startup and exit. The add-on
+bridge verified 1,783 files at exit and the molecular bridge verified 1,812.
+
+In the initial failure, Python observed empty clicks after a real camera
+drag. The test retained a 1,280 px canvas starting at x = 0. Restoring
+Studio moved its left edge to x = 560 and reduced the width to 720 px.
+The drawer closed again during the grid search.
+The control now establishes the drawer layout, locates an unobscured
+foreground pixel in the current pentalanine image and clicks once.
+Python receives a fresh structure click and checks that the selection
+contains an atom from the pick. The bridge must exit cleanly after
+replacement and disconnect. The native reference for coordinate handling
+was the installed Mol* 5.13.1 and upstream tag `a4e9cc79`. The local
+upstream checkout was on `master` at `3e4c9b42`.
+
 ## Next server-GPU diagnostic
 
 Run `npm run test:e2e:server-gpu` from `molsysviewer/js` on the GPU host
