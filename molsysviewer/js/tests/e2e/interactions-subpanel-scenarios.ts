@@ -2,12 +2,13 @@ import assert from "node:assert";
 import { spawnSync } from "node:child_process";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
+import type { Locator, Page } from "playwright";
 
 const dir = dirname(fileURLToPath(import.meta.url));
 import { PythonFixtureBridge } from "./python-fixture-bridge";
 let fixtureWorker: PythonFixtureBridge;
 const bridge = (events: unknown[] = [], family?: string) => fixtureWorker.request(events, family);
-async function checkCalculationAndDisplayScopes(page: any) {
+async function checkCalculationAndDisplayScopes(page: Page) {
     const family = "pentalanine_scope";
     const fixture = await bridge([], family);
     await freshController(page);
@@ -73,7 +74,7 @@ async function checkCalculationAndDisplayScopes(page: any) {
     assert.equal(whole.summary.analyses.find((item: any) => item.name === "whole").n_occurrences, 20);
     assert.equal(whole.summary.interactions.find((item: any) => item.tag === "filtered").n_observations, 1);
     await apply(page, whole.message_batches[0]);
-    assert.match(await page.locator('[data-molsysviewer-interaction-set="filtered"]').textContent(), /1 drawn \/ 1 observations/);
+    assert.match(await page.locator('[data-molsysviewer-interaction-set="filtered"]').textContent() ?? "", /1 drawn \/ 1 observations/);
     const displayMode = page.locator('[data-molsysviewer-interaction-filters] select').first();
     const modes = ["involving_selection", "within_selection", "across_selection_boundary", "between_selections"];
     assert.deepEqual(await displayMode.locator("option").evaluateAll(options => options.map(option => (option as HTMLOptionElement).value)), modes);
@@ -108,7 +109,7 @@ async function checkCalculationAndDisplayScopes(page: any) {
     assert.equal(limited.summary.analyses.find((item: any) => item.name === "limited").n_occurrences, 0);
     assert.deepEqual(limited.calculation_scopes.limited.atom_indices, [5]);
     await apply(page, limited.message_batches[1]);
-    assert.match(await page.locator('[data-molsysviewer-interaction-set="limited"]').textContent(), /Evaluated · no matching observations/);
+    assert.match(await page.locator('[data-molsysviewer-interaction-set="limited"]').textContent() ?? "", /Evaluated · no matching observations/);
     await page.locator('[data-molsysviewer-interaction-source="calculate"]').click();
     await scope.selectOption("between");
     await page.locator('[data-molsysviewer-interaction-field="name"]').fill("between");
@@ -129,7 +130,7 @@ async function checkCalculationAndDisplayScopes(page: any) {
     assert.equal(await actionCount("create_interaction"), before, "an unsupported retained scope must stop dispatch");
     console.log("[E2E interactions calculation scope] query A/B, stale responses, 20 calculated/1 displayed, explicit restrictions passed");
 }
-async function checkCalculationForms(page: any) {
+async function checkCalculationForms(page: Page) {
     const customPlane = { distance_threshold: "0.55", angle_threshold: "30", offset_threshold: "0.2", planarity_threshold: "0.01" };
     const cases: Array<{ system: string; kind?: string; criterion?: string; fields?: Record<string, string> }> = [
         { system: "hbond", fields: { distance_threshold: "0.4" } },
@@ -220,7 +221,7 @@ function scientificFixture() {
     assert.equal(result.status, 0, result.stderr || result.stdout);
     return JSON.parse(result.stdout);
 }
-async function checkFamilyGeometry(page: any) {
+async function checkFamilyGeometry(page: Page) {
     console.log("[E2E interaction geometry] calculating family fixtures");
     const result = spawnSync(process.env.PYTHON || "python", [resolve(dir, "../../../../devtools/qualify_interaction_families.py"),
         `/tmp/msv-interaction-families-browser-${process.pid}`],
@@ -271,7 +272,7 @@ async function checkFamilyGeometry(page: any) {
         console.log(`[E2E interaction geometry] ${item.kind}: original and restored meshes passed`);
     }
 }
-async function checkScientificGeometry(page: any) {
+async function checkScientificGeometry(page: Page) {
     console.log("[E2E interaction geometry] calculating periodic fixtures");
     const fixture = scientificFixture();
     console.log("[E2E interaction geometry] periodic fixtures ready");
@@ -316,7 +317,7 @@ async function checkScientificGeometry(page: any) {
     }
 }
 /** Reuse executable code only; dispose Mol* and construct a fresh scene each time. */
-async function freshController(page: any) {
+async function freshController(page: Page) {
     if (!await page.evaluate(() => Boolean((window as any).Harness))) {
         await page.setContent('<div id="root" style="width:1000px;height:760px"></div>');
         await page.addScriptTag({ path: resolve(dir, "harness.bundle.js") });
@@ -327,16 +328,16 @@ async function freshController(page: any) {
         (window as any).__controller = await (window as any).Harness.createController("root");
     });
 }
-async function openCreationForm(page: any) {
+async function openCreationForm(page: Page) {
     const form = page.locator("[data-molsysviewer-interaction-form]");
     if (!await form.evaluate((element: HTMLDetailsElement) => element.open)) await form.locator(":scope > summary").click();
     const options = form.locator("details").filter({ has: page.getByText("Representation name and layer (optional)", { exact: true }) }).first();
     if (!await options.evaluate((element: HTMLDetailsElement) => element.open)) await options.locator(":scope > summary").click();
 }
-async function apply(page: any, messages: unknown[]) {
+async function apply(page: Page, messages: unknown[]) {
     await page.evaluate(async list => { for (const msg of list) await (window as any).__controller.handleMessage(msg); }, messages);
 }
-async function inspect(page: any) {
+async function inspect(page: Page) {
     return page.evaluate(() => {
         const c = (window as any).__controller;
         return (window as any).Harness.inspectTaggedRefs(c, "interaction", "hb").map((item: any) => {
@@ -345,7 +346,7 @@ async function inspect(page: any) {
         });
     });
 }
-async function checkInterfaceReport(page: any) {
+async function checkInterfaceReport(page: Page) {
     const family = "interface_report";
     const fixture = await bridge([], family);
     await freshController(page);
@@ -402,7 +403,7 @@ async function checkInterfaceReport(page: any) {
     assert.equal(navigate.index, 1);
 }
 
-async function checkLinkedContactTimeline(page: any) {
+async function checkLinkedContactTimeline(page: Page) {
     const family = "contact_timeline";
     const fixture = await bridge([], family);
     await freshController(page);
@@ -421,7 +422,7 @@ async function checkLinkedContactTimeline(page: any) {
     await page.locator('[data-molsysviewer-group-panel-tab="interactions"]').click();
     const card = page.locator('[data-molsysviewer-interaction-set="contact"]');
     const history: unknown[] = [];
-    const activate = async (button: any, action: string) => {
+    const activate = async (button: Locator, action: string) => {
         const before = await page.evaluate(() => (window as any).__messages.length);
         await button.press("Enter");
         const event = await page.evaluate(({ before, action }) =>
@@ -446,7 +447,7 @@ async function checkLinkedContactTimeline(page: any) {
     console.log("[E2E contact timeline] Reopened comparison, keyboard selection, repeated sources and plot gaps passed");
 }
 
-async function checkContactPersistence(page: any, requireProvider: boolean) {
+async function checkContactPersistence(page: Page, requireProvider: boolean) {
     const family = "contact_persistence";
     const fixture = await bridge([], family);
     await freshController(page);

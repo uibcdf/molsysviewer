@@ -201,6 +201,27 @@ def test_closed_remote_channel_rejects_new_inbound_messages():
     view.close()
 
 
+def test_client_reopen_rejects_retired_selection_even_with_the_same_endpoint_name():
+    first, _, _ = make_channel(render_on="client")
+    with MolSysView(transport=first) as original:
+        source = register_browser(first)
+        late = command(first, source)
+    assert original.closed
+    assert first.receive_control(late).reason == "channel-closed"
+
+    second, _, _ = make_channel(render_on="client")
+    with MolSysView(transport=second) as reopened:
+        assert register_browser(second) == source
+        assert second.receive_control(late).reason == "viewer-mismatch"
+        assert (
+            second.receive_data({"event": "ready", "session_id": late["sessionId"]}, source_endpoint_id=source).reason
+            == "session-mismatch"
+        )
+        assert reopened.active_selection.atom_indices == []
+        assert second.receive_control(command(second, source)).status == "accepted"
+        assert reopened.active_selection.atom_indices == [0, 1, 2]
+
+
 def test_remote_channel_accepts_authenticated_raw_and_array_native_events():
     channel, _control, _data = make_channel()
     view = MolSysView(transport=channel)

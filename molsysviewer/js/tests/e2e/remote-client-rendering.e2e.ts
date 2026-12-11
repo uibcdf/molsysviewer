@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { once } from "node:events";
+import { createServer } from "node:http";
 import { createInterface } from "node:readline";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -38,7 +39,7 @@ function waitForJson(lines: ReturnType<typeof createInterface>, prefix: string):
 }
 
 function requestBridge(
-    bridge: ReturnType<typeof spawn>,
+    bridge: Pick<ChildProcessWithoutNullStreams, "stdin">,
     lines: ReturnType<typeof createInterface>,
     command: string,
     prefix: string,
@@ -46,6 +47,100 @@ function requestBridge(
     const response = waitForJson(lines, prefix);
     bridge.stdin.write(`${command}\n`);
     return response;
+}
+
+async function runEmbeddedHost() {
+    const bridge = spawn(process.env.PYTHON || "python", [
+        resolve(__dirname, "embedded-session-bridge.py"),
+    ], { stdio: ["pipe", "pipe", "inherit"] });
+    const lines = createInterface({ input: bridge.stdout });
+    const exited = once(bridge, "exit");
+    const host = createServer();
+    let browser: Awaited<ReturnType<typeof chromium.launch>> | undefined;
+    try {
+        let urls = await waitForJson(lines, "MSV_EMBED=");
+        const origins = [new URL(urls.panel).origin, new URL(urls.witness).origin];
+        assert.notEqual(origins[0], origins[1]);
+        host.on("request", (_, res) => {
+            res.setHeader("Content-Type", "text/html");
+            res.setHeader("Content-Security-Policy", `default-src 'none'; frame-src ${origins.join(" ")}`);
+            res.end("<!doctype html><title>Host</title><main></main><aside></aside>");
+        });
+        host.listen(0, "127.0.0.1");
+        await once(host, "listening");
+        const address = host.address();
+        assert.ok(address && typeof address !== "string");
+        browser = await chromium.launch();
+        const page = await browser.newPage({ viewport: { width: 1400, height: 1080 } });
+        const errors: string[] = [];
+        page.on("pageerror", error => errors.push(error.name));
+        await page.goto(`http://127.0.0.1:${address.port}/`);
+        const attach = async (name: string, src: string) => {
+            await page.evaluate(({ name, src }) => {
+                const frame = document.createElement("iframe");
+                frame.name = name;
+                frame.width = "1000";
+                frame.height = "500";
+                frame.src = src;
+                document.querySelector(name === "panel" ? "main" : "aside")!.append(frame);
+            }, { name, src });
+            const ui = page.frameLocator(`iframe[name="${name}"]`);
+            await ui.locator('[data-molsysviewer-remote-status="ready"]').waitFor({ state: "attached" });
+            await ui.locator("canvas").waitFor();
+            const toggle = ui.locator('[data-molsysviewer-group-panel-toggle="true"]');
+            if (await toggle.filter({ hasText: /^>$/ }).isVisible()) await toggle.click();
+            await ui.locator('[data-molsysviewer-group-panel-tab="selection"]').click();
+            return ui;
+        };
+        const witness = await attach("witness", urls.witness);
+        const witnessCard = witness.locator("[data-molsysviewer-active-selection-card]");
+        for (let cycle = 0; cycle < 2; cycle++) {
+            assert.equal(new URL(urls.panel).origin, origins[0]);
+            const ui = await attach("panel", urls.panel);
+            await requestBridge(bridge, lines, "attached", "MSV_SELECTED=");
+            await witnessCard.getByText(/^1 atom in /).waitFor();
+            // The active dot compares the exact atom list against the saved selection.
+            const active = (tag: string) => ui.locator(`[data-molsysviewer-saved-selection-card="${tag}"]`)
+                .locator('[data-molsysviewer-saved-selection-active-dot="true"]');
+            await active("first").waitFor();
+            const element = page.locator('iframe[name="panel"]');
+            const frame = page.frame({ name: "panel" })!;
+            for (const width of [820, 1050]) {
+                const before = await ui.locator("canvas").evaluate((c: HTMLCanvasElement) => c.width);
+                const box = await element.boundingBox();
+                assert.ok(box);
+                await element.evaluate((el: HTMLIFrameElement) => { el.hidden = true; });
+                await element.waitFor({ state: "hidden" });
+                await element.evaluate((el: HTMLIFrameElement, w) => {
+                    el.width = String(w);
+                    el.style.marginLeft = w < 1000 ? "120px" : "0";
+                    el.hidden = false;
+                }, width);
+                await frame.waitForFunction(({ width, before }) => {
+                    const canvas = document.querySelector("canvas");
+                    return innerWidth === width && !!canvas && canvas.width > 0 && canvas.width !== before;
+                }, { width, before });
+                assert.notEqual((await element.boundingBox())?.x, box.x);
+                await active("first").waitFor();
+            }
+            await ui.locator('[data-molsysviewer-saved-selection-activate="second"]').click();
+            await active("second").waitFor();
+            assert.deepEqual(await requestBridge(bridge, lines, "activated", "MSV_RETURNED="), [1, 19]);
+            await element.evaluate(el => el.remove());
+            assert.ok(frame.isDetached());
+            if (cycle === 0) urls = await requestBridge(bridge, lines, "removed", "MSV_EMBED=");
+        }
+        await requestBridge(bridge, lines, "removed", "MSV_SURVIVED=");
+        await witnessCard.getByText(/^3 atoms in /).waitFor();
+        bridge.stdin.write("stop\n");
+        assert.deepEqual(await exited, [0, null]);
+        assert.deepEqual(errors, []);
+        console.log("[E2E embedded host] bidirectional selection, resize, retirement, reopen and independent view passed");
+    } finally {
+        await browser?.close();
+        host.close();
+        if (bridge.exitCode === null) bridge.kill("SIGTERM");
+    }
 }
 
 async function runAddonPanel() {
@@ -409,6 +504,7 @@ async function run(pngOnly: boolean) {
 }
 
 async function main() {
+    if (process.argv.includes("--embedded-host")) return runEmbeddedHost();
     if (process.argv.includes("--png-only")) {
         await run(true);
         return;
