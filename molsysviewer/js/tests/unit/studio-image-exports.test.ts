@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { ViewportImageDownloads } from "../../src/managers/viewport-image-downloads";
 import { StudioImageExports, isStudioImageRequest } from "../../src/managers/studio-image-exports";
 
 const png = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAAB";
@@ -122,4 +123,60 @@ test("disposing the widget aborts pending PNGs without a download or further wor
     assert.equal(f.dispatched[1].message.op, "cancel_visual_state");
     f.broker.receive("primary", f.reply()); f.broker.handle("panel-a", "primary", request());
     assert.equal(f.dispatched.length, 2); assert.equal(f.delivered.length, 0);
+});
+
+test("a cancelled local download waits for the renderer and suppresses late success after disposal", async () => {
+    const reports: [boolean, string][] = [];
+    const signals: AbortSignal[] = [];
+    let finish!: (uri: string) => void;
+    const host = new ViewportImageDownloads({
+        get document(): Document { throw new Error("unexpected download"); },
+        report: (pending, message) => reports.push([pending, message]),
+        render: options => {
+            signals.push(options.signal!);
+            return new Promise<string>(resolve => { finish = resolve; });
+        },
+    });
+    const options = { scale: 1, transparent: true, preset: "current" };
+    const first = host.start(options);
+    host.cancel();
+    assert.equal(signals[0].aborted, true);
+    await host.start(options);
+    assert.equal(signals.length, 1);
+    finish(png);
+    await first;
+    assert.deepEqual(reports.at(-1), [false, "PNG export cancelled."]);
+    const retry = host.start(options);
+    assert.equal(signals.length, 2);
+    host.dispose();
+    assert.equal(signals[1].aborted, true);
+    finish(png);
+    await retry;
+    await host.start(options);
+    assert.equal(reports.length, 3);
+});
+
+test("a detached Studio retires its request on timeout and ignores expired and duplicate verdicts", async () => {
+    const sent: Record<string, unknown>[] = [], reports: string[] = [];
+    const host = new ViewportImageDownloads({
+        get document(): Document { throw new Error("unexpected download"); },
+        report: (_pending, message) => reports.push(message),
+        send: message => sent.push(message),
+    }, 5);
+    const options = { scale: 1, transparent: false, preset: "current" };
+    await host.start(options);
+    await new Promise(resolve => setTimeout(resolve, 25));
+    assert.match(reports.at(-1)!, /timed out/);
+    assert.equal(sent[1].action, "cancel_image_download");
+    assert.equal(sent[1].request_id, sent[0].request_id);
+    await host.start(options);
+    const first = sent[0].request_id as string, next = sent[2].request_id as string;
+    assert.notEqual(first, next);
+    host.receive({ request_id: first, ok: true, image_data_uri: png });
+    assert.equal(reports.length, 3);
+    host.receive({ request_id: next, ok: false, error_message: "Canvas closed" });
+    host.receive({ request_id: next, ok: true, image_data_uri: png });
+    assert.equal(reports.length, 4);
+    assert.equal(reports.at(-1), "Canvas closed");
+    host.dispose();
 });

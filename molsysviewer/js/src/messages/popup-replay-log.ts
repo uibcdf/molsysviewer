@@ -26,7 +26,6 @@ const PANEL_PROJECTION_OPS = new Set([
     "clear_active_selection",
     "region_details",
     "whole_details",
-    "measurement_series",
     "dynamic_region_evaluation_warning",
     "selection_query_preview",
     "set_addon_runtime_summary",
@@ -77,7 +76,7 @@ export class PopupReplayLog {
         if (!op) return;
         // Download replies contain an entire runtime and are endpoint-local effects,
         // never scene history. A late popup must not retain or replay those bytes.
-        if (op === "html_export_ready" || op === "studio_action_result"
+        if (op === "html_export_ready" || op === "studio_action_result" || op === "measurement_series"
             || op === "set_movie_state" || op === "result_plot_feedback" || op === "set_point_placement"
             || op === "system_file_browse_result" || op === "system_load_result") return;
         // Addon widget instances belong to one window; navigation mounts its

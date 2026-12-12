@@ -84,7 +84,9 @@ async function run() {
                     return true;
                 }), { createNewContext: true });
                 const signal = new AbortController();
-                let observed = false;
+                const helper = c.plugin.helpers.viewportScreenshot;
+                const before = JSON.stringify(helper.values);
+                let observed = false, busy = false;
                 const subscription = c.plugin.managers.task.events.progress.subscribe((event: any) => {
                     if (event.progress.root.progress.taskName === "Render Movie frame") {
                         observed = true;
@@ -93,19 +95,26 @@ async function run() {
                 });
                 let aborted = false;
                 try {
-                    await c.getImageDataUri({ width: 640, height: 360, sampleLevel: 0, signal: signal.signal });
+                    const first = c.getImageDataUri({ width: 640, height: 360, sampleLevel: 0, signal: signal.signal });
+                    const second = await c.getImageDataUri({ width: 128, height: 96 });
+                    busy = second?.error_type === "IMAGE_EXPORT_BUSY";
+                    await first;
                 } catch (error: any) {
                     aborted = error?.isAborted === true || error?.name === "AbortError";
                 } finally {
                     subscription.unsubscribe();
                     release();
                 }
-                return { observed, aborted, unrelatedHealthy: await unrelated,
-                    imageReserved: c.imageExportPending,
-                    sampleLevel: c.plugin.helpers.viewportScreenshot.imagePass.props.multiSample.sampleLevel };
+                const restored = JSON.stringify(helper.values) === before;
+                const retry = await c.getImageDataUri({ width: 128, height: 96, sampleLevel: 0,
+                    transparent: true, signal: new AbortController().signal });
+                return { observed, aborted, unrelatedHealthy: await unrelated, busy, restored,
+                    retry: typeof retry === "string" && retry.startsWith("data:image/png;base64,iVBORw0KGgo"),
+                    restoredAfterRetry: JSON.stringify(helper.values) === before,
+                    sampleLevel: helper.imagePass.props.multiSample.sampleLevel };
             });
             assert.deepEqual(nativeCancellation, { observed: true, aborted: true, unrelatedHealthy: true,
-                imageReserved: false, sampleLevel: 4 });
+                busy: true, restored: true, retry: true, restoredAfterRetry: true, sampleLevel: 4 });
 
             if (process.env.MOLSYSVIEWER_MOVIE_NATIVE_ONLY === "1") {
                 console.log("[Movie native cancellation] " + JSON.stringify(nativeCancellation));

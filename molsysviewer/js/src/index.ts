@@ -1753,7 +1753,8 @@ export function render({ model, el, runtimeSource }: { model: any; el: HTMLEleme
                 if (!mode) {
                     // A closed Studio has nobody left to consume its final
                     // save/cancel verdict. Endpoint closure is expected here.
-                    if (msg.op === "studio_action_result" || msg.op === "backend_error_occurred" || isFrontendControl(msg)) return;
+                    if (msg.op === "studio_action_result" || msg.op === "measurement_series"
+                        || msg.op === "backend_error_occurred" || isFrontendControl(msg)) return;
                     sendLog("error", `[MolSysViewer] relay target is not an open endpoint: ${relayTarget}`);
                     return;
                 }

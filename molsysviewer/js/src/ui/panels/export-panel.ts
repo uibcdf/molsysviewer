@@ -221,7 +221,7 @@ export class ExportPanel extends BasePanel {
         downloadRow.appendChild(imageStatus);
 
         downloadRow.appendChild(downloadButton);
-        if (this.imageSource === "associated") {
+        if (this.imageSource !== "unavailable") {
             const cancel = makeButton("Cancel PNG", () => this.ctx.onAction?.("cancel_image_download", {}));
             cancel.setAttribute("data-molsysviewer-cancel-image", "true");
             cancel.style.display = this.imagePending ? "" : "none";

@@ -2,8 +2,8 @@ import { atomIndicesToLoci, sourceAtomIndex, sourceGroupIndex } from "../plugin/
 import { getFloatingPanelSize } from "../ui/floating-panel-layout";
 import { PluginContext } from "molstar/lib/mol-plugin/context";
 import { createSecureRuntimeId } from "../messages/popup-channel";
-import { isPngDataUri, type StudioImageResult } from "./studio-image-exports";
-import { waitForImageAssets } from "../plugin/image-assets";
+import { ViewportImageRenderer, type ViewportImageOptions, type ViewportImageResult } from "./viewport-image-renderer";
+import { ViewportImageDownloads } from "./viewport-image-downloads";
 import { trajectorySyncToAuthority } from "../messages/trajectory-intent";
 import { dynamicRegionReplyAction } from "../messages/frame-query";
 import { DefaultPluginSpec } from "molstar/lib/mol-plugin/spec";
@@ -14,7 +14,6 @@ import { Shape, ShapeGroup } from "molstar/lib/mol-model/shape";
 import { Loci } from "molstar/lib/mol-model/loci";
 import { StructureComponentRef } from "molstar/lib/mol-plugin-state/manager/structure/hierarchy-state";
 import { Camera } from "molstar/lib/mol-canvas3d/camera";
-import { Task } from "molstar/lib/mol-task";
 import { PluginCommands } from "molstar/lib/mol-plugin/commands";
 import { OrderedSet } from "molstar/lib/mol-data/int/ordered-set";
 import { ButtonsType } from "molstar/lib/mol-util/input/input-observer";
@@ -41,7 +40,7 @@ import { TrajectoryHandlers, TrajectoryState } from "./handlers/trajectory-handl
 import { TrajectoryComparison } from "./trajectory-comparison";
 import { MovieHandlers } from "./handlers/movie-handlers";
 import { MoviePreviewClock } from "./movie-preview-clock";
-import { drawMovieOverlays, overlaySnapshot, MovieOverlayError, type MovieOverlaySnapshot, type OverlayId } from "../ui/movie-overlay-composition";
+import { overlaySnapshot, MovieOverlayError, type MovieOverlaySnapshot, type OverlayId } from "../ui/movie-overlay-composition";
 import { waitForCanvasDraw } from "./canvas-draw";
 import { CapturePresentationFence } from "./capture-presentation";
 import type { MovingVisualSnapshot } from "../messages/visual-state-snapshot";
@@ -67,7 +66,9 @@ import { FloatingPanelShell } from "../ui/floating-panel-shell";
 import { MsvPerAtomColorThemeProvider } from "../themes/per-atom-color";
 import { MsvPhysicochemicalColorThemeProvider } from "../themes/physicochemical-color";
 import { HoverTooltip } from "../ui/hover-tooltip";
-import type { MeasurementSeries, MeasurementSettings, MeasurementSummary } from "../ui/panels/measures-panel";
+import {
+    defaultMeasurementSettings, measurementSettings, measurementSummaries, measurementSeries, type MeasurementSummary,
+} from "../messages/measurement-projection";
 import type { AnnotationSettings, AnnotationSummary } from "../ui/panels/annotations-panel";
 import type { ShapeRenderStatus, ShapeSummary } from "../ui/panels/shapes-panel";
 import type { LayerSummary } from "../ui/panels/layers-panel";
@@ -656,12 +657,7 @@ export class MolSysViewerController {
     private annotationSummaries: AnnotationSummary[] = [];
     private annotationSettings: AnnotationSettings = { systemLoaded: false, activeSelectionCount: 0 };
     private measurementSummaries: MeasurementSummary[] = [];
-    private measurementSettings: MeasurementSettings = {
-        endpointPolicyDefault: "centroid",
-        representativeAtoms: { protein: "CA", nucleic: "P", lipid: "P", other: "" },
-        structureIndex: 0,
-        systemLoaded: false,
-    };
+    private measurementSettings = defaultMeasurementSettings();
     private shapeSummaries: ShapeSummary[] = [];
     private layerSummaries: LayerSummary[] = [];
     private sectionSummaries: SectionSummary[] = [];
@@ -1102,6 +1098,12 @@ export class MolSysViewerController {
         if (plugin.canvas3d) this.releaseFontAtlasUploads = installFontAtlasUploads(plugin.canvas3d.webgl);
         this.model = initOptions?.model;
         this.isPanelOnly = !!initOptions?.isPanelOnly;
+        this.imageDownloads = new ViewportImageDownloads({
+            document: host.ownerDocument,
+            report: (pending, message) => this.groupPanel.setImageResult(pending, message),
+            render: this.isPanelOnly ? undefined : options => this.getImageDataUri(options),
+            send: this.isPanelOnly && initOptions?.supportsStudioImages ? notify : undefined,
+        });
         // Initial scene replay starts after controller/panel setup. Its molecular
         // input is already known, so every empty-state update in that interval
         // belongs to a pending load. Loader cleanup (or explicit clear) releases
@@ -1331,7 +1333,7 @@ export class MolSysViewerController {
                 this.downloadViewportImage();
                 return;
             }
-            if (action === "cancel_image_download") { this.cancelImageDownload(); return; }
+            if (action === "cancel_image_download") { this.imageDownloads.cancel(); return; }
             if (action === "reset_view") {
                 void this.resetView();
                 return;
@@ -2005,9 +2007,9 @@ export class MolSysViewerController {
     }
 
     dispose(): void {
-        this.cancelImageDownload();
-        this.imageExportLifetime.abort();
         this.disposed = true;
+        this.imageRenderer?.dispose();
+        this.imageDownloads.dispose();
         this.comparison.close();
         if (this.canvasInsetAnimFrame !== null) {
             cancelAnimationFrame(this.canvasInsetAnimFrame);
@@ -2778,7 +2780,7 @@ export class MolSysViewerController {
                 case "system_load_result": this.groupPanel.updateSystemLoading(msg.request_id, msg.ok, msg.n_atoms, msg.n_structures, msg.n_sources, msg.error_message); break;
                 case "system_file_browse_result": this.groupPanel.updateSystemFiles(msg); break;
                 case "studio_action_result":
-                    if (msg.action === "download_image") this.receiveImageDownload(msg);
+                    if (msg.action === "download_image") this.imageDownloads.receive(msg);
                     else { this.groupPanel.updateStudioAction(msg); this.addonsPanel.updateStudioAction(msg); }
                     break;
                 case "set_movie_state": this.groupPanel.setMovieState(msg); break;
@@ -3007,54 +3009,13 @@ export class MolSysViewerController {
                     break;
                 }
                 case "set_measurement_summaries": {
-                    const records = Array.isArray((msg as any).measurements) ? (msg as any).measurements : [];
-                    this.measurementSummaries = records.filter((item: any) => typeof item?.tag === "string").map((item: any) => ({
-                        kind: ["distance", "angle", "dihedral"].includes(item.kind) ? item.kind : "measurement",
-                        tag: item.tag,
-                        owner: typeof item.owner === "string" ? item.owner : undefined,
-                        layerTag: typeof item.layer_tag === "string" ? item.layer_tag : undefined,
-                        picks: typeof item.n_picks === "number" ? item.n_picks : 0,
-                        hidden: !!item.hidden,
-                        atomIndices: Array.isArray(item.atom_indices) ? item.atom_indices.filter((value: unknown): value is number => typeof value === "number") : [],
-                        value: typeof item.value === "number" ? item.value : null,
-                        valueStatus: typeof item.value_status === "string" ? item.value_status : undefined,
-                        unit: typeof item.unit === "string" ? item.unit : "",
-                        endpointLabels: Array.isArray(item.endpoint_labels) ? item.endpoint_labels.filter((value: unknown): value is string => typeof value === "string") : [],
-                        endpointPolicy: typeof item.endpoint_policy === "string" ? item.endpoint_policy : "centroid",
-                        broken: !!item.broken,
-                        brokenReason: typeof item.broken_reason === "string" ? item.broken_reason : undefined,
-                    }));
-                    const atoms = (msg as any).representative_atoms ?? {};
-                    this.measurementSettings = {
-                        endpointPolicyDefault: ["atom", "centroid", "representative_atom"].includes((msg as any).endpoint_policy_default)
-                            ? (msg as any).endpoint_policy_default : "centroid",
-                        representativeAtoms: {
-                            protein: typeof atoms.protein === "string" ? atoms.protein : "CA",
-                            nucleic: typeof atoms.nucleic === "string" ? atoms.nucleic : "P",
-                            lipid: typeof atoms.lipid === "string" ? atoms.lipid : "P",
-                            other: typeof atoms.other === "string" ? atoms.other : "",
-                        },
-                        structureIndex: typeof (msg as any).structure_index === "number" ? (msg as any).structure_index : 0,
-                        systemLoaded: !!(msg as any).system_loaded,
-                    };
+                    this.measurementSummaries = measurementSummaries(msg);
+                    this.measurementSettings = measurementSettings(msg);
                     this.groupPanel.refreshExpandedMeasurementSeries(new Set(this.measurementSummaries.map(item => item.tag)));
                     break;
                 }
                 case "measurement_series": {
-                    this.groupPanel.updateMeasurementSeries({
-                        tag: String((msg as any).tag ?? ""),
-                        requestId: typeof (msg as any).request_id === "number" ? (msg as any).request_id : null,
-                        unit: typeof (msg as any).unit === "string" ? (msg as any).unit : "",
-                        nFrames: typeof (msg as any).n_frames === "number" ? (msg as any).n_frames : 0,
-                        nValid: msg.n_valid,
-                        mean: msg.mean,
-                        meanKind: msg.mean_kind,
-                        resultantLength: msg.resultant_length,
-                        rows: msg.rows,
-                        sparkline: Array.isArray((msg as any).sparkline) ? (msg as any).sparkline.filter((value: unknown): value is number => typeof value === "number") : [],
-                        sparklineIndices: Array.isArray((msg as any).sparkline_indices) ? (msg as any).sparkline_indices.filter((value: unknown): value is number => typeof value === "number") : [],
-                        seriesIndex: typeof (msg as any).series_index === "number" ? (msg as any).series_index : null,
-                    } satisfies MeasurementSeries);
+                    this.groupPanel.updateMeasurementSeries(measurementSeries(msg));
                     break;
                 }
                 case "set_shape_summaries": {
@@ -4972,221 +4933,22 @@ export class MolSysViewerController {
         return overlaySnapshot({ width: rect.width, height: rect.height }, layers, width, height);
     }
 
-    private imageExportPending = false;
-    private readonly imageExportLifetime = new AbortController();
-    private pendingImageDownload: string | null = null;
-    private imageDownloadTimer?: ReturnType<typeof setTimeout>;
+    private imageRenderer?: ViewportImageRenderer;
+    private readonly imageDownloads: ViewportImageDownloads;
 
-    async getImageDataUri(options?: {
-        width?: number;
-        height?: number;
-        scale?: number;
-        transparent?: boolean;
-        preset?: string;
-        cameraSnapshot?: Camera.Snapshot;
-        sampleLevel?: number;
-        signal?: AbortSignal;
-        movieOverlays?: MovieOverlaySnapshot;
-        nativeViewport?: boolean;
-    }): Promise<string | { success: false; error_type: string; message: string; requested_width: number; requested_height: number; max_renderbuffer_size?: number; max_viewport_width?: number; max_viewport_height?: number } | undefined> {
-        const helper = this.plugin.helpers.viewportScreenshot;
-        if (!helper) return void 0;
-
-        const width = Number(options?.width);
-        const height = Number(options?.height);
-        const scale = Number(options?.scale);
-        const validScale = Number.isFinite(scale) && scale > 0 ? scale : 1;
-        const useCustomResolution = Number.isFinite(width) && width > 0 && Number.isFinite(height) && height > 0;
-        const viewportWidth = this.plugin.canvas3d?.webgl.gl.drawingBufferWidth ?? 0;
-        const viewportHeight = this.plugin.canvas3d?.webgl.gl.drawingBufferHeight ?? 0;
-        const targetWidth = useCustomResolution ? width : viewportWidth;
-        const targetHeight = useCustomResolution ? height : viewportHeight;
-        const scaledWidth = Math.max(1, Math.round(targetWidth * validScale));
-        const scaledHeight = Math.max(1, Math.round(targetHeight * validScale));
-        if (this.isPanelOnly || this.disposed) return {
-            success: false, error_type: "NoLiveCanvas", message: "PNG export needs its originating molecular canvas.",
-            requested_width: scaledWidth, requested_height: scaledHeight,
-        };
-        if (this.imageExportPending) return {
-            success: false, error_type: "IMAGE_EXPORT_BUSY", message: "A canvas image export is already running.",
-            requested_width: scaledWidth, requested_height: scaledHeight,
-        };
-        const gl = this.plugin.canvas3d?.webgl?.gl as WebGLRenderingContext | WebGL2RenderingContext | undefined;
-        if (gl) {
-            const maxRenderbufferSize = Number(gl.getParameter(gl.MAX_RENDERBUFFER_SIZE));
-            const viewportDims = gl.getParameter(gl.MAX_VIEWPORT_DIMS) as ArrayLike<number> | undefined;
-            const maxViewportWidth = viewportDims ? Number(viewportDims[0]) : Number.NaN;
-            const maxViewportHeight = viewportDims ? Number(viewportDims[1]) : Number.NaN;
-            const exceedsRenderbuffer = Number.isFinite(maxRenderbufferSize)
-                && (scaledWidth > maxRenderbufferSize || scaledHeight > maxRenderbufferSize);
-            const exceedsViewport = Number.isFinite(maxViewportWidth) && Number.isFinite(maxViewportHeight)
-                && (scaledWidth > maxViewportWidth || scaledHeight > maxViewportHeight);
-            if (exceedsRenderbuffer || exceedsViewport) {
-                const limits = [
-                    Number.isFinite(maxRenderbufferSize) ? "MAX_RENDERBUFFER_SIZE=" + maxRenderbufferSize : undefined,
-                    Number.isFinite(maxViewportWidth) && Number.isFinite(maxViewportHeight) ? "MAX_VIEWPORT_DIMS=" + maxViewportWidth + "x" + maxViewportHeight : undefined,
-                ].filter(Boolean).join(", ");
-                return {
-                    success: false,
-                    error_type: "GPU_LIMIT_EXCEEDED",
-                    message: "Requested image export size " + scaledWidth + "x" + scaledHeight + "px exceeds WebGL GPU limits" + (limits ? " (" + limits + ")" : "") + ". Reduce width, height, or scale.",
-                    requested_width: scaledWidth,
-                    requested_height: scaledHeight,
-                    max_renderbuffer_size: Number.isFinite(maxRenderbufferSize) ? maxRenderbufferSize : undefined,
-                    max_viewport_width: Number.isFinite(maxViewportWidth) ? maxViewportWidth : undefined,
-                    max_viewport_height: Number.isFinite(maxViewportHeight) ? maxViewportHeight : undefined,
-                };
-            }
-        }
-        const currentSnapshot = options?.cameraSnapshot ? this.getCameraSnapshot() : void 0;
-        const preset = typeof options?.preset === "string" ? options.preset : "current";
-        const targetBackgroundMode =
-            !options?.transparent && preset === "publication-light"
-                ? "light"
-                : !options?.transparent && preset === "publication-dark"
-                    ? "dark"
-                    : void 0;
-        const shouldRestoreBackground = targetBackgroundMode
-            ? (targetBackgroundMode === "dark" && !this.scene.isDarkMode)
-                || (targetBackgroundMode === "light" && this.scene.isDarkMode)
-            : false;
-
-        const previousMultiSample = options?.sampleLevel === undefined ? undefined : { ...helper.imagePass.props.multiSample };
-        this.imageExportPending = true;
-        try {
-            if (previousMultiSample) helper.imagePass.setProps({ multiSample: {
-                ...previousMultiSample, mode: options!.sampleLevel === 0 ? "off" : "on", sampleLevel: options!.sampleLevel!,
-            } });
-            if (targetBackgroundMode && shouldRestoreBackground) {
-                await this.scene.toggleBackground(targetBackgroundMode);
-            }
-            if (options?.cameraSnapshot) {
-                await this.setCameraSnapshot(options.cameraSnapshot, 0);
-            }
-            helper.behaviors.values.next({
-                ...helper.values,
-                transparent: !!options?.transparent,
-                format: { name: "png", params: {} },
-                resolution: { name: "custom", params: { width: scaledWidth, height: scaledHeight } },
-            });
-            const imagePass = helper.imagePass;
-            await waitForImageAssets(imagePass, [this.imageExportLifetime.signal, ...(options?.signal ? [options.signal] : [])]);
-            if (options?.signal) {
-                const signal = options.signal;
-                if (signal.aborted) throw new DOMException("Movie frame cancelled.", "AbortError");
-                // Use Mol*'s public image pass in an independently owned task.
-                // Cancelling an image must never abort an unrelated plugin task.
-                const task = Task.create(options.nativeViewport ? "Render PNG image" : "Render Movie frame", async ctx => {
-                    this.plugin.animationLoop.stop({ noDraw: true });
-                    try {
-                        await ctx.update("Rendering Movie frame");
-                        const pass = imagePass;
-                        await pass.updateBackground();
-                        const size = options.nativeViewport ? helper.getSizeAndViewport()
-                            : { width: scaledWidth, height: scaledHeight, viewport: undefined };
-                        const data = await pass.getImageData(ctx, size.width, size.height, size.viewport);
-                        const canvas = document.createElement("canvas");
-                        canvas.width = data.width;
-                        canvas.height = data.height;
-                        const context = canvas.getContext("2d");
-                        if (!context) throw new Error("Movie PNG canvas is unavailable.");
-                        context.putImageData(data, 0, 0);
-                        if (options.movieOverlays) {
-                            await ctx.update("Composing Movie overlays");
-                            await drawMovieOverlays(context, options.movieOverlays, signal);
-                        }
-                        await ctx.update("Encoding Movie PNG");
-                        return canvas.toDataURL("image/png");
-                    } finally {
-                        if (!this.disposed) this.plugin.animationLoop.start({ immediate: true });
-                    }
-                });
-                const abort = () => this.plugin.managers.task.requestAbort(task.id, "Movie frame cancelled");
-                signal.addEventListener("abort", abort, { once: true });
-                try { return await this.plugin.managers.task.run(task, { createNewContext: true }); }
-                finally { signal.removeEventListener("abort", abort); }
-            }
-            return await helper.getImageDataUri();
-        } finally {
-            try {
-                if (!this.disposed) {
-                    if (previousMultiSample) helper.imagePass.setProps({ multiSample: previousMultiSample });
-                    if (options?.cameraSnapshot && currentSnapshot) await this.setCameraSnapshot(currentSnapshot, 0);
-                    if (targetBackgroundMode && shouldRestoreBackground) await this.scene.toggleBackground(this.scene.isDarkMode ? "light" : "dark");
-                }
-            } finally { this.imageExportPending = false; }
-        }
+    async getImageDataUri(options?: ViewportImageOptions): Promise<ViewportImageResult> {
+        this.imageRenderer ??= new ViewportImageRenderer();
+        return this.imageRenderer.render(this, this.isPanelOnly || this.disposed, options);
     }
 
     async downloadViewportImage() {
-        if (this.disposed || this.pendingImageDownload) return;
-        this.groupPanel.setImageResult(true, "Rendering PNG…");
-        try {
-            const preset = this.addonsScene?.figurePreset || "publication-light";
-            const scale = this.addonsScene?.figureScale || 2.0;
-            const variants = this.addonsScene?.figureVariants || ["dark", "transparent"];
-            const transparent = this.addonsScene?.figureBackground !== undefined
-                ? this.addonsScene.figureBackground === "transparent" : variants.includes("transparent");
-
-            if (this.isPanelOnly) {
-                if (!this.initOptions?.supportsStudioImages || !this.notify) throw new Error("Use a canvas to export PNG images.");
-                const request = this.pendingImageDownload = createSecureRuntimeId("png-download");
-                this.imageDownloadTimer = setTimeout(() => this.cancelImageDownload("PNG export timed out. Please try again."), 180_000);
-                this.notify({ event: "interaction_context_action", action: "download_image", request_id: request,
-                    scale, transparent, preset });
-                return;
-            }
-
-            const dataUri = await this.getImageDataUri({
-                scale,
-                transparent,
-                preset,
-            });
-
-            if (typeof dataUri === "string") {
-                this.downloadImageUri(dataUri);
-            } else if (typeof dataUri === "object" && dataUri.success === false) {
-                throw new Error(dataUri.message);
-            } else {
-                throw new Error("PNG rendering returned no image. Please try again.");
-            }
-            this.groupPanel.setImageResult(false, "PNG download started.");
-        } catch (error) {
-            if (this.pendingImageDownload) this.cancelImageDownload();
-            const message = error instanceof Error ? error.message : String(error);
-            console.error("[MolSysViewer] PNG export failed", error);
-            this.groupPanel.setImageResult(false, message);
-        }
-    }
-
-    private downloadImageUri(uri: string) {
-        if (this.disposed) return;
-        if (!isPngDataUri(uri)) throw new Error("PNG rendering returned no valid image.");
-        const doc = this.host.ownerDocument, link = doc.createElement("a");
-        link.href = uri; link.download = "molsysviewer.png";
-        doc.body.appendChild(link);
-        try { link.click(); } finally { link.remove(); }
-    }
-
-    private cancelImageDownload(message = "PNG export cancelled.") {
-        const request = this.pendingImageDownload;
-        if (!request) return;
-        this.pendingImageDownload = null;
-        clearTimeout(this.imageDownloadTimer); this.imageDownloadTimer = undefined;
-        if (!this.disposed) this.groupPanel.setImageResult(false, message);
-        try { this.notify?.({ event: "interaction_context_action", action: "cancel_image_download", request_id: request }); }
-        catch { /* A retiring popup may already have lost its transport. */ }
-    }
-
-    private receiveImageDownload(result: Pick<StudioImageResult, "request_id" | "ok" | "image_data_uri" | "error_message">) {
-        if (this.disposed || result.request_id !== this.pendingImageDownload) return;
-        this.pendingImageDownload = null;
-        clearTimeout(this.imageDownloadTimer); this.imageDownloadTimer = undefined;
-        try {
-            if (!result.ok || !result.image_data_uri) throw new Error(result.error_message || "PNG export failed.");
-            this.downloadImageUri(result.image_data_uri);
-            this.groupPanel.setImageResult(false, "PNG download started.");
-        } catch (error) { this.groupPanel.setImageResult(false, error instanceof Error ? error.message : "PNG export failed."); }
+        const figure = this.addonsScene;
+        await this.imageDownloads.start({
+            preset: figure?.figurePreset || "publication-light",
+            scale: figure?.figureScale || 2.0,
+            transparent: figure?.figureBackground !== undefined
+                ? figure.figureBackground === "transparent" : (figure?.figureVariants ?? ["transparent"]).includes("transparent"),
+        });
     }
 
     setCameraNavigationHandler(factory: () => CameraIntentApplication | undefined): () => void {

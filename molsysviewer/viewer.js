@@ -159056,6 +159056,338 @@ function decodePopupEvent(event, expectedSource, expectedChannel, expectedEndpoi
   return message;
 }
 
+// src/plugin/image-assets.ts
+async function waitForImageAssets(pass, signals = [], timeoutMs = 5e3) {
+  const aborted = () => signals.some((signal) => signal.aborted);
+  const abortError = () => new DOMException("Image asset loading cancelled.", "AbortError");
+  if (aborted()) throw abortError();
+  if (pass.props.postprocessing.antialiasing.name !== "smaa") return;
+  const smaa = pass.drawPass?.antialiasing?.smaa;
+  if (!smaa || typeof smaa.supported !== "boolean") throw new Error("Unqualified native SMAA image-asset boundary (#382).");
+  if (!smaa.supported) return;
+  const values2 = smaa.weightsRenderable?.values;
+  const textures = [values2?.tArea?.ref.value, values2?.tSearch?.ref.value];
+  if (textures.some((texture) => !texture || typeof texture.getWidth !== "function" || typeof texture.getHeight !== "function")) {
+    throw new Error("Unqualified native SMAA texture boundary (#382).");
+  }
+  const dimensions = [[160, 560], [66, 33]];
+  const ready = () => textures.every((texture, index) => texture.getWidth() === dimensions[index][0] && texture.getHeight() === dimensions[index][1]);
+  if (ready()) return;
+  await new Promise((resolve, reject) => {
+    let poll, deadline;
+    let settled = false;
+    const finish = (error2) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(poll);
+      clearTimeout(deadline);
+      for (const signal of signals) signal.removeEventListener("abort", cancel);
+      if (error2) reject(error2);
+      else resolve();
+    };
+    const cancel = () => finish(abortError());
+    const check = () => {
+      try {
+        if (aborted()) {
+          cancel();
+          return;
+        }
+        if (ready()) {
+          finish();
+          return;
+        }
+        poll = setTimeout(check, 16);
+      } catch (error2) {
+        finish(error2 instanceof Error ? error2 : new Error("Image assets could not be inspected."));
+      }
+    };
+    for (const signal of signals) signal.addEventListener("abort", cancel, { once: true });
+    deadline = setTimeout(() => finish(new Error("SMAA image assets did not finish loading; PNG was not rendered.")), timeoutMs);
+    check();
+  });
+}
+
+// src/ui/movie-overlay-composition.ts
+var ns = "http://www.w3.org/2000/svg";
+var MovieOverlayError = class extends Error {
+  constructor(name, message) {
+    super(message);
+    this.name = name;
+  }
+};
+var svgNode = (name, attributes2 = {}, text2) => {
+  const node = document.createElementNS(ns, name);
+  for (const [key3, value] of Object.entries(attributes2)) node.setAttribute(key3, String(value));
+  if (text2 !== void 0) node.textContent = text2;
+  return node;
+};
+function svgDocument(width, height) {
+  return svgNode("svg", { xmlns: ns, width, height, viewBox: `0 0 ${width} ${height}` });
+}
+function overlayBounds(element, host) {
+  const rect = element.getBoundingClientRect(), viewport = host.getBoundingClientRect();
+  if (element.ownerDocument !== host.ownerDocument || !element.isConnected || rect.width <= 0 || rect.height <= 0 || getComputedStyle(element).visibility === "hidden") {
+    throw new MovieOverlayError("MovieOverlayUnavailable", "A visible Movie plot/legend must be expanded in its canvas; return detached cards before exporting.");
+  }
+  return { x: rect.left - viewport.left, y: rect.top - viewport.top, width: rect.width, height: rect.height };
+}
+function positionOverlay(bounds, viewport, width, height) {
+  if (![...Object.values(bounds), viewport.width, viewport.height, width, height].every(Number.isFinite) || bounds.width <= 0 || bounds.height <= 0 || viewport.width <= 0 || viewport.height <= 0 || width <= 0 || height <= 0 || bounds.x < -1 || bounds.y < -1 || bounds.x + bounds.width > viewport.width + 1 || bounds.y + bounds.height > viewport.height + 1) {
+    throw new MovieOverlayError("MovieOverlayUnavailable", "A Movie overlay is outside its viewer or has invalid dimensions.");
+  }
+  const scale = Math.min(width / viewport.width, height / viewport.height);
+  return {
+    x: (bounds.x + bounds.width / 2) / viewport.width * width - bounds.width * scale / 2,
+    y: (bounds.y + bounds.height / 2) / viewport.height * height - bounds.height * scale / 2,
+    width: bounds.width * scale,
+    height: bounds.height * scale
+  };
+}
+var allowedElements = /* @__PURE__ */ new Set(["svg", "g", "path", "polyline", "line", "rect", "text", "tspan", "title"]);
+var allowedAttributes = /* @__PURE__ */ new Set([
+  "x",
+  "y",
+  "x1",
+  "x2",
+  "y1",
+  "y2",
+  "width",
+  "height",
+  "viewBox",
+  "preserveAspectRatio",
+  "d",
+  "points",
+  "fill",
+  "stroke",
+  "stroke-width",
+  "stroke-dasharray",
+  "opacity",
+  "font-size",
+  "font-weight",
+  "text-anchor",
+  "transform"
+]);
+function plotSvgForMovie(source) {
+  if (!allowedElements.has(source.localName)) throw new Error("Unsupported primitive in Movie plot SVG.");
+  const clone = svgNode(source.localName);
+  for (const attr of Array.from(source.attributes)) {
+    if (!allowedAttributes.has(attr.name)) continue;
+    if ((attr.name === "fill" || attr.name === "stroke") && !/^(#[0-9a-f]{3,8}|none|transparent|rgba?\([\d.,% ]+\))$/i.test(attr.value)) {
+      throw new Error("Unsupported Movie plot colour.");
+    }
+    clone.setAttribute(attr.name, attr.value);
+  }
+  if (source.localName === "text") clone.setAttribute("font-family", "sans-serif");
+  for (const child of Array.from(source.childNodes)) {
+    if (child.nodeType === 3) clone.appendChild(document.createTextNode(child.textContent ?? ""));
+    else if (child.nodeType === 1) clone.appendChild(plotSvgForMovie(child));
+  }
+  return clone;
+}
+function overlaySnapshot(viewport, overlays, width, height) {
+  if (overlays.length > 32 || overlays.reduce((n, row3) => n + new TextEncoder().encode(row3.svg).byteLength, 0) > 8 * 1024 * 1024) {
+    throw new MovieOverlayError("MovieOverlayLimit", "Movie composition exceeds 32 overlays or 8 MiB of vector content.");
+  }
+  return {
+    schema: "molsysviewer.movie_composition@1",
+    viewport: { ...viewport, unit: "css-px" },
+    layers: overlays.map((row3) => ({ ...row3, output: positionOverlay(row3.bounds, viewport, width, height) }))
+  };
+}
+function overlayDescriptor(snapshot) {
+  return {
+    schema: snapshot.schema,
+    viewport: snapshot.viewport,
+    placement: "normalized-centres-uniform-scale@1",
+    unit: "px",
+    layers: snapshot.layers.map(({ kind, tag: tag2, bounds, output, rendering }) => ({ kind, tag: tag2, bounds, output, rendering }))
+  };
+}
+async function drawMovieOverlays(context2, snapshot, signal) {
+  for (const layer of snapshot.layers) {
+    if (signal.aborted) throw new DOMException("Movie composition cancelled.", "AbortError");
+    const parsed = new DOMParser().parseFromString(layer.svg, "image/svg+xml");
+    if (parsed.querySelector("parsererror")) throw new Error("Movie overlay SVG is invalid.");
+    parsed.documentElement.setAttribute("width", String(Math.max(1, Math.ceil(layer.output.width))));
+    parsed.documentElement.setAttribute("height", String(Math.max(1, Math.ceil(layer.output.height))));
+    const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(parsed.documentElement)], { type: "image/svg+xml" }));
+    const image = new Image();
+    let abort2;
+    try {
+      await new Promise((resolve, reject) => {
+        abort2 = () => {
+          image.src = "";
+          reject(new DOMException("Movie composition cancelled.", "AbortError"));
+        };
+        signal.addEventListener("abort", abort2, { once: true });
+        image.onload = () => resolve();
+        image.onerror = () => reject(new Error("Movie overlay could not be rasterized."));
+        image.src = url;
+        if (signal.aborted) abort2();
+      });
+      if (signal.aborted) throw new DOMException("Movie composition cancelled.", "AbortError");
+      context2.drawImage(image, layer.output.x, layer.output.y, layer.output.width, layer.output.height);
+    } finally {
+      if (abort2) signal.removeEventListener("abort", abort2);
+      image.onload = image.onerror = null;
+      URL.revokeObjectURL(url);
+    }
+  }
+}
+
+// src/managers/viewport-image-renderer.ts
+var ViewportImageRenderer = class {
+  constructor() {
+    this.pending = false;
+    this.lifetime = new AbortController();
+  }
+  get closed() {
+    return this.lifetime.signal.aborted;
+  }
+  dispose() {
+    this.lifetime.abort();
+  }
+  async render(source, unavailable, options = {}) {
+    const width = Number(options.width);
+    const height = Number(options.height);
+    const scale = Number(options.scale);
+    const validScale = Number.isFinite(scale) && scale > 0 ? scale : 1;
+    const useCustomResolution = Number.isFinite(width) && width > 0 && Number.isFinite(height) && height > 0;
+    const viewportWidth = source.plugin.canvas3d?.webgl.gl.drawingBufferWidth ?? 0;
+    const viewportHeight = source.plugin.canvas3d?.webgl.gl.drawingBufferHeight ?? 0;
+    const targetWidth = useCustomResolution ? width : viewportWidth;
+    const targetHeight = useCustomResolution ? height : viewportHeight;
+    const scaledWidth = Math.max(1, Math.round(targetWidth * validScale));
+    const scaledHeight = Math.max(1, Math.round(targetHeight * validScale));
+    if (unavailable || this.closed) return {
+      success: false,
+      error_type: "NoLiveCanvas",
+      message: "PNG export needs its originating molecular canvas.",
+      requested_width: scaledWidth,
+      requested_height: scaledHeight
+    };
+    if (this.pending) return {
+      success: false,
+      error_type: "IMAGE_EXPORT_BUSY",
+      message: "A canvas image export is already running.",
+      requested_width: scaledWidth,
+      requested_height: scaledHeight
+    };
+    const gl = source.plugin.canvas3d?.webgl?.gl;
+    if (gl) {
+      const maxRenderbufferSize = Number(gl.getParameter(gl.MAX_RENDERBUFFER_SIZE));
+      const viewportDims = gl.getParameter(gl.MAX_VIEWPORT_DIMS);
+      const maxViewportWidth = viewportDims ? Number(viewportDims[0]) : Number.NaN;
+      const maxViewportHeight = viewportDims ? Number(viewportDims[1]) : Number.NaN;
+      const exceedsRenderbuffer = Number.isFinite(maxRenderbufferSize) && (scaledWidth > maxRenderbufferSize || scaledHeight > maxRenderbufferSize);
+      const exceedsViewport = Number.isFinite(maxViewportWidth) && Number.isFinite(maxViewportHeight) && (scaledWidth > maxViewportWidth || scaledHeight > maxViewportHeight);
+      if (exceedsRenderbuffer || exceedsViewport) {
+        const limits = [
+          Number.isFinite(maxRenderbufferSize) ? "MAX_RENDERBUFFER_SIZE=" + maxRenderbufferSize : void 0,
+          Number.isFinite(maxViewportWidth) && Number.isFinite(maxViewportHeight) ? "MAX_VIEWPORT_DIMS=" + maxViewportWidth + "x" + maxViewportHeight : void 0
+        ].filter(Boolean).join(", ");
+        return {
+          success: false,
+          error_type: "GPU_LIMIT_EXCEEDED",
+          message: "Requested image export size " + scaledWidth + "x" + scaledHeight + "px exceeds WebGL GPU limits" + (limits ? " (" + limits + ")" : "") + ". Reduce width, height, or scale.",
+          requested_width: scaledWidth,
+          requested_height: scaledHeight,
+          max_renderbuffer_size: Number.isFinite(maxRenderbufferSize) ? maxRenderbufferSize : void 0,
+          max_viewport_width: Number.isFinite(maxViewportWidth) ? maxViewportWidth : void 0,
+          max_viewport_height: Number.isFinite(maxViewportHeight) ? maxViewportHeight : void 0
+        };
+      }
+    }
+    const helper = source.plugin.helpers.viewportScreenshot;
+    if (!helper) return;
+    const signal = options.signal ? AbortSignal.any([this.lifetime.signal, options.signal]) : this.lifetime.signal;
+    signal.throwIfAborted();
+    const snapshot = options.cameraSnapshot ? source.getCameraSnapshot() : void 0;
+    const background = source.scene.isDarkMode ? "dark" : "light";
+    const target = options.transparent ? void 0 : options.preset === "publication-light" ? "light" : options.preset === "publication-dark" ? "dark" : void 0;
+    const previous = helper.values;
+    const sampling = options.sampleLevel === void 0 ? void 0 : { ...helper.imagePass.props.multiSample };
+    this.pending = true;
+    try {
+      if (target && target !== background) {
+        await source.scene.toggleBackground(target);
+        signal.throwIfAborted();
+      }
+      if (options.cameraSnapshot) {
+        await source.setCameraSnapshot(options.cameraSnapshot, 0);
+        signal.throwIfAborted();
+      }
+      helper.behaviors.values.next({
+        ...previous,
+        transparent: !!options.transparent,
+        format: { name: "png", params: {} },
+        resolution: { name: "custom", params: { width: scaledWidth, height: scaledHeight } }
+      });
+      const pass = helper.imagePass;
+      if (sampling && options.sampleLevel !== void 0) pass.setProps({ multiSample: {
+        ...sampling,
+        mode: options.sampleLevel === 0 ? "off" : "on",
+        sampleLevel: options.sampleLevel
+      } });
+      await waitForImageAssets(pass, [signal]);
+      signal.throwIfAborted();
+      const uri = options.signal ? await this.renderCancellable(source.plugin, options, scaledWidth, scaledHeight, signal) : await helper.getImageDataUri();
+      signal.throwIfAborted();
+      return uri;
+    } finally {
+      try {
+        if (!this.closed) {
+          helper.behaviors.values.next(previous);
+          if (sampling) helper.imagePass.setProps({ multiSample: sampling });
+          if (snapshot) await source.setCameraSnapshot(snapshot, 0);
+          if (!this.closed && target && target !== background) await source.scene.toggleBackground(background);
+        }
+      } finally {
+        this.pending = false;
+      }
+    }
+  }
+  async renderCancellable(plugin, options, width, height, signal) {
+    const helper = plugin.helpers.viewportScreenshot;
+    const task = Task.create(options.nativeViewport ? "Render PNG image" : "Render Movie frame", async (ctx) => {
+      const running = plugin.animationLoop.isAnimating;
+      if (running) plugin.animationLoop.stop({ noDraw: true });
+      try {
+        await ctx.update("Rendering image");
+        signal.throwIfAborted();
+        const pass = helper.imagePass;
+        await pass.updateBackground();
+        signal.throwIfAborted();
+        const size4 = options.nativeViewport ? helper.getSizeAndViewport() : { width, height, viewport: void 0 };
+        const data = await pass.getImageData(ctx, size4.width, size4.height, size4.viewport);
+        signal.throwIfAborted();
+        const canvas = document.createElement("canvas");
+        canvas.width = data.width;
+        canvas.height = data.height;
+        const context2 = canvas.getContext("2d");
+        if (!context2) throw new Error("PNG canvas is unavailable.");
+        context2.putImageData(data, 0, 0);
+        if (options.movieOverlays) {
+          await ctx.update("Composing Movie overlays");
+          await drawMovieOverlays(context2, options.movieOverlays, signal);
+        }
+        await ctx.update("Encoding PNG");
+        signal.throwIfAborted();
+        return canvas.toDataURL("image/png");
+      } finally {
+        if (running && !this.closed) plugin.animationLoop.start({ immediate: true });
+      }
+    });
+    const abort2 = () => plugin.managers.task.requestAbort(task.id, "Image export cancelled");
+    signal.addEventListener("abort", abort2, { once: true });
+    try {
+      return await plugin.managers.task.run(task, { createNewContext: true });
+    } finally {
+      signal.removeEventListener("abort", abort2);
+    }
+  }
+};
+
 // src/managers/studio-image-exports.ts
 function isStudioImageRequest(message) {
   return message?.op === "request_image_export" && typeof message.studio_image_request_id === "string";
@@ -159169,56 +159501,88 @@ var StudioImageExports = class {
   }
 };
 
-// src/plugin/image-assets.ts
-async function waitForImageAssets(pass, signals = [], timeoutMs = 5e3) {
-  const aborted = () => signals.some((signal) => signal.aborted);
-  const abortError = () => new DOMException("Image asset loading cancelled.", "AbortError");
-  if (aborted()) throw abortError();
-  if (pass.props.postprocessing.antialiasing.name !== "smaa") return;
-  const smaa = pass.drawPass?.antialiasing?.smaa;
-  if (!smaa || typeof smaa.supported !== "boolean") throw new Error("Unqualified native SMAA image-asset boundary (#382).");
-  if (!smaa.supported) return;
-  const values2 = smaa.weightsRenderable?.values;
-  const textures = [values2?.tArea?.ref.value, values2?.tSearch?.ref.value];
-  if (textures.some((texture) => !texture || typeof texture.getWidth !== "function" || typeof texture.getHeight !== "function")) {
-    throw new Error("Unqualified native SMAA texture boundary (#382).");
+// src/managers/viewport-image-downloads.ts
+var ViewportImageDownloads = class {
+  constructor(host, timeoutMs = 18e4) {
+    this.host = host;
+    this.timeoutMs = timeoutMs;
+    this.closed = false;
   }
-  const dimensions = [[160, 560], [66, 33]];
-  const ready = () => textures.every((texture, index) => texture.getWidth() === dimensions[index][0] && texture.getHeight() === dimensions[index][1]);
-  if (ready()) return;
-  await new Promise((resolve, reject) => {
-    let poll, deadline;
-    let settled = false;
-    const finish = (error2) => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(poll);
-      clearTimeout(deadline);
-      for (const signal of signals) signal.removeEventListener("abort", cancel);
-      if (error2) reject(error2);
-      else resolve();
-    };
-    const cancel = () => finish(abortError());
-    const check = () => {
+  async start(options) {
+    if (this.closed || this.pending) return;
+    this.host.report(true, "Rendering PNG\u2026");
+    if (!this.host.render) {
       try {
-        if (aborted()) {
-          cancel();
-          return;
-        }
-        if (ready()) {
-          finish();
-          return;
-        }
-        poll = setTimeout(check, 16);
+        if (!this.host.send) throw new Error("Use a canvas to export PNG images.");
+        const id = createSecureRuntimeId("png-download");
+        const timer2 = setTimeout(() => this.cancel("PNG export timed out. Please try again."), this.timeoutMs);
+        this.pending = { id, timer: timer2 };
+        this.host.send({ event: "interaction_context_action", action: "download_image", request_id: id, ...options });
       } catch (error2) {
-        finish(error2 instanceof Error ? error2 : new Error("Image assets could not be inspected."));
+        if (this.pending) this.cancel(String(error2));
+        else this.host.report(false, error2 instanceof Error ? error2.message : String(error2));
       }
-    };
-    for (const signal of signals) signal.addEventListener("abort", cancel, { once: true });
-    deadline = setTimeout(() => finish(new Error("SMAA image assets did not finish loading; PNG was not rendered.")), timeoutMs);
-    check();
-  });
-}
+      return;
+    }
+    const local = new AbortController();
+    this.pending = { local };
+    try {
+      const result2 = await this.host.render({ ...options, signal: local.signal, nativeViewport: true });
+      if (local.signal.aborted) return;
+      if (typeof result2 !== "string") throw new Error(result2?.message ?? "PNG rendering returned no image. Please try again.");
+      this.download(result2);
+    } catch (error2) {
+      if (!local.signal.aborted) this.host.report(false, error2 instanceof Error ? error2.message : String(error2));
+    } finally {
+      this.pending = void 0;
+      if (local.signal.aborted && !this.closed) this.host.report(false, "PNG export cancelled.");
+    }
+  }
+  receive(reply) {
+    const request = this.pending;
+    if (!request || !("id" in request) || reply.request_id !== request.id) return;
+    clearTimeout(request.timer);
+    this.pending = void 0;
+    try {
+      if (!reply.ok || !reply.image_data_uri) throw new Error(reply.error_message || "PNG export failed.");
+      this.download(reply.image_data_uri);
+    } catch (error2) {
+      this.host.report(false, error2 instanceof Error ? error2.message : String(error2));
+    }
+  }
+  cancel(message = "PNG export cancelled.") {
+    const request = this.pending;
+    if (!request) return;
+    if ("local" in request) {
+      request.local.abort();
+      return;
+    }
+    this.pending = void 0;
+    clearTimeout(request.timer);
+    if (!this.closed) this.host.report(false, message);
+    try {
+      this.host.send?.({ event: "interaction_context_action", action: "cancel_image_download", request_id: request.id });
+    } catch {
+    }
+  }
+  dispose() {
+    this.closed = true;
+    this.cancel();
+  }
+  download(uri) {
+    if (!isPngDataUri(uri)) throw new Error("PNG rendering returned no valid image.");
+    const doc = this.host.document, link = doc.createElement("a");
+    link.href = uri;
+    link.download = "molsysviewer.png";
+    doc.body.appendChild(link);
+    try {
+      link.click();
+    } finally {
+      link.remove();
+    }
+    if (!this.closed) this.host.report(false, "PNG download started.");
+  }
+};
 
 // src/messages/trajectory-intent.ts
 function trajectorySyncToAuthority(msg) {
@@ -159242,7 +159606,7 @@ function trajectorySyncToAuthority(msg) {
 
 // src/messages/frame-query.ts
 function ownFrameQuery(message, endpoint) {
-  return message.event === "request_interaction_frame" || message.event === "request_dynamic_region_evaluation" ? { ...message, _query_endpoint_id: endpoint } : message;
+  return message.event === "request_interaction_frame" || message.event === "request_dynamic_region_evaluation" || message.event === "interaction_context_action" && message.action === "request_measurement_series" ? { ...message, _query_endpoint_id: endpoint } : message;
 }
 function dynamicRegionReplyAction(reply, currentFrame, pendingFrame, pendingRequest) {
   if (typeof reply.frame !== "number" || !Number.isSafeInteger(reply.frame) || reply.frame < 0) return "ignore";
@@ -171780,134 +172144,6 @@ var MoviePreviewClock = class {
   }
 };
 
-// src/ui/movie-overlay-composition.ts
-var ns = "http://www.w3.org/2000/svg";
-var MovieOverlayError = class extends Error {
-  constructor(name, message) {
-    super(message);
-    this.name = name;
-  }
-};
-var svgNode = (name, attributes2 = {}, text2) => {
-  const node = document.createElementNS(ns, name);
-  for (const [key3, value] of Object.entries(attributes2)) node.setAttribute(key3, String(value));
-  if (text2 !== void 0) node.textContent = text2;
-  return node;
-};
-function svgDocument(width, height) {
-  return svgNode("svg", { xmlns: ns, width, height, viewBox: `0 0 ${width} ${height}` });
-}
-function overlayBounds(element, host) {
-  const rect = element.getBoundingClientRect(), viewport = host.getBoundingClientRect();
-  if (element.ownerDocument !== host.ownerDocument || !element.isConnected || rect.width <= 0 || rect.height <= 0 || getComputedStyle(element).visibility === "hidden") {
-    throw new MovieOverlayError("MovieOverlayUnavailable", "A visible Movie plot/legend must be expanded in its canvas; return detached cards before exporting.");
-  }
-  return { x: rect.left - viewport.left, y: rect.top - viewport.top, width: rect.width, height: rect.height };
-}
-function positionOverlay(bounds, viewport, width, height) {
-  if (![...Object.values(bounds), viewport.width, viewport.height, width, height].every(Number.isFinite) || bounds.width <= 0 || bounds.height <= 0 || viewport.width <= 0 || viewport.height <= 0 || width <= 0 || height <= 0 || bounds.x < -1 || bounds.y < -1 || bounds.x + bounds.width > viewport.width + 1 || bounds.y + bounds.height > viewport.height + 1) {
-    throw new MovieOverlayError("MovieOverlayUnavailable", "A Movie overlay is outside its viewer or has invalid dimensions.");
-  }
-  const scale = Math.min(width / viewport.width, height / viewport.height);
-  return {
-    x: (bounds.x + bounds.width / 2) / viewport.width * width - bounds.width * scale / 2,
-    y: (bounds.y + bounds.height / 2) / viewport.height * height - bounds.height * scale / 2,
-    width: bounds.width * scale,
-    height: bounds.height * scale
-  };
-}
-var allowedElements = /* @__PURE__ */ new Set(["svg", "g", "path", "polyline", "line", "rect", "text", "tspan", "title"]);
-var allowedAttributes = /* @__PURE__ */ new Set([
-  "x",
-  "y",
-  "x1",
-  "x2",
-  "y1",
-  "y2",
-  "width",
-  "height",
-  "viewBox",
-  "preserveAspectRatio",
-  "d",
-  "points",
-  "fill",
-  "stroke",
-  "stroke-width",
-  "stroke-dasharray",
-  "opacity",
-  "font-size",
-  "font-weight",
-  "text-anchor",
-  "transform"
-]);
-function plotSvgForMovie(source) {
-  if (!allowedElements.has(source.localName)) throw new Error("Unsupported primitive in Movie plot SVG.");
-  const clone = svgNode(source.localName);
-  for (const attr of Array.from(source.attributes)) {
-    if (!allowedAttributes.has(attr.name)) continue;
-    if ((attr.name === "fill" || attr.name === "stroke") && !/^(#[0-9a-f]{3,8}|none|transparent|rgba?\([\d.,% ]+\))$/i.test(attr.value)) {
-      throw new Error("Unsupported Movie plot colour.");
-    }
-    clone.setAttribute(attr.name, attr.value);
-  }
-  if (source.localName === "text") clone.setAttribute("font-family", "sans-serif");
-  for (const child of Array.from(source.childNodes)) {
-    if (child.nodeType === 3) clone.appendChild(document.createTextNode(child.textContent ?? ""));
-    else if (child.nodeType === 1) clone.appendChild(plotSvgForMovie(child));
-  }
-  return clone;
-}
-function overlaySnapshot(viewport, overlays, width, height) {
-  if (overlays.length > 32 || overlays.reduce((n, row3) => n + new TextEncoder().encode(row3.svg).byteLength, 0) > 8 * 1024 * 1024) {
-    throw new MovieOverlayError("MovieOverlayLimit", "Movie composition exceeds 32 overlays or 8 MiB of vector content.");
-  }
-  return {
-    schema: "molsysviewer.movie_composition@1",
-    viewport: { ...viewport, unit: "css-px" },
-    layers: overlays.map((row3) => ({ ...row3, output: positionOverlay(row3.bounds, viewport, width, height) }))
-  };
-}
-function overlayDescriptor(snapshot) {
-  return {
-    schema: snapshot.schema,
-    viewport: snapshot.viewport,
-    placement: "normalized-centres-uniform-scale@1",
-    unit: "px",
-    layers: snapshot.layers.map(({ kind, tag: tag2, bounds, output, rendering }) => ({ kind, tag: tag2, bounds, output, rendering }))
-  };
-}
-async function drawMovieOverlays(context2, snapshot, signal) {
-  for (const layer of snapshot.layers) {
-    if (signal.aborted) throw new DOMException("Movie composition cancelled.", "AbortError");
-    const parsed = new DOMParser().parseFromString(layer.svg, "image/svg+xml");
-    if (parsed.querySelector("parsererror")) throw new Error("Movie overlay SVG is invalid.");
-    parsed.documentElement.setAttribute("width", String(Math.max(1, Math.ceil(layer.output.width))));
-    parsed.documentElement.setAttribute("height", String(Math.max(1, Math.ceil(layer.output.height))));
-    const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(parsed.documentElement)], { type: "image/svg+xml" }));
-    const image = new Image();
-    let abort2;
-    try {
-      await new Promise((resolve, reject) => {
-        abort2 = () => {
-          image.src = "";
-          reject(new DOMException("Movie composition cancelled.", "AbortError"));
-        };
-        signal.addEventListener("abort", abort2, { once: true });
-        image.onload = () => resolve();
-        image.onerror = () => reject(new Error("Movie overlay could not be rasterized."));
-        image.src = url;
-        if (signal.aborted) abort2();
-      });
-      if (signal.aborted) throw new DOMException("Movie composition cancelled.", "AbortError");
-      context2.drawImage(image, layer.output.x, layer.output.y, layer.output.width, layer.output.height);
-    } finally {
-      if (abort2) signal.removeEventListener("abort", abort2);
-      image.onload = image.onerror = null;
-      URL.revokeObjectURL(url);
-    }
-  }
-}
-
 // src/managers/canvas-draw.ts
 async function readCanvasDraw(canvas, read, timeoutMs = 3e4, signal, ready) {
   return new Promise((resolve, reject) => {
@@ -177188,7 +177424,7 @@ var ExportPanel = class extends BasePanel {
     imageStatus.textContent = this.imageMessage;
     downloadRow.appendChild(imageStatus);
     downloadRow.appendChild(downloadButton);
-    if (this.imageSource === "associated") {
+    if (this.imageSource !== "unavailable") {
       const cancel = makeButton2("Cancel PNG", () => this.ctx.onAction?.("cancel_image_download", {}));
       cancel.setAttribute("data-molsysviewer-cancel-image", "true");
       cancel.style.display = this.imagePending ? "" : "none";
@@ -182940,13 +183176,117 @@ var WholePanel = class {
   }
 };
 
-// src/ui/panels/measures-panel.ts
-var defaultSettings = () => ({
+// src/messages/measurement-projection.ts
+var defaultMeasurementSettings = () => ({
   endpointPolicyDefault: "centroid",
   representativeAtoms: { protein: "CA", nucleic: "P", lipid: "P", other: "" },
   structureIndex: 0,
   systemLoaded: false
 });
+function measurementSummaries(msg) {
+  if (!Array.isArray(msg.measurements)) return [];
+  return msg.measurements.filter((item2) => typeof item2?.tag === "string").map((item2) => ({
+    kind: item2.kind === "distance" || item2.kind === "angle" || item2.kind === "dihedral" ? item2.kind : "measurement",
+    tag: item2.tag,
+    owner: typeof item2.owner === "string" ? item2.owner : void 0,
+    layerTag: typeof item2.layer_tag === "string" ? item2.layer_tag : void 0,
+    picks: typeof item2.n_picks === "number" ? item2.n_picks : 0,
+    hidden: !!item2.hidden,
+    atomIndices: Array.isArray(item2.atom_indices) ? item2.atom_indices.filter(Number.isSafeInteger) : [],
+    value: Number.isFinite(item2.value) ? item2.value : null,
+    valueStatus: typeof item2.value_status === "string" ? item2.value_status : void 0,
+    unit: typeof item2.unit === "string" ? item2.unit : "",
+    endpointLabels: Array.isArray(item2.endpoint_labels) ? item2.endpoint_labels.filter((value) => typeof value === "string") : [],
+    endpointPolicy: typeof item2.endpoint_policy === "string" ? item2.endpoint_policy : "centroid",
+    broken: !!item2.broken,
+    brokenReason: typeof item2.broken_reason === "string" ? item2.broken_reason : void 0
+  }));
+}
+function measurementSettings(msg, defaults2 = defaultMeasurementSettings()) {
+  const policy = msg.endpoint_policy_default;
+  const atoms2 = msg.representative_atoms;
+  const fallback = defaults2.representativeAtoms;
+  return {
+    endpointPolicyDefault: policy === "atom" || policy === "centroid" || policy === "representative_atom" ? policy : defaults2.endpointPolicyDefault,
+    representativeAtoms: {
+      protein: typeof atoms2?.protein === "string" ? atoms2.protein : fallback.protein,
+      nucleic: typeof atoms2?.nucleic === "string" ? atoms2.nucleic : fallback.nucleic,
+      lipid: typeof atoms2?.lipid === "string" ? atoms2.lipid : fallback.lipid,
+      other: typeof atoms2?.other === "string" ? atoms2.other : fallback.other
+    },
+    structureIndex: typeof msg.structure_index === "number" ? msg.structure_index : defaults2.structureIndex,
+    systemLoaded: typeof msg.system_loaded === "boolean" ? msg.system_loaded : defaults2.systemLoaded
+  };
+}
+function measurementSeries(msg) {
+  const sparkline = [], sparklineIndices = [];
+  const indices2 = msg.sparkline_indices;
+  if (Array.isArray(msg.sparkline)) {
+    msg.sparkline.forEach((value, i) => {
+      if (!Number.isFinite(value)) return;
+      if (indices2 !== void 0) {
+        if (!Array.isArray(indices2) || !Number.isSafeInteger(indices2[i]) || indices2[i] < 0) return;
+        sparklineIndices.push(indices2[i]);
+      }
+      sparkline.push(value);
+    });
+  }
+  return {
+    tag: typeof msg.tag === "string" ? msg.tag : "",
+    requestId: typeof msg.request_id === "number" ? msg.request_id : null,
+    unit: typeof msg.unit === "string" ? msg.unit : "",
+    nFrames: typeof msg.n_frames === "number" ? msg.n_frames : 0,
+    nValid: msg.n_valid,
+    mean: Number.isFinite(msg.mean) ? msg.mean : null,
+    meanKind: msg.mean_kind,
+    resultantLength: Number.isFinite(msg.resultant_length) ? msg.resultant_length : null,
+    rows: Array.isArray(msg.rows) ? msg.rows.filter((row3) => Number.isSafeInteger(row3?.frame) && row3.frame >= 0 && typeof row3.status === "string" && (row3.value === null || Number.isFinite(row3.value))).map((row3) => ({ ...row3 })) : void 0,
+    sparkline,
+    sparklineIndices,
+    seriesIndex: typeof msg.series_index === "number" ? msg.series_index : null
+  };
+}
+
+// src/ui/panels/measurement-series-requests.ts
+var MeasurementSeriesRequests = class {
+  constructor(send) {
+    this.send = send;
+    this.expanded = /* @__PURE__ */ new Map();
+    this.nextId = 1;
+  }
+  has(tag2) {
+    return this.expanded.has(tag2);
+  }
+  get(tag2) {
+    const entry = this.expanded.get(tag2);
+    return typeof entry === "number" ? void 0 : entry;
+  }
+  toggle(tag2) {
+    if (!this.expanded.delete(tag2)) this.request(tag2);
+  }
+  refresh(tags) {
+    for (const tag2 of this.expanded.keys()) {
+      if (tags.has(tag2)) this.request(tag2);
+      else this.expanded.delete(tag2);
+    }
+  }
+  receive(reply) {
+    const expected = this.expanded.get(reply.tag);
+    if (typeof expected !== "number" || expected !== reply.requestId) return false;
+    this.expanded.set(reply.tag, reply);
+    return true;
+  }
+  clear() {
+    this.expanded.clear();
+  }
+  request(tag2) {
+    const id = this.nextId++;
+    this.expanded.set(tag2, id);
+    this.send(tag2, id);
+  }
+};
+
+// src/ui/panels/measures-panel.ts
 var emptySelection = () => ({
   event: "interaction_active_selection_changed",
   source_kind: "empty",
@@ -183035,13 +183375,12 @@ var MeasuresPanel = class extends BasePanel {
     this.creation = new CreationFeedback("create_measurement", "measurements");
     this.key = "measures";
     this.measurements = [];
-    this.settings = defaultSettings();
+    this.settings = defaultMeasurementSettings();
     this.selection = emptySelection();
     this.savedSelections = [];
-    this.expandedSeries = /* @__PURE__ */ new Set();
-    this.seriesByTag = /* @__PURE__ */ new Map();
-    this.expectedSeriesRequest = /* @__PURE__ */ new Map();
-    this.nextSeriesRequest = 1;
+    this.series = new MeasurementSeriesRequests((tag2, request_id) => {
+      this.ctx.onAction("request_measurement_series", { tag: tag2, request_id });
+    });
     this.editTag = null;
     this.creationName = "";
     this.inlineTab = "active";
@@ -183099,25 +183438,13 @@ var MeasuresPanel = class extends BasePanel {
     this.scheduleRender();
   }
   updateSeries(payload) {
-    const expected = this.expectedSeriesRequest.get(payload.tag);
-    if (expected === void 0 || payload.requestId !== expected) return;
-    this.seriesByTag.set(payload.tag, payload);
-    this.scheduleRender();
+    if (this.series.receive(payload)) this.scheduleRender();
   }
   refreshExpandedSeries(tags) {
-    for (const tag2 of this.expandedSeries) {
-      if (tags.has(tag2)) this.requestSeries(tag2);
-      else {
-        this.expandedSeries.delete(tag2);
-        this.expectedSeriesRequest.delete(tag2);
-        this.seriesByTag.delete(tag2);
-      }
-    }
+    this.series.refresh(tags);
   }
-  requestSeries(tag2) {
-    const requestId = this.nextSeriesRequest++;
-    this.expectedSeriesRequest.set(tag2, requestId);
-    this.ctx.onAction("request_measurement_series", { tag: tag2, request_id: requestId });
+  dispose() {
+    this.series.clear();
   }
   /** Query composer previews for measures. */
   updatePreview(preview) {
@@ -183752,17 +184079,12 @@ var MeasuresPanel = class extends BasePanel {
       endpoints.textContent = item2.endpointLabels.join(" \u2192 ");
       row3.appendChild(endpoints);
     }
-    const seriesData = this.seriesByTag.get(item2.tag);
-    const isSeriesExpanded = this.expandedSeries.has(item2.tag);
+    const seriesData = this.series.get(item2.tag);
+    const isSeriesExpanded = this.series.has(item2.tag);
     const seriesRow = document.createElement("div");
     Object.assign(seriesRow.style, { display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: "4px" });
     const seriesToggleBtn = makeButton2(isSeriesExpanded ? "Hide Series" : "Show Trajectory Series", () => {
-      if (isSeriesExpanded) {
-        this.expandedSeries.delete(item2.tag);
-      } else {
-        this.expandedSeries.add(item2.tag);
-        this.requestSeries(item2.tag);
-      }
+      this.series.toggle(item2.tag);
       this.scheduleRender();
     });
     seriesToggleBtn.setAttribute("data-molsysviewer-measurement-series-toggle", item2.tag);
@@ -189604,6 +189926,7 @@ var GroupPanel = class {
   dispose() {
     this.compactNavigation?.dispose();
     this.systemPanel.dispose();
+    this.measuresPanel.dispose();
     if (!this.sharedShell) {
       this.shell.dispose();
     }
@@ -191300,12 +191623,7 @@ var MolSysViewerController = class _MolSysViewerController {
     this.annotationSummaries = [];
     this.annotationSettings = { systemLoaded: false, activeSelectionCount: 0 };
     this.measurementSummaries = [];
-    this.measurementSettings = {
-      endpointPolicyDefault: "centroid",
-      representativeAtoms: { protein: "CA", nucleic: "P", lipid: "P", other: "" },
-      structureIndex: 0,
-      systemLoaded: false
-    };
+    this.measurementSettings = defaultMeasurementSettings();
     this.shapeSummaries = [];
     this.layerSummaries = [];
     this.sectionSummaries = [];
@@ -191359,12 +191677,15 @@ var MolSysViewerController = class _MolSysViewerController {
     this.panelOpenState = false;
     /** Serialises framing so a newer load cannot be overtaken by an older one. */
     this.frameRequestToken = 0;
-    this.imageExportPending = false;
-    this.imageExportLifetime = new AbortController();
-    this.pendingImageDownload = null;
     if (plugin.canvas3d) this.releaseFontAtlasUploads = installFontAtlasUploads(plugin.canvas3d.webgl);
     this.model = initOptions?.model;
     this.isPanelOnly = !!initOptions?.isPanelOnly;
+    this.imageDownloads = new ViewportImageDownloads({
+      document: host.ownerDocument,
+      report: (pending, message) => this.groupPanel.setImageResult(pending, message),
+      render: this.isPanelOnly ? void 0 : (options) => this.getImageDataUri(options),
+      send: this.isPanelOnly && initOptions?.supportsStudioImages ? notify : void 0
+    });
     this.structureLoadPending = !!initOptions?.hasInitialStructures;
     if (initOptions?.viewerMode) {
       this.localViewerMode = initOptions.viewerMode;
@@ -191593,7 +191914,7 @@ var MolSysViewerController = class _MolSysViewerController {
         return;
       }
       if (action === "cancel_image_download") {
-        this.cancelImageDownload();
+        this.imageDownloads.cancel();
         return;
       }
       if (action === "reset_view") {
@@ -192582,9 +192903,9 @@ var MolSysViewerController = class _MolSysViewerController {
     this.notify?.({ event: "webgl_context_restored" });
   }
   dispose() {
-    this.cancelImageDownload();
-    this.imageExportLifetime.abort();
     this.disposed = true;
+    this.imageRenderer?.dispose();
+    this.imageDownloads.dispose();
     this.comparison.close();
     if (this.canvasInsetAnimFrame !== null) {
       cancelAnimationFrame(this.canvasInsetAnimFrame);
@@ -193308,7 +193629,7 @@ var MolSysViewerController = class _MolSysViewerController {
           this.groupPanel.updateSystemFiles(msg);
           break;
         case "studio_action_result":
-          if (msg.action === "download_image") this.receiveImageDownload(msg);
+          if (msg.action === "download_image") this.imageDownloads.receive(msg);
           else {
             this.groupPanel.updateStudioAction(msg);
             this.addonsPanel.updateStudioAction(msg);
@@ -193594,53 +193915,13 @@ var MolSysViewerController = class _MolSysViewerController {
           break;
         }
         case "set_measurement_summaries": {
-          const records = Array.isArray(msg.measurements) ? msg.measurements : [];
-          this.measurementSummaries = records.filter((item2) => typeof item2?.tag === "string").map((item2) => ({
-            kind: ["distance", "angle", "dihedral"].includes(item2.kind) ? item2.kind : "measurement",
-            tag: item2.tag,
-            owner: typeof item2.owner === "string" ? item2.owner : void 0,
-            layerTag: typeof item2.layer_tag === "string" ? item2.layer_tag : void 0,
-            picks: typeof item2.n_picks === "number" ? item2.n_picks : 0,
-            hidden: !!item2.hidden,
-            atomIndices: Array.isArray(item2.atom_indices) ? item2.atom_indices.filter((value) => typeof value === "number") : [],
-            value: typeof item2.value === "number" ? item2.value : null,
-            valueStatus: typeof item2.value_status === "string" ? item2.value_status : void 0,
-            unit: typeof item2.unit === "string" ? item2.unit : "",
-            endpointLabels: Array.isArray(item2.endpoint_labels) ? item2.endpoint_labels.filter((value) => typeof value === "string") : [],
-            endpointPolicy: typeof item2.endpoint_policy === "string" ? item2.endpoint_policy : "centroid",
-            broken: !!item2.broken,
-            brokenReason: typeof item2.broken_reason === "string" ? item2.broken_reason : void 0
-          }));
-          const atoms2 = msg.representative_atoms ?? {};
-          this.measurementSettings = {
-            endpointPolicyDefault: ["atom", "centroid", "representative_atom"].includes(msg.endpoint_policy_default) ? msg.endpoint_policy_default : "centroid",
-            representativeAtoms: {
-              protein: typeof atoms2.protein === "string" ? atoms2.protein : "CA",
-              nucleic: typeof atoms2.nucleic === "string" ? atoms2.nucleic : "P",
-              lipid: typeof atoms2.lipid === "string" ? atoms2.lipid : "P",
-              other: typeof atoms2.other === "string" ? atoms2.other : ""
-            },
-            structureIndex: typeof msg.structure_index === "number" ? msg.structure_index : 0,
-            systemLoaded: !!msg.system_loaded
-          };
+          this.measurementSummaries = measurementSummaries(msg);
+          this.measurementSettings = measurementSettings(msg);
           this.groupPanel.refreshExpandedMeasurementSeries(new Set(this.measurementSummaries.map((item2) => item2.tag)));
           break;
         }
         case "measurement_series": {
-          this.groupPanel.updateMeasurementSeries({
-            tag: String(msg.tag ?? ""),
-            requestId: typeof msg.request_id === "number" ? msg.request_id : null,
-            unit: typeof msg.unit === "string" ? msg.unit : "",
-            nFrames: typeof msg.n_frames === "number" ? msg.n_frames : 0,
-            nValid: msg.n_valid,
-            mean: msg.mean,
-            meanKind: msg.mean_kind,
-            resultantLength: msg.resultant_length,
-            rows: msg.rows,
-            sparkline: Array.isArray(msg.sparkline) ? msg.sparkline.filter((value) => typeof value === "number") : [],
-            sparklineIndices: Array.isArray(msg.sparkline_indices) ? msg.sparkline_indices.filter((value) => typeof value === "number") : [],
-            seriesIndex: typeof msg.series_index === "number" ? msg.series_index : null
-          });
+          this.groupPanel.updateMeasurementSeries(measurementSeries(msg));
           break;
         }
         case "set_shape_summaries": {
@@ -195369,211 +195650,16 @@ var MolSysViewerController = class _MolSysViewerController {
     return overlaySnapshot({ width: rect.width, height: rect.height }, layers, width, height);
   }
   async getImageDataUri(options) {
-    const helper = this.plugin.helpers.viewportScreenshot;
-    if (!helper) return void 0;
-    const width = Number(options?.width);
-    const height = Number(options?.height);
-    const scale = Number(options?.scale);
-    const validScale = Number.isFinite(scale) && scale > 0 ? scale : 1;
-    const useCustomResolution = Number.isFinite(width) && width > 0 && Number.isFinite(height) && height > 0;
-    const viewportWidth = this.plugin.canvas3d?.webgl.gl.drawingBufferWidth ?? 0;
-    const viewportHeight = this.plugin.canvas3d?.webgl.gl.drawingBufferHeight ?? 0;
-    const targetWidth = useCustomResolution ? width : viewportWidth;
-    const targetHeight = useCustomResolution ? height : viewportHeight;
-    const scaledWidth = Math.max(1, Math.round(targetWidth * validScale));
-    const scaledHeight = Math.max(1, Math.round(targetHeight * validScale));
-    if (this.isPanelOnly || this.disposed) return {
-      success: false,
-      error_type: "NoLiveCanvas",
-      message: "PNG export needs its originating molecular canvas.",
-      requested_width: scaledWidth,
-      requested_height: scaledHeight
-    };
-    if (this.imageExportPending) return {
-      success: false,
-      error_type: "IMAGE_EXPORT_BUSY",
-      message: "A canvas image export is already running.",
-      requested_width: scaledWidth,
-      requested_height: scaledHeight
-    };
-    const gl = this.plugin.canvas3d?.webgl?.gl;
-    if (gl) {
-      const maxRenderbufferSize = Number(gl.getParameter(gl.MAX_RENDERBUFFER_SIZE));
-      const viewportDims = gl.getParameter(gl.MAX_VIEWPORT_DIMS);
-      const maxViewportWidth = viewportDims ? Number(viewportDims[0]) : Number.NaN;
-      const maxViewportHeight = viewportDims ? Number(viewportDims[1]) : Number.NaN;
-      const exceedsRenderbuffer = Number.isFinite(maxRenderbufferSize) && (scaledWidth > maxRenderbufferSize || scaledHeight > maxRenderbufferSize);
-      const exceedsViewport = Number.isFinite(maxViewportWidth) && Number.isFinite(maxViewportHeight) && (scaledWidth > maxViewportWidth || scaledHeight > maxViewportHeight);
-      if (exceedsRenderbuffer || exceedsViewport) {
-        const limits = [
-          Number.isFinite(maxRenderbufferSize) ? "MAX_RENDERBUFFER_SIZE=" + maxRenderbufferSize : void 0,
-          Number.isFinite(maxViewportWidth) && Number.isFinite(maxViewportHeight) ? "MAX_VIEWPORT_DIMS=" + maxViewportWidth + "x" + maxViewportHeight : void 0
-        ].filter(Boolean).join(", ");
-        return {
-          success: false,
-          error_type: "GPU_LIMIT_EXCEEDED",
-          message: "Requested image export size " + scaledWidth + "x" + scaledHeight + "px exceeds WebGL GPU limits" + (limits ? " (" + limits + ")" : "") + ". Reduce width, height, or scale.",
-          requested_width: scaledWidth,
-          requested_height: scaledHeight,
-          max_renderbuffer_size: Number.isFinite(maxRenderbufferSize) ? maxRenderbufferSize : void 0,
-          max_viewport_width: Number.isFinite(maxViewportWidth) ? maxViewportWidth : void 0,
-          max_viewport_height: Number.isFinite(maxViewportHeight) ? maxViewportHeight : void 0
-        };
-      }
-    }
-    const currentSnapshot = options?.cameraSnapshot ? this.getCameraSnapshot() : void 0;
-    const preset = typeof options?.preset === "string" ? options.preset : "current";
-    const targetBackgroundMode = !options?.transparent && preset === "publication-light" ? "light" : !options?.transparent && preset === "publication-dark" ? "dark" : void 0;
-    const shouldRestoreBackground = targetBackgroundMode ? targetBackgroundMode === "dark" && !this.scene.isDarkMode || targetBackgroundMode === "light" && this.scene.isDarkMode : false;
-    const previousMultiSample = options?.sampleLevel === void 0 ? void 0 : { ...helper.imagePass.props.multiSample };
-    this.imageExportPending = true;
-    try {
-      if (previousMultiSample) helper.imagePass.setProps({ multiSample: {
-        ...previousMultiSample,
-        mode: options.sampleLevel === 0 ? "off" : "on",
-        sampleLevel: options.sampleLevel
-      } });
-      if (targetBackgroundMode && shouldRestoreBackground) {
-        await this.scene.toggleBackground(targetBackgroundMode);
-      }
-      if (options?.cameraSnapshot) {
-        await this.setCameraSnapshot(options.cameraSnapshot, 0);
-      }
-      helper.behaviors.values.next({
-        ...helper.values,
-        transparent: !!options?.transparent,
-        format: { name: "png", params: {} },
-        resolution: { name: "custom", params: { width: scaledWidth, height: scaledHeight } }
-      });
-      const imagePass = helper.imagePass;
-      await waitForImageAssets(imagePass, [this.imageExportLifetime.signal, ...options?.signal ? [options.signal] : []]);
-      if (options?.signal) {
-        const signal = options.signal;
-        if (signal.aborted) throw new DOMException("Movie frame cancelled.", "AbortError");
-        const task = Task.create(options.nativeViewport ? "Render PNG image" : "Render Movie frame", async (ctx) => {
-          this.plugin.animationLoop.stop({ noDraw: true });
-          try {
-            await ctx.update("Rendering Movie frame");
-            const pass = imagePass;
-            await pass.updateBackground();
-            const size4 = options.nativeViewport ? helper.getSizeAndViewport() : { width: scaledWidth, height: scaledHeight, viewport: void 0 };
-            const data = await pass.getImageData(ctx, size4.width, size4.height, size4.viewport);
-            const canvas = document.createElement("canvas");
-            canvas.width = data.width;
-            canvas.height = data.height;
-            const context2 = canvas.getContext("2d");
-            if (!context2) throw new Error("Movie PNG canvas is unavailable.");
-            context2.putImageData(data, 0, 0);
-            if (options.movieOverlays) {
-              await ctx.update("Composing Movie overlays");
-              await drawMovieOverlays(context2, options.movieOverlays, signal);
-            }
-            await ctx.update("Encoding Movie PNG");
-            return canvas.toDataURL("image/png");
-          } finally {
-            if (!this.disposed) this.plugin.animationLoop.start({ immediate: true });
-          }
-        });
-        const abort2 = () => this.plugin.managers.task.requestAbort(task.id, "Movie frame cancelled");
-        signal.addEventListener("abort", abort2, { once: true });
-        try {
-          return await this.plugin.managers.task.run(task, { createNewContext: true });
-        } finally {
-          signal.removeEventListener("abort", abort2);
-        }
-      }
-      return await helper.getImageDataUri();
-    } finally {
-      try {
-        if (!this.disposed) {
-          if (previousMultiSample) helper.imagePass.setProps({ multiSample: previousMultiSample });
-          if (options?.cameraSnapshot && currentSnapshot) await this.setCameraSnapshot(currentSnapshot, 0);
-          if (targetBackgroundMode && shouldRestoreBackground) await this.scene.toggleBackground(this.scene.isDarkMode ? "light" : "dark");
-        }
-      } finally {
-        this.imageExportPending = false;
-      }
-    }
+    this.imageRenderer ??= new ViewportImageRenderer();
+    return this.imageRenderer.render(this, this.isPanelOnly || this.disposed, options);
   }
   async downloadViewportImage() {
-    if (this.disposed || this.pendingImageDownload) return;
-    this.groupPanel.setImageResult(true, "Rendering PNG\u2026");
-    try {
-      const preset = this.addonsScene?.figurePreset || "publication-light";
-      const scale = this.addonsScene?.figureScale || 2;
-      const variants = this.addonsScene?.figureVariants || ["dark", "transparent"];
-      const transparent = this.addonsScene?.figureBackground !== void 0 ? this.addonsScene.figureBackground === "transparent" : variants.includes("transparent");
-      if (this.isPanelOnly) {
-        if (!this.initOptions?.supportsStudioImages || !this.notify) throw new Error("Use a canvas to export PNG images.");
-        const request = this.pendingImageDownload = createSecureRuntimeId("png-download");
-        this.imageDownloadTimer = setTimeout(() => this.cancelImageDownload("PNG export timed out. Please try again."), 18e4);
-        this.notify({
-          event: "interaction_context_action",
-          action: "download_image",
-          request_id: request,
-          scale,
-          transparent,
-          preset
-        });
-        return;
-      }
-      const dataUri = await this.getImageDataUri({
-        scale,
-        transparent,
-        preset
-      });
-      if (typeof dataUri === "string") {
-        this.downloadImageUri(dataUri);
-      } else if (typeof dataUri === "object" && dataUri.success === false) {
-        throw new Error(dataUri.message);
-      } else {
-        throw new Error("PNG rendering returned no image. Please try again.");
-      }
-      this.groupPanel.setImageResult(false, "PNG download started.");
-    } catch (error2) {
-      if (this.pendingImageDownload) this.cancelImageDownload();
-      const message = error2 instanceof Error ? error2.message : String(error2);
-      console.error("[MolSysViewer] PNG export failed", error2);
-      this.groupPanel.setImageResult(false, message);
-    }
-  }
-  downloadImageUri(uri) {
-    if (this.disposed) return;
-    if (!isPngDataUri(uri)) throw new Error("PNG rendering returned no valid image.");
-    const doc = this.host.ownerDocument, link = doc.createElement("a");
-    link.href = uri;
-    link.download = "molsysviewer.png";
-    doc.body.appendChild(link);
-    try {
-      link.click();
-    } finally {
-      link.remove();
-    }
-  }
-  cancelImageDownload(message = "PNG export cancelled.") {
-    const request = this.pendingImageDownload;
-    if (!request) return;
-    this.pendingImageDownload = null;
-    clearTimeout(this.imageDownloadTimer);
-    this.imageDownloadTimer = void 0;
-    if (!this.disposed) this.groupPanel.setImageResult(false, message);
-    try {
-      this.notify?.({ event: "interaction_context_action", action: "cancel_image_download", request_id: request });
-    } catch {
-    }
-  }
-  receiveImageDownload(result2) {
-    if (this.disposed || result2.request_id !== this.pendingImageDownload) return;
-    this.pendingImageDownload = null;
-    clearTimeout(this.imageDownloadTimer);
-    this.imageDownloadTimer = void 0;
-    try {
-      if (!result2.ok || !result2.image_data_uri) throw new Error(result2.error_message || "PNG export failed.");
-      this.downloadImageUri(result2.image_data_uri);
-      this.groupPanel.setImageResult(false, "PNG download started.");
-    } catch (error2) {
-      this.groupPanel.setImageResult(false, error2 instanceof Error ? error2.message : "PNG export failed.");
-    }
+    const figure = this.addonsScene;
+    await this.imageDownloads.start({
+      preset: figure?.figurePreset || "publication-light",
+      scale: figure?.figureScale || 2,
+      transparent: figure?.figureBackground !== void 0 ? figure.figureBackground === "transparent" : (figure?.figureVariants ?? ["transparent"]).includes("transparent")
+    });
   }
   setCameraNavigationHandler(factory3) {
     this.cameraNavigationFactory = factory3;
@@ -198367,7 +198453,6 @@ var PANEL_PROJECTION_OPS = /* @__PURE__ */ new Set([
   "clear_active_selection",
   "region_details",
   "whole_details",
-  "measurement_series",
   "dynamic_region_evaluation_warning",
   "selection_query_preview",
   "set_addon_runtime_summary",
@@ -198409,7 +198494,7 @@ var PopupReplayLog = class {
     if (!message || typeof message !== "object") return;
     const op4 = operation(message);
     if (!op4) return;
-    if (op4 === "html_export_ready" || op4 === "studio_action_result" || op4 === "set_movie_state" || op4 === "result_plot_feedback" || op4 === "set_point_placement" || op4 === "system_file_browse_result" || op4 === "system_load_result") return;
+    if (op4 === "html_export_ready" || op4 === "studio_action_result" || op4 === "measurement_series" || op4 === "set_movie_state" || op4 === "result_plot_feedback" || op4 === "set_point_placement" || op4 === "system_file_browse_result" || op4 === "system_load_result") return;
     if (op4 === "mount_addon_panel" || op4 === "addon_panel_message") return;
     if (isAutomaticBoxClear(message)) return;
     const boxAdd = (value) => value?.op === "add_network_links" && value.options?.tag === BOX_TAG;
@@ -199958,12 +200043,7 @@ var RemoteWorkbench = class {
     this.addonContextItems = [];
     this.activeSelection = activeSelection([]);
     this.pendingContextAnchors = /* @__PURE__ */ new Map();
-    this.measurementSettings = {
-      endpointPolicyDefault: "centroid",
-      representativeAtoms: { protein: "CA", nucleic: "P", lipid: "P", other: "" },
-      structureIndex: 0,
-      systemLoaded: false
-    };
+    this.measurementSettings = defaultMeasurementSettings();
     this.selectionAtomCount = 0;
     this.panel = new GroupPanel(
       host,
@@ -200058,28 +200138,13 @@ var RemoteWorkbench = class {
         this.refreshObjects();
         return;
       case "set_measurement_summaries":
-        this.measurements = (Array.isArray(msg.measurements) ? msg.measurements : []).filter((item2) => typeof item2?.tag === "string").map(mapMeasurement);
-        this.measurementSettings = {
-          ...this.measurementSettings,
-          structureIndex: numberOr(msg.structure_index, this.measurementSettings.structureIndex),
-          systemLoaded: msg.system_loaded !== false
-        };
-        this.refreshMeasurements();
+        this.measurements = measurementSummaries(msg);
+        this.measurementSettings = measurementSettings(msg, { ...this.measurementSettings, systemLoaded: true });
+        this.panel.refreshExpandedMeasurementSeries(new Set(this.measurements.map((item2) => item2.tag)));
         this.refreshObjects();
         return;
       case "set_measurement_settings": {
-        const source = record5(msg.options ?? msg);
-        const atoms2 = record5(source.representative_atoms);
-        this.measurementSettings = {
-          ...this.measurementSettings,
-          endpointPolicyDefault: typeof source.endpoint_policy_default === "string" ? source.endpoint_policy_default : this.measurementSettings.endpointPolicyDefault,
-          representativeAtoms: {
-            protein: typeof atoms2.protein === "string" ? atoms2.protein : "CA",
-            nucleic: typeof atoms2.nucleic === "string" ? atoms2.nucleic : "P",
-            lipid: typeof atoms2.lipid === "string" ? atoms2.lipid : "P",
-            other: typeof atoms2.other === "string" ? atoms2.other : ""
-          }
-        };
+        this.measurementSettings = measurementSettings(msg.options ?? msg, this.measurementSettings);
         this.refreshMeasurements();
         return;
       }
@@ -200187,15 +200252,7 @@ var RemoteWorkbench = class {
         this.panel.updateRegionDetails(msg);
         return;
       case "measurement_series":
-        this.panel.updateMeasurementSeries({
-          tag: String(msg.tag ?? ""),
-          requestId: typeof msg.request_id === "number" ? msg.request_id : null,
-          unit: typeof msg.unit === "string" ? msg.unit : "",
-          nFrames: numberOr(msg.n_frames, 0),
-          sparkline: stringsToNumbers(msg.sparkline),
-          sparklineIndices: stringsToNumbers(msg.sparkline_indices),
-          seriesIndex: typeof msg.series_index === "number" ? msg.series_index : null
-        });
+        this.panel.updateMeasurementSeries(measurementSeries(msg));
         return;
     }
   }
@@ -200338,21 +200395,6 @@ function mapAnnotation(item2) {
     hidden: !!item2.hidden,
     style: record5(item2.style),
     anchor: record5(item2.anchor),
-    broken: !!item2.broken,
-    brokenReason: typeof item2.broken_reason === "string" ? item2.broken_reason : void 0
-  };
-}
-function mapMeasurement(item2) {
-  return {
-    ...item2,
-    layerTag: typeof item2.layer_tag === "string" ? item2.layer_tag : void 0,
-    picks: numberOr(item2.n_picks, 0),
-    atomIndices: stringsToNumbers(item2.atom_indices),
-    endpointLabels: strings(item2.endpoint_labels),
-    endpointPolicy: typeof item2.endpoint_policy === "string" ? item2.endpoint_policy : "centroid",
-    value: typeof item2.value === "number" ? item2.value : null,
-    unit: typeof item2.unit === "string" ? item2.unit : "",
-    hidden: !!item2.hidden,
     broken: !!item2.broken,
     brokenReason: typeof item2.broken_reason === "string" ? item2.broken_reason : void 0
   };
@@ -202535,7 +202577,7 @@ function render({ model, el, runtimeSource }) {
     if (typeof relayTarget === "string" && relayTarget && relayTarget !== envelopeAdapter.widgetHostEndpoint) {
       const mode = relayTarget === popupMgr.popupEndpointId("canvas") ? "canvas" : relayTarget === popupMgr.popupEndpointId("panel") ? "panel" : null;
       if (!mode) {
-        if (msg.op === "studio_action_result" || msg.op === "backend_error_occurred" || isFrontendControl(msg)) return;
+        if (msg.op === "studio_action_result" || msg.op === "measurement_series" || msg.op === "backend_error_occurred" || isFrontendControl(msg)) return;
         sendLog("error", `[MolSysViewer] relay target is not an open endpoint: ${relayTarget}`);
         return;
       }

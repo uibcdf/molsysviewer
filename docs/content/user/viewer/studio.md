@@ -263,6 +263,10 @@ Focused controls have a visible outline.
 Export shows PNG dimensions from the actual canvas drawing buffer and selected
 scale. Choose the light or dark preset and whether the background is transparent.
 **Download PNG Image** saves the image in your browser.
+If you notice a wrong setting while the image renders, choose **Cancel PNG**.
+Wait until the download button becomes available again before retrying.
+In a detached Studio, the image comes from the canvas that opened the panel.
+Keep that canvas open until the download starts.
 
 **Download HTML View** downloads a self-contained browser view from the live
 Python session. It does not create a file on the Python host. Camera navigation

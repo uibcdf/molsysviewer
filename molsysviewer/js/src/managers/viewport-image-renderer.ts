@@ -1,0 +1,182 @@
+import type { Camera } from "molstar/lib/mol-canvas3d/camera";
+import type { PluginContext } from "molstar/lib/mol-plugin/context";
+import { Task } from "molstar/lib/mol-task";
+import { waitForImageAssets } from "../plugin/image-assets";
+import { drawMovieOverlays, type MovieOverlaySnapshot } from "../ui/movie-overlay-composition";
+import type { SceneHandlers } from "./handlers/scene-handlers";
+
+export type ViewportImageOptions = {
+    width?: number;
+    height?: number;
+    scale?: number;
+    transparent?: boolean;
+    preset?: string;
+    cameraSnapshot?: Camera.Snapshot;
+    sampleLevel?: number;
+    signal?: AbortSignal;
+    movieOverlays?: MovieOverlaySnapshot;
+    nativeViewport?: boolean;
+};
+
+export type ViewportImageResult = string | undefined | {
+    success: false;
+    error_type: string;
+    message: string;
+    requested_width: number;
+    requested_height: number;
+    max_renderbuffer_size?: number;
+    max_viewport_width?: number;
+    max_viewport_height?: number;
+};
+
+type Source = {
+    plugin: PluginContext;
+    scene: Pick<SceneHandlers, "isDarkMode" | "toggleBackground">;
+    getCameraSnapshot(): Camera.Snapshot | undefined;
+    setCameraSnapshot(snapshot: Camera.Snapshot, duration: number): Promise<void>;
+};
+
+/** One reservation per native screenshot helper, held through restoration even on cancellation. */
+export class ViewportImageRenderer {
+    private pending = false;
+    private readonly lifetime = new AbortController();
+
+    private get closed(): boolean { return this.lifetime.signal.aborted; }
+
+    dispose(): void { this.lifetime.abort(); }
+
+    async render(source: Source, unavailable: boolean, options: ViewportImageOptions = {}): Promise<ViewportImageResult> {
+        const width = Number(options.width);
+        const height = Number(options.height);
+        const scale = Number(options.scale);
+        const validScale = Number.isFinite(scale) && scale > 0 ? scale : 1;
+        const useCustomResolution = Number.isFinite(width) && width > 0 && Number.isFinite(height) && height > 0;
+        const viewportWidth = source.plugin.canvas3d?.webgl.gl.drawingBufferWidth ?? 0;
+        const viewportHeight = source.plugin.canvas3d?.webgl.gl.drawingBufferHeight ?? 0;
+        const targetWidth = useCustomResolution ? width : viewportWidth;
+        const targetHeight = useCustomResolution ? height : viewportHeight;
+        const scaledWidth = Math.max(1, Math.round(targetWidth * validScale));
+        const scaledHeight = Math.max(1, Math.round(targetHeight * validScale));
+        if (unavailable || this.closed) return {
+            success: false, error_type: "NoLiveCanvas", message: "PNG export needs its originating molecular canvas.",
+            requested_width: scaledWidth, requested_height: scaledHeight,
+        };
+        if (this.pending) return {
+            success: false, error_type: "IMAGE_EXPORT_BUSY", message: "A canvas image export is already running.",
+            requested_width: scaledWidth, requested_height: scaledHeight,
+        };
+        const gl = source.plugin.canvas3d?.webgl?.gl as WebGLRenderingContext | WebGL2RenderingContext | undefined;
+        if (gl) {
+            const maxRenderbufferSize = Number(gl.getParameter(gl.MAX_RENDERBUFFER_SIZE));
+            const viewportDims = gl.getParameter(gl.MAX_VIEWPORT_DIMS) as ArrayLike<number> | undefined;
+            const maxViewportWidth = viewportDims ? Number(viewportDims[0]) : Number.NaN;
+            const maxViewportHeight = viewportDims ? Number(viewportDims[1]) : Number.NaN;
+            const exceedsRenderbuffer = Number.isFinite(maxRenderbufferSize)
+                && (scaledWidth > maxRenderbufferSize || scaledHeight > maxRenderbufferSize);
+            const exceedsViewport = Number.isFinite(maxViewportWidth) && Number.isFinite(maxViewportHeight)
+                && (scaledWidth > maxViewportWidth || scaledHeight > maxViewportHeight);
+            if (exceedsRenderbuffer || exceedsViewport) {
+                const limits = [
+                    Number.isFinite(maxRenderbufferSize) ? "MAX_RENDERBUFFER_SIZE=" + maxRenderbufferSize : undefined,
+                    Number.isFinite(maxViewportWidth) && Number.isFinite(maxViewportHeight) ? "MAX_VIEWPORT_DIMS=" + maxViewportWidth + "x" + maxViewportHeight : undefined,
+                ].filter(Boolean).join(", ");
+                return {
+                    success: false,
+                    error_type: "GPU_LIMIT_EXCEEDED",
+                    message: "Requested image export size " + scaledWidth + "x" + scaledHeight + "px exceeds WebGL GPU limits" + (limits ? " (" + limits + ")" : "") + ". Reduce width, height, or scale.",
+                    requested_width: scaledWidth,
+                    requested_height: scaledHeight,
+                    max_renderbuffer_size: Number.isFinite(maxRenderbufferSize) ? maxRenderbufferSize : undefined,
+                    max_viewport_width: Number.isFinite(maxViewportWidth) ? maxViewportWidth : undefined,
+                    max_viewport_height: Number.isFinite(maxViewportHeight) ? maxViewportHeight : undefined,
+                };
+            }
+        }
+        const helper = source.plugin.helpers.viewportScreenshot;
+        if (!helper) return;
+        const signal = options.signal ? AbortSignal.any([this.lifetime.signal, options.signal]) : this.lifetime.signal;
+        signal.throwIfAborted();
+        const snapshot = options.cameraSnapshot ? source.getCameraSnapshot() : undefined;
+        const background = source.scene.isDarkMode ? "dark" : "light";
+        const target = options.transparent ? undefined : options.preset === "publication-light" ? "light"
+            : options.preset === "publication-dark" ? "dark" : undefined;
+        const previous = helper.values;
+        const sampling = options.sampleLevel === undefined ? undefined : { ...helper.imagePass.props.multiSample };
+        this.pending = true;
+        try {
+            if (target && target !== background) {
+                await source.scene.toggleBackground(target);
+                signal.throwIfAborted();
+            }
+            if (options.cameraSnapshot) {
+                await source.setCameraSnapshot(options.cameraSnapshot, 0);
+                signal.throwIfAborted();
+            }
+            helper.behaviors.values.next({
+                ...previous,
+                transparent: !!options.transparent,
+                format: { name: "png", params: {} },
+                resolution: { name: "custom", params: { width: scaledWidth, height: scaledHeight } },
+            });
+            const pass = helper.imagePass;
+            if (sampling && options.sampleLevel !== undefined) pass.setProps({ multiSample: {
+                ...sampling, mode: options.sampleLevel === 0 ? "off" : "on", sampleLevel: options.sampleLevel,
+            } });
+            await waitForImageAssets(pass, [signal]);
+            signal.throwIfAborted();
+            const uri = options.signal
+                ? await this.renderCancellable(source.plugin, options, scaledWidth, scaledHeight, signal)
+                : await helper.getImageDataUri();
+            signal.throwIfAborted();
+            return uri;
+        } finally {
+            try {
+                if (!this.closed) {
+                    helper.behaviors.values.next(previous);
+                    if (sampling) helper.imagePass.setProps({ multiSample: sampling });
+                    if (snapshot) await source.setCameraSnapshot(snapshot, 0);
+                    if (!this.closed && target && target !== background) await source.scene.toggleBackground(background);
+                }
+            } finally { this.pending = false; }
+        }
+    }
+
+    private async renderCancellable(plugin: PluginContext, options: ViewportImageOptions,
+        width: number, height: number, signal: AbortSignal): Promise<string> {
+        const helper = plugin.helpers.viewportScreenshot!;
+        const task = Task.create(options.nativeViewport ? "Render PNG image" : "Render Movie frame", async ctx => {
+            const running = plugin.animationLoop.isAnimating;
+            if (running) plugin.animationLoop.stop({ noDraw: true });
+            try {
+                await ctx.update("Rendering image");
+                signal.throwIfAborted();
+                const pass = helper.imagePass;
+                await pass.updateBackground();
+                signal.throwIfAborted();
+                const size = options.nativeViewport ? helper.getSizeAndViewport() : { width, height, viewport: undefined };
+                const data = await pass.getImageData(ctx, size.width, size.height, size.viewport);
+                signal.throwIfAborted();
+                const canvas = document.createElement("canvas");
+                canvas.width = data.width;
+                canvas.height = data.height;
+                const context = canvas.getContext("2d");
+                if (!context) throw new Error("PNG canvas is unavailable.");
+                context.putImageData(data, 0, 0);
+                if (options.movieOverlays) {
+                    await ctx.update("Composing Movie overlays");
+                    await drawMovieOverlays(context, options.movieOverlays, signal);
+                }
+                await ctx.update("Encoding PNG");
+                signal.throwIfAborted();
+                return canvas.toDataURL("image/png");
+            } finally {
+                if (running && !this.closed) plugin.animationLoop.start({ immediate: true });
+            }
+        });
+        // Never abort other Mol* tasks running on the same plugin.
+        const abort = () => plugin.managers.task.requestAbort(task.id, "Image export cancelled");
+        signal.addEventListener("abort", abort, { once: true });
+        try { return await plugin.managers.task.run(task, { createNewContext: true }); }
+        finally { signal.removeEventListener("abort", abort); }
+    }
+}

@@ -641,6 +641,7 @@ export type SetMeasurementSummariesMessage = {
 
 export type MeasurementSeriesMessage = {
     op: "measurement_series";
+    target_endpoint_id?: string;
     tag: string;
     request_id?: number | null;
     unit?: string;

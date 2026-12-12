@@ -1021,6 +1021,7 @@ export class GroupPanel {
     dispose(): void {
         this.compactNavigation?.dispose();
         this.systemPanel.dispose();
+        this.measuresPanel.dispose();
         if (!this.sharedShell) {
             this.shell.dispose();
         }

@@ -676,7 +676,11 @@ class MolSysView(
             request_id = content.get("request_id")
             if isinstance(request_id, str):
                 error_payload["request_id"] = request_id
-        elif event in {"request_interaction_frame", "request_dynamic_region_evaluation"}:
+        elif event in {"request_interaction_frame", "request_dynamic_region_evaluation"} or (
+            event == "interaction_context_action"
+            and action == "request_measurement_series"
+            and "_query_endpoint_id" in content
+        ):
             target = self._frame_query_target(content)
             if target is None:
                 return
@@ -1693,7 +1697,16 @@ class MolSysView(
         return None
 
     def _frame_query_target(self, content: Mapping[str, Any]) -> str | None:
-        return self._canvas_event_target(content.get("_query_endpoint_id", "primary"))
+        endpoint = content.get("_query_endpoint_id", "primary")
+        # A detached Studio can inspect a measurement without owning a canvas.
+        if (
+            content.get("event") == "interaction_context_action"
+            and content.get("action") == "request_measurement_series"
+            and isinstance(endpoint, str)
+            and self._endpoint_transfers.modes.get(endpoint) == "panel"
+        ):
+            return endpoint
+        return self._canvas_event_target(endpoint)
 
     def _is_read_only_addon_request(self, content: Mapping[str, Any]) -> bool:
         """Classify only a currently mounted, endpoint-owned panel action."""

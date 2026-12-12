@@ -1,3 +1,6 @@
+import {
+    defaultMeasurementSettings, measurementSettings, measurementSummaries, measurementSeries, type MeasurementSummary,
+} from "../messages/measurement-projection";
 import type { ActiveSelectionPayload } from "../managers/active-selection";
 import type { ViewerMessage } from "../messages/viewer-messages";
 import {
@@ -44,18 +47,13 @@ export class RemoteWorkbench {
     private regions: any[] = [];
     private layers: any[] = [];
     private annotations: any[] = [];
-    private measurements: any[] = [];
+    private measurements: MeasurementSummary[] = [];
     private shapes: any[] = [];
     private addonContextActions: AddonContextActionSummary[] = [];
     private addonContextItems: AddonContextItemSummary[] = [];
     private activeSelection: ActiveSelectionPayload = activeSelection([]);
     private readonly pendingContextAnchors = new Map<string, { pageX: number; pageY: number }>();
-    private measurementSettings: any = {
-        endpointPolicyDefault: "centroid",
-        representativeAtoms: { protein: "CA", nucleic: "P", lipid: "P", other: "" },
-        structureIndex: 0,
-        systemLoaded: false,
-    };
+    private measurementSettings = defaultMeasurementSettings();
     private selectionAtomCount = 0;
 
     constructor(
@@ -170,31 +168,13 @@ export class RemoteWorkbench {
                 this.refreshObjects();
                 return;
             case "set_measurement_summaries":
-                this.measurements = (Array.isArray(msg.measurements) ? msg.measurements : [])
-                    .filter((item: any) => typeof item?.tag === "string")
-                    .map(mapMeasurement);
-                this.measurementSettings = {
-                    ...this.measurementSettings,
-                    structureIndex: numberOr(msg.structure_index, this.measurementSettings.structureIndex),
-                    systemLoaded: msg.system_loaded !== false,
-                };
-                this.refreshMeasurements();
+                this.measurements = measurementSummaries(msg);
+                this.measurementSettings = measurementSettings(msg, { ...this.measurementSettings, systemLoaded: true });
+                this.panel.refreshExpandedMeasurementSeries(new Set(this.measurements.map(item => item.tag)));
                 this.refreshObjects();
                 return;
             case "set_measurement_settings": {
-                const source = record(msg.options ?? msg);
-                const atoms = record(source.representative_atoms);
-                this.measurementSettings = {
-                    ...this.measurementSettings,
-                    endpointPolicyDefault: typeof source.endpoint_policy_default === "string"
-                        ? source.endpoint_policy_default : this.measurementSettings.endpointPolicyDefault,
-                    representativeAtoms: {
-                        protein: typeof atoms.protein === "string" ? atoms.protein : "CA",
-                        nucleic: typeof atoms.nucleic === "string" ? atoms.nucleic : "P",
-                        lipid: typeof atoms.lipid === "string" ? atoms.lipid : "P",
-                        other: typeof atoms.other === "string" ? atoms.other : "",
-                    },
-                };
+                this.measurementSettings = measurementSettings(msg.options ?? msg, this.measurementSettings);
                 this.refreshMeasurements();
                 return;
             }
@@ -304,15 +284,7 @@ export class RemoteWorkbench {
                 this.panel.updateRegionDetails(msg);
                 return;
             case "measurement_series":
-                this.panel.updateMeasurementSeries({
-                    tag: String(msg.tag ?? ""),
-                    requestId: typeof msg.request_id === "number" ? msg.request_id : null,
-                    unit: typeof msg.unit === "string" ? msg.unit : "",
-                    nFrames: numberOr(msg.n_frames, 0),
-                    sparkline: stringsToNumbers(msg.sparkline),
-                    sparklineIndices: stringsToNumbers(msg.sparkline_indices),
-                    seriesIndex: typeof msg.series_index === "number" ? msg.series_index : null,
-                });
+                this.panel.updateMeasurementSeries(measurementSeries(msg));
                 return;
         }
     }
@@ -450,22 +422,6 @@ function mapAnnotation(item: any): any {
         hidden: !!item.hidden,
         style: record(item.style),
         anchor: record(item.anchor),
-        broken: !!item.broken,
-        brokenReason: typeof item.broken_reason === "string" ? item.broken_reason : undefined,
-    };
-}
-
-function mapMeasurement(item: any): any {
-    return {
-        ...item,
-        layerTag: typeof item.layer_tag === "string" ? item.layer_tag : undefined,
-        picks: numberOr(item.n_picks, 0),
-        atomIndices: stringsToNumbers(item.atom_indices),
-        endpointLabels: strings(item.endpoint_labels),
-        endpointPolicy: typeof item.endpoint_policy === "string" ? item.endpoint_policy : "centroid",
-        value: typeof item.value === "number" ? item.value : null,
-        unit: typeof item.unit === "string" ? item.unit : "",
-        hidden: !!item.hidden,
         broken: !!item.broken,
         brokenReason: typeof item.broken_reason === "string" ? item.broken_reason : undefined,
     };

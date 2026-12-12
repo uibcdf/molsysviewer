@@ -38,7 +38,8 @@ async function nativeState(page: Page) {
         const c = (window as any).__mirrorController, gl = c.plugin.canvas3d.webgl.gl;
         return { atoms: c.getStructureData()?.elementCount ?? 0, representations: c.plugin.canvas3d.reprCount.value,
             size: [gl.drawingBufferWidth, gl.drawingBufferHeight], animating: c.plugin.animationLoop.isAnimating,
-            camera: c.getCameraSnapshot(), background: c.plugin.canvas3d.props.renderer.backgroundColor };
+            camera: c.getCameraSnapshot(), background: c.plugin.canvas3d.props.renderer.backgroundColor,
+            screenshot: c.plugin.helpers.viewportScreenshot?.values };
     });
 }
 
@@ -116,7 +117,9 @@ async function capture(panel: Page, source: Page, authority: Page, workspace: st
             afterReference: await nativeState(source), actual, reference: referencePixels, nativeAssets: assets }, null, 2));
     }
     assert.deepEqual(actual, referencePixels);
+    assert.deepEqual(captured.screenshot, before.screenshot);
     const after = await nativeState(source), local = await nativeState(panel);
+    assert.deepEqual(after.screenshot, before.screenshot);
     assert.deepEqual(after.camera, before.camera); assert.equal(after.background, before.background);
     assert.equal(after.animating, true); assert.equal(local.atoms, 0); assert.equal(local.representations, 0);
     assert.equal(local.animating, false, "export must never restart the hidden Studio renderer");

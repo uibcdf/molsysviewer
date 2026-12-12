@@ -395,13 +395,19 @@ def set_measurement_representative_atom(view: Any, content: Mapping[str, Any]) -
 
 
 def request_measurement_series(view: Any, content: Mapping[str, Any]) -> None:
+    target = None
+    if "_query_endpoint_id" in content:
+        target = view._frame_query_target(content)  # noqa: SLF001
+        if target is None:
+            return
     request_id = content.get("request_id")
-    view._send_runtime_only(  # noqa: SLF001
-        view._measurement_series_payload(  # noqa: SLF001
-            _tag(content, "request_measurement_series"),
-            int(request_id) if request_id is not None else None,
-        )
+    payload = view._measurement_series_payload(  # noqa: SLF001
+        _tag(content, "request_measurement_series"),
+        int(request_id) if request_id is not None else None,
     )
+    if target is not None:
+        payload["target_endpoint_id"] = target
+    view._send_runtime_only(payload)  # noqa: SLF001
 
 
 def _shape_point_nm(view: Any, atoms: Any, coordinates: Any) -> list[float]:

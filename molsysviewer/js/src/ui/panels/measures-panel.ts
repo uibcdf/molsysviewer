@@ -8,51 +8,11 @@ import { formatUnitLabel, makeButton, makeSectionHeader, makeStyledSelect } from
 import { ManualQueryComposer } from "../query-composer";
 import { renderSelectionDock } from "./selection-dock";
 
-export type MeasurementSummary = {
-    kind: "distance" | "angle" | "dihedral" | "measurement";
-    tag: string;
-    owner?: string;
-    layerTag?: string;
-    picks: number;
-    hidden: boolean;
-    atomIndices: number[];
-    value: number | null;
-    valueStatus?: string;
-    unit: string;
-    endpointLabels: string[];
-    endpointPolicy: string;
-    broken: boolean;
-    brokenReason?: string;
-};
-
-export type MeasurementSettings = {
-    endpointPolicyDefault: "atom" | "centroid" | "representative_atom";
-    representativeAtoms: Record<"protein" | "nucleic" | "lipid" | "other", string>;
-    structureIndex: number;
-    systemLoaded: boolean;
-};
-
-export type MeasurementSeries = {
-    tag: string;
-    requestId: number | null;
-    unit: string;
-    nFrames: number;
-    nValid?: number;
-    mean?: number | null;
-    meanKind?: "arithmetic" | "circular";
-    resultantLength?: number | null;
-    rows?: Array<{ frame: number; value: number | null; status: string }>;
-    sparkline: number[];
-    sparklineIndices: number[];
-    seriesIndex: number | null;
-};
-
-const defaultSettings = (): MeasurementSettings => ({
-    endpointPolicyDefault: "centroid",
-    representativeAtoms: { protein: "CA", nucleic: "P", lipid: "P", other: "" },
-    structureIndex: 0,
-    systemLoaded: false,
-});
+import {
+    defaultMeasurementSettings, type MeasurementSeries, type MeasurementSettings, type MeasurementSummary,
+} from "../../messages/measurement-projection";
+import { MeasurementSeriesRequests } from "./measurement-series-requests";
+export type { MeasurementSeries, MeasurementSettings, MeasurementSummary } from "../../messages/measurement-projection";
 
 const emptySelection = (): ActiveSelectionPayload => ({
     event: "interaction_active_selection_changed",
@@ -152,13 +112,12 @@ export class MeasuresPanel extends BasePanel {
     private creation = new CreationFeedback("create_measurement", "measurements");
     readonly key = "measures";
     private measurements: MeasurementSummary[] = [];
-    private settings = defaultSettings();
+    private settings = defaultMeasurementSettings();
     private selection: ActiveSelectionPayload = emptySelection();
     private savedSelections: SavedSelectionSummary[] = [];
-    private readonly expandedSeries = new Set<string>();
-    private readonly seriesByTag = new Map<string, MeasurementSeries>();
-    private readonly expectedSeriesRequest = new Map<string, number>();
-    private nextSeriesRequest = 1;
+    private readonly series = new MeasurementSeriesRequests((tag, request_id) => {
+        this.ctx.onAction("request_measurement_series", { tag, request_id });
+    });
     private editTag: string | null = null;
     private creationName = "";
     private inlineTab: "active" | "query" | "saved" = "active";
@@ -228,27 +187,15 @@ export class MeasuresPanel extends BasePanel {
     }
 
     updateSeries(payload: MeasurementSeries): void {
-        const expected = this.expectedSeriesRequest.get(payload.tag);
-        if (expected === undefined || payload.requestId !== expected) return;
-        this.seriesByTag.set(payload.tag, payload);
-        this.scheduleRender();
+        if (this.series.receive(payload)) this.scheduleRender();
     }
 
     refreshExpandedSeries(tags: Set<string>): void {
-        for (const tag of this.expandedSeries) {
-            if (tags.has(tag)) this.requestSeries(tag);
-            else {
-                this.expandedSeries.delete(tag);
-                this.expectedSeriesRequest.delete(tag);
-                this.seriesByTag.delete(tag);
-            }
-        }
+        this.series.refresh(tags);
     }
 
-    private requestSeries(tag: string): void {
-        const requestId = this.nextSeriesRequest++;
-        this.expectedSeriesRequest.set(tag, requestId);
-        this.ctx.onAction("request_measurement_series", { tag, request_id: requestId });
+    dispose(): void {
+        this.series.clear();
     }
 
     /** Query composer previews for measures. */
@@ -970,19 +917,14 @@ export class MeasuresPanel extends BasePanel {
         }
 
         // Series / Sparkline Expansion
-        const seriesData = this.seriesByTag.get(item.tag);
-        const isSeriesExpanded = this.expandedSeries.has(item.tag);
+        const seriesData = this.series.get(item.tag);
+        const isSeriesExpanded = this.series.has(item.tag);
 
         const seriesRow = document.createElement("div");
         Object.assign(seriesRow.style, { display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: "4px" });
 
         const seriesToggleBtn = makeButton(isSeriesExpanded ? "Hide Series" : "Show Trajectory Series", () => {
-            if (isSeriesExpanded) {
-                this.expandedSeries.delete(item.tag);
-            } else {
-                this.expandedSeries.add(item.tag);
-                this.requestSeries(item.tag);
-            }
+            this.series.toggle(item.tag);
             this.scheduleRender();
         });
         seriesToggleBtn.setAttribute("data-molsysviewer-measurement-series-toggle", item.tag);

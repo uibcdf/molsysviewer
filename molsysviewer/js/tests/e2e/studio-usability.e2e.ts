@@ -266,7 +266,7 @@ async function run() {
             (window as any).__studioPngTasks = [];
             (window as any).__controller.plugin.managers.task.events.progress.subscribe((event: any) => {
                 const p = event.progress.root.progress;
-                if (p.taskName !== "Generate Image") return;
+                if (p.taskName !== "Generate Image" && p.taskName !== "Render PNG image") return;
                 const tasks = (window as any).__studioPngTasks;
                 tasks.push({ message: p.message, elapsedMs: Math.round(performance.now() - p.startedTime), current: p.current, max: p.max });
                 if (tasks.length > 8) tasks.shift();
@@ -282,6 +282,18 @@ async function run() {
         const pngDownloads: Download[] = [];
         const capturePng = (download: Download) => pngDownloads.push(download);
         page.on("download", capturePng);
+        // Cancel in the same turn, even on a fast GPU. A retry must yield exactly one file.
+        const cancelled = await page.evaluate(() => {
+            document.querySelector<HTMLButtonElement>("[data-molsysviewer-export-image]")!.click();
+            const cancel = document.querySelector<HTMLButtonElement>("[data-molsysviewer-cancel-image]")!;
+            const offered = cancel.style.display !== "none";
+            cancel.click();
+            return offered;
+        });
+        assert.equal(cancelled, true);
+        await page.waitForFunction(() => document.querySelector("[data-molsysviewer-export-image-status]")
+            ?.textContent === "PNG export cancelled.");
+        assert.equal(pngDownloads.length, 0);
         const png = await (async () => {
             try {
                 const pngButton = page.getByRole("button", { name: "Download PNG Image", exact: true });
@@ -321,6 +333,7 @@ async function run() {
                 throw new Error(`PNG download failed: ${JSON.stringify({ ...diagnostic, pageErrors: errors.slice(-4) })}; ${String(error)}`);
             } finally { page.off("download", capturePng); }
         })();
+        assert.equal(pngDownloads.length, 1);
         assert.equal(png.suggestedFilename(), "molsysviewer.png");
         const pngPath = resolve(downloadDir, "figure.png"); await png.saveAs(pngPath);
         const bytes = await readFile(pngPath);

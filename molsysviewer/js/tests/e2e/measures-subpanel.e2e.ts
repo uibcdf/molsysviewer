@@ -1,6 +1,9 @@
 import assert from "node:assert";
 import { execFile } from "node:child_process";
 import process from "node:process";
+import type { Page } from "playwright";
+import { captureCanvasPopupControllers, mountCanvasPopupFixture } from "./canvas-popup-fixture";
+import { PythonFixtureBridge } from "./python-fixture-bridge";
 import { chromium } from "./e2e-browser";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -31,6 +34,50 @@ async function applyMessages(page: any, messages: unknown[]) {
         const controller = (window as any).__controller;
         for (const message of payload) await controller.handleMessage(message);
     }, messages);
+}
+
+async function checkWindowOwnership(page: Page) {
+    const fixture = new PythonFixtureBridge(resolve(__dirname, "canvas-popup-bridge.py"), resolve(__dirname, "../../../.."));
+    let release: (() => Promise<void>) | undefined;
+    const inspect = async (owner: Page) => {
+        await owner.evaluate(() => {
+            const w = window as any, c = w.__mirrorController, panel = c.groupPanel;
+            const receive = panel.updateMeasurementSeries.bind(panel);
+            w.__receivedSeries = [];
+            panel.updateMeasurementSeries = (reply: any) => {
+                w.__receivedSeries.push([reply.tag, reply.requestId]);
+                receive(reply);
+            };
+            c.setPanelMode("navigate", true);
+            panel.openSection("measures");
+        });
+        await owner.locator('[data-molsysviewer-measurement-series-toggle="window-distance"]').click();
+        await owner.locator('[data-molsysviewer-measurement-series="window-distance"]').waitFor();
+    };
+    try {
+        release = await mountCanvasPopupFixture(page, fixture);
+        await captureCanvasPopupControllers(page);
+        await page.evaluate(() => (window as any).__mirrorController.notify({
+            event: "interaction_context_action", action: "create_measurement",
+            tag: "window-distance", kind: "distance", picks: [[0], [5]], endpoint_policy: "atom",
+        }));
+        await inspect(page);
+        const opened = page.waitForEvent("popup");
+        await page.getByTitle("Popout panel to external window", { exact: true }).click();
+        const panel = await opened;
+        await panel.locator("#molsysviewer-loading").waitFor({ state: "hidden" });
+        await panel.waitForFunction(() => !!(window as any).__mirrorController);
+        await inspect(panel);
+        await page.evaluate(() => (window as any).__popupFixtureDrain());
+        for (const owner of [page, panel]) {
+            assert.deepEqual(await owner.evaluate(() => (window as any).__receivedSeries), [["window-distance", 1]]);
+        }
+        assert.deepEqual(await page.evaluate(() => (window as any).__popupFixtureErrors), []);
+        await panel.close();
+    } finally {
+        await release?.();
+        await fixture.close();
+    }
 }
 
 async function run() {
@@ -81,7 +128,16 @@ async function run() {
         await table.getByRole("button", { name: "Go to frame 2" }).click();
         const seek = await page.evaluate(() => (window as any).__messages.findLast((event: any) =>
             event.action === "set_trajectory_frame"));
-        assert.equal((await runBridge({ frame: 1, event: seek })).frame, 2);
+        const moved = await runBridge({ frame: 1, event: seek });
+        assert.equal(moved.frame, 2);
+        await applyMessages(page, moved.messages);
+        const refreshed = await page.evaluate(() => (window as any).__messages.findLast((event: any) =>
+            event.action === "request_measurement_series" && event.tag === "signed"));
+        assert.notEqual(refreshed.request_id, request.request_id);
+        await applyMessages(page, series.messages);
+        assert.equal(await table.count(), 0, "a late frame-one reply must not reappear on frame two");
+        await applyMessages(page, (await runBridge({ frame: 2, event: refreshed })).messages);
+        assert.equal(await table.getByRole("button", { name: "Go to frame 2" }).getAttribute("aria-current"), "true");
 
         await page.locator('[data-molsysviewer-measurement-visibility="d1"]').click();
         await page.locator('[data-molsysviewer-measurement-delete="d1"]').click();
@@ -141,6 +197,9 @@ async function run() {
             (window as any).Harness.inspectTaggedRefs((window as any).__controller, "measurement", "d1")
         );
         assert.ok(refs.some((item: any) => item.exists), "undo did not restore the measurement node");
+        console.log("[E2E measures-subpanel] checking identical request IDs in the widget and detached Studio");
+        await page.evaluate(() => (window as any).__controller.dispose());
+        await checkWindowOwnership(page);
         console.log("[E2E measures-subpanel] passed");
     } finally {
         await browser.close();

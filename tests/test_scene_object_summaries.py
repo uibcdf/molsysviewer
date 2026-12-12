@@ -405,6 +405,43 @@ def test_measurement_series_panel_request_uses_runtime_only_transport():
     assert len(view._test_message_log) == history_size  # noqa: SLF001
 
 
+def test_measurement_series_and_errors_return_only_to_the_requesting_window():
+    with _view() as view:
+        view.measurements.add_distance([0], [1], tag="d1")
+        view._ready = True
+        view._endpoint_transfers.register("canvas-a", "canvas")
+        view._endpoint_transfers.register("studio-b", "panel")
+        sent = []
+        view.widget.send = lambda message, buffers=None: sent.append(dict(message))
+        query = {
+            "event": "interaction_context_action",
+            "action": "request_measurement_series",
+            "tag": "d1",
+            "request_id": 1,
+        }
+        for owner in ("primary", "canvas-a", "studio-b"):
+            view._handle_frontend_event({**query, "_query_endpoint_id": owner})
+        assert [msg["target_endpoint_id"] for msg in sent] == [
+            f"widget-host:{view._binary_session_id}",
+            "canvas-a",
+            "studio-b",
+        ]
+        assert all(msg["request_id"] == 1 and msg["op"] == "measurement_series" for msg in sent)
+
+        sent.clear()
+        view._handle_frontend_event({**query, "tag": "", "_query_endpoint_id": "studio-b"})
+        assert len(sent) == 1
+        assert sent[0]["op"] == "backend_error_occurred"
+        assert sent[0]["target_endpoint_id"] == "studio-b"
+        assert sent[0]["request_id"] == 1
+
+        sent.clear()
+        view._endpoint_transfers.close("studio-b")
+        for owner in ("studio-b", "foreign"):
+            view._handle_frontend_event({**query, "_query_endpoint_id": owner})
+        assert not sent
+
+
 def test_measurement_settings_round_trip_with_scene_state():
     source = _view()
     source.measurements.set_endpoint_policy("representative_atom")

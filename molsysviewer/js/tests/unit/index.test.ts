@@ -7,6 +7,7 @@ import "./movie-appearance.test";
 import "./playback-modes.test";
 import "./viewer-controller-message-refresh.test";
 import "./scene-object-summaries.test";
+import "./measurement-series.test";
 import "./state-handler.test";
 import "./loader-handler.test";
 import "./scene-handler.test";
