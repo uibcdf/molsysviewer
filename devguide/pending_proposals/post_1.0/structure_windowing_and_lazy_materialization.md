@@ -14,7 +14,11 @@ supersedes: []
 
 # Structure windowing and lazy materialization
 
-**Status:** post-1.0 research and contract design. Not implemented.
+**Status.** Public residency remains a research question. The
+[December 11 benchmark](../../performance/trajectory_scale_20261211.md)
+reads a bounded set of frames from existing binary arrays by HTTP range.
+Its local-to-source mapping, exact bytes and cancellation checks exercise
+the cache in isolation. No user-facing access mode or MolSys semantics changed.
 
 MolSysMT speaks about structures and `structure_indices`; a sequence of
 structures is not necessarily a trajectory. Playback is a MolSysViewer concern

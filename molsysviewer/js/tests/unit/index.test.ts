@@ -33,6 +33,7 @@ import "./widget-envelope-integration.test";
 import "./frame-query.test";
 import "./array-native-transport.test";
 import "./array-native-stream.test";
+import "./trajectory-window.test";
 import "./measurement-tools.test";
 import "./measurement-handler.test";
 import "./active-selection.test";

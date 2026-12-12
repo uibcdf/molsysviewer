@@ -52,6 +52,31 @@ identified a host contribution on the earlier source pair. Trace the
 extra closed Python instance and the remaining browser references
 independently before attributing growth to a particular owner.
 
+### Same wheels in a kernel without a web client
+
+The [December 11 control](../development_data.md#december-11-trajectory-scale-and-kernel-control)
+used the same two wheels and the prolonged workload from MolSysMT
+`45b0a46f3`. A single ipykernel ran all 30 cycles with `display()`,
+the 1TCD witness, the 5,000 pentalanine structures, native distances,
+the rejected stale edit, Buch interactions and exact MSV recovery.
+There was no browser or popup. Python advanced explicitly to index 1
+and wrote the session synchronously. The playback cells ran without
+waiting for rendered frames.
+
+Each created and recovered instance had a weak reference keyed by cycle
+and phase. After each collection all retired references were dead. The
+only live view was 1TCD. The sum of cycle times was 257.37 s and kernel
+RSS ranged from 452.65 to 458.23 MiB. The installed receiver checked
+1,823 loaded modules at exit. This narrows the reproduction conditions.
+It cannot distinguish the browser, live capture, timing or popup effects.
+The original aggregate counts cannot identify the extra instance retroactively.
+
+Repeat the full client workload using the `retained_views` ledger added in
+[MolSysMT 8f4fab983](https://git.uibcdf.org/MolI/molsysmt/src/commit/8f4fab9830828da93b0d611d2a4684c9b7e18dbb).
+Check cycle, phase, runtime identity and closed state before following any
+retaining references. Use `record_loaded` for passive host observations
+and keep the six-module installed check for scientific receiving.
+
 ## Original diagnosis
 
 **Qualification correction — 2026-11-14:** the original report described a

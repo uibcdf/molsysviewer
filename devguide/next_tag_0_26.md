@@ -92,11 +92,26 @@ candidate requirements. A run on a development pair covers those inputs only.
 
 MolSysMT owns the three remaining experimental Build decisions under
 [#695](https://git.uibcdf.org/MolI/molsysmt/issues/695). Keep all three
-in review. The local circular calculation is confined to one Studio display.
-MolSysMT owns the reusable operation under
-[#739](https://git.uibcdf.org/MolI/molsysmt/issues/739). Compare signs,
-units, valid counts and cancellation before replacing that display code
-when a supported provider offers the operation.
+in review. Studio delegates torsion statistics to
+[`molsysmt.structure.get_circular_statistics`](https://git.uibcdf.org/MolI/molsysmt/src/commit/0a6915c2f495e2d091bfbb634db9af68c4d586fa/molsysmt/structure/get_circular_statistics.py)
+when available. MolSysViewer keeps the original row indices and frame
+count across gaps, passes valid angular quantities and presents the
+returned direction in the selected unit. The half-turn summary is positive
+even for repeated −180° inputs. Individual negative samples retain their sign.
+Opposite directions have no mean.
+
+**Compatibility review for [#393](https://git.uibcdf.org/MolI/molsysviewer/issues/393)
+and [MolSysMT #739](https://git.uibcdf.org/MolI/molsysmt/issues/739).**
+MolSysViewer owns the single-display fallback while the supported
+MolSysMT floor includes versions without this operation. Review at the
+0.26.0 dependency decision or by 2027-01-31, whichever comes first.
+Remove the fallback once all supported providers expose the operation.
+Errors from an available provider propagate. All 34 geometry tests passed
+on the development source and separately with the older MolSysMT
+`600e76ad4` wheel. The source check observed 13 real provider returns.
+The [Measures panel check](development_data.md#december-11-trajectory-scale-and-kernel-control)
+passed in Chromium with two valid samples and a gap. The panel process
+observed the real provider return. This leaves the package floor unchanged.
 
 ## 4. Implemented — linked exploration
 
@@ -150,14 +165,30 @@ the supported API, camera and suspension semantics and temporary detachment.
 and [2D depiction](https://git.uibcdf.org/MolI/molsysviewer/issues/359)
 are independent requests.
 
-## 6–8. Proposed increments for the next source checkpoint
+## 6. Measured — large trajectories and frame residency
+
+The [December scale study](performance/trajectory_scale_20261211.md)
+covers 104,856 and 314,568 atoms, ten structures per system, first draw,
+seeded seeks, revisits, memory and controller disposal. A separate
+two-frame cache served the exact source coordinates and periodic boxes,
+kept missing times absent, and rejected cancelled and superseded reads.
+The [tests](../molsysviewer/js/tests/unit/trajectory-window.test.ts) cover
+missing boxes and repeated structure indices. Timings for range reads
+do not include Mol* geometry or drawing.
+
+Keep protocol v1 and the complete scientific system. Investigate native
+model and geometry work under [#16](https://git.uibcdf.org/MolI/molsysviewer/issues/16)
+before deciding how to bound rendering memory. Exact reconstruction and
+the [4× bytes and 3× encoding targets](next_tag_0_25.md#topology-transport-decision)
+still apply. The previous topology prototype reached 3.46× and 1.72×.
+
+## Next source increments
 
 Work in order of scientific value. Each row can land independently once
 its example and rejection cases work through Python and the relevant host.
 
 | Order and owner | Deliverable and acceptance |
 | --- | --- |
-| 6. MolSysViewer with MolSysMT · trajectory scale | Measure first draw, random seek, revisit, cancellation and peak and retained memory at 104,856 and 314,568 atoms. Prototype bounded frame residency under [#16](https://git.uibcdf.org/MolI/molsysviewer/issues/16). Reject stale responses after replacement, preserve source maps and handle missing boxes and times. Keep protocol v1 until exact reconstruction and the [4× bytes and 3× encoding targets](next_tag_0_25.md#topology-transport-decision) hold. The earlier prototype reached 3.46× and 1.72×. |
 | 7. MolSysViewer with OpenCASTp and TopoMT · surfaces and annotations | Reuse the shared 181L scenes for [#20](https://git.uibcdf.org/MolI/molsysviewer/issues/20). Compare solid, wireframe and level surfaces with identical coordinates and camera. Verify picked cavity, lining atoms, units, legend and session identity. Providers own geometry and analysis. Evaluate source-bound labels under [#5](https://git.uibcdf.org/MolI/molsysviewer/issues/5) and homolog comparison under [#10](https://git.uibcdf.org/MolI/molsysviewer/issues/10). |
 | 8. MolSysViewer · maintainability | Extract one controller responsibility at a time, starting with measurement series transport and PNG lifecycle. Compare the public inventory, Python message producers, TypeScript consumers, cancellation and stale replies before and after extraction. Evaluate [#18](https://git.uibcdf.org/MolI/molsysviewer/issues/18) against the existing inventory. Keep Mol* 5.13.1 fixed while comparing behavior under [#38 and #39](pending_proposals/qualify_molstar_5_13_1_pre_1_0.md). |
 

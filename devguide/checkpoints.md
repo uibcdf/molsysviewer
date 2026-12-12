@@ -7,6 +7,13 @@ covers scientific integrity, installed integration, linked exploration
 and experimental embedding. The [installed Jupyter checks](development_data.md#december-11-installed-jupyter-and-documentation-checks)
 and [Qt walkthrough](development_data.md#december-11-embedded-host-checks)
 used MolSysViewer `61f37ee0` and MolSysMT `600e76ad4`.
+The [scale experiment](performance/trajectory_scale_20261211.md)
+records first draw, navigation, disposal and bounded binary reads at
+104,856 and 314,568 atoms. Continue with the [surface comparison and
+annotations](next_tag_0_26.md#next-source-increments). The
+[kernel-only control](pending_bugs/recovered_canvas_initial_structure_observation.md#same-wheels-in-a-kernel-without-a-web-client)
+found no surviving retired views in 30 cycles. Use MolSysMT `8f4fab983`
+for the next complete browser campaign to identify any survivor.
 Check the current inputs before [resuming development](#resume-development).
 
 **Previous installed evidence.**

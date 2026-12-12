@@ -1,3 +1,5 @@
+import { readCanvasDraw } from "../../src/managers/canvas-draw";
+import { profileTrajectoryWindow } from "../perf/trajectory-window-probe";
 import { MolSysViewerController, normalizeContextInteractionEvent, normalizeInteractionEvent } from "../../src/managers/viewer-controller";
 import { ShapeGroup } from "molstar/lib/mol-model/shape";
 import { Structure, StructureElement, Unit } from "molstar/lib/mol-model/structure";
@@ -31,7 +33,7 @@ import { HelpOverlay } from "../../src/ui/help-overlay";
 import { ModelSymmetry } from "molstar/lib/mol-model-formats/structure/property/symmetry";
 import { probeNativePickingReadiness } from "./native-picking-readiness-scenarios";
 
-export { OrderedSet, RemoteInputAdapter, probeNativePickingReadiness };
+export { OrderedSet, RemoteInputAdapter, probeNativePickingReadiness, profileTrajectoryWindow };
 
 /** Read the native contract independently of its property-storage strategy. */
 export function inspectNativeModelCell(model: any) {
@@ -294,6 +296,7 @@ declare global {
         probeWidgetSeam: typeof probeWidgetSeam;
         probePanelHierarchyRefreshAtWidgetSeam: typeof probePanelHierarchyRefreshAtWidgetSeam;
         profileRepresentativeArrayNativeLoad: typeof profileRepresentativeArrayNativeLoad;
+        profileTrajectoryWindow: typeof profileTrajectoryWindow;
         RemoteInputAdapter: typeof RemoteInputAdapter;
     } | undefined;
 }
@@ -664,37 +667,28 @@ export async function profileRepresentativeArrayNativeLoad(
     );
     const decodeMs = performance.now() - decodeStarted;
 
-    const profiled = controller as ProfileController;
-    const canvas3d = profiled.plugin.canvas3d;
+    const canvas3d = controller.plugin.canvas3d;
+    if (!canvas3d) throw new Error("Missing canvas for representative draw");
     type RepresentationCell = {
         transform?: { params?: { type?: { name?: string } } };
         obj?: { data?: { repr?: { renderObjects?: readonly unknown[] } } };
     };
-    const sceneHasContent = () => (canvas3d?.boundingSphere.radius ?? 0) > 0;
+    const sceneHasContent = () => canvas3d.boundingSphere.radius > 0;
     const representationHasRenderObjects = (name: string) => {
         let found = false;
-        profiled.plugin.state.data.cells.forEach(cell => {
+        controller.plugin.state.data.cells.forEach(cell => {
             const candidate = cell as unknown as RepresentationCell;
             if (candidate.transform?.params?.type?.name !== name) return;
             if ((candidate.obj?.data?.repr?.renderObjects?.length ?? 0) > 0) found = true;
         });
         return found;
     };
-    const waitFor = async (predicate: () => boolean, description: string, timeoutMs = 60000) => {
-        const deadline = performance.now() + timeoutMs;
-        while (performance.now() < deadline) {
-            if (predicate()) return;
-            canvas3d?.requestDraw();
-            await new Promise(resolve => setTimeout(resolve, 16));
-        }
-        throw new Error(`representative scale benchmark timed out waiting for ${description}`);
-    };
     const probes = [...new Set([0, Math.floor(metadata.n_atoms / 2), metadata.n_atoms - 1])];
     const drawWitnesses: Array<{
         phase: string; structureIndex: number; atoms: number;
         probes: Array<{ atomIndex: number; expected: number[]; observed: number[] }>;
     }> = [];
-    const locations = new WeakMap<Structure, Array<{ atomIndex: number; unit: Unit.Atomic; element: number }>>();
+    const locations = new WeakMap<Structure, Array<{ atomIndex: number; unit: Unit.Atomic; element: StructureElement.Location["element"] }>>();
     const frameWitness = (index: number) => {
         const structure = controller.getStructureData();
         if (!structure || structure.elementCount !== metadata.n_atoms
@@ -704,7 +698,8 @@ export async function profileRepresentativeArrayNativeLoad(
             sample = [];
             for (const unit of structure.units) {
                 if (!Unit.isAtomic(unit)) continue;
-                for (const element of unit.elements) {
+                for (let i = 0; i < unit.elements.length; i++) {
+                    const element = unit.elements[i];
                     const atomIndex = unit.model.atomicHierarchy.atomSourceIndex.value(element);
                     if (probes.includes(atomIndex)) sample.push({ atomIndex, unit, element });
                 }
@@ -724,18 +719,19 @@ export async function profileRepresentativeArrayNativeLoad(
         if (positions.some(item => item.observed.some((value, axis) => value !== item.expected[axis]))) return undefined;
         return { structureIndex: index, atoms: structure.elementCount, probes: positions };
     };
-    const observeDraw = (phase: string, index: number, ready = () => true) => {
-        let at: number | undefined;
-        let failure: unknown;
-        const subscription = canvas3d!.didDraw.subscribe(() => {
-            try {
-                if (at !== undefined || failure || !ready()) return;
-                const now = performance.now();
-                const witness = frameWitness(index);
-                if (witness) { at = now; drawWitnesses.push({ phase, ...witness }); }
-            } catch (error) { failure = error; }
+    // The requested model can already have matching coordinates while the old
+    // geometry is still drawing. Start a fresh observation after the command.
+    const nextDraw = (phase: string, index: number, ready = sceneHasContent) => {
+        let at: number;
+        return readCanvasDraw(canvas3d, () => at, 60000, undefined, () => {
+            if (controller.plugin.state.data.behaviors.isUpdating.value ||
+                canvas3d.commitQueueSize.value !== 0 || !ready()) return false;
+            at = performance.now();
+            const witness = frameWitness(index);
+            if (!witness) return false;
+            drawWitnesses.push({ phase, ...witness });
+            return true;
         });
-        return { time: () => { if (failure) throw failure; return at; }, dispose: () => subscription.unsubscribe() };
     };
 
     const loadStarted = performance.now();
@@ -744,7 +740,7 @@ export async function profileRepresentativeArrayNativeLoad(
         loadPeakHeap = Math.max(loadPeakHeap, memory());
     }, 5);
     let loadCommitMs: number;
-    const firstDraw = observeDraw("load", 0, sceneHasContent);
+    let firstVisibleMs: number;
     try {
         await controller.loadArrayNativeMolSysPayload({
             atoms: metadata.atoms,
@@ -755,12 +751,10 @@ export async function profileRepresentativeArrayNativeLoad(
             ...decoded,
         }, "representative-scale");
         loadCommitMs = performance.now() - loadStarted;
-        await waitFor(() => firstDraw.time() !== undefined, "the first molecular draw with matching coordinates");
+        firstVisibleMs = await nextDraw("load", 0) - loadStarted;
     } finally {
         window.clearInterval(heapSampler);
-        firstDraw.dispose();
     }
-    const firstVisibleMs = firstDraw.time()! - loadStarted;
     const afterLoadHeap = memory();
 
     const frameCommitSamples: number[] = [];
@@ -776,18 +770,24 @@ export async function profileRepresentativeArrayNativeLoad(
             Math.min(1, metadata.n_structures - 1),
             metadata.n_structures - 1,
         ];
+        // Keep the original jumps, then sample two previously unseen targets
+        // without replacement. The same seed gives both supercells the same work.
+        const remaining = Array.from({ length: metadata.n_structures }, (_, i) => i)
+            .filter(i => !indices.includes(i));
+        let seed = 0x0260;
+        for (let i = 0; i < 2 && remaining.length; i++) {
+            seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+            indices.push(...remaining.splice(Math.floor(seed / 2 ** 32 * remaining.length), 1));
+        }
         for (const index of indices) {
+            if (index === frameIndices.at(-1)) continue;
             frameIndices.push(index);
             frameFirstVisits.push(!visited.has(index));
             visited.add(index);
             const started = performance.now();
-            const draw = observeDraw("navigation", index, sceneHasContent);
-            try {
-                await controller.handleMessage({ op: "set_trajectory_frame", index });
-                frameCommitSamples.push(performance.now() - started);
-                await waitFor(() => draw.time() !== undefined, "the requested structure's molecular draw");
-                frameVisibleSamples.push(draw.time()! - started);
-            } finally { draw.dispose(); }
+            await controller.handleMessage({ op: "set_trajectory_frame", index });
+            frameCommitSamples.push(performance.now() - started);
+            frameVisibleSamples.push(await nextDraw("navigation", index) - started);
         }
     }
 
@@ -797,22 +797,19 @@ export async function profileRepresentativeArrayNativeLoad(
     }, 5);
     const representationStarted = performance.now();
     let representationCommitMs: number;
-    const representationDraw = observeDraw("representation", frameIndices.at(-1) ?? 0,
-        () => sceneHasContent() && representationHasRenderObjects("spacefill"));
+    let representationVisibleMs: number;
     try {
         await controller.handleMessage({
             op: "set_whole_representation",
             representation: "spacefill",
-            preset: null,
             params: { quality: "medium" },
         });
         representationCommitMs = performance.now() - representationStarted;
-        await waitFor(() => representationDraw.time() !== undefined, "the replacement representation's molecular draw");
+        representationVisibleMs = await nextDraw("representation", frameIndices.at(-1) ?? 0,
+            () => sceneHasContent() && representationHasRenderObjects("spacefill")) - representationStarted;
     } finally {
         window.clearInterval(representationSampler);
-        representationDraw.dispose();
     }
-    const representationVisibleMs = representationDraw.time()! - representationStarted;
 
     return {
         atoms: metadata.n_atoms,
@@ -2157,6 +2154,7 @@ if (typeof window !== "undefined") {
         probeWidgetSeam,
         probePanelHierarchyRefreshAtWidgetSeam,
         profileRepresentativeArrayNativeLoad,
+        profileTrajectoryWindow,
         RemoteInputAdapter,
     };
 }

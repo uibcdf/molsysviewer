@@ -1,10 +1,10 @@
 ---
 summary: Post-1.0 performance architecture.
 issue: uibcdf/molsysviewer#54
-status: open
+status: partial
 opened: 2026-08-09
 closed:
-verification: inspected
+verification: measured
 area: [performance]
 guard:
 normative:
@@ -14,7 +14,11 @@ supersedes: []
 
 # Post-1.0 performance architecture
 
-**Status:** proposed. This is the canonical post-1.0 performance strategy.
+**Status.** [Forgejo #16](https://git.uibcdf.org/MolI/molsysviewer/issues/16)
+has a [private two-frame experiment and updated draw measurements](../../performance/trajectory_scale_20261211.md).
+The strategy below covers the larger research programme. P0 and the
+array-cache portion of P4 have new evidence. Public residency, native
+model eviction and the alternative topology protocol remain proposals.
 
 **Evidence:**
 [`../../performance/representative_scale_gate_2026_08.md`](../../performance/representative_scale_gate_2026_08.md).

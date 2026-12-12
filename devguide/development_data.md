@@ -230,3 +230,34 @@ Some generators reported an unavailable optional `bindingmt.rigid_body`
 module during add-on discovery in the base environment. These scenes
 use no BindingMT data. The separate Qt checks pinned that provider.
 Use the selected release runtime for the publication refresh.
+
+## December 11 trajectory scale and kernel control
+
+`qualification/pre-1.0/2026-12-11-scale/` contains the
+[trajectory measurements and reproduction commands](performance/trajectory_scale_20261211.md).
+Check its `SHA256SUMS` after checking the outer manifest. Each directory
+in `fixtures/` also contains the checksums read by the benchmark. The
+10-structure supercells take 24 and 72 copies of solvated HP35. Reuse
+the stored v1 metadata and binary arrays for comparisons. The larger
+fixture took 449.78 seconds to construct before serialization.
+
+The `draw-received.jsonl` and `window-received.jsonl` records cover
+independent browser runs. `inputs.sha256` identifies the source test
+bundles with the full disposal controls. `pinned.sha256` identifies the
+runner used for the first draw pair and window reads. `pilot.jsonl`
+retains the original early-draw observation and is excluded from the
+reported samples. Read `summary.json` for scope and arithmetic.
+
+`kernel/` records a separate [headless kernel control](pending_bugs/recovered_canvas_initial_structure_observation.md#same-wheels-in-a-kernel-without-a-web-client)
+on the [integrity pair](#december-11-installed-integrity-checks).
+The scientific receiver from MolSysMT `45b0a46f3` checks the imported
+modules and runtime at entry and exit. The diagnostic script is preserved
+as text. Historical prefixes in the receipts identify disposable
+environments. Use the shared pair receipt to recreate them.
+
+`circular/` holds the separate geometry and Measures panel controls
+for [MolSysMT #739](https://git.uibcdf.org/MolI/molsysmt/issues/739).
+These use the updated MolSysViewer Python source. The source provider and
+its argument digester match MolSysMT `0a6915c2f`. The existing local native
+extension is identified by hash only. The compatibility check uses the
+older MolSysMT wheel. Keep both distinct from the installed kernel pair.
