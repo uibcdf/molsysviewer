@@ -210,7 +210,7 @@ def test_measurement_records_and_snapshots_project_active_samples(view):
     assert view.measurements.records()[0]["options"]["value"] == pytest.approx(series["d"][2])
 
 
-@pytest.mark.parametrize("angles", [(179, -179), (0, 180), (30, 90), (-30, -90)])
+@pytest.mark.parametrize("angles", [(179, -179), (0, 180), (30, 90), (-30, -90), (-180, -180)])
 @pytest.mark.parametrize("unit", ["radian", "degree"])
 def test_studio_signed_torsion_summary_uses_valid_directions(view, angles, unit):
     xyz = [[[0, 1, 0], [0, 0, 0], [1, 0, 0], [1, np.cos(a), np.sin(a)]] for a in np.deg2rad(angles)]
@@ -220,16 +220,15 @@ def test_studio_signed_torsion_summary_uses_valid_directions(view, angles, unit)
     with puw.context(standard_units=[unit]):
         summary = view._measurement_series_payload("signed")
     assert summary["unit"] == unit
-    assert summary["n_valid"] == 2 and summary["mean_kind"] == "circular"
+    assert summary["n_frames"] == 3 and summary["n_valid"] == 2
+    assert summary["mean_kind"] == "circular" and summary["sparkline_indices"] == [0, 2]
     assert summary["rows"][1]["value"] is None
     assert summary["resultant_length"] == pytest.approx(abs(np.cos(np.deg2rad(angles[0] - angles[1]) / 2)))
     if angles == (0, 180):
         assert summary["mean"] is None
     else:
-        wrapped = angles[0] == 179
-        expected = 180 if wrapped else np.mean(angles)
-        actual = abs(summary["mean"]) if wrapped else summary["mean"]
-        assert actual == pytest.approx(np.deg2rad(expected) if unit == "radian" else expected)
+        expected = 180 if angles[0] in (179, -180) else np.mean(angles)
+        assert summary["mean"] == pytest.approx(np.deg2rad(expected) if unit == "radian" else expected)
     assert view.measurements.frame_series("signed")["values"][::2] == pytest.approx(angles)
 
 

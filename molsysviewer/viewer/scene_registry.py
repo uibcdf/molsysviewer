@@ -1,7 +1,9 @@
 from __future__ import annotations
 
-from math import atan2, cos, fsum, hypot, sin
+from math import fsum
 from uuid import uuid4
+
+import molsysmt as msm
 
 from .._pyunitwizard import puw
 from ..layers import Layer, SceneObject
@@ -10,6 +12,31 @@ from ..layers import Layer, SceneObject
 def _standardized_payload(quantity) -> tuple[object, str]:
     standardized = puw.standardize(quantity)
     return puw.get_value(standardized), str(puw.get_unit(standardized))
+
+
+def _torsion_summary(quantity, unit: str) -> tuple[float | None, float | None]:
+    statistics = getattr(msm.structure, "get_circular_statistics", None)
+    if statistics is not None:
+        result = statistics(quantity)
+        direction = result["mean_direction"]
+        mean = None if direction is None else float(puw.get_value(direction, to_unit=unit))
+        return mean, result["resultant_length"]
+
+    # MolSysViewer #393 / MolSysMT #739. Retire with the last supported
+    # MolSysMT version lacking the operation. Keep provider errors visible.
+    from math import atan2, cos, hypot, pi, sin
+
+    radians = puw.get_value(quantity, to_unit="radian")
+    if not len(radians):
+        return None, None
+    x = fsum(map(cos, radians)) / len(radians)
+    y = fsum(map(sin, radians)) / len(radians)
+    length = min(1.0, hypot(x, y))
+    if length <= 1e-12:
+        return None, length
+    phase = atan2(y, x)
+    direction = puw.quantity(pi if phase == -pi else phase, "radian")
+    return float(puw.get_value(direction, to_unit=unit)), length
 
 
 class SceneRegistryMixin:
@@ -129,16 +156,7 @@ class SceneRegistryMixin:
             if start <= frame < start + len(rows):
                 rows[frame - start]["value"] = value
         if self.measurements.info(tag, skip_digestion=True)["kind"] == "dihedral":
-            # Signed torsions wrap at half a turn. Opposite directions can
-            # cancel to floating point noise, leaving no meaningful mean.
-            mean = length = None
-            if values:
-                radians = puw.get_value(quantity, to_unit="radian")
-                x = fsum(map(cos, radians)) / len(values)
-                y = fsum(map(sin, radians)) / len(values)
-                length = min(1.0, hypot(x, y))
-                if length > 1e-12:
-                    mean = float(puw.get_value(puw.quantity(atan2(y, x), "radian"), to_unit=unit))
+            mean, length = _torsion_summary(quantity, unit)
             summary = {"mean_kind": "circular", "mean": mean, "resultant_length": length}
         else:
             summary = {"mean_kind": "arithmetic", "mean": fsum(values) / len(values) if values else None}
