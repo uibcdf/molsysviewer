@@ -245,8 +245,10 @@ hosted CI and visible Qt/GPU observations remain separate.
 
 ## 9. Documentation and decision on the next tag
 
-**Next.** Check the documentation recipes against the current source
-and identify the inputs that need new installed evidence.
+**Development checks complete.** The
+[December 12 receipt](development_data.md#december-12-installed-studio-and-documentation-checks)
+covers MolSysViewer `a0937942` and MolSysMT `600e76ad4`. Selecting the
+producer and authorizing a tag remain separate decisions.
 
 **December 12 source checks.** The [figure checks](../tests/test_tctim_figure_evidence.py)
 reopened moved files in a new Python process. The TcTIM interface
@@ -257,15 +259,29 @@ covered HTTP cleanup and a successful PNG after a forced Qt 6.11.2
 offscreen timeout. Six tests passed. The read-only package test requires
 Python Playwright and was excluded in this environment.
 
-The December 11 installed pair regenerated the 13 scenes in temporary
-storage. The strict Sphinx build and all 17 Chromium checks passed under
-`/release-preview/molsysviewer/`, including four embedded pages. Refresh
-the scenes and repeat these checks with the selected release runtime
-for [#353](https://git.uibcdf.org/MolI/molsysviewer/issues/353).
-Review the TIMs walkthrough, visible picking, annotations and the relocated
-figure with a fresh kernel. Record the exact producer, Python metadata,
-runtime hash, browser, provider and any excluded checks. Prepare Linux
-and Python 3.14 source evidence first. Keep the [joint 1.0 distribution
+**Installed walkthrough.** The [fresh notebook](../tests/_jupyter_studio_review.py)
+opened local 181L with Enter on a dark background. The docked panel ended
+at the left edge of the canvas. The [browser](../tests/_jupyter_studio_review.mjs)
+visited **Structures → Measurements** and selected the last of 256
+points with End and Enter. The independent plot used distances to atom
+0 because the TIMs notebook did not retain the historical series. The
+native pointer hit, active selection, kernel and annotation all identified
+atom 1369 in this run. The check compares identities at the clicked pixel
+so other renderers can hit a different atom. The relocated figure recovered
+103 contacts and 68 residues. Python distribution metadata and loaded
+files were verified in both processes. The manual TIMs review remains open.
+
+**Documentation.** All 15 source page checks passed. The installed pair
+regenerated 13 scenes in a temporary tree. Strict Sphinx and all 17
+Chromium checks passed under `/release-preview/molsysviewer/`, including
+four embedded pages. The downloadable contact timeline matched its source.
+
+**Before a tag.** Choose the exact MolSysViewer and MolSysMT revisions.
+Build and identify the final runtime, regenerate the tracked scenes and
+repeat the deployment check for [#353](https://git.uibcdf.org/MolI/molsysviewer/issues/353).
+Repeat installed checks affected by changed inputs, including Movie,
+capture and recovery from the earlier pair. Retain the Linux and Python
+3.14 CI result under the exact candidate. Keep the [joint 1.0 distribution
 checklist](checkpoints.md#candidate-acceptance-checklist) separate.
 
 ## 10. Parallel work and dependencies

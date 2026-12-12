@@ -314,3 +314,96 @@ points to `a4e9cc79`. Compare `getStructureConformationAndRadius`,
 `GaussianDensityCPU` and the marching cubes ID field to trace the native
 subset serial index. Use `Clip.getPlane` and the common clipping shader
 to verify the +Y reference axis.
+
+## December 12 installed Studio and documentation checks
+
+`qualification/pre-1.0/2026-12-12-studio/` holds a development wheel,
+`pair-shared.json`, the relocated PNG and MSV, process observations and
+the scene results. Verify both manifests before reuse. The original
+paths in the observations identify the disposable processes. Use
+`pair-shared.json` to locate the retained wheels.
+
+| Input | Identity |
+| --- | --- |
+| MolSysViewer | `a0937942ed4e3d405c220fb905ddeb4052ea40d5`, Python `0.25.0+34.ga0937942` |
+| Wheel SHA-256 | `700845a55bde0d2a55537461b56f3b56aa78c3bbfe5ec286e75cdaac697601ed` |
+| Rebuilt runtime SHA-256 | `424aedd2d594bd268c8b7ff2d359c3874df2e8663ddd6cf0917c13d33beb1d99` |
+| MolSysMT and its add-on | `600e76ad4f915fea9cdb9053eda03b170e16df09`, Python `0.23.0+1132.g600e76ad4` |
+| MolSysMT wheel SHA-256 | `04ba05b4182d1e94125e7196df0dfd1adf1c30a5f41bebb18423bc9d26ac3e6d` |
+| Installed observer | [MolSysMT 8f4fab983](https://git.uibcdf.org/MolI/molsysmt/src/commit/8f4fab9830828da93b0d611d2a4684c9b7e18dbb/tests/molsysviewer_molsysmt/installed_jupyter_inputs.py) |
+
+The Linux build unpacked the clean sdist, restored the matching JS sources
+from Git, copied the installed npm dependencies including Mol* 5.13.1 and
+ran `npm run build:runtime` before building the wheel. The wheel runtime
+validator checked the rebuilt source, packaged bytes and version. The
+temporary Python 3.14.10 environment inherited supporting packages from
+`MolI_dev@3.14` and used the [two lab extensions](#december-11-installed-jupyter-and-documentation-checks).
+The [test scripts](https://git.uibcdf.org/MolI/molsysviewer/src/commit/d83354aeebaf770c75b2b411c4a8688ee5ff1895/tests)
+include the new profile. The product came from the installed wheels.
+
+**Metadata check.** On this host `mmcif` 1.1.1 lacks
+`mmcif.core.mmciflib`. During import, `IoAdapterCore.py` prepended its
+parent site directory to `sys.path` before the Python adapter took over.
+After figure creation, distribution lookup found the base editable
+packages even though loaded module hashes still matched the wheels.
+The installed observer rejected that run. Copy the same `mmcif` package
+and its distribution metadata into the disposable environment before
+receiving, or use an environment with its own supporting dependencies.
+The retained run used the copied Python adapter and rechecked distribution
+versions and wheel ownership after creation and recovery. The receipt
+includes the copied module hashes. Leave the shared environment unchanged.
+
+**Fresh notebook.** Build the test harness in the temporary checkout.
+The following invocation runs the [browser](../tests/_jupyter_studio_review.mjs)
+and [notebook](../tests/_jupyter_studio_review.py) with a new output directory.
+Use the installed Python and an available Chromium executable.
+
+```bash
+npm --prefix molsysviewer/js run build:harness
+QT_QPA_PLATFORM=offscreen PW_CHROMIUM_BIN=/usr/bin/google-chrome \
+  "$python" -I -B tests/_jupyter_live_capture.py --profile studio-review \
+  --node "$(command -v node)" --output "$work/studio"
+```
+
+The command checks the live workflow and module locations. The retained
+run verified 1,808 loaded modules in the figure producer. It observed
+1,645 modules at notebook startup and 1,814 in the same kernel after
+recovery. To reproduce the byte checks, apply the retained `launcher.patch`
+to a disposable copy first. Export `B` as its absolute work directory,
+place the verified `pair-shared.json` at `$B/pair.json` and extract the
+observer under `$B/guards/tests/molsysviewer_molsysmt/`. The observer checks
+the files already loaded at each boundary, allowing additional imports
+in the same kernel. The separate preflight explicitly imports all six
+modules.
+
+The review uses JupyterLab 4.6.6, Node 24.22.3 and Chrome 158.0.8127.88
+with SwiftShader. It opens the wheel's local 181L through **Load** with
+Enter, docks the panel and visits **Structures → Measurements**.
+The historical 256 values were unavailable. A separate result card uses
+distances from atom 0 to atoms 1 through 256 in the loaded coordinates.
+End and Enter must deliver the last key to Python. A visible native hit,
+active selection, Python atom and annotation anchor must agree. The
+[figure recipe](../docs/content/user/cookbook/tctim_interface_figure.py)
+creates the TcTIM bundle before kernel startup. The kernel receives only
+its new path and recomputes the observation.
+
+**Documentation.** The receipt includes the generator and Sphinx observer,
+browser results and command sequence. Generate all 13 scenes from the 12
+scripts in a temporary tree, build with Sphinx 9.2.0 and `-W`, then use
+`test:docs-scenes` with that site, Python version string and runtime hash.
+The four embedded pages share the `/release-preview/molsysviewer/` prefix.
+For `docs-commands.sh.txt`, provide the clean producer tree at `$B/source`,
+installed environment at `$B/env`, the Python package version in `$B/version`
+and the retained observer as `$B/observed.py`. Create `$B/receipt` and
+export a separate log directory as `W`. Use the same pair and guard paths
+as for the notebook. Retain the tracked exports until a release producer
+is selected.
+
+The workbench example combined inputs with different box information.
+MolSysMT retained the target box and dropped `b_factor` and `occupancy`
+during concatenation. The browser checks cover scene rendering and
+interaction. They give no assurance about preservation of those fields.
+The environment also reported missing optional `beartype` checks.
+Qt reported an outstanding WebEngine page on shutdown. The launcher
+tracked 17 processes and recorded no surviving child or cleanup error.
+Visible Qt/GPU inspection remains separate.

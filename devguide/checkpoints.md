@@ -13,7 +13,10 @@ records first draw, navigation, disposal and bounded binary reads at
 covers 181L walls, fills, atom labels and TIM comparison.
 The [controller checks](next_tag_0_26.md#8-controller-maintenance) cover
 window-specific measurement replies, PNG cancellation and native pixels.
-Continue with [documentation and tag readiness](next_tag_0_26.md#9-documentation-and-decision-on-the-next-tag).
+The [December 12 documentation and Studio checks](development_data.md#december-12-installed-studio-and-documentation-checks)
+passed on MolSysViewer `a0937942` and MolSysMT `600e76ad4`. This pair
+covered the new walkthrough and the documentation site. The earlier
+Movie and capture receipts still identify their original inputs.
 The [kernel-only control](pending_bugs/recovered_canvas_initial_structure_observation.md#same-wheels-in-a-kernel-without-a-web-client)
 found no surviving retired views in 30 cycles. Use MolSysMT `8f4fab983`
 for the next complete browser campaign to identify any survivor.
@@ -52,7 +55,9 @@ The TIMs Studio review is paused on Ixtlilton at MolSysViewer `86f450e0`
 and MolSysMT `a8bf1f17a`. The verified control loaded 181L by pressing
 Enter, applied the dark background, kept the docked canvas on the right,
 and selected the last of 256 plot points under **Structures → Measurements**.
-Resume there with a fresh kernel. The [PharmacophoreMT receiving](#pharmacophoremt-exact-source-receiving)
+Resume the human review there with a fresh kernel. The automated check
+uses a separately specified 256-point series and verifies a pointer hit,
+its annotation and the moved TcTIM figure. The [PharmacophoreMT receiving](#pharmacophoremt-exact-source-receiving)
 retains the independent plot, logical shape reference, site key and placement
 evidence. The [Qt notes](#qt-add-on-panel-lifetime-and-software-rendering)
 retain the experimental host evidence.
@@ -68,12 +73,12 @@ with its owner's reading packet. Record findings against the exact revision.
 
 ### Resume development
 
-1. Review the TIMs walkthrough, picking, annotations and relocated figure
-   in a fresh kernel. Record the inputs and distinguish development checks
-   from the [installed evidence for the next tag](next_tag_0_26.md#9-documentation-and-decision-on-the-next-tag).
-2. For the next [Jupyter retention diagnostic](pending_bugs/recovered_canvas_initial_structure_observation.md#december-11-installed-development-pair),
-   identify the closed Python instance observed from cycle 20 and trace
-   its retaining path. Keep the verified kernel-only control as a baseline.
+1. For the next [Jupyter retention diagnostic](pending_bugs/recovered_canvas_initial_structure_observation.md#december-11-installed-development-pair),
+   use the MolSysMT observer at `8f4fab983` to identify the closed Python
+   instance observed from cycle 20 and trace its retaining path. Keep the
+   verified kernel-only control as a baseline.
+2. Review [the producer decision and outstanding evidence](next_tag_0_26.md#9-documentation-and-decision-on-the-next-tag)
+   before refreshing tracked scenes or preparing a tag.
 
 ### Parallel host investigations
 
