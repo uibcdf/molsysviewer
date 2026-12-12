@@ -1,6 +1,8 @@
 import pytest
 from molsysviewer.shapes import PocketSurfaces
 
+from molsysviewer import demo, load_session
+
 
 class DummyView:
     def __init__(self) -> None:
@@ -61,3 +63,61 @@ def test_requires_atom_indices():
     pockets = PocketSurfaces(view)
     with pytest.raises(ValueError):
         pockets.add_pocket_surface(atom_indices=[])
+
+
+@pytest.mark.parametrize(
+    ("options", "reason"),
+    [
+        ({"scalars": [0.2]}, "one finite"),
+        ({"scalars": [0.2, float("nan")]}, "one finite"),
+        ({"atom_indices": [4, 4], "scalars": [1, 2]}, "unique"),
+        ({"iso_levels": []}, "empty"),
+        ({"iso_levels": [0.2, 0.4], "iso_colors": [0]}, "iso_colors"),
+        ({"iso_alphas": [0.25, 0.75]}, "iso_alphas"),
+        ({"clip_plane": {"point": [1, 2, 3], "normal": [0, 0, 0]}}, "nonzero normal"),
+    ],
+)
+def test_invalid_wall_does_not_create_a_layer(options, reason):
+    with demo["dialanine"] as view:
+        before = view.export_state()
+        with pytest.raises(ValueError, match=reason):
+            view.shapes.add_pocket_surface(**{"atom_indices": [4, 1], **options})
+        assert view.export_state() == before
+
+
+def test_wall_scalar_order_legend_and_atom_anchor_survive_session(tmp_path):
+    path = tmp_path / "wall.msv"
+    with demo["dialanine"] as view:
+        view.shapes.add_pocket_surface(atom_indices=[8, 1], scalars=[-1, 1], color_map=[0x440154, 0xFDE725], tag="wall")
+        view.annotations.add("Low", atom_indices=[8], tag="sample")
+        view.scene.set_legend([("Low", 0x440154), ("High", 0xFDE725)])
+        before = view.export_state()
+        view.save_session(path)
+    with load_session(path) as view:
+        after = view.export_state()
+        for key in ("sources", "annotations", "legend", "shapes"):
+            assert after[key] == before[key]
+        options = after["shapes"][0]["options"]
+        assert options["atom_indices"] == [8, 1]
+        assert options["scalars"] == [-1, 1]
+        assert after["annotations"][0]["anchor"]["indices"] == [8]
+
+
+def test_extract_keeps_scores_and_annotations_bound_to_surviving_atoms(tmp_path):
+    path = tmp_path / "subset.msv"
+    with demo["dialanine"] as view:
+        view.shapes.add_pocket_surface(
+            atom_indices=[8, 4, 1], scalars=[-1, 0, 1], mouth_atom_indices=[[4], [1, 8]], tag="wall"
+        )
+        view.annotations.add("Low", atom_indices=[8], tag="sample")
+        with view.extract(selection=[1, 8]) as subset:
+            state = subset.export_state()
+            options = state["shapes"][0]["options"]
+            assert options["atom_indices"] == [1, 0]
+            assert options["scalars"] == [-1, 1]
+            assert options["mouth_atom_indices"] == [[0, 1]]
+            assert state["annotations"][0]["anchor"]["indices"] == [1]
+            subset.save_session(path)
+        assert view.export_state()["shapes"][0]["options"]["scalars"] == [-1, 0, 1]
+    with load_session(path) as restored:
+        assert restored.export_state()["shapes"] == state["shapes"]

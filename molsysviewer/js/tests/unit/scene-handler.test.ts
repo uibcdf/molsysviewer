@@ -1,8 +1,25 @@
 import assert from "node:assert";
 import test from "node:test";
+import { Clip } from "molstar/lib/mol-util/clip";
+import { Mat4, Vec3 } from "molstar/lib/mol-math/linear-algebra";
+import { Plane3D } from "molstar/lib/mol-math/geometry/primitives/plane3d";
 
 import { SceneHandlers } from "../../src/managers/handlers/scene-handlers";
+import { clipPlaneRotation } from "../../src/plugin/clip-plane";
 import { getPerAtomColor, setPerAtomColors } from "../../src/themes/per-atom-color";
+
+test("Mol* clips the requested side of pocket mouths and sections", () => {
+    const position = Vec3.create(2, -1, 4);
+    for (const n of [Vec3.unitY, Vec3.negUnitY, Vec3.unitZ, Vec3.negUnitZ, Vec3.create(3, 7, -2), Vec3.create(0, -2, 0.01)]) {
+        const { objects } = Clip.getClip({ variant: "pixel", objects: [{
+            type: "plane", invert: false, position, rotation: clipPlaneRotation(n),
+            scale: Vec3.create(1, 1, 1), transform: Mat4.identity(),
+        }] });
+        const plane = Clip.getPlane(Plane3D(), objects, 0);
+        assert.ok(Vec3.distance(plane.normal, Vec3.normalize(Vec3(), Vec3.clone(n))) < 1e-6);
+        assert.ok(Math.abs(Plane3D.distanceToPoint(plane, position)) < 1e-6);
+    }
+});
 
 test("scene clearScene obeys option flags and clearAll emits registry reset", async () => {
     const plugin: any = {};
@@ -21,6 +38,7 @@ test("scene clearScene obeys option flags and clearAll emits registry reset", as
             calls.clearLabels += 1;
         },
         getComponents: () => [],
+        registerShapeRef: () => assert.fail("Unexpected shape registration"),
         clearShapesByTag: async (_tag?: string) => {
             calls.clearShapesByTag += 1;
         },
@@ -47,6 +65,7 @@ test("scene clearAll clears the per-atom color map", async () => {
         clearShapes: async () => {},
         clearLabels: async () => {},
         getComponents: () => [],
+        registerShapeRef: () => assert.fail("Unexpected shape registration"),
         clearShapesByTag: async () => {},
         removeLoadedStructure: async () => {},
         notify: (_msg: any) => {},
@@ -77,6 +96,7 @@ test("scene toggles spin and swing with mutual exclusion", async () => {
         clearShapes: async () => {},
         clearLabels: async () => {},
         getComponents: () => [],
+        registerShapeRef: () => assert.fail("Unexpected shape registration"),
         clearShapesByTag: async () => {},
         removeLoadedStructure: async () => {},
         notify: (_msg: any) => {},
@@ -121,6 +141,7 @@ test("scene toggleBackground flips dark mode and reuses cached renderer snapshot
         clearShapes: async () => {},
         clearLabels: async () => {},
         getComponents: () => [],
+        registerShapeRef: () => assert.fail("Unexpected shape registration"),
         clearShapesByTag: async () => {},
         removeLoadedStructure: async () => {},
         notify: (_msg: any) => {},

@@ -27,6 +27,17 @@ class DummyView:
         return f"shape-{self._layer_counter}"
 
 
+def test_nonfinite_center_value_is_rejected_before_creating_a_layer():
+    with MolSysView() as view:
+        with pytest.raises(ValueError, match="values must be finite"):
+            view.shapes.add_pocket_blob(
+                centers=puw.quantity([[0, 0, 0]], "angstrom"),
+                radii=puw.quantity([1], "angstrom"),
+                values=[float("inf")],
+            )
+        assert not view.layers
+
+
 def test_add_pocket_blob_message():
     view = DummyView()
     blobs = PocketBlobs(view)

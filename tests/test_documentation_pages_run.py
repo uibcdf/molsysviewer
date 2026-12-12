@@ -32,6 +32,9 @@ ROOT = Path(__file__).resolve().parents[1]
 EXECUTABLE_PAGES = (
     "docs/content/user/scene_management/selections.md",
     "docs/content/user/overlays/measurements.md",
+    "docs/content/user/overlays/shapes/pockets.md",
+    "docs/content/user/cookbook/pocket_surface.md",
+    "docs/content/user/cookbook/pocket_blob.md",
     "docs/content/user/export/state.md",
     "docs/content/user/export/session.md",
     "docs/content/user/cookbook/movie_recipes.md",

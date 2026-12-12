@@ -1,40 +1,27 @@
-# Pocket surface from alpha-spheres
+(User_Cookbook_Pocket_Surface)=
+# Cutting a wall through a selected atom
 
-Goal
-- Build a Gaussian pocket surface from alpha-sphere centers/radii.
-- Show multiple iso levels with distinct colors/alphas.
-- Export a static view for the docs.
-
-Code sketch
+Place a clipping plane through one atom to inspect an interior. This example
+uses dialanine to illustrate the geometry. Replace the example indices with
+the lining atoms from your analysis. The point must be in Å.
 
 ```python
 import molsysviewer as msv
+from molsysviewer import pyunitwizard as puw
 
-centers = [(0,0,0), (3,0,0), (1.5,2,0)]
-radii = [2.0, 1.8, 1.2]
-
-v = msv.MolSysView()
-v.show()
-v.shapes.add_pocket_surface(
-    atom_indices=[0],  # placeholder; replace with real atom indices for clipping/position
-    iso_levels=[0.08, 0.15],
-    iso_colors=[0x44CCFF, 0x003366],
-    grid={"resolution": 1.0, "smoothness": 1.0},
-    tag="pocket-surface",
+view = msv.demo["dialanine"]
+point = puw.get_value(view.get_coordinates(selection=[8]), to_unit="angstrom")[0, 0]
+view.shapes.add_pocket_surface(
+    atom_indices=[8, 1, 4],
+    scalars=[0.0, 0.5, 1.0],
+    color_map="viridis",
+    grid={"resolution": 0.5, "smoothness": 1.0},
+    clip_plane={"point": point.tolist(), "normal": [0, 0, 1]},
+    tag="cut-wall",
 )
-v.export.html("_static/views/pocket_surface.html")
+view
 ```
 
-What to tweak
-- `atom_indices`: real atom ids defining the pocket region; used for positioning/clipping.
-- `grid`: `resolution`, `smoothness`, `radius_offset` control the Gaussian field.
-- `iso_levels`/`iso_colors`/`iso_alphas`: multiple surfaces from one field.
-- `clip_plane` or `mouth_atom_indices` if you need clipping at openings.
-- `tag`: group related shapes for selective clear.
-
-Embed the exported view
-
-```python
-from molsysviewer.thirds.jupyter import load_html_in_notebook
-load_html_in_notebook("_static/views/pocket_surface.html")
-```
+The cut removes the side toward positive Z. Reverse the normal to keep that
+side. To derive a plane from a mouth, use the atom groups described in
+{ref}`User_Pocket_Shapes`.

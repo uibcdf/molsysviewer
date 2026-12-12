@@ -636,6 +636,7 @@ def test_remove_rebuild_remaps_regions_shapes_and_visibility():
 
     pocket_layer = view.shapes.add_pocket_surface(
         atom_indices=[0, 1, 2],
+        scalars=[0.2, 0.3, 0.7],
         mouth_atom_indices=[[0, 1], [2, 3]],
         tag="pocket",
         skip_digestion=True,
@@ -672,6 +673,7 @@ def test_remove_rebuild_remaps_regions_shapes_and_visibility():
         if msg.get("op") == "add_pocket_surface" and msg.get("options", {}).get("tag") == "pocket"
     )
     assert pocket_msg["options"]["atom_indices"] == [0, 1]
+    assert pocket_msg["options"]["scalars"] == [0.3, 0.7]
     assert pocket_msg["options"]["mouth_atom_indices"] == [[0], [1, 2]]
 
     links_msg = next(

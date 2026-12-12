@@ -1,139 +1,130 @@
-# Pockets (surfaces and blobs)
+(User_Pocket_Shapes)=
+# Showing a cavity and its lining
 
-MolSysViewer provides two complementary pocket overlays:
+Choose the overlay that matches your input data. Use `add_pocket_blob` to
+show a cavity described by sphere centers and radii. Use
+`add_pocket_surface` to show a wall around selected atoms of a loaded system.
+Both draw isosurfaces of a Gaussian density. Your analysis supplies the
+cavity identity, lining atoms and any measured areas (Å²) or volumes (Å³).
+Changing a display threshold leaves those measurements unchanged.
 
-- **`add_pocket_surface`** — builds an iso-surface from per-atom scalars (e.g.,
-  electrostatic potential values on alpha-sphere atoms).
-- **`add_pocket_blob`** — builds a volumetric Gaussian blob from alpha-sphere
-  centers and radii, useful when you have a pocket from a simple sphere model.
+## Comparing a solid fill and a wireframe
 
-## Pocket blob
-
-A Gaussian field is computed from the alpha-sphere centers and radii, then
-iso-surfaces are extracted.
+This example uses three illustrative spheres. Specify lengths with units.
+MolSysViewer converts the centers and radii to Å. The grid resolution is
+in Å and the density threshold and smoothing factor are dimensionless.
+Use `radius_scale` to multiply all supplied radii by the same factor.
 
 ```python
-from molsysviewer import demo
+import molsysviewer as msv
+from molsysviewer import pyunitwizard as puw
 
-view = demo["181L"]
-view.styles.apply(tag="polymer-and-ligand")
-
-layer = view.shapes.add_pocket_blob(
-    centers=[(14.0, 8.0, 3.0), (16.0, 9.0, 4.0), (15.0, 11.0, 3.5)],
-    radii=[2.0, 1.8, 1.5],
-    iso_level=0.1,
-    smoothing=1.0,
-    alpha=0.5,
-    tag="pocket-blob",
+view = msv.MolSysView()
+centers = puw.quantity([[0, 0, 0], [3, 0, 0], [1.5, 2, 0]], "angstrom")
+radii = puw.quantity([2.0, 1.8, 1.5], "angstrom")
+geometry = dict(centers=centers, radii=radii, resolution=0.5, smoothing=0.6)
+fill = view.shapes.add_pocket_blob(
+    **geometry, iso_level=0.25, iso_colors=[0x18A999], alpha=0.45, tag="fill"
 )
 view
 ```
 
-### Blob API
+Keep the sphere data and threshold fixed. Switch the geometry to lines to
+examine the interior. A center number in a pick identifies the contributing
+sphere in input order. A fill alone carries no lining atom selection.
 
 ```python
-layer = view.shapes.add_pocket_blob(
-    centers=centers,        # (x, y, z) list in Å
-    radii=radii,            # radius per center in Å
-    radius_scale=1.0,       # uniform scale applied to all radii
-    resolution=0.5,         # grid resolution in Å (smaller = finer)
-    iso_level=0.1,          # iso-surface threshold
-    smoothing=1.0,          # Gaussian smoothing sigma
-    values=None,            # float per center for color mapping
-    color_map=None,         # palette for value mapping
-    alpha=0.5,
-    tag="pocket-blob",
-    layer_tag="pockets",
-    name=None,
+fill.hide()
+wire = view.shapes.add_pocket_blob(
+    **geometry, iso_level=0.25, iso_colors=[0x18A999], wireframe=True, tag="wire"
 )
 ```
 
-### Multi-level iso-surfaces
+## Comparing levels
 
-Pass `iso_levels` (list) to extract several nested surfaces:
+Give each level one color and one opacity, in threshold order. Supply either
+`iso_level` or `iso_levels`. The legend is an explicit part of your scene.
+Update it when you change the palette.
 
 ```python
+wire.hide()
+colors = [0x18A999, 0xF6BD60]
 layer = view.shapes.add_pocket_blob(
-    centers=centers,
-    radii=radii,
-    iso_levels=[0.1, 0.2],
-    iso_colors=[0x4488ff, 0xff8844],
-    tag="nested-pocket",
+    **geometry,
+    iso_levels=[0.25, 0.5],
+    iso_colors=colors,
+    iso_alphas=[0.45, 0.6],
+    tag="nested",
 )
+view.scene.set_legend([("Iso 0.25", colors[0]), ("Iso 0.5", colors[1])])
 ```
 
-Use `layer.set_colors()` to update the existing blob. Pass a single color for
-all levels or one color per level in `iso_levels` order. `layer.set_alpha()`
-sets the opacity of all levels. Both edits preserve the shape's logical reference.
+You can edit the same layer in place. A single color applies to all levels.
+The handle returned by `add_set_alpha_spheres()` also supports these setters
+for its supporting spheres. Contact-atom spheres keep their own appearance.
 
 ```python
 layer.set_colors(["#2255aa", "#66bbff"])
 layer.set_alpha(0.7)
+view.scene.set_legend([("Iso 0.25", 0x2255AA), ("Iso 0.5", 0x66BBFF)])
 ```
 
-The handle returned by `add_set_alpha_spheres()` uses the same setters for a
-single supporting-sphere color and opacity. The contact-atom spheres keep their
-separate appearance.
+To color the fill by a property, supply `values` per center and a `color_map`
+and omit `iso_colors`. Explicit level colors take priority. See
+{doc}`../../cookbook/pocket_blob` for an example.
 
-## Pocket surface
+## Coloring a wall by atom
 
-Builds a surface directly from per-atom scalar values (e.g., electrostatic
-potential or solvent-accessibility computed on alpha-sphere positions).
+Use the atom indices of your loaded system. This example uses dialanine and
+illustrative dimensionless scores to show the mapping. The selected atoms
+define the Gaussian density. Each scalar colors the surface associated with
+the atom at the same position in the input list, even for unsorted indices.
 
 ```python
-layer = view.shapes.add_pocket_surface(
-    atom_indices=[10, 11, 12, 13, 14, 15],   # atoms that define the surface
-    scalars=[0.2, -0.1, 0.5, -0.3, 0.1, 0.4],   # per-atom values
-    iso_levels=[0.0],
-    iso_colors=[0x4488ff],
+view = msv.demo["dialanine"]
+wall = view.shapes.add_pocket_surface(
+    atom_indices=[8, 1, 4],
+    scalars=[-1, 1, 0],
+    color_map=[0x2255AA, 0xFF8844],
     alpha=0.6,
-    tag="ep-surface",
+    tag="wall",
 )
+view.scene.set_legend([("Score −1", 0x2255AA), ("Score +1", 0xFF8844)])
+view.annotations.add("Score −1", atom_indices=[8], tag="low")
+view
 ```
 
-### Surface API
+Pass one finite scalar per distinct atom. You can also use a named Mol*
+palette such as `"viridis"`. If you supply `iso_colors`, each level uses
+its explicit color. A wall pick returns the wall's atom list. Use the
+`grid` dictionary to adjust `resolution` and `radius_offset` in Å or the
+dimensionless `smoothness` parameter.
+
+## Clipping a mouth
+
+For each group in `mouth_atom_indices`, the plane passes through the
+group's centroid. The normal points from the lining centroid toward the
+mouth. MolSysViewer clips the outward half-space. A coincident center gives
+no direction and contributes no plane.
 
 ```python
-layer = view.shapes.add_pocket_surface(
-    atom_indices=atom_indices,    # required — defines the surface support
-    scalars=None,                 # float per atom — drives color/iso
-    grid=None,                    # explicit volumetric grid dict
-    alpha=None,
-    iso_levels=None,              # list of iso-values
-    iso_colors=None,              # hex int per iso-level
-    iso_alphas=None,              # alpha per iso-level
-    color_map=None,               # palette string or hex list
-    mouth_atom_indices=None,      # atoms at the pocket mouth — clips the surface
-    clip_plane=None,              # alternative to mouth_atom_indices
-    tag="my-surface",
-    layer_tag="pockets",
+wall.hide()
+clipped = view.shapes.add_pocket_surface(
+    atom_indices=[8, 1, 4],
+    mouth_atom_indices=[[1, 4]],
+    tag="clipped",
 )
+view.scene.set_legend(None)
 ```
 
-### Mouth clipping
+For a manual cut, supply `clip_plane` with a `point` in Å and a nonzero
+`normal`. Mouth groups take priority over a manual cut. See
+{doc}`../../cookbook/pocket_surface` for a complete example.
 
-`mouth_atom_indices` marks the opening of the pocket so the surface is clipped
-at the solvent-accessible entrance:
+Use the returned handle to hide, show or remove a layer.
 
 ```python
-layer = view.shapes.add_pocket_surface(
-    atom_indices=pocket_atoms,
-    mouth_atom_indices=mouth_atoms,
-    tag="clipped-pocket",
-)
+clipped.hide()
+clipped.show()
+clipped.delete()
 ```
-
-## Layer visibility
-
-Both calls return a `ShapeLayer`:
-
-```python
-layer.hide()
-layer.show()
-layer.delete()
-```
-
-## Cookbook
-
-- {doc}`../../cookbook/pocket_surface` — `add_pocket_surface` with scalar mapping.
-- {doc}`../../cookbook/pocket_blob` — `add_pocket_blob` workflow from alpha spheres.

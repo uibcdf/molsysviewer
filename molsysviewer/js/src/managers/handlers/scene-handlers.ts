@@ -10,6 +10,7 @@ import { Mat4 } from "molstar/lib/mol-math/linear-algebra/3d/mat4";
 import { Clip } from "molstar/lib/mol-util/clip";
 import { ParamDefinition as PD } from "molstar/lib/mol-util/param-definition";
 import { TrackballControlsParams } from "molstar/lib/mol-canvas3d/controls/trackball";
+import { clipPlaneRotation } from "../../plugin/clip-plane";
 import { addTriangleFacesFromPython } from "../../shapes";
 import type { CameraIntentApplication } from "../camera-sync";
 import { clearPerAtomColors } from "../../themes/per-atom-color";
@@ -196,25 +197,6 @@ export class SceneHandlers {
 
     // ── Section helpers ────────────────────────────────────────────────────
 
-    /**
-     * Convert a unit-normal vector to a {axis, angle(deg)} rotation that brings
-     * the Mol* plane default normal [0,1,0] to the desired normal.
-     */
-    private _normalToAxisAngle(normal: [number, number, number]): { axis: Vec3; angle: number } {
-        const DEFAULT = Vec3.create(0, 1, 0);
-        const n = Vec3.normalize(Vec3(), Vec3.create(...normal));
-        const dot = Vec3.dot(DEFAULT, n);
-
-        // Already aligned
-        if (dot > 0.9999) return { axis: Vec3.create(0, 0, 1), angle: 0 };
-        // Anti-aligned — rotate 180° around any perpendicular axis
-        if (dot < -0.9999) return { axis: Vec3.create(1, 0, 0), angle: 180 };
-
-        const axis = Vec3.normalize(Vec3(), Vec3.cross(Vec3(), DEFAULT, n));
-        const angle = (Math.acos(Math.max(-1, Math.min(1, dot))) * 180) / Math.PI;
-        return { axis, angle };
-    }
-
     async setSections(msg: SetSectionsMessage) {
         const sections = msg.sections ?? [];
         this._activeSections = sections.map(s => ({ ...s, point: [...s.point] as [number,number,number] }));
@@ -251,7 +233,6 @@ export class SceneHandlers {
         }
 
         const objects: Clip.Props["objects"] = visibleSections.map((s: SectionEntry) => {
-            const { axis, angle } = this._normalToAxisAngle(s.normal);
             return {
                 type: "plane" as const,
                 invert: s.invert ?? false,
@@ -260,7 +241,7 @@ export class SceneHandlers {
                     s.point[1] * NM_TO_ANGSTROM,
                     s.point[2] * NM_TO_ANGSTROM
                 ),
-                rotation: { axis, angle },
+                rotation: clipPlaneRotation(s.normal),
                 scale: Vec3.create(1, 1, 1),
                 transform: Mat4.identity(),
             };

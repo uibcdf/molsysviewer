@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from math import isfinite
 from typing import Iterable, Sequence
 
 from smonitor import signal
@@ -82,6 +83,8 @@ class PocketBlobs:
             raise ValueError("iso_alphas must match the number of iso levels")
 
         values_list = self._normalize_sequence(values, len(centers_list), float)
+        if values_list is not None and not all(isfinite(value) for value in values_list):
+            raise ValueError("values must be finite")
 
         options: dict = {
             "centers": centers_list,

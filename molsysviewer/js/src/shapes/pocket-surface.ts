@@ -1,4 +1,6 @@
-import { sourceAtomIndex } from "../plugin/atom-indices";
+import { clipPlaneRotation } from "../plugin/clip-plane";
+import { pocketColors } from "./pocket-colors";
+import { atomIndicesToLoci, sourceAtomIndex } from "../plugin/atom-indices";
 // src/shapes/pocket-surface.ts
 import { PluginContext } from "molstar/lib/mol-plugin/context";
 import { PluginCommands } from "molstar/lib/mol-plugin/commands";
@@ -7,9 +9,6 @@ import { StateObjectRef, StateTransformer } from "molstar/lib/mol-state";
 import { Task } from "molstar/lib/mol-task";
 import { ParamDefinition as PD } from "molstar/lib/mol-util/param-definition";
 import { Color } from "molstar/lib/mol-util/color";
-import { ColorListEntry } from "molstar/lib/mol-util/color/color";
-import { ColorListName } from "molstar/lib/mol-util/color/lists";
-import { ColorScale } from "molstar/lib/mol-util/color/scale";
 import { ColorNames } from "molstar/lib/mol-util/color/names";
 import { Vec3, Mat4 } from "molstar/lib/mol-math/linear-algebra";
 import { Mesh } from "molstar/lib/mol-geo/geometry/mesh/mesh";
@@ -27,7 +26,6 @@ import { PhysicalSizeTheme } from "molstar/lib/mol-theme/size/physical";
 import { ThemeDataContext } from "molstar/lib/mol-theme/theme";
 import { ValueCell } from "molstar/lib/mol-util/value-cell";
 import { Structure, StructureElement } from "molstar/lib/mol-model/structure";
-import { SortedArray } from "molstar/lib/mol-data/int/sorted-array";
 import { OrderedSet } from "molstar/lib/mol-data/int/ordered-set";
 import { Clip } from "molstar/lib/mol-util/clip";
 
@@ -57,7 +55,9 @@ export interface PocketSurfaceOptions {
 
 type PocketSurfaceData = {
     mesh: Mesh;
-    colors: Map<number, Color>;
+    colors?: Color[];
+    color: Color;
+    atom_indices: number[];
     alpha: number;
     name: string;
 };
@@ -72,13 +72,9 @@ function getPocketSurfaceName(atomCount: number) {
     return `Pocket Surface (${atomCount} atoms)`;
 }
 
-function getColor(colors: Map<number, Color>, defaultColor: Color) {
-    return (groupId: number) => colors.get(groupId) ?? defaultColor;
-}
-
 function createPocketSurfaceShape(_ctx: RuntimeContext, data: PocketSurfaceData, props: PocketSurfaceProps, shape?: Shape<Mesh>) {
     const name = data.name;
-    return Shape.create(name, data, data.mesh, getColor(data.colors, Color(ColorNames.grey)), () => 1, () => name, shape?.transforms);
+    return Shape.create(name, data, data.mesh, id => data.colors?.[id] ?? data.color, () => 1, () => name, shape?.transforms);
 }
 
 const PocketSurfaceVisuals = {
@@ -108,27 +104,11 @@ function normalizeMouths(input?: number[] | number[][]): number[][] {
 }
 
 function createSubsetFromAtomIndices(structure: Structure, atomIndices: number[]): Structure | undefined {
-    const wanted = new Set(atomIndices);
-    const lociElements: StructureElement.Loci["elements"][0][] = [];
-
-    for (const unit of structure.units) {
-        const match: number[] = [];
-        const elements = unit.elements;
-        const count = OrderedSet.size(elements);
-        for (let i = 0; i < count; i++) {
-            const element = OrderedSet.getAt(elements, i);
-            if (wanted.has(sourceAtomIndex(unit.model, element))) match.push(i);
-        }
-        if (match.length) {
-            lociElements.push({ unit, indices: SortedArray.ofSortedArray(match) as StructureElement.Loci["elements"][0]["indices"] });
-        }
-    }
-
-    if (lociElements.length === 0) return undefined;
-    return StructureElement.Loci.toStructure(StructureElement.Loci(structure, lociElements));
+    const loci = atomIndicesToLoci(structure, atomIndices);
+    return loci ? StructureElement.Loci.toStructure(loci) : undefined;
 }
 
-function buildClipPlanes(structure: Structure, options: PocketSurfaceOptions) {
+function buildClipPlanes(structure: Structure, subset: Structure, options: PocketSurfaceOptions) {
     const clipObjects: Clip.Props["objects"] = [];
 
     const mouthList = normalizeMouths(options.mouth_atom_indices);
@@ -137,42 +117,32 @@ function buildClipPlanes(structure: Structure, options: PocketSurfaceOptions) {
             type: "plane",
             invert: false,
             position: Vec3.fromArray(Vec3(), options.clip_plane.point, 0),
-            rotation: planeRotationFromNormal(options.clip_plane.normal),
+            rotation: clipPlaneRotation(options.clip_plane.normal),
             scale: Vec3.create(1, 1, 1),
             transform: Mat4.identity(),
         });
         return clipObjects;
     }
 
-    const pocketCenter = centroid(structure);
+    const pocketCenter = centroid(subset);
     for (const mouth of mouthList) {
         if (!mouth || mouth.length === 0) continue;
         const mouthStructure = createSubsetFromAtomIndices(structure, mouth);
         if (!mouthStructure) continue;
         const mouthCenter = centroid(mouthStructure);
-        const normal = Vec3.normalize(Vec3(), Vec3.sub(Vec3(), mouthCenter, pocketCenter));
+        const normal = Vec3.sub(Vec3(), mouthCenter, pocketCenter);
+        if (Vec3.isZero(normal)) continue;
         clipObjects.push({
             type: "plane",
             invert: false,
             position: mouthCenter,
-            rotation: planeRotationFromNormal(normal),
+            rotation: clipPlaneRotation(normal),
             scale: Vec3.create(1, 1, 1),
             transform: Mat4.identity(),
         });
     }
 
     return clipObjects;
-}
-
-function planeRotationFromNormal(normalInput: [number, number, number] | Vec3) {
-    const normal = Vec3.normalize(Vec3(), normalInput as any);
-    const defaultNormal = Vec3.create(0, 0, 1);
-    if (Vec3.magnitude(normal) < 1e-5) return { axis: Vec3.create(1, 0, 0), angle: 0 };
-    const axis = Vec3.normalize(Vec3(), Vec3.cross(Vec3(), defaultNormal, normal));
-    const dot = Vec3.dot(defaultNormal, normal);
-    const angle = Math.acos(Math.min(1, Math.max(-1, dot))) * (180 / Math.PI);
-    if (Vec3.magnitude(axis) < 1e-5) return { axis: Vec3.create(1, 0, 0), angle: 0 };
-    return { axis, angle };
 }
 
 function centroid(structure: Structure) {
@@ -228,34 +198,17 @@ function createGaussianSurfaceMeshes(structure: Structure, props: GaussianDensit
     });
 }
 
-function buildColorMap(atomIndices: number[], scalars?: number[], colorMap?: number[] | string) {
-    const colors = new Map<number, Color>();
-    const defaultColor = Color(ColorNames.lightgrey);
-    if (!scalars || scalars.length !== atomIndices.length) {
-        atomIndices.forEach(id => colors.set(id, defaultColor));
-        return colors;
-    }
-
-    const min = Math.min(...scalars);
-    const max = Math.max(...scalars);
-    const domain: [number, number] = min === max ? [min, min + 1] : [min, max];
-    const palette = Array.isArray(colorMap) && colorMap.length > 0 ? colorMap : undefined;
-    const scale = ColorScale.create({ domain, listOrName: (palette ?? "rainbow") as ColorListName | ColorListEntry[], minLabel: "min", maxLabel: "max" });
-
-    atomIndices.forEach((id, idx) => {
-        colors.set(id, scale.color(scalars[idx]));
+function wallColors(subset: Structure, { atom_indices, scalars, color_map }: PocketSurfaceOptions) {
+    if (!scalars || scalars.length !== atom_indices.length) return undefined;
+    const colors = pocketColors(scalars, color_map);
+    const bySource = new Map(atom_indices.map((index, i) => [index, colors[i]]));
+    // Mol* carries subset serial indices from the Gaussian id field through
+    // marching cubes. Neither Python indices nor input order identify a group.
+    const { unitIndices, elementIndices } = subset.serialMapping;
+    return Array.from({ length: subset.elementCount }, (_, group) => {
+        const unit = subset.units[unitIndices[group]];
+        return bySource.get(sourceAtomIndex(unit.model, elementIndices[group]))!;
     });
-
-    return colors;
-}
-
-function createClipProps(structure: Structure, options: PocketSurfaceOptions) {
-    const objects = buildClipPlanes(structure, options);
-    if (!objects || objects.length === 0) return undefined;
-    return {
-        variant: "pixel" as Clip.Variant,
-        objects,
-    };
 }
 
 export async function addPocketSurfaceFromPython(plugin: PluginContext, options: PocketSurfaceOptions) {
@@ -275,34 +228,30 @@ export async function addPocketSurfaceFromPython(plugin: PluginContext, options:
     const gaussianProps = getDefaultGaussianProps(options);
     const meshes = await plugin.runTask(createGaussianSurfaceMeshes(subset, gaussianProps, options.iso_levels, plugin.canvas3d?.webgl));
 
-    const colors = buildColorMap(options.atom_indices, options.scalars, options.color_map);
     const baseName = getPocketSurfaceName(options.atom_indices.length);
 
     const isoLevels = options.iso_levels && options.iso_levels.length ? options.iso_levels : [undefined];
     const isoAlphas = options.iso_alphas && options.iso_alphas.length === isoLevels.length ? options.iso_alphas : undefined;
     const isoColors = options.iso_colors && options.iso_colors.length === isoLevels.length ? options.iso_colors : undefined;
 
-    const clip = createClipProps(subset, options);
+    const colors = isoColors ? undefined : wallColors(subset, options);
+    const objects = buildClipPlanes(structure, subset, options);
 
     const props: PocketSurfaceProps = {
         ...PD.getDefaultValues(PocketSurfaceParams),
     };
-    if (clip) {
-        props.clip = clip as any;
-    }
+    if (objects.length) props.clip = { variant: "pixel", objects };
 
     const refs: StateObjectRef[] = [];
 
     for (let i = 0; i < meshes.length; i++) {
         const mesh = meshes[i];
         const alpha = isoAlphas ? isoAlphas[i] : options.alpha ?? 0.4;
-        const meshColor = isoColors
-            ? new Map<number, Color>(Array.from({ length: options.atom_indices.length }, (_v, idx) => [idx, Color(isoColors[i])]))
-            : colors;
-
         const data: PocketSurfaceData = {
             mesh,
-            colors: meshColor,
+            colors,
+            color: isoColors ? Color(isoColors[i]) : Color(ColorNames.lightgrey),
+            atom_indices: options.atom_indices,
             alpha,
             name: isoLevels[i] !== undefined ? `${baseName} (iso=${isoLevels[i]})` : baseName,
         };

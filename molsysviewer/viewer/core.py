@@ -2549,9 +2549,20 @@ class MolSysView(
         remapped["options"] = options
 
         if "atom_indices" in options:
-            options["atom_indices"] = self._remap_indices(options.get("atom_indices"), atom_index_map)
+            original = options["atom_indices"]
+            options["atom_indices"] = self._remap_indices(original, atom_index_map)
             if not options["atom_indices"]:
                 return None
+            if op == "add_pocket_surface" and options.get("scalars") is not None:
+                # Preserve the caller's atom/scalar pairs through extraction and live edits.
+                # Old malformed arrays must not become valid by accidentally matching a smaller wall.
+                scalars = options.pop("scalars")
+                if len(scalars) == len(original):
+                    options["scalars"] = [
+                        value
+                        for index, value in zip(original, scalars, strict=True)
+                        if isinstance(index, (int, np.integer)) and atom_index_map.get(int(index)) is not None
+                    ]
 
         if "structures_atom_indices" in options:
             frames = self._remap_frame_atom_indices(options.get("structures_atom_indices"), atom_index_map)
@@ -2573,7 +2584,8 @@ class MolSysView(
         if "mouth_atom_indices" in options:
             mouths = options.get("mouth_atom_indices")
             if isinstance(mouths, list) and mouths and isinstance(mouths[0], list):
-                options["mouth_atom_indices"] = [self._remap_indices(m, atom_index_map) for m in mouths]
+                groups = (self._remap_indices(m, atom_index_map) for m in mouths)
+                options["mouth_atom_indices"] = [indices for indices in groups if indices]
             else:
                 options["mouth_atom_indices"] = self._remap_indices(mouths, atom_index_map)
 

@@ -293,6 +293,40 @@ async function run() {
     assert.deepEqual(sites.transparency, [191, 50, 0, 255]);
     console.log("[E2E shapes] Oriented site disks, fallback sphere, marker and per-group GPU opacity pass");
 
+    const pockets = await page.evaluate(async () => {
+        const w = window as any, c = w.__controller;
+        const colors = async (op: string, tag: string, options: object) => {
+            await c.handleMessage({ op, options: { ...options, tag } }, { throwOnError: true });
+            return w.Harness.inspectTaggedRefs(c, "shape", tag).map(({ ref }: { ref: string }) => {
+                const { repr } = c.plugin.state.data.cells.get(ref).obj.data;
+                const { shape } = repr.getAllLoci()[0];
+                const bytes = repr.renderObjects[0].values.tColor.ref.value.array;
+                return [0, 1].map(id => ({
+                    color: shape.getColor(id, 0),
+                    rgb: Array.from(bytes.slice(3 * id, 3 * id + 3)),
+                }));
+            });
+        };
+        const color_map = [0x112233, 0xcc8844];
+        // Mol* enumerates the selected atoms as [0, 2]. Scalars follow the caller's [2, 0].
+        const wall = { atom_indices: [2, 0], scalars: [-1, 1], color_map };
+        const fill = { centers: [[9, 13, 8], [15, 13, 8]], radii: [1, 1], values: [-1, 1], color_map };
+        return {
+            wall: await colors("add_pocket_surface", "wall", wall),
+            fill: await colors("add_pocket_blob", "fill", fill),
+            wire: await colors("add_pocket_blob", "wire", { ...fill, wireframe: true }),
+            levels: await colors("add_pocket_blob", "levels", {
+                ...fill, iso_levels: [0.25, 0.5], iso_colors: [0, 0xcc8844],
+            }),
+        };
+    });
+    const low = { color: 0x112233, rgb: [17, 34, 51] };
+    const high = { color: 0xcc8844, rgb: [204, 136, 68] };
+    const black = { color: 0, rgb: [0, 0, 0] };
+    assert.deepStrictEqual(pockets, {
+        wall: [[high, low]], fill: [[low, high]], wire: [[low, high]], levels: [[black, black], [high, high]],
+    });
+
     await browser.close();
 
     assert.strictEqual(errors.length, 0, `Console errors: ${errors.join("; ")}`);

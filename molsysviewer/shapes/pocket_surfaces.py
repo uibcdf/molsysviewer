@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from math import isfinite
 from typing import Iterable, Sequence
 
 from smonitor import signal
@@ -57,10 +58,30 @@ class PocketSurfaces:
         layer_tag: str | None = None,
         skip_digestion: bool = False,
     ):
-        """Send a pocket/void surface request to the frontend."""
+        """Draw a Gaussian wall from selected atoms, optionally colored by scalar.
+
+        Supply one finite scalar per atom in input order. Explicit iso colors
+        override scalar coloring. Clip plane points are in angstroms.
+        """
 
         if atom_indices is None or len(atom_indices) == 0:
             raise ValueError("atom_indices is required and cannot be empty")
+        if scalars is not None:
+            if len(scalars) != len(atom_indices) or not all(isfinite(value) for value in scalars):
+                raise ValueError("scalars must contain one finite value per atom")
+            if len(set(atom_indices)) != len(atom_indices):
+                raise ValueError("atom_indices must be unique when assigning scalars")
+        level_count = 1 if iso_levels is None else len(iso_levels)
+        if not level_count:
+            raise ValueError("iso_levels must not be empty")
+        if iso_colors is not None and len(iso_colors) != level_count:
+            raise ValueError("iso_colors must match the number of iso levels")
+        if iso_alphas is not None and len(iso_alphas) != level_count:
+            raise ValueError("iso_alphas must match the number of iso levels")
+        if mouth_atom_indices is None and clip_plane is not None:
+            normal = clip_plane["normal"]
+            if not any(normal) or not all(isfinite(v) for v in (*normal, *clip_plane["point"])):
+                raise ValueError("clip_plane requires a finite point and a finite nonzero normal")
 
         options: dict = {
             "atom_indices": list(atom_indices),

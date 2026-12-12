@@ -70876,7 +70876,7 @@ var ShapeGroupColorThemeProvider = {
 // node_modules/molstar/lib/mol-model/shape/shape.js
 var Shape;
 (function(Shape2) {
-  function create3(name, sourceData, geometry, getColor2, getSize, getLabel, transforms, groupCount) {
+  function create3(name, sourceData, geometry, getColor, getSize, getLabel, transforms, groupCount) {
     return {
       id: UUID.create22(),
       name,
@@ -70886,7 +70886,7 @@ var Shape;
       get groupCount() {
         return groupCount !== null && groupCount !== void 0 ? groupCount : Geometry.getGroupCount(geometry);
       },
-      getColor: getColor2,
+      getColor,
       getSize,
       getLabel
     };
@@ -71681,7 +71681,7 @@ function CarbohydrateSymbolColorTheme(ctx, props) {
   let color;
   if (ctx.structure) {
     const { elements, getElementIndices } = ctx.structure.carbohydrates;
-    const getColor2 = (unit2, index, isSecondary) => {
+    const getColor = (unit2, index, isSecondary) => {
       if (!Unit.isAtomic(unit2))
         return DefaultColor3;
       const carbs = getElementIndices(unit2, index);
@@ -71696,9 +71696,9 @@ function CarbohydrateSymbolColorTheme(ctx, props) {
     };
     color = (location2, isSecondary) => {
       if (element_exports.Location.is(location2)) {
-        return getColor2(location2.unit, location2.element, isSecondary);
+        return getColor(location2.unit, location2.element, isSecondary);
       } else if (Bond.isLocation(location2)) {
-        return getColor2(location2.aUnit, location2.aUnit.elements[location2.aIndex], isSecondary);
+        return getColor(location2.aUnit, location2.aUnit.elements[location2.aIndex], isSecondary);
       }
       return DefaultColor3;
     };
@@ -104282,18 +104282,18 @@ function createShape(objData, mesh, colors, coloringName, positionToMaterial) {
   const { source, transforms } = objData;
   const { materialNames, vertexColors, positionCount } = source;
   const usePositionGroups = vertexColors.length > 0;
-  let getColor2;
+  let getColor;
   if (coloringName === "vertex" && usePositionGroups) {
-    getColor2 = (groupId) => Color.fromNormalizedArray(vertexColors, groupId * 3);
+    getColor = (groupId) => Color.fromNormalizedArray(vertexColors, groupId * 3);
   } else if (usePositionGroups && positionToMaterial) {
     if (coloringName === "uniform") {
       const c8 = (_a = colors[0]) !== null && _a !== void 0 ? _a : ColorNames.grey;
-      getColor2 = () => c8;
+      getColor = () => c8;
     } else {
-      getColor2 = (groupId) => colors[Math.min(positionToMaterial[groupId], colors.length - 1)];
+      getColor = (groupId) => colors[Math.min(positionToMaterial[groupId], colors.length - 1)];
     }
   } else {
-    getColor2 = (groupId) => colors[Math.min(groupId, colors.length - 1)];
+    getColor = (groupId) => colors[Math.min(groupId, colors.length - 1)];
   }
   let getLabel;
   if (usePositionGroups && positionToMaterial && materialNames.length > 0) {
@@ -104310,7 +104310,7 @@ function createShape(objData, mesh, colors, coloringName, positionToMaterial) {
     getLabel = () => "OBJ Mesh";
   }
   const groupCount = usePositionGroups ? positionCount : colors.length > 0 ? colors.length : void 0;
-  return Shape.create("obj-mesh", source, mesh, (groupId) => getColor2(groupId), () => 1, (groupId) => getLabel(groupId), transforms, groupCount);
+  return Shape.create("obj-mesh", source, mesh, (groupId) => getColor(groupId), () => 1, (groupId) => getLabel(groupId), transforms, groupCount);
 }
 function makeShapeGetter() {
   let _objData;
@@ -112140,7 +112140,7 @@ function getAxesMeshShape(props, shape) {
   const scale = 100 * props.scale;
   const mesh = createAxesMesh(props, shape === null || shape === void 0 ? void 0 : shape.geometry);
   mesh.setBoundingSphere(Sphere3D.create(Vec3.create(scale / 2, scale / 2, scale / 2), scale + scale / 4));
-  const getColor2 = (groupId) => {
+  const getColor = (groupId) => {
     switch (groupId) {
       case CameraHelperAxis.X:
         return props.colorX;
@@ -112160,7 +112160,7 @@ function getAxesMeshShape(props, shape) {
         return ColorNames.grey;
     }
   };
-  return Shape.create("axes-mesh", {}, mesh, getColor2, () => 1, () => "");
+  return Shape.create("axes-mesh", {}, mesh, getColor, () => 1, () => "");
 }
 function createMeshRenderObject(props) {
   const shape = getAxesMeshShape(props);
@@ -112187,7 +112187,7 @@ function getAxesTextShape(props, shape) {
   const scale = 100 * props.scale;
   const text2 = createAxesText(props, shape === null || shape === void 0 ? void 0 : shape.geometry);
   text2.setBoundingSphere(Sphere3D.create(Vec3.create(scale / 2, scale / 2, scale / 2), scale));
-  const getColor2 = (groupId) => {
+  const getColor = (groupId) => {
     switch (groupId) {
       case CameraHelperAxis.X:
         return props.labelColorX;
@@ -112199,7 +112199,7 @@ function getAxesTextShape(props, shape) {
         return ColorNames.grey;
     }
   };
-  return Shape.create("axes-text", {}, text2, getColor2, () => 1, () => "");
+  return Shape.create("axes-text", {}, text2, getColor, () => 1, () => "");
 }
 function createTextRenderObject(props) {
   const shape = getAxesTextShape(props);
@@ -112360,7 +112360,7 @@ function getHandleShape(props, shape) {
   const scale = 10 * props.scale;
   const mesh = createHandleMesh(scale, shape === null || shape === void 0 ? void 0 : shape.geometry);
   mesh.setBoundingSphere(Sphere3D.create(Vec3.create(scale / 2, scale / 2, scale / 2), scale + scale / 4));
-  const getColor2 = (groupId) => {
+  const getColor = (groupId) => {
     switch (groupId) {
       case HandleGroup.TranslateObjectX:
         return props.colorX;
@@ -112372,7 +112372,7 @@ function getHandleShape(props, shape) {
         return ColorNames.grey;
     }
   };
-  return Shape.create("handle", {}, mesh, getColor2, () => 1, () => "");
+  return Shape.create("handle", {}, mesh, getColor, () => 1, () => "");
 }
 function createHandleRenderObject(props) {
   const shape = getHandleShape(props);
@@ -112554,7 +112554,7 @@ function createPointerMesh(data, mesh) {
 }
 function getPointerMeshShape(data, props, shape) {
   const mesh = createPointerMesh(data, shape === null || shape === void 0 ? void 0 : shape.geometry);
-  const getColor2 = (groupId) => {
+  const getColor = (groupId) => {
     switch (groupId) {
       case PointerHelperGroup.Hit:
         return props.hitColor;
@@ -112562,7 +112562,7 @@ function getPointerMeshShape(data, props, shape) {
         return props.color;
     }
   };
-  return Shape.create("pointer-mesh", data, mesh, getColor2, () => 1, () => "", void 0, 2);
+  return Shape.create("pointer-mesh", data, mesh, getColor, () => 1, () => "", void 0, 2);
 }
 function createMeshRenderObject2(shape, props) {
   return Shape.createRenderObject(shape, {
@@ -132624,17 +132624,17 @@ function AccessibleSurfaceAreaColorTheme(ctx, props) {
   if ((accessibleSurfaceArea === null || accessibleSurfaceArea === void 0 ? void 0 : accessibleSurfaceArea.value) && ctx.structure) {
     const l = element_exports.Location.create(ctx.structure);
     const asa = accessibleSurfaceArea.value;
-    const getColor2 = (location2) => {
+    const getColor = (location2) => {
       const value = AccessibleSurfaceArea.getNormalizedValue(location2, asa);
       return value === -1 ? DefaultColor26 : scale.color(value);
     };
     color = (location2) => {
       if (element_exports.Location.is(location2) && Unit.isAtomic(location2.unit)) {
-        return getColor2(location2);
+        return getColor(location2);
       } else if (Bond.isLocation(location2)) {
         l.unit = location2.aUnit;
         l.element = location2.aUnit.elements[location2.aIndex];
-        return getColor2(l);
+        return getColor(l);
       }
       return DefaultColor26;
     };
@@ -133011,7 +133011,7 @@ function SIFTSMappingColorTheme(ctx, props) {
     const l = element_exports.Location.create(ctx.structure);
     const palette = getPalette(globalAccessionMap.size + 1, props, { valueLabel: (i) => `${i}` });
     const colorMap = /* @__PURE__ */ new Map();
-    const getColor2 = (location2) => {
+    const getColor = (location2) => {
       const key3 = SIFTSMapping.getKey(location2);
       if (!key3)
         return DefaultColor27;
@@ -133023,11 +133023,11 @@ function SIFTSMappingColorTheme(ctx, props) {
     };
     color = (location2) => {
       if (element_exports.Location.is(location2) && Unit.isAtomic(location2.unit)) {
-        return getColor2(location2);
+        return getColor(location2);
       } else if (Bond.isLocation(location2)) {
         l.unit = location2.aUnit;
         l.element = location2.aUnit.elements[location2.aIndex];
-        return getColor2(l);
+        return getColor(l);
       }
       return DefaultColor27;
     };
@@ -163831,6 +163831,20 @@ var MeasurementHandlers = class {
   }
 };
 
+// src/shapes/pocket-colors.ts
+function pocketColors(values2, palette, fallback = "rainbow") {
+  let min5 = Infinity, max5 = -Infinity;
+  for (const value of values2) {
+    min5 = Math.min(min5, value);
+    max5 = Math.max(max5, value);
+  }
+  const scale = ColorScale.create({
+    domain: [min5, max5],
+    listOrName: palette?.length ? palette : fallback
+  });
+  return values2.map((value) => scale.color(value));
+}
+
 // src/shapes/index.ts
 var asColorListOrName = (value) => value;
 var MSVTransform = Transformer.builderFactory("molsysviewer");
@@ -163858,14 +163872,14 @@ function getTransparentSphereName(data) {
 function getTransparentSphereShape(_ctx, data, _props, shape) {
   const mesh = buildSphereMesh(data, _props, shape?.geometry);
   const name = getTransparentSphereName(data);
-  const getColor2 = (groupId) => Color(data.spheres[groupId].color);
+  const getColor = (groupId) => Color(data.spheres[groupId].color);
   const getSize = (groupId) => data.spheres[groupId].radius;
   const getLabel = (groupId) => {
     const spec = data.spheres[groupId];
     const id = spec.id ?? `${groupId}`;
     return `Sphere ${id} (r = ${spec.radius.toFixed(2)})`;
   };
-  return Shape.create(name, data, mesh, getColor2, getSize, getLabel);
+  return Shape.create(name, data, mesh, getColor, getSize, getLabel);
 }
 var TransparentSphereVisuals = {
   mesh: (_ctx, _getParams) => ShapeRepresentation(getTransparentSphereShape, Mesh.Utils)
@@ -164034,23 +164048,6 @@ async function addTransparentSpheresFromPython(plugin, spheres2, alpha, tag2) {
   });
   return node.ref;
 }
-function buildPocketBlobColors(count4, values2, colorMap) {
-  const colors = /* @__PURE__ */ new Map();
-  const base = Color(ColorNames.lightgrey);
-  if (!values2 || values2.length !== count4) {
-    for (let i = 0; i < count4; i++) colors.set(i, base);
-    return colors;
-  }
-  const min5 = Math.min(...values2);
-  const max5 = Math.max(...values2);
-  const domain = min5 === max5 ? [min5, min5 + 1] : [min5, max5];
-  const palette = Array.isArray(colorMap) && colorMap.length > 0 ? colorMap : void 0;
-  const scale = ColorScale.create({ domain, listOrName: asColorListOrName(palette ?? "rainbow"), minLabel: "min", maxLabel: "max" });
-  values2.forEach((v5, idx) => {
-    colors.set(idx, scale.color(v5));
-  });
-  return colors;
-}
 function buildPocketBlobField(options) {
   const centers = options.centers ?? [];
   const radii = options.radii ?? [];
@@ -164123,16 +164120,16 @@ function buildPocketBlobField(options) {
   };
 }
 function getPocketBlobMeshShape(_ctx, data, _props, shape) {
-  const getColor2 = (groupId) => data.colors.get(groupId) ?? Color(ColorNames.lightgrey);
+  const getColor = (groupId) => data.colors?.[groupId] ?? data.color ?? Color(ColorNames.lightgrey);
   const getSize = () => 1;
-  const getLabel = (groupId) => `${data.name} (region ${groupId})`;
-  return Shape.create(data.name, data, data.geometry, getColor2, getSize, getLabel, shape?.transforms);
+  const getLabel = (groupId) => `${data.name} (center ${groupId})`;
+  return Shape.create(data.name, data, data.geometry, getColor, getSize, getLabel, shape?.transforms);
 }
 function getPocketBlobWireframeShape(_ctx, data, _props, shape) {
-  const getColor2 = (groupId) => data.colors.get(groupId) ?? Color(ColorNames.lightgrey);
+  const getColor = (groupId) => data.colors?.[groupId] ?? data.color ?? Color(ColorNames.lightgrey);
   const getSize = () => data.wireframeSize;
-  const getLabel = (groupId) => `${data.name} (region ${groupId})`;
-  return Shape.create(data.name, data, data.geometry, getColor2, getSize, getLabel, shape?.transforms);
+  const getLabel = (groupId) => `${data.name} (center ${groupId})`;
+  return Shape.create(data.name, data, data.geometry, getColor, getSize, getLabel, shape?.transforms);
 }
 var PocketBlobVisuals = {
   mesh: (_ctx, _getParams) => ShapeRepresentation(getPocketBlobMeshShape, Mesh.Utils),
@@ -164196,11 +164193,10 @@ function preparePocketBlobData(options) {
   const baseAlpha = options.alpha ?? 0.5;
   const isoAlphas = options.iso_alphas && options.iso_alphas.length === levels.length ? options.iso_alphas : new Array(levels.length).fill(baseAlpha);
   const isoColors = options.iso_colors && options.iso_colors.length === levels.length ? options.iso_colors : void 0;
-  const colorScale = !isoColors ? ColorScale.create({ domain: [Math.min(...levels), Math.max(...levels)], listOrName: asColorListOrName(options.color_map ?? "turbo") }) : void 0;
+  const colors = !isoColors && options.values?.length === field2.count ? pocketColors(options.values, options.color_map) : void 0;
+  const levelColors = isoColors?.map((value) => Color(value)) ?? (colors ? void 0 : pocketColors(levels, options.color_map, "turbo"));
   const results = [];
   levels.forEach((level, idx) => {
-    const isoColor = isoColors ? Color(isoColors[idx]) : colorScale?.color(level);
-    const regionColors = isoColor !== void 0 ? new Map(Array.from({ length: field2.count }, (_v, i) => [i, isoColor])) : buildPocketBlobColors(field2.count, options.values, options.color_map);
     const marchingCubesParams = {
       isoLevel: level,
       scalarField: field2.scalarField,
@@ -164216,7 +164212,8 @@ function preparePocketBlobData(options) {
     results.push({
       geometryTask,
       visual,
-      colors: regionColors,
+      colors,
+      color: levelColors?.[idx],
       alpha: isoAlphas[idx],
       name: `${options.name ?? "Pocket Blob"} (iso=${level})`,
       wireframeSize: Math.max(0.1, options.wireframe_size ?? 1),
@@ -164467,10 +164464,10 @@ function getChannelTubeShape(_ctx, data, _props, shape) {
     shape?.geometry
   );
   const segmentAt = (groupId) => data.segments[Math.max(0, Math.min(data.segments.length - 1, groupId))];
-  const getColor2 = (groupId) => Color(segmentAt(groupId).color);
+  const getColor = (groupId) => Color(segmentAt(groupId).color);
   const getSize = (groupId) => segmentAt(groupId).radius;
   const getLabel = (groupId) => `${data.name} ${Math.max(0, Math.min(data.segments.length - 1, groupId))}`;
-  return Shape.create(data.name, data, mesh, getColor2, getSize, getLabel);
+  return Shape.create(data.name, data, mesh, getColor, getSize, getLabel);
 }
 var ChannelTubeVisuals = {
   mesh: (_ctx, _getParams) => ShapeRepresentation(getChannelTubeShape, Mesh.Utils)
@@ -164814,10 +164811,10 @@ function buildAnisotropyEllipsoidMesh(data, _props, prev2) {
 }
 function getAnisotropyEllipsoidShape(_ctx, data, _props, shape) {
   const mesh = buildAnisotropyEllipsoidMesh(data, _props, shape?.geometry);
-  const getColor2 = (groupId) => Color(data.ellipsoids[groupId].color);
+  const getColor = (groupId) => Color(data.ellipsoids[groupId].color);
   const getSize = (groupId) => data.ellipsoids[groupId].axes[0];
   const getLabel = (groupId) => `${data.name} ${groupId}`;
-  return Shape.create(data.name, data, mesh, getColor2, getSize, getLabel);
+  return Shape.create(data.name, data, mesh, getColor, getSize, getLabel);
 }
 var AnisotropyEllipsoidVisuals = {
   mesh: (_ctx, _getParams) => ShapeRepresentation(getAnisotropyEllipsoidShape, Mesh.Utils)
@@ -164952,10 +164949,10 @@ function buildPharmacophoreMesh(data, _props, prev2) {
 }
 function getPharmacophoreShape(_ctx, data, _props, shape) {
   const mesh = buildPharmacophoreMesh(data, _props, shape?.geometry);
-  const getColor2 = (groupId) => Color(data.glyphs[groupId].color);
+  const getColor = (groupId) => Color(data.glyphs[groupId].color);
   const getSize = (groupId) => data.glyphs[groupId].radius;
   const getLabel = (groupId) => `${data.glyphs[groupId].kind}`;
-  return Shape.create(data.name, data, mesh, getColor2, getSize, getLabel);
+  return Shape.create(data.name, data, mesh, getColor, getSize, getLabel);
 }
 var PharmacophoreVisuals = {
   mesh: (_ctx, _getParams) => ShapeRepresentation(getPharmacophoreShape, Mesh.Utils)
@@ -165108,10 +165105,10 @@ function getNetworkLinksName(count4) {
 }
 function getNetworkLinksShape(_ctx, data, _props, shape) {
   const mesh = buildNetworkLinkMesh(data, _props, shape?.geometry);
-  const getColor2 = (groupId) => Color(data.links[groupId].color);
+  const getColor = (groupId) => Color(data.links[groupId].color);
   const getSize = (groupId) => data.links[groupId].radius;
   const getLabel = (groupId) => data.links[groupId].label ?? `Link ${groupId} (r = ${data.links[groupId].radius.toFixed(2)})`;
-  return Shape.create(data.name, data, mesh, getColor2, getSize, getLabel);
+  return Shape.create(data.name, data, mesh, getColor, getSize, getLabel);
 }
 var NetworkLinksVisuals = {
   mesh: (_ctx, _getParams) => ShapeRepresentation(getNetworkLinksShape, Mesh.Utils)
@@ -165447,7 +165444,7 @@ function getTriangleFacesShape(_ctx, data, _props, shape) {
   const edgesEnabled = !!data.edges?.enabled;
   const normalsEnabled = !!data.normals?.enabled;
   const edgesPerTri = edgesEnabled ? 3 : 0;
-  const getColor2 = (groupId) => {
+  const getColor = (groupId) => {
     if (groupId < triCount) {
       return Color(data.triangles[groupId].color);
     }
@@ -165487,7 +165484,7 @@ function getTriangleFacesShape(_ctx, data, _props, shape) {
     }
     return `Triangle decoration ${groupId}`;
   };
-  return Shape.create(data.name, data, mesh, getColor2, getSize, getLabel);
+  return Shape.create(data.name, data, mesh, getColor, getSize, getLabel);
 }
 function applyTriangleFacesTransparency(repr, data) {
   const hasPerFace = data.triangles.some((t5) => typeof t5.alpha === "number");
@@ -165889,7 +165886,7 @@ function getTetrahedraShape(_ctx, data, _props, shape) {
     const neighborLabel = neighbor === -1 ? "exterior" : neighbor;
     return `Face: tetrahedra ${face.tetraIndex}-${neighborLabel}`;
   };
-  const getColor2 = (groupId) => {
+  const getColor = (groupId) => {
     if (groupId < faceGroupCount) {
       if (facesPickable) {
         const f = faces[groupId];
@@ -165962,7 +165959,7 @@ function getTetrahedraShape(_ctx, data, _props, shape) {
   }
   data.__groupAtoms = groupAtoms;
   data.__groupEntityRefs = groupEntityRefs;
-  return Shape.create(data.name, data, mesh, getColor2, getSize, getLabel);
+  return Shape.create(data.name, data, mesh, getColor, getSize, getLabel);
 }
 var TetrahedraVisuals = {
   mesh: (_ctx, _getParams) => ShapeRepresentation(getTetrahedraShape, Mesh.Utils)
@@ -166230,13 +166227,13 @@ function buildDisplacementVectorMesh(data, _props, prev2) {
 }
 function getDisplacementVectorShape(_ctx, data, _props, shape) {
   const mesh = buildDisplacementVectorMesh(data, _props, shape?.geometry);
-  const getColor2 = (groupId) => Color(data.arrows[groupId].color);
+  const getColor = (groupId) => Color(data.arrows[groupId].color);
   const getSize = (groupId) => data.arrows[groupId].length;
   const getLabel = (groupId) => {
     const arrow = data.arrows[groupId];
     return `Vector ${groupId}: |v|=${arrow.length.toFixed(2)}, value=${arrow.value.toFixed(2)}`;
   };
-  return Shape.create(data.name, data, mesh, getColor2, getSize, getLabel);
+  return Shape.create(data.name, data, mesh, getColor, getSize, getLabel);
 }
 var DisplacementVectorVisuals = {
   mesh: (_ctx, _getParams) => ShapeRepresentation(getDisplacementVectorShape, Mesh.Utils)
@@ -166607,6 +166604,16 @@ var InteractionHandlers = class {
   }
 };
 
+// src/plugin/clip-plane.ts
+function clipPlaneRotation(normal3) {
+  const n = Vec3.create(normal3[0], normal3[1], normal3[2]);
+  const axis = Vec3.cross(Vec3(), Vec3.unitY, n);
+  const sine = Vec3.magnitude(axis);
+  const cosine = Vec3.dot(Vec3.unitY, n);
+  if (!sine) return { axis: Vec3.create(1, 0, 0), angle: cosine < 0 ? 180 : 0 };
+  return { axis: Vec3.normalize(axis, axis), angle: Math.atan2(sine, cosine) * 180 / Math.PI };
+}
+
 // src/shapes/pocket-surface.ts
 var MSVTransform2 = Transformer.builderFactory("molsysviewer");
 var PocketSurfaceParams = {
@@ -166615,12 +166622,9 @@ var PocketSurfaceParams = {
 function getPocketSurfaceName(atomCount2) {
   return `Pocket Surface (${atomCount2} atoms)`;
 }
-function getColor(colors, defaultColor) {
-  return (groupId) => colors.get(groupId) ?? defaultColor;
-}
 function createPocketSurfaceShape(_ctx, data, props, shape) {
   const name = data.name;
-  return Shape.create(name, data, data.mesh, getColor(data.colors, Color(ColorNames.grey)), () => 1, () => name, shape?.transforms);
+  return Shape.create(name, data, data.mesh, (id) => data.colors?.[id] ?? data.color, () => 1, () => name, shape?.transforms);
 }
 var PocketSurfaceVisuals = {
   mesh: (_ctx, _getParams) => ShapeRepresentation(createPocketSurfaceShape, Mesh.Utils)
@@ -166641,24 +166645,10 @@ function normalizeMouths(input) {
   return flat.length ? [flat] : [];
 }
 function createSubsetFromAtomIndices(structure, atomIndices) {
-  const wanted = new Set(atomIndices);
-  const lociElements = [];
-  for (const unit2 of structure.units) {
-    const match = [];
-    const elements = unit2.elements;
-    const count4 = OrderedSet.size(elements);
-    for (let i = 0; i < count4; i++) {
-      const element = OrderedSet.getAt(elements, i);
-      if (wanted.has(sourceAtomIndex(unit2.model, element))) match.push(i);
-    }
-    if (match.length) {
-      lociElements.push({ unit: unit2, indices: SortedArray.ofSortedArray(match) });
-    }
-  }
-  if (lociElements.length === 0) return void 0;
-  return element_exports.Loci.toStructure(element_exports.Loci(structure, lociElements));
+  const loci = atomIndicesToLoci(structure, atomIndices);
+  return loci ? element_exports.Loci.toStructure(loci) : void 0;
 }
-function buildClipPlanes(structure, options) {
+function buildClipPlanes(structure, subset, options) {
   const clipObjects = [];
   const mouthList = normalizeMouths(options.mouth_atom_indices);
   if (mouthList.length === 0 && options.clip_plane) {
@@ -166666,39 +166656,30 @@ function buildClipPlanes(structure, options) {
       type: "plane",
       invert: false,
       position: Vec3.fromArray(Vec3(), options.clip_plane.point, 0),
-      rotation: planeRotationFromNormal(options.clip_plane.normal),
+      rotation: clipPlaneRotation(options.clip_plane.normal),
       scale: Vec3.create(1, 1, 1),
       transform: Mat4.identity()
     });
     return clipObjects;
   }
-  const pocketCenter = centroid(structure);
+  const pocketCenter = centroid(subset);
   for (const mouth of mouthList) {
     if (!mouth || mouth.length === 0) continue;
     const mouthStructure = createSubsetFromAtomIndices(structure, mouth);
     if (!mouthStructure) continue;
     const mouthCenter = centroid(mouthStructure);
-    const normal3 = Vec3.normalize(Vec3(), Vec3.sub(Vec3(), mouthCenter, pocketCenter));
+    const normal3 = Vec3.sub(Vec3(), mouthCenter, pocketCenter);
+    if (Vec3.isZero(normal3)) continue;
     clipObjects.push({
       type: "plane",
       invert: false,
       position: mouthCenter,
-      rotation: planeRotationFromNormal(normal3),
+      rotation: clipPlaneRotation(normal3),
       scale: Vec3.create(1, 1, 1),
       transform: Mat4.identity()
     });
   }
   return clipObjects;
-}
-function planeRotationFromNormal(normalInput) {
-  const normal3 = Vec3.normalize(Vec3(), normalInput);
-  const defaultNormal = Vec3.create(0, 0, 1);
-  if (Vec3.magnitude(normal3) < 1e-5) return { axis: Vec3.create(1, 0, 0), angle: 0 };
-  const axis = Vec3.normalize(Vec3(), Vec3.cross(Vec3(), defaultNormal, normal3));
-  const dot = Vec3.dot(defaultNormal, normal3);
-  const angle2 = Math.acos(Math.min(1, Math.max(-1, dot))) * (180 / Math.PI);
-  if (Vec3.magnitude(axis) < 1e-5) return { axis: Vec3.create(1, 0, 0), angle: 0 };
-  return { axis, angle: angle2 };
 }
 function centroid(structure) {
   const center2 = Vec3.create(0, 0, 0);
@@ -166745,30 +166726,15 @@ function createGaussianSurfaceMeshes(structure, props, isoLevels, webgl) {
     return surfaces2;
   });
 }
-function buildColorMap(atomIndices, scalars, colorMap) {
-  const colors = /* @__PURE__ */ new Map();
-  const defaultColor = Color(ColorNames.lightgrey);
-  if (!scalars || scalars.length !== atomIndices.length) {
-    atomIndices.forEach((id) => colors.set(id, defaultColor));
-    return colors;
-  }
-  const min5 = Math.min(...scalars);
-  const max5 = Math.max(...scalars);
-  const domain = min5 === max5 ? [min5, min5 + 1] : [min5, max5];
-  const palette = Array.isArray(colorMap) && colorMap.length > 0 ? colorMap : void 0;
-  const scale = ColorScale.create({ domain, listOrName: palette ?? "rainbow", minLabel: "min", maxLabel: "max" });
-  atomIndices.forEach((id, idx) => {
-    colors.set(id, scale.color(scalars[idx]));
+function wallColors(subset, { atom_indices, scalars, color_map }) {
+  if (!scalars || scalars.length !== atom_indices.length) return void 0;
+  const colors = pocketColors(scalars, color_map);
+  const bySource = new Map(atom_indices.map((index, i) => [index, colors[i]]));
+  const { unitIndices, elementIndices } = subset.serialMapping;
+  return Array.from({ length: subset.elementCount }, (_, group) => {
+    const unit2 = subset.units[unitIndices[group]];
+    return bySource.get(sourceAtomIndex(unit2.model, elementIndices[group]));
   });
-  return colors;
-}
-function createClipProps(structure, options) {
-  const objects = buildClipPlanes(structure, options);
-  if (!objects || objects.length === 0) return void 0;
-  return {
-    variant: "pixel",
-    objects
-  };
 }
 async function addPocketSurfaceFromPython(plugin, options) {
   const structureRef = plugin.managers.structure.hierarchy.current.structures.slice(-1)[0];
@@ -166784,26 +166750,25 @@ async function addPocketSurfaceFromPython(plugin, options) {
   }
   const gaussianProps = getDefaultGaussianProps(options);
   const meshes = await plugin.runTask(createGaussianSurfaceMeshes(subset, gaussianProps, options.iso_levels, plugin.canvas3d?.webgl));
-  const colors = buildColorMap(options.atom_indices, options.scalars, options.color_map);
   const baseName = getPocketSurfaceName(options.atom_indices.length);
   const isoLevels = options.iso_levels && options.iso_levels.length ? options.iso_levels : [void 0];
   const isoAlphas = options.iso_alphas && options.iso_alphas.length === isoLevels.length ? options.iso_alphas : void 0;
   const isoColors = options.iso_colors && options.iso_colors.length === isoLevels.length ? options.iso_colors : void 0;
-  const clip = createClipProps(subset, options);
+  const colors = isoColors ? void 0 : wallColors(subset, options);
+  const objects = buildClipPlanes(structure, subset, options);
   const props = {
     ...ParamDefinition.getDefaultValues(PocketSurfaceParams)
   };
-  if (clip) {
-    props.clip = clip;
-  }
+  if (objects.length) props.clip = { variant: "pixel", objects };
   const refs = [];
   for (let i = 0; i < meshes.length; i++) {
     const mesh = meshes[i];
     const alpha = isoAlphas ? isoAlphas[i] : options.alpha ?? 0.4;
-    const meshColor = isoColors ? new Map(Array.from({ length: options.atom_indices.length }, (_v, idx) => [idx, Color(isoColors[i])])) : colors;
     const data = {
       mesh,
-      colors: meshColor,
+      colors,
+      color: isoColors ? Color(isoColors[i]) : Color(ColorNames.lightgrey),
+      atom_indices: options.atom_indices,
       alpha,
       name: isoLevels[i] !== void 0 ? `${baseName} (iso=${isoLevels[i]})` : baseName
     };
@@ -168046,20 +168011,6 @@ var SceneHandlers = class {
     this.applyMotion();
   }
   // ── Section helpers ────────────────────────────────────────────────────
-  /**
-   * Convert a unit-normal vector to a {axis, angle(deg)} rotation that brings
-   * the Mol* plane default normal [0,1,0] to the desired normal.
-   */
-  _normalToAxisAngle(normal3) {
-    const DEFAULT = Vec3.create(0, 1, 0);
-    const n = Vec3.normalize(Vec3(), Vec3.create(...normal3));
-    const dot = Vec3.dot(DEFAULT, n);
-    if (dot > 0.9999) return { axis: Vec3.create(0, 0, 1), angle: 0 };
-    if (dot < -0.9999) return { axis: Vec3.create(1, 0, 0), angle: 180 };
-    const axis = Vec3.normalize(Vec3(), Vec3.cross(Vec3(), DEFAULT, n));
-    const angle2 = Math.acos(Math.max(-1, Math.min(1, dot))) * 180 / Math.PI;
-    return { axis, angle: angle2 };
-  }
   async setSections(msg) {
     const sections = msg.sections ?? [];
     this._activeSections = sections.map((s) => ({ ...s, point: [...s.point] }));
@@ -168091,7 +168042,6 @@ var SceneHandlers = class {
       return;
     }
     const objects = visibleSections.map((s) => {
-      const { axis, angle: angle2 } = this._normalToAxisAngle(s.normal);
       return {
         type: "plane",
         invert: s.invert ?? false,
@@ -168100,7 +168050,7 @@ var SceneHandlers = class {
           s.point[1] * NM_TO_ANGSTROM,
           s.point[2] * NM_TO_ANGSTROM
         ),
-        rotation: { axis, angle: angle2 },
+        rotation: clipPlaneRotation(s.normal),
         scale: Vec3.create(1, 1, 1),
         transform: Mat4.identity()
       };
@@ -201334,7 +201284,7 @@ function makeMissingAuthorityReporter(el) {
   };
 }
 function reportSceneRuntimeMismatch(el, canvasTarget, sceneVersion) {
-  const runtimeVersion = true ? "0.25.0+21.g61f37ee0" : "";
+  const runtimeVersion = true ? "0.25.0+24.g96a25901" : "";
   if (typeof sceneVersion !== "string" || !sceneVersion || !runtimeVersion) return;
   const release = (version) => version.split("+")[0].split(".dev")[0];
   if (release(sceneVersion) === release(runtimeVersion)) return;

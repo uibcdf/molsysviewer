@@ -1,8 +1,16 @@
 import assert from "node:assert";
 import test from "node:test";
+import { getColorListFromName } from "molstar/lib/mol-util/color/lists";
 
 import { ShapeHandlers, ShapeHandlersContext } from "../../src/managers/handlers/shape-handlers";
+import { pocketColors } from "../../src/shapes/pocket-colors";
 import { withWarnCapture } from "./helpers";
+
+test("pocket values honor named palettes, constant domains and black endpoints", () => {
+    const viridis = getColorListFromName("viridis").list;
+    assert.deepStrictEqual(pocketColors([5, -1], "viridis"), [viridis.at(-1), viridis[0]]);
+    assert.deepStrictEqual(pocketColors([4, 4], [0, 0xffffff]), [0, 0]);
+});
 
 test("shape handlers reject invalid overlay payloads without registering refs", async () => {
     const plugin: any = {};
@@ -140,13 +148,13 @@ test("frame subscription fires clearByTag and renderTrajectoryFrame on frame cha
     const cleared: string[] = [];
     const rendered: Array<{ tag: string; coords: any }> = [];
 
-    let subscriptionCallback: ((frame: number) => void) | null = null;
+    const subscription: { callback?: (frame: number) => void } = {};
 
     const context: ShapeHandlersContext = {
         clearByTag: async (tag) => { cleared.push(tag); },
         subscribeToTrajectoryState: (cb) => {
-            subscriptionCallback = cb;
-            return () => { subscriptionCallback = null; };
+            subscription.callback = cb;
+            return () => { delete subscription.callback; };
         },
     };
 
@@ -162,9 +170,8 @@ test("frame subscription fires clearByTag and renderTrajectoryFrame on frame cha
         options: { tag: "sphere-a", structures_coords: [null, [5, 5, 5]] } as any,
     });
 
-    assert.ok(subscriptionCallback !== null, "subscription should be registered");
-
-    subscriptionCallback!(1);
+    assert.ok(subscription.callback, "subscription should be registered");
+    subscription.callback(1);
     await new Promise((res) => setTimeout(res, 10));
 
     assert.ok(cleared.includes("sphere-a"), "clearByTag should have been called");

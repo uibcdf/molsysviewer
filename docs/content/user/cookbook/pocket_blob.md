@@ -1,38 +1,28 @@
-# Pocket blob (Gaussian field)
+(User_Cookbook_Pocket_Blob)=
+# Coloring a cavity fill by sphere
 
-Goal
-- Generate a volumetric blob from alpha-spheres with custom iso thresholds and smoothing.
-- Support multiple iso levels/colors/alphas.
-
-Code sketch
+Use a scalar per center to compare parts of a cavity. These three spheres
+and dimensionless scores are illustrative. Keep the scores in the same
+order as the centers. Each surface group takes its color from the strongest
+Gaussian contributor.
 
 ```python
 import molsysviewer as msv
+from molsysviewer import pyunitwizard as puw
 
-v = msv.MolSysView()
-v.show()
-v.shapes.add_pocket_blob(
-    centers=[(0,0,0), (3,0,0), (1.5,2,0)],
-    radii=[2.0, 1.8, 1.2],
-    iso_levels=[0.08, 0.15],
-    iso_colors=[0x44CCFF, 0x003366],
-    iso_alphas=[0.35, 0.5],
-    smoothing=1.0,
-    tag="pocket-blob",
+view = msv.MolSysView()
+view.shapes.add_pocket_blob(
+    centers=puw.quantity([[0, 0, 0], [3, 0, 0], [1.5, 2, 0]], "angstrom"),
+    radii=puw.quantity([2.0, 1.8, 1.2], "angstrom"),
+    iso_level=0.25,
+    smoothing=0.6,
+    values=[0.0, 0.5, 1.0],
+    color_map=[0x2255AA, 0xFF8844],
+    tag="scores",
 )
-v.export.html("_static/views/pocket_blob.html")
+view.scene.set_legend([("Score 0", 0x2255AA), ("Score 1", 0xFF8844)])
+view
 ```
 
-What to tweak
-- `smoothing`: higher → smoother field, lower → sharper.
-- `iso_levels`/`iso_colors`/`iso_alphas`: multiple surfaces from one field.
-- `radius_scale`: scale radii before computing the field.
-- `color_map` and `values`: color per center via a numeric property.
-- `tag`: group blobs for selective clear.
-
-Embed the exported view
-
-```python
-from molsysviewer.thirds.jupyter import load_html_in_notebook
-load_html_in_notebook("_static/views/pocket_blob.html")
-```
+Set `wireframe=True` to draw the same field as lines. For uniform colors
+per threshold, use `iso_colors` as shown in {ref}`User_Pocket_Shapes`.

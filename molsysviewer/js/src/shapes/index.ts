@@ -1,3 +1,4 @@
+import { pocketColors } from "./pocket-colors";
 import { sourceAtomIndex } from "../plugin/atom-indices";
 // src/shapes/index.ts
 
@@ -361,7 +362,8 @@ type PocketBlobVisual = "mesh" | "wireframe";
 interface PocketBlobData {
     geometry: Mesh | Lines;
     visual: PocketBlobVisual;
-    colors: Map<number, Color>;
+    colors?: Color[];
+    color?: Color;
     alpha: number;
     name: string;
     wireframeSize: number;
@@ -370,28 +372,6 @@ interface PocketBlobData {
 interface PreparedPocketBlobData extends Omit<PocketBlobData, "geometry"> {
     geometryTask: any;
     transform: Mat4;
-}
-
-
-function buildPocketBlobColors(count: number, values?: number[], colorMap?: number[] | string) {
-    const colors = new Map<number, Color>();
-    const base = Color(ColorNames.lightgrey);
-
-    if (!values || values.length !== count) {
-        for (let i = 0; i < count; i++) colors.set(i, base);
-        return colors;
-    }
-
-    const min = Math.min(...values);
-    const max = Math.max(...values);
-    const domain: [number, number] = min === max ? [min, min + 1] : [min, max];
-    const palette = Array.isArray(colorMap) && colorMap.length > 0 ? colorMap : undefined;
-    const scale = ColorScale.create({ domain, listOrName: asColorListOrName(palette ?? "rainbow"), minLabel: "min", maxLabel: "max" });
-
-    values.forEach((v, idx) => {
-        colors.set(idx, scale.color(v));
-    });
-    return colors;
 }
 
 function buildPocketBlobField(options: PocketBlobOptions) {
@@ -486,9 +466,9 @@ function getPocketBlobMeshShape(
     _props: PocketBlobProps,
     shape?: Shape<Mesh>
 ) {
-    const getColor = (groupId: number) => data.colors.get(groupId) ?? Color(ColorNames.lightgrey);
+    const getColor = (groupId: number) => data.colors?.[groupId] ?? data.color ?? Color(ColorNames.lightgrey);
     const getSize = () => 1;
-    const getLabel = (groupId: number) => `${data.name} (region ${groupId})`;
+    const getLabel = (groupId: number) => `${data.name} (center ${groupId})`;
     return Shape.create(data.name, data, data.geometry as Mesh, getColor, getSize, getLabel, shape?.transforms);
 }
 
@@ -498,9 +478,9 @@ function getPocketBlobWireframeShape(
     _props: PocketBlobProps,
     shape?: Shape<Lines>
 ) {
-    const getColor = (groupId: number) => data.colors.get(groupId) ?? Color(ColorNames.lightgrey);
+    const getColor = (groupId: number) => data.colors?.[groupId] ?? data.color ?? Color(ColorNames.lightgrey);
     const getSize = () => data.wireframeSize;
-    const getLabel = (groupId: number) => `${data.name} (region ${groupId})`;
+    const getLabel = (groupId: number) => `${data.name} (center ${groupId})`;
     return Shape.create(data.name, data, data.geometry as Lines, getColor, getSize, getLabel, shape?.transforms);
 }
 
@@ -595,15 +575,15 @@ function preparePocketBlobData(options: PocketBlobOptions): PreparedPocketBlobDa
         ? options.iso_colors
         : undefined;
 
-    const colorScale = !isoColors ? ColorScale.create({ domain: [Math.min(...levels), Math.max(...levels)], listOrName: asColorListOrName(options.color_map ?? "turbo") }) : undefined;
+    // Explicit level colors override center values. Only use the level
+    // palette when the provider has supplied neither.
+    const colors = !isoColors && options.values?.length === field.count
+        ? pocketColors(options.values, options.color_map) : undefined;
+    const levelColors = isoColors?.map(value => Color(value))
+        ?? (colors ? undefined : pocketColors(levels, options.color_map, "turbo"));
 
     const results: PreparedPocketBlobData[] = [];
     levels.forEach((level, idx) => {
-        const isoColor = isoColors ? Color(isoColors[idx]) : colorScale?.color(level);
-        const regionColors = isoColor !== undefined
-            ? new Map<number, Color>(Array.from({ length: field.count }, (_v, i) => [i, isoColor]))
-            : buildPocketBlobColors(field.count, options.values, options.color_map);
-
         const marchingCubesParams = {
             isoLevel: level,
             scalarField: field.scalarField,
@@ -623,7 +603,8 @@ function preparePocketBlobData(options: PocketBlobOptions): PreparedPocketBlobDa
         results.push({
             geometryTask,
             visual,
-            colors: regionColors,
+            colors,
+            color: levelColors?.[idx],
             alpha: isoAlphas[idx],
             name: `${options.name ?? "Pocket Blob"} (iso=${level})`,
             wireframeSize: Math.max(0.1, options.wireframe_size ?? 1.0),
