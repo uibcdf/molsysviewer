@@ -14,7 +14,17 @@ supersedes: []
 
 # Propuesta post-1.0: anotaciones avanzadas sobre la maquinaria MVS de Mol*
 
-**Estado:** post-1.0 (decisión tomada el 2026-07-12)
+**Post-1.0 MVS proposal.** [Forgejo #5](https://git.uibcdf.org/MolI/molsysviewer/issues/5)
+was evaluated against the [December 11 replay](../../development_data.md#december-11-surface-and-comparison-replay).
+The saved atom identity and the native label loci both resolve to the
+same oxygen in all four scenes. Keep this path for a single
+source-bound label. Mol* 5.13.1 groups annotation rows, formats the first
+row and uses the group's selection to position one label. Its display
+group comes from the first selected element in the current structure.
+Before adopting that path, define how table rows map to source atoms
+after extraction, edits and a session round trip. The MVS implementation
+itself has not been qualified here.
+
 **Revisión 2026-10-03:** #146 implementa localmente los anclajes por coordenadas
 y los callouts sobre geometría nativa de Mol*, con edición, estado/sesión y
 transferencia. Esa superficie ya expuesta no necesita MVS; el contrato MVS

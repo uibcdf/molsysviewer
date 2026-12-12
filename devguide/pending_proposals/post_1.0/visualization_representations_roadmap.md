@@ -1,10 +1,10 @@
 ---
 summary: Advanced representations for pockets, voids, channels and interfaces.
 issue: uibcdf/molsysviewer#59
-status: open
+status: partial
 opened: 2026-07-03
 closed:
-verification: inspected
+verification: measured
 area: [shapes, representations]
 guard:
 normative:
@@ -13,6 +13,14 @@ supersedes: []
 ---
 
 # Proposal: Advanced Visualization Representations for Pockets, Voids, Channels, Interfaces, and Dry Components
+
+**Partial delivery for [Forgejo #20](https://git.uibcdf.org/MolI/molsysviewer/issues/20).**
+The [December 11 comparison](../../development_data.md#december-11-surface-and-comparison-replay)
+checks four Gaussian representations of the same saved channel. A colored
+wall follows the selected atom indices, and a fill follows the contributing
+sphere centers. These overlays make no claim to reproduce a provider's
+solvent-excluded surface. That geometry and the proposals below remain
+post-1.0 work.
 
 ## Abstract
 

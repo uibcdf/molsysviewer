@@ -261,3 +261,56 @@ These use the updated MolSysViewer Python source. The source provider and
 its argument digester match MolSysMT `0a6915c2f`. The existing local native
 extension is identified by hash only. The compatibility check uses the
 older MolSysMT wheel. Keep both distinct from the installed kernel pair.
+
+## December 11 surface and comparison replay
+
+The [source revision](https://git.uibcdf.org/MolI/molsysviewer/src/commit/d5c17383c4e43e1a1b27d8cb4eb477c0780f70e3)
+uses the [fixture reader](../molsysviewer/js/tests/e2e/surface-replay-fixture.py)
+and [Chromium probe](../molsysviewer/js/tests/e2e/surface-replay.probe.ts).
+Use the development Python and the installed npm dependencies. From the
+checkout root run the following command.
+
+```bash
+PYTHON="$(command -v python)" npm --prefix molsysviewer/js run probe:surface-replay -- \
+  /fast_data_2/MolI/molsysviewer/local_data
+```
+
+The reader verifies the five archived MSVs against the shared manifest
+before loading them. It writes only temporary copies. In
+`qualification/pre-1.0/2026-12-11-surfaces/`, `replay.log` records the
+source revision, Git blob ID of the rebuilt runtime, Python and Node
+versions, Chrome version, per-scene checks and SHA-256 of both test
+bundles. `checks.txt` retains the focused Python and JavaScript results.
+The run used Linux, Python 3.14.10, Chrome 158 and WebGL2 through
+SwiftShader. This checks the development source through the Mol* test
+harness. Installed releases and visible Qt on physical hardware have their
+own acceptance checks.
+
+**181L.** Each archived OpenCASTp scene has one tagged channel, a region
+with 53 lining atoms and two mouth groups on the wall. The saved tag
+reports an MS area of 337.698 Å² and volume of 550.176 Å³. Those numbers
+come from the provider. All coordinates, the source binding, region and
+camera agree. The three fills share centers, radii and field parameters.
+The reader adds a legend from each saved palette and an annotation for
+chain A, group Asp10, atom O. It verifies full exported state after
+reopening and checks the wire coordinates in Å. Chromium checks the
+rendered legend and label loci, then clicks a visible point on the shape.
+Solid and wireframe use level 0.25. The two levels retain opacity 0.45
+and 0.60. The wall exposes the 53 atoms on click. Its two clip uniforms
+match the mouth centroids and normals. A center pick on a fill has no atom
+list. The fixture checks the associated region independently.
+
+**TIM.** The live projection includes the independent Human TIM (1HTI)
+reference. The probe applies the saved camera at the endpoint and checks
+both panes. Of the 16 saved Cα pairs, the reference group containing
+atom 6 maps to primary atom 10. A second visible group with no pair
+reports zero paired atoms and emits no primary click or selection change.
+
+**Boundaries.** The provider review used the OpenCASTp adapter at
+`1e0a3775` and the TopoMT renderer at `483c8d9f`. Neither adapter was run.
+The installed npm input was Mol* 5.13.1. The local Mol* checkout on
+`master` at `3e4c9b42` was used for source inspection. Its tag `v5.13.1`
+points to `a4e9cc79`. Compare `getStructureConformationAndRadius`,
+`GaussianDensityCPU` and the marching cubes ID field to trace the native
+subset serial index. Use `Clip.getPlane` and the common clipping shader
+to verify the +Y reference axis.

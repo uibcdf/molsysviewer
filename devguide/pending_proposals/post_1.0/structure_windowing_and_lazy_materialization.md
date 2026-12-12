@@ -1,10 +1,10 @@
 ---
 summary: Structure windowing and lazy materialization.
 issue: uibcdf/molsysviewer#55
-status: open
+status: partial
 opened: 2026-07-30
 closed:
-verification: inspected
+verification: measured
 area: [transport, performance]
 guard:
 normative:
@@ -14,7 +14,8 @@ supersedes: []
 
 # Structure windowing and lazy materialization
 
-**Status.** Public residency remains a research question. The
+**Partial delivery for [Forgejo #16](https://git.uibcdf.org/MolI/molsysviewer/issues/16).**
+Public residency remains a research question. The
 [December 11 benchmark](../../performance/trajectory_scale_20261211.md)
 reads a bounded set of frames from existing binary arrays by HTTP range.
 Its local-to-source mapping, exact bytes and cancellation checks exercise

@@ -9,9 +9,10 @@ and [Qt walkthrough](development_data.md#december-11-embedded-host-checks)
 used MolSysViewer `61f37ee0` and MolSysMT `600e76ad4`.
 The [scale experiment](performance/trajectory_scale_20261211.md)
 records first draw, navigation, disposal and bounded binary reads at
-104,856 and 314,568 atoms. Continue with the [surface comparison and
-annotations](next_tag_0_26.md#next-source-increments). The
-[kernel-only control](pending_bugs/recovered_canvas_initial_structure_observation.md#same-wheels-in-a-kernel-without-a-web-client)
+104,856 and 314,568 atoms. The [five-scene replay](development_data.md#december-11-surface-and-comparison-replay)
+covers 181L walls, fills, atom labels and TIM comparison. Continue with
+[controller maintenance](next_tag_0_26.md#8-controller-maintenance).
+The [kernel-only control](pending_bugs/recovered_canvas_initial_structure_observation.md#same-wheels-in-a-kernel-without-a-web-client)
 found no surviving retired views in 30 cycles. Use MolSysMT `8f4fab983`
 for the next complete browser campaign to identify any survivor.
 Check the current inputs before [resuming development](#resume-development).
@@ -65,16 +66,12 @@ with its owner's reading packet. Record findings against the exact revision.
 
 ### Resume development
 
-1. Start with trajectory scale in the [0.26.0 plan](next_tag_0_26.md).
-   Measure first draw, seek, revisit, cancellation and retained memory
-   with reproducible inputs before changing frame residency or transport.
-   Keep the [Jupyter retention diagnostic](pending_bugs/recovered_canvas_initial_structure_observation.md#december-11-installed-development-pair)
-   separate from the large-trajectory benchmark. Identify the closed
-   Python instance observed from cycle 20 and trace its retaining path.
-2. Continue with the 181L surface comparison and controller maintenance.
-   Use the [December 11 inputs](development_data.md#december-11-installed-integrity-checks)
-   for exact comparisons. Reconcile each issue against the user workflow
-   and record unfinished acceptance explicitly.
+1. Start with measurement series transport in the [0.26.0 plan](next_tag_0_26.md).
+   Protect request ownership, cancellation and stale replies across hosts
+   before moving the PNG lifecycle.
+2. For the next [Jupyter retention diagnostic](pending_bugs/recovered_canvas_initial_structure_observation.md#december-11-installed-development-pair),
+   identify the closed Python instance observed from cycle 20 and trace
+   its retaining path. Keep the verified kernel-only control as a baseline.
 
 ### Parallel host investigations
 

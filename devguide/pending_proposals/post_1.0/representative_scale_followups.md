@@ -14,8 +14,9 @@ supersedes: []
 
 # Post-1.0 performance architecture
 
-**Status.** [Forgejo #16](https://git.uibcdf.org/MolI/molsysviewer/issues/16)
-has a [private two-frame experiment and updated draw measurements](../../performance/trajectory_scale_20261211.md).
+**Status.** [Forgejo #15](https://git.uibcdf.org/MolI/molsysviewer/issues/15)
+shares [updated draw measurements](../../performance/trajectory_scale_20261211.md)
+with the two-frame experiment in [#16](https://git.uibcdf.org/MolI/molsysviewer/issues/16).
 The strategy below covers the larger research programme. P0 and the
 array-cache portion of P4 have new evidence. Public residency, native
 model eviction and the alternative topology protocol remain proposals.

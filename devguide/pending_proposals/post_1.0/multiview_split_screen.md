@@ -1,10 +1,10 @@
 ---
 summary: Multi-view split-screen viewport synchronization.
 issue: uibcdf/molsysviewer#49
-status: open
+status: partial
 opened: 2026-07-30
 closed:
-verification: inspected
+verification: measured
 area: [viewer]
 guard:
 normative:
@@ -14,7 +14,12 @@ supersedes: []
 
 # Proposal: Multi-View Split-Screen Viewport Synchronization
 
-**Status:** post-1.0 design.
+**Partial delivery for [Forgejo #10](https://git.uibcdf.org/MolI/molsysviewer/issues/10).**
+The [December 11 TIM comparison](../../development_data.md#december-11-surface-and-comparison-replay)
+uses two side-by-side viewports sharing one WebGL context. The reference
+has its own structure. Both cameras recover the saved pose. Only explicit
+pairs translate a reference pick to the primary system. The additional
+layouts and general multi-scene design below remain post-1.0 work.
 
 **Scope:** Viewport splitting and camera synchronization in MolSysViewer to compare multiple structures or frames side-by-side.
 

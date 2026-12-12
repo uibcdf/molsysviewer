@@ -182,15 +182,26 @@ before deciding how to bound rendering memory. Exact reconstruction and
 the [4× bytes and 3× encoding targets](next_tag_0_25.md#topology-transport-decision)
 still apply. The previous topology prototype reached 3.46× and 1.72×.
 
-## Next source increments
+## 7. Verified in source — surfaces, labels and homologs
 
-Work in order of scientific value. Each row can land independently once
-its example and rejection cases work through Python and the relevant host.
+The [surface changes](https://git.uibcdf.org/MolI/molsysviewer/src/commit/d5c17383c4e43e1a1b27d8cb4eb477c0780f70e3)
+and [five-scene replay](development_data.md#december-11-surface-and-comparison-replay)
+cover the planned sample. The broader proposals remain open.
 
-| Order and owner | Deliverable and acceptance |
+| Scope | Result and remaining work |
 | --- | --- |
-| 7. MolSysViewer with OpenCASTp and TopoMT · surfaces and annotations | Reuse the shared 181L scenes for [#20](https://git.uibcdf.org/MolI/molsysviewer/issues/20). Compare solid, wireframe and level surfaces with identical coordinates and camera. Verify picked cavity, lining atoms, units, legend and session identity. Providers own geometry and analysis. Evaluate source-bound labels under [#5](https://git.uibcdf.org/MolI/molsysviewer/issues/5) and homolog comparison under [#10](https://git.uibcdf.org/MolI/molsysviewer/issues/10). |
-| 8. MolSysViewer · maintainability | Extract one controller responsibility at a time, starting with measurement series transport and PNG lifecycle. Compare the public inventory, Python message producers, TypeScript consumers, cancellation and stale replies before and after extraction. Evaluate [#18](https://git.uibcdf.org/MolI/molsysviewer/issues/18) against the existing inventory. Keep Mol* 5.13.1 fixed while comparing behavior under [#38 and #39](pending_proposals/qualify_molstar_5_13_1_pre_1_0.md). |
+| [#20](https://git.uibcdf.org/MolI/molsysviewer/issues/20) · 181L | Solid, wireframe, two levels and clipped wall preserve the camera, coordinates, channel tag and lining region. Both mouth planes point outward. [Per-atom and per-center colors](../docs/content/user/overlays/shapes/pockets.md) now reach the native renderer. A fill carries center geometry. The separate lining region supplies atom identity. Providers own the measurements and any new geometry. |
+| [#5](https://git.uibcdf.org/MolI/molsysviewer/issues/5) · Labels | A source-bound annotation and a matching legend survive save and reopen. The native label selects atom 82 in all four scenes. Keep the existing annotation path for single anchors. External tables, grouped labels and their edit lifecycle remain [MVS work](pending_proposals/post_1.0/annotations_mvs_machinery.md). |
+| [#10](https://git.uibcdf.org/MolI/molsysviewer/issues/10) · Homologs | Both TIM panes recover the saved pose and the 16 supplied Cα pairs. A reference pick containing atom 6 selects atom 10 on the primary side. An unmapped pick leaves that selection alone. Other layouts and independent scenes remain [separate proposals](pending_proposals/post_1.0/multiview_split_screen.md). |
+
+## 8. Controller maintenance
+
+**Next.** Extract one responsibility at a time. Start with measurement series
+transport, then the PNG lifecycle. Compare the public inventory, Python
+producers, TypeScript consumers, cancellation and stale replies before
+and after extraction. Evaluate [#18](https://git.uibcdf.org/MolI/molsysviewer/issues/18)
+against the existing inventory. Keep Mol* 5.13.1 fixed while comparing
+behavior under [#38 and #39](pending_proposals/qualify_molstar_5_13_1_pre_1_0.md).
 
 ## 9. Documentation and decision on the next tag
 
