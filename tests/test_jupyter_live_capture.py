@@ -567,3 +567,30 @@ def test_live_jupyter_work_files(tmp_path):
     )
     assert not (output / "settings.json").exists()
     assert not (output / "config/jupyter_server_config.py").exists()
+
+
+def test_studio_review_cells_compile_and_keep_failure_details_private(tmp_path):
+    launcher = runpy.run_path(str(Path(__file__).with_name("_jupyter_live_capture.py")))
+    assert "studio-review" in launcher["_PROFILES"]
+    fixture = runpy.run_path(str(Path(__file__).with_name("_jupyter_studio_review.py")))
+    cells = fixture["notebook_cells"](tmp_path / "review's output", {"molsysviewer": str(tmp_path / "root's module")})
+    for index, source in enumerate(cells):
+        compile(source, f"studio-review-{index}", "exec")
+    report = tmp_path / "observations.json"
+    report.write_text(
+        json.dumps(
+            {
+                "outcome": "failed",
+                "stage": "studio annotation",
+                "error_type": "AssertionError",
+                "kernel": ["private notebook traceback"],
+                "stack": "private server URL",
+            }
+        )
+    )
+    assert launcher["_safe_browser_summary"](report) == {
+        "status": "available",
+        "outcome": "failed",
+        "phase": "studio annotation",
+        "error_type": "AssertionError",
+    }

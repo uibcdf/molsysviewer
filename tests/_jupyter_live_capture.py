@@ -19,7 +19,17 @@ from pathlib import Path
 from urllib.error import URLError
 from urllib.request import Request, urlopen
 
-_PROFILES = ("full", "background", "lifecycle", "movie", "movie-story", "result-plots", "site-picks", "point-placement")
+_PROFILES = (
+    "full",
+    "background",
+    "lifecycle",
+    "movie",
+    "movie-story",
+    "result-plots",
+    "site-picks",
+    "point-placement",
+    "studio-review",
+)
 
 
 def _documented_live_state(root: Path) -> str:
@@ -103,6 +113,13 @@ def _safe_browser_summary(path: Path) -> dict:
                 "point placement close popup",
                 "point placement clear output",
                 "point placement kernel",
+                "studio startup",
+                "studio load",
+                "studio measurements",
+                "studio plot",
+                "studio picking",
+                "studio annotation",
+                "studio figure",
             }
             | {
                 f"{api} {origin} {kind}"
@@ -412,10 +429,12 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
         )
         settings.chmod(0o600)
         env["MOLSYSVIEWER_JUPYTER_CAPTURE_SETTINGS"] = str(settings)
+        # Preserve isolated installed runs across both child interpreters.
+        python = [sys.executable, "-I", "-B"] if sys.flags.isolated else [sys.executable]
         (output / "data/kernels/receiving/kernel.json").write_text(
             json.dumps(
                 {
-                    "argv": [sys.executable, "-m", "ipykernel_launcher", "-f", "{connection_file}"],
+                    "argv": [*python, "-m", "ipykernel_launcher", "-f", "{connection_file}"],
                     "display_name": "MolSysViewer capture receiving",
                     "language": "python",
                     "env": {key: env[key] for key in ("PYTHONPATH",) if key in env},
@@ -505,7 +524,7 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
                     runpy.run_path(str(Path(__file__).with_name("_jupyter_widget_lifecycle.py")))["notebook_cells"]()
                 )
             ]
-        elif profile in {"movie", "movie-story", "result-plots", "site-picks", "point-placement"}:
+        elif profile in {"movie", "movie-story", "result-plots", "site-picks", "point-placement", "studio-review"}:
             import runpy
 
             modules = ("molsysviewer", "molsysmt", "pyunitwizard", "molsysmt._rust")
@@ -518,7 +537,10 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
                     raise RuntimeError(f"The {profile} receiving profile requires {name}.")
                 expected[name] = spec.origin
             fixture = "_jupyter_" + profile.replace("-", "_") + ".py"
-            cells = runpy.run_path(str(Path(__file__).with_name(fixture)))["notebook_cells"](output, expected)
+            helpers = runpy.run_path(str(Path(__file__).with_name(fixture)))
+            if profile == "studio-review":
+                helpers["prepare_figure"](output)
+            cells = helpers["notebook_cells"](output, expected)
             notebook["cells"] = [
                 {
                     "id": f"{profile}-{index}",
@@ -534,7 +556,7 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
         with (output / "server.log").open("w") as log:
             (output / "server.log").chmod(0o600)
             server = subprocess.Popen(
-                [sys.executable, "-m", "jupyterlab", "--no-browser"],
+                [*python, "-m", "jupyterlab", "--no-browser"],
                 cwd=output / "notebooks",
                 env=env,
                 stdout=log,
@@ -569,6 +591,7 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
                     "result-plots": "_jupyter_result_plots.mjs",
                     "site-picks": "_jupyter_site_picks.mjs",
                     "point-placement": "_jupyter_point_placement.mjs",
+                    "studio-review": "_jupyter_studio_review.mjs",
                 }[profile]
             )
             browser = subprocess.Popen([str(node), str(entry)], env=env, stdout=log, stderr=log)
