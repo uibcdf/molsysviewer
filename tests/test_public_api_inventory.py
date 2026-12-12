@@ -123,6 +123,25 @@ def test_the_baseline_is_the_shape_the_guard_compares(inventory, baseline):
     assert baseline_of(inventory).keys() == baseline.keys()
 
 
+def test_inventory_callers_match_bound_mixins_and_aliased_methods(inventory):
+    from molsysviewer._private.exceptions import ArgumentError
+    from molsysviewer.demo import demo
+
+    records = {item["path"]: item for item in inventory["callables"]}
+    bound = records["view.build_popup_scene_snapshot"]
+    assert bound["module"] == "molsysviewer.viewer.popup_snapshot"
+    assert bound["caller"] == records["molsysviewer.MolSysView.build_popup_scene_snapshot"]["caller"]
+    alias = records["view.trajectory_plot.update"]
+    assert alias["caller"] == records["view.trajectory_plot.show"]["caller"]
+    with demo["dialanine"] as view:
+        with pytest.raises(ArgumentError) as mode_error:
+            view.build_popup_scene_snapshot("invalid")
+        assert bound["caller"] in str(mode_error.value)
+        with pytest.raises(ArgumentError) as tag_error:
+            view.trajectory_plot.update(tag=123)
+        assert alias["caller"] in str(tag_error.value)
+
+
 def test_every_recorded_missing_digester_really_has_no_module(baseline):
     """The digester inventory is read off the filenames, so a rename must show up here."""
     declared = declared_digesters()

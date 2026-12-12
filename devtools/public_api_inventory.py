@@ -64,20 +64,11 @@ class PublicCallable(NamedTuple):
     path: str
     qualified_name: str
     module: str
+    caller: str
     digested: bool
     arguments: tuple[str, ...]
     explicit_skip: bool
     source_file: str
-
-    @property
-    def caller(self) -> str:
-        """The string ArgDigest builds for this callable: `<owner module>.<name>`.
-
-        Recorded so the inventory can be checked against callers observed at runtime,
-        which is the only way to know the walk reaches what users actually call.
-        """
-
-        return f"{self.module}.{self.path.rsplit('.', 1)[1]}"
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -184,6 +175,17 @@ def _public_names(owner: Any) -> list[str]:
     return [name for name in dir(owner) if not name.startswith("_")]
 
 
+def _caller(owner: Any, name: str, value: Any) -> str:
+    """Report the ArgDigest owner separately from the defining module and any public alias."""
+    module = value.__module__
+    if inspect.ismethod(value) and not isinstance(value.__self__, type):
+        module = type(value.__self__).__module__
+    elif isinstance(owner, type) and inspect.isfunction(inspect.getattr_static(owner, name)):
+        # The class entry describes the same instance method as the bound view entry.
+        module = owner.__module__
+    return f"{module}.{getattr(value, '__name__', name)}"
+
+
 def walk_public_surface(roots: dict[str, Any]) -> Iterator[PublicCallable]:
     """Every callable reachable from `roots` without passing through an underscore name.
 
@@ -230,6 +232,7 @@ def walk_public_surface(roots: dict[str, Any]) -> Iterator[PublicCallable]:
                     path=child_path,
                     qualified_name=f"{module}.{getattr(value, '__qualname__', name)}",
                     module=module,
+                    caller=_caller(owner, name, value),
                     digested=_is_digested(value),
                     arguments=_user_arguments(value),
                     source_file=(

@@ -42,6 +42,27 @@ The first issue is resolved outside `molsysviewer`, where it belonged:
 There is no remaining pre-1.0 implementation work in `molsysviewer` for caller
 resolution.
 
+## December 12 inventory check
+
+The [public inventory](../../../devtools/public_api_inventory.py) lists 73
+`MolSysView` methods across ten source files. All 73 have a digester and
+an explicit `skip_digestion` parameter. The inventory now separates the
+public path, defining module and name reported by ArgDigest. The
+[regression test](../../../tests/test_public_api_inventory.py) exercises
+real argument errors for an inherited method and an alias.
+
+| Public entry | Name reported by ArgDigest |
+| --- | --- |
+| `MolSysView.build_popup_scene_snapshot` and `view.build_popup_scene_snapshot` | `molsysviewer.viewer.build_popup_scene_snapshot` |
+| `view.trajectory_plot.update` | `molsysviewer.trajectory_plot.show` |
+
+The inventory can check coverage of generated stubs. It records argument
+names but lacks the accepted types, normalized return types and shared
+instance attributes needed to generate those stubs. The local ArgDigest
+CLI offered `audit`, `health-check` and `agent`. Keep
+[#18](https://git.uibcdf.org/MolI/molsysviewer/issues/18) open for the
+generator and static checks.
+
 ## Deferred issue
 
 `MolSysView` is assembled from mixins that share runtime state installed by the
