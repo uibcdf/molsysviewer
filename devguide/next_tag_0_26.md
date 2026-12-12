@@ -196,14 +196,66 @@ cover the planned sample. The broader proposals remain open.
 
 ## 8. Controller maintenance
 
-**Next.** Extract one responsibility at a time. Start with measurement series
-transport, then the PNG lifecycle. Compare the public inventory, Python
-producers, TypeScript consumers, cancellation and stale replies before
-and after extraction. Evaluate [#18](https://git.uibcdf.org/MolI/molsysviewer/issues/18)
-against the existing inventory. Keep Mol* 5.13.1 fixed while comparing
-behavior under [#38 and #39](pending_proposals/qualify_molstar_5_13_1_pre_1_0.md).
+**Verified in source on December 12.** The
+[controller changes](https://git.uibcdf.org/MolI/molsysviewer/src/commit/d28cb4c08233bec8d274aa151839376227f1cca0)
+let the widget and remote workbench
+share the [measurement projection](../molsysviewer/js/src/messages/measurement-projection.ts).
+Python routes a host-stamped query and its error to the requesting window.
+In [Chromium](../molsysviewer/js/tests/e2e/measures-subpanel.e2e.ts) the
+widget and detached Studio each received one reply for request 1 on the
+same tag. An old reply after a seek left the table empty until the new
+frame arrived. Unit checks cover the remote mapping, duplicate delivery,
+collapse, deletion, disposal and popup replay. Remote server delivery
+remains a separate check.
+
+The [renderer](../molsysviewer/js/src/managers/viewport-image-renderer.ts)
+reserves the native image pass through restoration. The
+[download owner](../molsysviewer/js/src/managers/viewport-image-downloads.ts)
+retires each local or detached request. Before and after extraction,
+the [detached PNG controls](../molsysviewer/js/tests/e2e/studio-image-export.e2e.ts)
+matched decoded native pixels for a transparent primary, its retry and
+an opaque popup. Closing the origin prevented a fallback download.
+[Movie cancellation](../molsysviewer/js/tests/e2e/movie-export.e2e.ts)
+kept an unrelated Mol* task running. The extended control verified busy
+rejection, settings restoration, sample level 4 and a successful retry.
+The Movie check used `MOLSYSVIEWER_MOVIE_NATIVE_ONLY=1`.
+The [Studio walkthrough](../molsysviewer/js/tests/e2e/studio-usability.e2e.ts)
+cancelled a local PNG and downloaded one image on retry. JSON and MSV
+round trips used the correct camera and frame in the primary window,
+canvas popup and detached Studio.
+
+The [inventory review for #18](pending_proposals/post_1.0/viewer_mixin_contract_and_caller_resolution.md#december-12-inventory-check)
+found 781 public entries and 482 digesters with no missing arguments.
+The JSON matched byte for byte before and after the runtime changes.
+Correcting the reporting tool then changed only three `caller` fields.
+The public paths and argument lists stayed fixed.
+
+**Local scope.** Linux, Python 3.14.10, Node 24.22.3 and Chrome
+158.0.8127.88 with SwiftShader. The Python selection passed 266 tests,
+followed by all 15 inventory tests including the new regression. Node
+passed 505 tests before extraction, 509 after the series change and 511
+after the PNG change. TypeScript, Ruff and 468 documentation and guide
+checks passed. The runtime Git blob
+is `1f8513c93fd7e53fe09dd514a6b77045d8acbc74`. The installed npm input
+stayed on Mol* 5.13.1 for [#38 and #39](pending_proposals/qualify_molstar_5_13_1_pre_1_0.md).
+The source comparison used tag `v5.13.1` at `a4e9cc79`. The local Mol*
+checkout on `master` at `3e4c9b42` supplied no build inputs. The MolSysMT
+development checkout had local changes. Installed pair qualification,
+hosted CI and visible Qt/GPU observations remain separate.
 
 ## 9. Documentation and decision on the next tag
+
+**Next.** Check the documentation recipes against the current source
+and identify the inputs that need new installed evidence.
+
+**December 12 source checks.** The [figure checks](../tests/test_tctim_figure_evidence.py)
+reopened moved files in a new Python process. The TcTIM interface
+recovered 103 contacts and 68 residues and the signed torsion preserved
+its gap. A changed observation or mismatched coordinates failed verification.
+The [headless resource checks](../tests/test_headless_export_resources.py)
+covered HTTP cleanup and a successful PNG after a forced Qt 6.11.2
+offscreen timeout. Six tests passed. The read-only package test requires
+Python Playwright and was excluded in this environment.
 
 The December 11 installed pair regenerated the 13 scenes in temporary
 storage. The strict Sphinx build and all 17 Chromium checks passed under

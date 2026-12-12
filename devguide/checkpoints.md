@@ -2,7 +2,7 @@
 
 ## Resume in one page
 
-**2026-12-11 — development checkpoint.** The [0.26.0 work plan](next_tag_0_26.md)
+**2026-12-12 — development checkpoint.** The [0.26.0 work plan](next_tag_0_26.md)
 covers scientific integrity, installed integration, linked exploration
 and experimental embedding. The [installed Jupyter checks](development_data.md#december-11-installed-jupyter-and-documentation-checks)
 and [Qt walkthrough](development_data.md#december-11-embedded-host-checks)
@@ -10,8 +10,10 @@ used MolSysViewer `61f37ee0` and MolSysMT `600e76ad4`.
 The [scale experiment](performance/trajectory_scale_20261211.md)
 records first draw, navigation, disposal and bounded binary reads at
 104,856 and 314,568 atoms. The [five-scene replay](development_data.md#december-11-surface-and-comparison-replay)
-covers 181L walls, fills, atom labels and TIM comparison. Continue with
-[controller maintenance](next_tag_0_26.md#8-controller-maintenance).
+covers 181L walls, fills, atom labels and TIM comparison.
+The [controller checks](next_tag_0_26.md#8-controller-maintenance) cover
+window-specific measurement replies, PNG cancellation and native pixels.
+Continue with [documentation and tag readiness](next_tag_0_26.md#9-documentation-and-decision-on-the-next-tag).
 The [kernel-only control](pending_bugs/recovered_canvas_initial_structure_observation.md#same-wheels-in-a-kernel-without-a-web-client)
 found no surviving retired views in 30 cycles. Use MolSysMT `8f4fab983`
 for the next complete browser campaign to identify any survivor.
@@ -66,9 +68,9 @@ with its owner's reading packet. Record findings against the exact revision.
 
 ### Resume development
 
-1. Start with measurement series transport in the [0.26.0 plan](next_tag_0_26.md).
-   Protect request ownership, cancellation and stale replies across hosts
-   before moving the PNG lifecycle.
+1. Review the TIMs walkthrough, picking, annotations and relocated figure
+   in a fresh kernel. Record the inputs and distinguish development checks
+   from the [installed evidence for the next tag](next_tag_0_26.md#9-documentation-and-decision-on-the-next-tag).
 2. For the next [Jupyter retention diagnostic](pending_bugs/recovered_canvas_initial_structure_observation.md#december-11-installed-development-pair),
    identify the closed Python instance observed from cycle 20 and trace
    its retaining path. Keep the verified kernel-only control as a baseline.
