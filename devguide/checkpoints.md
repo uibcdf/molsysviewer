@@ -78,10 +78,10 @@ with its owner's reading packet. Record findings against the exact revision.
 
 ### Resume development
 
-1. Review the two internal JupyterLab drafts on [cell toolbars](pending_bugs/recovered_canvas_initial_structure_observation.md#draft-for-jupyterlab-on-detached-cell-toolbars)
-   and [disposed comms](pending_bugs/recovered_canvas_initial_structure_observation.md#draft-for-jupyterlab-on-disposed-widget-comms).
-   External publication needs maintainer authorization. Repeat the small
-   controls against a proposed host fix before another paired sample.
+1. Track JupyterLab [#20853 on cell toolbars](https://github.com/jupyterlab/jupyterlab/issues/20853)
+   and [#20854 on disposed comms](https://github.com/jupyterlab/jupyterlab/issues/20854).
+   When a fix is proposed, repeat the corresponding [standalone check](development_data.md#minimal-jupyterlab-reproducers)
+   on that revision before another run with MolSysViewer and MolSysMT.
 2. Review [the producer decision and outstanding evidence](next_tag_0_26.md#9-documentation-and-decision-on-the-next-tag)
    before refreshing tracked scenes or preparing a tag.
 

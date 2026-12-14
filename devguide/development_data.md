@@ -583,8 +583,8 @@ MolSysViewer or establish scientific compatibility with either release.
 
 ## Minimal JupyterLab reproducers
 
-The [cell toolbar](pending_bugs/recovered_canvas_initial_structure_observation.md#draft-for-jupyterlab-on-detached-cell-toolbars)
-and [kernel comm](pending_bugs/recovered_canvas_initial_structure_observation.md#draft-for-jupyterlab-on-disposed-widget-comms)
+The [cell toolbar](pending_bugs/recovered_canvas_initial_structure_observation.md#jupyterlab-report-on-detached-cell-toolbars)
+and [kernel comm](pending_bugs/recovered_canvas_initial_structure_observation.md#jupyterlab-report-on-disposed-widget-comms)
 examples are self-contained. Their exact snippets and verification
 receipts are in `qualification/pre-1.0/2026-12-14-jupyterlab-minimal/`.
 Verify the directory manifest before reuse.

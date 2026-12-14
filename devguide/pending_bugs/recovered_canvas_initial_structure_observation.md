@@ -176,7 +176,7 @@ untested.
 
 **Independent minimal checks.** The [clean notebook runs](../development_data.md#minimal-jupyterlab-reproducers)
 below used only JupyterLab and ipykernel in fresh Python environments.
-The scripts in the two proposed reports were tested separately in new
+The scripts in the two published reports were tested separately in new
 notebooks on separate servers. The console counts agreed with the
 independently traced heap paths. Each test waited for collection of an
 unrelated object. The browser was headless Chrome on Linux. Other
@@ -189,10 +189,10 @@ widgets, ran all nine cleanup functions and retained all nine detached
 elements. That control illustrates the effect on widget users. The
 comm report below uses a connection directly to isolate the host path.
 
-### Draft for JupyterLab on detached cell toolbars
+### JupyterLab report on detached cell toolbars
 
-Proposed issue in [jupyterlab/jupyterlab](https://github.com/jupyterlab/jupyterlab/issues).
-This draft has not been published.
+Published as [JupyterLab #20853](https://github.com/jupyterlab/jupyterlab/issues/20853)
+on December 14, 2026.
 
 **Changing the active cell keeps old toolbars reachable through cell disposal callbacks**
 
@@ -265,10 +265,10 @@ The reporter credits GPT-6.3-Astra for AI assistance in drafting this issue
 and preparing the reproducer. The measurements come from automated Chromium
 runs with DevTools Protocol garbage collection.
 
-### Draft for JupyterLab on disposed widget comms
+### JupyterLab report on disposed widget comms
 
-Proposed separate issue in [jupyterlab/jupyterlab](https://github.com/jupyterlab/jupyterlab/issues).
-This draft has not been published.
+Published as [JupyterLab #20854](https://github.com/jupyterlab/jupyterlab/issues/20854)
+on December 14, 2026.
 
 **Disposed CommHandler instances remain reachable through kernel status callbacks**
 
