@@ -19,6 +19,7 @@ async function run() {
     assert.strictEqual(backend.annotation.broken, true);
     assert.strictEqual(backend.measurement.broken, true);
     assert.strictEqual(backend.measurement.value, null);
+    assert.strictEqual(backend.measurement.value_status, "broken");
 
     const browser = await chromium.launch({
         headless: true,
@@ -46,7 +47,8 @@ async function run() {
         await page.locator('[data-molsysviewer-group-panel-tab="measures"]').click();
         const measurementRow = page.locator('[data-molsysviewer-measurement-tag="broken-distance"]');
         assert.strictEqual(await measurementRow.getAttribute("data-molsysviewer-measurement-broken"), "true");
-        assert.strictEqual(await measurementRow.locator('[data-molsysviewer-measurement-value="broken-distance"]').innerText(), "—");
+        const value = measurementRow.locator('[data-molsysviewer-measurement-value="broken-distance"]');
+        assert.strictEqual(await value.innerText(), "— (broken)");
         assert.match(await measurementRow.getAttribute("title") || "", /Missing anchor atom indices/);
 
         const refs = await page.evaluate(() => {
