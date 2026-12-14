@@ -6,10 +6,13 @@ their method, measurements and evaluated structures. A named scientific analysis
 is stored in your view's molecular system. A tagged visual set selects what to
 draw from that analysis. You can create several sets from the same data.
 
-Use MolSysMT **0.23.0 or later** with MolSysViewer **0.24.0 or later** for
-these workflows. The published 0.24.0 / 0.23.0 pair has passed installed-package,
-scientific and browser qualification. MolSysMT provides the calculations and
-H5MSM storage directly; you do not register a MolSysMT addon.
+For basic interaction display, use MolSysMT **0.23.0 or later** with
+MolSysViewer **0.24.0 or later**. MolSysMT provides the calculations and
+H5MSM storage directly. You can use both without registering an add-on.
+
+For the **contact persistence map and timeline**, use MolSysMT **0.24.0**
+or a later build that provides `Interactions.temporal_presence()`.
+MolSysMT 0.23.0 lacks this operation.
 
 Interactions results, queries/pages and detection families remain **experimental**,
 including in MolSysMT 1.0. A qualified package pair does not make the scientific

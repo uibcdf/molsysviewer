@@ -1,11 +1,11 @@
 # MolSysViewer 0.26.0 work plan
 
-**Approved for implementation, 2026-12-11.** The first delivery protects
-scientific readings and scene ownership. The next delivery should let a
-scientist select a contact, inspect its contributing structures, compare
-two observations and hand the result to a colleague who can check it.
-Use 0.26.0 as the working target. Choosing a producer, tagging and
-publishing each require a later decision.
+**Source tag approved on December 14, 2026.** The maintainer chose an
+annotated Git tag on Forgejo after Linux x86-64 and Python 3.14 checks.
+Use the implementation reviewed below with Mol* 5.13.1 and the MolSysMT
+0.24.0 source at `600e76ad4`. The tag covers source only. It excludes
+Conda and npm publication, GitHub Release, Zenodo ingestion, macOS and
+Windows runs. The separate 1.0 acceptance work continues.
 
 The starting points are the [0.25.0 source tag](next_tag_0_25.md),
 the [December installed checks](checkpoints.md#december-5-installed-linux-preflight)
@@ -49,11 +49,9 @@ Forgejo had 45 open issues and no open pull requests. The nine
 require their own evidence. Another 22 belonged to the post-1.0 milestone
 and 14 had no milestone. The installed review leaves those issues open.
 
-**Proposed delivery.** Repeat the [0.25.0 source tag scope](next_tag_0_25.md#maintainer-decision-for-the-0250-tag)
-on Forgejo with Linux x86-64 and Python 3.14. This proposal excludes Conda
-distribution, macOS and Windows runs, GitHub Release and Zenodo ingestion.
-The maintainer still decides on the producer and the tag. The checks
-below remain outstanding for the exact candidate.
+The [0.25.0 source tag scope](next_tag_0_25.md#maintainer-decision-for-the-0250-tag)
+also applies to this checkpoint. Use the [candidate checks](#before-a-tag)
+to identify the exact inputs and keep the results with the tag record.
 
 ## 0–2. Implemented in source — integrity and reproducibility
 
@@ -338,10 +336,10 @@ receiving a new runtime.
 
 ### Proposed inputs for 0.26.0
 
-**For maintainer review.** Use the corrected MolSysViewer implementation
+**Selected baseline.** Use the corrected MolSysViewer implementation
 at [`36765dd9`](https://git.uibcdf.org/MolI/molsysviewer/src/commit/36765dd986234831fd6dafc314937b86d4e991cc)
 with the documentation and tests through [`e972ec20`](https://git.uibcdf.org/MolI/molsysviewer/src/commit/e972ec2055296ccde1a671fde9773659ae32f2da).
-Use this second commit as the proposed starting point for preparation. The
+Preparation also includes the scope review in `93d70380`. The
 seven commits through `55aae1d4` kept the entire `molsysviewer/` Git tree
 at `db6ad633192b4c4a08fc968c05c0421872c06c09`. The subsequent scene
 check changes a browser test inside that directory. The TypeScript
