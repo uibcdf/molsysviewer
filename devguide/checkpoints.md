@@ -15,8 +15,11 @@ The [controller checks](next_tag_0_26.md#8-controller-maintenance) cover
 window-specific measurement replies, PNG cancellation and native pixels.
 The [December 12 documentation and Studio checks](development_data.md#december-12-installed-studio-and-documentation-checks)
 passed on MolSysViewer `a0937942` and MolSysMT `600e76ad4`. This pair
-covered the new walkthrough and the documentation site. The earlier
-Movie and capture receipts still identify their original inputs.
+covered the new walkthrough and the documentation site.
+The [December 14 installed follow-up](development_data.md#december-14-popup-navigation-capture-and-movie)
+uses MolSysViewer `36765dd9` with MolSysMT `600e76ad4`. It covers six
+stationary and eight moving captures, Movie authoring, three decoded
+media formats, recovery and offline playback.
 The [December 14 Jupyter comparison](pending_bugs/recovered_canvas_initial_structure_observation.md#december-14-installed-frame-feedback-and-python-retention)
 traced a closed view to an exception during playback feedback. Both
 wheels passed 30 scientific cycles. The same closed view survived 29
@@ -78,11 +81,15 @@ with its owner's reading packet. Record findings against the exact revision.
 
 ### Resume development
 
-1. Track JupyterLab [#20853 on cell toolbars](https://github.com/jupyterlab/jupyterlab/issues/20853)
+1. Use the [popup step control](pending_bugs/recovered_canvas_initial_structure_observation.md#popup-navigation-before-saving-on-december-14)
+   for [#36](https://git.uibcdf.org/MolI/molsysviewer/issues/36) when qualifying a new pair.
+   Keep the first pre-save Python assertion and the identity of each surface.
+2. Track [#396](https://git.uibcdf.org/MolI/molsysviewer/issues/396) for JupyterLab
+   [#20853 on cell toolbars](https://github.com/jupyterlab/jupyterlab/issues/20853)
    and [#20854 on disposed comms](https://github.com/jupyterlab/jupyterlab/issues/20854).
    When a fix is proposed, repeat the corresponding [standalone check](development_data.md#minimal-jupyterlab-reproducers)
    on that revision before another run with MolSysViewer and MolSysMT.
-2. Review [the producer decision and outstanding evidence](next_tag_0_26.md#9-documentation-and-decision-on-the-next-tag)
+3. Review [the producer decision and outstanding evidence](next_tag_0_26.md#9-documentation-and-decision-on-the-next-tag)
    before refreshing tracked scenes or preparing a tag.
 
 ### Parallel host investigations

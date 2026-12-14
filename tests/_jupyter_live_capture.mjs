@@ -349,7 +349,10 @@ try{
     target:data.target_endpoint_id,viewer:data.viewer_id,session:data.session_id,stream:data.stream_id});if(window.__captureProtocolTraffic.length>512)window.__captureProtocolTraffic.shift();}
   });
  });
- if(config.profile==='movie'){
+ if(config.profile==='frame-authority'){
+  const {receiveFrameAuthority}=await import('./_jupyter_frame_authority.mjs');
+  await receiveFrameAuthority({page,kernel,report,openCanvas,setStage:value=>{stage=value;}});
+ }else if(config.profile==='movie'){
   await receiveJupyterMovie({page,kernel,config,report,openCanvas,rotate,camera,
    observePopupChildren:target=>target.evaluate(observePopupChildren),setStage:value=>{stage=value;}});
  }else{

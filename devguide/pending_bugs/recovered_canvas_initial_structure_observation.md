@@ -15,6 +15,46 @@ supersedes: []
 
 # Pre-save frame assertion — corrected diagnosis, still open
 
+## Popup navigation before saving on December 14
+
+The [notebook control](../../tests/_jupyter_frame_authority.mjs) separates
+three observations in [Forgejo #36](https://git.uibcdf.org/MolI/molsysviewer/issues/36).
+The popup can step its native model locally. The Python player accepts
+the relative step and publishes the new absolute frame to each open
+renderer. The primary notebook and popup receive two targeted messages
+through the same widget, even though Python accepts only one change.
+
+The control uses pentalanine with loaded structures 0, 8 and 3. It
+activates **Next** with Enter at local index 0. In the second case it
+holds the original step at the notebook's outbound widget boundary.
+With the message still pending, the popup reaches index 1 while the
+primary notebook and Python remain at 0. The navigation revision has
+not advanced and the Python frame callback has not fired.
+
+After normal delivery or release of the held message, the test reads
+Python as soon as both native indices have reached 1. It checks the
+player before waiting for the applied-state notification. Both cases
+require one Python callback, one revision increment and one projection
+per endpoint. After the popup closes, the original pre-save assertion
+must still hold. An independent MSV reopening checks index 1 and all
+three structures' coordinates. There is no corrective seek or retry.
+
+The [installed controls and traces](../development_data.md#tracing-a-popup-step)
+also cover one cycle of the MolSysMT receiver with 62 atoms and 5,000
+structures. The original view went from 4,999 to 0 and then to 1. The
+browser sent one relative step at revision 2. The same view in Python
+accepted index 1 at revision 3. Both targeted messages carried index 1
+and revision 3, and the notebook published that state. Python still
+reported index 1 at revision 3 after both popups closed. A different
+view reopened at index 1. This cycle preserves the original order of
+the checks, including the Python assertion before saving.
+
+Holding the command explains how a popup can lead its notebook.
+Neither control reproduced the original observation of both native
+indices at 1 with Python still at 0. The [original evidence](#original-diagnosis)
+lacks the message order needed to assign a cause. Keep browser object
+retention under [Forgejo #396](https://git.uibcdf.org/MolI/molsysviewer/issues/396).
+
 ## December 14 installed frame feedback and Python retention
 
 **Cause reproduced.** The [development pair and receipt](../development_data.md#december-14-frame-feedback-and-closed-notebook-views)

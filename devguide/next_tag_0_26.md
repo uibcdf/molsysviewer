@@ -91,6 +91,13 @@ requests used the public deadline and six delayed requests spanned two
 frame changes each. Cancellation and timeout left no late output. MolSysMT
 received the shared manifest and the passive Movie and capture observer.
 
+The [December 14 installed follow-up](development_data.md#december-14-popup-navigation-capture-and-movie)
+repeated Movie and capture after the Python feedback change on
+`36765dd9`. The ordinary and delayed [popup navigation checks](pending_bugs/recovered_canvas_initial_structure_observation.md#popup-navigation-before-saving-on-december-14)
+both recovered local index 1. Retain the original pre-save assertion
+when testing the next pair. [Forgejo #396](https://git.uibcdf.org/MolI/molsysviewer/issues/396)
+tracks collection of browser objects separately.
+
 Keep [#27](https://git.uibcdf.org/MolI/molsysviewer/issues/27),
 [#356](https://git.uibcdf.org/MolI/molsysviewer/issues/356) and
 [#34–36](checkpoints.md#candidate-acceptance-checklist) tied to their actual
@@ -285,8 +292,8 @@ four embedded pages. The downloadable contact timeline matched its source.
 **Before a tag.** Choose the exact MolSysViewer and MolSysMT revisions.
 Build and identify the final runtime, regenerate the tracked scenes and
 repeat the deployment check for [#353](https://git.uibcdf.org/MolI/molsysviewer/issues/353).
-Repeat installed checks affected by changed inputs, including Movie,
-capture and recovery from the earlier pair. Retain the Linux and Python
+Repeat installed checks affected by changed inputs. Compare Movie,
+capture and recovery against the December 14 pair. Retain the Linux and Python
 3.14 CI result under the exact candidate. Keep the [joint 1.0 distribution
 checklist](checkpoints.md#candidate-acceptance-checklist) separate.
 

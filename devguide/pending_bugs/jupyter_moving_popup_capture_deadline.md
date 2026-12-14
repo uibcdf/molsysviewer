@@ -64,6 +64,24 @@ preservation. Do not increase the product deadline, repair-seek, suppress
 scientific dependencies or combine seven passing cases with a different
 invocation to declare the full guard passed.
 
+## December 14 installed controls
+
+The [installed follow-up](../development_data.md#december-14-popup-navigation-capture-and-movie)
+on MolSysViewer `36765dd9` and MolSysMT `600e76ad4` passed in one
+226.79-second pytest run. All six stationary captures and eight moving
+captures reopened independently. Both ordinary Python requests used
+the public five-second deadline. Each of the other six requests held
+two real queries across two frame changes at the ten-second deadline.
+The popup cases covered both state and session. The saved snapshots
+matched native draws, the source coordinates and identity survived,
+and neither cancellation nor expiry produced a late file. All 17
+tracked processes retired.
+
+This covers the development wheels after the frame feedback change.
+It does not identify the cause of the original intermittent timeout.
+Repeat this profile on the selected candidate for
+[Forgejo #35](https://git.uibcdf.org/MolI/molsysviewer/issues/35).
+
 ## December 11 installed controls
 
 The [installed development pair](../development_data.md#december-11-installed-jupyter-and-documentation-checks)

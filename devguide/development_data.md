@@ -608,3 +608,131 @@ combined smoke check. `text1.json` and `widget1.json` record the previous
 drafts' nine-execution controls with `watch.js` observing DOM changes.
 Only the latter used the separate environment in `env-packages.json`.
 Neither environment included molecular software.
+
+## December 14 popup navigation, capture and Movie
+
+The follow-up uses the [corrected installed pair](#december-14-frame-feedback-and-closed-notebook-views)
+and its `pair-shared.json`. MolSysViewer `36765dd9` and MolSysMT
+`600e76ad4` supplied the installed modules. The latter is the source
+at the MolSysMT 0.24.0 tag. The wheel itself still carries development
+version metadata. These are development checks on Linux with Python
+3.14.10, Node 24.22.3, Chrome 158.0.8127.88 with SwiftShader,
+JupyterLab 4.6.6 and Mol* 5.13.1.
+
+Use `qualification/pre-1.0/2026-12-14-jupyter-followup/`. Check its
+manifest and the two wheel hashes first. The receipt includes the
+observations, selected decoded frames, test results, launch overlays
+and compressed module records. Paths in those records identify the
+original disposable installation.
+
+`receiving.json` lists the tested inputs and records the initial
+failures alongside their follow-ups. The separate `scope.xml` contains
+261 passing checks on frame notifications, ownership of frame feedback,
+live capture, Movie operations and codecs. The selection excluded the
+four real Jupyter entries in `test_jupyter_live_capture.py`. Use the
+individual notebook receipts for browser results.
+
+### Repeating the notebook checks
+
+Follow the [installed setup](#december-11-installed-jupyter-and-documentation-checks)
+with the [December 12 mmcif preparation](#december-12-installed-studio-and-documentation-checks).
+Use a disposable test tree with `pytest.ini`, `tests/`, the live state
+documentation example and the JavaScript test sources. For
+`npm run build:harness` include the performance helpers, scripts,
+TypeScript source, package configuration, `molsysviewer/remote_protocol.json`
+and `molsysviewer/runtime_actions.json`. The browser harness resolves
+the installed npm dependencies. Keep the widget runtime from the wheel.
+
+Use MolSysMT test tools at `8f4fab9830828da93b0d611d2a4684c9b7e18dbb`.
+Export `G` pointing to their extracted `tests/molsysviewer_molsysmt` directory,
+`PAIR` to the verified receipt and `work` to the disposable parent.
+Copy `host-observe.py.txt` to `$work/host-observe.py` and apply
+`observer.patch` in the test copy only. The observer calls
+`InstalledPair.record_loaded` after the first cell and at kernel exit.
+It requires MolSysMT, its Rust extension, MolSysViewer and its widget.
+Compare the snapshots with `verify_installed_recovery(start, end, loaded_only=True)`.
+This checks the files actually loaded and the runtime without forcing
+the add-on to load. The scientific receiver checks the add-on separately.
+
+With the two widget extensions available, set `PW_CHROMIUM_BIN` to
+Chrome and `MOLSYSVIEWER_NODE` to Node. Set `MOLSYSVIEWER_TEST_INSTALLED`
+and `MOLSYSVIEWER_JUPYTER_TEST` to `1`. Run the following pytest
+selectors from the test copy using the installed Python with `-I -B`.
+
+| Profile | Selector |
+| --- | --- |
+| `frame-authority` | `tests/test_jupyter_live_capture.py::test_live_popup_step_before_session_save` |
+| `full` | `tests/test_jupyter_live_capture.py::test_live_jupyter_work_files` |
+| `movie` | `tests/test_movie_studio.py::test_live_jupyter_movie_authoring` |
+| `movie-story` | `tests/test_movie_story.py::test_live_jupyter_movie_story` |
+
+The full capture used the test tree at `3f0442d0` before adding the
+separate frame profile. The Movie checks used `imageio-ffmpeg` 0.6.0
+in the disposable environment. The executable digest matched the
+[December 11 receipt](#december-11-installed-jupyter-and-documentation-checks).
+
+### Tracing a popup step
+
+The initial control expected a single absolute frame message. Inspection
+of the trace showed one projection per open renderer. The revised check
+verifies both targets, a single Python change and the common revision.
+`frame2` passed with those checks. `frame3` also records and checks the
+intermediate indices while the outgoing command is held. Its two cases
+are in `frame-authority.json`.
+
+For the independent 5,000-structure check, extract a fresh copy of the
+same MolSysMT tools and apply `step.patch` at its root. Export
+`MOLSYSVIEWER_ROOT` pointing to the MolSysViewer test tree and
+`MOLSYSVIEWER_INSTALLED_PAIR_RECEIPT` pointing to `PAIR`. Leave the
+provider checkout unset. Run
+`tests/molsysviewer_molsysmt/jupyter_receiving_guard.py::test_actual_jupyter_prolonged_popup_controls`
+from that copy. The first diagnostic stopped before the step because
+`window.jupyterapp` was unavailable. The patch enables
+`LabApp.expose_app_in_browser` only on the disposable loopback server
+so the observer can subscribe to the kernel connection.
+
+The instrumented cycle (`diag2`) passed in 107.85 seconds. Run
+`python -I -B verify-step.py.txt` from the receipt directory to compare
+the two traces and the identities before and after recovery. Check the
+sequence within each process and the shared revision across processes.
+Browser timestamps use milliseconds and kernel timestamps use nanoseconds.
+The installed observer verified 1,091 loaded modules at startup and 1,823
+after recovery. The session hash matched the kernel ledger. The ten-second
+playback interval included nine distinct frames. The 30-cycle result
+belongs to the [earlier unmodified receiver](#december-14-frame-feedback-and-closed-notebook-views).
+
+### Independent Movie browser check
+
+The three files `test_movie_export.py`, `test_movie_studio.py` and
+`test_movie_story.py` yielded 55 passes and one Chromium launch failure.
+The failing node was `test_native_integrated_molecular_movie`. Both
+actual notebook tests passed in that selection. A direct browser probe
+reproduced Chrome's Unix socket path limit with the long scratch path.
+Use a short task-owned `TMPDIR` for this Node entry. The notebook
+launcher already does this.
+
+The first two observer attempts checked imports too early, before the
+Rust extension and widget were both loaded. Apply `movie-bridge.patch`
+to the disposable test tree to observe imports after creating or
+recovering the actual view. Build `movie-story.e2e.js`. Place the saved
+`bridge-launch` and `bridge.py` scripts without their `.txt` suffixes in
+the disposable workspace `W`, with the interpreter at `$W/env/bin/python`.
+Make the launcher executable. From the test tree, with `G`, `PAIR`,
+`W` and the short `TMPDIR` exported, use the following settings for
+this entry only. The native hash applies to the recorded MolSysMT wheel.
+
+```bash
+(
+    packages="$W/env/lib/python3.14/site-packages"
+    export PYTHON="$W/bridge-launch" MOLSYSVIEWER_MOVIE_BROWSER_TEST=1
+    export MOLSYSVIEWER_ROOT="$packages/molsysviewer"
+    export MSV_RECEIVING_INNER_ROOT="$packages/molsysmt"
+    export MOLSYSVIEWER_EXPECTED_NATIVE_SHA256=92075d18e0037f8f8e9ebc929d0c2afb7c68912f8c5c4c46834ad8f44cba89d9
+    "$W/env/bin/python" -I -B -m pytest --receptor=llm -p no:cacheprovider \
+        tests/test_movie_story.py::test_native_integrated_molecular_movie
+)
+```
+
+The corrected single-node run passed in 246.23 seconds. Both Python
+processes passed the loaded file checks at entry and exit. The original
+selection and the targeted pass are recorded separately.

@@ -212,6 +212,19 @@ it does not itself qualify movie export or solve all animation scheduling.
 
 ### Complete scientific story in JupyterLab
 
+**Installed development wheels, December 14.** The
+[follow-up](../development_data.md#december-14-popup-navigation-capture-and-movie)
+on MolSysViewer `36765dd9` and MolSysMT `600e76ad4` passed all eight
+Studio cases, including ten edit and seek cycles, pause from Python
+and Studio, session recovery and cancellation with a late reply.
+The lysozyme/HED example passed authoring, recovery and offline HTML
+playback in JupyterLab 4.6.6 and Chrome 158. Nine forward and reverse
+observations preserved the scientific context. Each of PNG ZIP, MP4
+and WebM yielded six 1280 × 720 frames at 2 fps. Maximum frame mean
+absolute RGB errors against the references were below 0.001, 0.682
+and 0.994 on the 0–255 scale. No export recalculated the analyses.
+The restored session preserved both signatures and both views closed.
+
 **Local source receiving, 2026-11-29.** On MolSysViewer `b3e35965` with the
 receiver changes below, Mol* 5.13.1 and MolSysMT `853e97600`, the complete
 lysozyme/HED story passed in Chromium with JupyterLab 4.6.6 and ipykernel

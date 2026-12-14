@@ -260,6 +260,29 @@ def test_safe_browser_summary_accepts_completed_receiving_without_a_failure_phas
     }
 
 
+def test_frame_authority_summary_keeps_the_phase_and_omits_widget_identities(tmp_path):
+    owner = runpy.run_path(str(Path(__file__).with_name("_jupyter_live_capture.py")))
+    report = tmp_path / "observations.json"
+    report.write_text(
+        json.dumps(
+            {
+                "outcome": "failed",
+                "stage": "popup step pre-save",
+                "error_type": "AssertionError",
+                "frame_authority_cases": 1,
+                "frame_steps": [{"start": {"id": "private-widget-id"}}],
+            }
+        )
+    )
+    assert owner["_safe_browser_summary"](report) == {
+        "status": "available",
+        "outcome": "failed",
+        "phase": "popup step pre-save",
+        "error_type": "AssertionError",
+        "frame_authority_cases": 1,
+    }
+
+
 def test_safe_movie_summary_retains_closed_counts_without_kernel_origins(tmp_path):
     owner = runpy.run_path(str(Path(__file__).with_name("_jupyter_live_capture.py")))
     report = tmp_path / "observations.json"
@@ -534,6 +557,18 @@ def test_live_jupyter_controller_release(tmp_path):
     assert observed["restored_active_selection"] is True
     assert not (output / "settings.json").exists()
     assert not (output / "config/jupyter_server_config.py").exists()
+
+
+@pytest.mark.jupyter_runtime
+def test_live_popup_step_before_session_save(tmp_path):
+    if os.environ.get("MOLSYSVIEWER_JUPYTER_TEST") != "1":
+        pytest.skip("Select MOLSYSVIEWER_JUPYTER_TEST=1 for the real notebook and popup.")
+    output = tmp_path / "frame-authority"
+    run = runpy.run_path(str(Path(__file__).with_name("_jupyter_live_capture.py")))["run"]
+    assert run(output, profile="frame-authority") == 0, f"Frame diagnostics in {output}"
+    receipt = json.loads((output / "command-result.json").read_text())
+    assert receipt["browser_summary"]["frame_authority_cases"] == 2
+    assert receipt["process_cleanup"]["survivors"] == receipt["process_cleanup"]["errors"] == []
 
 
 def test_live_jupyter_work_files(tmp_path):
