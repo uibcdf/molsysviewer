@@ -407,3 +407,66 @@ The environment also reported missing optional `beartype` checks.
 Qt reported an outstanding WebEngine page on shutdown. The launcher
 tracked 17 processes and recorded no surviving child or cleanup error.
 Visible Qt/GPU inspection remains separate.
+
+## December 14 frame feedback and closed notebook views
+
+`qualification/pre-1.0/2026-12-14-retention/` records the
+[Python retention investigation](pending_bugs/recovered_canvas_initial_structure_observation.md#december-14-installed-frame-feedback-and-python-retention)
+on Linux and Python 3.14.10. Check the outer and inner manifests before
+reuse. The original pair comes from the [December 11 integrity receipt](#december-11-installed-integrity-checks).
+Use the new `pair-shared.json` for the corrected wheel. Original process
+observations refer to the disposable installation paths.
+
+| Input | Identity |
+| --- | --- |
+| Original MolSysViewer | `61f37ee0d3c3c11354144c2cdfc102944d06ae0f` |
+| Corrected MolSysViewer | `36765dd986234831fd6dafc314937b86d4e991cc`, `0.25.0+37.g36765dd9` |
+| Corrected wheel SHA-256 | `ace9cf04261eac5ff24672f55ed2aae75f77d7231963056219f8419b20dcab0c` |
+| Corrected runtime SHA-256 | `7bce2e43a86d92b66f55cdc5b8387da9f230c2331287aef12d7df70dda25ae38` |
+| Both MolSysMT installations | `600e76ad4f915fea9cdb9053eda03b170e16df09` |
+| MolSysMT test sources | [8f4fab9830828da93b0d611d2a4684c9b7e18dbb](https://git.uibcdf.org/MolI/molsysmt/src/commit/8f4fab9830828da93b0d611d2a4684c9b7e18dbb/tests/molsysviewer_molsysmt) |
+
+The development build followed the [December 12 wheel procedure](#december-12-installed-studio-and-documentation-checks).
+Both isolated environments inherited supporting packages from
+`MolI_dev@3.14` and used their own copy of `mmcif` 1.1.1. JupyterLab
+4.6.6, ipykernel 7.4.0, ipywidgets 8.1.9, AnyWidget 0.11.0, Node
+24.22.3, Chrome 158.0.8127.88 with SwiftShader and Mol* 5.13.1 were
+common to both runs.
+
+Use the [installed scientific session procedure](#december-11-installed-jupyter-and-documentation-checks)
+with the test revision above and the
+`test_actual_jupyter_prolonged_memory_campaign` node. The original
+workload used the retained `observer.patch` in a temporary test tree.
+It called the file identified by `MSV_RETIRED_OBSERVER` only after
+writing a ledger entry with a nonempty `retained_views`. Cycle 2 used
+`trace_initial.py.txt`. Cycles 3–30 used `trace_view.py.txt` to also
+compare traceback identity, exception type and event. The graph walk
+was bounded to the first three distinct survivors and ran once. Its
+allocations affect process memory, so comparing peak RSS between the
+two arms cannot quantify the size of the closed view.
+
+For the deterministic control, copy `kernel_race.py.txt` to a disposable
+workspace. Set `G` to the extracted `tests/molsysviewer_molsysmt`
+directory, `PAIR` to the selected verified receipt and `W` to a short
+temporary directory for the kernel sockets. Run each installed Python
+with `-I -B kernel_race.py <new-output-directory>`. Compare `result.json`
+and the two installed snapshots from each process. The control uses a
+real widget and kernel without starting Chromium.
+
+For the short browser check, use the corrected wheel and a temporary
+copy of its tests including `docs/content/user/export/state.md`. The
+launcher reads this page during setup. Apply `lifetime/lifetime.patch`
+in the copy to add passive checks at entry and exit. Set `G` and `PAIR`
+as above, `LIFE` to the writable test directory and both
+`MOLSYSVIEWER_JUPYTER_TEST` and `MOLSYSVIEWER_TEST_INSTALLED` to `1`.
+Run `tests/test_jupyter_live_capture.py::test_live_jupyter_controller_release`
+with the installed interpreter. The weak references to the closed view,
+the independent witness and the restored session all cleared after their
+respective closures. The corrected 30-cycle run used the unmodified
+MolSysMT receiver.
+
+The two `checks.json` files summarize the full campaigns. Each
+`kernel-inputs.tar.gz` contains the initial snapshot and 30 recovery
+snapshots. The source checks covered 451 cases, including one owner-loop
+case enabled separately. This evidence covers local development wheels.
+Hosted CI and visible Qt/GPU review remain separate.

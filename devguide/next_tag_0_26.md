@@ -68,9 +68,12 @@ uses the receiver from [MolSysMT #696](https://git.uibcdf.org/MolI/molsysmt/pull
 for [#694](https://git.uibcdf.org/MolI/molsysmt/issues/694).
 The continuous session passed seven scientific checks including both
 popups and recovery. In the prolonged run all 30 saves and recoveries
-passed on one kernel. Browser counters still grew while the molecular
-objects under observation were collected. Follow the
-[retention diagnostic](pending_bugs/recovered_canvas_initial_structure_observation.md#december-11-installed-development-pair).
+passed on one kernel. The [December 14 comparison](pending_bugs/recovered_canvas_initial_structure_observation.md#december-14-installed-frame-feedback-and-python-retention)
+reproduced retention of a closed Python view in 29 of 30 cycles.
+MolSysViewer `36765dd9` deferred contended playback feedback and passed
+all 30 cycles with no closed view retained. DOM and listener counts grew
+on both builds. Browser attribution and the original pre-save timing
+question remain open.
 
 Studio Movie passed ten seek cycles, mixed Python and Studio pause,
 session recovery and late cancellation. The complete Movie story

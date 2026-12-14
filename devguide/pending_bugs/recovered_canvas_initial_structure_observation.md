@@ -15,6 +15,79 @@ supersedes: []
 
 # Pre-save frame assertion — corrected diagnosis, still open
 
+## December 14 installed frame feedback and Python retention
+
+**Cause reproduced.** The [development pair and receipt](../development_data.md#december-14-frame-feedback-and-closed-notebook-views)
+identify the receiver, software and temporary observers. With MolSysViewer
+`61f37ee0` and MolSysMT `600e76ad4`, all 30 scientific cycles passed in
+one kernel. The witness was the only open view, yet one closed instance
+survived after collections 2 through 30. All 29 observations identified
+the view recovered in cycle 2. Its runtime ID matched the native frame
+trace for that cycle. Both retired controllers and their tracked native
+structures, models, axes and buffers were collected in every cycle.
+
+A snapshot after writing the second ledger entry found two paths to the
+same Python object. Both `sys.last_traceback` and IPython's `InteractiveTB`
+held the widget callback frames. At each subsequent observation the
+`self` in the saved inbound frame was the same recovered view. The
+`trajectory_frame_changed` event carried `frame` and `navigation_revision`.
+The comm callback attempted to acquire an occupied scene lock and raised
+`SystemEditPendingError`. The ipywidgets dispatcher reported that exception
+to IPython. Closing the widget could not release an exception owned by
+the shell. The historical December 11 counts alone cannot establish
+which instance or exception survived that run.
+
+**Controlled replay.** Two fresh IPython kernels received the same stop
+event for frame 2 through the widget dispatcher while another thread
+held scene ownership. The original wheel retained the closed view in
+the traceback and left Python playing at frame 0. With MolSysViewer
+`36765dd9`, the subscriber observed frame 2 and stopped playback on the
+owner loop. There was no exception and the weak reference cleared. Both
+kernels verified installed files on entry and exit. This forced ordering
+isolates the callback without browser timing.
+
+**Correction.** The [contention tests](../../tests/test_frame_feedback_ownership.py)
+exercise the same dispatcher, legacy feedback, replacement, seek, close,
+a future revision and a newer receipt on the same navigation. A busy
+widget with a running owner loop queues feedback until unlock. It
+checks the molecular projection, navigation revision and arrival order
+again under ownership. A stale receipt cannot advance the accepted order.
+Ordinary conflicting scene commands and widgets without an owner loop
+retain their sender-side rejection. MolSysViewer leaves the shell's
+exception history intact.
+
+**Short notebook check.** The [live lifecycle test](../../tests/_jupyter_widget_lifecycle.py)
+confirmed that the independent view stayed open while the other view
+was collected. Its own weak reference and that of a recovered session
+cleared after closure. The restored selection and frame were preserved.
+
+**Full browser comparison.** Each arm used one kernel throughout, 30 MSV
+saves and recoveries, both popups, the same independent 1TCD witness
+and ten seconds of active playback per cycle. All session hashes matched
+their respective ledgers. The installed observer verified 1,823 loaded
+modules on each recovery. Neither browser run recorded a page error.
+The receiver's functional pass alone cannot establish collection.
+
+| Check after collection | Original `61f37ee0` | Corrected `36765dd9` |
+| --- | ---: | ---: |
+| Scientific cycles passed | 30/30 | 30/30 |
+| Cycles retaining any closed Python view | 29/30 | 0/30 |
+| Cycles with one open witness | 30/30 | 30/30 |
+| Cycles releasing both monitored native models and buffers | 30/30 | 30/30 |
+| Minimum distinct frames during playback | 6 | 7 |
+| Browser elapsed time, seconds | 2,261.228 | 2,274.427 |
+| JS heap used, MiB, cycles 1 → 30 | 67.13 → 99.43 | 67.03 → 99.53 |
+| DOM nodes, cycles 1 → 30 | 21,224 → 88,968 | 21,142 → 88,886 |
+| Event listeners, cycles 1 → 30 | 28,789 → 240,200 | 28,792 → 240,203 |
+
+**Remaining scope.** Both runs added 67,744 DOM nodes and 211,411 event
+listeners between those samples. Follow the [matched toolbar comparison](#matched-cell-toolbar-control)
+with a same-workload browser retaining-path sample. Identify the owners
+of detached cells, toolbar instances and widget elements before assigning
+that growth. This control establishes a cause of Python retention. The
+original historical pre-save frame failure lacks the packet chronology
+needed to associate it with this race. Keep #354 partial.
+
 ## December 11 installed development pair
 
 The [installed receiver](../development_data.md#december-11-installed-jupyter-and-documentation-checks)
@@ -71,10 +144,11 @@ RSS ranged from 452.65 to 458.23 MiB. The installed receiver checked
 It cannot distinguish the browser, live capture, timing or popup effects.
 The original aggregate counts cannot identify the extra instance retroactively.
 
-Repeat the full client workload using the `retained_views` ledger added in
-[MolSysMT 8f4fab983](https://git.uibcdf.org/MolI/molsysmt/src/commit/8f4fab9830828da93b0d611d2a4684c9b7e18dbb).
-Check cycle, phase, runtime identity and closed state before following any
-retaining references. Use `record_loaded` for passive host observations
+The [December 14 comparison](#december-14-installed-frame-feedback-and-python-retention)
+used the `retained_views` ledger added in
+[MolSysMT 8f4fab983](https://git.uibcdf.org/MolI/molsysmt/src/commit/8f4fab9830828da93b0d611d2a4684c9b7e18dbb)
+to identify each survivor by cycle, phase, runtime ID and closed state.
+Use `record_loaded` for passive host observations
 and keep the six-module installed check for scientific receiving.
 
 ## Original diagnosis
