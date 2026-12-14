@@ -20,6 +20,10 @@ The [December 14 installed follow-up](development_data.md#december-14-popup-navi
 uses MolSysViewer `36765dd9` with MolSysMT `600e76ad4`. It covers six
 stationary and eight moving captures, Movie authoring, three decoded
 media formats, recovery and offline playback.
+The [December 14 scene check](development_data.md#december-14-documentation-scene-inventory)
+verified all 13 direct scenes and 26 placements on 18 pages. It also
+found a live placeholder on the troubleshooting page that returned
+HTTP 404. The corrected page displays the markup for readers to copy.
 The [December 14 Jupyter comparison](pending_bugs/recovered_canvas_initial_structure_observation.md#december-14-installed-frame-feedback-and-python-retention)
 traced a closed view to an exception during playback feedback. Both
 wheels passed 30 scientific cycles. The same closed view survived 29
@@ -89,8 +93,9 @@ with its owner's reading packet. Record findings against the exact revision.
    and [#20854 on disposed comms](https://github.com/jupyterlab/jupyterlab/issues/20854).
    When a fix is proposed, repeat the corresponding [standalone check](development_data.md#minimal-jupyterlab-reproducers)
    on that revision before another run with MolSysViewer and MolSysMT.
-3. Review [the producer decision and outstanding evidence](next_tag_0_26.md#9-documentation-and-decision-on-the-next-tag)
-   before refreshing tracked scenes or preparing a tag.
+3. Review the [proposed 0.26.0 inputs](next_tag_0_26.md#proposed-inputs-for-0260)
+   before refreshing tracked scenes or preparing a tag. Use all 39
+   browser checks on the selected site.
 
 ### Parallel host investigations
 
@@ -552,6 +557,8 @@ warnings. This pass used the development checkout.
 [Forgejo #353](https://git.uibcdf.org/MolI/molsysviewer/issues/353) tracks the
 release asset refresh. All 13 tracked HTML scenes have generator targets in
 `docs/generate_static_views/`, including both outputs from `molecular_workbench.py`.
+The [expanded check](development_data.md#december-14-documentation-scene-inventory)
+uses the full list of embedded examples. In the original investigation,
 Chromium drew and rotated the 181L landing scene, the 1TCD installation scene
 and both workbench scenes with the shared runtime served under a nested site
 path. Each showed the version-mismatch notice. Regenerate the full asset set

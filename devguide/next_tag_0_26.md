@@ -289,13 +289,53 @@ regenerated 13 scenes in a temporary tree. Strict Sphinx and all 17
 Chromium checks passed under `/release-preview/molsysviewer/`, including
 four embedded pages. The downloadable contact timeline matched its source.
 
-**Before a tag.** Choose the exact MolSysViewer and MolSysMT revisions.
-Build and identify the final runtime, regenerate the tracked scenes and
-repeat the deployment check for [#353](https://git.uibcdf.org/MolI/molsysviewer/issues/353).
-Repeat installed checks affected by changed inputs. Compare Movie,
-capture and recovery against the December 14 pair. Retain the Linux and Python
-3.14 CI result under the exact candidate. Keep the [joint 1.0 distribution
-checklist](checkpoints.md#candidate-acceptance-checklist) separate.
+**December 14 site review.** [The revised deployment check](development_data.md#december-14-documentation-scene-inventory)
+detected a 404 on the troubleshooting page despite a successful strict
+build. The corrected site passed all 39 browser cases. Check each of
+the 26 placements on 18 pages as well as the 13 direct scenes when
+receiving a new runtime.
+
+### Proposed inputs for 0.26.0
+
+**For maintainer review.** Use the corrected MolSysViewer implementation
+at [`36765dd9`](https://git.uibcdf.org/MolI/molsysviewer/src/commit/36765dd986234831fd6dafc314937b86d4e991cc)
+with the documentation and tests through [`e972ec20`](https://git.uibcdf.org/MolI/molsysviewer/src/commit/e972ec2055296ccde1a671fde9773659ae32f2da).
+Use this second commit as the proposed starting point for preparation. The
+seven commits through `55aae1d4` kept the entire `molsysviewer/` Git tree
+at `db6ad633192b4c4a08fc968c05c0421872c06c09`. The subsequent scene
+check changes a browser test inside that directory. The TypeScript
+implementation tree remains `b64028da474f87f400a1c1e98e95cf4e24b50c60`.
+Keep Mol* 5.13.1. The development wheel version
+`0.25.0+37.g36765dd9` identifies the rehearsal only.
+
+Pair it with the [MolSysMT 0.24.0 source](https://git.uibcdf.org/MolI/molsysmt/src/commit/600e76ad4f915fea9cdb9053eda03b170e16df09).
+The annotated Forgejo tag resolves to this commit. It supplied the
+installed Movie, capture, recovery and documentation checks. Its local
+wheel still has development metadata. Keep the declared MolSysMT floor
+at 0.23.0 and the signed torsion fallback for this proposal. Neither
+0.23.0 nor 0.24.0 contains the later [circular statistics implementation](https://git.uibcdf.org/MolI/molsysmt/src/commit/0a6915c2f495e2d091bfbb634db9af68c4d586fa/molsysmt/structure/get_circular_statistics.py).
+Choosing a later provider requires its own installed checks.
+
+### Before a tag
+
+1. Confirm the inputs and release scope. Prepare the 0.26.0 metadata
+   and runtime in a clean tree. Verify the actual wheel, exporter version
+   and runtime digest. Keep the mismatch notice enabled.
+2. Regenerate the tracked scenes with that installation. Run the
+   [complete site check](../docs/content/developer/documentation/web/build_and_layout.md#qualifying-the-published-scenes)
+   and include the reviewed outputs before fixing the final source SHA.
+3. Record the complete applicable Linux and Python 3.14 checks against
+   that SHA and the exact provider. Repeat installed checks affected by
+   changed inputs, comparing Movie, capture and recovery with December 14.
+   The [source pair workflow](../.github/workflows/ci-python-314-source-pair.yaml)
+   defaults to MolSysMT 0.23.0, so select the provider explicitly.
+   Keep tagging and publication as separate decisions.
+
+[MolSysViewer #353](https://git.uibcdf.org/MolI/molsysviewer/issues/353)
+and [MolSysMT #631](https://git.uibcdf.org/MolI/molsysmt/issues/631)
+remain open for their shared 1.0 exporter identity and the two actual sites.
+Keep the [joint 1.0 distribution checklist](checkpoints.md#candidate-acceptance-checklist)
+separate.
 
 ## 10. Parallel work and dependencies
 

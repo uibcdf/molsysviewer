@@ -736,3 +736,62 @@ this entry only. The native hash applies to the recorded MolSysMT wheel.
 The corrected single-node run passed in 246.23 seconds. Both Python
 processes passed the loaded file checks at entry and exit. The original
 selection and the targeted pass are recorded separately.
+
+## December 14 documentation scene inventory
+
+**Done for the development pair.** The [updated browser check](https://git.uibcdf.org/MolI/molsysviewer/src/commit/e972ec2055296ccde1a671fde9773659ae32f2da/molsysviewer/js/tests/e2e/docs-static-views.probe.ts)
+verified every published scene directly and inside its host pages. The
+[inventory](../devtools/e2e/docs_scene_inventory.py) compares the actual
+iframe elements in the built pages with the reviewed host and scene pairs.
+This catches a missing notebook output, an unexpected live example or a
+duplicated placement even if the corresponding direct scene renders.
+
+The first strict build at `55aae1d4` passed. The new check found a live
+iframe on the [troubleshooting page](../docs/content/user/troubleshooting/docs_embeds.md).
+The page returned HTTP 200 and requested a nonexistent `figure.html`
+that returned 404. The corrected site displays the example as code.
+Its text equals the markup printed by the installed `embed_iframe` for
+the actual page and the 1TCD scene. The page has no live iframe.
+
+**Inputs.** The 12 generators ran in an empty scene directory with the
+[December 14 wheels](#december-14-frame-feedback-and-closed-notebook-views)
+from MolSysViewer `36765dd9` and MolSysMT `600e76ad4`. Both Sphinx builds
+used the same new exports. The reviewed pages and browser checks match
+`e972ec20`. The exporter reported `0.25.0+37.g36765dd9`. The installed
+runtime and the built site's shared runtime had SHA-256
+`7bce2e43a86d92b66f55cdc5b8387da9f230c2331287aef12d7df70dda25ae38`.
+The tracked exports were left unchanged for the
+[producer decision](next_tag_0_26.md#proposed-inputs-for-0260).
+
+| Check | Result |
+| --- | --- |
+| Strict Sphinx 9.2.0 | Both builds passed with warnings treated as errors. The historical `1l2y_trajectory.html` stayed outside the site. The downloadable contact timeline matched its source. |
+| Chrome 158.0.8127.88 with SwiftShader | 13 direct scenes and 26 placements on 18 pages passed under `/release-preview/molsysviewer/`. All 39 loaded the local runtime with the expected version and transparency, drew molecular geometry and redrew after a camera drag. |
+| Python 3.14.10 | 30 static export checks, 6 inventory checks, 17 executable page and documentation checks, 38 export runtime checks and 9 offline browser checks passed. The last selection verified visible and dismissible mismatch warnings and the matching-version control. |
+| Installed origins | The MolSysMT observer at `8f4fab983` checked imports. The 18 process records covered 1,983 distinct module files. |
+
+The workbench generator reported the [same concatenation limits](#december-12-installed-studio-and-documentation-checks).
+The protein retains its box and the combined system drops `b_factor` and
+`occupancy`. Optional Beartype checks were unavailable. This run covers
+deployment and interaction. Visible Qt/GPU review remains separate.
+
+**Reproduction.** Verify `qualification/pre-1.0/2026-12-14-docs-scenes/SHA256SUMS`
+and the manifests for the installed pair. The directory contains the
+before and after HTTP results, per-page browser results, JUnit files,
+checksums of the tested pages and scenes, and compressed import records.
+`receiving.json` maps them to the source revisions and wheel hashes.
+`site.sha256` describes this particular build, including its generated IDs.
+
+For a repeat on Ixtlilton, export the following absolute paths and run
+`bash "$E/regenerate.sh.txt"` inside the bounded development job. The
+script combines the tested generation and deployment steps for the
+corrected source. Use the [general procedure](../docs/content/developer/documentation/web/build_and_layout.md#qualifying-the-published-scenes)
+for a different producer.
+
+| Variable | Path |
+| --- | --- |
+| `R` | MolSysViewer clone containing `e972ec20` and installed JS dependencies. The sibling MolSysMT clone supplies the observer. |
+| `D` | The `MolI_dev@3.14` Conda environment prefix. |
+| `E` | Shared `2026-12-14-docs-scenes` receipt directory. |
+| `FIX14` | Sibling `2026-12-14-retention` directory with `pair-shared.json`. |
+| `B` | New empty disposable directory for the installation, exports, Sphinx build and browser logs. |
