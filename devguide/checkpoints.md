@@ -93,9 +93,10 @@ with its owner's reading packet. Record findings against the exact revision.
    and [#20854 on disposed comms](https://github.com/jupyterlab/jupyterlab/issues/20854).
    When a fix is proposed, repeat the corresponding [standalone check](development_data.md#minimal-jupyterlab-reproducers)
    on that revision before another run with MolSysViewer and MolSysMT.
-3. Review the [proposed 0.26.0 inputs](next_tag_0_26.md#proposed-inputs-for-0260)
-   before refreshing tracked scenes or preparing a tag. Use all 39
-   browser checks on the selected site.
+3. Follow the [0.26.0 scope review](next_tag_0_26.md#scope-review-on-december-14).
+   Confirm the proposed source pair and delivery scope, clarify the
+   temporal presence requirement and use the [candidate checklist](next_tag_0_26.md#before-a-tag).
+   Repeat all 39 browser checks on the selected site.
 
 ### Parallel host investigations
 

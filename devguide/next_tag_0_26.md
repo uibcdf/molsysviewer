@@ -14,6 +14,47 @@ Use the [product boundary](core_and_addon_boundary.md) and the
 [scene](scene_contracts.md), [session](session_reproducibility.md) and
 [figure](figure_observation_contract.md) contracts for every delivery.
 
+## Scope review on December 14
+
+**Recommendation. Close feature work for 0.26.0.** Keep the candidate
+open for compatibility guidance, versioned exports, validation and fixes
+to reproducible regressions. The comparison from `0.25.0` to
+[`703ac937`](https://git.uibcdf.org/MolI/molsysviewer/src/commit/703ac937dbd8f058cd3ffc7515285ab0b5924a24)
+covers 46 commits and 137 paths. The [proposed inputs](#proposed-inputs-for-0260)
+still match the implementation under review.
+
+- **Scientific scope.** A scientist can follow a contact through repeated
+  frames, inspect its contributing atoms, compare it with a reference
+  and reopen the result. Keep the fixes for weighted counts, measurement
+  samples, circular means, selections, figures and playback. Describe
+  pocket colours and the tested 181L and TIM workflows as improvements to
+  existing representations. Keep Sabueso embedding experimental.
+- **Compatibility.** The [installed review](development_data.md#december-14-scope-review)
+  passed 241 tests with zero skips. MolSysMT `0.23.0` lacks
+  `Interactions.temporal_presence()`. The `0.24.0` source supplies it.
+  Clarify this requirement at the start of the
+  [Interactions guide](../docs/content/user/overlays/interactions.md)
+  before preparing the candidate. Keep basic interactions available at
+  the current floor. The provider used here still exercises the circular
+  mean fallback.
+- **Known limits.** The corrected Python process retained zero closed
+  views in 30 recoveries. Browser retention remains open under
+  [#396](https://git.uibcdf.org/MolI/molsysviewer/issues/396). Keep the
+  Mol* 5.13.1 cache safeguard under [#37](https://git.uibcdf.org/MolI/molsysviewer/issues/37).
+  Defer Mol* 6, progressive trajectory rendering, the server GPU preview
+  and supported native embedding. Keep visible Qt/GPU acceptance pending.
+
+Forgejo had 45 open issues and no open pull requests. The nine
+[pre-1.0 issues](checkpoints.md#candidate-acceptance-checklist) still
+require their own evidence. Another 22 belonged to the post-1.0 milestone
+and 14 had no milestone. The installed review leaves those issues open.
+
+**Proposed delivery.** Repeat the [0.25.0 source tag scope](next_tag_0_25.md#maintainer-decision-for-the-0250-tag)
+on Forgejo with Linux x86-64 and Python 3.14. This proposal excludes Conda
+distribution, macOS and Windows runs, GitHub Release and Zenodo ingestion.
+The maintainer still decides on the producer and the tag. The checks
+below remain outstanding for the exact candidate.
+
 ## 0–2. Implemented in source — integrity and reproducibility
 
 The audit used Forgejo main `d32f1da2` and MolSysMT `5e7703e57` on Linux
@@ -318,18 +359,27 @@ Choosing a later provider requires its own installed checks.
 
 ### Before a tag
 
-1. Confirm the inputs and release scope. Prepare the 0.26.0 metadata
+1. Confirm the inputs and delivery scope. Resolve the compatibility
+   wording above. Prepare the [0.26.0 metadata](release_and_citation.md#preparing-a-release)
    and runtime in a clean tree. Verify the actual wheel, exporter version
    and runtime digest. Keep the mismatch notice enabled.
 2. Regenerate the tracked scenes with that installation. Run the
    [complete site check](../docs/content/developer/documentation/web/build_and_layout.md#qualifying-the-published-scenes)
    and include the reviewed outputs before fixing the final source SHA.
-3. Record the complete applicable Linux and Python 3.14 checks against
-   that SHA and the exact provider. Repeat installed checks affected by
-   changed inputs, comparing Movie, capture and recovery with December 14.
+3. Record the full applicable Linux and Python 3.14 checks against that
+   SHA and the exact provider, including Python, TypeScript, Node and
+   core browser tests. Record manual results separately from hosted CI.
    The [source pair workflow](../.github/workflows/ci-python-314-source-pair.yaml)
    defaults to MolSysMT 0.23.0, so select the provider explicitly.
-   Keep tagging and publication as separate decisions.
+   Require all three [persistence tests](../tests/test_interactions_scene.py)
+   to run and the [browser scenario](#4-implemented--linked-exploration)
+   to pass with `--contact-persistence`.
+4. Repeat the affected installed checks. Supply the Movie encoder and
+   Python Playwright in the disposable environment. Record decoded media,
+   six stationary and eight moving captures, the first pre-save popup
+   assertion, continuous recovery and 30 cycles on one kernel. Check the
+   loaded modules against the wheels. Investigate any regression before
+   selecting the tag commit. Keep publication as a separate decision.
 
 [MolSysViewer #353](https://git.uibcdf.org/MolI/molsysviewer/issues/353)
 and [MolSysMT #631](https://git.uibcdf.org/MolI/molsysmt/issues/631)

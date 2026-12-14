@@ -795,3 +795,40 @@ for a different producer.
 | `E` | Shared `2026-12-14-docs-scenes` receipt directory. |
 | `FIX14` | Sibling `2026-12-14-retention` directory with `pair-shared.json`. |
 | `B` | New empty disposable directory for the installation, exports, Sphinx build and browser logs. |
+
+## December 14 scope review
+
+The [0.26.0 review](next_tag_0_26.md#scope-review-on-december-14) used the
+tests at `703ac937dbd8f058cd3ffc7515285ab0b5924a24` with the
+[December 14 development wheels](#december-14-frame-feedback-and-closed-notebook-views)
+from MolSysViewer `36765dd9` and MolSysMT `600e76ad4`. The observer at
+MolSysMT `8f4fab9830828da93b0d611d2a4684c9b7e18dbb` verified 1,091
+loaded modules at entry and 1,848 at exit against the wheels.
+
+All 241 cases in 11 files passed on Linux and Python 3.14.10 with zero
+skips. They cover interactions, measurements, selections, events, scene
+summaries, playback feedback, Movie rebasing and pocket geometry. The
+recipe explicitly checks that weighted persistence, detached report
+edits and the linked timeline all ran. It requires temporal presence and
+atom map composition and exercises the older provider without circular
+statistics. Browser and encoder results have separate receipts.
+
+**Reproduction.** Verify `qualification/pre-1.0/2026-12-14-scope-review/SHA256SUMS`
+and the sibling `2026-12-14-retention` manifest. The review directory
+contains the recipe, pytest log, JUnit results, compressed import records
+and `review.json` with both wheel digests and per-module counts.
+
+Use a disposable checkout at the test revision with the sibling MolSysMT
+clone providing the observer. In a bounded job on Ixtlilton, export
+`R` as the checkout path, `D` as the `MolI_dev@3.14` prefix, `FIX14` as the
+retention directory, `E` as the review directory and `B` as a new empty
+temporary directory. Use absolute paths. The run used four CPUs, 12 GiB
+and one thread per numerical library.
+
+```bash
+export PATH="$D/bin:$PATH" TMPDIR="$B" MPLCONFIGDIR="$B/mpl"
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
+export NUMBA_NUM_THREADS=1 RAYON_NUM_THREADS=1 CUDA_VISIBLE_DEVICES=""
+export PYTHONDONTWRITEBYTECODE=1
+bash "$E/scope.sh.txt"
+```
