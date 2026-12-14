@@ -20,8 +20,11 @@ Movie and capture receipts still identify their original inputs.
 The [December 14 Jupyter comparison](pending_bugs/recovered_canvas_initial_structure_observation.md#december-14-installed-frame-feedback-and-python-retention)
 traced a closed view to an exception during playback feedback. Both
 wheels passed 30 scientific cycles. The same closed view survived 29
-collections on `61f37ee0`. None survived on `36765dd9`. Browser DOM
-and listener counts continued to grow on both.
+collections on `61f37ee0`. None survived on `36765dd9`.
+The [browser comparison](pending_bugs/recovered_canvas_initial_structure_observation.md#december-14-browser-retaining-paths)
+reproduced two JupyterLab retention paths with standalone controls.
+Live cells retained old toolbar items. Kernel status callbacks retained
+closed widget models even with the toolbar disabled.
 Check the current inputs before [resuming development](#resume-development).
 
 **Previous installed evidence.**
@@ -75,10 +78,10 @@ with its owner's reading packet. Record findings against the exact revision.
 
 ### Resume development
 
-1. Follow the [Jupyter browser comparison](pending_bugs/recovered_canvas_initial_structure_observation.md#december-14-installed-frame-feedback-and-python-retention)
-   with matched browser heap samples. Trace references to detached cells,
-   toolbars and widget elements with and without the cell toolbar.
-   Preserve the corrected Python lifetime checks in both runs.
+1. Review the two internal JupyterLab drafts on [cell toolbars](pending_bugs/recovered_canvas_initial_structure_observation.md#draft-for-jupyterlab-on-detached-cell-toolbars)
+   and [disposed comms](pending_bugs/recovered_canvas_initial_structure_observation.md#draft-for-jupyterlab-on-disposed-widget-comms).
+   External publication needs maintainer authorization. Repeat the small
+   controls against a proposed host fix before another paired sample.
 2. Review [the producer decision and outstanding evidence](next_tag_0_26.md#9-documentation-and-decision-on-the-next-tag)
    before refreshing tracked scenes or preparing a tag.
 

@@ -470,3 +470,81 @@ The two `checks.json` files summarize the full campaigns. Each
 snapshots. The source checks covered 451 cases, including one owner-loop
 case enabled separately. This evidence covers local development wheels.
 Hosted CI and visible Qt/GPU review remain separate.
+
+## December 14 browser heap comparison
+
+The [JupyterLab investigation](pending_bugs/recovered_canvas_initial_structure_observation.md#december-14-browser-retaining-paths)
+uses `qualification/pre-1.0/2026-12-14-browser-retention/` with the
+[corrected December 14 pair](#december-14-frame-feedback-and-closed-notebook-views).
+Verify both directory manifests against `development_data.sha256`.
+The server reported JupyterLab 4.6.6. The installed
+`jlab_core.8811dd2733d03721.js` SHA-256 was
+`055f66b454f5d7d6f30e9648127e9e74d72b291e9f9d127602b90d092f92d0ae`.
+
+- `summary.json` collects the two scientific arms, two plain notebooks
+  and one minimal AnyWidget notebook. Each arm has an independent server
+  and browser. The three host controls check forbidden imports in their
+  kernels. Only the scientific arms use installed-pair attribution.
+- Each `diagnostic-*.json` records the served extension setting and live
+  element counts. Each `paths-*.json` contains the snapshot hash,
+  counts, numeric node IDs within that snapshot and hashed widget
+  identities. The scientific receipts include the JUnit result, the
+  native ledger inside `full-result.json` and four kernel input checks.
+  Full V8 snapshots can contain session data and were discarded.
+- `diagnostics/` holds the exact temporary observers, launch commands
+  and checks. The graph reader targets this Chromium format and the
+  JupyterLab 4.6.6 bundle. Review the property names, closure slots and
+  expected counts before interpreting another build. An unmatched path
+  does not establish collection.
+
+For a replay on Ixtlilton use a task-owned, empty work directory `B`
+and a short temporary directory `W`. Export both, the checkout `R`,
+`D` for the active `MolI_dev@3.14` prefix, `DATA` for the shared data
+root and `PAIR` for the earlier corrected `pair-shared.json`. Set
+`diag` to the verified diagnostic directory. Keep the launch scripts
+inside the task's CPU and memory limits. The original arms ran
+sequentially with eight logical CPUs, one thread per numerical library
+and a 12 GiB memory limit.
+
+```bash
+set -euo pipefail
+umask 0077
+export G="$B/tests/molsysviewer_molsysmt" TMPDIR="$W" MPLCONFIGDIR="$W/mpl"
+export PATH="$D/bin:$PATH" PYTHONDONTWRITEBYTECODE=1
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
+export NUMBA_NUM_THREADS=1 RAYON_NUM_THREADS=1
+cd "$B"
+git -C "$R/../molsysmt" archive 8f4fab9830828da93b0d611d2a4684c9b7e18dbb \
+  tests/__init__.py tests/molsysviewer_molsysmt | tar -xf -
+cp "$diag"/{setup.sh,graph.mjs,classify.mjs,pack.py,*.patch} .
+cp "$diag"/{heap2,heap3,plain4}.sh "$W/"
+cp "$diag/test_browser_profile.py" "$G/"
+git apply --unidiff-zero heap.patch
+git apply host.patch
+mkdir -p default no-toolbar/labconfig minimal
+cp "$diag/page_config.json" no-toolbar/labconfig/
+cp -a tests minimal/
+(cd minimal && git apply ../minimal.patch)
+bash setup.sh
+for run in heap2 heap3 plain4; do bash "$W/$run.sh"; done
+export A="$B/default/working/test_three_cycles0/jupyter-prolonged-controls"
+export Z="$B/no-toolbar/working/test_three_cycles0/jupyter-prolonged-controls"
+for dir in "$A" "$Z" "$B"/plain-* "$B/minimal-no-toolbar"; do
+    for snapshot in "$dir"/heap-*.heapsnapshot; do
+        index=${snapshot##*/heap-}
+        node classify.mjs "$snapshot" "$dir/paths-${index%.heapsnapshot}.json"
+    done
+done
+env/bin/python -I -B pack.py
+```
+
+The final step checks fresh heap and MSV files before writing
+`receipts/`. Rebuilding the observers in a second temporary tree and
+checking the same raw measurements reproduced `summary.json` byte for
+byte. A fresh browser run produces new identities and timing samples.
+
+The two plain notebooks use unmodified kernel cells. The minimal
+copy adds a render marker, a cleanup marker and a weak reference to
+each Python widget. It deliberately imports AnyWidget. The regular
+configuration remains the candidate target. Retain verified summaries
+and remove both disposable directories after the last check.

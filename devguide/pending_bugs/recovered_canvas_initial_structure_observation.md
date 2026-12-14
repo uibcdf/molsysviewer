@@ -81,12 +81,173 @@ The receiver's functional pass alone cannot establish collection.
 | Event listeners, cycles 1 → 30 | 28,789 → 240,200 | 28,792 → 240,203 |
 
 **Remaining scope.** Both runs added 67,744 DOM nodes and 211,411 event
-listeners between those samples. Follow the [matched toolbar comparison](#matched-cell-toolbar-control)
-with a same-workload browser retaining-path sample. Identify the owners
-of detached cells, toolbar instances and widget elements before assigning
-that growth. This control establishes a cause of Python retention. The
-original historical pre-save frame failure lacks the packet chronology
-needed to associate it with this race. Keep #354 partial.
+listeners between those samples. The [matched toolbar comparison](#matched-cell-toolbar-control)
+motivated the [browser investigation](#december-14-browser-retaining-paths)
+below. The original pre-save frame failure lacks the packet chronology
+needed to associate it with the Python race.
+
+## December 14 browser retaining paths
+
+**Two paths reproduced outside MolSysViewer.** The [paired diagnostic](../development_data.md#december-14-browser-heap-comparison)
+used MolSysViewer `36765dd9` with MolSysMT `600e76ad4` in JupyterLab 4.6.6.
+Each browser ran three full scientific cycles with both popups and ten
+seconds of active playback per cycle on a single kernel. Only the second
+server disabled `@jupyterlab/cell-toolbar-extension`. Both arms verified
+the served setting, the installed inputs, all three session digests and
+the eight live notebook cells. All six cycles passed with at least nine
+distinct frames per cycle, zero page errors and zero retained closed
+Python views. Each cycle collected the two retired molecular controllers,
+models, coordinate axes and buffers. The independent witness stayed live.
+
+| After collection, cycles 1 → 2 → 3 | Ordinary host | Cell toolbar disabled |
+| --- | ---: | ---: |
+| DOM nodes | 21,147 → 23,483 → 25,809 | 18,531 → 18,545 → 18,559 |
+| Event listeners | 28,792 → 36,083 → 43,373 | 20,634 → 20,635 → 20,635 |
+| Used JavaScript heap, MiB | 67.12 → 69.77 → 68.80 | 65.98 → 67.61 → 65.59 |
+| Detached cell toolbars | 9 → 18 → 27 | 0 → 0 → 0 |
+| Detached command buttons | 54 → 108 → 162 | 0 → 0 → 0 |
+| Closed widget models reached through kernel signals | 10 → 20 → 30 | 10 → 20 → 30 |
+| Detached output and presentation elements together | 4 → 8 → 12 | 4 → 8 → 12 |
+
+**Cell lifetime.** At cycle 3, every detached cell toolbar on the
+ordinary host had a path through a connected code cell. Its `_disposed`
+signal still held an anonymous slot. The closure led to the toolbar item
+list, six command widgets, their nodes and the detached toolbar. All
+eight cells stayed connected. Disabling this extension removed the
+observed toolbar paths and reduced the increase in listeners from 14,581
+to one. This is a diagnostic configuration. Keep the ordinary host for
+candidate checks.
+
+**Kernel lifetime.** With either setting, a live kernel's `_statusChanged`
+signal reached disposed comm handlers. Their bound close callbacks reached
+closed widget models. The resolved `state_change` promise led to an
+`AnyView` directly or via a child view's `options.parent`. At cycle 3,
+each arm still held all ten closed models from cycle 1 and all ten added
+in cycle 2. Fifteen of the 30 were `AnyModel` instances. The six closed
+canvas outputs matched six runtime IDs in the frame trace. The six
+presentation elements referenced those outputs by model ID. These are
+widget objects in the notebook page. The native molecular weak references
+had already cleared.
+
+**Method and limits.** Chromium memory counters precede each snapshot.
+The inspector verified independent reachability of the signal table and
+its live key before following the corresponding WeakMap value. Traversal
+excluded weak edges, the injected inspector script and the test's
+`__long*` properties. Heap node IDs apply within a single snapshot.
+Cross-sample matching used hashes of model IDs after checking them
+against the comm IDs. The paths establish reachability. They do not
+measure exclusive retained bytes, a long-term plateau, or retention after
+a kernel restart. The [30-cycle run](#december-14-installed-frame-feedback-and-python-retention)
+had no heap probes and remains the longer functional control.
+
+**Next.** Keep [Forgejo #36](https://git.uibcdf.org/MolI/molsysviewer/issues/36)
+partial. The historical pre-save frame observation still lacks a causal
+trace. For a future host fix, repeat the relevant small control below
+before repeating the paired scientific sample. Require collection of old
+elements and models as well as correct playback, recovery and witness
+state. Keep host signal management in JupyterLab. Do not disconnect
+kernel signals from MolSysViewer or change users' extension settings.
+
+### Draft for JupyterLab on detached cell toolbars
+
+Proposed issue in [jupyterlab/jupyterlab](https://github.com/jupyterlab/jupyterlab/issues).
+This draft has not been published.
+
+**Cell toolbar items survive active cell changes through live cell disposal callbacks**
+
+In JupyterLab 4.6.6 on Linux with Chrome 158 and ipykernel 7.4.0, open a
+fresh notebook with three code cells. Use the first to print a marker,
+put the following code in the second and leave the third idle.
+
+```python
+from IPython.display import clear_output
+clear_output(wait=False)
+print("executed")
+```
+
+Run the first cell and advance. Take a Chromium heap snapshot after
+collection. Run the second cell nine times, clicking back into it before
+each **Run this cell and advance**. Collect again and compare. No widget
+or molecular imports are needed. In our test the three cells stayed
+connected and one cell toolbar remained visible. Detached cell toolbars
+grew from one to 18 and their detached command buttons from six to 108.
+Listeners increased from 15,767 to 29,667. The same sequence in a fresh
+server with the cell toolbar extension disabled had zero detached cell
+toolbars or command buttons at either sample. Listeners went from 14,083
+to 14,219.
+
+The [tracker creates items for the active cell](https://github.com/jupyterlab/jupyterlab/blob/v4.6.6/packages/cell-toolbar/src/celltoolbartracker.ts#L188-L215)
+and [disposes the old toolbar](https://github.com/jupyterlab/jupyterlab/blob/v4.6.6/packages/cell-toolbar/src/celltoolbartracker.ts#L269-L281).
+The [factory connects cleanup to the supplied widget](https://github.com/jupyterlab/jupyterlab/blob/v4.6.6/packages/apputils/src/toolbar/factory.ts#L332-L351).
+We found paths from the live cell's disposal signal through the callback
+environment and observable item list to every retired toolbar. Can the
+factory subscriptions and list be released when that toolbar is retired
+while keeping the cell usable?
+
+### Draft for JupyterLab on disposed widget comms
+
+Proposed separate issue in [jupyterlab/jupyterlab](https://github.com/jupyterlab/jupyterlab/issues).
+This draft has not been published.
+
+**Kernel status callbacks keep disposed comm handlers and closed widget models reachable**
+
+Use JupyterLab 4.6.6, ipykernel 7.4.0, ipywidgets 8.1.9, AnyWidget 0.11.0
+and Chrome 158 on Linux. Disable the cell toolbar extension in a disposable
+server to isolate this measurement. In a fresh notebook, define a small
+widget and take a baseline heap snapshot after collection.
+
+```python
+import gc
+import weakref
+
+import anywidget
+from IPython.display import clear_output, display
+
+class SmallWidget(anywidget.AnyWidget):
+    _esm = """
+    export function render({ el }) {
+        el.dataset.minimalExample = 'yes'
+        el.textContent = 'Example'
+        return () => {
+            el.dataset.cleaned = 'yes'
+            el.replaceChildren()
+        }
+    }
+    """
+
+refs = []
+```
+
+Run the next two cells nine times in the same kernel. Wait for the
+visible output before closing each widget.
+
+```python
+clear_output(wait=False)
+w = SmallWidget()
+refs.append(weakref.ref(w))
+display(w)
+```
+
+```python
+w.close()
+del w
+gc.collect()
+assert all(ref() is None for ref in refs)
+```
+
+Collect again and compare snapshots. We found nine detached elements with
+the cleanup marker, nine closed `AnyModel` instances and nine disposed
+comms still reachable. Python released all nine widgets. A text-only
+control had zero closed widget models. Each path ran through the live
+kernel status signal, a callback capturing the comm, its bound
+`_onClose`, the closed model, `state_change`, the resolved view and
+the view's element.
+
+The [comm constructor connects an anonymous callback](https://github.com/jupyterlab/jupyterlab/blob/v4.6.6/packages/services/src/kernel/comm.ts#L35-L48).
+The [dispose method](https://github.com/jupyterlab/jupyterlab/blob/v4.6.6/packages/services/src/kernel/comm.ts#L277-L281)
+closes subshell resources and delegates disposal. Can disposal disconnect
+the corresponding status handler while preserving restart handling for
+live comms?
 
 ## December 11 installed development pair
 

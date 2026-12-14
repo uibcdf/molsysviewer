@@ -71,9 +71,12 @@ popups and recovery. In the prolonged run all 30 saves and recoveries
 passed on one kernel. The [December 14 comparison](pending_bugs/recovered_canvas_initial_structure_observation.md#december-14-installed-frame-feedback-and-python-retention)
 reproduced retention of a closed Python view in 29 of 30 cycles.
 MolSysViewer `36765dd9` deferred contended playback feedback and passed
-all 30 cycles with no closed view retained. DOM and listener counts grew
-on both builds. Browser attribution and the original pre-save timing
-question remain open.
+all 30 cycles with no closed view retained. In the
+[browser follow-up](pending_bugs/recovered_canvas_initial_structure_observation.md#december-14-browser-retaining-paths)
+both three-cycle scientific runs passed. Plain JupyterLab reproduced
+the toolbar growth and a minimal AnyWidget reproduced retention through
+kernel status callbacks. Keep the default host for candidate checks.
+The historical pre-save timing question remains open.
 
 Studio Movie passed ten seek cycles, mixed Python and Studio pause,
 session recovery and late cancellation. The complete Movie story
