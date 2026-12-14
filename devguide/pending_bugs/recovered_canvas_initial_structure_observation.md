@@ -148,6 +148,32 @@ elements and models as well as correct playback, recovery and witness
 state. Keep host signal management in JupyterLab. Do not disconnect
 kernel signals from MolSysViewer or change users' extension settings.
 
+### JupyterLab 4.6.7 and 4.7.0
+
+**Both paths reproduced.** The [installed version comparison](../development_data.md#jupyterlab-version-comparison-on-december-14)
+repeated the three host controls below on each new release. All six
+workloads completed with zero page errors. Each sample followed two
+Chromium collections. The table gives the final counts after nine
+executions of the corresponding control.
+
+| JupyterLab | Detached toolbars | Detached buttons | Detached toolbars with extension disabled | Closed models in the minimal widget control |
+| --- | ---: | ---: | ---: | ---: |
+| 4.6.6 | 18 | 108 | 0 | 9 |
+| 4.6.7 | 18 | 108 | 0 | 9 |
+| 4.7.0 | 18 | 126 | 0 | 9 |
+
+The December 14 search of JupyterLab, ipywidgets and AnyWidget issues
+and pull requests found related reports without an exact match for
+these paths. [JupyterLab #19370](https://github.com/jupyterlab/jupyterlab/pull/19370)
+and its [4.6 backport](https://github.com/jupyterlab/jupyterlab/pull/20292)
+cover cell and notebook disposal. [#20760](https://github.com/jupyterlab/jupyterlab/pull/20760)
+reuses a DOM range during overlap checks. [#18531](https://github.com/jupyterlab/jupyterlab/pull/18531)
+concerns subshell resources. [#20819](https://github.com/jupyterlab/jupyterlab/pull/20819)
+changes the application's default comm scheduling. The installed schema
+changed from `perCommTarget` to `disabled` in 4.7.0. The two browser
+paths persisted. The effect of this setting on playback ordering remains
+untested.
+
 ### Draft for JupyterLab on detached cell toolbars
 
 Proposed issue in [jupyterlab/jupyterlab](https://github.com/jupyterlab/jupyterlab/issues).
@@ -175,6 +201,11 @@ Listeners increased from 15,767 to 29,667. The same sequence in a fresh
 server with the cell toolbar extension disabled had zero detached cell
 toolbars or command buttons at either sample. Listeners went from 14,083
 to 14,219.
+
+Repeating the text-only control on 4.6.7 and 4.7.0 gave 18 detached
+toolbars on both versions and zero with the extension disabled. The
+4.7.0 toolbar had seven command buttons, giving 126 detached buttons.
+All 18 toolbars had paths through cells that were still connected.
 
 The [tracker creates items for the active cell](https://github.com/jupyterlab/jupyterlab/blob/v4.6.6/packages/cell-toolbar/src/celltoolbartracker.ts#L188-L215)
 and [disposes the old toolbar](https://github.com/jupyterlab/jupyterlab/blob/v4.6.6/packages/cell-toolbar/src/celltoolbartracker.ts#L269-L281).
@@ -242,6 +273,11 @@ control had zero closed widget models. Each path ran through the live
 kernel status signal, a callback capturing the comm, its bound
 `_onClose`, the closed model, `state_change`, the resolved view and
 the view's element.
+
+The same control on 4.6.7 and 4.7.0 retained all nine closed models,
+with the cleanup marker on all nine elements in each version. The
+[4.7.0 comm constructor](https://github.com/jupyterlab/jupyterlab/blob/v4.7.0/packages/services/src/kernel/comm.ts#L35-L48)
+still connects the status handler.
 
 The [comm constructor connects an anonymous callback](https://github.com/jupyterlab/jupyterlab/blob/v4.6.6/packages/services/src/kernel/comm.ts#L35-L48).
 The [dispose method](https://github.com/jupyterlab/jupyterlab/blob/v4.6.6/packages/services/src/kernel/comm.ts#L277-L281)

@@ -548,3 +548,35 @@ copy adds a render marker, a cleanup marker and a weak reference to
 each Python widget. It deliberately imports AnyWidget. The regular
 configuration remains the candidate target. Retain verified summaries
 and remove both disposable directories after the last check.
+
+## JupyterLab version comparison on December 14
+
+The [host-only follow-up](pending_bugs/recovered_canvas_initial_structure_observation.md#jupyterlab-467-and-470)
+uses `qualification/pre-1.0/2026-12-14-jupyterlab-versions/`. Verify the
+manifest and the [previous diagnostic](#december-14-browser-heap-comparison).
+The summary identifies both official PyPI wheels and the extra packages
+in the temporary 4.7.0 environment. Before and after each control the
+server identified its package and application directories. The check
+matched 305 static files for 4.6.7 and 300 for 4.7.0 to the wheels and
+checked the application version reported by the notebook page.
+
+Use the earlier host and minimal patches with the same MolSysMT test
+revision. For each version create a separate environment under
+`$B/env` inheriting the base dependencies and link the same two widget
+extensions. Install the verified JupyterLab wheel there. The 4.7.0
+environment also needed jupyter-builder 1.4.0, jupyterlab-server
+2.29.0 and httpx2 2.18.1 with their dependencies. Point
+`JUPYTERLAB_DIR` to `$B/env/share/jupyter/lab`. Run only `plain4.sh`
+with the two configurations and the minimal test copy. The three
+controls use nine executions each. Classify the snapshots before
+cleanup. Use the original reader for 4.6.7 and `classify470.mjs`
+with the same graph module for 4.7.0. The latter maps the compiled
+toolbar factory's cell and list variables to `n` and `c` in place of
+`t` and `s`. The initial reader counted the detached elements but
+could not follow the renamed variables. The version-specific check
+requires a path to every toolbar and every command button.
+
+The receipt includes the original verification script, input metadata,
+observer results and per-snapshot path records. Raw heaps, wheels and
+temporary environments were disposable. These runs did not exercise
+MolSysViewer or establish scientific compatibility with either release.
