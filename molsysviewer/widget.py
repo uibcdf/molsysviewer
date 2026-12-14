@@ -214,6 +214,11 @@ class MolSysViewerWidget(anywidget.AnyWidget):
                 pass
         super().__init__(*args, **kwargs)
 
+    def _has_running_owner_loop(self) -> bool:
+        """Whether a foreign comm can hand work to an already bound loop."""
+        host = self._callback_host
+        return host is not None and _callback_host_running(host)
+
     def _schedule_callback(self, delay_seconds, callback):
         """Schedule on this connector's live host loop; never start a thread.
 

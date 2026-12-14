@@ -1,14 +1,21 @@
 from __future__ import annotations
 
 from collections import deque
+from itertools import count
 from numbers import Integral
-from typing import Any
+from typing import Any, NamedTuple
 
 import molsysmt as msm
 from smonitor import signal
 
 from ._private.argdigest import digest
 from ._private.exceptions import ArgumentError
+
+
+class _FrameReceipt(NamedTuple):
+    order: int
+    molecular_revision: int
+    navigation_revision: int
 
 
 class PlayerManager:
@@ -38,8 +45,32 @@ class PlayerManager:
         self._direction: str = "forward"
         self._is_playing: bool = False
         self._intent_revision = 0
+        self._feedback_order = count(1)
+        self._accepted_feedback = 0
         self._frame_events: deque[dict] = deque()
         self._dispatching_frame_events = False
+
+    def _frame_receipt(self) -> _FrameReceipt:
+        # Record the actual intent at arrival independently of the revision
+        # claimed by the sender. Legacy connectors omit that field.
+        return _FrameReceipt(
+            next(self._feedback_order), self._view._molecular_projection_revision, self._intent_revision
+        )
+
+    def _accept_frame_receipt(self, receipt: _FrameReceipt, content) -> bool:
+        # Called under the scene lock. A later receipt for the same navigation
+        # can reach the owner before a queued callback gets its turn.
+        revision = content.get("navigation_revision", receipt.navigation_revision)
+        if (
+            type(revision) is not int
+            or revision != receipt.navigation_revision
+            or receipt.navigation_revision != self._intent_revision
+            or receipt.molecular_revision != self._view._molecular_projection_revision
+            or receipt.order <= self._accepted_feedback
+        ):
+            return False
+        self._accepted_feedback = receipt.order
+        return True
 
     def _send_intent(self, message: dict) -> None:
         """Correlate renderer feedback with the latest accepted Python intent."""

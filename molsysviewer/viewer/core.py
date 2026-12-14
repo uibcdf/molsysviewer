@@ -1725,7 +1725,7 @@ class MolSysView(
             and AddonPanelWidget._accepts_pending_action(active[2], content.get("content"))
         )
 
-    def _handle_frontend_event(self, content: Mapping[str, Any]) -> None:
+    def _handle_frontend_event(self, content: Mapping[str, Any], *, _frame_receipt=None) -> None:
         event = content.get("event")
         if event in {"request_widget_runtime_source", "request_popup_source"}:
             # Immutable bundled source needs neither a molecular index space
@@ -1763,7 +1763,24 @@ class MolSysView(
         movie_intent = (
             content.get("event") == "interaction_context_action" and content.get("action") in _DEFERRED_MOVIE_ACTIONS
         )
-        if (
+        if event == "trajectory_frame_changed":
+            if _frame_receipt is None:
+                _frame_receipt = self.player._frame_receipt()
+            # Kernel comms can race a seek or pause. Resume on the connector's
+            # owner loop after unlock. Without a loop, keep rejection on the
+            # sender instead of failing the unrelated operation at unlock.
+            if isinstance(self.widget, MolSysViewerWidget) and self.widget._has_running_owner_loop():
+                retained = deepcopy(dict(content))
+                retained_context = copy_context()
+
+                def defer():
+                    if not self.closed:
+                        self.widget._post_to_owner(
+                            lambda: retained_context.run(
+                                self._handle_frontend_event, retained, _frame_receipt=_frame_receipt
+                            )
+                        )
+        elif (
             content.get("event")
             in {
                 "ready",
@@ -1802,9 +1819,9 @@ class MolSysView(
                 # Expiry can release arrays and deliver fallback, so it shares
                 # the scene owner rather than mutating a concurrent edit.
                 self._check_binary_structure_ack_timeout()
-                self._handle_frontend_event_guarded(content)
+                self._handle_frontend_event_guarded(content, _frame_receipt=_frame_receipt)
 
-    def _handle_frontend_event_guarded(self, content: Mapping[str, Any]) -> None:
+    def _handle_frontend_event_guarded(self, content: Mapping[str, Any], *, _frame_receipt=None) -> None:
         if self.closed:
             return
         event = content.get("event")
@@ -2224,12 +2241,8 @@ class MolSysView(
                 raise ValueError("trajectory_plot_hidden requires a tag.")
             self.trajectory_plot.hide(tag)
         elif event == "trajectory_frame_changed":
-            if self.closed:
+            if self.closed or not self.player._accept_frame_receipt(_frame_receipt, content):
                 return
-            if "navigation_revision" in content:
-                revision = content["navigation_revision"]
-                if type(revision) is not int or revision != self.player._intent_revision:  # noqa: SLF001
-                    return
             # Emitted by TS when playback stops; update Python-side frame index and NPT box.
             previous = (self.player.index, self.player.is_playing)
             frame = int(content.get("frame", 0))

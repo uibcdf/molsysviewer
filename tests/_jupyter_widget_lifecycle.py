@@ -4,9 +4,11 @@
 def notebook_cells():
     return [
         """import gc
+import weakref
 import molsysviewer as msv
 from IPython.display import display
 view = msv.demo['dialanine']
+witness_ref = weakref.ref(view)
 assert view.player.n_structures == 1
 created = False
 display(view)
@@ -16,11 +18,15 @@ print('LIFETIME_WITNESS')
     import molsysmt as msm
     source = msm.systems['pentalanine']['traj_pentalanine.h5msm']
     view_B = msv.new_view(source, structure_indices=[0])
+    created_ref = weakref.ref(view_B)
     assert view_B.player.n_structures == 1
     created = True
     display(view_B)
     print('LIFETIME_VICTIM')
 else:
+    gc.collect()
+    assert created_ref() is None, "Closed notebook view is still reachable"
+    assert witness_ref() is view and not view.closed
     print('LIFETIME_CLEARED')
 """,
         """view_B.close()
@@ -31,6 +37,7 @@ print('LIFETIME_CLOSED')
 """,
         """view.close()
 assert view.closed
+del view
 print('LIFETIME_DONE')
 """,
         """with msv.demo['pentalanine'] as seed, seed.extract(structure_indices=[0, 8, 3]) as source:
@@ -38,6 +45,7 @@ print('LIFETIME_DONE')
     source.active_selection.set([0, 2])
     source.save_session('active-selection.msv')
 restored = msv.load_session('active-selection.msv')
+restored_ref = weakref.ref(restored)
 assert restored.active_selection.atom_indices == [0, 2]
 display(restored)
 print('RESTORED_SELECTION_READY')
@@ -45,9 +53,13 @@ print('RESTORED_SELECTION_READY')
         """assert restored.active_selection.atom_indices == [0, 2]
 assert restored.player.index == 1
 restored.close()
+del restored
 print('RESTORED_SELECTION_PRESERVED')
 """,
-        """clear_view = msv.demo['dialanine']
+        """gc.collect()
+assert restored_ref() is None, "Closed MSV recovery is still reachable"
+assert witness_ref() is None, "Closed notebook witness is still reachable"
+clear_view = msv.demo['dialanine']
 clear_view.annotations.add('before', atom_indices=[0], tag='clear-note')
 clear_view.annotations.set_text('clear-note', 'after')
 assert clear_view.history.undo()
