@@ -261,8 +261,9 @@ The [factory connects cleanup to the supplied widget](https://github.com/jupyter
 Could the item list and its subscriptions follow the lifetime of the
 toolbar even when the cell outlives it?
 
-The reproducer and report were prepared with AI assistance. The measurements
-come from automated Chromium runs with DevTools Protocol garbage collection.
+The reporter credits GPT-6.3-Astra for AI assistance in drafting this issue
+and preparing the reproducer. The measurements come from automated Chromium
+runs with DevTools Protocol garbage collection.
 
 ### Draft for JupyterLab on disposed widget comms
 
@@ -332,8 +333,9 @@ handles subshell cleanup and delegates disposal. Could each handler
 disconnect its status callback on disposal while keeping restart
 handling for active comms?
 
-The reproducer and report were prepared with AI assistance. The measurements
-come from automated Chromium runs with DevTools Protocol garbage collection.
+The reporter credits GPT-6.3-Astra for AI assistance in drafting this issue
+and preparing the reproducer. The measurements come from automated Chromium
+runs with DevTools Protocol garbage collection.
 
 ## December 11 installed development pair
 
