@@ -174,116 +174,166 @@ changed from `perCommTarget` to `disabled` in 4.7.0. The two browser
 paths persisted. The effect of this setting on playback ordering remains
 untested.
 
+**Independent minimal checks.** The [clean notebook runs](../development_data.md#minimal-jupyterlab-reproducers)
+below used only JupyterLab and ipykernel in fresh Python environments.
+The scripts in the two proposed reports were tested separately in new
+notebooks on separate servers. The console counts agreed with the
+independently traced heap paths. Each test waited for collection of an
+unrelated object. The browser was headless Chrome on Linux. Other
+browsers and manual DevTools interaction remain untested.
+
+The original nine-execution controls also passed without molecular
+packages. The text-only notebook had 17 newly detached toolbars after
+the baseline. The separate AnyWidget control collected all nine Python
+widgets, ran all nine cleanup functions and retained all nine detached
+elements. That control illustrates the effect on widget users. The
+comm report below uses a connection directly to isolate the host path.
+
 ### Draft for JupyterLab on detached cell toolbars
 
 Proposed issue in [jupyterlab/jupyterlab](https://github.com/jupyterlab/jupyterlab/issues).
 This draft has not been published.
 
-**Cell toolbar items survive active cell changes through live cell disposal callbacks**
+**Changing the active cell keeps old toolbars reachable through cell disposal callbacks**
 
-In JupyterLab 4.6.6 on Linux with Chrome 158 and ipykernel 7.4.0, open a
-fresh notebook with three code cells. Use the first to print a marker,
-put the following code in the second and leave the third idle.
+The cell toolbar stays visible on the active cell, but the previous
+toolbars remain reachable after garbage collection. This happens while
+the same two cells stay open, without executing any Python code.
 
-```python
-from IPython.display import clear_output
-clear_output(wait=False)
-print("executed")
+We reproduced this on Ubuntu 26.04.1 with JupyterLab 4.7.0, Python
+3.14.10 and ipykernel 7.4.0 in Chrome 158.0.8127.88. Only JupyterLab
+and ipykernel with their dependencies are needed. Use a fresh local
+environment and a disposable server. The flag exposes the application
+object to the browser console for this test only.
+
+```bash
+python -m pip install jupyterlab==4.7.0 ipykernel==7.4.0
+python -m jupyterlab --expose-app-in-browser
 ```
 
-Run the first cell and advance. Take a Chromium heap snapshot after
-collection. Run the second cell nine times, clicking back into it before
-each **Run this cell and advance**. Collect again and compare. No widget
-or molecular imports are needed. In our test the three cells stayed
-connected and one cell toolbar remained visible. Detached cell toolbars
-grew from one to 18 and their detached command buttons from six to 108.
-Listeners increased from 15,767 to 29,667. The same sequence in a fresh
-server with the cell toolbar extension disabled had zero detached cell
-toolbars or command buttons at either sample. Listeners went from 14,083
-to 14,219.
+Open a new Python notebook, make sure it contains two empty code cells
+and select the first. Wait for the kernel to be idle. Keep the notebook
+active and run the following in Chrome DevTools **Console**.
+Leave the default cell toolbar enabled. The snippet switches between the
+two cells ten times and keeps only weak references to their old toolbars.
 
-Repeating the text-only control on 4.6.7 and 4.7.0 gave 18 detached
-toolbars on both versions and zero with the extension disabled. The
-4.7.0 toolbar had seven command buttons, giving 126 detached buttons.
-All 18 toolbars had paths through cells that were still connected.
+```js
+await (async () => {
+  const notebook = window.jupyterapp.shell.currentWidget.content
+  if (notebook.widgets.length < 2) throw Error('Create two code cells first')
+  const bars = []
+  const control = new WeakRef(document.createElement('div'))
+  for (let i = 0; i < 10; i++) {
+    const bar = notebook.activeCell.node.querySelector('.jp-cell-toolbar')
+    if (!bar) throw Error('Wait for the active cell toolbar')
+    bars.push(new WeakRef(bar))
+    notebook.activeCellIndex = notebook.activeCellIndex === 0 ? 1 : 0
+    await new Promise(done => setTimeout(done, 150))
+  }
+  window.checkBars = () => ({
+    controlAlive: !!control.deref(),
+    detached: bars.filter(ref => ref.deref()?.isConnected === false).length
+  })
+  return 'Ready to collect garbage'
+})()
+```
 
-The [tracker creates items for the active cell](https://github.com/jupyterlab/jupyterlab/blob/v4.6.6/packages/cell-toolbar/src/celltoolbartracker.ts#L188-L215)
-and [disposes the old toolbar](https://github.com/jupyterlab/jupyterlab/blob/v4.6.6/packages/cell-toolbar/src/celltoolbartracker.ts#L269-L281).
-The [factory connects cleanup to the supplied widget](https://github.com/jupyterlab/jupyterlab/blob/v4.6.6/packages/apputils/src/toolbar/factory.ts#L332-L351).
-We found paths from the live cell's disposal signal through the callback
-environment and observable item list to every retired toolbar. Can the
-factory subscriptions and list be released when that toolbar is retired
-while keeping the cell usable?
+Wait for **Ready to collect garbage**. In DevTools **Memory**, use
+**Collect garbage** twice, then return to **Console** and run
+`window.checkBars()`. Avoid inspecting the elements during the test.
+If `controlAlive` is true, collect again in a later task. Treat a run
+with a surviving control as inconclusive.
+
+**Expected.** Once collection has run, retired toolbars should be
+collectible while the notebook and both cells remain usable.
+
+**Observed.** We measured `{controlAlive: false, detached: 10}` with one
+toolbar still attached. A subsequent heap snapshot gave the same result.
+All ten detached toolbars and 70 command buttons were reachable from
+the two live cells through their disposal signals, callback environments
+and toolbar item lists. A separate test reproduced the growth by repeatedly clicking
+**Run this cell and advance** and returning to the previous cell. Disabling the cell toolbar extension in a
+separate server eliminated those toolbar paths.
+
+The [tracker creates items for the active cell](https://github.com/jupyterlab/jupyterlab/blob/v4.7.0/packages/cell-toolbar/src/celltoolbartracker.ts#L189-L218)
+and [disposes the old toolbar](https://github.com/jupyterlab/jupyterlab/blob/v4.7.0/packages/cell-toolbar/src/celltoolbartracker.ts#L270-L282).
+The [factory connects cleanup to the supplied widget](https://github.com/jupyterlab/jupyterlab/blob/v4.7.0/packages/apputils/src/toolbar/factory.ts#L351-L370).
+Could the item list and its subscriptions follow the lifetime of the
+toolbar even when the cell outlives it?
+
+The reproducer and report were prepared with AI assistance. The measurements
+come from automated Chromium runs with DevTools Protocol garbage collection.
 
 ### Draft for JupyterLab on disposed widget comms
 
 Proposed separate issue in [jupyterlab/jupyterlab](https://github.com/jupyterlab/jupyterlab/issues).
 This draft has not been published.
 
-**Kernel status callbacks keep disposed comm handlers and closed widget models reachable**
+**Disposed CommHandler instances remain reachable through kernel status callbacks**
 
-Use JupyterLab 4.6.6, ipykernel 7.4.0, ipywidgets 8.1.9, AnyWidget 0.11.0
-and Chrome 158 on Linux. Disable the cell toolbar extension in a disposable
-server to isolate this measurement. In a fresh notebook, define a small
-widget and take a baseline heap snapshot after collection.
+A live kernel connection retains disposed comms after their IDs have
+been removed from its registry. This can also keep callback targets
+such as closed widget models alive for the duration of a notebook session.
 
-```python
-import gc
-import weakref
+We reproduced this on Ubuntu 26.04.1 with JupyterLab 4.7.0, Python
+3.14.10 and ipykernel 7.4.0 in Chrome 158.0.8127.88. Only JupyterLab
+and ipykernel with their dependencies are needed. Use a fresh local
+environment and a disposable server. The flag exposes the application
+object to the browser console for this test only.
 
-import anywidget
-from IPython.display import clear_output, display
-
-class SmallWidget(anywidget.AnyWidget):
-    _esm = """
-    export function render({ el }) {
-        el.dataset.minimalExample = 'yes'
-        el.textContent = 'Example'
-        return () => {
-            el.dataset.cleaned = 'yes'
-            el.replaceChildren()
-        }
-    }
-    """
-
-refs = []
+```bash
+python -m pip install jupyterlab==4.7.0 ipykernel==7.4.0
+python -m jupyterlab --expose-app-in-browser
 ```
 
-Run the next two cells nine times in the same kernel. Wait for the
-visible output before closing each widget.
+Open a new Python notebook, make sure it contains two empty code cells
+and select the first. Wait for the kernel to be idle. Keep the notebook
+active and run the following in Chrome DevTools **Console**.
+This uses the kernel connection directly. It disposes each comm without
+opening it or sending messages. No widget extension is required.
 
-```python
-clear_output(wait=False)
-w = SmallWidget()
-refs.append(weakref.ref(w))
-display(w)
+```js
+(() => {
+  const kernel = window.jupyterapp.shell.currentWidget.sessionContext.session.kernel
+  const refs = []
+  const control = new WeakRef({})
+  for (let i = 0; i < 10; i++) {
+    const comm = kernel.createComm('lifetime-test')
+    comm.dispose()
+    if (!comm.isDisposed || kernel.hasComm(comm.commId)) throw Error('Still registered')
+    refs.push(new WeakRef(comm))
+  }
+  window.checkComms = () => ({
+    controlAlive: !!control.deref(),
+    disposedStillAlive: refs.filter(ref => ref.deref() !== undefined).length
+  })
+})()
 ```
 
-```python
-w.close()
-del w
-gc.collect()
-assert all(ref() is None for ref in refs)
-```
+Once the snippet has finished, use **Collect garbage** twice in DevTools
+**Memory**. Then run `window.checkComms()` in **Console**. If
+`controlAlive` is true, repeat collection in a later task. A surviving
+control makes the result inconclusive. A **Still registered** error
+would be a different failure.
 
-Collect again and compare snapshots. We found nine detached elements with
-the cleanup marker, nine closed `AnyModel` instances and nine disposed
-comms still reachable. Python released all nine widgets. A text-only
-control had zero closed widget models. Each path ran through the live
-kernel status signal, a callback capturing the comm, its bound
-`_onClose`, the closed model, `state_change`, the resolved view and
-the view's element.
+**Expected.** Disposed and unregistered comms should be collectible
+while the kernel remains connected.
 
-The same control on 4.6.7 and 4.7.0 retained all nine closed models,
-with the cleanup marker on all nine elements in each version. The
-[4.7.0 comm constructor](https://github.com/jupyterlab/jupyterlab/blob/v4.7.0/packages/services/src/kernel/comm.ts#L35-L48)
-still connects the status handler.
+**Observed.** We measured `{controlAlive: false, disposedStillAlive: 10}`.
+The result persisted after taking a heap snapshot. All ten handlers
+were reachable through the live kernel's status signal and callbacks
+capturing the handlers. In a separate test involving real widgets,
+these handlers retained closed models via their bound close callbacks
+even after the Python objects had been collected.
 
-The [comm constructor connects an anonymous callback](https://github.com/jupyterlab/jupyterlab/blob/v4.6.6/packages/services/src/kernel/comm.ts#L35-L48).
-The [dispose method](https://github.com/jupyterlab/jupyterlab/blob/v4.6.6/packages/services/src/kernel/comm.ts#L277-L281)
-closes subshell resources and delegates disposal. Can disposal disconnect
-the corresponding status handler while preserving restart handling for
-live comms?
+The [constructor subscribes to status changes](https://github.com/jupyterlab/jupyterlab/blob/v4.7.0/packages/services/src/kernel/comm.ts#L35-L48).
+The [dispose method](https://github.com/jupyterlab/jupyterlab/blob/v4.7.0/packages/services/src/kernel/comm.ts#L277-L281)
+handles subshell cleanup and delegates disposal. Could each handler
+disconnect its status callback on disposal while keeping restart
+handling for active comms?
+
+The reproducer and report were prepared with AI assistance. The measurements
+come from automated Chromium runs with DevTools Protocol garbage collection.
 
 ## December 11 installed development pair
 

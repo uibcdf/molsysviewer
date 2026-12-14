@@ -580,3 +580,31 @@ The receipt includes the original verification script, input metadata,
 observer results and per-snapshot path records. Raw heaps, wheels and
 temporary environments were disposable. These runs did not exercise
 MolSysViewer or establish scientific compatibility with either release.
+
+## Minimal JupyterLab reproducers
+
+The [cell toolbar](pending_bugs/recovered_canvas_initial_structure_observation.md#draft-for-jupyterlab-on-detached-cell-toolbars)
+and [kernel comm](pending_bugs/recovered_canvas_initial_structure_observation.md#draft-for-jupyterlab-on-disposed-widget-comms)
+examples are self-contained. Their exact snippets and verification
+receipts are in `qualification/pre-1.0/2026-12-14-jupyterlab-minimal/`.
+Verify the directory manifest before reuse.
+
+The two `core*-only.json` results come from separate fresh JupyterLab
+4.7.0 servers with the packages in `core-packages.json`. Each run used
+two empty cells and a separate Chrome session. The driver evaluated
+the console snippet with top-level await support, waited for two
+DevTools Protocol collections and ran the count before and after a heap
+snapshot. An earlier harness read the count before asynchronous cell
+switching completed. The revised snippet explicitly awaits
+completion. The independent runs also corrected a preliminary launcher
+that had selected the toolbar snippet twice.
+
+The corresponding path records use `verified.mjs` and `graph.mjs`.
+With the application exposed, the signal table's traversal reached the
+actual signal constructor via its prototype. The reader checks its
+identity and the exception handler path, as well as the live WeakMap key.
+The snapshots themselves were discarded. `core2.json` records the earlier
+combined smoke check. `text1.json` and `widget1.json` record the previous
+drafts' nine-execution controls with `watch.js` observing DOM changes.
+Only the latter used the separate environment in `env-packages.json`.
+Neither environment included molecular software.
