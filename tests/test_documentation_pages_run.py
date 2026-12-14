@@ -37,6 +37,7 @@ EXECUTABLE_PAGES = (
     "docs/content/user/cookbook/pocket_blob.md",
     "docs/content/user/export/state.md",
     "docs/content/user/export/session.md",
+    "docs/content/user/troubleshooting/docs_embeds.md",
     "docs/content/user/cookbook/movie_recipes.md",
     "docs/content/user/cookbook/addon_workspace_workbench.md",
 )
@@ -96,6 +97,15 @@ def test_the_page_runs_as_written(relative, tmp_path, monkeypatch):
             if view is not None and hasattr(view, "widget"):
                 # A demo view would otherwise try to talk to a frontend that is not there.
                 view.widget.send = lambda _message: None
+
+
+def test_troubleshooting_shows_the_markup_for_the_documented_page():
+    import molsysviewer as msv
+
+    page = ROOT / "docs/content/user/troubleshooting/docs_embeds.md"
+    scene = ROOT / "docs/_static/views/demo_1TCD.html"
+    markup = msv.tools.embed_iframe(str(scene), path=str(page), height="640px")
+    assert f"```html\n{markup}\n```" in page.read_text(encoding="utf-8")
 
 
 def test_every_documented_page_is_reachable_from_a_toctree():

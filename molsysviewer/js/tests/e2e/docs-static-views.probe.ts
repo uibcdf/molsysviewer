@@ -15,12 +15,6 @@ const prefix = "/release-preview/molsysviewer/";
 const sceneDirectory = "_static/views/";
 const runtimePath = "_static/viewer.js";
 const timeout = 20_000;
-const embeds = [
-    ["index.html", "181L_benzene.html"],
-    ["content/user/introduction/installation.html", "demo_1TCD.html"],
-    ["content/user/cookbook/molecular_workbench.html", "workbench_sources.html"],
-    ["content/user/cookbook/molecular_workbench.html", "workbench_interactions.html"],
-];
 const contentTypes: Record<string, string> = {
     ".html": "text/html; charset=utf-8",
     ".js": "text/javascript",
@@ -124,6 +118,10 @@ async function run() {
     assert.deepEqual(built, expected, "built scene inventory differs from the tracked documentation exports");
     const actualHash = createHash("sha256").update(await readFile(resolve(site, runtimePath))).digest("hex");
     assert.equal(actualHash, expectedHash, "built shared runtime differs from the qualified installation");
+    const embeds: [string, string][] = JSON.parse(execFileSync(process.env.PYTHON || "python", [
+        "-I", "-B", resolve(root, "devtools/e2e/docs_scene_inventory.py"), site,
+    ], { encoding: "utf8" }));
+    console.log(`Checking ${expected.length} scenes and ${embeds.length} embeds on ${new Set(embeds.map(([host]) => host)).size} pages`);
 
     const server = docsServer(site);
     await new Promise<void>((resolve, reject) => server.once("error", reject).listen(0, "127.0.0.1", resolve));

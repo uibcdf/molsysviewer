@@ -35,8 +35,8 @@ that the first one resolves from the page's location in the **built** site, not
 in your sources. In the preview server's log, a missing runtime shows up as a
 `404` on `viewer.js`, which is the quickest answer there is.
 
-If you are exporting from a script, `msv.tools.embed_iframe(view, path=page)`
-computes the relative path for you, which is the step that usually goes wrong.
+Pass the exported HTML filename and the path of the page that embeds it
+to `msv.tools.embed_iframe`. The helper computes the relative path for you.
 
 **3. Content Security Policy.**
 
@@ -55,17 +55,25 @@ artifacts: regenerate them with the script that produced them (in this project,
 
 ## Changing the size of an embed
 
-The defaults are `100%` wide and `480px` tall. Both are arguments:
+The default size is `100%` wide and `480px` tall. To make the 1TCD example
+`640px` tall, run this from the project root. Use your own page path if
+you are embedding the scene elsewhere.
 
 ```python
-msv.tools.embed_iframe("docs/_static/views/figure.html",
-                       path="docs/content/my_page.md",
-                       width="100%", height="640px")
+import molsysviewer as msv
+
+markup = msv.tools.embed_iframe(
+    "docs/_static/views/demo_1TCD.html",
+    path="docs/content/user/troubleshooting/docs_embeds.md",
+    width="100%",
+    height="640px",
+)
+print(markup)
 ```
 
-Or write the markup yourself:
+Copy the resulting markup into your page.
 
-```{raw} html
-<iframe src="../../../_static/views/figure.html"
-        width="100%" height="640px" style="border:none;"></iframe>
+```html
+<iframe src="../../../_static/views/demo_1TCD.html" width="100%" height="640px"
+        style="border:none;"></iframe>
 ```

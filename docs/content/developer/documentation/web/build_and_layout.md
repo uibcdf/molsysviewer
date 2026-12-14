@@ -44,8 +44,11 @@ Commands
 ### Qualifying the published scenes
 
 Use the same verified MolSysViewer installation to export the scenes and build
-the site. Set `PYTHON` to that installation's interpreter and run these commands
-from the documentation checkout. Use an absolute path for `BUILT_SITE`.
+the site. Export `PYTHON` with the absolute path to that installation's
+interpreter. Use a disposable checkout with an empty scene directory and a
+fresh absolute path for `BUILT_SITE`. This prevents a previous export from
+masking a missing generator output. Keep the tracked scene names in the Git
+index. Run these commands from the checkout root.
 
 ```bash
 (
@@ -68,11 +71,17 @@ npm --prefix molsysviewer/js run test:docs-scenes -- \
   --site "$BUILT_SITE" --version "$EXPECTED_VERSION" --runtime-sha256 "$runtime_sha"
 ```
 
-The check serves the built site on loopback under a nested path. It opens
-every tracked scene and enters the actual iframes on the landing page, the
-installation guide and the two workbench examples. Each must load the same
-local runtime, preserve its transparent background, draw molecular geometry
-and draw a changed camera after a mouse drag. A missing asset, a version
-mismatch or a failed interaction makes the check fail. Set `PW_CHROMIUM_BIN`
-to select the local Chromium executable.
+The check compares the built pages with the reviewed iframe placements in
+`devtools/e2e/docs_scene_inventory.py`. Update `PAGES` when you intentionally
+add, move or remove an example. Run
+`"$PYTHON" -I devtools/e2e/docs_scene_inventory.py "$BUILT_SITE"` to check
+the placements alone. Use a fenced `html` code block when showing markup
+for readers to copy. A MyST raw HTML directive creates a live iframe.
+
+The browser check serves the site on loopback under a nested path. It opens
+every tracked scene directly and inside each page that embeds it. Each must
+load the same local runtime, preserve its transparent background, draw
+molecular geometry and draw a changed camera after a mouse drag. A missing
+asset, a version mismatch or a failed interaction makes the check fail.
+Set `PW_CHROMIUM_BIN` to select the local Chromium executable.
 The site remains intact so the receipt applies to the exact bytes checked.
