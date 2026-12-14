@@ -18,9 +18,13 @@ def test_failed_state_factory_preserves_exception_and_can_retry():
         return {"n_atoms": count}
 
     host = GlobalAddonsRegistry()
+    # This second manager must only activate the factory under test. An
+    # installed add-on can otherwise call back into the view's own registry.
+    host.clear()
     host.register(AddonSpec(name="factory-receiving", state_factory=factory))
     with demo["dialanine"] as view:
         manager = ViewAddonsManager(view, host)
+        assert manager.enabled() == ["factory-receiving"]
         with pytest.raises(RuntimeError) as failure:
             getattr(manager, "factory-receiving")
         assert failure.value is original
