@@ -1,19 +1,22 @@
-/** Opt-in software reference. The shared E2E launcher always selects SwiftShader. */
+/** The shared launcher selects SwiftShader. Only an explicit device opts into ANGLE/EGL. */
 import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
-import type { Page } from "playwright";
+import { chromium as localChromium, type Page } from "playwright";
 import { chromium } from "../e2e/e2e-browser";
 
-// Match the PNG framing exactly. Physical-GPU 1080p tests are a separate lane.
-const viewport = { width: 800, height: 600 };
-
-async function capture(page: Page, camera: any) {
-    return page.evaluate(async camera => {
+async function capture(page: Page, camera: any, expectedGpu?: string) {
+    return page.evaluate(async ({ camera, expectedGpu }) => {
         const w = window as any, c = w.c, canvas = c.plugin.canvas3d;
         const gl = canvas.webgl.gl, ext = gl.getExtension("WEBGL_debug_renderer_info");
         const renderer = ext && gl.getParameter(ext.UNMASKED_RENDERER_WEBGL);
-        if (!/SwiftShader/i.test(renderer)) throw new Error("Expected the software reference renderer");
+        if (!(gl instanceof WebGL2RenderingContext) || !renderer) throw new Error("WebGL2 renderer unavailable");
+        if (expectedGpu) {
+            if (!renderer.includes(expectedGpu) || /swiftshader|llvmpipe|softpipe|lavapipe|software/i.test(renderer)) {
+                throw new Error("Expected " + expectedGpu + ", received " + renderer);
+            }
+        } else if (!/SwiftShader/i.test(renderer)) throw new Error("Expected the software reference renderer");
+        console.info("181L renderer " + renderer);
         const frame = () => c.trajectory.getTrajectoryState().currentFrame;
         const ready = () => !c.plugin.state.data.behaviors.isUpdating.value && canvas.commitQueueSize.value === 0;
         const draw = () => w.Harness.readCanvasDraw(canvas, () => performance.now(), 30000, undefined, ready);
@@ -68,20 +71,26 @@ async function capture(page: Page, camera: any) {
         }
         const webglBytes = { before, afterCapture, afterOrbit: canvas.webgl.resources.getByteCounts() };
         return { renderer, size, dpr: devicePixelRatio, settings, uri, renderMs, intervals, webglBytes };
-    }, camera);
+    }, { camera, expectedGpu });
 }
 
 export async function runWallBaseline(
     directory: string,
     mount: (page: Page, scene: any, width: number, height: number) => Promise<void>,
     pocket: (page: Page, mode: string, scene: any) => Promise<unknown>,
+    expectedGpu?: string,
 ) {
     if (process.env.E2E_WS_ENDPOINT || process.env.E2E_ALLOW_SKIP === "1") {
         throw new Error("The benchmark needs independent local launches and mandatory WebGL2");
     }
     const { wall } = JSON.parse(readFileSync(resolve(directory, "scenes.json"), "utf8"));
+    const viewport = expectedGpu ? { width: 1920, height: 1080 } : { width: 800, height: 600 };
     for (let run = 1; run <= 3; run++) {
-        const browser = await chromium.launch();
+        const browser = expectedGpu ? await localChromium.launch({
+            headless: true,
+            executablePath: process.env.PW_CHROMIUM_BIN ?? "/usr/bin/google-chrome",
+            args: ["--use-gl=angle", "--use-angle=gl-egl", "--disable-software-rasterizer"],
+        }) : await chromium.launch();
         try {
             const page = await browser.newPage({ viewport, deviceScaleFactor: 1 });
             const errors: string[] = [];
@@ -93,8 +102,8 @@ export async function runWallBaseline(
             const start = performance.now();
             await mount(page, wall, viewport.width, viewport.height);
             const mountMs = performance.now() - start;
-            console.log("Mounted 181L software launch", run);
-            const { uri, ...sample } = await capture(page, wall.camera);
+            console.log("Mounted 181L launch", run);
+            const { uri, ...sample } = await capture(page, wall.camera, expectedGpu);
             assert.deepEqual(sample.size, [viewport.width, viewport.height]);
             assert.equal(sample.dpr, 1);
             const stem = resolve(directory, "launch-" + run);
@@ -107,8 +116,10 @@ export async function runWallBaseline(
             assert.ok(Number.isFinite(pickMs) && pickMs >= 0);
             await page.evaluate(() => (window as any).c.dispose());
             assert.deepEqual(errors, []);
-            writeFileSync(stem + ".json", JSON.stringify({ run, browser: browser.version(), mountMs, pickMs, ...sample, layers }));
-            console.log("Completed 181L software launch", run);
+            writeFileSync(stem + ".json", JSON.stringify({
+                run, browser: browser.version(), expectedGpu, mountMs, pickMs, ...sample, layers,
+            }));
+            console.log("Completed 181L launch", run);
         } finally {
             await browser.close();
         }

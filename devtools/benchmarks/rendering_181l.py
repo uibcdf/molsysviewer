@@ -1,4 +1,4 @@
-"""Measure the recovered 181L cut in SwiftShader and verify its portable figure."""
+"""Measure the recovered 181L cut in SwiftShader or ANGLE/EGL and verify its portable figure."""
 
 import argparse
 import json
@@ -47,7 +47,16 @@ def summarize(samples):
         for key in ("browser", "renderer", "size", "dpr", "settings", "layers", "rgba_sha256"):
             if sample[key] != samples[0][key]:
                 raise ValueError(f"Launch {run} changed {key}")
-        if "SwiftShader" not in sample["renderer"] or sample["size"] != [800, 600] or sample["dpr"] != 1:
+        gpu = samples[0].get("expectedGpu")
+        renderer = sample["renderer"]
+        if gpu:
+            software = ("swiftshader", "llvmpipe", "softpipe", "lavapipe", "software")
+            if gpu not in renderer or any(word in renderer.lower() for word in software):
+                raise ValueError("The requested GPU was unavailable")
+        elif "SwiftShader" not in renderer:
+            raise ValueError("The software reference requires SwiftShader")
+        size = [1920, 1080] if gpu else [800, 600]
+        if gpu != sample.get("expectedGpu") or sample["size"] != size or sample["dpr"] != 1:
             raise ValueError("Unexpected renderer or viewport")
         intervals = sample["intervals"]
         for value in intervals + [sample[key] for key in timings]:
@@ -152,7 +161,9 @@ def observation(scene, data):
     }
 
 
-def run(data_root, destination):
+def run(data_root, destination, *, gpu=None):
+    if gpu is not None and not gpu.strip():
+        raise ValueError("Specify the expected GPU model")
     if destination.exists() or destination.is_symlink():
         raise FileExistsError(destination)
     if not __debug__:
@@ -170,18 +181,21 @@ def run(data_root, destination):
                 raise ValueError("The browser payload differs from the frozen session")
             scene = scene_identity(view)
         inputs = origins()
+        command = ["npm", "run", "probe:surface-replay", "--", "--baseline", str(staging)]
+        if gpu:
+            command.append(gpu)
         subprocess.run(
-            ["npm", "run", "probe:surface-replay", "--", "--baseline", str(staging)],
+            command,
             cwd=JS,
             check=True,
             timeout=1800,
         )
-        publish(staging, bundle, wall, inputs, scene)
+        publish(staging, bundle, wall, inputs, scene, gpu)
         subprocess.run([sys.executable, "-B", __file__, "verify", str(bundle), "--same-inputs"], check=True)
         bundle.rename(destination)
 
 
-def publish(staging, bundle, wall, inputs, scene):
+def publish(staging, bundle, wall, inputs, scene, gpu):
     from PIL import Image
 
     import molsysviewer as msv
@@ -190,6 +204,8 @@ def publish(staging, bundle, wall, inputs, scene):
     for run_id in range(1, 4):
         path = staging / f"launch-{run_id}"
         sample = json.loads(path.with_suffix(".json").read_text())
+        if sample.get("expectedGpu") != gpu:
+            raise ValueError("The browser received a different device request")
         with Image.open(path.with_suffix(".png")) as image:
             rgba = image.convert("RGBA")
             if image.size != (800, 600) or all(low == high for low, high in rgba.getextrema()[:3]):
@@ -231,11 +247,14 @@ if __name__ == "__main__":
     measure = commands.add_parser("run")
     measure.add_argument("data_root", type=Path)
     measure.add_argument("destination", type=Path)
+    measure.add_argument(
+        "--gpu", metavar="MODEL", help="Require this renderer substring using ANGLE/EGL at 1920 × 1080"
+    )
     check = commands.add_parser("verify")
     check.add_argument("directory", type=Path)
     check.add_argument("--same-inputs", action="store_true")
     args = parser.parse_args()
     if args.command == "run":
-        run(args.data_root, args.destination.absolute())
+        run(args.data_root, args.destination.absolute(), gpu=args.gpu)
     else:
         verify(args.directory, same_inputs=args.same_inputs)

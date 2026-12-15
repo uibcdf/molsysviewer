@@ -1,4 +1,4 @@
-"""Offline controls for the opt-in 181L software benchmark."""
+"""Offline controls for the opt-in 181L benchmark."""
 
 import pytest
 from devtools.benchmarks.rendering_181l import run, summarize
@@ -75,3 +75,26 @@ def test_missing_textures_fail():
 def test_run_preserves_existing_evidence(tmp_path):
     with pytest.raises(FileExistsError):
         run(tmp_path, tmp_path)
+
+
+def test_gpu_launches_require_the_requested_renderer_and_full_resolution():
+    samples = launches()
+    for sample in samples:
+        sample.update(expectedGpu="RTX 2080 Ti", renderer="ANGLE (NVIDIA GeForce RTX 2080 Ti)")
+    with pytest.raises(ValueError, match="viewport"):
+        summarize(samples)
+    for sample in samples:
+        sample["size"] = [1920, 1080]
+    assert len(summarize(samples)["orbits"]) == 3
+    samples[0]["expectedGpu"] = "other device"
+    with pytest.raises(ValueError, match="GPU"):
+        summarize(samples)
+
+
+@pytest.mark.parametrize("renderer", ["SwiftShader", "llvmpipe", "software rasterizer"])
+def test_gpu_request_rejects_software_even_if_the_name_matches(renderer):
+    samples = launches()
+    for sample in samples:
+        sample.update(expectedGpu=renderer, renderer=renderer, size=[1920, 1080])
+    with pytest.raises(ValueError, match="GPU"):
+        summarize(samples)

@@ -219,7 +219,7 @@ async function comparison(page: Page, scene: any) {
 }
 
 if (process.argv[2] === "--baseline") {
-    await runWallBaseline(resolve(process.argv[3]), mount, pocket);
+    await runWallBaseline(resolve(process.argv[3]), mount, pocket, process.argv[4]);
 } else {
     await replay();
 }
