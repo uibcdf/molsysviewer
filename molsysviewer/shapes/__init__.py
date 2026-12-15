@@ -557,6 +557,8 @@ class ShapesManager:
         self,
         *,
         atom_pairs=None,
+        atom_index_space=None,
+        entity_refs=None,
         coordinate_pairs=None,
         structure_coordinate_pairs=None,
         radius="0.2 nm",
@@ -577,6 +579,8 @@ class ShapesManager:
     ):
         return self.links.add_links(
             atom_pairs=atom_pairs,
+            atom_index_space=atom_index_space,
+            entity_refs=entity_refs,
             coordinate_pairs=coordinate_pairs,
             structure_coordinate_pairs=structure_coordinate_pairs,
             radius=radius,

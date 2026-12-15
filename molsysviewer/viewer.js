@@ -165614,6 +165614,9 @@ function buildLinksFromAtoms(structure, options) {
   const pairs = options.atom_pairs ?? [];
   const count4 = pairs.length;
   if (count4 === 0) return [];
+  if (options.atom_index_space && (options.source_atom_pairs?.length !== count4 || options.entity_refs && options.entity_refs.length !== count4)) {
+    throw new Error("Indexed link provenance must match atom_pairs.");
+  }
   const lookup = buildUnitLookup(structure);
   const radii = expandToList(options.radii, count4, Number, 0.2);
   const pocketIds = expandToList(options.pocket_ids, count4, (v5) => v5, "");
@@ -165636,7 +165639,15 @@ function buildLinksFromAtoms(structure, options) {
     locB.unit.conformation.position(locB.elementIndex, positionsEnd);
     const chainId = getChainId2(locA.unit, locA.elementIndex) ?? getChainId2(locB.unit, locB.elementIndex);
     chainIdList.push(chainId ?? "");
+    const indexedEdge = options.atom_index_space && options.source_atom_pairs ? {
+      atom_index_space: options.atom_index_space,
+      source_atom_pair: options.source_atom_pairs[i],
+      atom_indices: [a8, b16],
+      ...options.entity_refs ? { entity_ref: options.entity_refs[i] } : {}
+    } : void 0;
     specs.push({
+      indexedEdge,
+      label: indexedEdge ? `Link ${specs.length} (${indexedEdge.atom_index_space} atoms ${indexedEdge.source_atom_pair.join(" \u2013 ")})` : void 0,
       start: [positionsStart[0], positionsStart[1], positionsStart[2]],
       end: [positionsEnd[0], positionsEnd[1], positionsEnd[2]],
       radius: radii[i],
@@ -167848,6 +167859,12 @@ var BoxDisplayHandler = class {
     }
   }
 };
+
+// src/shapes/indexed-edge.ts
+function indexedEdgePick(data, group) {
+  const edge = Array.isArray(data.links) ? data.links[group]?.indexedEdge : void 0;
+  return edge && structuredClone(edge);
+}
 
 // src/ui/point-placement.ts
 function intersectWorkPlane(near, far, plane2) {
@@ -175724,9 +175741,11 @@ function lociToShapeItems(rawLoci) {
   let shapeName = shape.name;
   let atomIndices = arrayOfNumbers(data.atom_indices);
   let entityRef = void 0;
+  let edge;
   if (ShapeGroup.isLoci(rawLoci) && rawLoci.groups.length > 0) {
     try {
       const groupIdx = OrderedSet.getAt(rawLoci.groups[0].ids, 0);
+      edge = indexedEdgePick(data, groupIdx);
       if (typeof shape.getLabel === "function") {
         shapeName = shape.getLabel(groupIdx, 0);
       }
@@ -175754,6 +175773,7 @@ function lociToShapeItems(rawLoci) {
     chain_indices: arrayOfNumbers(data.chain_indices),
     entity_indices: arrayOfNumbers(data.entity_indices),
     ...entityRef !== void 0 ? { entity_ref: entityRef } : {},
+    ...edge,
     ...ShapeGroup.isLoci(rawLoci) ? { shape_groups: rawLoci.groups.map((group) => ({
       ids: Array.from(OrderedSet.toArray(group.ids)),
       instance: group.instance
@@ -191326,10 +191346,12 @@ function shapeTargetFromLoci(loci) {
   let shapeName = shape.name;
   let groupAtoms = null;
   let entityRef = void 0;
+  let edge;
   let sitePick;
   if (ShapeGroup.isLoci(loci) && loci.groups.length > 0) {
     try {
       const groupIdx = OrderedSet.getAt(loci.groups[0].ids, 0);
+      edge = indexedEdgePick(sourceData, groupIdx);
       if (typeof shape.getLabel === "function") {
         shapeName = shape.getLabel(groupIdx, 0);
       }
@@ -191370,7 +191392,8 @@ function shapeTargetFromLoci(loci) {
     tag: typeof sourceData.tag === "string" ? sourceData.tag : void 0,
     shape_name: shapeName,
     ...entityRef !== void 0 ? { entity_ref: entityRef } : {},
-    ...sitePick !== void 0 ? { site_pick: sitePick } : {}
+    ...sitePick !== void 0 ? { site_pick: sitePick } : {},
+    ...edge
   };
 }
 function extractAtomMetadata(loci) {
@@ -201326,7 +201349,7 @@ function makeMissingAuthorityReporter(el) {
   };
 }
 function reportSceneRuntimeMismatch(el, canvasTarget, sceneVersion) {
-  const runtimeVersion = true ? "0.26.0" : "";
+  const runtimeVersion = true ? "0.26.0+1.g249fd5fb.dirty" : "";
   if (typeof sceneVersion !== "string" || !sceneVersion || !runtimeVersion) return;
   const release = (version) => version.split("+")[0].split(".dev")[0];
   if (release(sceneVersion) === release(runtimeVersion)) return;

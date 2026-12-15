@@ -18,7 +18,8 @@ def digest_atom_pairs(atom_pairs, caller=None):
         if atom_pairs is None:
             return None
         if is_iterable_of_pairs(atom_pairs):
-            return [[int(ii), int(jj)] for ii, jj in atom_pairs]
+            # LinkShapes validates traced endpoints before legacy integer coercion.
+            return atom_pairs
     elif caller.endswith("add_contacts"):
         if atom_pairs is None:
             return None

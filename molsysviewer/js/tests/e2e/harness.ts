@@ -233,11 +233,28 @@ export function inspectRegionBoundaryGeometry(controller: MolSysViewerController
     return result;
 }
 
+function renderedGroupLoci(controller: MolSysViewerController, kind: string, tag: string, groupIndex: number) {
+    const ref = inspectTaggedRefs(controller, kind, tag)[0].ref;
+    const shape = controller.plugin.state.data.cells.get(ref)!.obj!.data.repr.getAllLoci()[0].shape;
+    if (groupIndex >= shape.groupCount) throw new Error(`No mesh group ${groupIndex} for ${tag}`);
+    return ShapeGroup.Loci(shape, [{ ids: OrderedSet.ofSingleton(groupIndex), instance: 0 }]);
+}
+
+export function pickShapeGroup(controller: MolSysViewerController, tag: string, groupIndex: number) {
+    const loci = renderedGroupLoci(controller, "shape", tag, groupIndex);
+    const event = { current: { loci } };
+    const host = controller as any;
+    const context = host.normalizeManagedContextPayload(normalizeContextInteractionEvent(event), loci);
+    const click = host.normalizeManagedInteractionPayload(normalizeInteractionEvent("click", event), loci);
+    const hover = host.normalizeManagedInteractionPayload(normalizeInteractionEvent("hover", event), loci);
+    host.activeSelection.handlePrimaryClick(event, click);
+    const [selected] = host.activeSelection.getCurrentItems();
+    return { context, click, hover, selected };
+}
+
 /** Resolve a real rendered mesh group through the production picking path. */
 export function openInteractionContext(controller: MolSysViewerController, tag: string, groupIndex = 0) {
-    const ref = inspectTaggedRefs(controller, "interaction", tag)[0].ref;
-    const shape = controller.plugin.state.data.cells.get(ref)!.obj!.data.repr.getAllLoci()[0].shape;
-    const loci = ShapeGroup.Loci(shape, [{ ids: OrderedSet.ofSingleton(groupIndex), instance: 0 }]);
+    const loci = renderedGroupLoci(controller, "interaction", tag, groupIndex);
     const context = (controller as any).normalizeManagedContextPayload(normalizeContextInteractionEvent({ current: { loci } }), loci);
     const click = (controller as any).normalizeManagedInteractionPayload(normalizeInteractionEvent("click", { current: { loci } }));
     (controller as any).contextMenu.open(context, 80, 80);

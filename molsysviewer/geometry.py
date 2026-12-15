@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from copy import deepcopy
 from dataclasses import dataclass
 from typing import Any
 
@@ -37,6 +38,20 @@ def _indexed(values: Any, *, size: int, owner: str) -> tuple[tuple[int, ...], ..
     if any(len(item) != size for item in items):
         raise ValueError(f"{owner} indices must contain {size} entries each.")
     return items
+
+
+def _indexed_edge_pairs(values):
+    """Validate ordered endpoints before integer conversion can lose identity."""
+    if isinstance(values, (set, frozenset)):
+        raise ValueError("Indexed links require ordered atom pairs.")
+    pairs = []
+    for pair in values:
+        if isinstance(pair, (set, frozenset)) or len(pair) != 2:
+            raise ValueError("Indexed links require two ordered endpoints per pair.")
+        if any(not isinstance(i, (int, np.integer)) or isinstance(i, bool) or not 0 <= int(i) < 2**53 for i in pair):
+            raise ValueError("Indexed link endpoints must be non-negative, exactly representable integers.")
+        pairs.append([int(i) for i in pair])
+    return pairs
 
 
 def _jsonable_payload(value: Any, *, owner: str) -> dict[str, Any]:
@@ -216,7 +231,7 @@ class IndexedTriangleGeometry:
 
 @dataclass(frozen=True)
 class IndexedEdgeGeometry:
-    """Edge geometry with explicit atom-index-space metadata."""
+    """Atom pairs on a declared axis, with optional detached references per edge."""
 
     coordinates: tuple[tuple[tuple[float, float, float], ...], ...]
     atom_pairs: tuple[tuple[int, int], ...]
@@ -225,9 +240,9 @@ class IndexedEdgeGeometry:
     refs: tuple[EntityRef | dict[str, Any], ...] = ()
 
     def __post_init__(self) -> None:
-        if str(self.atom_index_space).strip() == "":
+        if not isinstance(self.atom_index_space, str) or not self.atom_index_space.strip():
             raise ValueError("IndexedEdgeGeometry.atom_index_space is required.")
-        pairs = _indexed(self.atom_pairs, size=2, owner="IndexedEdgeGeometry")
+        pairs = tuple(tuple(pair) for pair in _indexed_edge_pairs(self.atom_pairs))
         coordinates = tuple(_points(item, owner="IndexedEdgeGeometry") for item in self.coordinates)
         refs = tuple(_jsonable_payload(ref, owner="IndexedEdgeGeometry") for ref in self.refs)
         if coordinates and len(coordinates) != len(pairs):
@@ -237,4 +252,4 @@ class IndexedEdgeGeometry:
         object.__setattr__(self, "unit", _require_unit(self.unit, "IndexedEdgeGeometry"))
         object.__setattr__(self, "coordinates", coordinates)
         object.__setattr__(self, "atom_pairs", pairs)
-        object.__setattr__(self, "refs", refs)
+        object.__setattr__(self, "refs", deepcopy(refs))

@@ -2497,13 +2497,15 @@ class MolSysView(
             out.append(mapped)
         return out
 
-    def _remap_atom_pairs(self, pairs: Any, atom_index_map: dict[int, int] | None) -> list[list[int]] | None:
+    def _remap_atom_pairs(
+        self, pairs: Any, atom_index_map: dict[int, int] | None, *, kept: list[int] | None = None
+    ) -> list[list[int]] | None:
         if atom_index_map is None:
             return pairs if isinstance(pairs, list) else None
         if not isinstance(pairs, list):
             return None
         out: list[list[int]] = []
-        for pair in pairs:
+        for index, pair in enumerate(pairs):
             if (
                 isinstance(pair, (list, tuple))
                 and len(pair) == 2
@@ -2515,6 +2517,8 @@ class MolSysView(
                 if a is None or b is None:
                     continue
                 out.append([a, b])
+                if kept is not None:
+                    kept.append(index)
         return out
 
     def _remap_frame_atom_indices(
@@ -2597,9 +2601,27 @@ class MolSysView(
             options["structures_atom_indices"] = frames
 
         if "atom_pairs" in options:
-            options["atom_pairs"] = self._remap_atom_pairs(options.get("atom_pairs"), atom_index_map)
+            original = options["atom_pairs"]
+            kept = [] if op == "add_network_links" else None
+            options["atom_pairs"] = self._remap_atom_pairs(original, atom_index_map, kept=kept)
             if options["atom_pairs"] == []:
                 return None
+            if kept is not None and isinstance(original, list) and len(kept) != len(original):
+                # Every parallel array follows the same surviving rows. Only the
+                # displayed indices change, even after successive extractions.
+                for key in (
+                    "source_atom_pairs",
+                    "entity_refs",
+                    "coordinate_pairs",
+                    "radii",
+                    "colors",
+                    "pocket_ids",
+                    "chain_ids",
+                    "labels",
+                ):
+                    values = options.get(key)
+                    if isinstance(values, list) and len(values) == len(original):
+                        options[key] = [values[i] for i in kept]
 
         if "structures_atom_pairs" in options:
             frames = self._remap_frame_atom_pairs(options.get("structures_atom_pairs"), atom_index_map)

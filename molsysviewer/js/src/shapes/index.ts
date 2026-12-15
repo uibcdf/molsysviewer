@@ -1,4 +1,5 @@
 import { pocketColors } from "./pocket-colors";
+import type { EdgeOrigin, IndexedEdgePick } from "./indexed-edge";
 import { sourceAtomIndex } from "../plugin/atom-indices";
 // src/shapes/index.ts
 
@@ -1834,6 +1835,7 @@ const DefaultLinkPalette = [
 ];
 
 export interface NetworkLinkSpec {
+    indexedEdge?: IndexedEdgePick;
     start: [number, number, number];
     end: [number, number, number];
     radius: number;
@@ -1977,6 +1979,9 @@ export interface NetworkLinkOptions {
     mode?: NetworkLinkMode;
     coordinate_pairs?: CoordinatePair[];
     atom_pairs?: [number, number][];
+    atom_index_space?: EdgeOrigin["atom_index_space"];
+    source_atom_pairs?: [number, number][];
+    entity_refs?: Record<string, unknown>[];
     radii?: number | number[];
     colors?: number | number[];
     pocket_ids?: Array<string | number>;
@@ -2104,6 +2109,10 @@ function buildLinksFromAtoms(structure: Structure, options: NetworkLinkOptions):
     const pairs = options.atom_pairs ?? [];
     const count = pairs.length;
     if (count === 0) return [];
+    if (options.atom_index_space && (options.source_atom_pairs?.length !== count ||
+        (options.entity_refs && options.entity_refs.length !== count))) {
+        throw new Error("Indexed link provenance must match atom_pairs.");
+    }
 
     const lookup = buildUnitLookup(structure);
     const radii = expandToList<number>(options.radii, count, Number, 0.2);
@@ -2133,7 +2142,19 @@ function buildLinksFromAtoms(structure: Structure, options: NetworkLinkOptions):
         const chainId = getChainId(locA.unit, locA.elementIndex) ?? getChainId(locB.unit, locB.elementIndex);
         chainIdList.push(chainId ?? "");
 
+        // Mol* numbers only the cylinders that survive endpoint lookup.
+        // Attach the input row here, before group numbers can diverge from i.
+        const indexedEdge: IndexedEdgePick | undefined = options.atom_index_space && options.source_atom_pairs ? {
+            atom_index_space: options.atom_index_space,
+            source_atom_pair: options.source_atom_pairs[i],
+            atom_indices: [a, b],
+            ...(options.entity_refs ? { entity_ref: options.entity_refs[i] } : {}),
+        } : undefined;
         specs.push({
+            indexedEdge,
+            label: indexedEdge
+                ? `Link ${specs.length} (${indexedEdge.atom_index_space} atoms ${indexedEdge.source_atom_pair.join(" – ")})`
+                : undefined,
             start: [positionsStart[0], positionsStart[1], positionsStart[2]],
             end: [positionsEnd[0], positionsEnd[1], positionsEnd[2]],
             radius: radii[i],

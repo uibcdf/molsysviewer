@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from copy import deepcopy
+
 import numpy as np
 
 from . import pyunitwizard as puw
@@ -82,9 +84,11 @@ def add_segments(view, geometry: SegmentGeometry, *, radius, **kwargs):
 
 
 def add_indexed_edges(view, geometry: IndexedEdgeGeometry, *, radius, **kwargs):
-    """Render indexed edge geometry as link cylinders."""
+    """Render atom pairs and carry their original axis and references into picks."""
     kwargs.pop("skip_digestion", None)
-    payload: dict = {"atom_pairs": geometry.atom_pairs}
+    payload: dict = {"atom_pairs": geometry.atom_pairs, "atom_index_space": geometry.atom_index_space}
+    if geometry.refs:
+        payload["entity_refs"] = deepcopy(list(geometry.refs))
     if geometry.coordinates:
         payload["coordinate_pairs"] = puw.quantity(np.asarray(geometry.coordinates, dtype=float), geometry.unit)
     return _shape_method(view, "links", "add_links")(

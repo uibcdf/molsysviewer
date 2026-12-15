@@ -5,6 +5,7 @@ import { Loci } from "molstar/lib/mol-model/loci";
 import { OrderedSet } from "molstar/lib/mol-data/int/ordered-set";
 import { SortedArray } from "molstar/lib/mol-data/int/sorted-array";
 import { Shape, ShapeGroup } from "molstar/lib/mol-model/shape";
+import { indexedEdgePick, type EdgeOrigin, type IndexedEdgePick } from "../shapes/indexed-edge";
 
 export type ActiveSelectionItem = {
     source_kind: "element";
@@ -34,7 +35,7 @@ export type ActiveSelectionItem = {
     tag?: string;
     text?: string;
     shape_groups?: { ids: number[]; instance: number }[];
-} | {
+} | ({
     source_kind: "shape";
     scene_kind?: "shape" | "measurement" | "interaction";
     shape_kind: string;
@@ -48,7 +49,7 @@ export type ActiveSelectionItem = {
     entity_indices: number[];
     entity_ref?: unknown;
     shape_groups?: { ids: number[]; instance: number }[];
-};
+} & Partial<EdgeOrigin>);
 
 /**
  * The `"element"` variant of {@link ActiveSelectionItem}. The group strip/panel
@@ -322,9 +323,11 @@ function lociToShapeItems(rawLoci: any): ActiveSelectionItem[] {
     // sub-element selects only that simplex, not the entire shape.
     let atomIndices = arrayOfNumbers(data.atom_indices);
     let entityRef: unknown = undefined;
+    let edge: IndexedEdgePick | undefined;
     if (ShapeGroup.isLoci(rawLoci) && rawLoci.groups.length > 0) {
         try {
             const groupIdx = OrderedSet.getAt(rawLoci.groups[0].ids, 0);
+            edge = indexedEdgePick(data, groupIdx);
             if (typeof shape.getLabel === "function") {
                 shapeName = shape.getLabel(groupIdx, 0);
             }
@@ -353,6 +356,7 @@ function lociToShapeItems(rawLoci: any): ActiveSelectionItem[] {
         chain_indices: arrayOfNumbers(data.chain_indices),
         entity_indices: arrayOfNumbers(data.entity_indices),
         ...(entityRef !== undefined ? { entity_ref: entityRef } : {}),
+        ...edge,
         ...(ShapeGroup.isLoci(rawLoci) ? { shape_groups: rawLoci.groups.map(group => ({
             ids: Array.from(OrderedSet.toArray(group.ids)), instance: group.instance,
         })) } : {}),

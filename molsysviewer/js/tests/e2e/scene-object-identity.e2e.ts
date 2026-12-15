@@ -1,4 +1,5 @@
 import assert from "node:assert";
+import { execFileSync } from "node:child_process";
 import process from "node:process";
 import { chromium } from "./e2e-browser";
 import { fileURLToPath } from "node:url";
@@ -66,6 +67,46 @@ async function run() {
     assert.ok(result.before.annotation.every((item: any) => !item.hidden), "annotation started hidden");
     assert.ok(result.after.shape.every((item: any) => item.hidden), "shape nodes did not hide");
     assert.ok(result.after.annotation.every((item: any) => !item.hidden), "same-tag annotation was hidden with shape");
+
+    const snapshots = JSON.parse(execFileSync(
+        process.env.PYTHON || "python", [resolve(__dirname, "indexed-links-bridge.py")],
+        { encoding: "utf8", cwd: resolve(__dirname, "../../../..") },
+    ));
+    for (const stage of ["initial", "reopened"]) {
+        await page.reload();
+        await page.addScriptTag({ path: resolve(__dirname, "harness.bundle.js") });
+        const picks = await page.evaluate(async ({ messages, initial }) => {
+            const harness = (window as any).Harness;
+            const controller = await harness.createController("root");
+            for (const message of messages) await controller.handleMessage(message);
+            const pick = (index: number) => harness.pickShapeGroup(controller, "edges", index);
+            const first = pick(0);
+            first.hover.entity_ref.model = "edited by consumer";
+            const again = pick(0);
+            if (!initial) return [again];
+            const second = pick(1);
+            // A native structure can omit an endpoint. Group zero must then
+            // describe the second cylinder, including its original reference.
+            const links = messages.find((m: any) => m.op === "add_network_links" && m.options.tag === "edges");
+            const options = structuredClone(links.options);
+            options.tag = "native-subset";
+            options.atom_pairs[0][0] = 1000;
+            await controller.handleMessage({ op: "add_network_links", options });
+            return [again, second, harness.pickShapeGroup(controller, options.tag, 0)];
+        }, { messages: snapshots[stage], initial: stage === "initial" });
+        const expected = stage === "initial"
+            ? [["A", [2, 5], [0, 1]], ["B", [12, 10], [3, 2]], ["B", [12, 10], [3, 2]]]
+            : [["B", [12, 10], [2, 1]]];
+        for (const [i, [model, source, local]] of expected.entries()) {
+            for (const payload of [picks[i].context, picks[i].click, picks[i].hover, picks[i].selected]) {
+                assert.equal(payload.tag, i === 2 ? "native-subset" : "edges");
+                assert.deepEqual(payload.entity_ref, { model, residue: 7 });
+                assert.equal(payload.atom_index_space, "source");
+                assert.deepEqual(payload.source_atom_pair, source);
+                assert.deepEqual(payload.atom_indices, local);
+            }
+        }
+    }
 
     await browser.close();
     console.log("[E2E scene-object-identity] passed");

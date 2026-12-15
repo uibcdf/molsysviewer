@@ -33,6 +33,7 @@ import { ShapeHandlers, type TrajectoryShapeRenderStatus } from "./handlers/shap
 import { BoxDisplayHandler } from "./handlers/box-display";
 import { BOX_TAG, isAutomaticBoxClear } from "../messages/box-display";
 import { addNetworkLinksFromPython, type SitePickProjection } from "../shapes";
+import { indexedEdgePick, type EdgeOrigin, type IndexedEdgePick } from "../shapes/indexed-edge";
 import { PointPlacementOverlay } from "../ui/point-placement";
 import { SceneHandlers } from "./handlers/scene-handlers";
 import { StateHandlers } from "./handlers/state-handlers";
@@ -203,7 +204,7 @@ type InteractionPayload =
             element: string;
         };
     }
-    | { event: "interaction_hover" | "interaction_click"; kind: "shape"; atom_indices: number[]; tag?: string; shape_name?: string; entity_ref?: unknown; site_pick?: SitePick }
+    | ({ event: "interaction_hover" | "interaction_click"; kind: "shape"; atom_indices: number[]; tag?: string; shape_name?: string; entity_ref?: unknown; site_pick?: SitePick } & Partial<EdgeOrigin>)
     | { event: "interaction_hover" | "interaction_click"; kind: "interaction"; atom_indices: number[]; tag?: string; shape_name?: string; entity_ref?: unknown }
     | { event: "interaction_hover" | "interaction_click"; kind: "measurement"; atom_indices: number[]; tag?: string; measurement_name?: string }
     | { event: "interaction_hover" | "interaction_click"; kind: "annotation"; atom_indices: number[]; tag: string; text?: string };
@@ -234,7 +235,7 @@ type ContextInteractionPayload =
             element: string;
         };
     }
-    | { event: "interaction_context_menu"; kind: "shape"; atom_indices: number[]; tag?: string; shape_name?: string; entity_ref?: unknown; site_pick?: SitePick; page_x?: number; page_y?: number }
+    | ({ event: "interaction_context_menu"; kind: "shape"; atom_indices: number[]; tag?: string; shape_name?: string; entity_ref?: unknown; site_pick?: SitePick; page_x?: number; page_y?: number } & Partial<EdgeOrigin>)
     | { event: "interaction_context_menu"; kind: "interaction"; atom_indices: number[]; tag?: string; shape_name?: string; entity_ref?: unknown; page_x?: number; page_y?: number }
     | { event: "interaction_context_menu"; kind: "measurement"; atom_indices: number[]; tag?: string; measurement_name?: string; page_x?: number; page_y?: number }
     | {
@@ -275,7 +276,7 @@ function lociToAtomIndices(loci: any): number[] {
     return atomIndices;
 }
 
-function shapeTargetFromLoci(loci: any): { kind: "shape" | "interaction"; atom_indices: number[]; tag?: string; shape_name?: string; entity_ref?: unknown; site_pick?: SitePick } | null {
+function shapeTargetFromLoci(loci: any): ({ kind: "shape" | "interaction"; atom_indices: number[]; tag?: string; shape_name?: string; entity_ref?: unknown; site_pick?: SitePick } & Partial<EdgeOrigin>) | null {
     const shape = ShapeGroup.isLoci(loci) ? loci.shape : Shape.isLoci(loci) ? loci.shape : null;
     if (!shape) return null;
     const sourceData = (shape.sourceData ?? {}) as Record<string, unknown>;
@@ -286,10 +287,12 @@ function shapeTargetFromLoci(loci: any): { kind: "shape" | "interaction"; atom_i
     let shapeName = shape.name;
     let groupAtoms: number[] | null = null;
     let entityRef: unknown = undefined;
+    let edge: IndexedEdgePick | undefined;
     let sitePick: SitePick | undefined;
     if (ShapeGroup.isLoci(loci) && loci.groups.length > 0) {
         try {
             const groupIdx = OrderedSet.getAt(loci.groups[0].ids, 0);
+            edge = indexedEdgePick(sourceData, groupIdx);
             if (typeof shape.getLabel === "function") {
                 shapeName = shape.getLabel(groupIdx, 0);
             }
@@ -327,6 +330,7 @@ function shapeTargetFromLoci(loci: any): { kind: "shape" | "interaction"; atom_i
         shape_name: shapeName,
         ...(entityRef !== undefined ? { entity_ref: entityRef } : {}),
         ...(sitePick !== undefined ? { site_pick: sitePick } : {}),
+        ...edge,
     };
 }
 

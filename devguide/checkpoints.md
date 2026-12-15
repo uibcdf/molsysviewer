@@ -5,8 +5,13 @@
 **2026-12-14 — source tag 0.26.0.** The annotated Forgejo tag points to
 `e84c372f`. The [Linux validation record](development_data.md#december-14-source-tag-for-0260)
 includes the installed scientific checks, 64 core browser suites, all 39
-documentation checks and 30 recoveries on one kernel. The next investigation
-is [indexed edge identity](https://git.uibcdf.org/MolI/molsysviewer/issues/397).
+documentation checks and 30 recoveries on one kernel.
+
+**After the tag.** [Indexed links](../docs/content/user/overlays/shapes/links.md#identifying-a-picked-link)
+carry the submitted atom pair and index space through subset extraction
+and session recovery. [#397](https://git.uibcdf.org/MolI/molsysviewer/issues/397)
+uses TIMs as the consumer. The reference belongs to the provider. MolSysViewer
+resolves the endpoints and returns the local pair separately.
 
 **Previous development checks.** The [0.26.0 work plan](next_tag_0_26.md)
 covers scientific integrity, installed integration, linked exploration
@@ -99,10 +104,10 @@ with its owner's reading packet. Record findings against the exact revision.
    and [#20854 on disposed comms](https://github.com/jupyterlab/jupyterlab/issues/20854).
    When a fix is proposed, repeat the corresponding [standalone check](development_data.md#minimal-jupyterlab-reproducers)
    on that revision before another run with MolSysViewer and MolSysMT.
-3. Reproduce the TIMs example from [#397](https://git.uibcdf.org/MolI/molsysviewer/issues/397).
-   Trace `refs` and `atom_index_space` from `IndexedEdgeGeometry` through
-   `add_indexed_edges` and `add_links`. Check that inspecting a rendered
-   link identifies the original atom pair and model.
+3. When changing indexed link rendering, run the [Python remapping checks](../tests/shapes/test_indexed_links.py)
+   and the [scene object identity suite](../molsysviewer/js/tests/e2e/scene-object-identity.e2e.ts).
+   The latter picks Mol* cylinder groups before and after reopening an
+   extracted session. It also checks group numbering after native filtering.
 
 ### Parallel host investigations
 

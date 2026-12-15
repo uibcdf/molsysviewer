@@ -39,6 +39,8 @@ def _selection_projection(event: dict[str, Any] | None) -> dict[str, Any]:
         "entity_name",
         "available_scopes",
         "entity_ref",
+        "atom_index_space",
+        "source_atom_pair",
         "shape_groups",
     }
     items = event.get("items") or []

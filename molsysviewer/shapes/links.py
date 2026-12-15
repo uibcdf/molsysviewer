@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+from bisect import bisect_left
 from typing import Iterable, Sequence
 
 from smonitor import signal
@@ -10,8 +12,63 @@ from .. import pyunitwizard as puw
 from .._private.argdigest import digest
 from ..colors import colors as global_colors
 from ..colors import normalize_color
+from ..geometry import MOLECULAR_SYSTEM, VIEWER_LOCAL, _indexed_edge_pairs
 from ..scene_history import records_scene_history
 from ._registry import register_shape_layer
+
+_LINK_SPACES = ("source", MOLECULAR_SYSTEM, VIEWER_LOCAL)
+
+
+def _resolve_link_pairs(view, pairs, space):
+    """Project only the requested endpoints through the recorded source runs."""
+    if space not in _LINK_SPACES:
+        raise ValueError(f"Unsupported atom_index_space {space!r} for indexed links.")
+    if not pairs or view.molsys is None:
+        raise ValueError("Indexed links require atom_pairs and a loaded molecular system.")
+    endpoints = sorted({atom for pair in pairs for atom in pair})
+    if space == VIEWER_LOCAL:
+        if endpoints[0] < 0 or endpoints[-1] >= view.molsys.get_n_atoms():
+            raise ValueError("An indexed link endpoint is outside the displayed atom axis.")
+        return [pair.copy() for pair in pairs]
+
+    records = view.load_blocks
+    if len(records) != 1:
+        raise ValueError("Source links require exactly one source. Use viewer_local for a composite system.")
+    mapping = {}
+    for start, local, size in records[0]["atom_map"]["runs"]:
+        for i in range(bisect_left(endpoints, start), bisect_left(endpoints, start + size)):
+            atom = endpoints[i]
+            if atom in mapping:
+                raise ValueError(f"Ambiguous correspondence for source atom {atom}.")
+            mapping[atom] = local + atom - start
+    for atom in endpoints:
+        if atom not in mapping:
+            raise ValueError(f"Source atom {atom} is missing from the displayed system.")
+    return [[mapping[a], mapping[b]] for a, b in pairs]
+
+
+def _link_refs(refs, count):
+    values = list(refs)
+    if len(values) != count:
+        raise ValueError(f"Expected {count} entity_refs, got {len(values)}")
+    if not all(isinstance(ref, dict) for ref in values):
+        raise TypeError("Each indexed link reference must be a JSON object.")
+    return json.loads(json.dumps(values, allow_nan=False))
+
+
+def _validate_restored_links(view, options):
+    """Check saved rows in place. Extraction can change the axis after submission."""
+    if not any(key in options for key in ("atom_index_space", "source_atom_pairs", "entity_refs")):
+        return
+    if options.get("atom_index_space") not in _LINK_SPACES or options.get("mode") != "atom-indices":
+        raise ValueError("Invalid indexed link mode or atom_index_space.")
+    local = _indexed_edge_pairs(options.get("atom_pairs", []))
+    source = _indexed_edge_pairs(options.get("source_atom_pairs", []))
+    if len(source) != len(local):
+        raise ValueError("Indexed link source_atom_pairs must match atom_pairs.")
+    _resolve_link_pairs(view, local, VIEWER_LOCAL)
+    if "entity_refs" in options:
+        options["entity_refs"] = _link_refs(options["entity_refs"], len(local))
 
 
 class LinkShapes:
@@ -88,6 +145,8 @@ class LinkShapes:
         self,
         *,
         atom_pairs: Iterable[Sequence[int]] | None = None,
+        atom_index_space: str | None = None,
+        entity_refs: Iterable[dict] | None = None,
         coordinate_pairs: Iterable[Sequence[Sequence[float]]] | None = None,
         structure_coordinate_pairs: Iterable | None = None,
         radius="0.2 nm",
@@ -113,6 +172,12 @@ class LinkShapes:
         atom_pairs
             Pairs of atom indices (0-based) to connect. If provided, the current
             coordinates of the loaded structure are used.
+        atom_index_space
+            Use ``source`` or ``molecular_system`` for one original input,
+            or ``viewer_local`` for displayed indices. Legacy calls use local indices.
+        entity_refs
+            Optional JSON object per atom pair. A pick returns the corresponding
+            object, the submitted pair and its space alongside displayed indices.
         coordinate_pairs
             Lista de pares de coordenadas [[x1, y1, z1], [x2, y2, z2]].
         radii, colors
@@ -147,7 +212,10 @@ class LinkShapes:
             color = colors
 
         coordinate_pairs_list = self._to_coord_pairs(coordinate_pairs)
-        atom_pairs_list = self._to_pair_list(atom_pairs) if atom_pairs is not None else []
+        traced = atom_index_space is not None or entity_refs is not None
+        atom_pairs_list = (
+            _indexed_edge_pairs(atom_pairs) if traced and atom_pairs is not None else self._to_pair_list(atom_pairs)
+        )
 
         structures_list: list | None = None
         if structure_coordinate_pairs is not None:
@@ -161,6 +229,17 @@ class LinkShapes:
             raise ValueError("You must provide coordinate_pairs or atom_pairs")
 
         n_links = len(coordinate_pairs_list) if coordinate_pairs_list else len(atom_pairs_list)
+        identity = {}
+        if traced:
+            space = VIEWER_LOCAL if atom_index_space is None else atom_index_space
+            if structures_list is not None:
+                raise ValueError("Indexed links do not support structure_coordinate_pairs.")
+            if coordinate_pairs_list and len(coordinate_pairs_list) != len(atom_pairs_list):
+                raise ValueError("Indexed link coordinates must match atom_pairs.")
+            identity = {"atom_index_space": space, "source_atom_pairs": atom_pairs_list}
+            atom_pairs_list = _resolve_link_pairs(self._view, atom_pairs_list, space)
+            if entity_refs is not None:
+                identity["entity_refs"] = _link_refs(entity_refs, n_links)
 
         # Extract raw magnitudes in Angstroms (wire format for Mol*)
         radii_raw = puw.get_value(radius, to_unit="angstroms")
@@ -185,6 +264,7 @@ class LinkShapes:
             normalized_color_table = dict(resolved_scheme.mapping)
 
         options: dict = {
+            **identity,
             "mode": "atom-indices" if atom_pairs_list else "coordinates",
             "alpha": float(alpha),
             "color_mode": resolved_color_by,
