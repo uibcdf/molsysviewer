@@ -169,6 +169,38 @@ So the supported practice is:
 - keep the normal development environment for general MolSysViewer work
 - use a clean derived Qt environment to reproduce native-runtime failures
 
+## Ixtlilton visible-window review
+
+**Pending a visible desktop.** On December 14, 2026, the Linux kernel
+module and `nvidia-smi` both reported 580.196.07 on Ixtlilton. This checks
+the mismatch reported in [Infrastructure #14](https://git.uibcdf.org/MolI/MolI-Infraestructura/issues/14)
+on that host at that time. Seat 0 had no active session. Neither display
+variable was set in the shell.
+
+In `MolI_dev@3.14` with Python 3.14.10, PySide6, Qt and Qt WebEngine
+reported 6.11.2. Embedded Chromium reported 140.0.7339.225. The process
+executable, resource pack, locale and xcb plugin were present at the
+paths returned by `QLibraryInfo`. The executable and xcb plugin had no
+unresolved dynamic libraries. Both tests below collected. No Qt window
+was launched.
+
+From the repository root on a visible desktop, record the selected
+MolSysViewer and MolSysMT sources or installed artifacts, Qt versions
+and driver. Run the native checks with the selected interpreter.
+
+```bash
+MOLSYSVIEWER_QT_GPU_TEST=1 python -m pytest --receptor=llm -m qt_runtime \
+  tests/test_qt_live_workbench.py::test_qt_live_workbench_full_render_gpu \
+  tests/test_qt_live_capture.py::test_qt_live_capture_full_render_gpu
+```
+
+Check the observed WebGL2 renderer in the capture report. Record the
+actual window system, GPU and any skipped or failed controls. Separately
+observe whether the molecule opens in frame, rotates and picks the intended
+atom. Capture the view, reopen the saved scene and compare the camera and
+selection with the original. Keep the human observations separate from
+automated results and headless Chrome runs.
+
 ## Linux Note
 
 On Debian/Ubuntu-like systems, the tested Qt host also needed:

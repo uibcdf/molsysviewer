@@ -14,6 +14,12 @@ supersedes: []
 
 # Define reproducible browser and render-worker E2E evidence lanes
 
+**Current status, December 14, 2026.** [Forgejo #22](https://git.uibcdf.org/MolI/molsysviewer/issues/22)
+awaits hosted remote-portable evidence. Both local remote lanes passed.
+See [download diagnostics](#download-diagnostics) for the latest run.
+The [runner](../../../molsysviewer/js/tests/e2e/e2e-runner.ts) defines the
+current inventory. Counts below refer to the dated runs.
+
 **Reported:** 2026-09-24, after a hosted staging run and an exact-source local
 run reached different failures in the same 37-scenario suite.
 **Scope decision, 2026-09-26:** deferred to post-1.0 by the maintainers. The
@@ -264,6 +270,52 @@ in the same browser task, then checks the expanded state. Both scenarios
 passed locally with `npm run test:e2e:remote-portable` on SwiftShader.
 The run exercised authenticated add-on remount, a decoded 720 × 800 PNG,
 reconnection, camera and molecular input, HTML download and PDB upload.
+
+## Download diagnostics
+
+**Verified locally on December 14, 2026.** The [test revision](https://git.uibcdf.org/MolI/molsysviewer/commit/43e6139797896fdd2c831fc37bea519892b1f626)
+records the Git checkout, connected Chromium version and elapsed milliseconds
+from the start of each export. The [observer](../../../molsysviewer/js/tests/e2e/remote-export.ts)
+tracks the first matching command (`sent`), publication notice (`ready`),
+browser event (`download`) and end of the byte stream (`complete`). The
+client PNG is rendered locally and needs no publication. The download
+deadline covers the browser event. Stream completion and the content checks
+can take longer. The portable scenario now consumes the entire HTML stream.
+
+| Local route | Format | Sent (ms) | Ready (ms) | Download (ms) | Complete (ms) | Bytes |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| RTX 2080 Ti | PNG 3840 × 2160 | 218 | 2,225 | 2,234 | 2,472 | 947,497 |
+| RTX 2080 Ti | HTML | 39 | 3,036 | 3,040 | 7,574 | 26,721,939 |
+| SwiftShader | PNG 720 × 800 | — | — | 5,194 | 5,227 | 96,838 |
+| SwiftShader | HTML | 1,010 | 3,990 | 3,994 | 8,328 | 26,722,959 |
+
+The measurements used Ixtlilton, Python 3.14.10, Chrome 159.0.8154.58
+and the ordinary 30 s and 60 s waits. No skip or suite timeout override
+was set. `server-gpu` passed 1/1 and `remote-portable` passed 2/2. The
+checkout reported tracked changes. The tested package and E2E sources
+matched the revision, with a separate staged sandbox file. The editable
+MolSysMT tree had local changes. Treat this as development evidence.
+Both TypeScript checks, all 515 JavaScript tests and the selected core
+scenario `exported-page-framing` passed. The latter verified offline and
+served HTML, the saved camera and periodic interaction geometry in frames
+2, 3 and 0. The reporting, documentation, E2E reliability and browser
+fixture resource checks passed 465/465.
+
+Two temporary negative controls cancelled only the default action on the
+`molsysviewer.png` anchor and emitted a private console marker. Both exited
+1. The server case reported `ready` at 2,016 ms, a console error at 2,019 ms
+and timeout at 30,003 ms. At bridge EOF, `MSV_REMOTE_ABORT_STATE` showed
+a connected worker, a reply, zero pending images and 947,497 published PNG
+bytes. The client case reported a console error at 4,579 ms and timed out
+at 60,007 ms with Studio reporting `link-clicked`. Neither log contained
+the marker, session address or image data. These controls localize a
+deliberately blocked download. The historical timeouts remain unexplained.
+
+For a recurrence, keep the `[E2E checkout]`, `[E2E browser]`, `[E2E download]`,
+`[E2E export]` and abort records with the first failed assertion. A refusal,
+socket closure, browser error or pending image narrows the next investigation.
+The absence of a signal alone cannot establish its cause. Review any other
+diagnostics for private data before sharing them.
 
 ## Resolution
 

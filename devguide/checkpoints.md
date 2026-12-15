@@ -117,14 +117,16 @@ with its owner's reading packet. Record findings against the exact revision.
    passed with a new render process and three independently decoded 1080p
    streams. Keep the December 5 pre-video disconnect as a separate observation
    if it recurs. The December 14 restart followed successful video decoding.
+   Preserve the [download diagnostics](pending_proposals/post_1.0/reproducible_browser_and_render_worker_e2e_evidence.md#download-diagnostics)
+   on the next hosted run.
 2. Resume the visible Qt/GPU review when an active graphical session is
    available and [Infrastructure #14](https://git.uibcdf.org/MolI/MolI-Infraestructura/issues/14)
    has been checked. Use the current Qt recipe, record the installed pair and Qt,
    WebEngine and GPU versions, and check molecular framing, rotation and
    picking in a visible window. Exercise capture and reopening against a known
-   scene and record what the reviewer sees. The December 5 check found no
-   active graphical seat on Ixtlilton. [Qt recipe](standalone_supported_environment.md) ·
-   [Manual review procedure](what_needs_a_human_2026_08.md)
+   scene and record what the reviewer sees. On December 14 Ixtlilton had
+   matching NVIDIA driver versions and Qt 6.11.2, with no active graphical
+   session. [Preflight and visible-window checks](standalone_supported_environment.md#ixtlilton-visible-window-review)
 
 The installed Linux preflight covers Movie, eight captures during playback,
 30 recoveries in one kernel, Mol* 5.13.1 and all 17 documentation scene checks.

@@ -197,19 +197,19 @@ npm run build:runtime      # regenerate viewer.js (last, after the final TS edit
 And, when the change touches rendering, interaction or the scene contracts:
 
 ```bash
-npm run test:e2e:core       # 36 required non-remote browser suites (PW_CHROMIUM_BIN=/usr/bin/google-chrome)
-npm run test:e2e:all        # all 39 suites, including post-1.0 remote preview
+npm run test:e2e:core       # all required non-remote browser suites (PW_CHROMIUM_BIN=/usr/bin/google-chrome)
+npm run test:e2e:all        # full inventory, including the post-1.0 remote preview
 npm run test:e2e:remote-portable # two remote-client/input diagnostic suites
 npm run test:e2e:server-gpu # one post-1.0 server-rendering suite on a qualified GPU host
 npm run test:perf          # the message-toll and dynamic-region-frame harnesses
 ```
 
-The portable lane passed locally on 2026-09-24, but its hosted run failed in
-remote-client rendering. Since the 2026-09-26 scope decision, the core lane is
-the required 1.0 browser evidence; the three remote scenarios remain runnable
-post-1.0 preview tests, not silent skips. Do not count a core pass as a full
-39-suite pass or server-GPU evidence. See uibcdf/molsysviewer#100. The current
-lane inventory is defined in `molsysviewer/js/tests/e2e/e2e-runner.ts`.
+The [runner](../molsysviewer/js/tests/e2e/e2e-runner.ts) defines the lane inventory.
+Core supplies the required 1.0 browser evidence. Report the remote preview
+lanes separately. For [#22](https://git.uibcdf.org/MolI/molsysviewer/issues/22),
+retain the checkout and browser versions, individual outcomes and
+[export observations](pending_proposals/post_1.0/reproducible_browser_and_render_worker_e2e_evidence.md#download-diagnostics).
+An explicit skip or a local result leaves the corresponding hosted check open.
 
 ## Performance
 
