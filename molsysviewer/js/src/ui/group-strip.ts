@@ -8,9 +8,11 @@ import { AddLabelMessage } from "../messages/viewer-messages";
 import { ContextMenuTarget } from "./context-menu";
 import { ResidueToClass, PhysicochemicalColorsHex } from "../themes/physicochemical-color";
 import { getPerAtomColor } from "../themes/per-atom-color";
+import { GroupStripDrag } from "./group-strip-drag";
+import { showGroupMarks, type GroupMarks } from "./group-strip-marks";
+import type { OnInteraction } from "./group-panel";
 
 type OnSelect = (items: ActiveSelectionItem[], op: ActiveSelectionSetOperation) => void;
-type OnInteraction = (item: ActiveSelectionItem, modifiers: { shift: boolean; alt: boolean }) => void;
 type OnFocus = (item: ActiveSelectionItem) => void;
 type OnHover = (item: ActiveSelectionItem | null) => void;
 type OnContext = (item: ActiveSelectionItem, pageX: number, pageY: number) => void;
@@ -59,6 +61,9 @@ export class GroupStrip {
     private readonly section: HTMLDivElement;
     private readonly title: HTMLDivElement;
     private readonly row: HTMLDivElement;
+    private readonly buttons = new Map<GroupSelectionItem, HTMLButtonElement>();
+    private readonly drag: GroupStripDrag;
+    private marks = new Map<GroupSelectionItem, GroupMarks>();
     private groupItems: GroupSelectionItem[] = [];
     private selectedElementKeys = new Set<string>();
     private selectedAnnotationKeys = new Set<string>();
@@ -120,6 +125,7 @@ export class GroupStrip {
         this.title.textContent = `Chain ${this.chainLabel}`;
 
         this.row = document.createElement("div");
+        this.drag = new GroupStripDrag(this.row, this.buttons, this.onInteraction);
         this.row.setAttribute("data-molsysviewer-group-strip-row", "true");
         Object.assign(this.row.style, {
             display: "flex",
@@ -145,6 +151,17 @@ export class GroupStrip {
         this.groupItems = items;
         if (!structure) this.annotationRecords.clear();
         this.render();
+    }
+
+    setMarks(marks: Map<GroupSelectionItem, GroupMarks>): void {
+        const previous = this.marks;
+        this.marks = marks;
+        if (!marks.size && !previous.size) return;
+        for (const [item, button] of this.buttons) {
+            if (!previous.has(item) && !marks.has(item)) continue;
+            const labels = this.annotationRecords.get(selectionKey(item)) ?? [];
+            showGroupMarks(button, marks.get(item), labels.map(label => label.text));
+        }
     }
 
     updateSelection(selection: ActiveSelectionPayload): void {
@@ -260,10 +277,14 @@ export class GroupStrip {
     }
 
     dispose(): void {
+        this.drag.cancel();
+        this.buttons.clear();
         this.root.remove();
     }
 
     private render(): void {
+        this.drag.cancel();
+        this.buttons.clear();
         this.row.replaceChildren();
         // Keyed on the items, not the structure. A panel-only endpoint has the
         // hierarchy relayed to it and no structure, and the strip draws entirely
@@ -459,11 +480,13 @@ export class GroupStrip {
                 for (const item of items) {
                     const key = selectionKey(item);
                     const button = document.createElement("button");
+                    this.buttons.set(item, button);
                     button.type = "button";
                     button.setAttribute("data-molsysviewer-group-item", "true");
                     button.setAttribute("data-chain-name", item.chain_name ?? "");
                     button.setAttribute("data-group-name", item.group_name ?? "");
                     const selected = this.selectedElementKeys.has(key);
+                    button.setAttribute("aria-pressed", String(selected));
                     const contextSelected =
                         this.currentContextTarget?.kind === "structure"
                         && Array.isArray(this.currentContextTarget.atom_indices)
@@ -482,6 +505,10 @@ export class GroupStrip {
                     }
 
                     Object.assign(button.style, {
+                        display: "flex",
+                        alignItems: "center",
+                        gap: "3px",
+                        userSelect: "none",
                         padding: "4px 8px",
                         borderRadius: "999px",
                         border: selected
@@ -505,12 +532,14 @@ export class GroupStrip {
                     });
                     if (selected) button.setAttribute("data-group-item-selected", "true");
                     const text = document.createElement("span");
+                    Object.assign(text.style, { overflow: "hidden", textOverflow: "ellipsis", marginRight: "auto" });
                     text.textContent = item.group_name ?? `${item.group_indices[0] ?? "?"}`;
                     button.appendChild(text);
 
                     const annotationRecords = this.annotationRecords.get(key) ?? [];
                     if (annotationRecords.length > 0) {
                         const badge = document.createElement("span");
+                        badge.setAttribute("data-molsysviewer-group-label", "true");
                         const primary = annotationRecords[0];
                         const annotationSelected = this.selectedAnnotationKeys.has(`${key}:annotation:${primary.tag ?? ""}`);
                         const annotationContextSelected =
@@ -518,8 +547,7 @@ export class GroupStrip {
                             && this.currentContextTarget.tag === primary.tag;
                         badge.textContent = annotationRecords.length > 1 ? ` ${annotationRecords.length}L` : " L";
                         Object.assign(badge.style, {
-                            marginLeft: "6px",
-                            padding: "1px 6px",
+                            padding: "1px 3px",
                             borderRadius: "999px",
                             background: annotationSelected
                                 ? "rgba(250, 204, 21, 0.22)"
@@ -569,6 +597,8 @@ export class GroupStrip {
                             );
                         });
                     }
+                    if (this.marks.has(item)) showGroupMarks(button, this.marks.get(item), annotationRecords.map(label => label.text));
+                    this.drag.bind(button, item, this.groupItems);
                     button.addEventListener("click", (event) => {
                         event.preventDefault();
                         event.stopPropagation();

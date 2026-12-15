@@ -8,6 +8,8 @@ import {
 import { AddLabelMessage } from "../../messages/viewer-messages";
 import { ContextMenuTarget } from "../context-menu";
 import { GroupStrip } from "../group-strip";
+import { projectGroupMarks } from "../group-strip-marks";
+import type { MeasurementSummary } from "../../messages/measurement-projection";
 import type {
     OnAnnotationContext,
     OnContext,
@@ -15,9 +17,14 @@ import type {
     OnHover,
     OnInteraction,
     OnSelect,
+    RegionSummary,
 } from "../group-panel";
 import { PanelContext, StudioPanel } from "./types";
 import { makeButton } from "./ui-helpers";
+
+function sameAtoms(a?: number[], b?: number[]): boolean {
+    return a === b || (!!a && !!b && a.length === b.length && a.every((atom, i) => atom === b[i]));
+}
 
 /** Interaction callbacks the System strips need, threaded from the controller. */
 export interface SystemPanelCallbacks {
@@ -54,6 +61,9 @@ export class SystemPanel implements StudioPanel {
     private relayedItems: GroupSelectionItem[] | null = null;
 
     private readonly strips = new Map<string, GroupStrip>();
+    private groups: GroupSelectionItem[] = [];
+    private regions: RegionSummary[] = [];
+    private measurements: MeasurementSummary[] = [];
     private structure?: Structure;
     private activeColorScheme: "neutral" | "physicochemical" = "neutral";
     private currentContextTarget: ContextMenuTarget | null = null;
@@ -168,6 +178,31 @@ export class SystemPanel implements StudioPanel {
         }
     }
 
+    setRegions(items: RegionSummary[]): void {
+        if (items.length === this.regions.length && items.every((item, i) => {
+            const old = this.regions[i];
+            return old.tag === item.tag && old.hidden === item.hidden && old.enabled === item.enabled
+                && sameAtoms(old.atom_indices, item.atom_indices);
+        })) return;
+        this.regions = items;
+        this.refreshMarks();
+    }
+
+    setMeasurements(items: MeasurementSummary[]): void {
+        if (items.length === this.measurements.length && items.every((item, i) => {
+            const old = this.measurements[i];
+            return old.tag === item.tag && old.hidden === item.hidden && old.broken === item.broken
+                && sameAtoms(old.atomIndices, item.atomIndices);
+        })) return;
+        this.measurements = items;
+        this.refreshMarks();
+    }
+
+    private refreshMarks(): void {
+        const marks = projectGroupMarks(this.groups, this.regions, this.measurements);
+        for (const strip of this.strips.values()) strip.setMarks(marks);
+    }
+
     updateContextTarget(target: ContextMenuTarget | null): void {
         this.currentContextTarget = target;
         for (const strip of this.strips.values()) {
@@ -254,6 +289,9 @@ export class SystemPanel implements StudioPanel {
         this.captureCollapseState();
         for (const strip of this.strips.values()) strip.dispose();
         this.strips.clear();
+        this.groups = [];
+        this.regions = [];
+        this.measurements = [];
     }
 
     // ── Strip lifecycle ────────────────────────────────────────
@@ -326,6 +364,8 @@ export class SystemPanel implements StudioPanel {
             }
         }
 
+        this.groups = items;
+        this.refreshMarks();
         this.callbacks.onRebuilt(naturalVisible);
         this.renderedStructure = this.structure;
         this.structureNeedsReconcile = false;
@@ -367,6 +407,10 @@ export class SystemPanel implements StudioPanel {
             ["Click", "Replace"],
             ["Shift", "Add/toggle"],
             ["Shift+Alt", "Range"],
+            ["Drag", "Range"],
+            ["Shift+drag", "Add range"],
+            ["R", "Region"],
+            ["M", "Measurement"],
         ];
         for (const [key, label] of entries) {
             const item = document.createElement("span");

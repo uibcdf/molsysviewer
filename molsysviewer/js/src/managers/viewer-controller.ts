@@ -2071,6 +2071,8 @@ export class MolSysViewerController {
             if (!this.host.contains(event.target as Node)) return;
 
             if (event.key === "Escape") {
+                // The strip owns Escape until its pointer gesture ends.
+                if (this.host.querySelector("[data-molsysviewer-group-drag]")) return;
                 if (this.pointPlacement.active) {
                     event.preventDefault();
                     event.stopPropagation();
@@ -2896,6 +2898,8 @@ export class MolSysViewerController {
                     break;
                 case "clear_all":
                     this.comparisonSettings = null;
+                    this.measurementSummaries = [];
+                    this.groupPanel.setRegionMarks([]);
                     this.comparison.close();
                     this.resetDynamicRegionEvaluation();
                     this.boxDisplay.forget();
@@ -3053,7 +3057,10 @@ export class MolSysViewerController {
                     const action = dynamicRegionReplyAction(msg, this.trajectory.getTrajectoryState().currentFrame,
                         requestedFrame ?? null, requestedFrame === undefined ? null : msg.request_id!);
                     if (action === "ignore") break;
-                    if (action !== "complete") await this.state.setDynamicRegionAtoms(msg);
+                    if (action !== "complete") {
+                        await this.state.setDynamicRegionAtoms(msg);
+                        if (msg.regions?.length) this.refreshRegionMarks();
+                    }
                     if (action === "apply" || action === "complete") {
                         this.handleDynamicRegionEvaluationResponse(msg.frame, msg.request_id, action === "apply");
                     } else if (this.dynamicRegionEvaluationInFlight === null) {
@@ -3073,6 +3080,7 @@ export class MolSysViewerController {
                         // than geometry for the recipient's current query frame.
                         await this.state.setDynamicRegionAtoms({ op: "set_dynamic_region_atoms",
                             regions: [{ tag, atom_indices: (msg as any).atom_indices }] });
+                        this.refreshRegionMarks();
                     }
                     const elapsed = Number((msg as any).elapsed_ms);
                     const budget = Number((msg as any).budget_ms);
@@ -4254,6 +4262,13 @@ export class MolSysViewerController {
             .sort((left, right) => left.source.localeCompare(right.source));
     }
 
+    private refreshRegionMarks(): void {
+        this.groupPanel.setRegionMarks(this.state.getRegionSummaries().map(item => ({
+            tag: item.tag, atom_count: item.atom_count, hidden: item.hidden, enabled: item.enabled,
+            atom_indices: this.state.getRegionMarkAtoms(item.tag) ?? item.atom_indices,
+        })));
+    }
+
     private refreshNavigatePanel(refreshChrome = true): void {
         this.groupPanel.setSavedSelections(this.savedSelections);
         this.groupPanel.setWholeSummary(this.state.getWholeSummary());
@@ -4264,6 +4279,7 @@ export class MolSysViewerController {
         this.groupPanel.setRegions(
             this.state.getRegionSummaries().map((item) => ({
                 tag: item.tag,
+                atom_indices: item.mode === "dynamic" ? this.state.getRegionMarkAtoms(item.tag) ?? item.atom_indices : item.atom_indices,
                 atom_count: item.atom_count,
                 hidden: item.hidden,
                 enabled: item.enabled,

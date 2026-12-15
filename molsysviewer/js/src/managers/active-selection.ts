@@ -63,6 +63,33 @@ export type ActiveSelectionItem = {
  * legitimately accessible on their results.
  */
 export type GroupSelectionItem = Extract<ActiveSelectionItem, { source_kind: "element" }>;
+export type SelectionModifiers = { shift: boolean; alt: boolean; rangeStart?: GroupSelectionItem };
+
+/** Inclusive sequence interval in source hierarchy order, including for a reverse gesture. */
+export function groupRange(items: GroupSelectionItem[], start: GroupSelectionItem, end: GroupSelectionItem): GroupSelectionItem[] {
+    if (start.chain_indices.length !== 1 || end.chain_indices.length !== 1 ||
+        start.group_indices.length !== 1 || end.group_indices.length !== 1 ||
+        start.chain_indices[0] !== end.chain_indices[0]) return [];
+    const chain = start.chain_indices[0];
+    const groups = items.filter(item => item.chain_indices.length === 1 && item.chain_indices[0] === chain);
+    const first = groups.findIndex(item => item.group_indices[0] === start.group_indices[0]);
+    const last = groups.findIndex(item => item.group_indices[0] === end.group_indices[0]);
+    if (first < 0 || last < 0) return [];
+    const range = groups.slice(Math.min(first, last), Math.max(first, last) + 1);
+    if (range.some(item => item.available_scopes?.group === false)) return [];
+    // A rendering fallback can put several chainless molecules in the same row.
+    // Only extend through unassigned groups within a single molecule and component.
+    if (range.some(item => item.available_scopes?.chain === false)) {
+        const molecule = range[0].molecule_indices?.[0];
+        const component = range[0].component_indices?.[0];
+        if (!validIndex(molecule) || !validIndex(component) || range.some(item =>
+            item.available_scopes?.chain !== false ||
+            item.molecule_indices?.length !== 1 || item.molecule_indices[0] !== molecule ||
+            item.component_indices?.length !== 1 || item.component_indices[0] !== component
+        )) return [];
+    }
+    return range;
+}
 
 export type ContextScopeAvailability = { group?: boolean; chain?: boolean };
 const scopeMembershipCache = new WeakMap<object, { group?: "all" | Set<number>; chain?: "all" | Set<number> }>();
@@ -611,13 +638,11 @@ export class ActiveSelectionController {
 
         if (shift && alt && this.anchorItem?.source_kind === "element" && this.anchorItem.element_level === "group" && current.source_kind === "element" && current.element_level === "group") {
             // Range selection logic
-            if (this.anchorItem.chain_name === current.chain_name) {
-                const rangeItems = this.getRangeItems(this.anchorItem, current);
-                if (rangeItems.length > 0) {
-                    this.setItems(rangeItems, "add", true);
-                    // Do not update anchor on range selection to allow expanding the range
-                    return;
-                }
+            const rangeItems = groupRange(this.allAvailableItems, this.anchorItem, current);
+            if (rangeItems.length > 0) {
+                this.setItems(rangeItems, "add", true);
+                // Do not update anchor on range selection to allow expanding the range
+                return;
             }
         }
 
@@ -626,38 +651,22 @@ export class ActiveSelectionController {
         this.anchorItem = current;
     }
 
-    handleItemClick(item: ActiveSelectionItem, modifiers: { shift: boolean; alt: boolean }): void {
-        const { shift, alt } = modifiers;
+    handleItemClick(item: ActiveSelectionItem, modifiers: SelectionModifiers): void {
+        const { shift, alt, rangeStart } = modifiers;
 
-        if (shift && alt && this.anchorItem?.source_kind === "element" && this.anchorItem.element_level === "group" && item.source_kind === "element" && item.element_level === "group") {
-            if (this.anchorItem.chain_name === item.chain_name) {
-                const rangeItems = this.getRangeItems(this.anchorItem, item);
-                if (rangeItems.length > 0) {
-                    this.setItems(rangeItems, "add", true);
-                    return;
-                }
+        const anchor = rangeStart ?? (shift && alt ? this.anchorItem : null);
+        if (anchor?.source_kind === "element" && anchor.element_level === "group" && item.source_kind === "element" && item.element_level === "group") {
+            const rangeItems = groupRange(this.allAvailableItems, anchor, item);
+            if (rangeItems.length > 0) {
+                if (rangeStart) this.anchorItem = rangeStart;
+                this.setItems(rangeItems, shift ? "add" : "replace", true);
+                return;
             }
         }
+        if (rangeStart) return;
 
         this.setItems([item], shift ? "add" : "replace");
         this.anchorItem = item;
-    }
-
-    private getRangeItems(anchor: GroupSelectionItem, target: GroupSelectionItem): GroupSelectionItem[] {
-        // Find indices in allAvailableItems based on group index and chain name
-        const anchorIdx = this.allAvailableItems.findIndex(i => 
-            i.chain_name === anchor.chain_name && i.group_indices[0] === anchor.group_indices[0]
-        );
-        const targetIdx = this.allAvailableItems.findIndex(i => 
-            i.chain_name === target.chain_name && i.group_indices[0] === target.group_indices[0]
-        );
-
-        if (anchorIdx === -1 || targetIdx === -1) return [];
-
-        const start = Math.min(anchorIdx, targetIdx);
-        const end = Math.max(anchorIdx, targetIdx);
-        
-        return this.allAvailableItems.slice(start, end + 1);
     }
 
     setItems(items: ActiveSelectionItem[], op: ActiveSelectionSetOperation = "replace", isRange = false): void {

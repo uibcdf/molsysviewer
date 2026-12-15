@@ -32,7 +32,10 @@ def dynamic_fixture():
             assert memberships[0] != memberships[1]
             region = view.regions.add(selection=expression, tag="dyn", representation="ball-and-stick")
             region.mode = "dynamic"
-            return {"messages": view._build_embedded_runtime_snapshot(), "memberships": memberships}
+            groups = msm.get(view.molsys, element="atom", group_index=True)
+            marks = [sorted({int(groups[i]) for i in atoms}) for atoms in memberships]
+            assert marks[0] != marks[1]
+            return {"messages": view._build_embedded_runtime_snapshot(), "memberships": memberships, "marks": marks}
 
 
 def main() -> None:

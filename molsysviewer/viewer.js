@@ -169842,6 +169842,10 @@ var StateHandlers = class {
   isRegionHidden(tag2) {
     return this.regionIndex.get(tag2)?.hidden;
   }
+  /** Only applied frame projections own the membership on a rendering endpoint. */
+  getRegionMarkAtoms(tag2) {
+    return this.regionIndex.get(tag2)?.atomIndices;
+  }
   async applyRegionOperations(msg) {
     const operations = Array.isArray(msg.operations) ? msg.operations : [];
     for (const operation2 of operations) {
@@ -172251,6 +172255,24 @@ var CapturePresentationFence = class {
 
 // src/managers/active-selection.ts
 var pickingLevels = ["group", "atom", "chain", "entity"];
+function groupRange(items, start4, end4) {
+  if (start4.chain_indices.length !== 1 || end4.chain_indices.length !== 1 || start4.group_indices.length !== 1 || end4.group_indices.length !== 1 || start4.chain_indices[0] !== end4.chain_indices[0]) return [];
+  const chain2 = start4.chain_indices[0];
+  const groups = items.filter((item2) => item2.chain_indices.length === 1 && item2.chain_indices[0] === chain2);
+  const first4 = groups.findIndex((item2) => item2.group_indices[0] === start4.group_indices[0]);
+  const last4 = groups.findIndex((item2) => item2.group_indices[0] === end4.group_indices[0]);
+  if (first4 < 0 || last4 < 0) return [];
+  const range2 = groups.slice(Math.min(first4, last4), Math.max(first4, last4) + 1);
+  if (range2.some((item2) => item2.available_scopes?.group === false)) return [];
+  if (range2.some((item2) => item2.available_scopes?.chain === false)) {
+    const molecule = range2[0].molecule_indices?.[0];
+    const component = range2[0].component_indices?.[0];
+    if (!validIndex(molecule) || !validIndex(component) || range2.some(
+      (item2) => item2.available_scopes?.chain !== false || item2.molecule_indices?.length !== 1 || item2.molecule_indices[0] !== molecule || item2.component_indices?.length !== 1 || item2.component_indices[0] !== component
+    )) return [];
+  }
+  return range2;
+}
 var scopeMembershipCache = /* @__PURE__ */ new WeakMap();
 function missingScopes(data) {
   let missing = scopeMembershipCache.get(data);
@@ -172699,42 +172721,29 @@ var ActiveSelectionController = class {
     }
     const current2 = pickedItems[0];
     if (shift2 && alt && this.anchorItem?.source_kind === "element" && this.anchorItem.element_level === "group" && current2.source_kind === "element" && current2.element_level === "group") {
-      if (this.anchorItem.chain_name === current2.chain_name) {
-        const rangeItems = this.getRangeItems(this.anchorItem, current2);
-        if (rangeItems.length > 0) {
-          this.setItems(rangeItems, "add", true);
-          return;
-        }
+      const rangeItems = groupRange(this.allAvailableItems, this.anchorItem, current2);
+      if (rangeItems.length > 0) {
+        this.setItems(rangeItems, "add", true);
+        return;
       }
     }
     this.setItems(pickedItems, shift2 ? "add" : "replace");
     this.anchorItem = current2;
   }
   handleItemClick(item2, modifiers3) {
-    const { shift: shift2, alt } = modifiers3;
-    if (shift2 && alt && this.anchorItem?.source_kind === "element" && this.anchorItem.element_level === "group" && item2.source_kind === "element" && item2.element_level === "group") {
-      if (this.anchorItem.chain_name === item2.chain_name) {
-        const rangeItems = this.getRangeItems(this.anchorItem, item2);
-        if (rangeItems.length > 0) {
-          this.setItems(rangeItems, "add", true);
-          return;
-        }
+    const { shift: shift2, alt, rangeStart } = modifiers3;
+    const anchor = rangeStart ?? (shift2 && alt ? this.anchorItem : null);
+    if (anchor?.source_kind === "element" && anchor.element_level === "group" && item2.source_kind === "element" && item2.element_level === "group") {
+      const rangeItems = groupRange(this.allAvailableItems, anchor, item2);
+      if (rangeItems.length > 0) {
+        if (rangeStart) this.anchorItem = rangeStart;
+        this.setItems(rangeItems, shift2 ? "add" : "replace", true);
+        return;
       }
     }
+    if (rangeStart) return;
     this.setItems([item2], shift2 ? "add" : "replace");
     this.anchorItem = item2;
-  }
-  getRangeItems(anchor, target) {
-    const anchorIdx = this.allAvailableItems.findIndex(
-      (i) => i.chain_name === anchor.chain_name && i.group_indices[0] === anchor.group_indices[0]
-    );
-    const targetIdx = this.allAvailableItems.findIndex(
-      (i) => i.chain_name === target.chain_name && i.group_indices[0] === target.group_indices[0]
-    );
-    if (anchorIdx === -1 || targetIdx === -1) return [];
-    const start4 = Math.min(anchorIdx, targetIdx);
-    const end4 = Math.max(anchorIdx, targetIdx);
-    return this.allAvailableItems.slice(start4, end4 + 1);
   }
   setItems(items, op4 = "replace", isRange2 = false) {
     if (items.length === 0) {
@@ -181497,6 +181506,181 @@ var SelectionPanel = class _SelectionPanel extends BasePanel {
   }
 };
 
+// src/ui/group-strip-drag.ts
+var GroupStripDrag = class {
+  constructor(row3, buttons, commit) {
+    this.row = row3;
+    this.buttons = buttons;
+    this.commit = commit;
+  }
+  cancel() {
+    this.cancelGesture?.();
+  }
+  bind(button2, start4, groups) {
+    let suppressClick = false;
+    button2.addEventListener("click", (event) => {
+      if (suppressClick && event.detail) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+      }
+      suppressClick = false;
+    }, true);
+    button2.addEventListener("pointerdown", (down) => {
+      if (down.button !== 0 || !down.isPrimary || down.pointerType === "touch" || down.target.closest("[data-molsysviewer-group-label]")) return;
+      this.cancel();
+      suppressClick = false;
+      const doc = button2.ownerDocument;
+      const win = doc.defaultView;
+      const root = button2.getRootNode();
+      const id = down.pointerId;
+      const listeners = new AbortController();
+      const options = { signal: listeners.signal, capture: true };
+      let preview = [];
+      let target;
+      let pointer = down;
+      let animation = 0;
+      const clear2 = () => {
+        for (const item2 of preview) this.buttons.get(item2).style.outline = "";
+        preview = [];
+      };
+      const update10 = () => {
+        const hit = root.elementFromPoint(pointer.clientX, pointer.clientY)?.closest("[data-molsysviewer-group-item]");
+        const next = hit && this.row.contains(hit) ? groups.find((item2) => this.buttons.get(item2) === hit) : void 0;
+        if (target === next) return;
+        clear2();
+        target = next;
+        if (!target || target === start4) return;
+        const range2 = groupRange(groups, start4, target);
+        if (!range2.every((item2) => this.buttons.has(item2))) return;
+        preview = range2;
+        for (const item2 of preview) this.buttons.get(item2).style.outline = "2px solid #67e8f9";
+      };
+      const scroll = () => {
+        animation = 0;
+        const rect = this.row.getBoundingClientRect();
+        const { clientX: x, clientY: y } = pointer;
+        if (x < rect.left || x > rect.right || y < rect.top || y > rect.bottom) return;
+        const before = this.row.scrollTop;
+        this.row.scrollTop += y < rect.top + 16 ? -6 : y > rect.bottom - 16 ? 6 : 0;
+        if (this.row.scrollTop !== before) {
+          update10();
+          animation = win.requestAnimationFrame(scroll);
+        }
+      };
+      const cancel = () => {
+        this.cancelGesture = void 0;
+        listeners.abort();
+        button2.removeAttribute("data-molsysviewer-group-drag");
+        win.cancelAnimationFrame(animation);
+        clear2();
+        if (button2.hasPointerCapture(id)) button2.releasePointerCapture(id);
+      };
+      this.cancelGesture = cancel;
+      button2.setPointerCapture(id);
+      button2.setAttribute("data-molsysviewer-group-drag", "true");
+      win.addEventListener("pointermove", (event) => {
+        if (event.pointerId !== id) return;
+        pointer = event;
+        if (!suppressClick && Math.hypot(event.clientX - down.clientX, event.clientY - down.clientY) < 5) return;
+        suppressClick = true;
+        update10();
+        if (!animation) animation = win.requestAnimationFrame(scroll);
+      }, options);
+      win.addEventListener("pointerup", (event) => {
+        if (event.pointerId !== id) return;
+        pointer = event;
+        update10();
+        const end4 = preview.length > 1 ? target : void 0;
+        suppressClick ||= !!end4;
+        cancel();
+        if (end4) this.commit(end4, { shift: down.shiftKey, alt: false, rangeStart: start4 });
+      }, options);
+      win.addEventListener("pointercancel", (event) => {
+        if (event.pointerId === id) cancel();
+      }, options);
+      button2.addEventListener("lostpointercapture", (event) => {
+        if (event.pointerId === id) cancel();
+      }, options);
+      win.addEventListener("blur", cancel, { signal: listeners.signal });
+      win.addEventListener("keydown", (event) => {
+        if (event.key !== "Escape") return;
+        event.preventDefault();
+        event.stopPropagation();
+        suppressClick = true;
+        cancel();
+      }, options);
+    });
+  }
+};
+
+// src/ui/group-strip-marks.ts
+var indexes = /* @__PURE__ */ new WeakMap();
+function projectGroupMarks(items, regions, measurements) {
+  const marks = /* @__PURE__ */ new Map();
+  if (!items.length || !regions.length && !measurements.length) return marks;
+  let byAtom = indexes.get(items);
+  if (!byAtom) {
+    byAtom = /* @__PURE__ */ new Map();
+    for (const item2 of items) {
+      for (const atom2 of item2.atom_indices) byAtom.set(atom2, item2);
+    }
+    indexes.set(items, byAtom);
+  }
+  const mark = (kind, tag2, atoms2) => {
+    for (const atom2 of atoms2) {
+      const item2 = byAtom.get(atom2);
+      if (!item2) continue;
+      let record6 = marks.get(item2);
+      if (!record6) {
+        record6 = { regions: [], measurements: [] };
+        marks.set(item2, record6);
+      }
+      const tags = record6[kind];
+      if (tags.at(-1) !== tag2) tags.push(tag2);
+    }
+  };
+  for (const region of regions) {
+    if (!region.hidden && region.enabled !== false) mark("regions", region.tag, region.atom_indices ?? []);
+  }
+  for (const measurement of measurements) {
+    if (!measurement.hidden && !measurement.broken) mark("measurements", measurement.tag, measurement.atomIndices);
+  }
+  return marks;
+}
+function showGroupMarks(button2, marks, labels2) {
+  const notes = [...labels2];
+  for (const kind of ["regions", "measurements"]) {
+    const tags = marks?.[kind] ?? [];
+    const selector = "data-molsysviewer-group-" + kind;
+    let badge = button2.querySelector("[" + selector + "]");
+    if (!tags.length) {
+      badge?.remove();
+      continue;
+    }
+    const region = kind === "regions";
+    if (!badge) {
+      badge = document.createElement("span");
+      badge.setAttribute(selector, "true");
+      badge.setAttribute("aria-hidden", "true");
+      Object.assign(badge.style, {
+        fontSize: "10px",
+        fontWeight: "700",
+        borderRadius: "4px",
+        padding: "1px 3px",
+        background: region ? "#134e4a" : "#3b346e",
+        color: region ? "#99f6e4" : "#e0e7ff",
+        pointerEvents: "none",
+        order: region ? "1" : "2"
+      });
+      button2.appendChild(badge);
+    }
+    const text2 = (tags.length > 1 ? tags.length.toString() : "") + (region ? "R" : "M");
+    if (text2 !== badge.textContent) badge.textContent = text2;
+    notes.push((region ? "Regions: " : "Measurements: ") + tags.join(", "));
+  }
+  button2.title = notes.join("\n");
+}
+
 // src/ui/group-strip.ts
 function selectionKey(item2) {
   const molPart = item2.molecule_indices?.join(",") ?? "0";
@@ -181542,6 +181726,8 @@ var GroupStrip = class {
     this.onHover = onHover;
     this.onContext = onContext;
     this.onAnnotationContext = onAnnotationContext;
+    this.buttons = /* @__PURE__ */ new Map();
+    this.marks = /* @__PURE__ */ new Map();
     this.groupItems = [];
     this.selectedElementKeys = /* @__PURE__ */ new Set();
     this.selectedAnnotationKeys = /* @__PURE__ */ new Set();
@@ -181581,6 +181767,7 @@ var GroupStrip = class {
     });
     this.title.textContent = `Chain ${this.chainLabel}`;
     this.row = document.createElement("div");
+    this.drag = new GroupStripDrag(this.row, this.buttons, this.onInteraction);
     this.row.setAttribute("data-molsysviewer-group-strip-row", "true");
     Object.assign(this.row.style, {
       display: "flex",
@@ -181610,6 +181797,16 @@ var GroupStrip = class {
     this.groupItems = items;
     if (!structure) this.annotationRecords.clear();
     this.render();
+  }
+  setMarks(marks) {
+    const previous = this.marks;
+    this.marks = marks;
+    if (!marks.size && !previous.size) return;
+    for (const [item2, button2] of this.buttons) {
+      if (!previous.has(item2) && !marks.has(item2)) continue;
+      const labels2 = this.annotationRecords.get(selectionKey(item2)) ?? [];
+      showGroupMarks(button2, marks.get(item2), labels2.map((label2) => label2.text));
+    }
   }
   updateSelection(selection) {
     const nextElements = /* @__PURE__ */ new Set();
@@ -181713,9 +181910,13 @@ var GroupStrip = class {
     return makeLociForItem(this.structure, item2);
   }
   dispose() {
+    this.drag.cancel();
+    this.buttons.clear();
     this.root.remove();
   }
   render() {
+    this.drag.cancel();
+    this.buttons.clear();
     this.row.replaceChildren();
     this.root.style.display = this.groupItems.length === 0 ? "none" : "block";
     if (this.groupItems.length === 0) return;
@@ -181893,11 +182094,13 @@ var GroupStrip = class {
         for (const item2 of items) {
           const key3 = selectionKey(item2);
           const button2 = document.createElement("button");
+          this.buttons.set(item2, button2);
           button2.type = "button";
           button2.setAttribute("data-molsysviewer-group-item", "true");
           button2.setAttribute("data-chain-name", item2.chain_name ?? "");
           button2.setAttribute("data-group-name", item2.group_name ?? "");
           const selected = this.selectedElementKeys.has(key3);
+          button2.setAttribute("aria-pressed", String(selected));
           const contextSelected = this.currentContextTarget?.kind === "structure" && Array.isArray(this.currentContextTarget.atom_indices) && this.findSelectionKeyFromAtomIndices(this.currentContextTarget.atom_indices) === key3;
           const firstAtomIndex = item2.atom_indices[0];
           const customColorInt = firstAtomIndex !== void 0 ? getPerAtomColor(firstAtomIndex) : void 0;
@@ -181912,6 +182115,10 @@ var GroupStrip = class {
             }
           }
           Object.assign(button2.style, {
+            display: "flex",
+            alignItems: "center",
+            gap: "3px",
+            userSelect: "none",
             padding: "4px 8px",
             borderRadius: "999px",
             border: selected ? colorHex ? `1px solid ${colorHex}` : "1px solid rgba(255,255,255,0.38)" : contextSelected ? "1px solid rgba(251, 191, 36, 0.48)" : colorHex ? `1px solid ${colorHex}50` : "1px solid rgba(255,255,255,0.12)",
@@ -181927,18 +182134,19 @@ var GroupStrip = class {
           });
           if (selected) button2.setAttribute("data-group-item-selected", "true");
           const text2 = document.createElement("span");
+          Object.assign(text2.style, { overflow: "hidden", textOverflow: "ellipsis", marginRight: "auto" });
           text2.textContent = item2.group_name ?? `${item2.group_indices[0] ?? "?"}`;
           button2.appendChild(text2);
           const annotationRecords = this.annotationRecords.get(key3) ?? [];
           if (annotationRecords.length > 0) {
             const badge = document.createElement("span");
+            badge.setAttribute("data-molsysviewer-group-label", "true");
             const primary = annotationRecords[0];
             const annotationSelected = this.selectedAnnotationKeys.has(`${key3}:annotation:${primary.tag ?? ""}`);
             const annotationContextSelected = this.currentContextTarget?.kind === "annotation" && this.currentContextTarget.tag === primary.tag;
             badge.textContent = annotationRecords.length > 1 ? ` ${annotationRecords.length}L` : " L";
             Object.assign(badge.style, {
-              marginLeft: "6px",
-              padding: "1px 6px",
+              padding: "1px 3px",
               borderRadius: "999px",
               background: annotationSelected ? "rgba(250, 204, 21, 0.22)" : annotationContextSelected ? "rgba(251, 191, 36, 0.16)" : "rgba(110, 231, 183, 0.18)",
               color: annotationSelected ? "#fde68a" : annotationContextSelected ? "#fcd34d" : "#b7f7dd",
@@ -181980,6 +182188,8 @@ var GroupStrip = class {
               );
             });
           }
+          if (this.marks.has(item2)) showGroupMarks(button2, this.marks.get(item2), annotationRecords.map((label2) => label2.text));
+          this.drag.bind(button2, item2, this.groupItems);
           button2.addEventListener("click", (event) => {
             event.preventDefault();
             event.stopPropagation();
@@ -182028,6 +182238,9 @@ var GroupStrip = class {
 };
 
 // src/ui/panels/system-panel.ts
+function sameAtoms(a8, b16) {
+  return a8 === b16 || !!a8 && !!b16 && a8.length === b16.length && a8.every((atom2, i) => atom2 === b16[i]);
+}
 var SystemPanel = class {
   constructor(ctx, callbacks, hasAuthority = true) {
     this.ctx = ctx;
@@ -182041,6 +182254,9 @@ var SystemPanel = class {
     /** Hierarchy relayed from a host, used only when this endpoint has none. */
     this.relayedItems = null;
     this.strips = /* @__PURE__ */ new Map();
+    this.groups = [];
+    this.regions = [];
+    this.measurements = [];
     this.activeColorScheme = "neutral";
     this.currentContextTarget = null;
     this.annotationMessages = [];
@@ -182139,6 +182355,26 @@ var SystemPanel = class {
       strip.updateSelection(selection);
     }
   }
+  setRegions(items) {
+    if (items.length === this.regions.length && items.every((item2, i) => {
+      const old = this.regions[i];
+      return old.tag === item2.tag && old.hidden === item2.hidden && old.enabled === item2.enabled && sameAtoms(old.atom_indices, item2.atom_indices);
+    })) return;
+    this.regions = items;
+    this.refreshMarks();
+  }
+  setMeasurements(items) {
+    if (items.length === this.measurements.length && items.every((item2, i) => {
+      const old = this.measurements[i];
+      return old.tag === item2.tag && old.hidden === item2.hidden && old.broken === item2.broken && sameAtoms(old.atomIndices, item2.atomIndices);
+    })) return;
+    this.measurements = items;
+    this.refreshMarks();
+  }
+  refreshMarks() {
+    const marks = projectGroupMarks(this.groups, this.regions, this.measurements);
+    for (const strip of this.strips.values()) strip.setMarks(marks);
+  }
   updateContextTarget(target) {
     this.currentContextTarget = target;
     for (const strip of this.strips.values()) {
@@ -182229,6 +182465,9 @@ var SystemPanel = class {
     this.captureCollapseState();
     for (const strip of this.strips.values()) strip.dispose();
     this.strips.clear();
+    this.groups = [];
+    this.regions = [];
+    this.measurements = [];
   }
   // ── Strip lifecycle ────────────────────────────────────────
   /** Rebuild the strips for the current structure; reports natural visibility via onRebuilt. */
@@ -182285,6 +182524,8 @@ var SystemPanel = class {
         }
       }
     }
+    this.groups = items;
+    this.refreshMarks();
     this.callbacks.onRebuilt(naturalVisible);
     this.renderedStructure = this.structure;
     this.structureNeedsReconcile = false;
@@ -182321,7 +182562,11 @@ var SystemPanel = class {
     const entries3 = [
       ["Click", "Replace"],
       ["Shift", "Add/toggle"],
-      ["Shift+Alt", "Range"]
+      ["Shift+Alt", "Range"],
+      ["Drag", "Range"],
+      ["Shift+drag", "Add range"],
+      ["R", "Region"],
+      ["M", "Measurement"]
     ];
     for (const [key3, label2] of entries3) {
       const item2 = document.createElement("span");
@@ -189952,7 +190197,11 @@ var GroupPanel = class {
     if (this.interactionsPanel.updateQuery(preview)) return;
     this.selectionPanel.updatePreview(preview);
   }
+  setRegionMarks(items) {
+    this.systemPanel.setRegions(items);
+  }
   setRegions(items) {
+    this.setRegionMarks(items);
     this.regionsPanel.setRegions(items);
     this.layersPanel.setRegions(items);
   }
@@ -190037,6 +190286,7 @@ var GroupPanel = class {
     this.exportPanel.setSystemLoaded(settings.systemLoaded);
   }
   setMeasurements(items, settings) {
+    this.systemPanel.setMeasurements(items);
     this.measuresPanel.setMeasurements(items, settings);
   }
   refreshExpandedMeasurementSeries(tags) {
@@ -193167,6 +193417,7 @@ var MolSysViewerController = class _MolSysViewerController {
       if (event.target?.closest?.("input, textarea, [contenteditable]")) return;
       if (!this.host.contains(event.target)) return;
       if (event.key === "Escape") {
+        if (this.host.querySelector("[data-molsysviewer-group-drag]")) return;
         if (this.pointPlacement.active) {
           event.preventDefault();
           event.stopPropagation();
@@ -194002,6 +194253,8 @@ var MolSysViewerController = class _MolSysViewerController {
           break;
         case "clear_all":
           this.comparisonSettings = null;
+          this.measurementSummaries = [];
+          this.groupPanel.setRegionMarks([]);
           this.comparison.close();
           this.resetDynamicRegionEvaluation();
           this.boxDisplay.forget();
@@ -194164,7 +194417,10 @@ var MolSysViewerController = class _MolSysViewerController {
             requestedFrame === void 0 ? null : msg.request_id
           );
           if (action === "ignore") break;
-          if (action !== "complete") await this.state.setDynamicRegionAtoms(msg);
+          if (action !== "complete") {
+            await this.state.setDynamicRegionAtoms(msg);
+            if (msg.regions?.length) this.refreshRegionMarks();
+          }
           if (action === "apply" || action === "complete") {
             this.handleDynamicRegionEvaluationResponse(msg.frame, msg.request_id, action === "apply");
           } else if (this.dynamicRegionEvaluationInFlight === null) {
@@ -194180,6 +194436,7 @@ var MolSysViewerController = class _MolSysViewerController {
               op: "set_dynamic_region_atoms",
               regions: [{ tag: tag2, atom_indices: msg.atom_indices }]
             });
+            this.refreshRegionMarks();
           }
           const elapsed = Number(msg.elapsed_ms);
           const budget = Number(msg.budget_ms);
@@ -195221,6 +195478,15 @@ var MolSysViewerController = class _MolSysViewerController {
       traceback: typeof item2?.traceback === "string" ? item2.traceback : void 0
     })).sort((left, right) => left.source.localeCompare(right.source));
   }
+  refreshRegionMarks() {
+    this.groupPanel.setRegionMarks(this.state.getRegionSummaries().map((item2) => ({
+      tag: item2.tag,
+      atom_count: item2.atom_count,
+      hidden: item2.hidden,
+      enabled: item2.enabled,
+      atom_indices: this.state.getRegionMarkAtoms(item2.tag) ?? item2.atom_indices
+    })));
+  }
   refreshNavigatePanel(refreshChrome = true) {
     this.groupPanel.setSavedSelections(this.savedSelections);
     this.groupPanel.setWholeSummary(this.state.getWholeSummary());
@@ -195231,6 +195497,7 @@ var MolSysViewerController = class _MolSysViewerController {
     this.groupPanel.setRegions(
       this.state.getRegionSummaries().map((item2) => ({
         tag: item2.tag,
+        atom_indices: item2.mode === "dynamic" ? this.state.getRegionMarkAtoms(item2.tag) ?? item2.atom_indices : item2.atom_indices,
         atom_count: item2.atom_count,
         hidden: item2.hidden,
         enabled: item2.enabled,

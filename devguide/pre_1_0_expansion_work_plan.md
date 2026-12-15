@@ -163,13 +163,15 @@ slices when their respective proofs support them.
 
 ### Selection and navigation
 
-MolSysViewer owns picking, `GroupStrip`, demo loading and focus styles in Studio. Add
-atom and group modes first, then chain and entity. Build range drag and region
-and measurement marks on the existing selection state. Native clicks must produce the
-expected indices at each admitted level. Check explicit Python selections,
-atom picks for measurements, range shortcuts and the popup. Drag and overlays
-follow the selected chain and frame. [Picking #6](https://git.uibcdf.org/MolI/molsysviewer/issues/6) ·
-[GroupStrip](strips.md#future-growth)
+**Implemented in source.** The [picking checks](pending_proposals/canvas_picking_level.md)
+cover atom, group, chain and entity selection. [GroupStrip](strips.md#range-dragging-and-membership-marks)
+uses the same selection controller for click, shortcut and drag. A Shift drag
+preserves overlapping groups. In Chromium 159 the [range gesture](../molsysviewer/js/tests/e2e/range-selection.e2e.ts)
+in the widget and detached Studio selected the expected pentalanine atoms
+in Python. The [dynamic region check](../molsysviewer/js/tests/e2e/scene-contracts.e2e.ts)
+followed one, two and one atoms across three structures. Late replies
+left the displayed membership unchanged.
+[Picking #6](https://git.uibcdf.org/MolI/molsysviewer/issues/6)
 
 **Implemented in source.** [Studio Load](../docs/content/user/viewer/studio.md#loading-a-system)
 offers catalogue demos and five recent paths or PDB IDs per live form.

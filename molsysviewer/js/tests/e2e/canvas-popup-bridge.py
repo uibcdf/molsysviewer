@@ -69,6 +69,21 @@ def serve(view=None, fixture_event_handler=None, *, async_processing=False):
                             name="mirror-analysis", structure_indices="all", distance_threshold="0.4 nm"
                         )
                         view.interactions.add("mirror-analysis", tag="mirror-hbonds")
+                    elif action == "strip-marks":
+                        import molsysmt as msm
+
+                        groups = msm.get(view.molsys, element="atom", group_index=True)
+                        extra["groups"] = _to_plain(groups)
+                        first = [i for i, group in enumerate(groups) if group == groups[0]]
+                        view.regions.add(atom_indices=first[:2], tag="partial")
+                        view.regions.add(atom_indices=[first[0]], tag="overlap")
+                        view.measurements.add_distance(first[:2], [len(groups) - 1], tag="span")
+                    elif action == "strip-hide":
+                        view.regions["partial"].hide()
+                        view.regions["overlap"].disable()
+                        view.measurements.hide("span")
+                    elif action == "strip-selection":
+                        extra["atoms"] = view.active_selection.atom_indices
                     elif action == "camera":
                         view.camera.set_snapshot(event["snapshot"])
                     elif action == "selection":

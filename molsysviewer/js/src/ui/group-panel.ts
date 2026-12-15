@@ -1,6 +1,6 @@
 import { Structure } from "molstar/lib/mol-model/structure";
 
-import { ActiveSelectionItem, ActiveSelectionPayload, ActiveSelectionSetOperation, type GroupSelectionItem, type PickingLevel } from "../managers/active-selection";
+import { ActiveSelectionItem, ActiveSelectionPayload, ActiveSelectionSetOperation, type GroupSelectionItem, type PickingLevel, type SelectionModifiers } from "../managers/active-selection";
 import { AddLabelMessage } from "../messages/viewer-messages";
 import { ContextMenuTarget } from "./context-menu";
 import {
@@ -81,7 +81,7 @@ export type SectionSettings = {
 };
 
 export type OnSelect = (items: ActiveSelectionItem[], op: ActiveSelectionSetOperation) => void;
-export type OnInteraction = (item: ActiveSelectionItem, modifiers: { shift: boolean; alt: boolean }) => void;
+export type OnInteraction = (item: ActiveSelectionItem, modifiers: SelectionModifiers) => void;
 export type OnFocus = (item: ActiveSelectionItem) => void;
 export type OnHover = (item: ActiveSelectionItem | null) => void;
 export type OnContext = (item: ActiveSelectionItem, pageX: number, pageY: number) => void;
@@ -89,6 +89,7 @@ export type OnAnnotationContext = (target: ContextMenuTarget, pageX: number, pag
 export type SavedSelectionSummary = { tag: string; atom_count: number; element_level?: string; atom_indices?: number[] };
 export type RegionSummary = {
     tag: string;
+    atom_indices?: number[];
     owner?: string;
     atom_count: number;
     hidden: boolean;
@@ -852,7 +853,12 @@ export class GroupPanel {
 
 
 
+    setRegionMarks(items: RegionSummary[]): void {
+        this.systemPanel.setRegions(items);
+    }
+
     setRegions(items: RegionSummary[]): void {
+        this.setRegionMarks(items);
         this.regionsPanel.setRegions(items);
         this.layersPanel.setRegions(items);
     }
@@ -933,6 +939,7 @@ export class GroupPanel {
     }
 
     setMeasurements(items: MeasurementSummary[], settings: MeasurementSettings): void {
+        this.systemPanel.setMeasurements(items);
         this.measuresPanel.setMeasurements(items, settings);
     }
 

@@ -158,7 +158,7 @@ items:
 
 Instead:
 
-- shapes and regions may later appear as overlays or marks on top of the strip
+- regions and measurements project membership marks onto the strip
 - but the primary strip model should remain structural groups
 
 ## First Implementation of `GroupStrip`
@@ -220,13 +220,11 @@ Visual principle:
 - selected
 - focused
 - context target
-- tool-mode related marks when those workflows exist
+- region, completed measurement and label marks
 
 And later possibly:
 
-- region marks
 - tool-mode picks
-- labels/annotations
 - more compact visual differentiation by `group_type`
 - compact marks for `component`
 - secondary cues for `molecule`
@@ -296,7 +294,7 @@ The current runtime slice now does the following:
   - annotation badge targets
 - allows:
   - click -> replace active selection
-  - `Shift + click` -> additive selection
+  - `Shift + click` -> toggle one group
   - `Shift + Alt + click` -> range selection (additive)
   - double click -> focus group in the viewer
   - hover -> mirrors into viewer highlight + hover event flow
@@ -305,26 +303,40 @@ The current runtime slice now does the following:
 - left click on a label overlay badge -> seeds the narrow `annotation` slice of `active_selection`
 - that annotation selection can now coexist with element selection in the first mixed-selection path
 
-The current slice does **not** yet do:
+### Range dragging and membership marks
 
-- **drag** selection *(range selection by `Shift + Alt + click` **is** implemented
-  — see the list above. This entry used to read "range selection / drag
-  selection" and contradicted it; only the drag gesture is still missing.)*
-- region overlays
-- tool-pick overlays
+The [System panel](../docs/content/user/viewer/studio.md#selecting-a-stretch-of-residues)
+supports mouse and pen dragging in development builds after 0.26.0. The
+gesture previews an inclusive range in source order. Source chain and group
+indices identify the endpoints even with repeated names or interleaved chains.
+A release over another chain, outside the rows, across a collapsed group
+or through a row without group membership commits nothing. If every group
+in the interval lacks a chain assignment, the rows must share a single
+displayed molecule and component. Mixed assigned and unassigned rows
+cannot form a range. Escape, pointer cancellation and hierarchy replacement
+discard the preview. Touch events do not start a range.
 
-Annotation overlays are now functional:
+One release sends one selection to the existing controller. Shift at the
+start adds the whole range, preserving overlap. Shift on a single click
+still toggles. Shift + Alt extends from the anchor. Pointer movement alone
+does not add history steps.
+
+Each R or M counts distinct regions or measurements touching any atom in
+the row. Use the current source atom mapping for partial groups, centroids
+and multiple endpoints. Ignore disabled or hidden regions, hidden
+measurements and broken endpoints. The panel updates marks in place.
+Rendering endpoints use the applied dynamic region membership and a
+detached Studio uses the relayed hierarchy and Python summaries.
+The badges leave selection and scientific state unchanged.
+
+### Annotation overlays
+
 - persistent group labels project compact marks ("L" badges) onto `GroupStrip`.
 - badges are synchronized with the `add_label` workflow (validated via E2E).
 - they support:
   - left click -> seeds `annotation` slice in `active_selection`.
   - right click -> opens annotation-specific context menu.
 - multiple labels on the same group show a count (e.g., "2L").
-
-
-This is intentional.
-The first goal is to prove the shared state model (`active_selection`) and the
-strip/canvas convergence, not to finish the entire strip UX in one pass.
 
 ## Preferred Demos For The Next Implementation Trial
 
@@ -387,29 +399,8 @@ These are possible future directions, but not the right first step.
 
 ## Future Growth
 
-### Possible overlays on `GroupStrip`
-
-These are realistic later additions:
-
-- region overlays
-- active measurement marks
-- label marks
-- tool-mode pick markers
-
-The key principle:
-
-- the strip remains a structural-group strip
-- other domains project onto it as overlays rather than replacing its core model
-
-### Possible interaction growth
-
-One realistic later addition is:
-
-- range selection by drag across consecutive groups
-
-This is attractive because it can make contiguous-region workflows much easier
-than pure 3D picking.
-It should remain a later addition, not a requirement for `GroupStrip` v1.
+Tool-mode pick markers remain a possible extension. Keep the strip
+group-centric when projecting a pending pick.
 
 Another useful future behavior:
 
@@ -444,7 +435,7 @@ That means:
 Important limitation for the first strip implementation:
 
 - `GroupStrip` v1 should not try to solve atom-level measurement picking directly
-- measurement modes may later project marks or state onto the strip, but the first strip should remain group-centric
+- completed measurements project membership onto rows. Pending tool picks remain separate
 
 This leads to the current sequencing decision:
 

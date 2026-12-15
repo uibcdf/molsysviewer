@@ -2,6 +2,7 @@ import assert from "node:assert";
 import test from "node:test";
 
 import { GroupStrip } from "../../src/ui/group-strip";
+import { projectGroupMarks } from "../../src/ui/group-strip-marks";
 
 class FakeElement {
     public readonly style: Record<string, string> = {};
@@ -550,4 +551,27 @@ test("GroupStrip marks structure and annotation context targets discreetly", () 
     } finally {
         restore();
     }
+});
+
+test("strip marks intersect source atoms once per object and exclude unavailable endpoints", () => {
+    const group = (index: number, atom_indices: number[]) => ({
+        source_kind: "element" as const, element_level: "group" as const, group_name: "LYS 4",
+        group_indices: [index], chain_indices: [index], entity_indices: [0], atom_indices,
+    });
+    const first = group(0, [8, 2]), second = group(1, [5, 6]), groups = [first, second];
+    const site = { tag: "site", hidden: false, atom_count: 2, atom_indices: [8, 2] };
+    const distance = {
+        tag: "distance", kind: "distance" as const, hidden: false, broken: false, atomIndices: [2, 8, 5],
+        picks: 2, unit: "nm", value: 0.3, endpointLabels: [], endpointPolicy: "centroid",
+    };
+    const marks = projectGroupMarks(groups, [
+        site, { ...site, tag: "near", atom_indices: [2, 100] },
+        { ...site, tag: "disabled", enabled: false }, { ...site, tag: "hidden", hidden: true },
+    ], [distance, { ...distance, tag: "broken", broken: true }, { ...distance, tag: "off", hidden: true }]);
+    assert.deepStrictEqual(marks.get(first), { regions: ["site", "near"], measurements: ["distance"] });
+    assert.deepStrictEqual(marks.get(second), { regions: [], measurements: ["distance"] });
+    const moved = projectGroupMarks(groups, [{ ...site, atom_indices: [6] }], []);
+    assert.strictEqual(moved.has(first), false);
+    assert.deepStrictEqual(moved.get(second), { regions: ["site"], measurements: [] });
+    assert.strictEqual(projectGroupMarks([group(2, [0])], [site], [distance]).size, 0);
 });

@@ -1,7 +1,7 @@
 import assert from "node:assert";
 import test from "node:test";
 
-import { ActiveSelectionController } from "../../src/managers/active-selection";
+import { ActiveSelectionController, groupRange } from "../../src/managers/active-selection";
 
 test("replacement compares atom membership separately from group toggle identity", () => {
     const controller = new ActiveSelectionController();
@@ -573,4 +573,46 @@ test("ActiveSelectionController clear emits the empty payload", () => {
         count_shapes: 0,
         count_annotations: 0,
     });
+});
+
+test("group ranges keep source order and chain identity across repeated names and interleaved chains", () => {
+    const changes: any[] = [];
+    const controller = new ActiveSelectionController(selection => changes.push(selection.atom_indices));
+    const group = (chain: number, index: number) => ({
+        source_kind: "element" as const, element_level: "group" as const, chain_name: "A",
+        group_indices: [index], chain_indices: [chain], entity_indices: [0], atom_indices: [index],
+    });
+    const a = group(0, 4), b = group(0, 8), c = group(0, 1), other = group(1, 5);
+    controller.setAllAvailableItems([a, other, b, c]);
+    controller.handleItemClick(a, { shift: false, alt: false, rangeStart: c });
+    assert.deepStrictEqual(changes, [[4, 8, 1]]);
+    controller.handleItemClick(other, { shift: false, alt: false, rangeStart: a });
+    assert.strictEqual(changes.length, 1);
+    controller.handleItemClick(b, { shift: true, alt: false, rangeStart: a });
+    assert.deepStrictEqual(changes.at(-1), [4, 8, 1], "overlap must not toggle previously selected groups");
+    controller.handleItemClick(b, { shift: true, alt: false });
+    assert.deepStrictEqual(changes.at(-1), [4, 1], "an ordinary Shift click still toggles");
+    controller.handleItemClick(a, { shift: false, alt: false });
+    controller.handleItemClick(c, { shift: true, alt: true });
+    assert.deepStrictEqual(changes.at(-1), [4, 8, 1]);
+    const before = changes.length;
+    controller.setAllAvailableItems([a, { ...b, available_scopes: { chain: false } }, c]);
+    controller.handleItemClick(c, { shift: false, alt: false, rangeStart: a });
+    assert.strictEqual(changes.length, before, "a synthetic chain label cannot bridge unassigned membership");
+});
+
+test("chainless ranges stay within one displayed molecule and component", () => {
+    const [a, b, c] = [0, 1, 2].map(index => ({
+        source_kind: "element" as const, element_level: "group" as const,
+        group_indices: [index], chain_indices: [0], entity_indices: [0], atom_indices: [index],
+        molecule_indices: [0], component_indices: [0], available_scopes: { chain: false, group: true },
+    }));
+    assert.deepStrictEqual(groupRange([a, b, c], c, a), [a, b, c]);
+    for (const change of [
+        { molecule_indices: [1] }, { component_indices: [1] }, { molecule_indices: [] },
+        { component_indices: [0, 1] }, { available_scopes: { chain: true, group: true } },
+        { available_scopes: { chain: false, group: false } },
+    ]) {
+        assert.deepStrictEqual(groupRange([a, { ...b, ...change }, c], a, c), []);
+    }
 });

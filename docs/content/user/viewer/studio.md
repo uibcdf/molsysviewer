@@ -76,6 +76,28 @@ After a click, inspect `view.active_selection.atom_indices` and
 chain or entity membership leaves the selection unchanged. Explicit Python
 selections and measurement endpoints keep their own atom choices.
 
+## Selecting a stretch of residues
+
+In development builds after 0.26.0, open **Studio → System**. Drag from
+one residue to another in the same chain. The outline previews the range
+in either direction. Release on the last residue to replace the selection,
+or hold **Shift** when starting the drag to add the range. Overlapping
+residues stay selected. Press **Esc** before releasing to cancel.
+
+In systems without assigned chains, such as the pentalanine demo, keep
+the range within one molecule and component.
+
+You can also click the first residue, then **Shift + Alt + click** the
+last. A single **Shift + click** toggles just that residue. To inspect the
+result in Python, read `view.active_selection.atom_indices`.
+
+An **R** marks a group containing atoms of a visible, enabled region.
+An **M** marks a group contributing atoms to a visible measurement with
+intact endpoints. For example, **2R** means two regions touch the group.
+Hover over the row for their names. The marks describe membership, even
+if only one atom in the group participates. Clicking the row still selects
+the group.
+
 ## Copying a figure or representation to Python
 
 **Export → Copy Python** copies the workbench figure preset, scale, background

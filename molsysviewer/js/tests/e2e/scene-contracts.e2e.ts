@@ -359,6 +359,8 @@ async function run() {
                 return {
                     ...w.Harness!.inspectScene(controller).regions.dyn,
                     atoms: [...region.atomIndices],
+                    marks: Array.from(document.querySelectorAll("[data-molsysviewer-group-item]"))
+                        .flatMap((button, i) => button.querySelector("[data-molsysviewer-group-regions]") ? [i] : []),
                     renderedAtoms: controller.plugin.state.data.cells.get(ref)?.obj?.data?.elementCount,
                 };
             };
@@ -370,6 +372,7 @@ async function run() {
                 await controller.handleMessage({ op: "set_dynamic_region_atoms", frame: frame - 1,
                     regions: [{ tag: "dyn", atom_indices: [20, 21, 22, 23] }] });
                 const stale = observe();
+                if (String(stale.marks) !== String(before.marks)) throw Error("Late frame changed the strip");
                 await controller.handleMessage({ op: "set_dynamic_region_atoms", frame,
                     regions: [{ tag: "dyn", atom_indices: fixture.memberships[frame] }] });
                 result.push({ ...observe(), stale: stale.atoms, before: before.atoms });
@@ -377,6 +380,7 @@ async function run() {
             return result;
         }, sectionFixture.dynamic);
         for (const [frame, actual] of frames.entries()) {
+            assert.deepStrictEqual(actual.marks, sectionFixture.dynamic.marks[frame], "strip must track the rendered frame");
             assert.deepStrictEqual(actual.atoms, sectionFixture.dynamic.memberships[frame]);
             assert.strictEqual(actual.atomCount, sectionFixture.dynamic.memberships[frame].length);
             assert.strictEqual(actual.renderedAtoms, actual.atomCount, "native component lost its exact population");

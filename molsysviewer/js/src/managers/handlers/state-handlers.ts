@@ -1312,6 +1312,11 @@ export class StateHandlers {
         return this.regionIndex.get(tag)?.hidden;
     }
 
+    /** Only applied frame projections own the membership on a rendering endpoint. */
+    getRegionMarkAtoms(tag: string): number[] | undefined {
+        return this.regionIndex.get(tag)?.atomIndices;
+    }
+
     async applyRegionOperations(msg: BatchRegionOperationsMessage) {
         const operations = Array.isArray(msg.operations) ? msg.operations : [];
         for (const operation of operations) {
