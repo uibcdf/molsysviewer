@@ -12,8 +12,8 @@ Git and `docs/content/developer/changes_notes.md` already preserve chronology.
 The [shared development data inventory](development_data.md) gives the
 Ixtlilton path and verified identities of reusable inputs kept outside Git.
 
-For rendering after the [0.26.0 source tag](next_tag_0_26.md), start with the
-[seven-phase pre-1.0 plan](pre_1_0_rendering_work_plan.md#start-here).
+For rendering after the [0.26.0 source tag](next_tag_0_26.md), start with
+[PNG capture reliability and the performance baseline](pre_1_0_rendering_work_plan.md#start-here).
 For the joint 1.0 review, use the
 [current checkpoint](checkpoints.md#resume-in-one-page) and its
 [ordered next actions](checkpoints.md#what-is-next). The
@@ -811,9 +811,9 @@ under [`audits/`](audits/README.md).
 
 ## Project direction
 
-These documents explain product intent, not current implementation status.
-Read them in this order: the first two say what the product *is*, the next three
-scope 1.0, and the last four describe work that begins after it.
+These documents describe product intent. Start with the two guiding
+documents, then read the scope, style, Movie and rendering plans. The last
+two entries collect longer-term ideas.
 
 1. [`guiding_principles.md`](guiding_principles.md) — the ideas-alma: what the
    product is for, and what it refuses to become.
@@ -832,8 +832,9 @@ scope 1.0, and the last four describe work that begins after it.
    in that vision are examples awaiting API review.
 7. [`render_quality_vision.md`](render_quality_vision.md) records the 181L
    evidence behind the [pre-1.0 rendering plan](pre_1_0_rendering_work_plan.md).
-   Its seven phases cover Mol* figures, Blender scenes, Cycles stills and
-   Movie, interactive notebook preview and a WebGPU prototype.
+   Phase 0 covers reliable capture and measurement. Seven feature phases
+   cover publication figures, [optional Blender integration](pre_1_0_rendering_work_plan.md#what-the-scientist-sees),
+   Movie, interactive preview and a WebGPU prototype.
 8. [`future_vision_beyond_1_0.md`](future_vision_beyond_1_0.md) — post-1.0
    frontier ideas, including live streaming from a running simulation. Spanish.
 9. [`areas_of_opportunity_analysis.md`](areas_of_opportunity_analysis.md) —

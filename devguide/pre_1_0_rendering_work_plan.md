@@ -1,251 +1,460 @@
 # MolSysViewer rendering work plan before 1.0
 
-**Approved planning scope, December 15, 2026.** All seven phases belong
-in pre-1.0 development. The first deliverable is a reproducible comparison
-of saved images. The final demonstration takes one molecular scene from
-interactive inspection to a figure, an editable Blender file, a rendered
-Movie and an interactive notebook preview. It also compares a working
-WebGPU prototype with the current renderer on the same hardware.
+**Approved scope, December 15, 2026.** Phase 0 and all seven feature
+phases are open. The goal is to explore a molecule at interactive speed,
+turn a discovery into a figure or film without leaving MolSysViewer, and
+let a colleague reopen the exact scientific state behind it. Speed, visual
+quality and reproducibility each need their own evidence.
 
-The [181L feasibility check](render_quality_vision.md#feasibility-check-on-181l)
-is the starting evidence. All seven deliveries are open. No tag, public
-API signature, change of default renderer or new release gate is implied.
-Review the supported surfaces of each delivery against the
+Start with [the late PNG reply](pending_bugs/late_python_png_reply.md)
+and the [181L feasibility check](render_quality_vision.md#feasibility-check-on-181l).
+The architecture and performance targets below are proposals to test.
+This plan does not change the default renderer, dependency list, public
+API, release gates or tag schedule. Follow the
 [scope expansion plan](pre_1_0_expansion_work_plan.md) and the
 [candidate checklist](checkpoints.md#candidate-acceptance-checklist).
-Keep the existing acceptance work for [Movie #34](https://git.uibcdf.org/MolI/molsysviewer/issues/34),
+Track [Movie #34](https://git.uibcdf.org/MolI/molsysviewer/issues/34),
 [moving capture #35](https://git.uibcdf.org/MolI/molsysviewer/issues/35) and
-[Mol* #39](https://git.uibcdf.org/MolI/molsysviewer/issues/39) independently
-traceable.
+[Mol* #39](https://git.uibcdf.org/MolI/molsysviewer/issues/39) separately.
+
+## What the scientist sees
+
+Select the 181L cavity, cut the protein and rotate it in Mol*. Open
+**Render** in Studio, choose a style and see the current framing at print
+size. Switch between the live image and a rendered result, compare them
+side by side or drag a divider across the same framing. Save the figure,
+send the same composition to Movie or open an editable copy in Blender.
+Every control should have a Python equivalent. These are proposed workflows.
+
+**Blender is an optional external application.** Keep the rendering controls,
+job handling, scene export and a small Blender adapter in MolSysViewer,
+following the [visualization boundary](core_and_addon_boundary.md).
+Ship the adapter with MolSysViewer so users need no separate scientific
+add-on or Blender plug-in. Launch the selected Blender executable in the
+background with a project-owned script. Keep Blender's Python environment
+inside that process. Evaluate MolecularNodes separately for richer editing.
+
+| User choice | Where it runs | What comes back |
+| --- | --- | --- |
+| Explore, pick and make a Mol* figure | Existing interactive or headless Mol* route | Immediate navigation and PNG, including the proposed lighting option |
+| Hand off a scene | MolSysViewer writes portable data without Blender | A versioned package for a machine with Blender and the reviewed importer |
+| Edit in Blender | Blender imports the package and saves the project | A self-contained `.blend` file for further work in Blender |
+| Render with Cycles | Local Blender worker on a selected CPU or GPU | A still inside MolSysViewer in phase 4, an image sequence or video in phase 5 |
+| Preview while editing | Mol* handles gestures and picks while Blender refines the settled view | A linked preview in phase 6 that identifies its frame and any pending changes |
+
+Opening a session or viewing a completed image must work with Blender
+absent. Explain how to enable unavailable choices. Run Blender only on
+explicit request. Keep the selected engine and device visible. Offer CPU
+if a requested GPU is unavailable and wait for the user's choice. In
+unattended runs, follow only a fallback policy declared in the recipe.
+Editing a copy in Blender leaves the molecular system unchanged.
+The live Mol* pane remains the authority for selections.
+An old preview must be visibly stale and cannot supply a new atom pick.
 
 ## Delivery order
 
 | Phase | Deliverable | Depends on | First acceptance case |
 | --- | --- | --- | --- |
-| 1 | Optional progressive lighting for Mol* stills | Current PNG export | Restore the original 181L image after a lit capture |
-| 2 | Publication and illustration styles | 1 | Reopen a TcTIM figure and recover its visual and scientific settings |
-| 3 | Editable Blender scene | Shared scene description below | Reopen the 181L cutaway in Blender with both mouths intact |
-| 4 | Blender Cycles stills | 2, 3 | Render the same framing on CPU and a physical GPU |
-| 5 | Blender Movie export | 4 and the existing Movie evaluator | Decode a timed ligand sequence and verify each sampled state |
-| 6 | Interactive Blender preview in Jupyter | 4 and the frame identity checks from 5 | Scrub, cancel, reconnect and close without a stale frame or a surviving worker |
-| 7 | WebGPU and native GPU rendering | Reference images from 1–2 and timing controls from 5 | Render and pick a real scene, compare quality and cost, and recover from device loss |
+| 0 | Reliable capture, render records and baseline measurements | Existing capture and figure paths | Only request B can publish B's PNG after A times out |
+| 1 | Progressive Mol* lighting | 0 | Restore the original 181L image after a lit capture |
+| 2 | Publication styles and multi-panel figures | 1 | Reopen a TcTIM figure with its settings and observations |
+| 3 | Portable scene and editable Blender project | 0 and the first frozen 181L scene | Reopen and invert the cut with both mouths intact |
+| 4 | Cycles stills and in-app comparison | 2, 3 | Inspect the same framing from CPU and physical GPU inside MolSysViewer |
+| 5 | Resumable Movie rendering | 4 and the Movie evaluator | Decode a timed ligand sequence and verify each sampled state |
+| 6 | Interactive Blender preview | 4 and the frame identity checks from 5 | Scrub, cancel, reconnect and close without stale results or orphan workers |
+| 7 | WebGPU and native GPU comparison | 1, 2, 4 and the timing controls from 5 | Render and pick a real scene, measure quality and cost, recover from device loss |
 
-Start with phases 1 and 2. Phase 3 can start once the first reference
-scene is frozen. Check WebGPU adapter availability and select hardware
-early. Keep the WebGL and Blender work runnable independently of WebGPU.
+Start profiling the current renderer and checking hardware in phase 0.
+Run scene transfer alongside phases 1–2. Start preview interaction design
+with the first Cycles still. Keep the Mol* and Blender paths usable while
+the WebGPU prototype evolves. Deliver a working example at each step.
 
 ## One scientific scene
 
 MolSysViewer owns the [scene](scene_contracts.md), [session](session_reproducibility.md),
 [figure specification](../molsysviewer/figures.py) and [Movie timeline](movie_timeline_design.md).
-Scientific providers own their results. At a completed draw or an explicit
-Movie sample, freeze one versioned description for the chosen renderer.
-Derive it from the existing owners. A renderer must never recalculate a
-pocket, complete a missing observation or change trajectory membership.
+Scientific providers own their results. Freeze a versioned description
+from a confirmed draw or an explicit evaluated Movie sample. A headless
+job must resolve its camera and geometry before accepting that description.
+Never recalculate a pocket, complete a missing observation or change
+trajectory membership in a renderer.
 
 | Record | Information to preserve |
 | --- | --- |
-| Source and time | Source identifiers and digests, local and original structure indices, scene revision, and exact sample time when applicable |
-| Objects | Stable identities, owners, tags, atom and group mappings, layer membership, visibility, coordinates with units, instances and geometry |
-| Composition | Camera projection, position, target, up, field of view or orthographic scale, aspect, framing, structure sections, per-shape clips and their retained sides |
-| Appearance | Resolved colours and colour space, opacity, material and lighting parameters, scalar ranges, background and alpha convention |
+| Source and time | Source identifiers and digests, local and original structure indices, scene revision, exact sample time and observation row |
+| Objects | Stable typed identities, owners, tags, atom and group maps, layers, visibility, coordinates with units, topology, geometry and instances |
+| Composition | Projection, camera, target, up, field of view or orthographic scale, aspect, framing, structural and local clips with retained sides |
+| Appearance | Resolved colours and colour space, opacity, materials, lights, scalar ranges, background and alpha convention |
 | Overlays | World anchors, text, legends, plots, screen layout and [producer observations](figure_observation_contract.md) |
-| Output | Requested and actual renderer, version, device, quality settings, dimensions, input hashes, declared conversions and output digest |
+| Output | Requested and actual renderer, version, device, sampling, colour transform, dimensions, conversions, omissions and hashes |
 
-Resolve capabilities before writing. List unsupported objects or effects
-by identity. Require an explicit user choice for an approximation or an
-omission and record it. Preserve the original scene, camera, playhead,
-selection and destination on failure or cancellation. A saved session must
-still open without Blender or a GPU. Keep older figure and Movie recipes
-readable with their original defaults.
+Use `RenderSpec` as a working name for a versioned rendering recipe alongside
+`FigureSpec`. Keep reusable intent separate from per-run observations.
+Round-trip both through a fresh reader. Preserve old defaults, reject
+unknown required features and test a newer optional field. Keep the
+[figure bundle](../molsysviewer/_private/figure_bundle.py) checks for decoded
+pixels and sibling MSV bytes. Record final file hashes in a separate manifest
+to avoid self-reference. Preserve actual inputs alongside their digests.
+
+Resolve capabilities before dispatch. Identify unsupported objects and
+effects by name and require explicit consent to approximate or omit them.
+Frozen exports preserve their input even as the user keeps working.
+A preview follows the newest revision. Live Movie cancellation leaves
+the last applied pose as specified in the [Movie contract](movie_timeline_design.md).
+An isolated Blender job never moves the live playhead or restores an older
+camera over a more recent user edit.
+
+## 0. Reliable exports and baseline measurements
+
+**First fix [MolSysViewer #398](https://git.uibcdf.org/MolI/molsysviewer/issues/398).**
+A controlled late reply supplied the bytes of an earlier PNG to the next
+Python export even at equal dimensions. Complete the regression and
+[acceptance checks](pending_bugs/late_python_png_reply.md#correction-and-acceptance)
+before relying on longer renders.
+
+1. Extend [FrontendRequests](../molsysviewer/viewer/frontend_requests.py)
+   for ordinary PNGs. Match success and error to owner, endpoint, request
+   and capture revision. Check the applied structure, camera and resolved
+   dimensions. Retire expired requests. Distinguish a missing live frontend
+   from a dispatched job that times out. Never silently rerender the latter
+   on a different host. Preserve deliberate headless export.
+2. Give long jobs progress, bounded waiting, cancellation and one terminal
+   result. Avoid blocking the Jupyter dispatcher. Coordinate access to a
+   shared image pass with Studio and Movie until GPU work actually settles.
+   Decode and validate a temporary output before atomic publication. On
+   failure preserve the previous file, release resources and allow retry.
+3. Freeze the [benchmark scenes](#benchmark-scenes) and collect the
+   [performance baseline](#speed-and-visual-quality) before optimizing.
+   Capture idle, navigating and rendering states. Build the first recipe
+   and verify a clean reload with Blender absent.
+
+**Exit.** Demonstrate a delayed real reply, an invalid PNG, endpoint
+closure, concurrent independent views and successful recovery. Publish
+one verifiable ordinary figure with measured timings and a replay recipe.
+The isolated Qt receiver probe alone cannot close this phase.
 
 ## 1. Progressive lighting for still images
 
-Extend [PNG and figure export](../molsysviewer/exports.py) through the
-[existing image renderer](../molsysviewer/js/src/managers/viewport-image-renderer.ts).
-Expose the same explicit choice in Python and Studio. Keep today's PNG
-behaviour as the default. Offer screen-space global illumination (SSGI)
-with bounded iterations and denoising. Report the actual rendering path.
-Mol* 5.13.1 selects either progressive illumination or its ordinary image
-pass. Keep multisampling, output scale and SSGI iteration counts distinct.
+Extend [PNG and figure export](../molsysviewer/exports.py) and the
+[image renderer](../molsysviewer/js/src/managers/viewport-image-renderer.ts)
+with the same explicit choice in Python and Studio. Keep ordinary PNG
+defaults. Offer screen-space global illumination (SSGI) with bounded
+iterations, denoising, progress and cancellation. Keep output scaling,
+multisampling and illumination separate. Mol* 5.13.1 interprets
+`maxIterations` as an exponent. Record actual iterations and path.
 
 1. Turn the [181L experiment](render_quality_vision.md#feasibility-check-on-181l)
-   into an opt-in browser check. Use the [verified wall and fill inputs](development_data.md#december-11-surface-and-comparison-replay).
+   into a browser check using the [verified wall and fills](development_data.md#december-11-surface-and-comparison-replay).
    Wait for the requested draw and [image assets](../molsysviewer/js/src/plugin/image-assets.ts).
-   Verify the source frame and camera before and after each capture.
-2. Capture the ordinary image, four SSGI iterations and the ordinary image
-   again at 320 × 240. Inspect the executed iterations and decoded pixels.
-   Require exact restoration on the pinned deterministic setup. The observed
-   pixel difference is a diagnostic, never a quality threshold.
+   Check the source frame and camera before and after each capture.
+2. Capture ordinary, four SSGI iterations, then ordinary again at 320 × 240.
+   In the installed Mol* helper, reading `imagePass` again can reapply
+   illumination settings from the canvas. Inspect the pass at the actual
+   draw on both ordinary and cancellable routes. Require exact restoration
+   on the pinned deterministic setup. A pixel change alone proves neither
+   the lighting path nor an improvement.
 3. Repeat at 2400 × 1800 on a physical GPU with light, dark and transparent
-   backgrounds. Check edge halos, text, colour scales and visibility inside
-   the cavity. Exercise unsupported hardware, excessive dimensions, timeout,
-   cancellation and another successful export in the same view.
+   backgrounds. Inspect edge halos, text, scalar colours and cavity depth.
+   Exercise unsupported hardware, excessive dimensions, timeout, cancellation
+   and another export in the same view. Report any unavailable requested mode.
 
-**Exit.** A user can request and reproduce the chosen path in Python and
-Studio. Ordinary captures survive every outcome. Retain side-by-side images
-and a human assessment at publication size.
+**Exit.** Python and Studio reproduce the selected path. Ordinary captures
+survive each outcome. Retain side-by-side images and a human assessment at
+publication size.
 
 ## 2. Reusable publication and illustration styles
 
 Keep [appearance separate from structural recipes](scene_look_styles_direction.md).
-Start with a publication style for readable figures and an illustrative
-style with flat shading and clear silhouettes. Compare subtle outlines,
-ambient occlusion, shadows, antialiasing and sharpening on identical views.
-Add material roughness and metallic response where supported. Keep depth
-of field and other effects that obscure measurements opt-in.
+Offer a clear publication style, a flat Goodsell-inspired illustration
+and a cinematic lighting study on the same structure. Build reusable
+materials for cartoons, ligands, translucent pockets and surfaces. Compare
+silhouettes, ambient occlusion, shadows, antialiasing, roughness and
+sharpening. Keep scientific scalar palettes distinguishable. Make effects
+that obscure measurements, such as depth of field, opt-in.
 
-Record the resolved settings in the figure recipe and round-trip them
-through a session, **Copy Python** and batch variants. Support print sizing
-by converting physical dimensions and 300 or 600 dpi to explicit pixel
-dimensions. Check device limits before rendering. Keep palette values,
-colour bars, labels and scientific annotations legible at the intended size.
+Compose an overview, pocket detail and plot in one figure. Support aligned
+comparison panes, linked or independent cameras, common scalar limits,
+panel letters, legends, collision-aware labels and scale bars with declared
+units. Use a defined depth for a perspective scale or suppress it. Preserve
+each panel's source, camera, observation row and crop. Check synchronized
+samples before composing. Keep controls out of exported artwork.
+
+Round-trip settings through a session, **Copy Python** and batch variants.
+Separate physical size at 300 or 600 dpi, final pixels, supersampling and
+downsampling. Verify actual file dimensions and print metadata. Start the
+[professional output checks](#professional-outputs) here and qualify the
+high-precision passes with Cycles in phase 4.
 
 **Exit.** Reopen the [TcTIM interface figure](../tests/test_tctim_figure_evidence.py)
-in a fresh process. Recover the same named observation, camera and style.
-Verify that style changes leave the atom mapping and measured values
-unchanged. Review 181L and TcTIM at final size against the original PNGs.
+in a clean interpreter. Recover the same observations, cameras, annotations
+and styles. Rebuild a multi-panel layout and verify its scales, crops and
+row mappings. Review 181L and TcTIM at final size. Changing style must leave
+atom membership, measured values and frame identities unchanged.
 
 ## 3. Editable Blender scene
 
-Build a one-frame exporter and a versioned Blender import script. Compare
-the native Mol* GLB meshes plus an explicit object mapping with direct
-geometry transfer. Evaluate [MolecularNodes](https://bradyajohnston.github.io/MolecularNodes/)
-for editable molecular representations. Retain provider geometry for
-surfaces and overlays. Record the axis, origin and length conversion,
-including any recentering by the mesh exporter. Construct named collections,
-cameras and materials, then save a self-contained `.blend` file.
+Write a portable, versioned package and a reviewed importer for one frozen
+frame. Separate typed object metadata from hashed geometry and assets.
+Reject missing, stale or incompatible inputs before constructing the scene.
+Compare native Mol* GLB plus explicit mapping with direct geometry transfer.
+Evaluate [MolecularNodes](https://bradyajohnston.github.io/MolecularNodes/)
+for editable molecular representations while retaining provider surfaces
+and overlays. Record what remains editable and what requires baking.
 
-Translate structure sections and local mouth planes independently. Test
-both a clipped and an unclipped scene. Bake cuts into geometry or reconstruct
-them as editable operations. Exclude manipulation handles. Declare which
-labels are geometry and which overlays require a separate composition pass.
+Build named collections, materials and cameras. Verify Å conversion under
+a non-default unit policy, origin shifts, handedness with a chiral landmark,
+assembly instances, normals, orthographic and perspective projection.
+Preserve opacity, independent mouth planes and structural sections. Use
+editable cuts or retain the original geometry to regenerate baked cuts.
+Exclude manipulation handles. Declare geometric labels and composited
+overlays separately. Package assets for a self-contained `.blend`.
 
-**Exit.** Open the file in a fresh Blender process without the source
-checkout. Verify the camera, all 53 lining atom identities, both mouth
-planes, the Asp10 O anchor and the retained side of the structural cut.
-Invert the cut and verify a visible change while the mouths remain fixed.
-The original GLB carried identical bytes across this change. Keep that
-case as a negative control.
+**Exit.** Produce the portable package without Blender. Import it elsewhere
+and open the resulting project in a fresh Blender process without the
+source checkout. Verify the camera, 53 lining atom identities, both mouth
+planes, Asp10 O and the retained side. Invert the cut while the mouths
+stay fixed. Keep the byte-identical clipped and unclipped native GLBs
+from the feasibility check as a negative control for relying on meshes alone.
 
 ## 4. Still images with Blender Cycles
 
 Run [Cycles](https://www.cycles-renderer.org/features/) in an isolated
 local Blender process. Start with a CPU reference and add explicit GPU
-selection. Extend the existing Python and Studio export workflow with
-device, samples, seed, denoising, lighting, colour management and transparent
-film settings. Record the device that performed the render. Distinguish a
-missing executable, incompatible version, unavailable device, worker failure
-and invalid output. Keep ordinary Mol* exports independent of Blender.
+selection. Offer draft, publication and final profiles with resolved sample
+counts, seed, denoising, lighting, transparent film and colour management.
+Compare a controlled light rig with an HDR environment map (HDRI) with
+recorded licence and hash. Support a cropped test render before rendering
+a full frame. Compare the same region using a fixed seed and a declared
+tolerance for sampling and denoising differences.
 
-**Exit.** Produce a publication PNG and its reproducibility record from
-both the live scene and a reopened session. Compare the 181L and TcTIM
-anchors, silhouettes, scale and visibility on CPU and physical GPU. Check
-the requested alpha channel and overlay layout. Interrupt the worker during
-rendering, keep the previous file intact and complete a subsequent export.
+Return the completed still directly to Studio and the notebook. Let the
+user compare it with the matching Mol* image, zoom to a shared region,
+inspect the settings, save or repeat. Keep a prior result labelled with
+its revision when the live scene changes. Record which device performed
+the render. A missing executable, incompatible version, unavailable device,
+worker crash and invalid output need distinct diagnostics and recovery.
+
+**Exit.** Render 181L and TcTIM from a live scene and a reopened session
+on CPU and a physical GPU. Compare anchors, silhouettes, colour scales,
+alpha and overlays. Inspect the result inside MolSysViewer and reopen
+the saved figure independently. Test the [output matrix](#professional-outputs),
+interrupt the worker during rendering, preserve the existing file and
+complete a subsequent export.
 
 ## 5. Animations and video through Movie
 
-Send each [evaluated Movie sample](../molsysviewer/viewer/movie.py) to
-the Blender worker through the [existing export lifecycle](../molsysviewer/viewer/_movie_export.py).
-Drive camera, structure, appearance, lighting,
-visibility and annotations at each exact sample time. Reuse geometry only
-while its source and topology remain valid. Keep the frame queue bounded.
-Render a PNG sequence with its manifest first, then use the existing MP4
-and WebM encoders. Keep offline HTML playback on its existing runtime.
+Separate frame production from [sampling](../molsysviewer/viewer/_movie_sampling.py),
+composition, encoding and [publication](../molsysviewer/viewer/_movie_export.py).
+The existing live route checks primary-canvas capture v2 and describes
+Mol* multisampling in its manifest. Preserve those checks on that route.
+Give Blender its own capability check and accurate manifest. Share the
+[Movie evaluator](../molsysviewer/viewer/movie.py), exact sample times and
+existing MP4 and WebM encoders. Leave offline HTML playback independent.
 
-**Exit.** Use the [three-second lysozyme and HED control](../tests/_movie_story.py).
-At 2 fps verify all six samples at 0, 500, 1000, 1500, 2000 and 2500 ms.
-Check the structure sequence `0, 0, 0, 1, 2, 0`. Keep the synthetic controls
-labelled and distinguish evaluated absence at 1500 ms from an unevaluated
-interaction at 2000 ms. Check the source frame of every label and plot.
-Decode the video and check frame order, duration and overlays.
-Repeat at 24 fps with 72 frames to review flicker, denoising and motion.
-Test reverse seeks, cancellation, encoder failure and the original Movie
-export without Blender. Motion blur must never invent intermediate
-scientific states.
+Drive camera, structure, visibility, materials, lighting and annotations
+from each evaluated sample. Cache topology independently from coordinates,
+instance transforms and appearance. Invalidate the affected data on every
+change. Bound queued frames and stream an ordered PNG sequence with a
+manifest. Add opt-in [resumable jobs](#batch-jobs-and-resource-limits).
+Test an interrupted render and a changed asset before resuming.
 
-## 6. Interactive Blender preview in Jupyter
+**Exit.** For the [three-second lysozyme and HED control](../tests/_movie_story.py)
+at 2 fps verify 0, 500, 1000, 1500, 2000 and 2500 ms and structures
+`0, 0, 0, 1, 2, 0`. Preserve evaluated absence at 1500 ms and an unevaluated
+interaction at 2000 ms in these synthetic controls. Check every label and
+plot against its source frame. Decode the video and verify order, duration
+and overlays. Compare resumed and uninterrupted sequences. Repeat at
+24 fps with 72 frames to review flicker, denoising and motion. Exercise
+reverse seeks, cancellation, encoder failure and the original route with
+Blender absent. Motion blur must never invent intermediate scientific states.
 
-Add an opt-in preview to the live widget. Keep Mol* responsive for
-navigation and picking. Send a low-resolution request after a settled
-camera change or Movie seek, then refine the latest result. Identify each
-request by view, scene revision, camera and sample time. Bound work to one
-active render and the newest pending request per preview. Drop obsolete
-replies. Show progress, the displayed frame and a cancel action.
+## 6. Interactive Blender preview in Jupyter and Qt
 
-**Exit.** In a real Jupyter kernel, rotate 181L, change its cut, scrub the
-Movie forwards and backwards, then deliver an older result last. Confirm
-only the newest result is shown. Close and reopen a popup, stop the worker,
-reconnect and recover the saved session. Confirm independent views still
-work. Repeat 30 open and close cycles on one kernel. Record latency to
-first and refined images, memory after cleanup and zero orphan processes.
-Use the [existing Jupyter checks](../tests/test_jupyter_live_capture.py)
-as controls. Keep preview optional for ordinary notebook recovery.
+Extend the phase 4 comparison into a linked preview. During rotation,
+picking or scrubbing, keep Mol* interactive. After a short measured pause,
+send a low-resolution request and progressively refine the latest result.
+Show the frame, progress and a cancel action. Allow a user to pin a prior
+result for comparison or promote a preview's recipe to a full render.
+
+Keep at most one active and the newest pending request per preview,
+subject to the shared resource budget. Match view, endpoint generation,
+scene, camera, quality and sample time. Reject older refinements even at
+the same pose. Compare process startup against a warm worker with an idle
+expiry. Invalidate old work on disconnect and verify identity on reconnect.
+
+**Exit.** In a real Jupyter kernel, rotate 181L, change its cut, scrub
+Movie forwards and backwards, then deliver an older result last. Close
+and reopen a popup, stop the worker, reconnect and recover the session.
+Check independent views and a second comparison pane. Repeat 30 open and
+close cycles on one kernel with [live capture controls](../tests/test_jupyter_live_capture.py).
+Measure first and refined image latency, retained views, memory after
+cleanup and orphan processes. Verify the same interaction in a visible
+Qt window before claiming Qt support.
 
 ## 7. WebGPU and native GPU rendering
 
-Build an isolated WebGPU prototype using an explicitly identified Mol*
+Build an isolated WebGPU prototype with an explicitly identified Mol*
 provider or a separate test renderer. Keep the locked WebGL build as the
-control. Check the actual adapter and capabilities in Chromium, Jupyter
-and the visible Qt host. A browser exposing `navigator.gpu` alone cannot
-establish support. Keep any Mol* upgrade under its own review.
+control. Check actual adapter capabilities in Chromium, Jupyter and visible
+Qt. A browser exposing `navigator.gpu` alone cannot establish support.
+Review any Mol* upgrade independently.
 
-First render and pick 181L. Implement progressive lighting and compare
-depth, clipping and transparency with phase 1. Then exercise coordinate
-updates and buffer reuse on the [104,856-atom trajectory](performance/trajectory_scale_20261211.md).
-Compare with a native offscreen renderer on the same still if a separate
-engine offers a measurable capability. Evaluate OSPRay or OptiX against
-the Cycles reference before adding a new dependency. Record which route
-uses rasterization, screen-space lighting or full-scene ray tracing.
+Render and pick 181L. Compare depth, transparency, clipping and progressive
+lighting with phase 1. Exercise coordinate updates and buffer reuse at
+104,856 and 314,568 atoms. Compare rasterization, screen-space lighting and
+full-scene ray tracing as distinct methods. Measure an isolated native
+offscreen candidate such as OSPRay or an OptiX-based renderer against CPU
+and GPU Cycles on a common still before proposing another dependency.
 
-**Exit.** Demonstrate the prototype on physical hardware. Match camera,
-atom picks, frame indices, clipping and overlay anchors. Exercise a missing
-adapter, device loss and recovery through the existing WebGL route with
-an explicit status. Compare first draw, median and p95 frame times, peak
-memory and export cost at equal resolution and quality. Record cold and
-warm runs separately. Recommend adoption only for demonstrated benefits
-with scientific parity. A measured decision to retain WebGL is valid.
-Missing hardware leaves the comparison open.
+**Exit.** Match camera, picks, frame indices, clipping and overlay anchors
+on physical hardware. Exercise missing adapters, device loss and recovery
+through an explicitly reported WebGL path. Compare cost at equal quality
+and quality at equal time. Recommend a renderer per use case with measured
+benefit and scientific parity. Retaining WebGL is a valid outcome.
+Missing hardware leaves the corresponding comparison open.
+
+## Professional outputs
+
+| Target | First path | Independent check |
+| --- | --- | --- |
+| PNG and transparent PNG | Mol* and Cycles | Decode size, colour, straight or premultiplied alpha and edges over two backgrounds |
+| 16-bit PNG and TIFF | High-precision source in phase 4 | Read actual bit depth, dynamic range, colour profile, resolution and a precision ramp |
+| Multilayer OpenEXR | Cycles in phase 4 | Read linear colour, depth with units, normals with coordinate basis, shadow, masks and stable object IDs |
+| SVG and PDF | Figure composition in phase 2 | Reopen vector labels, leaders, legends and plots over the declared raster molecular layer at print scale |
+
+Keep a mapping from object IDs to the frozen scene. Recompose layers and
+verify landmarks and masks with a second reader. Report quantization,
+colour transforms, alpha handling, fonts and any rasterized overlays.
+Do not advertise extra precision by promoting an 8-bit PNG. An unsupported
+pass needs an explicit capability result.
+
+## Batch jobs and resource limits
+
+Start locally with headless Python. Run a figure series, selected frames
+and Movie overnight from the same recipes as Studio. Estimate pixels,
+geometry, working buffers, output space and queue depth before dispatch.
+Limit concurrent workers, CPU threads, GPU allocation, RAM, VRAM and disk.
+Measure peaks where observable. Expose unknown limits and reject or
+request smaller work when the budget is insufficient. Give interactive
+work priority and surface progress, cancellation and per-item failures.
+
+Use a bounded, opt-in checkpoint directory. Bind each completed frame to
+the input, timeline, sample, settings, assets, engine and frame digests.
+Resume only verified matches. Test corruption, disk exhaustion, process
+loss and interruption during final publication. Retain only explicitly
+requested checkpoints with a cleanup policy. Release all owned workers,
+temporary files and GPU resources. A future remote worker requires a
+separate review under the [remote plan](remote_rendering_plan.md). Keep
+the first design local and never transfer scene data implicitly.
+
+## Benchmark scenes
+
+| Input | Test that must remain true |
+| --- | --- |
+| Dialanine | Distinguish two requests at equal resolution and verify camera, alpha and recovery |
+| Pentalanine | Reorder and repeat nonconsecutive structures, preserving observations, distances and missing torsions |
+| [181L wall and fills](development_data.md#december-11-surface-and-comparison-replay) | Match cut direction, two mouths, lining membership, transparency, labels and picking |
+| TcTIM interface and TIM comparison | Preserve measured values, corresponding residues, legends and independent sources in aligned panes |
+| [BindingMT 3PTB](development_data.md#december-11-embedded-host-checks) | Verify the provider's original fixture and five rows, `pose_1` at position 4 and frame 0, and stored versus filtered contacts without inventing geometry |
+| Lysozyme and HED | Preserve sampled state, time and overlays through encoding and recovery |
+| [Tiled HP35](performance/trajectory_scale_20261211.md) | Check 104,856 and 314,568 atoms, repeated and random seeks, coordinates, memory and disposal. The synthetic displacement is a scale control |
+
+Record verified source hashes, camera, settings, expected
+identities and a named failure case. Use the [shared inputs](development_data.md)
+and provider manifests. Keep the 3PTB host check separate from a standalone
+installation. Add a million-atom stress case after the two smaller scales
+fit measured budgets. Record the largest completed case and the first
+limiting resource even when a target is missed.
+
+## Speed and visual quality
+
+Measure from phase 0 on a named physical GPU at 1920 × 1080, device pixel
+ratio 1, with fixed camera paths, styles and quality. Freeze hardware,
+driver, software revisions and power profile before comparing. Use at
+least three independent launches and 100 steady-state samples per launch
+for interactive p95 estimates. Separate cold startup, warm reuse, input
+decode, upload, command processing, completed draw, encoding and file I/O.
+Measure software rendering separately. Preserve raw timings and failures.
+
+**Proposed engineering targets for evaluation.** These are unmeasured
+goals, subject to review after the baseline. They carry no release claim.
+
+| Workload | Target on the reference machine |
+| --- | --- |
+| Rotate 181L or TcTIM after load | p95 frame interval ≤ 16.7 ms, pick to visible highlight ≤ 50 ms at p95 |
+| Rotate 104,856 atoms with fixed representation | p95 frame interval ≤ 33.3 ms, cached structure change to confirmed draw ≤ 100 ms at p95 |
+| Warm Blender preview of 181L | First 640 × 360 draft within 1 s at p95 after camera settles. Keep Mol* navigation within 10% of its baseline p95 |
+| Repeat captures and reopen | Zero misassigned frames, orphan workers or unreleased jobs over 30 cycles. Investigate growing retained memory after warm-up |
+
+Run performance work alongside feature delivery. In phase 0 profile time
+spent preparing geometry, moving bytes and waiting on the GPU. In phases
+1–2 optimize the largest measured cost on the current WebGL path. Test
+incremental coordinate uploads, reuse of unchanged geometry, culling,
+instancing and adaptive detail during gestures. In phases 4–6 measure
+contention with active renders and tune the queue to preserve interaction.
+Restore full detail before a final pick or export.
+Reject faster results that drop atoms, hide overlays, skip requested samples
+or return before the [confirmed draw](performance/trajectory_scale_20261211.md#first-draw-and-navigation).
+Report median and p95, long tasks, peak resident memory, VRAM when available,
+time to first usable frame, time to final quality and throughput.
+
+Review blinded pairs at final size on light, dark and transparent backgrounds.
+Ask reviewers to find Asp10 O and both openings in 181L, read the TcTIM
+contact legend and follow HED in Movie. Record errors, time, preference,
+colour accessibility, label collisions and temporal artifacts separately.
+Compare matched tasks with a pinned standalone Mol* reference and, where
+reproducible, PyMOL, ChimeraX or VMD. Retain the inputs, versions and
+settings for each comparison. Flag unmatched features. Claim an advantage
+only for a measured task.
 
 ## Acceptance and handoff
 
-Use 181L for the final walkthrough. Reopen the saved wall, cut the
-protein, export the same view through Mol* and Cycles, and inspect the
-editable file. Animate a camera move around the static structure in Movie.
-Pause the notebook preview on a chosen sample and match that sample
-against the decoded video. Pick Asp10 O in WebGL and WebGPU and verify
-the same source atom. Keep the moving ligand test as a separate check of
-structure changes.
+Record results per host and phase as passed, failed, unavailable or untested.
+A simulated response, software renderer or offscreen window only qualifies
+the path actually exercised.
 
-MolSysViewer owns implementation and the evidence for each phase. Use
-Linux and Python 3.14 for the initial local checks. Record the MolSysViewer
-revision, actual dependency versions, renderer, GPU and driver, inputs,
-commands, settings and output checksums. Retain reusable inputs and evidence
-under the [shared data policy](development_data.md). Remove disposable
-workers, caches and frame sequences after their final use.
+| Surface | Required demonstration for a support claim |
+| --- | --- |
+| Headless Python | Intentional Mol* fallback, portable export without Blender, explicit Cycles worker and resumable batch with Blender |
+| Live Python and Studio | Same recipe, correct canvas and destination, progress, cancellation and saved result |
+| Jupyter, detached Studio and popup | Independent request routing, disconnect, reopen, preview and memory checks in a real kernel |
+| Comparison | Correct pane identity, paired timestamps, separate cameras and shared scales |
+| Visible Qt with a physical GPU | Gestures, picking, responsiveness during rendering, preview, device identity and cleanup |
+| Offline HTML and saved artifacts | Existing playback, figures and metadata remain readable without launching Blender or a render worker |
 
-- **Scientific review.** Require exact identity, membership, visibility
-  and sample time. Compare projected landmarks at the same resolution,
-  starting with a one-pixel tolerance for geometric anchors. Record any
-  justified adjustment before comparing engines. Review text placement,
-  cavity exposure and palette readability separately from pixel metrics.
-- **Integration review.** Follow the [optional engine rules](../MOLSYSSUITE_GUIDE.md#optional-engines-and-external-methods)
-  and [dependency inventory](dependency_contract.md). Verify the selected
-  executable and native version. Test both an ordinary installation without
-  Blender and a designated installation that must execute it. Keep worker
-  scripts under project control and treat scene data as data.
-- **Delivery review.** For each phase retain the runnable test, a small
-  Python example, the Studio or notebook workflow where applicable, a
-  before/after comparison and the supported-host matrix. Record software
-  rendering, physical GPU results and visible Qt review separately. Review
-  remaining gaps with the maintainer before advertising support.
+**Final walkthrough.** Reopen the 181L wall, cut the protein, compare Mol*
+and Cycles inside MolSysViewer and inspect the editable file. Animate a
+camera move in Movie. Pause the notebook preview and match that sample
+against the decoded video. Pick Asp10 O in WebGL and WebGPU and verify the
+same source atom. Keep the moving ligand test separate.
+
+**Scientific review.** Require exact identity, membership, visibility and
+sample time. Start with a one-pixel tolerance for projected geometric
+anchors at the same resolution. Document any justified change before
+comparing engines. Review text and colours separately from geometry.
+
+**Integration review.** Follow the [optional engine rules](../MOLSYSSUITE_GUIDE.md#optional-engines-and-external-methods)
+and [dependency inventory](dependency_contract.md). Check and run the same
+executable. Qualify one installation without Blender and another that must
+execute it. Keep worker scripts under project control. Accept data only
+from scene packages. Never run embedded scripts or let a saved session
+choose an executable.
+
+**Delivery review.** MolSysViewer owns each phase. Start on Linux with
+Python 3.14. Retain the runnable test, Python example, relevant Studio or
+notebook workflow, host matrix, before/after images, commands, revisions,
+device information, input and output hashes and known limits. Apply the
+[shared data policy](development_data.md). Remove disposable files and
+workers. Review remaining gaps before advertising support.
 
 ## Start here
 
-Extend the [181L browser replay](../molsysviewer/js/tests/e2e/surface-replay.probe.ts)
-with the phase 1 capture sequence. Pair it with
-[image request checks](../tests/test_image_export_request.py) and the
-[Studio PNG workflow](../molsysviewer/js/tests/e2e/studio-image-export.e2e.ts).
-Review the first images and the failure behaviour before fixing names
-for the Python options or adding a new default style.
+1. Reproduce [#398](pending_bugs/late_python_png_reply.md) in the
+   [Python request tests](../tests/test_image_export_request.py), then
+   hold a real reply in a browser and check the [Studio PNG workflow](../molsysviewer/js/tests/e2e/studio-image-export.e2e.ts).
+   Fix the request lifecycle and protect the destination.
+2. Freeze the 181L recipe. Measure ordinary capture and interactive
+   performance before enabling new effects.
+3. Extend the [181L browser replay](../molsysviewer/js/tests/e2e/surface-replay.probe.ts)
+   with phase 1 lighting. Review the images and measured costs before
+   choosing public option names or changing any defaults.

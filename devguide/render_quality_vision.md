@@ -1,9 +1,9 @@
 # VISION: High-Fidelity Rendering and Blender Integration
 
 **Approved for pre-1.0 planning on December 15, 2026.** The
-[seven-phase work plan](pre_1_0_rendering_work_plan.md) now covers the
-full sequence through interactive Blender preview and WebGPU evaluation.
-This page retains the evidence and design options.
+[work plan](pre_1_0_rendering_work_plan.md) starts with reliable capture
+and covers seven feature phases through interactive Blender preview and
+WebGPU evaluation. This page retains the evidence and design options.
 
 ## Feasibility check on 181L
 
@@ -40,38 +40,37 @@ The [shared scene description](pre_1_0_rendering_work_plan.md#one-scientific-sce
 and the [image export direction](image_export_direction.md) explain how
 the plan addresses these limits.
 
-## Problem Statement
-While Mol* (the current engine) provides excellent real-time performance and illustrative styles, it is limited by the constraints of WebGL for true photorealistic rendering. High-impact journal covers and professional outreach videos often require advanced features like:
-- Physical-based raytracing (path tracing).
-- Complex material properties (subsurface scattering, advanced glass/transparency).
-- Cinematic depth of field and motion blur.
+## A single workflow for exploration and rendering
 
-## Proposed Solutions
+MolSysViewer should remain responsive while a scientist moves the camera,
+selects atoms and follows a trajectory. Start from the existing Mol* canvas
+and offer publication and illustrative styles, readable labels and explicit
+lighting choices. Reserve cinematic depth of field, glass, complex materials
+and motion blur for compositions that can tolerate them. Verify that a style
+change preserves scientific meaning.
 
-### 1. High-Performance GPU Rendering (Native)
-Explore alternatives to WebGL to break current graphical limitations:
-- **WebGPU Transition:** Investigate moving Mol* or a parallel renderer to WebGPU for native access to modern GPU features like compute shaders and improved raytracing kernels.
-- **Qt/PySide6 Offscreen Rendering:** For the standalone mode, leverage Qt's ability to interface with high-end raytracing engines (like Intel OSPRay or NVIDIA OptiX) to generate publication-quality frames without a browser.
+### Optional Blender integration
 
-### 2. The Blender Bridge
-Instead of reinventing a high-end renderer, MolSysViewer should leverage **Blender**, the industry-standard open-source 3D suite.
-- **Direct Export to `.blend`:** Translate the MolSysViewer scene (structures, regions, shapes, and camera) into a Blender file.
-- **"Blender Mode" in Jupyter Widget:** Explore the possibility of an interactive "Blender View" directly inside the notebook canvas. This could be achieved via:
-    - A background Blender instance streaming frames to the widget.
-    - Using Blender's Python API to update a high-fidelity viewport that mirrors the Mol* interactive state.
+The [proposed workflow](pre_1_0_rendering_work_plan.md#what-the-scientist-sees)
+puts the controls in MolSysViewer. Export a portable scene without Blender.
+With Blender configured, use a local background process for editable
+projects, Cycles stills and Movie frames. Display the result next to Mol*
+and refine a linked preview when navigation pauses. Keep the live
+selection and source state in MolSysViewer. MolecularNodes remains an
+independent option to evaluate for molecular editing in the exported copy.
 
-### 3. Molecular Materials Library
-Provide a set of pre-configured shaders (e.g., "Frosted Protein", "Metallic DNA") that look consistent across both Mol* (approximate) and Blender (photorealistic).
+### GPU evaluation
 
-## Benefits
-- **Scientific Storytelling:** The "Blender Mode" would allow researchers to compose their cinematic scenes without leaving the Jupyter environment.
-- **Unified Workflow:** One click to go from interactive exploration (Mol*) to high-fidelity production (Blender).
-- **GPU Mastery:** Native GPU raytracing ensures that even without Blender, MolSysViewer remains a top-tier tool for scientific figures.
+Compare WebGL and WebGPU for interactive rendering. Measure a native
+offscreen candidate against Cycles for full-scene lighting. Identify
+the actual method, device and host in each run. The
+[performance and visual review](pre_1_0_rendering_work_plan.md#speed-and-visual-quality)
+tracks motion, response to selection, time to a usable image, resource
+cost and the reader's ability to interpret the science.
 
-## Implementation Path
+### Delivery
 
-Use the [current delivery order](pre_1_0_rendering_work_plan.md#delivery-order)
-for the MolecularNodes evaluation, headless Blender worker, Movie integration,
-Jupyter preview and GPU comparisons. The [Movie timeline](movie_timeline_design.md)
-owns sampling and playback.
+Use the [delivery order](pre_1_0_rendering_work_plan.md#delivery-order)
+for the reliable capture work followed by seven feature phases.
+The [Movie timeline](movie_timeline_design.md) owns sampling and playback.
 

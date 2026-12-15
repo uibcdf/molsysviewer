@@ -71,7 +71,7 @@ Three gaps against the desktop tools are real. They are not equivalent.
 
 | Gap | Nature | Route |
 |---|---|---|
-| Offline photorealistic rendering | Pre-1.0 development target | Bridge to Blender and verify scientific scene fidelity. The [181L experiment](render_quality_vision.md#feasibility-check-on-181l) shows why the [rendering plan](pre_1_0_rendering_work_plan.md) includes explicit camera and clipping transfer. |
+| Photorealistic figures and animation | Pre-1.0 development target | Compare optional Blender renders inside MolSysViewer. Verify camera and clipping transfer against the [181L control](render_quality_vision.md#feasibility-check-on-181l). |
 | Multi-million-atom systems, cryo-EM volume work | **Platform gap — the only structural one** | WebGL2 in a tab against native GPU. The native path is the standalone host; the numbers come first, from Phase 8 of the master plan |
 | Twenty years of specialist tools (map fitting, interactive refinement, morphing) | Domain breadth | Not an obligation. Domains arrive as add-ons when someone needs them — which is what the add-on system is for |
 
@@ -79,8 +79,9 @@ Only the middle row cannot be closed by choosing what to work on. Today its
 real ceiling is unmeasured, which is itself the argument for keeping the Phase 8
 scale matrix a gate rather than a nicety.
 
-Note what is **not** on this list: rendering quality in the interactive case.
-Mol\* is state of the art and RCSB PDB ships it.
+For interactive quality, measure navigation, picking and preview latency
+on fixed hardware. The [rendering benchmarks](pre_1_0_rendering_work_plan.md#speed-and-visual-quality)
+pair those measurements with timed scientific tasks and blinded visual review.
 
 ## 5. The agent-facing advantage
 

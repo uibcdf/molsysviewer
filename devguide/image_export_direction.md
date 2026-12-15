@@ -6,8 +6,8 @@ export. It exists to keep that work aligned with what the project is: a molecula
 workbench with reproducible scientific state, whose UX has to serve exploration
 and communication alike.
 
-The [seven-phase rendering plan](pre_1_0_rendering_work_plan.md) sets the
-pre-1.0 delivery order as of December 15, 2026. The earlier image-only
+The [rendering plan](pre_1_0_rendering_work_plan.md) sets the pre-1.0
+delivery order as of December 15, 2026. The earlier image-only
 milestones below explain the design of the existing export surface.
 
 ## Core Position
@@ -119,9 +119,10 @@ enough.
 
 ## Output Formats
 
-Staged. PNG first. Later, TIFF if a stronger high-quality raster workflow becomes
-necessary, helpers for external composition workflows, and figure/session exports
-that combine image output with reproducible metadata.
+PNG remains the starting point. The [professional output plan](pre_1_0_rendering_work_plan.md#professional-outputs)
+adds tests for high-precision PNG and TIFF, multilayer OpenEXR and vector
+overlays in SVG and PDF. Record the precision and colour treatment of the
+original render throughout composition.
 
 ## Original image export milestones
 
@@ -168,9 +169,9 @@ that combine image output with reproducible metadata.
 ## Current priorities
 
 [Figure recipes](../molsysviewer/figures.py), [batch variants and bundles](../molsysviewer/exports.py)
-already exist. The next work extends these surfaces with reproducible
-lighting, better labels and reusable publication styles. Preserve existing
-rendering defaults and keep the next settings explicit.
+already exist. First address [late PNG replies](pending_bugs/late_python_png_reply.md).
+Then extend these surfaces with reproducible lighting, better labels and
+reusable publication styles. Preserve existing rendering defaults.
 
 ## Candidate Public APIs
 
@@ -378,11 +379,11 @@ The first export slice should probably be considered successful only if it can:
 ## Future Direction Towards Offline Rendering / Ray Tracing
 
 The [rendering plan](pre_1_0_rendering_work_plan.md#delivery-order)
-adopts a hybrid approach before 1.0. Keep Mol* for interaction and ordinary
-figure export. Evaluate its screen-space lighting first. Transfer the
-same scene to Blender for editable compositions and full-scene path
-tracing, then reuse Movie for animation and notebook preview. Test WebGPU
-against the same inputs before considering an engine change.
+keeps Mol* for interaction and ordinary figures. Evaluate its screen-space
+lighting first. Allow portable scene export without Blender. With a local
+Blender executable, offer editable projects, Cycles stills inside MolSysViewer,
+Movie and progressive previews. [The proposed workflow](pre_1_0_rendering_work_plan.md#what-the-scientist-sees)
+keeps selection and scientific state under MolSysViewer control.
 
 The [181L check](render_quality_vision.md#feasibility-check-on-181l)
 shows why geometry alone cannot carry a figure. Preserve the camera,
