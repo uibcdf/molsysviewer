@@ -142,21 +142,88 @@ API documentation passed. The Sphinx HTML build passed with warnings
 treated as errors. The rendered diagnostic and the report below both
 reproduced the address error. The explicit-socket control passed.
 
-## Provider follow-up
+## Provider review on December 14, 2026
+
+**Recommend a feedstock issue first.** The package relocates the compiled
+system bus address into the environment. An unescaped `@` causes a parse
+failure. Even an escaped address targets a missing socket on Ixtlilton.
+Ask which system bus the Linux package intends to support before proposing
+a change to the recipe. No external issue or pull request was submitted.
+
+### Related reports
+
+The [feedstock](https://github.com/conda-forge/dbus-feedstock) search covered
+all seven issues and 26 pull requests, numbers 1 through 33, with 100
+conversation comments and the additional review entries. No matching report
+was found there. [PR 5](https://github.com/conda-forge/dbus-feedstock/pull/5)
+concerns machine IDs. [Issue 15](https://github.com/conda-forge/dbus-feedstock/issues/15)
+concerns a package installation error.
+
+The public D-Bus GitLab inventory returned 583 issues and 612 merge
+requests. The search covered titles and descriptions. Requests for notes
+on the related issues returned HTTP 401. [D-Bus #405](https://gitlab.freedesktop.org/dbus/dbus/-/issues/405)
+and [!329](https://gitlab.freedesktop.org/dbus/dbus/-/merge_requests/329)
+cover escaping a socket path when constructing a transport. Our failure
+occurs earlier, while parsing the compiled default. [D-Bus #217](https://gitlab.freedesktop.org/dbus/dbus/-/issues/217)
+discusses the system socket location. [Omarchy #19331](https://github.com/omacom/omarchy/issues/19331)
+and [Spyder #25377](https://github.com/spyder-ide/spyder/issues/25377)
+also report a missing socket under a Conda prefix without `@`.
+
+### Package and source comparison
 
 The [feedstock recipe](https://github.com/conda-forge/dbus-feedstock/blob/269c830893ce8727bd905534837c168494f13a4f/recipe/recipe.yaml)
 uses 1.16.2 build 2. The conda-forge linux-64 package index returned
 `dbus-1.16.2-he8c428d_2.conda` with SHA-256
 `87a0a42d4ccc527597eff3234509dfb03e0d9bf67d5e2b6fc758e2ef389d8abe`,
-matching the installed package record. The December 14 feedstock search
-found no matching report. [1.16.4](https://github.com/conda-forge/dbus-feedstock/pull/32)
-and [1.16.6](https://github.com/conda-forge/dbus-feedstock/pull/33) were
-open proposals. Repeat the same control on a new package before attributing
-a fix to it.
+matching the installed package record. The package contains a 255-byte
+prefix placeholder. Replacing it with the installation prefix and padding
+binary strings with null bytes reproduced the installed `libdbus-1.so.3.38.3`,
+`dbus-1.pc` and `system.conf` byte for byte. All three contain the same
+unescaped address. The `dbus-send` executable was unchanged.
+
+The [1.16.4](https://github.com/conda-forge/dbus-feedstock/pull/32/files)
+and [1.16.6](https://github.com/conda-forge/dbus-feedstock/pull/33/files)
+feedstock proposals were open. Their recipe changes update version,
+checksum and build number. We verified the [source archives](https://dbus.freedesktop.org/releases/dbus/)
+against all three recipe checksums. Across 1.16.2, 1.16.4, 1.16.6 and
+[main at 02ed952e](https://gitlab.freedesktop.org/dbus/dbus/-/tree/02ed952ed07d1264a94fc4e4a6e7d6186b51ab8b),
+the following inputs were byte-identical.
+
+| Input | SHA-256 |
+| --- | --- |
+| [Meson](https://gitlab.freedesktop.org/dbus/dbus/-/blob/dbus-1.16.6/meson.build#L945-1021) from the `runtime_dir` assignment through the quoted system address, excluding the final newline | `608874f9714f7e968763a227dfb59452d363ed255b3721b56194a6ba60670b16` |
+| `dbus/dbus-bus.c` | `af707c8254f4918e26ff3530c013ea534b33bfacd9aa3d28d6a63d718ae1e1b4` |
+| `dbus/dbus-address.c` | `2eae928d38e2b45b4182b986fc8cd9ccda20c62223b21947e8431950a167229a` |
+
+This is source evidence for the two newer releases. Runtime checks used
+1.16.2. Repeat them on a new conda-forge package when available.
+
+### Seven Linux controls
+
+Each row ran the read-only query below in a fresh process. The alternate
+prefix was a string supplied to `DBUS_SYSTEM_BUS_ADDRESS`. No second
+environment was installed. The two host paths resolved to the same socket.
+
+| Client | System address | Result |
+| --- | --- | --- |
+| conda-forge 1.16.2 | Default, variable unset | Invalid `@`, exit 1 |
+| Same | Explicit copy of the prefix address | Invalid `@`, exit 1 |
+| Same | Only `@` replaced with `%40` | Missing socket, exit 1 |
+| Same | Only `@` replaced with `_` | Missing socket, exit 1 |
+| Same | `unix:path=/run/dbus/system_bus_socket` | True, exit 0 |
+| Same | `unix:path=/var/run/dbus/system_bus_socket` | True, exit 0 |
+| Ubuntu 1.16.2-2ubuntu4.1 | Default, variable unset | True, exit 0 |
+
+The [D-Bus specification](https://dbus.freedesktop.org/doc/dbus-specification.html#message-bus-types-system)
+describes the well-known host address. Meson's `system_socket` option
+also supplies the [daemon listener](https://gitlab.freedesktop.org/dbus/dbus/-/blob/dbus-1.16.6/bus/system.conf.in#L42).
+A recipe change needs agreement on that behavior. Test relocated clients
+with ordinary and `@` prefixes, preserve explicit addresses and verify the
+intended listener without starting a second host system bus.
 
 ### Proposed report to conda-forge/dbus-feedstock
 
-**Linux system bus address fails to parse when the Conda prefix contains `@`**
+**Linux system bus address points inside the Conda environment and fails to parse with `@`**
 
 With conda-forge `dbus 1.16.2 he8c428d_2` on linux-64, an environment
 whose path contains `@` has an embedded default of the form
@@ -176,10 +243,13 @@ The command exits 1 with `In D-Bus address, character '@' should have been escap
 On a machine with a working system bus at `/run/dbus/system_bus_socket`,
 replacing the unset line inside the subshell with
 `export DBUS_SYSTEM_BUS_ADDRESS=unix:path=/run/dbus/system_bus_socket`
-returns `boolean true` and exits 0. The session bus works throughout.
+returns `boolean true` and exits 0. Escaping just `@` as `%40` in the
+original address changes the result to a missing socket. The session bus
+works throughout.
 
-Could the Linux package provide a valid default after prefix relocation
-and clarify which socket should be used for the host system bus? Escaping
-the path alone still leaves a prefix-local socket on this machine.
+Should Linux clients use the host system bus by default, or is the
+prefix-local bus intentional? Both the client library and the daemon
+configuration use the relocated address. We would like to confirm the
+intended behavior before proposing a recipe change.
 
 Written with assistance from GPT-6.3-Astra.
