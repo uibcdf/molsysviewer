@@ -252,4 +252,4 @@ prefix-local bus intentional? Both the client library and the daemon
 configuration use the relocated address. We would like to confirm the
 intended behavior before proposing a recipe change.
 
-Written with assistance from GPT-6.3-Astra.
+This issue report was prepared with assistance from GPT-6.3-Astra.
