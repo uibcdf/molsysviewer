@@ -94,7 +94,7 @@ def edit_channel(view, mode, output):
     }
 
 
-def receive(data, output):
+def receive(data, output, *, wall_session=None):
     sys.path.insert(0, str(ROOT))
     import molsysviewer as msv
     from molsysviewer import pyunitwizard as puw
@@ -107,7 +107,10 @@ def receive(data, output):
 
     scenes = {}
     with TemporaryDirectory() as work:
-        for mode in ("solid", "wireframe", "levels", "wall", "comparison"):
+        modes = (
+            ("solid", "wall") if wall_session is not None else ("solid", "wireframe", "levels", "wall", "comparison")
+        )
+        for mode in modes:
             stem = "tim-comparison" if mode == "comparison" else f"181L-{mode}"
             name = f"qualification/0.25/visual/{stem}.msv"
             path = data / name
@@ -186,6 +189,14 @@ def receive(data, output):
                 if mode in ("wall", "levels"):
                     scene["edit"] = edit_channel(view, mode, Path(work) / f"edited-{mode}.msv")
                 scenes[mode] = scene
+        if wall_session is not None:
+            # The benchmark draws exactly the recovered cut, including the
+            # region, mouth clipping, annotation and the revised wall grid.
+            scene = scenes["wall"]
+            edit = scene.pop("edit")
+            scene.update(messages=edit["reopened"], legend=edit["legend"], alphas=edit["alphas"], redrawn=True)
+            wall_session.write_bytes((Path(work) / "display-wall.msv").read_bytes())
+            scenes = {"wall": scene}
     output.write_text(json.dumps(scenes, allow_nan=False))
 
 

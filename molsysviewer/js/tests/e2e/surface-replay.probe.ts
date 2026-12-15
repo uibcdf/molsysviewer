@@ -6,11 +6,12 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Page } from "playwright";
 import { chromium } from "./e2e-browser";
+import { runWallBaseline } from "../perf/wall-baseline";
 import { withFixtureWorkspace, fixtureEnvironment } from "./fixture-workspace";
 
 const dir = dirname(fileURLToPath(import.meta.url));
 if (!process.argv[2]) throw new Error("Pass the MolSysViewer local_data directory");
-const scenes = await withFixtureWorkspace("surface-replay", async workspace => {
+const loadScenes = () => withFixtureWorkspace("surface-replay", async workspace => {
     const output = resolve(workspace, "scenes.json");
     execFileSync(process.env.PYTHON ?? "python", [
         "-B", resolve(dir, "surface-replay-fixture.py"), resolve(process.argv[2]), output,
@@ -18,14 +19,20 @@ const scenes = await withFixtureWorkspace("surface-replay", async workspace => {
     return JSON.parse(readFileSync(output, "utf8"));
 });
 
-async function mount(page: Page, scene: any) {
+async function mount(page: Page, scene: any, width = 1000, height = 750) {
     await page.goto("about:blank");
-    await page.setContent('<div id="root" style="position:relative;width:1000px;height:750px"></div>');
+    await page.setContent(`<body style="margin:0"><div id="root" style="position:relative;width:${width}px;height:${height}px"></div>`);
     await page.addScriptTag({ path: resolve(dir, "harness.bundle.js") });
     await page.evaluate(async () => {
         const w = window as any;
         w.events = [];
-        w.c = await w.Harness.createController("root", undefined, (e: any) => w.events.push(e));
+        document.addEventListener("pointerdown", () => { w.pickStarted = performance.now(); }, true);
+        w.c = await w.Harness.createController("root", undefined, (e: any) => {
+            if (e.event === "interaction_click" && e.kind === "shape" && w.pickStarted != null) {
+                w.pickMs = performance.now() - w.pickStarted;
+            }
+            w.events.push(e);
+        });
     });
     await applyMessages(page, scene.messages, scene.camera);
 }
@@ -211,36 +218,45 @@ async function comparison(page: Page, scene: any) {
     console.log(JSON.stringify({ mode: "comparison", sha256: scene.sha256, pairs: scene.pairs.length, hits }));
 }
 
-const browser = await chromium.launch();
-try {
-    const page = await browser.newPage({ viewport: { width: 1100, height: 830 } });
-    const errors: string[] = [];
-    page.on("pageerror", err => errors.push(String(err)));
-    page.on("console", msg => { if (msg.type() === "error") errors.push(msg.text()); });
-    console.log(JSON.stringify({ browser: browser.version() }));
-    for (const mode of ["solid", "wireframe", "levels", "wall", "comparison"]) {
-        console.log(mode);
-        const scene = scenes[mode];
-        await mount(page, scene);
-        if (mode === "comparison") await comparison(page, scene);
-        else {
-            await pocket(page, mode, scene);
-            if (scene.edit) {
-                const { messages, legend, alphas, redraw, reopened } = scene.edit;
-                await applyMessages(page, messages, scene.camera);
-                const styled = await pocket(page, mode, { ...scene, legend, alphas });
-                const changed = { ...scene, legend, alphas, redrawn: true };
-                await applyMessages(page, redraw, scene.camera);
-                const live = await pocket(page, mode, changed);
-                assert.notEqual(live[0].count, styled[0].count);
-                await page.evaluate(() => (window as any).c.dispose());
-                await mount(page, { ...changed, messages: reopened });
-                assert.deepEqual(await pocket(page, mode, changed), live);
+if (process.argv[2] === "--baseline") {
+    await runWallBaseline(resolve(process.argv[3]), mount, pocket);
+} else {
+    await replay();
+}
+
+async function replay() {
+    const scenes = await loadScenes();
+    const browser = await chromium.launch();
+    try {
+        const page = await browser.newPage({ viewport: { width: 1100, height: 830 } });
+        const errors: string[] = [];
+        page.on("pageerror", err => errors.push(String(err)));
+        page.on("console", msg => { if (msg.type() === "error") errors.push(msg.text()); });
+        console.log(JSON.stringify({ browser: browser.version() }));
+        for (const mode of ["solid", "wireframe", "levels", "wall", "comparison"]) {
+            console.log(mode);
+            const scene = scenes[mode];
+            await mount(page, scene);
+            if (mode === "comparison") await comparison(page, scene);
+            else {
+                await pocket(page, mode, scene);
+                if (scene.edit) {
+                    const { messages, legend, alphas, redraw, reopened } = scene.edit;
+                    await applyMessages(page, messages, scene.camera);
+                    const styled = await pocket(page, mode, { ...scene, legend, alphas });
+                    const changed = { ...scene, legend, alphas, redrawn: true };
+                    await applyMessages(page, redraw, scene.camera);
+                    const live = await pocket(page, mode, changed);
+                    assert.notEqual(live[0].count, styled[0].count);
+                    await page.evaluate(() => (window as any).c.dispose());
+                    await mount(page, { ...changed, messages: reopened });
+                    assert.deepEqual(await pocket(page, mode, changed), live);
+                }
             }
+            await page.evaluate(() => (window as any).c.dispose());
+            assert.deepEqual(errors, []);
         }
-        await page.evaluate(() => (window as any).c.dispose());
-        assert.deepEqual(errors, []);
+    } finally {
+        await browser.close();
     }
-} finally {
-    await browser.close();
 }
