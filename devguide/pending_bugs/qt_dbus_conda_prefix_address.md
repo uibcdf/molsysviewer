@@ -144,15 +144,16 @@ reproduced the address error. The explicit-socket control passed.
 
 ## Provider review on December 14, 2026
 
-**Recommend a feedstock issue first.** The package relocates the compiled
+**Reported in [conda-forge/dbus-feedstock #34](https://github.com/conda-forge/dbus-feedstock/issues/34).**
+The published title and body match the approved report below. The package relocates the compiled
 system bus address into the environment. An unescaped `@` causes a parse
 failure. Even an escaped address targets a missing socket on Ixtlilton.
-Ask which system bus the Linux package intends to support before proposing
-a change to the recipe. No external issue or pull request was submitted.
+Await the maintainers' clarification of the intended Linux system bus
+before considering a recipe change. No pull request was submitted.
 
 ### Related reports
 
-The [feedstock](https://github.com/conda-forge/dbus-feedstock) search covered
+The pre-filing [feedstock](https://github.com/conda-forge/dbus-feedstock) search covered
 all seven issues and 26 pull requests, numbers 1 through 33, with 100
 conversation comments and the additional review entries. No matching report
 was found there. [PR 5](https://github.com/conda-forge/dbus-feedstock/pull/5)
@@ -221,7 +222,7 @@ A recipe change needs agreement on that behavior. Test relocated clients
 with ordinary and `@` prefixes, preserve explicit addresses and verify the
 intended listener without starting a second host system bus.
 
-### Proposed report to conda-forge/dbus-feedstock
+### Published report to conda-forge/dbus-feedstock
 
 **Linux system bus address points inside the Conda environment and fails to parse with `@`**
 
