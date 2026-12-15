@@ -150,7 +150,8 @@ async function run() {
         await page.locator('[data-molsysviewer-group-item="true"]').first().click({ button: "right" });
         await page.waitForSelector('[data-molsysviewer-context-menu="true"]');
         await page.locator('[data-molsysviewer-context-submenu^="Active selection"]').click();
-        await page.locator('[data-molsysviewer-context-menu="true"] button').filter({ hasText: "Chain" }).click();
+        await page.getByRole("menu", { name: /^Active selection/ })
+            .getByRole("menuitem", { name: "Chain", exact: true }).click();
         const expand = await latestAction(page, "expand_selection");
         assert.strictEqual(expand.level, "chain");
         await setActiveSelection(page, [0, 1, 2]);

@@ -46,12 +46,35 @@ own visibility; see {doc}`../scene_management/regions`.
 
 ## Choosing the canvas picking level
 
-In **Selections**, the **Canvas picking level** control switches between a
-whole group and an individual atom. The canvas context menu exposes the same
-choice. Atom mode requires a representation with an individually resolved atom
-under the pointer, such as spacefill. The choice belongs to that viewer and
-reopens with its MSV. The corresponding Python call is
-`view.active_selection.set_picking_level("atom")`.
+In **Selections**, use **Canvas picking level** to choose what your next
+click selects. You can also right-click the canvas and open **Picking level**.
+The current selection stays in place when you switch levels. Each view saves
+its choice in the MSV file.
+
+| Level | What a click on a molecular representation selects |
+| --- | --- |
+| Group (default) | One molecular group, such as an amino acid or a water molecule. |
+| Atom | One resolved atom. Try spacefill if the representation hides individual atoms. |
+| Chain | All atoms assigned to the same chain in the loaded system. |
+| Entity | All atoms assigned to the same entity, which can span several chains. |
+
+Chain and Entity are available in development builds after 0.26.0. Try
+both on the bundled TcTIM dimer. Click the protein to select one monomer
+in Chain mode or both monomers in Entity mode. The water belongs to a
+separate entity.
+
+```python
+import molsysviewer as msv
+
+view = msv.demo["1TCD"]
+view.active_selection.set_picking_level("entity")
+view
+```
+
+After a click, inspect `view.active_selection.atom_indices` and
+`view.active_selection.chain_indices`. A pick with missing or ambiguous
+chain or entity membership leaves the selection unchanged. Explicit Python
+selections and measurement endpoints keep their own atom choices.
 
 ## Copying a figure or representation to Python
 
@@ -161,16 +184,28 @@ and base representation are independent. Studio shows the reference name and
 source structure index, lets you synchronize the cameras and closes the
 comparison when you return to a single view.
 
+To see how selection works across the two systems, start with the TcTIM
+view above. Extract chain B in ascending atom order. Each atom in the
+extracted chain has a new index starting at zero. The pairs below preserve
+its position in the full dimer.
+
 ```python
+import molsysmt as msm
+
+chain_b = sorted(int(i) for i in msm.select(view.molsys, selection="chain_index == 1"))
+reference_molsys = view.molsys.extract(atom_indices=chain_b)
 view.set_structure_comparison(
     reference_molsys,
     structure_index=0,
-    label="Reference",
+    label="TcTIM chain B",
     representation="cartoon",
-    reference_atom_pairs=[(15, 42), (118, 163)],
+    reference_atom_pairs=[(source, local) for local, source in enumerate(chain_b)],
     sync_cameras=True,
 )
 ```
+
+With **Entity** selected, click the protein on the left. Both monomers
+belong to the selection. Only chain B has partners on the right.
 
 Each pair gives a loaded primary atom index and an atom index in the supplied
 reference. Use a verified, one-to-one correspondence. Clicking an unmatched

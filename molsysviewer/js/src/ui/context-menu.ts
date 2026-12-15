@@ -1,4 +1,4 @@
-import type { ActiveSelectionPayload, ContextScopeAvailability } from "../managers/active-selection";
+import { pickingLevels, type ActiveSelectionPayload, type ContextScopeAvailability, type PickingLevel } from "../managers/active-selection";
 import { MenuNavigation, isMenuItemDisabled, setMenuItemDisabled } from "./menu-navigation";
 
 type BaseTarget =
@@ -97,7 +97,7 @@ export type ContextActionDetails = {
 };
 
 export type ContextMenuSceneState = {
-    pickingLevel?: "atom" | "group";
+    pickingLevel?: PickingLevel;
     isSpinActive?: boolean;
     isSwingActive?: boolean;
     isDarkMode?: boolean;
@@ -370,10 +370,12 @@ export class ViewerContextMenu {
         main.appendChild(header);
         const picking = this.currentSceneState?.pickingLevel;
         if (picking) this.navigation.addSubmenu(main, `Picking level (${picking})`, page => {
-            for (const level of ["atom", "group"] as const) {
-                const choice = this.makeActionButton(level === "atom" ? "Atom" : "Group", "set_picking_level", { level });
+            for (const level of pickingLevels) {
+                const label = level[0].toUpperCase() + level.slice(1);
+                const choice = this.makeActionButton(label, "set_picking_level", { level });
                 choice.setAttribute("role", "menuitemradio");
                 choice.setAttribute("aria-checked", String(level === picking));
+                if (level === picking) choice.style.fontWeight = "bold";
                 page.appendChild(choice);
             }
         });

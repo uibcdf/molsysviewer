@@ -1,7 +1,7 @@
 import { SavedListTools } from "./saved-list-tools";
 import type { StudioActionResult } from "./saved-list-tools";
 import { CreationFeedback } from "./creation-feedback";
-import { ActiveSelectionItem, ActiveSelectionPayload, ActiveSelectionSetOperation } from "../../managers/active-selection";
+import { ActiveSelectionItem, ActiveSelectionPayload, ActiveSelectionSetOperation, pickingLevels, type PickingLevel } from "../../managers/active-selection";
 import { ManualQueryComposer } from "../query-composer";
 import type { SavedSelectionSummary, SelectionQueryPreview } from "../group-panel";
 import { BasePanel } from "./base-panel";
@@ -51,9 +51,9 @@ export class SelectionPanel extends BasePanel {
 
     private showActiveSelectionSaveForm = false;
     private activeSelectionSaveInput: HTMLInputElement | null = null;
-    private pickingLevel: "atom" | "group" = "group";
+    private pickingLevel: PickingLevel = "group";
 
-    setPickingLevel(level: "atom" | "group"): void {
+    setPickingLevel(level: PickingLevel): void {
         this.pickingLevel = level;
         this.scheduleRender();
     }
@@ -329,7 +329,7 @@ export class SelectionPanel extends BasePanel {
         if (this.hasAuthority) {
             const label = document.createElement("label");
             label.textContent = "Canvas picking level ";
-            const select = makeStyledSelect(["group", "atom"], this.pickingLevel,
+            const select = makeStyledSelect([...pickingLevels], this.pickingLevel,
                 level => this.ctx.onAction("set_picking_level", { level }));
             select.setAttribute("aria-label", "Canvas picking level");
             label.appendChild(select);

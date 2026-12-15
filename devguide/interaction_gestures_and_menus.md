@@ -18,13 +18,13 @@ Implementation note:
 
 | Gesture | Target | Default effect | Selection effect | Context effect | Notes |
 | --- | --- | --- | --- | --- | --- |
-| Hover | `element` | update `hover_target`; temporary highlight | none | none | element target level follows current picking policy |
+| Hover | `element` | update `hover_target`; temporary highlight | none | none | independent of primary-click expansion |
 | Hover | `shape` | update `hover_target`; temporary highlight if viable | none | none | shape remains distinct from element picks |
 | Hover | `annotation` | update `hover_target`; temporary highlight if viable | none | none | persistent labels/callouts remain their own target family |
 | Hover | `empty` | clear hover target | none | none | does not clear `active_selection`; may still feed lightweight local UI reset |
-| Left click | `element` | select clicked target | replace `active_selection` | none | unless `Shift` is pressed |
-| Left click + `Shift` | `element` | add clicked target | add to `active_selection` | none | incremental selection |
-| Left click + `Shift` + `Alt` | `element` | select range from anchor | add range to `active_selection` | none | range selection within same chain |
+| Left click | `element` | resolve the [picking level](interaction_targets_and_selection.md#canvas-picking) | replace `active_selection` | none | retain the selection for an unresolved chain or entity |
+| Left click + `Shift` | `element` | toggle clicked target | add or remove one item | none | identity includes the chosen level |
+| Left click + `Shift` + `Alt` | `element` | select range from anchor | add range to `active_selection` | none | group endpoints within the same chain |
 | Left click | `shape` | select clicked shape | replace `active_selection` | none | shape can be part of active selection |
 | Left click + `Shift` | `shape` | add clicked shape | add to `active_selection` | none | may produce mixed selection |
 | Left click | `annotation` | select clicked annotation | replace `active_selection` | none | annotation can be part of active selection |

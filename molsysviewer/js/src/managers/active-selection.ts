@@ -1,4 +1,7 @@
 import { sourceAtomIndex, sourceGroupIndex, sourceChainIndex } from "../plugin/atom-indices";
+import type { MolSysSourceData } from "../plugin/structure";
+import type { Model } from "molstar/lib/mol-model/structure/model";
+import type { ChainIndex } from "molstar/lib/mol-model/structure/model/indexing";
 import { Structure } from "molstar/lib/mol-model/structure";
 import { StructureElement } from "molstar/lib/mol-model/structure";
 import { Loci } from "molstar/lib/mol-model/loci";
@@ -7,9 +10,12 @@ import { SortedArray } from "molstar/lib/mol-data/int/sorted-array";
 import { Shape, ShapeGroup } from "molstar/lib/mol-model/shape";
 import { indexedEdgePick, type EdgeOrigin, type IndexedEdgePick } from "../shapes/indexed-edge";
 
+export const pickingLevels = ["group", "atom", "chain", "entity"] as const;
+export type PickingLevel = typeof pickingLevels[number];
+
 export type ActiveSelectionItem = {
     source_kind: "element";
-    element_level: "atom" | "group";
+    element_level: PickingLevel;
     atom_indices: number[];
     group_indices: number[];
     component_indices?: number[];
@@ -61,23 +67,25 @@ export type GroupSelectionItem = Extract<ActiveSelectionItem, { source_kind: "el
 export type ContextScopeAvailability = { group?: boolean; chain?: boolean };
 const scopeMembershipCache = new WeakMap<object, { group?: "all" | Set<number>; chain?: "all" | Set<number> }>();
 
-/** Resolve native scope availability without treating Mol* labels as membership. */
-export function getContextScopeAvailability(structure: Structure, atomIndices: number[]): ContextScopeAvailability {
-    const model = structure.units.find(unit => unit.kind === 0)?.model;
-    if (model?.sourceData?.kind !== "mol-viewer:molsysmt") return {};
-    const data = model.sourceData.data as any;
-    const declared = data?.unassigned_scope_atoms;
-    if (!declared) return {};
+function missingScopes(data: MolSysSourceData) {
     let missing = scopeMembershipCache.get(data);
     if (!missing) {
         missing = {};
         for (const level of ["group", "chain"] as const) {
-            const values = declared[level];
+            const values = data.unassigned_scope_atoms?.[level];
             if (values === "all") missing[level] = "all";
             else if (Array.isArray(values)) missing[level] = new Set(values);
         }
         scopeMembershipCache.set(data, missing);
     }
+    return missing;
+}
+
+/** Resolve native scope availability without treating Mol* labels as membership. */
+export function getContextScopeAvailability(structure: Structure, atomIndices: number[]): ContextScopeAvailability {
+    const model = structure.units.find(unit => unit.kind === 0)?.model;
+    if (model?.sourceData?.kind !== "mol-viewer:molsysmt") return {};
+    const missing = missingScopes(model.sourceData.data as MolSysSourceData);
     const available: ContextScopeAvailability = {};
     for (const level of ["group", "chain"] as const) {
         const unassigned = missing[level];
@@ -90,7 +98,7 @@ export type ActiveSelectionPayload = {
     event: "interaction_active_selection_changed";
     source_kind: "empty" | "element" | "annotation" | "shape" | "mixed";
     target_level: "none" | "annotation" | "shape" | "mixed";
-    element_level: "none" | "group" | "atom" | "mixed";
+    element_level: "none" | PickingLevel | "mixed";
     items: ActiveSelectionItem[];
     atom_indices: number[];
     group_indices: number[];
@@ -105,6 +113,71 @@ export type ActiveSelectionPayload = {
 };
 
 export type ActiveSelectionSetOperation = "replace" | "add" | "subtract" | "intersect";
+
+function validIndex(value: unknown): value is number {
+    return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
+}
+
+function entityIndices(model: Model, atoms: number[], chain: ChainIndex): number[] {
+    const indices = model.sourceData?.kind === "mol-viewer:molsysmt"
+        ? (model.sourceData.data as MolSysSourceData).entity_index : undefined;
+    if (indices) return [...new Set(atoms.map(atom => indices[atom]).filter(validIndex))];
+    return [model.atomicHierarchy.index.getEntityFromChain(chain)];
+}
+
+/** One item per picked chain or entity, including all its atoms in the loaded
+ * model. A bond or coarse representation has to identify a single owner. */
+function hierarchyPick(loci: StructureElement.Loci, level: "chain" | "entity"): GroupSelectionItem | undefined {
+    const model = loci.elements[0]?.unit.model;
+    if (!model) return;
+    const data = model.sourceData?.kind === "mol-viewer:molsysmt"
+        ? model.sourceData.data as MolSysSourceData : undefined;
+    const missing = data && missingScopes(data);
+    const hierarchy = model.atomicHierarchy;
+    const count = hierarchy.atoms._rowCount;
+    const chainOf = (atom: number) => {
+        if (!data) return hierarchy.chainAtomSegments.index[atom];
+        if (missing?.chain === "all" || missing?.chain?.has(atom)) return;
+        return data.chain_index?.[atom];
+    };
+    const entityOf = (atom: number) => data ? data.entity_index?.[atom]
+        : hierarchy.index.getEntityFromChain(hierarchy.chainAtomSegments.index[atom]);
+    const ownerOf = level === "chain" ? chainOf : entityOf;
+    if (data && (level === "chain" ? data.chain_index : data.entity_index)?.length !== count) return;
+    let owner: number | undefined;
+    for (const { unit, indices } of loci.elements) {
+        if (unit.kind !== 0 || unit.model !== model) return;
+        for (let i = 0; i < OrderedSet.size(indices); i++) {
+            const atom = sourceAtomIndex(model, unit.elements[OrderedSet.getAt(indices, i)]);
+            const index = ownerOf(atom);
+            if (!validIndex(index) || (owner !== undefined && owner !== index)) return;
+            owner = index;
+        }
+    }
+    if (owner === undefined) return;
+    const atoms: number[] = [];
+    const groups = new Set<number>(), chains = new Set<number>(), entities = new Set<number>();
+    const molecules = new Set<number>(), components = new Set<number>();
+    // A single pass on the source axis also keeps noncontiguous members in
+    // source order and avoids one full structure scan per selected residue.
+    for (let atom = 0; atom < count; atom++) {
+        if (ownerOf(atom) !== owner) continue;
+        atoms.push(atom);
+        const chain = chainOf(atom), entity = entityOf(atom);
+        const group = data ? data.residue_index?.[atom] : hierarchy.residueAtomSegments.index[atom];
+        if (validIndex(group) && missing?.group !== "all" && !missing?.group?.has(atom)) groups.add(group);
+        if (validIndex(chain)) chains.add(chain);
+        if (validIndex(entity)) entities.add(entity);
+        const molecule = data?.molecule_id?.[atom], component = data?.component_id?.[atom];
+        if (validIndex(molecule)) molecules.add(molecule);
+        if (validIndex(component)) components.add(component);
+    }
+    return {
+        source_kind: "element", element_level: level, atom_indices: atoms,
+        group_indices: [...groups], chain_indices: [...chains], entity_indices: [...entities],
+        molecule_indices: [...molecules], component_indices: [...components],
+    };
+}
 
 export function buildGroupItemsFromStructure(structure: Structure): GroupSelectionItem[] {
     // Find the first atomic unit to access the shared model/hierarchy.
@@ -126,7 +199,6 @@ export function buildGroupItemsFromStructure(structure: Structure): GroupSelecti
     const atoms = hierarchy.atoms;
     const residues = hierarchy.residues;
     const chains = hierarchy.chains;
-    const modelIndex = hierarchy.index;
     const items: GroupSelectionItem[] = [];
 
     // Safe access to custom hierarchy columns
@@ -160,7 +232,6 @@ export function buildGroupItemsFromStructure(structure: Structure): GroupSelecti
             atomIndices.push(sourceAtomIndex(model, atomIndex));
         }
         const chainIndex = chainIndexByAtom[start];
-        const entityIndex = modelIndex.getEntityFromChain(chainIndex);
         const compId = atoms.label_comp_id.value(start);
         const authSeqId = residues.auth_seq_id.value(groupIndex);
         const chainName = chains.label_asym_id.value(chainIndex);
@@ -183,7 +254,7 @@ export function buildGroupItemsFromStructure(structure: Structure): GroupSelecti
             atom_indices: atomIndices,
             group_indices: [sourceGroupIndex(model, groupIndex)],
             chain_indices: [sourceChainIndex(model, chainIndex)],
-            entity_indices: [entityIndex],
+            entity_indices: entityIndices(model, atomIndices, chainIndex),
             group_name: `${compId} ${authSeqId}`,
             group_id: authSeqId,
             chain_name: chainName,
@@ -250,7 +321,6 @@ export function lociToGroupItems(rawLoci: any, restrictToAtomIndices?: Set<numbe
             const atomIndex = unit.elements[unitIndex];
             const groupIndex = residueIndexByAtom[atomIndex];
             const chainIndex = chainIndexByAtom[atomIndex];
-            const entityIndex = modelIndex.getEntityFromChain(chainIndex);
             const key = `${model.id}:${chainIndex}:${level === "atom" ? atomIndex : groupIndex}`;
             if (seen.has(key)) continue;
             seen.add(key);
@@ -289,7 +359,7 @@ export function lociToGroupItems(rawLoci: any, restrictToAtomIndices?: Set<numbe
                 atom_indices: atomIndices,
                 group_indices: [sourceGroupIndex(model, groupIndex)],
                 chain_indices: [sourceChainIndex(model, chainIndex)],
-                entity_indices: [entityIndex],
+                entity_indices: entityIndices(model, atomIndices, chainIndex),
                 group_name: groupName,
                 group_id: authSeqId,
                 chain_name: chainName,
@@ -401,6 +471,8 @@ function signature(item: ActiveSelectionItem): string {
         return `${item.source_kind}:${item.scene_kind ?? "shape"}:${item.tag ?? ""}:${item.shape_name ?? item.shape_kind}`;
     }
     if (item.element_level === "atom") return `atom:${item.atom_indices.join(",")}`;
+    if (item.element_level === "chain") return `chain:${item.chain_indices.join(",")}`;
+    if (item.element_level === "entity") return `entity:${item.entity_indices.join(",")}`;
     return `${item.source_kind}:${item.element_level}:${item.group_indices.join(",")}:${item.chain_indices.join(",")}`;
 }
 
@@ -469,7 +541,7 @@ function buildPayload(items: ActiveSelectionItem[]): ActiveSelectionPayload {
 }
 
 export class ActiveSelectionController {
-    pickingLevel: "group" | "atom" = "group";
+    pickingLevel: PickingLevel = "group";
     private items: ActiveSelectionItem[] = [];
     private allAvailableItems: GroupSelectionItem[] = [];
     private anchorItem: ActiveSelectionItem | null = null;
@@ -482,7 +554,10 @@ export class ActiveSelectionController {
         return this.items;
     }
 
-    constructor(private readonly notify?: (msg: any) => void) {}
+    constructor(
+        private readonly notify?: (msg: any) => void,
+        private readonly unresolvedPick?: (level: "chain" | "entity") => void,
+    ) {}
 
     setAllAvailableItems(items: GroupSelectionItem[]): void {
         this.allAvailableItems = items;
@@ -498,10 +573,19 @@ export class ActiveSelectionController {
         const alt = !!ev?.modifiers?.alt;
         const loci = normalizeToElementLoci(ev?.current?.loci);
         if (this.pickingLevel === "atom" && StructureElement.Loci.is(loci) && StructureElement.Loci.size(loci) > 1) return;
-        const pickedItems: ActiveSelectionItem[] = [
-            ...lociToGroupItems(ev?.current?.loci, undefined, this.pickingLevel),
-            ...lociToShapeItems(ev?.current?.loci),
-        ];
+        const pickedItems: ActiveSelectionItem[] = lociToShapeItems(ev?.current?.loci);
+        if (this.pickingLevel === "chain" || this.pickingLevel === "entity") {
+            if (StructureElement.Loci.is(loci) && StructureElement.Loci.size(loci)) {
+                const item = hierarchyPick(loci, this.pickingLevel);
+                if (!item) {
+                    this.unresolvedPick?.(this.pickingLevel);
+                    return;
+                }
+                pickedItems.push(item);
+            }
+        } else {
+            pickedItems.push(...lociToGroupItems(loci, undefined, this.pickingLevel));
+        }
         for (const item of pickedItems) {
             if (item.source_kind !== "shape" || !shapeTarget) continue;
             item.tag = shapeTarget.tag;

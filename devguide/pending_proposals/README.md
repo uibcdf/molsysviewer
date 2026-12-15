@@ -25,8 +25,9 @@ archived documents link there; its location does not reopen its release scope.
 
 <!-- generated: devguide_index -->
 
-### Being worked on (5)
+### Being worked on (6)
 
+- [`canvas_picking_level.md`](canvas_picking_level.md) — [#45](https://github.com/uibcdf/molsysviewer/issues/45) — Verify atom, group, chain and entity picking in Studio and the canvas menu. *(measured)*
 - [`migrate_standalone_qt_to_canonical_pyside6_6_11_2.md`](migrate_standalone_qt_to_canonical_pyside6_6_11_2.md) — [#109](https://github.com/uibcdf/molsysviewer/issues/109) — Migrate the optional standalone Qt host to canonical PySide6 6.11.2. *(measured)*
 - [`pre_1_0_molstar_integration_review.md`](pre_1_0_molstar_integration_review.md) — [#369](https://github.com/uibcdf/molsysviewer/issues/369) — Reassess Mol* integration against current releases and development before 1.0. *(measured)*
 - [`pre_1_0_movie_authoring_export_and_agent_timeline.md`](pre_1_0_movie_authoring_export_and_agent_timeline.md) — [#320](https://github.com/uibcdf/molsysviewer/issues/320) — Complete movie authoring and useful export before 1.0, with a timeline future agents can consume. *(measured)*
@@ -49,11 +50,10 @@ archived documents link there; its location does not reopen its release scope.
 - [`molsysmt_docs_pipeline_analysis.md`](molsysmt_docs_pipeline_analysis.md) — [#41](https://github.com/uibcdf/molsysviewer/issues/41) — MolSysMT's documentation pipeline read at the scale it is about to reach. *(measured)*
 - [`pytest_xdist_receiver_thread_report.md`](pytest_xdist_receiver_thread_report.md) — [#80](https://github.com/uibcdf/molsysviewer/issues/80) — Decide whether to report pytest-xdist receiver-thread warning imports upstream *(inspected)*
 
-### Deferred until after 1.0 (22)
+### Deferred until after 1.0 (21)
 
 - [`agent_token_cost_of_non_pytest_tests.md`](post_1.0/agent_token_cost_of_non_pytest_tests.md) — [#43](https://github.com/uibcdf/molsysviewer/issues/43) — Study the token cost of non-pytest test output for agent consumers.
 - [`annotations_mvs_machinery.md`](post_1.0/annotations_mvs_machinery.md) — [#44](https://github.com/uibcdf/molsysviewer/issues/44) — Advanced annotations on Mol*'s MVS machinery.
-- [`canvas_picking_level.md`](post_1.0/canvas_picking_level.md) — [#45](https://github.com/uibcdf/molsysviewer/issues/45) — Configurable canvas picking granularity via the context menu.
 - [`chemical_metadata_loss_sdf_pdb.md`](post_1.0/chemical_metadata_loss_sdf_pdb.md) — [#46](https://github.com/uibcdf/molsysviewer/issues/46) — Preserve enriched chemical metadata from SDF and MOL2.
 - [`interactions_domain.md`](post_1.0/interactions_domain.md) — [#48](https://github.com/uibcdf/molsysviewer/issues/48) — An Interactions domain for derived atom-atom relations.
 - [`multiview_split_screen.md`](post_1.0/multiview_split_screen.md) — [#49](https://github.com/uibcdf/molsysviewer/issues/49) — Multi-view split-screen viewport synchronization.

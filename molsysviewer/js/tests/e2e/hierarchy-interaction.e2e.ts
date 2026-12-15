@@ -3,9 +3,89 @@ import process from "node:process";
 import { chromium } from "./e2e-browser";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
+import type { Page } from "playwright";
+import { PythonFixtureBridge } from "./python-fixture-bridge";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
+
+async function checkHierarchyPicking(page: Page) {
+    const bridge = new PythonFixtureBridge(resolve(__dirname, "studio-usability-bridge.py"), resolve(__dirname, "../../../.."));
+    const request = (events: unknown[]) => bridge.request(events, "hierarchy-picking");
+    const apply = (messages: unknown[]) => page.evaluate(async messages => {
+        for (const message of messages) await (window as any).__controller.handleMessage(message, { throwOnError: true });
+    }, messages);
+    const markedAtoms = () => page.evaluate(() => {
+        const w = window as any, c = w.__controller, ordered = w.Harness.OrderedSet;
+        const loci = c.plugin.managers.structure.selection.getLoci(c.getStructureData());
+        const atoms: number[] = [];
+        for (const { unit, indices } of loci.elements ?? []) {
+            for (let i = 0; i < ordered.size(indices); i++) {
+                const atom = unit.elements[ordered.getAt(indices, i)];
+                atoms.push(unit.model.atomicHierarchy.atomSourceIndex.value(atom));
+            }
+        }
+        return atoms.sort((a, b) => a - b);
+    });
+    try {
+        const fixture = await request([]);
+        await apply([{ op: "clear_all" }, ...fixture.messages]);
+        const context = page.locator('[data-molsysviewer-context-menu="true"]');
+        const axes: Record<string, number[]> = { chain: fixture.chain_index, entity: fixture.entity_index };
+        let previous = "group";
+        for (const level of ["chain", "entity"]) {
+            await page.locator("#root canvas").first().click({ button: "right", position: { x: 40, y: 40 } });
+            await context.locator(`[data-molsysviewer-context-submenu="Picking level (${previous})"]`).press("ArrowRight");
+            const options = context.getByRole("menuitemradio");
+            assert.deepStrictEqual(await options.allTextContents(), ["Group", "Atom", "Chain", "Entity"]);
+            assert.deepStrictEqual(await context.getByRole("menuitemradio", { checked: true }).allTextContents(),
+                [previous === "group" ? "Group" : "Chain"]);
+            await page.keyboard.press("End");
+            if (level === "chain") await page.keyboard.press("ArrowUp");
+            await page.keyboard.press("Enter");
+            const action = await page.evaluate(() => (window as any).__messages
+                .filter((m: any) => m.action === "set_picking_level").at(-1));
+            assert.equal(action?.level, level);
+            await apply((await request([action])).messages);
+            // Ask the rendered canvas for a protein atom. Its owner is read
+            // independently from the original MolSysMT columns.
+            const hit = await page.waitForFunction(entities => {
+                const w = window as any, c = w.__controller;
+                for (const unit of c.getStructureData().units) {
+                    const xyz = unit.conformation.position(unit.elements[0], [0, 0, 0]);
+                    const { point, target } = w.Harness.pickScenePosition(c, xyz);
+                    if (entities[target.atom_index] === 0 && document.elementFromPoint(point.x, point.y)?.tagName === "CANVAS") {
+                        return { point, atom: target.atom_index, start: w.__messages.length };
+                    }
+                }
+                return false;
+            }, axes.entity, { timeout: 10000 });
+            const pick = await hit.jsonValue();
+            await hit.dispose();
+            assert.ok(pick);
+            await page.mouse.click(pick.point.x, pick.point.y);
+            const selection = await page.evaluate(start => (window as any).__messages.slice(start)
+                .find((m: any) => m.event === "interaction_active_selection_changed"), pick.start);
+            const axis = axes[level];
+            const expected = axis.flatMap((owner, i) => owner === axis[pick.atom] ? [i] : []);
+            assert.equal(selection?.element_level, level);
+            assert.equal(selection.items.length, 1);
+            assert.deepStrictEqual(selection.atom_indices, expected);
+            assert.deepStrictEqual(await markedAtoms(), expected);
+            assert.deepStrictEqual(selection.entity_indices, [0]);
+            assert.deepStrictEqual(selection.chain_indices, level === "chain" ? [axes.chain[pick.atom]] : [0, 1]);
+            const restored = await request([action, selection]);
+            assert.equal(restored.level, level);
+            assert.deepStrictEqual(restored.selection.items, selection.items);
+            assert.deepStrictEqual(restored.selection.atom_indices, expected);
+            await apply(restored.messages);
+            await apply([{ op: "set_active_selection", atom_indices: [0, 1] }]);
+            assert.deepStrictEqual(await markedAtoms(), [0, 1], "Mol* must mark exactly the atoms requested by Python");
+            console.log(`[E2E] TcTIM ${level} pick and MSV recovery: ${expected.length} atoms`);
+            previous = level;
+        }
+    } finally { await bridge.close(); }
+}
 
 // PDB with two molecules in chain A (MET 1-4 and ALA 5-6)
 // We'll simulate the MolSysMT hierarchy in the test if needed, 
@@ -99,6 +179,9 @@ async function run() {
         assert.ok(selection.atom_indices.includes(3));
         assert.strictEqual(selection.atom_indices.length, 2);
 
+        await page.evaluate(() => (window as any).__controller.setPanelMode("navigate", false));
+        await checkHierarchyPicking(page);
+        assert.deepStrictEqual(errors, []);
         console.log("[E2E] Hierarchy interaction test passed");
     } finally {
         await browser.close();

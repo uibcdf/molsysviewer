@@ -11,6 +11,12 @@ is the **target**; your working selection appears in a separate **Active
 selection** submenu. Creating something from the target does not replace your
 selection.
 
+Use **Picking level** to choose what the next left click on the molecule
+selects. **Group** is the default. **Atom** picks an individual atom.
+Development builds after 0.26.0 also offer **Chain** and **Entity**.
+See {doc}`studio` for a comparison using the TcTIM dimer. For a one-time
+change to the current selection, use **Select** on the target instead.
+
 ## Working with a molecular target
 
 | Menu | What you can do |

@@ -103,19 +103,27 @@ def test_a_small_session_has_no_size_advisory(tmp_path, monkeypatch):
     assert path.is_file()
 
 
-def test_atom_picking_is_per_view_and_reopens_with_the_molecular_work_file(tmp_path):
+@pytest.mark.parametrize("level", ["atom", "chain", "entity"])
+def test_picking_is_per_view_and_reopens_with_the_molecular_work_file(tmp_path, level):
     with demo["dialanine"] as view, demo["pentalanine"] as other:
-        view.active_selection.set_picking_level("atom")
+        view.active_selection.set([3, 4])
+        view.active_selection.set_picking_level(level)
+        assert view.active_selection.atom_indices == [3, 4]
         assert other.active_selection.picking_level == "group"
-        assert view.export_state()["view"]["picking_level"] == "atom"
+        assert view.export_state()["view"]["picking_level"] == level
         for messages in (view._build_embedded_runtime_snapshot(), view._build_static_export_snapshot()):
-            assert {"op": "set_picking_level", "level": "atom"} in messages
+            assert {"op": "set_picking_level", "level": level} in messages
         with pytest.raises(ValueError):
             view.active_selection.set_picking_level("unknown")
+        with pytest.raises(ValueError):
+            view.active_selection.set_picking_level("unknown", skip_digestion=True)
         path = tmp_path / "picking.msv"
         view.save_session(path)
         with msv.load_session(path) as restored:
-            assert restored.active_selection.picking_level == "atom"
+            assert restored.active_selection.picking_level == level
+            assert restored.active_selection.atom_indices == [3, 4]
+            restored.active_selection.set([2])
+            assert restored.active_selection.atom_indices == [2]
             legacy = restored.export_state()
             del legacy["view"]["picking_level"]
             restored.import_state(legacy)

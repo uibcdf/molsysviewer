@@ -1278,7 +1278,9 @@ export class MolSysViewerController {
             }
         }
 
-        this.activeSelection = new ActiveSelectionController(emitInteractionEvent);
+        this.activeSelection = new ActiveSelectionController(emitInteractionEvent, level => {
+            this.showToast(`Could not identify a single ${level}. Selection unchanged.`);
+        });
         this.comparison = new TrajectoryComparison(plugin, () => this.state.getComparisonStyles(), (event, frame, reference) => {
             if (this.measurementTools.isActive() || this.pointPlacement.active) return;
             if (reference) {
@@ -2619,11 +2621,6 @@ export class MolSysViewerController {
         this.comparison.setSelection(selection.atom_indices ?? []);
         this.plugin.managers.interactivity.lociSelects.deselectAll();
         if (!selection || selection.source_kind === "empty" || selection.items.length === 0) return;
-        const orderedItems = [...selection.items].sort((a, b) => {
-            const left = a.group_indices[0] ?? a.atom_indices[0] ?? Number.MAX_SAFE_INTEGER;
-            const right = b.group_indices[0] ?? b.atom_indices[0] ?? Number.MAX_SAFE_INTEGER;
-            return left - right;
-        });
         // Shape items: select the picked shape-group loci (face triangle, edge
         // cylinder, etc.) so it stays visually marked alongside its atoms. The
         // ``_loci`` refs only survive on the frontend's live JS items (not the
@@ -2639,11 +2636,10 @@ export class MolSysViewerController {
                 }
             }
         }
-        for (const item of orderedItems) {
-            const loci = this.atomIndicesToLoci(item.atom_indices);
-            if (!loci) continue;
-            this.plugin.managers.interactivity.lociSelects.select({ loci }, true);
-        }
+        // The controller already resolved the exact union on the source axis.
+        // Reapplying Mol*'s default residue granularity expands partial groups.
+        const loci = this.atomIndicesToLoci(selection.atom_indices);
+        if (loci) this.plugin.managers.interactivity.lociSelects.select({ loci }, false);
     }
 
     private async applyComparison(referenceCamera?: Camera.Snapshot, refreshStyles = false): Promise<void> {
@@ -4403,6 +4399,7 @@ export class MolSysViewerController {
     private showToast(message: string, durationMs = 3000): void {
         const toast = document.createElement("div");
         toast.setAttribute("data-molsysviewer-toast", "true");
+        toast.setAttribute("role", "status");
         Object.assign(toast.style, {
             position: "absolute",
             bottom: "48px",

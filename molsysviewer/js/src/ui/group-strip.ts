@@ -150,11 +150,21 @@ export class GroupStrip {
     updateSelection(selection: ActiveSelectionPayload): void {
         const nextElements = new Set<string>();
         const nextAnnotations = new Set<string>();
+        const scopeAtoms = new Set<number>();
         for (const item of selection.items ?? []) {
             if (item?.source_kind === "element" && item?.element_level === "group") {
                 nextElements.add(selectionKey(item));
+            } else if (item?.source_kind === "element" && (item.element_level === "chain" || item.element_level === "entity")) {
+                for (const atom of item.atom_indices) scopeAtoms.add(atom);
             } else if (item?.source_kind === "annotation" && item?.annotation_kind === "label") {
                 nextAnnotations.add(selectionKey(item));
+            }
+        }
+        if (scopeAtoms.size) {
+            for (const group of this.groupItems) {
+                if (group.atom_indices.length && group.atom_indices.every(atom => scopeAtoms.has(atom))) {
+                    nextElements.add(selectionKey(group));
+                }
             }
         }
         const selectionChanged = nextElements.size !== this.selectedElementKeys.size

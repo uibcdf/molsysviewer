@@ -46,6 +46,7 @@ export interface MolSysAtomPayload {
     residue_index?: number[];
     /** Native membership before rendering defaults; absent means unknown. */
     unassigned_scope_atoms?: { group: "all" | number[]; chain: "all" | number[] };
+    entity_index?: (number | null)[];
     entity_id?: string[];
     formal_charge?: number[];
     molecule_id?: number[];
@@ -90,6 +91,26 @@ export interface ArrayNativeMolSysPayload {
     bonds?: MolSysPayload["bonds"];
     meta?: Record<string, unknown>;
 }
+
+// Keep the original source axes for picking. Both transports share these
+// columns across the trajectory, even if Mol* sorts or subdivides a chain.
+function molSysSourceData({ atoms, meta }: MolSysPayload | ArrayNativeMolSysPayload) {
+    return {
+        ...meta,
+        unassigned_scope_atoms: atoms.unassigned_scope_atoms,
+        has_source_group_indices: atoms.residue_index !== undefined,
+        has_source_chain_indices: atoms.chain_index !== undefined,
+        residue_index: atoms.residue_index,
+        chain_index: atoms.chain_index,
+        entity_index: atoms.entity_index,
+        molecule_id: atoms.molecule_id,
+        molecule_name: atoms.molecule_name,
+        component_id: atoms.component_id,
+        component_name: atoms.component_name,
+    };
+}
+
+export type MolSysSourceData = ReturnType<typeof molSysSourceData>;
 
 async function recyclePreviousNode(plugin: PluginContext, previous?: StateObjectRef) {
     if (!previous) return;
@@ -240,16 +261,7 @@ export async function createMolSysPayloadTrajectory(plugin: PluginContext, paylo
         {
             kind: "mol-viewer:molsysmt",
             name: label ?? "MolSysMT",
-            data: {
-                ...(payload.meta ?? {}),
-                unassigned_scope_atoms: payload.atoms.unassigned_scope_atoms,
-                has_source_group_indices: payload.atoms.residue_index !== undefined,
-                has_source_chain_indices: payload.atoms.chain_index !== undefined,
-                molecule_id: payload.atoms.molecule_id,
-                molecule_name: payload.atoms.molecule_name,
-                component_id: payload.atoms.component_id,
-                component_name: payload.atoms.component_name,
-            },
+            data: molSysSourceData(payload),
         }
     );
 
@@ -303,16 +315,7 @@ export async function loadStructureFromArrayNativeMolSys(
         {
             kind: "mol-viewer:molsysmt",
             name: label ?? "MolSysMT",
-            data: {
-                ...(payload.meta ?? {}),
-                unassigned_scope_atoms: payload.atoms.unassigned_scope_atoms,
-                has_source_group_indices: payload.atoms.residue_index !== undefined,
-                has_source_chain_indices: payload.atoms.chain_index !== undefined,
-                molecule_id: payload.atoms.molecule_id,
-                molecule_name: payload.atoms.molecule_name,
-                component_id: payload.atoms.component_id,
-                component_name: payload.atoms.component_name,
-            },
+            data: molSysSourceData(payload),
         },
     );
 

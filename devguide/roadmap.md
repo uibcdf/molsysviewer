@@ -317,7 +317,8 @@ Startup/message-cost work is closed: message replay is no longer synchronized
 per queued message, the public package is lazy, and the relevant ecosystem
 overhead was addressed upstream. The server render worker was accepted as a
 prototype placement and does not change scientific residency.
-Configurable picking, advanced Interactions, multiview, general computation/serialization
+[Per-view picking](interaction_targets_and_selection.md#canvas-picking) now
+covers atoms, groups, chains and entities. Advanced Interactions, multiview, general computation/serialization
 worker offload, compression and shared-memory transport remain post-1.0. The
 server render worker's prior placement is prototype evidence, not a supported
 1.0 remote workflow. See
@@ -329,7 +330,7 @@ server render worker's prior placement is prototype evidence, not a supported
 - Advanced MVS annotation machinery.
 - Additional Interactions families, analytics, imports, and advanced Studio UI.
 - Mol* dependency update (`uibcdf/molsysviewer#115`).
-- Configurable canvas picking level.
+- A global default for canvas picking across views.
 - Multi-view/split-screen synchronization.
 - Lazy structure sources and partial materialization.
 - Large-system rendering tiers that require Mol* upstream work.

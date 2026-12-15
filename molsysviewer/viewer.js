@@ -162401,6 +162401,21 @@ function readBoxVectors(table, frame2) {
 }
 
 // src/plugin/structure.ts
+function molSysSourceData({ atoms: atoms2, meta }) {
+  return {
+    ...meta,
+    unassigned_scope_atoms: atoms2.unassigned_scope_atoms,
+    has_source_group_indices: atoms2.residue_index !== void 0,
+    has_source_chain_indices: atoms2.chain_index !== void 0,
+    residue_index: atoms2.residue_index,
+    chain_index: atoms2.chain_index,
+    entity_index: atoms2.entity_index,
+    molecule_id: atoms2.molecule_id,
+    molecule_name: atoms2.molecule_name,
+    component_id: atoms2.component_id,
+    component_name: atoms2.component_name
+  };
+}
 async function recyclePreviousNode(plugin, previous) {
   if (!previous) return;
   const builder = plugin.build();
@@ -162506,16 +162521,7 @@ async function createMolSysPayloadTrajectory(plugin, payload, label2) {
     {
       kind: "mol-viewer:molsysmt",
       name: label2 ?? "MolSysMT",
-      data: {
-        ...payload.meta ?? {},
-        unassigned_scope_atoms: payload.atoms.unassigned_scope_atoms,
-        has_source_group_indices: payload.atoms.residue_index !== void 0,
-        has_source_chain_indices: payload.atoms.chain_index !== void 0,
-        molecule_id: payload.atoms.molecule_id,
-        molecule_name: payload.atoms.molecule_name,
-        component_id: payload.atoms.component_id,
-        component_name: payload.atoms.component_name
-      }
+      data: molSysSourceData(payload)
     }
   );
   const frames = payload.structures.map((structure, index) => createFrameFromStructure(structure, atomCount2, index));
@@ -162554,16 +162560,7 @@ async function loadStructureFromArrayNativeMolSys(plugin, payload, label2, optio
     {
       kind: "mol-viewer:molsysmt",
       name: label2 ?? "MolSysMT",
-      data: {
-        ...payload.meta ?? {},
-        unassigned_scope_atoms: payload.atoms.unassigned_scope_atoms,
-        has_source_group_indices: payload.atoms.residue_index !== void 0,
-        has_source_chain_indices: payload.atoms.chain_index !== void 0,
-        molecule_id: payload.atoms.molecule_id,
-        molecule_name: payload.atoms.molecule_name,
-        component_id: payload.atoms.component_id,
-        component_name: payload.atoms.component_name
-      }
+      data: molSysSourceData(payload)
     }
   );
   const frames = new Array(nStructures);
@@ -172249,6 +172246,571 @@ var CapturePresentationFence = class {
   }
 };
 
+// src/managers/active-selection.ts
+var pickingLevels = ["group", "atom", "chain", "entity"];
+var scopeMembershipCache = /* @__PURE__ */ new WeakMap();
+function missingScopes(data) {
+  let missing = scopeMembershipCache.get(data);
+  if (!missing) {
+    missing = {};
+    for (const level of ["group", "chain"]) {
+      const values2 = data.unassigned_scope_atoms?.[level];
+      if (values2 === "all") missing[level] = "all";
+      else if (Array.isArray(values2)) missing[level] = new Set(values2);
+    }
+    scopeMembershipCache.set(data, missing);
+  }
+  return missing;
+}
+function getContextScopeAvailability(structure, atomIndices) {
+  const model = structure.units.find((unit2) => unit2.kind === 0)?.model;
+  if (model?.sourceData?.kind !== "mol-viewer:molsysmt") return {};
+  const missing = missingScopes(model.sourceData.data);
+  const available = {};
+  for (const level of ["group", "chain"]) {
+    const unassigned = missing[level];
+    if (unassigned !== void 0) available[level] = unassigned !== "all" && atomIndices.some((atom2) => !unassigned.has(atom2));
+  }
+  return available;
+}
+function validIndex(value) {
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
+}
+function entityIndices(model, atoms2, chain2) {
+  const indices2 = model.sourceData?.kind === "mol-viewer:molsysmt" ? model.sourceData.data.entity_index : void 0;
+  if (indices2) return [...new Set(atoms2.map((atom2) => indices2[atom2]).filter(validIndex))];
+  return [model.atomicHierarchy.index.getEntityFromChain(chain2)];
+}
+function hierarchyPick(loci, level) {
+  const model = loci.elements[0]?.unit.model;
+  if (!model) return;
+  const data = model.sourceData?.kind === "mol-viewer:molsysmt" ? model.sourceData.data : void 0;
+  const missing = data && missingScopes(data);
+  const hierarchy = model.atomicHierarchy;
+  const count4 = hierarchy.atoms._rowCount;
+  const chainOf = (atom2) => {
+    if (!data) return hierarchy.chainAtomSegments.index[atom2];
+    if (missing?.chain === "all" || missing?.chain?.has(atom2)) return;
+    return data.chain_index?.[atom2];
+  };
+  const entityOf = (atom2) => data ? data.entity_index?.[atom2] : hierarchy.index.getEntityFromChain(hierarchy.chainAtomSegments.index[atom2]);
+  const ownerOf = level === "chain" ? chainOf : entityOf;
+  if (data && (level === "chain" ? data.chain_index : data.entity_index)?.length !== count4) return;
+  let owner;
+  for (const { unit: unit2, indices: indices2 } of loci.elements) {
+    if (unit2.kind !== 0 || unit2.model !== model) return;
+    for (let i = 0; i < OrderedSet.size(indices2); i++) {
+      const atom2 = sourceAtomIndex(model, unit2.elements[OrderedSet.getAt(indices2, i)]);
+      const index = ownerOf(atom2);
+      if (!validIndex(index) || owner !== void 0 && owner !== index) return;
+      owner = index;
+    }
+  }
+  if (owner === void 0) return;
+  const atoms2 = [];
+  const groups = /* @__PURE__ */ new Set(), chains2 = /* @__PURE__ */ new Set(), entities = /* @__PURE__ */ new Set();
+  const molecules = /* @__PURE__ */ new Set(), components = /* @__PURE__ */ new Set();
+  for (let atom2 = 0; atom2 < count4; atom2++) {
+    if (ownerOf(atom2) !== owner) continue;
+    atoms2.push(atom2);
+    const chain2 = chainOf(atom2), entity2 = entityOf(atom2);
+    const group = data ? data.residue_index?.[atom2] : hierarchy.residueAtomSegments.index[atom2];
+    if (validIndex(group) && missing?.group !== "all" && !missing?.group?.has(atom2)) groups.add(group);
+    if (validIndex(chain2)) chains2.add(chain2);
+    if (validIndex(entity2)) entities.add(entity2);
+    const molecule = data?.molecule_id?.[atom2], component = data?.component_id?.[atom2];
+    if (validIndex(molecule)) molecules.add(molecule);
+    if (validIndex(component)) components.add(component);
+  }
+  return {
+    source_kind: "element",
+    element_level: level,
+    atom_indices: atoms2,
+    group_indices: [...groups],
+    chain_indices: [...chains2],
+    entity_indices: [...entities],
+    molecule_indices: [...molecules],
+    component_indices: [...components]
+  };
+}
+function buildGroupItemsFromStructure(structure) {
+  const firstAtomicUnit = structure.units.find((unit2) => unit2.kind === 0);
+  if (!firstAtomicUnit) return [];
+  const model = firstAtomicUnit.model;
+  const hierarchy = model.atomicHierarchy;
+  let atomSite = void 0;
+  if (model?.sourceData?.kind === "mmCIF") {
+    atomSite = model.sourceData.data.db?.atom_site;
+  } else if (model?.sourceData?.kind === "mol-viewer:molsysmt") {
+    atomSite = model.sourceData.data;
+  }
+  const residueOffsets = hierarchy.residueAtomSegments.offsets;
+  const chainIndexByAtom = hierarchy.chainAtomSegments.index;
+  const atoms2 = hierarchy.atoms;
+  const residues2 = hierarchy.residues;
+  const chains2 = hierarchy.chains;
+  const items = [];
+  const molIdCol = atomSite?.molsys_molecule_id || atomSite?.molecule_id;
+  const molNameCol = atomSite?.molsys_molecule_name || atomSite?.molecule_name;
+  const compIdCol = atomSite?.molsys_component_id || atomSite?.component_id;
+  const compNameCol = atomSite?.molsys_component_name || atomSite?.component_name;
+  const presentAtoms = /* @__PURE__ */ new Set();
+  for (const unit2 of structure.units) {
+    if (unit2.kind !== 0) continue;
+    const elements = unit2.elements;
+    const count4 = OrderedSet.size(elements);
+    for (let i = 0; i < count4; i++) {
+      presentAtoms.add(OrderedSet.getAt(elements, i));
+    }
+  }
+  for (let groupIndex = 0; groupIndex < residueOffsets.length - 1; groupIndex++) {
+    const start4 = residueOffsets[groupIndex];
+    const end4 = residueOffsets[groupIndex + 1];
+    if (end4 <= start4) continue;
+    if (!presentAtoms.has(start4)) continue;
+    const atomIndices = [];
+    for (let atomIndex = start4; atomIndex < end4; atomIndex++) {
+      atomIndices.push(sourceAtomIndex(model, atomIndex));
+    }
+    const chainIndex2 = chainIndexByAtom[start4];
+    const compId3 = atoms2.label_comp_id.value(start4);
+    const authSeqId = residues2.auth_seq_id.value(groupIndex);
+    const chainName = chains2.label_asym_id.value(chainIndex2);
+    const entityName = chains2.label_entity_id.value(chainIndex2);
+    const getValue = (col, idx) => {
+      if (!col) return void 0;
+      if (typeof col.value === "function") return col.value(idx);
+      return col[idx];
+    };
+    const molId = getValue(molIdCol, sourceAtomIndex(model, start4));
+    const molName = getValue(molNameCol, sourceAtomIndex(model, start4));
+    const compIndex = getValue(compIdCol, sourceAtomIndex(model, start4));
+    const compName = getValue(compNameCol, sourceAtomIndex(model, start4));
+    const item2 = {
+      source_kind: "element",
+      element_level: "group",
+      atom_indices: atomIndices,
+      group_indices: [sourceGroupIndex(model, groupIndex)],
+      chain_indices: [sourceChainIndex(model, chainIndex2)],
+      entity_indices: entityIndices(model, atomIndices, chainIndex2),
+      group_name: `${compId3} ${authSeqId}`,
+      group_id: authSeqId,
+      chain_name: chainName,
+      entity_name: entityName,
+      available_scopes: getContextScopeAvailability(structure, atomIndices)
+    };
+    if (typeof compIndex === "number" && Number.isFinite(compIndex)) item2.component_indices = [compIndex];
+    if (typeof compName === "string" && compName.trim()) item2.component_name = compName;
+    if (typeof molId === "number" && Number.isFinite(molId)) item2.molecule_indices = [molId];
+    if (typeof molName === "string" && molName.trim()) item2.molecule_name = molName;
+    items.push(item2);
+  }
+  return items;
+}
+function normalizeToElementLoci(rawLoci) {
+  if (element_exports.Loci.is(rawLoci)) return rawLoci;
+  try {
+    return Loci2.normalize(rawLoci, "element", true);
+  } catch {
+    return rawLoci;
+  }
+}
+function lociToGroupItems(rawLoci, restrictToAtomIndices, level = "group") {
+  const loci = normalizeToElementLoci(rawLoci);
+  if (!element_exports.Loci.is(loci)) return [];
+  const items = [];
+  const seen = /* @__PURE__ */ new Set();
+  for (const lociElement of loci.elements) {
+    const unit2 = lociElement.unit;
+    const model = unit2.model;
+    const hierarchy = model?.atomicHierarchy;
+    const modelIndex = hierarchy?.index;
+    let atomSite = void 0;
+    if (model?.sourceData?.kind === "mmCIF") {
+      atomSite = model.sourceData.data.db?.atom_site;
+    } else if (model?.sourceData?.kind === "mol-viewer:molsysmt") {
+      atomSite = model.sourceData.data;
+    }
+    if (!hierarchy || !modelIndex) continue;
+    const residueIndexByAtom = hierarchy.residueAtomSegments.index;
+    const residueOffsets = hierarchy.residueAtomSegments.offsets;
+    const chainIndexByAtom = hierarchy.chainAtomSegments.index;
+    const atoms2 = hierarchy.atoms;
+    const residues2 = hierarchy.residues;
+    const chains2 = hierarchy.chains;
+    const molIdCol = atomSite?.molsys_molecule_id || atomSite?.molecule_id;
+    const molNameCol = atomSite?.molsys_molecule_name || atomSite?.molecule_name;
+    const compIdCol = atomSite?.molsys_component_id || atomSite?.component_id;
+    const compNameCol = atomSite?.molsys_component_name || atomSite?.component_name;
+    const size4 = OrderedSet.size(lociElement.indices);
+    for (let i = 0; i < size4; i++) {
+      const unitIndex = OrderedSet.getAt(lociElement.indices, i);
+      const atomIndex = unit2.elements[unitIndex];
+      const groupIndex = residueIndexByAtom[atomIndex];
+      const chainIndex2 = chainIndexByAtom[atomIndex];
+      const key3 = `${model.id}:${chainIndex2}:${level === "atom" ? atomIndex : groupIndex}`;
+      if (seen.has(key3)) continue;
+      seen.add(key3);
+      const atomIndices = [];
+      const start4 = level === "atom" ? atomIndex : residueOffsets[groupIndex];
+      const end4 = level === "atom" ? atomIndex + 1 : residueOffsets[groupIndex + 1];
+      for (let j = start4; j < end4; j++) {
+        const source = sourceAtomIndex(model, j);
+        if (!restrictToAtomIndices || restrictToAtomIndices.has(source)) {
+          atomIndices.push(source);
+        }
+      }
+      const firstAtom = residueOffsets[groupIndex];
+      const compId3 = atoms2.label_comp_id.value(firstAtom);
+      const authSeqId = residues2.auth_seq_id.value(groupIndex);
+      const chainName = chains2.label_asym_id.value(chainIndex2);
+      const entityName = chains2.label_entity_id.value(chainIndex2);
+      const groupName = `${compId3} ${authSeqId}`;
+      const getValue = (col, idx) => {
+        if (!col) return void 0;
+        if (typeof col.value === "function") return col.value(idx);
+        return col[idx];
+      };
+      const molId = getValue(molIdCol, sourceAtomIndex(model, atomIndex));
+      const molName = getValue(molNameCol, sourceAtomIndex(model, atomIndex));
+      const compIndex = getValue(compIdCol, sourceAtomIndex(model, atomIndex));
+      const compName = getValue(compNameCol, sourceAtomIndex(model, atomIndex));
+      const item2 = {
+        source_kind: "element",
+        element_level: level,
+        atom_indices: atomIndices,
+        group_indices: [sourceGroupIndex(model, groupIndex)],
+        chain_indices: [sourceChainIndex(model, chainIndex2)],
+        entity_indices: entityIndices(model, atomIndices, chainIndex2),
+        group_name: groupName,
+        group_id: authSeqId,
+        chain_name: chainName,
+        entity_name: entityName
+      };
+      if (typeof compIndex === "number" && Number.isFinite(compIndex)) item2.component_indices = [compIndex];
+      if (typeof compName === "string" && compName.trim()) item2.component_name = compName;
+      if (typeof molId === "number" && Number.isFinite(molId)) item2.molecule_indices = [molId];
+      if (typeof molName === "string" && molName.trim()) item2.molecule_name = molName;
+      items.push(item2);
+    }
+  }
+  return items;
+}
+function arrayOfNumbers(value) {
+  return Array.isArray(value) ? value.map((item2) => typeof item2 === "number" ? Math.trunc(item2) : Number(item2)).filter((item2) => Number.isFinite(item2)) : [];
+}
+function lociToShapeItems(rawLoci) {
+  const shape = ShapeGroup.isLoci(rawLoci) ? rawLoci.shape : Shape.isLoci(rawLoci) ? rawLoci.shape : null;
+  if (!shape) return [];
+  const data = shape.sourceData ?? {};
+  let shapeName = shape.name;
+  let atomIndices = arrayOfNumbers(data.atom_indices);
+  let entityRef = void 0;
+  let edge;
+  if (ShapeGroup.isLoci(rawLoci) && rawLoci.groups.length > 0) {
+    try {
+      const groupIdx = OrderedSet.getAt(rawLoci.groups[0].ids, 0);
+      edge = indexedEdgePick(data, groupIdx);
+      if (typeof shape.getLabel === "function") {
+        shapeName = shape.getLabel(groupIdx, 0);
+      }
+      const perGroup = data.__groupAtoms;
+      if (Array.isArray(perGroup) && Array.isArray(perGroup[groupIdx])) {
+        atomIndices = arrayOfNumbers(perGroup[groupIdx]);
+      }
+      const perGroupEntityRefs = data.__groupEntityRefs;
+      if (Array.isArray(perGroupEntityRefs) && perGroupEntityRefs[groupIdx] !== void 0) {
+        entityRef = perGroupEntityRefs[groupIdx];
+      } else if (Array.isArray(data.entity_refs) && data.entity_refs[groupIdx] !== void 0) {
+        entityRef = data.entity_refs[groupIdx];
+      }
+    } catch (e) {
+      console.warn("[MolSysViewer] Error getting shape group label:", e);
+    }
+  }
+  const item2 = {
+    source_kind: "shape",
+    shape_kind: typeof data.kind === "string" ? data.kind : shape.name,
+    shape_name: shapeName,
+    tag: typeof data.tag === "string" ? data.tag : void 0,
+    atom_indices: atomIndices,
+    group_indices: arrayOfNumbers(data.group_indices),
+    chain_indices: arrayOfNumbers(data.chain_indices),
+    entity_indices: arrayOfNumbers(data.entity_indices),
+    ...entityRef !== void 0 ? { entity_ref: entityRef } : {},
+    ...edge,
+    ...ShapeGroup.isLoci(rawLoci) ? { shape_groups: rawLoci.groups.map((group) => ({
+      ids: Array.from(OrderedSet.toArray(group.ids)),
+      instance: group.instance
+    })) } : {}
+  };
+  if (rawLoci) {
+    Object.defineProperty(item2, "_loci", { value: rawLoci, enumerable: false, configurable: true });
+  }
+  return [item2];
+}
+function emptyPayload() {
+  return {
+    event: "interaction_active_selection_changed",
+    source_kind: "empty",
+    element_level: "none",
+    target_level: "none",
+    items: [],
+    atom_indices: [],
+    group_indices: [],
+    component_indices: [],
+    chain_indices: [],
+    molecule_indices: [],
+    entity_indices: [],
+    count_atoms: 0,
+    count_groups: 0,
+    count_shapes: 0,
+    count_annotations: 0
+  };
+}
+function signature(item2) {
+  if (item2.source_kind === "annotation") {
+    return `${item2.source_kind}:${item2.annotation_kind}:${item2.tag ?? ""}:${item2.group_indices.join(",")}:${item2.chain_indices.join(",")}`;
+  }
+  if (item2.source_kind === "shape") {
+    if (item2.shape_kind === "pharmacophore" && typeof item2.entity_ref === "string") {
+      return JSON.stringify(["pharmacophore", item2.tag, item2.entity_ref]);
+    }
+    return `${item2.source_kind}:${item2.scene_kind ?? "shape"}:${item2.tag ?? ""}:${item2.shape_name ?? item2.shape_kind}`;
+  }
+  if (item2.element_level === "atom") return `atom:${item2.atom_indices.join(",")}`;
+  if (item2.element_level === "chain") return `chain:${item2.chain_indices.join(",")}`;
+  if (item2.element_level === "entity") return `entity:${item2.entity_indices.join(",")}`;
+  return `${item2.source_kind}:${item2.element_level}:${item2.group_indices.join(",")}:${item2.chain_indices.join(",")}`;
+}
+function appendUnique(target, seen, values2) {
+  if (!Array.isArray(values2)) return;
+  for (const value of values2) {
+    if (seen.has(value)) continue;
+    seen.add(value);
+    target.push(value);
+  }
+}
+function buildPayload(items) {
+  if (items.length === 0) return emptyPayload();
+  const sourceKinds = new Set(items.map((item2) => item2.source_kind));
+  const sourceKind = sourceKinds.size > 1 ? "mixed" : items[0].source_kind;
+  const levels = new Set(items.flatMap((item2) => item2.source_kind === "element" ? [item2.element_level] : []));
+  const atomIndices = [];
+  const groupIndices = [];
+  const componentIndices = [];
+  const chainIndices = [];
+  const moleculeIndices = [];
+  const entityIndices2 = [];
+  const seenAtoms = /* @__PURE__ */ new Set();
+  const seenGroups = /* @__PURE__ */ new Set();
+  const seenComponents = /* @__PURE__ */ new Set();
+  const seenChains = /* @__PURE__ */ new Set();
+  const seenMolecules = /* @__PURE__ */ new Set();
+  const seenEntities = /* @__PURE__ */ new Set();
+  for (const item2 of items) {
+    appendUnique(atomIndices, seenAtoms, item2.atom_indices);
+    appendUnique(groupIndices, seenGroups, item2.group_indices);
+    appendUnique(componentIndices, seenComponents, item2.component_indices);
+    appendUnique(chainIndices, seenChains, item2.chain_indices);
+    appendUnique(moleculeIndices, seenMolecules, item2.molecule_indices);
+    appendUnique(entityIndices2, seenEntities, item2.entity_indices);
+  }
+  return {
+    event: "interaction_active_selection_changed",
+    source_kind: sourceKind,
+    element_level: levels.size > 1 ? "mixed" : levels.values().next().value ?? "none",
+    target_level: sourceKind === "annotation" ? "annotation" : sourceKind === "shape" ? "shape" : sourceKind === "mixed" ? "mixed" : "none",
+    items,
+    atom_indices: atomIndices,
+    group_indices: groupIndices,
+    component_indices: componentIndices,
+    chain_indices: chainIndices,
+    molecule_indices: moleculeIndices,
+    entity_indices: entityIndices2,
+    count_atoms: atomIndices.length,
+    count_groups: groupIndices.length,
+    count_shapes: items.filter((item2) => item2.source_kind === "shape").length,
+    count_annotations: items.filter((item2) => item2.source_kind === "annotation").length
+  };
+}
+var ActiveSelectionController = class {
+  constructor(notify, unresolvedPick) {
+    this.notify = notify;
+    this.unresolvedPick = unresolvedPick;
+    this.pickingLevel = "group";
+    this.items = [];
+    this.allAvailableItems = [];
+    this.anchorItem = null;
+  }
+  // The original in-memory items (with their non-enumerable shape ``_loci`` refs)
+  // for callers that need the live JS objects (e.g. ``syncVisualSelection`` to
+  // mark shape-group selections persistently). The JSON payload sent to Python
+  // strips ``_loci`` (non-enumerable), so consumers wanting it must read here.
+  getCurrentItems() {
+    return this.items;
+  }
+  setAllAvailableItems(items) {
+    this.allAvailableItems = items;
+  }
+  /** The hierarchy as this endpoint derived it, for relaying to a pop-out. */
+  getAllAvailableItems() {
+    return this.allAvailableItems;
+  }
+  handlePrimaryClick(ev, shapeTarget) {
+    const shift2 = !!ev?.modifiers?.shift;
+    const alt = !!ev?.modifiers?.alt;
+    const loci = normalizeToElementLoci(ev?.current?.loci);
+    if (this.pickingLevel === "atom" && element_exports.Loci.is(loci) && element_exports.Loci.size(loci) > 1) return;
+    const pickedItems = lociToShapeItems(ev?.current?.loci);
+    if (this.pickingLevel === "chain" || this.pickingLevel === "entity") {
+      if (element_exports.Loci.is(loci) && element_exports.Loci.size(loci)) {
+        const item2 = hierarchyPick(loci, this.pickingLevel);
+        if (!item2) {
+          this.unresolvedPick?.(this.pickingLevel);
+          return;
+        }
+        pickedItems.push(item2);
+      }
+    } else {
+      pickedItems.push(...lociToGroupItems(loci, void 0, this.pickingLevel));
+    }
+    for (const item2 of pickedItems) {
+      if (item2.source_kind !== "shape" || !shapeTarget) continue;
+      item2.tag = shapeTarget.tag;
+      item2.atom_indices = shapeTarget.atom_indices;
+      if (shapeTarget.entity_ref !== void 0) item2.entity_ref = shapeTarget.entity_ref;
+      if (["shape", "measurement", "interaction"].includes(shapeTarget.kind ?? "")) {
+        item2.scene_kind = shapeTarget.kind;
+      }
+      if (shapeTarget.kind === "annotation") {
+        Object.assign(item2, { source_kind: "annotation", annotation_kind: "label" });
+      }
+    }
+    if (pickedItems.length === 0) {
+      if (!shift2) {
+        this.clear();
+        this.anchorItem = null;
+      }
+      return;
+    }
+    const current2 = pickedItems[0];
+    if (shift2 && alt && this.anchorItem?.source_kind === "element" && this.anchorItem.element_level === "group" && current2.source_kind === "element" && current2.element_level === "group") {
+      if (this.anchorItem.chain_name === current2.chain_name) {
+        const rangeItems = this.getRangeItems(this.anchorItem, current2);
+        if (rangeItems.length > 0) {
+          this.setItems(rangeItems, "add", true);
+          return;
+        }
+      }
+    }
+    this.setItems(pickedItems, shift2 ? "add" : "replace");
+    this.anchorItem = current2;
+  }
+  handleItemClick(item2, modifiers3) {
+    const { shift: shift2, alt } = modifiers3;
+    if (shift2 && alt && this.anchorItem?.source_kind === "element" && this.anchorItem.element_level === "group" && item2.source_kind === "element" && item2.element_level === "group") {
+      if (this.anchorItem.chain_name === item2.chain_name) {
+        const rangeItems = this.getRangeItems(this.anchorItem, item2);
+        if (rangeItems.length > 0) {
+          this.setItems(rangeItems, "add", true);
+          return;
+        }
+      }
+    }
+    this.setItems([item2], shift2 ? "add" : "replace");
+    this.anchorItem = item2;
+  }
+  getRangeItems(anchor, target) {
+    const anchorIdx = this.allAvailableItems.findIndex(
+      (i) => i.chain_name === anchor.chain_name && i.group_indices[0] === anchor.group_indices[0]
+    );
+    const targetIdx = this.allAvailableItems.findIndex(
+      (i) => i.chain_name === target.chain_name && i.group_indices[0] === target.group_indices[0]
+    );
+    if (anchorIdx === -1 || targetIdx === -1) return [];
+    const start4 = Math.min(anchorIdx, targetIdx);
+    const end4 = Math.max(anchorIdx, targetIdx);
+    return this.allAvailableItems.slice(start4, end4 + 1);
+  }
+  setItems(items, op4 = "replace", isRange2 = false) {
+    if (items.length === 0) {
+      if (op4 === "replace" || op4 === "intersect") this.clear();
+      return;
+    }
+    if (op4 === "replace") {
+      this.applyItems([...items]);
+      return;
+    }
+    if (op4 === "subtract") {
+      const removeKeys = new Set(items.map((item2) => signature(item2)));
+      const next2 = this.items.filter((item2) => !removeKeys.has(signature(item2)));
+      this.applyItems(next2);
+      return;
+    }
+    if (op4 === "intersect") {
+      const keepKeys = new Set(items.map((item2) => signature(item2)));
+      const next2 = this.items.filter((item2) => keepKeys.has(signature(item2)));
+      this.applyItems(next2);
+      return;
+    }
+    const next = [...this.items];
+    const indexByKey = new Map(next.map((item2, index) => [signature(item2), index]));
+    for (const item2 of items) {
+      const key3 = signature(item2);
+      const existingIndex = indexByKey.get(key3);
+      if (existingIndex !== void 0) {
+        if (item2.source_kind === "element" && !isRange2) {
+          next.splice(existingIndex, 1);
+          indexByKey.clear();
+          next.forEach((candidate, index) => indexByKey.set(signature(candidate), index));
+        }
+        continue;
+      }
+      next.push(item2);
+      indexByKey.set(key3, next.length - 1);
+    }
+    this.applyItems(next);
+  }
+  clear() {
+    this.applyItems([]);
+  }
+  setFromAtomIndices(atomIndices, structure) {
+    if (!structure || atomIndices.length === 0) {
+      this.clear();
+      return;
+    }
+    const target = new Set(atomIndices);
+    const lociElements = [];
+    for (const unit2 of structure.units) {
+      if (unit2.kind !== 0) continue;
+      const matched = [];
+      const elements = unit2.elements;
+      const count4 = OrderedSet.size(elements);
+      for (let i = 0; i < count4; i++) {
+        if (target.has(sourceAtomIndex(unit2.model, OrderedSet.getAt(elements, i)))) matched.push(i);
+      }
+      if (matched.length > 0) {
+        lociElements.push({ unit: unit2, indices: SortedArray.ofSortedArray(matched) });
+      }
+    }
+    if (lociElements.length === 0) {
+      this.clear();
+      return;
+    }
+    const loci = element_exports.Loci(structure, lociElements);
+    const items = lociToGroupItems(loci, target);
+    this.setItems(items, "replace");
+  }
+  emit() {
+    this.notify?.(buildPayload(this.items));
+  }
+  applyItems(next) {
+    this.items = [...next];
+    this.emit();
+  }
+};
+
 // src/ui/menu-navigation.ts
 var nextMenuId = 0;
 var unavailableItems = /* @__PURE__ */ new WeakSet();
@@ -172766,10 +173328,12 @@ var ViewerContextMenu = class {
     main.appendChild(header2);
     const picking = this.currentSceneState?.pickingLevel;
     if (picking) this.navigation.addSubmenu(main, `Picking level (${picking})`, (page) => {
-      for (const level of ["atom", "group"]) {
-        const choice = this.makeActionButton(level === "atom" ? "Atom" : "Group", "set_picking_level", { level });
+      for (const level of pickingLevels) {
+        const label2 = level[0].toUpperCase() + level.slice(1);
+        const choice = this.makeActionButton(label2, "set_picking_level", { level });
         choice.setAttribute("role", "menuitemradio");
         choice.setAttribute("aria-checked", String(level === picking));
+        if (level === picking) choice.style.fontWeight = "bold";
         page.appendChild(choice);
       }
     });
@@ -173729,7 +174293,7 @@ function lociToAtomIndices(loci) {
   }
   return atomIndices;
 }
-function normalizeToElementLoci(rawLoci) {
+function normalizeToElementLoci2(rawLoci) {
   if (element_exports.Loci.is(rawLoci) && !Loci2.isEmpty(rawLoci)) {
     return rawLoci;
   }
@@ -173779,7 +174343,7 @@ var MeasurementToolController = class {
     }
   }
   start(action, rawLoci, endpointPolicy = "centroid") {
-    const loci = normalizeToElementLoci(rawLoci);
+    const loci = normalizeToElementLoci2(rawLoci);
     if (!loci) return;
     if (endpointPolicy === "atom" && lociToAtomIndices(loci).length !== 1) return;
     if (this.activeAction) this.cancel(false);
@@ -173793,7 +174357,7 @@ var MeasurementToolController = class {
   }
   handlePrimaryClick(rawLoci) {
     if (!this.activeAction) return;
-    const loci = normalizeToElementLoci(rawLoci);
+    const loci = normalizeToElementLoci2(rawLoci);
     if (!loci) return;
     if (this.activeEndpointPolicy === "atom" && lociToAtomIndices(loci).length !== 1) return;
     this.picks = [...this.picks, loci];
@@ -175537,500 +176101,6 @@ var SystemSyncOverlay = class {
     this.reader = null;
     this.restoreInteraction();
     this.root.remove();
-  }
-};
-
-// src/managers/active-selection.ts
-var scopeMembershipCache = /* @__PURE__ */ new WeakMap();
-function getContextScopeAvailability(structure, atomIndices) {
-  const model = structure.units.find((unit2) => unit2.kind === 0)?.model;
-  if (model?.sourceData?.kind !== "mol-viewer:molsysmt") return {};
-  const data = model.sourceData.data;
-  const declared = data?.unassigned_scope_atoms;
-  if (!declared) return {};
-  let missing = scopeMembershipCache.get(data);
-  if (!missing) {
-    missing = {};
-    for (const level of ["group", "chain"]) {
-      const values2 = declared[level];
-      if (values2 === "all") missing[level] = "all";
-      else if (Array.isArray(values2)) missing[level] = new Set(values2);
-    }
-    scopeMembershipCache.set(data, missing);
-  }
-  const available = {};
-  for (const level of ["group", "chain"]) {
-    const unassigned = missing[level];
-    if (unassigned !== void 0) available[level] = unassigned !== "all" && atomIndices.some((atom2) => !unassigned.has(atom2));
-  }
-  return available;
-}
-function buildGroupItemsFromStructure(structure) {
-  const firstAtomicUnit = structure.units.find((unit2) => unit2.kind === 0);
-  if (!firstAtomicUnit) return [];
-  const model = firstAtomicUnit.model;
-  const hierarchy = model.atomicHierarchy;
-  let atomSite = void 0;
-  if (model?.sourceData?.kind === "mmCIF") {
-    atomSite = model.sourceData.data.db?.atom_site;
-  } else if (model?.sourceData?.kind === "mol-viewer:molsysmt") {
-    atomSite = model.sourceData.data;
-  }
-  const residueOffsets = hierarchy.residueAtomSegments.offsets;
-  const chainIndexByAtom = hierarchy.chainAtomSegments.index;
-  const atoms2 = hierarchy.atoms;
-  const residues2 = hierarchy.residues;
-  const chains2 = hierarchy.chains;
-  const modelIndex = hierarchy.index;
-  const items = [];
-  const molIdCol = atomSite?.molsys_molecule_id || atomSite?.molecule_id;
-  const molNameCol = atomSite?.molsys_molecule_name || atomSite?.molecule_name;
-  const compIdCol = atomSite?.molsys_component_id || atomSite?.component_id;
-  const compNameCol = atomSite?.molsys_component_name || atomSite?.component_name;
-  const presentAtoms = /* @__PURE__ */ new Set();
-  for (const unit2 of structure.units) {
-    if (unit2.kind !== 0) continue;
-    const elements = unit2.elements;
-    const count4 = OrderedSet.size(elements);
-    for (let i = 0; i < count4; i++) {
-      presentAtoms.add(OrderedSet.getAt(elements, i));
-    }
-  }
-  for (let groupIndex = 0; groupIndex < residueOffsets.length - 1; groupIndex++) {
-    const start4 = residueOffsets[groupIndex];
-    const end4 = residueOffsets[groupIndex + 1];
-    if (end4 <= start4) continue;
-    if (!presentAtoms.has(start4)) continue;
-    const atomIndices = [];
-    for (let atomIndex = start4; atomIndex < end4; atomIndex++) {
-      atomIndices.push(sourceAtomIndex(model, atomIndex));
-    }
-    const chainIndex2 = chainIndexByAtom[start4];
-    const entityIndex2 = modelIndex.getEntityFromChain(chainIndex2);
-    const compId3 = atoms2.label_comp_id.value(start4);
-    const authSeqId = residues2.auth_seq_id.value(groupIndex);
-    const chainName = chains2.label_asym_id.value(chainIndex2);
-    const entityName = chains2.label_entity_id.value(chainIndex2);
-    const getValue = (col, idx) => {
-      if (!col) return void 0;
-      if (typeof col.value === "function") return col.value(idx);
-      return col[idx];
-    };
-    const molId = getValue(molIdCol, sourceAtomIndex(model, start4));
-    const molName = getValue(molNameCol, sourceAtomIndex(model, start4));
-    const compIndex = getValue(compIdCol, sourceAtomIndex(model, start4));
-    const compName = getValue(compNameCol, sourceAtomIndex(model, start4));
-    const item2 = {
-      source_kind: "element",
-      element_level: "group",
-      atom_indices: atomIndices,
-      group_indices: [sourceGroupIndex(model, groupIndex)],
-      chain_indices: [sourceChainIndex(model, chainIndex2)],
-      entity_indices: [entityIndex2],
-      group_name: `${compId3} ${authSeqId}`,
-      group_id: authSeqId,
-      chain_name: chainName,
-      entity_name: entityName,
-      available_scopes: getContextScopeAvailability(structure, atomIndices)
-    };
-    if (typeof compIndex === "number" && Number.isFinite(compIndex)) item2.component_indices = [compIndex];
-    if (typeof compName === "string" && compName.trim()) item2.component_name = compName;
-    if (typeof molId === "number" && Number.isFinite(molId)) item2.molecule_indices = [molId];
-    if (typeof molName === "string" && molName.trim()) item2.molecule_name = molName;
-    items.push(item2);
-  }
-  return items;
-}
-function normalizeToElementLoci2(rawLoci) {
-  if (element_exports.Loci.is(rawLoci)) return rawLoci;
-  try {
-    return Loci2.normalize(rawLoci, "element", true);
-  } catch {
-    return rawLoci;
-  }
-}
-function lociToGroupItems(rawLoci, restrictToAtomIndices, level = "group") {
-  const loci = normalizeToElementLoci2(rawLoci);
-  if (!element_exports.Loci.is(loci)) return [];
-  const items = [];
-  const seen = /* @__PURE__ */ new Set();
-  for (const lociElement of loci.elements) {
-    const unit2 = lociElement.unit;
-    const model = unit2.model;
-    const hierarchy = model?.atomicHierarchy;
-    const modelIndex = hierarchy?.index;
-    let atomSite = void 0;
-    if (model?.sourceData?.kind === "mmCIF") {
-      atomSite = model.sourceData.data.db?.atom_site;
-    } else if (model?.sourceData?.kind === "mol-viewer:molsysmt") {
-      atomSite = model.sourceData.data;
-    }
-    if (!hierarchy || !modelIndex) continue;
-    const residueIndexByAtom = hierarchy.residueAtomSegments.index;
-    const residueOffsets = hierarchy.residueAtomSegments.offsets;
-    const chainIndexByAtom = hierarchy.chainAtomSegments.index;
-    const atoms2 = hierarchy.atoms;
-    const residues2 = hierarchy.residues;
-    const chains2 = hierarchy.chains;
-    const molIdCol = atomSite?.molsys_molecule_id || atomSite?.molecule_id;
-    const molNameCol = atomSite?.molsys_molecule_name || atomSite?.molecule_name;
-    const compIdCol = atomSite?.molsys_component_id || atomSite?.component_id;
-    const compNameCol = atomSite?.molsys_component_name || atomSite?.component_name;
-    const size4 = OrderedSet.size(lociElement.indices);
-    for (let i = 0; i < size4; i++) {
-      const unitIndex = OrderedSet.getAt(lociElement.indices, i);
-      const atomIndex = unit2.elements[unitIndex];
-      const groupIndex = residueIndexByAtom[atomIndex];
-      const chainIndex2 = chainIndexByAtom[atomIndex];
-      const entityIndex2 = modelIndex.getEntityFromChain(chainIndex2);
-      const key3 = `${model.id}:${chainIndex2}:${level === "atom" ? atomIndex : groupIndex}`;
-      if (seen.has(key3)) continue;
-      seen.add(key3);
-      const atomIndices = [];
-      const start4 = level === "atom" ? atomIndex : residueOffsets[groupIndex];
-      const end4 = level === "atom" ? atomIndex + 1 : residueOffsets[groupIndex + 1];
-      for (let j = start4; j < end4; j++) {
-        const source = sourceAtomIndex(model, j);
-        if (!restrictToAtomIndices || restrictToAtomIndices.has(source)) {
-          atomIndices.push(source);
-        }
-      }
-      const firstAtom = residueOffsets[groupIndex];
-      const compId3 = atoms2.label_comp_id.value(firstAtom);
-      const authSeqId = residues2.auth_seq_id.value(groupIndex);
-      const chainName = chains2.label_asym_id.value(chainIndex2);
-      const entityName = chains2.label_entity_id.value(chainIndex2);
-      const groupName = `${compId3} ${authSeqId}`;
-      const getValue = (col, idx) => {
-        if (!col) return void 0;
-        if (typeof col.value === "function") return col.value(idx);
-        return col[idx];
-      };
-      const molId = getValue(molIdCol, sourceAtomIndex(model, atomIndex));
-      const molName = getValue(molNameCol, sourceAtomIndex(model, atomIndex));
-      const compIndex = getValue(compIdCol, sourceAtomIndex(model, atomIndex));
-      const compName = getValue(compNameCol, sourceAtomIndex(model, atomIndex));
-      const item2 = {
-        source_kind: "element",
-        element_level: level,
-        atom_indices: atomIndices,
-        group_indices: [sourceGroupIndex(model, groupIndex)],
-        chain_indices: [sourceChainIndex(model, chainIndex2)],
-        entity_indices: [entityIndex2],
-        group_name: groupName,
-        group_id: authSeqId,
-        chain_name: chainName,
-        entity_name: entityName
-      };
-      if (typeof compIndex === "number" && Number.isFinite(compIndex)) item2.component_indices = [compIndex];
-      if (typeof compName === "string" && compName.trim()) item2.component_name = compName;
-      if (typeof molId === "number" && Number.isFinite(molId)) item2.molecule_indices = [molId];
-      if (typeof molName === "string" && molName.trim()) item2.molecule_name = molName;
-      items.push(item2);
-    }
-  }
-  return items;
-}
-function arrayOfNumbers(value) {
-  return Array.isArray(value) ? value.map((item2) => typeof item2 === "number" ? Math.trunc(item2) : Number(item2)).filter((item2) => Number.isFinite(item2)) : [];
-}
-function lociToShapeItems(rawLoci) {
-  const shape = ShapeGroup.isLoci(rawLoci) ? rawLoci.shape : Shape.isLoci(rawLoci) ? rawLoci.shape : null;
-  if (!shape) return [];
-  const data = shape.sourceData ?? {};
-  let shapeName = shape.name;
-  let atomIndices = arrayOfNumbers(data.atom_indices);
-  let entityRef = void 0;
-  let edge;
-  if (ShapeGroup.isLoci(rawLoci) && rawLoci.groups.length > 0) {
-    try {
-      const groupIdx = OrderedSet.getAt(rawLoci.groups[0].ids, 0);
-      edge = indexedEdgePick(data, groupIdx);
-      if (typeof shape.getLabel === "function") {
-        shapeName = shape.getLabel(groupIdx, 0);
-      }
-      const perGroup = data.__groupAtoms;
-      if (Array.isArray(perGroup) && Array.isArray(perGroup[groupIdx])) {
-        atomIndices = arrayOfNumbers(perGroup[groupIdx]);
-      }
-      const perGroupEntityRefs = data.__groupEntityRefs;
-      if (Array.isArray(perGroupEntityRefs) && perGroupEntityRefs[groupIdx] !== void 0) {
-        entityRef = perGroupEntityRefs[groupIdx];
-      } else if (Array.isArray(data.entity_refs) && data.entity_refs[groupIdx] !== void 0) {
-        entityRef = data.entity_refs[groupIdx];
-      }
-    } catch (e) {
-      console.warn("[MolSysViewer] Error getting shape group label:", e);
-    }
-  }
-  const item2 = {
-    source_kind: "shape",
-    shape_kind: typeof data.kind === "string" ? data.kind : shape.name,
-    shape_name: shapeName,
-    tag: typeof data.tag === "string" ? data.tag : void 0,
-    atom_indices: atomIndices,
-    group_indices: arrayOfNumbers(data.group_indices),
-    chain_indices: arrayOfNumbers(data.chain_indices),
-    entity_indices: arrayOfNumbers(data.entity_indices),
-    ...entityRef !== void 0 ? { entity_ref: entityRef } : {},
-    ...edge,
-    ...ShapeGroup.isLoci(rawLoci) ? { shape_groups: rawLoci.groups.map((group) => ({
-      ids: Array.from(OrderedSet.toArray(group.ids)),
-      instance: group.instance
-    })) } : {}
-  };
-  if (rawLoci) {
-    Object.defineProperty(item2, "_loci", { value: rawLoci, enumerable: false, configurable: true });
-  }
-  return [item2];
-}
-function emptyPayload() {
-  return {
-    event: "interaction_active_selection_changed",
-    source_kind: "empty",
-    element_level: "none",
-    target_level: "none",
-    items: [],
-    atom_indices: [],
-    group_indices: [],
-    component_indices: [],
-    chain_indices: [],
-    molecule_indices: [],
-    entity_indices: [],
-    count_atoms: 0,
-    count_groups: 0,
-    count_shapes: 0,
-    count_annotations: 0
-  };
-}
-function signature(item2) {
-  if (item2.source_kind === "annotation") {
-    return `${item2.source_kind}:${item2.annotation_kind}:${item2.tag ?? ""}:${item2.group_indices.join(",")}:${item2.chain_indices.join(",")}`;
-  }
-  if (item2.source_kind === "shape") {
-    if (item2.shape_kind === "pharmacophore" && typeof item2.entity_ref === "string") {
-      return JSON.stringify(["pharmacophore", item2.tag, item2.entity_ref]);
-    }
-    return `${item2.source_kind}:${item2.scene_kind ?? "shape"}:${item2.tag ?? ""}:${item2.shape_name ?? item2.shape_kind}`;
-  }
-  if (item2.element_level === "atom") return `atom:${item2.atom_indices.join(",")}`;
-  return `${item2.source_kind}:${item2.element_level}:${item2.group_indices.join(",")}:${item2.chain_indices.join(",")}`;
-}
-function appendUnique(target, seen, values2) {
-  if (!Array.isArray(values2)) return;
-  for (const value of values2) {
-    if (seen.has(value)) continue;
-    seen.add(value);
-    target.push(value);
-  }
-}
-function buildPayload(items) {
-  if (items.length === 0) return emptyPayload();
-  const sourceKinds = new Set(items.map((item2) => item2.source_kind));
-  const sourceKind = sourceKinds.size > 1 ? "mixed" : items[0].source_kind;
-  const levels = new Set(items.flatMap((item2) => item2.source_kind === "element" ? [item2.element_level] : []));
-  const atomIndices = [];
-  const groupIndices = [];
-  const componentIndices = [];
-  const chainIndices = [];
-  const moleculeIndices = [];
-  const entityIndices = [];
-  const seenAtoms = /* @__PURE__ */ new Set();
-  const seenGroups = /* @__PURE__ */ new Set();
-  const seenComponents = /* @__PURE__ */ new Set();
-  const seenChains = /* @__PURE__ */ new Set();
-  const seenMolecules = /* @__PURE__ */ new Set();
-  const seenEntities = /* @__PURE__ */ new Set();
-  for (const item2 of items) {
-    appendUnique(atomIndices, seenAtoms, item2.atom_indices);
-    appendUnique(groupIndices, seenGroups, item2.group_indices);
-    appendUnique(componentIndices, seenComponents, item2.component_indices);
-    appendUnique(chainIndices, seenChains, item2.chain_indices);
-    appendUnique(moleculeIndices, seenMolecules, item2.molecule_indices);
-    appendUnique(entityIndices, seenEntities, item2.entity_indices);
-  }
-  return {
-    event: "interaction_active_selection_changed",
-    source_kind: sourceKind,
-    element_level: levels.size > 1 ? "mixed" : levels.values().next().value ?? "none",
-    target_level: sourceKind === "annotation" ? "annotation" : sourceKind === "shape" ? "shape" : sourceKind === "mixed" ? "mixed" : "none",
-    items,
-    atom_indices: atomIndices,
-    group_indices: groupIndices,
-    component_indices: componentIndices,
-    chain_indices: chainIndices,
-    molecule_indices: moleculeIndices,
-    entity_indices: entityIndices,
-    count_atoms: atomIndices.length,
-    count_groups: groupIndices.length,
-    count_shapes: items.filter((item2) => item2.source_kind === "shape").length,
-    count_annotations: items.filter((item2) => item2.source_kind === "annotation").length
-  };
-}
-var ActiveSelectionController = class {
-  constructor(notify) {
-    this.notify = notify;
-    this.pickingLevel = "group";
-    this.items = [];
-    this.allAvailableItems = [];
-    this.anchorItem = null;
-  }
-  // The original in-memory items (with their non-enumerable shape ``_loci`` refs)
-  // for callers that need the live JS objects (e.g. ``syncVisualSelection`` to
-  // mark shape-group selections persistently). The JSON payload sent to Python
-  // strips ``_loci`` (non-enumerable), so consumers wanting it must read here.
-  getCurrentItems() {
-    return this.items;
-  }
-  setAllAvailableItems(items) {
-    this.allAvailableItems = items;
-  }
-  /** The hierarchy as this endpoint derived it, for relaying to a pop-out. */
-  getAllAvailableItems() {
-    return this.allAvailableItems;
-  }
-  handlePrimaryClick(ev, shapeTarget) {
-    const shift2 = !!ev?.modifiers?.shift;
-    const alt = !!ev?.modifiers?.alt;
-    const loci = normalizeToElementLoci2(ev?.current?.loci);
-    if (this.pickingLevel === "atom" && element_exports.Loci.is(loci) && element_exports.Loci.size(loci) > 1) return;
-    const pickedItems = [
-      ...lociToGroupItems(ev?.current?.loci, void 0, this.pickingLevel),
-      ...lociToShapeItems(ev?.current?.loci)
-    ];
-    for (const item2 of pickedItems) {
-      if (item2.source_kind !== "shape" || !shapeTarget) continue;
-      item2.tag = shapeTarget.tag;
-      item2.atom_indices = shapeTarget.atom_indices;
-      if (shapeTarget.entity_ref !== void 0) item2.entity_ref = shapeTarget.entity_ref;
-      if (["shape", "measurement", "interaction"].includes(shapeTarget.kind ?? "")) {
-        item2.scene_kind = shapeTarget.kind;
-      }
-      if (shapeTarget.kind === "annotation") {
-        Object.assign(item2, { source_kind: "annotation", annotation_kind: "label" });
-      }
-    }
-    if (pickedItems.length === 0) {
-      if (!shift2) {
-        this.clear();
-        this.anchorItem = null;
-      }
-      return;
-    }
-    const current2 = pickedItems[0];
-    if (shift2 && alt && this.anchorItem?.source_kind === "element" && this.anchorItem.element_level === "group" && current2.source_kind === "element" && current2.element_level === "group") {
-      if (this.anchorItem.chain_name === current2.chain_name) {
-        const rangeItems = this.getRangeItems(this.anchorItem, current2);
-        if (rangeItems.length > 0) {
-          this.setItems(rangeItems, "add", true);
-          return;
-        }
-      }
-    }
-    this.setItems(pickedItems, shift2 ? "add" : "replace");
-    this.anchorItem = current2;
-  }
-  handleItemClick(item2, modifiers3) {
-    const { shift: shift2, alt } = modifiers3;
-    if (shift2 && alt && this.anchorItem?.source_kind === "element" && this.anchorItem.element_level === "group" && item2.source_kind === "element" && item2.element_level === "group") {
-      if (this.anchorItem.chain_name === item2.chain_name) {
-        const rangeItems = this.getRangeItems(this.anchorItem, item2);
-        if (rangeItems.length > 0) {
-          this.setItems(rangeItems, "add", true);
-          return;
-        }
-      }
-    }
-    this.setItems([item2], shift2 ? "add" : "replace");
-    this.anchorItem = item2;
-  }
-  getRangeItems(anchor, target) {
-    const anchorIdx = this.allAvailableItems.findIndex(
-      (i) => i.chain_name === anchor.chain_name && i.group_indices[0] === anchor.group_indices[0]
-    );
-    const targetIdx = this.allAvailableItems.findIndex(
-      (i) => i.chain_name === target.chain_name && i.group_indices[0] === target.group_indices[0]
-    );
-    if (anchorIdx === -1 || targetIdx === -1) return [];
-    const start4 = Math.min(anchorIdx, targetIdx);
-    const end4 = Math.max(anchorIdx, targetIdx);
-    return this.allAvailableItems.slice(start4, end4 + 1);
-  }
-  setItems(items, op4 = "replace", isRange2 = false) {
-    if (items.length === 0) {
-      if (op4 === "replace" || op4 === "intersect") this.clear();
-      return;
-    }
-    if (op4 === "replace") {
-      this.applyItems([...items]);
-      return;
-    }
-    if (op4 === "subtract") {
-      const removeKeys = new Set(items.map((item2) => signature(item2)));
-      const next2 = this.items.filter((item2) => !removeKeys.has(signature(item2)));
-      this.applyItems(next2);
-      return;
-    }
-    if (op4 === "intersect") {
-      const keepKeys = new Set(items.map((item2) => signature(item2)));
-      const next2 = this.items.filter((item2) => keepKeys.has(signature(item2)));
-      this.applyItems(next2);
-      return;
-    }
-    const next = [...this.items];
-    const indexByKey = new Map(next.map((item2, index) => [signature(item2), index]));
-    for (const item2 of items) {
-      const key3 = signature(item2);
-      const existingIndex = indexByKey.get(key3);
-      if (existingIndex !== void 0) {
-        if (item2.source_kind === "element" && !isRange2) {
-          next.splice(existingIndex, 1);
-          indexByKey.clear();
-          next.forEach((candidate, index) => indexByKey.set(signature(candidate), index));
-        }
-        continue;
-      }
-      next.push(item2);
-      indexByKey.set(key3, next.length - 1);
-    }
-    this.applyItems(next);
-  }
-  clear() {
-    this.applyItems([]);
-  }
-  setFromAtomIndices(atomIndices, structure) {
-    if (!structure || atomIndices.length === 0) {
-      this.clear();
-      return;
-    }
-    const target = new Set(atomIndices);
-    const lociElements = [];
-    for (const unit2 of structure.units) {
-      if (unit2.kind !== 0) continue;
-      const matched = [];
-      const elements = unit2.elements;
-      const count4 = OrderedSet.size(elements);
-      for (let i = 0; i < count4; i++) {
-        if (target.has(sourceAtomIndex(unit2.model, OrderedSet.getAt(elements, i)))) matched.push(i);
-      }
-      if (matched.length > 0) {
-        lociElements.push({ unit: unit2, indices: SortedArray.ofSortedArray(matched) });
-      }
-    }
-    if (lociElements.length === 0) {
-      this.clear();
-      return;
-    }
-    const loci = element_exports.Loci(structure, lociElements);
-    const items = lociToGroupItems(loci, target);
-    this.setItems(items, "replace");
-  }
-  emit() {
-    this.notify?.(buildPayload(this.items));
-  }
-  applyItems(next) {
-    this.items = [...next];
-    this.emit();
   }
 };
 
@@ -180756,7 +180826,7 @@ var SelectionPanel = class _SelectionPanel extends BasePanel {
       const label2 = document.createElement("label");
       label2.textContent = "Canvas picking level ";
       const select2 = makeStyledSelect(
-        ["group", "atom"],
+        [...pickingLevels],
         this.pickingLevel,
         (level) => this.ctx.onAction("set_picking_level", { level })
       );
@@ -181521,11 +181591,21 @@ var GroupStrip = class {
   updateSelection(selection) {
     const nextElements = /* @__PURE__ */ new Set();
     const nextAnnotations = /* @__PURE__ */ new Set();
+    const scopeAtoms = /* @__PURE__ */ new Set();
     for (const item2 of selection.items ?? []) {
       if (item2?.source_kind === "element" && item2?.element_level === "group") {
         nextElements.add(selectionKey(item2));
+      } else if (item2?.source_kind === "element" && (item2.element_level === "chain" || item2.element_level === "entity")) {
+        for (const atom2 of item2.atom_indices) scopeAtoms.add(atom2);
       } else if (item2?.source_kind === "annotation" && item2?.annotation_kind === "label") {
         nextAnnotations.add(selectionKey(item2));
+      }
+    }
+    if (scopeAtoms.size) {
+      for (const group of this.groupItems) {
+        if (group.atom_indices.length && group.atom_indices.every((atom2) => scopeAtoms.has(atom2))) {
+          nextElements.add(selectionKey(group));
+        }
       }
     }
     const selectionChanged = nextElements.size !== this.selectedElementKeys.size || [...nextElements].some((k) => !this.selectedElementKeys.has(k));
@@ -191877,7 +191957,9 @@ var MolSysViewerController = class _MolSysViewerController {
         this.splitResizeObserver = ro;
       }
     }
-    this.activeSelection = new ActiveSelectionController(emitInteractionEvent);
+    this.activeSelection = new ActiveSelectionController(emitInteractionEvent, (level) => {
+      this.showToast(`Could not identify a single ${level}. Selection unchanged.`);
+    });
     this.comparison = new TrajectoryComparison(plugin, () => this.state.getComparisonStyles(), (event, frame2, reference2) => {
       if (this.measurementTools.isActive() || this.pointPlacement.active) return;
       if (reference2) {
@@ -193471,11 +193553,6 @@ var MolSysViewerController = class _MolSysViewerController {
     this.comparison.setSelection(selection.atom_indices ?? []);
     this.plugin.managers.interactivity.lociSelects.deselectAll();
     if (!selection || selection.source_kind === "empty" || selection.items.length === 0) return;
-    const orderedItems = [...selection.items].sort((a8, b16) => {
-      const left = a8.group_indices[0] ?? a8.atom_indices[0] ?? Number.MAX_SAFE_INTEGER;
-      const right = b16.group_indices[0] ?? b16.atom_indices[0] ?? Number.MAX_SAFE_INTEGER;
-      return left - right;
-    });
     const liveItems = this.activeSelection.getCurrentItems();
     for (const liveItem of liveItems) {
       const shapeLoci = liveItem._loci;
@@ -193487,11 +193564,8 @@ var MolSysViewerController = class _MolSysViewerController {
         }
       }
     }
-    for (const item2 of orderedItems) {
-      const loci = this.atomIndicesToLoci(item2.atom_indices);
-      if (!loci) continue;
-      this.plugin.managers.interactivity.lociSelects.select({ loci }, true);
-    }
+    const loci = this.atomIndicesToLoci(selection.atom_indices);
+    if (loci) this.plugin.managers.interactivity.lociSelects.select({ loci }, false);
   }
   async applyComparison(referenceCamera, refreshStyles = false) {
     await this.comparison.apply(
@@ -195171,6 +195245,7 @@ var MolSysViewerController = class _MolSysViewerController {
   showToast(message, durationMs = 3e3) {
     const toast = document.createElement("div");
     toast.setAttribute("data-molsysviewer-toast", "true");
+    toast.setAttribute("role", "status");
     Object.assign(toast.style, {
       position: "absolute",
       bottom: "48px",

@@ -17,6 +17,26 @@ def test_json_payload_uses_the_same_canonical_topology_as_array_native():
     assert json_payload["bonds"] == array_payload.metadata["bonds"]
 
 
+def test_entity_membership_spans_chains_and_survives_missing_assignments():
+    import molsysmt as msm
+    from molsysviewer.loaders.array_native_molsys import serialize_array_native_molsys
+
+    with demo["1TCD"] as view:
+        molsys = view.molsys
+        chains = msm.get(molsys, element="atom", chain_index=True)
+        for missing in (False, True):
+            if missing:
+                molecules = molsys.topology.molecules
+                molecules["entity_index"] = molecules["entity_index"].astype(object)
+                molecules.loc[0, "entity_index"] = None
+            expected = msm.get(molsys, element="atom", entity_index=True)
+            assert set(expected) == ({None, 0, 1} if missing else {0, 1})
+            if not missing:
+                assert {c for c, e in zip(chains, expected) if e == 0} == {0, 1}
+            assert serialize_json_molsys(molsys)["atoms"]["entity_index"] == expected
+            assert serialize_array_native_molsys(molsys).metadata["atoms"]["entity_index"] == expected
+
+
 def test_json_payload_preserves_coordinates_without_inventing_box_or_time():
     view = demo["dialanine"]
     payload = serialize_json_molsys(view.molsys)

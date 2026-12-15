@@ -30,6 +30,7 @@ ROOT = Path(__file__).resolve().parents[1]
 #: Pages whose python blocks are executable as written. Adding one here is the way to
 #: retire a piece of the unexecuted-markdown finding.
 EXECUTABLE_PAGES = (
+    "docs/content/user/viewer/studio.md",
     "docs/content/user/scene_management/selections.md",
     "docs/content/user/overlays/measurements.md",
     "docs/content/user/overlays/shapes/pockets.md",

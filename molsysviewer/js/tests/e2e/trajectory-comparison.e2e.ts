@@ -267,6 +267,13 @@ async function checkPopup(page: Page, workspace: string): Promise<void> {
             return { primary: c.getCameraSnapshot(), reference: c.getComparisonCamera().snapshot };
         });
         assert.ok(cameras.primary.position.some((value: number, i: number) => Math.abs(value - cameras.reference.position[i]) > 1));
+        await popup.evaluate(() => (window as any).__mirrorController.groupPanel.openSection("selection"));
+        const picking = popup.getByRole("combobox", { name: "Canvas picking level" });
+        assert.deepEqual(await picking.locator("option").allTextContents(), ["group", "atom", "chain", "entity"]);
+        await picking.press("End");
+        const entityPicking = (endpoint: Page) => endpoint.waitForFunction(() =>
+            (window as any).__mirrorController.activeSelection.pickingLevel === "entity");
+        await Promise.all([entityPicking(popup), entityPicking(widget)]);
         await popup.evaluate(() => (window as any).__mirrorController.groupPanel.openSection("export"));
         const work = popup.locator("[data-molsysviewer-work-files]");
         const path = resolve(workspace, "popup-independent-cameras.msv");
@@ -285,6 +292,7 @@ async function checkPopup(page: Page, workspace: string): Promise<void> {
             try {
                 await captureCanvasPopupControllers(restored);
                 await reference(restored, 0);
+                await entityPicking(restored);
                 await restored.waitForFunction(expected => {
                     const c = (window as any).__mirrorController;
                     const primary = c.getCameraSnapshot(), reference = c.getComparisonCamera()?.snapshot;
@@ -380,7 +388,7 @@ async function run() {
             assertPoint(await coordinates(page, "right"), initial.coordinates[8][0], 1e-4);
             await page.locator('#root [data-molsysviewer-group-panel-tab="selection"]').click();
             const level = page.locator("#root").getByRole("combobox", { name: "Canvas picking level" });
-            const selected = await act("set_picking_level", async () => { await level.focus(); await level.press("End"); });
+            const selected = await act("set_picking_level", async () => { await level.focus(); await level.press("ArrowDown"); });
             assert.equal(selected.state.view.picking_level, "atom");
             await closeViewport();
             await pickAtom(page, "left");

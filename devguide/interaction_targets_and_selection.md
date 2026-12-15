@@ -1,6 +1,6 @@
 # Interaction Targets and Selection
 
-## Status (audited 2026-07-07)
+## Status (audited 2026-07-07, picking updated 2026-12-14)
 
 This is a **living design contract**, not a finished/implemented spec. It is the
 authoritative *home* for the interaction-selection model, but its parts are at
@@ -9,6 +9,9 @@ per-section "Current runtime note" blocks):
 
 **Implemented & verified**
 
+- Per-view `view.active_selection.picking_level` and `set_picking_level()`
+  control subsequent primary molecular clicks. [Canvas picking](#canvas-picking)
+  covers source membership, exact highlighting and session replay.
 - Canvas gestures: plain click = Replace, `Shift`+click = Add/**toggle** (removes an
   already-selected element), `Shift`+`Alt`+click = Range, click on empty = Clear
   (`managers/active-selection.ts`).
@@ -31,10 +34,8 @@ per-section "Current runtime note" blocks):
 
 **Open / not implemented**
 
-- **`picking_level`** as a public concept is listed under "Decided" but is **not in
-  the code** (no `picking_level` in Python or TS) — aspirational, not implemented.
 - `tool_selection` as a first-class public object — open.
-- Persistent picking-level configuration, a `bond` target policy, and
+- A global default across views, a `bond` target policy, and
   `show_only`/`make_region` actions on `active_selection` — future direction.
 
 Treat "### Decided" as *design intent recorded here*, not a guarantee of
@@ -66,12 +67,35 @@ Do not use `residue` as the primary public term in this feature design.
 
 ## Default Picking Policy
 
+### Canvas picking
+
+**Group** is the default, including when reading a session without a stored
+level. **Atom** requires a single resolved atom. **Chain** and **Entity**
+each create one selection item. Shift toggles the item by its level and
+index. A pick spanning multiple owners or lacking an assignment leaves the
+selection intact and displays a message. Empty space retains click-to-clear.
+Shape and annotation picks keep their own identities.
+
+The two MolSys transports share source-indexed atom columns. Use
+`atomSourceIndex` to interpret the hit, then collect matching atoms in
+loaded-system order. `chain_index` uses the existing sparse
+`unassigned_scope_atoms.chain` mask. The optional `entity_index` column
+uses null for missing membership. Never infer membership from repeated
+author labels, a fallback zero or a rendered entity ID. Older MolSys
+payloads without the requested axis cannot resolve that level.
+
+Apply the resolved union to Mol* with `applyGranularity=false`. Python
+projections, partial groups and individual picks must highlight exactly
+their atoms. Measurement tools own their endpoint policy. The widget,
+popup, Studio selector and canvas menu share the per-view choice. A
+reference system with an independent atom axis still transfers only its
+explicit atom pairs. See the [user example](../docs/content/user/viewer/studio.md#choosing-the-canvas-picking-level).
+
 ### Decided
 
 - the public concept is `picking_level`
 - default behavior should be clearly group-centric
-- `auto` should exist as a policy name
-- in practice, current design assumes `auto` resolves to `group` unless a later, explicit heuristic proves more useful
+- `auto` remains a design idea. The public setter accepts four explicit levels.
 - the default interaction mode should therefore feel group-centric
 - future user configuration may allow a persistent preferred picking level
 
@@ -392,9 +416,8 @@ Future configuration direction:
 
 Current runtime note:
 
-- the product direction is group-centric
-- the runtime already behaves that way for ordinary element selection
-- measurement modes still force atom-level picking
+- Ordinary molecular clicks use the [per-view level](#canvas-picking).
+- Measurement modes still force atom-level picking.
 
 Active-selection direction:
 

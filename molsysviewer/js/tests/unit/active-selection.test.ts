@@ -65,6 +65,65 @@ function clickEvent(selectedAtoms: number[], shift = false): any {
     };
 }
 
+test("chain and entity clicks use the source axis and reject ambiguous or unassigned picks", () => {
+    const events: any[] = [];
+    const controller = new ActiveSelectionController(msg => events.push(msg));
+    const pick = (atoms: number[], shift = false) => {
+        const event = clickEvent(atoms, shift);
+        const unit = event.current.loci.elements[0].unit;
+        unit.kind = 0;
+        unit.model.atomicHierarchy.atoms._rowCount = 5;
+        unit.model.atomicHierarchy.atomSourceIndex = { value: (i: number) => [2, 4, 0, 1, 3][i] };
+        unit.model.sourceData = { kind: "mol-viewer:molsysmt", data: {
+            chain_index: [0, 1, 0, 0, 1], residue_index: [1, 2, 1, 0, 3],
+            unassigned_scope_atoms: { chain: [3], group: [3] }, entity_index: [8, 8, 8, null, 9],
+        } };
+        controller.handlePrimaryClick(event);
+    };
+    controller.pickingLevel = "chain";
+    pick([0, 2]);
+    assert.deepStrictEqual(events[0].atom_indices, [0, 2]);
+    assert.deepStrictEqual(events[0].group_indices, [1]);
+    assert.deepStrictEqual(events[0].chain_indices, [0]);
+    pick([4]); // Rendered as chain 0, but has no membership.
+    pick([0, 1]); // Bond across chains.
+    assert.equal(events.length, 1);
+    pick([2], true);
+    assert.deepStrictEqual(events.at(-1).atom_indices, []);
+
+    controller.pickingLevel = "entity";
+    pick([3]);
+    assert.deepStrictEqual(events.at(-1).atom_indices, [0, 1, 2]);
+    assert.deepStrictEqual(events.at(-1).chain_indices, [0, 1]);
+    assert.deepStrictEqual(events.at(-1).entity_indices, [8]);
+    pick([0, 1]);
+    pick([4]);
+    assert.equal(events.length, 3);
+    pick([1], true);
+    assert.deepStrictEqual(events.at(-1).entity_indices, [8, 9]);
+    pick([0], true);
+    assert.deepStrictEqual(events.at(-1).atom_indices, [4]);
+    controller.handlePrimaryClick(clickEvent([]));
+    assert.equal(events.at(-1).source_kind, "empty");
+});
+
+test("legacy molecular display labels cannot supply missing chain or entity membership", () => {
+    const events: any[] = [];
+    const unresolved: string[] = [];
+    const controller = new ActiveSelectionController(msg => events.push(msg), level => unresolved.push(level));
+    const event = clickEvent([1]);
+    const unit = event.current.loci.elements[0].unit;
+    unit.kind = 0;
+    unit.model.atomicHierarchy.atoms._rowCount = 5;
+    unit.model.sourceData = { kind: "mol-viewer:molsysmt", data: {} };
+    for (const level of ["chain", "entity"] as const) {
+        controller.pickingLevel = level;
+        controller.handlePrimaryClick(event);
+    }
+    assert.deepStrictEqual(events, []);
+    assert.deepStrictEqual(unresolved, ["chain", "entity"]);
+});
+
 test("ActiveSelectionController replaces, toggles group items with shift, and clears on empty click", () => {
     const events: any[] = [];
     const controller = new ActiveSelectionController((msg) => events.push(msg));

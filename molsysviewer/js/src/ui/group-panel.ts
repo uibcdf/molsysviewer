@@ -1,6 +1,6 @@
 import { Structure } from "molstar/lib/mol-model/structure";
 
-import { ActiveSelectionItem, ActiveSelectionPayload, ActiveSelectionSetOperation, type GroupSelectionItem } from "../managers/active-selection";
+import { ActiveSelectionItem, ActiveSelectionPayload, ActiveSelectionSetOperation, type GroupSelectionItem, type PickingLevel } from "../managers/active-selection";
 import { AddLabelMessage } from "../messages/viewer-messages";
 import { ContextMenuTarget } from "./context-menu";
 import {
@@ -830,7 +830,7 @@ export class GroupPanel {
         this.regionsPanel.updateHistory(state);
     }
 
-    setPickingLevel(level: "atom" | "group"): void { this.selectionPanel.setPickingLevel(level); }
+    setPickingLevel(level: PickingLevel): void { this.selectionPanel.setPickingLevel(level); }
 
     setSavedSelections(items: SavedSelectionSummary[]): void {
         this.selectionPanel.setSavedSelections(items);

@@ -6,6 +6,7 @@ from typing import Any, Literal
 from smonitor import signal
 
 from ._private.argdigest import digest
+from ._private.argdigest.argument.picking_level import PICKING_LEVELS
 from .scene_history import records_scene_history
 
 SelectionCombineOperation = Literal["replace", "add", "subtract", "intersect", "invert"]
@@ -129,9 +130,14 @@ class ActiveSelection:
     @signal(tags=["selection"])
     @digest()
     def set_picking_level(self, picking_level: str, *, skip_digestion: bool = False) -> None:
-        """Pick whole groups or individual resolved atoms in this view."""
-        if picking_level not in {"atom", "group"}:
-            raise ValueError("Choose atom or group for the picking level.")
+        """Choose atom, group (default), chain or entity for subsequent canvas clicks.
+
+        Chain and entity picks use membership in the loaded system. An
+        ambiguous or unassigned target leaves the current selection intact.
+        This preference never expands an explicit Python selection.
+        """
+        if picking_level not in PICKING_LEVELS:
+            raise ValueError("Choose atom, group, chain or entity for the picking level.")
         self._picking_level = picking_level
         self._view._send_runtime_only({"op": "set_picking_level", "level": picking_level})
 

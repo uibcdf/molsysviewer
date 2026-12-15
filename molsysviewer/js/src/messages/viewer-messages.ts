@@ -979,7 +979,7 @@ export type PartialCoordinatesUpdateMessage = {
 };
 
 export type KnownViewerMessage =
-    SetTrajectoryComparisonMessage | { op: "set_picking_level"; level: "atom" | "group" } |
+    SetTrajectoryComparisonMessage | { op: "set_picking_level"; level: import("../managers/active-selection").PickingLevel } |
     MoviePanelState |
     PartialCoordinatesUpdateMessage |
     SetAtomColorsMessage |

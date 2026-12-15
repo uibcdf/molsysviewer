@@ -119,6 +119,9 @@ def serialize_static_molsys_payload(molsys: Any, n_atoms: int, *, chemical_state
             "group": unassigned_atoms(group_indices),
             "chain": unassigned_atoms(chain_indices),
         },
+        # An entity can span chains. Its display ID and the row Mol* assigns
+        # to that ID are independent of the MolSysMT entity index.
+        "entity_index": _column(_atom_attribute(molsys, "entity_index"), n_atoms, default=None, cast=int),
         "entity_id": _column(_atom_attribute(molsys, "entity_id"), n_atoms, default="1", cast=str),
         "element_symbol": _column(_atom_attribute(molsys, "atom_type"), n_atoms, default="C", cast=str),
         "formal_charge": _column(

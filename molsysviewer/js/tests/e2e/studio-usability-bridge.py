@@ -19,6 +19,38 @@ def replay(events, family=None):
     import molsysviewer as msv
     from molsysviewer import FigureSpec
 
+    if family == "hierarchy-picking":
+        import tempfile
+
+        import molsysmt as msm
+
+        with msv.demo["1TCD"] as view:
+            view.whole.set_representation("spacefill")
+            if not events:
+                axes = msm.get(
+                    view.molsys, element="atom", chain_index=True, entity_index=True, output_type="dictionary"
+                )
+                return _to_plain({"messages": view._build_embedded_runtime_snapshot(), **axes})
+            sent = []
+            view.widget.send = sent.append
+            view._ready = True
+            for event in events:
+                sent.clear()
+                view._handle_frontend_event(event)
+            if events[-1]["event"] == "interaction_context_action":
+                return _to_plain({"messages": sent})
+            with tempfile.TemporaryDirectory() as directory:
+                path = Path(directory) / "hierarchy.msv"
+                view.save_session(path)
+                with msv.load_session(path) as restored:
+                    return _to_plain(
+                        {
+                            "messages": sent,
+                            "selection": restored.active_selection.info(),
+                            "level": restored.active_selection.picking_level,
+                        }
+                    )
+
     source = msv.demo["pentalanine"]
     try:
         indices = list(range(9)) if family == "trajectory-comparison" else [0, 8, 3]

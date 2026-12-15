@@ -18,12 +18,11 @@ required before claiming a supported host, not before tagging core 1.0.
    pre-1.0 slice tracked by `uibcdf/molsysviewer#114`. Prioritize additional
    families, imported data, persistence analytics, and advanced Studio
    controls after reviewing what the minimum actually delivered.
-3. `canvas_picking_level.md`: self-contained interaction UX.
-4. `structure_windowing_and_lazy_materialization.md`: decide the public meaning
+3. `structure_windowing_and_lazy_materialization.md`: decide the public meaning
    of resident versus available structures before implementing a cache.
-5. `multiview_split_screen.md`: depends on the pre-1.0 runtime router and popup
+4. `multiview_split_screen.md`: depends on the pre-1.0 runtime router and popup
    ownership contract.
-6. Advanced annotations, representations, chemical metadata, typing generation,
+5. Advanced annotations, representations, chemical metadata, typing generation,
    and test-output studies as their use cases or upstream contracts mature.
 
 The Mol* dependency update in `uibcdf/molsysviewer#115` is independent of
@@ -42,6 +41,8 @@ it. Its interactive tier is deliberately not specified there; it is the same
 machine as the agent control surface and is deferred into the review document
 above.
 
+[Canvas picking](../canvas_picking_level.md) moved forward for the four
+per-view levels. A preference shared across views remains a future idea.
 The array-native transport for fully materialized structures and the runtime
 router moved to active pre-1.0 proposals. Lazy structure sources, partial
 residency, and cache eviction remain deferred because they change the meaning of
@@ -55,7 +56,6 @@ archived after D4; it is not a second transport specification.
 |---|---|
 | Performance architecture | the Phase 8 representative baseline is accepted; each optimization sets its A/B gate before implementation |
 | Advanced Interactions | the pre-1.0 slice is certified and the additional MolSysMT calculation vocabulary is confirmed |
-| Canvas picking | desired levels and Mol* granularity behavior are verified against the versioned Mol* source, separately from the installed build input |
 | Structure windowing | MolSysMT vocabulary, `view.molsys` semantics, add-on behavior, edits, and materialization are specified |
 | Multiview | view/session identity and command routing are stable |
 | Chemical metadata | MolSysMT publishes the canonical SDF/MOL2 metadata contract |
