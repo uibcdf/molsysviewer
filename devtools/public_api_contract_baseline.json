@@ -15865,6 +15865,15 @@
         {
           "default": {
             "kind": "literal",
+            "type": "NoneType",
+            "value": null
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "min_persistence"
+        },
+        {
+          "default": {
+            "kind": "literal",
             "type": "int",
             "value": 0
           },

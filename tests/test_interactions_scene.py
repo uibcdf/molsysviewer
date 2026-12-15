@@ -123,6 +123,46 @@ def test_persistence_report_edits_leave_filter_and_saved_coverage_intact(tmp_pat
 @pytest.mark.skipif(
     not hasattr(msm.Interactions, "temporal_presence"), reason="MolSysMT temporal presence API unavailable"
 )
+def test_persistence_minimum_precedes_paging_and_keeps_coverage():
+    with make_interface_view(second_relation_frame=1) as view:
+        query = view.interactions.contact_persistence
+        weights = [2, 1, 50, 100]
+        original = query("interface", weights=weights)
+        assert [pair["fraction"] for pair in original["pairs"]] == [2 / 3, 1]
+        first = query("interface", weights=weights, min_persistence=2 / 3, limit=1)
+        assert (first["total"], first["next_offset"]) == (2, 1)
+        second = query("interface", weights=weights, min_persistence=2 / 3, limit=1, offset=first["next_offset"])
+        assert first["pairs"] + second["pairs"] == original["pairs"]
+        assert second["next_offset"] is None
+        for cutoff in (0.6667, 1):
+            filtered = query("interface", weights=weights, min_persistence=cutoff, limit=1)
+            assert (filtered["total"], filtered["unfiltered_total"], filtered["next_offset"]) == (1, 2, None)
+            assert filtered["pairs"] == original["pairs"][1:]
+            assert set(filtered["groups"]) == {0, 249}
+            for key in ("denominator", "n_sampled", "n_evaluated", "filter", "analysis_revision", "query_revision"):
+                assert filtered[key] == original[key]
+        assert query("interface", weights=weights) == original
+        absent_page = query("interface", group_pair=(0, 1), offset=1, limit=1)
+        assert absent_page["frames"][0]["count"] == 0
+        assert absent_page["peak_count"] == 1
+        assert query("interface", group_pair=(1, 249))["peak_count"] == 0
+        zero = [0, 0, 1, 1]
+        undefined = query("interface", weights=zero)
+        assert [pair["fraction"] for pair in undefined["pairs"]] == [None, None]
+        empty = query("interface", weights=zero, min_persistence=0)
+        assert (empty["pairs"], empty["groups"], empty["total"], empty["unfiltered_total"]) == ([], {}, 0, 2)
+        defined_zero = query("interface", weights=[0, 1, 1, 1], min_persistence=0)
+        assert [pair["fraction"] for pair in defined_zero["pairs"]] == [0, 1]
+        with pytest.raises(ValueError, match="min_persistence"):
+            query("interface", min_persistence=0.5, group_pair=(0, 249))
+        for invalid in (-0.1, 1.1, np.nan, np.inf, True, np.bool_(False), "0.5", [0]):
+            with pytest.raises(ValueError, match="min_persistence"):
+                query("interface", min_persistence=invalid)
+
+
+@pytest.mark.skipif(
+    not hasattr(msm.Interactions, "temporal_presence"), reason="MolSysMT temporal presence API unavailable"
+)
 def test_contact_persistence_weighting_navigation_and_reload(tmp_path):
     path = tmp_path / "persistence.msv"
     with make_interface_view(source_frames=[4, 9, 18, 25]) as view:
@@ -136,6 +176,7 @@ def test_contact_persistence_weighting_navigation_and_reload(tmp_path):
         (row,) = report["pairs"]
         assert row["group_indices"] == [0, 249]
         assert (row["n_present"], row["numerator"], row["fraction"]) == (1, 2, 2 / 3)
+        assert report["peak_count"] == 3
         assert [(row["source_frame"], row["status"], row["count"]) for row in report["frames"]] == [
             (4, "observed", 3),
             (9, "evaluated-absent", 0),

@@ -1815,17 +1815,26 @@ class InteractionsManager(ScientificInteractionsManager):
 
     @signal(tags=["interaction", "query"])
     @digest()
-    def contact_persistence(self, tag, *, weights=None, group_pair=None, offset=0, limit=12, skip_digestion=False):
+    def contact_persistence(
+        self, tag, *, weights=None, group_pair=None, min_persistence=None, offset=0, limit=12, skip_digestion=False
+    ):
         """Read a bounded MolSysMT residue-pair persistence page for a named set.
 
-        Weights address the loaded structure axis. With a group pair, page
+        Weights address the loaded structure axis. For the map, min_persistence
+        keeps pairs whose defined fraction meets or exceeds this minimum
+        in [0, 1] before pagination. The map reports the number of matches
+        in total and the number of observed pairs in unfiltered_total.
+        With a group pair, page
         through the complete loaded axis to distinguish observed, evaluated
-        absent, unevaluated and excluded structures. Occurrence counts remain
+        absent, unevaluated and excluded structures. The peak_count covers
+        all pages for the pair. Occurrence counts remain
         distinct from one-presence-per-structure statistics. The returned
         filter is detached. Use the interaction set's set_filter() to edit it.
         """
         if type(offset) is not int or offset < 0 or type(limit) is not int or not 1 <= limit <= 50:
             raise ValueError("Persistence needs a nonnegative offset and a limit between 1 and 50.")
+        if group_pair is not None and min_persistence is not None:
+            raise ValueError("Use min_persistence on the pair map and group_pair for a single timeline.")
         obj = self[tag]
         result = self._revision(obj)
         if result is None or obj.broken:
@@ -1845,14 +1854,35 @@ class InteractionsManager(ScientificInteractionsManager):
         scope = record["filter"]
         sampled = self._structures(scope["structure_indices"], molsys)
         query = self.query(obj.analysis_name, **scope, skip_digestion=True)
+        # Each catalog relation projects to at most one pair. Request the sparse
+        # overview once per filtered request so the minimum precedes pagination.
+        page_offset = offset if group_pair is None else 0
+        page_limit = limit if group_pair is None else 1
+        if min_persistence is not None:
+            page_offset, page_limit = 0, len(query.relation_types)
         page = query.temporal_presence(
             sampled,
             weights=weights,
             atom_group_indices=group_indices,
             group_pair=group_pair,
-            offset=offset if group_pair is None else 0,
-            limit=limit if group_pair is None else 1,
+            offset=page_offset,
+            limit=page_limit,
         )
+        rows = page.pop("rows")
+        total, next_offset = page["total"], page["next_offset"]
+        if min_persistence is not None:
+            if total != len(rows):
+                raise ValueError("Filtering persistence requires a complete sparse pair overview.")
+            matches = []
+            total = 0
+            for row in rows:
+                if row["fraction"] is None or row["fraction"] < min_persistence:
+                    continue
+                if offset <= total < offset + limit:
+                    matches.append(row)
+                total += 1
+            rows = matches
+            next_offset = offset + limit if offset + limit < total else None
         report = {
             "tag": tag,
             "analysis_name": obj.analysis_name,
@@ -1871,12 +1901,14 @@ class InteractionsManager(ScientificInteractionsManager):
             "denominator": page["denominator"],
             "n_unprojectable_occurrences": page["n_unprojectable_occurrences"],
             "offset": offset,
-            "next_offset": page["next_offset"],
-            "total": page["total"],
-            "pairs": page["rows"],
+            "next_offset": next_offset,
+            "min_persistence": min_persistence,
+            "unfiltered_total": page["total"],
+            "total": total,
+            "pairs": rows,
             "groups": {},
         }
-        named_groups = sorted({group for row in page["rows"] for group in row["group_indices"]})
+        named_groups = sorted({group for row in rows for group in row["group_indices"]})
         if named_groups:
             metadata = msm.get(
                 molsys,
@@ -1896,7 +1928,7 @@ class InteractionsManager(ScientificInteractionsManager):
                 for i, group in enumerate(named_groups)
             }
         if group_pair is not None:
-            pair = page["rows"][0]
+            pair = rows[0]
             counts = pair.pop("observation_counts")
             relations = pair.pop("relations_by_structure")
             sampled_weights = dict(zip(page["structure_indices"], page["weights"], strict=True))
@@ -1921,7 +1953,11 @@ class InteractionsManager(ScientificInteractionsManager):
                         "relation_indices": relations.get(frame, []),
                     }
                 )
-            report.update(frames=frames, next_offset=stop if stop < result.n_structures else None)
+            report.update(
+                frames=frames,
+                peak_count=max(counts.values(), default=0),
+                next_offset=stop if stop < result.n_structures else None,
+            )
         return report
 
     def _select_persistence_frame(self, tag, frame, group_pair, weights, identity):

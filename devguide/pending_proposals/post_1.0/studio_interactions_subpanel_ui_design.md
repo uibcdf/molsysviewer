@@ -14,16 +14,22 @@ supersedes: []
 
 # Studio Subpanel — Interactions (UI Design Specification)
 
-**Partial delivery, 2026-12-11.** [MolI/molsysviewer#17](https://git.uibcdf.org/MolI/molsysviewer/issues/17)
+**Partial delivery, 2026-12-14.** [MolI/molsysviewer#17](https://git.uibcdf.org/MolI/molsysviewer/issues/17)
 retains the advanced controls proposed below. Studio offers a sparse
-group-pair map, explicit weights, pair statistics and a paged timeline
-when the provider supplies temporal presence. The
-[keyboard check](../../../molsysviewer/js/tests/e2e/interactions-subpanel-scenarios.ts)
-follows all five rows of a reopened comparison through the live contact
-selection and a retained plot. The [example](../../../docs/content/user/overlays/interactions.md#following-a-contact-across-repeated-frames)
+group-pair map, explicit weights, an inclusive minimum and a navigable
+count chart when the provider supplies temporal presence. The
+[map contract](../../../docs/content/user/overlays/interactions.md#mapping-contact-persistence)
+applies the minimum to defined fractions before pagination. One filtered
+request obtains the sparse observed pairs from MolSysMT and sends only
+the requested page to Studio. The timeline uses a common peak across pages.
+The [keyboard check](../../../molsysviewer/js/tests/e2e/interactions-subpanel-scenarios.ts)
+follows all five rows of a reopened comparison and checks the selection,
+both panes' endpoint coordinates and a retained plot.
+The [example](../../../docs/content/user/overlays/interactions.md#following-a-contact-across-repeated-frames)
 creates the plot in Python. A filter change leaves that historical plot
-intact. Automatic sparklines, threshold filtering and third-party table
-imports remain proposals. The July 2026 sketches follow the
+intact. An automatic overview for every set, filtering the 3D geometry
+by persistence and third-party table imports remain proposals.
+The July 2026 sketches follow the
 [Interactions domain design](interactions_domain.md).
 **Review 2026-10-03:** the current minimal subpanel already contains native family
 calculation controls, stored analyses/visual sets, bounded occurrence pages and
@@ -174,9 +180,11 @@ Each saved `InteractionSet` renders as a card in the list:
 
 ---
 
-## 6. Action Seam & Message Contracts
+## 6. Proposed actions and message contracts
 
-`InteractionsPanel` communicates with the Python backend (`molsysviewer/viewer/panel_actions/scene_objects.py`) via the standard action seam:
+The table records the original proposals. The current [Python handlers](../../../molsysviewer/viewer/panel_actions/interactions.py)
+accept `min_persistence` in `inspect_contact_persistence` for map requests.
+Changing this local report leaves scene history untouched.
 
 | Frontend Action | Target Backend Handler | Payload Arguments |
 | :--- | :--- | :--- |

@@ -61,10 +61,12 @@ export type InteractionInterfaceReport = {
 export type ContactPair = [number, number];
 export type ContactPersistenceReport = {
     tag: string; analysis_revision: string; query_revision: string; system_revision: number;
+    analysis_name: string; method: string; min_persistence: number | null; unfiltered_total: number;
     n_sampled: number; n_evaluated: number; denominator: number; n_unprojectable_occurrences: number;
     offset: number; next_offset: number | null; total: number;
     groups: Record<number, { group_id: number | string | null; group_name: string | null; chain_id: string | null }>;
     pairs: Array<{ group_indices: ContactPair; fraction: number | null; numerator: number; n_present: number }>;
+    peak_count?: number;
     frames?: Array<{ frame: number; source_frame: number | null;
         status: "observed" | "evaluated-absent" | "unevaluated" | "excluded"; count: number | null; weight: number | null }>;
 };

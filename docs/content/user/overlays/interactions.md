@@ -294,18 +294,37 @@ with no matching observation contributes to the denominator. Unevaluated and
 filter-excluded structures do not contribute. A zero denominator yields an
 undefined fraction.
 
-Select a cell to see local and source structure indices, coverage, counts
-and weights. Click a structure to move the viewer and replace the active
-selection with the participating atoms for that pair and structure. Weights
-default to one. Enter one nonnegative weight per loaded structure in local
-order to apply custom weights. Reapply custom weights when you reopen a
-session. The map is sparse and paginated. It counts
-observations that project to two distinct MolSysMT groups, such as residues
-or ligands. Studio reports the number outside that projection.
+The map is sparse and paginated. It counts observations that project to
+two distinct MolSysMT groups, such as residues or ligands. Studio reports
+the number outside that projection. Weights default to one. To change them,
+enter one nonnegative weight per loaded structure in local order.
+
+In development builds after 0.26.0, enter **Minimum persistence (%)** and
+choose **Apply weights and filter**. For example, enter `60` to keep pairs
+present in at least 60% of the evaluated weight. Studio filters the whole
+map and **Pair statistics** before dividing them into pages. It compares
+the original fraction. A pair present in two of three equally weighted
+structures displays 66.67% and falls just below a minimum of `66.67`.
+A minimum of `0` includes defined zeros. Leave the field blank to include
+undefined values too. The analysis, 3D display and saved plots stay
+unchanged. Reapply weights and the minimum after reopening a session.
+
+Select a cell to see the pair's counts by loaded structure. The bars
+count individual observations, so three parallel observations can produce
+a bar of height three and still contribute only one presence. All pages
+use the same peak for that pair. **0** means evaluated and absent.
+**U** means unevaluated and **X** means excluded by the set's filter.
+Hover or use the arrow keys to inspect a bar's source frame and weight.
+Click or press **Enter** on a bar or table button to move to that structure
+and select the participating atoms. A structure without observations
+clears the selection. **Back to map** returns to the same page and filter.
 
 Use `view.interactions.contact_persistence(tag)` for the same summary in
-Python. Pass `weights=` to use explicit weights, or `group_pair=(a, b)` with
-two loaded group indices to retrieve their timeline. Pages provide
+Python. Pass `weights=` to use explicit weights. In Python the minimum
+is a fraction, so `min_persistence=0.6` corresponds to `60` in Studio.
+The map returns `total` matching pairs and `unfiltered_total` observed pairs.
+For a single timeline, pass `group_pair=(a, b)` with two loaded group
+indices and omit the minimum. Pages provide
 `next_offset`, and the Python result retains contributing catalog relation
 indices, the analysis and query identities, and scientific provenance.
 You can edit a returned report without changing the scene. Use

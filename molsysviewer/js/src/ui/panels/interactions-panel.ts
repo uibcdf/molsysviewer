@@ -11,7 +11,10 @@ import { ManualQueryComposer } from "../query-composer";
 import { renderSelectionDock } from "./selection-dock";
 import { calculationCriteria, initialCalculationCriterion, scientificParameters, changeScientificUnit,
     type ScientificValues } from "./interaction-calculation-controls";
-import { persistenceMatrix, persistenceFrames, persistenceGroupLabel, persistenceStatistics } from "./interaction-persistence-controls";
+import { percentage, persistenceMatrix, persistenceFrames, persistenceGroupLabel, persistenceStatistics,
+    persistenceChart } from "./interaction-persistence-controls";
+
+type PersistenceOptions = { weights: number[] | null; minimum: number | null };
 
 const box = () => {
     const el = document.createElement("div");
@@ -104,9 +107,10 @@ export class InteractionsPanel extends BasePanel {
     private interfaceRequest: { tag: string; id: string } | null = null;
     private interfaceReport: InteractionInterfaceReport | null = null;
     private persistenceAvailable = false;
-    private persistence: { tag: string; id: string; weights: number[] | null; mapOffset: number;
+    private persistence: { tag: string; id: string; options: PersistenceOptions; mapOffset: number;
         report?: ContactPersistenceReport; error?: string } | null = null;
     private persistenceWeightDraft = "";
+    private persistenceMinimumDraft = "";
     private requestId = 0;
     private error = "";
     private creationRequest = 0;
@@ -311,10 +315,11 @@ export class InteractionsPanel extends BasePanel {
         Object.assign(this.persistence, { report, error });
         this.scheduleRender();
     }
-    private requestPersistence(tag: string, weights: number[] | null, offset = 0, pair?: ContactPair): void {
+    private requestPersistence(tag: string, options: PersistenceOptions, offset = 0, pair?: ContactPair): void {
         const id = studioRequestId("contact-persistence");
-        this.persistence = { tag, id, weights, mapOffset: pair ? this.persistence?.mapOffset ?? 0 : offset };
-        this.emit("inspect_contact_persistence", { tag, weights, group_pair: pair, offset, request_id: id });
+        this.persistence = { tag, id, options, mapOffset: pair ? this.persistence?.mapOffset ?? 0 : offset };
+        this.emit("inspect_contact_persistence", { tag, weights: options.weights, group_pair: pair, offset, request_id: id,
+            min_persistence: pair ? null : options.minimum });
     }
     private togglePersistence(tag: string): void {
         if (this.persistence?.tag === tag) {
@@ -322,7 +327,8 @@ export class InteractionsPanel extends BasePanel {
             this.scheduleRender();
         } else {
             this.persistenceWeightDraft = "";
-            this.requestPersistence(tag, null);
+            this.persistenceMinimumDraft = "";
+            this.requestPersistence(tag, { weights: null, minimum: null });
         }
     }
     private renderPersistence(state: NonNullable<InteractionsPanel["persistence"]>): HTMLElement {
@@ -330,43 +336,62 @@ export class InteractionsPanel extends BasePanel {
         panel.setAttribute("data-molsysviewer-contact-persistence", "true");
         field(panel, "Weights by loaded structure, comma-separated (blank for uniform)", this.persistenceWeightDraft,
             "persistence-weights", value => { this.persistenceWeightDraft = value; });
-        panel.appendChild(makeButton("Apply weights", () => {
+        const minimum = field(panel, "Minimum persistence (%) for map and statistics · blank for all",
+            this.persistenceMinimumDraft, "persistence-minimum", value => { this.persistenceMinimumDraft = value; });
+        minimum.inputMode = "decimal";
+        const apply = () => {
             const draft = this.persistenceWeightDraft.trim();
             const weights = draft ? draft.split(",").map(value => value.trim() ? Number(value) : NaN) : null;
+            const text = this.persistenceMinimumDraft.trim();
+            // Shift the decimal point before rounding to binary64. Dividing
+            // Number("66.67") by 100 would reject an exact fraction of 0.6667.
+            const fraction = text ? Number(text + "e-2") : null;
             if (weights?.some(weight => !Number.isFinite(weight) || weight < 0)) {
-                this.persistenceWeightDraft = draft;
                 state.error = "Enter finite, nonnegative weights.";
-                this.scheduleRender();
+            } else if (fraction !== null && (!/^(?:\d+\.?\d*|\.\d+)$/.test(text) || fraction > 1)) {
+                state.error = "Enter a minimum from 0 to 100 percent or leave it blank.";
             } else {
-                this.requestPersistence(state.tag, weights);
+                this.requestPersistence(state.tag, { weights, minimum: fraction });
+                return;
             }
-        }));
+            this.scheduleRender();
+        };
+        minimum.addEventListener("keydown", event => {
+            if (event.key === "Enter") { event.preventDefault(); apply(); }
+        });
+        panel.appendChild(makeButton("Apply weights and filter", apply));
         if (state.error) panel.appendChild(note(state.error));
         const report = state.report;
         if (!report) {
             if (!state.error) panel.appendChild(note("Calculating contact persistence…"));
             return panel;
         }
+        panel.appendChild(note(`${report.analysis_name} · ${report.method} · ${state.options.weights ? "Custom weights" : "Uniform weights"}`));
         panel.appendChild(note(`${report.n_evaluated} / ${report.n_sampled} sampled structures evaluated · Denominator ${report.denominator}`));
         if (report.denominator === 0) panel.appendChild(note("Persistence is undefined with zero evaluated weight."));
         if (report.n_unprojectable_occurrences) panel.appendChild(note(`${report.n_unprojectable_occurrences} matching observations cannot be assigned to exactly two groups.`));
         const pair = report.frames ? report.pairs[0].group_indices : undefined;
-        const page = (offset: number) => this.requestPersistence(state.tag, state.weights, offset, pair);
+        if (!pair && report.min_persistence != null) {
+            panel.appendChild(note(`${report.total} of ${report.unfiltered_total} pairs meet the minimum of ${Number((report.min_persistence * 100).toPrecision(15))}%.`));
+        }
+        const page = (offset: number) => this.requestPersistence(state.tag, state.options, offset, pair);
         const actions = row();
         if (pair && report.frames) {
-            actions.appendChild(makeButton("Back to map", () => this.requestPersistence(state.tag, state.weights, state.mapOffset)));
+            actions.appendChild(makeButton("Back to map", () => this.requestPersistence(state.tag, state.options, state.mapOffset)));
             const selected = report.pairs[0];
             const labels = pair.map(group => persistenceGroupLabel(report, group));
-            panel.appendChild(note(`${labels.join(" × ")} · ${selected.n_present} structures present · Weighted numerator ${selected.numerator}`));
-            panel.appendChild(persistenceFrames(report.frames, frame => {
-                this.emit("select_contact_persistence_frame", { tag: report.tag, frame, group_pair: pair, weights: state.weights,
+            panel.appendChild(note(`${labels.join(" × ")} · ${percentage(selected.fraction)} · ${selected.n_present} structures present · Weighted numerator ${selected.numerator}`));
+            const go = (frame: number) => {
+                this.emit("select_contact_persistence_frame", { tag: report.tag, frame, group_pair: pair, weights: state.options.weights,
                     analysis_revision: report.analysis_revision, query_revision: report.query_revision, system_revision: report.system_revision });
-            }));
+            };
+            if (report.peak_count !== undefined) panel.appendChild(persistenceChart(report.frames, report.peak_count, this.frame, go));
+            panel.appendChild(persistenceFrames(report.frames, go));
         } else if (report.pairs.length) {
-            panel.appendChild(persistenceMatrix(report, selected => this.requestPersistence(state.tag, state.weights, 0, selected)));
+            panel.appendChild(persistenceMatrix(report, selected => this.requestPersistence(state.tag, state.options, 0, selected)));
             panel.appendChild(persistenceStatistics(report));
             panel.appendChild(note(`Pairs ${report.offset + 1}–${report.offset + report.pairs.length} of ${report.total}`));
-        } else {
+        } else if (!report.unfiltered_total) {
             panel.appendChild(note("No residue pairs have matching observations in the sampled structures."));
         }
         if (report.offset > 0) actions.appendChild(makeButton("Previous", () => page(Math.max(0, report.offset - 12))));

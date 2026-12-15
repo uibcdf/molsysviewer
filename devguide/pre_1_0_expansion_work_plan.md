@@ -140,7 +140,7 @@ candidate decision.
 | Cavity style editing | Consider the Viewer setters and Studio controls. Track add-on adoption with OpenCASTp separately. | Run the 181L consumer test in its owning checkout and then on the exact installed Viewer/add-on pair. [#387](https://git.uibcdf.org/MolI/molsysviewer/issues/387) |
 | Two frames of one system | Advance a live same-system comparison to integration review. | Exercise independent frame authority, input routing and close/reopen behavior in Viewer. [#10](https://git.uibcdf.org/MolI/molsysviewer/issues/10) |
 | Two independent models | Keep the native same-context result as a separate experiment during same-system integration. | Exercise independent source maps, selection, loading and state restoration through Viewer. [#10](https://git.uibcdf.org/MolI/molsysviewer/issues/10) |
-| Interaction reduction | Keep the count plot and persistence table pending MolSysMT's general public reduction contract. | Use the owner reference and verify filtering and remapping against it. [Viewer #9](https://git.uibcdf.org/MolI/molsysviewer/issues/9) · [MolSysMT #665](https://git.uibcdf.org/MolI/molsysmt/issues/665) |
+| Interaction reduction | MolSysMT supplies temporal presence. MolSysViewer presents group-pair persistence and counts. | Repeat the filtered map and chart on the candidate pair. [MolSysViewer #9](https://git.uibcdf.org/MolI/molsysviewer/issues/9) · [MolSysMT #665](https://git.uibcdf.org/MolI/molsysmt/issues/665) |
 
 MolSysMT #665 supplies an executable three-structure reference. Two
 occurrences of one relation in structure 0 contribute one presence.
@@ -250,13 +250,14 @@ the real Python scene dispatcher and MolSysMT
 
 ### Trajectory interactions and interfaces
 
-Viewer owns filters, presentation and navigation. MolSysMT owns the scientific
-result and the public reduction contract. Deliver filters over existing named
-analyses and displays first. Use the agreed reduction for the navigable count
-plot and persistence table. Test the reference counts and denominators, show
-provenance and distinguish evaluated empty, unevaluated and excluded frames.
-Plot navigation updates the Python frame and rendered geometry. Preserve the
-analysis and display in the session. [Studio #17](https://git.uibcdf.org/MolI/molsysviewer/issues/17) ·
+**Implemented in source.** MolSysMT owns the reduction through
+`Interactions.temporal_presence()`. MolSysViewer filters observed group
+pairs before pagination and presents a [navigable count chart](../docs/content/user/overlays/interactions.md#mapping-contact-persistence)
+for a selected pair. The [Python checks](../tests/test_interactions_scene.py)
+cover weights, coverage, reordering and pagination. The [Studio checks](../molsysviewer/js/tests/e2e/interactions-subpanel-scenarios.ts)
+use TcTIM and a reopened pentalanine comparison to check source frames,
+keyboard selection, evaluated zeros, gaps and the retained plot.
+The threshold changes the report only. [Studio #17](https://git.uibcdf.org/MolI/molsysviewer/issues/17) ·
 [Domain design](pending_proposals/post_1.0/interactions_domain.md)
 
 Treat external import as a separate slice. Use one versioned external fixture

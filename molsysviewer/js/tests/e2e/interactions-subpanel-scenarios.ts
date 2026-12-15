@@ -406,6 +406,8 @@ async function checkInterfaceReport(page: Page) {
 async function checkLinkedContactTimeline(page: Page) {
     const family = "contact_timeline";
     const fixture = await bridge([], family);
+    const endpoints: number[][][] = fixture.contact_endpoints_angstrom;
+    assert.equal(endpoints.length, 5);
     await freshController(page);
     await apply(page, fixture.initial_messages);
     const checkSample = async (frame: number, value: string) => {
@@ -416,6 +418,24 @@ async function checkLinkedContactTimeline(page: Page) {
                 && c.comparison.frame === 1 && c.comparison.pane?.reprCount.value > 0
                 && readout?.getAttribute("aria-label") === `frame: ${frame} · y: ${value}`;
         }, { frame, value });
+        const positions = await page.evaluate(() => {
+            const c = (window as any).__controller;
+            return [c.getStructureData(), c.comparison.structure].map(structure => {
+                const points = new Map<number, number[]>();
+                for (const unit of structure.units) for (const atom of unit.elements) {
+                    const source = unit.model.atomicHierarchy.atomSourceIndex.value(atom);
+                    if (source === 0 || source === 18) points.set(source, Array.from(unit.conformation.position(atom, [0, 0, 0])));
+                }
+                return [points.get(0), points.get(18)];
+            });
+        });
+        for (const [side, index] of [frame, 1].entries()) {
+            for (const [atom, xyz] of endpoints[index].entries()) {
+                const actual = positions[side][atom];
+                assert.ok(actual && xyz.every((v, axis) => Math.abs(actual[axis] - v) < 2e-4),
+                    JSON.stringify({ side, index, atom, expectedAngstrom: xyz, actual }));
+            }
+        }
     };
     await checkSample(3, "1");
     await page.locator('[data-molsysviewer-group-panel-toggle="true"]').click();
@@ -444,7 +464,18 @@ async function checkLinkedContactTimeline(page: Page) {
         assert.deepEqual(response.state.active_selection.atom_indices, count === "1" ? [0, 18] : []);
         await checkSample(frame, count);
     }
-    console.log("[E2E contact timeline] Reopened comparison, keyboard selection, repeated sources and plot gaps passed");
+    const bars = card.locator("[data-molsysviewer-contact-bar]");
+    assert.equal(await bars.nth(3).getAttribute("aria-current"), "step");
+    await bars.nth(3).press("ArrowLeft");
+    assert.ok(await bars.nth(2).evaluate(el => el.matches(":focus")));
+    await checkSample(3, "1");
+    const gap = await activate(bars.nth(2), "select_contact_persistence_frame");
+    assert.deepEqual(gap.state.active_selection.atom_indices, []);
+    await checkSample(2, "—");
+    const repeat = await activate(bars.nth(0), "select_contact_persistence_frame");
+    assert.deepEqual(repeat.state.active_selection.atom_indices, [0, 18]);
+    await checkSample(0, "1");
+    console.log("[E2E contact timeline] Reopened comparison, keyboard chart and table, repeated sources and plot gaps passed");
 }
 
 async function checkContactPersistence(page: Page, requireProvider: boolean) {
@@ -471,20 +502,44 @@ async function checkContactPersistence(page: Page, requireProvider: boolean) {
     assert.match(await panel.innerText(), /2 \/ 3 sampled structures evaluated · Denominator 2/);
     const pair = panel.locator('[data-molsysviewer-persistence-pair="0:249"]');
     assert.equal(await pair.innerText(), "50%");
-    await panel.locator('[data-molsysviewer-interaction-field="persistence-weights"]').fill("2,1,50,100");
-    await panel.getByRole("button", { name: "Apply weights" }).click();
+    const minimum = panel.locator('[data-molsysviewer-interaction-field="persistence-minimum"]');
+    await minimum.fill("101");
+    await minimum.press("Enter");
+    assert.match(await panel.innerText(), /Enter a minimum from 0 to 100/);
+    assert.deepEqual(await latest("inspect_contact_persistence"), uniform);
+    await minimum.fill("66.67");
+    const weights = panel.locator('[data-molsysviewer-interaction-field="persistence-weights"]');
+    await weights.fill("2,1,50,100");
+    await panel.getByRole("button", { name: "Apply weights and filter" }).click();
+    const above = await latest("inspect_contact_persistence");
+    assert.equal(above.min_persistence, 0.6667);
+    await apply(page, (await bridge([above], family)).message_batches[0]);
+    assert.match(await panel.innerText(), /0 of 2 pairs meet the minimum of 66.67%/);
+    assert.equal(await pair.count(), 0, "the rounded percentage must not control the cutoff");
+    await weights.fill("6667,3333,50,100");
+    await minimum.press("Enter");
+    const exact = await latest("inspect_contact_persistence");
+    await apply(page, (await bridge([exact], family)).message_batches[0]);
+    assert.equal(await pair.innerText(), "66.67%", "a pair at the exact decimal minimum must be included");
+    await weights.fill("2,1,50,100");
+    await minimum.fill("60");
+    await minimum.press("Enter");
     const weighted = await latest("inspect_contact_persistence");
     assert.deepEqual(weighted.weights, [2, 1, 50, 100]);
+    assert.equal(weighted.min_persistence, 0.6);
     await apply(page, (await bridge([weighted], family)).message_batches[0]);
     await apply(page, uniformResponse);
     assert.equal(await pair.innerText(), "66.67%");
     assert.match(await panel.innerText(), /Denominator 3/);
+    assert.match(await panel.innerText(), /contacts · interface_fixture · Custom weights/);
+    assert.match(await panel.innerText(), /2 of 2 pairs meet the minimum of 60%/);
     await panel.getByText("Pair statistics", { exact: true }).click();
     const stats = panel.getByRole("table", { name: "Residue-pair statistics" });
     assert.deepEqual((await stats.getByRole("row").last().getByRole("cell").allTextContents()).slice(1), ["1", "2", "66.67%"]);
     await pair.click();
     const selected = await latest("inspect_contact_persistence");
     assert.deepEqual(selected.group_pair, [0, 249]);
+    assert.equal(selected.min_persistence, null);
     await apply(page, (await bridge([selected], family)).message_batches[0]);
     const timeline = panel.getByRole("table", { name: "Residue-pair structure timeline" });
     await timeline.waitFor({ state: "visible" });
@@ -493,13 +548,21 @@ async function checkContactPersistence(page: Page, requireProvider: boolean) {
         const index = ["4", "9", "18", "25"].indexOf(values[0]);
         assert.deepEqual((await timeline.getByRole("row").nth(index + 1).getByRole("cell").allTextContents()).slice(1), values);
     }
-    await timeline.getByRole("button", { name: "Go to structure 1", exact: true }).click();
+    const chart = panel.getByRole("group", { name: "Contact observations by loaded structure" });
+    assert.match(await chart.innerText(), /Peak 3/);
+    const bars = chart.getByRole("button");
+    assert.deepEqual(await chart.locator("button > span:first-child").allTextContents(), ["3", "0", "U", "X"]);
+    assert.equal(await chart.locator("button span span").count(), 2, "gaps have no numeric bar");
+    await bars.nth(2).hover();
+    assert.match(await chart.innerText(), /Structure 2 · source 18 · Unevaluated · no count · weight 50/);
+    await bars.nth(1).click();
     const absent = await latest("select_contact_persistence_frame");
     const navigated = await bridge([absent], family);
     assert.equal(navigated.summary.frame, 1);
     assert.deepEqual(navigated.state.active_selection.atom_indices, []);
     await apply(page, navigated.message_batches[0]);
     await page.waitForFunction(() => (window as any).__controller.trajectory.getTrajectoryState().currentFrame === 1);
+    assert.equal(await bars.nth(1).getAttribute("aria-current"), "step");
     await timeline.getByRole("button", { name: "Go to structure 0", exact: true }).click();
     const observed = await latest("select_contact_persistence_frame");
     const returned = await bridge([absent, observed], family);
@@ -508,7 +571,12 @@ async function checkContactPersistence(page: Page, requireProvider: boolean) {
     await apply(page, returned.message_batches[1]);
     await page.waitForFunction(() => (window as any).__controller.trajectory.getTrajectoryState().currentFrame === 0);
     await panel.getByRole("button", { name: "Back to map" }).click();
-    assert.deepEqual((await latest("inspect_contact_persistence")).weights, [2, 1, 50, 100]);
+    const back = await latest("inspect_contact_persistence");
+    assert.deepEqual(back.weights, [2, 1, 50, 100]);
+    assert.equal(back.min_persistence, 0.6);
+    await apply(page, (await bridge([back], family)).message_batches[0]);
+    assert.equal(await minimum.inputValue(), "60");
+    assert.equal(await pair.innerText(), "66.67%");
     console.log("[E2E contact persistence] weighted map, source frames, stale response and navigation passed");
     await checkLinkedContactTimeline(page);
 }

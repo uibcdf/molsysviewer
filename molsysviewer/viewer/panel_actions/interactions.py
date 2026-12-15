@@ -186,6 +186,7 @@ def inspect_contact_persistence(view, content):
             _tag(content, "inspect_contact_persistence"),
             weights=content.get("weights"),
             group_pair=content.get("group_pair"),
+            min_persistence=content.get("min_persistence"),
             offset=content.get("offset", 0),
         )
     except ValueError as error:
@@ -193,6 +194,10 @@ def inspect_contact_persistence(view, content):
         return
     keys = (
         "tag",
+        "analysis_name",
+        "method",
+        "min_persistence",
+        "unfiltered_total",
         "analysis_revision",
         "query_revision",
         "system_revision",
@@ -210,6 +215,7 @@ def inspect_contact_persistence(view, content):
         {key: pair[key] for key in ("group_indices", "fraction", "numerator", "n_present")} for pair in result["pairs"]
     ]
     if "frames" in result:
+        report["peak_count"] = result["peak_count"]
         report["frames"] = [
             {key: frame[key] for key in ("frame", "source_frame", "status", "count", "weight")}
             for frame in result["frames"]

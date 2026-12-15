@@ -44006,7 +44006,7 @@ var Sequence;
           }
         }
       }
-      const labels2 = [];
+      const labels3 = [];
       for (let i = 0, il = idx; i < il; ++i) {
         const mh = microHet.get(seqIds[i]);
         if (mh) {
@@ -44014,16 +44014,16 @@ var Sequence;
             const c8 = codeFromName(id);
             return c8 === "X" ? id : c8;
           });
-          labels2[i] = `(${l.join("|")})`;
+          labels3[i] = `(${l.join("|")})`;
         } else {
-          labels2[i] = codes[i] === "X" ? compIds[i] : codes[i];
+          labels3[i] = codes[i] === "X" ? compIds[i] : codes[i];
         }
       }
       this.length = idx;
       this.code = Column.ofStringArray(codes);
       this.compId = Column.ofStringArray(compIds);
       this.seqId = Column.ofIntArray(seqIds);
-      this.label = Column.ofStringArray(labels2);
+      this.label = Column.ofStringArray(labels3);
       this.microHet = microHet;
       this.indexMap = indexMap;
     }
@@ -102896,15 +102896,15 @@ function _bundleLabel(bundle, options) {
       const { unit: unit2, indices: indices2 } = l.elements[0];
       return element_exports.Location.create(l.structure, unit2, unit2.elements[OrderedSet.start(indices2)]);
     });
-    const labels2 = locations.map((l) => _elementLabel(l, granularity, hidePrefix, reverse3 || condensed));
+    const labels3 = locations.map((l) => _elementLabel(l, granularity, hidePrefix, reverse3 || condensed));
     if (condensed) {
-      return labels2.map((l) => l[0].replace(/\[.*\]/g, "").trim()).filter((l) => !!l).join(" \u2014 ");
+      return labels3.map((l) => l[0].replace(/\[.*\]/g, "").trim()).filter((l) => !!l).join(" \u2014 ");
     }
     let offset4 = 0;
-    for (let i = 0, il = Math.min(...labels2.map((l) => l.length)) - 1; i < il; ++i) {
+    for (let i = 0, il = Math.min(...labels3.map((l) => l.length)) - 1; i < il; ++i) {
       let areIdentical = true;
-      for (let j = 1, jl = labels2.length; j < jl; ++j) {
-        if (labels2[0][i] !== labels2[j][i]) {
+      for (let j = 1, jl = labels3.length; j < jl; ++j) {
+        if (labels3[0][i] !== labels3[j][i]) {
           areIdentical = false;
           break;
         }
@@ -102915,17 +102915,17 @@ function _bundleLabel(bundle, options) {
         break;
     }
     if (offset4 > 0) {
-      const offsetLabels = [labels2[0].join(" | ")];
-      for (let j = 1, jl = labels2.length; j < jl; ++j) {
-        offsetLabels.push(labels2[j].slice(offset4).filter((l) => !!l).join(" | "));
+      const offsetLabels = [labels3[0].join(" | ")];
+      for (let j = 1, jl = labels3.length; j < jl; ++j) {
+        offsetLabels.push(labels3[j].slice(offset4).filter((l) => !!l).join(" | "));
       }
       return offsetLabels.join(" \u2014 ");
     } else {
-      return labels2.map((l) => l.filter((l2) => !!l2).join(" | ")).filter((l) => !!l).join("</br>");
+      return labels3.map((l) => l.filter((l2) => !!l2).join(" | ")).filter((l) => !!l).join("</br>");
     }
   } else {
-    const labels2 = bundle.loci.map((l) => lociLabel(l, options));
-    return labels2.filter((l) => !!l).join(condensed ? " \u2014 " : "</br>");
+    const labels3 = bundle.loci.map((l) => lociLabel(l, options));
+    return labels3.filter((l) => !!l).join(condensed ? " \u2014 " : "</br>");
   }
 }
 function elementLabel(location2, options = {}) {
@@ -132794,7 +132794,7 @@ var Interactions2 = PluginBehavior.create({
             case "element-loci":
               if (loci.elements.length === 0)
                 return void 0;
-              const labels2 = [];
+              const labels3 = [];
               const structures = this.getStructures(loci.structure);
               for (const s of structures) {
                 const interactions = this.provider.get(s).value;
@@ -132828,9 +132828,9 @@ var Interactions2 = PluginBehavior.create({
                 if (groupLabels.length)
                   label2.push(`<small>Groups</small> ${groupLabels.join(", ")}`);
                 if (label2.length)
-                  labels2.push(`Interaction Feature: ${label2.join(" | ")}`);
+                  labels3.push(`Interaction Feature: ${label2.join(" | ")}`);
               }
-              return labels2.length ? labels2.join("<br/>") : void 0;
+              return labels3.length ? labels3.join("<br/>") : void 0;
             default:
               return void 0;
           }
@@ -132921,7 +132921,7 @@ var ValenceModel = PluginBehavior.create({
             case "element-loci":
               if (loci.elements.length === 0)
                 return void 0;
-              const labels2 = [];
+              const labels3 = [];
               const structures = this.getStructures(loci.structure);
               for (const s of structures) {
                 const valenceModel = this.provider.get(s).value;
@@ -132941,9 +132941,9 @@ var ValenceModel = PluginBehavior.create({
                 const idealGeometry = vm.idealGeometry[idx];
                 const implicitH = vm.implicitH[idx];
                 const totalH = vm.totalH[idx];
-                labels2.push(`Valence Model: <small>Charge</small> ${charge} | <small>Ideal Geometry</small> ${geometryLabel(idealGeometry)} | <small>Implicit H</small> ${implicitH} | <small>Total H</small> ${totalH}`);
+                labels3.push(`Valence Model: <small>Charge</small> ${charge} | <small>Ideal Geometry</small> ${geometryLabel(idealGeometry)} | <small>Implicit H</small> ${implicitH} | <small>Total H</small> ${totalH}`);
               }
-              return labels2.length ? labels2.join("<br/>") : void 0;
+              return labels3.length ? labels3.join("<br/>") : void 0;
             default:
               return void 0;
           }
@@ -141498,14 +141498,14 @@ var StructureMeasurementManager = class extends StatefulPluginComponent {
     return ret;
   }
   sync() {
-    const labels2 = [];
+    const labels3 = [];
     for (const cell of this.getTransforms(StateTransforms.Representation.StructureSelectionsLabel3D)) {
       const tags = cell.obj["tags"];
       if (!tags || !tags.includes(MeasurementOrderLabelTag))
-        labels2.push(cell);
+        labels3.push(cell);
     }
     const updated = this.updateState({
-      labels: labels2,
+      labels: labels3,
       distances: this.getTransforms(StateTransforms.Representation.StructureSelectionsDistance3D),
       angles: this.getTransforms(StateTransforms.Representation.StructureSelectionsAngle3D),
       dihedrals: this.getTransforms(StateTransforms.Representation.StructureSelectionsDihedral3D),
@@ -165956,13 +165956,13 @@ function buildTrianglesFromVertices(options) {
   const count4 = normalized2.length;
   if (count4 === 0) return [];
   const colors = expandToList(options.colors, count4, Number, ColorNames.orange);
-  const labels2 = expandOptionalToList(options.labels, count4, String);
+  const labels3 = expandOptionalToList(options.labels, count4, String);
   const alphas = expandOptionalToList(options.alphas, count4, Number);
   return normalized2.map((verts, idx) => ({
     vertices: verts,
     color: colors[idx],
     alpha: alphas[idx],
-    label: labels2[idx]
+    label: labels3[idx]
   }));
 }
 function buildTrianglesFromAtoms(structure, options) {
@@ -165973,7 +165973,7 @@ function buildTrianglesFromAtoms(structure, options) {
   const b16 = Vec3();
   const c8 = Vec3();
   const colors = expandToList(options.colors, triplets.length, Number, ColorNames.orange);
-  const labels2 = expandOptionalToList(options.labels, triplets.length, String);
+  const labels3 = expandOptionalToList(options.labels, triplets.length, String);
   const alphas = expandOptionalToList(options.alphas, triplets.length, Number);
   const triangles = [];
   for (let i = 0; i < triplets.length; i++) {
@@ -166000,7 +166000,7 @@ function buildTrianglesFromAtoms(structure, options) {
       ],
       color: colors[i],
       alpha: alphas[i],
-      label: labels2[i]
+      label: labels3[i]
     });
   }
   return triangles;
@@ -166395,12 +166395,12 @@ function buildTetrahedraFromCoords(options) {
   if (count4 === 0) return [];
   const colors = expandToList(options.colors, count4, Number, ColorNames.orange);
   const alphas = expandToList(options.alphas, count4, (v5) => Math.max(0, Math.min(1, Number(v5))), 0.6);
-  const labels2 = expandOptionalToList(options.labels, count4, String);
+  const labels3 = expandOptionalToList(options.labels, count4, String);
   return normalized2.map((verts, idx) => ({
     vertices: verts,
     color: colors[idx],
     alpha: alphas[idx],
-    label: labels2[idx]
+    label: labels3[idx]
   }));
 }
 function normalizeQuad(quad) {
@@ -166417,7 +166417,7 @@ function buildTetrahedraFromAtoms(structure, options) {
   const d6 = Vec3();
   const colors = expandToList(options.colors, quads.length, Number, ColorNames.orange);
   const alphas = expandToList(options.alphas, quads.length, (v5) => Math.max(0, Math.min(1, Number(v5))), 0.6);
-  const labels2 = expandOptionalToList(options.labels, quads.length, String);
+  const labels3 = expandOptionalToList(options.labels, quads.length, String);
   const tetrahedra = [];
   for (let i = 0; i < quads.length; i++) {
     const quad = quads[i];
@@ -166442,7 +166442,7 @@ function buildTetrahedraFromAtoms(structure, options) {
       ],
       color: colors[i],
       alpha: alphas[i],
-      label: labels2[i],
+      label: labels3[i],
       atomIndices: [quad[0], quad[1], quad[2], quad[3]]
     });
   }
@@ -168856,10 +168856,10 @@ var SceneHandlers = class {
     const options = msg.options;
     const shapes = options?.shapes ?? true;
     const styles = options?.styles ?? true;
-    const labels2 = options?.labels ?? false;
+    const labels3 = options?.labels ?? false;
     if (shapes) await this.callbacks.clearShapes();
     if (styles) await this.resetStructureDecorations();
-    if (labels2) await this.callbacks.clearLabels();
+    if (labels3) await this.callbacks.clearLabels();
   }
   async clearShapesByTag(msg) {
     await this.callbacks.clearShapesByTag(msg.tag);
@@ -175754,7 +175754,7 @@ var ResultPlotOverlay = class {
       ticks.style.cssText = "position:relative;flex:none;height:1.2em;font-size:11px";
       redrawTicks = (width) => {
         const count4 = Math.min(tickPoints.length, Math.max(2, Math.min(6, Math.floor(width / 75))));
-        const labels3 = Array.from({ length: count4 }, (_, i) => {
+        const labels4 = Array.from({ length: count4 }, (_, i) => {
           const { index, label: label2 } = tickPoints[count4 === 1 ? 0 : Math.round(i * (tickPoints.length - 1) / (count4 - 1))];
           const tick = doc.createElement("span");
           tick.textContent = label2;
@@ -175763,7 +175763,7 @@ var ResultPlotOverlay = class {
           tick.style.cssText = `position:absolute;left:${pointX(index)}%;transform:translateX(${offset4}%);white-space:nowrap;max-width:27%;overflow:hidden;text-overflow:ellipsis`;
           return tick;
         });
-        ticks.replaceChildren(...labels3);
+        ticks.replaceChildren(...labels4);
       };
       redrawTicks(card9.body.clientWidth || 450);
       body.append(ticks);
@@ -175782,11 +175782,11 @@ var ResultPlotOverlay = class {
     const scaled = spec.points.map((point) => point.value / scale);
     const min5 = Math.min(...scaled), max5 = Math.max(...scaled);
     const heights = scaled.map((value) => max5 === min5 ? 52 : 90 - 76 * (value - min5) / (max5 - min5));
-    const labels2 = spec.points.map((point) => `${point.label} \xB7 ${spec.y_label} ${point.value}`);
+    const labels3 = spec.points.map((point) => `${point.label} \xB7 ${spec.y_label} ${point.value}`);
     const buttons = spec.points.map((point, index) => {
       const button2 = doc.createElement("button");
       const left = pointX(index), height = heights[index];
-      const label2 = labels2[index];
+      const label2 = labels3[index];
       button2.type = "button";
       button2.title = label2;
       button2.setAttribute("aria-label", label2);
@@ -175817,7 +175817,7 @@ var ResultPlotOverlay = class {
     plot.addEventListener("pointermove", (event) => {
       if (spec.points.length <= 40 || entry.request) return;
       const index = nearestPoint(event);
-      if (index >= 0 && status.textContent !== labels2[index]) status.textContent = labels2[index];
+      if (index >= 0 && status.textContent !== labels3[index]) status.textContent = labels3[index];
     });
     plot.addEventListener("click", (event) => {
       if (event.target !== plot) return;
@@ -175830,7 +175830,7 @@ var ResultPlotOverlay = class {
       });
       button2.addEventListener("focus", () => {
         focusPoint(index);
-        if (!entry.request) status.textContent = labels2[index];
+        if (!entry.request) status.textContent = labels3[index];
       });
       button2.addEventListener("keydown", (event) => {
         const next = event.key === "ArrowRight" ? (index + 1) % buttons.length : event.key === "ArrowLeft" ? (index + buttons.length - 1) % buttons.length : event.key === "Home" ? 0 : event.key === "End" ? buttons.length - 1 : void 0;
@@ -175850,7 +175850,7 @@ var ResultPlotOverlay = class {
           item2.setAttribute("aria-pressed", String(item2 === button2));
           item2.style.color = item2 === button2 ? "#fbbf72" : "#83d5f4";
         }
-        status.textContent = labels2[index];
+        status.textContent = labels3[index];
         const request = createSecureRuntimeId("result-plot-request");
         entry.request = request;
         entry.replyTimer = setTimeout(() => {
@@ -181647,8 +181647,8 @@ function projectGroupMarks(items, regions, measurements) {
   }
   return marks;
 }
-function showGroupMarks(button2, marks, labels2) {
-  const notes = [...labels2];
+function showGroupMarks(button2, marks, labels3) {
+  const notes = [...labels3];
   for (const kind of ["regions", "measurements"]) {
     const tags = marks?.[kind] ?? [];
     const selector = "data-molsysviewer-group-" + kind;
@@ -181804,8 +181804,8 @@ var GroupStrip = class {
     if (!marks.size && !previous.size) return;
     for (const [item2, button2] of this.buttons) {
       if (!previous.has(item2) && !marks.has(item2)) continue;
-      const labels2 = this.annotationRecords.get(selectionKey(item2)) ?? [];
-      showGroupMarks(button2, marks.get(item2), labels2.map((label2) => label2.text));
+      const labels3 = this.annotationRecords.get(selectionKey(item2)) ?? [];
+      showGroupMarks(button2, marks.get(item2), labels3.map((label2) => label2.text));
     }
   }
   updateSelection(selection) {
@@ -182787,7 +182787,7 @@ function systemLoadArguments(rows, input, mode, pair2) {
   }
   if (multiple && mode === "append_structures") throw new Error("Append structures accepts one system, including its complementary files.");
   const sources = rows.map((row3) => row3.demo ? { demo: row3.demo } : row3.source.trim());
-  const labels2 = rows.map((row3) => row3.label.trim() || row3.demo || null);
+  const labels3 = rows.map((row3) => row3.label.trim() || row3.demo || null);
   const selectedRows = multiple ? rows : rows.slice(0, 1);
   const selections = selectedRows.map((row3) => atomSelection(row3.selection));
   const structures = selectedRows.map((row3) => systemStructureIndices(row3.structures));
@@ -182795,7 +182795,7 @@ function systemLoadArguments(rows, input, mode, pair2) {
     molecular_system: sources.length === 1 ? sources[0] : sources,
     multiple,
     mode,
-    ...multiple ? { labels: labels2 } : { label: labels2[0] },
+    ...multiple ? { labels: labels3 } : { label: labels3[0] },
     selection: multiple ? selections : selections[0],
     structure_indices: multiple ? structures : structures[0],
     structure_pairing: pair2 ? "by_index" : null
@@ -186165,8 +186165,8 @@ function persistenceMatrix(report, open) {
   const firstGroups = [...new Set(report.pairs.map((pair2) => pair2.group_indices[0]))].sort((a8, b16) => a8 - b16);
   const secondGroups = [...new Set(report.pairs.map((pair2) => pair2.group_indices[1]))].sort((a8, b16) => a8 - b16);
   const pairs = new Map(report.pairs.map((pair2) => [pair2.group_indices.join(","), pair2]));
-  const labels2 = secondGroups.map((group) => persistenceGroupLabel(report, group));
-  const { scroll, body } = makeTable("Residue-pair persistence map", ["Group", ...labels2]);
+  const labels3 = secondGroups.map((group) => persistenceGroupLabel(report, group));
+  const { scroll, body } = makeTable("Residue-pair persistence map", ["Group", ...labels3]);
   for (const first4 of firstGroups) {
     const row3 = body.insertRow();
     const header2 = document.createElement("th");
@@ -186209,8 +186209,87 @@ function persistenceStatistics(report) {
   details.append(summary, scroll);
   return details;
 }
+var labels2 = { observed: "Observed", "evaluated-absent": "Evaluated, absent", unevaluated: "Unevaluated", excluded: "Excluded" };
+function persistenceChart(frames, peakCount, current2, go) {
+  const chart = document.createElement("div");
+  chart.setAttribute("role", "group");
+  chart.setAttribute("aria-label", "Contact observations by loaded structure");
+  Object.assign(chart.style, { fontSize: "11px", minWidth: "0", fontVariantNumeric: "tabular-nums" });
+  const heading = document.createElement("div");
+  heading.textContent = `Observations per loaded structure \xB7 Peak ${peakCount}`;
+  const plot = document.createElement("div");
+  Object.assign(plot.style, { display: "flex", gap: "2px", overflowX: "auto", padding: "4px 2px" });
+  const legend = document.createElement("div");
+  legend.textContent = "0  Evaluated, absent \xB7 U  Unevaluated \xB7 X  Excluded";
+  legend.style.color = "#cbd5e1";
+  const readout = document.createElement("div");
+  readout.style.marginTop = "4px";
+  const describe = (item2) => [
+    `Structure ${item2.frame}`,
+    `source ${item2.source_frame ?? "unknown"}`,
+    labels2[item2.status],
+    item2.count === null ? "no count" : `${item2.count} observation${item2.count === 1 ? "" : "s"}`,
+    item2.weight === null ? "no weight" : `weight ${item2.weight}`
+  ].join(" \xB7 ");
+  const active2 = frames.find((item2) => item2.frame === current2);
+  const reset = () => {
+    readout.textContent = active2 ? describe(active2) : `Structure ${current2} is outside this page.`;
+  };
+  reset();
+  const peak = Math.max(1, peakCount);
+  for (const item2 of frames) {
+    const button2 = makeButton2("", () => go(item2.frame));
+    button2.setAttribute("data-molsysviewer-contact-bar", String(item2.frame));
+    button2.setAttribute("aria-label", describe(item2));
+    if (current2 === item2.frame) button2.setAttribute("aria-current", "step");
+    Object.assign(button2.style, {
+      flex: "1 0 26px",
+      display: "flex",
+      flexDirection: "column",
+      gap: "3px",
+      alignItems: "center",
+      padding: "4px 1px",
+      outlineOffset: "-2px",
+      borderColor: current2 === item2.frame ? "#67e8f9" : "transparent"
+    });
+    const value = document.createElement("span");
+    value.textContent = item2.count === null ? item2.status === "excluded" ? "X" : "U" : String(item2.count);
+    const track = document.createElement("span");
+    track.setAttribute("aria-hidden", "true");
+    Object.assign(track.style, { width: "65%", height: "44px", display: "flex", alignItems: "end" });
+    if (item2.count !== null) {
+      const bar = document.createElement("span");
+      Object.assign(bar.style, {
+        width: "100%",
+        height: `${100 * item2.count / peak}%`,
+        minHeight: "2px",
+        borderRadius: "2px",
+        background: item2.count ? "#5eead4" : "#cbd5e1"
+      });
+      track.appendChild(bar);
+    } else {
+      track.style.borderLeft = "1px dashed #94a3b8";
+    }
+    button2.append(value, track, String(item2.frame));
+    const inspect = () => {
+      readout.textContent = describe(item2);
+    };
+    button2.addEventListener("mouseenter", inspect);
+    button2.addEventListener("focus", inspect);
+    button2.addEventListener("mouseleave", reset);
+    button2.addEventListener("blur", reset);
+    button2.addEventListener("keydown", (event) => {
+      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+      event.preventDefault();
+      const next = event.key === "ArrowLeft" ? button2.previousElementSibling : button2.nextElementSibling;
+      next?.focus();
+    });
+    plot.appendChild(button2);
+  }
+  chart.append(heading, plot, legend, readout);
+  return chart;
+}
 function persistenceFrames(frames, go) {
-  const labels2 = { observed: "Observed", "evaluated-absent": "Evaluated, absent", unevaluated: "Unevaluated", excluded: "Excluded" };
   const { scroll, body } = makeTable("Residue-pair structure timeline", ["Structure", "Source", "Status", "Count", "Weight"]);
   for (const frame2 of frames) {
     const row3 = body.insertRow();
@@ -186360,6 +186439,7 @@ var InteractionsPanel = class extends BasePanel {
     this.persistenceAvailable = false;
     this.persistence = null;
     this.persistenceWeightDraft = "";
+    this.persistenceMinimumDraft = "";
     this.requestId = 0;
     this.error = "";
     this.creationRequest = 0;
@@ -186596,10 +186676,17 @@ var InteractionsPanel = class extends BasePanel {
     Object.assign(this.persistence, { report, error: error2 });
     this.scheduleRender();
   }
-  requestPersistence(tag2, weights, offset4 = 0, pair2) {
+  requestPersistence(tag2, options, offset4 = 0, pair2) {
     const id = studioRequestId("contact-persistence");
-    this.persistence = { tag: tag2, id, weights, mapOffset: pair2 ? this.persistence?.mapOffset ?? 0 : offset4 };
-    this.emit("inspect_contact_persistence", { tag: tag2, weights, group_pair: pair2, offset: offset4, request_id: id });
+    this.persistence = { tag: tag2, id, options, mapOffset: pair2 ? this.persistence?.mapOffset ?? 0 : offset4 };
+    this.emit("inspect_contact_persistence", {
+      tag: tag2,
+      weights: options.weights,
+      group_pair: pair2,
+      offset: offset4,
+      request_id: id,
+      min_persistence: pair2 ? null : options.minimum
+    });
   }
   togglePersistence(tag2) {
     if (this.persistence?.tag === tag2) {
@@ -186607,7 +186694,8 @@ var InteractionsPanel = class extends BasePanel {
       this.scheduleRender();
     } else {
       this.persistenceWeightDraft = "";
-      this.requestPersistence(tag2, null);
+      this.persistenceMinimumDraft = "";
+      this.requestPersistence(tag2, { weights: null, minimum: null });
     }
   }
   renderPersistence(state) {
@@ -186622,50 +186710,77 @@ var InteractionsPanel = class extends BasePanel {
         this.persistenceWeightDraft = value;
       }
     );
-    panel.appendChild(makeButton2("Apply weights", () => {
+    const minimum = field(
+      panel,
+      "Minimum persistence (%) for map and statistics \xB7 blank for all",
+      this.persistenceMinimumDraft,
+      "persistence-minimum",
+      (value) => {
+        this.persistenceMinimumDraft = value;
+      }
+    );
+    minimum.inputMode = "decimal";
+    const apply = () => {
       const draft = this.persistenceWeightDraft.trim();
       const weights = draft ? draft.split(",").map((value) => value.trim() ? Number(value) : NaN) : null;
+      const text2 = this.persistenceMinimumDraft.trim();
+      const fraction = text2 ? Number(text2 + "e-2") : null;
       if (weights?.some((weight) => !Number.isFinite(weight) || weight < 0)) {
-        this.persistenceWeightDraft = draft;
         state.error = "Enter finite, nonnegative weights.";
-        this.scheduleRender();
+      } else if (fraction !== null && (!/^(?:\d+\.?\d*|\.\d+)$/.test(text2) || fraction > 1)) {
+        state.error = "Enter a minimum from 0 to 100 percent or leave it blank.";
       } else {
-        this.requestPersistence(state.tag, weights);
+        this.requestPersistence(state.tag, { weights, minimum: fraction });
+        return;
       }
-    }));
+      this.scheduleRender();
+    };
+    minimum.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        apply();
+      }
+    });
+    panel.appendChild(makeButton2("Apply weights and filter", apply));
     if (state.error) panel.appendChild(note3(state.error));
     const report = state.report;
     if (!report) {
       if (!state.error) panel.appendChild(note3("Calculating contact persistence\u2026"));
       return panel;
     }
+    panel.appendChild(note3(`${report.analysis_name} \xB7 ${report.method} \xB7 ${state.options.weights ? "Custom weights" : "Uniform weights"}`));
     panel.appendChild(note3(`${report.n_evaluated} / ${report.n_sampled} sampled structures evaluated \xB7 Denominator ${report.denominator}`));
     if (report.denominator === 0) panel.appendChild(note3("Persistence is undefined with zero evaluated weight."));
     if (report.n_unprojectable_occurrences) panel.appendChild(note3(`${report.n_unprojectable_occurrences} matching observations cannot be assigned to exactly two groups.`));
     const pair2 = report.frames ? report.pairs[0].group_indices : void 0;
-    const page = (offset4) => this.requestPersistence(state.tag, state.weights, offset4, pair2);
+    if (!pair2 && report.min_persistence != null) {
+      panel.appendChild(note3(`${report.total} of ${report.unfiltered_total} pairs meet the minimum of ${Number((report.min_persistence * 100).toPrecision(15))}%.`));
+    }
+    const page = (offset4) => this.requestPersistence(state.tag, state.options, offset4, pair2);
     const actions = row2();
     if (pair2 && report.frames) {
-      actions.appendChild(makeButton2("Back to map", () => this.requestPersistence(state.tag, state.weights, state.mapOffset)));
+      actions.appendChild(makeButton2("Back to map", () => this.requestPersistence(state.tag, state.options, state.mapOffset)));
       const selected = report.pairs[0];
-      const labels2 = pair2.map((group) => persistenceGroupLabel(report, group));
-      panel.appendChild(note3(`${labels2.join(" \xD7 ")} \xB7 ${selected.n_present} structures present \xB7 Weighted numerator ${selected.numerator}`));
-      panel.appendChild(persistenceFrames(report.frames, (frame2) => {
+      const labels3 = pair2.map((group) => persistenceGroupLabel(report, group));
+      panel.appendChild(note3(`${labels3.join(" \xD7 ")} \xB7 ${percentage(selected.fraction)} \xB7 ${selected.n_present} structures present \xB7 Weighted numerator ${selected.numerator}`));
+      const go = (frame2) => {
         this.emit("select_contact_persistence_frame", {
           tag: report.tag,
           frame: frame2,
           group_pair: pair2,
-          weights: state.weights,
+          weights: state.options.weights,
           analysis_revision: report.analysis_revision,
           query_revision: report.query_revision,
           system_revision: report.system_revision
         });
-      }));
+      };
+      if (report.peak_count !== void 0) panel.appendChild(persistenceChart(report.frames, report.peak_count, this.frame, go));
+      panel.appendChild(persistenceFrames(report.frames, go));
     } else if (report.pairs.length) {
-      panel.appendChild(persistenceMatrix(report, (selected) => this.requestPersistence(state.tag, state.weights, 0, selected)));
+      panel.appendChild(persistenceMatrix(report, (selected) => this.requestPersistence(state.tag, state.options, 0, selected)));
       panel.appendChild(persistenceStatistics(report));
       panel.appendChild(note3(`Pairs ${report.offset + 1}\u2013${report.offset + report.pairs.length} of ${report.total}`));
-    } else {
+    } else if (!report.unfiltered_total) {
       panel.appendChild(note3("No residue pairs have matching observations in the sampled structures."));
     }
     if (report.offset > 0) actions.appendChild(makeButton2("Previous", () => page(Math.max(0, report.offset - 12))));
@@ -191660,8 +191775,8 @@ var HoverTooltip = class {
       });
     }
   }
-  setLabels(labels2) {
-    const text2 = labels2.filter((l) => !!l).join(" \xB7 ");
+  setLabels(labels3) {
+    const text2 = labels3.filter((l) => !!l).join(" \xB7 ");
     if (!text2) {
       this.el.style.display = "none";
       return;

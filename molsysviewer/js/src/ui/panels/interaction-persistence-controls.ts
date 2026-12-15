@@ -24,7 +24,7 @@ function makeTable(label: string, headers: string[]) {
     return { scroll, body: table.createTBody() };
 }
 
-function percentage(fraction: number | null): string {
+export function percentage(fraction: number | null): string {
     return fraction === null ? "Undefined" : `${Number((100 * fraction).toPrecision(4))}%`;
 }
 
@@ -74,8 +74,73 @@ export function persistenceStatistics(report: ContactPersistenceReport): HTMLEle
     return details;
 }
 
-export function persistenceFrames(frames: NonNullable<ContactPersistenceReport["frames"]>, go: (frame: number) => void): HTMLElement {
-    const labels = { observed: "Observed", "evaluated-absent": "Evaluated, absent", unevaluated: "Unevaluated", excluded: "Excluded" };
+type Frames = NonNullable<ContactPersistenceReport["frames"]>;
+const labels = { observed: "Observed", "evaluated-absent": "Evaluated, absent", unevaluated: "Unevaluated", excluded: "Excluded" };
+
+/** One bar per loaded structure on this page. Missing counts have no baseline. */
+export function persistenceChart(frames: Frames, peakCount: number, current: number, go: (frame: number) => void): HTMLElement {
+    const chart = document.createElement("div");
+    chart.setAttribute("role", "group");
+    chart.setAttribute("aria-label", "Contact observations by loaded structure");
+    Object.assign(chart.style, { fontSize: "11px", minWidth: "0", fontVariantNumeric: "tabular-nums" });
+    const heading = document.createElement("div");
+    heading.textContent = `Observations per loaded structure · Peak ${peakCount}`;
+    const plot = document.createElement("div");
+    Object.assign(plot.style, { display: "flex", gap: "2px", overflowX: "auto", padding: "4px 2px" });
+    const legend = document.createElement("div");
+    legend.textContent = "0  Evaluated, absent · U  Unevaluated · X  Excluded";
+    legend.style.color = "#cbd5e1";
+    const readout = document.createElement("div");
+    readout.style.marginTop = "4px";
+    const describe = (item: Frames[number]) => [
+        `Structure ${item.frame}`, `source ${item.source_frame ?? "unknown"}`, labels[item.status],
+        item.count === null ? "no count" : `${item.count} observation${item.count === 1 ? "" : "s"}`,
+        item.weight === null ? "no weight" : `weight ${item.weight}`,
+    ].join(" · ");
+    const active = frames.find(item => item.frame === current);
+    const reset = () => { readout.textContent = active ? describe(active) : `Structure ${current} is outside this page.`; };
+    reset();
+    const peak = Math.max(1, peakCount);
+    for (const item of frames) {
+        const button = makeButton("", () => go(item.frame));
+        button.setAttribute("data-molsysviewer-contact-bar", String(item.frame));
+        button.setAttribute("aria-label", describe(item));
+        if (current === item.frame) button.setAttribute("aria-current", "step");
+        Object.assign(button.style, { flex: "1 0 26px", display: "flex", flexDirection: "column", gap: "3px",
+            alignItems: "center", padding: "4px 1px", outlineOffset: "-2px",
+            borderColor: current === item.frame ? "#67e8f9" : "transparent" });
+        const value = document.createElement("span");
+        value.textContent = item.count === null ? (item.status === "excluded" ? "X" : "U") : String(item.count);
+        const track = document.createElement("span");
+        track.setAttribute("aria-hidden", "true");
+        Object.assign(track.style, { width: "65%", height: "44px", display: "flex", alignItems: "end" });
+        if (item.count !== null) {
+            const bar = document.createElement("span");
+            Object.assign(bar.style, { width: "100%", height: `${100 * item.count / peak}%`, minHeight: "2px",
+                borderRadius: "2px", background: item.count ? "#5eead4" : "#cbd5e1" });
+            track.appendChild(bar);
+        } else {
+            track.style.borderLeft = "1px dashed #94a3b8";
+        }
+        button.append(value, track, String(item.frame));
+        const inspect = () => { readout.textContent = describe(item); };
+        button.addEventListener("mouseenter", inspect);
+        button.addEventListener("focus", inspect);
+        button.addEventListener("mouseleave", reset);
+        button.addEventListener("blur", reset);
+        button.addEventListener("keydown", event => {
+            if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+            event.preventDefault();
+            const next = event.key === "ArrowLeft" ? button.previousElementSibling : button.nextElementSibling;
+            (next as HTMLButtonElement | null)?.focus();
+        });
+        plot.appendChild(button);
+    }
+    chart.append(heading, plot, legend, readout);
+    return chart;
+}
+
+export function persistenceFrames(frames: Frames, go: (frame: number) => void): HTMLElement {
     const { scroll, body } = makeTable("Residue-pair structure timeline", ["Structure", "Source", "Status", "Count", "Weight"]);
     for (const frame of frames) {
         const row = body.insertRow();

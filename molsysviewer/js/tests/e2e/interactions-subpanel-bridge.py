@@ -30,6 +30,7 @@ def replay(events, family, fixture_root):
     from test_interactions_scene import view as scene_fixture
 
     fixture_file = None
+    contact_endpoints = None
     if family == "interface_report":
         view = make_interface_view()
     elif family == "contact_persistence":
@@ -38,6 +39,10 @@ def replay(events, family, fixture_root):
         import molsysviewer as msv
 
         recipe = run_path(str(ROOT / "docs/content/user/cookbook/contact_timeline.py"))
+        if not events:
+            with msv.demo["pentalanine"] as source:
+                xyz = source.get_coordinates(selection=recipe["ATOMS"])
+                contact_endpoints = msv.pyunitwizard.get_value(xyz, to_unit="angstrom")[recipe["SOURCE"]].tolist()
         with tempfile.TemporaryDirectory(dir=fixture_root) as scratch:
             path = Path(scratch) / "contact.msv"
             with recipe["make_view"]() as original:
@@ -79,6 +84,7 @@ def replay(events, family, fixture_root):
         return _to_plain(
             {
                 "initial_messages": initial,
+                "contact_endpoints_angstrom": contact_endpoints,
                 "message_batches": batches,
                 "series": view.interactions._static_messages(),
                 "summary": view.interactions._summary_message(),
