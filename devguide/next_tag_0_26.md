@@ -387,11 +387,10 @@ separate.
 
 ## 10. Parallel work and dependencies
 
-The [remote worker investigation](pending_proposals/post_1.0/reproducible_browser_and_render_worker_e2e_evidence.md#next-server-gpu-diagnostic)
-under [#22](https://git.uibcdf.org/MolI/molsysviewer/issues/22) needs the
-first disconnect, worker lifetime and video decoder events on a common
-timeline. The two portable cases and the server GPU case have independent
-outcomes. Resume [visible native Qt](what_needs_a_human_2026_08.md) with
+After the tag, the [managed GPU scenario](pending_proposals/post_1.0/reproducible_browser_and_render_worker_e2e_evidence.md#managed-gpu-recovery-on-ixtlilton)
+passed on Ixtlilton. [#22](https://git.uibcdf.org/MolI/molsysviewer/issues/22)
+retains the separate hosted portable check.
+Resume [visible native Qt](what_needs_a_human_2026_08.md) with
 an active seat and a verified driver after [Infrastructure #14](https://git.uibcdf.org/MolI/MolI-Infraestructura/issues/14).
 Offscreen success covers software rendering only. Follow
 [MolI #102](https://git.uibcdf.org/MolI/MolI/issues/102) for the Movie

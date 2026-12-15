@@ -141,30 +141,137 @@ replacement and disconnect. The native reference for coordinate handling
 was the installed Mol* 5.13.1 and upstream tag `a4e9cc79`. The local
 upstream checkout was on `master` at `3e4c9b42`.
 
-## Next server-GPU diagnostic
+## Managed GPU recovery on Ixtlilton
 
-Run `npm run test:e2e:server-gpu` from `molsysviewer/js` on the GPU host
-and record the browser and reported renderer. Align the worker's document,
-process and WebSocket events with peer connection state and the first decoded
-frame. Determine what precedes close code 1001 and whether a new worker
-registration overlaps the disconnect. Timestamp both the first disconnect
-and any later restart requested by the test. Compare the event sequence
-with `remote-server-gpu-socket.log`. [Shared December 5 receipt](../../development_data.md#december-5-installed-linux-preflight)
+**Passed locally on December 14, 2026.** The [remote fix](https://git.uibcdf.org/MolI/molsysviewer/commit/78eeb376dcde68feb9691569452ee0b6a0a26592)
+and [offline framing correction](https://git.uibcdf.org/MolI/molsysviewer/commit/eb4152b1989a0fd3861df7fbd49ec6888b9eb4e3)
+followed the 0.26.0 tag. The development run used Linux, Python 3.14.10
+in `MolI_dev@3.14`, Node 24.22.3, Chrome 159.0.8154.58 and driver 580.196.07.
+Both managed processes reported hardware WebGL2 on the NVIDIA GeForce RTX
+2080 Ti through ANGLE. The client used the shared test browser and received
+video without creating a molecular canvas. The editable MolSysMT checkout
+had concurrent changes. This run qualifies the source workflow only.
+The H5MSM demo contained 5,000 structures of 62 atoms. Its SHA-256 was
+`dc4059415fd150416d6cfdfee797ed5b92077b8b95e2b5f8ea5aa0cd95acbd98`.
 
-After a targeted fix, require decoded 1080p video, a new process and restored
-video after the suite's controlled restart, and completion of its input and
-export checks. Run `npm run test:e2e:remote-portable` if the fix reaches the
-shared browser client. Record the hosted portable result for the chosen
-revision and retain any unreached hardware assertions with their original
-outcome.
+Run from `molsysviewer/js` with the development interpreter on PATH.
+Use the site's expected renderer and leave the skip and deadline overrides unset.
+
+```bash
+export PYTHON="$(command -v python)"
+export PW_CHROMIUM_BIN=/usr/bin/google-chrome
+export MSV_EXPECTED_GPU_REGEX='NVIDIA.*2080 Ti'
+npm run build:runtime
+npm run test:e2e:server-gpu
+```
+
+The ordinary run on `eb4152b1` passed 1/1 within the 180 s suite budget. The initial,
+recovered and reconnected peers each reported decoded frames at 1920 × 1080.
+Worker 375755 replaced 375293. Relative to the restart request, the new
+worker delivered 1080p at +6.627 s and the reconnected client at +7.285 s.
+The test verified a new hardware worker PID, one restart, two client
+registrations, Studio representation and visibility changes, frames 7 and 8,
+a 3840 × 2160 PNG and standalone HTML. A drag changed the camera reported to
+Python. A single click on the decoded molecule selected an atom from that
+pick. The context menu focused the target. After replacing the molecule with
+a four-atom PDB, the new transfer completed and the old selection was empty.
+
+An intentionally mismatched renderer expression failed the same scenario
+with exit code 1. The bridge closed the service and removed the temporary
+Chrome profile before the runner cleaned its workspace. The [cleanup
+procedure](../../temporary_resource_lifecycle.md) covers the remaining
+hard-kill risk.
+
+Both TypeScript checks and all 513 JavaScript unit tests passed. The Python
+selection passed 191/191 with `MSV_REAL_GPU_WORKER_TEST=1`, including both
+hardware cases. It covered `tests/test_internal_render_worker_host.py`,
+`tests/test_remote_*.py` and `tests/test_e2e_reliability.py`. Five selected
+core browser suites passed in two groups (`exported-page-framing`,
+`global-reprs-across-loads`, then `native-picking-readiness`,
+`array-native-load` and `initial-welcome`). The full core result belongs
+to the earlier tag.
+
+### What changed
+
+- Mol* 5.13.1 starts at `[0, 0, 100]` with `radiusMax = 10`. Pentalanine's
+  initial scene radius was 10.464867. The previous 10% tolerance could
+  declare the scene framed without requesting a reset. The control reproduced
+  that failure with a native Mol* camera. Each load now waits for its own
+  reset provider to run against visible geometry before checking the radius.
+  A later explicit viewpoint or drag still takes precedence.
+  [Camera regression](../../../molsysviewer/js/tests/unit/camera-sync.test.ts)
+- The first correction exposed a regression in offline HTML. The exported
+  dialanine had 22 atoms and one committed representation. The cached sphere
+  stayed at zero until reading Mol* scene properties refreshed it to 6.224735.
+  The controller now uses the committed representation to start the reset
+  while the cache is stale. The [relocated HTML](../../../molsysviewer/js/tests/e2e/exported-page-framing.e2e.ts)
+  opened offline with a scene radius and camera bound of 6.22, at distance
+  16.3. Changing representation and restoring a saved camera also passed.
+- The managed worker forwarded `request_camera_snapshot` to the generic
+  scene handler, which reported an unknown operation. The validated request
+  now uses the existing frontend handler. Python receives fresh camera
+  snapshots on both sides of a real drag.
+- The original HTML button label had changed. The browser test uses Studio's
+  export selectors and reads both streams from the shared browser. Two
+  intermediate probes also timed out on PNG. The final runs retained the
+  30 s download deadline and default 2× scale. The earlier timeouts have
+  no isolated cause.
+- The old grid test sent 15 clicks and finished before Python received its
+  first result 2.19 s after the initial press. The new control waits for
+  the projected selection and matches it to the Python pick. It also waits
+  for the worker's acknowledgement of the uploaded structure before closing.
+  [Browser scenario](../../../molsysviewer/js/tests/e2e/remote-session.e2e.ts) ·
+  [Python bridge](../../../molsysviewer/js/tests/e2e/remote-session-bridge.py)
+
+The native reference was the installed npm package and upstream tag
+`v5.13.1` at `a4e9cc79`. The separate Mol* source checkout was on
+`master` at `3e4c9b42`.
+
+### Worker lifecycle trace
+
+The instrumented run on `78eeb376` aligned client decode statistics, document
+detachment, internal sockets and the Python service clock. Times are
+relative to the test's deliberate restart request.
+
+| Time | Observation |
+| ---: | --- |
+| −3,077 ms | Worker 352544 acknowledged the first structure. |
+| 0 ms | The browser confirmed 1080p and requested termination of 352544. |
+| +5 ms | Chrome reported the render document detached. |
+| +22 ms | The original worker socket closed with 1001. |
+| +58 ms | The original process had exited with code 0 and its socket was absent. |
+| +372 ms | Replacement process 353036 was starting. |
+| +3,055 ms | The replacement worker had registered on a distinct socket. |
+| +4,132 ms | The worker acknowledged the restored structure. |
+| +6,781 ms | A fresh peer decoded 1080p. |
+| +6,785 ms | The client requested its separate socket reconnect with code 4000. |
+| +7,323 ms | The third peer decoded 1080p. |
+| +25,925 ms | The worker acknowledged the replacement PDB. |
+| +26,041 ms | The second worker socket closed with 1001 during service shutdown. |
+
+Both internal closes followed explicit shutdown requests. The
+[December 5 trace](../../development_data.md#december-5-installed-linux-preflight)
+recorded an earlier pre-video failure on Chrome 158. Its cause remains
+unknown. Preserve its outcome if the symptom recurs.
+
+### Portable client on December 14
+
+The [portable test update](https://git.uibcdf.org/MolI/molsysviewer/commit/041e8a74a3549f664a308c79b3991515c82a005b)
+kept the runtime from `eb4152b1`. Reconnecting could reopen Studio between
+the browser's initial visibility check and its subsequent lookup of the
+collapsed button. The test now reads the toggle and activates it if needed
+in the same browser task, then checks the expanded state. Both scenarios
+passed locally with `npm run test:e2e:remote-portable` on SwiftShader.
+The run exercised authenticated add-on remount, a decoded 720 × 800 PNG,
+reconnection, camera and molecular input, HTML download and PDB upload.
 
 ## Resolution
 
-Lane selection and exact-commit hosted core validation are implemented;
-hosted remote validation and a
-working server-GPU run remain for post-1.0. No existing E2E has been disabled
-or counted as passed by a skip. The 2026-09-26 scope decision supersedes the
-earlier assumption below that complete remote E2E must block 1.0.
+[Forgejo #22](https://git.uibcdf.org/MolI/molsysviewer/issues/22) remains open
+for a hosted `remote-portable` run on the agreed revision. Record the
+workflow URL, commit, browser and individual outcomes. The local GPU and
+portable checks remain separate from visible-window Qt acceptance.
+The remote preview remains outside the 1.0 gates.
 
 ## 2026-09-24 interim decision for coordinated package publication
 
@@ -209,15 +316,10 @@ real-window Qt, while remote E2E certification is post-1.0.
 
 ## Forced-termination resource exception — 2026-10-10
 
-The component review uibcdf/molsysviewer#200 records that SIGKILL/crashes cannot
-run fixture/browser-profile finalizers and descendants may outlive a killed
-suite until EOF/process shutdown. Viewer maintainers own the consumer boundary.
-Use normal bridge close; after failure inspect exact owned paths/processes,
-stop remaining active children, retain required evidence and remove obsolete
-scratch. Review on 2026-11-10 or before remote certification. Remove this bounded
-exception with process-tree shutdown/failed-start evidence on the applicable
-host; no passing remote or GPU gate is claimed. See
-`../../temporary_resource_lifecycle.md`.
+The component review uibcdf/molsysviewer#200 identified the risk of orphaned
+render processes after a hard kill. The [December 14 cleanup review](../../temporary_resource_lifecycle.md)
+covers normal shutdown and a rejected renderer. Abrupt termination of the
+Python process still requires a host-level check.
 
 The same bounded compatibility-tool disposition covers direct one-shot fixture
 producer failures before returning their output directory: source inspection

@@ -97,15 +97,17 @@ These are implementation exceptions, not certification of the affected routes.
   stability/certification claim. Remove the exception when managed file/window/
   callback lifetimes and visible cleanup failures are protected on qualified
   native hosts. Core Playwright evidence does not qualify Qt.
-- **Forced worker/host termination — uibcdf/molsysviewer#100.** SIGKILL/process
-  crash cannot execute language finalizers; child descendants may outlive a
-  forcibly killed suite until EOF/process shutdown. Owner: Viewer maintainers
-  for local fixture/render-worker consumers. Interim procedure: use normal
-  bridge close; after failure inspect the exact owned workspace and descendants,
-  stop active children, preserve needed diagnostics and remove obsolete owned
-  scratch. Review: 2026-11-10, or before remote-host certification. Removal
-  condition: tracked process-tree shutdown/failed-start evidence on the relevant
-  host. Remote rendering remains post-1.0 preview; this is not a passing GPU gate.
+- **Forced worker or host termination — [Forgejo #22](https://git.uibcdf.org/MolI/molsysviewer/issues/22).**
+  The December 14 review found that killing the Python bridge on an assertion
+  failure could leave Chrome in a separate user scope holding GPU memory.
+  The browser test now closes the input pipe and awaits Python cleanup.
+  An intentional renderer mismatch failed the test and removed the worker
+  profile. A hard kill of the Python process can still bypass its finalizers.
+  After a crash, MolSysViewer maintainers should check the recorded PID, open
+  profile files and task directory before retiring owned descendants and scratch.
+  Review the exception before remote certification and retire it when the
+  host can demonstrate process-tree cleanup after forced termination.
+  [Hardware evidence](pending_proposals/post_1.0/reproducible_browser_and_render_worker_e2e_evidence.md#managed-gpu-recovery-on-ixtlilton)
 - **One-shot internal fixture tools.** Their printed directories are explicitly
   transferred to the invoking developer for later browser consumption. Core
   runners provide the outer managed workspace; direct consumers must record

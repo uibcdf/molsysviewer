@@ -2128,6 +2128,13 @@ The portable scene starts a fresh peer-camera revision domain at zero.
 Direct controller replay accepts the marker as metadata and applies the saved
 viewpoint when it receives the separate camera snapshot.
 
+For initial molecular framing, a committed representation can start a reset
+even while the cached scene radius is zero. Mol* must resolve the current
+load's reset against visible content before a matching radius can confirm
+the fit. A later camera command or user gesture retires the automatic fit.
+The [pentalanine and offline dialanine checks](pending_proposals/post_1.0/reproducible_browser_and_render_worker_e2e_evidence.md#managed-gpu-recovery-on-ixtlilton)
+cover both the near-default radius and delayed bounds.
+
 Peer-camera relay compares the transferable viewpoint and its authority
 revision. Mol* derives `radiusMax` from each endpoint's native scene during
 reset; that bound is excluded from relay identity. Distinct local bounds

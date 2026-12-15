@@ -111,12 +111,12 @@ with its owner's reading packet. Record findings against the exact revision.
 
 ### Parallel host investigations
 
-1. Resume [#22](https://git.uibcdf.org/MolI/molsysviewer/issues/22) at the
-   server-render worker disconnect before the first decoded frame. The two
-   portable suites passed on `dbebb578`. Capture the first worker lifecycle
-   and socket events at the same time as the client's video state, then repeat
-   the full hardware run after a targeted fix. Keep hosted portable evidence
-   with its own run identity. [Worker investigation plan](pending_proposals/post_1.0/reproducible_browser_and_render_worker_e2e_evidence.md#next-server-gpu-diagnostic)
+1. [#22](https://git.uibcdf.org/MolI/molsysviewer/issues/22) still needs the
+   hosted `remote-portable` result on an agreed revision. The
+   [Ixtlilton hardware run](pending_proposals/post_1.0/reproducible_browser_and_render_worker_e2e_evidence.md#managed-gpu-recovery-on-ixtlilton)
+   passed with a new render process and three independently decoded 1080p
+   streams. Keep the December 5 pre-video disconnect as a separate observation
+   if it recurs. The December 14 restart followed successful video decoding.
 2. Resume the visible Qt/GPU review when an active graphical session is
    available and [Infrastructure #14](https://git.uibcdf.org/MolI/MolI-Infraestructura/issues/14)
    has been checked. Use the current Qt recipe, record the installed pair and Qt,
