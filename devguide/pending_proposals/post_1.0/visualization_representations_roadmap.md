@@ -47,13 +47,34 @@ The following checks used separate provider checkouts and are outside CI.
   station references to both render adapters. All 42, 7 and 62 stations
   matched their tube sections and oriented rings in Å. The check measured
   ring thickness independently of in-plane radius. The provider chooses
-  station and edge minima. Automatic reference forwarding by the add-on
-  remains unverified.
+  station and edge minima.
 - OpenCASTp `848f37c` supplied channel 1 of 181L through its Python backend.
   After saving and reopening the scene, the two mouths retained 8 and 16
   faces. Every face group matched the provider triplet and its vertices
   matched the displayed atoms within 0.0001 Å. MolSysViewer renders the
   supplied triangles. The provider owns their topology and measurements.
+
+The December 15 add-on checks used review branches and a development build
+of MolSysViewer. They do not establish released add-on compatibility.
+
+- TopoMT `f7d26bee` forwarded the references itself. Two adjacent stations
+  in `branched_tube_y.pdb` share their center and radius. Rejecting all
+  repeated points had prevented the whole channel from rendering. The
+  mesh now skips that span. The Chromium pointer test above checks the two
+  sides separately with tetrahedron IDs 319 and 187. The recovered DFND
+  scene supplied 25 path groups, 14 branch groups, 25 profile rings, one
+  minimum-radius ring and three mouth rings.
+- OpenCASTp `40821ec` supplied 24 indexed faces for the two mouths of
+  181L channel 1. The original supporting spheres lacked `layer_tag` in
+  their drawing message. Recovery filled it in, changing the exported
+  scene. The [support test](../../../tests/shapes/test_alpha_sphere_set.py)
+  now checks complete state equality before any edit and exact options
+  after history navigation and recovery.
+- For each of these 92 groups the local Chromium probe used
+  `Harness.pickShapeGroup` on a reopened scene and compared the click,
+  hover and context references to the provider records. It also checked
+  the 24 face colors and mapped atom triplets. This exercises Mol* group
+  resolution. Screen-space pointer coverage is the smaller fixture above.
 
 These checks cover the variable-radius tubes and ring profiles in §2.1–2.2
 and explicit face rendering in §1.1. Chemical classifications, accessibility

@@ -60,6 +60,7 @@ def test_add_set_alpha_spheres_message():
                     "alpha": 0.6,
                 },
                 "tag": "group-1",
+                "layer_tag": "group-1",
             },
         }
     ]
@@ -91,6 +92,11 @@ def test_edit_supporting_spheres_preserves_contact_spheres(tmp_path):
             layer_tag="support-overlay",
         )
         before = view.shapes.records()[0]["options"]
+        assert before["layer_tag"] == "support-overlay"
+        original = view.export_state()
+        view.save_session(tmp_path / "before.msv")
+        with load_session(tmp_path / "before.msv") as restored:
+            assert restored.export_state() == original
         shape.set_colors("#113355")
         assert view.shapes.resolve(shape.reference) is shape
         shape.set_alpha(0.0)
@@ -108,12 +114,12 @@ def test_edit_supporting_spheres_preserves_contact_spheres(tmp_path):
         assert view.shapes.records()[0]["options"]["alpha_spheres"]["alpha"] == before["alpha_spheres"]["alpha"]
         assert view.history.redo()
         redone = view.shapes.records()[0]["options"]
-        assert {key: redone[key] for key in after} == after
+        assert redone == after
         assert view.shapes.get("support").layer_tag == "support-overlay"
 
         path = tmp_path / "support.msv"
         view.save_session(path)
         with load_session(path) as restored:
             recovered = restored.shapes.records()[0]["options"]
-            assert {key: recovered[key] for key in after} == after
+            assert recovered == after
             assert restored.shapes.get("support").layer_tag == "support-overlay"

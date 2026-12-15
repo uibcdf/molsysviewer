@@ -35,6 +35,13 @@ the supplied radii. A pick on either half of a span identifies the station
 at that end. The profile describes samples. A gate along an edge may be
 narrower than either sample and needs a separate measurement.
 
+Two consecutive stations can share a center and radius. The tube skips
+the zero-length span and keeps both references. Pick the incoming span
+to inspect the first station or the outgoing span to inspect the last.
+The path needs at least two distinct centers. At a repeated center the
+automatic ring uses the first station. Use `add_rings` to supply separate
+planes explicitly.
+
 ## Compare sections
 
 ```python

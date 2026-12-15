@@ -16,8 +16,11 @@ def validate_profile(options, *, rings=False):
         if len(points) != n or any(len(p) != 3 or not all(map(isfinite, p)) for p in points):
             raise ValueError("Expected one finite 3D point per profile center in each structure.")
         if not rings and options.get("tube_style") != "surface":
-            if any(a == b for a, b in zip(points, points[1:])):
-                raise ValueError("Consecutive channel centers must be distinct.")
+            if all(point == points[0] for point in points):
+                raise ValueError("A channel path needs at least two distinct centers.")
+            for i, (a, b) in enumerate(zip(points, points[1:])):
+                if a == b and options["radii"][i] != options["radii"][i + 1]:
+                    raise ValueError("Coincident consecutive stations must have the same radius.")
 
     check_path(centers)
     for points in options.get("structures_coords", ()):

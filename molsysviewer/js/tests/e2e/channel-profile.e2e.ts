@@ -88,6 +88,16 @@ try {
     });
     await checkPick("rings", [2, -4.5, 2], { path: "A", station: 9 }, []);
     await checkPick("surface", [2, 4.5, 0], { path: "A", station: 9 }, []);
+    await page.evaluate(async () => {
+        const c = (window as any).c;
+        await c.handleMessage({ op: "clear_shapes_by_tag", tag: "surface" });
+        await c.handleMessage({ op: "add_channel_tube", options: {
+            tag: "joint", centers: [-6, 0, 0, 6].map(x => [x, 4.5, 0]), radii: [1, 1, 1, 1],
+            entity_refs: [10, 319, 187, 20].map(station => ({ station })), smoothing_subdivisions: 3,
+        } }, { throwOnError: true });
+    });
+    await checkPick("joint", [-1.5, 4.5, 0], { station: 319 }, []);
+    await checkPick("joint", [1.5, 4.5, 0], { station: 187 }, []);
     await page.evaluate(() => (window as any).c.dispose());
     assert.deepEqual(errors, []);
 } finally {

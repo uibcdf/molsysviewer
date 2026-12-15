@@ -285,6 +285,7 @@ class SphereShapes:
         tag = tag or self._view._next_shape_tag()  # noqa: SLF001
         layer = register_shape_layer(self._view, tag, layer_tag=layer_tag)
         options["tag"] = layer.tag
+        options["layer_tag"] = layer.layer_tag
 
         self._view._send({"op": "add_alpha_sphere_set", "options": options})
         return layer

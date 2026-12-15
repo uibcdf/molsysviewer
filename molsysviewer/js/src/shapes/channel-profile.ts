@@ -114,12 +114,32 @@ function tangent(points: Vec3[], i: number): Vec3 {
     return Vec3.normalize(t, t);
 }
 
+// Several source entities can share one section. Keep all station data
+// for picking, but exclude zero-length spans from tangents and splines.
+function profileSections(profile: ChannelProfile) {
+    const centers: Vec3[] = [], first: number[] = [];
+    profile.centers.forEach((center, i) => {
+        if (!profile.normals && i && Vec3.exactEquals(center, profile.centers[i - 1])) {
+            if (profile.radii[i] !== profile.radii[i - 1]) {
+                throw new Error("Coincident consecutive stations must have the same radius.");
+            }
+            return;
+        }
+        centers.push(center);
+        first.push(i);
+    });
+    if (!profile.normals && centers.length < 2) throw new Error("A channel path needs at least two distinct centers.");
+    return { centers, first };
+}
+
 function addProfileRings(state: MeshBuilder.State, profile: ChannelProfile, chords: number) {
-    const { centers, radii, normals, thickness } = profile;
-    centers.forEach((center, i) => {
+    const { radii, normals, thickness } = profile;
+    const { centers, first } = profileSections(profile);
+    centers.forEach((center, section) => {
+        const i = first[section];
         // A closed station has no ring. Preserve the remaining source indices.
         if (radii[i] === 0) return;
-        const axis = normals ? Vec3.normalize(Vec3(), normals[i]) : tangent(centers, i);
+        const axis = normals ? Vec3.normalize(Vec3(), normals[i]) : tangent(centers, section);
         const u = Vec3.orthogonalDirection(Vec3(), axis);
         const v = Vec3.cross(Vec3(), axis, u);
         const transform = Mat4.fromBasis(Mat4.identity(), u, v, axis);
@@ -133,7 +153,8 @@ function addProfileRings(state: MeshBuilder.State, profile: ChannelProfile, chor
 }
 
 function addProfileTube(state: MeshBuilder.State, profile: ChannelProfile, radial: number) {
-    const { centers, radii, aspectRatio, style, subdivisions } = profile;
+    const { radii, aspectRatio, style, subdivisions } = profile;
+    const { centers, first } = profileSections(profile);
     // Include an exact midpoint for the pick and color boundary. The two
     // halves share their frame and radius and never need an interior cap.
     const half = style === "segments" ? 1 : Math.ceil((subdivisions + 1) / 2);
@@ -145,6 +166,8 @@ function addProfileTube(state: MeshBuilder.State, profile: ChannelProfile, radia
     const center = Vec3(), normal = Vec3(), binormal = Vec3();
     for (let i = 0; i < centers.length - 1; i++) {
         const a = centers[i], b = centers[i + 1];
+        // Each nonzero span still joins adjacent original stations.
+        const right = first[i + 1], left = right - 1;
         const p = centers[Math.max(0, i - 1)], q = centers[Math.min(i + 2, centers.length - 1)];
         const straight = style === "segments" || !subdivisions;
         for (let j = 0; j <= steps; j++) {
@@ -154,7 +177,7 @@ function addProfileTube(state: MeshBuilder.State, profile: ChannelProfile, radia
             Vec3.toArray(center, points, 3 * j);
             // Only the path is smoothed. Interpolation must not erase or
             // invent extrema in the provider's clearance profile.
-            widths[j] = (1 - t) * radii[i] + t * radii[i + 1];
+            widths[j] = (1 - t) * radii[left] + t * radii[right];
             heights[j] = widths[j] * aspectRatio;
         }
         const axis = Vec3();
@@ -176,7 +199,7 @@ function addProfileTube(state: MeshBuilder.State, profile: ChannelProfile, radia
             Vec3.toArray(binormal, binormals, 3 * j);
         }
         for (const start of [0, half]) {
-            state.currentGroup = start === 0 ? i : i + 1;
+            state.currentGroup = start === 0 ? left : right;
             addTube(state, points.subarray(3 * start), normals.subarray(3 * start), binormals.subarray(3 * start),
                 half, radial, widths.subarray(start), heights.subarray(start),
                 i === 0 && start === 0, i === centers.length - 2 && start === half, "elliptical", false);

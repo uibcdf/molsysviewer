@@ -89,6 +89,24 @@ def test_invalid_geometry_or_identity_never_registers_a_partial_shape():
         assert view.export_state() == before
 
 
+def test_coincident_stations_keep_both_identities_across_recovery(tmp_path):
+    # Distinct tetrahedra can have the same center and clearance.
+    path = _path()
+    path["centers"] = puw.quantity([[0, 0, 0], [4, 0, 0], [4, 0, 0], [4, 5, 0]], "angstrom")
+    with demo["dialanine"] as view:
+        with pytest.raises(ValueError, match="same radius"):
+            view.shapes.add_channel_tube(**path)
+        path["radii"] = puw.quantity([2, 0.5, 0.5, 1], "angstrom")
+        view.shapes.add_channel_tube(**path)
+        view.save_session(tmp_path / "coincident.msv")
+    with load_session(tmp_path / "coincident.msv") as view:
+        (shape,) = view.export_state()["shapes"]
+        assert shape["options"]["entity_refs"] == path["entity_refs"]
+        first, second = shape["options"]["centers"][1:3]
+        assert first == second
+        assert first == pytest.approx([4, 0, 0])
+
+
 def test_channel_adapter_carries_station_refs_to_the_displayed_profile():
     from molsysviewer import SphereGeometry, shape_adapters
 

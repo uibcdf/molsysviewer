@@ -38,6 +38,22 @@ for (const tube_style of ["smooth", "segments"] as const) {
     });
 }
 
+test("coincident stations reuse one section and retain the original span groups", () => {
+    const a = centers[0], b = centers[1], c: [number, number, number] = [4, 3, 0];
+    for (const tube_style of ["smooth", "segments", "rings"] as const) {
+        const options = { tube_style, smoothing_subdivisions: 3 };
+        const reference = channelMesh(channelProfile({ ...options, centers: [a, b, c], radii: [1, 2, 3] }), 16);
+        const mesh = channelMesh(channelProfile({
+            ...options, centers: [a, a, b, b, b, c, c], radii: [1, 1, 2, 2, 2, 3, 3],
+        }), 16);
+        assert.equal(mesh.triangleCount, reference.triangleCount);
+        assert.equal(mesh.vertexCount, reference.vertexCount);
+        assert.deepEqual(mesh.vertexBuffer.ref.value, reference.vertexBuffer.ref.value);
+        const groups = mesh.groupBuffer.ref.value.slice(0, mesh.vertexCount);
+        assert.deepEqual([...new Set(groups)], tube_style === "rings" ? [0, 2, 5] : [1, 2, 4, 5]);
+    }
+});
+
 test("a curved profile preserves the transverse plane and radius at each source point", () => {
     const curve: ChannelTubeOptions = { centers: [[0, 0, 0], [1, 2, 3], [2, 2, 6], [5, 1, 8]], radii };
     const mesh = channelMesh(channelProfile({ ...curve, smoothing_subdivisions: 3 }), 12);

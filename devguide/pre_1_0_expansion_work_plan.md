@@ -215,9 +215,12 @@ checks picks on the narrow station, rings, Gaussian envelope, indexed mouth
 faces and their edges. See [#20 evidence](pending_proposals/post_1.0/visualization_representations_roadmap.md#channel-and-mouth-checks)
 for the provider inputs and the limits of that check.
 
-The remaining integration belongs with the add-on. Exercise mode switches,
-mouths and supporting spheres on the same cavity, preserving the camera,
-unrelated objects and layer visibility across recovery.
+The TopoMT and OpenCASTp review branches exercise station references,
+mode switches and independently styled mouths. With the 181L channel,
+the OpenCASTp panel kept the camera, unrelated region and SA/MS columns
+through mode switches. The [group checks](pending_proposals/post_1.0/visualization_representations_roadmap.md#channel-and-mouth-checks)
+use recovered scenes. Provider integration and installed-artifact
+qualification remain separate steps.
 [MolSysViewer #20](https://git.uibcdf.org/MolI/molsysviewer/issues/20) ·
 [OpenCASTp #22](https://git.uibcdf.org/MolI/opencastp/issues/22) · [Ownership](core_and_addon_boundary.md)
 

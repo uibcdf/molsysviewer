@@ -164314,11 +164314,28 @@ function tangent(points3, i) {
   if (Vec3.isZero(t5)) throw new Error("Channel stations need a nonzero direction.");
   return Vec3.normalize(t5, t5);
 }
+function profileSections(profile) {
+  const centers = [], first4 = [];
+  profile.centers.forEach((center2, i) => {
+    if (!profile.normals && i && Vec3.exactEquals(center2, profile.centers[i - 1])) {
+      if (profile.radii[i] !== profile.radii[i - 1]) {
+        throw new Error("Coincident consecutive stations must have the same radius.");
+      }
+      return;
+    }
+    centers.push(center2);
+    first4.push(i);
+  });
+  if (!profile.normals && centers.length < 2) throw new Error("A channel path needs at least two distinct centers.");
+  return { centers, first: first4 };
+}
 function addProfileRings(state, profile, chords) {
-  const { centers, radii, normals, thickness } = profile;
-  centers.forEach((center2, i) => {
+  const { radii, normals, thickness } = profile;
+  const { centers, first: first4 } = profileSections(profile);
+  centers.forEach((center2, section) => {
+    const i = first4[section];
     if (radii[i] === 0) return;
-    const axis = normals ? Vec3.normalize(Vec3(), normals[i]) : tangent(centers, i);
+    const axis = normals ? Vec3.normalize(Vec3(), normals[i]) : tangent(centers, section);
     const u2 = Vec3.orthogonalDirection(Vec3(), axis);
     const v5 = Vec3.cross(Vec3(), axis, u2);
     const transform3 = Mat4.fromBasis(Mat4.identity(), u2, v5, axis);
@@ -164334,7 +164351,8 @@ function addProfileRings(state, profile, chords) {
   });
 }
 function addProfileTube(state, profile, radial) {
-  const { centers, radii, aspectRatio, style, subdivisions } = profile;
+  const { radii, aspectRatio, style, subdivisions } = profile;
+  const { centers, first: first4 } = profileSections(profile);
   const half2 = style === "segments" ? 1 : Math.ceil((subdivisions + 1) / 2);
   const steps = 2 * half2;
   const points3 = new Float32Array((steps + 1) * 3);
@@ -164344,6 +164362,7 @@ function addProfileTube(state, profile, radial) {
   const center2 = Vec3(), normal3 = Vec3(), binormal = Vec3();
   for (let i = 0; i < centers.length - 1; i++) {
     const a8 = centers[i], b16 = centers[i + 1];
+    const right = first4[i + 1], left = right - 1;
     const p6 = centers[Math.max(0, i - 1)], q = centers[Math.min(i + 2, centers.length - 1)];
     const straight = style === "segments" || !subdivisions;
     for (let j = 0; j <= steps; j++) {
@@ -164351,7 +164370,7 @@ function addProfileTube(state, profile, radial) {
       if (straight) Vec3.lerp(center2, a8, b16, t5);
       else Vec3.spline(center2, p6, a8, b16, q, t5, 0.5);
       Vec3.toArray(center2, points3, 3 * j);
-      widths[j] = (1 - t5) * radii[i] + t5 * radii[i + 1];
+      widths[j] = (1 - t5) * radii[left] + t5 * radii[right];
       heights[j] = widths[j] * aspectRatio;
     }
     const axis = Vec3();
@@ -164371,7 +164390,7 @@ function addProfileTube(state, profile, radial) {
       Vec3.toArray(binormal, binormals, 3 * j);
     }
     for (const start4 of [0, half2]) {
-      state.currentGroup = start4 === 0 ? i : i + 1;
+      state.currentGroup = start4 === 0 ? left : right;
       addTube(
         state,
         points3.subarray(3 * start4),
