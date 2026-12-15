@@ -26439,6 +26439,24 @@
             "value": null
           },
           "kind": "KEYWORD_ONLY",
+          "name": "atom_index_space"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "NoneType",
+            "value": null
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "entity_refs"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "NoneType",
+            "value": null
+          },
+          "kind": "KEYWORD_ONLY",
           "name": "coordinate_pairs"
         },
         {
@@ -28989,6 +29007,24 @@
           },
           "kind": "KEYWORD_ONLY",
           "name": "atom_pairs"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "NoneType",
+            "value": null
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "atom_index_space"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "NoneType",
+            "value": null
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "entity_refs"
         },
         {
           "default": {
