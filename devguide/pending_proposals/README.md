@@ -34,10 +34,11 @@ archived documents link there; its location does not reopen its release scope.
 - [`pre_1_0_robustness_audit_and_action_plan_20261106.md`](pre_1_0_robustness_audit_and_action_plan_20261106.md) — [#315](https://github.com/uibcdf/molsysviewer/issues/315) — Track the November robustness audit and pre-1.0 action plan. *(measured)*
 - [`qualify_molstar_5_13_1_pre_1_0.md`](qualify_molstar_5_13_1_pre_1_0.md) — [#372](https://github.com/uibcdf/molsysviewer/issues/372) — Qualify public Mol* 5.13.1 before the 1.0 freeze. *(measured)*
 
-### Partially done (2)
+### Partially done (3)
 
 - [`molsysmt_tools_addon_receiving.md`](molsysmt_tools_addon_receiving.md) — [#264](https://github.com/uibcdf/molsysviewer/issues/264) — Qualify the redesigned MolSysMT addon host and molecular-edit reconciliation. *(measured)*
 - [`public_artifact_current_scene_contracts.md`](public_artifact_current_scene_contracts.md) — [#294](https://github.com/uibcdf/molsysviewer/issues/294) — Deliver a public artifact covering current scene handles and frame notifications. *(upstream)*
+- [`shared_demo_recent_loading.md`](shared_demo_recent_loading.md) — [#277](https://github.com/uibcdf/molsysviewer/issues/277) — Review the shared Load panel for demos and recent sources. *(measured)*
 
 ### Blocked (1)
 
@@ -50,7 +51,7 @@ archived documents link there; its location does not reopen its release scope.
 - [`molsysmt_docs_pipeline_analysis.md`](molsysmt_docs_pipeline_analysis.md) — [#41](https://github.com/uibcdf/molsysviewer/issues/41) — MolSysMT's documentation pipeline read at the scale it is about to reach. *(measured)*
 - [`pytest_xdist_receiver_thread_report.md`](pytest_xdist_receiver_thread_report.md) — [#80](https://github.com/uibcdf/molsysviewer/issues/80) — Decide whether to report pytest-xdist receiver-thread warning imports upstream *(inspected)*
 
-### Deferred until after 1.0 (21)
+### Deferred until after 1.0 (20)
 
 - [`agent_token_cost_of_non_pytest_tests.md`](post_1.0/agent_token_cost_of_non_pytest_tests.md) — [#43](https://github.com/uibcdf/molsysviewer/issues/43) — Study the token cost of non-pytest test output for agent consumers.
 - [`annotations_mvs_machinery.md`](post_1.0/annotations_mvs_machinery.md) — [#44](https://github.com/uibcdf/molsysviewer/issues/44) — Advanced annotations on Mol*'s MVS machinery.
@@ -64,7 +65,6 @@ archived documents link there; its location does not reopen its release scope.
 - [`recheck_latest_conda_forge_qt_for_standalone.md`](post_1.0/recheck_latest_conda_forge_qt_for_standalone.md) — [#113](https://github.com/uibcdf/molsysviewer/issues/113) — Evaluate the latest conda-forge PySide6/Qt for a future supported standalone host.
 - [`representative_scale_followups.md`](post_1.0/representative_scale_followups.md) — [#54](https://github.com/uibcdf/molsysviewer/issues/54) — Post-1.0 performance architecture.
 - [`reproducible_browser_and_render_worker_e2e_evidence.md`](post_1.0/reproducible_browser_and_render_worker_e2e_evidence.md) — [#100](https://github.com/uibcdf/molsysviewer/issues/100) — Define reproducible browser and render-worker E2E evidence lanes.
-- [`shared_demo_recent_loading.md`](post_1.0/shared_demo_recent_loading.md) — [#277](https://github.com/uibcdf/molsysviewer/issues/277) — Evaluate shared GUI access to demos and recent sources
 - [`standalone_host_alternatives.md`](post_1.0/standalone_host_alternatives.md) — [#276](https://github.com/uibcdf/molsysviewer/issues/276) — Evaluate alternatives to Qt for a future standalone host
 - [`structure_windowing_and_lazy_materialization.md`](post_1.0/structure_windowing_and_lazy_materialization.md) — [#55](https://github.com/uibcdf/molsysviewer/issues/55) — Structure windowing and lazy materialization.
 - [`studio_copy_python.md`](post_1.0/studio_copy_python.md) — [#226](https://github.com/uibcdf/molsysviewer/issues/226) — Evaluate copying equivalent Python code from Studio.

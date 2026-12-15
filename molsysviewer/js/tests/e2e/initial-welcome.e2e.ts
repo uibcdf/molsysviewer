@@ -54,6 +54,45 @@ async function observeInitialRender(page: Page) {
     });
 }
 
+async function checkDemoLoading(page: Page) {
+    const load = async (owner: Page, key: string, atoms: number, replace: boolean) => {
+        await owner.locator('[data-molsysviewer-group-panel-tab="load"]').click();
+        const choice = owner.getByRole("combobox", { name: "Demo or recent source 1", exact: true });
+        await choice.waitFor();
+        assert.equal(await choice.locator('option[value^="recent:"]').count(), 0);
+        const before = await page.evaluate(() => (window as any).__initialWelcomeController.getStructureData()?.elementCount);
+        await choice.selectOption(`demo:${key}`);
+        assert.equal(await page.evaluate(() => (window as any).__initialWelcomeController.getStructureData()?.elementCount), before);
+        if (replace) await owner.getByLabel("Load operation", { exact: true }).selectOption("replace");
+        await owner.getByRole("button", { name: replace ? "Replace system" : "Load system", exact: true }).press("Enter");
+        await owner.waitForFunction(n => document.querySelector("[data-molsysviewer-load-status]")?.textContent
+            ?.includes(`Loaded: ${n} atoms, 1 structures, 1 source`), atoms);
+        await page.waitForFunction(n => (window as any).__initialWelcomeController.getStructureData()?.elementCount === n, atoms);
+    };
+    await page.evaluate(() => (window as any).__initialWelcomeController.setPanelMode("navigate", true));
+    await load(page, "dialanine", 22, false);
+    const opened = page.waitForEvent("popup");
+    await page.getByTitle("Open popup", { exact: true }).click();
+    const canvas = await opened;
+    const errors: string[] = [];
+    canvas.on("pageerror", error => errors.push(String(error)));
+    try {
+        await canvas.getByTitle("Panel mode (N / W)", { exact: true }).waitFor();
+        if (!await canvas.locator('[data-molsysviewer-group-panel-tab="load"]').isVisible()) {
+            await canvas.getByTitle("Panel mode (N / W)", { exact: true }).click();
+        }
+        await load(canvas, "pentalanine", 62, true);
+        const detached = canvas.waitForEvent("popup");
+        await canvas.getByTitle("Popout panel to external window", { exact: true }).click();
+        const panel = await detached;
+        panel.on("pageerror", error => errors.push(String(error)));
+        try { await load(panel, "dialanine", 22, true); }
+        finally { await panel.close(); }
+        assert.deepEqual(errors, []);
+        console.log("[E2E Load] Widget, canvas popup and detached Studio submitted demos to the same Python session");
+    } finally { await canvas.close(); }
+}
+
 async function checkInitialView(page: Page, workspace: string, args: string[], expected: "molecular" | "empty" | "failed") {
     const bridge = new PythonFixtureBridge(resolve(dir, "initial_welcome_fixture.py"), resolve(dir, "../../../.."),
         90000, { args, env: fixtureEnvironment(workspace) });
@@ -103,6 +142,7 @@ async function checkInitialView(page: Page, workspace: string, args: string[], e
                     controller.setPanelMode("addons", false);
                 });
                 assert.equal(await welcome.count(), 0, "Welcome stays dismissed after opening and closing Add-ons");
+                await checkDemoLoading(page);
             }
         }
         console.log(`[E2E initial Welcome] ${expected} ${args.join(" ") || "bundled TcTIM / binary"}: passed`);

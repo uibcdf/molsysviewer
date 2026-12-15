@@ -169807,6 +169807,9 @@ var StateHandlers = class {
     if (typeof msg.session_size_warning === "string") {
       this.wholeSummary.session_size_warning = msg.session_size_warning;
     }
+    if (Array.isArray(msg.load_demos)) {
+      this.wholeSummary.load_demos = msg.load_demos.filter((value) => typeof value === "string" && value.length > 0);
+    }
     if (Array.isArray(msg.focus_presets)) {
       this.wholeSummary.focus_presets = msg.focus_presets.filter((value) => typeof value === "string");
     }
@@ -182496,6 +182499,16 @@ var LoadFilePicker = class {
 };
 
 // src/ui/panels/system-load-controls.ts
+function recentLoadSources(previous, submitted) {
+  const recent = /* @__PURE__ */ new Set();
+  for (const value of [...submitted, ...previous]) {
+    const source = value.trim();
+    if (!source || source.length > 2048 || /[\r\n]/.test(source) || /^[a-z][\w+.-]*:\/\//i.test(source)) continue;
+    recent.add(source);
+    if (recent.size === 5) break;
+  }
+  return [...recent];
+}
 function systemStructureIndices(text2) {
   text2 = text2.trim();
   if (text2 === "all") return text2;
@@ -182520,12 +182533,16 @@ function atomSelection(text2) {
   return values2;
 }
 function systemLoadArguments(rows, input, mode, pair2) {
-  if (!rows.length || rows.some((row3) => !row3.source.trim())) throw new Error("Enter a path or PDB ID for every source.");
+  if (!rows.length || rows.some((row3) => !row3.demo && !row3.source.trim())) throw new Error("Enter a path or PDB ID, or choose a demo for every source.");
   if (input !== "independent" && input !== "complementary") throw new Error("Unknown source interpretation.");
   if (!["add", "replace", "append_structures"].includes(mode)) throw new Error("Unknown load operation.");
   const multiple = input === "independent" && rows.length > 1;
+  if (!multiple && rows.length > 1 && rows.some((row3) => row3.demo)) {
+    throw new Error("Demos are complete systems. Choose independent systems for multiple sources.");
+  }
   if (multiple && mode === "append_structures") throw new Error("Append structures accepts one system, including its complementary files.");
-  const sources = rows.map((row3) => row3.source.trim());
+  const sources = rows.map((row3) => row3.demo ? { demo: row3.demo } : row3.source.trim());
+  const labels2 = rows.map((row3) => row3.label.trim() || row3.demo || null);
   const selectedRows = multiple ? rows : rows.slice(0, 1);
   const selections = selectedRows.map((row3) => atomSelection(row3.selection));
   const structures = selectedRows.map((row3) => systemStructureIndices(row3.structures));
@@ -182533,7 +182550,7 @@ function systemLoadArguments(rows, input, mode, pair2) {
     molecular_system: sources.length === 1 ? sources[0] : sources,
     multiple,
     mode,
-    ...multiple ? { labels: rows.map((row3) => row3.label.trim() || null) } : { label: rows[0].label.trim() || null },
+    ...multiple ? { labels: labels2 } : { label: labels2[0] },
     selection: multiple ? selections : selections[0],
     structure_indices: multiple ? structures : structures[0],
     structure_pairing: pair2 ? "by_index" : null
@@ -182554,6 +182571,9 @@ var SystemLoadControls = class {
     this.advanced = /* @__PURE__ */ new WeakMap();
     this.summaries = /* @__PURE__ */ new Map();
     this.sourceInputs = /* @__PURE__ */ new Map();
+    this.sourceChoices = /* @__PURE__ */ new Map();
+    this.demos = [];
+    this.recent = [];
     this.rows = [];
     this.pending = null;
     this.pendingClear = null;
@@ -182574,6 +182594,15 @@ var SystemLoadControls = class {
     add.setAttribute("data-molsysviewer-load-add-source", "true");
     add.style.flex = "0 0 auto";
     this.fields.appendChild(add);
+    this.clearRecent = makeButton2("Clear recent sources", () => {
+      this.recent = [];
+      this.refreshChoices();
+      this.status.textContent = "Recent sources cleared from this panel.";
+      this.refreshState();
+      add.focus();
+    });
+    this.clearRecent.style.flexShrink = "0";
+    this.fields.appendChild(this.clearRecent);
     this.input = makeStyledSelect([
       { value: "independent", label: "Independent systems: one per source" },
       { value: "complementary", label: "Complementary files: one system" }
@@ -182594,6 +182623,8 @@ var SystemLoadControls = class {
     this.pairing.style.flexShrink = "0";
     this.fields.appendChild(this.pairing);
     const tips = workflowHelp("loading", [
+      "Choosing a demo or recent source only edits this row. Check the options and load operation before submitting.",
+      "This panel remembers up to five successful paths or PDB IDs in memory. Clear recent sources forgets them without changing the draft.",
       "Files must be accessible to the running Python session. Browse selects files there; it does not upload files from your browser computer. You can also type a path or PDB ID.",
       "Several PDBs: add one source per system and choose Independent systems. Each source keeps its own region. No alignment is performed.",
       "Topology and trajectory: add both paths and choose Complementary files: one system. Options in the first source apply to the combined system.",
@@ -182679,6 +182710,11 @@ var SystemLoadControls = class {
   }
   open() {
   }
+  setDemos(keys3) {
+    if (keys3.length === this.demos.length && keys3.every((key3, index) => key3 === this.demos[index])) return;
+    this.demos = [...keys3];
+    this.refreshChoices();
+  }
   isPending() {
     return this.pending !== null || this.pendingClear !== null;
   }
@@ -182699,9 +182735,13 @@ var SystemLoadControls = class {
     this.refreshState();
   }
   updateResult(requestId, ok, atoms2, structures, sources, error2) {
-    if (requestId !== this.pending) return false;
+    if (!this.pending || requestId !== this.pending.id) return false;
+    if (ok && (atoms2 ?? 0) > 0) {
+      this.hasSystem = true;
+      this.recent = recentLoadSources(this.recent, this.pending.sources);
+      this.refreshChoices();
+    }
     this.pending = null;
-    if (ok && (atoms2 ?? 0) > 0) this.hasSystem = true;
     this.fields.disabled = false;
     this.root.setAttribute("aria-busy", "false");
     this.status.textContent = ok ? `Loaded: ${atoms2} atoms, ${structures} structures, ${sources} source(s).` : error2 || "Loading failed.";
@@ -182719,6 +182759,7 @@ var SystemLoadControls = class {
       this.operation.value = "add";
       this.input.value = "independent";
       this.pair.checked = false;
+      this.recent = [];
       this.rows = [];
       this.addRow();
     } else {
@@ -182734,10 +182775,28 @@ var SystemLoadControls = class {
   sourceInput(index) {
     return index < 0 ? null : this.sourceInputs.get(this.rows[index]) ?? null;
   }
+  refreshChoices() {
+    this.clearRecent.style.display = this.recent.length ? "" : "none";
+    for (const [row3, select2] of this.sourceChoices) {
+      const option = (label2, value) => {
+        const item2 = document.createElement("option");
+        item2.textContent = label2;
+        item2.value = value;
+        select2.appendChild(item2);
+      };
+      select2.replaceChildren();
+      option(row3.demo ? "File path or PDB ID" : "Demos and recent sources\u2026", "");
+      for (const key3 of this.demos) option(`Demo \xB7 ${key3}`, `demo:${key3}`);
+      this.recent.forEach((source, index) => option(`Recent \xB7 ${source}`, `recent:${index}`));
+      select2.value = row3.demo ? `demo:${row3.demo}` : "";
+      select2.style.display = this.demos.length || this.recent.length ? "" : "none";
+    }
+  }
   renderRows() {
     this.rowsHost.replaceChildren();
     this.summaries.clear();
     this.sourceInputs.clear();
+    this.sourceChoices.clear();
     this.rows.forEach((row3, index) => {
       const card9 = makeSettingsCard(`Source ${index + 1}`);
       card9.setAttribute("data-molsysviewer-load-source", String(index));
@@ -182779,6 +182838,23 @@ var SystemLoadControls = class {
       browse.setAttribute("data-molsysviewer-load-browse", String(index));
       sourceRow.appendChild(browse);
       card9.appendChild(sourceRow);
+      const choice = makeStyledSelect([], "", (value) => {
+        row3.demo = value.startsWith("demo:") ? value.slice(5) : void 0;
+        if (value.startsWith("recent:")) {
+          row3.source = this.recent[Number(value.slice(7))];
+          this.sourceInput(index).value = row3.source;
+        }
+        sourceRow.style.display = row3.demo ? "none" : "flex";
+        this.refreshChoices();
+        this.refreshState();
+        if (!row3.demo) this.sourceInput(index)?.focus();
+      });
+      choice.setAttribute("aria-label", `Demo or recent source ${index + 1}`);
+      choice.style.width = "100%";
+      choice.style.minWidth = "0";
+      if (row3.demo) sourceRow.style.display = "none";
+      this.sourceChoices.set(row3, choice);
+      card9.appendChild(choice);
       if (this.input.value === "independent" || index === 0) {
         const options = document.createElement("details");
         options.open = this.advanced.get(row3) ?? false;
@@ -182804,6 +182880,7 @@ var SystemLoadControls = class {
       }
       this.rowsHost.appendChild(card9);
     });
+    this.refreshChoices();
     this.refreshState();
   }
   refreshState() {
@@ -182814,7 +182891,9 @@ var SystemLoadControls = class {
     this.clearButton.disabled = this.isPending();
     const append2 = this.operation.querySelector('option[value="append_structures"]');
     if (append2) append2.disabled = !this.hasSystem || this.rows.length > 1 && this.input.value === "independent";
-    this.pairingApplicable = this.input.value === "independent" && this.rows.length > 1 && this.rows.some((row3) => {
+    const multiple = this.input.value === "independent" && this.rows.length > 1;
+    const combining = multiple || this.hasSystem && this.operation.value === "add";
+    this.pairingApplicable = combining && (multiple ? this.rows : this.rows.slice(0, 1)).some((row3) => {
       try {
         const value = systemStructureIndices(row3.structures);
         return value === "all" || value.length > 1;
@@ -182828,7 +182907,6 @@ var SystemLoadControls = class {
       const frames = row3.structures === "0" ? "first structure" : row3.structures === "all" ? "all structures" : `structures: ${row3.structures}`;
       summary.textContent = `Options \xB7 ${frames}${!row3.selection.trim() || row3.selection.trim() === "all" ? " \xB7 all atoms" : " \xB7 selected atoms"}`;
     }
-    const multiple = this.input.value === "independent" && this.rows.length > 1;
     this.submitButton.textContent = this.pending ? "Loading\u2026" : !this.hasSystem ? `Load system${multiple ? "s" : ""}` : this.operation.value === "replace" ? "Replace system" : this.operation.value === "append_structures" ? "Append structures" : `Add system${multiple ? "s" : ""}`;
     const invalidAppend = this.operation.value === "append_structures" && (!this.hasSystem || multiple);
     this.availability.textContent = invalidAppend ? "Append accepts one system: use complementary files or one source." : "";
@@ -182841,12 +182919,15 @@ var SystemLoadControls = class {
     try {
       if (this.operation.value === "append_structures" && !this.hasSystem) throw new Error("Load a system before appending structures.");
       const args = systemLoadArguments(this.rows, this.input.value, this.operation.value, this.pairingApplicable && this.pair.checked);
-      this.pending = `load-${Date.now()}-${++this.serial}-${Math.random().toString(36).slice(2)}`;
+      this.pending = {
+        id: `load-${Date.now()}-${++this.serial}-${Math.random().toString(36).slice(2)}`,
+        sources: this.rows.filter((row3) => !row3.demo).map((row3) => row3.source)
+      };
       this.fields.disabled = true;
       this.root.setAttribute("aria-busy", "true");
       this.status.textContent = "Loading\u2026";
       this.refreshState();
-      this.ctx.onAction("load_systems", { ...args, request_id: this.pending });
+      this.ctx.onAction("load_systems", { ...args, request_id: this.pending.id });
     } catch (error2) {
       this.pending = null;
       this.fields.disabled = false;
@@ -182890,6 +182971,9 @@ var LoadPanel = class {
   }
   open() {
     this.controls?.open();
+  }
+  setDemos(keys3) {
+    this.controls?.setDemos(keys3);
   }
   isPending() {
     return this.controls?.isPending() ?? false;
@@ -189879,6 +189963,7 @@ var GroupPanel = class {
     this.wholePanel.setSummary(summary);
     this.systemPanel.setColorScheme(summary?.color_scheme === "physicochemical" ? "physicochemical" : "neutral");
     this.exportPanel.setSessionSizeWarning(summary?.session_size_warning ?? "");
+    if (summary?.load_demos) this.loadPanel?.setDemos(summary.load_demos);
     this.selectionPanel.setFocusStyles(summary?.focus_presets ?? [], summary?.focus_overlays ?? []);
   }
   updateWholeDetails(details) {

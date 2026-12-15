@@ -149,6 +149,19 @@ successful load opens System when the user is still in Load. Explicit navigation
 is preserved during loading and later frame/hierarchy refreshes. The same form
 serves the notebook, canvas popup, detached Studio and Qt live host.
 
+Python advertises `load_demos` as catalogue keys in the Whole summary. A
+Studio row sends either a plain string or an explicit `{"demo": key}`.
+The action resolves the latter through `msv.demo` and the MolSysMT registry
+before calling `view.load`. This preserves the identity of demos named like
+PDB IDs without creating another view. A demo is a complete system.
+
+Each live form keeps up to five distinct paths or PDB IDs in memory. It
+records submitted strings in row order only after a matching success with
+atoms. The newest batch comes first. The list stays out of popup snapshots,
+session state and desktop preferences. Clearing it leaves the loaded source
+records and the input draft intact. Confirming Clear View resets the list
+and draft in the initiating panel.
+
 The editor scrolls separately from its action/result footer; source options and
 help are disclosed progressively. Contextual labels and Append/pairing
 availability preserve explicit scientific intent. Browse acquires paths, never

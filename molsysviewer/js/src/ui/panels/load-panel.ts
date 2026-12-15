@@ -26,6 +26,7 @@ export class LoadPanel implements StudioPanel {
 
     setVisible(_visible: boolean): void {}
     open(): void { this.controls?.open(); }
+    setDemos(keys: string[]): void { this.controls?.setDemos(keys); }
     isPending(): boolean { return this.controls?.isPending() ?? false; }
     setSystemAvailable(available: boolean): void {
         this.controls?.setSystemAvailable(available);

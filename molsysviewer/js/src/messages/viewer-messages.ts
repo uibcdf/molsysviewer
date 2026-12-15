@@ -590,6 +590,7 @@ export type SetWholeSummaryMessage = {
     composition?: Record<string, number>;
     contains?: Record<string, boolean>;
     session_size_warning?: string;
+    load_demos?: string[];
     focus_presets?: string[];
     focus_overlays?: string[];
 };

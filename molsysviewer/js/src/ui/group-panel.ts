@@ -131,6 +131,7 @@ export type WholeSummary = {
     composition?: Record<string, number>;
     contains?: Record<string, boolean>;
     session_size_warning?: string;
+    load_demos?: string[];
     focus_presets?: string[];
     focus_overlays?: string[];
 };
@@ -864,6 +865,7 @@ export class GroupPanel {
         this.wholePanel.setSummary(summary);
         this.systemPanel.setColorScheme(summary?.color_scheme === "physicochemical" ? "physicochemical" : "neutral");
         this.exportPanel.setSessionSizeWarning(summary?.session_size_warning ?? "");
+        if (summary?.load_demos) this.loadPanel?.setDemos(summary.load_demos);
         this.selectionPanel.setFocusStyles(summary?.focus_presets ?? [], summary?.focus_overlays ?? []);
     }
 

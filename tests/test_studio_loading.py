@@ -50,6 +50,47 @@ def _request(source, **kwargs):
     }
 
 
+def test_load_choices_are_catalogue_keys_on_empty_widget_and_popups():
+    with msv.MolSysView() as view:
+        sent = []
+        view.widget.send = sent.append
+        view._handle_frontend_event({"event": "ready"})
+        for messages in [sent, view.build_popup_scene_snapshot("canvas"), view.build_popup_scene_snapshot("panel")]:
+            summary = next(msg for msg in messages if msg["op"] == "set_whole_summary")
+            assert summary["load_demos"] == list(msv.demo)
+        assert view.molsys is None
+        assert view.load_blocks == []
+
+
+@pytest.mark.parametrize("key", list(msv.demo))
+def test_studio_demo_is_the_bundled_source_even_when_named_like_a_pdb_id(key):
+    with msv.MolSysView() as view:
+        dispatch_panel_action(view, _request({"demo": key}, label=key))
+        (source,) = view.load_blocks
+        assert source["label"] == key
+        assert source["origin"]["reference"] == str(msv.demo._source(key))
+        assert view.player.n_structures == 1
+        assert source["structure_map"]["runs"] == [[0, 0, 1]]
+
+
+def test_studio_demo_add_replace_append_and_pair_keep_exact_indices(sources):
+    with msv.MolSysView() as view, msv.demo["pentalanine"] as original:
+        demo = {"demo": "pentalanine"}
+        dispatch_panel_action(view, _request([sources[0], {"demo": "dialanine"}], multiple=True, labels=["A", "B"]))
+        assert [record["n_atoms"] for record in view.load_blocks] == [10, 22]
+        assert [record["label"] for record in view.load_blocks] == ["A", "B"]
+        dispatch_panel_action(view, _request(demo, mode="replace", structure_indices=[0, 8]))
+        dispatch_panel_action(view, _request(demo, mode="append_structures", structure_indices=[3]))
+        expected = puw.get_value(original.get_coordinates(), to_unit="nm")[[0, 8, 3]]
+        np.testing.assert_allclose(puw.get_value(view.get_coordinates(), to_unit="nm"), expected)
+        dispatch_panel_action(
+            view,
+            _request(demo, mode="add", selection=[1, 3], structure_indices=[0, 8, 3], structure_pairing="by_index"),
+        )
+        assert view.load_blocks[-1]["structure_map"]["runs"] == [[0, 0, 1], [8, 1, 1], [3, 2, 1]]
+        np.testing.assert_allclose(puw.get_value(view.get_coordinates(), to_unit="nm")[:, -2:], expected[:, [1, 3]])
+
+
 def test_batch_and_progressive_panel_paths_have_equivalent_science_and_regions(sources):
     batch, sent = _view()
     dispatch_panel_action(batch, _request(sources, multiple=True, labels=["A", "A", "C", "D"]))
@@ -119,6 +160,11 @@ def test_complementary_amber_files_remain_one_system():
         {"molecular_system": []},
         {"molecular_system": [None]},
         {"molecular_system": 1},
+        {"molecular_system": {"demo": "missing"}},
+        {"molecular_system": {"demo": ["dialanine"]}},
+        {"molecular_system": {"demo": "dialanine", "path": "other.pdb"}},
+        {"molecular_system": [{"demo": "dialanine"}, "other.pdb"]},
+        {"molecular_system": [{"demo": "dialanine"}, {"demo": "missing"}], "multiple": True},
         {"request_id": ""},
         {"structure_indices": [True]},
         {"structure_indices": [0.5]},

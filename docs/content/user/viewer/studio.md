@@ -133,11 +133,20 @@ Reattach a label with a broken anchor before copying it.
 
 ## Loading a system
 
-Open **Studio → Load**. Enter a **File path or PDB ID**, or use **Browse…**
-to find a file accessible to the Python session. Browse fills the source field.
-Choose **Load system**, or press **Enter** while the source field has focus.
-In a remote Jupyter session, the paths you type and the files listed by Browse
-belong to the machine running Python.
+Open **Studio → Load**. To try a built-in example, open **Demos and recent
+sources…** and choose **Demo · pentalanine**. Review the options, then choose
+**Load system**. Choosing a demo only edits the form. Select **File path or
+PDB ID** to return to the path you were editing.
+
+You can also type a path or PDB ID, or use **Browse…** to fill the source
+field. Press **Enter** in that field to submit. In remote Jupyter sessions,
+files must be accessible to the machine running Python. Choosing **Demo ·
+1TCD** uses the MolSysMT example even though typing `1TCD` requests a PDB ID.
+
+Each Load panel remembers up to five distinct paths or PDB IDs from successful
+loads while the panel exists. Selecting a recent source fills one field and
+keeps the current options. Other windows start with their own empty list.
+**Clear recent sources** forgets the list and keeps the draft and loaded system.
 
 Use **Add source** to enter more than one file or identifier:
 
@@ -145,6 +154,9 @@ Use **Add source** to enter more than one file or identifier:
   creates a region for each. Coordinates stay in their original reference frames.
 - **Complementary files: one system** reads the files together, for example a
   topology and its trajectory. Set atom and structure options on the first source.
+
+Use **Independent systems** when combining a demo with other sources.
+Each demo already supplies a complete system.
 
 By default, each source uses all atoms and its first structure. Open its
 **Options** to select atoms or structures. Enter `all` for the complete
@@ -162,7 +174,7 @@ Use **Inspect system** after loading to open **System**.
 
 In **Studio → Load**, choose **Clear View…** to start with an empty view.
 Confirming removes the system, scene and Undo/Redo history. It also clears
-the input draft in that Load panel so you can load another system in the
+the draft and recent sources in that Load panel so you can load another system in the
 same view. Choose **Cancel** or press **Esc** to keep your work.
 
 Use **Reset Camera** in the canvas context menu or **Studio → Viewport**

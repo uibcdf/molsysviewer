@@ -113,6 +113,7 @@ def studio_bridge(sources):
                     "directory": directory,
                     "complementary": complementary,
                     "trajectory": str(trajectory_path),
+                    "summary": {"op": "set_whole_summary", **view._whole_summary_record()},
                 }
             ),
             flush=True,

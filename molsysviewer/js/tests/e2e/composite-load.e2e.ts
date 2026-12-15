@@ -166,6 +166,7 @@ async function checkStudioLoading(page: any) {
         await page.setContent('<div id="root" style="position:relative;width:1000px;height:850px"></div>');
         await page.addScriptTag({ path: resolve(dir, "harness.bundle.js") });
         await page.evaluate(async () => { await (window as any).Harness.createController("root", { panelModeStyle: "floating-unified" }); });
+        await apply([fixture.summary]);
         await page.locator('[data-molsysviewer-welcome-load="true"]').click();
         assert.equal(await page.locator('[data-molsysviewer-group-panel-tab]').first().getAttribute("data-molsysviewer-group-panel-tab"), "load");
         assert.equal(await page.locator('[data-molsysviewer-group-panel-tab="load"]').getAttribute("aria-current"), "page");
@@ -173,6 +174,11 @@ async function checkStudioLoading(page: any) {
         await page.locator('[data-molsysviewer-group-panel-tab="system"]').click();
         await page.locator('[data-molsysviewer-system-empty="true"]').getByRole("button", { name: "Load systems", exact: true }).click();
         assert.ok(await row(0, "source").isVisible());
+        const choice = page.getByRole("combobox", { name: "Demo or recent source 1", exact: true });
+        const recent = choice.locator('option[value^="recent:"]');
+        const requests = () => page.evaluate(() => (window as any).__messages.filter((m: any) => m.action === "load_systems").length);
+        assert.equal(await recent.count(), 0);
+        assert.equal(await choice.locator('option[value="demo:1TCD"]').count(), 1);
         for (const [width, height] of [[1000, 480], [560, 360], [1000, 850]]) {
             await page.locator("#root").evaluate((element, size) => {
                 (element as HTMLElement).style.width = size[0] + "px";
@@ -239,13 +245,22 @@ async function checkStudioLoading(page: any) {
         assert.deepEqual(await rendered(), { atoms: 88, regions: 4 });
         assert.match(await page.locator('[data-molsysviewer-load-status="true"]').textContent(), /88 atoms, 1 structures, 4 source/);
         assert.equal(await row(0, "source").inputValue(), fixture.paths[0], "hierarchy refresh must retain the draft");
+        assert.deepEqual(await recent.allTextContents(), fixture.paths.map((path: string) => `Recent · ${path}`));
         for (let index = 3; index > 0; index--) await page.locator(`[data-molsysviewer-load-remove-source="${index}"]`).click();
         await row(0, "source").fill(fixture.paths[0] + ".missing");
         const rejected = await submit();
         assert.equal(rejected.messages.find((m: any) => m.op === "system_load_result").ok, false);
         assert.deepEqual(await rendered(), { atoms: 88, regions: 4 });
         assert.equal(await row(0, "source").inputValue(), fixture.paths[0] + ".missing");
-        await row(0, "source").fill(fixture.paths[0]);
+        assert.equal(await recent.count(), 4);
+        assert.ok(!(await recent.allTextContents()).some((text: string) => text.includes(".missing")));
+        const loads = await requests();
+        await choice.selectOption("recent:1");
+        assert.equal(await row(0, "source").inputValue(), fixture.paths[1]);
+        assert.equal(await row(0, "label").inputValue(), "A");
+        await choice.selectOption("recent:0");
+        assert.equal(await row(0, "source").inputValue(), fixture.paths[0]);
+        assert.equal(await requests(), loads);
         // A notebook host can cancel the native default action for Enter.
         await page.evaluate(() => {
             document.addEventListener("keydown", event => {
@@ -316,6 +331,40 @@ async function checkStudioLoading(page: any) {
         assert.equal(await compact.locator("option").first().getAttribute("value"), "load");
         await compact.selectOption("load");
         assert.equal(await row(0, "structures").inputValue(), "2,0");
+        assert.equal(await recent.count(), 5);
+        await page.setViewportSize({ width: 1200, height: 1000 });
+        await page.locator("#root").evaluate((el: HTMLElement) => { el.style.width = "1000px"; });
+        await compact.waitFor({ state: "hidden" });
+        await page.locator('[data-molsysviewer-load-remove-source="1"]').click();
+        const clear = page.getByRole("button", { name: "Clear recent sources", exact: true });
+        await clear.press("Enter");
+        assert.equal(await recent.count(), 0);
+        assert.equal(await row(0, "source").inputValue(), fixture.trajectory);
+        assert.deepEqual(await rendered(), { atoms: 4, regions: 2 });
+        const countBeforeDemo = await requests();
+        await choice.selectOption("demo:pentalanine");
+        assert.equal(await requests(), countBeforeDemo);
+        assert.equal(await row(0, "source").isVisible(), false);
+        await options(0);
+        assert.equal(await row(0, "structures").inputValue(), "2,0");
+        await row(0, "structures").fill("0,8,3");
+        await row(0, "label").fill("Sample");
+        const demo = await submit();
+        assert.deepEqual(demo.request.molecular_system, { demo: "pentalanine" });
+        assert.equal(demo.request.mode, "replace");
+        assert.equal(demo.request.label, "Sample");
+        assert.deepEqual(demo.request.selection, [0, 2]);
+        assert.deepEqual(demo.request.structure_indices, [0, 8, 3]);
+        assert.deepEqual(await rendered(), { atoms: 2, regions: 0 });
+        assert.equal(await recent.count(), 0, "a demo must not remember the previous file draft");
+        await page.getByLabel("Load operation", { exact: true }).selectOption("add");
+        await page.locator('[data-molsysviewer-load-pairing="true"]').check();
+        const combined = await submit();
+        assert.equal(combined.request.structure_pairing, "by_index");
+        assert.deepEqual(await rendered(), { atoms: 4, regions: 2 });
+        await choice.selectOption("");
+        assert.equal(await row(0, "source").inputValue(), fixture.trajectory);
+        console.log("[E2E Studio loading] Recent paths, draft-only choices and explicit demo replacement and pairing passed");
         await page.goto("about:blank");
         await page.setContent('<div id="root" style="width:1000px;height:850px"></div>');
         await page.addScriptTag({ path: resolve(dir, "harness.bundle.js") });

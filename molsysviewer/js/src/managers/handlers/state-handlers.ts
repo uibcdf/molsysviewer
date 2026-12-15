@@ -112,6 +112,7 @@ export interface WholeSummary {
     composition?: Record<string, number>;
     contains?: Record<string, boolean>;
     session_size_warning?: string;
+    load_demos?: string[];
     focus_presets?: string[];
     focus_overlays?: string[];
 }
@@ -1270,6 +1271,9 @@ export class StateHandlers {
         }
         if (typeof msg.session_size_warning === "string") {
             this.wholeSummary.session_size_warning = msg.session_size_warning;
+        }
+        if (Array.isArray(msg.load_demos)) {
+            this.wholeSummary.load_demos = msg.load_demos.filter(value => typeof value === "string" && value.length > 0);
         }
         if (Array.isArray(msg.focus_presets)) {
             this.wholeSummary.focus_presets = msg.focus_presets.filter(value => typeof value === "string");

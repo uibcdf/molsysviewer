@@ -714,6 +714,8 @@ class RegionsMixin:
         self._sync_whole_summary_runtime(available_attributes)
 
     def _whole_summary_record(self, available_attributes: list[str] | None = None) -> dict[str, Any]:
+        from ..demo import demo
+
         inheriting_count = 0
         none_state_count = 0
         for region in self._regions.values():
@@ -779,6 +781,7 @@ class RegionsMixin:
             "none_state_region_count": none_state_count,
             "covering_layer_count": covering_layer_count,
             "composition": composition,
+            "load_demos": list(demo),
             "contains": contains,
             **({"session_size_warning": str(advisory)} if advisory is not None else {}),
             "focus_presets": self.styles.builtin_focus_tags(skip_digestion=True),

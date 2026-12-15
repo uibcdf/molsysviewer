@@ -14,26 +14,39 @@ def clear_view(view, content):
     view.reset_viewer()
 
 
+def _studio_source(value):
+    if isinstance(value, str) and value.strip():
+        return value
+    if isinstance(value, dict) and set(value) == {"demo"} and isinstance(value["demo"], str):
+        from ...demo import demo
+
+        key = value["demo"]
+        if key not in tuple(demo):
+            raise ValueError(f"Unknown demo {key!r}.")
+        return demo._source(key)
+    raise ValueError("Studio sources must be nonempty file paths, PDB IDs or demo keys.")
+
+
 def load_systems(view, content):
     request_id = content.get("request_id")
     try:
         if not isinstance(request_id, str) or not request_id.strip():
             raise ValueError("Loading requires a nonempty request identifier.")
         source = content.get("molecular_system")
-        if not (
-            isinstance(source, str)
-            and source.strip()
-            or isinstance(source, (list, tuple))
-            and source
-            and all(isinstance(item, str) and item.strip() for item in source)
-        ):
-            raise ValueError("Studio sources must be nonempty file paths or PDB IDs.")
         multiple = content.get("multiple", False)
         if not isinstance(multiple, bool):
             raise ValueError("multiple must explicitly be a boolean.")
         mode = content.get("mode", "add")
         if mode not in {"add", "replace", "append_structures"}:
             raise ValueError("Studio loading requires add, replace or append_structures.")
+        if isinstance(source, (list, tuple)):
+            if not source:
+                raise ValueError("Studio requires at least one source.")
+            if not multiple and any(isinstance(item, dict) for item in source):
+                raise ValueError("Demos are complete systems. Choose independent systems for multiple sources.")
+            source = [_studio_source(item) for item in source]
+        else:
+            source = _studio_source(source)
         view.load(
             source,
             multiple=multiple,

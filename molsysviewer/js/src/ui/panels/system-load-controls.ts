@@ -6,12 +6,25 @@ import { makeButton, makeSettingsCard, makeStyledSelect, studioRequestId, workfl
 
 export interface SystemLoadRow {
     source: string;
+    demo?: string;
     label: string;
     selection: string;
     structures: string;
 }
 export type SystemInputMode = "independent" | "complementary";
 export type SystemLoadMode = "add" | "replace" | "append_structures";
+
+/** A panel-local list of successfully submitted Python paths and PDB IDs. */
+export function recentLoadSources(previous: string[], submitted: string[]): string[] {
+    const recent = new Set<string>();
+    for (const value of [...submitted, ...previous]) {
+        const source = value.trim();
+        if (!source || source.length > 2048 || /[\r\n]/.test(source) || /^[a-z][\w+.-]*:\/\//i.test(source)) continue;
+        recent.add(source);
+        if (recent.size === 5) break;
+    }
+    return [...recent];
+}
 
 /** Parse a user-declared ordered structure selection without rounding indices. */
 export function systemStructureIndices(text: string): "all" | number[] {
@@ -41,19 +54,23 @@ function atomSelection(text: string): string | number[] {
 
 /** Translate Studio input intention to the existing, explicit public load contract. */
 export function systemLoadArguments(rows: SystemLoadRow[], input: SystemInputMode, mode: SystemLoadMode, pair: boolean): Record<string, unknown> {
-    if (!rows.length || rows.some(row => !row.source.trim())) throw new Error("Enter a path or PDB ID for every source.");
+    if (!rows.length || rows.some(row => !row.demo && !row.source.trim())) throw new Error("Enter a path or PDB ID, or choose a demo for every source.");
     if (input !== "independent" && input !== "complementary") throw new Error("Unknown source interpretation.");
     if (!["add", "replace", "append_structures"].includes(mode)) throw new Error("Unknown load operation.");
     const multiple = input === "independent" && rows.length > 1;
+    if (!multiple && rows.length > 1 && rows.some(row => row.demo)) {
+        throw new Error("Demos are complete systems. Choose independent systems for multiple sources.");
+    }
     if (multiple && mode === "append_structures") throw new Error("Append structures accepts one system, including its complementary files.");
-    const sources = rows.map(row => row.source.trim());
+    const sources = rows.map(row => row.demo ? { demo: row.demo } : row.source.trim());
+    const labels = rows.map(row => row.label.trim() || row.demo || null);
     const selectedRows = multiple ? rows : rows.slice(0, 1);
     const selections = selectedRows.map(row => atomSelection(row.selection));
     const structures = selectedRows.map(row => systemStructureIndices(row.structures));
     return {
         molecular_system: sources.length === 1 ? sources[0] : sources,
         multiple, mode,
-        ...(multiple ? { labels: rows.map(row => row.label.trim() || null) } : { label: rows[0].label.trim() || null }),
+        ...(multiple ? { labels } : { label: labels[0] }),
         selection: multiple ? selections : selections[0],
         structure_indices: multiple ? structures : structures[0],
         structure_pairing: pair ? "by_index" : null,
@@ -79,9 +96,13 @@ export class SystemLoadControls {
     private readonly advanced = new WeakMap<SystemLoadRow, boolean>();
     private readonly summaries = new Map<SystemLoadRow, HTMLElement>();
     private readonly sourceInputs = new Map<SystemLoadRow, HTMLInputElement>();
+    private readonly sourceChoices = new Map<SystemLoadRow, HTMLSelectElement>();
+    private readonly clearRecent: HTMLButtonElement;
+    private demos: string[] = [];
+    private recent: string[] = [];
     private rows: SystemLoadRow[] = [];
     private pickTarget?: SystemLoadRow;
-    private pending: string | null = null;
+    private pending: { id: string; sources: string[] } | null = null;
     private pendingClear: string | null = null;
     private systemRevision?: number;
     private serial = 0;
@@ -100,6 +121,15 @@ export class SystemLoadControls {
         add.setAttribute("data-molsysviewer-load-add-source", "true");
         add.style.flex = "0 0 auto";
         this.fields.appendChild(add);
+        this.clearRecent = makeButton("Clear recent sources", () => {
+            this.recent = [];
+            this.refreshChoices();
+            this.status.textContent = "Recent sources cleared from this panel.";
+            this.refreshState();
+            add.focus();
+        });
+        this.clearRecent.style.flexShrink = "0";
+        this.fields.appendChild(this.clearRecent);
         this.input = makeStyledSelect([
             { value: "independent", label: "Independent systems: one per source" },
             { value: "complementary", label: "Complementary files: one system" },
@@ -120,6 +150,8 @@ export class SystemLoadControls {
         this.pairing.style.flexShrink = "0";
         this.fields.appendChild(this.pairing);
         const tips = workflowHelp("loading", [
+            "Choosing a demo or recent source only edits this row. Check the options and load operation before submitting.",
+            "This panel remembers up to five successful paths or PDB IDs in memory. Clear recent sources forgets them without changing the draft.",
             "Files must be accessible to the running Python session. Browse selects files there; it does not upload files from your browser computer. You can also type a path or PDB ID.",
             "Several PDBs: add one source per system and choose Independent systems. Each source keeps its own region. No alignment is performed.",
             "Topology and trajectory: add both paths and choose Complementary files: one system. Options in the first source apply to the combined system.",
@@ -199,6 +231,11 @@ export class SystemLoadControls {
     }
 
     open(): void {}
+    setDemos(keys: string[]): void {
+        if (keys.length === this.demos.length && keys.every((key, index) => key === this.demos[index])) return;
+        this.demos = [...keys];
+        this.refreshChoices();
+    }
     isPending(): boolean { return this.pending !== null || this.pendingClear !== null; }
     updateFiles(result: SystemFileBrowseResult): void { this.picker.update(result); }
 
@@ -218,9 +255,13 @@ export class SystemLoadControls {
     }
 
     updateResult(requestId: string, ok: boolean, atoms?: number, structures?: number, sources?: number, error?: string): boolean {
-        if (requestId !== this.pending) return false;
+        if (!this.pending || requestId !== this.pending.id) return false;
+        if (ok && (atoms ?? 0) > 0) {
+            this.hasSystem = true;
+            this.recent = recentLoadSources(this.recent, this.pending.sources);
+            this.refreshChoices();
+        }
         this.pending = null;
-        if (ok && (atoms ?? 0) > 0) this.hasSystem = true;
         this.fields.disabled = false;
         this.root.setAttribute("aria-busy", "false");
         this.status.textContent = ok ? `Loaded: ${atoms} atoms, ${structures} structures, ${sources} source(s).` : (error || "Loading failed.");
@@ -239,6 +280,7 @@ export class SystemLoadControls {
             this.operation.value = "add";
             this.input.value = "independent";
             this.pair.checked = false;
+            this.recent = [];
             this.rows = [];
             this.addRow();
         } else {
@@ -257,14 +299,33 @@ export class SystemLoadControls {
         return index < 0 ? null : this.sourceInputs.get(this.rows[index]) ?? null;
     }
 
+    private refreshChoices(): void {
+        this.clearRecent.style.display = this.recent.length ? "" : "none";
+        for (const [row, select] of this.sourceChoices) {
+            const option = (label: string, value: string) => {
+                const item = document.createElement("option");
+                item.textContent = label;
+                item.value = value;
+                select.appendChild(item);
+            };
+            select.replaceChildren();
+            option(row.demo ? "File path or PDB ID" : "Demos and recent sources…", "");
+            for (const key of this.demos) option(`Demo · ${key}`, `demo:${key}`);
+            this.recent.forEach((source, index) => option(`Recent · ${source}`, `recent:${index}`));
+            select.value = row.demo ? `demo:${row.demo}` : "";
+            select.style.display = this.demos.length || this.recent.length ? "" : "none";
+        }
+    }
+
     private renderRows(): void {
         this.rowsHost.replaceChildren();
         this.summaries.clear();
         this.sourceInputs.clear();
+        this.sourceChoices.clear();
         this.rows.forEach((row, index) => {
             const card = makeSettingsCard(`Source ${index + 1}`);
             card.setAttribute("data-molsysviewer-load-source", String(index));
-            const field = (parent: HTMLElement, key: keyof SystemLoadRow, label: string) => {
+            const field = (parent: HTMLElement, key: Exclude<keyof SystemLoadRow, "demo">, label: string) => {
                 const wrap = document.createElement("label");
                 wrap.textContent = label;
                 Object.assign(wrap.style, { display: "flex", flexDirection: "column", gap: "3px", minWidth: "0", flex: "1 1 auto" });
@@ -297,6 +358,23 @@ export class SystemLoadControls {
             browse.setAttribute("data-molsysviewer-load-browse", String(index));
             sourceRow.appendChild(browse);
             card.appendChild(sourceRow);
+            const choice = makeStyledSelect([], "", value => {
+                row.demo = value.startsWith("demo:") ? value.slice(5) : undefined;
+                if (value.startsWith("recent:")) {
+                    row.source = this.recent[Number(value.slice(7))];
+                    this.sourceInput(index)!.value = row.source;
+                }
+                sourceRow.style.display = row.demo ? "none" : "flex";
+                this.refreshChoices();
+                this.refreshState();
+                if (!row.demo) this.sourceInput(index)?.focus();
+            });
+            choice.setAttribute("aria-label", `Demo or recent source ${index + 1}`);
+            choice.style.width = "100%";
+            choice.style.minWidth = "0";
+            if (row.demo) sourceRow.style.display = "none";
+            this.sourceChoices.set(row, choice);
+            card.appendChild(choice);
             if (this.input.value === "independent" || index === 0) {
                 const options = document.createElement("details");
                 options.open = this.advanced.get(row) ?? false;
@@ -316,6 +394,7 @@ export class SystemLoadControls {
             }
             this.rowsHost.appendChild(card);
         });
+        this.refreshChoices();
         this.refreshState();
     }
 
@@ -327,7 +406,9 @@ export class SystemLoadControls {
         this.clearButton.disabled = this.isPending();
         const append = this.operation.querySelector('option[value="append_structures"]') as HTMLOptionElement | null;
         if (append) append.disabled = !this.hasSystem || (this.rows.length > 1 && this.input.value === "independent");
-        this.pairingApplicable = this.input.value === "independent" && this.rows.length > 1 && this.rows.some(row => {
+        const multiple = this.input.value === "independent" && this.rows.length > 1;
+        const combining = multiple || (this.hasSystem && this.operation.value === "add");
+        this.pairingApplicable = combining && (multiple ? this.rows : this.rows.slice(0, 1)).some(row => {
             try { const value = systemStructureIndices(row.structures); return value === "all" || value.length > 1; } catch { return false; }
         });
         this.pairing.style.display = this.pairingApplicable ? "" : "none";
@@ -336,7 +417,6 @@ export class SystemLoadControls {
             const frames = row.structures === "0" ? "first structure" : row.structures === "all" ? "all structures" : `structures: ${row.structures}`;
             summary.textContent = `Options · ${frames}${!row.selection.trim() || row.selection.trim() === "all" ? " · all atoms" : " · selected atoms"}`;
         }
-        const multiple = this.input.value === "independent" && this.rows.length > 1;
         this.submitButton.textContent = this.pending ? "Loading…" : !this.hasSystem ? `Load system${multiple ? "s" : ""}`
             : this.operation.value === "replace" ? "Replace system"
             : this.operation.value === "append_structures" ? "Append structures" : `Add system${multiple ? "s" : ""}`;
@@ -353,11 +433,14 @@ export class SystemLoadControls {
         try {
             if (this.operation.value === "append_structures" && !this.hasSystem) throw new Error("Load a system before appending structures.");
             const args = systemLoadArguments(this.rows, this.input.value as SystemInputMode, this.operation.value as SystemLoadMode, this.pairingApplicable && this.pair.checked);
-            this.pending = `load-${Date.now()}-${++this.serial}-${Math.random().toString(36).slice(2)}`;
+            this.pending = {
+                id: `load-${Date.now()}-${++this.serial}-${Math.random().toString(36).slice(2)}`,
+                sources: this.rows.filter(row => !row.demo).map(row => row.source),
+            };
             this.fields.disabled = true; this.root.setAttribute("aria-busy", "true");
             this.status.textContent = "Loading…";
             this.refreshState();
-            this.ctx.onAction("load_systems", { ...args, request_id: this.pending });
+            this.ctx.onAction("load_systems", { ...args, request_id: this.pending.id });
         } catch (error) {
             this.pending = null; this.fields.disabled = false; this.root.setAttribute("aria-busy", "false");
             this.status.textContent = String(error instanceof Error ? error.message : error);

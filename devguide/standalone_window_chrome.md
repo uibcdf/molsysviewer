@@ -70,10 +70,10 @@ guard must exercise actual H/h keys, not replace them with a Help-button click.
 
 The native reset-only context menu is not restored. The removed convenience
 movie action does not define another scene workflow; Movie remains owned by
-the shared UI and Python API. Demos and the recent-source list stay outside
-the GUI by explicit maintainer decision. Demos remain available through
-`msv.demo` and `molsysviewer-qt NAME --demo`; future GUI usefulness/placement is
-uibcdf/molsysviewer#277, alongside the independent Loader proposal #265.
+the shared UI and Python API. The [shared Load panel](architecture.md#studio-loading)
+offers demos and recent sources. Qt saves no source history in its window
+settings. Demos remain available through `msv.demo` and
+`molsysviewer-qt NAME --demo`.
 
 ## Window geometry
 

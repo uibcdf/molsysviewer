@@ -14,12 +14,13 @@ keeps this document's Qt shell and ownership boundary; connecting to a server
 changes the connector and rendering endpoint, not the standalone product
 identity.
 
-## Current source checkpoint — 2026-10-29
+## Current source checkpoint
 
 The accepted [window design](standalone_window_chrome.md) retires the traditional
 window menu without replacing it. Scene actions remain in the shared canvas;
 a thin native header owns window management and status, with native shortcuts
-retained. Demos/recent-source GUI placement is deferred under #277. Alternative
+retained. [Studio Load](architecture.md#studio-loading) now owns demos and the
+in-memory list of recent sources in the live Qt window. Alternative
 hosts are a separate post-1.0 evaluation under #276. The menu-based prototype
 stages below retain their historical implementation context.
 

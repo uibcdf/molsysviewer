@@ -40,11 +40,14 @@ class DemoCatalog(Mapping[str, "MolSysView"]):
         self._specs = {spec.key: spec for spec in specs}
 
     def __getitem__(self, key: str):
+        return new_view(self._source(key))
+
+    def _source(self, key: str):
+        """Resolve a catalogue key without creating an intermediate view."""
         spec = self._specs[key]
         import molsysmt as msm
 
-        demo_system = msm.systems[spec.system_name][spec.resource_filename]
-        return new_view(demo_system)
+        return msm.systems[spec.system_name][spec.resource_filename]
 
     def __iter__(self) -> Iterator[str]:
         return iter(self._specs)

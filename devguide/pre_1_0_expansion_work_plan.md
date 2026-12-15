@@ -163,15 +163,21 @@ slices when their respective proofs support them.
 
 ### Selection and navigation
 
-Viewer owns picking, `GroupStrip`, demo loading and focus styles in Studio. Add
+MolSysViewer owns picking, `GroupStrip`, demo loading and focus styles in Studio. Add
 atom and group modes first, then chain and entity. Build range drag and region
-and measurement marks on the existing selection state. Use the existing
-catalogue and loading action for **Load** demos. Native clicks must produce the
+and measurement marks on the existing selection state. Native clicks must produce the
 expected indices at each admitted level. Check explicit Python selections,
 atom picks for measurements, range shortcuts and the popup. Drag and overlays
-follow the selected chain and frame. Demo loading preserves the requested load
-intent. [Picking #6](https://git.uibcdf.org/MolI/molsysviewer/issues/6) ·
-[GroupStrip](strips.md#future-growth) · [Demos #29](https://git.uibcdf.org/MolI/molsysviewer/issues/29)
+follow the selected chain and frame. [Picking #6](https://git.uibcdf.org/MolI/molsysviewer/issues/6) ·
+[GroupStrip](strips.md#future-growth)
+
+**Implemented in source.** [Studio Load](../docs/content/user/viewer/studio.md#loading-a-system)
+offers catalogue demos and five recent paths or PDB IDs per live form.
+The user chooses when to submit and how to combine systems. The
+[loading checks](../tests/test_studio_loading.py) verify atom identity and
+ordered frames through replacement, append and paired addition.
+[Demos #29](https://git.uibcdf.org/MolI/molsysviewer/issues/29) ·
+[Host checks](pending_proposals/shared_demo_recent_loading.md)
 
 Add an action that applies an existing focus preset to the active atom selection
 through `view.styles.focus()`. Check that a subset of atoms within a residue
