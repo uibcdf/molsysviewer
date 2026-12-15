@@ -928,3 +928,22 @@ objects before saving. Replay compares click, hover and context references
 against those saved records, plus atom triplets and colors on each face.
 It resolves rendered groups directly. The [pointer test](../molsysviewer/js/tests/e2e/channel-profile.e2e.ts)
 checks clicks on both sides of a repeated station in a smaller scene.
+
+## December 15 rendering baseline
+
+The [181L measurement](performance/rendering_181l_20261215.md) uses the
+[December 11 replay inputs](#december-11-surface-and-comparison-replay).
+MolSysViewer [2a8aa867](https://git.uibcdf.org/MolI/molsysviewer/commit/2a8aa8673a929895b62a07274f7e2b519252ac35)
+produced the SwiftShader reference in
+`qualification/pre-1.0/2026-12-15-rendering-181l/`. MolSysViewer
+[8269af69](https://git.uibcdf.org/MolI/molsysviewer/commit/8269af69df9f09d86c4e33d5dee75510f47a9d98)
+produced the headless RTX 2080 Ti reference in
+`qualification/pre-1.0/2026-12-15-rendering-181l-egl/`. Check each directory's
+`SHA256SUMS` against [the inventory](development_data.sha256) first.
+
+`181L.png` and `181L.msv` form a single figure bundle. Keep their relative
+names. `interactive.png` shows the live surface after the first orbit.
+`measurements.json` holds all three launches, software versions, the
+observed renderer, module fingerprints and hashes of the test bundles.
+`summary.json` can be recomputed with the
+[verification command](performance/rendering_181l_20261215.md#reproduce-the-measurement).

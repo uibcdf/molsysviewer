@@ -6,10 +6,10 @@ turn a discovery into a figure or film without leaving MolSysViewer, and
 let a colleague reopen the exact scientific state behind it. Speed, visual
 quality, scientific accuracy and reproducibility each need their own evidence.
 
-**Next up is [0b](#start-here).** The [first increment](#0-reliable-exports-and-baseline-measurements)
-protects ordinary live PNG replies and producer precision. Turn the
-[181L feasibility check](render_quality_vision.md#feasibility-check-on-181l)
-into a repeatable benchmark. New rendering controls and performance targets
+**[0b is in progress](#start-here).** The [first increment](#0-reliable-exports-and-baseline-measurements)
+protects ordinary live PNG replies and producer precision. The
+[181L baseline](performance/rendering_181l_20261215.md) now measures the
+ordinary image and its recovered scene. New rendering controls and performance targets
 remain proposals. Keep the default renderer, dependency list, release
 gates and tag schedule unchanged. Follow the
 [scope expansion plan](pre_1_0_expansion_work_plan.md) and the
@@ -87,6 +87,65 @@ source tag review.
 | 3–4 | Inspect a portable cutaway in Blender and compare the result inside MolSysViewer | Geometry and clipping checks, matched CPU and GPU renders, memory and elapsed time |
 | 5–6 | Follow a moving result, resume a film and preview without blocking exploration | Decoded samples, interactive latency and recovery from interruption |
 | 7 | Choose a renderer from repeatable comparisons | Per-task cost, parity and named unsupported cases on each tested device |
+
+### Commitments across phases
+
+Keep these four activities running after the first demonstration. At each
+source tag review, link the last accepted result, the candidate result and
+the next experiment for each affected task. Mark missing evidence explicitly.
+The numerical thresholds below are proposed engineering and design targets.
+Revisit them with the first measurements and document any change.
+
+**Protect interactive speed and memory.** Start with 181L in 0b. Add TcTIM,
+the two trajectory scales and a measured million-atom stress test in that
+order. Run a short correctness check on changes to drawing, picking or
+capture. Repeat the [matched performance protocol](#speed-and-visual-quality)
+at each renderer change and source tag. Track time to first useful pick,
+rotation and seek p95, export latency, peak process-tree memory, retained
+memory after 30 reopen cycles and VRAM where measurable. Keep the same
+quality, visible atoms, overlays and hardware. Investigate a median cost
+increase above 10% that exceeds baseline variation and repeats in a second
+matched run. Profile the affected stage and record the cause or revert the
+optimization before adopting a new baseline. Investigate sustained memory
+growth even below that threshold. Never average away a scientific failure.
+
+**Give MolSysViewer a recognizable first view.** Start the gallery in 0b
+with the untouched opening view alongside a composed figure for each
+[demonstration](#four-end-to-end-demonstrations). Direct the eye with a
+quiet background, consistent depth cues and silhouettes, reserved highlight
+colours and legible type. Keep quantitative scales and missing values
+distinct from decoration. Freeze cameras, crops and display sizes, including
+a narrow notebook and a full desktop. Compare the first load without Blender
+or manual tuning, the proposed default and a publication style separately.
+In phases 1–2, use blinded pairs and record preference and task accuracy
+independently. Adopt a default only after legibility, scientific fidelity
+and interaction cost have been checked. Preserve rejected examples and the
+reason for the decision. Extend the gallery to motion and temporal stability
+in phase 5.
+
+**Compare with other tools regularly.** At the first baseline, each major
+renderer change and at least quarterly during active development, review
+standalone Mol*, PyMOL, ChimeraX and VMD against the same questions. Start
+with time to inspect a known site, rotate a large structure, export a
+readable figure and reproduce it from another process. Test each product's
+defaults and a separate matched-quality recipe. Pin inputs, versions, device,
+viewport, representation, camera, warm-up and output resolution. Alternate
+run order. Record scripts, manual steps, variability, unavailable features
+and licensing or access limits. Publish results per task only where the
+work and quality are comparable. Turn the largest verified gap into an
+experiment with a named scene and repeat the comparison after the change.
+
+**Test Studio with scientists who do not program.** Start with a phase 0b
+walkthrough and repeat with each new workflow. Ask five first-time users
+to open 181L, expose the channel, identify Asp10 O, save a labelled figure
+and reopen the same selection without code or coaching. Aim for four of
+five completing the task in five minutes and zero silent changes of atom,
+frame or pose. Record errors, time, help and abandonment per step. Check
+keyboard navigation, focus, undo and recovery from a cancelled job. Add a
+TcTIM comparison in phase 2, a device choice in phase 4 and a resumable
+export in phase 5. Replay the corresponding Python recipe independently.
+Fix the most frequent obstacle and repeat with new participants. Treat small
+groups as design feedback and keep only anonymized results.
 
 ### Four end-to-end demonstrations
 
@@ -172,6 +231,11 @@ complete 16-bit PNG except for the evidence entry. Version 1 remains
 readable. The [low-bit guard](../tests/test_figure_bundle_precision.py)
 checks samples independently and rejects substitution.
 
+**0b started.** The [181L control](performance/rendering_181l_20261215.md)
+checks the recovered cut, a complete orbit, a real wall pick, ordinary
+PNG pixels and session recovery in a second Python process. The reference
+keeps the original camera and includes the limitations visible in that view.
+
 **0b remaining work**
 
 1. Match the applied structure, frame and pose to the requested scene.
@@ -182,10 +246,10 @@ checks samples independently and rejects substitution.
    shared image pass with Studio and Movie until GPU work actually settles.
    Decode and validate a temporary output before atomic publication. On
    failure preserve the previous file, release resources and allow retry.
-3. Freeze the [benchmark scenes](#benchmark-scenes) and collect the
+3. Extend the [benchmark scenes](#benchmark-scenes) and collect the
    [performance baseline](#speed-and-visual-quality) before optimizing.
-   Capture idle, navigating and rendering states. Build the first recipe
-   and verify a clean reload with Blender absent.
+   Capture idle, navigating and rendering states. Include process memory,
+   physical presentation and the time to a visible selection highlight.
 
 **Exit.** Demonstrate a delayed real reply, an invalid PNG, endpoint
 closure, concurrent independent views and successful recovery. Publish
@@ -514,10 +578,8 @@ Review blinded pairs at final size on light, dark and transparent backgrounds.
 Ask reviewers to find Asp10 O and both openings in 181L, read the TcTIM
 contact legend and follow HED in Movie. Record errors, time, preference,
 colour accessibility, label collisions and temporal artifacts separately.
-Compare matched tasks with a pinned standalone Mol* reference and, where
-reproducible, PyMOL, ChimeraX or VMD. Retain the inputs, versions and
-settings for each comparison. Flag unmatched features. Claim an advantage
-only for a measured task.
+Use the [cross-tool review](#commitments-across-phases) to identify
+specific improvements worth testing.
 
 ## Acceptance and handoff
 
@@ -561,9 +623,12 @@ workers. Review remaining gaps before advertising support.
 
 ## Start here
 
-1. Freeze the 181L recipe and verify a clean reload without Blender.
-   Measure ordinary capture, picking and interaction before enabling new
-   effects. Keep software results separate from physical GPU measurements.
+1. Keep the [measured 181L cut](performance/rendering_181l_20261215.md)
+   as the control. Add an independently named figure with both openings
+   in frame, a legible Asp10 O label and a deliberate choice about showing
+   the section disc. Check that a requested scientific legend reaches the
+   PNG without navigation buttons or edit handles. Preserve the original
+   camera and the OpenCASTp observation in the reference.
 2. Exercise pending structure changes, camera edits and long-running jobs
    in a real Jupyter kernel. Recheck [Python requests](../tests/test_image_export_request.py)
    and the [Studio PNG workflow](../molsysviewer/js/tests/e2e/studio-image-export.e2e.ts)

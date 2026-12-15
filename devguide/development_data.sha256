@@ -31,3 +31,5 @@ c07e9a0c97f9957641e91ada7cb54137d8f345fb63f581321705c5d4146081fc  qualification/
 f7c17b0efcd561980a4496fb81ce278185a37b0a40dc8d143ad62b29dc9160f1  qualification/0.26/2026-12-14-linux/SHA256SUMS
 dad43df4b659cbfd60256caa7ebd79f4c52575368b6af6698848f162d4eefa7e  qualification/pre-1.0/2026-12-15-channel-picks/181L.msv
 93f8f0de341aa93bf6d0ce411597cb7a4c19dabdb6265bb0a4d92cbc4fb56b23  qualification/pre-1.0/2026-12-15-channel-picks/branched.msv
+6932ee3dbe371dc83f98797f5328542edef86de89c50036c27caae50c52dd318  qualification/pre-1.0/2026-12-15-rendering-181l/SHA256SUMS
+d11d763ad921eadf8a2bbb25d1729b5bc6d5adb8c5862cc2e73e4ef86dbd0943  qualification/pre-1.0/2026-12-15-rendering-181l-egl/SHA256SUMS

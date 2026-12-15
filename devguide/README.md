@@ -766,6 +766,8 @@ Git retains the plan.
 
 Measured evidence, not estimates. Each records the command that reproduces it.
 
+- [181L rendering and recovery](performance/rendering_181l_20261215.md)
+  — ordinary PNG, interaction, WebGL resources and independent session checks.
 - [`performance/trajectory_transport_baseline_2026_07.md`](performance/trajectory_transport_baseline_2026_07.md)
   — AnyWidget trajectory transport.
 - [`performance/qt_transport_baseline_2026_07.md`](performance/qt_transport_baseline_2026_07.md)
