@@ -41,6 +41,29 @@ async def main() -> None:
             if not command:
                 # EOF also follows an assertion failure in the browser. Close
                 # the worker directly without waiting for more client input.
+                # Record only state and lengths. URLs, request IDs and image
+                # data belong to the authenticated session.
+                image = view._last_image_export_event  # noqa: SLF001
+                print(
+                    "MSV_REMOTE_ABORT_STATE="
+                    + json.dumps(
+                        {
+                            "worker_connected": service.worker_host.worker_connected.is_set(),
+                            "worker_failed": service.worker_host.failure is not None,
+                            "recoveries": service.worker_recovery_count,
+                            "pending_images": len(view._pending_remote_image_downloads),  # noqa: SLF001
+                            "image_reply": image is not None,
+                            "image_failed": bool(image and (image.get("success") is False or image.get("error_type"))),
+                            "published_bytes": {
+                                media: len(data)
+                                for _, media, data in service._downloads.values()  # noqa: SLF001
+                                if media in {"image/png", "text/html"}
+                            },
+                        }
+                    ),
+                    file=sys.stderr,
+                    flush=True,
+                )
                 return
             if command == "stop":
                 if upload_started:
@@ -57,7 +80,8 @@ async def main() -> None:
                 previous = view._last_camera_snapshot  # noqa: SLF001
                 view._request_camera_snapshot(timeout_s=0)  # noqa: SLF001
                 await asyncio.wait_for(
-                    _wait_until(lambda: view._last_camera_snapshot is not previous), timeout=10  # noqa: SLF001
+                    _wait_until(lambda before=previous: view._last_camera_snapshot is not before),  # noqa: SLF001
+                    timeout=10,
                 )
                 print("MSV_REMOTE_CAMERA=" + json.dumps(view._last_camera_snapshot), flush=True)  # noqa: SLF001
                 continue

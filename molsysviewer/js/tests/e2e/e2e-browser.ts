@@ -80,6 +80,7 @@ async function launch(options: LaunchOptions = {}): Promise<IsolatedE2EBrowser> 
         const endpoint = process.env.E2E_WS_ENDPOINT;
         if (endpoint) {
             const browser = await playwrightChromium.connect(endpoint);
+            console.log(`[E2E browser] Chromium ${browser.version()}`);
             return new IsolatedE2EBrowser(browser);
         }
         const browser = await playwrightChromium.launch(launchOptions(options));

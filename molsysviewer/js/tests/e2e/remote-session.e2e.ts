@@ -2,13 +2,13 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { createInterface } from "node:readline";
-import { buffer, text } from "node:stream/consumers";
 import { dirname, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import type { Page } from "playwright";
 
 import { chromium, failOrExplicitlySkip } from "./e2e-browser";
+import { observeRemoteExports } from "./remote-export";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -94,18 +94,6 @@ async function waitForVideo(page: Page, phase: "initial" | "recovered" | "reconn
     }
     assert.equal(await page.locator("canvas").count(), 0, "the remote client must not initialize Mol*/WebGL");
     console.log(`[E2E remote-session] ${Date.now()} ${phase} peer decoded 1080p`);
-}
-
-async function downloadExport(page: Page, kind: "image" | "html", filename: string) {
-    const [download] = await Promise.all([
-        page.waitForEvent("download", { timeout: 30_000 }),
-        page.locator(`[data-molsysviewer-export-${kind}="true"]`).click({ timeout: 5_000 }),
-    ]);
-    assert.equal(download.suggestedFilename(), filename);
-    // The suite connects to a shared browser. Its download path is not local.
-    const stream = await download.createReadStream();
-    assert.ok(stream, `${filename} must expose a completed download stream`);
-    return stream;
 }
 
 async function molecularVideoPoint(page: Page) {
@@ -198,6 +186,7 @@ async function run(): Promise<void> {
         page.on("console", message => {
             if (message.type() === "error") errors.push(message.text());
         });
+        const download = observeRemoteExports(page, "server");
         await page.goto(session.client_url, { waitUntil: "domcontentloaded" });
         try {
             await waitForVideo(page, "initial", 30_000);
@@ -302,12 +291,12 @@ async function run(): Promise<void> {
             (window as any).__molsysviewerRemoteClient.workbench.panel.setExpanded(true);
         });
         await page.locator('[data-molsysviewer-group-panel-tab="export"]').click();
-        const png = await buffer(await downloadExport(page, "image", "molsysviewer.png"));
+        const png = await download("png");
         assert.deepEqual([...png.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10]);
         assert.equal(png.toString("ascii", 12, 16), "IHDR");
         assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [3840, 2160]);
         assert.equal(png.subarray(-8, -4).toString("ascii"), "IEND");
-        const html = await text(await downloadExport(page, "html", "molsysviewer.html"));
+        const html = (await download("html")).toString("utf8");
         assert.match(html.slice(0, 200), /<!doctype html>/i);
         assert.match(html, /MolSysViewer/);
         console.log("[E2E remote-session] PNG and HTML downloads verified");

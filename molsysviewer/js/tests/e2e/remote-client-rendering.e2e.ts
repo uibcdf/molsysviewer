@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import type { Page } from "playwright";
 
 import { chromium } from "./e2e-browser";
+import { observeRemoteExports } from "./remote-export";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -199,22 +200,13 @@ async function runAddonPanel() {
     }
 }
 
-async function checkPngDownload(page: Page) {
+async function checkPngDownload(page: Page, download: ReturnType<typeof observeRemoteExports>) {
     // Exercise the portable download at native viewport resolution. The
     // default 2× export has separate renderer timing evidence under #22.
     const scale = page.getByRole("combobox", { name: "Resolution Scale" });
     await scale.selectOption("1");
     const expectedSize = await page.locator("canvas").evaluate((canvas: HTMLCanvasElement) => [canvas.width, canvas.height]);
-    const [pngDownload] = await Promise.all([
-        page.waitForEvent("download", { timeout: 60_000 }),
-        page.locator('[data-molsysviewer-export-image="true"]').click(),
-    ]);
-    assert.equal(pngDownload.suggestedFilename(), "molsysviewer.png");
-    const pngStream = await pngDownload.createReadStream();
-    assert.ok(pngStream, "local PNG download must expose a byte stream");
-    const chunks: Buffer[] = [];
-    for await (const chunk of pngStream) chunks.push(Buffer.from(chunk));
-    const png = Buffer.concat(chunks);
+    const png = await download("png");
     assert.deepEqual([...png.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10]);
     assert.equal(png.toString("ascii", 12, 16), "IHDR");
     const decodedSize = await page.evaluate(async encoded => {
@@ -285,6 +277,7 @@ async function run(pngOnly: boolean) {
         page.on("console", message => {
             if (message.type() === "error") errors.push(message.text());
         });
+        const download = observeRemoteExports(page, "client");
         await page.goto(session.client_url, { waitUntil: "domcontentloaded" });
         await page.waitForFunction(() => {
             const runtime = (window as any).__molsysviewerRemoteClient;
@@ -329,7 +322,7 @@ async function run(pngOnly: boolean) {
         };
         await openStudio();
         await page.locator('[data-molsysviewer-group-panel-tab="export"]').click();
-        await checkPngDownload(page);
+        await checkPngDownload(page, download);
         if (pngOnly) {
             const stopped = once(bridge, "exit");
             const result = await requestBridge(bridge, lines, "stop", "MSV_CLIENT_RENDER_RESULT=");
@@ -436,18 +429,9 @@ async function run(pngOnly: boolean) {
         );
 
         await page.locator('[data-molsysviewer-group-panel-tab="export"]').click();
-        const htmlDownloadPromise = page.waitForEvent("download", { timeout: 30_000 });
-        await page.locator('[data-molsysviewer-export-html="true"]').click();
-        const htmlDownload = await htmlDownloadPromise;
-        assert.equal(htmlDownload.suggestedFilename(), "molsysviewer.html");
-        const htmlStream = await htmlDownload.createReadStream();
-        assert.ok(htmlStream, "canonical HTML download must expose a byte stream");
-        const htmlPrefix = await new Promise<string>((resolvePrefix, rejectPrefix) => {
-            htmlStream!.once("data", chunk => resolvePrefix(Buffer.from(chunk).subarray(0, 64).toString("utf8")));
-            htmlStream!.once("error", rejectPrefix);
-        });
-        assert.match(htmlPrefix.toLowerCase(), /<!doctype html>/);
-        htmlStream!.destroy();
+        const html = await download("html");
+        assert.match(html.toString("utf8", 0, 64), /<!doctype html>/i);
+        assert.ok(html.includes("MolSysViewer"));
 
         const preUploadState = await requestBridge(
             bridge,

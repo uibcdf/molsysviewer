@@ -28,6 +28,7 @@ import "./camera-sync.test";
 import "./popup-replay-log.test";
 import "./runtime-router.test";
 import "./remote-protocol.test";
+import "./remote-export.test";
 import "./remote-input-adapter.test";
 import "./widget-envelope.test";
 import "./widget-envelope-integration.test";

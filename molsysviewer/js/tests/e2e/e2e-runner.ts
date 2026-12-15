@@ -1,5 +1,5 @@
 import { withFixtureWorkspace, fixtureEnvironment } from "./fixture-workspace";
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import process from "node:process";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -175,6 +175,20 @@ function runSuite(name: string, endpoint: string, workspace: string): Promise<vo
     });
 }
 
+function checkoutIdentity() {
+    // A copied test tree may be inside a different repository.
+    const root = resolve(__dirname, "../../../..");
+    const git = (...args: string[]) => execFileSync("git", args, {
+        cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"],
+    }).trim();
+    try {
+        if (git("rev-parse", "--show-toplevel") === root) {
+            return { head: git("rev-parse", "HEAD"), trackedChanges: !!git("status", "--porcelain", "-uno") };
+        }
+    } catch { /* Installed or exported sources may have no Git metadata. */ }
+    return { head: null, trackedChanges: null };
+}
+
 async function run(workspace: string): Promise<void> {
     const laneSuites = suitesForLane(process.argv[2]);
     const selection = process.argv.find(argument => argument.startsWith("--suites="))?.slice("--suites=".length).split(",");
@@ -182,6 +196,7 @@ async function run(workspace: string): Promise<void> {
         throw new Error("--suites must name distinct suites included in the selected lane");
     }
     const suites = selection ? laneSuites.filter(name => selection.includes(name)) : laneSuites;
+    console.log("[E2E checkout]", JSON.stringify(checkoutIdentity()));
     let server: BrowserServer;
     try {
         server = await playwrightChromium.launchServer(e2eLaunchOptions());
