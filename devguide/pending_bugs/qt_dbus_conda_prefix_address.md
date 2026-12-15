@@ -15,6 +15,12 @@ supersedes: []
 
 # Invalid D-Bus system address in a relocated Conda prefix
 
+**Consumer disposition, December 14, 2026.** Use the
+[single-launch setting](../../docs/content/developer/standalone_surfaces.md#checking-a-d-bus-address-error-on-linux)
+only on affected Linux hosts. MolSysViewer leaves the system and session
+addresses under the caller's control. [Forgejo #30](https://git.uibcdf.org/MolI/molsysviewer/issues/30)
+tracks the provider follow-up below.
+
 ## What
 
 The maintainer reports these diagnostics on every `molsysviewer-qt 1TCD --demo`
@@ -54,11 +60,9 @@ connections in fresh child processes. Outside the sandbox, the results are:
 | System override unset | connected | invalid-address error naming `@` |
 | `DBUS_SYSTEM_BUS_ADDRESS=unix:path=/run/dbus/system_bus_socket` | connected | connected |
 
-The local probe is retained at
-`.pytest_cache/modern-qt-20261029/dbus_probe.py`; this is diagnostic evidence,
-not a durable regression guard or an installed-Viewer qualification. No Viewer
-or Qt import is needed to reproduce the failure. The sandbox blocks the valid
-bus socket, so its permission failure is not a native connection result.
+The October probe lived in disposable pytest scratch. The reproducer below
+uses the installed D-Bus command directly. A sandbox that blocks bus sockets
+cannot establish whether the native connection succeeds.
 
 For a process-local application check on this host, use:
 
@@ -77,12 +81,12 @@ block 1.0, and no automatic environment rewrite is introduced.
 
 A library/package fallback makes a functioning application emit a persistent
 error and prevents that system-bus connection. The provider/package owns the
-relocated default; Viewer owns its consumer diagnosis and any justified launcher
+relocated default. MolSysViewer owns its consumer diagnosis and any justified launcher
 integration. Related #109 tracks canonical Qt adoption, a separate boundary.
 
 ## What was refuted
 
-- The error reproduces without Viewer or Qt, so it is not caused by the new
+- The error reproduces without MolSysViewer or Qt, so it is not caused by the new
   native header or the molecular rendering logic.
 - The native session bus connects successfully. This is not evidence that the
   entire desktop D-Bus session is unavailable.
@@ -91,12 +95,91 @@ integration. Related #109 tracks canonical Qt adoption, a separate boundary.
 - Disabling graphics acceleration, globally suppressing stderr or renaming the
   development environment is not required to isolate the address defect.
 
-## Next action and acceptance
+## Ixtlilton check on December 14
 
-Choose the provider feedback and consumer disposition before a permanent fix.
-No upstream issue has been filed yet. A documented process-local setting may
-suffice; a host integration must preserve explicit user addresses, avoid import
-side effects and remain bounded to the actual Linux/library condition. Guard
-prefixes containing `@`, existing settings, an absent host bus and unaffected
-hosts if code is introduced. Retain real Qt rendering checks and visible genuine
-errors. Do not claim this issue is fixed from the isolated probe alone.
+On Linux x86_64, Python 3.14.10 in `MolI_dev@3.14` used the same
+`dbus` build as October. Both `dbus-send` and Qt WebEngine linked to
+the prefix's `libdbus-1.so.3`. Its embedded system address contained
+`MolI_dev@3.14/var/run/dbus/system_bus_socket`. The host socket existed.
+Each check ran in a fresh process with the session address preserved.
+
+| Observation | Default system address | Explicit host socket for this process |
+| --- | --- | --- |
+| System bus, `dbus-send` | Unescaped `@`, exit 1 | `boolean true`, exit 0 |
+| QtDBus 6.11.2, system | `org.freedesktop.DBus.Error.BadAddress` | Connected, bus name registered |
+| QtDBus 6.11.2, session | Connected, bus name registered | Connected, bus name registered |
+| WebEngine 6.11.2, offscreen local page | Title read, one address error | Title read, zero address errors |
+| MolSysViewer Qt transport and two payload generations | 2/2 passed | 2/2 passed |
+
+The host rejected `org.freedesktop.DBus.Peer.Ping` after connection.
+The reproducer uses the bus's own `NameHasOwner` read instead. The page
+probe used the default Chromium sandbox. OpenGL and Vulkan initialization
+failed in both offscreen runs and both reported software rendering. These
+results isolate the bus warning. [Visible GPU review](../standalone_supported_environment.md#ixtlilton-visible-window-review)
+remains pending.
+
+The application source was [`00285e82`](https://git.uibcdf.org/MolI/molsysviewer/commit/00285e827a66335dbdf44bd5aa8b767de8e956e0).
+The [resource-discovery and transport checks](../../tests/test_standalone.py)
+guard the consumer contract. `test_qt_resource_discovery_preserves_bus_addresses`
+exercises ordinary and `@` prefixes, an unset system address, the documented
+socket and a custom address. `test_qt_event_transport_smoke_real_qt` checks the
+inherited addresses across import and actual WebEngine startup in a child.
+The launcher has no automatic socket selection. A prefix alone cannot
+identify the caller's intended system bus.
+
+To repeat the two native checks, use the following selection in the
+development environment. On this host we ran it once with the system
+address unset and once with the documented address set for the command.
+
+```bash
+python -m pytest --receptor=llm -m qt_runtime \
+  tests/test_standalone.py::test_qt_event_transport_smoke_real_qt \
+  tests/test_standalone.py::test_qt_payload_refs_replace_across_two_real_generations
+```
+
+The 51 selected core checks for standalone, Qt test selection and public
+API documentation passed. The Sphinx HTML build passed with warnings
+treated as errors. The rendered diagnostic and the report below both
+reproduced the address error. The explicit-socket control passed.
+
+## Provider follow-up
+
+The [feedstock recipe](https://github.com/conda-forge/dbus-feedstock/blob/269c830893ce8727bd905534837c168494f13a4f/recipe/recipe.yaml)
+uses 1.16.2 build 2. The conda-forge linux-64 package index returned
+`dbus-1.16.2-he8c428d_2.conda` with SHA-256
+`87a0a42d4ccc527597eff3234509dfb03e0d9bf67d5e2b6fc758e2ef389d8abe`,
+matching the installed package record. The December 14 feedstock search
+found no matching report. [1.16.4](https://github.com/conda-forge/dbus-feedstock/pull/32)
+and [1.16.6](https://github.com/conda-forge/dbus-feedstock/pull/33) were
+open proposals. Repeat the same control on a new package before attributing
+a fix to it.
+
+### Proposed report to conda-forge/dbus-feedstock
+
+**Linux system bus address fails to parse when the Conda prefix contains `@`**
+
+With conda-forge `dbus 1.16.2 he8c428d_2` on linux-64, an environment
+whose path contains `@` has an embedded default of the form
+`unix:path=<prefix-with-@>/var/run/dbus/system_bus_socket`. In an
+activated environment with that build, run the following in Bash.
+
+```bash
+(
+  unset DBUS_SYSTEM_BUS_ADDRESS
+  "$CONDA_PREFIX/bin/dbus-send" --system --print-reply=literal --reply-timeout=2000 \
+    --dest=org.freedesktop.DBus /org/freedesktop/DBus \
+    org.freedesktop.DBus.NameHasOwner string:org.freedesktop.DBus
+)
+```
+
+The command exits 1 with `In D-Bus address, character '@' should have been escaped`.
+On a machine with a working system bus at `/run/dbus/system_bus_socket`,
+replacing the unset line inside the subshell with
+`export DBUS_SYSTEM_BUS_ADDRESS=unix:path=/run/dbus/system_bus_socket`
+returns `boolean true` and exits 0. The session bus works throughout.
+
+Could the Linux package provide a valid default after prefix relocation
+and clarify which socket should be used for the host system bus? Escaping
+the path alone still leaves a prefix-local socket on this machine.
+
+Written with assistance from GPT-6.3-Astra.

@@ -203,6 +203,12 @@ automated results and headless Chrome runs.
 
 ## Linux Note
 
+For a D-Bus error mentioning an unescaped `@`, use the
+[single-launch diagnostic](../docs/content/developer/standalone_surfaces.md#checking-a-d-bus-address-error-on-linux).
+The [two-process comparison](pending_bugs/qt_dbus_conda_prefix_address.md#ixtlilton-check-on-december-14)
+records the system and session bus results alongside the independent
+graphics diagnostics.
+
 On Debian/Ubuntu-like systems, the tested Qt host also needed:
 
 ```bash

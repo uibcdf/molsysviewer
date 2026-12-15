@@ -188,6 +188,28 @@ def test_configure_qt_webengine_environment_uses_conda_split_layout(monkeypatch,
     assert os.environ["QTWEBENGINE_LOCALES_PATH"] == str(locales)
 
 
+@pytest.mark.parametrize("prefix_name", ["ordinary", "work@3.14"])
+@pytest.mark.parametrize("system", [None, "unix:path=/run/dbus/system_bus_socket", "unix:path=/custom%40site/bus"])
+def test_qt_resource_discovery_preserves_bus_addresses(tmp_path, monkeypatch, prefix_name, system):
+    """Finding WebEngine under a prefix must never select a desktop or system bus."""
+    prefix = tmp_path / prefix_name
+    resources = prefix / "resources"
+    resources.mkdir(parents=True)
+    monkeypatch.setenv("CONDA_PREFIX", str(prefix))
+    monkeypatch.setenv("QTWEBENGINE_RESOURCES_PATH", "")
+    monkeypatch.delenv("QTWEBENGINE_RESOURCES_PATH")
+    monkeypatch.setenv("DBUS_SESSION_BUS_ADDRESS", "unix:path=/custom/session")
+    monkeypatch.setenv("DBUS_SYSTEM_BUS_ADDRESS", system or "")
+    if system is None:
+        monkeypatch.delenv("DBUS_SYSTEM_BUS_ADDRESS")
+
+    standalone_qt._configure_qt_webengine_environment()
+
+    assert os.environ["QTWEBENGINE_RESOURCES_PATH"] == str(resources)
+    assert os.environ.get("DBUS_SYSTEM_BUS_ADDRESS") == system
+    assert os.environ["DBUS_SESSION_BUS_ADDRESS"] == "unix:path=/custom/session"
+
+
 def test_load_qt_shell_state_restores_recent_sources(tmp_path, monkeypatch):
     state_path = tmp_path / "standalone_qt0_state.json"
     state_path.write_text(
@@ -1210,6 +1232,8 @@ def test_qt_bridge_reports_view_event_failure_without_raising(caplog):
 _QT_TRANSPORT_SMOKE_SCRIPT = r"""
 import os, sys, time
 from pathlib import Path
+bus_keys = ("DBUS_SYSTEM_BUS_ADDRESS", "DBUS_SESSION_BUS_ADDRESS")
+original_buses = tuple(os.environ.get(key) for key in bus_keys)
 os.environ.setdefault("QTWEBENGINE_DISABLE_SANDBOX", "1")
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 import molsysviewer.standalone_qt as sq
@@ -1238,6 +1262,8 @@ while time.time() - start < 15.0:
     if bridge.ready:
         break
     time.sleep(0.02)
+if tuple(os.environ.get(key) for key in bus_keys) != original_buses:
+    raise RuntimeError("Qt startup changed the caller's D-Bus configuration")
 ok = bool(bridge.ready) and any(e.get("event") == "ready" for e in received)
 print("TRANSPORT_READY:" + ("yes" if ok else "no"))
 sys.exit(0 if ok else 1)
@@ -1273,7 +1299,7 @@ def test_qt_event_transport_smoke_real_qt():
     env["QTWEBENGINE_DISABLE_SANDBOX"] = "1"
 
     result = run_qt_html_probe(_QT_TRANSPORT_SMOKE_SCRIPT, env=env, timeout=90)
-    assert "TRANSPORT_READY:yes" in result.stdout, (
+    assert result.returncode == 0 and "TRANSPORT_READY:yes" in result.stdout, (
         "real Qt event transport (fetch -> molsysviewer:// scheme handler -> bridge) "
         f"failed.\nstdout={result.stdout}\nstderr={result.stderr[-1500:]}"
     )

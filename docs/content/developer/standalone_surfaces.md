@@ -47,6 +47,34 @@ hidden. An empty visual selection keeps Whole visible with a warning. Native
 replacement validates the visual selection before replacing the old system;
 it preserves the requested structure order, including nonconsecutive indices.
 
+### Checking a D-Bus address error on Linux
+
+If Qt reports `In D-Bus address, character '@' should have been escaped`,
+check whether your Conda prefix contains `@`. Some builds of `libdbus`
+use that prefix in their default system bus address. You can test the
+address without launching Qt.
+
+```bash
+"$CONDA_PREFIX/bin/dbus-send" --system --print-reply=literal --reply-timeout=2000 \
+  --dest=org.freedesktop.DBus /org/freedesktop/DBus \
+  org.freedesktop.DBus.NameHasOwner string:org.freedesktop.DBus
+```
+
+If this reproduces the same `@` error and your Linux host uses
+`/run/dbus/system_bus_socket`, try the following command. It sets the
+address for one launch only. It skips the launch if an address is already
+set or the socket is missing.
+
+```bash
+if [ "$(uname -s)" = Linux ] && [ -z "${DBUS_SYSTEM_BUS_ADDRESS+x}" ] && [ -S /run/dbus/system_bus_socket ]; then
+  DBUS_SYSTEM_BUS_ADDRESS=unix:path=/run/dbus/system_bus_socket molsysviewer-qt 1TCD --demo
+fi
+```
+
+Leave `DBUS_SESSION_BUS_ADDRESS` unchanged. A separate message about GBM,
+Vulkan or software rendering describes the graphics backend. Check the
+renderer independently.
+
 ### Reaching the current scene from another surface
 
 `view.build_popup_scene_snapshot(mode, endpoint=None, include_molecular=True)` returns the
