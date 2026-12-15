@@ -70,7 +70,7 @@ of MolSysViewer. They do not establish released add-on compatibility.
   scene. The [support test](../../../tests/shapes/test_alpha_sphere_set.py)
   now checks complete state equality before any edit and exact options
   after history navigation and recovery.
-- For each of these 92 groups the local Chromium probe used
+- For each of these 92 groups the [Chromium replay](../../development_data.md#december-15-channel-and-mouth-picks) used
   `Harness.pickShapeGroup` on a reopened scene and compared the click,
   hover and context references to the provider records. It also checked
   the 24 face colors and mapped atom triplets. This exercises Mol* group

@@ -894,3 +894,37 @@ without recreating the original temporary environments.
     python -I -B verify-recovery.py.txt "$receiver"
 )
 ```
+
+## December 15 channel and mouth picks
+
+The two MSV files in `qualification/pre-1.0/2026-12-15-channel-picks/`
+come from [MolSysViewer 2b91fa43](https://git.uibcdf.org/MolI/molsysviewer/commit/2b91fa43d1e47e07b81c3d20ac18e39ae58e881a)
+with MolSysMT `26aa3071` on Linux and Python 3.14. The sessions store
+their molecular systems and relative source names. The
+[reader](../molsysviewer/js/tests/e2e/channel-picks-fixture.py) checks
+both archives against [the manifest](development_data.sha256), compares
+the complete recovered state to the saved records and exports the scene
+messages. The add-ons are optional for replay.
+
+Run the [Chromium probe](../molsysviewer/js/tests/e2e/channel-picks.probe.ts)
+from the checkout with the development environment active and the npm
+dependencies installed.
+
+```bash
+PYTHON="$(command -v python)" npm --prefix molsysviewer/js run probe:channel-picks -- \
+  /fast_data_2/MolI/molsysviewer/local_data
+```
+
+| Archive | Input and producer | Checked groups |
+| --- | --- | --- |
+| `branched.msv` | [TopoMT f7d26bee](https://git.uibcdf.org/MolI/topomt/commit/f7d26beee02d6f29400e7013d9c754e2be8b295f) rendered `branched_tube_y.pdb` with `pipe`, `rings` and `mouth_rings`. | 25 primary stations, 14 secondary stations, 25 profile rings, one minimum-radius ring and three mouth rings |
+| `181L.msv` | [OpenCASTp 40821ec](https://git.uibcdf.org/MolI/opencastp/commit/40821ecb0e5d3c18322a4d72cca560f4396c3188) analyzed `181l.bcif.gz` with the Python backend. The session shows Channel 1 with its wall, lining, supporting spheres and both openings. | 16 faces on Mouth 1 and 8 on Mouth 2, with Mouth 2 styled independently |
+
+The source PDB and BCIF SHA-256 digests are
+`d59b2c402f083010f4114caf10889013d1b4828e62ebec25c7b608a014fb4f3e` and
+`d6390fe642fa865bb627635b5da136dacccc1b7ba85a331674d8ed86712344fc`,
+respectively. The initial run checked the references against the provider
+objects before saving. Replay compares click, hover and context references
+against those saved records, plus atom triplets and colors on each face.
+It resolves rendered groups directly. The [pointer test](../molsysviewer/js/tests/e2e/channel-profile.e2e.ts)
+checks clicks on both sides of a repeated station in a smaller scene.
