@@ -299,6 +299,26 @@ def set_shape_scale(view: Any, content: Mapping[str, Any]) -> None:
     getattr(shape, capability)(float(value), skip_digestion=True)
 
 
+def set_shape_pocket_display(view: Any, content: Mapping[str, Any]) -> None:
+    """Apply one committed field without overwriting other live settings."""
+    shape = _shape_for_capability(view, content, "set_shape_pocket_display", "set_pocket_display")
+    record = shape.info(skip_digestion=True)
+    field = content.get("field")
+    if record["op"] != content.get("shape_op") or not isinstance(field, str) or field not in record["pocket_display"]:
+        raise ValueError("The pocket setting does not match the current shape.")
+    value = content.get("value")
+    if value is None:
+        raise ValueError("A pocket setting requires a value.")
+    if field in ("grid_spacing", "radius_offset"):
+        if not isinstance(value, Mapping) or value.get("unit") != "angstrom":
+            raise ValueError(f"{field} requires a magnitude in angstroms.")
+        magnitude = value.get("magnitude")
+        if isinstance(magnitude, bool) or not isinstance(magnitude, Real) or not isfinite(magnitude):
+            raise ValueError(f"{field} requires a finite magnitude.")
+        value = puw.quantity(magnitude, "angstrom")
+    shape.set_pocket_display(**{field: value})
+
+
 def show_all_shapes(view: Any, _content: Mapping[str, Any]) -> None:
     view.shapes.show_all(skip_digestion=True)
 
@@ -581,6 +601,7 @@ HANDLERS = {
     "set_shape_alpha": set_shape_alpha,
     "set_shape_radius": set_shape_radius,
     "set_shape_scale": set_shape_scale,
+    "set_shape_pocket_display": set_shape_pocket_display,
     "show_all_shapes": show_all_shapes,
     "hide_all_shapes": hide_all_shapes,
     "clear_shapes": clear_shapes,

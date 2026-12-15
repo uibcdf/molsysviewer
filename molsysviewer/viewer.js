@@ -187270,6 +187270,14 @@ var emptySelection3 = () => ({
   count_shapes: 0,
   count_annotations: 0
 });
+function isPocketDisplay(op4, value) {
+  const length2 = (v5) => v5?.unit === "angstrom" && Number.isFinite(v5.magnitude);
+  if (!value || !length2(value.grid_spacing) || !Number.isFinite(value.smoothing)) return false;
+  if ("wireframe" in value) {
+    return op4 === "add_pocket_blob" && typeof value.wireframe === "boolean" && Number.isFinite(value.wireframe_size);
+  }
+  return op4 === "add_pocket_surface" && length2(value.radius_offset);
+}
 var SHAPE_STYLE_CONTROLS = {
   add_sphere: ["color", "alpha", "radius"],
   add_network_links: ["colors", "alpha", "radii"],
@@ -187280,8 +187288,8 @@ var SHAPE_STYLE_CONTROLS = {
   add_pharmacophore_features: ["colors", "alpha", "radii"],
   add_interaction_sites: ["colors", "alpha", "radii"],
   add_displacement_vectors: ["radius_scale", "length_scale"],
-  add_pocket_blob: ["colors", "alpha", "radii", "radius_scale"],
-  add_pocket_surface: ["colors", "alpha"],
+  add_pocket_blob: ["colors", "alpha", "radii", "radius_scale", "pocket_display"],
+  add_pocket_surface: ["colors", "alpha", "pocket_display"],
   add_alpha_sphere_set: ["color", "alpha"],
   add_hbonds: [],
   add_rings: [],
@@ -188083,7 +188091,54 @@ var ShapesPanel = class extends BasePanel {
     if (controls.includes("length_scale")) {
       section.appendChild(this.scaleControl(item2, "length_scale", item2.lengthScale ?? 1, "Length scale"));
     }
+    if (controls.includes("pocket_display") && item2.pocketDisplay) {
+      this.appendPocketControls(section, item2, item2.pocketDisplay);
+    }
     return section;
+  }
+  appendPocketControls(section, item2, display) {
+    const commit = (field2, value) => this.ctx.onAction("set_shape_pocket_display", {
+      tag: item2.tag,
+      shape_op: item2.op,
+      field: field2,
+      value
+    });
+    const numeric = (field2, label2, current2, min5, max5) => {
+      const input = document.createElement("input");
+      input.type = "number";
+      input.min = String(min5);
+      if (max5 !== void 0) input.max = String(max5);
+      input.step = "any";
+      input.value = String(current2);
+      input.style.minWidth = "0";
+      input.setAttribute(`data-molsysviewer-pocket-${field2.replace("_", "-")}`, item2.tag);
+      input.addEventListener("change", () => {
+        const value = Number(input.value);
+        if (!input.value || !Number.isFinite(value) || value < min5 || max5 !== void 0 && value > max5) {
+          input.reportValidity();
+          input.value = String(current2);
+          return;
+        }
+        if (value !== current2) commit(field2, field2 === "grid_spacing" || field2 === "radius_offset" ? { magnitude: value, unit: "angstrom" } : value);
+      });
+      section.appendChild(this.controlRow(label2, input));
+      return input;
+    };
+    const fill = "wireframe" in display;
+    if (fill) {
+      const mode = makeStyledSelect(
+        ["Solid", "Wireframe"],
+        display.wireframe ? "Wireframe" : "Solid",
+        (value) => commit("wireframe", value === "Wireframe")
+      );
+      mode.setAttribute("data-molsysviewer-pocket-mode", item2.tag);
+      section.appendChild(this.controlRow("Fill", mode));
+      if (display.wireframe) numeric("wireframe_size", "Line scale", display.wireframe_size, 0.1);
+    } else {
+      numeric("radius_offset", "Radius offset (\xC5)", display.radius_offset.magnitude, 0, 10);
+    }
+    numeric("grid_spacing", "Grid spacing (\xC5)", display.grid_spacing.magnitude, fill ? 0.25 : 0.1, 20);
+    numeric("smoothing", fill ? "Fill smoothing" : "Wall smoothness", display.smoothing, fill ? 0.1 : 1, 3).title = fill ? "Larger values broaden each Gaussian." : "Lower values give a smoother wall.";
   }
   scaleControl(item2, kind, value, label2) {
     const input = document.createElement("input");
@@ -194419,6 +194474,7 @@ var MolSysViewerController = class _MolSysViewerController {
             color: typeof item2.color === "string" ? item2.color.toLowerCase() : void 0,
             nColors: typeof item2.n_colors === "number" ? item2.n_colors : void 0,
             ...Array.isArray(item2.iso_styles) && item2.iso_styles.length > 1 && item2.iso_styles.every((s) => Number.isFinite(s?.level) && Number.isFinite(s.alpha) && (s.color === null || typeof s.color === "string")) ? { isoStyles: item2.iso_styles } : {},
+            ...isPocketDisplay(item2.op, item2.pocket_display) ? { pocketDisplay: item2.pocket_display } : {},
             radius: item2.radius && typeof item2.radius.magnitude === "number" && typeof item2.radius.unit === "string" ? { magnitude: item2.radius.magnitude, unit: item2.radius.unit } : void 0,
             nRadii: typeof item2.n_radii === "number" ? item2.n_radii : void 0,
             alpha: typeof item2.alpha === "number" ? item2.alpha : void 0,

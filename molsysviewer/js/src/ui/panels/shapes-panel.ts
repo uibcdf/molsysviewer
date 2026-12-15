@@ -2,7 +2,7 @@ import type { StudioActionResult } from "./saved-list-tools";
 import { SavedListTools } from "./saved-list-tools";
 import { BasePanel } from "./base-panel";
 import type { ActiveSelectionPayload } from "../../managers/active-selection";
-import type { IsoStyle } from "../../messages/viewer-messages";
+import type { IsoStyle, PocketDisplay } from "../../messages/viewer-messages";
 import type { SavedSelectionSummary } from "../group-panel";
 import type { PanelContext } from "./types";
 import { studioRequestId, nameControls, makeButton, makeSectionHeader, makeStyledSelect, workflowHelp } from "./ui-helpers";
@@ -22,6 +22,7 @@ export type ShapeSummary = {
     color?: string;
     nColors?: number;
     isoStyles?: IsoStyle[];
+    pocketDisplay?: PocketDisplay;
     radius?: ShapeLength;
     nRadii?: number;
     alpha?: number;
@@ -59,7 +60,16 @@ const emptySelection = (): ActiveSelectionPayload => ({
     count_annotations: 0,
 });
 
-export type ShapeStyleControl = "color" | "colors" | "alpha" | "radius" | "radii" | "radius_scale" | "length_scale";
+export function isPocketDisplay(op: string, value?: PocketDisplay): value is PocketDisplay {
+    const length = (v?: ShapeLength) => v?.unit === "angstrom" && Number.isFinite(v.magnitude);
+    if (!value || !length(value.grid_spacing) || !Number.isFinite(value.smoothing)) return false;
+    if ("wireframe" in value) {
+        return op === "add_pocket_blob" && typeof value.wireframe === "boolean" && Number.isFinite(value.wireframe_size);
+    }
+    return op === "add_pocket_surface" && length(value.radius_offset);
+}
+
+export type ShapeStyleControl = "color" | "colors" | "alpha" | "radius" | "radii" | "radius_scale" | "length_scale" | "pocket_display";
 
 export const SHAPE_STYLE_CONTROLS: Readonly<Record<string, readonly ShapeStyleControl[]>> = {
     add_sphere: ["color", "alpha", "radius"],
@@ -71,8 +81,8 @@ export const SHAPE_STYLE_CONTROLS: Readonly<Record<string, readonly ShapeStyleCo
     add_pharmacophore_features: ["colors", "alpha", "radii"],
     add_interaction_sites: ["colors", "alpha", "radii"],
     add_displacement_vectors: ["radius_scale", "length_scale"],
-    add_pocket_blob: ["colors", "alpha", "radii", "radius_scale"],
-    add_pocket_surface: ["colors", "alpha"],
+    add_pocket_blob: ["colors", "alpha", "radii", "radius_scale", "pocket_display"],
+    add_pocket_surface: ["colors", "alpha", "pocket_display"],
     add_alpha_sphere_set: ["color", "alpha"],
     add_hbonds: [],
     add_rings: [],
@@ -954,7 +964,52 @@ export class ShapesPanel extends BasePanel {
         if (controls.includes("length_scale")) {
             section.appendChild(this.scaleControl(item, "length_scale", item.lengthScale ?? 1, "Length scale"));
         }
+        if (controls.includes("pocket_display") && item.pocketDisplay) {
+            this.appendPocketControls(section, item, item.pocketDisplay);
+        }
         return section;
+    }
+
+    private appendPocketControls(section: HTMLElement, item: ShapeSummary, display: PocketDisplay): void {
+        const commit = (field: string, value: unknown) => this.ctx.onAction("set_shape_pocket_display", {
+            tag: item.tag, shape_op: item.op, field, value,
+        });
+        const numeric = (field: string, label: string, current: number, min: number, max?: number) => {
+            const input = document.createElement("input");
+            input.type = "number";
+            input.min = String(min);
+            if (max !== undefined) input.max = String(max);
+            input.step = "any";
+            input.value = String(current);
+            input.style.minWidth = "0";
+            input.setAttribute(`data-molsysviewer-pocket-${field.replace("_", "-")}`, item.tag);
+            // A grid edit rebuilds the surface. Never submit partial keystrokes.
+            input.addEventListener("change", () => {
+                const value = Number(input.value);
+                if (!input.value || !Number.isFinite(value) || value < min || (max !== undefined && value > max)) {
+                    input.reportValidity();
+                    input.value = String(current);
+                    return;
+                }
+                if (value !== current) commit(field, field === "grid_spacing" || field === "radius_offset"
+                    ? { magnitude: value, unit: "angstrom" } : value);
+            });
+            section.appendChild(this.controlRow(label, input));
+            return input;
+        };
+        const fill = "wireframe" in display;
+        if (fill) {
+            const mode = makeStyledSelect(["Solid", "Wireframe"], display.wireframe ? "Wireframe" : "Solid",
+                value => commit("wireframe", value === "Wireframe"));
+            mode.setAttribute("data-molsysviewer-pocket-mode", item.tag);
+            section.appendChild(this.controlRow("Fill", mode));
+            if (display.wireframe) numeric("wireframe_size", "Line scale", display.wireframe_size, 0.1);
+        } else {
+            numeric("radius_offset", "Radius offset (Å)", display.radius_offset.magnitude, 0, 10);
+        }
+        numeric("grid_spacing", "Grid spacing (Å)", display.grid_spacing.magnitude, fill ? 0.25 : 0.1, 20);
+        numeric("smoothing", fill ? "Fill smoothing" : "Wall smoothness", display.smoothing, fill ? 0.1 : 1, 3).title =
+            fill ? "Larger values broaden each Gaussian." : "Lower values give a smoother wall.";
     }
 
     private scaleControl(item: ShapeSummary, kind: "radius_scale" | "length_scale", value: number, label: string): HTMLDivElement {

@@ -43,7 +43,8 @@ async function renderedShape(page: Page, tag: string) {
             const cell = controller.plugin.state.data.cells.get(item.ref);
             const repr = cell?.obj?.data?.repr;
             const shape = repr?.getAllLoci().find((loci: any) => loci.shape)?.shape;
-            return { ...item, color: cell?.transform?.params?.color, shapeColor: shape?.getColor(0), alpha: repr?.state?.alphaFactor };
+            return { ...item, color: cell?.transform?.params?.color, shapeColor: shape?.getColor(0), alpha: repr?.state?.alphaFactor,
+                geometry: shape?.geometry.kind, size: shape?.getSize(0), spacing: shape?.geometry.meta?.resolution };
         });
     }, tag);
 }
@@ -92,6 +93,46 @@ async function run() {
         assert.deepEqual(layers.map((item: any) => [item.shapeColor, item.alpha]), [[0x18a999, 0.27], [0x8844ff, 0.3]]);
         assert.equal(await inner.inputValue(), "#8844ff");
         assert.equal(await outer.inputValue(), "0.27");
+
+        const mode = page.locator('[data-molsysviewer-pocket-mode="pocket-multi"]');
+        const width = page.locator('[data-molsysviewer-pocket-wireframe-size="pocket-multi"]');
+        const grid = page.locator('[data-molsysviewer-pocket-grid-spacing="pocket-multi"]');
+        assert.equal(await mode.inputValue(), "Solid");
+        assert.equal(await width.count(), 0);
+        await grid.fill("0.01");
+        await grid.blur();
+        assert.equal(await grid.inputValue(), "1");
+        await grid.fill("0.75");
+        await grid.blur();
+        await mode.selectOption("Wireframe");
+        const settings = () => page.evaluate(() => (window as any).__messages.filter((e: any) =>
+            e.action === "set_shape_pocket_display"));
+        const first = await settings();
+        assert.deepEqual(first.map((e: any) => [e.field, e.value]), [
+            ["grid_spacing", { magnitude: 0.75, unit: "angstrom" }], ["wireframe", true],
+        ]);
+        const rewired = await runBridge([...edits, ...first]);
+        for (const batch of rewired.message_batches.slice(edits.length)) await applyMessages(page, batch);
+        assert.equal(await width.inputValue(), "1");
+        await width.fill("1.5");
+        await width.blur();
+        await page.locator('[data-molsysviewer-shape-more="lining"]').click();
+        assert.equal(await page.locator('[data-molsysviewer-pocket-mode="lining"]').count(), 0);
+        assert.equal(await page.locator('[data-molsysviewer-pocket-smoothing="lining"]').inputValue(), "1.4");
+        const wallGrid = page.locator('[data-molsysviewer-pocket-grid-spacing="lining"]');
+        await wallGrid.fill("0.5");
+        await wallGrid.blur();
+        const all = await settings();
+        assert.deepEqual(all.slice(2).map((e: any) => [e.tag, e.field]), [
+            ["pocket-multi", "wireframe_size"], ["lining", "grid_spacing"],
+        ]);
+        const updated = await runBridge([...edits, ...all]);
+        for (const batch of updated.message_batches.slice(edits.length + first.length)) await applyMessages(page, batch);
+        const lines = (await renderedShape(page, "pocket-multi")).filter((v: any) => v.exists);
+        assert.deepEqual(lines.map((v: any) => [v.geometry, v.size, v.shapeColor, v.alpha]),
+            [["lines", 1.5, 0x18a999, 0.27], ["lines", 1.5, 0x8844ff, 0.3]]);
+        assert.equal((await renderedShape(page, "lining")).find((v: any) => v.exists)?.spacing, 0.5);
+        assert.equal(await wallGrid.inputValue(), "0.5");
         await page.locator('[data-molsysviewer-shape-more="site"]').click();
         await page.evaluate(() => { (window as any).__messages.length = 0; });
         const color = page.locator('[data-molsysviewer-shape-color="site"]');

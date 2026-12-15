@@ -83,6 +83,35 @@ To color the fill by a property, supply `values` per center and a `color_map`
 and omit `iso_colors`. Explicit level colors take priority. See
 {doc}`../../cookbook/pocket_blob` for an example.
 
+## Adjusting the grid and switching to wireframe
+
+To see inside an existing fill, switch both levels to wireframe on the
+same handle. In development builds after 0.26.0, one call changes the
+drawing in one Undo step. The sphere centers, radii, thresholds, colors
+and opacities stay in place.
+
+```python
+layer.set_pocket_display(
+    grid_spacing="0.075 nm", smoothing=0.7, wireframe=True, wireframe_size=1.5
+)
+layer.set_pocket_display(wireframe=False)
+```
+
+In Studio, open **Shapes → Edit → Style**. Change **Fill** to
+**Wireframe** to reveal **Line scale**. Confirm a number with Enter or
+leave the field to rebuild the surface. A finer grid takes more time
+and memory. **Grid spacing** shows the requested spacing in Å.
+
+These ranges apply to live edits. In Python, give lengths explicit units.
+Smoothing and line scale are dimensionless.
+
+| Setting | Fill | Wall |
+| --- | --- | --- |
+| `grid_spacing` | 0.25–20 Å | 0.1–20 Å |
+| `smoothing` | 0.1–3. Larger values widen each sphere's Gaussian. | 1–3. Lower values smooth the wall. |
+| `wireframe_size` | At least 0.1. The scale persists when you switch back to solid. | Unavailable |
+| `radius_offset` | Unavailable | 0–10 Å added to the drawing radius of each atom |
+
 ## Coloring a wall by atom
 
 Use the atom indices of your loaded system. This example uses dialanine and
@@ -119,6 +148,16 @@ the scene, so get the current wall by its tag before editing it again.
 wall.set_colors("#2266cc")
 view.history.undo()
 wall = view.shapes.get("wall")
+```
+
+To smooth the wall and expand the drawing radii, adjust the existing
+grid. This preserves the order of the atom scores and any mouth planes.
+Mol* can increase the requested spacing on large systems. If you omit
+`iso_levels` when creating a wall, the default threshold follows the
+wall smoothness. Supply explicit levels to keep the thresholds fixed.
+
+```python
+wall.set_pocket_display(grid_spacing="0.75 angstrom", smoothing=1.3, radius_offset="0.25 angstrom")
 ```
 
 ## Clipping a mouth

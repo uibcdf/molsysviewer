@@ -1,7 +1,7 @@
 import assert from "node:assert";
 import test from "node:test";
 
-import { ShapesPanel, SHAPE_STYLE_CONTROLS, type ShapeSummary } from "../../src/ui/panels/shapes-panel";
+import { isPocketDisplay, ShapesPanel, SHAPE_STYLE_CONTROLS, type ShapeSummary } from "../../src/ui/panels/shapes-panel";
 
 class FakeElement {
     constructor(public readonly tagName = "div") {}
@@ -56,6 +56,7 @@ function byAttribute(root: FakeElement, attribute: string, value: string): FakeE
 }
 
 function summary(op: string): ShapeSummary {
+    const grid_spacing = { magnitude: 1, unit: "angstrom" } as const;
     return {
         op,
         kind: op.slice(4).split("_").join("-"),
@@ -65,6 +66,8 @@ function summary(op: string): ShapeSummary {
         atomIndices: [],
         color: "#123456",
         nColors: 2,
+        pocketDisplay: op === "add_pocket_blob" ? { grid_spacing, smoothing: 1, wireframe: false, wireframe_size: 1 }
+            : op === "add_pocket_surface" ? { grid_spacing, smoothing: 1.5, radius_offset: { ...grid_spacing, magnitude: 0 } } : undefined,
         radius: { magnitude: 3, unit: "angstrom" },
         nRadii: 2,
         alpha: 0.6,
@@ -82,6 +85,7 @@ const controlAttribute: Record<string, string> = {
     radii: "data-molsysviewer-shape-radius",
     radius_scale: "data-molsysviewer-shape-radius-scale",
     length_scale: "data-molsysviewer-shape-length-scale",
+    pocket_display: "data-molsysviewer-pocket-grid-spacing",
 };
 
 const EXPECTED_STYLE_CONTROLS: Readonly<Record<string, readonly string[]>> = {
@@ -94,8 +98,8 @@ const EXPECTED_STYLE_CONTROLS: Readonly<Record<string, readonly string[]>> = {
     add_pharmacophore_features: ["colors", "alpha", "radii"],
     add_interaction_sites: ["colors", "alpha", "radii"],
     add_displacement_vectors: ["radius_scale", "length_scale"],
-    add_pocket_blob: ["colors", "alpha", "radii", "radius_scale"],
-    add_pocket_surface: ["colors", "alpha"],
+    add_pocket_blob: ["colors", "alpha", "radii", "radius_scale", "pocket_display"],
+    add_pocket_surface: ["colors", "alpha", "pocket_display"],
     add_alpha_sphere_set: ["color", "alpha"],
     add_hbonds: [],
     add_rings: [],
@@ -131,6 +135,46 @@ test("ShapesPanel derives exactly the editable controls from every wire op", () 
                 `${op} no-style state`,
             );
         }
+    } finally {
+        restore();
+    }
+});
+
+test("Pocket settings use committed fields, explicit lengths and only applicable controls", () => {
+    const restore = installFakeDom();
+    try {
+        const actions: unknown[] = [];
+        const host = new FakeElement();
+        const panel = new ShapesPanel({ onAction: (a, d) => actions.push([a, d]), setBadge: () => {} });
+        panel.mount(host as any);
+        panel.setVisible(true);
+        const wall = summary("add_pocket_surface");
+        const fill = summary("add_pocket_blob");
+        panel.setShapes([wall]);
+        byAttribute(host, "data-molsysviewer-shape-more", "shape1").dispatch("click");
+        assert.equal(collect(host, "data-molsysviewer-pocket-mode").length, 0);
+        const offset = byAttribute(host, "data-molsysviewer-pocket-radius-offset", "shape1");
+        assert.equal(offset.value, "0");
+        offset.value = "0.6";
+        offset.dispatch("input");
+        assert.deepEqual(actions, []);
+        offset.dispatch("change");
+        panel.setShapes([fill]);
+        assert.equal(collect(host, "data-molsysviewer-pocket-radius-offset").length, 0);
+        assert.equal(collect(host, "data-molsysviewer-pocket-wireframe-size").length, 0);
+        const mode = byAttribute(host, "data-molsysviewer-pocket-mode", "shape1");
+        mode.value = "Wireframe";
+        mode.dispatch("change");
+        assert.deepEqual(actions, [
+            ["set_shape_pocket_display", { tag: "shape1", shape_op: wall.op, field: "radius_offset",
+                value: { magnitude: 0.6, unit: "angstrom" } }],
+            ["set_shape_pocket_display", { tag: "shape1", shape_op: fill.op, field: "wireframe", value: true }],
+        ]);
+        assert.equal(isPocketDisplay(wall.op, fill.pocketDisplay), false);
+        assert.equal(isPocketDisplay(fill.op, wall.pocketDisplay), false);
+        assert.equal(isPocketDisplay(fill.op, { ...fill.pocketDisplay!, grid_spacing: { magnitude: 1, unit: "nm" as any } }), false);
+        panel.setShapes([{ ...fill, pocketDisplay: undefined }]);
+        assert.equal(collect(host, "data-molsysviewer-pocket-grid-spacing").length, 0);
     } finally {
         restore();
     }

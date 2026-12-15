@@ -44,6 +44,7 @@ def _new_view():
             iso_alphas=[0.3] * len(levels),
             tag=tag,
         )
+    view.shapes.add_pocket_surface(atom_indices=[0, 1], grid={"smoothness": 1.4}, tag="lining")
     return view, sent
 
 

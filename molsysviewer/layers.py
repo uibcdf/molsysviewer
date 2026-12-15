@@ -1266,6 +1266,38 @@ class Shape(SceneObject):
     @records_scene_history
     @signal()
     @digest()
+    def set_pocket_display(
+        self,
+        *,
+        grid_spacing: Any | None = None,
+        smoothing: float | None = None,
+        radius_offset: Any | None = None,
+        wireframe: bool | None = None,
+        wireframe_size: float | None = None,
+        skip_digestion: bool = False,
+    ) -> None:
+        """Edit a Gaussian fill or wall in one history step.
+
+        Supply lengths with units. On fills, smoothing scales the Gaussian
+        width and wireframe_size scales the line width. On walls, smoothing
+        sets Mol* smoothness (lower is smoother) and radius_offset expands
+        the atom radii for drawing. Omitted parameters retain their values.
+        """
+        from .shapes._pocket_display import pocket_updates
+
+        updates = pocket_updates(
+            self._require_shape_message(),
+            grid_spacing=grid_spacing,
+            smoothing=smoothing,
+            radius_offset=radius_offset,
+            wireframe=wireframe,
+            wireframe_size=wireframe_size,
+        )
+        self._apply_pocket_update(**updates)
+
+    @records_scene_history
+    @signal()
+    @digest()
     def set_radius_scale(self, radius_scale: float, skip_digestion: bool = False) -> None:
         msg = self._require_shape_message()
         op = msg.get("op")

@@ -659,6 +659,11 @@ export type MeasurementSeriesMessage = {
 
 export type IsoStyle = { level: number; color: string | null; alpha: number };
 
+type PocketLength = { magnitude: number; unit: "angstrom" };
+export type PocketDisplay = { grid_spacing: PocketLength; smoothing: number } & (
+    { wireframe: boolean; wireframe_size: number } | { radius_offset: PocketLength }
+);
+
 export type SetShapeSummariesMessage = {
     op: "set_shape_summaries";
     shapes?: Array<{
@@ -674,6 +679,7 @@ export type SetShapeSummariesMessage = {
         color?: string | null;
         n_colors?: number | null;
         iso_styles?: IsoStyle[];
+        pocket_display?: PocketDisplay;
         radius?: { magnitude?: number; unit?: string } | null;
         n_radii?: number | null;
         alpha?: number | null;

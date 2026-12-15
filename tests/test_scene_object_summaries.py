@@ -11,6 +11,7 @@ from molsysviewer.viewer.panel_actions.scene_objects import (
     set_annotation_style,
     set_shape_alpha,
     set_shape_color,
+    set_shape_pocket_display,
     set_shape_radius,
 )
 
@@ -220,6 +221,47 @@ def test_pocket_controls_preserve_other_levels_and_reject_stale_edits():
         assert view.export_state() == before
 
 
+def test_studio_pocket_controls_send_one_edit_and_validate_the_current_shape_and_unit():
+    with puw.context(standard_units=["pm", "ps", "radians"]), demo["dialanine"] as view:
+        wall = view.shapes.add_pocket_surface(atom_indices=[0, 1], tag="wall")
+        edit = {"tag": "wall", "shape_op": "add_pocket_surface", "field": "grid_spacing"}
+        view._handle_frontend_event(
+            {
+                "event": "interaction_context_action",
+                "action": "set_shape_pocket_display",
+                **edit,
+                "value": {"magnitude": 0.5, "unit": "angstrom"},
+            }
+        )
+        set_shape_pocket_display(view, {**edit, "field": "smoothing", "value": 2})
+        set_shape_pocket_display(
+            view, {**edit, "field": "radius_offset", "value": {"magnitude": 0, "unit": "angstrom"}}
+        )
+        display = view._shape_summary_records()[0]["pocket_display"]
+        assert (
+            display
+            == wall.info()["pocket_display"]
+            == {
+                "grid_spacing": {"magnitude": 0.5, "unit": "angstrom"},
+                "radius_offset": {"magnitude": 0.0, "unit": "angstrom"},
+                "smoothing": 2.0,
+            }
+        )
+        before = view.export_state()
+        for invalid in (
+            {"value": 0.5},
+            {"value": {"magnitude": True, "unit": "angstrom"}},
+            {"value": {"magnitude": 0.5, "unit": "nm"}},
+            {"field": "wireframe", "value": True},
+            {"field": "smoothing", "value": 2, "shape_op": "add_pocket_blob"},
+            {"field": "atom_indices", "value": [1]},
+            {"field": "smoothing", "value": None},
+        ):
+            with pytest.raises(ValueError):
+                set_shape_pocket_display(view, {**edit, **invalid})
+            assert view.export_state() == before
+
+
 def test_shape_panel_capability_matrix_only_exposes_working_mutators():
     argument = {
         "set_color": "#445566",
@@ -255,7 +297,10 @@ def test_shape_panel_capability_matrix_only_exposes_working_mutators():
             view._shape_history = [message]  # noqa: SLF001
             view._test_message_log = [message]  # noqa: SLF001
 
-            getattr(shape, capability)(argument[capability], skip_digestion=True)
+            if capability == "set_pocket_display":
+                shape.set_pocket_display(smoothing=1.25, skip_digestion=True)
+            else:
+                getattr(shape, capability)(argument[capability], skip_digestion=True)
 
 
 def test_shape_style_mutation_republishes_the_authoritative_summary():

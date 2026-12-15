@@ -71,7 +71,7 @@ import {
     defaultMeasurementSettings, measurementSettings, measurementSummaries, measurementSeries, type MeasurementSummary,
 } from "../messages/measurement-projection";
 import type { AnnotationSettings, AnnotationSummary } from "../ui/panels/annotations-panel";
-import type { ShapeRenderStatus, ShapeSummary } from "../ui/panels/shapes-panel";
+import { isPocketDisplay, type ShapeRenderStatus, type ShapeSummary } from "../ui/panels/shapes-panel";
 import type { LayerSummary } from "../ui/panels/layers-panel";
 type SavedSelectionRecord = SavedSelectionSummary & { atom_indices: number[] };
 
@@ -3039,6 +3039,7 @@ export class MolSysViewerController {
                         ...(Array.isArray(item.iso_styles) && item.iso_styles.length > 1
                             && item.iso_styles.every((s: any) => Number.isFinite(s?.level) && Number.isFinite(s.alpha)
                                 && (s.color === null || typeof s.color === "string")) ? { isoStyles: item.iso_styles } : {}),
+                        ...(isPocketDisplay(item.op, item.pocket_display) ? { pocketDisplay: item.pocket_display } : {}),
                         radius: item.radius && typeof item.radius.magnitude === "number" && typeof item.radius.unit === "string"
                             ? { magnitude: item.radius.magnitude, unit: item.radius.unit } : undefined,
                         nRadii: typeof item.n_radii === "number" ? item.n_radii : undefined,

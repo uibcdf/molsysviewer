@@ -13,6 +13,7 @@ from .._private.argdigest import digest
 from ..interactions import _indices, _is_all
 from ..layers import Shape
 from ..scene_history import records_scene_history
+from ._pocket_display import pocket_display
 from .anisotropy_ellipsoids import AnisotropyEllipsoids
 from .channel_tubes import ChannelTubes
 from .displacements import DisplacementVectors
@@ -34,8 +35,8 @@ SHAPE_STYLE_CAPABILITIES: dict[str, frozenset[str]] = {
     "add_anisotropy_ellipsoids": frozenset({"set_colors", "set_alpha"}),
     "add_pharmacophore_features": frozenset({"set_colors", "set_alpha", "set_radii"}),
     "add_displacement_vectors": frozenset({"set_radius_scale", "set_length_scale"}),
-    "add_pocket_blob": frozenset({"set_colors", "set_alpha", "set_radii", "set_radius_scale"}),
-    "add_pocket_surface": frozenset({"set_colors", "set_alpha"}),
+    "add_pocket_blob": frozenset({"set_colors", "set_alpha", "set_radii", "set_radius_scale", "set_pocket_display"}),
+    "add_pocket_surface": frozenset({"set_colors", "set_alpha", "set_pocket_display"}),
     "add_alpha_sphere_set": frozenset({"set_colors", "set_alpha"}),
     "add_hbonds": frozenset(),
     "add_rings": frozenset(),
@@ -389,6 +390,7 @@ class ShapesManager:
             }
 
             if op in ("add_pocket_blob", "add_pocket_surface"):
+                entry["pocket_display"] = pocket_display(op, options)
                 levels = options.get("iso_levels") or []
                 entry["n_colors"] = len(levels) or 1
                 # Earlier sessions could store incomplete arrays. Both renderers

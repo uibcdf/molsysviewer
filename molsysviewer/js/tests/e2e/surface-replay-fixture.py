@@ -52,7 +52,36 @@ def edit_channel(view, mode, output):
     view.save_session(output)
     with msv.load_session(output) as restored:
         assert restored.export_state() == edited
-    return {"messages": messages, "legend": edited["legend"]["items"], "alphas": alphas}
+
+    # Rebuild only the pocket. Keep the original inputs, camera, annotation,
+    # provider identity, explicit levels and clipping planes byte-for-byte.
+    shape = view.shapes.resolve(reference)
+    sent.clear()
+    expected = deepcopy(edited)
+    options = next(item["options"] for item in expected["shapes"] if item["tag"] == CHANNEL)
+    if mode == "levels":
+        shape.set_pocket_display(grid_spacing="0.75 angstrom", smoothing=0.7, wireframe=True, wireframe_size=1.5)
+        options.update(resolution=0.75, smoothing=0.7, wireframe=True, wireframe_size=1.5)
+    else:
+        shape.set_pocket_display(grid_spacing="0.75 angstrom", smoothing=1.3, radius_offset="0.25 angstrom")
+        options.update(grid={"resolution": 0.75, "smoothness": 1.3, "radius_offset": 0.25})
+    redraw = list(sent)
+    assert view.shapes.resolve(reference) is shape
+    assert view.export_state() == expected
+    assert view.history.undo() and view.export_state() == edited
+    assert view.history.redo() and view.export_state() == expected
+    path = output.with_name(f"display-{mode}.msv")
+    view.save_session(path)
+    with msv.load_session(path) as restored:
+        assert restored.export_state() == expected
+        reopened = restored._build_export_messages()
+    return {
+        "messages": messages,
+        "legend": edited["legend"]["items"],
+        "alphas": alphas,
+        "redraw": redraw,
+        "reopened": reopened,
+    }
 
 
 def receive(data, output):

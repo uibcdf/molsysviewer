@@ -81,6 +81,7 @@ async function pocket(page: Page, mode: string, scene: any) {
                 if (pick.owner?.tag === tag && document.elementFromPoint(pick.point.x, pick.point.y)?.tagName === "CANVAS") hit = pick;
             }
             return { kind: geometry.kind, visible: obj.state.visible, alpha: obj.state.alphaFactor,
+                spacing: geometry.meta?.resolution, size: shape.getSize(0, 0),
                 color: shape.getColor(0, 0), count, clips: values.dClipObjectCount.ref.value,
                 rotations: Array.from(values.uClipObjectRotation.ref.value), points: Array.from(values.uClipObjectPosition.ref.value) };
         });
@@ -93,7 +94,9 @@ async function pocket(page: Page, mode: string, scene: any) {
     })));
     assert.deepEqual(result.layers.map((v: any) => v.alpha), scene.alphas ?? (mode === "levels" ? [0.45, 0.6] : [0.45]));
     for (const [i, layer] of result.layers.entries()) {
-        assert.equal(layer.kind, mode === "wireframe" ? "lines" : "mesh");
+        assert.equal(layer.kind, mode === "wireframe" || (scene.redrawn && mode === "levels") ? "lines" : "mesh");
+        if (scene.redrawn && mode === "levels") assert.equal(layer.size, 1.5);
+        if (scene.redrawn && mode === "wall") assert.equal(layer.spacing, 0.75);
         assert.ok(layer.visible && layer.count > 0);
         assert.equal(layer.color, scene.legend[i].color);
         assert.equal(layer.clips, mode === "wall" ? 2 : 0);
@@ -106,8 +109,9 @@ async function pocket(page: Page, mode: string, scene: any) {
         e.event === "interaction_click" && e.kind === "shape" && e.tag === tag), tag, { timeout: 5000 });
     const event = await click.jsonValue();
     assert.deepEqual(event.atom_indices, mode === "wall" ? atoms : []);
-    console.log(JSON.stringify({ mode, edited: !!scene.alphas, sha256: scene.sha256, camera: scene.camera, tag, lining: atoms.length, labels: result.labels,
+    console.log(JSON.stringify({ mode, edited: !!scene.alphas, redrawn: !!scene.redrawn, sha256: scene.sha256, camera: scene.camera, tag, lining: atoms.length, labels: result.labels,
         legend: result.legend, layers: result.layers, picked: event.shape_name, pickedAtoms: event.atom_indices.length }));
+    return result.layers;
 }
 
 // Decode the actual clip uniforms independently of the production axis-angle code.
@@ -188,9 +192,16 @@ try {
         else {
             await pocket(page, mode, scene);
             if (scene.edit) {
-                const { messages, legend, alphas } = scene.edit;
+                const { messages, legend, alphas, redraw, reopened } = scene.edit;
                 await applyMessages(page, messages, scene.camera);
-                await pocket(page, mode, { ...scene, legend, alphas });
+                const styled = await pocket(page, mode, { ...scene, legend, alphas });
+                const changed = { ...scene, legend, alphas, redrawn: true };
+                await applyMessages(page, redraw, scene.camera);
+                const live = await pocket(page, mode, changed);
+                assert.notEqual(live[0].count, styled[0].count);
+                await page.evaluate(() => (window as any).c.dispose());
+                await mount(page, { ...changed, messages: reopened });
+                assert.deepEqual(await pocket(page, mode, changed), live);
             }
         }
         await page.evaluate(() => (window as any).c.dispose());

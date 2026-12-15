@@ -203,10 +203,12 @@ controls, scientific geometry, measurements and property provenance.
 
 As of December 15, the [181L replay](development_data.md#december-11-surface-and-comparison-replay)
 covers solid and wireframe fills, nested levels and a clipped wall. Python
-and Studio can change fixed wall colors and edit opacity by level. The
-replay checks live edits, undo, redo and recovery for the nested fill and
-wall. The same shape handle survives a style edit. Mol* rebuilds the
-affected rendering objects.
+and Studio can change fixed wall colors, opacity by level, grid spacing
+and smoothing. The [display controls](../docs/content/user/overlays/shapes/pockets.md#adjusting-the-grid-and-switching-to-wireframe)
+also switch a fill to lines, change the line scale and adjust the wall's
+radius offset. The replay checks live edits, undo, redo and recovery for
+the nested fill and wall. The same shape handle survives a display edit.
+Mol* rebuilds the affected rendering objects.
 
 The [channel workflow](../docs/content/user/overlays/shapes/channels.md)
 preserves sampled radii and accepts optional station references on tubes

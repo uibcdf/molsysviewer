@@ -27,6 +27,26 @@ lining atoms and the original mapping. The wall also keeps its two mouth
 planes. A provider's solvent-excluded mesh and automatic derivation of
 mouth boundaries are separate work.
 
+## Live Gaussian display checks
+
+On December 15, 2026, the [Shapes panel test](../../../molsysviewer/js/tests/e2e/shapes-subpanel.e2e.ts)
+sent committed field edits through Python to Mol* in Chromium 159. It
+checked two wireframe levels with independent colors and opacities, a
+line scale of 1.5 and a separate wall with a grid spacing of 0.5 Å.
+The [Python checks](../../../tests/shapes/test_pocket_display.py) include
+an active pm policy, validation before mutation, hidden fills and recovery.
+
+The [181L replay](../../development_data.md#december-11-surface-and-comparison-replay)
+then used a spacing of 0.75 Å for both shapes. The fill kept its 92
+spheres and both levels at 0.25 and 0.5 when switching to lines. The
+wall changed from 1,804 to 3,448 vertices with a smoothness of 1.3 and
+a radius offset of 0.25 Å. After reopening, the live and restored layers
+agreed on geometry kind and counts, color, opacity, size and clip uniforms.
+Clicks on the wall returned the same 53 atoms. The camera, provider
+measurements and atom mapping stayed fixed. These counts describe this
+fixture on Mol* 5.13.1 with SwiftShader. The test compares live and
+restored results on the same renderer.
+
 ## Channel and mouth checks
 
 On December 15, 2026, the original smoothed tube stopped at 10.963 Å on

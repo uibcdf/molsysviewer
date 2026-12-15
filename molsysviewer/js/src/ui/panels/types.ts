@@ -104,6 +104,7 @@ export type PanelAction =
     | "set_shape_alpha"
     | "set_shape_radius"
     | "set_shape_scale"
+    | "set_shape_pocket_display"
     | "show_all_shapes"
     | "hide_all_shapes"
     | "clear_shapes"
