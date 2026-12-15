@@ -1,5 +1,9 @@
 # MolSysViewer 0.25.0 work plan
 
+**Source tag published.** Forgejo `0.25.0` points to `8d016bbc`.
+This document preserves the plan and evidence for that rehearsal.
+Use the [current checkpoint](checkpoints.md#resume-in-one-page) for new work.
+
 **Proposed on 2026-12-02.** Aim for an installable pre-1.0 release with which a scientist can follow a result through a trajectory, compare structures, and hand a colleague a figure that leads back to the underlying calculation. Use the previously selected minor version `0.25.0`. Select the producer after reviewing the implementation and its dependencies. The November joint 1.0 checklist remains the reference for that later release. [Version decision](stabilization_025_preparation_20261009.md) · [Expansion work and source evidence](pre_1_0_expansion_work_plan.md) · [Joint checklist](checkpoints.md#candidate-acceptance-checklist)
 
 The shared development data holds the rehearsal and source tag receipts in
@@ -261,9 +265,11 @@ The local `review/0.25.0-scope` snapshot `3796c9e4` contains 161 changed paths
 from `acf2edd2`. It includes the MolSysViewer code and guards for measurement gaps
 and figure recovery, contact persistence, comparison and selection, and cavity
 rendering. Shared session, region and widget changes are included, along with
-the release documentation and the exploratory topology benchmark. The
-`sandbox/shared-webgl-viewport.probe.ts` experiment remains in the development
-checkout. The source patch is `viewer-0.25-review-source.patch` in the shared rehearsal directory.
+the release documentation and the exploratory topology benchmark.
+[Forgejo #400](https://git.uibcdf.org/MolI/molsysviewer/issues/400) tracks the
+separate native viewport experiment at `789ba7bc` and removal of its temporary
+branch after review. The source patch is `viewer-0.25-review-source.patch`
+in the shared rehearsal directory.
 The runtime rebuilt with the recorded development version matched the earlier
 bundle byte for byte.
 

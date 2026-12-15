@@ -2,18 +2,57 @@
 
 ## Resume in one page
 
-**2026-12-14 — source tag 0.26.0.** The annotated Forgejo tag points to
+**2026-12-15 — rendering phase 0b, in progress.** Start on Forgejo
+`main`. [38589f3c](https://git.uibcdf.org/MolI/molsysviewer/commit/38589f3ce427d22b0b43ff646410ac6b7c106d40)
+documents the first 181L measurements. [Phase 0a](pre_1_0_rendering_work_plan.md#0-reliable-exports-and-baseline-measurements)
+covered [late PNG replies](https://git.uibcdf.org/MolI/molsysviewer/issues/398)
+and [producer precision](https://git.uibcdf.org/MolI/molsysviewer/issues/399) in `db3f0f02`.
+The [seven feature phases](pre_1_0_rendering_work_plan.md) remain planned.
+Mol* is the interactive renderer. Blender is an optional external application
+in the design. No Blender installation is needed to resume.
+
+1. [Verify both saved 181L figures from a fresh clone](performance/rendering_181l_20261215.md#verify-from-a-fresh-clone).
+   The [shared references](development_data.md#december-15-rendering-baseline)
+   identify the two producers. Each directory contains an interactive image,
+   an ordinary PNG, its sibling MSV and three independent launches.
+2. Compare the [visual findings](performance/rendering_181l_20261215.md#first-visual-review)
+   with the [measurements](performance/rendering_181l_20261215.md#results).
+   The headless RTX 2080 Ti orbits took 16.8, 16.9 and 16.9 ms at p95,
+   above the proposed 16.7 ms target. Visible presentation remains unmeasured.
+3. [Make a separate publication figure](#resume-development). Keep both
+   references intact. Evaluate new rendering options before choosing public
+   names or changing defaults.
+
+**Scientific context.** The [channel and mouth checks](development_data.md#december-15-channel-and-mouth-picks)
+exercise the saved TopoMT and OpenCASTp selections for
+[#20](https://git.uibcdf.org/MolI/molsysviewer/issues/20). Use them when
+touching geometry or pick identity. The rendering benchmark uses a
+different [edited 181L wall](performance/rendering_181l_20261215.md#what-is-held-constant).
+
+**Separate WebGL experiment.** [#400](https://git.uibcdf.org/MolI/molsysviewer/issues/400)
+records how to retrieve and review `789ba7bc` on
+`scratch/shared-webgl-viewport-20261215` with
+[#10](https://git.uibcdf.org/MolI/molsysviewer/issues/10), then retire that branch.
+It is independent of the 181L workflow on `main`.
+
+**Last source tag, 0.26.0 on December 14.** The annotated Forgejo tag points to
 `e84c372f`. The [Linux validation record](development_data.md#december-14-source-tag-for-0260)
 includes the installed scientific checks, 64 core browser suites, all 39
 documentation checks and 30 recoveries on one kernel.
 
-**After the tag.** [Indexed links](../docs/content/user/overlays/shapes/links.md#identifying-a-picked-link)
+**Other work on main since the tag.** Studio supports chain and entity
+picks, residue range selection, style replay, recent sources and filtering
+interactions before paging. See the [Studio contract](studio_interaction_contract.md)
+and [parallel host investigations](#parallel-host-investigations).
+[Indexed links](../docs/content/user/overlays/shapes/links.md#identifying-a-picked-link)
 carry the submitted atom pair and index space through subset extraction
 and session recovery. [#397](https://git.uibcdf.org/MolI/molsysviewer/issues/397)
 uses TIMs as the consumer. The reference belongs to the provider. MolSysViewer
 resolves the endpoints and returns the local pair separately.
 
-**Previous development checks.** The [0.26.0 work plan](next_tag_0_26.md)
+## Earlier checks and joint review
+
+The [0.26.0 work plan](next_tag_0_26.md)
 covers scientific integrity, installed integration, linked exploration
 and experimental embedding. The [installed Jupyter checks](development_data.md#december-11-installed-jupyter-and-documentation-checks)
 and [Qt walkthrough](development_data.md#december-11-embedded-host-checks)
@@ -95,6 +134,28 @@ with its owner's reading packet. Record findings against the exact revision.
 ## What is next
 
 ### Resume development
+
+Follow [the phase 0b sequence](pre_1_0_rendering_work_plan.md#start-here).
+
+1. Start from the [edited wall fixture](../molsysviewer/js/tests/e2e/surface-replay-fixture.py).
+   Use a new name and output directory. Frame both openings without clipping
+   the wall, make Asp10 O legible, and record the choice of section disc.
+   Check the [native capture](../molsysviewer/js/src/managers/viewport-image-renderer.ts)
+   and [Movie overlay composition](../molsysviewer/js/src/ui/movie-overlay-composition.ts)
+   for a way to include the requested scientific legend without editor controls.
+2. Save the new PNG and MSV together. Repeat the wall pick and independent
+   recovery in the [181L harness](../devtools/benchmarks/rendering_181l.py).
+   Keep the OpenCASTp observation, 1,441 atoms at frame 0, the 53 lining
+   atoms, both mouth planes and the chain A Asp10 O anchor at source index 82.
+   Verify the new camera on reload. Record the before/after images, costs
+   and [independent visual review](performance/rendering_181l_20261215.md#first-visual-review).
+3. Exercise pending structure and camera changes, cancellation, retry and
+   long jobs in Jupyter. Measure visible highlighting, presentation and
+   memory over 30 cycles. Keep the visible Qt/GPU review separate from
+   headless runs. Review the remaining [phase 0 requirements](pre_1_0_rendering_work_plan.md#0-reliable-exports-and-baseline-measurements)
+   before moving on to the lighting comparison.
+
+### Parallel follow-up and qualification
 
 1. Use the [popup step control](pending_bugs/recovered_canvas_initial_structure_observation.md#popup-navigation-before-saving-on-december-14)
    for [#36](https://git.uibcdf.org/MolI/molsysviewer/issues/36) when qualifying a new pair.

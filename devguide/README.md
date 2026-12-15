@@ -9,14 +9,15 @@ Git and `docs/content/developer/changes_notes.md` already preserve chronology.
 
 ## Read first
 
-The [shared development data inventory](development_data.md) gives the
-Ixtlilton path and verified identities of reusable inputs kept outside Git.
+Start at the [current checkpoint](checkpoints.md#resume-in-one-page).
+It links the [instructions for a fresh clone](performance/rendering_181l_20261215.md#verify-from-a-fresh-clone)
+and the [next rendering task](checkpoints.md#resume-development).
+The [shared data inventory](development_data.md) identifies reusable inputs
+and evidence on Ixtlilton. The [rendering plan](pre_1_0_rendering_work_plan.md#start-here)
+gives the order of work after the [0.26.0 source tag](next_tag_0_26.md).
 
-For rendering after the [0.26.0 source tag](next_tag_0_26.md), start with
-[the 181L rendering baseline and live capture checks](pre_1_0_rendering_work_plan.md#start-here).
 For the joint 1.0 review, use the
-[current checkpoint](checkpoints.md#resume-in-one-page) and its
-[ordered next actions](checkpoints.md#what-is-next). The
+[candidate checklist](checkpoints.md#candidate-acceptance-checklist). The
 [release plan](path_to_1_0.md#documentation-review-handoff) defines the goal
 for the documentation handoff, and the
 [active robustness ledger](pending_proposals/pre_1_0_robustness_audit_and_action_plan_20261106.md#current-dashboard)
@@ -54,7 +55,9 @@ documents, and historical audits.
 
 ## Current status and planning
 
-The [0.26.0 work plan](next_tag_0_26.md) starts with scientific integrity,
+The [rendering plan](pre_1_0_rendering_work_plan.md) covers reliable capture,
+measured performance, publication figures and the optional Blender workflow.
+The [0.26.0 work plan](next_tag_0_26.md) records scientific integrity,
 installed integration and linked exploration. The [0.25.0 work plan](next_tag_0_25.md)
 retains the scientific examples, wheel identities and topology benchmarks
 behind the existing Forgejo source tag.

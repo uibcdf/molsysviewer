@@ -21,6 +21,11 @@ has its own structure. Both cameras recover the saved pose. Only explicit
 pairs translate a reference pick to the primary system. The additional
 layouts and general multi-scene design below remain post-1.0 work.
 
+During the next #10 review, compare the native viewport experiment in
+[Forgejo #400](https://git.uibcdf.org/MolI/molsysviewer/issues/400) with the
+integrated controls. Follow that issue through removal of the temporary
+branch once the useful coverage is accounted for.
+
 **Scope:** Viewport splitting and camera synchronization in MolSysViewer to compare multiple structures or frames side-by-side.
 
 ---

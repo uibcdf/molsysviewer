@@ -80,6 +80,36 @@ The shared `qualification/0.25/evidence/` directory holds the following records.
 | `pocket-style-387/` | Tests and browser diagnostics for the `bf4785bf` rehearsal of [MolSysViewer #387](https://git.uibcdf.org/MolI/molsysviewer/issues/387). `evidence/review-source.bundle` preserves that revision for replay from MolSysViewer `4f11fb4c`. |
 | `molsysmt-manual-697-701/` | Source integration receipts for MolSysMT #697 through #701 and the follow-up Build/signature checks. The review bundles use MolSysMT `a8bf1f17a` or its recorded descendants. The associated MolSysViewer revision is `4f11fb4c`. |
 | `rehearsal-0.25/` | Review patches, scientific inputs, preflight JUnit and import reports, visual captures, and Linux/Python 3.14 qualification receipts for the `8d016bbc` source tag and its rehearsals. The archive preserves the original relative paths under `qualification/`. |
+| `2026-12-15-recovery/` | Additional historical wheel inputs, five PNG/MSV pairs, selected test receipts, Movie diagnostics, Jupyter observations and three earlier source snapshots. |
+
+The December 15 recovery completes the old rehearsal record. Read the files
+in place after [checking the inventory](#verify-inputs-from-a-clone).
+The original logs refer to temporary paths that have served their purpose.
+The scripts record how those tests ran. Use the current guide for new runs.
+
+* `figures/` keeps each PNG next to its session. The four existing shared
+  MSVs use hard links. `legacy-tctim/` contains an earlier TcTIM pair with
+  its own evidence format. All five session and decoded RGBA hashes matched
+  the corresponding PNG metadata during transfer.
+* `wheels/`, `wheels/expanded/` and `wheels/persistence/` retain the six
+  recovered inputs from the [0.25 rehearsal](next_tag_0_25.md). The three
+  MolSysViewer builds from the working tree based on `acf2edd2` share a
+  filename. In directory order their SHA-256 prefixes are `53392c5b0df0`,
+  `840ca14e3ea3` and `b379b427190b`. Their companions are MolSysMT
+  `a176729c1`, OpenCASTp `0.1.0+unknown` and MolSysMT `1fbec0fa6`,
+  respectively. Match the full path and SHA-256 to the run. The installed review
+  wheels are [listed separately](#molsysviewer-025-rehearsal).
+* `checkpoints.bundle` holds `38eeec22`, `68faef8d` and `ee7ae06e` for the
+  corresponding Python logs in `qualification/`. Verify the bundle from
+  a full MolSysViewer clone containing `3796c9e4`. The original
+  [December 5 wheel sources](#december-5-installed-linux-preflight)
+  keep their own bundle. Neither requires the old local worktrees.
+
+```bash
+recovery=/fast_data_2/MolI/molsysviewer/local_data/qualification/0.25/evidence/2026-12-15-recovery
+(cd "$recovery" && sha256sum --check --quiet SHA256SUMS) &&
+  git bundle verify "$recovery/checkpoints.bundle"
+```
 
 ## Sabueso Qt add-on receiving
 
@@ -946,4 +976,4 @@ names. `interactive.png` shows the live surface after the first orbit.
 `measurements.json` holds all three launches, software versions, the
 observed renderer, module fingerprints and hashes of the test bundles.
 `summary.json` can be recomputed with the
-[verification command](performance/rendering_181l_20261215.md#reproduce-the-measurement).
+[verification command](performance/rendering_181l_20261215.md#verify-from-a-fresh-clone).
