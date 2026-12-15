@@ -319,8 +319,12 @@ async function run(pngOnly: boolean) {
         assert.equal(structure.registrations, 1);
         const panelToggle = page.locator('[data-molsysviewer-group-panel-toggle="true"]');
         const openStudio = async () => {
-            const collapsed = panelToggle.filter({ hasText: /^>$/ });
-            if (await collapsed.isVisible()) await collapsed.click();
+            // Reconnection can restore Studio between a visibility check
+            // and Playwright resolving the collapsed-only locator again.
+            // Read and act on the same toggle in one browser task.
+            await panelToggle.evaluate((button: HTMLButtonElement) => {
+                if (button.textContent === ">") button.click();
+            });
             await panelToggle.filter({ hasText: /^<$/ }).waitFor();
         };
         await openStudio();
