@@ -99,11 +99,18 @@ with its owner's reading packet. Record findings against the exact revision.
 1. Use the [popup step control](pending_bugs/recovered_canvas_initial_structure_observation.md#popup-navigation-before-saving-on-december-14)
    for [#36](https://git.uibcdf.org/MolI/molsysviewer/issues/36) when qualifying a new pair.
    Keep the first pre-save Python assertion and the identity of each surface.
-2. Track [#396](https://git.uibcdf.org/MolI/molsysviewer/issues/396) for JupyterLab
-   [#20853 on cell toolbars](https://github.com/jupyterlab/jupyterlab/issues/20853)
-   and [#20854 on disposed comms](https://github.com/jupyterlab/jupyterlab/issues/20854).
-   When a fix is proposed, repeat the corresponding [standalone check](development_data.md#minimal-jupyterlab-reproducers)
-   on that revision before another run with MolSysViewer and MolSysMT.
+2. Track [#396](https://git.uibcdf.org/MolI/molsysviewer/issues/396). On December 14
+   the [JupyterLab toolbar proposal](https://github.com/jupyterlab/jupyterlab/issues/20853#issuecomment-7722778547)
+   described releasing subscriptions when replacing the toolbar while keeping
+   command context on the cell. [Our reply](https://github.com/jupyterlab/jupyterlab/issues/20853#issuecomment-7724329438)
+   separates two checks. The current item list should still respond to updates
+   and retired toolbars should be collectible while both cells remain live.
+   For [disposed comms](https://github.com/jupyterlab/jupyterlab/issues/20854),
+   [draft PR #20861](https://github.com/jupyterlab/jupyterlab/pull/20861)
+   disconnects the kernel status listener on disposal. Repeat the
+   [standalone check](development_data.md#minimal-jupyterlab-reproducers)
+   against a reviewed revision of each fix before another run with MolSysViewer
+   and MolSysMT. Both upstream reports remain open at this checkpoint.
 3. When changing indexed link rendering, run the [Python remapping checks](../tests/shapes/test_indexed_links.py)
    and the [scene object identity suite](../molsysviewer/js/tests/e2e/scene-object-identity.e2e.ts).
    The latter picks Mol* cylinder groups before and after reopening an
