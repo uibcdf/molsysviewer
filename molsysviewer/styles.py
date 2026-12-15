@@ -7,6 +7,7 @@ from typing import Any
 from smonitor import signal
 
 from ._private.argdigest import digest
+from ._private.python_snippets import python_call, python_data
 from .config.user_presets import user_presets
 from .scene_history import records_scene_history
 from .viewer.presets import ALLOWED_PRESETS, PRESET_ALIASES
@@ -45,6 +46,15 @@ class Style:
         defined = sum(value is not None for value in (self.representation, self.preset, self.user_preset))
         if defined != 1:
             raise ValueError("Style requires exactly one of representation, preset, or user_preset.")
+
+    def _python(self) -> str:
+        """Build a literal Style from accepted values, independent of a project registry."""
+        fields = {key: value for key, value in self.info(skip_digestion=True).items() if value is not None}
+        if self.kind == "scene":
+            del fields["kind"]
+        if not self.params:
+            del fields["params"]
+        return python_call("Style", kwargs=fields)
 
     @signal()
     @digest()
@@ -198,7 +208,6 @@ class StylesManager:
 
     def __init__(self, view: Any) -> None:
         self._view = view
-        self._last_applied_name: str | None = None
         self._registry: dict[str, dict[str, Any]] = {}
         self._focus_registry: dict[str, dict[str, Any]] = {}
         self._focus_counter: int = 0
@@ -209,13 +218,10 @@ class StylesManager:
             return record["style"]
         return BUILTIN_SCENE_STYLES.get(tag)
 
-    def _clear_cached_name(self) -> None:
-        self._last_applied_name = None
-
     @property
     def active_name(self) -> str | None:
         """Name of the last applied scene style, if the current style still matches it."""
-        return self._last_applied_name
+        return self._view.whole.scene_style_name
 
     def _current_style(self) -> Style | None:
         whole = self._view.whole
@@ -229,25 +235,32 @@ class StylesManager:
         if preset is not None and preset in user_presets:
             return Style(
                 user_preset=preset,
-                name=self._last_applied_name,
+                name=self.active_name,
                 params=params,
             )
 
         if preset is not None:
             return Style(
                 preset=preset,
-                name=self._last_applied_name,
+                name=self.active_name,
                 params=params,
             )
 
         return Style(
             representation=representation,
-            name=self._last_applied_name,
+            name=self.active_name,
             params=params,
         )
 
+    def _scene_python(self) -> str | None:
+        style = self._current_style()
+        if style is None:
+            return None
+        return f"from molsysviewer import Style\nview.styles.apply(style={style._python()})"
+
     @signal(tags=["style"])
     @digest()
+    @records_scene_history
     def apply(
         self,
         style: Style | None = None,
@@ -258,7 +271,7 @@ class StylesManager:
         skip_digestion: bool = False,
         **params: Any,
     ) -> Style:
-        """Apply the first-slice scene style by delegating to ``view.whole.set_representation()``."""
+        """Apply a scene style through the Whole representation owner."""
         if tag is not None:
             if style is not None or representation is not None or preset is not None or params:
                 raise ValueError("styles.apply(tag=...) does not accept style, representation, preset, or params.")
@@ -274,13 +287,12 @@ class StylesManager:
             resolved = Style(representation=representation, preset=preset, params=dict(params))
 
         target_preset = resolved.user_preset if resolved.user_preset is not None else resolved.preset
-        self._view.whole.set_representation(  # noqa: SLF001
+        self._view.whole._apply_representation(  # noqa: SLF001
             resolved.representation,
-            preset=target_preset,
-            skip_digestion=True,
-            **deepcopy(resolved.params),
+            target_preset,
+            deepcopy(resolved.params),
+            style_name=resolved.name if resolved.name is not None else tag,
         )
-        self._last_applied_name = resolved.name
         return resolved
 
     @signal(tags=["style"])
@@ -630,6 +642,33 @@ class StylesManager:
         self._focus_registry[resolved_tag] = {"style": resolved, "region_tag": region.tag}
         self._view._sync_whole_summary_runtime()
         return resolved_tag
+
+    def _focus_python(self, tag: str) -> str:
+        """Copy one managed overlay using its current visual and its own atoms."""
+        entry = self._focus_registry.get(tag)
+        region = self._view.regions.get(entry["region_tag"]) if entry else None
+        if region is None:
+            raise ValueError(f"Focus overlay {tag!r} is no longer available.")
+        if region.mode != "static" or not region.atom_indices or region.representation is None:
+            raise ValueError("Copy Python requires a fixed focus overlay with atoms and a representation.")
+
+        style = Style(
+            kind="focus", name=entry["style"].name, representation=region.representation, params=region.repr_params
+        )
+        atoms = python_data(region.atom_indices)
+        key = python_data(tag)
+        lines = [
+            "from molsysviewer import Style",
+            f"view.styles.focus({style._python()}, tag={key!r}, atom_indices={atoms!r})",
+        ]
+        if region.tag != tag:
+            lines.append(python_call("view.regions.set_tag", (tag, region.tag)))
+        target = f"view.regions[{python_data(region.tag)!r}]"
+        if region._hidden:  # noqa: SLF001
+            lines.append(f"{target}.hide()")
+        if not region.enabled:
+            lines.append(f"{target}.disable()")
+        return "\n".join(lines)
 
     @records_scene_history
     @signal(tags=["style", "focus"])

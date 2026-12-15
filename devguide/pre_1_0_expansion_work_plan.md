@@ -292,7 +292,7 @@ the Whole summary. The copied call preserves the representation or preset name
 and its parameters, including the structural color theme. A custom preset uses
 its existing registry name. Studio offers selected source text when clipboard
 access is unavailable. [Copy Python #26](https://git.uibcdf.org/MolI/molsysviewer/issues/26) ·
-[Studio guide](../docs/content/user/viewer/studio.md#copying-a-representation-to-python)
+[Studio guide](../docs/content/user/viewer/studio.md#copying-a-figure-or-representation-to-python)
 
 Fresh dialanine views replayed the copied calls through the public Python API.
 The checks covered native representations, built-in and user presets, opacity,
@@ -312,7 +312,7 @@ copied the fragment to the clipboard, selected it when clipboard access was
 unavailable and ignored the reply to an earlier copy request.
 [Python guard](../tests/test_region_recipes.py) ·
 [Browser guard](../molsysviewer/js/tests/e2e/studio-usability.e2e.ts) ·
-[Studio guide](../docs/content/user/viewer/studio.md#copying-a-representation-to-python)
+[Studio guide](../docs/content/user/viewer/studio.md#copying-a-figure-or-representation-to-python)
 
 **Copy Python** for labels uses the current annotation record and the public
 `view.annotations.add` call. It preserves atom or coordinate anchors, text,
@@ -324,10 +324,20 @@ Chromium copied the edited text and hidden state after a Studio edit.
 [Browser guard](../molsysviewer/js/tests/e2e/annotations-subpanel.e2e.ts) ·
 [Studio guide](../docs/content/user/viewer/studio.md#copying-a-label-to-python)
 
-Extend Copy Python to named styles through their native operation owner. Run
-the generated snippet in a fresh view and compare the accepted parameters and
-selection. Reuse `FigureSpec` for Studio and Python recipes. Reopen a figure
-recipe and check the exported camera and style.
+**Copy Python** for named styles uses `view.styles.apply` in Whole and
+`view.styles.focus` in Selections. A fresh dialanine view replayed a project
+override with converted length parameters and all four Studio focus styles.
+The controls compare the overlay's own atoms, the unchanged destination
+selection and the style after Undo and a session round trip. Chromium 159
+checked clipboard access, the selected text fallback and late replies after
+switching or removing an overlay.
+[Whole guard](../tests/test_phase12_whole_panel.py) ·
+[Focus and session guards](../tests/test_state_focus_overlays.py) ·
+[Browser guard](../molsysviewer/js/tests/e2e/studio-usability.e2e.ts)
+
+Studio and Python share `FigureSpec`. Replaying the copied figure recipe in
+a fresh view reproduced the camera, preset, scale and background.
+[Figure guard](../tests/test_workbench_figure_state.py) ·
 [Figure workflow](../docs/content/user/cookbook/figure_export_workbench.md)
 
 ### Large systems

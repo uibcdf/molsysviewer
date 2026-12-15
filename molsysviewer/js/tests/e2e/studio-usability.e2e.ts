@@ -12,7 +12,8 @@ import type { Download, Page } from "playwright";
 
 const dir = dirname(fileURLToPath(import.meta.url));
 
-async function checkRepresentationCopy(page: Page, bridge: PythonFixtureBridge, initial: unknown[]) {
+async function checkRepresentationCopy(page: Page, bridge: PythonFixtureBridge) {
+    const initial = (await bridge.request([], "copy-styles")).initial_messages;
     const secure = "http://localhost/studio-copy-python";
     const insecure = "http://molsysviewer.test/studio-copy-python";
     const apply = (messages: unknown[]) => page.evaluate(async messages => {
@@ -37,6 +38,12 @@ async function checkRepresentationCopy(page: Page, bridge: PythonFixtureBridge, 
     const copy = page.getByRole("button", { name: "Copy Python", exact: true });
     await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: new URL(secure).origin });
     await mount(secure);
+    await page.getByText(/Scene style: Ball And Stick Element CPK/).waitFor();
+    await copy.click();
+    await page.getByText("Python copied.", { exact: true }).waitFor();
+    const named = await page.evaluate(() => navigator.clipboard.readText());
+    assert.match(named, /view\.styles\.apply\(style=Style\(name='Ball And Stick Element CPK'/);
+    assert.ok(named.includes("'color_scheme': 'element_cpk'"));
     await page.getByLabel("Representation", { exact: true }).selectOption("spacefill");
     const action = await page.evaluate(() => (window as any).__messages.findLast((message: any) =>
         message.action === "set_whole_representation"));
@@ -74,6 +81,38 @@ async function checkRepresentationCopy(page: Page, bridge: PythonFixtureBridge, 
     await style.getByText("Python copied.", { exact: true }).waitFor();
     assert.equal(await page.evaluate(() => navigator.clipboard.readText()), expectedRegion);
 
+    const focusActions = [
+        { action: "apply_selection_query", expression: "atom_index in [1, 2]", syntax: "MolSysMT", op: "replace" },
+        { action: "apply_selection_focus_style", preset: "element-cpk" },
+        { action: "apply_selection_query", expression: "atom_index in [4, 5]", syntax: "MolSysMT", op: "replace" },
+        { action: "apply_selection_focus_style", preset: "chain-id" },
+        { action: "clear_selection" },
+    ];
+    const focusSetup = (await bridge.request(focusActions)).message_batches.flat();
+    const focus = page.locator("[data-molsysviewer-selection-focus]");
+    const openFocus = async () => {
+        await apply(focusSetup);
+        await page.evaluate(() => (window as any).__controller.groupPanel.openSection("selection"));
+        assert.ok(await focus.getByRole("button", { name: "Apply focus style" }).isDisabled());
+    };
+    const requestFocus = async (tag: string) => {
+        await focus.getByRole("button", { name: `Copy Python for focus overlay ${tag}`, exact: true }).click();
+        const action = await page.evaluate(() => (window as any).__messages.findLast((message: any) =>
+            message.action === "copy_focus_python"));
+        assert.equal(action.tag, tag);
+        return action;
+    };
+    await openFocus();
+    const first = await requestFocus("focus1");
+    const second = await requestFocus("focus2");
+    const replies = (await bridge.request([...focusActions, first, second])).message_batches;
+    await apply(replies.at(-1));
+    await focus.getByText("Python copied.", { exact: true }).waitFor();
+    await apply(replies.at(-2));
+    const copied = await page.evaluate(() => navigator.clipboard.readText());
+    assert.match(copied, /view\.styles\.focus\(.*tag='focus2', atom_indices=\[4, 5\]\)/);
+    assert.ok(copied.includes("'color_scheme': 'chain_default'"));
+
     await mount(insecure);
     await apply(messages);
     await copy.click();
@@ -97,7 +136,23 @@ async function checkRepresentationCopy(page: Page, bridge: PythonFixtureBridge, 
     assert.equal(await regionCode.inputValue(), expectedRegion);
     assert.ok(await regionCode.evaluate((field: HTMLTextAreaElement) => field.readOnly
         && document.activeElement === field && field.selectionStart === 0 && field.selectionEnd === field.value.length));
-    console.log("[E2E Studio Copy Python] Whole and Regions copied accepted styles with clipboard and selected-text paths");
+    await openFocus();
+    const fallback = await requestFocus("focus1");
+    const obsolete = { action: "remove_focus_overlay", tag: "focus1" };
+    const focusBatches = (await bridge.request([...focusActions, fallback, obsolete])).message_batches;
+    await apply(focusBatches.at(-2));
+    const focusCode = focus.getByRole("textbox", { name: "Python focus code focus1", exact: true });
+    await focusCode.waitFor();
+    assert.match(await focusCode.inputValue(), /tag='focus1', atom_indices=\[1, 2\]/);
+    assert.ok(await focusCode.evaluate((field: HTMLTextAreaElement) => field.readOnly
+        && document.activeElement === field && field.selectionStart === 0 && field.selectionEnd === field.value.length));
+    const late = await requestFocus("focus1");
+    const lateReply = (await bridge.request([...focusActions, late])).message_batches.at(-1);
+    await apply(focusBatches.at(-1));
+    await apply(lateReply);
+    assert.equal(await focus.getByRole("textbox").count(), 0);
+    assert.equal(await focus.getByRole("button", { name: /Copy Python for focus overlay/ }).count(), 1);
+    console.log("[E2E Studio Copy Python] Whole, Regions and focus styles passed clipboard and selected-text checks");
 }
 
 async function checkNavigationOrder(page: Page) {
@@ -481,7 +536,7 @@ async function run() {
         }
         await checkTrajectoryShapeRefresh(page, dir);
         await checkNavigationOrder(page);
-        await checkRepresentationCopy(page, bridge, fixture.initial_messages);
+        await checkRepresentationCopy(page, bridge);
         assert.deepEqual(errors, []);
         console.log("[E2E Studio] real PNG/HTML downloads, transparency, native labels, compact navigation, floating bounds, disposal and discovered addon catalogue passed");
     } finally {

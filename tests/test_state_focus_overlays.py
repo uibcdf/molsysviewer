@@ -26,6 +26,121 @@ def _mute(view):
     return view
 
 
+def _copy_focus(view, tag):
+    before = view.export_state()
+    sent = []
+    view.widget.send = sent.append
+    view._ready = True
+    view._handle_frontend_event(
+        {
+            "event": "interaction_context_action",
+            "action": "copy_focus_python",
+            "tag": tag,
+            "request_id": "copy-focus",
+            "_studio_owner_endpoint_id": "primary",
+        }
+    )
+    assert view.export_state() == before
+    (result,) = sent
+    assert result["op"] == "studio_action_result"
+    assert result["target_endpoint_id"] == f"widget-host:{view._binary_session_id}"
+    assert result["request_id"] == "copy-focus"
+    assert result["domain"] == "selections"
+    assert result["ok"], result
+    return result["python_code"]
+
+
+@pytest.mark.parametrize("preset", ["element-cpk", "chain-id", "secondary-structure", "hydrophobicity"])
+def test_copy_studio_focus_replays_only_the_requested_overlay_after_selection_changes(preset):
+    with demo["dialanine"] as source, demo["dialanine"] as destination:
+        source.active_selection.set([0, 3, 5])
+        dispatch_panel_action(source, {"action": "apply_selection_focus_style", "preset": preset})
+        source.active_selection.set([9])
+        dispatch_panel_action(source, {"action": "apply_selection_focus_style", "preset": preset})
+        destination.active_selection.set([7])
+        before = destination.export_state()
+        code = _copy_focus(source, "focus1")
+        assert "view.styles.focus(" in code
+        exec(code, {"view": destination})
+        assert destination.styles.focus_tags() == ["focus1"]
+        assert destination.regions["focus1"].atom_indices == (0, 3, 5)
+        assert destination.export_state()["focus"]["focus1"] == source.export_state()["focus"]["focus1"]
+        assert destination.export_state()["whole"] == before["whole"]
+        assert destination.export_state()["active_selection"] == before["active_selection"]
+        destination.styles.clear_focus("focus1")
+        assert not destination.regions
+
+
+def test_copy_custom_focus_uses_edited_region_and_quotes_names():
+    with demo["dialanine"] as source, demo["dialanine"] as destination:
+        tag = "O'Brien's focus"
+        renamed = "site']\nraise RuntimeError('unsafe') #"
+        style = msv.Style(kind="focus", name="side-chain's\nsurface", representation="sticks")
+        source.styles.focus(style, tag=tag, atom_indices=[3, 4])
+        region = source.regions[tag]
+        region.rename(renamed)
+        region.set_representation("surface", color="#336699", probeRadius="0.14 nm")
+        region.hide()
+        region.disable()
+        source.active_selection.clear()
+        exec(_copy_focus(source, tag), {"view": destination})
+        restored = destination.regions[renamed]
+        assert restored.atom_indices == region.atom_indices
+        assert restored.representation == region.representation
+        assert restored.repr_params == region.repr_params
+        assert not restored.enabled
+        restored.enable()
+        assert not restored.visible
+        destination.styles.clear_focus(tag)
+        assert not destination.regions
+
+
+def test_focus_copy_rejects_missing_or_unrepresentable_targets():
+    with demo["dialanine"] as view:
+        tag = view.styles.focus("element-cpk", atom_indices=[2])
+        view.regions[tag].reset_representation()
+        with pytest.raises(ValueError, match="representation"):
+            dispatch_panel_action(view, {"action": "copy_focus_python", "tag": tag})
+        view.styles.clear_focus(tag)
+        with pytest.raises(ValueError, match="no longer available"):
+            dispatch_panel_action(view, {"action": "copy_focus_python", "tag": tag})
+
+
+def test_named_style_recipes_survive_history_and_reopening_without_a_registry(tmp_path):
+    path = tmp_path / "named.msv"
+    with demo["dialanine"] as source:
+        source.styles.add(
+            "custom", msv.Style(name="Project style", representation="sticks", params={"color_scheme": "chain_default"})
+        )
+        source.styles.apply(tag="custom")
+        tag = source.styles.focus("element-cpk", atom_indices=[1, 3])
+        scene_code = source._whole_summary_record()["representation_python"]
+        focus_code = _copy_focus(source, tag)
+        source.save_session(path)
+        source.whole.set_representation("line")
+        assert source.history.undo()
+        assert source._whole_summary_record()["representation_python"] == scene_code
+        assert _copy_focus(source, tag) == focus_code
+    with msv.load_session(path) as restored, demo["dialanine"] as destination:
+        assert not restored.styles.contains("custom")
+        assert restored.scene_style_name == "Project style"
+        assert restored._whole_summary_record()["representation_python"] == scene_code
+        assert _copy_focus(restored, tag) == focus_code
+        exec(scene_code, {"view": destination})
+        exec(focus_code, {"view": destination})
+        assert destination.styles.current() == restored.styles.current()
+        assert destination.export_state()["focus"] == restored.export_state()["focus"]
+
+        legacy = restored.export_state()
+        del legacy["whole"]["scene_style_name"]
+        del legacy["focus"][tag]["style"]["name"]
+        destination.import_state(legacy)
+        assert destination.scene_style_name is None
+        assert destination.whole.params == restored.whole.params
+        assert destination.styles.focus_tags() == [tag]
+        assert destination.regions[tag].atom_indices == (1, 3)
+
+
 @pytest.mark.parametrize("tag", [None, "mine"])
 def test_a_focus_overlay_survives_whether_or_not_the_user_named_it(tag):
     """The asymmetry this slice exists to remove."""

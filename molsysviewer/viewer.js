@@ -177245,7 +177245,7 @@ var WorkFileControls = class {
 };
 
 // src/ui/panels/python-copy.ts
-function makePythonCopy(readCode, codeLabel) {
+function makePythonCopy(readCode, codeLabel, buttonLabel) {
   const controls = document.createElement("div");
   Object.assign(controls.style, { display: "flex", flexDirection: "column", gap: "6px" });
   const status = document.createElement("div");
@@ -177286,6 +177286,7 @@ function makePythonCopy(readCode, codeLabel) {
     code.focus();
     code.select();
   });
+  if (buttonLabel) copy.setAttribute("aria-label", buttonLabel);
   controls.append(copy, status);
   return controls;
 }
@@ -177295,32 +177296,47 @@ var StudioPythonCopy = class {
     this.action = action;
     this.domain = domain;
     this.codeLabel = codeLabel;
+    this.rows = /* @__PURE__ */ new Map();
   }
   controls(tag2) {
-    if (this.current?.tag === tag2) return this.current.controls;
-    this.reset();
-    const controls = makePythonCopy(() => this.request(tag2), this.codeLabel);
-    this.current = { tag: tag2, controls };
+    if (!this.rows.has(tag2)) this.reset();
+    return this.rowControls(tag2);
+  }
+  rowControls(tag2, buttonLabel) {
+    let controls = this.rows.get(tag2);
+    if (!controls) {
+      const label2 = buttonLabel ? `${this.codeLabel} ${tag2}` : this.codeLabel;
+      controls = makePythonCopy(() => this.request(tag2), label2, buttonLabel);
+      this.rows.set(tag2, controls);
+    }
     return controls;
+  }
+  retainRows(tags) {
+    const live = new Set(tags);
+    for (const tag2 of this.rows.keys()) {
+      if (!live.has(tag2)) this.rows.delete(tag2);
+    }
+    if (this.pending && !live.has(this.pending.tag)) {
+      this.pending.reject(new Error("The editor closed."));
+      this.pending = void 0;
+    }
   }
   update(result2) {
     const pending = this.pending;
-    if (result2.action !== this.action || result2.domain !== this.domain || pending?.id !== result2.request_id) return false;
+    if (!pending || result2.action !== this.action || result2.domain !== this.domain || pending.id !== result2.request_id) return false;
     this.pending = void 0;
     if (result2.ok && typeof result2.python_code === "string") pending.resolve(result2.python_code);
     else pending.reject(new Error(result2.error_message || "Could not prepare Python code."));
     return true;
   }
   reset() {
-    this.current = void 0;
-    this.pending?.reject(new Error("The editor closed."));
-    this.pending = void 0;
+    this.retainRows([]);
   }
   request(tag2) {
     this.pending?.reject(new Error("A newer copy request replaced this one."));
     return new Promise((resolve, reject) => {
       const id = studioRequestId(this.action);
-      this.pending = { id, resolve, reject };
+      this.pending = { id, tag: tag2, resolve, reject };
       this.ctx.onAction(this.action, { tag: tag2, request_id: id });
     });
   }
@@ -180556,8 +180572,10 @@ var SelectionPanel = class _SelectionPanel extends BasePanel {
     this.activeSelectionSaveInput = null;
     this.pickingLevel = "group";
     this.savedListTools = new SavedListTools("selections", ctx, () => this.scheduleRender());
+    this.focusCopy = new StudioPythonCopy(ctx, "copy_focus_python", "selections", "Python focus code");
   }
   updateStudioAction(result2) {
+    if (this.focusCopy.update(result2)) return;
     super.updateStudioAction(result2);
     const outcome = this.creation.update(result2);
     const editorOutcome = this.editorFeedback?.update(result2);
@@ -180614,6 +180632,7 @@ var SelectionPanel = class _SelectionPanel extends BasePanel {
   setFocusStyles(presets, overlays) {
     this.focusPresets = presets;
     this.focusOverlays = overlays;
+    this.focusCopy.retainRows(overlays);
     if (!presets.includes(this.focusPreset)) this.focusPreset = presets[0] ?? "";
     this.scheduleRender();
   }
@@ -181299,12 +181318,13 @@ var SelectionPanel = class _SelectionPanel extends BasePanel {
     controls.appendChild(form);
     for (const tag2 of this.focusOverlays) {
       const overlay = document.createElement("div");
-      Object.assign(overlay.style, { display: "flex", alignItems: "center", gap: "6px" });
+      Object.assign(overlay.style, { display: "flex", flexWrap: "wrap", alignItems: "center", gap: "6px" });
       const label2 = document.createElement("span");
+      label2.style.overflowWrap = "anywhere";
       label2.textContent = tag2;
       const remove3 = makeButton2("Remove", () => this.ctx.onAction("remove_focus_overlay", { tag: tag2 }));
       remove3.setAttribute("aria-label", `Remove focus overlay ${tag2}`);
-      overlay.append(label2, remove3);
+      overlay.append(label2, this.focusCopy.rowControls(tag2, `Copy Python for focus overlay ${tag2}`), remove3);
       controls.appendChild(overlay);
     }
     return controls;

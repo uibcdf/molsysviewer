@@ -83,7 +83,10 @@ def replay(events, family=None):
                     "oracle": {"point": centers, "atoms": np.mean(coordinates[:, :2, :], axis=1)},
                 }
             )
-        view.whole.set_representation("ball-and-stick")
+        if family == "copy-styles":
+            view.styles.apply(tag="ball-and-stick-element-cpk")
+        else:
+            view.whole.set_representation("ball-and-stick")
         if family in {"trajectory-comparison", "structure-comparison"}:
             oracle = {}
             if family == "structure-comparison":

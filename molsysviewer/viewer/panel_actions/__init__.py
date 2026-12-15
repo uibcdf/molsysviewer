@@ -27,6 +27,7 @@ def _sync_system_edits(view, content):
 
 
 PYTHON_COPY_ACTIONS = {
+    "copy_focus_python": "selections",
     "copy_region_python": "regions",
     "copy_annotation_python": "annotations",
     "copy_figure_python": "export",

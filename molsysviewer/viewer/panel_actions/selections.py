@@ -225,6 +225,10 @@ def apply_selection_focus_style(view: Any, content: Mapping[str, Any]) -> None:
     view.styles.focus(style, atom_indices=atom_indices, skip_digestion=True)
 
 
+def copy_focus_python(view: Any, content: Mapping[str, Any]) -> str:
+    return view.styles._focus_python(_required_text(content, "tag", "copy_focus_python"))
+
+
 def remove_focus_overlay(view: Any, content: Mapping[str, Any]) -> None:
     tag = _required_text(content, "tag", "remove_focus_overlay")
     view.styles.clear_focus(tag, skip_digestion=True)
@@ -256,6 +260,7 @@ HANDLERS = {
     "focus_target": focus_target,
     "focus_selection": focus_selection,
     "apply_selection_focus_style": apply_selection_focus_style,
+    "copy_focus_python": copy_focus_python,
     "remove_focus_overlay": remove_focus_overlay,
     "clear_selection": clear_selection,
 }

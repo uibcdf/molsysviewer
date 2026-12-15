@@ -33,6 +33,7 @@ export type PanelAction =
     // Selection
     | "apply_selection_query"
     | "apply_selection_focus_style"
+    | "copy_focus_python"
     | "remove_focus_overlay"
     | "selection_query_preview_request"
     | "set_active_selection_operation"

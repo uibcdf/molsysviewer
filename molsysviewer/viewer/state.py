@@ -114,9 +114,8 @@ class StateMixin:
         :meth:`import_state` to restore it on any viewer that has the same (or a
         compatible) structure.
 
-        Transient overlay regions (``focus``/``orientation``/``plane``) are
-        filtered out: they are not manageable regions and must not survive a
-        round-trip as permanent ones.
+        Focus overlays retain their region and style identity. Temporary
+        orientation and plane regions are filtered out.
 
         Returns
         -------
@@ -297,6 +296,7 @@ class StateMixin:
         whole = {
             "representation": self.whole.representation,
             "preset": self.whole.preset,
+            **({"scene_style_name": name} if (name := self.whole.scene_style_name) is not None else {}),
             "params": dict(self.whole.params),
             "visible": bool(self.whole.visible),
             "color_scheme": self.whole.color_scheme,
@@ -673,7 +673,7 @@ class StateMixin:
                     state.get("layers", []),
                     on_conflict=on_conflict,
                 )
-                self._restore_whole_state(state.get("whole"))
+                self._restore_whole_state(state.get("whole"), clear_first=clear_first)
                 measurement_settings = state.get("measurement_settings")
                 if isinstance(measurement_settings, dict):
                     policy = measurement_settings.get("endpoint_policy_default")
@@ -901,6 +901,7 @@ class StateMixin:
             overlays[str(tag)] = {
                 "region_tag": str(entry.get("region_tag") or tag),
                 "style": {
+                    **({"name": name} if (name := getattr(style, "name", None)) is not None else {}),
                     "representation": getattr(style, "representation", None),
                     "params": deepcopy(getattr(style, "params", {}) or {}),
                 },
@@ -933,6 +934,7 @@ class StateMixin:
                 "style": Style(
                     representation=representation,
                     kind="focus",
+                    name=spec.get("name") if isinstance(spec.get("name"), str) else None,
                     params=dict(spec.get("params") or {}),
                 ),
                 "region_tag": region_tag,
@@ -1681,22 +1683,31 @@ class StateMixin:
                 self._last_active_selection_event["items"] = projection["items"]
                 self._send(projection)
 
-    def _restore_whole_state(self, whole: Any) -> None:
+    def _restore_whole_state(self, whole: Any, *, clear_first: bool) -> None:
         if not isinstance(whole, dict):
             return
         representation = whole.get("representation")
         preset = whole.get("preset")
         params = dict(whole.get("params") or {})
-        if representation is not None or preset is not None or params:
-            self.whole.set_representation(
-                representation,
-                preset=preset,
-                skip_digestion=True,
-                **params,
-            )
+        name = whole.get("scene_style_name")
         color_scheme = whole.get("color_scheme")
-        if isinstance(color_scheme, str) and color_scheme:
+        if representation is not None or preset is not None or params:
+            if isinstance(color_scheme, str) and color_scheme.strip():
+                params["color_scheme"] = color_scheme.strip()
+            self.whole._apply_representation(
+                representation, preset, params, style_name=name if isinstance(name, str) else None
+            )
+        elif isinstance(color_scheme, str) and color_scheme:
             self.whole.set_color_scheme(color_scheme, skip_digestion=True)
+        elif (
+            clear_first
+            and "representation" in whole
+            and "preset" in whole
+            and self._whole_has_explicit_representation()
+        ):
+            # A full checkpoint with both fields null records the loader's
+            # default. Otherwise Undo would keep the first explicit style.
+            self.whole.set_representation(skip_digestion=True)
         if whole.get("visible") is False:
             self.whole.hide(skip_digestion=True)
         elif whole.get("visible") is True:

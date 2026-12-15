@@ -21,6 +21,7 @@ class Whole:
     def __init__(self, view: Any) -> None:
         self._view = view
         self._representation: str | None = None
+        self._scene_style_name: str | None = None
         self._preset: str | None = None
         self._repr_params: dict[str, Any] = {}
         self._load_representation: str | None = None
@@ -56,8 +57,7 @@ class Whole:
     @property
     def scene_style_name(self) -> str | None:
         """Name of the active scene style, if the current whole style came from one."""
-        styles = getattr(self._view, "styles", None)
-        return getattr(styles, "active_name", None)
+        return self._scene_style_name
 
     def _representation_python(self) -> str | None:
         """Render the accepted representation as a call to its public owner."""
@@ -67,6 +67,8 @@ class Whole:
         args = (self._representation,) if self._representation is not None else ()
         options = {"preset": self._preset, **self._repr_params} if self._preset is not None else self._repr_params
         try:
+            if self.scene_style_name is not None:
+                return self._view.styles._scene_python()
             return python_call("view.whole.set_representation", args, options)
         except (TypeError, ValueError, RecursionError):
             return None
@@ -100,6 +102,12 @@ class Whole:
             `coarse-surface`, `empty`). When provided, supersedes ``representation`` and applies
             the preconfigured style bundle.
         """
+        self._apply_representation(representation, preset, params, style_name=None)
+
+    def _apply_representation(
+        self, representation: str | None, preset: str | None, params: dict[str, Any], *, style_name: str | None
+    ) -> None:
+        """Commit the style name and normalized visual together before notifying Studio."""
         from ._private.representation_params import normalize_curated_params
 
         params = normalize_curated_params(params, caller="molsysviewer.whole.set_representation")
@@ -111,6 +119,7 @@ class Whole:
         normalized_repr = None if normalized_preset else self._view._normalize_representation_type(representation)  # noqa: SLF001
         self._preset = normalized_preset
         self._representation = normalized_repr
+        self._scene_style_name = style_name
         self._repr_params = params or {}
         scheme = self._repr_params.get("color_scheme")
         if isinstance(scheme, str) and scheme.strip():
@@ -126,8 +135,6 @@ class Whole:
         if user_preset_payload is not None:
             payload["user_preset"] = user_preset_payload
         self._view._send(payload)  # noqa: SLF001
-        if hasattr(self._view, "styles"):
-            self._view.styles._clear_cached_name()  # noqa: SLF001
         self._view._sync_whole_summary_runtime()  # noqa: SLF001
 
     @records_scene_history

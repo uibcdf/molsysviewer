@@ -83,12 +83,29 @@ and the primary camera snapshot when available. Run it with a variable named
 `view` that holds the intended molecular scene. The generated `spec` can be
 passed to `view.export.figure(..., figure_spec=spec)`.
 
-In the development viewer, choose a representation or preset in **Studio →
+Choose a representation or preset in **Studio →
 Whole**, then click **Copy Python** in the **Representation** card. Paste the
 call into a notebook with a loaded `view` to apply the same base representation
 and its parameters, including opacity, quality and the color theme. For a named
 user preset, load the same preset definitions before running the call in a
 fresh kernel.
+
+When **Whole** shows a scene style name, the fragment calls
+`view.styles.apply` with a `Style` containing the accepted settings. You can
+replay it without loading the original project’s style registry. Editing the
+representation directly clears the name and switches the copied call back to
+`view.whole.set_representation`.
+
+To reproduce a highlight, select atoms in **Studio → Selections**, choose a
+**Focus style** and click **Apply focus style**. Click **Copy Python** beside
+the overlay you want. You can change or clear the selection first. The
+`view.styles.focus` call uses the overlay’s own atom indices and tag. Run it in
+a fresh `view` with the same atom order. It leaves the destination selection
+and base representation in place. Use `view.styles.clear_focus` with the
+copied tag to remove the highlight.
+
+Each fragment reproduces one operation. To keep the molecular system and
+scene together, [save a session](#saving-and-restoring-work).
 
 If the browser blocks clipboard access, Studio displays the Python code and
 selects it so you can copy it manually.

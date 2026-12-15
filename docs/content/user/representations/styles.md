@@ -1,35 +1,21 @@
 # Styles
 
-Styles give you a higher-level way to describe the scene baseline.
+Use a style to repeat the same visual choices across views. A scene style
+sets the base representation through `view.styles.apply`. A focus style
+highlights selected atoms through `view.styles.focus` and leaves the base
+representation in place.
 
-Use a style when you want to say:
+## Reusing a style from Studio
 
-- "show this viewer with a known scene recipe"
+In **Whole**, click **Copy Python** to reuse the active scene style. Studio
+shows the style's name or, for a registered style without a name, its tag.
+The fragment contains the accepted settings, so a different definition of
+that tag in another project cannot change the result. If your style uses a
+user preset, load the same preset definition in the destination environment.
 
-instead of working only with low-level representation arguments.
-
-## What a style is right now
-
-In the current MolSysViewer slice, a style is a Python object that wraps the
-existing scene representation contract.
-
-Today, styles are:
-
-- scene-level
-- whole-first
-- reproducible
-- backed by the existing `whole.set_representation(...)` pathway
-
-That means styles are already useful, but they are still intentionally narrow.
-
-More concretely, the current built-in styles are best understood as
-scene recipes:
-
-- they define the structural baseline of the scene
-- they do not yet define an independent visual "look" layer
-
-Future look-oriented names such as `default-look` or `illustrative` are still a
-planned direction, not part of the current runtime contract.
+In **Selections**, each focus overlay has its own **Copy Python** button.
+Replay the fragment on the same system with the same atom order and a free
+tag. See [Copying a figure or representation to Python](../viewer/studio.md#copying-a-figure-or-representation-to-python).
 
 ## Quick start
 

@@ -1,6 +1,7 @@
 import { SavedListTools } from "./saved-list-tools";
 import type { StudioActionResult } from "./saved-list-tools";
 import { CreationFeedback } from "./creation-feedback";
+import { StudioPythonCopy } from "./python-copy";
 import { ActiveSelectionItem, ActiveSelectionPayload, ActiveSelectionSetOperation, pickingLevels, type PickingLevel } from "../../managers/active-selection";
 import { ManualQueryComposer } from "../query-composer";
 import type { SavedSelectionSummary, SelectionQueryPreview } from "../group-panel";
@@ -20,8 +21,10 @@ import { makeButton, makeSectionHeader, makeStyledSelect } from "./ui-helpers";
 export class SelectionPanel extends BasePanel {
     private readonly creation = new CreationFeedback("save_selection", "selections");
     private readonly focusCreation = new CreationFeedback("apply_selection_focus_style", "selections", "Applying…");
+    private readonly focusCopy: StudioPythonCopy;
     private editorFeedback: CreationFeedback | null = null;
     updateStudioAction(result: StudioActionResult): void {
+        if (this.focusCopy.update(result)) return;
         super.updateStudioAction(result);
         const outcome = this.creation.update(result);
         const editorOutcome = this.editorFeedback?.update(result);
@@ -66,6 +69,7 @@ export class SelectionPanel extends BasePanel {
         private readonly hasAuthority: boolean,
     ) {
         super(); this.savedListTools = new SavedListTools("selections", ctx, () => this.scheduleRender());
+        this.focusCopy = new StudioPythonCopy(ctx, "copy_focus_python", "selections", "Python focus code");
     }
 
     protected onMount(): void {
@@ -108,6 +112,7 @@ export class SelectionPanel extends BasePanel {
     setFocusStyles(presets: string[], overlays: string[]): void {
         this.focusPresets = presets;
         this.focusOverlays = overlays;
+        this.focusCopy.retainRows(overlays);
         if (!presets.includes(this.focusPreset)) this.focusPreset = presets[0] ?? "";
         this.scheduleRender();
     }
@@ -848,12 +853,13 @@ export class SelectionPanel extends BasePanel {
 
         for (const tag of this.focusOverlays) {
             const overlay = document.createElement("div");
-            Object.assign(overlay.style, { display: "flex", alignItems: "center", gap: "6px" });
+            Object.assign(overlay.style, { display: "flex", flexWrap: "wrap", alignItems: "center", gap: "6px" });
             const label = document.createElement("span");
+            label.style.overflowWrap = "anywhere";
             label.textContent = tag;
             const remove = makeButton("Remove", () => this.ctx.onAction("remove_focus_overlay", { tag }));
             remove.setAttribute("aria-label", `Remove focus overlay ${tag}`);
-            overlay.append(label, remove);
+            overlay.append(label, this.focusCopy.rowControls(tag, `Copy Python for focus overlay ${tag}`), remove);
             controls.appendChild(overlay);
         }
         return controls;

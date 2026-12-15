@@ -2,7 +2,7 @@ import type { StudioActionResult } from "./saved-list-tools";
 import type { PanelAction, PanelContext } from "./types";
 import { makeButton, studioRequestId } from "./ui-helpers";
 
-export function makePythonCopy(readCode: () => string | Promise<string>, codeLabel: string): HTMLElement {
+export function makePythonCopy(readCode: () => string | Promise<string>, codeLabel: string, buttonLabel?: string): HTMLElement {
     const controls = document.createElement("div");
     Object.assign(controls.style, { display: "flex", flexDirection: "column", gap: "6px" });
     const status = document.createElement("div");
@@ -45,29 +45,48 @@ export function makePythonCopy(readCode: () => string | Promise<string>, codeLab
         code.focus();
         code.select();
     });
+    if (buttonLabel) copy.setAttribute("aria-label", buttonLabel);
     controls.append(copy, status);
     return controls;
 }
 
-/** The active editor owns its control and accepts only its own Python reply. */
+/** Share one pending clipboard request across the editor or its visible rows. */
 export class StudioPythonCopy {
-    private current?: { tag: string; controls: HTMLElement };
-    private pending?: { id: string; resolve: (code: string) => void; reject: (error: Error) => void };
+    private readonly rows = new Map<string, HTMLElement>();
+    private pending?: { id: string; tag: string; resolve: (code: string) => void; reject: (error: Error) => void };
 
     constructor(private readonly ctx: PanelContext, private readonly action: PanelAction,
         private readonly domain: string, private readonly codeLabel: string) {}
 
     controls(tag: string): HTMLElement {
-        if (this.current?.tag === tag) return this.current.controls;
-        this.reset();
-        const controls = makePythonCopy(() => this.request(tag), this.codeLabel);
-        this.current = { tag, controls };
+        if (!this.rows.has(tag)) this.reset();
+        return this.rowControls(tag);
+    }
+
+    rowControls(tag: string, buttonLabel?: string): HTMLElement {
+        let controls = this.rows.get(tag);
+        if (!controls) {
+            const label = buttonLabel ? `${this.codeLabel} ${tag}` : this.codeLabel;
+            controls = makePythonCopy(() => this.request(tag), label, buttonLabel);
+            this.rows.set(tag, controls);
+        }
         return controls;
+    }
+
+    retainRows(tags: string[]): void {
+        const live = new Set(tags);
+        for (const tag of this.rows.keys()) {
+            if (!live.has(tag)) this.rows.delete(tag);
+        }
+        if (this.pending && !live.has(this.pending.tag)) {
+            this.pending.reject(new Error("The editor closed."));
+            this.pending = undefined;
+        }
     }
 
     update(result: StudioActionResult): boolean {
         const pending = this.pending;
-        if (result.action !== this.action || result.domain !== this.domain || pending?.id !== result.request_id) return false;
+        if (!pending || result.action !== this.action || result.domain !== this.domain || pending.id !== result.request_id) return false;
         this.pending = undefined;
         if (result.ok && typeof result.python_code === "string") pending.resolve(result.python_code);
         else pending.reject(new Error(result.error_message || "Could not prepare Python code."));
@@ -75,16 +94,14 @@ export class StudioPythonCopy {
     }
 
     reset(): void {
-        this.current = undefined;
-        this.pending?.reject(new Error("The editor closed."));
-        this.pending = undefined;
+        this.retainRows([]);
     }
 
     private request(tag: string): Promise<string> {
         this.pending?.reject(new Error("A newer copy request replaced this one."));
         return new Promise((resolve, reject) => {
             const id = studioRequestId(this.action);
-            this.pending = { id, resolve, reject };
+            this.pending = { id, tag, resolve, reject };
             this.ctx.onAction(this.action, { tag, request_id: id });
         });
     }

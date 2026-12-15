@@ -49,8 +49,12 @@ requires a compatible structure already loaded). The document carries:
 - **regions**: identity (`uid`, `tag`, `selection`), recipe (`provenance`,
   `mode`), ordering (`order`), visual state (`representation` incl. `inherit`,
   `preset`, `params`, `hidden`), and the region's own colour layer;
-- the **whole**: representation, preset, params, visibility, structural colour
-  theme, base colour layer;
+- Whole representation, preset, params, visibility, structural colour theme,
+  base colour layer and optional `scene_style_name`,
+- focus tags, associated region tags and style records with an optional
+  `name`. The restored region owns the visual and atom membership. Copy Python
+  reads these accepted settings without resolving names against a new project
+  registry. Earlier state v2 records without names still load.
 - the **order high-water mark**, so a region created after a reload still
   outranks the restored ones — without it, the winner in every overlap zone
   silently flips.

@@ -6,7 +6,7 @@ from molsysviewer.config.user_presets import user_presets
 from molsysviewer.demo import demo
 from molsysviewer.styles import STRUCTURAL_COLOR_SCHEMES
 
-from molsysviewer import MolSysView
+from molsysviewer import MolSysView, Style
 
 
 def _fresh_view():
@@ -70,6 +70,62 @@ def test_whole_copy_python_replays_the_accepted_recipe_in_a_fresh_view(style, mo
         rendered = next(message for message in sent if message["op"] == "set_whole_representation")
         if summary["preset"] == "review's-preset":
             assert rendered["user_preset"]["rules"][0]["atom_indices"] == [0, 2]
+
+
+@pytest.mark.parametrize("tag", ["cartoon-chain", "atomic-detail", "default", "local", "project"])
+def test_copy_named_style_from_first_whole_summary_replays_accepted_values(tag, monkeypatch):
+    monkeypatch.setitem(user_presets, "review's-preset", {"base": "empty", "rules": [{"atom_indices": [0, 2]}]})
+    with _fresh_view() as source, _fresh_view() as destination:
+        override = Style(
+            name="O'Brien's surface')\nraise RuntimeError('unsafe') #",
+            representation="surface",
+            params={"probeRadius": "0.14 nm", "resolution": "50 pm", "alpha": 0.6, "color": "#336699"},
+        )
+        source.styles.add("default", override, source="/private/config.py", description="internal notes")
+        source.styles.add("local", Style(user_preset="review's-preset", name="Local"))
+        source.styles.add("project", Style(representation="sticks"))
+        sent = _capture(source)
+        source.styles.apply(tag=tag)
+        (summary,) = [msg for msg in sent if msg["op"] == "set_whole_summary"]
+        assert summary["scene_style_name"] == source.styles.active_name
+        assert summary["scene_style_name"]
+        snippet = summary["representation_python"]
+        assert "view.styles.apply(" in snippet
+        assert "/private/" not in snippet and "internal notes" not in snippet
+        source.styles.clear()
+        assert source._whole_summary_record()["representation_python"] == snippet
+        destination.styles.add(tag, Style(preset="empty", name="Conflicting definition"))
+        exec(snippet, {"view": destination})
+        assert destination.styles.current() == source.styles.current()
+        assert destination.styles.get(tag).name == "Conflicting definition"
+        if tag == "default":
+            assert destination.whole.params["probeRadius"] == pytest.approx(1.4)
+            assert destination.whole.params["resolution"] == pytest.approx(0.5)
+
+        destination.whole.set_representation("line")
+        assert destination.styles.active_name is None
+        assert destination._whole_summary_record()["representation_python"] == "view.whole.set_representation('line')"
+
+
+def test_undo_first_named_style_returns_to_loader_default_without_a_stale_recipe():
+    with _fresh_view() as view:
+        original = view.export_state()
+        view.styles.apply(tag="atomic-detail")
+        code = view._whole_summary_record()["representation_python"]
+        sent = _capture(view)
+        assert view.history.undo()
+        assert view.export_state()["whole"] == original["whole"]
+        summary = [msg for msg in sent if msg["op"] == "set_whole_summary"][-1]
+        assert summary["scene_style_name"] is None
+        assert summary["representation_python"] is None
+        assert any(
+            msg["op"] == "set_whole_representation" and msg["representation"] is None and msg["preset"] is None
+            for msg in sent
+        )
+        assert view.history.redo()
+        assert view._whole_summary_record()["representation_python"] == code
+        view.import_state(original, clear_first=False)
+        assert view._whole_summary_record()["representation_python"] == code
 
 
 def test_whole_summary_counters_move_when_regions_change():
