@@ -6,6 +6,10 @@ export. It exists to keep that work aligned with what the project is: a molecula
 workbench with reproducible scientific state, whose UX has to serve exploration
 and communication alike.
 
+The [seven-phase rendering plan](pre_1_0_rendering_work_plan.md) sets the
+pre-1.0 delivery order as of December 15, 2026. The earlier image-only
+milestones below explain the design of the existing export surface.
+
 ## Core Position
 
 Export is not "take a screenshot of the canvas". It is **export this scientific
@@ -54,9 +58,9 @@ and transparent. That is the minimum useful layer.
 
 **Status: the first slice exists** as `view.export.image(...)`, covering PNG,
 optional `width_px` / `height_px`, an optional `scale` multiplier, and a
-transparent background. It requires a live frontend, and it is backed by Mol\*'s
-real viewport screenshot helper rather than a naive `canvas.toDataURL()` capture
-of whatever happens to be on screen.
+transparent background. The [live and headless routes](../molsysviewer/viewer/core.py)
+use the Mol* image renderer. The [headless checks](../tests/test_headless_export_resources.py)
+cover resources owned by Qt and Playwright.
 
 ### 2. High-Resolution Export
 
@@ -119,7 +123,7 @@ Staged. PNG first. Later, TIFF if a stronger high-quality raster workflow become
 necessary, helpers for external composition workflows, and figure/session exports
 that combine image output with reproducible metadata.
 
-## Proposed Roadmap
+## Original image export milestones
 
 ### Phase 1: Essential Export
 
@@ -161,47 +165,12 @@ that combine image output with reproducible metadata.
 - standalone export
 - headless workflows
 
-## Priority View
+## Current priorities
 
-A short priority map, to avoid drift.
-
-### Now
-
-- real `view.export.image()` API
-- PNG
-- explicit size
-- transparent/solid background
-- camera snapshot reuse
-- supersampled export
-
-### Next
-
-- `publication_style`
-- first export-oriented scene presets
-- stronger label treatment
-- figure-oriented export defaults
-- richer export presets beyond background-only capture control
-- stronger `figure` wrapper semantics beyond simple image capture
-
-### Later
-
-- `FigureSpec`
-- batch export
-- headless/CLI export
-- possible future premium offline path
-
-## Quick Wins
-
-Best return early:
-
-- real `view.export.image()` API
-- transparent background export
-- supersampled export
-- camera snapshot reuse
-- first reversible export preset surface
-- first `publication` scene style
-
-These are much more valuable than trying to solve every figure problem at once.
+[Figure recipes](../molsysviewer/figures.py), [batch variants and bundles](../molsysviewer/exports.py)
+already exist. The next work extends these surfaces with reproducible
+lighting, better labels and reusable publication styles. Preserve existing
+rendering defaults and keep the next settings explicit.
 
 ## Candidate Public APIs
 
@@ -384,7 +353,7 @@ These questions are worth tracking, but should not be answered too quickly:
 - how much of figure export belongs in:
   - `Style`
   - camera snapshots
-  - a future `FigureSpec`
+  - `FigureSpec`
 - how should export work in future standalone/CLI mode
 - ~~whether MolSysViewer should support saved figure recipes as first-class
   artifacts~~ — **answered: yes.** `FigureSpec` exists, `FigureSpec.from_view()`
@@ -408,75 +377,17 @@ The first export slice should probably be considered successful only if it can:
 
 ## Future Direction Towards Offline Rendering / Ray Tracing
 
-This direction should be kept open, but treated as a later and more expensive
-path.
+The [rendering plan](pre_1_0_rendering_work_plan.md#delivery-order)
+adopts a hybrid approach before 1.0. Keep Mol* for interaction and ordinary
+figure export. Evaluate its screen-space lighting first. Transfer the
+same scene to Blender for editable compositions and full-scene path
+tracing, then reuse Movie for animation and notebook preview. Test WebGPU
+against the same inputs before considering an engine change.
 
-Current judgment:
-
-- a more classical offline-rendering or ray-tracing-oriented path is
-  conceptually possible
-- but it would not be a natural small extension of the current Mol* runtime
-
-Why:
-
-- Mol* is primarily a realtime rendering engine
-- its current strength is strong interactive rendering plus screenshot/export
-- offline or ray-traced rendering would likely require:
-  - a substantially new rendering path inside Mol*
-  - or an export bridge from MolSysViewer/Mol* scene state to another renderer
-
-So the future options are roughly:
-
-### 1. Deeper rendering path inside Mol*
-
-- technically possible in principle
-- expensive
-- architecturally invasive
-- unlikely to be the first sensible direction
-
-### 2. Export bridge to an offline renderer
-
-- technically possible in principle
-- would require translating:
-  - geometry
-  - camera
-  - visibility
-  - materials/look
-  - labels/annotations or figure overlays
-- more plausible than rebuilding Mol* itself, but still a serious project
-
-### 3. Hybrid strategy
-
-- keep Mol* for interaction and most figure export
-- later add a premium offline export path for selected scenes
-- likely the most realistic long-term variant if this direction ever becomes necessary
-
-Important conclusion:
-
-- this path should not drive near-term decisions
-- MolSysViewer still has a large amount of quality headroom to explore on top of
-  the current Mol* rendering pipeline
-- offline/ray-tracing should therefore be considered a future expansion path,
-  not the current answer to figure quality
-
-## Provisional Conclusion
-
-MolSysViewer should definitely grow an image-export line.
-
-And it should grow it in two steps:
-
-1. reliable image export
-2. premium/publication-oriented export
-
-The engine base (Mol*) appears good enough for this to be worthwhile.
-
-So the strategic challenge is not primarily rendering capability.
-It is building the right:
-
-- styles
-- export contract
-- camera/composition workflow
-- and figure-oriented reproducible product layer
-
-That is where MolSysViewer can get close to premium figure quality without
-losing its own identity.
+The [181L check](render_quality_vision.md#feasibility-check-on-181l)
+shows why geometry alone cannot carry a figure. Preserve the camera,
+visibility, clipping, materials, labels and overlays in the
+[scene description](pre_1_0_rendering_work_plan.md#one-scientific-scene).
+Keep a native offscreen renderer as an option to compare if it fills a
+measured gap. Developing a new ray tracer inside Mol* would require a
+separate architecture decision.

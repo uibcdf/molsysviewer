@@ -71,7 +71,7 @@ Three gaps against the desktop tools are real. They are not equivalent.
 
 | Gap | Nature | Route |
 |---|---|---|
-| Offline photorealistic rendering | Feature gap, cheap to close | Do not build a ray tracer. Bridge to Blender. See [`render_quality_vision.md`](render_quality_vision.md) and [`future_vision_beyond_1_0.md`](future_vision_beyond_1_0.md) §5 |
+| Offline photorealistic rendering | Pre-1.0 development target | Bridge to Blender and verify scientific scene fidelity. The [181L experiment](render_quality_vision.md#feasibility-check-on-181l) shows why the [rendering plan](pre_1_0_rendering_work_plan.md) includes explicit camera and clipping transfer. |
 | Multi-million-atom systems, cryo-EM volume work | **Platform gap — the only structural one** | WebGL2 in a tab against native GPU. The native path is the standalone host; the numbers come first, from Phase 8 of the master plan |
 | Twenty years of specialist tools (map fitting, interactive refinement, morphing) | Domain breadth | Not an obligation. Domains arrive as add-ons when someone needs them — which is what the add-on system is for |
 

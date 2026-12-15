@@ -1,6 +1,9 @@
 # VISION: High-Fidelity Rendering and Blender Integration
 
-> **Roadmap Status:** Strategic vision for **Post-1.0**. Focused on publication-grade aesthetics and cinematic production.
+**Approved for pre-1.0 planning on December 15, 2026.** The
+[seven-phase work plan](pre_1_0_rendering_work_plan.md) now covers the
+full sequence through interactive Blender preview and WebGPU evaluation.
+This page retains the evidence and design options.
 
 ## Feasibility check on 181L
 
@@ -10,8 +13,8 @@ the [saved 181L wall](development_data.md#december-11-surface-and-comparison-rep
 and the installed Mol* 5.13.1 in Chromium 159 with SwiftShader. The
 [fixture](../molsysviewer/js/tests/e2e/surface-replay-fixture.py) verifies
 the input digest. The experiment used the native renderer directly.
-Neither Blender nor a hardware GPU was tested. The public API and the
-post-1.0 scope remain unchanged.
+Blender and hardware GPU validation remain open. The experiment used
+no new public API.
 
 **Still images.** Mol* already offers [screen-space global illumination](https://molstar.org/illumination/)
 in WebGL. Its [image pass](https://github.com/molstar/molstar/blob/v5.13.1/src/mol-canvas3d/passes/image.ts#L120)
@@ -33,15 +36,9 @@ byte-identical (11,672,748 bytes). The test changed the structural
 clip alone, without adding handles or a disc. A mesh-only handoff
 can therefore conceal an exposed pocket.
 
-**Suggested order for evaluation.** First test optional illumination on
-[still exports](image_export_direction.md).
-Then try a single frame in [Blender Cycles](https://www.cycles-renderer.org/features/)
-with an explicit scene description for units, transforms, camera,
-visibility, clipping, labels and object identity. Check the two mouths,
-the 53 lining atoms and the Asp10 O annotation against the original.
-Report unsupported features before export. After that check, reuse
-the [Movie timeline](movie_timeline_design.md) to drive a short frame
-sequence. Interactive notebook preview can follow separately.
+The [shared scene description](pre_1_0_rendering_work_plan.md#one-scientific-scene)
+and the [image export direction](image_export_direction.md) explain how
+the plan addresses these limits.
 
 ## Problem Statement
 While Mol* (the current engine) provides excellent real-time performance and illustrative styles, it is limited by the constraints of WebGL for true photorealistic rendering. High-impact journal covers and professional outreach videos often require advanced features like:
@@ -72,9 +69,9 @@ Provide a set of pre-configured shaders (e.g., "Frosted Protein", "Metallic DNA"
 - **GPU Mastery:** Native GPU raytracing ensures that even without Blender, MolSysViewer remains a top-tier tool for scientific figures.
 
 ## Implementation Path
-- Investigate the `MolecularNodes` Blender add-on as a potential backend.
-- Research WebGPU support in Mol* and sibling projects.
-- Prototype a "Headless Blender" worker that can receive scene messages from the MolSysViewer widget.
-- Phase 1: Static `.blend` export.
-- Phase 2: Integrated "Blender Mode" preview in the Jupyter widget.
+
+Use the [current delivery order](pre_1_0_rendering_work_plan.md#delivery-order)
+for the MolecularNodes evaluation, headless Blender worker, Movie integration,
+Jupyter preview and GPU comparisons. The [Movie timeline](movie_timeline_design.md)
+owns sampling and playback.
 

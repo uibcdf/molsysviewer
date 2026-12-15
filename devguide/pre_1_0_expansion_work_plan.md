@@ -1,7 +1,8 @@
 # MolSysViewer 1.0 Scope Expansion Work Plan
 
-The [0.25.0 work plan](next_tag_0_25.md) selects the next pre-1.0 increment
-from these workstreams and uses the source evidence recorded here.
+The [0.25.0](next_tag_0_25.md) and [0.26.0](next_tag_0_26.md) source tags
+cover earlier increments. The [seven-phase rendering plan](pre_1_0_rendering_work_plan.md)
+adds the next figure, animation and renderer work before 1.0.
 
 **Proposed execution plan.** The expanded 1.0 target lets a researcher inspect a
 cavity, compare structures side by side, explore interactions across a
@@ -309,6 +310,17 @@ The selected interaction subpanel and geometry browser suites passed.
 The source checks used MolSysMT `4326f837d9d8d6cbd3643fc4a4e4b933e571b8d3`
 in `MolI_dev@3.14` and the locked Mol* 5.13.1 runtime.
 
+### Rendering and animation
+
+**All seven phases are in the pre-1.0 work plan as of December 15, 2026.**
+Start with [the 181L capture comparison](pre_1_0_rendering_work_plan.md#start-here).
+Use the same camera, clipping and scientific observations to evaluate
+publication styles and editable Blender scenes. Reuse Movie for Cycles
+video and notebook preview. The final phase requires a working WebGPU
+prototype and a measured renderer decision. The
+[delivery order and acceptance cases](pre_1_0_rendering_work_plan.md#delivery-order)
+track those dependencies separately from the release gates.
+
 ### Sessions and figures
 
 Viewer owns the size estimate, Studio feedback and write lifecycle. Reuse one
@@ -403,6 +415,7 @@ checks when a feature is advertised on additional surfaces.
 | Comparison | Jupyter and its Python authority. Validate frame and selection routing to the popup when offered. | Record which admitted layouts and controls a reopened session or HTML export can restore. |
 | Interactions and interface report | Python result queries and Studio navigation in Jupyter. Verify projection of the selected frame and residues in the popup. | Reopen the stored analysis, frame and visible results. Check recorded visual content on HTML export. |
 | Sessions, figures and Copy Python | Python save and Jupyter **Save**, including the warning at its initiating surface. Verify copy and replay for the live UI that offers it. | Check the figure output and HTML replay with the backend capabilities declared by each export. |
+| Rendering and animation | Recover the same scientific scene in Python and Studio with Blender absent and present. Exercise preview in a real Jupyter kernel. | Check editable Blender files, decoded media and the hardware comparison using the [rendering plan](pre_1_0_rendering_work_plan.md#acceptance-and-handoff). |
 | Topology transport | Python projection and real Mol* in Jupyter and the popup, including the existing fallback. | Verify that the current HTML loading and replay paths still render the same scene. |
 
 For each changed persistence contract, reopen a representative file from the

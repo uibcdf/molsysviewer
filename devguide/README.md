@@ -12,7 +12,8 @@ Git and `docs/content/developer/changes_notes.md` already preserve chronology.
 The [shared development data inventory](development_data.md) gives the
 Ixtlilton path and verified identities of reusable inputs kept outside Git.
 
-For the next increment, start with the [0.26.0 work plan](next_tag_0_26.md).
+For rendering after the [0.26.0 source tag](next_tag_0_26.md), start with the
+[seven-phase pre-1.0 plan](pre_1_0_rendering_work_plan.md#start-here).
 For the joint 1.0 review, use the
 [current checkpoint](checkpoints.md#resume-in-one-page) and its
 [ordered next actions](checkpoints.md#what-is-next). The
@@ -829,9 +830,10 @@ scope 1.0, and the last four describe work that begins after it.
    [#320's execution plan](pending_proposals/pre_1_0_movie_authoring_export_and_agent_timeline.md).
    Natural-language agent planning and VR/360 remain later vision; class names
    in that vision are examples awaiting API review.
-7. [`render_quality_vision.md`](render_quality_vision.md) — post-1.0: **the
-   project does intend to compete with desktop-quality rendering**, by bridging
-   to Blender rather than replacing Mol\*.
+7. [`render_quality_vision.md`](render_quality_vision.md) records the 181L
+   evidence behind the [pre-1.0 rendering plan](pre_1_0_rendering_work_plan.md).
+   Its seven phases cover Mol* figures, Blender scenes, Cycles stills and
+   Movie, interactive notebook preview and a WebGPU prototype.
 8. [`future_vision_beyond_1_0.md`](future_vision_beyond_1_0.md) — post-1.0
    frontier ideas, including live streaming from a running simulation. Spanish.
 9. [`areas_of_opportunity_analysis.md`](areas_of_opportunity_analysis.md) —
