@@ -35,7 +35,7 @@ SHAPE_STYLE_CAPABILITIES: dict[str, frozenset[str]] = {
     "add_pharmacophore_features": frozenset({"set_colors", "set_alpha", "set_radii"}),
     "add_displacement_vectors": frozenset({"set_radius_scale", "set_length_scale"}),
     "add_pocket_blob": frozenset({"set_colors", "set_alpha", "set_radii", "set_radius_scale"}),
-    "add_pocket_surface": frozenset({"set_alpha"}),
+    "add_pocket_surface": frozenset({"set_colors", "set_alpha"}),
     "add_alpha_sphere_set": frozenset({"set_colors", "set_alpha"}),
     "add_hbonds": frozenset(),
     "add_rings": frozenset(),
@@ -386,11 +386,29 @@ class ShapesManager:
                 "broken_reason": None if layer is None else getattr(layer, "broken_reason", None),
             }
 
-            if op == "add_pocket_blob":
-                entry["color"] = _hex(_first(options.get("iso_colors")))
+            if op in ("add_pocket_blob", "add_pocket_surface"):
+                levels = options.get("iso_levels") or []
+                entry["n_colors"] = len(levels) or 1
+                # Earlier sessions could store incomplete arrays. Both renderers
+                # fall back to the palette or overall alpha for the whole array.
+                colors = options.get("iso_colors")
                 iso_alphas = options.get("iso_alphas")
-                entry["alpha"] = _first(iso_alphas) if iso_alphas else options.get("alpha", 0.5)
-                entry["n_colors"] = len(options.get("iso_levels") or ()) or 1
+                if colors is not None and len(colors) != entry["n_colors"]:
+                    colors = None
+                if iso_alphas is not None and len(iso_alphas) != entry["n_colors"]:
+                    iso_alphas = None
+                entry["color"] = _hex(_first(colors))
+                default = 0.4 if op == "add_pocket_surface" else 0.5
+                entry["alpha"] = _first(iso_alphas) if iso_alphas else options.get("alpha", default)
+                if len(levels) > 1:
+                    entry["iso_styles"] = [
+                        {
+                            "level": level,
+                            "color": _hex(colors[i]) if colors else None,
+                            "alpha": iso_alphas[i] if iso_alphas else entry["alpha"],
+                        }
+                        for i, level in enumerate(levels)
+                    ]
             elif op == "add_alpha_sphere_set":
                 spheres = options.get("alpha_spheres") or {}
                 entry["color"] = _hex(spheres.get("color", 0x00FF00))

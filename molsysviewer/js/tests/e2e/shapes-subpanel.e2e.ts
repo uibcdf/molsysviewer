@@ -4,6 +4,7 @@ import process from "node:process";
 import { chromium } from "./e2e-browser";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import type { Page } from "playwright";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const bridge = resolve(__dirname, "shapes-subpanel-bridge.py");
@@ -28,14 +29,14 @@ function runBridge(input?: unknown): Promise<any> {
     });
 }
 
-async function applyMessages(page: any, messages: unknown[]) {
+async function applyMessages(page: Page, messages: unknown[]) {
     await page.evaluate(async payload => {
         const controller = (window as any).__controller;
         for (const message of payload) await controller.handleMessage(message);
     }, messages);
 }
 
-async function renderedShape(page: any, tag: string) {
+async function renderedShape(page: Page, tag: string) {
     return page.evaluate(shapeTag => {
         const controller = (window as any).__controller;
         return (window as any).Harness.inspectTaggedRefs(controller, "shape", shapeTag).map((item: any) => {
@@ -73,7 +74,26 @@ async function run() {
         assert.strictEqual(await page.locator('[data-molsysviewer-shape-color="alpha-set"]').inputValue(), "#00ff00");
         assert.strictEqual(await page.locator('[data-molsysviewer-shape-alpha="alpha-set"]').inputValue(), "0.3");
 
+        await page.locator('[data-molsysviewer-shape-more="pocket-multi"]').click();
+        const inner = page.locator('[data-molsysviewer-shape-iso-color="pocket-multi:1"]');
+        const outer = page.locator('[data-molsysviewer-shape-iso-alpha="pocket-multi:0"]');
+        assert.equal(await inner.inputValue(), "#f6bd60");
+        assert.equal(await outer.inputValue(), "0.3");
+        await inner.fill("#8844ff");
+        await outer.fill("0.27");
+        await outer.blur();
+        const edits = await page.evaluate(() => (window as any).__messages.filter((event: any) =>
+            event.tag === "pocket-multi" && ["set_shape_color", "set_shape_alpha"].includes(event.action)));
+        assert.deepEqual(edits.map((event: any) => [event.action, event.iso_index, event.iso_level]),
+            [["set_shape_color", 1, 0.4], ["set_shape_alpha", 0, 0.1]]);
+        const levels = await runBridge(edits);
+        for (const batch of levels.message_batches) await applyMessages(page, batch);
+        const layers = (await renderedShape(page, "pocket-multi")).filter((item: any) => item.exists);
+        assert.deepEqual(layers.map((item: any) => [item.shapeColor, item.alpha]), [[0x18a999, 0.27], [0x8844ff, 0.3]]);
+        assert.equal(await inner.inputValue(), "#8844ff");
+        assert.equal(await outer.inputValue(), "0.27");
         await page.locator('[data-molsysviewer-shape-more="site"]').click();
+        await page.evaluate(() => { (window as any).__messages.length = 0; });
         const color = page.locator('[data-molsysviewer-shape-color="site"]');
         await color.fill("#336699");
         await page.locator('[data-molsysviewer-shape-visibility="site"]').click();

@@ -219,6 +219,28 @@ def focus_shape(view: Any, content: Mapping[str, Any]) -> None:
     shape.focus()
 
 
+def _level_style(shape, content: Mapping[str, Any], key: str, value):
+    """Merge one Studio edit into the current levels, preserving intervening edits."""
+    if "iso_index" not in content and "iso_level" not in content:
+        return value
+    index = content.get("iso_index")
+    level = content.get("iso_level")
+    styles = shape.info(skip_digestion=True).get("iso_styles", [])
+    if (
+        type(index) is not int
+        or not 0 <= index < len(styles)
+        or isinstance(level, bool)
+        or not isinstance(level, Real)
+        or level != styles[index]["level"]
+    ):
+        raise ValueError("The selected isosurface does not match the current shape.")
+    values = [style[key] for style in styles]
+    if any(item is None for item in values):
+        raise ValueError("Choose fixed colors for all levels before editing one color.")
+    values[index] = value
+    return values
+
+
 def set_shape_color(view: Any, content: Mapping[str, Any]) -> None:
     color = content.get("color")
     if not isinstance(color, str) or not color.strip():
@@ -226,15 +248,20 @@ def set_shape_color(view: Any, content: Mapping[str, Any]) -> None:
     _, op = _shape_and_op(view, content, "set_shape_color")
     capability = "set_color" if op == "add_sphere" else "set_colors"
     shape = _shape_for_capability(view, content, "set_shape_color", capability)
-    getattr(shape, capability)(color.strip(), skip_digestion=True)
+    getattr(shape, capability)(_level_style(shape, content, "color", color.strip()), skip_digestion=True)
 
 
 def set_shape_alpha(view: Any, content: Mapping[str, Any]) -> None:
     alpha = content.get("alpha")
-    if not isinstance(alpha, Real) or not isfinite(float(alpha)) or not 0.0 <= float(alpha) <= 1.0:
+    if (
+        isinstance(alpha, bool)
+        or not isinstance(alpha, Real)
+        or not isfinite(float(alpha))
+        or not 0.0 <= float(alpha) <= 1.0
+    ):
         raise ValueError("set_shape_alpha requires alpha between 0 and 1.")
     shape = _shape_for_capability(view, content, "set_shape_alpha", "set_alpha")
-    shape.set_alpha(float(alpha), skip_digestion=True)
+    shape.set_alpha(_level_style(shape, content, "alpha", float(alpha)), skip_digestion=True)
 
 
 def _shape_length(content: Mapping[str, Any], action: str):

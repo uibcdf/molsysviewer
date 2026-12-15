@@ -187387,7 +187387,7 @@ var SHAPE_STYLE_CONTROLS = {
   add_interaction_sites: ["colors", "alpha", "radii"],
   add_displacement_vectors: ["radius_scale", "length_scale"],
   add_pocket_blob: ["colors", "alpha", "radii", "radius_scale"],
-  add_pocket_surface: ["alpha"],
+  add_pocket_surface: ["colors", "alpha"],
   add_alpha_sphere_set: ["color", "alpha"],
   add_hbonds: [],
   add_rings: [],
@@ -188131,27 +188131,43 @@ var ShapesPanel = class extends BasePanel {
       section.appendChild(empty2);
       return section;
     }
-    if (controls.includes("color") || controls.includes("colors")) {
+    const pocket = item2.op === "add_pocket_blob" || item2.op === "add_pocket_surface";
+    const levels = pocket ? item2.isoStyles : void 0;
+    const colorControl = (label2, value, index) => {
       const color = document.createElement("input");
       color.type = "color";
-      color.value = (item2.color || "#ffffff").toLowerCase();
-      color.setAttribute("data-molsysviewer-shape-color", item2.tag);
-      this.bindContinuous(color, () => this.ctx.onAction("set_shape_color", { tag: item2.tag, color: color.value }));
-      section.appendChild(this.controlRow(
-        controls.includes("colors") ? `Colours (${item2.nColors ?? 0})` : "Colour",
-        color
-      ));
-    }
-    if (controls.includes("alpha")) {
+      color.value = (value || "#ffffff").toLowerCase();
+      const level = index !== void 0 && levels ? { iso_index: index, iso_level: levels[index].level } : {};
+      if (index === void 0) color.setAttribute("data-molsysviewer-shape-color", item2.tag);
+      else color.setAttribute("data-molsysviewer-shape-iso-color", `${item2.tag}:${index}`);
+      this.bindContinuous(color, () => this.ctx.onAction("set_shape_color", { tag: item2.tag, color: color.value, ...level }));
+      section.appendChild(this.controlRow(label2, color));
+    };
+    const alphaControl = (value, index) => {
       const alpha = document.createElement("input");
       alpha.type = "range";
       alpha.min = "0";
       alpha.max = "1";
-      alpha.step = "0.05";
-      alpha.value = String(item2.alpha ?? 1);
-      alpha.setAttribute("data-molsysviewer-shape-alpha", item2.tag);
-      this.bindContinuous(alpha, () => this.ctx.onAction("set_shape_alpha", { tag: item2.tag, alpha: Number(alpha.value) }));
-      section.appendChild(this.controlRow(`Alpha ${alpha.value}`, alpha));
+      alpha.step = pocket ? "0.01" : "0.05";
+      alpha.value = String(value);
+      const level = index !== void 0 && levels ? { iso_index: index, iso_level: levels[index].level } : {};
+      if (index === void 0) alpha.setAttribute("data-molsysviewer-shape-alpha", item2.tag);
+      else alpha.setAttribute("data-molsysviewer-shape-iso-alpha", `${item2.tag}:${index}`);
+      this.bindContinuous(alpha, () => this.ctx.onAction("set_shape_alpha", { tag: item2.tag, alpha: Number(alpha.value), ...level }));
+      section.appendChild(this.controlRow(index !== void 0 && levels ? `Iso ${levels[index].level} \xB7 \u03B1 ${alpha.value}` : `Alpha ${alpha.value}`, alpha));
+    };
+    if (levels) {
+      if (!item2.color) colorControl("Set all colours", null);
+      levels.forEach((style, index) => {
+        if (style.color) colorControl(`Iso ${style.level} \xB7 colour`, style.color, index);
+        alphaControl(style.alpha, index);
+      });
+    } else {
+      if (controls.includes("color") || controls.includes("colors")) {
+        const label2 = controls.includes("colors") ? `Colours (${item2.nColors ?? 0})` : "Colour";
+        colorControl(pocket && !item2.color ? "Set fixed colour" : label2, item2.color);
+      }
+      if (controls.includes("alpha")) alphaControl(item2.alpha ?? 1);
     }
     if ((controls.includes("radius") || controls.includes("radii")) && item2.radius) {
       const radius = document.createElement("input");
@@ -194508,6 +194524,7 @@ var MolSysViewerController = class _MolSysViewerController {
             atomIndices: Array.isArray(item2.atom_indices) ? item2.atom_indices.filter((value) => typeof value === "number") : [],
             color: typeof item2.color === "string" ? item2.color.toLowerCase() : void 0,
             nColors: typeof item2.n_colors === "number" ? item2.n_colors : void 0,
+            ...Array.isArray(item2.iso_styles) && item2.iso_styles.length > 1 && item2.iso_styles.every((s) => Number.isFinite(s?.level) && Number.isFinite(s.alpha) && (s.color === null || typeof s.color === "string")) ? { isoStyles: item2.iso_styles } : {},
             radius: item2.radius && typeof item2.radius.magnitude === "number" && typeof item2.radius.unit === "string" ? { magnitude: item2.radius.magnitude, unit: item2.radius.unit } : void 0,
             nRadii: typeof item2.n_radii === "number" ? item2.n_radii : void 0,
             alpha: typeof item2.alpha === "number" ? item2.alpha : void 0,

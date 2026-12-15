@@ -198,14 +198,20 @@ action and verified removal from Studio.
 
 ### Cavities and surfaces
 
-Viewer owns generic shape style and rendering. OpenCASTp owns the mode controls,
-scientific geometry, measurements and property provenance. Inventory the
-primitives with 181L alongside the #387 adoption, then integrate solid and wireframe
-fill, multiple isosurface levels, a clipped wall, mouths and supporting spheres.
-Introduce a generic drawing change when a representative cavity or channel
-reveals a gap. Switch modes with the same scientific cavity, camera and unrelated
-scene objects. Reopen the scene to check its chosen appearance and layer
-visibility. [Viewer #20](https://git.uibcdf.org/MolI/molsysviewer/issues/20) ·
+MolSysViewer owns generic shape style and rendering. OpenCASTp owns the mode
+controls, scientific geometry, measurements and property provenance.
+
+As of December 15, the [181L replay](development_data.md#december-11-surface-and-comparison-replay)
+covers solid and wireframe fills, nested levels and a clipped wall. Python
+and Studio can change fixed wall colors and edit opacity by level. The
+replay checks live edits, undo, redo and recovery for the nested fill and
+wall. The same shape handle survives a style edit. Mol* rebuilds the
+affected rendering objects.
+
+The remaining integration belongs with the add-on. Exercise mode switches,
+mouths and supporting spheres on the same cavity, preserving the camera,
+unrelated objects and layer visibility across recovery.
+[MolSysViewer #20](https://git.uibcdf.org/MolI/molsysviewer/issues/20) ·
 [OpenCASTp #22](https://git.uibcdf.org/MolI/opencastp/issues/22) · [Ownership](core_and_addon_boundary.md)
 
 ### Comparison

@@ -59,15 +59,25 @@ layer = view.shapes.add_pocket_blob(
 view.scene.set_legend([("Iso 0.25", colors[0]), ("Iso 0.5", colors[1])])
 ```
 
-You can edit the same layer in place. A single color applies to all levels.
-The handle returned by `add_set_alpha_spheres()` also supports these setters
-for its supporting spheres. Contact-atom spheres keep their own appearance.
+In development builds after 0.26.0, edit the color and opacity of each
+level on the same handle. For example, make the outer surface more
+transparent so you can see the inner one through it.
 
 ```python
 layer.set_colors(["#2255aa", "#66bbff"])
-layer.set_alpha(0.7)
+layer.set_alpha([0.35, 0.65])
 view.scene.set_legend([("Iso 0.25", 0x2255AA), ("Iso 0.5", 0x66BBFF)])
 ```
+
+Use `layer.set_alpha(0.7)` or `layer.set_colors("#2255aa")` to apply one
+value to every level. In Studio, open **Shapes**, select **Edit** on the
+shape and find the threshold in **Style**. Each slider changes just that
+level. If the colors come from a property, choose **Set all colours** to
+switch to fixed colors before editing an individual level.
+
+The handle returned by `add_set_alpha_spheres()` accepts a single color
+and opacity for the supporting spheres. Contact-atom spheres keep their
+own appearance.
 
 To color the fill by a property, supply `values` per center and a `color_map`
 and omit `iso_colors`. Explicit level colors take priority. See
@@ -99,6 +109,17 @@ palette such as `"viridis"`. If you supply `iso_colors`, each level uses
 its explicit color. A wall pick returns the wall's atom list. Use the
 `grid` dictionary to adjust `resolution` and `radius_offset` in Å or the
 dimensionless `smoothness` parameter.
+
+The same controls work on walls in development builds after 0.26.0.
+Try a fixed color, then undo that change to see the scores again. The
+wall keeps its scalar values and atom mapping throughout. Undo restores
+the scene, so get the current wall by its tag before editing it again.
+
+```python
+wall.set_colors("#2266cc")
+view.history.undo()
+wall = view.shapes.get("wall")
+```
 
 ## Clipping a mouth
 

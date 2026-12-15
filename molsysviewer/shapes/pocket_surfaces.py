@@ -84,7 +84,7 @@ class PocketSurfaces:
                 raise ValueError("clip_plane requires a finite point and a finite nonzero normal")
 
         options: dict = {
-            "atom_indices": list(atom_indices),
+            "atom_indices": [int(index) for index in atom_indices],
         }
 
         if scalars is not None:

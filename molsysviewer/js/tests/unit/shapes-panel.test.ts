@@ -95,7 +95,7 @@ const EXPECTED_STYLE_CONTROLS: Readonly<Record<string, readonly string[]>> = {
     add_interaction_sites: ["colors", "alpha", "radii"],
     add_displacement_vectors: ["radius_scale", "length_scale"],
     add_pocket_blob: ["colors", "alpha", "radii", "radius_scale"],
-    add_pocket_surface: ["alpha"],
+    add_pocket_surface: ["colors", "alpha"],
     add_alpha_sphere_set: ["color", "alpha"],
     add_hbonds: [],
     add_rings: [],
@@ -131,6 +131,38 @@ test("ShapesPanel derives exactly the editable controls from every wire op", () 
                 `${op} no-style state`,
             );
         }
+    } finally {
+        restore();
+    }
+});
+
+test("Pocket levels emit only the edited value and its index and threshold", () => {
+    const restore = installFakeDom();
+    try {
+        const host = new FakeElement();
+        const actions: unknown[] = [];
+        const panel = new ShapesPanel({
+            onAction: (action, details) => actions.push([action, details]),
+            setBadge: () => {},
+        });
+        panel.mount(host as any);
+        panel.setVisible(true);
+        panel.setShapes([{ ...summary("add_pocket_surface"), color: "#00ff00", isoStyles: [
+            { level: 0.25, color: "#00ff00", alpha: 0.35 }, { level: 0.5, color: "#ffaa55", alpha: 0.6 },
+        ] }]);
+        byAttribute(host, "data-molsysviewer-shape-more", "shape1").dispatch("click");
+        const inner = byAttribute(host, "data-molsysviewer-shape-iso-color", "shape1:1");
+        const outer = byAttribute(host, "data-molsysviewer-shape-iso-alpha", "shape1:0");
+        assert.equal(inner.value, "#ffaa55");
+        assert.equal(outer.value, "0.35");
+        inner.value = "#aabbcc";
+        inner.dispatch("input");
+        outer.value = "0.22";
+        outer.dispatch("input");
+        assert.deepEqual(actions, [
+            ["set_shape_color", { tag: "shape1", color: "#aabbcc", iso_index: 1, iso_level: 0.5 }],
+            ["set_shape_alpha", { tag: "shape1", alpha: 0.22, iso_index: 0, iso_level: 0.25 }],
+        ]);
     } finally {
         restore();
     }

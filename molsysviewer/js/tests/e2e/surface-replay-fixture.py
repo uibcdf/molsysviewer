@@ -2,6 +2,7 @@
 
 import json
 import sys
+from copy import deepcopy
 from hashlib import sha256
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -9,6 +10,49 @@ from tempfile import TemporaryDirectory
 ROOT = Path(__file__).resolve().parents[4]
 
 CHANNEL = "Channel 1 (OpenCASTp) · MS area 337.698 Å² · MS volume 550.176 Å³ · 2 mouths"
+
+
+def edit_channel(view, mode, output):
+    """Capture only live style edits and verify the same scene after recovery."""
+    import molsysviewer as msv
+
+    before = view.export_state()
+    shape = view.shapes.get(CHANNEL)
+    reference = shape.reference
+    colors = [0x18A999, 0x8866CC] if mode == "levels" else [0x2266CC]
+    alphas = [0.28, 0.6] if mode == "levels" else [0.72]
+    labels = [item["label"] for item in before["legend"]["items"]]
+    view.history.clear()
+    sent = []
+    view._ready = True
+    view.widget.send = sent.append
+    shape.set_colors(colors)
+    shape.set_alpha(alphas if mode == "levels" else alphas[0])
+    messages = list(sent)
+    assert view.shapes.resolve(reference) is shape
+    expected = deepcopy(before)
+    options = next(item["options"] for item in expected["shapes"] if item["tag"] == CHANNEL)
+    options.update(iso_colors=colors, alpha=alphas[0])
+    if mode == "levels":
+        options["iso_alphas"] = alphas
+    assert view.export_state() == expected
+    for _ in range(2):
+        assert view.history.undo()
+    assert view.export_state() == before
+    for _ in range(2):
+        assert view.history.redo()
+    assert view.export_state() == expected
+    sent.clear()
+    view.scene.set_legend(list(zip(labels, colors, strict=True)), position="bottom-left")
+    messages.extend(sent)
+    for item, color in zip(expected["legend"]["items"], colors, strict=True):
+        item["color"] = color
+    edited = view.export_state()
+    assert edited == expected
+    view.save_session(output)
+    with msv.load_session(output) as restored:
+        assert restored.export_state() == edited
+    return {"messages": messages, "legend": edited["legend"]["items"], "alphas": alphas}
 
 
 def receive(data, output):
@@ -100,6 +144,8 @@ def receive(data, output):
                     payload = next(m["payload"] for m in messages if m["op"] == "load_molsys_payload")
                     assert [s["coordinates"] for s in payload["structures"]] == baseline[3]
                 scene["messages"] = messages
+                if mode in ("wall", "levels"):
+                    scene["edit"] = edit_channel(view, mode, Path(work) / f"edited-{mode}.msv")
                 scenes[mode] = scene
     output.write_text(json.dumps(scenes, allow_nan=False))
 

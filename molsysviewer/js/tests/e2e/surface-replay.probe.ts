@@ -22,10 +22,18 @@ async function mount(page: Page, scene: any) {
     await page.goto("about:blank");
     await page.setContent('<div id="root" style="position:relative;width:1000px;height:750px"></div>');
     await page.addScriptTag({ path: resolve(dir, "harness.bundle.js") });
-    await page.evaluate(async messages => {
+    await page.evaluate(async () => {
         const w = window as any;
         w.events = [];
-        const c = w.c = await w.Harness.createController("root", undefined, (e: any) => w.events.push(e));
+        w.c = await w.Harness.createController("root", undefined, (e: any) => w.events.push(e));
+    });
+    await applyMessages(page, scene.messages, scene.camera);
+}
+
+async function applyMessages(page: Page, messages: unknown[], camera: Record<string, number[]>) {
+    await page.evaluate(async messages => {
+        const w = window as any, c = w.c;
+        w.events.length = 0;
         for (const msg of messages) await c.handleMessage(msg, { throwOnError: true });
         await new Promise<void>((done, reject) => {
             const canvas = c.plugin.canvas3d;
@@ -37,10 +45,10 @@ async function mount(page: Page, scene: any) {
             initial = false;
             canvas.requestDraw();
         });
-    }, scene.messages);
+    }, messages);
     const actual = await page.evaluate(() => (window as any).c.getCameraSnapshot());
     for (const key of ["position", "target", "up"]) {
-        assert.deepEqual(actual[key], scene.camera[key], key);
+        assert.deepEqual(actual[key], camera[key], key);
     }
 }
 
@@ -83,7 +91,7 @@ async function pocket(page: Page, mode: string, scene: any) {
     assert.deepEqual(result.legend, scene.legend.map(({ label, color }: any) => ({
         label, rgb: `rgb(${color >> 16}, ${color >> 8 & 255}, ${color & 255})`,
     })));
-    assert.deepEqual(result.layers.map((v: any) => v.alpha), mode === "levels" ? [0.45, 0.6] : [0.45]);
+    assert.deepEqual(result.layers.map((v: any) => v.alpha), scene.alphas ?? (mode === "levels" ? [0.45, 0.6] : [0.45]));
     for (const [i, layer] of result.layers.entries()) {
         assert.equal(layer.kind, mode === "wireframe" ? "lines" : "mesh");
         assert.ok(layer.visible && layer.count > 0);
@@ -98,7 +106,7 @@ async function pocket(page: Page, mode: string, scene: any) {
         e.event === "interaction_click" && e.kind === "shape" && e.tag === tag), tag, { timeout: 5000 });
     const event = await click.jsonValue();
     assert.deepEqual(event.atom_indices, mode === "wall" ? atoms : []);
-    console.log(JSON.stringify({ mode, sha256: scene.sha256, camera: scene.camera, tag, lining: atoms.length, labels: result.labels,
+    console.log(JSON.stringify({ mode, edited: !!scene.alphas, sha256: scene.sha256, camera: scene.camera, tag, lining: atoms.length, labels: result.labels,
         legend: result.legend, layers: result.layers, picked: event.shape_name, pickedAtoms: event.atom_indices.length }));
 }
 
@@ -174,9 +182,17 @@ try {
     console.log(JSON.stringify({ browser: browser.version() }));
     for (const mode of ["solid", "wireframe", "levels", "wall", "comparison"]) {
         console.log(mode);
-        await mount(page, scenes[mode]);
-        if (mode === "comparison") await comparison(page, scenes[mode]);
-        else await pocket(page, mode, scenes[mode]);
+        const scene = scenes[mode];
+        await mount(page, scene);
+        if (mode === "comparison") await comparison(page, scene);
+        else {
+            await pocket(page, mode, scene);
+            if (scene.edit) {
+                const { messages, legend, alphas } = scene.edit;
+                await applyMessages(page, messages, scene.camera);
+                await pocket(page, mode, { ...scene, legend, alphas });
+            }
+        }
         await page.evaluate(() => (window as any).c.dispose());
         assert.deepEqual(errors, []);
     }

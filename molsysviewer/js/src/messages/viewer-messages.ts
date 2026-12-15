@@ -657,6 +657,8 @@ export type MeasurementSeriesMessage = {
     series_index?: number | null;
 };
 
+export type IsoStyle = { level: number; color: string | null; alpha: number };
+
 export type SetShapeSummariesMessage = {
     op: "set_shape_summaries";
     shapes?: Array<{
@@ -671,6 +673,7 @@ export type SetShapeSummariesMessage = {
         hidden?: boolean;
         color?: string | null;
         n_colors?: number | null;
+        iso_styles?: IsoStyle[];
         radius?: { magnitude?: number; unit?: string } | null;
         n_radii?: number | null;
         alpha?: number | null;

@@ -150,6 +150,9 @@ def test_pocket_style_edits_keep_logical_identity_and_survive_session(tmp_path):
         shape.set_colors(["#aa8844", "#336699"])
         assert view.shapes.resolve(reference) is shape
         assert view.shapes.records()[0]["options"]["iso_alphas"] == [0.3, 0.5]
+        shape.set_alpha([0.15, 0.65])
+        assert view.shapes.records()[0]["options"]["iso_alphas"] == [0.15, 0.65]
+        assert shape.info()["alpha"] == 0.15
         shape.set_alpha(0.7)
         assert view.shapes.resolve(reference) is shape
         edited = view.shapes.records()[0]["options"]
@@ -158,7 +161,7 @@ def test_pocket_style_edits_keep_logical_identity_and_survive_session(tmp_path):
 
         assert view.history.undo()
         assert view.shapes.resolve(reference) is view.shapes.get("pocket")
-        assert view.shapes.records()[0]["options"]["iso_alphas"] == [0.3, 0.5]
+        assert view.shapes.records()[0]["options"]["iso_alphas"] == [0.15, 0.65]
         assert view.history.redo()
         assert view.shapes.resolve(reference) is view.shapes.get("pocket")
         path = tmp_path / "pocket.msv"

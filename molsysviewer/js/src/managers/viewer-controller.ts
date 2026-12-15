@@ -3036,6 +3036,9 @@ export class MolSysViewerController {
                         atomIndices: Array.isArray(item.atom_indices) ? item.atom_indices.filter((value: unknown): value is number => typeof value === "number") : [],
                         color: typeof item.color === "string" ? item.color.toLowerCase() : undefined,
                         nColors: typeof item.n_colors === "number" ? item.n_colors : undefined,
+                        ...(Array.isArray(item.iso_styles) && item.iso_styles.length > 1
+                            && item.iso_styles.every((s: any) => Number.isFinite(s?.level) && Number.isFinite(s.alpha)
+                                && (s.color === null || typeof s.color === "string")) ? { isoStyles: item.iso_styles } : {}),
                         radius: item.radius && typeof item.radius.magnitude === "number" && typeof item.radius.unit === "string"
                             ? { magnitude: item.radius.magnitude, unit: item.radius.unit } : undefined,
                         nRadii: typeof item.n_radii === "number" ? item.n_radii : undefined,

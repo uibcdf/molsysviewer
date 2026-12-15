@@ -907,10 +907,10 @@ class Shape(SceneObject):
         next_options["layer_tag"] = self.layer_tag
         self._replace_shape_and_refresh_runtime({"op": "add_displacement_vectors", "options": next_options})
 
-    def _apply_pocket_blob_update(self, **updates: Any) -> None:
+    def _apply_pocket_update(self, **updates: Any) -> None:
         msg = self._require_shape_message()
-        if msg.get("op") != "add_pocket_blob":
-            raise NotImplementedError("This mutator is currently implemented only for pocket-blob shapes.")
+        if msg.get("op") not in ("add_pocket_blob", "add_pocket_surface"):
+            raise NotImplementedError("This mutator requires a pocket blob or surface.")
         options = msg.get("options")
         if not isinstance(options, dict):
             options = {}
@@ -918,20 +918,7 @@ class Shape(SceneObject):
         next_options.update(updates)
         next_options["tag"] = self.tag
         next_options["layer_tag"] = self.layer_tag
-        self._replace_shape_and_refresh_runtime({"op": "add_pocket_blob", "options": next_options})
-
-    def _apply_pocket_surface_update(self, **updates: Any) -> None:
-        msg = self._require_shape_message()
-        if msg.get("op") != "add_pocket_surface":
-            raise NotImplementedError("This mutator is currently implemented only for pocket-surface shapes.")
-        options = msg.get("options")
-        if not isinstance(options, dict):
-            options = {}
-        next_options = dict(options)
-        next_options.update(updates)
-        next_options["tag"] = self.tag
-        next_options["layer_tag"] = self.layer_tag
-        self._replace_shape_and_refresh_runtime({"op": "add_pocket_surface", "options": next_options})
+        self._replace_shape_and_refresh_runtime({"op": msg["op"], "options": next_options})
 
     def _apply_alpha_sphere_style(self, options: dict, **updates: Any) -> None:
         spheres = options["alpha_spheres"]
@@ -1121,7 +1108,8 @@ class Shape(SceneObject):
     @records_scene_history
     @signal()
     @digest()
-    def set_alpha(self, alpha: float, skip_digestion: bool = False) -> None:
+    def set_alpha(self, alpha: float | list[float], skip_digestion: bool = False) -> None:
+        """Set opacity from 0 to 1. Pocket blobs and walls also accept one value per isosurface."""
         msg = self._require_shape_message()
         op = msg.get("op")
         options = msg.get("options") if isinstance(msg.get("options"), dict) else {}
@@ -1144,18 +1132,20 @@ class Shape(SceneObject):
             count = self._shape_element_count(options, "centers", "kinds", "radii", "alphas")
             self._apply_pharmacophore_update(alphas=self._normalize_to_count(alpha, count, float))
             return
-        if op == "add_pocket_blob":
-            value = float(alpha)
-            updates: dict[str, Any] = {"alpha": value}
-            if options.get("iso_alphas"):
-                updates["iso_alphas"] = [value] * len(options["iso_alphas"])
-            self._apply_pocket_blob_update(**updates)
+        if op in ("add_pocket_blob", "add_pocket_surface"):
+            count = len(options.get("iso_levels") or ()) or 1
+            alphas = self._normalize_to_count(alpha, count, float)
+            if not all(0 <= value <= 1 for value in alphas):
+                raise ValueError("Pocket opacity must be between 0 and 1.")
+            # The renderer prefers iso_alphas. Keep the overall opacity in
+            # sync with the first level for consumers that read both fields.
+            updates: dict[str, Any] = {"alpha": alphas[0]}
+            if options.get("iso_alphas") or count > 1:
+                updates["iso_alphas"] = alphas
+            self._apply_pocket_update(**updates)
             return
         if op == "add_alpha_sphere_set":
             self._apply_alpha_sphere_style(options, alpha=float(alpha))
-            return
-        if op == "add_pocket_surface":
-            self._apply_pocket_surface_update(alpha=float(alpha))
             return
         if op == "add_triangle_faces":
             self._apply_triangle_faces_update(alpha=float(alpha))
@@ -1166,6 +1156,7 @@ class Shape(SceneObject):
     @signal()
     @digest()
     def set_colors(self, colors, skip_digestion: bool = False) -> None:
+        """Set shape colors. For pocket blobs and walls, fixed level colors override any scalar palette."""
         from .colors import normalize_color
 
         msg = self._require_shape_message()
@@ -1213,9 +1204,9 @@ class Shape(SceneObject):
             count = self._shape_element_count(options, "vertices", "atom_triplets", "atomTriplets", "colors")
             self._apply_triangle_faces_update(colors=self._normalize_to_count(colors, count, _cast_color))
             return
-        if op == "add_pocket_blob":
+        if op in ("add_pocket_blob", "add_pocket_surface"):
             count = len(options.get("iso_levels") or ()) or 1
-            self._apply_pocket_blob_update(iso_colors=self._normalize_to_count(colors, count, _cast_color))
+            self._apply_pocket_update(iso_colors=self._normalize_to_count(colors, count, _cast_color))
             return
         if op == "add_alpha_sphere_set":
             (color,) = self._normalize_to_count(colors, 1, _cast_color)
@@ -1265,7 +1256,7 @@ class Shape(SceneObject):
                 count,
                 float,
             )
-            self._apply_pocket_blob_update(radii=normalized)
+            self._apply_pocket_update(radii=normalized)
             return
         raise NotImplementedError(f"set_radii is not implemented for shape op {op!r}.")
 
@@ -1279,7 +1270,7 @@ class Shape(SceneObject):
             self._apply_displacement_update(radius_scale=float(radius_scale))
             return
         if op == "add_pocket_blob":
-            self._apply_pocket_blob_update(radius_scale=float(radius_scale))
+            self._apply_pocket_update(radius_scale=float(radius_scale))
             return
         raise NotImplementedError(f"set_radius_scale is not implemented for shape op {op!r}.")
 

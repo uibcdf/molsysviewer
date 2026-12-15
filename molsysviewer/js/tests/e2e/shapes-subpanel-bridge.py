@@ -40,6 +40,7 @@ def _new_view():
             centers=puw.quantity([[0.0, 0.0, 0.0]], "angstrom"),
             radii=puw.quantity([3.0], "angstrom"),
             iso_levels=levels,
+            iso_colors=[0x18A999, 0xF6BD60][: len(levels)],
             iso_alphas=[0.3] * len(levels),
             tag=tag,
         )

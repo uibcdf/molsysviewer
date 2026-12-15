@@ -9,7 +9,9 @@ from molsysviewer.viewer.panel_actions.scene_objects import (
     create_measurement,
     reanchor_annotation,
     set_annotation_style,
+    set_shape_alpha,
     set_shape_color,
+    set_shape_radius,
 )
 
 from molsysviewer import MolSysView
@@ -171,7 +173,51 @@ def test_shape_panel_action_refuses_unsupported_control_before_mutator():
     view.shapes.add_pocket_surface(atom_indices=[0, 1], tag="surface", skip_digestion=True)
 
     with pytest.raises(ValueError, match="not supported for shape op 'add_pocket_surface'"):
-        set_shape_color(view, {"tag": "surface", "color": "#ffffff"})
+        set_shape_radius(view, {"tag": "surface", "radius": {"magnitude": 1, "unit": "angstrom"}})
+
+
+def test_legacy_wall_with_incomplete_styles_uses_the_renderer_fallbacks():
+    with demo["dialanine"] as view:
+        view.shapes.add_pocket_surface(atom_indices=[8, 1, 4], iso_levels=[0.25, 0.5], alpha=0.25, tag="wall")
+        state = view.export_state()
+        state["shapes"][0]["options"].update(iso_colors=[0x11AA00], iso_alphas=[0.85])
+        view.import_state(state)
+        summary = view._shape_summary_records()[0]
+        assert summary["iso_styles"] == [
+            {"level": 0.25, "color": None, "alpha": 0.25},
+            {"level": 0.5, "color": None, "alpha": 0.25},
+        ]
+        assert view.export_state()["shapes"] == state["shapes"]
+        set_shape_alpha(view, {"tag": "wall", "iso_index": 1, "iso_level": 0.5, "alpha": 0.7})
+        assert view.shapes.records()[0]["options"]["iso_alphas"] == [0.25, 0.7]
+
+
+def test_pocket_controls_preserve_other_levels_and_reject_stale_edits():
+    with demo["dialanine"] as view:
+        wall = view.shapes.add_pocket_surface(
+            atom_indices=[8, 1, 4], scalars=[1, 0, -1], iso_levels=[0.25, 0.5], tag="wall"
+        )
+        assert wall.info()["alpha"] == 0.4
+        assert wall.info()["atom_indices"] == [1, 4, 8]
+        outer = {"tag": "wall", "iso_index": 0, "iso_level": 0.25}
+        inner = {"tag": "wall", "iso_index": 1, "iso_level": 0.5}
+        with pytest.raises(ValueError, match="fixed colors"):
+            set_shape_color(view, {**inner, "color": "#123456"})
+        set_shape_color(view, {"tag": "wall", "color": "#aa8844"})
+        set_shape_alpha(view, {**inner, "alpha": 0.75})
+        set_shape_alpha(view, {**outer, "alpha": 0.15})
+        set_shape_color(view, {**inner, "color": "#112233"})
+        summary = view._shape_summary_records()[0]
+        assert summary["iso_styles"] == [
+            {"level": 0.25, "color": "#aa8844", "alpha": 0.15},
+            {"level": 0.5, "color": "#112233", "alpha": 0.75},
+        ]
+        assert (summary["alpha"], summary["color"], summary["n_colors"]) == (0.15, "#aa8844", 2)
+        before = view.export_state()
+        for edit in ({"iso_index": True}, {"iso_index": -1}, {"iso_level": 0.3}, {"iso_index": 2}):
+            with pytest.raises(ValueError, match="isosurface"):
+                set_shape_alpha(view, {**inner, **edit, "alpha": 0.5})
+        assert view.export_state() == before
 
 
 def test_shape_panel_capability_matrix_only_exposes_working_mutators():

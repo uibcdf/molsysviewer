@@ -2,6 +2,7 @@ import type { StudioActionResult } from "./saved-list-tools";
 import { SavedListTools } from "./saved-list-tools";
 import { BasePanel } from "./base-panel";
 import type { ActiveSelectionPayload } from "../../managers/active-selection";
+import type { IsoStyle } from "../../messages/viewer-messages";
 import type { SavedSelectionSummary } from "../group-panel";
 import type { PanelContext } from "./types";
 import { studioRequestId, nameControls, makeButton, makeSectionHeader, makeStyledSelect, workflowHelp } from "./ui-helpers";
@@ -20,6 +21,7 @@ export type ShapeSummary = {
     atomIndices: number[];
     color?: string;
     nColors?: number;
+    isoStyles?: IsoStyle[];
     radius?: ShapeLength;
     nRadii?: number;
     alpha?: number;
@@ -70,7 +72,7 @@ export const SHAPE_STYLE_CONTROLS: Readonly<Record<string, readonly ShapeStyleCo
     add_interaction_sites: ["colors", "alpha", "radii"],
     add_displacement_vectors: ["radius_scale", "length_scale"],
     add_pocket_blob: ["colors", "alpha", "radii", "radius_scale"],
-    add_pocket_surface: ["alpha"],
+    add_pocket_surface: ["colors", "alpha"],
     add_alpha_sphere_set: ["color", "alpha"],
     add_hbonds: [],
     add_rings: [],
@@ -891,27 +893,46 @@ export class ShapesPanel extends BasePanel {
             return section;
         }
 
-        if (controls.includes("color") || controls.includes("colors")) {
+        const pocket = item.op === "add_pocket_blob" || item.op === "add_pocket_surface";
+        const levels = pocket ? item.isoStyles : undefined;
+        const colorControl = (label: string, value: string | null | undefined, index?: number) => {
             const color = document.createElement("input");
             color.type = "color";
-            color.value = (item.color || "#ffffff").toLowerCase();
-            color.setAttribute("data-molsysviewer-shape-color", item.tag);
-            this.bindContinuous(color, () => this.ctx.onAction("set_shape_color", { tag: item.tag, color: color.value }));
-            section.appendChild(this.controlRow(
-                controls.includes("colors") ? `Colours (${item.nColors ?? 0})` : "Colour",
-                color,
-            ));
-        }
-        if (controls.includes("alpha")) {
+            color.value = (value || "#ffffff").toLowerCase();
+            const level = index !== undefined && levels ? { iso_index: index, iso_level: levels[index].level } : {};
+            if (index === undefined) color.setAttribute("data-molsysviewer-shape-color", item.tag);
+            else color.setAttribute("data-molsysviewer-shape-iso-color", `${item.tag}:${index}`);
+            this.bindContinuous(color, () => this.ctx.onAction("set_shape_color", { tag: item.tag, color: color.value, ...level }));
+            section.appendChild(this.controlRow(label, color));
+        };
+        const alphaControl = (value: number, index?: number) => {
             const alpha = document.createElement("input");
             alpha.type = "range";
             alpha.min = "0";
             alpha.max = "1";
-            alpha.step = "0.05";
-            alpha.value = String(item.alpha ?? 1);
-            alpha.setAttribute("data-molsysviewer-shape-alpha", item.tag);
-            this.bindContinuous(alpha, () => this.ctx.onAction("set_shape_alpha", { tag: item.tag, alpha: Number(alpha.value) }));
-            section.appendChild(this.controlRow(`Alpha ${alpha.value}`, alpha));
+            alpha.step = pocket ? "0.01" : "0.05";
+            alpha.value = String(value);
+            const level = index !== undefined && levels ? { iso_index: index, iso_level: levels[index].level } : {};
+            if (index === undefined) alpha.setAttribute("data-molsysviewer-shape-alpha", item.tag);
+            else alpha.setAttribute("data-molsysviewer-shape-iso-alpha", `${item.tag}:${index}`);
+            this.bindContinuous(alpha, () => this.ctx.onAction("set_shape_alpha", { tag: item.tag, alpha: Number(alpha.value), ...level }));
+            section.appendChild(this.controlRow(index !== undefined && levels
+                ? `Iso ${levels[index].level} · α ${alpha.value}` : `Alpha ${alpha.value}`, alpha));
+        };
+        if (levels) {
+            // An automatic or scalar palette has no single color per level.
+            // Only an explicit all-level edit can replace that mapping.
+            if (!item.color) colorControl("Set all colours", null);
+            levels.forEach((style, index) => {
+                if (style.color) colorControl(`Iso ${style.level} · colour`, style.color, index);
+                alphaControl(style.alpha, index);
+            });
+        } else {
+            if (controls.includes("color") || controls.includes("colors")) {
+                const label = controls.includes("colors") ? `Colours (${item.nColors ?? 0})` : "Colour";
+                colorControl(pocket && !item.color ? "Set fixed colour" : label, item.color);
+            }
+            if (controls.includes("alpha")) alphaControl(item.alpha ?? 1);
         }
         if ((controls.includes("radius") || controls.includes("radii")) && item.radius) {
             const radius = document.createElement("input");

@@ -18,9 +18,14 @@ supersedes: []
 The [December 11 comparison](../../development_data.md#december-11-surface-and-comparison-replay)
 checks four Gaussian representations of the same saved channel. A colored
 wall follows the selected atom indices, and a fill follows the contributing
-sphere centers. These overlays make no claim to reproduce a provider's
-solvent-excluded surface. That geometry and the proposals below remain
-post-1.0 work.
+sphere centers. Solid and wireframe fills from §1.2 are available.
+On December 15, [the pocket controls](../../../docs/content/user/overlays/shapes/pockets.md)
+gained fixed wall colors and independent level styles in Python and Studio.
+The [replay probe](../../../molsysviewer/js/tests/e2e/surface-replay.probe.ts)
+checks the edited wall and nested fill against the saved camera, the 53
+lining atoms and the original mapping. The wall also keeps its two mouth
+planes. A provider's solvent-excluded mesh, explicit mouth caps and the
+remaining proposals below are separate work.
 
 ## Abstract
 

@@ -103,6 +103,54 @@ def test_wall_scalar_order_legend_and_atom_anchor_survive_session(tmp_path):
         assert after["annotations"][0]["anchor"]["indices"] == [8]
 
 
+def test_edit_wall_levels_retains_mapping_and_hidden_layer_through_history_and_session(tmp_path):
+    with demo["dialanine"] as view:
+        with view.attributed_to("pocket-test"), view.shapes.derived_from([0]):
+            wall = view.shapes.add_pocket_surface(
+                atom_indices=[8, 1, 4],
+                scalars=[-1, 1, 0],
+                color_map="viridis",
+                mouth_atom_indices=[[8, 4], [1]],
+                iso_levels=[0.25, 0.5],
+                iso_alphas=[0.45, 0.6],
+                tag="wall",
+                layer_tag="channel",
+            )
+        wall.hide()
+        reference = wall.reference
+        before = view.export_state()["shapes"][0]
+        view.history.clear()
+        for invalid in ([0.5, -0.2], [0.3, float("nan")], [0.1, 0.2, 0.3]):
+            with pytest.raises(ValueError):
+                wall.set_alpha(invalid)
+        with pytest.raises(ValueError, match="Expected 1 or 2"):
+            wall.set_colors(["red", "blue", "green"])
+        assert view.export_state()["shapes"][0] == before
+        wall.set_colors(["#ffcc00", "#1166aa"])
+        wall.set_alpha([0.2, 0.8])
+        edited = view.export_state()["shapes"][0]
+        assert edited["options"] == {
+            **before["options"],
+            "iso_colors": [0xFFCC00, 0x1166AA],
+            "alpha": 0.2,
+            "iso_alphas": [0.2, 0.8],
+        }
+        assert view.shapes.resolve(reference) is wall
+        assert (wall.owner, wall.layer_tag, wall.info()["visible"]) == ("pocket-test", "channel", False)
+        wall.set_alpha(0.35)
+        assert view.shapes.records()[0]["options"]["iso_alphas"] == [0.35, 0.35]
+        assert view.history.undo() and view.export_state()["shapes"][0] == edited
+        assert view.history.undo() and view.history.undo()
+        assert view.export_state()["shapes"][0] == before
+        assert view.history.redo() and view.history.redo()
+        assert view.shapes.resolve(reference) is view.shapes.get("wall")
+        path = tmp_path / "styled-wall.msv"
+        view.save_session(path)
+    with load_session(path) as restored:
+        assert restored.export_state()["shapes"][0] == edited
+        assert not restored.shapes.get("wall").info()["visible"]
+
+
 def test_extract_keeps_scores_and_annotations_bound_to_surviving_atoms(tmp_path):
     path = tmp_path / "subset.msv"
     with demo["dialanine"] as view:
