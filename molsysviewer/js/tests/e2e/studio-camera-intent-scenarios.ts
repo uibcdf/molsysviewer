@@ -1,6 +1,23 @@
 import assert from "node:assert/strict";
 import type { Locator, Page } from "playwright";
 
+type CameraProbe = {
+    saved: unknown;
+    observations: unknown[];
+    armed: boolean;
+    held?: MessageEvent;
+    expectedPacket?: unknown;
+    draws: unknown[];
+    received: { at: number; envelope: unknown }[];
+    input: { kind: string; data: unknown; camera: unknown; pendingOwner: boolean }[];
+};
+
+type NavigationProbe = {
+    draws: unknown[];
+    events: { kind: string; data: unknown; phase: string; at: number; camera: unknown; target: unknown; transition: boolean }[];
+    phase: string;
+};
+
 /** Real saved camera, native held event, real render pause and native new input. */
 export async function checkStudioCameraIntent(options: {
     page: Page; owner: Page; canvas: Page; saved: any;
@@ -11,7 +28,7 @@ export async function checkStudioCameraIntent(options: {
     await canvas.evaluate(camera => {
         const w = window as any, c = w.__mirrorController;
         const same = (a: any, b: any) => ["position", "target", "up"].every(key => a?.[key]?.every((v: number, i: number) => Math.abs(v - b[key][i]) < 1e-5));
-        const p = w.__staleCameraProbe = { saved: camera, observations: [], armed: true, held: undefined,
+        const p: CameraProbe = w.__staleCameraProbe = { saved: camera, observations: [], armed: true, held: undefined,
             draws: [], received: [], input: [] };
         const recordInput = (kind: string, data: any) => {
             p.input.push({ kind, data, camera: c.getCameraSnapshot(), pendingOwner: !!c.pendingCameraIntent });
@@ -181,7 +198,7 @@ export async function checkStudioCameraNavigation(options: {
     let phase = "setup";
     const observe = () => {
         const w = window as any, c = w.__mirrorController, live = c.plugin.canvas3d;
-        const p = w.__studioNavigationProbe = { draws: [], events: [], phase: "setup" };
+        const p: NavigationProbe = w.__studioNavigationProbe = { draws: [], events: [], phase: "setup" };
         const record = (kind: string, data?: any) => p.events.push({ kind, data, phase: p.phase, at: performance.now(),
             camera: c.getCameraSnapshot(), target: structuredClone(live.camera.transition.target),
             transition: live.camera.transition.inTransition });

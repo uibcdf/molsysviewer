@@ -72,7 +72,10 @@ export async function checkStudioLiveCapture(page: Page, dir: string, workspace:
         });
         const observeRuntime = async (endpoint: Page) => endpoint.evaluate(() => {
             const w = window as any, c = w.__mirrorController;
-            const operations = w.__studioAppliedOps = [];
+            const operations: {
+                phase: string; message: unknown; at: number; camera: unknown; trajectory: unknown;
+                transition?: boolean; sceneBounds?: { center: number[]; radius: number };
+            }[] = w.__studioAppliedOps = [];
             const observe = (phase: string, message?: any) => {
                 const bounds = c.plugin.canvas3d?.boundingSphere;
                 operations.push({ phase, message, at: performance.now(),

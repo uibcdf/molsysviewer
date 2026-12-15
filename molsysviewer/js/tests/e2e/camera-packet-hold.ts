@@ -4,7 +4,7 @@ export function installCameraPacketHold() {
     const add = window.addEventListener.bind(window), remove = window.removeEventListener.bind(window);
     const listeners = new Map<any, Map<boolean, any>>(), all = new Set<any>(), held: any[] = [];
     const captureOf = (options: any) => typeof options === "boolean" ? options : !!options?.capture;
-    const forget = (record: any) => {
+    const forget = (record: { listener: EventListenerOrEventListenerObject; capture: boolean }) => {
         const captures = listeners.get(record.listener);
         if (captures?.get(record.capture) === record) {
             captures.delete(record.capture);
