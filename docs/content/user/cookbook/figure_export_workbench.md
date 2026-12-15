@@ -94,6 +94,32 @@ rather than only the default placeholders.
 
 ## 4. Export one figure from the recipe
 
+In Jupyter, wait for the molecule to appear and pause playback. Run this
+in a new cell. The experimental `image_async` method lets the kernel
+receive the image while the cell waits.
+
+```python
+await view.export.image_async(
+    "dialanine_publication_light.png",
+    width_px=800,
+    height_px=600,
+    scale=base_figure.scale,
+    preset=base_figure.preset,
+    camera_snapshot=base_figure.camera_snapshot,
+    timeout=15,
+)
+```
+
+With the scale of 2 above, the PNG measures 1600 × 1200 pixels. The timeout
+is in seconds. Cancelling before publication leaves the previous file
+intact. Retry after the scene has settled if you change frames during export.
+
+For a script or native Qt window, use the synchronous figure methods
+below. To run a batch from a notebook, first save the current scene with
+`await view.save_session_async("figures.msv")`. Open that file in a script
+with `view = mv.load_session("figures.msv")` and rebuild the recipe from
+the restored view.
+
 ```python
 view.export.figure(
     "dialanine_publication_light.png",
@@ -101,7 +127,10 @@ view.export.figure(
 )
 ```
 
-This keeps the chosen camera and figure settings explicit.
+This keeps the chosen camera and figure settings explicit. A live export
+waits for its own canvas reply. If it times out, the previous file stays
+intact. Wait for the scene to finish loading and retry. A view without a
+ready frontend uses the headless renderer.
 
 ## 5. Derive small named variants
 
@@ -280,6 +309,13 @@ saved plot and measurement, and recalculates the signed dihedral from the
 vectors projected perpendicular to the central bond. In your own receiving
 code, `molsysviewer.read_figure_evidence(png)` checks the pixels and sibling
 session digest. Use your producer's method to verify the scientific result.
+
+For an 8-bit PNG, the version 1 record reports `rgba_sha256` over decoded
+RGBA pixels. A supplied 16-bit PNG keeps its original samples. Its version 2
+record reports `png_sha256` over all PNG bytes except the embedded evidence
+record itself. This includes any description you supply. Recompressing a
+16-bit PNG can change that digest even when the pixels look identical.
+Keep the bundled original for verification.
 
 ## Comparing two TIM dimers with the same camera
 

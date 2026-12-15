@@ -3,18 +3,25 @@ from pathlib import Path
 import pytest
 
 from molsysviewer import FigureSpec, MolSysView
+from tests._png_samples import chunk, png_uri, rgb_png
+
+
+def _capture_request(view, **kwargs):
+    sent = []
+    view.widget.send = sent.append
+    with pytest.raises(TimeoutError):
+        view._request_image_export(**kwargs, timeout_s=0.01)
+    request, cancel = sent
+    assert cancel["op"] == "cancel_visual_state"
+    for key in ("request_id", "capture_revision"):
+        assert cancel[key] and request.pop(key) == cancel[key]
+    return [request]
 
 
 def test_request_image_export_sends_message_when_ready():
     view = MolSysView(debug_js=True)
     view._ready = True  # noqa: SLF001
-    sent = []
-
-    view.widget.send = lambda msg: sent.append(msg)  # type: ignore[assignment]
-
-    result = view._request_image_export(width_px=640, height_px=480, scale=2.0, transparent=True, timeout_s=0)  # noqa: SLF001
-
-    assert result is None
+    sent = _capture_request(view, width_px=640, height_px=480, scale=2.0, transparent=True)
     assert sent == [
         {
             "op": "request_image_export",
@@ -30,14 +37,8 @@ def test_request_image_export_sends_message_when_ready():
 def test_request_image_export_includes_camera_snapshot_when_provided():
     view = MolSysView(debug_js=True)
     view._ready = True  # noqa: SLF001
-    sent = []
     snapshot = {"target": [0, 0, 0], "position": [10, 5, 3], "up": [0, 1, 0]}
-
-    view.widget.send = lambda msg: sent.append(msg)  # type: ignore[assignment]
-
-    result = view._request_image_export(camera_snapshot=snapshot, timeout_s=0)  # noqa: SLF001
-
-    assert result is None
+    sent = _capture_request(view, camera_snapshot=snapshot)
     assert sent == [
         {
             "op": "request_image_export",
@@ -52,20 +53,14 @@ def test_request_image_export_includes_camera_snapshot_when_provided():
 def test_request_image_export_includes_preset_when_provided():
     view = MolSysView(debug_js=True)
     view._ready = True  # noqa: SLF001
-    sent = []
-
-    view.widget.send = lambda msg: sent.append(msg)  # type: ignore[assignment]
-
-    result = view._request_image_export(preset="publication-light", timeout_s=0)  # noqa: SLF001
-
-    assert result is None
+    sent = _capture_request(view, preset="publication-light")
     assert sent == [{"op": "request_image_export", "transparent": False, "scale": 1.0, "preset": "publication-light"}]
 
 
 def test_export_image_writes_png_bytes(monkeypatch, tmp_path: Path):
     view = MolSysView(debug_js=True)
 
-    fake_png = "data:image/png;base64,iVBORw0KGgo="
+    fake_png = png_uri(1280, 960)
 
     def fake_request(**_kwargs):
         return {"event": "image_export", "format": "png", "data_uri": fake_png}
@@ -75,25 +70,31 @@ def test_export_image_writes_png_bytes(monkeypatch, tmp_path: Path):
     outfile = tmp_path / "scene.png"
     view.export.image(str(outfile), width_px=640, height_px=480, scale=2.0, transparent=True)
 
-    assert outfile.read_bytes() == b"\x89PNG\r\n\x1a\n"
+    assert outfile.read_bytes() == rgb_png(1280, 960)
 
 
 def test_export_image_forwards_camera_snapshot(monkeypatch, tmp_path: Path):
     view = MolSysView(debug_js=True)
-    fake_png = "data:image/png;base64,iVBORw0KGgo="
+    fake_png = png_uri()
     calls = []
     snapshot = {"target": [0, 0, 0], "position": [1, 1, 1], "up": [0, 1, 0]}
 
     def fake_request(**kwargs):
         calls.append(kwargs)
-        return {"event": "image_export", "format": "png", "data_uri": fake_png}
+        return {
+            "event": "image_export",
+            "format": "png",
+            "rendered_width": 1,
+            "rendered_height": 1,
+            "data_uri": fake_png,
+        }
 
     monkeypatch.setattr(view, "_request_image_export", fake_request)
 
     outfile = tmp_path / "camera-scene.png"
     view.export.image(str(outfile), camera_snapshot=snapshot)
 
-    assert outfile.read_bytes() == b"\x89PNG\r\n\x1a\n"
+    assert outfile.read_bytes() == rgb_png()
     assert calls == [
         {
             "width_px": None,
@@ -108,19 +109,25 @@ def test_export_image_forwards_camera_snapshot(monkeypatch, tmp_path: Path):
 
 def test_export_image_forwards_preset(monkeypatch, tmp_path: Path):
     view = MolSysView(debug_js=True)
-    fake_png = "data:image/png;base64,iVBORw0KGgo="
+    fake_png = png_uri()
     calls = []
 
     def fake_request(**kwargs):
         calls.append(kwargs)
-        return {"event": "image_export", "format": "png", "data_uri": fake_png}
+        return {
+            "event": "image_export",
+            "format": "png",
+            "rendered_width": 1,
+            "rendered_height": 1,
+            "data_uri": fake_png,
+        }
 
     monkeypatch.setattr(view, "_request_image_export", fake_request)
 
     outfile = tmp_path / "publication-scene.png"
     view.export.image(str(outfile), preset="publication-dark")
 
-    assert outfile.read_bytes() == b"\x89PNG\r\n\x1a\n"
+    assert outfile.read_bytes() == rgb_png()
     assert calls == [
         {
             "width_px": None,
@@ -519,3 +526,273 @@ def test_set_figure_spec_cleared_after_reset_viewer():
     # The last message in export should NOT be a set_figure_spec (it was cleared).
     if msgs:
         assert msgs[-1]["op"] != "set_figure_spec"
+
+
+def test_late_reply_cannot_complete_next_python_png(tmp_path):
+    from molsysviewer.demo import demo
+
+    with demo["dialanine"] as view:
+        view._ready = True
+        sent = []
+        view.widget.send = sent.append
+        out = tmp_path / "second.png"
+        out.write_bytes(b"original")
+        with pytest.raises(TimeoutError):
+            view._request_image_export(width_px=16, height_px=16, timeout_s=0.02)
+        first, abort = sent
+        assert abort == {
+            "op": "cancel_visual_state",
+            "request_id": first["request_id"],
+            "capture_revision": first["capture_revision"],
+        }
+
+        def deliver():
+            second = sent[-1]
+            assert first["request_id"] != second["request_id"]
+            assert first["capture_revision"] != second["capture_revision"]
+            valid = dict(
+                event="image_export",
+                format="png",
+                request_id=second["request_id"],
+                capture_revision=second["capture_revision"],
+                data_uri=png_uri(16, 16, red=2),
+            )
+            stale = dict(valid, data_uri=png_uri(16, 16, red=1))
+            for change in (
+                {"request_id": first["request_id"], "capture_revision": first["capture_revision"]},
+                {"request_id": first["request_id"]},
+                {"capture_revision": first["capture_revision"]},
+                {"_capture_endpoint_id": "popup"},
+                {"studio_image_request_id": "detached"},
+                {"request_id": None},
+                {"request_id": first["request_id"], "success": False, "message": "too late"},
+            ):
+                view._handle_frontend_event({**stale, **change})
+            assert out.read_bytes() == b"original"
+            view._handle_frontend_event(valid)
+            view._handle_frontend_event(stale)  # duplicate with different pixels
+
+        view._qt_process_events = deliver
+        view.export.image(str(out), width_px=16, height_px=16)
+        assert out.read_bytes() == rgb_png(16, 16, red=2)
+        assert not view._image_requests._pending
+
+
+def test_wrong_size_and_damaged_png_preserve_destination(tmp_path):
+
+    out = tmp_path / "saved.png"
+    out.write_bytes(b"original")
+    with MolSysView() as view:
+        view._ready = True
+        for uri in (png_uri(1, 1), png_uri(16, 16, raw=b"short"), "data:image/png;base64,iVBORw0KGgo="):
+
+            def reply(msg, uri=uri):
+                view._handle_frontend_event(
+                    dict(
+                        event="image_export",
+                        format="png",
+                        data_uri=uri,
+                        request_id=msg.get("request_id"),
+                        capture_revision=msg.get("capture_revision"),
+                    )
+                )
+
+            view.widget.send = reply
+            with pytest.raises(ValueError, match="PNG"):
+                view.export.image(str(out), width_px=16, height_px=16)
+            assert out.read_bytes() == b"original"
+            assert list(tmp_path.iterdir()) == [out]
+
+
+@pytest.mark.qt_runtime
+def test_late_real_png_reply_full_render_gpu(tmp_path):
+    import hashlib
+    import os
+    import subprocess
+    import sys
+
+    if os.environ.get("MOLSYSVIEWER_QT_GPU_TEST") != "1":
+        pytest.skip("Set MOLSYSVIEWER_QT_GPU_TEST=1 on the selected Qt/WebGL2 host.")
+
+    import molsysmt as msm
+    import molsysviewer.viewer.core as core
+
+    command = [sys.executable, str(Path(__file__).with_name("_qt_png_correlation.py"))]
+    for module in (core, msm):
+        path = Path(module.__file__).resolve()
+        command.extend([str(path), hashlib.sha256(path.read_bytes()).hexdigest()])
+    result = subprocess.run(
+        command,
+        env={
+            **os.environ,
+            "PYTHONPATH": os.pathsep.join(dict.fromkeys(str(Path(path or ".").resolve()) for path in sys.path)),
+            "TMPDIR": str(tmp_path),
+        },
+        cwd=tmp_path,
+        text=True,
+        capture_output=True,
+        timeout=110,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_closing_one_view_retires_only_its_own_pending_png():
+    from molsysviewer.viewer.frontend_requests import FrontendRequestError
+
+    with MolSysView() as first, MolSysView() as other:
+        first._ready = other._ready = True
+        sent = []
+        first.widget.send = sent.append
+        first._qt_process_events = first.close
+        pending = other._image_requests.begin(
+            endpoint_id="primary", reply_event="image_export", revision="other", timeout=5
+        )
+        with pytest.raises(FrontendRequestError):
+            first._request_image_export(timeout_s=2)
+        assert not first._image_requests._pending
+        assert any(m.get("op") == "cancel_visual_state" and m["request_id"] == sent[0]["request_id"] for m in sent)
+        assert not pending.future.done()
+        other._handle_frontend_event(
+            dict(
+                event="image_export",
+                request_id=pending.request_id,
+                capture_revision="other",
+                success=False,
+                message="Renderer unavailable",
+            )
+        )
+        assert pending.future.result(timeout=1)["success"] is False
+
+
+def test_transport_failure_retires_pending_png_and_allows_retry(tmp_path):
+    with MolSysView() as view:
+        view._ready = True
+        out = tmp_path / "output.png"
+        sent = []
+
+        def fail(msg):
+            sent.append(msg)
+            if msg["op"] == "request_image_export":
+                raise OSError("Broken connection")
+
+        view.widget.send = fail
+        with pytest.raises(OSError, match="Broken connection"):
+            view.export.image(str(out))
+        assert not out.exists() and not view._image_requests._pending
+        assert sent[-1]["op"] == "cancel_visual_state"
+
+        def reply(msg):
+            view._handle_frontend_event(
+                dict(
+                    event="image_export",
+                    format="png",
+                    data_uri=png_uri(17, 18),
+                    rendered_width=17,
+                    rendered_height=18,
+                    request_id=msg["request_id"],
+                    capture_revision=msg["capture_revision"],
+                )
+            )
+
+        view.widget.send = reply
+        view.export.image(str(out))
+        assert out.read_bytes() == rgb_png(17, 18)
+
+
+def test_canvas_png_checks_full_stream_and_rounds_like_the_browser(tmp_path):
+    from molsysviewer._private.png import write_canvas_png
+
+    out = tmp_path / "output.png"
+    # 11 * 1.5 = 16.5 rounds to 17 in the browser.
+    good = rgb_png(17, 18)
+    write_canvas_png(out, good, 11, 12, 1.5)
+    for broken in (
+        good[:-1],
+        good[:-1] + b"x",
+        good + b"x",
+        good[:33] + chunk(b"FAKE", b"") + good[33:],
+        rgb_png(17, 18, raw=bytes([5]) + bytes(52 * 18 - 1)),
+        rgb_png(17, 18, raw=bytes(52 * 18 + 1)),
+    ):
+        with pytest.raises(ValueError, match="PNG"):
+            write_canvas_png(out, broken, 11, 12, 1.5)
+        assert out.read_bytes() == good
+
+
+def test_async_live_png_cancellation_scene_change_and_recovery(tmp_path):
+    import asyncio
+
+    from molsysviewer.demo import demo
+    from molsysviewer.viewer.frontend_requests import FrontendRequestError
+
+    async def exercise(view):
+        out = tmp_path / "live.png"
+        out.write_bytes(b"existing")
+        with pytest.raises(FrontendRequestError):
+            await view.export.image_async(out)
+        view._ready = True
+        queue = asyncio.Queue()
+        view.widget.send = queue.put_nowait
+
+        def response(msg):
+            view._handle_frontend_event(
+                dict(
+                    event="image_export",
+                    format="png",
+                    request_id=msg["request_id"],
+                    capture_revision=msg["capture_revision"],
+                    data_uri=png_uri(32, 32),
+                )
+            )
+
+        async def request():
+            return await view.export.image_async(out, width_px=16, height_px=16, scale=2)
+
+        with pytest.raises(FrontendRequestError):
+            await view.export.image_async(out, timeout=0.03)
+        expired, abort = queue.get_nowait(), queue.get_nowait()
+        assert abort["op"] == "cancel_visual_state" and abort["request_id"] == expired["request_id"]
+        task = asyncio.create_task(request())
+        cancelled = await asyncio.wait_for(queue.get(), 1)
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+        abort = queue.get_nowait()
+        assert abort["op"] == "cancel_visual_state" and abort["request_id"] == cancelled["request_id"]
+        response(cancelled)
+        assert out.read_bytes() == b"existing"
+        task = asyncio.create_task(request())
+        pending = await asyncio.wait_for(queue.get(), 1)
+        view.player.go_to_structure(1)
+        response(pending)
+        with pytest.raises(FrontendRequestError):
+            await task
+        assert out.read_bytes() == b"existing"
+        while not queue.empty():
+            assert queue.get_nowait()["op"] != "request_image_export"
+        task = asyncio.create_task(request())
+        fresh = await asyncio.wait_for(queue.get(), 1)
+        response(expired)
+        response(fresh)
+        await task
+        assert not view._image_requests._pending
+        assert out.read_bytes() == rgb_png(32, 32)
+
+    with demo["pentalanine"] as view:
+        asyncio.run(exercise(view))
+
+
+@pytest.mark.jupyter_runtime
+def test_live_jupyter_png_cancellation_and_recovery(tmp_path):
+    import json
+    import os
+    import runpy
+
+    if os.environ.get("MOLSYSVIEWER_JUPYTER_TEST") != "1":
+        pytest.skip("Select MOLSYSVIEWER_JUPYTER_TEST=1 for the live widget PNG control.")
+    output = tmp_path / "live-png"
+    run = runpy.run_path(str(Path(__file__).with_name("_jupyter_live_capture.py")))["run"]
+    assert run(output, profile="png") == 0, f"PNG diagnostics in {output}"
+    receipt = json.loads((output / "command-result.json").read_text())
+    assert receipt["process_cleanup"]["survivors"] == receipt["process_cleanup"]["errors"] == []
+    assert json.loads((output / "observations.json").read_text())["png_recovered"] is True

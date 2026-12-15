@@ -11,6 +11,7 @@ from smonitor import get_manager
 from smonitor.integrations import emit_from_catalog
 
 from molsysviewer import MolSysView
+from tests._png_samples import png_uri
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -50,7 +51,9 @@ def test_public_wrappers_emit_signal_timeline_entries(tmp_path):
         scripted_view._request_image_export = lambda **_kwargs: {  # type: ignore[attr-defined]  # noqa: SLF001
             "event": "image_export",
             "format": "png",
-            "data_uri": "data:image/png;base64,iVBORw0KGgo=",
+            "rendered_width": 1,
+            "rendered_height": 1,
+            "data_uri": png_uri(),
         }
 
         new_view(

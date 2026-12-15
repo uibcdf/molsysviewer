@@ -28,9 +28,8 @@ list.
 - [`qt_file_dialog_absolute_path_typing.md`](qt_file_dialog_absolute_path_typing.md) — [#287](https://github.com/uibcdf/molsysviewer/issues/287) — Native Qt file-dialog guard types while its modal window is inactive. *(medium, reproduced)*
 - [`recovered_canvas_initial_structure_observation.md`](recovered_canvas_initial_structure_observation.md) — [#354](https://github.com/uibcdf/molsysviewer/issues/354) — Diagnose the pre-save Python frame assertion in prolonged Jupyter receiving. *(medium, measured)*
 
-### Open (2)
+### Open (1)
 
-- [`late_python_png_reply.md`](late_python_png_reply.md) — [#398](https://git.uibcdf.org/MolI/molsysviewer/issues/398) — A late PNG reply can be saved by the next Python image export. *(high, reproduced)*
 - [`qt_dbus_conda_prefix_address.md`](qt_dbus_conda_prefix_address.md) — [#278](https://github.com/uibcdf/molsysviewer/issues/278) — Qt startup reports an invalid D-Bus system address in Conda prefixes containing @. *(low, reproduced)*
 
 <!-- /generated -->

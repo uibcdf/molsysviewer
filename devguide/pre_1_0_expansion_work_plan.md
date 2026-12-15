@@ -313,7 +313,7 @@ in `MolI_dev@3.14` and the locked Mol* 5.13.1 runtime.
 ### Rendering and animation
 
 **Phase 0 and all seven feature phases are in scope as of December 15, 2026.**
-Start with [request correlation and baseline measurements](pre_1_0_rendering_work_plan.md#start-here).
+Continue with [live capture and the 181L baseline](pre_1_0_rendering_work_plan.md#start-here).
 Compare Mol* and optional Blender renders inside MolSysViewer. Reuse the
 same scientific scene for multi-panel figures, editable projects, Movie
 and interactive previews. Evaluate a working WebGPU prototype against

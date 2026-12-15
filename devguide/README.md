@@ -13,7 +13,7 @@ The [shared development data inventory](development_data.md) gives the
 Ixtlilton path and verified identities of reusable inputs kept outside Git.
 
 For rendering after the [0.26.0 source tag](next_tag_0_26.md), start with
-[PNG capture reliability and the performance baseline](pre_1_0_rendering_work_plan.md#start-here).
+[the 181L rendering baseline and live capture checks](pre_1_0_rendering_work_plan.md#start-here).
 For the joint 1.0 review, use the
 [current checkpoint](checkpoints.md#resume-in-one-page) and its
 [ordered next actions](checkpoints.md#what-is-next). The

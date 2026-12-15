@@ -178,6 +178,7 @@ class MolSysView(
         actions = [
             ("pending work-file saves", self._work_file_saves.close),
             ("pending frontend requests", self._frontend_requests.close),
+            ("pending PNG requests", self._image_requests.close),
             ("add-on result plots", self._result_plots._dispose),
             ("point placement draft", self._point_placement._retire),
         ]
@@ -370,6 +371,10 @@ class MolSysView(
         self._frontend_requests = FrontendRequests(
             publish=self._system_edits._after_unlock, abandon=self._abandon_frontend_request
         )
+        # The synchronous export owns the scene lock until it returns. Its
+        # private registry must complete inside it. Async PNG consumers
+        # reacquire scene ownership before publishing a result.
+        self._image_requests = FrontendRequests(abandon=self._abandon_frontend_request)
         self._work_file_saves = WorkFileSaves(self)
         self._current_figure_spec: dict | None = None
         self._last_image_export_event: dict | None = None
@@ -1422,12 +1427,10 @@ class MolSysView(
         before the widget was displayed was simply never drawn.
 
         So while a generation is in flight, scene messages wait here and are
-        flushed once the frontend confirms the structure is applied. Transport,
-        bootstrap and request/response traffic must not wait — it either drives
-        the handshake or is blocking a caller — and calls
-        ``_transmit_widget_message`` directly. That is the whole rule: the escape
-        hatch is a different method, not a list of exempt op names that would
-        drift out of date the moment a new one appeared.
+        flushed once the frontend confirms the structure is applied. Visual
+        captures, including live PNGs, need the applied structure and expire
+        if the stream cannot finish. Transport, bootstrap and lifecycle control
+        use ``_transmit_widget_message`` directly to keep the handshake runnable.
         """
         manager = self._structure_transfer_manager(defer_for_endpoint)
         if manager is not None and manager.has_active:
@@ -1442,16 +1445,20 @@ class MolSysView(
         """Release an exact renderer barrier, including an unsent capture.
 
         This is lifecycle control, independent of its canvas's structural queue.
-        The broker invokes it only for an abandoned reservation, after molecular
-        ownership is released. Successful capture never sends an abort.
+        Async capture publishes after molecular ownership is released. A
+        blocking PNG export can also retire its request while it owns the scene.
+        Successful capture never sends an abort.
         """
-        if request.reply_event != "visual_state_snapshot":
+        operation = {"visual_state_snapshot": "request_visual_state", "image_export": "request_image_export"}.get(
+            request.reply_event
+        )
+        if operation is None:
             return
         endpoint = None if request.endpoint_id == "primary" else request.endpoint_id
         self._endpoint_transfers.discard_deferred(
             endpoint,
             lambda message: (
-                message.get("op") == "request_visual_state"
+                message.get("op") == operation
                 and message.get("request_id") == request.request_id
                 and message.get("capture_revision") == request.revision
             ),
@@ -1746,6 +1753,18 @@ class MolSysView(
                 if self.movie._studio is not None:
                     self.movie._studio.cancel_endpoint(endpoint)
                 self._frontend_requests.cancel_endpoint(endpoint)
+                self._image_requests.cancel_endpoint(endpoint)
+        if event == "image_export" and "capture_revision" in content:
+            # The widget host stamps relayed popup replies. Qt's raw messages
+            # originate at the primary canvas. Studio has an independent broker.
+            if not self.closed and "studio_image_request_id" not in content:
+                endpoint = content.get("_capture_endpoint_id", "primary")
+                if endpoint == f"widget-host:{self._binary_session_id}":
+                    endpoint = "primary"
+                # A delivered renderer error is a valid reply. The public image
+                # exporter surfaces the renderer's error instead of parsing a PNG.
+                self._image_requests.receive({"ok": True, **content}, endpoint_id=endpoint)
+            return
         if content.get("event") == "visual_state_snapshot":
             # Publish outside the molecular lock: ipykernel can resume the
             # awaiting task before this connector callback returns.
@@ -3576,7 +3595,7 @@ class MolSysView(
             time.sleep(0.01)
         return None
 
-    def _request_image_export(
+    def _begin_image_export(
         self,
         *,
         width_px: int | None = None,
@@ -3585,12 +3604,9 @@ class MolSysView(
         transparent: bool = False,
         preset: str = "current",
         camera_snapshot: dict | None = None,
-        timeout_s: float = 2.0,
-    ) -> dict | None:
-        """Ask the frontend for an image export (best-effort)."""
-        if not self._ready:
-            return None
-        previous = self._last_image_export_event
+        timeout_s: float,
+    ):
+        """Reserve before sending. Even an immediate reply belongs to this request."""
         payload: dict[str, Any] = {
             "op": "request_image_export",
             "transparent": bool(transparent),
@@ -3603,15 +3619,43 @@ class MolSysView(
             payload["height"] = int(height_px)
         if camera_snapshot:
             payload["camera_snapshot"] = dict(camera_snapshot)
+        request = self._image_requests.begin(
+            endpoint_id="primary", reply_event="image_export", revision=uuid.uuid4().hex, timeout=timeout_s
+        )
+        payload.update(request_id=request.request_id, capture_revision=request.revision)
         try:
-            # Same reason as `_request_camera_snapshot`: a blocking request.
-            self._transmit_widget_message(payload)
-        except Exception:
+            self._send_widget_message(payload)
+        except BaseException:
+            self._image_requests.cancel(request)
+            raise
+        return request
+
+    def _request_image_export(self, *, timeout_s: float = 2.0, **options) -> dict | None:
+        """Return None only when there was no live canvas to ask."""
+        if not self._ready:
             return None
-        if timeout_s <= 0:
-            return self._last_image_export_event
-        current = self._wait_for_frontend_reply("_last_image_export_event", previous, timeout_s)
-        return dict(current) if current is not None else None
+        request = self._begin_image_export(timeout_s=timeout_s, **options)
+        process_events = getattr(self, "_qt_process_events", None)
+        try:
+            while not request.future.done():
+                remaining = request.deadline - time.monotonic()
+                if remaining <= 0:
+                    raise TimeoutError(
+                        "Timed out waiting for the live PNG. In Jupyter use await view.export.image_async(...)."
+                    )
+                if callable(process_events):
+                    process_events()
+                    if request.future.done():
+                        break
+                try:
+                    return request.future.result(
+                        timeout=min(remaining, 0.01) if callable(process_events) else remaining
+                    )
+                except TimeoutError:
+                    continue
+            return request.future.result()
+        finally:
+            self._image_requests.cancel(request)
 
     def _request_remote_image_download(self) -> None:
         router = getattr(self.widget, "router", None)
@@ -3904,12 +3948,13 @@ class MolSysView(
         )
 
     @staticmethod
-    def _write_png_data_uri(output_filename, data_uri):
+    def _write_png_data_uri(output_filename, data_uri, width=None, height=None, scale=1.0):
+        from .._private.png import write_canvas_png
+
         if not isinstance(data_uri, str) or not data_uri.startswith("data:image/png;base64,"):
             raise RuntimeError("Frontend image export did not return a PNG data URI.")
         image_bytes = base64.b64decode(data_uri.split(",", 1)[1], validate=True)
-        with open(output_filename, "wb") as stream:
-            stream.write(image_bytes)
+        write_canvas_png(output_filename, image_bytes, width, height, scale)
 
     def _export_image_headless_qt(
         self,
@@ -4031,7 +4076,7 @@ class MolSysView(
                 view.deleteLater()
             if state.get("error"):
                 raise RuntimeError(state["error"])
-            self._write_png_data_uri(output_filename, state.get("png"))
+            self._write_png_data_uri(output_filename, state.get("png"), w, h, scale)
 
     def _export_image_headless_playwright(
         self,
@@ -4082,7 +4127,7 @@ class MolSysView(
                     root.wait_for(state="attached", timeout=int(timeout_s * 1000))
                     if error := root.get_attribute("data-molsysviewer-image-error"):
                         raise RuntimeError(error)
-                    self._write_png_data_uri(output_filename, root.get_attribute("data-molsysviewer-png"))
+                    self._write_png_data_uri(output_filename, root.get_attribute("data-molsysviewer-png"), w, h, scale)
                 finally:
                     browser.close()
 
@@ -4107,7 +4152,7 @@ class MolSysView(
             preset=preset,
             camera_snapshot=camera_snapshot,
         )
-        if not event:
+        if event is None:
             self._export_image_headless(
                 output_filename,
                 width_px=width_px,
@@ -4119,13 +4164,25 @@ class MolSysView(
             )
             return
 
+        self._publish_image_export(output_filename, event, width_px, height_px, scale)
+
+    def _publish_image_export(self, output_filename, event, width_px, height_px, scale):
         if event.get("success") is False or event.get("error_type"):
             message = event.get("message")
             if not isinstance(message, str) or not message:
                 message = "Frontend image export failed."
             raise ValueError(message)
 
-        self._write_png_data_uri(output_filename, event.get("data_uri"))
+        if event.get("format") != "png":
+            raise ValueError("Unexpected format for PNG export.")
+        if width_px is None or height_px is None:
+            # The canvas resolves both dimensions from its drawing buffer
+            # when either input is missing. Its reply already includes scale.
+            width_px, height_px = event.get("rendered_width"), event.get("rendered_height")
+            if not all(type(value) is int and value > 0 for value in (width_px, height_px)):
+                raise ValueError("Missing resolved canvas PNG dimensions.")
+            scale = 1.0
+        self._write_png_data_uri(output_filename, event.get("data_uri"), width_px, height_px, scale)
 
     def _export_figure_impl(
         self,

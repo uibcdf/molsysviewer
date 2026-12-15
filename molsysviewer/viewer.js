@@ -159235,6 +159235,280 @@ async function drawMovieOverlays(context2, snapshot, signal) {
   }
 }
 
+// src/managers/camera-sync.ts
+function revision(value) {
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
+}
+function cameraSyncFingerprint(snapshot, cameraRevision) {
+  const value = cameraRevision === void 0 ? snapshot : { snapshot, camera_revision: cameraRevision };
+  return JSON.stringify(value, (key3, number) => {
+    if (key3 === "radiusMax") return void 0;
+    return typeof number === "number" ? Math.round(number * 1e8) / 1e8 : number;
+  });
+}
+var CameraSyncState = class {
+  constructor() {
+    this.completedRevision = 0;
+    this.inputSerial = 0;
+    this.authorityInputSerial = 0;
+    this.lastIntentRevision = -1;
+    this.authority = /* @__PURE__ */ new WeakMap();
+    this.peers = /* @__PURE__ */ new WeakMap();
+    this.bootstraps = /* @__PURE__ */ new WeakMap();
+  }
+  receive(message) {
+    if (!message || typeof message !== "object" || this.authority.has(message)) return;
+    if (message.op === "set_camera_sync_revision") {
+      if (revision(message.camera_revision) && (this.revision === void 0 || message.camera_revision > this.revision)) this.revision = message.camera_revision;
+      this.authority.set(message, { kind: "consume" });
+    } else if (["set_camera_snapshot", "reset_view", "reset_camera", "zoom", "zoom_to_position"].includes(message.op)) {
+      const next = message.camera_revision;
+      if (!revision(next)) {
+        if (this.revision !== void 0) this.authority.set(message, { kind: "consume" });
+        return;
+      }
+      if (this.revision !== void 0 && next < this.revision || next <= this.lastIntentRevision) {
+        this.authority.set(message, { kind: "consume" });
+        return;
+      }
+      this.revision = next;
+      this.lastIntentRevision = next;
+      this.authorityInputSerial = this.inputSerial;
+      const intent = this.intent = { revision: next, inputSerial: this.inputSerial, applied: false, superseded: false, completed: false };
+      this.authority.set(message, { kind: "intent", intent });
+    }
+  }
+  receivePeer(packet) {
+    if (!packet || typeof packet !== "object" || this.peers.has(packet)) return;
+    const versioned = "snapshot" in packet || "camera_revision" in packet;
+    const valid = versioned ? revision(packet.camera_revision) && this.revision !== void 0 && packet.camera_revision === this.revision && packet.snapshot && typeof packet.snapshot === "object" : this.revision === void 0;
+    this.peers.set(packet, valid ? {
+      snapshot: versioned ? packet.snapshot : packet,
+      revision: versioned ? packet.camera_revision : void 0,
+      inputSerial: this.inputSerial
+    } : null);
+  }
+  receiveBootstrap(data) {
+    if (data?.cameraSnapshot && typeof data === "object") this.bootstraps.set(data, {
+      snapshot: data.cameraSnapshot,
+      revision: revision(data.cameraSnapshotRevision) ? data.cameraSnapshotRevision : void 0,
+      inputSerial: this.inputSerial
+    });
+  }
+  plan(message) {
+    return this.authority.get(message);
+  }
+  peer(packet) {
+    this.receivePeer(packet);
+    return this.peers.get(packet) ?? null;
+  }
+  bootstrap(data) {
+    return this.bootstraps.get(data);
+  }
+  canApply(intent) {
+    return this.intent === intent && !intent.superseded && !intent.applied && intent.revision === this.revision && intent.inputSerial === this.inputSerial;
+  }
+  userInput() {
+    this.inputSerial++;
+    if (this.intent) this.intent.superseded = true;
+  }
+};
+var CameraSync = class {
+  constructor(controller, options, state = new CameraSyncState()) {
+    this.controller = controller;
+    this.options = options;
+    this.state = state;
+    this.key = "";
+    this.subscriptions = [];
+    this.disposed = false;
+    const canvas = controller.plugin.canvas3d;
+    let replay = true;
+    const draw = canvas?.didDraw?.subscribe(() => {
+      if (!replay) this.onDraw();
+    });
+    replay = false;
+    if (draw) this.subscriptions.push(draw);
+    const committed = canvas?.commited?.subscribe(() => this.onCommitted());
+    if (committed) this.subscriptions.push(committed);
+    const releaseNavigation = controller.setCameraNavigationHandler?.(() => {
+      if (this.disposed) return void 0;
+      this.state.userInput();
+      this.releaseWait(true);
+      if (this.state.revision === void 0) return void 0;
+      const wait = this.wait = {
+        kind: "navigation",
+        revision: this.state.revision,
+        inputSerial: this.state.inputSerial,
+        abort: new AbortController()
+      };
+      return this.application(wait);
+    });
+    if (releaseNavigation) this.subscriptions.push({ unsubscribe: releaseNavigation });
+    const input = canvas?.input;
+    const bindings = () => ({ ...DefaultTrackballBindings, ...canvas?.controls?.props?.bindings });
+    const subscribe = (stream, accepts) => {
+      const sub = stream?.subscribe((event) => {
+        if (accepts(event)) this.onUserInput();
+      });
+      if (sub) this.subscriptions.push(sub);
+    };
+    const buttonMatch = (names, event) => names.some((name) => bindings()?.[name] && Binding.match(bindings()[name], event.buttons, event.modifiers));
+    subscribe(input?.drag, (event) => buttonMatch(["dragRotate", "dragRotateZ", "dragPan", "dragZoom", "dragFocus", "dragFocusZoom"], event));
+    subscribe(input?.wheel, (event) => buttonMatch(["scrollZoom", "scrollFocus", "scrollFocusZoom"], event));
+    subscribe(input?.pinch, (event) => buttonMatch(["dragPan", "scrollZoom"], event));
+    subscribe(input?.move, (event) => !!input?.pointerLock && !!(event.movementX || event.movementY));
+    subscribe(input?.keyDown, (event) => Object.entries(bindings() ?? {}).some(([name, binding]) => name.startsWith("key") && Binding.matchKey(binding, event.code, event.modifiers, event.key)));
+  }
+  get completedRevision() {
+    if (this.state.revision === void 0 || this.state.intent?.revision === this.state.completedRevision && !this.state.intent.completed) return void 0;
+    return this.state.completedRevision;
+  }
+  fingerprint(snapshot, cameraRevision) {
+    return cameraSyncFingerprint(snapshot, cameraRevision);
+  }
+  reached(snapshot, target) {
+    const near = (a9, b17) => Number.isFinite(a9) && Number.isFinite(b17) && Math.abs(a9 - b17) <= 1e-6 * Math.max(1, Math.abs(a9), Math.abs(b17));
+    for (const field2 of ["position", "target"]) {
+      if (!target?.[field2] || !snapshot?.[field2] || !Array.from(target[field2]).every((value, index) => near(value, snapshot[field2][index]))) return false;
+    }
+    const a8 = snapshot.up, b16 = target.up;
+    const an = a8 && Math.hypot(...a8), bn = b16 && Math.hypot(...b16);
+    if (!an || !bn || !Array.from(b16).every((value, index) => near(value / bn, a8[index] / an))) return false;
+    return snapshot.mode === target.mode && near(snapshot.fov, target.fov) && near(snapshot.radius, Math.min(target.radius, snapshot.radiusMax));
+  }
+  releaseWait(cancel) {
+    const wait = this.wait;
+    if (!wait) return;
+    this.wait = void 0;
+    wait.releaseState?.();
+    if (cancel) wait.abort.abort();
+    wait.releaseController?.();
+    if (!cancel) wait.abort.abort();
+  }
+  onUserInput() {
+    if (this.disposed) return;
+    this.state.userInput();
+    this.releaseWait(true);
+    if (this.state.revision !== void 0) this.wait = {
+      kind: "input",
+      revision: this.state.revision,
+      inputSerial: this.state.inputSerial,
+      abort: new AbortController()
+    };
+  }
+  onCommitted() {
+    const wait = this.wait, canvas = this.controller.plugin.canvas3d;
+    if (this.disposed || !wait || wait.terminalDrawRequested || !wait.target || wait.revision !== this.state.revision || wait.inputSerial !== this.state.inputSerial || canvas?.camera?.transition?.inTransition) return;
+    const snapshot = this.controller.getCameraSnapshot();
+    if (!snapshot || !this.reached(snapshot, wait.target)) return;
+    wait.terminalDrawRequested = true;
+    canvas.requestDraw();
+  }
+  onDraw() {
+    if (this.disposed) return;
+    const snapshot = this.controller.getCameraSnapshot();
+    if (!snapshot) return;
+    const wait = this.wait, canvas = this.controller.plugin.canvas3d;
+    if (wait && wait.revision <= (this.state.revision ?? -1) && wait.inputSerial === this.state.inputSerial && (wait.kind === "input" || wait.target && !canvas?.camera?.transition?.inTransition && this.reached(snapshot, wait.target))) {
+      this.state.completedRevision = Math.max(this.state.completedRevision, wait.revision);
+      if (this.state.intent?.revision === wait.revision) this.state.intent.completed = true;
+      this.releaseWait(false);
+    }
+    const cameraRevision = this.completedRevision;
+    this.drawn = { snapshot, revision: cameraRevision };
+    if (this.state.revision !== void 0 && cameraRevision !== this.state.revision) return;
+    const key3 = this.fingerprint(snapshot, cameraRevision);
+    if (!this.options.enabled() || key3 === this.key) return;
+    if (this.timer === void 0) this.timer = setTimeout(() => {
+      this.timer = void 0;
+      if (this.disposed || !this.options.enabled() || !this.drawn) return;
+      const current2 = this.drawn;
+      if (this.state.revision !== void 0 && current2.revision !== this.state.revision) return;
+      const currentKey = this.fingerprint(current2.snapshot, current2.revision);
+      if (currentKey === this.key) return;
+      this.key = currentKey;
+      this.options.send(current2.revision === void 0 ? current2.snapshot : { snapshot: current2.snapshot, camera_revision: current2.revision });
+    }, 20);
+  }
+  async applyVersioned(message, cameraRevision, kind) {
+    this.releaseWait(false);
+    const wait = this.wait = {
+      kind,
+      revision: cameraRevision,
+      inputSerial: this.state.inputSerial,
+      abort: new AbortController()
+    };
+    await this.controller.handleMessage?.(message, { throwOnError: true, cameraIntent: this.application(wait) });
+  }
+  application(wait) {
+    const canvas = this.controller.plugin.canvas3d;
+    return {
+      signal: wait.abort.signal,
+      registerCleanup: (release) => {
+        wait.releaseController = release;
+      },
+      beforeResolve: () => {
+        if (this.wait !== wait || wait.abort.signal.aborted) return;
+        let replay = true;
+        const subscription = canvas.camera.stateChanged.subscribe(() => {
+          if (replay || this.wait !== wait || wait.abort.signal.aborted) return;
+          subscription.unsubscribe();
+          wait.releaseState = void 0;
+          wait.target = structuredClone(canvas.camera.transition.target);
+        });
+        replay = false;
+        wait.releaseState = () => subscription.unsubscribe();
+      }
+    };
+  }
+  /** Returns true when this private camera protocol consumed the message. */
+  async handleMessage(message) {
+    const plan = this.state.plan(message);
+    if (!plan) return false;
+    if (plan.kind === "intent" && this.state.canApply(plan.intent)) {
+      plan.intent.applied = true;
+      await this.applyVersioned(message, plan.intent.revision, "authority");
+    }
+    return true;
+  }
+  async apply(packet) {
+    const receipt = this.state.peer(packet);
+    if (!receipt || this.disposed || receipt.inputSerial !== this.state.inputSerial) return;
+    if (receipt.revision === void 0) {
+      if (this.state.revision !== void 0 || this.options.interacting()) return;
+      this.key = this.fingerprint(receipt.snapshot);
+      if (this.key !== this.fingerprint(this.controller.getCameraSnapshot())) await this.controller.setCameraSnapshot(receipt.snapshot, 0);
+      return;
+    }
+    if (receipt.revision !== this.state.revision || this.options.interacting() && this.state.inputSerial > this.state.authorityInputSerial) return;
+    if (this.wait?.revision === receipt.revision && ["input", "navigation"].includes(this.wait.kind)) return;
+    if (this.state.intent) this.state.intent.superseded = true;
+    this.key = this.fingerprint(receipt.snapshot, receipt.revision);
+    await this.applyVersioned({ op: "set_camera_snapshot", snapshot: receipt.snapshot, duration_ms: 0 }, receipt.revision, "peer");
+  }
+  async applyBootstrap(data) {
+    const receipt = this.state.bootstrap(data);
+    if (!receipt || this.disposed || receipt.inputSerial !== this.state.inputSerial) return;
+    if (this.state.revision === void 0) {
+      await this.apply(receipt.snapshot);
+      return;
+    }
+    if (receipt.revision === void 0) return;
+    const completed = receipt.revision ?? 0;
+    if (completed > this.state.revision || completed < this.state.completedRevision) return;
+    if (this.state.intent && !this.state.intent.superseded && this.state.completedRevision < this.state.intent.revision && this.state.intent.revision > completed) return;
+    if (completed === this.state.revision && this.state.intent) this.state.intent.superseded = true;
+    this.key = this.fingerprint(receipt.snapshot, completed);
+    await this.applyVersioned({ op: "set_camera_snapshot", snapshot: receipt.snapshot, duration_ms: 0 }, completed, "bootstrap");
+  }
+  dispose() {
+    this.disposed = true;
+    if (this.timer !== void 0) clearTimeout(this.timer);
+    this.releaseWait(true);
+    for (const subscription of this.subscriptions) subscription.unsubscribe();
+  }
+};
+
 // src/managers/viewport-image-renderer.ts
 var ViewportImageRenderer = class {
   constructor() {
@@ -159259,6 +159533,7 @@ var ViewportImageRenderer = class {
     const targetHeight = useCustomResolution ? height : viewportHeight;
     const scaledWidth = Math.max(1, Math.round(targetWidth * validScale));
     const scaledHeight = Math.max(1, Math.round(targetHeight * validScale));
+    options.onSize?.(scaledWidth, scaledHeight);
     if (unavailable || this.closed) return {
       success: false,
       error_type: "NoLiveCanvas",
@@ -159303,6 +159578,7 @@ var ViewportImageRenderer = class {
     const signal = options.signal ? AbortSignal.any([this.lifetime.signal, options.signal]) : this.lifetime.signal;
     signal.throwIfAborted();
     const snapshot = options.cameraSnapshot ? source.getCameraSnapshot() : void 0;
+    let appliedCamera;
     const background = source.scene.isDarkMode ? "dark" : "light";
     const target = options.transparent ? void 0 : options.preset === "publication-light" ? "light" : options.preset === "publication-dark" ? "dark" : void 0;
     const previous = helper.values;
@@ -159314,7 +159590,18 @@ var ViewportImageRenderer = class {
         signal.throwIfAborted();
       }
       if (options.cameraSnapshot) {
+        if (!snapshot || !source.plugin.canvas3d) throw new Error("No live camera for PNG export.");
         await source.setCameraSnapshot(options.cameraSnapshot, 0);
+        source.plugin.canvas3d.commit(true);
+        const applied = source.getCameraSnapshot();
+        if (!applied) throw new Error("The PNG camera is unavailable.");
+        appliedCamera = cameraSyncFingerprint(applied);
+        for (const key3 of ["position", "target", "up", "mode", "fov"]) {
+          const requested = options.cameraSnapshot[key3];
+          if (requested !== void 0 && cameraSyncFingerprint(requested) !== cameraSyncFingerprint(applied[key3])) {
+            throw new Error("The requested PNG camera was not applied.");
+          }
+        }
         signal.throwIfAborted();
       }
       helper.behaviors.values.next({
@@ -159331,15 +159618,24 @@ var ViewportImageRenderer = class {
       } });
       await waitForImageAssets(pass, [signal]);
       signal.throwIfAborted();
+      if (appliedCamera && cameraSyncFingerprint(source.getCameraSnapshot()) !== appliedCamera) {
+        throw new Error("The camera changed before PNG export.");
+      }
       const uri = options.signal ? await this.renderCancellable(source.plugin, options, scaledWidth, scaledHeight, signal) : await helper.getImageDataUri();
       signal.throwIfAborted();
+      if (appliedCamera && cameraSyncFingerprint(source.getCameraSnapshot()) !== appliedCamera) {
+        throw new Error("The camera changed during PNG export.");
+      }
       return uri;
     } finally {
       try {
         if (!this.closed) {
           helper.behaviors.values.next(previous);
           if (sampling) helper.imagePass.setProps({ multiSample: sampling });
-          if (snapshot) await source.setCameraSnapshot(snapshot, 0);
+          if (snapshot && appliedCamera && cameraSyncFingerprint(source.getCameraSnapshot()) === appliedCamera) {
+            await source.setCameraSnapshot(snapshot, 0);
+            source.plugin.canvas3d?.commit(true);
+          }
           if (!this.closed && target && target !== background) await source.scene.toggleBackground(background);
         }
       } finally {
@@ -159349,7 +159645,7 @@ var ViewportImageRenderer = class {
   }
   async renderCancellable(plugin, options, width, height, signal) {
     const helper = plugin.helpers.viewportScreenshot;
-    const task = Task.create(options.nativeViewport ? "Render PNG image" : "Render Movie frame", async (ctx) => {
+    const task = Task.create(options.nativeViewport || options.onSize ? "Render PNG image" : "Render Movie frame", async (ctx) => {
       const running = plugin.animationLoop.isAnimating;
       if (running) plugin.animationLoop.stop({ noDraw: true });
       try {
@@ -196565,6 +196861,9 @@ function isStudioWorkFileResult(message) {
 function isFrontendRequest(message) {
   return message?.op === "request_camera_snapshot" || message?.op === "request_image_export" || message?.op === "request_visual_state";
 }
+function needsCaptureReservation(message) {
+  return message?.op === "request_visual_state" || isStudioImageRequest(message) || message?.op === "request_image_export" && captureKey(message) !== null;
+}
 async function captureAtScenePrefix(controller, message, send, capture) {
   const pending = handleFrontendRequest(controller, message, send, capture);
   if (message.capture_version === 2) {
@@ -196669,6 +196968,8 @@ async function handleFrontendRequest(controller, message, send, capture) {
   }
   if (message.op !== "request_image_export") throw new Error("Unknown frontend request.");
   const studioImage = isStudioImageRequest(message);
+  const correlated = needsCaptureReservation(message);
+  const size4 = {};
   const options = {
     width: typeof message.width === "number" ? message.width : void 0,
     height: typeof message.height === "number" ? message.height : void 0,
@@ -196676,7 +196977,13 @@ async function handleFrontendRequest(controller, message, send, capture) {
     transparent: !!message.transparent,
     preset: typeof message.preset === "string" ? message.preset : void 0,
     cameraSnapshot: message.camera_snapshot && typeof message.camera_snapshot === "object" ? message.camera_snapshot : void 0,
-    ...studioImage ? { signal: capture?.signal, nativeViewport: true } : {}
+    ...correlated ? { signal: capture?.signal } : {},
+    ...studioImage ? { nativeViewport: true } : correlated ? {
+      onSize: (width, height) => {
+        size4.rendered_width = width;
+        size4.rendered_height = height;
+      }
+    } : {}
   };
   const metadata = {
     event: "image_export",
@@ -196686,22 +196993,19 @@ async function handleFrontendRequest(controller, message, send, capture) {
     width: options.width,
     height: options.height,
     format: "png",
-    ...studioImage ? {
-      request_id: message.request_id,
-      capture_revision: message.capture_revision,
-      studio_image_request_id: message.studio_image_request_id
-    } : {}
+    ...correlated ? { request_id: message.request_id, capture_revision: message.capture_revision } : {},
+    ...studioImage ? { studio_image_request_id: message.studio_image_request_id } : {}
   };
   try {
-    if (studioImage && (!capture || capture.refused)) throw new Error("The image capture could not be reserved.");
+    if (correlated && (!capture || capture.refused)) throw new Error("The image capture could not be reserved.");
     if (capture?.signal.aborted) return;
     const result2 = await controller.getImageDataUri(options);
     if (capture?.signal.aborted) return;
-    if (typeof result2 === "string" && result2) send({ ...metadata, data_uri: result2 });
+    if (typeof result2 === "string" && result2) send({ ...metadata, ...size4, data_uri: result2 });
     else if (result2 && typeof result2 === "object" && result2.success === false) send({ ...result2, ...metadata });
-    else if (studioImage) send({ ...metadata, success: false, message: "PNG rendering returned no image." });
+    else if (correlated) send({ ...metadata, success: false, message: "PNG rendering returned no image." });
   } catch (error2) {
-    if (!studioImage) throw error2;
+    if (!correlated) throw error2;
     if (!capture?.signal.aborted) send({
       ...metadata,
       success: false,
@@ -197438,280 +197742,6 @@ var ArrayNativeStreamReceiver = class {
       generation: message.generation,
       ...targetIdentity(message)
     });
-  }
-};
-
-// src/managers/camera-sync.ts
-function revision(value) {
-  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
-}
-function cameraSyncFingerprint(snapshot, cameraRevision) {
-  const value = cameraRevision === void 0 ? snapshot : { snapshot, camera_revision: cameraRevision };
-  return JSON.stringify(value, (key3, number) => {
-    if (key3 === "radiusMax") return void 0;
-    return typeof number === "number" ? Math.round(number * 1e8) / 1e8 : number;
-  });
-}
-var CameraSyncState = class {
-  constructor() {
-    this.completedRevision = 0;
-    this.inputSerial = 0;
-    this.authorityInputSerial = 0;
-    this.lastIntentRevision = -1;
-    this.authority = /* @__PURE__ */ new WeakMap();
-    this.peers = /* @__PURE__ */ new WeakMap();
-    this.bootstraps = /* @__PURE__ */ new WeakMap();
-  }
-  receive(message) {
-    if (!message || typeof message !== "object" || this.authority.has(message)) return;
-    if (message.op === "set_camera_sync_revision") {
-      if (revision(message.camera_revision) && (this.revision === void 0 || message.camera_revision > this.revision)) this.revision = message.camera_revision;
-      this.authority.set(message, { kind: "consume" });
-    } else if (["set_camera_snapshot", "reset_view", "reset_camera", "zoom", "zoom_to_position"].includes(message.op)) {
-      const next = message.camera_revision;
-      if (!revision(next)) {
-        if (this.revision !== void 0) this.authority.set(message, { kind: "consume" });
-        return;
-      }
-      if (this.revision !== void 0 && next < this.revision || next <= this.lastIntentRevision) {
-        this.authority.set(message, { kind: "consume" });
-        return;
-      }
-      this.revision = next;
-      this.lastIntentRevision = next;
-      this.authorityInputSerial = this.inputSerial;
-      const intent = this.intent = { revision: next, inputSerial: this.inputSerial, applied: false, superseded: false, completed: false };
-      this.authority.set(message, { kind: "intent", intent });
-    }
-  }
-  receivePeer(packet) {
-    if (!packet || typeof packet !== "object" || this.peers.has(packet)) return;
-    const versioned = "snapshot" in packet || "camera_revision" in packet;
-    const valid = versioned ? revision(packet.camera_revision) && this.revision !== void 0 && packet.camera_revision === this.revision && packet.snapshot && typeof packet.snapshot === "object" : this.revision === void 0;
-    this.peers.set(packet, valid ? {
-      snapshot: versioned ? packet.snapshot : packet,
-      revision: versioned ? packet.camera_revision : void 0,
-      inputSerial: this.inputSerial
-    } : null);
-  }
-  receiveBootstrap(data) {
-    if (data?.cameraSnapshot && typeof data === "object") this.bootstraps.set(data, {
-      snapshot: data.cameraSnapshot,
-      revision: revision(data.cameraSnapshotRevision) ? data.cameraSnapshotRevision : void 0,
-      inputSerial: this.inputSerial
-    });
-  }
-  plan(message) {
-    return this.authority.get(message);
-  }
-  peer(packet) {
-    this.receivePeer(packet);
-    return this.peers.get(packet) ?? null;
-  }
-  bootstrap(data) {
-    return this.bootstraps.get(data);
-  }
-  canApply(intent) {
-    return this.intent === intent && !intent.superseded && !intent.applied && intent.revision === this.revision && intent.inputSerial === this.inputSerial;
-  }
-  userInput() {
-    this.inputSerial++;
-    if (this.intent) this.intent.superseded = true;
-  }
-};
-var CameraSync = class {
-  constructor(controller, options, state = new CameraSyncState()) {
-    this.controller = controller;
-    this.options = options;
-    this.state = state;
-    this.key = "";
-    this.subscriptions = [];
-    this.disposed = false;
-    const canvas = controller.plugin.canvas3d;
-    let replay = true;
-    const draw = canvas?.didDraw?.subscribe(() => {
-      if (!replay) this.onDraw();
-    });
-    replay = false;
-    if (draw) this.subscriptions.push(draw);
-    const committed = canvas?.commited?.subscribe(() => this.onCommitted());
-    if (committed) this.subscriptions.push(committed);
-    const releaseNavigation = controller.setCameraNavigationHandler?.(() => {
-      if (this.disposed) return void 0;
-      this.state.userInput();
-      this.releaseWait(true);
-      if (this.state.revision === void 0) return void 0;
-      const wait = this.wait = {
-        kind: "navigation",
-        revision: this.state.revision,
-        inputSerial: this.state.inputSerial,
-        abort: new AbortController()
-      };
-      return this.application(wait);
-    });
-    if (releaseNavigation) this.subscriptions.push({ unsubscribe: releaseNavigation });
-    const input = canvas?.input;
-    const bindings = () => ({ ...DefaultTrackballBindings, ...canvas?.controls?.props?.bindings });
-    const subscribe = (stream, accepts) => {
-      const sub = stream?.subscribe((event) => {
-        if (accepts(event)) this.onUserInput();
-      });
-      if (sub) this.subscriptions.push(sub);
-    };
-    const buttonMatch = (names, event) => names.some((name) => bindings()?.[name] && Binding.match(bindings()[name], event.buttons, event.modifiers));
-    subscribe(input?.drag, (event) => buttonMatch(["dragRotate", "dragRotateZ", "dragPan", "dragZoom", "dragFocus", "dragFocusZoom"], event));
-    subscribe(input?.wheel, (event) => buttonMatch(["scrollZoom", "scrollFocus", "scrollFocusZoom"], event));
-    subscribe(input?.pinch, (event) => buttonMatch(["dragPan", "scrollZoom"], event));
-    subscribe(input?.move, (event) => !!input?.pointerLock && !!(event.movementX || event.movementY));
-    subscribe(input?.keyDown, (event) => Object.entries(bindings() ?? {}).some(([name, binding]) => name.startsWith("key") && Binding.matchKey(binding, event.code, event.modifiers, event.key)));
-  }
-  get completedRevision() {
-    if (this.state.revision === void 0 || this.state.intent?.revision === this.state.completedRevision && !this.state.intent.completed) return void 0;
-    return this.state.completedRevision;
-  }
-  fingerprint(snapshot, cameraRevision) {
-    return cameraSyncFingerprint(snapshot, cameraRevision);
-  }
-  reached(snapshot, target) {
-    const near = (a9, b17) => Number.isFinite(a9) && Number.isFinite(b17) && Math.abs(a9 - b17) <= 1e-6 * Math.max(1, Math.abs(a9), Math.abs(b17));
-    for (const field2 of ["position", "target"]) {
-      if (!target?.[field2] || !snapshot?.[field2] || !Array.from(target[field2]).every((value, index) => near(value, snapshot[field2][index]))) return false;
-    }
-    const a8 = snapshot.up, b16 = target.up;
-    const an = a8 && Math.hypot(...a8), bn = b16 && Math.hypot(...b16);
-    if (!an || !bn || !Array.from(b16).every((value, index) => near(value / bn, a8[index] / an))) return false;
-    return snapshot.mode === target.mode && near(snapshot.fov, target.fov) && near(snapshot.radius, Math.min(target.radius, snapshot.radiusMax));
-  }
-  releaseWait(cancel) {
-    const wait = this.wait;
-    if (!wait) return;
-    this.wait = void 0;
-    wait.releaseState?.();
-    if (cancel) wait.abort.abort();
-    wait.releaseController?.();
-    if (!cancel) wait.abort.abort();
-  }
-  onUserInput() {
-    if (this.disposed) return;
-    this.state.userInput();
-    this.releaseWait(true);
-    if (this.state.revision !== void 0) this.wait = {
-      kind: "input",
-      revision: this.state.revision,
-      inputSerial: this.state.inputSerial,
-      abort: new AbortController()
-    };
-  }
-  onCommitted() {
-    const wait = this.wait, canvas = this.controller.plugin.canvas3d;
-    if (this.disposed || !wait || wait.terminalDrawRequested || !wait.target || wait.revision !== this.state.revision || wait.inputSerial !== this.state.inputSerial || canvas?.camera?.transition?.inTransition) return;
-    const snapshot = this.controller.getCameraSnapshot();
-    if (!snapshot || !this.reached(snapshot, wait.target)) return;
-    wait.terminalDrawRequested = true;
-    canvas.requestDraw();
-  }
-  onDraw() {
-    if (this.disposed) return;
-    const snapshot = this.controller.getCameraSnapshot();
-    if (!snapshot) return;
-    const wait = this.wait, canvas = this.controller.plugin.canvas3d;
-    if (wait && wait.revision <= (this.state.revision ?? -1) && wait.inputSerial === this.state.inputSerial && (wait.kind === "input" || wait.target && !canvas?.camera?.transition?.inTransition && this.reached(snapshot, wait.target))) {
-      this.state.completedRevision = Math.max(this.state.completedRevision, wait.revision);
-      if (this.state.intent?.revision === wait.revision) this.state.intent.completed = true;
-      this.releaseWait(false);
-    }
-    const cameraRevision = this.completedRevision;
-    this.drawn = { snapshot, revision: cameraRevision };
-    if (this.state.revision !== void 0 && cameraRevision !== this.state.revision) return;
-    const key3 = this.fingerprint(snapshot, cameraRevision);
-    if (!this.options.enabled() || key3 === this.key) return;
-    if (this.timer === void 0) this.timer = setTimeout(() => {
-      this.timer = void 0;
-      if (this.disposed || !this.options.enabled() || !this.drawn) return;
-      const current2 = this.drawn;
-      if (this.state.revision !== void 0 && current2.revision !== this.state.revision) return;
-      const currentKey = this.fingerprint(current2.snapshot, current2.revision);
-      if (currentKey === this.key) return;
-      this.key = currentKey;
-      this.options.send(current2.revision === void 0 ? current2.snapshot : { snapshot: current2.snapshot, camera_revision: current2.revision });
-    }, 20);
-  }
-  async applyVersioned(message, cameraRevision, kind) {
-    this.releaseWait(false);
-    const wait = this.wait = {
-      kind,
-      revision: cameraRevision,
-      inputSerial: this.state.inputSerial,
-      abort: new AbortController()
-    };
-    await this.controller.handleMessage?.(message, { throwOnError: true, cameraIntent: this.application(wait) });
-  }
-  application(wait) {
-    const canvas = this.controller.plugin.canvas3d;
-    return {
-      signal: wait.abort.signal,
-      registerCleanup: (release) => {
-        wait.releaseController = release;
-      },
-      beforeResolve: () => {
-        if (this.wait !== wait || wait.abort.signal.aborted) return;
-        let replay = true;
-        const subscription = canvas.camera.stateChanged.subscribe(() => {
-          if (replay || this.wait !== wait || wait.abort.signal.aborted) return;
-          subscription.unsubscribe();
-          wait.releaseState = void 0;
-          wait.target = structuredClone(canvas.camera.transition.target);
-        });
-        replay = false;
-        wait.releaseState = () => subscription.unsubscribe();
-      }
-    };
-  }
-  /** Returns true when this private camera protocol consumed the message. */
-  async handleMessage(message) {
-    const plan = this.state.plan(message);
-    if (!plan) return false;
-    if (plan.kind === "intent" && this.state.canApply(plan.intent)) {
-      plan.intent.applied = true;
-      await this.applyVersioned(message, plan.intent.revision, "authority");
-    }
-    return true;
-  }
-  async apply(packet) {
-    const receipt = this.state.peer(packet);
-    if (!receipt || this.disposed || receipt.inputSerial !== this.state.inputSerial) return;
-    if (receipt.revision === void 0) {
-      if (this.state.revision !== void 0 || this.options.interacting()) return;
-      this.key = this.fingerprint(receipt.snapshot);
-      if (this.key !== this.fingerprint(this.controller.getCameraSnapshot())) await this.controller.setCameraSnapshot(receipt.snapshot, 0);
-      return;
-    }
-    if (receipt.revision !== this.state.revision || this.options.interacting() && this.state.inputSerial > this.state.authorityInputSerial) return;
-    if (this.wait?.revision === receipt.revision && ["input", "navigation"].includes(this.wait.kind)) return;
-    if (this.state.intent) this.state.intent.superseded = true;
-    this.key = this.fingerprint(receipt.snapshot, receipt.revision);
-    await this.applyVersioned({ op: "set_camera_snapshot", snapshot: receipt.snapshot, duration_ms: 0 }, receipt.revision, "peer");
-  }
-  async applyBootstrap(data) {
-    const receipt = this.state.bootstrap(data);
-    if (!receipt || this.disposed || receipt.inputSerial !== this.state.inputSerial) return;
-    if (this.state.revision === void 0) {
-      await this.apply(receipt.snapshot);
-      return;
-    }
-    if (receipt.revision === void 0) return;
-    const completed = receipt.revision ?? 0;
-    if (completed > this.state.revision || completed < this.state.completedRevision) return;
-    if (this.state.intent && !this.state.intent.superseded && this.state.completedRevision < this.state.intent.revision && this.state.intent.revision > completed) return;
-    if (completed === this.state.revision && this.state.intent) this.state.intent.superseded = true;
-    this.key = this.fingerprint(receipt.snapshot, completed);
-    await this.applyVersioned({ op: "set_camera_snapshot", snapshot: receipt.snapshot, duration_ms: 0 }, completed, "bootstrap");
-  }
-  dispose() {
-    this.disposed = true;
-    if (this.timer !== void 0) clearTimeout(this.timer);
-    this.releaseWait(true);
-    for (const subscription of this.subscriptions) subscription.unsubscribe();
   }
 };
 
@@ -202026,7 +202056,7 @@ async function bootDocsView(opts) {
     }
     cameraSyncState.receive(msg);
     const meta = messageMeta(msg);
-    const capture = hasAuthority && msg?.op === "request_visual_state" ? visualStateCaptures.reserve(msg) : void 0;
+    const capture = hasAuthority && needsCaptureReservation(msg) ? visualStateCaptures.reserve(msg) : void 0;
     const perform = async () => {
       try {
         if (hasAuthority && isFrontendControl(msg)) {
@@ -202043,7 +202073,7 @@ async function bootDocsView(opts) {
           await waitForCanvasDraw(canvas);
           await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
         } else if (hasAuthority && isFrontendRequest(msg)) {
-          if (msg.op !== "request_visual_state" || capture) {
+          if (!needsCaptureReservation(msg) || capture) {
             if (capture) await captureAtScenePrefix(controller, msg, notifyHost, capture);
             else await handleFrontendRequest(controller, msg, notifyHost);
           }
@@ -202730,7 +202760,7 @@ function render({ model, el, runtimeSource }) {
     onPanelPopClick: enablePopout ? () => openPanelPopup() : void 0
   });
   const queueFrontendRequest = (msg, send) => {
-    if (msg.op === "request_visual_state" || isStudioImageRequest(msg)) {
+    if (needsCaptureReservation(msg)) {
       const capture = visualStateCaptures.reserve(msg);
       if (!capture) return;
       messageQueue = messageQueue.then(async () => {
@@ -203033,7 +203063,7 @@ function render({ model, el, runtimeSource }) {
             const panelEvent = ["panel_navigate", "panel_unmount", "addon_panel_action"].includes(data.event);
             const endpointId = popupMessage.channel.popupEndpointId;
             sendEndpointAction(
-              panelEvent ? { ...data, _panel_endpoint_id: popupMessage.channel.popupEndpointId } : data.event === "visual_state_snapshot" ? { ...data, _capture_endpoint_id: popupMessage.channel.popupEndpointId } : data,
+              panelEvent ? { ...data, _panel_endpoint_id: popupMessage.channel.popupEndpointId } : data.event === "visual_state_snapshot" || data.event === "image_export" ? { ...data, _capture_endpoint_id: popupMessage.channel.popupEndpointId } : data,
               endpointId,
               popupMessage.channel.mode === "panel" ? panelCanvasEndpoints.get(endpointId) ?? endpointId : endpointId
             );

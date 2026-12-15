@@ -1,5 +1,8 @@
 # Archived implementation plans
 
+- [Forgejo #399: PNG sample precision](producer_png_precision.md) — Figure bundles retain the original 16-bit samples and verify a change in the low byte.
+- [Forgejo #398: Late live PNG replies](late_python_png_reply.md) — Correlated capture, committed cameras and validated atomic output prevent stale PNG substitution.
+
 - [Forgejo #8: Exported-page cold review](export_rework_rough_edges.md) — The core Chromium lane verifies the real HTML on its own, offline and without external requests.
 - [Forgejo #349: Missing Beartype notice](notebook_missing_beartype_notice.md) — A fresh JupyterLab kernel shows the installation notice once and renders both dialanine views on the integrated development branches.
 - [Forgejo #366: Add-on site placement and picking](addon_site_placement_and_picking.md) — Real PharmacophoreMT controls confirm points in empty and loaded canvases and pick individual sites by key across presentations.

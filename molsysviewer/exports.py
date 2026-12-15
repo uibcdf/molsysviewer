@@ -171,9 +171,45 @@ class ExportManager:
         camera_snapshot: dict[str, Any] | None = None,
         skip_digestion: bool = False,
     ) -> None:
-        """Export the current viewer scene as a PNG image file."""
+        """Export a PNG from a native or headless view. Await image_async in a live notebook."""
         self._view._export_image_impl(  # noqa: SLF001
             output_filename,
+            width_px=width_px,
+            height_px=height_px,
+            scale=scale,
+            transparent=transparent,
+            preset=preset,
+            camera_snapshot=camera_snapshot,
+        )
+
+    @signal(tags=["export", "image"], extra_factory=_export_image_signal_extra)
+    @digest()
+    async def image_async(
+        self,
+        output_filename: str,
+        *,
+        width_px: int | None = None,
+        height_px: int | None = None,
+        scale: float = 1.0,
+        transparent: bool = False,
+        preset: str = "current",
+        camera_snapshot: dict[str, Any] | None = None,
+        timeout: float = 5.0,
+        skip_digestion: bool = False,
+    ) -> None:
+        """Capture the live primary canvas without blocking the Jupyter kernel.
+
+        Await this method after the view has loaded. Pause playback and keep
+        the scene stable during capture. The timeout in seconds includes
+        waiting for scene ownership. Cancellation before publication leaves
+        the destination intact. File validation and writing are synchronous.
+        """
+        from .viewer.visual_capture import save_live_png
+
+        await save_live_png(
+            self._view,
+            output_filename,
+            timeout=timeout,
             width_px=width_px,
             height_px=height_px,
             scale=scale,

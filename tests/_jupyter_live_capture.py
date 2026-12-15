@@ -24,6 +24,7 @@ _PROFILES = (
     "background",
     "lifecycle",
     "frame-authority",
+    "png",
     "movie",
     "movie-story",
     "result-plots",
@@ -513,7 +514,20 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
                 }
             ],
         }
-        if profile == "lifecycle":
+        if profile == "png":
+            origins = {}
+            for name in (
+                "molsysviewer.viewer.core",
+                "molsysviewer.exports",
+                "molsysviewer.widget",
+                "molsysviewer.viewer.visual_capture",
+                "molsysmt",
+                "molsysmt._rust",
+            ):
+                source = Path(importlib.util.find_spec(name).origin).resolve()
+                origins[name] = (str(source), hashlib.sha256(source.read_bytes()).hexdigest())
+            notebook["cells"][0]["source"].insert(0, f"_png_origins = {origins!r}\n")
+        elif profile == "lifecycle":
             import runpy
 
             notebook["cells"] = [
@@ -592,6 +606,7 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
                     "lifecycle": "_jupyter_widget_lifecycle.mjs",
                     "full": "_jupyter_live_capture.mjs",
                     "frame-authority": "_jupyter_live_capture.mjs",
+                    "png": "_jupyter_live_capture.mjs",
                     "movie": "_jupyter_live_capture.mjs",
                     "movie-story": "_jupyter_live_capture.mjs",
                     "result-plots": "_jupyter_result_plots.mjs",

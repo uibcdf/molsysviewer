@@ -794,9 +794,20 @@ Preferred export surface:
 
 - `view.export.html(...)`
 - `view.export.image(...)`
+- `view.export.image_async()` (method) is experimental for live capture
 - `view.export.figure(...)`
 - `view.export.figure_variants(...)`
 - `view.export.figure_publication_set(...)`
+
+In a live Jupyter notebook use `await view.export.image_async(...)` on
+the primary widget. It accepts the image options below and a `timeout`
+in seconds (default 5). Pause playback before capture. The operation
+yields to the kernel while awaiting scene ownership and a correlated
+reply. It rechecks the scene and frame before synchronous validation
+and atomic publication. Cancellation before publication preserves the
+destination. The method requires a ready canvas. Synchronous
+`view.export.image(...)` supports native Qt and headless rendering.
+A timeout after dispatch to a live canvas raises an error.
 
 `view.export.image(...)` may receive an explicit `camera_snapshot=...` when the
 export should use a saved camera rather than the live current viewport.

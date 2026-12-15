@@ -4,7 +4,52 @@ import { BehaviorSubject } from "rxjs";
 import { Camera } from "molstar/lib/mol-canvas3d/camera";
 import { readCanvasDraw, waitForCanvasDraw } from "../../src/managers/canvas-draw";
 import { CapturePresentationFence } from "../../src/managers/capture-presentation";
-import { captureAtScenePrefix, handleFrontendRequest, VisualStateCaptureRequests } from "../../src/messages/frontend-requests";
+import { captureAtScenePrefix, handleFrontendRequest, needsCaptureReservation, VisualStateCaptureRequests } from "../../src/messages/frontend-requests";
+
+test("Python PNG reserves the scene and echoes the pair and resolved size without Studio ownership", async () => {
+    const requests = new VisualStateCaptureRequests(), replies: any[] = [];
+    const message = { op: "request_image_export", request_id: "python", capture_revision: "unique", scale: 1.5 };
+    assert.equal(needsCaptureReservation(message), true);
+    assert.equal(needsCaptureReservation({ op: message.op }), false);
+    const capture = requests.reserve(message)!;
+    const controller: any = { getImageDataUri: async (options: any) => {
+        assert.equal(options.signal, capture.signal);
+        assert.equal("nativeViewport" in options, false);
+        options.onSize(360, 240);
+        return "data:image/png;base64,iVBORw0KGgo";
+    } };
+    try {
+        await captureAtScenePrefix(controller, message, reply => replies.push(reply), capture);
+        assert.equal(replies.length, 1);
+        assert.equal(replies[0].request_id, message.request_id);
+        assert.equal(replies[0].capture_revision, message.capture_revision);
+        assert.equal(replies[0].rendered_width, 360);
+        assert.equal(replies[0].rendered_height, 240);
+        assert.equal("studio_image_request_id" in replies[0], false);
+        assert.equal(requests.reserve(message), null);
+    } finally { requests.dispose(); }
+});
+
+test("Python PNG errors retain both identifiers and cancellation suppresses late pixels", async () => {
+    const requests = new VisualStateCaptureRequests(), replies: any[] = [];
+    const message = { op: "request_image_export", request_id: "python", capture_revision: "first" };
+    const controller: any = { getImageDataUri: async () => { throw new Error("Render failed"); } };
+    try {
+        await handleFrontendRequest(controller, message, reply => replies.push(reply), requests.reserve(message)!);
+        assert.equal(replies[0].success, false);
+        assert.equal(replies[0].message, "Render failed");
+        assert.equal(replies[0].request_id, message.request_id);
+        assert.equal(replies[0].capture_revision, message.capture_revision);
+        const next = { ...message, capture_revision: "second" };
+        controller.getImageDataUri = async () => "late";
+        const capture = requests.reserve(next)!;
+        const pending = handleFrontendRequest(controller, next, reply => replies.push(reply), capture);
+        requests.cancel(next);
+        await pending;
+        assert.equal(capture.signal.aborted, true);
+        assert.equal(replies.length, 1);
+    } finally { requests.dispose(); }
+});
 
 test("Studio PNG carries its cancellation signal, native viewport and private correlation", async () => {
     const requests = new VisualStateCaptureRequests(), replies: any[] = [];

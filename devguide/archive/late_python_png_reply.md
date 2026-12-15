@@ -1,13 +1,13 @@
 ---
 summary: A late PNG reply can be saved by the next Python image export.
 issue: MolI/molsysviewer#398
-status: open
+status: resolved
 opened: 2026-12-15
-closed:
+closed: 2026-12-15
 severity: high
 verification: reproduced
 area: [export, capture, python]
-guard:
+guard: tests/test_image_export_request.py::test_late_reply_cannot_complete_next_python_png
 normative:
 blocked_by: []
 supersedes: []
@@ -15,8 +15,8 @@ supersedes: []
 
 # A late image reply can complete the next Python export
 
-**Open, reproduced on December 15, 2026.** [MolSysViewer #398](https://git.uibcdf.org/MolI/molsysviewer/issues/398)
-affects the ordinary live Python PNG path. The severity reflects silent
+**Reproduced and resolved on December 15, 2026.** [MolSysViewer #398](https://git.uibcdf.org/MolI/molsysviewer/issues/398)
+affected the ordinary live Python PNG path. The severity reflects silent
 substitution of a figure. The incidence in normal use is unknown.
 
 ## What
@@ -99,15 +99,57 @@ frame in a real figure and a failure in detached Studio remain unproven.
 
 ## Correction and acceptance
 
-Extend the [existing request registry](../../molsysviewer/viewer/frontend_requests.py)
-and validate the actual sending endpoint. Cover success, error, timeout,
-cancellation, closure, duplicate and reversed delivery. Preserve the
-separate no-frontend route. A stale reply must never publish a file.
+The live export uses a per-view [request registry](../../molsysviewer/viewer/frontend_requests.py).
+Each request reserves its own scene queue position. Success and failure
+must match the endpoint, request ID and capture revision. The live path
+retires abandoned requests and reports a timeout. A view without a ready
+frontend can still render headlessly. The [PNG writer](../../molsysviewer/_private/png.py)
+checks the compressed stream, row filters, dimensions and checksums before
+replacing an existing file atomically.
 
-Start with [Python image requests](../../tests/test_image_export_request.py).
-Then hold a genuinely rendered PNG in transit, issue B at equal size with
-a different camera or structure, and deliver A during B. Compare B with
-its independent decoded reference, prove the references differ and repeat
-without B's reply over an existing file. Verify the next valid request and
-the independent [Studio workflow](../../molsysviewer/js/tests/e2e/studio-image-export.e2e.ts).
-Track the broader export work in the [rendering plan](../pre_1_0_rendering_work_plan.md#start-here).
+The [Python guard](../../tests/test_image_export_request.py) delivers a
+late reply with a valid image of the same size, changes each identity
+separately and tests a duplicate. It checks the actual bytes on disk.
+Companion cases cover view closure, transport failure, retry, invalid
+pixels and the browser's rounding rule.
+
+The [Qt WebEngine control](../../tests/_qt_png_correlation.py) caught a
+second cause of visually wrong output during development. The first two
+160 × 120 dialanine captures requested positions 90 degrees apart but
+both native image passes saw the initial camera. In the installed Mol*
+5.13.1, SetSnapshot queues a reset, even at zero duration. Canvas3D
+applies it on commit. The corresponding source is
+[Mol* v5.13.1](https://github.com/molstar/molstar/blob/v5.13.1/src/mol-canvas3d/canvas3d.ts)
+at 03b86e5be. The local reference checkout was master at 3e4c9b428.
+The [renderer](../../molsysviewer/js/src/managers/viewport-image-renderer.ts)
+now commits the requested camera before reading the pass, checks the
+pose and restores the previous camera only while it still owns the pose.
+
+Run `tests/test_image_export_request.py::test_late_real_png_reply_full_render_gpu`
+with `MOLSYSVIEWER_QT_GPU_TEST=1` on a Qt WebGL2 host. On Linux with
+offscreen Qt and SwiftShader, the two observed positions and decoded
+images differed. When A arrived first, B matched its independent reference.
+With B withheld, the previous file survived. A fresh request succeeded.
+The separate [Studio workflow](../../molsysviewer/js/tests/e2e/studio-image-export.e2e.ts)
+checks the primary and detached canvases in Chromium. These are automated
+controls. Visible-window review and the [phase 0 baseline](../pre_1_0_rendering_work_plan.md#start-here)
+remain separate.
+
+## Jupyter receiving
+
+In JupyterLab 4.6.6 with ipykernel 7.4.0 and anywidget 0.11.0 the
+synchronous caller timed out even when the browser sent the correct
+reply. The kernel was blocked by its own wait. The live notebook route
+is now `await view.export.image_async(...)`. It yields while waiting,
+rechecks the captured scene and publishes on the owning thread. It
+requires a ready primary widget. The synchronous API still serves
+headless and native calls.
+
+With `MOLSYSVIEWER_JUPYTER_TEST=1`, run
+`tests/test_image_export_request.py::test_live_jupyter_png_cancellation_and_recovery`.
+The [widget guard](../../tests/_jupyter_png.mjs) checks imported files,
+controller identity and frame 2 of the reordered pentalanine view.
+It holds a rendered dark PNG at the comm boundary, cancels its Python
+task and delivers the old result during the next light export. The
+previous file survives cancellation and the retry matches an independent
+decoded light reference. The harness checks process cleanup.

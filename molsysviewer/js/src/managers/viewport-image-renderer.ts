@@ -3,6 +3,7 @@ import type { PluginContext } from "molstar/lib/mol-plugin/context";
 import { Task } from "molstar/lib/mol-task";
 import { waitForImageAssets } from "../plugin/image-assets";
 import { drawMovieOverlays, type MovieOverlaySnapshot } from "../ui/movie-overlay-composition";
+import { cameraSyncFingerprint } from "./camera-sync";
 import type { SceneHandlers } from "./handlers/scene-handlers";
 
 export type ViewportImageOptions = {
@@ -16,6 +17,7 @@ export type ViewportImageOptions = {
     signal?: AbortSignal;
     movieOverlays?: MovieOverlaySnapshot;
     nativeViewport?: boolean;
+    onSize?: (width: number, height: number) => void;
 };
 
 export type ViewportImageResult = string | undefined | {
@@ -57,6 +59,7 @@ export class ViewportImageRenderer {
         const targetHeight = useCustomResolution ? height : viewportHeight;
         const scaledWidth = Math.max(1, Math.round(targetWidth * validScale));
         const scaledHeight = Math.max(1, Math.round(targetHeight * validScale));
+        options.onSize?.(scaledWidth, scaledHeight);
         if (unavailable || this.closed) return {
             success: false, error_type: "NoLiveCanvas", message: "PNG export needs its originating molecular canvas.",
             requested_width: scaledWidth, requested_height: scaledHeight,
@@ -97,6 +100,7 @@ export class ViewportImageRenderer {
         const signal = options.signal ? AbortSignal.any([this.lifetime.signal, options.signal]) : this.lifetime.signal;
         signal.throwIfAborted();
         const snapshot = options.cameraSnapshot ? source.getCameraSnapshot() : undefined;
+        let appliedCamera: string | undefined;
         const background = source.scene.isDarkMode ? "dark" : "light";
         const target = options.transparent ? undefined : options.preset === "publication-light" ? "light"
             : options.preset === "publication-dark" ? "dark" : undefined;
@@ -109,7 +113,20 @@ export class ViewportImageRenderer {
                 signal.throwIfAborted();
             }
             if (options.cameraSnapshot) {
+                if (!snapshot || !source.plugin.canvas3d) throw new Error("No live camera for PNG export.");
                 await source.setCameraSnapshot(options.cameraSnapshot, 0);
+                // Mol* SetSnapshot schedules a reset. A zero-duration reset still
+                // needs a commit before ImagePass copies the native camera.
+                source.plugin.canvas3d.commit(true);
+                const applied = source.getCameraSnapshot();
+                if (!applied) throw new Error("The PNG camera is unavailable.");
+                appliedCamera = cameraSyncFingerprint(applied);
+                for (const key of ["position", "target", "up", "mode", "fov"] as const) {
+                    const requested = options.cameraSnapshot[key];
+                    if (requested !== undefined && cameraSyncFingerprint(requested) !== cameraSyncFingerprint(applied[key])) {
+                        throw new Error("The requested PNG camera was not applied.");
+                    }
+                }
                 signal.throwIfAborted();
             }
             helper.behaviors.values.next({
@@ -124,17 +141,26 @@ export class ViewportImageRenderer {
             } });
             await waitForImageAssets(pass, [signal]);
             signal.throwIfAborted();
+            if (appliedCamera && cameraSyncFingerprint(source.getCameraSnapshot()) !== appliedCamera) {
+                throw new Error("The camera changed before PNG export.");
+            }
             const uri = options.signal
                 ? await this.renderCancellable(source.plugin, options, scaledWidth, scaledHeight, signal)
                 : await helper.getImageDataUri();
             signal.throwIfAborted();
+            if (appliedCamera && cameraSyncFingerprint(source.getCameraSnapshot()) !== appliedCamera) {
+                throw new Error("The camera changed during PNG export.");
+            }
             return uri;
         } finally {
             try {
                 if (!this.closed) {
                     helper.behaviors.values.next(previous);
                     if (sampling) helper.imagePass.setProps({ multiSample: sampling });
-                    if (snapshot) await source.setCameraSnapshot(snapshot, 0);
+                    if (snapshot && appliedCamera && cameraSyncFingerprint(source.getCameraSnapshot()) === appliedCamera) {
+                        await source.setCameraSnapshot(snapshot, 0);
+                        source.plugin.canvas3d?.commit(true);
+                    }
                     if (!this.closed && target && target !== background) await source.scene.toggleBackground(background);
                 }
             } finally { this.pending = false; }
@@ -144,7 +170,7 @@ export class ViewportImageRenderer {
     private async renderCancellable(plugin: PluginContext, options: ViewportImageOptions,
         width: number, height: number, signal: AbortSignal): Promise<string> {
         const helper = plugin.helpers.viewportScreenshot!;
-        const task = Task.create(options.nativeViewport ? "Render PNG image" : "Render Movie frame", async ctx => {
+        const task = Task.create(options.nativeViewport || options.onSize ? "Render PNG image" : "Render Movie frame", async ctx => {
             const running = plugin.animationLoop.isAnimating;
             if (running) plugin.animationLoop.stop({ noDraw: true });
             try {

@@ -10,6 +10,7 @@ from molsysviewer.demo import demo
 from molsysviewer.styles import Style
 
 from molsysviewer import AddonPanelSpec, AddonSpec, AddonWorkspaceSpec, FigureSpec, addons, config
+from tests._png_samples import png_uri
 
 
 def _missing_digester_warnings(records) -> list[str]:
@@ -52,7 +53,9 @@ def test_core_public_api_does_not_emit_missing_digester_warnings(tmp_path):
         view._request_image_export = lambda **_kwargs: {  # type: ignore[attr-defined]  # noqa: SLF001
             "event": "image_export",
             "format": "png",
-            "data_uri": "data:image/png;base64,iVBORw0KGgo=",
+            "data_uri": png_uri(
+                round(_kwargs["width_px"] * _kwargs["scale"]), round(_kwargs["height_px"] * _kwargs["scale"])
+            ),
         }
         view.set_controls_visible(True, autohide=False, position=("top", "left"), position_fullscreen="bottom right")
         view.set_panel_mode("navigate")

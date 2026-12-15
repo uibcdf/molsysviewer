@@ -219,6 +219,12 @@
       "reason": "Experimental acknowledged Movie preview; public_api.md"
     },
     {
+      "route": "view.export.image_async",
+      "priority": 100,
+      "stability": "experimental",
+      "reason": "Live PNG capture in Jupyter with cancellation and scene checks, MolI/molsysviewer#398"
+    },
+    {
       "route": "view.movie.export_async",
       "priority": 100,
       "stability": "experimental",

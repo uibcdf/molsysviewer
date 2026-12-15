@@ -352,3 +352,37 @@ async def save_live_file(view, path, *, kind: str, timeout: float) -> None:
     finally:
         if request is not None:
             view._frontend_requests.cancel(request)
+
+
+async def save_live_png(view, path, *, timeout: float, **options) -> None:
+    """Capture one stationary scene. Never leave a background writer behind."""
+    if isinstance(timeout, bool) or not isinstance(timeout, Real) or not math.isfinite(timeout) or timeout <= 0:
+        raise ValueError("Capture timeout must be finite and positive.")
+    deadline = time.monotonic() + timeout
+    require_host = getattr(view.widget, "_require_async_capture_host", None)
+    if callable(require_host):
+        require_host()
+    request = None
+
+    def begin():
+        nonlocal request
+        if view.closed or not view._ready:
+            raise FrontendRequestError(reason="view_closed" if view.closed else "no_live_frontend")
+        # Bind the frame and playback to the scene, including on hosts that
+        # also support moving-state work files.
+        captured = freeze_live_capture(view, version=1)
+        request = view._begin_image_export(timeout_s=max(1e-9, deadline - time.monotonic()), **options)
+        return captured
+
+    try:
+        captured = await _capture_owned_call(view, begin, deadline=deadline)
+        reply = await view._image_requests.wait(request)
+
+        def commit():
+            captured.validate(view)
+            view._publish_image_export(path, reply, options["width_px"], options["height_px"], options["scale"])
+
+        await _capture_owned_call(view, commit, deadline=deadline)
+    finally:
+        if request is not None:
+            view._image_requests.cancel(request)

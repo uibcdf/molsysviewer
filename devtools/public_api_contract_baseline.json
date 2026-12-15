@@ -14645,6 +14645,93 @@
       "reason": "Explicitly growing object API; public_api.md",
       "stability": "growing"
     },
+    "view.export.image_async": {
+      "async": true,
+      "kind": "callable",
+      "parameters": [
+        {
+          "default": {
+            "kind": "required"
+          },
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "output_filename"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "NoneType",
+            "value": null
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "width_px"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "NoneType",
+            "value": null
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "height_px"
+        },
+        {
+          "default": {
+            "binary64": "0x1.0000000000000p+0",
+            "kind": "float",
+            "value": 1.0
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "scale"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "bool",
+            "value": false
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "transparent"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "str",
+            "value": "current"
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "preset"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "NoneType",
+            "value": null
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "camera_snapshot"
+        },
+        {
+          "default": {
+            "binary64": "0x1.4000000000000p+2",
+            "kind": "float",
+            "value": 5.0
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "timeout"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "bool",
+            "value": false
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "skip_digestion"
+        }
+      ],
+      "reason": "Live PNG capture in Jupyter with cancellation and scene checks, MolI/molsysviewer#398",
+      "stability": "experimental"
+    },
     "view.export_state": {
       "async": false,
       "kind": "callable",

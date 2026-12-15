@@ -79,6 +79,7 @@ def _scene_call_guard(args, kwargs, name, *, function=None):
             yield
             return
         if (getattr(function, "__module__", None), getattr(function, "__qualname__", None)) in {
+            ("molsysviewer.exports", "ExportManager.image_async"),
             ("molsysviewer.viewer.state", "StateMixin.save_state_async"),
             ("molsysviewer.viewer.state", "StateMixin.save_session_async"),
             ("molsysviewer.viewer.movie", "MovieManager.capture_baseline_async"),

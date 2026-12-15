@@ -169,8 +169,10 @@ original render throughout composition.
 ## Current priorities
 
 [Figure recipes](../molsysviewer/figures.py), [batch variants and bundles](../molsysviewer/exports.py)
-already exist. First address [late PNG replies](pending_bugs/late_python_png_reply.md).
-Then extend these surfaces with reproducible lighting, better labels and
+already exist. Preserve [request correlation and camera application](archive/late_python_png_reply.md)
+and [producer PNG precision](archive/producer_png_precision.md). Establish
+the [181L baseline](pre_1_0_rendering_work_plan.md#start-here) before
+extending these surfaces with reproducible lighting, better labels and
 reusable publication styles. Preserve existing rendering defaults.
 
 ## Candidate Public APIs

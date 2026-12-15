@@ -80,6 +80,11 @@ export function isFrontendRequest(message: any): boolean {
     return message?.op === "request_camera_snapshot" || message?.op === "request_image_export" || message?.op === "request_visual_state";
 }
 
+export function needsCaptureReservation(message: any): boolean {
+    return message?.op === "request_visual_state" || isStudioImageRequest(message)
+        || (message?.op === "request_image_export" && captureKey(message) !== null);
+}
+
 /** Start only after the scene prefix, leaving v2's dependent replies runnable. */
 export async function captureAtScenePrefix(controller: RequestController, message: any,
     send: (event: any) => void, capture: VisualStateCaptureReservation): Promise<void> {
@@ -168,6 +173,8 @@ export async function handleFrontendRequest(controller: RequestController, messa
     }
     if (message.op !== "request_image_export") throw new Error("Unknown frontend request.");
     const studioImage = isStudioImageRequest(message);
+    const correlated = needsCaptureReservation(message);
+    const size: { rendered_width?: number; rendered_height?: number } = {};
     const options = {
         width: typeof message.width === "number" ? message.width : undefined,
         height: typeof message.height === "number" ? message.height : undefined,
@@ -175,24 +182,27 @@ export async function handleFrontendRequest(controller: RequestController, messa
         transparent: !!message.transparent,
         preset: typeof message.preset === "string" ? message.preset : undefined,
         cameraSnapshot: message.camera_snapshot && typeof message.camera_snapshot === "object" ? message.camera_snapshot : undefined,
-        ...(studioImage ? { signal: capture?.signal, nativeViewport: true } : {}),
+        ...(correlated ? { signal: capture?.signal } : {}),
+        ...(studioImage ? { nativeViewport: true } : correlated ? {
+            onSize: (width: number, height: number) => { size.rendered_width = width; size.rendered_height = height; },
+        } : {}),
     };
     const metadata = {
         event: "image_export", scale: options.scale ?? 1, transparent: options.transparent,
         preset: options.preset ?? "current", width: options.width, height: options.height, format: "png",
-        ...(studioImage ? { request_id: message.request_id, capture_revision: message.capture_revision,
-            studio_image_request_id: message.studio_image_request_id } : {}),
+        ...(correlated ? { request_id: message.request_id, capture_revision: message.capture_revision } : {}),
+        ...(studioImage ? { studio_image_request_id: message.studio_image_request_id } : {}),
     };
     try {
-        if (studioImage && (!capture || capture.refused)) throw new Error("The image capture could not be reserved.");
+        if (correlated && (!capture || capture.refused)) throw new Error("The image capture could not be reserved.");
         if (capture?.signal.aborted) return;
         const result = await controller.getImageDataUri(options);
         if (capture?.signal.aborted) return;
-        if (typeof result === "string" && result) send({ ...metadata, data_uri: result });
+        if (typeof result === "string" && result) send({ ...metadata, ...size, data_uri: result });
         else if (result && typeof result === "object" && result.success === false) send({ ...result, ...metadata });
-        else if (studioImage) send({ ...metadata, success: false, message: "PNG rendering returned no image." });
+        else if (correlated) send({ ...metadata, success: false, message: "PNG rendering returned no image." });
     } catch (error) {
-        if (!studioImage) throw error;
+        if (!correlated) throw error;
         if (!capture?.signal.aborted) send({ ...metadata, success: false,
             message: error instanceof Error ? error.message : "PNG rendering failed." });
     } finally { capture?.release(); }

@@ -2,13 +2,13 @@
 
 import { MolSysViewerController, suppressCanvasContextMenu } from "./managers/viewer-controller";
 import { handleFrontendRequest, isFrontendControl, isFrontendRequest, isStudioWorkFileResult,
-    VisualStateCaptureRequests, captureAtScenePrefix } from "./messages/frontend-requests";
+    VisualStateCaptureRequests, captureAtScenePrefix, needsCaptureReservation } from "./messages/frontend-requests";
 import { ViewerMessage } from "./messages/viewer-messages";
 import { trajectorySyncToAuthority } from "./messages/trajectory-intent";
 import { frontendSceneProjection, FRONTEND_CONTEXT_ACTIONS } from "./messages/frontend-scene-projection";
 import { bootPopup } from "./popup/popup-logic";
 import { PopupHostManager } from "./managers/popup-host";
-import { StudioImageExports, isStudioImageRequest } from "./managers/studio-image-exports";
+import { StudioImageExports } from "./managers/studio-image-exports";
 import { PopupSceneSnapshots } from "./messages/popup-scene-snapshots";
 import { presentResult } from "./ui/presentation-surface";
 export { presentationSurface } from "./ui/presentation-surface";
@@ -342,7 +342,7 @@ export async function bootDocsView(opts: {
         }
         cameraSyncState.receive(msg);
         const meta = messageMeta(msg);
-        const capture = hasAuthority && (msg as any)?.op === "request_visual_state"
+        const capture = hasAuthority && needsCaptureReservation(msg)
             ? visualStateCaptures.reserve(msg) : undefined;
         const perform = async () => { try {
             if (hasAuthority && isFrontendControl(msg)) {
@@ -361,7 +361,7 @@ export async function bootDocsView(opts: {
                 // or capture reports this generation as visible.
                 await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
             } else if (hasAuthority && isFrontendRequest(msg)) {
-                if ((msg as any).op !== "request_visual_state" || capture) {
+                if (!needsCaptureReservation(msg) || capture) {
                     if (capture) await captureAtScenePrefix(controller, msg, notifyHost, capture);
                     else await handleFrontendRequest(controller, msg, notifyHost);
                 }
@@ -1255,7 +1255,7 @@ export function render({ model, el, runtimeSource }: { model: any; el: HTMLEleme
         // Local image requests share the same scene barrier and cancellation
         // owner as Python captures, without forging a Python inbound envelope.
         const queueFrontendRequest = (msg: any, send: (event: any) => void) => {
-            if (msg.op === "request_visual_state" || isStudioImageRequest(msg)) {
+            if (needsCaptureReservation(msg)) {
                 const capture = visualStateCaptures.reserve(msg);
                 if (!capture) return;
                 messageQueue = messageQueue.then(async () => {
@@ -1600,7 +1600,7 @@ export function render({ model, el, runtimeSource }: { model: any; el: HTMLEleme
                             const endpointId = popupMessage.channel.popupEndpointId;
                             sendEndpointAction(panelEvent
                                 ? { ...data, _panel_endpoint_id: popupMessage.channel.popupEndpointId }
-                                : data.event === "visual_state_snapshot"
+                                : data.event === "visual_state_snapshot" || data.event === "image_export"
                                     ? { ...data, _capture_endpoint_id: popupMessage.channel.popupEndpointId }
                                     : data,
                                 endpointId,
