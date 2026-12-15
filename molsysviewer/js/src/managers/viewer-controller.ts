@@ -3720,7 +3720,11 @@ export class MolSysViewerController {
         if (forceInitialGeometry) canvas3d.commit?.(true);
         let resolved = false;
 
-        const sceneHasContent = () => (canvas3d.boundingSphere?.radius ?? 0) > 0;
+        // With manualReset, Mol* can commit representations while the
+        // exposed sphere is still cached at zero. Resolving the reset itself
+        // asks the scene for fresh bounds. Do not wait on that cache alone.
+        const sceneHasContent = () => (canvas3d.reprCount?.value ?? 0) > 0
+            || (canvas3d.boundingSphere?.radius ?? 0) > 0;
 
         // The request is only *resolved* during a draw, so ask for one rather than
         // waiting for something else to need it. A visible canvas draws anyway;
@@ -3736,10 +3740,7 @@ export class MolSysViewerController {
             } });
             canvas3d.requestDraw?.();
         };
-        // Mol* 5.4.1 exposes cached sphere objects. With manualReset enabled,
-        // the first all-scene bounds may still be zero until resolving a reset
-        // asks the scene to calculate them. Waiting for that cache first would
-        // deadlock the first shape-only frame.
+        // Shape-only loads commit their geometry above and can start immediately.
         if (forceInitialGeometry) request();
 
         // Mol* starts at radiusMax 10, within the tolerance below for

@@ -77,17 +77,20 @@ function startAutomaticFraming(f: ReturnType<typeof fixture>) {
     return f.controller.frameLoadedStructure(500) as Promise<void>;
 }
 
-test("a scene near Mol*'s default radiusMax still needs its own initial camera reset", async () => {
+for (const { name, radius, cached } of [
+    { name: "pentalanine near Mol*'s default radiusMax", radius: 10.46, cached: 10.46 },
+    { name: "offline dialanine with a stale zero bound", radius: 6.22, cached: 0 },
+]) test(`automatic framing requests native focus for ${name}`, async () => {
     const f = fixture();
     try {
-        // The first pentalanine representation spans a radius of about 10.46.
-        // Mol* starts at radiusMax 10 with the camera still at [0, 0, 100].
-        f.canvas.boundingSphere = { radius: 10.46 };
+        f.canvas.boundingSphere = { radius: cached };
+        f.canvas.reprCount = { value: 1 };
         f.controller.frameRequestToken = 0;
         const framing = f.controller.frameLoadedStructure(500);
         assert.equal(f.requested(), 1, "the unframed camera must request native focus");
-        const focus = f.camera.getFocus(Vec3.create(9, 10, 2), 10.46);
-        f.commit({ ...focus, radiusMax: 10.46 });
+        f.canvas.boundingSphere.radius = radius;
+        const focus = f.camera.getFocus(Vec3.create(9, 10, 2), radius);
+        f.commit({ ...focus, radiusMax: radius });
         await framing;
         assert.deepEqual(f.camera.getSnapshot().position, focus.position);
         assert.deepEqual(f.camera.getSnapshot().target, focus.target);

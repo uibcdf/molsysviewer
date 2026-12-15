@@ -194628,7 +194628,7 @@ var MolSysViewerController = class _MolSysViewerController {
     const deadline = Date.now() + timeoutMs;
     if (forceInitialGeometry) canvas3d.commit?.(true);
     let resolved = false;
-    const sceneHasContent = () => (canvas3d.boundingSphere?.radius ?? 0) > 0;
+    const sceneHasContent = () => (canvas3d.reprCount?.value ?? 0) > 0 || (canvas3d.boundingSphere?.radius ?? 0) > 0;
     const request = () => {
       canvas3d.requestCameraReset?.({ durationMs: 0, snapshot: (_scene, camera2) => {
         if (token !== this.frameRequestToken) return camera2.getSnapshot();
