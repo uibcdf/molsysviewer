@@ -680,6 +680,7 @@ export type SetShapeSummariesMessage = {
         n_colors?: number | null;
         iso_styles?: IsoStyle[];
         pocket_display?: PocketDisplay;
+        can_section?: boolean;
         radius?: { magnitude?: number; unit?: string } | null;
         n_radii?: number | null;
         alpha?: number | null;

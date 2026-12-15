@@ -147,6 +147,7 @@ export type PanelAction =
     | "set_camera_mode"
     | "set_fog"
     | "create_section_from_selection"
+    | "create_section_from_pocket"
     | "set_section_visibility"
     | "set_section_point"
     | "set_section_normal"

@@ -70,10 +70,20 @@ def edit_channel(view, mode, output):
     assert view.export_state() == expected
     assert view.history.undo() and view.export_state() == edited
     assert view.history.redo() and view.export_state() == expected
+    # Expose the cavity without touching either mouth or the provider's shape.
+    camera = expected["view"]["camera"]
+    sent.clear()
+    normal = [p - t for p, t in zip(camera["position"], camera["target"], strict=True)]
+    view.scene.add_section(f"centroid:{CHANNEL}", normal, tag="open-channel")
+    redraw.extend(sent)
+    cut = view.export_state()
+    assert cut == {**expected, "sections": cut["sections"]}
+    assert view.history.undo() and view.export_state() == expected
+    assert view.history.redo() and view.export_state() == cut
     path = output.with_name(f"display-{mode}.msv")
     view.save_session(path)
     with msv.load_session(path) as restored:
-        assert restored.export_state() == expected
+        assert restored.export_state() == cut
         reopened = restored._build_export_messages()
     return {
         "messages": messages,

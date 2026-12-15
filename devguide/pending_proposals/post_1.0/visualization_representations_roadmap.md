@@ -47,6 +47,24 @@ measurements and atom mapping stayed fixed. These counts describe this
 fixture on Mol* 5.13.1 with SwiftShader. The test compares live and
 restored results on the same renderer.
 
+## Structural sections through pockets
+
+The first part of §1.4 is available in development builds after 0.26.0.
+[Cut structure here](../../../docs/content/user/overlays/shapes/pockets.md#looking-inside-a-buried-pocket)
+uses the existing Section controls. It places a world plane at the
+mean of the sphere centers or the distinct lining atoms in the current
+structure. It discards the camera side of the surrounding structure.
+The user chooses when to cut. Automatic void classification and a plane
+that tracks a moving cavity remain proposals.
+
+The [Python checks](../../../tests/shapes/test_pocket_sections.py) cover
+two nonconsecutive structures, overlapping region and shape names, a pm
+unit policy, undo, redo and reopening. The Shapes panel browser test
+checks the direction against the camera and removes both handles on undo.
+The 181L probe decodes the clipping uniforms of visible structural objects
+after editing and reopening. It checks their plane against the original
+input points and camera independently of the wall's two mouth planes.
+
 ## Channel and mouth checks
 
 On December 15, 2026, the original smoothed tube stopped at 10.963 Å on

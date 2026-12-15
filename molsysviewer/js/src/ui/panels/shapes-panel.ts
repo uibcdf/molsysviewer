@@ -23,6 +23,7 @@ export type ShapeSummary = {
     nColors?: number;
     isoStyles?: IsoStyle[];
     pocketDisplay?: PocketDisplay;
+    canSection?: boolean;
     radius?: ShapeLength;
     nRadii?: number;
     alpha?: number;
@@ -971,6 +972,14 @@ export class ShapesPanel extends BasePanel {
     }
 
     private appendPocketControls(section: HTMLElement, item: ShapeSummary, display: PocketDisplay): void {
+        if (item.canSection && !item.broken) {
+            const cut = makeButton("Cut structure here", () => this.ctx.onAction("create_section_from_pocket", {
+                tag: item.tag, shape_op: item.op,
+            }));
+            cut.setAttribute("data-molsysviewer-pocket-section", item.tag);
+            cut.title = "Add a movable plane through the pocket. Hide the structure on the camera side. Manage planes in Viewport.";
+            section.appendChild(cut);
+        }
         const commit = (field: string, value: unknown) => this.ctx.onAction("set_shape_pocket_display", {
             tag: item.tag, shape_op: item.op, field, value,
         });

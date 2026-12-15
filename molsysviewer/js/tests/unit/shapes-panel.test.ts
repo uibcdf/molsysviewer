@@ -173,6 +173,14 @@ test("Pocket settings use committed fields, explicit lengths and only applicable
         assert.equal(isPocketDisplay(wall.op, fill.pocketDisplay), false);
         assert.equal(isPocketDisplay(fill.op, wall.pocketDisplay), false);
         assert.equal(isPocketDisplay(fill.op, { ...fill.pocketDisplay!, grid_spacing: { magnitude: 1, unit: "nm" as any } }), false);
+        assert.equal(collect(host, "data-molsysviewer-pocket-section").length, 0);
+        for (const shape of [wall, fill]) {
+            panel.setShapes([{ ...shape, canSection: true }]);
+            byAttribute(host, "data-molsysviewer-pocket-section", "shape1").dispatch("click");
+            assert.deepEqual(actions.at(-1), ["create_section_from_pocket", { tag: "shape1", shape_op: shape.op }]);
+        }
+        panel.setShapes([{ ...wall, broken: true, canSection: true }]);
+        assert.equal(collect(host, "data-molsysviewer-pocket-section").length, 0);
         panel.setShapes([{ ...fill, pocketDisplay: undefined }]);
         assert.equal(collect(host, "data-molsysviewer-pocket-grid-spacing").length, 0);
     } finally {

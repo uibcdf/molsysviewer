@@ -299,6 +299,25 @@ def set_shape_scale(view: Any, content: Mapping[str, Any]) -> None:
     getattr(shape, capability)(float(value), skip_digestion=True)
 
 
+def create_section_from_pocket(view: Any, content: Mapping[str, Any]) -> None:
+    """Cut the surrounding structure on the camera side of the selected pocket."""
+    if view._molsys is None:
+        raise ValueError("A pocket section requires a loaded molecular system.")
+    shape, op = _shape_and_op(view, content, "create_section_from_pocket")
+    if op not in ("add_pocket_blob", "add_pocket_surface") or op != content.get("shape_op"):
+        raise ValueError("The selected pocket has changed.")
+    forward = content.get("camera_forward")
+    if (
+        not isinstance(forward, (list, tuple))
+        or len(forward) != 3
+        or any(isinstance(x, bool) or not isinstance(x, Real) or not isfinite(x) for x in forward)
+    ):
+        raise ValueError("camera_forward requires three finite numbers.")
+    # Mol* discards the positive half-space. Target the shape directly since
+    # its tag can also identify a region provided by the same add-on.
+    view.scene.add_section(point=shape.get_center(), normal=[-x for x in forward])
+
+
 def set_shape_pocket_display(view: Any, content: Mapping[str, Any]) -> None:
     """Apply one committed field without overwriting other live settings."""
     shape = _shape_for_capability(view, content, "set_shape_pocket_display", "set_pocket_display")
@@ -601,6 +620,7 @@ HANDLERS = {
     "set_shape_alpha": set_shape_alpha,
     "set_shape_radius": set_shape_radius,
     "set_shape_scale": set_shape_scale,
+    "create_section_from_pocket": create_section_from_pocket,
     "set_shape_pocket_display": set_shape_pocket_display,
     "show_all_shapes": show_all_shapes,
     "hide_all_shapes": hide_all_shapes,

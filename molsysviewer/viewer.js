@@ -188097,6 +188097,15 @@ var ShapesPanel = class extends BasePanel {
     return section;
   }
   appendPocketControls(section, item2, display) {
+    if (item2.canSection && !item2.broken) {
+      const cut = makeButton2("Cut structure here", () => this.ctx.onAction("create_section_from_pocket", {
+        tag: item2.tag,
+        shape_op: item2.op
+      }));
+      cut.setAttribute("data-molsysviewer-pocket-section", item2.tag);
+      cut.title = "Add a movable plane through the pocket. Hide the structure on the camera side. Manage planes in Viewport.";
+      section.appendChild(cut);
+    }
     const commit = (field2, value) => this.ctx.onAction("set_shape_pocket_display", {
       tag: item2.tag,
       shape_op: item2.op,
@@ -192484,7 +192493,7 @@ var MolSysViewerController = class _MolSysViewerController {
         });
         return;
       }
-      if (action === "create_section_from_selection") {
+      if (action === "create_section_from_selection" || action === "create_section_from_pocket") {
         details = { ...details, camera_forward: getCameraDirection() };
       }
       emitInteractionEvent({
@@ -194474,7 +194483,10 @@ var MolSysViewerController = class _MolSysViewerController {
             color: typeof item2.color === "string" ? item2.color.toLowerCase() : void 0,
             nColors: typeof item2.n_colors === "number" ? item2.n_colors : void 0,
             ...Array.isArray(item2.iso_styles) && item2.iso_styles.length > 1 && item2.iso_styles.every((s) => Number.isFinite(s?.level) && Number.isFinite(s.alpha) && (s.color === null || typeof s.color === "string")) ? { isoStyles: item2.iso_styles } : {},
-            ...isPocketDisplay(item2.op, item2.pocket_display) ? { pocketDisplay: item2.pocket_display } : {},
+            ...isPocketDisplay(item2.op, item2.pocket_display) ? {
+              pocketDisplay: item2.pocket_display,
+              canSection: item2.can_section === true && this.hasPythonAuthority() && !this.isPanelOnly
+            } : {},
             radius: item2.radius && typeof item2.radius.magnitude === "number" && typeof item2.radius.unit === "string" ? { magnitude: item2.radius.magnitude, unit: item2.radius.unit } : void 0,
             nRadii: typeof item2.n_radii === "number" ? item2.n_radii : void 0,
             alpha: typeof item2.alpha === "number" ? item2.alpha : void 0,

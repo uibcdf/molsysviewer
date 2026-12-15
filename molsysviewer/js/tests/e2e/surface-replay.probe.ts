@@ -102,6 +102,7 @@ async function pocket(page: Page, mode: string, scene: any) {
         assert.equal(layer.clips, mode === "wall" ? 2 : 0);
     }
     if (mode === "wall") checkMouths(scene, result.layers[0]);
+    if (scene.redrawn) await checkStructuralSection(page, mode, scene);
     assert.ok(result.hit, `No visible ${mode} hit`);
     const { x, y } = result.hit.point;
     await page.mouse.click(x, y);
@@ -112,6 +113,39 @@ async function pocket(page: Page, mode: string, scene: any) {
     console.log(JSON.stringify({ mode, edited: !!scene.alphas, redrawn: !!scene.redrawn, sha256: scene.sha256, camera: scene.camera, tag, lining: atoms.length, labels: result.labels,
         legend: result.legend, layers: result.layers, picked: event.shape_name, pickedAtoms: event.atom_indices.length }));
     return result.layers;
+}
+
+// Verify the cut on the rendered structure independently of the pocket's own clips.
+async function checkStructuralSection(page: Page, mode: string, scene: any) {
+    const xyz = scene.messages.find((m: any) => m.op === "load_molsys_payload").payload.structures[0].coordinates;
+    const points: number[][] = mode === "wall" ? scene.atoms.map((i: number) => xyz[i])
+        : scene.messages.find((m: any) => m.op === "add_pocket_blob" && m.options.tag === scene.tag).options.centers;
+    const center = [0, 1, 2].map(k => points.reduce((sum, point) => sum + point[k], 0) / points.length);
+    const delta = scene.camera.position.map((v: number, i: number) => v - scene.camera.target[i]);
+    const clips = await page.evaluate(() => {
+        const component = (window as any).c.plugin.managers.structure.component;
+        return component.currentStructures.flatMap((s: any) => s.components.flatMap((c: any) =>
+            c.representations.flatMap((r: any) => r.cell.obj.data.repr.renderObjects
+                .filter((obj: any) => obj.state.visible && obj.values.drawCount.ref.value)
+                .map(({ values }: any) => ({
+                    count: values.dClipObjectCount.ref.value,
+                    point: Array.from(values.uClipObjectPosition.ref.value),
+                    rotation: Array.from(values.uClipObjectRotation.ref.value),
+                    invert: values.uClipObjectInvert.ref.value[0],
+                })))));
+    });
+    assert.ok(clips.length > 0, "No visible structure to cut");
+    for (const clip of clips) {
+        assert.equal(clip.count, 1);
+        assert.ok(!clip.invert);
+        const [x, y, z, w] = clip.rotation;
+        const normal = [2 * (x * y - z * w), 1 - 2 * (x * x + z * z), 2 * (y * z + x * w)];
+        for (let j = 0; j < 3; j++) {
+            assert.ok(Math.abs(clip.point[j] - center[j]) < 1e-4);
+            assert.ok(Math.abs(normal[j] - delta[j] / Math.hypot(...delta)) < 1e-5);
+        }
+    }
+    console.log(JSON.stringify({ mode, center, structuralObjects: clips.length }));
 }
 
 // Decode the actual clip uniforms independently of the production axis-angle code.

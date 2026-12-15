@@ -221,7 +221,11 @@ class SceneRegistryMixin:
                     "color": record.get("color"),
                     "n_colors": record.get("n_colors"),
                     **({"iso_styles": record["iso_styles"]} if "iso_styles" in record else {}),
-                    **({"pocket_display": record["pocket_display"]} if "pocket_display" in record else {}),
+                    **(
+                        {"pocket_display": record["pocket_display"], "can_section": self._molsys is not None}
+                        if "pocket_display" in record
+                        else {}
+                    ),
                     "radius": radius_payload,
                     "n_radii": record.get("n_radii"),
                     "alpha": record.get("alpha"),

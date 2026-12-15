@@ -192,6 +192,32 @@ async function run() {
                     "supporting sphere edits changed the contact atoms");
             }
         }
+        await page.locator('[data-molsysviewer-group-panel-tab="shapes"]').click();
+        await page.locator('[data-molsysviewer-shape-more="pocket-multi"]').click();
+        const cut = page.locator('[data-molsysviewer-pocket-section="pocket-multi"]');
+        await cut.click();
+        const { events: cuts, direction } = await page.evaluate(() => {
+            const w = window as any;
+            const { target, position } = w.__controller.getCameraSnapshot();
+            const delta = position.map((v: number, i: number) => v - target[i]);
+            return {
+                events: w.__messages.filter((e: any) => e.action === "create_section_from_pocket"),
+                direction: delta.map((v: number) => v / Math.hypot(...delta)),
+            };
+        });
+        assert.equal(cuts.length, 1);
+        const opened = await runBridge([...cuts, { event: "scene_history_undo" }]);
+        const section = opened.message_batches[0].find((m: any) => m.op === "set_sections").sections[0];
+        section.normal.forEach((v: number, i: number) => assert.ok(Math.abs(v - direction[i]) < 1e-6));
+        await applyMessages(page, opened.message_batches[0]);
+        const planes = () => page.evaluate(() =>
+            (window as any).__controller.plugin.managers.structure.component.state.options.clipObjects.objects);
+        assert.deepEqual((await planes()).map((p: any) => [p.type, p.position, p.invert]), [["plane", [0, 0, 0], false]]);
+        const handles = page.locator('[title^="Section: "][title*="drag to"]');
+        assert.equal(await handles.count(), 2);
+        await applyMessages(page, opened.message_batches[1]);
+        assert.deepEqual(await planes(), []);
+        assert.equal(await handles.count(), 0);
         console.log("[E2E shapes-subpanel] passed");
     } finally {
         await browser.close();

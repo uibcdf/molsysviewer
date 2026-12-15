@@ -61,21 +61,12 @@ def _extract_shape_points_angstrom(options: dict, op: str) -> list[list[float]]:
 
     if op in (
         "add_pocket_blob",
-        "add_pocket_surface",
         "add_channel_tube",
         "add_pharmacophore_features",
         "add_anisotropy_ellipsoids",
         "add_displacement_vectors",
         "add_rings",
     ):
-        # alpha spheres: two sub-arrays (alpha_spheres and atom_spheres)
-        if op == "add_pocket_blob":
-            pts = []
-            alpha = options.get("alpha_spheres") or {}
-            pts += _flat(alpha.get("centers"))
-            atom = options.get("atom_spheres") or {}
-            pts += _flat(atom.get("centers"))
-            return pts if pts else _flat(options.get("centers"))
         return _flat(options.get("centers"))
 
     if op == "add_alpha_sphere_set":
@@ -932,27 +923,39 @@ class Shape(SceneObject):
             }
         )
 
-    def _apply_pocket_centers_update(self, op: str, centers) -> None:
-        msg = self._require_shape_message()
-        if msg.get("op") != op:
-            raise NotImplementedError(
-                f"_apply_pocket_centers_update called with op {op!r} but shape has op {msg.get('op')!r}."
-            )
-        options = msg.get("options")
-        if not isinstance(options, dict):
-            options = {}
-        next_options = dict(options)
-        alpha = dict(next_options.get("alpha_spheres") or {})
-        alpha["centers"] = centers
-        next_options["alpha_spheres"] = alpha
-        next_options["tag"] = self.tag
-        next_options["layer_tag"] = self.layer_tag
-        self._replace_shape_and_refresh_runtime({"op": op, "options": next_options})
+    def _wall_points_angstrom(self, options: dict):
+        """Match the set of lining atoms, retaining first-occurrence order."""
+        import numpy as np
+
+        system = self._view._molsys
+        if system is None:
+            raise ValueError("Pocket wall coordinates require a loaded molecular system.")
+        atoms = list(dict.fromkeys(options.get("atom_indices") or []))
+        structures = system.structures
+        count = structures.n_atoms
+        if not atoms or count is None or any(i < 0 or i >= count for i in atoms):
+            raise ValueError(f"Pocket wall {self.tag!r} has invalid lining atom indices.")
+        coords = structures.get_coordinates(
+            indices=atoms, structure_indices=[self._view.player.index], skip_digestion=True
+        )
+        if coords is None:
+            raise ValueError("Pocket wall coordinates are unavailable.")
+        points = puw.get_value(coords, to_unit="angstrom")[0]
+        if not np.isfinite(points).all():
+            raise ValueError("Pocket wall coordinates must be finite.")
+        return points
 
     @signal()
     @digest()
     def get_center(self, *, skip_digestion: bool = False):
+        """Return the sphere center or the mean of fill centers or distinct lining atoms."""
         msg = self._require_shape_message()
+        if msg["op"] in ("add_pocket_blob", "add_pocket_surface"):
+            points = puw.get_value(self.get_coordinates(skip_digestion=True), to_unit="angstrom")
+            center = points.mean(axis=0)
+            if center.shape != (3,) or not all(map(math.isfinite, center)):
+                raise ValueError(f"Shape {self.tag!r} has no finite center.")
+            return puw.standardize(puw.quantity(center, "angstrom"))
         options = msg.get("options")
         center = options.get("center") if isinstance(options, dict) else None
         if not isinstance(center, list) or len(center) != 3:
@@ -972,8 +975,9 @@ class Shape(SceneObject):
         - **network links** — coordinate pairs as a ``(n, 2, 3)`` array.
         - **triangle faces** — vertex triples as a ``(n, 3, 3)`` array.
         - **tetrahedra** — vertex quads as a ``(n, 4, 3)`` array.
-        - **pocket blob / pocket surface / alpha sphere set** — alpha-sphere
-          centers as a ``(n, 3)`` array.
+        - **pocket blob / alpha sphere set** — input centers as a ``(n, 3)`` array.
+        - **pocket surface** — distinct lining atoms in the current structure,
+          in first-occurrence order as a ``(n, 3)`` array.
         """
         msg = self._require_shape_message()
         op = msg.get("op", "")
@@ -985,7 +989,11 @@ class Shape(SceneObject):
                 raise ValueError(f"Shape {self.tag!r} has no geometric center.")
             return puw.standardize(puw.quantity(center, "angstroms"))
 
+        if op == "add_pocket_surface":
+            return puw.standardize(puw.quantity(self._wall_points_angstrom(options), "angstrom"))
+
         if op in (
+            "add_pocket_blob",
             "add_channel_tube",
             "add_pharmacophore_features",
             "add_displacement_vectors",
@@ -1004,7 +1012,7 @@ class Shape(SceneObject):
                 f"Shape {self.tag!r} is a link shape with atom-pair-only data; no explicit coordinates are stored."
             )
 
-        if op in ("add_pocket_blob", "add_pocket_surface", "add_alpha_sphere_set"):
+        if op == "add_alpha_sphere_set":
             alpha = options.get("alpha_spheres") or {}
             centers = alpha.get("centers")
             if isinstance(centers, list) and len(centers) > 0:
@@ -1036,6 +1044,8 @@ class Shape(SceneObject):
 
         Shape-type mapping
         ------------------
+        - **pocket blob** — one new center per input radius. Wall coordinates
+          belong to the molecular system and cannot be set on a shape.
         - **sphere** — new center ``(3,)``.
         - **channel tube / pharmacophore / anisotropy ellipsoids /
           displacement vectors** — new centers ``(n, 3)``.
@@ -1082,8 +1092,21 @@ class Shape(SceneObject):
             self._apply_tetrahedra_update(tetra_coords=coords_a)
             return
 
-        if op in ("add_pocket_blob", "add_pocket_surface", "add_alpha_sphere_set"):
-            self._apply_pocket_centers_update(op=op, centers=coords_a)
+        if op in ("add_pocket_blob", "add_alpha_sphere_set"):
+            import numpy as np
+
+            # The coordinate digester accepts batches. Each shape owns one set.
+            centers = np.asarray(coords_a, dtype=float)
+            if centers.ndim == 3 and centers.shape[0] == 1:
+                centers = centers[0]
+            options = msg["options"]
+            source = options if op == "add_pocket_blob" else options["alpha_spheres"]
+            if centers.shape != (len(source["centers"]), 3) or not np.isfinite(centers).all():
+                raise ValueError("Provide one finite coordinate triple per input sphere.")
+            if op == "add_pocket_blob":
+                self._apply_pocket_update(centers=centers.tolist())
+            else:
+                self._apply_alpha_sphere_style(options, centers=centers.tolist())
             return
 
         raise NotImplementedError(f"set_coordinates is not implemented for shape op {op!r}.")
@@ -1350,7 +1373,11 @@ class Shape(SceneObject):
         msg = self._require_shape_message()
         op = msg.get("op", "")
         options = msg.get("options") if isinstance(msg.get("options"), dict) else {}
-        points = _extract_shape_points_angstrom(options, op)
+        points = (
+            self._wall_points_angstrom(options).tolist()
+            if op == "add_pocket_surface"
+            else _extract_shape_points_angstrom(options, op)
+        )
         if not points:
             warnings.warn(
                 f"Attempted to focus camera on empty shape {self.tag!r}; focusing on scene center instead.",

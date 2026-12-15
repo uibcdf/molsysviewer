@@ -210,6 +210,12 @@ radius offset. The replay checks live edits, undo, redo and recovery for
 the nested fill and wall. The same shape handle survives a display edit.
 Mol* rebuilds the affected rendering objects.
 
+[Cut structure here](../docs/content/user/overlays/shapes/pockets.md#looking-inside-a-buried-pocket)
+adds a movable section at a wall or fill center. The structural cut
+preserves the pocket's own clipping planes. It is opt-in and fixed in
+world coordinates. Automatic void recognition and trajectory following
+remain outside this delivery.
+
 The [channel workflow](../docs/content/user/overlays/shapes/channels.md)
 preserves sampled radii and accepts optional station references on tubes
 and rings. The [browser test](../molsysviewer/js/tests/e2e/channel-profile.e2e.ts)

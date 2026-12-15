@@ -160,6 +160,36 @@ wall smoothness. Supply explicit levels to keep the thresholds fixed.
 wall.set_pocket_display(grid_spacing="0.75 angstrom", smoothing=1.3, radius_offset="0.25 angstrom")
 ```
 
+## Looking inside a buried pocket
+
+In development builds after 0.26.0, rotate the molecule until you are
+looking toward the pocket. In **Studio → Shapes**, edit the wall or
+fill and choose **Cut structure here**. This adds a plane through its
+center. The plane hides the part of the molecular structure between you
+and the plane. It leaves the pocket, its mouth planes and your selection
+intact. The button requires a loaded molecular system and a live canvas
+connected to Python.
+
+Drag the center handle to move the plane or the rim to rotate it. Use
+**Viewport** to invert, hide or remove an individual plane. Each click
+adds a separate plane. Undo reverses the last change.
+
+In Python, choose the direction to discard. This example hides the
+positive Z side and then restores the full structure.
+
+```python
+cut = view.scene.add_section("centroid:wall", [0, 0, 1])
+cut.set_invert(True)
+cut.delete()
+```
+
+The center is the mean of the distinct lining atom positions in the
+current structure for a wall, or the unweighted mean of the input sphere
+centers for a fill. Use it to position the cut. If a
+region shares the tag, supply `wall.get_center()` as the point. Once
+created, the plane stays fixed in world coordinates as the trajectory
+advances. Saved sessions keep the plane.
+
 ## Clipping a mouth
 
 For each group in `mouth_atom_indices`, the plane passes through the

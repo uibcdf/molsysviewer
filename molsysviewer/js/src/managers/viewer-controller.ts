@@ -1367,7 +1367,7 @@ export class MolSysViewerController {
                 });
                 return;
             }
-            if (action === "create_section_from_selection") {
+            if (action === "create_section_from_selection" || action === "create_section_from_pocket") {
                 details = { ...details, camera_forward: getCameraDirection() };
             }
             emitInteractionEvent({
@@ -3039,7 +3039,10 @@ export class MolSysViewerController {
                         ...(Array.isArray(item.iso_styles) && item.iso_styles.length > 1
                             && item.iso_styles.every((s: any) => Number.isFinite(s?.level) && Number.isFinite(s.alpha)
                                 && (s.color === null || typeof s.color === "string")) ? { isoStyles: item.iso_styles } : {}),
-                        ...(isPocketDisplay(item.op, item.pocket_display) ? { pocketDisplay: item.pocket_display } : {}),
+                        ...(isPocketDisplay(item.op, item.pocket_display) ? {
+                            pocketDisplay: item.pocket_display,
+                            canSection: item.can_section === true && this.hasPythonAuthority() && !this.isPanelOnly,
+                        } : {}),
                         radius: item.radius && typeof item.radius.magnitude === "number" && typeof item.radius.unit === "string"
                             ? { magnitude: item.radius.magnitude, unit: item.radius.unit } : undefined,
                         nRadii: typeof item.n_radii === "number" ? item.n_radii : undefined,
