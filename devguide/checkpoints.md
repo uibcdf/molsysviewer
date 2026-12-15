@@ -2,7 +2,13 @@
 
 ## Resume in one page
 
-**2026-12-14 — development checkpoint.** The [0.26.0 work plan](next_tag_0_26.md)
+**2026-12-14 — source tag 0.26.0.** The annotated Forgejo tag points to
+`e84c372f`. The [Linux validation record](development_data.md#december-14-source-tag-for-0260)
+includes the installed scientific checks, 64 core browser suites, all 39
+documentation checks and 30 recoveries on one kernel. The next investigation
+is [indexed edge identity](https://git.uibcdf.org/MolI/molsysviewer/issues/397).
+
+**Previous development checks.** The [0.26.0 work plan](next_tag_0_26.md)
 covers scientific integrity, installed integration, linked exploration
 and experimental embedding. The [installed Jupyter checks](development_data.md#december-11-installed-jupyter-and-documentation-checks)
 and [Qt walkthrough](development_data.md#december-11-embedded-host-checks)
@@ -93,10 +99,10 @@ with its owner's reading packet. Record findings against the exact revision.
    and [#20854 on disposed comms](https://github.com/jupyterlab/jupyterlab/issues/20854).
    When a fix is proposed, repeat the corresponding [standalone check](development_data.md#minimal-jupyterlab-reproducers)
    on that revision before another run with MolSysViewer and MolSysMT.
-3. Follow the [0.26.0 scope review](next_tag_0_26.md#scope-review-on-december-14).
-   Confirm the proposed source pair and delivery scope, clarify the
-   temporal presence requirement and use the [candidate checklist](next_tag_0_26.md#before-a-tag).
-   Repeat all 39 browser checks on the selected site.
+3. Reproduce the TIMs example from [#397](https://git.uibcdf.org/MolI/molsysviewer/issues/397).
+   Trace `refs` and `atom_index_space` from `IndexedEdgeGeometry` through
+   `add_indexed_edges` and `add_links`. Check that inspecting a rendered
+   link identifies the original atom pair and model.
 
 ### Parallel host investigations
 

@@ -832,3 +832,65 @@ export NUMBA_NUM_THREADS=1 RAYON_NUM_THREADS=1 CUDA_VISIBLE_DEVICES=""
 export PYTHONDONTWRITEBYTECODE=1
 bash "$E/scope.sh.txt"
 ```
+
+## December 14 source tag for 0.26.0
+
+[MolSysViewer 0.26.0](https://git.uibcdf.org/MolI/molsysviewer/src/tag/0.26.0)
+points to `e84c372f32afcd83b8b1fedf2de20c59f82649a8`. The
+[agreed scope](next_tag_0_26.md) covers a Forgejo source tag with local
+Linux x86-64 checks on Python 3.14.10 and Mol* 5.13.1. The wheel is a
+test input. Hosted CI, public releases, package publication and visible
+Qt/GPU review remain separate.
+
+Verify `qualification/0.26/2026-12-14-linux/SHA256SUMS` using the
+[checkout manifest](#verify-inputs-from-a-clone). In that directory,
+`pair-shared.json` selects the following exact artifacts.
+
+| Input | SHA-256 |
+| --- | --- |
+| MolSysViewer 0.26.0 wheel | `efb7eff416313c063020f1be6972522bc9949255752cbac85173fe5d4cd7456b` |
+| MolSysViewer runtime | `8775243723281ba6fcd07747c59e72d78d70d9635bb0e6fe0b86341328faa5f7` |
+| MolSysMT `0.23.0+1132.g600e76ad4` development wheel from [0.24.0 source](https://git.uibcdf.org/MolI/molsysmt/src/commit/600e76ad4f915fea9cdb9053eda03b170e16df09) | `04ba05b4182d1e94125e7196df0dfd1adf1c30a5f41bebb18423bc9d26ac3e6d` |
+| MolSysMT Rust extension | `92075d18e0037f8f8e9ebc929d0c2afb7c68912f8c5c4c46834ad8f44cba89d9` |
+
+`wheel-inputs.json` distinguishes the local export input `51c0e9b5`,
+the refreshed scenes in `ca58bd6b` and the two test corrections.
+`40c878a7` isolates the failing add-on factory from installed providers.
+`e84c372f` checks the explicit broken measurement status in Python and
+Studio, the missing value and the absence of geometry. All four wheels
+passed integrity checks and share the same 706 entries and RECORD digest.
+The individual archive digests differ.
+
+| Local check | Result |
+| --- | --- |
+| Python source at `40c878a7` | 4,969 passed and 45 skipped with `-m "not qt_runtime"`. Only the browser assertion changed afterwards. |
+| Installed science at `e84c372f` | 241 passed with zero skips including all three TcTIM persistence tests. The receiver checked 1,091 loaded modules at entry and 1,848 at exit. |
+| Frontend | TypeScript and 511 Node tests passed. Chrome 159 passed all 64 core suites across the runs listed in `browser-suites.json`. Installed persistence and keyboard timeline controls passed with `--contact-persistence`. |
+| Documentation | The strict Sphinx build and 30 export checks passed. Chrome verified 13 direct scenes and 26 placements on 18 pages. |
+| JupyterLab | Seven continuous checks passed on `ca58bd6b`. The popup step, Movie authoring, six stationary captures, eight moving captures, four Studio cases and decoded PNG archive, MP4 and WebM are recorded in `jupyter-checks.json` and the media receipts. |
+| Prolonged recovery at `e84c372f` | All 30 cycles passed on one kernel. Each cycle left one open view and zero retained closed Python views. The final snapshot verified 1,823 modules. Browser retention in JupyterLab remains tracked in [#396](https://git.uibcdf.org/MolI/molsysviewer/issues/396). |
+
+`checks.json` lists earlier failures and the corresponding corrections.
+The site and browser checks resumed after a host restart. Separating
+source and wheel imports, restoring Git tag history and correcting the
+Movie test root resolved setup failures. Running the affected Studio and
+notebook cases separately kept their original time limits.
+
+To check the archived module hashes and kernel continuity offline, run
+the following from the verified evidence directory with `MolI_dev@3.14`.
+Set `MOLSYSMT_REPO` to a clone containing the
+[receiver revision](https://git.uibcdf.org/MolI/molsysmt/src/commit/8f4fab9830828da93b0d611d2a4684c9b7e18dbb).
+The check compares the archived paths and digests to both wheel records
+without recreating the original temporary environments.
+
+```bash
+(
+    set -eu
+    sha256sum --quiet --check SHA256SUMS
+    receiver=$(mktemp -d)
+    trap 'rm -rf -- "$receiver"' EXIT
+    git -C "$MOLSYSMT_REPO" archive 8f4fab9830828da93b0d611d2a4684c9b7e18dbb \
+        tests/molsysviewer_molsysmt/installed_jupyter_inputs.py | tar -x -C "$receiver"
+    python -I -B verify-recovery.py.txt "$receiver"
+)
+```

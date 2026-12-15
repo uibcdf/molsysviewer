@@ -1,9 +1,10 @@
 # MolSysViewer 0.26.0 work plan
 
-**Source tag approved on December 14, 2026.** The maintainer chose an
-annotated Git tag on Forgejo after Linux x86-64 and Python 3.14 checks.
-Use the implementation reviewed below with Mol* 5.13.1 and the MolSysMT
-0.24.0 source at `600e76ad4`. The tag covers source only. It excludes
+**Source tag published on December 14, 2026.** The annotated Forgejo tag
+[0.26.0](https://git.uibcdf.org/MolI/molsysviewer/src/tag/0.26.0)
+points to `e84c372f`. The [Linux x86-64 and Python 3.14 results](development_data.md#december-14-source-tag-for-0260)
+record the tested inputs, including Mol* 5.13.1 and MolSysMT 0.24.0
+source at `600e76ad4`. The tag covers source only. It excludes
 Conda and npm publication, GitHub Release, Zenodo ingestion, macOS and
 Windows runs. The separate 1.0 acceptance work continues.
 
@@ -16,9 +17,9 @@ Use the [product boundary](core_and_addon_boundary.md) and the
 
 ## Scope review on December 14
 
-**Recommendation. Close feature work for 0.26.0.** Keep the candidate
-open for compatibility guidance, versioned exports, validation and fixes
-to reproducible regressions. The comparison from `0.25.0` to
+**Feature work closed for 0.26.0.** Final preparation covered compatibility
+guidance, versioned exports, validation and two test corrections.
+The comparison from `0.25.0` to
 [`703ac937`](https://git.uibcdf.org/MolI/molsysviewer/src/commit/703ac937dbd8f058cd3ffc7515285ab0b5924a24)
 covers 46 commits and 137 paths. The [proposed inputs](#proposed-inputs-for-0260)
 still match the implementation under review.
@@ -32,11 +33,10 @@ still match the implementation under review.
 - **Compatibility.** The [installed review](development_data.md#december-14-scope-review)
   passed 241 tests with zero skips. MolSysMT `0.23.0` lacks
   `Interactions.temporal_presence()`. The `0.24.0` source supplies it.
-  Clarify this requirement at the start of the
-  [Interactions guide](../docs/content/user/overlays/interactions.md)
-  before preparing the candidate. Keep basic interactions available at
-  the current floor. The provider used here still exercises the circular
-  mean fallback.
+  The [Interactions guide](../docs/content/user/overlays/interactions.md)
+  explains when this requirement applies. Basic interactions remain
+  available at the current floor. The provider used here still exercises
+  the circular mean fallback.
 - **Known limits.** The corrected Python process retained zero closed
   views in 30 recoveries. Browser retention remains open under
   [#396](https://git.uibcdf.org/MolI/molsysviewer/issues/396). Keep the
