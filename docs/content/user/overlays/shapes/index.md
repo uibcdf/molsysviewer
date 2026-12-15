@@ -56,18 +56,21 @@ v.shapes.add_pocket_blob(
 )
 ```
 
-Channel tubes
+[Channel tubes](channels.md)
 
 ```python
-centers = [(0,0,0), (2,0.5,0.2), (4,1,0.5), (6,1.5,1.0)]
-radii   = [1.2, 1.0, 0.9, 1.1]
-v.shapes.add_channel_tube(
-    centers=centers,
-    radii=radii,
-    color_mode="segment",  # or "distance"
-    smoothing=0.5,
+import molsysviewer as msv
+from molsysviewer import pyunitwizard as puw
+
+view = msv.MolSysView()
+view.shapes.add_channel_tube(
+    centers=puw.quantity([[0, 0, 0], [2, 0.5, 0.2], [4, 1, 0.5], [6, 1.5, 1]], "angstrom"),
+    radii=puw.quantity([1.2, 1.0, 0.9, 1.1], "angstrom"),
+    colors=[0x177E89],
+    smoothing_subdivisions=2,
     tag="channel-demo",
 )
+view
 ```
 
 Pharmacophore glyphs

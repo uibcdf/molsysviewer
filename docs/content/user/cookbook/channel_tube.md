@@ -1,40 +1,34 @@
-# Channel tube
+# Highlight a narrow station
 
-Goal
-- Sweep ordered alpha-sphere centers/radii into a tube.
-- Color by segment or solvent distance; apply spline smoothing.
-
-Code sketch
+A translucent tube gives context to a single ring. This example uses
+illustrative data in Å. Replace the centers, radii and the index of the
+narrow station with the ordered output of your analysis.
 
 ```python
 import molsysviewer as msv
+from molsysviewer import pyunitwizard as puw
 
-centers = [(0,0,0), (2,0.5,0.2), (4,1,0.5), (6,1.5,1.0)]
-radii   = [1.2, 1.0, 0.9, 1.1]
-
-v = msv.MolSysView()
-v.show()
-v.shapes.add_channel_tube(
-    centers=centers,
-    radii=radii,
-    color_mode="segment",  # or "distance"
-    smoothing=0.5,
-    tag="channel-demo",
+view = msv.MolSysView()
+centers = puw.quantity([[0, 0, 0], [2, 0.5, 0.2], [4, 1, 0.5], [6, 1.5, 1]], "angstrom")
+radii = puw.quantity([1.2, 1.0, 0.9, 1.1], "angstrom")
+tube = view.shapes.add_channel_tube(
+    centers=centers, radii=radii, colors=[0x177E89],
+    smoothing_subdivisions=3, radial_segments=32, alpha=0.4, tag="tunnel",
 )
-v.export.html("_static/views/channel_tube.html")
+index = 2
+axis = puw.get_value(centers[index + 1] - centers[index - 1], to_unit="angstrom")
+marker = view.shapes.add_rings(
+    centers=centers[index:index + 1], normals=[axis.tolist()],
+    radii=radii[index:index + 1], colors=[0xD1495B],
+    thickness=puw.quantity(0.08, "angstrom"), tag="neck",
+)
+view.scene.set_legend([("Tunnel", 0x177E89), ("Station 2 · 0.9 Å", 0xD1495B)])
+view
 ```
 
-What to tweak
-- `color_mode`: `"segment"` uses per-segment colors; `"distance"` uses solvent distances if provided.
-- `solvent_distances` or `colors`/`color_map` to drive coloring.
-- `smoothing_subdivisions`: increase to smooth the spline sweep.
-- `radial_segments`: increase for a rounder tube.
-- `alpha`: overall transparency.
-- `tag`: group channels for selective clear.
+Use `tube.hide()` to isolate the marker. Its radius is the supplied value
+at this sample. Use your analysis tool to determine whether the route is
+accessible to a particular probe.
 
-Embed the exported view
-
-```python
-from molsysviewer.thirds.jupyter import load_html_in_notebook
-load_html_in_notebook("_static/views/channel_tube.html")
-```
+See [channels](../overlays/shapes/channels.md) to show all the sections
+or color them by radius.

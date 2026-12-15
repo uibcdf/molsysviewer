@@ -34,6 +34,8 @@ EXECUTABLE_PAGES = (
     "docs/content/user/scene_management/selections.md",
     "docs/content/user/overlays/measurements.md",
     "docs/content/user/overlays/shapes/pockets.md",
+    "docs/content/user/overlays/shapes/channels.md",
+    "docs/content/user/cookbook/channel_tube.md",
     "docs/content/user/cookbook/pocket_surface.md",
     "docs/content/user/cookbook/pocket_blob.md",
     "docs/content/user/export/state.md",

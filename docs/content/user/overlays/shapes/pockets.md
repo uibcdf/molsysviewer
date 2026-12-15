@@ -149,3 +149,26 @@ clipped.hide()
 clipped.show()
 clipped.delete()
 ```
+
+## Inspect the triangles at a mouth
+
+When your analysis provides a triangulation, draw its faces directly.
+This example uses two illustrative triplets from dialanine. In a real
+session, map the provider's indices to the displayed system first.
+
+```python
+mouth = view.shapes.add_triangle_faces(
+    atom_triplets=[[8, 1, 4], [4, 1, 2]],
+    colors=[0xF6BD60, 0x18A999], alpha=0.6, draw_edges=True,
+    entity_refs=[{"mouth": 1, "face": 19}, {"mouth": 1, "face": 2}],
+    tag="mouth",
+)
+```
+
+In development builds after 0.26.0, picking a face returns its three
+atom indices and the corresponding `entity_ref`. An edge returns its
+two endpoints and the parent face reference. Extracting a subset keeps
+complete faces and renumbers their atoms. If you also supply explicit
+`vertices`, they define an independent mesh and its triplets do not
+select molecular atoms. A clipping plane alone does not determine which
+triangles span an opening.

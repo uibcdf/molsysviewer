@@ -2623,6 +2623,25 @@ class MolSysView(
                     if isinstance(values, list) and len(values) == len(original):
                         options[key] = [values[i] for i in kept]
 
+        if op == "add_triangle_faces" and options.get("atom_triplets") and not options.get("vertices"):
+            # Only complete faces survive. Mesh vertices have their own
+            # coordinate system and do not address the displayed atom axis.
+            triplets = options["atom_triplets"]
+            retained = []
+            mapped = []
+            for i, triplet in enumerate(triplets):
+                indices = self._remap_indices(triplet, atom_index_map)
+                if len(indices) == 3:
+                    retained.append(i)
+                    mapped.append(indices)
+            if not mapped:
+                return None
+            options["atom_triplets"] = mapped
+            for key in ("entity_refs", "labels", "colors", "alphas"):
+                values = options.get(key)
+                if isinstance(values, list) and len(values) == len(triplets):
+                    options[key] = [values[i] for i in retained]
+
         if "structures_atom_pairs" in options:
             frames = self._remap_frame_atom_pairs(options.get("structures_atom_pairs"), atom_index_map)
             if frames is None:

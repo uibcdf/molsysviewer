@@ -9,6 +9,7 @@ from .._private.argdigest import digest
 from ..colors import colors as global_colors
 from ..colors import normalize_color
 from ..scene_history import records_scene_history
+from ._profiles import validate_profile
 from ._registry import register_shape_layer
 
 
@@ -82,9 +83,15 @@ class ChannelTubes:
         tag: str | None = None,
         layer_tag: str | None = None,
         name: str | None = None,
+        entity_refs: Iterable[dict] | None = None,
         skip_digestion: bool = False,
     ):
-        """Generate a smoothed tube from ordered centers/radii (e.g., TopoMT routes)."""
+        """Render an ordered profile with one radius and optional JSON reference per station.
+
+        Use ``tube_style="rings"`` for transverse sections or ``color_by="radius"``
+        to map the supplied radii through a palette. Smoothing affects the path
+        between stations. An explicit color per center overrides the palette.
+        """
 
         centers_list = self._normalize_centers(centers)
         radii_list = [float(r) for r in puw.get_value(radii, to_unit="angstroms")]
@@ -122,8 +129,8 @@ class ChannelTubes:
         if smoothing_subdivisions is not None:
             options["smoothing_subdivisions"] = int(smoothing_subdivisions)
         if tube_style is not None:
-            if tube_style not in {"smooth", "segments", "surface"}:
-                raise ValueError("tube_style must be 'smooth', 'segments' or 'surface'")
+            if tube_style not in {"smooth", "segments", "surface", "rings"}:
+                raise ValueError("tube_style must be 'smooth', 'segments', 'rings' or 'surface'")
             options["tube_style"] = tube_style
         if tube_aspect_ratio is not None:
             if tube_aspect_ratio <= 0:
@@ -139,10 +146,6 @@ class ChannelTubes:
             options["surface_radius_scale"] = float(surface_radius_scale)
         if alpha is not None:
             options["alpha"] = float(alpha)
-        tag = tag or self._view._next_shape_tag()  # noqa: SLF001
-        layer = register_shape_layer(self._view, tag, layer_tag=layer_tag)
-        options["tag"] = layer.tag
-        options["layer_tag"] = layer.layer_tag
         if name is not None:
             options["name"] = name
         if structure_centers is not None:
@@ -151,5 +154,12 @@ class ChannelTubes:
                 self._normalize_centers_raw(fc) if fc is not None else None for fc in structure_centers
             ]
 
+        if entity_refs is not None:
+            options["entity_refs"] = entity_refs
+        validate_profile(options)
+        tag = tag or self._view._next_shape_tag()  # noqa: SLF001
+        layer = register_shape_layer(self._view, tag, layer_tag=layer_tag)
+        options["tag"] = layer.tag
+        options["layer_tag"] = layer.layer_tag
         self._view._send({"op": "add_channel_tube", "options": options})
         return layer

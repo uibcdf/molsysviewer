@@ -65177,15 +65177,15 @@ function _createColors(locationIt, positionIt, colorTheme, colorData) {
       return createDirectColor(colorData);
   }
 }
-function updatePaletteTexture(palette, cell) {
+function updatePaletteTexture(palette2, cell) {
   let isSynced = true;
   const texture = cell.ref.value;
-  if (palette.colors.length !== texture.width || texture.filter !== palette.filter) {
+  if (palette2.colors.length !== texture.width || texture.filter !== palette2.filter) {
     isSynced = false;
   } else {
     const data = texture.array;
     let o2 = 0;
-    for (const c8 of palette.colors) {
+    for (const c8 of palette2.colors) {
       const [r, g2, b16] = Color.toRgb(c8);
       if (data[o2++] !== r || data[o2++] !== g2 || data[o2++] !== b16) {
         isSynced = false;
@@ -65195,15 +65195,15 @@ function updatePaletteTexture(palette, cell) {
   }
   if (isSynced)
     return;
-  const array2 = new Uint8Array(palette.colors.length * 3);
+  const array2 = new Uint8Array(palette2.colors.length * 3);
   let o = 0;
-  for (const c8 of palette.colors) {
+  for (const c8 of palette2.colors) {
     const [r, g2, b16] = Color.toRgb(c8);
     array2[o++] = r;
     array2[o++] = g2;
     array2[o++] = b16;
   }
-  ValueCell.update(cell, { array: array2, height: 1, width: palette.colors.length, filter: palette.filter });
+  ValueCell.update(cell, { array: array2, height: 1, width: palette2.colors.length, filter: palette2.filter });
 }
 function createValueColor(value, colorData) {
   if (colorData) {
@@ -72048,8 +72048,8 @@ function ChainIdColorTheme(ctx, props) {
     const asymIdSerialMap = getAsymIdSerialMap(ctx.structure.root, props.asymId);
     const labelTable = Array.from(asymIdSerialMap.keys());
     const valueLabel = (i) => labelTable[i];
-    const palette = getPalette(asymIdSerialMap.size, props, { valueLabel });
-    legend = palette.legend;
+    const palette2 = getPalette(asymIdSerialMap.size, props, { valueLabel });
+    legend = palette2.legend;
     color = (location2) => {
       let serial = void 0;
       if (element_exports.Location.is(location2)) {
@@ -72061,7 +72061,7 @@ function ChainIdColorTheme(ctx, props) {
         const k = getAsymIdKey(l, props.asymId);
         serial = asymIdSerialMap.get(k);
       }
-      return serial === void 0 ? DefaultColor4 : palette.color(serial);
+      return serial === void 0 ? DefaultColor4 : palette2.color(serial);
     };
   } else {
     color = () => DefaultColor4;
@@ -72108,17 +72108,17 @@ function ElementIndexColorTheme(ctx, props) {
       elementCount += units[i].elements.length;
       unitIdIndex.set(units[i].id, i);
     }
-    const palette = getPalette(elementCount, props);
-    legend = palette.legend;
+    const palette2 = getPalette(elementCount, props);
+    legend = palette2.legend;
     color = (location2) => {
       if (element_exports.Location.is(location2)) {
         const unitIndex = unitIdIndex.get(location2.unit.id);
         const unitElementIndex = OrderedSet.findPredecessorIndex(units[unitIndex].elements, location2.element);
-        return palette.color(cummulativeElementCount.get(unitIndex) + unitElementIndex);
+        return palette2.color(cummulativeElementCount.get(unitIndex) + unitElementIndex);
       } else if (Bond.isLocation(location2)) {
         const unitIndex = unitIdIndex.get(location2.aUnit.id);
         const unitElementIndex = OrderedSet.findPredecessorIndex(units[unitIndex].elements, location2.aUnit.elements[location2.aIndex]);
-        return palette.color(cummulativeElementCount.get(unitIndex) + unitElementIndex);
+        return palette2.color(cummulativeElementCount.get(unitIndex) + unitElementIndex);
       }
       return DefaultColor5;
     };
@@ -72181,8 +72181,8 @@ function OperatorNameColorTheme(ctx, props) {
     const operatorNameSerialMap = getOperatorNameSerialMap(ctx.structure.root);
     const labelTable = Array.from(operatorNameSerialMap.keys());
     const valueLabel = (i) => labelTable[i];
-    const palette = getPalette(operatorNameSerialMap.size, props, { valueLabel });
-    legend = palette.legend;
+    const palette2 = getPalette(operatorNameSerialMap.size, props, { valueLabel });
+    legend = palette2.legend;
     color = (location2) => {
       let serial = void 0;
       if (element_exports.Location.is(location2)) {
@@ -72192,7 +72192,7 @@ function OperatorNameColorTheme(ctx, props) {
         const name = location2.aUnit.conformation.operator.name;
         serial = operatorNameSerialMap.get(name);
       }
-      return serial === void 0 ? DefaultColor6 : palette.color(serial);
+      return serial === void 0 ? DefaultColor6 : palette2.color(serial);
     };
   } else {
     color = () => DefaultColor6;
@@ -72290,8 +72290,8 @@ function EntityIdColorTheme(ctx, props) {
     const entityIdSerialMap = getEntityIdSerialMap(ctx.structure.root, sourceSerialMap);
     const labelTable = Array.from(entityIdSerialMap.keys());
     const valueLabel = (i) => labelTable[i];
-    const palette = getPalette(entityIdSerialMap.size, props, { valueLabel });
-    legend = palette.legend;
+    const palette2 = getPalette(entityIdSerialMap.size, props, { valueLabel });
+    legend = palette2.legend;
     color = (location2) => {
       var _a;
       let structElemLoc;
@@ -72314,7 +72314,7 @@ function EntityIdColorTheme(ctx, props) {
       }
       const k = key(entityId, sourceSerial);
       const serial = entityIdSerialMap.get(k);
-      return serial === void 0 ? DefaultColor7 : palette.color(serial);
+      return serial === void 0 ? DefaultColor7 : palette2.color(serial);
     };
   } else {
     color = () => DefaultColor7;
@@ -72427,8 +72427,8 @@ function EntitySourceColorTheme(ctx, props) {
     const { seqToSrcByModelEntity, srcKeySerialMap } = getMaps(models);
     const labelTable = getLabelTable(srcKeySerialMap);
     const valueLabel = (i) => labelTable[i];
-    const palette = getPalette(srcKeySerialMap.size, props, { valueLabel });
-    legend = palette.legend;
+    const palette2 = getPalette(srcKeySerialMap.size, props, { valueLabel });
+    legend = palette2.legend;
     const getSrcColor = (location2) => {
       const modelIndex = models.indexOf(location2.unit.model);
       const entityId = StructureProperties.entity.id(location2);
@@ -72436,7 +72436,7 @@ function EntitySourceColorTheme(ctx, props) {
       const seqToSrc = seqToSrcByModelEntity.get(mK);
       if (seqToSrc) {
         const src = seqToSrc[StructureProperties.residue.label_seq_id(location2) - 1] - 1;
-        return src === -1 ? DefaultColor8 : palette.color(src);
+        return src === -1 ? DefaultColor8 : palette2.color(src);
       } else {
         return DefaultColor8;
       }
@@ -72490,13 +72490,13 @@ function ModelIndexColorTheme(ctx, props) {
   if (ctx.structure) {
     const size4 = ((_a = Model.MaxIndex.get(ctx.structure.models[0]).value) !== null && _a !== void 0 ? _a : -1) + 1;
     contextHash = size4;
-    const palette = getPalette(size4, props);
-    legend = palette.legend;
+    const palette2 = getPalette(size4, props);
+    legend = palette2.legend;
     color = (location2) => {
       if (element_exports.Location.is(location2)) {
-        return palette.color(Model.Index.get(location2.unit.model).value || 0);
+        return palette2.color(Model.Index.get(location2.unit.model).value || 0);
       } else if (Bond.isLocation(location2)) {
-        return palette.color(Model.Index.get(location2.aUnit.model).value || 0);
+        return palette2.color(Model.Index.get(location2.aUnit.model).value || 0);
       }
       return DefaultColor9;
     };
@@ -72540,13 +72540,13 @@ function StructureIndexColorTheme(ctx, props) {
   if (ctx.structure) {
     const size4 = ((_a = Structure.MaxIndex.get(ctx.structure).value) !== null && _a !== void 0 ? _a : -1) + 1;
     contextHash = size4;
-    const palette = getPalette(size4, props);
-    legend = palette.legend;
+    const palette2 = getPalette(size4, props);
+    legend = palette2.legend;
     color = (location2) => {
       if (element_exports.Location.is(location2)) {
-        return palette.color(Structure.Index.get(location2.structure).value || 0);
+        return palette2.color(Structure.Index.get(location2.structure).value || 0);
       } else if (Bond.isLocation(location2)) {
-        return palette.color(Structure.Index.get(location2.aStructure).value || 0);
+        return palette2.color(Structure.Index.get(location2.aStructure).value || 0);
       }
       return DefaultColor10;
     };
@@ -72598,11 +72598,11 @@ function UnitIndexColorTheme(ctx, props) {
   let legend;
   if (ctx.structure) {
     const { units } = ctx.structure.root;
-    const palette = getPalette(units.length, props);
-    legend = palette.legend;
+    const palette2 = getPalette(units.length, props);
+    legend = palette2.legend;
     const unitIdColor = /* @__PURE__ */ new Map();
     for (let i = 0, il = units.length; i < il; ++i) {
-      unitIdColor.set(units[i].id, palette.color(i));
+      unitIdColor.set(units[i].id, palette2.color(i));
     }
     color = (location2) => {
       if (element_exports.Location.is(location2)) {
@@ -72654,12 +72654,12 @@ function TrajectoryIndexColorTheme(ctx, props) {
     for (const m of models)
       size4 = Math.max(size4, ((_a = Model.TrajectoryInfo.get(m)) === null || _a === void 0 ? void 0 : _a.size) || 0);
     const hash5 = [size4];
-    const palette = getPalette(size4, props);
-    legend = palette.legend;
+    const palette2 = getPalette(size4, props);
+    legend = palette2.legend;
     const modelColor = /* @__PURE__ */ new Map();
     for (let i = 0, il = models.length; i < il; ++i) {
       const idx = ((_b = Model.TrajectoryInfo.get(models[i])) === null || _b === void 0 ? void 0 : _b.index) || 0;
-      modelColor.set(idx, palette.color(idx));
+      modelColor.set(idx, palette2.color(idx));
       hash5.push(idx);
     }
     contextHash = hashFnv32a(hash5);
@@ -73072,8 +73072,8 @@ function PolymerIdColorTheme(ctx, props) {
     const polymerAsymIdSerialMap = getPolymerAsymIdSerialMap(ctx.structure.root);
     const labelTable = Array.from(polymerAsymIdSerialMap.keys());
     const valueLabel = (i) => labelTable[i];
-    const palette = getPalette(polymerAsymIdSerialMap.size, props, { valueLabel });
-    legend = palette.legend;
+    const palette2 = getPalette(polymerAsymIdSerialMap.size, props, { valueLabel });
+    legend = palette2.legend;
     color = (location2) => {
       let serial = void 0;
       if (element_exports.Location.is(location2)) {
@@ -73085,7 +73085,7 @@ function PolymerIdColorTheme(ctx, props) {
         l.element = location2.aUnit.elements[location2.aIndex];
         serial = polymerAsymIdSerialMap.get(asym_id(l));
       }
-      return serial === void 0 ? DefaultColor13 : palette.color(serial);
+      return serial === void 0 ? DefaultColor13 : palette2.color(serial);
     };
   } else {
     color = () => DefaultColor13;
@@ -73142,13 +73142,13 @@ function PolymerIndexColorTheme(ctx, props) {
   let color;
   let legend;
   if (ctx.structure) {
-    const palette = getPalette(getPolymerChainCount(ctx.structure.root), props);
-    legend = palette.legend;
+    const palette2 = getPalette(getPolymerChainCount(ctx.structure.root), props);
+    legend = palette2.legend;
     const { units } = ctx.structure.root;
     const unitIdColor = /* @__PURE__ */ new Map();
     for (let i = 0, j = 0, il = units.length; i < il; ++i) {
       if (units[i].polymerElements.length > 0) {
-        unitIdColor.set(units[i].id, palette.color(j));
+        unitIdColor.set(units[i].id, palette2.color(j));
         ++j;
       }
     }
@@ -73985,8 +73985,8 @@ function OperatorHklColorTheme(ctx, props) {
       maxLabel: formatHkl(max5),
       valueLabel: (i) => labelTable[i]
     };
-    const palette = getPalette(map4.size, props, labelOptions);
-    legend = palette.legend;
+    const palette2 = getPalette(map4.size, props, labelOptions);
+    legend = palette2.legend;
     color = (location2) => {
       let serial = void 0;
       if (element_exports.Location.is(location2)) {
@@ -73996,7 +73996,7 @@ function OperatorHklColorTheme(ctx, props) {
         const k = hklKey(location2.aUnit.conformation.operator.hkl);
         serial = map4.get(k);
       }
-      return serial === void 0 ? DefaultColor16 : palette.color(serial);
+      return serial === void 0 ? DefaultColor16 : palette2.color(serial);
     };
   } else {
     color = () => DefaultColor16;
@@ -74109,8 +74109,8 @@ function AtomIdColorTheme(ctx, props) {
     const atomIdSerialMap = getAtomIdSerialMap(ctx.structure.root);
     const labelTable = Array.from(atomIdSerialMap.keys());
     const valueLabel = (i) => labelTable[i];
-    const palette = getPalette(atomIdSerialMap.size, props, { valueLabel });
-    legend = palette.legend;
+    const palette2 = getPalette(atomIdSerialMap.size, props, { valueLabel });
+    legend = palette2.legend;
     color = (location2) => {
       let serial = void 0;
       if (element_exports.Location.is(location2)) {
@@ -74122,7 +74122,7 @@ function AtomIdColorTheme(ctx, props) {
         const id = StructureProperties.atom.label_atom_id(l);
         serial = atomIdSerialMap.get(id);
       }
-      return serial === void 0 ? DefaultColor17 : palette.color(serial);
+      return serial === void 0 ? DefaultColor17 : palette2.color(serial);
     };
   } else {
     color = () => DefaultColor17;
@@ -74192,13 +74192,13 @@ function VolumeValueColorTheme(ctx, props) {
         normalize(domain[0], min5, max5),
         normalize(domain[1], min5, max5)
       ];
-      const palette = ColorTheme.Palette(colorList.colors, colorList.kind, normalizedDomain, defaultColor);
+      const palette2 = ColorTheme.Palette(colorList.colors, colorList.kind, normalizedDomain, defaultColor);
       return {
         factory: VolumeValueColorTheme,
         granularity: "direct",
         props,
         description: Description30,
-        palette
+        palette: palette2
       };
     } else {
       const getTrilinearlyInterpolated2 = Grid.makeGetTrilinearlyInterpolated(ctx.volume.grid, "none");
@@ -74211,13 +74211,13 @@ function VolumeValueColorTheme(ctx, props) {
           return props.defaultColor;
         return clamp((value - domain[0]) / (domain[1] - domain[0]), 0, 1) * ColorTheme.PaletteScale;
       };
-      const palette = ColorTheme.Palette(colorList.colors, colorList.kind, void 0, defaultColor);
+      const palette2 = ColorTheme.Palette(colorList.colors, colorList.kind, void 0, defaultColor);
       return {
         factory: VolumeValueColorTheme,
         granularity: "vertex",
         preferSmoothing: true,
         color,
-        palette,
+        palette: palette2,
         props,
         description: Description30
       };
@@ -74258,11 +74258,11 @@ function VolumeSegmentColorTheme(ctx, props) {
   if (segmentation) {
     const size4 = segmentation.segments.size;
     const segments2 = Array.from(segmentation.segments.keys());
-    const palette = getPalette(size4, props);
-    legend = palette.legend;
+    const palette2 = getPalette(size4, props);
+    legend = palette2.legend;
     color = (location2) => {
       if (Volume.Segment.isLocation(location2)) {
-        return palette.color(segments2.indexOf(location2.segment));
+        return palette2.color(segments2.indexOf(location2.segment));
       }
       return DefaultColor18;
     };
@@ -77389,7 +77389,7 @@ function ExternalVolumeColorTheme(ctx, props) {
   } catch (_a) {
   }
   let color;
-  let palette;
+  let palette2;
   const { normalOffset: normalOffset3, defaultColor, usePalette } = props;
   if (volume) {
     const coloring = props.coloring.params;
@@ -77426,7 +77426,7 @@ function ExternalVolumeColorTheme(ctx, props) {
         return scale.color(value);
       }
     };
-    palette = usePalette ? {
+    palette2 = usePalette ? {
       colors: coloring.list.colors.map((e) => Array.isArray(e) ? e[0] : e),
       filter: coloring.list.kind === "set" ? "nearest" : "linear"
     } : void 0;
@@ -77438,7 +77438,7 @@ function ExternalVolumeColorTheme(ctx, props) {
     granularity: "vertex",
     preferSmoothing: true,
     color,
-    palette,
+    palette: palette2,
     props,
     description: Description32
     // TODO: figure out how to do legend for this
@@ -107720,11 +107720,11 @@ function ParticleCompartmentColorTheme(ctx, props) {
   const particles = getParticleList2(ctx);
   if (particles) {
     const { colorIndex, compartmentCount } = buildCompartmentColorIndex(particles);
-    const palette = getPalette(compartmentCount, props);
-    legend = palette.legend;
+    const palette2 = getPalette(compartmentCount, props);
+    legend = palette2.legend;
     const pick2 = (particleIndex) => {
       const ci = colorIndex[particleIndex];
-      return ci >= 0 ? palette.color(ci) : DefaultColor20;
+      return ci >= 0 ? palette2.color(ci) : DefaultColor20;
     };
     color = (location2) => {
       if (Particle.isLocation(location2)) {
@@ -107856,11 +107856,11 @@ function ParticleEntityColorTheme(ctx, props) {
   const particles = getParticleList3(ctx);
   if (particles) {
     const { colorIndex, entityCount } = buildEntityColorIndex(particles, props.by);
-    const palette = getPalette(entityCount, props);
-    legend = palette.legend;
+    const palette2 = getPalette(entityCount, props);
+    legend = palette2.legend;
     const pick2 = (particleIndex) => {
       const ci = colorIndex[particleIndex];
-      return ci >= 0 ? palette.color(ci) : DefaultColor21;
+      return ci >= 0 ? palette2.color(ci) : DefaultColor21;
     };
     color = (location2) => {
       if (Particle.isLocation(location2)) {
@@ -108100,9 +108100,9 @@ function ParticleIndexColorTheme(ctx, props) {
   const particles = getParticleList5(ctx);
   if (particles) {
     const { count: count4 } = particles;
-    const palette = getPalette(count4, props);
-    legend = palette.legend;
-    const pick2 = (index) => index >= 0 && index < count4 ? palette.color(index) : DefaultColor23;
+    const palette2 = getPalette(count4, props);
+    legend = palette2.legend;
+    const pick2 = (index) => index >= 0 && index < count4 ? palette2.color(index) : DefaultColor23;
     color = (location2) => {
       if (Particle.isLocation(location2)) {
         return pick2(location2.index);
@@ -108155,12 +108155,12 @@ function VolumeInstanceColorTheme(ctx, props) {
   let color;
   let legend;
   if (ctx.volume) {
-    const palette = getPalette(ctx.volume.instances.length, props);
-    legend = palette.legend;
+    const palette2 = getPalette(ctx.volume.instances.length, props);
+    legend = palette2.legend;
     const isLocation = Volume.Cell.isLocation;
     color = (location2) => {
       if (isLocation(location2)) {
-        return palette.color(location2.instance);
+        return palette2.color(location2.instance);
       }
       return DefaultColor24;
     };
@@ -133009,7 +133009,7 @@ function SIFTSMappingColorTheme(ctx, props) {
       }
     }
     const l = element_exports.Location.create(ctx.structure);
-    const palette = getPalette(globalAccessionMap.size + 1, props, { valueLabel: (i) => `${i}` });
+    const palette2 = getPalette(globalAccessionMap.size + 1, props, { valueLabel: (i) => `${i}` });
     const colorMap = /* @__PURE__ */ new Map();
     const getColor = (location2) => {
       const key3 = SIFTSMapping.getKey(location2);
@@ -133017,7 +133017,7 @@ function SIFTSMappingColorTheme(ctx, props) {
         return DefaultColor27;
       if (colorMap.has(key3))
         return colorMap.get(key3);
-      const color2 = palette.color(globalAccessionMap.get(key3));
+      const color2 = palette2.color(globalAccessionMap.get(key3));
       colorMap.set(key3, color2);
       return color2;
     };
@@ -134420,7 +134420,7 @@ var v3magnitude = Vec3.magnitude;
 var v3rotateAroundAxis = Vec3.rotateAroundAxis;
 var v3dot4 = Vec3.dot;
 function computeFrenetFrames(curvePoints, normalVectors, binormalVectors, n) {
-  const tangent = Vec3();
+  const tangent2 = Vec3();
   const prevTangent = Vec3();
   const normal3 = Vec3();
   const binormal = Vec3();
@@ -134428,14 +134428,14 @@ function computeFrenetFrames(curvePoints, normalVectors, binormalVectors, n) {
   const p13 = Vec3();
   v3fromArray6(p0, curvePoints, 0);
   v3fromArray6(p13, curvePoints, 3);
-  v3sub3(tangent, p13, p0);
-  v3normalize3(tangent, tangent);
-  if (v3isZero(tangent)) {
-    v3set4(tangent, 1, 0, 0);
+  v3sub3(tangent2, p13, p0);
+  v3normalize3(tangent2, tangent2);
+  if (v3isZero(tangent2)) {
+    v3set4(tangent2, 1, 0, 0);
   }
-  const absX = Math.abs(tangent[0]);
-  const absY = Math.abs(tangent[1]);
-  const absZ = Math.abs(tangent[2]);
+  const absX = Math.abs(tangent2[0]);
+  const absY = Math.abs(tangent2[1]);
+  const absZ = Math.abs(tangent2[2]);
   if (absX <= absY && absX <= absZ) {
     v3set4(normal3, 1, 0, 0);
   } else if (absY <= absZ) {
@@ -134443,28 +134443,28 @@ function computeFrenetFrames(curvePoints, normalVectors, binormalVectors, n) {
   } else {
     v3set4(normal3, 0, 0, 1);
   }
-  v3cross2(binormal, tangent, normal3);
+  v3cross2(binormal, tangent2, normal3);
   v3normalize3(binormal, binormal);
-  v3cross2(normal3, binormal, tangent);
+  v3cross2(normal3, binormal, tangent2);
   v3normalize3(normal3, normal3);
   v3toArray2(normal3, normalVectors, 0);
   v3toArray2(binormal, binormalVectors, 0);
-  v3copy4(prevTangent, tangent);
+  v3copy4(prevTangent, tangent2);
   for (let i = 1; i < n; ++i) {
     if (i < n - 1) {
       v3fromArray6(p0, curvePoints, (i - 1) * 3);
       v3fromArray6(p13, curvePoints, (i + 1) * 3);
-      v3sub3(tangent, p13, p0);
+      v3sub3(tangent2, p13, p0);
     } else {
       v3fromArray6(p0, curvePoints, (i - 1) * 3);
       v3fromArray6(p13, curvePoints, i * 3);
-      v3sub3(tangent, p13, p0);
+      v3sub3(tangent2, p13, p0);
     }
-    v3normalize3(tangent, tangent);
-    const dot = v3dot4(prevTangent, tangent);
+    v3normalize3(tangent2, tangent2);
+    const dot = v3dot4(prevTangent, tangent2);
     if (dot < 0.9999) {
       const axis = Vec3();
-      v3cross2(axis, prevTangent, tangent);
+      v3cross2(axis, prevTangent, tangent2);
       if (v3magnitude(axis) > 1e-4) {
         v3normalize3(axis, axis);
         const angle2 = Math.acos(Math.min(1, Math.max(-1, dot)));
@@ -134472,13 +134472,13 @@ function computeFrenetFrames(curvePoints, normalVectors, binormalVectors, n) {
         v3rotateAroundAxis(binormal, binormal, axis, angle2);
       }
     }
-    v3cross2(binormal, tangent, normal3);
+    v3cross2(binormal, tangent2, normal3);
     v3normalize3(binormal, binormal);
-    v3cross2(normal3, binormal, tangent);
+    v3cross2(normal3, binormal, tangent2);
     v3normalize3(normal3, normal3);
     v3toArray2(normal3, normalVectors, i * 3);
     v3toArray2(binormal, binormalVectors, i * 3);
-    v3copy4(prevTangent, tangent);
+    v3copy4(prevTangent, tangent2);
   }
 }
 
@@ -164193,7 +164193,7 @@ var MeasurementHandlers = class {
 };
 
 // src/shapes/pocket-colors.ts
-function pocketColors(values2, palette, fallback = "rainbow") {
+function pocketColors(values2, palette2, fallback = "rainbow") {
   let min5 = Infinity, max5 = -Infinity;
   for (const value of values2) {
     min5 = Math.min(min5, value);
@@ -164201,9 +164201,199 @@ function pocketColors(values2, palette, fallback = "rainbow") {
   }
   const scale = ColorScale.create({
     domain: [min5, max5],
-    listOrName: palette?.length ? palette : fallback
+    listOrName: palette2?.length ? palette2 : fallback
   });
   return values2.map((value) => scale.color(value));
+}
+
+// node_modules/molstar/lib/mol-geo/primitive/torus.js
+var DefaultTorusProps = {
+  radius: 1,
+  tube: 0.4,
+  radialSegments: 8,
+  tubularSegments: 6,
+  arc: Math.PI * 2
+};
+function Torus(props) {
+  const { radius, tube, radialSegments, tubularSegments, arc } = { ...DefaultTorusProps, ...props };
+  const indices2 = [];
+  const vertices = [];
+  const normals = [];
+  const center2 = Vec3();
+  const vertex = Vec3();
+  const normal3 = Vec3();
+  for (let j = 0; j <= radialSegments; ++j) {
+    for (let i = 0; i <= tubularSegments; ++i) {
+      const u2 = i / tubularSegments * arc;
+      const v5 = j / radialSegments * Math.PI * 2;
+      Vec3.set(vertex, (radius + tube * Math.cos(v5)) * Math.cos(u2), (radius + tube * Math.cos(v5)) * Math.sin(u2), tube * Math.sin(v5));
+      vertices.push(...vertex);
+      Vec3.set(center2, radius * Math.cos(u2), radius * Math.sin(u2), 0);
+      Vec3.sub(normal3, vertex, center2);
+      Vec3.normalize(normal3, normal3);
+      normals.push(...normal3);
+    }
+  }
+  for (let j = 1; j <= radialSegments; ++j) {
+    for (let i = 1; i <= tubularSegments; ++i) {
+      const a8 = (tubularSegments + 1) * j + i - 1;
+      const b16 = (tubularSegments + 1) * (j - 1) + i - 1;
+      const c8 = (tubularSegments + 1) * (j - 1) + i;
+      const d6 = (tubularSegments + 1) * j + i;
+      indices2.push(a8, b16, d6);
+      indices2.push(b16, c8, d6);
+    }
+  }
+  return {
+    vertices: new Float32Array(vertices),
+    normals: new Float32Array(normals),
+    indices: new Uint32Array(indices2)
+  };
+}
+
+// src/shapes/channel-profile.ts
+var palette = [
+  ColorNames.blue,
+  ColorNames.orange,
+  ColorNames.green,
+  ColorNames.red,
+  ColorNames.purple,
+  ColorNames.gray,
+  ColorNames.pink,
+  ColorNames.brown
+];
+function stationColors(options) {
+  const centers = options.centers ?? [];
+  const { colors } = options;
+  if (colors?.length) return centers.map((_, i) => Color(colors[i % colors.length]));
+  const mode = options.color_by ?? options.color_mode;
+  let values2 = mode ? options.values : void 0;
+  if (!values2 && mode === "radius") values2 = options.radii;
+  if (!values2 && mode === "solvent") values2 = options.solvent_distances;
+  if (!values2 && mode === "distance") {
+    let length2 = 0;
+    values2 = centers.map(([x, y, z], i) => {
+      if (i) {
+        const p6 = centers[i - 1];
+        length2 += Math.hypot(x - p6[0], y - p6[1], z - p6[2]);
+      }
+      return length2;
+    });
+  }
+  if (values2 && values2.length === centers.length) return pocketColors(values2, options.palette ?? options.color_map, "turbo");
+  if (options.tube_style === "surface") return centers.map(() => ColorNames.skyblue);
+  return centers.map((_, i) => palette[i % palette.length]);
+}
+function channelProfile(options) {
+  const style = options.tube_style ?? "smooth";
+  if (style === "surface") throw new Error("Gaussian channels use the pocket field renderer.");
+  const centers = (options.centers ?? []).map((p6) => Vec3.create(...p6));
+  const radii = options.radii ?? [];
+  if (centers.length < (style === "rings" && options.normals ? 1 : 2) || centers.length !== radii.length || options.normals && options.normals.length !== centers.length || options.entity_refs && options.entity_refs.length !== centers.length) {
+    throw new Error("Expected one channel radius, optional normal and reference per center.");
+  }
+  return {
+    centers,
+    radii,
+    style,
+    colors: stationColors(options),
+    normals: style === "rings" ? options.normals?.map((p6) => Vec3.create(...p6)) : void 0,
+    thickness: options.thickness,
+    subdivisions: Math.max(0, Math.floor(options.smoothing_subdivisions ?? 0)),
+    aspectRatio: options.tube_aspect_ratio ?? 1,
+    name: options.name ?? (style === "rings" ? "Rings" : "Channel Tube"),
+    alpha: options.alpha ?? 1,
+    tag: options.tag,
+    entity_refs: options.entity_refs
+  };
+}
+function tangent(points3, i) {
+  const a8 = points3[Math.max(0, i - 1)], b16 = points3[Math.min(points3.length - 1, i + 1)];
+  const t5 = Vec3.sub(Vec3(), b16, a8);
+  if (Vec3.isZero(t5)) Vec3.sub(t5, b16, points3[i]);
+  if (Vec3.isZero(t5)) throw new Error("Channel stations need a nonzero direction.");
+  return Vec3.normalize(t5, t5);
+}
+function addProfileRings(state, profile, chords) {
+  const { centers, radii, normals, thickness } = profile;
+  centers.forEach((center2, i) => {
+    if (radii[i] === 0) return;
+    const axis = normals ? Vec3.normalize(Vec3(), normals[i]) : tangent(centers, i);
+    const u2 = Vec3.orthogonalDirection(Vec3(), axis);
+    const v5 = Vec3.cross(Vec3(), axis, u2);
+    const transform3 = Mat4.fromBasis(Mat4.identity(), u2, v5, axis);
+    Mat4.setTranslation(transform3, center2);
+    const tube = (Array.isArray(thickness) ? thickness[i] : thickness) ?? radii[i] * 0.08;
+    state.currentGroup = i;
+    MeshBuilder.addPrimitive(state, transform3, Torus({
+      radius: radii[i],
+      tube,
+      radialSegments: 8,
+      tubularSegments: Math.max(6, chords)
+    }));
+  });
+}
+function addProfileTube(state, profile, radial) {
+  const { centers, radii, aspectRatio, style, subdivisions } = profile;
+  const half2 = style === "segments" ? 1 : Math.ceil((subdivisions + 1) / 2);
+  const steps = 2 * half2;
+  const points3 = new Float32Array((steps + 1) * 3);
+  const normals = new Float32Array(points3.length);
+  const binormals = new Float32Array(points3.length);
+  const widths = new Float32Array(steps + 1), heights = new Float32Array(steps + 1);
+  const center2 = Vec3(), normal3 = Vec3(), binormal = Vec3();
+  for (let i = 0; i < centers.length - 1; i++) {
+    const a8 = centers[i], b16 = centers[i + 1];
+    const p6 = centers[Math.max(0, i - 1)], q = centers[Math.min(i + 2, centers.length - 1)];
+    const straight = style === "segments" || !subdivisions;
+    for (let j = 0; j <= steps; j++) {
+      const t5 = j / steps;
+      if (straight) Vec3.lerp(center2, a8, b16, t5);
+      else Vec3.spline(center2, p6, a8, b16, q, t5, 0.5);
+      Vec3.toArray(center2, points3, 3 * j);
+      widths[j] = (1 - t5) * radii[i] + t5 * radii[i + 1];
+      heights[j] = widths[j] * aspectRatio;
+    }
+    const axis = Vec3();
+    for (let j = 0; j <= steps; j++) {
+      if (style === "segments") Vec3.sub(axis, b16, a8);
+      else if (j === 0 || j === steps) Vec3.copy(axis, tangent(centers, i + (j === 0 ? 0 : 1)));
+      else {
+        Vec3.fromArray(axis, points3, 3 * (j + 1));
+        Vec3.sub(axis, axis, Vec3.fromArray(center2, points3, 3 * (j - 1)));
+        if (Vec3.isZero(axis)) Vec3.sub(axis, b16, a8);
+      }
+      Vec3.normalize(axis, axis);
+      if (!i && !j) Vec3.orthogonalDirection(normal3, axis);
+      else Vec3.orthogonalize(normal3, axis, normal3);
+      Vec3.cross(binormal, axis, normal3);
+      Vec3.toArray(normal3, normals, 3 * j);
+      Vec3.toArray(binormal, binormals, 3 * j);
+    }
+    for (const start4 of [0, half2]) {
+      state.currentGroup = start4 === 0 ? i : i + 1;
+      addTube(
+        state,
+        points3.subarray(3 * start4),
+        normals.subarray(3 * start4),
+        binormals.subarray(3 * start4),
+        half2,
+        radial,
+        widths.subarray(start4),
+        heights.subarray(start4),
+        i === 0 && start4 === 0,
+        i === centers.length - 2 && start4 === half2,
+        "elliptical",
+        false
+      );
+    }
+  }
+}
+function channelMesh(profile, radialSegments, prev2) {
+  const state = MeshBuilder.createState(512, 512, prev2);
+  if (profile.style === "rings") addProfileRings(state, profile, radialSegments);
+  else addProfileTube(state, profile, Math.max(3, radialSegments));
+  return MeshBuilder.getMesh(state);
 }
 
 // src/shapes/index.ts
@@ -164554,7 +164744,7 @@ function preparePocketBlobData(options) {
   const baseAlpha = options.alpha ?? 0.5;
   const isoAlphas = options.iso_alphas && options.iso_alphas.length === levels.length ? options.iso_alphas : new Array(levels.length).fill(baseAlpha);
   const isoColors = options.iso_colors && options.iso_colors.length === levels.length ? options.iso_colors : void 0;
-  const colors = !isoColors && options.values?.length === field2.count ? pocketColors(options.values, options.color_map) : void 0;
+  const colors = options.center_colors ?? (!isoColors && options.values?.length === field2.count ? pocketColors(options.values, options.color_map) : void 0);
   const levelColors = isoColors?.map((value) => Color(value)) ?? (colors ? void 0 : pocketColors(levels, options.color_map, "turbo"));
   const results = [];
   levels.forEach((level, idx) => {
@@ -164572,6 +164762,7 @@ function preparePocketBlobData(options) {
     Mat4.setTranslation(transform3, Vec3.create(field2.origin[0], field2.origin[1], field2.origin[2]));
     results.push({
       geometryTask,
+      entity_refs: options.entity_refs,
       visual,
       colors,
       color: levelColors?.[idx],
@@ -164623,212 +164814,10 @@ var ChannelTubeParams = {
   ...Mesh.Params,
   radialSegments: ParamDefinition.Numeric(16, { min: 3, max: 64, step: 1 })
 };
-function catmullRomPoint(p0, p13, p24, p34, t5, out) {
-  const t22 = t5 * t5;
-  const t32 = t22 * t5;
-  out[0] = 0.5 * (2 * p13[0] + (-p0[0] + p24[0]) * t5 + (2 * p0[0] - 5 * p13[0] + 4 * p24[0] - p34[0]) * t22 + (-p0[0] + 3 * p13[0] - 3 * p24[0] + p34[0]) * t32);
-  out[1] = 0.5 * (2 * p13[1] + (-p0[1] + p24[1]) * t5 + (2 * p0[1] - 5 * p13[1] + 4 * p24[1] - p34[1]) * t22 + (-p0[1] + 3 * p13[1] - 3 * p24[1] + p34[1]) * t32);
-  out[2] = 0.5 * (2 * p13[2] + (-p0[2] + p24[2]) * t5 + (2 * p0[2] - 5 * p13[2] + 4 * p24[2] - p34[2]) * t22 + (-p0[2] + 3 * p13[2] - 3 * p24[2] + p34[2]) * t32);
-  return out;
-}
-function buildChannelSegments(options) {
-  const centers = options.centers ?? [];
-  const radii = options.radii ?? [];
-  if (centers.length < 2 || centers.length !== radii.length) return { segments: [], radialSegments: 16 };
-  const subdiv = Math.max(0, Math.floor(options.smoothing_subdivisions ?? 0));
-  const points3 = centers.map((c8) => Vec3.create(c8[0], c8[1], c8[2]));
-  const radiiList = radii.map((r) => Math.max(0.01, r));
-  const distanceList = options.solvent_distances ? options.solvent_distances.slice() : void 0;
-  if (subdiv > 0 && points3.length >= 4) {
-    const refined = [];
-    const refinedRadii = [];
-    const refinedDistances = [];
-    const steps = subdiv + 1;
-    for (let i = 0; i < points3.length - 1; i++) {
-      const p0 = points3[Math.max(0, i - 1)];
-      const p13 = points3[i];
-      const p24 = points3[i + 1];
-      const p34 = points3[Math.min(points3.length - 1, i + 2)];
-      const r0 = radiiList[Math.max(0, i - 1)];
-      const r1 = radiiList[i];
-      const r2 = radiiList[i + 1];
-      const r3 = radiiList[Math.min(points3.length - 1, i + 2)];
-      const d0 = distanceList && distanceList[Math.max(0, i - 1)];
-      const d1 = distanceList && distanceList[i];
-      const d22 = distanceList && distanceList[i + 1];
-      const d32 = distanceList && distanceList[Math.min(points3.length - 1, i + 2)];
-      for (let s = 0; s < steps; s++) {
-        const t5 = s / steps;
-        const v5 = Vec3();
-        catmullRomPoint(p0, p13, p24, p34, t5, v5);
-        refined.push(v5);
-        const r = 0.5 * (r1 + r2 + t5 * (r2 - r1) + t5 * t5 * (r0 - 2 * r1 + r2) + t5 * t5 * t5 * (-r0 + 3 * r1 - 3 * r2 + r3));
-        refinedRadii.push(Math.max(0.01, r));
-        if (distanceList && d0 !== void 0 && d1 !== void 0 && d22 !== void 0 && d32 !== void 0) {
-          const dt = 0.5 * (d1 + d22 + t5 * (d22 - d1) + t5 * t5 * (d0 - 2 * d1 + d22) + t5 * t5 * t5 * (-d0 + 3 * d1 - 3 * d22 + d32));
-          refinedDistances.push(dt);
-        }
-      }
-    }
-    points3.splice(0, points3.length, ...refined);
-    radiiList.splice(0, radiiList.length, ...refinedRadii);
-    if (distanceList && refinedDistances.length === refined.length) {
-      distanceList.splice(0, distanceList.length, ...refinedDistances);
-    }
-  }
-  const colorMode = options.color_by ?? options.color_mode ?? "segment";
-  const radialSegments = Math.max(3, Math.floor(options.radial_segments ?? 16));
-  const colors = options.colors;
-  const solventDistances = distanceList ?? options.solvent_distances;
-  const colorMap = options.palette ?? options.color_map;
-  const segments2 = [];
-  const palette = [
-    ColorNames.blue,
-    ColorNames.orange,
-    ColorNames.green,
-    ColorNames.red,
-    ColorNames.purple,
-    ColorNames.gray,
-    ColorNames.pink,
-    ColorNames.brown
-  ];
-  let distanceScale;
-  if (colorMode === "solvent" && solventDistances && solventDistances.length === radiiList.length) {
-    const min5 = Math.min(...solventDistances);
-    const max5 = Math.max(...solventDistances);
-    const domain = min5 === max5 ? [min5, min5 + 1] : [min5, max5];
-    distanceScale = ColorScale.create({ domain, listOrName: asColorListOrName(colorMap ?? "turbo") });
-  }
-  for (let i = 0; i < points3.length - 1; i++) {
-    const start4 = points3[i];
-    const end4 = points3[i + 1];
-    const radius = (radiiList[i] + radiiList[i + 1]) * 0.5;
-    let color = ColorNames.skyblue;
-    if (colorMode === "segment") {
-      if (colors && colors.length) {
-        color = Color(colors[i % colors.length]);
-      } else {
-        color = palette[i % palette.length];
-      }
-    } else if (colorMode === "solvent" && distanceScale && solventDistances && solventDistances.length === radiiList.length) {
-      const v1 = solventDistances[Math.min(solventDistances.length - 1, i)];
-      const v22 = solventDistances[Math.min(solventDistances.length - 1, i + 1)];
-      color = distanceScale.color((v1 + v22) * 0.5);
-    }
-    segments2.push({
-      start: [start4[0], start4[1], start4[2]],
-      end: [end4[0], end4[1], end4[2]],
-      radius,
-      color
-    });
-  }
-  return { segments: segments2, radialSegments };
-}
-function normalizeTriplet(v5) {
-  const length2 = Math.hypot(v5[0], v5[1], v5[2]);
-  if (length2 <= 1e-12) return [0, 0, 1];
-  return [v5[0] / length2, v5[1] / length2, v5[2] / length2];
-}
-function crossTriplet(a8, b16) {
-  return [
-    a8[1] * b16[2] - a8[2] * b16[1],
-    a8[2] * b16[0] - a8[0] * b16[2],
-    a8[0] * b16[1] - a8[1] * b16[0]
-  ];
-}
-function subTriplet(a8, b16) {
-  return [a8[0] - b16[0], a8[1] - b16[1], a8[2] - b16[2]];
-}
-function buildSmoothChannelTubeMesh(data, prev2) {
-  const radialSegments = Math.max(3, data.radialSegments);
-  const segments2 = data.segments;
-  const vertexCount = Math.max(512, (segments2.length + 1) * radialSegments * 2);
-  const state = MeshBuilder.createState(vertexCount, vertexCount / 2, prev2);
-  const points3 = segments2.map((seg) => seg.start);
-  points3.push(segments2[segments2.length - 1].end);
-  const controlPoints = new Float32Array(points3.length * 3);
-  const normalVectors = new Float32Array(points3.length * 3);
-  const binormalVectors = new Float32Array(points3.length * 3);
-  const widthValues = new Float32Array(points3.length);
-  const heightValues = new Float32Array(points3.length);
-  for (let i = 0; i < points3.length; i++) {
-    const p6 = points3[i];
-    controlPoints[i * 3] = p6[0];
-    controlPoints[i * 3 + 1] = p6[1];
-    controlPoints[i * 3 + 2] = p6[2];
-    if (i === 0) widthValues[i] = segments2[0].radius;
-    else if (i === points3.length - 1) widthValues[i] = segments2[segments2.length - 1].radius;
-    else widthValues[i] = (segments2[i - 1].radius + segments2[i].radius) * 0.5;
-    heightValues[i] = widthValues[i] * data.tubeAspectRatio;
-    const prevPoint = points3[Math.max(0, i - 1)];
-    const nextPoint = points3[Math.min(points3.length - 1, i + 1)];
-    const tangent = normalizeTriplet(subTriplet(nextPoint, prevPoint));
-    const reference2 = Math.abs(tangent[2]) < 0.9 ? [0, 0, 1] : [0, 1, 0];
-    const normal3 = normalizeTriplet(crossTriplet(tangent, reference2));
-    const binormal = normalizeTriplet(crossTriplet(tangent, normal3));
-    normalVectors[i * 3] = normal3[0];
-    normalVectors[i * 3 + 1] = normal3[1];
-    normalVectors[i * 3 + 2] = normal3[2];
-    binormalVectors[i * 3] = binormal[0];
-    binormalVectors[i * 3 + 1] = binormal[1];
-    binormalVectors[i * 3 + 2] = binormal[2];
-  }
-  state.currentGroup = 0;
-  addTube(
-    state,
-    controlPoints,
-    normalVectors,
-    binormalVectors,
-    segments2.length,
-    radialSegments,
-    widthValues,
-    heightValues,
-    true,
-    true,
-    "elliptical",
-    false
-  );
-  return MeshBuilder.getMesh(state);
-}
-function buildSegmentedChannelTubeMesh(data, prev2) {
-  const state = MeshBuilder.createState(512, 256, prev2);
-  const start4 = Vec3();
-  const end4 = Vec3();
-  data.segments.forEach((seg, idx) => {
-    state.currentGroup = idx;
-    Vec3.set(start4, seg.start[0], seg.start[1], seg.start[2]);
-    Vec3.set(end4, seg.end[0], seg.end[1], seg.end[2]);
-    const props = {
-      radiusTop: seg.radius,
-      radiusBottom: seg.radius,
-      radialSegments: Math.max(3, data.radialSegments)
-    };
-    addCylinder(state, start4, end4, 1, props);
-  });
-  return MeshBuilder.getMesh(state);
-}
-function buildChannelTubeMesh(data, _props, prev2) {
-  if (data.tubeStyle === "segments") {
-    return buildSegmentedChannelTubeMesh(data, prev2);
-  }
-  return buildSmoothChannelTubeMesh(data, prev2);
-}
-function getChannelTubeShape(_ctx, data, _props, shape) {
-  const mesh = buildChannelTubeMesh(
-    {
-      segments: data.segments,
-      radialSegments: _props.radialSegments ?? 16,
-      tubeStyle: data.tubeStyle,
-      tubeAspectRatio: data.tubeAspectRatio
-    },
-    _props,
-    shape?.geometry
-  );
-  const segmentAt = (groupId) => data.segments[Math.max(0, Math.min(data.segments.length - 1, groupId))];
-  const getColor = (groupId) => Color(segmentAt(groupId).color);
-  const getSize = (groupId) => segmentAt(groupId).radius;
-  const getLabel = (groupId) => `${data.name} ${Math.max(0, Math.min(data.segments.length - 1, groupId))}`;
-  return Shape.create(data.name, data, mesh, getColor, getSize, getLabel);
+function getChannelTubeShape(_ctx, data, props, shape) {
+  const mesh = channelMesh(data, props.radialSegments, shape?.geometry);
+  const getLabel = (i) => `${data.name} \xB7 ${data.style === "rings" ? "ring" : "station"} ${i} \xB7 r = ${data.radii[i]} \xC5`;
+  return Shape.create(data.name, data, mesh, (i) => data.colors[i], (i) => data.radii[i], getLabel);
 }
 var ChannelTubeVisuals = {
   mesh: (_ctx, _getParams) => ShapeRepresentation(getChannelTubeShape, Mesh.Utils)
@@ -164876,38 +164865,26 @@ var ChannelTube3D = MSVTransform({
     });
   }
 });
-function prepareChannelTubeData(options) {
-  const built = buildChannelSegments(options);
-  const segments2 = built.segments;
-  if (!segments2 || segments2.length === 0) {
-    console.warn("[MolSysViewer] add_channel_tube: no valid segments");
-    return { radialSegments: built.radialSegments };
-  }
-  const alpha = options.alpha ?? 1;
-  const name = options.name ?? "Channel Tube";
-  const radialSegments = built.radialSegments;
-  const tubeStyle = options.tube_style ?? "smooth";
-  const tubeAspectRatio = Math.max(0.05, options.tube_aspect_ratio ?? 1);
-  return {
-    data: {
-      segments: segments2,
-      alpha,
-      name,
-      tubeStyle,
-      tubeAspectRatio
-    },
-    radialSegments
-  };
+async function addProfile(plugin, data, radialSegments) {
+  const props = { ...ParamDefinition.getDefaultValues(ChannelTubeParams), radialSegments };
+  const builder = plugin.state.data.build();
+  const node = builder.toRoot().apply(ChannelTube3D, { data, props }, {
+    tags: data.tag ?? (data.style === "rings" ? "molsysviewer:rings" : "molsysviewer:channel-tube")
+  });
+  await PluginCommands.State.Update(plugin, {
+    state: plugin.state.data,
+    tree: builder,
+    options: { doNotLogTiming: true }
+  });
+  return node.ref;
 }
 async function addChannelTubeFromPython(plugin, options) {
   if (options.tube_style === "surface") {
-    const colors = options.colors && options.colors.length > 0 ? options.colors : [ColorNames.skyblue];
     return addPocketBlobFromPython(plugin, {
       centers: options.centers,
       radii: options.radii,
-      values: options.solvent_distances,
-      color_map: options.color_map ?? options.palette,
-      iso_colors: [colors[0]],
+      center_colors: stationColors(options),
+      entity_refs: options.entity_refs,
       iso_level: options.surface_iso_level ?? 0.5,
       resolution: options.surface_resolution ?? 0.5,
       smoothing: options.surface_smoothing ?? 0.75,
@@ -164918,129 +164895,10 @@ async function addChannelTubeFromPython(plugin, options) {
       name: options.name ?? "Channel Lumen"
     });
   }
-  const { data, radialSegments } = prepareChannelTubeData(options);
-  if (!data) return void 0;
-  const props = {
-    ...ParamDefinition.getDefaultValues(ChannelTubeParams),
-    radialSegments
-  };
-  const builder = plugin.state.data.build();
-  const node = builder.toRoot().apply(
-    ChannelTube3D,
-    {
-      data,
-      props
-    },
-    { tags: options.tag ?? "molsysviewer:channel-tube" }
-  );
-  await PluginCommands.State.Update(plugin, {
-    state: plugin.state.data,
-    tree: builder,
-    options: { doNotLogTiming: true }
-  });
-  return node.ref;
-}
-function ringBasis(normal3) {
-  const n = Vec3.create(normal3[0], normal3[1], normal3[2]);
-  if (Vec3.magnitude(n) < 1e-9) Vec3.set(n, 0, 0, 1);
-  Vec3.normalize(n, n);
-  const aux = Math.abs(n[0]) < 0.9 ? Vec3.create(1, 0, 0) : Vec3.create(0, 1, 0);
-  const u2 = Vec3();
-  Vec3.cross(u2, aux, n);
-  Vec3.normalize(u2, u2);
-  const v5 = Vec3();
-  Vec3.cross(v5, n, u2);
-  Vec3.normalize(v5, v5);
-  return { u: u2, v: v5 };
-}
-function buildRingSegments(options) {
-  const centers = options.centers ?? [];
-  const normals = options.normals ?? [];
-  const radii = options.radii ?? [];
-  const n = centers.length;
-  if (n === 0 || normals.length !== n || radii.length !== n) {
-    return { segments: [], radialSegments: 8 };
-  }
-  const chords = Math.max(6, Math.floor(options.segments ?? 24));
-  const thicknessOpt = options.thickness;
-  const thicknessList = Array.isArray(thicknessOpt) ? thicknessOpt : new Array(n).fill(typeof thicknessOpt === "number" ? thicknessOpt : 0);
-  const palette = [
-    ColorNames.blue,
-    ColorNames.orange,
-    ColorNames.green,
-    ColorNames.red,
-    ColorNames.purple,
-    ColorNames.gray
-  ];
-  let valueScale;
-  const values2 = options.values;
-  const colorMap = options.palette ?? options.color_map;
-  if (options.color_by && values2 && values2.length === n) {
-    const min5 = Math.min(...values2);
-    const max5 = Math.max(...values2);
-    const domain = min5 === max5 ? [min5, min5 + 1] : [min5, max5];
-    valueScale = ColorScale.create({ domain, listOrName: asColorListOrName(colorMap ?? "turbo") });
-  }
-  const segments2 = [];
-  for (let i = 0; i < n; i++) {
-    const c8 = centers[i];
-    const radius = Math.max(0.01, radii[i]);
-    const thickness = thicknessList[i] > 0 ? thicknessList[i] : Math.max(0.05, radius * 0.08);
-    const { u: u2, v: v5 } = ringBasis(normals[i]);
-    let color = ColorNames.skyblue;
-    if (options.colors && options.colors.length) {
-      color = options.colors[i % options.colors.length];
-    } else if (valueScale && values2) {
-      color = valueScale.color(values2[i]);
-    } else {
-      color = palette[i % palette.length];
-    }
-    const pts = [];
-    for (let k = 0; k <= chords; k++) {
-      const theta = 2 * Math.PI * k / chords;
-      const cosT = Math.cos(theta);
-      const sinT = Math.sin(theta);
-      pts.push([
-        c8[0] + radius * (cosT * u2[0] + sinT * v5[0]),
-        c8[1] + radius * (cosT * u2[1] + sinT * v5[1]),
-        c8[2] + radius * (cosT * u2[2] + sinT * v5[2])
-      ]);
-    }
-    for (let k = 0; k < pts.length - 1; k++) {
-      segments2.push({ start: pts[k], end: pts[k + 1], radius: thickness, color });
-    }
-  }
-  return { segments: segments2, radialSegments: 8 };
+  return addProfile(plugin, channelProfile(options), options.radial_segments ?? (options.tube_style === "rings" ? 24 : 16));
 }
 async function addRingsFromPython(plugin, options) {
-  const built = buildRingSegments(options);
-  if (!built.segments.length) {
-    console.warn("[MolSysViewer] add_rings: no valid rings");
-    return void 0;
-  }
-  const data = {
-    segments: built.segments,
-    alpha: options.alpha ?? 1,
-    name: options.name ?? "Rings",
-    tubeStyle: "smooth",
-    tubeAspectRatio: 1
-  };
-  const props = {
-    ...ParamDefinition.getDefaultValues(ChannelTubeParams),
-    radialSegments: built.radialSegments
-  };
-  const builder = plugin.state.data.build();
-  const node = builder.toRoot().apply(
-    ChannelTube3D,
-    { data, props },
-    { tags: options.tag ?? "molsysviewer:rings" }
-  );
-  await PluginCommands.State.Update(plugin, {
-    state: plugin.state.data,
-    tree: builder,
-    options: { doNotLogTiming: true }
-  });
-  return node.ref;
+  return addProfile(plugin, channelProfile({ ...options, tube_style: "rings" }), options.segments ?? 24);
 }
 var AnisotropyEllipsoidParams = {
   ...Mesh.Params
@@ -165762,10 +165620,11 @@ function buildTriangleFacesMesh(data, _props, prev2) {
   const edgeRadius = data.edges?.radius ?? 0.05;
   const normalLength = data.normals?.length ?? 0.5;
   const normalRadius = data.normals?.radius ?? edgeRadius * 0.6;
-  let groupIndex = 0;
+  const faceCount = data.triangles.length;
+  const normalOffset3 = faceCount * (data.edges?.enabled ? 4 : 1);
   for (let i = 0, il = data.triangles.length; i < il; i++) {
     const tri = data.triangles[i];
-    state.currentGroup = groupIndex++;
+    state.currentGroup = i;
     Vec3.set(a8, tri.vertices[0][0], tri.vertices[0][1], tri.vertices[0][2]);
     Vec3.set(b16, tri.vertices[1][0], tri.vertices[1][1], tri.vertices[1][2]);
     Vec3.set(c8, tri.vertices[2][0], tri.vertices[2][1], tri.vertices[2][2]);
@@ -165774,15 +165633,15 @@ function buildTriangleFacesMesh(data, _props, prev2) {
       const r = edgeRadius;
       Vec3.copy(edgeStart, a8);
       Vec3.copy(edgeEnd, b16);
-      state.currentGroup = groupIndex++;
+      state.currentGroup = faceCount + 3 * i;
       addCylinder(state, edgeStart, edgeEnd, 1, { radiusTop: r, radiusBottom: r, radialSegments: 8 });
       Vec3.copy(edgeStart, b16);
       Vec3.copy(edgeEnd, c8);
-      state.currentGroup = groupIndex++;
+      state.currentGroup++;
       addCylinder(state, edgeStart, edgeEnd, 1, { radiusTop: r, radiusBottom: r, radialSegments: 8 });
       Vec3.copy(edgeStart, c8);
       Vec3.copy(edgeEnd, a8);
-      state.currentGroup = groupIndex++;
+      state.currentGroup++;
       addCylinder(state, edgeStart, edgeEnd, 1, { radiusTop: r, radiusBottom: r, radialSegments: 8 });
     }
     if (data.normals?.enabled) {
@@ -165802,7 +165661,7 @@ function buildTriangleFacesMesh(data, _props, prev2) {
         const shaftLength = normalLength * 0.7;
         const headStart = Vec3();
         Vec3.scaleAndAdd(headStart, centroid2, normal3, shaftLength / normalLength);
-        state.currentGroup = groupIndex++;
+        state.currentGroup = normalOffset3 + i;
         addCylinder(state, centroid2, headStart, 1, { radiusTop: shaftRadius, radiusBottom: shaftRadius, radialSegments: 12 });
         addCylinder(state, headStart, arrowTip, 1, { radiusTop: 1e-4, radiusBottom: headRadius, radialSegments: 12 });
       }
@@ -165835,13 +165694,29 @@ function getTriangleFacesShape(_ctx, data, _props, shape) {
   };
   const getSize = () => 1;
   const groupEntityRefs = [];
+  const groupAtoms = [];
   for (let i = 0; i < triCount; i++) {
+    const { atoms: atoms2 } = data.triangles[i];
     groupEntityRefs[i] = data.entity_refs?.[i];
+    groupAtoms[i] = atoms2;
+    if (edgesEnabled) {
+      for (let j = 0; j < 3; j++) {
+        const edge = triCount + edgesPerTri * i + j;
+        groupEntityRefs[edge] = groupEntityRefs[i];
+        if (atoms2) groupAtoms[edge] = [atoms2[j], atoms2[(j + 1) % 3]];
+      }
+    }
+    if (normalsEnabled) {
+      const normal3 = triCount * (edgesEnabled ? 4 : 1) + i;
+      groupEntityRefs[normal3] = groupEntityRefs[i];
+      groupAtoms[normal3] = atoms2;
+    }
   }
+  data.__groupAtoms = groupAtoms;
   data.__groupEntityRefs = groupEntityRefs;
   const getLabel = (groupId) => {
     if (groupId < triCount) {
-      return data.triangles[groupId].label ?? `Triangle ${groupId}`;
+      return data.triangles[groupId].label ?? `Triangle ${data.triangles[groupId].sourceIndex}`;
     }
     let offset4 = groupId - triCount;
     if (edgesEnabled) {
@@ -165952,18 +165827,15 @@ function expandOptionalToList(value, count4, cast) {
 }
 function buildTrianglesFromVertices(options) {
   const input = options.vertices ?? [];
-  const normalized2 = input.map(normalizeTriangle).filter((v5) => v5 !== null);
-  const count4 = normalized2.length;
+  const count4 = input.length;
   if (count4 === 0) return [];
   const colors = expandToList(options.colors, count4, Number, ColorNames.orange);
   const labels3 = expandOptionalToList(options.labels, count4, String);
   const alphas = expandOptionalToList(options.alphas, count4, Number);
-  return normalized2.map((verts, idx) => ({
-    vertices: verts,
-    color: colors[idx],
-    alpha: alphas[idx],
-    label: labels3[idx]
-  }));
+  return input.flatMap((entry, i) => {
+    const vertices = normalizeTriangle(entry);
+    return vertices ? [{ sourceIndex: i, vertices, color: colors[i], alpha: alphas[i], label: labels3[i] }] : [];
+  });
 }
 function buildTrianglesFromAtoms(structure, options) {
   const triplets = options.atom_triplets ?? options.atomTriplets ?? [];
@@ -165993,6 +165865,8 @@ function buildTrianglesFromAtoms(structure, options) {
     locB.unit.conformation.position(locB.elementIndex, b16);
     locC.unit.conformation.position(locC.elementIndex, c8);
     triangles.push({
+      sourceIndex: i,
+      atoms: triplet,
       vertices: [
         [a8[0], a8[1], a8[2]],
         [b16[0], b16[1], b16[2]],
@@ -166009,7 +165883,7 @@ function prepareTriangleFacesData(plugin, options) {
   const alpha = options.alpha ?? 1;
   let triangles = [];
   const atomTriplets = options.atom_triplets ?? options.atomTriplets;
-  if (atomTriplets && atomTriplets.length > 0) {
+  if (atomTriplets && atomTriplets.length > 0 && !options.vertices?.length) {
     const structureRef = plugin.managers.structure.hierarchy.current.structures.slice(-1)[0];
     const structure = structureRef?.cell.obj?.data;
     if (!structure) {
@@ -166038,8 +165912,9 @@ function prepareTriangleFacesData(plugin, options) {
   } : void 0;
   return {
     triangles,
+    tag: options.tag,
     alpha,
-    entity_refs: Array.isArray(options.entity_refs) ? options.entity_refs : void 0,
+    entity_refs: options.entity_refs && triangles.map((t5) => options.entity_refs?.[t5.sourceIndex]),
     name,
     edges: edgesConfig,
     normals: normalsConfig
@@ -166743,8 +166618,8 @@ function prepareDisplacementVectorData(plugin, options) {
   const maxValue = Math.max(...colorValues);
   const domain = minValue === maxValue ? [minValue, minValue + 1] : [minValue, maxValue];
   const paletteInput = options.palette ?? options.color_map;
-  const palette = paletteInput && Array.isArray(paletteInput) && paletteInput.length === 0 ? void 0 : paletteInput;
-  const scale = ColorScale.create({ domain, listOrName: asColorListOrName(palette ?? "turbo"), minLabel: "min", maxLabel: "max" });
+  const palette2 = paletteInput && Array.isArray(paletteInput) && paletteInput.length === 0 ? void 0 : paletteInput;
+  const scale = ColorScale.create({ domain, listOrName: asColorListOrName(palette2 ?? "turbo"), minLabel: "min", maxLabel: "max" });
   arrows.forEach((arrow, idx) => {
     arrow.color = scale.color(colorValues[idx]);
   });
@@ -180063,13 +179938,13 @@ var RegionsPanel = class extends BasePanel {
       }
     );
     attributeElement.setAttribute("data-molsysviewer-region-style-color-attribute-element", tag2);
-    const palette = makeStyledSelect(
+    const palette2 = makeStyledSelect(
       ["viridis", "plasma", "magma", "inferno", "cividis", "turbo"],
       typeof params.color_attribute_palette === "string" ? params.color_attribute_palette : "viridis",
       () => {
       }
     );
-    palette.setAttribute("data-molsysviewer-region-style-color-attribute-palette", tag2);
+    palette2.setAttribute("data-molsysviewer-region-style-color-attribute-palette", tag2);
     const valueRange = document.createElement("input");
     valueRange.type = "text";
     valueRange.placeholder = "auto / min,max";
@@ -180098,7 +179973,7 @@ var RegionsPanel = class extends BasePanel {
           tag: tag2,
           attribute: value,
           element: attributeElement.value,
-          palette: palette.value,
+          palette: palette2.value,
           ...range2 !== void 0 ? { value_range: range2 } : {},
           replace: true
         });
@@ -180112,7 +179987,7 @@ var RegionsPanel = class extends BasePanel {
     resetColors.setAttribute("data-molsysviewer-region-style-reset-colors", tag2);
     attributeRow.appendChild(attribute);
     attributeRow.appendChild(attributeElement);
-    attributeRow.appendChild(palette);
+    attributeRow.appendChild(palette2);
     attributeRow.appendChild(valueRange);
     attributeRow.appendChild(resetColors);
     container.appendChild(makeStyleControlRow("Color by", attributeRow));
@@ -183586,9 +183461,9 @@ var WholePanel = class {
     const attr = makeStyledSelect([{ value: "", label: "None" }, ...summary.available_attributes || []], "", () => {
     });
     attr.setAttribute("data-molsysviewer-whole-color-attribute", "true");
-    const palette = makeStyledSelect(["viridis", "plasma", "magma", "inferno", "cividis", "turbo"], "viridis", () => {
+    const palette2 = makeStyledSelect(["viridis", "plasma", "magma", "inferno", "cividis", "turbo"], "viridis", () => {
     });
-    palette.setAttribute("data-molsysviewer-whole-color-attribute-palette", "true");
+    palette2.setAttribute("data-molsysviewer-whole-color-attribute-palette", "true");
     const range2 = document.createElement("input");
     range2.type = "text";
     range2.placeholder = "auto / min,max";
@@ -183609,14 +183484,14 @@ var WholePanel = class {
       this.ctx.onAction("color_whole_by_attribute", {
         attribute: attr.value,
         element: "atom",
-        palette: palette.value,
+        palette: palette2.value,
         ...parsed !== void 0 ? { value_range: parsed } : {},
         replace: true
       });
     });
     commit.setAttribute("data-molsysviewer-whole-color-attribute-apply", "true");
     attrWrap.appendChild(attr);
-    attrWrap.appendChild(palette);
+    attrWrap.appendChild(palette2);
     attrWrap.appendChild(range2);
     attrWrap.appendChild(commit);
     section.appendChild(row("Colour by", attrWrap));

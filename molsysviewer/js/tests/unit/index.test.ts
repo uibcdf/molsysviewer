@@ -15,6 +15,7 @@ import "./per-atom-color-theme.test";
 import "./whole-representation-color-only.test";
 import "./scalar-color-range-input.test";
 import "./shape-handler.test";
+import "./channel-profile.test";
 import "./shapes-panel.test";
 import "./interaction-calculation-controls.test";
 import "./viewer-interaction.test";

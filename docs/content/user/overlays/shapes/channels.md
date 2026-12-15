@@ -1,108 +1,86 @@
-# Channels (tubes)
+# Inspecting a channel and its narrowest section
 
-Channel tubes render a smoothed pathway through a set of ordered centers and
-radii. The typical use-case is visualizing an ion channel, a ligand tunnel, or
-any other route computed by a topology tool.
+Use a tube to follow a route through a structure. Switch to rings to see
+each sampled opening without filling the space between them. A station is
+one position along the route, with a center and a radius supplied by your
+analysis. The examples below use the development version after 0.26.0.
 
-## Quick start
+## Check the input scale
+
+This illustrative path is 12 Å long. Its second station has a radius of
+0.5 Å. You can supply the centers and radii in different length units.
+The optional `entity_refs` list gives each station a JSON object that a
+pick returns as `entity_ref`. Keep these references in input order even
+when your source identifiers are nonconsecutive.
 
 ```python
-from molsysviewer import demo
+import molsysviewer as msv
+from molsysviewer import pyunitwizard as puw
 
-view = demo["1TCD"]
-view.styles.apply(tag="polymer-cartoon")
-
-centers = [(10.0, 5.0, 0.0), (12.0, 5.5, 0.5),
-           (14.0, 6.0, 1.2), (16.0, 6.5, 2.0)]
-radii   = [1.8, 1.5, 1.4, 1.6]
-
-layer = view.shapes.add_channel_tube(
-    centers=centers,
-    radii=radii,
-    color_mode="distance",
-    alpha=0.7,
-    tag="tunnel-A",
+view = msv.MolSysView()
+centers = puw.quantity([[0, 0, 0], [0.4, 0, 0], [0.8, 0, 0], [1.2, 0, 0]], "nm")
+radii = puw.quantity([2.0, 0.5, 2.0, 1.0], "angstrom")
+refs = [{"path": "A", "station": i} for i in [7, 4, 9, 1]]
+path = dict(centers=centers, radii=radii, entity_refs=refs)
+tube = view.shapes.add_channel_tube(
+    **path, color_by="radius", palette=["#df3648", "#129e92"],
+    smoothing_subdivisions=2, radial_segments=24, alpha=0.6, tag="path",
 )
 view
 ```
 
-## API
+`smoothing_subdivisions` smooths the route between input centers.
+The smooth tube passes through every center and linearly interpolates
+the supplied radii. A pick on either half of a span identifies the station
+at that end. The profile describes samples. A gate along an edge may be
+narrower than either sample and needs a separate measurement.
+
+## Compare sections
 
 ```python
-layer = view.shapes.add_channel_tube(
-    centers=centers,               # ordered (x, y, z) list in Å
-    radii=radii,                   # radius at each center in Å
-    color_mode="distance",         # "distance", "segment", or None
-    colors=None,                   # hex int per center — overrides color_mode
-    color_map=None,                # palette (list of hex ints or named string)
-    solvent_distances=None,        # float per center — used by some color modes
-    radial_segments=8,             # tube cross-section resolution
-    smoothing_subdivisions=3,      # smoothing passes
-    alpha=0.8,
-    tag="my-channel",
-    layer_tag="channels",
-    name=None,
+tube.hide()
+sections = view.shapes.add_channel_tube(
+    **path, tube_style="rings", colors=[0x129E92, 0xDF3648, 0x129E92, 0xEEA33B],
+    radial_segments=48, tag="sections",
 )
 ```
 
-`centers` and `radii` must have at least two entries and the same length.
+Each ring is perpendicular to the direction between the neighboring
+centers. An endpoint uses its one adjacent span. A zero radius has no
+visible ring. For a plane supplied by your analysis, pass its nonzero
+normal directly to `add_rings`. Here the analysis has identified station
+4, at index 1, as the narrowest sample.
 
-## Color modes
+```python
+sections.hide()
+tube.show()
+neck = view.shapes.add_rings(
+    centers=centers[1:2], normals=[[1, 0, 0]], radii=radii[1:2],
+    thickness=puw.quantity(0.08, "angstrom"), colors=[0xDF3648],
+    entity_refs=refs[1:2], tag="neck",
+)
+```
 
-| `color_mode` | What drives the color |
+## Choose a representation
+
+| `tube_style` | What you see |
 |---|---|
-| `"distance"` | distance along the tube centerline |
-| `"segment"` | each center–center segment gets a distinct hue |
-| `None` | single flat color from `colors[0]` or palette default |
+| `"smooth"` | A continuous tube with shared transverse planes. This is the default. |
+| `"segments"` | Straight, tapered spans with a separate axis for each span. |
+| `"rings"` | One circle at each open station. |
+| `"surface"` | A Gaussian envelope of the spheres. A pick identifies the contributing center. |
 
-Combine `color_mode` with `color_map` for custom palettes:
+Use `color_by="radius"` for the supplied radii, `"distance"` for cumulative
+length along the input polyline, or `"solvent"` with one numeric
+`solvent_distances` value per station in a common unit. A palette spans
+the range of this profile. Use explicit `colors` to compare several paths
+with the same thresholds. These take priority over the palette.
 
-```python
-layer = view.shapes.add_channel_tube(
-    centers=centers,
-    radii=radii,
-    color_mode="distance",
-    color_map=[0x0066ff, 0x00ccff, 0xffffff],
-    tag="gradient-tube",
-)
-```
+## Follow a moving route
 
-## Per-center colors
+Supply `structure_centers` as a length quantity with shape
+`(n_structures, n_stations, 3)`. Keep the same station order and number
+of radii in every structure. The molecular system supplies the trajectory.
 
-Override the color scheme entirely with one hex integer per center:
-
-```python
-layer = view.shapes.add_channel_tube(
-    centers=centers,
-    radii=radii,
-    colors=[0xff0000, 0xff8800, 0xffff00, 0x00ff00],
-    tag="manual-colors",
-)
-```
-
-## Layer visibility
-
-```python
-layer.hide()
-layer.show()
-layer.delete()
-```
-
-## Trajectory-aware placement
-
-Pass per-structure coordinate arrays so the tube tracks atom positions across
-trajectory frames:
-
-```python
-# structure_centers: one list-of-(x,y,z) per structure; None = hidden for that frame
-layer = view.shapes.add_channel_tube(
-    centers=centers,
-    radii=radii,
-    structure_centers=[frame0_centers, frame1_centers, None, ...],
-    tag="traj-channel",
-)
-```
-
-## Cookbook
-
-- {doc}`../../cookbook/channel_tube` — full workflow with TopoMT route data.
+See the [channel recipe](../../cookbook/channel_tube.md) for styling and
+[the pocket guide](pockets.md) for a triangulated mouth.

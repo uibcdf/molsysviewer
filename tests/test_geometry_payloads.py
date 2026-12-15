@@ -74,6 +74,7 @@ def test_triangle_adapter_preserves_refs_and_converts_units_at_boundary():
     assert options["vertices"] == [[[0.0, 0.0, 0.0], [10.0, 0.0, 0.0], [0.0, 10.0, 0.0]]]
     assert options["atom_triplets"] == [[0, 1, 2]]
     assert options["entity_refs"] == [entity_ref_payload(ref)]
+    assert layer.info()["atom_indices"] == []
 
 
 def test_tetrahedra_adapter_preserves_coordinates_indices_and_refs():

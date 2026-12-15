@@ -250,6 +250,8 @@ def test_shape_panel_capability_matrix_only_exposes_working_mutators():
             shape = Shape(view, "shape")
             view._scene_objects[("shape", "shape")] = shape  # noqa: SLF001
             message = {"op": op, "options": dict(generic_options)}
+            if op == "add_channel_tube":
+                message["options"].update(centers=[[0, 0, 0], [2, 0, 0]], radii=[1, 1], colors=[0x112233] * 2)
             view._shape_history = [message]  # noqa: SLF001
             view._test_message_log = [message]  # noqa: SLF001
 

@@ -9,6 +9,7 @@ from .._private.argdigest import digest
 from ..colors import colors as global_colors
 from ..colors import normalize_color
 from ..scene_history import records_scene_history
+from ._profiles import validate_profile
 from ._registry import register_shape_layer
 
 
@@ -19,7 +20,7 @@ class Rings:
     HOLE-style pore clearance profiles, channel bottleneck rings, gate/mouth
     accents, etc. Each ring is a thin closed tube of ``thickness`` swept around a
     circle of the given ``radius`` centered at ``center`` in the plane normal to
-    ``normal``. The render reuses the channel-tube geometry on the frontend.
+    ``normal``. Each ring has its own closed mesh and pick group.
     """
 
     def __init__(self, view) -> None:
@@ -72,6 +73,7 @@ class Rings:
         tag: str | None = None,
         layer_tag: str | None = None,
         name: str | None = None,
+        entity_refs: Iterable[dict] | None = None,
         skip_digestion: bool = False,
     ):
         """Render one ring per (center, normal, radius).
@@ -89,6 +91,8 @@ class Rings:
         color_by / values / palette / color_map
             Scalar coloring: map ``values`` (e.g. clearance radius) through a
             palette. ``color_by`` selects the mode (e.g. ``'clearance'``).
+        entity_refs
+            Optional JSON object per ring, in input order, returned on pick.
         segments
             Circle resolution (number of straight chords per ring).
         """
@@ -139,12 +143,15 @@ class Rings:
         if alpha is not None:
             options["alpha"] = float(alpha)
 
+        if name is not None:
+            options["name"] = name
+
+        if entity_refs is not None:
+            options["entity_refs"] = entity_refs
+        validate_profile(options, rings=True)
         tag = tag or self._view._next_shape_tag()  # noqa: SLF001
         layer = register_shape_layer(self._view, tag, layer_tag=layer_tag)
         options["tag"] = layer.tag
         options["layer_tag"] = layer.layer_tag
-        if name is not None:
-            options["name"] = name
-
         self._view._send({"op": "add_rings", "options": options})
         return layer

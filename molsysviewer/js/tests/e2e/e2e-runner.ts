@@ -58,6 +58,7 @@ const SUITES = [
     "selection-subpanel",
     "layers-subpanel",
     "shape-trajectory",
+    "channel-profile",
     "shapes-subpanel",
     "workflow-integration",
     "scientific-workflow",

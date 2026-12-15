@@ -24,8 +24,40 @@ gained fixed wall colors and independent level styles in Python and Studio.
 The [replay probe](../../../molsysviewer/js/tests/e2e/surface-replay.probe.ts)
 checks the edited wall and nested fill against the saved camera, the 53
 lining atoms and the original mapping. The wall also keeps its two mouth
-planes. A provider's solvent-excluded mesh, explicit mouth caps and the
-remaining proposals below are separate work.
+planes. A provider's solvent-excluded mesh and automatic derivation of
+mouth boundaries are separate work.
+
+## Channel and mouth checks
+
+On December 15, 2026, the original smoothed tube stopped at 10.963 Å on
+a 12 Å fixture and drew a 1.287 Å radius at the 0.5 Å station. The
+[core Chromium check](../../../molsysviewer/js/tests/e2e/channel-profile.e2e.ts)
+now measures both values from Mol* mesh vertices and picks the expected
+station. [Geometry tests](../../../molsysviewer/js/tests/unit/channel-profile.test.ts)
+check intermediate radii, transverse sections and independent rings.
+The [Python tests](../../../tests/shapes/test_channel_profile.py) cover
+unit conversion, station identities, session recovery and extraction.
+
+Local checks used Chromium 159, SwiftShader and the installed Mol* 5.13.1.
+The following checks used separate provider checkouts and are outside CI.
+
+- TopoMT `a70d7c71` supplied the synthetic `straight_tube_narrow_dense`,
+  `slab_pore_r4_t6` and `curved_tube_120` paths from its centerline test.
+  The local probe passed the skeleton values in nm and explicitly supplied
+  station references to both render adapters. All 42, 7 and 62 stations
+  matched their tube sections and oriented rings in Å. The check measured
+  ring thickness independently of in-plane radius. The provider chooses
+  station and edge minima. Automatic reference forwarding by the add-on
+  remains unverified.
+- OpenCASTp `848f37c` supplied channel 1 of 181L through its Python backend.
+  After saving and reopening the scene, the two mouths retained 8 and 16
+  faces. Every face group matched the provider triplet and its vertices
+  matched the displayed atoms within 0.0001 Å. MolSysViewer renders the
+  supplied triangles. The provider owns their topology and measurements.
+
+These checks cover the variable-radius tubes and ring profiles in §2.1–2.2
+and explicit face rendering in §1.1. Chemical classifications, accessibility
+thresholds and physical passage through a gate require provider evidence.
 
 ## Abstract
 

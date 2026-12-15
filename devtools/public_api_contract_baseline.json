@@ -26149,6 +26149,15 @@
         {
           "default": {
             "kind": "literal",
+            "type": "NoneType",
+            "value": null
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "entity_refs"
+        },
+        {
+          "default": {
+            "kind": "literal",
             "type": "bool",
             "value": false
           },
@@ -27149,6 +27158,15 @@
           },
           "kind": "KEYWORD_ONLY",
           "name": "name"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "NoneType",
+            "value": null
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "entity_refs"
         },
         {
           "default": {
@@ -29518,6 +29536,15 @@
         {
           "default": {
             "kind": "literal",
+            "type": "NoneType",
+            "value": null
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "entity_refs"
+        },
+        {
+          "default": {
+            "kind": "literal",
             "type": "bool",
             "value": false
           },
@@ -30437,6 +30464,15 @@
           },
           "kind": "KEYWORD_ONLY",
           "name": "name"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "NoneType",
+            "value": null
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "entity_refs"
         },
         {
           "default": {

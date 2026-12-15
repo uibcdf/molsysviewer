@@ -21,6 +21,7 @@ from .._private.smonitor_emit import emit_suppressed_exception
 from ..active_selection import _empty_payload, _selection_projection
 from ..figures import FigureSpec
 from ..regions import Region, _uses_local_indices
+from ..shapes._profiles import validate_profile
 from ..shapes._registry import register_shape_layer
 from ..shapes.links import _validate_restored_links
 from ..shapes.pharmacophore import _normalize_site_keys
@@ -1505,6 +1506,8 @@ class StateMixin:
             options = dict(msg.get("options") or {})
             if msg["op"] == "add_network_links":
                 _validate_restored_links(self, options)
+            if msg["op"] in ("add_channel_tube", "add_rings") and "entity_refs" in options:
+                validate_profile(options, rings=msg["op"] == "add_rings")
             if msg["op"] == "add_pharmacophore_features":
                 options.pop("site_pick", None)
                 if "site_keys" in options:

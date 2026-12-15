@@ -853,6 +853,9 @@ class Shape(SceneObject):
         next_options.update(updates)
         next_options["tag"] = self.tag
         next_options["layer_tag"] = self.layer_tag
+        from .shapes._profiles import validate_profile
+
+        validate_profile(next_options)
         self._replace_shape_and_refresh_runtime({"op": "add_channel_tube", "options": next_options})
 
     def _apply_tetrahedra_update(self, **updates: Any) -> None:

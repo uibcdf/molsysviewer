@@ -132,8 +132,10 @@ def add_indexed_triangles(view, geometry: IndexedTriangleGeometry, **kwargs):
 
 
 def add_channel_tube(view, geometry: SphereGeometry, **kwargs):
-    """Render ordered sphere geometry as a channel tube."""
+    """Render ordered sphere geometry with the original reference per station."""
     kwargs.pop("skip_digestion", None)
+    if geometry.refs:
+        kwargs.setdefault("entity_refs", list(geometry.refs))
     return _shape_method(view, "tubes", "add_channel_tube")(
         centers=puw.quantity(np.asarray(geometry.centers, dtype=float), geometry.unit),
         radii=puw.quantity(np.asarray(geometry.radii, dtype=float), geometry.unit),

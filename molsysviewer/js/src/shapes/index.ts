@@ -37,7 +37,9 @@ import { Lines } from "molstar/lib/mol-geo/geometry/lines/lines";
 import { MeshBuilder } from "molstar/lib/mol-geo/geometry/mesh/mesh-builder";
 import { addSphere } from "molstar/lib/mol-geo/geometry/mesh/builder/sphere";
 import { addCylinder, addFixedCountDashedCylinder, addSimpleCylinder, BasicCylinderProps } from "molstar/lib/mol-geo/geometry/mesh/builder/cylinder";
-import { addTube } from "molstar/lib/mol-geo/geometry/mesh/builder/tube";
+import { channelMesh, channelProfile, stationColors } from "./channel-profile";
+import type { ChannelProfile, ChannelTubeOptions, RingsOptions } from "./channel-profile";
+export type { ChannelTubeOptions, RingsOptions } from "./channel-profile";
 
 import { Shape, ShapeGroup } from "molstar/lib/mol-model/shape";
 import { ShapeRepresentation } from "molstar/lib/mol-repr/shape/representation";
@@ -339,6 +341,8 @@ export async function addTransparentSpheresFromPython(
 // ------------------------------------------------------------------
 
 export interface PocketBlobOptions {
+    center_colors?: Color[];
+    entity_refs?: unknown[];
     centers?: Array<[number, number, number]>;
     radii?: number[];
     radius_scale?: number;
@@ -361,6 +365,7 @@ export interface PocketBlobOptions {
 type PocketBlobVisual = "mesh" | "wireframe";
 
 interface PocketBlobData {
+    entity_refs?: unknown[];
     geometry: Mesh | Lines;
     visual: PocketBlobVisual;
     colors?: Color[];
@@ -578,8 +583,8 @@ function preparePocketBlobData(options: PocketBlobOptions): PreparedPocketBlobDa
 
     // Explicit level colors override center values. Only use the level
     // palette when the provider has supplied neither.
-    const colors = !isoColors && options.values?.length === field.count
-        ? pocketColors(options.values, options.color_map) : undefined;
+    const colors = options.center_colors ?? (!isoColors && options.values?.length === field.count
+        ? pocketColors(options.values, options.color_map) : undefined);
     const levelColors = isoColors?.map(value => Color(value))
         ?? (colors ? undefined : pocketColors(levels, options.color_map, "turbo"));
 
@@ -603,6 +608,7 @@ function preparePocketBlobData(options: PocketBlobOptions): PreparedPocketBlobDa
 
         results.push({
             geometryTask,
+            entity_refs: options.entity_refs,
             visual,
             colors,
             color: levelColors?.[idx],
@@ -667,48 +673,6 @@ export async function addPocketBlobFromPython(
 // Channel tube (swept cylinders along ordered centers)
 // ------------------------------------------------------------------
 
-type ChannelColorMode = "segment" | "solvent";
-type ChannelTubeStyle = "smooth" | "segments" | "surface";
-
-export interface ChannelTubeOptions {
-    centers?: Array<[number, number, number]>;
-    radii?: number[];
-    solvent_distances?: number[];
-    colors?: number[];
-    palette?: number[] | string;
-    color_map?: number[] | string;
-    color_by?: ChannelColorMode;
-    color_mode?: ChannelColorMode;
-    radial_segments?: number;
-    smoothing_subdivisions?: number;
-    tube_style?: ChannelTubeStyle;
-    tube_aspect_ratio?: number;
-    surface_resolution?: number;
-    surface_smoothing?: number;
-    surface_iso_level?: number;
-    surface_radius_scale?: number;
-    alpha?: number;
-    tag?: string;
-    layer_tag?: string;
-    name?: string;
-    structures_coords?: Array<Array<[number, number, number]> | null>;
-}
-
-interface ChannelSegment {
-    start: [number, number, number];
-    end: [number, number, number];
-    radius: number;
-    color: number;
-}
-
-interface ChannelTubeData {
-    segments: ChannelSegment[];
-    alpha: number;
-    name: string;
-    tubeStyle: ChannelTubeStyle;
-    tubeAspectRatio: number;
-}
-
 const ChannelTubeParams = {
     ...Mesh.Params,
     radialSegments: PD.Numeric(16, { min: 3, max: 64, step: 1 }),
@@ -717,273 +681,41 @@ const ChannelTubeParams = {
 type ChannelTubeParams = typeof ChannelTubeParams;
 type ChannelTubeProps = PD.Values<ChannelTubeParams>;
 
-function catmullRomPoint(p0: Vec3, p1: Vec3, p2: Vec3, p3: Vec3, t: number, out: Vec3) {
-    const t2 = t * t;
-    const t3 = t2 * t;
-    out[0] = 0.5 * ((2 * p1[0]) + (-p0[0] + p2[0]) * t + (2 * p0[0] - 5 * p1[0] + 4 * p2[0] - p3[0]) * t2 + (-p0[0] + 3 * p1[0] - 3 * p2[0] + p3[0]) * t3);
-    out[1] = 0.5 * ((2 * p1[1]) + (-p0[1] + p2[1]) * t + (2 * p0[1] - 5 * p1[1] + 4 * p2[1] - p3[1]) * t2 + (-p0[1] + 3 * p1[1] - 3 * p2[1] + p3[1]) * t3);
-    out[2] = 0.5 * ((2 * p1[2]) + (-p0[2] + p2[2]) * t + (2 * p0[2] - 5 * p1[2] + 4 * p2[2] - p3[2]) * t2 + (-p0[2] + 3 * p1[2] - 3 * p2[2] + p3[2]) * t3);
-    return out;
-}
-
-function buildChannelSegments(options: ChannelTubeOptions): { segments: ChannelSegment[]; radialSegments: number } {
-    const centers = options.centers ?? [];
-    const radii = options.radii ?? [];
-    if (centers.length < 2 || centers.length !== radii.length) return { segments: [], radialSegments: 16 };
-
-    const subdiv = Math.max(0, Math.floor(options.smoothing_subdivisions ?? 0));
-    const points: Vec3[] = centers.map(c => Vec3.create(c[0], c[1], c[2]));
-    const radiiList = radii.map(r => Math.max(0.01, r));
-    const distanceList = options.solvent_distances ? options.solvent_distances.slice() : void 0;
-
-    if (subdiv > 0 && points.length >= 4) {
-        const refined: Vec3[] = [];
-        const refinedRadii: number[] = [];
-        const refinedDistances: number[] = [];
-        const steps = subdiv + 1;
-        for (let i = 0; i < points.length - 1; i++) {
-            const p0 = points[Math.max(0, i - 1)];
-            const p1 = points[i];
-            const p2 = points[i + 1];
-            const p3 = points[Math.min(points.length - 1, i + 2)];
-
-            const r0 = radiiList[Math.max(0, i - 1)];
-            const r1 = radiiList[i];
-            const r2 = radiiList[i + 1];
-            const r3 = radiiList[Math.min(points.length - 1, i + 2)];
-
-            const d0 = distanceList && distanceList[Math.max(0, i - 1)];
-            const d1 = distanceList && distanceList[i];
-            const d2 = distanceList && distanceList[i + 1];
-            const d3 = distanceList && distanceList[Math.min(points.length - 1, i + 2)];
-
-            for (let s = 0; s < steps; s++) {
-                const t = s / steps;
-                const v = Vec3();
-                catmullRomPoint(p0, p1, p2, p3, t, v);
-                refined.push(v);
-                const r = 0.5 * ((r1 + r2) + t * (r2 - r1) + t * t * (r0 - 2 * r1 + r2) + t * t * t * (-r0 + 3 * r1 - 3 * r2 + r3));
-                refinedRadii.push(Math.max(0.01, r));
-                if (distanceList && d0 !== undefined && d1 !== undefined && d2 !== undefined && d3 !== undefined) {
-                    const dt = 0.5 * ((d1 + d2) + t * (d2 - d1) + t * t * (d0 - 2 * d1 + d2) + t * t * t * (-d0 + 3 * d1 - 3 * d2 + d3));
-                    refinedDistances.push(dt);
-                }
-            }
-        }
-        points.splice(0, points.length, ...refined);
-        radiiList.splice(0, radiiList.length, ...refinedRadii);
-        if (distanceList && refinedDistances.length === refined.length) {
-            distanceList.splice(0, distanceList.length, ...refinedDistances);
-        }
-    }
-
-    const colorMode: ChannelColorMode = options.color_by ?? options.color_mode ?? "segment";
-    const radialSegments = Math.max(3, Math.floor(options.radial_segments ?? 16));
-    const colors = options.colors;
-    const solventDistances = distanceList ?? options.solvent_distances;
-    const colorMap = options.palette ?? options.color_map;
-
-    const segments: ChannelSegment[] = [];
-
-    const palette = [
-        ColorNames.blue,
-        ColorNames.orange,
-        ColorNames.green,
-        ColorNames.red,
-        ColorNames.purple,
-        ColorNames.gray,
-        ColorNames.pink,
-        ColorNames.brown,
-    ];
-
-    let distanceScale: ColorScale | undefined;
-    if (colorMode === "solvent" && solventDistances && solventDistances.length === radiiList.length) {
-        const min = Math.min(...solventDistances);
-        const max = Math.max(...solventDistances);
-        const domain: [number, number] = min === max ? [min, min + 1] : [min, max];
-        distanceScale = ColorScale.create({ domain, listOrName: asColorListOrName(colorMap ?? "turbo") });
-    }
-
-    for (let i = 0; i < points.length - 1; i++) {
-        const start = points[i];
-        const end = points[i + 1];
-        const radius = (radiiList[i] + radiiList[i + 1]) * 0.5;
-
-        let color = ColorNames.skyblue;
-        if (colorMode === "segment") {
-            if (colors && colors.length) {
-                color = Color(colors[i % colors.length]);
-            } else {
-                color = palette[i % palette.length];
-            }
-        } else if (colorMode === "solvent" && distanceScale && solventDistances && solventDistances.length === radiiList.length) {
-            const v1 = solventDistances[Math.min(solventDistances.length - 1, i)];
-            const v2 = solventDistances[Math.min(solventDistances.length - 1, i + 1)];
-            color = distanceScale.color((v1 + v2) * 0.5);
-        }
-
-        segments.push({
-            start: [start[0], start[1], start[2]],
-            end: [end[0], end[1], end[2]],
-            radius,
-            color,
-        });
-    }
-
-    return { segments, radialSegments };
-}
-
-function normalizeTriplet(v: [number, number, number]): [number, number, number] {
-    const length = Math.hypot(v[0], v[1], v[2]);
-    if (length <= 1e-12) return [0, 0, 1];
-    return [v[0] / length, v[1] / length, v[2] / length];
-}
-
-function crossTriplet(a: [number, number, number], b: [number, number, number]): [number, number, number] {
-    return [
-        a[1] * b[2] - a[2] * b[1],
-        a[2] * b[0] - a[0] * b[2],
-        a[0] * b[1] - a[1] * b[0],
-    ];
-}
-
-function subTriplet(a: [number, number, number], b: [number, number, number]): [number, number, number] {
-    return [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-}
-
-function buildSmoothChannelTubeMesh(data: { segments: ChannelSegment[]; radialSegments: number; tubeAspectRatio: number }, prev?: Mesh) {
-    const radialSegments = Math.max(3, data.radialSegments);
-    const segments = data.segments;
-    const vertexCount = Math.max(512, (segments.length + 1) * radialSegments * 2);
-    const state = MeshBuilder.createState(vertexCount, vertexCount / 2, prev);
-    const points: [number, number, number][] = segments.map(seg => seg.start);
-    points.push(segments[segments.length - 1].end);
-
-    const controlPoints = new Float32Array(points.length * 3);
-    const normalVectors = new Float32Array(points.length * 3);
-    const binormalVectors = new Float32Array(points.length * 3);
-    const widthValues = new Float32Array(points.length);
-    const heightValues = new Float32Array(points.length);
-
-    for (let i = 0; i < points.length; i++) {
-        const p = points[i];
-        controlPoints[i * 3] = p[0];
-        controlPoints[i * 3 + 1] = p[1];
-        controlPoints[i * 3 + 2] = p[2];
-
-        if (i === 0) widthValues[i] = segments[0].radius;
-        else if (i === points.length - 1) widthValues[i] = segments[segments.length - 1].radius;
-        else widthValues[i] = (segments[i - 1].radius + segments[i].radius) * 0.5;
-        heightValues[i] = widthValues[i] * data.tubeAspectRatio;
-
-        const prevPoint = points[Math.max(0, i - 1)];
-        const nextPoint = points[Math.min(points.length - 1, i + 1)];
-        const tangent = normalizeTriplet(subTriplet(nextPoint, prevPoint));
-        const reference: [number, number, number] = Math.abs(tangent[2]) < 0.9 ? [0, 0, 1] : [0, 1, 0];
-        const normal = normalizeTriplet(crossTriplet(tangent, reference));
-        const binormal = normalizeTriplet(crossTriplet(tangent, normal));
-        normalVectors[i * 3] = normal[0];
-        normalVectors[i * 3 + 1] = normal[1];
-        normalVectors[i * 3 + 2] = normal[2];
-        binormalVectors[i * 3] = binormal[0];
-        binormalVectors[i * 3 + 1] = binormal[1];
-        binormalVectors[i * 3 + 2] = binormal[2];
-    }
-
-    state.currentGroup = 0;
-    addTube(
-        state,
-        controlPoints,
-        normalVectors,
-        binormalVectors,
-        segments.length,
-        radialSegments,
-        widthValues,
-        heightValues,
-        true,
-        true,
-        "elliptical",
-        false
-    );
-
-    return MeshBuilder.getMesh(state);
-}
-
-function buildSegmentedChannelTubeMesh(data: { segments: ChannelSegment[]; radialSegments: number }, prev?: Mesh) {
-    const state = MeshBuilder.createState(512, 256, prev);
-    const start = Vec3();
-    const end = Vec3();
-
-    data.segments.forEach((seg, idx) => {
-        state.currentGroup = idx;
-        Vec3.set(start, seg.start[0], seg.start[1], seg.start[2]);
-        Vec3.set(end, seg.end[0], seg.end[1], seg.end[2]);
-        const props: BasicCylinderProps = {
-            radiusTop: seg.radius,
-            radiusBottom: seg.radius,
-            radialSegments: Math.max(3, data.radialSegments),
-        };
-        addCylinder(state, start, end, 1, props);
-    });
-
-    return MeshBuilder.getMesh(state);
-}
-
-function buildChannelTubeMesh(data: { segments: ChannelSegment[]; radialSegments: number; tubeStyle: ChannelTubeStyle; tubeAspectRatio: number }, _props: ChannelTubeProps, prev?: Mesh) {
-    if (data.tubeStyle === "segments") {
-        return buildSegmentedChannelTubeMesh(data, prev);
-    }
-    return buildSmoothChannelTubeMesh(data, prev);
-}
-
 function getChannelTubeShape(
     _ctx: RuntimeContext,
-    data: ChannelTubeData,
-    _props: ChannelTubeProps,
+    data: ChannelProfile,
+    props: ChannelTubeProps,
     shape?: Shape<Mesh>
 ) {
-    const mesh = buildChannelTubeMesh(
-        {
-            segments: data.segments,
-            radialSegments: (_props as any).radialSegments ?? 16,
-            tubeStyle: data.tubeStyle,
-            tubeAspectRatio: data.tubeAspectRatio,
-        },
-        _props,
-        shape?.geometry
-    );
-    const segmentAt = (groupId: number) => data.segments[Math.max(0, Math.min(data.segments.length - 1, groupId))];
-    const getColor = (groupId: number) => Color(segmentAt(groupId).color);
-    const getSize = (groupId: number) => segmentAt(groupId).radius;
-    const getLabel = (groupId: number) => `${data.name} ${Math.max(0, Math.min(data.segments.length - 1, groupId))}`;
-
-    return Shape.create(data.name, data, mesh, getColor, getSize, getLabel);
+    const mesh = channelMesh(data, props.radialSegments, shape?.geometry);
+    const getLabel = (i: number) => `${data.name} · ${data.style === "rings" ? "ring" : "station"} ${i} · r = ${data.radii[i]} Å`;
+    return Shape.create(data.name, data, mesh, i => data.colors[i], i => data.radii[i], getLabel);
 }
 
 const ChannelTubeVisuals = {
     mesh: (
         _ctx: RepresentationContext,
-        _getParams: RepresentationParamsGetter<ChannelTubeData, ChannelTubeParams>
+        _getParams: RepresentationParamsGetter<ChannelProfile, ChannelTubeParams>
     ) => ShapeRepresentation(getChannelTubeShape, Mesh.Utils),
 };
 
-type ChannelTubeRepresentation = Representation<ChannelTubeData, ChannelTubeParams>;
+type ChannelTubeRepresentation = Representation<ChannelProfile, ChannelTubeParams>;
 
 function ChannelTubeRepresentation(
     ctx: RepresentationContext,
-    getParams: RepresentationParamsGetter<ChannelTubeData, ChannelTubeParams>
+    getParams: RepresentationParamsGetter<ChannelProfile, ChannelTubeParams>
 ): ChannelTubeRepresentation {
     return Representation.createMulti(
         "ChannelTube",
         ctx,
         getParams,
         Representation.StateBuilder,
-        ChannelTubeVisuals as unknown as Representation.Def<ChannelTubeData, ChannelTubeParams>
+        ChannelTubeVisuals as unknown as Representation.Def<ChannelProfile, ChannelTubeParams>
     );
 }
 
 const ChannelTubeTransformParams = {
-    data: PD.Value<ChannelTubeData>(undefined as any),
+    data: PD.Value<ChannelProfile>(undefined as any),
     props: PD.Value<ChannelTubeProps>(undefined as any),
 };
 
@@ -1022,44 +754,27 @@ export const ChannelTube3D = MSVTransform({
     },
 });
 
-function prepareChannelTubeData(options: ChannelTubeOptions): { data?: ChannelTubeData; radialSegments: number } {
-    const built = buildChannelSegments(options);
-    const segments = built.segments;
-    if (!segments || segments.length === 0) {
-        console.warn("[MolSysViewer] add_channel_tube: no valid segments");
-        return { radialSegments: built.radialSegments };
-    }
-
-    const alpha = options.alpha ?? 1.0;
-    const name = options.name ?? "Channel Tube";
-    const radialSegments = built.radialSegments;
-    const tubeStyle = options.tube_style ?? "smooth";
-    const tubeAspectRatio = Math.max(0.05, options.tube_aspect_ratio ?? 1.0);
-
-    return {
-        data: {
-            segments,
-            alpha,
-            name,
-            tubeStyle,
-            tubeAspectRatio,
-        },
-        radialSegments,
-    };
+async function addProfile(plugin: PluginContext, data: ChannelProfile, radialSegments: number) {
+    const props: ChannelTubeProps = { ...PD.getDefaultValues(ChannelTubeParams), radialSegments };
+    const builder = plugin.state.data.build();
+    const node = builder.toRoot().apply(ChannelTube3D, { data, props }, {
+        tags: data.tag ?? (data.style === "rings" ? "molsysviewer:rings" : "molsysviewer:channel-tube"),
+    });
+    await PluginCommands.State.Update(plugin, {
+        state: plugin.state.data,
+        tree: builder,
+        options: { doNotLogTiming: true },
+    });
+    return node.ref;
 }
 
-export async function addChannelTubeFromPython(
-    plugin: PluginContext,
-    options: ChannelTubeOptions
-): Promise<StateObjectRef<SO.Shape.Representation3D> | StateObjectRef<SO.Shape.Representation3D>[] | undefined> {
+export async function addChannelTubeFromPython(plugin: PluginContext, options: ChannelTubeOptions) {
     if (options.tube_style === "surface") {
-        const colors = options.colors && options.colors.length > 0 ? options.colors : [ColorNames.skyblue];
         return addPocketBlobFromPython(plugin, {
             centers: options.centers,
             radii: options.radii,
-            values: options.solvent_distances,
-            color_map: options.color_map ?? options.palette,
-            iso_colors: [colors[0]],
+            center_colors: stationColors(options),
+            entity_refs: options.entity_refs,
             iso_level: options.surface_iso_level ?? 0.5,
             resolution: options.surface_resolution ?? 0.5,
             smoothing: options.surface_smoothing ?? 0.75,
@@ -1070,172 +785,11 @@ export async function addChannelTubeFromPython(
             name: options.name ?? "Channel Lumen",
         });
     }
-
-    const { data, radialSegments } = prepareChannelTubeData(options);
-    if (!data) return undefined;
-
-    const props: ChannelTubeProps = {
-        ...PD.getDefaultValues(ChannelTubeParams),
-        radialSegments,
-    } as any;
-
-    const builder = plugin.state.data.build();
-    const node = builder.toRoot().apply(
-        ChannelTube3D,
-        {
-            data,
-            props,
-        } as any,
-        { tags: options.tag ?? "molsysviewer:channel-tube" }
-    );
-
-    await PluginCommands.State.Update(plugin, {
-        state: plugin.state.data,
-        tree: builder,
-        options: { doNotLogTiming: true },
-    });
-
-    return node.ref;
+    return addProfile(plugin, channelProfile(options), options.radial_segments ?? (options.tube_style === "rings" ? 24 : 16));
 }
 
-// ------------------------------------------------------------------
-// Rings (flat circles perpendicular to a per-ring axis)
-// ------------------------------------------------------------------
-
-export interface RingsOptions {
-    centers?: Array<[number, number, number]>;
-    normals?: Array<[number, number, number]>;
-    radii?: number[];
-    thickness?: number[] | number;
-    colors?: number[];
-    values?: number[];
-    palette?: number[] | string;
-    color_map?: number[] | string;
-    color_by?: string;
-    color_mode?: string;
-    segments?: number;
-    alpha?: number;
-    tag?: string;
-    layer_tag?: string;
-    name?: string;
-}
-
-function ringBasis(normal: [number, number, number]): { u: Vec3; v: Vec3 } {
-    const n = Vec3.create(normal[0], normal[1], normal[2]);
-    if (Vec3.magnitude(n) < 1e-9) Vec3.set(n, 0, 0, 1);
-    Vec3.normalize(n, n);
-    const aux = Math.abs(n[0]) < 0.9 ? Vec3.create(1, 0, 0) : Vec3.create(0, 1, 0);
-    const u = Vec3();
-    Vec3.cross(u, aux, n);
-    Vec3.normalize(u, u);
-    const v = Vec3();
-    Vec3.cross(v, n, u);
-    Vec3.normalize(v, v);
-    return { u, v };
-}
-
-function buildRingSegments(options: RingsOptions): { segments: ChannelSegment[]; radialSegments: number } {
-    const centers = options.centers ?? [];
-    const normals = options.normals ?? [];
-    const radii = options.radii ?? [];
-    const n = centers.length;
-    if (n === 0 || normals.length !== n || radii.length !== n) {
-        return { segments: [], radialSegments: 8 };
-    }
-
-    const chords = Math.max(6, Math.floor(options.segments ?? 24));
-    const thicknessOpt = options.thickness;
-    const thicknessList: number[] = Array.isArray(thicknessOpt)
-        ? thicknessOpt
-        : new Array(n).fill(typeof thicknessOpt === "number" ? thicknessOpt : 0);
-
-    const palette = [
-        ColorNames.blue,
-        ColorNames.orange,
-        ColorNames.green,
-        ColorNames.red,
-        ColorNames.purple,
-        ColorNames.gray,
-    ];
-
-    let valueScale: ColorScale | undefined;
-    const values = options.values;
-    const colorMap = options.palette ?? options.color_map;
-    if (options.color_by && values && values.length === n) {
-        const min = Math.min(...values);
-        const max = Math.max(...values);
-        const domain: [number, number] = min === max ? [min, min + 1] : [min, max];
-        valueScale = ColorScale.create({ domain, listOrName: asColorListOrName(colorMap ?? "turbo") });
-    }
-
-    const segments: ChannelSegment[] = [];
-    for (let i = 0; i < n; i++) {
-        const c = centers[i];
-        const radius = Math.max(0.01, radii[i]);
-        const thickness = thicknessList[i] > 0 ? thicknessList[i] : Math.max(0.05, radius * 0.08);
-        const { u, v } = ringBasis(normals[i]);
-
-        let color = ColorNames.skyblue;
-        if (options.colors && options.colors.length) {
-            color = options.colors[i % options.colors.length] as unknown as typeof color;
-        } else if (valueScale && values) {
-            color = valueScale.color(values[i]);
-        } else {
-            color = palette[i % palette.length];
-        }
-
-        const pts: Array<[number, number, number]> = [];
-        for (let k = 0; k <= chords; k++) {
-            const theta = (2 * Math.PI * k) / chords;
-            const cosT = Math.cos(theta);
-            const sinT = Math.sin(theta);
-            pts.push([
-                c[0] + radius * (cosT * u[0] + sinT * v[0]),
-                c[1] + radius * (cosT * u[1] + sinT * v[1]),
-                c[2] + radius * (cosT * u[2] + sinT * v[2]),
-            ]);
-        }
-        for (let k = 0; k < pts.length - 1; k++) {
-            segments.push({ start: pts[k], end: pts[k + 1], radius: thickness, color: color as unknown as number });
-        }
-    }
-
-    return { segments, radialSegments: 8 };
-}
-
-export async function addRingsFromPython(
-    plugin: PluginContext,
-    options: RingsOptions
-): Promise<StateObjectRef<SO.Shape.Representation3D> | undefined> {
-    const built = buildRingSegments(options);
-    if (!built.segments.length) {
-        console.warn("[MolSysViewer] add_rings: no valid rings");
-        return undefined;
-    }
-    const data: ChannelTubeData = {
-        segments: built.segments,
-        alpha: options.alpha ?? 1.0,
-        name: options.name ?? "Rings",
-        tubeStyle: "smooth",
-        tubeAspectRatio: 1.0,
-    };
-    const props: ChannelTubeProps = {
-        ...PD.getDefaultValues(ChannelTubeParams),
-        radialSegments: built.radialSegments,
-    } as any;
-
-    const builder = plugin.state.data.build();
-    const node = builder.toRoot().apply(
-        ChannelTube3D,
-        { data, props } as any,
-        { tags: options.tag ?? "molsysviewer:rings" }
-    );
-    await PluginCommands.State.Update(plugin, {
-        state: plugin.state.data,
-        tree: builder,
-        options: { doNotLogTiming: true },
-    });
-    return node.ref;
+export async function addRingsFromPython(plugin: PluginContext, options: RingsOptions) {
+    return addProfile(plugin, channelProfile({ ...options, tube_style: "rings" }), options.segments ?? 24);
 }
 
 // ------------------------------------------------------------------
@@ -2278,6 +1832,8 @@ export async function addNetworkLinksFromPython(plugin: PluginContext, options: 
 // ------------------------------------------------------------------
 
 interface TriangleFaceSpec {
+    sourceIndex: number;
+    atoms?: number[];
     vertices: [[number, number, number], [number, number, number], [number, number, number]];
     color: number;
     alpha?: number;
@@ -2285,6 +1841,9 @@ interface TriangleFaceSpec {
 }
 
 interface TriangleFacesData {
+    tag?: string;
+    __groupAtoms?: (number[] | undefined)[];
+    __groupEntityRefs?: unknown[];
     triangles: TriangleFaceSpec[];
     alpha: number;
     entity_refs?: unknown[];
@@ -2325,10 +1884,13 @@ function buildTriangleFacesMesh(data: TriangleFacesData, _props: TriangleFacesPr
     const normalLength = data.normals?.length ?? 0.5;
     const normalRadius = data.normals?.radius ?? edgeRadius * 0.6;
 
-    let groupIndex = 0;
+    // The style, transparency and pick tables all put faces first,
+    // followed by the optional edges and then the normals.
+    const faceCount = data.triangles.length;
+    const normalOffset = faceCount * (data.edges?.enabled ? 4 : 1);
     for (let i = 0, il = data.triangles.length; i < il; i++) {
         const tri = data.triangles[i];
-        state.currentGroup = groupIndex++;
+        state.currentGroup = i;
         Vec3.set(a, tri.vertices[0][0], tri.vertices[0][1], tri.vertices[0][2]);
         Vec3.set(b, tri.vertices[1][0], tri.vertices[1][1], tri.vertices[1][2]);
         Vec3.set(c, tri.vertices[2][0], tri.vertices[2][1], tri.vertices[2][2]);
@@ -2339,15 +1901,15 @@ function buildTriangleFacesMesh(data: TriangleFacesData, _props: TriangleFacesPr
             const r = edgeRadius;
             Vec3.copy(edgeStart, a);
             Vec3.copy(edgeEnd, b);
-            state.currentGroup = groupIndex++;
+            state.currentGroup = faceCount + 3 * i;
             addCylinder(state, edgeStart, edgeEnd, 1, { radiusTop: r, radiusBottom: r, radialSegments: 8 });
             Vec3.copy(edgeStart, b);
             Vec3.copy(edgeEnd, c);
-            state.currentGroup = groupIndex++;
+            state.currentGroup++;
             addCylinder(state, edgeStart, edgeEnd, 1, { radiusTop: r, radiusBottom: r, radialSegments: 8 });
             Vec3.copy(edgeStart, c);
             Vec3.copy(edgeEnd, a);
-            state.currentGroup = groupIndex++;
+            state.currentGroup++;
             addCylinder(state, edgeStart, edgeEnd, 1, { radiusTop: r, radiusBottom: r, radialSegments: 8 });
         }
 
@@ -2372,7 +1934,7 @@ function buildTriangleFacesMesh(data: TriangleFacesData, _props: TriangleFacesPr
                 const headStart = Vec3();
                 Vec3.scaleAndAdd(headStart, centroid, normal, shaftLength / normalLength);
 
-                state.currentGroup = groupIndex++;
+                state.currentGroup = normalOffset + i;
                 addCylinder(state, centroid, headStart, 1, { radiusTop: shaftRadius, radiusBottom: shaftRadius, radialSegments: 12 });
                 addCylinder(state, headStart, arrowTip, 1, { radiusTop: 0.0001, radiusBottom: headRadius, radialSegments: 12 });
             }
@@ -2412,13 +1974,29 @@ function getTriangleFacesShape(
     };
     const getSize = () => 1;
     const groupEntityRefs: unknown[] = [];
+    const groupAtoms: (number[] | undefined)[] = [];
     for (let i = 0; i < triCount; i++) {
+        const { atoms } = data.triangles[i];
         groupEntityRefs[i] = data.entity_refs?.[i];
+        groupAtoms[i] = atoms;
+        if (edgesEnabled) {
+            for (let j = 0; j < 3; j++) {
+                const edge = triCount + edgesPerTri * i + j;
+                groupEntityRefs[edge] = groupEntityRefs[i];
+                if (atoms) groupAtoms[edge] = [atoms[j], atoms[(j + 1) % 3]];
+            }
+        }
+        if (normalsEnabled) {
+            const normal = triCount * (edgesEnabled ? 4 : 1) + i;
+            groupEntityRefs[normal] = groupEntityRefs[i];
+            groupAtoms[normal] = atoms;
+        }
     }
-    (data as any).__groupEntityRefs = groupEntityRefs;
+    data.__groupAtoms = groupAtoms;
+    data.__groupEntityRefs = groupEntityRefs;
     const getLabel = (groupId: number) => {
         if (groupId < triCount) {
-            return data.triangles[groupId].label ?? `Triangle ${groupId}`;
+            return data.triangles[groupId].label ?? `Triangle ${data.triangles[groupId].sourceIndex}`;
         }
         let offset = groupId - triCount;
         if (edgesEnabled) {
@@ -2585,23 +2163,17 @@ function expandOptionalToList<T>(value: T | T[] | undefined, count: number, cast
 
 function buildTrianglesFromVertices(options: TriangleFacesOptions): TriangleFaceSpec[] {
     const input = options.vertices ?? [];
-    const normalized = input
-        .map(normalizeTriangle)
-        .filter((v): v is TriangleFaceSpec["vertices"] => v !== null);
-
-    const count = normalized.length;
+    const count = input.length;
     if (count === 0) return [];
 
     const colors = expandToList<number>(options.colors, count, Number, ColorNames.orange);
     const labels = expandOptionalToList<string>(options.labels, count, String);
     const alphas = expandOptionalToList<number>(options.alphas, count, Number);
 
-    return normalized.map((verts, idx) => ({
-        vertices: verts,
-        color: colors[idx],
-        alpha: alphas[idx],
-        label: labels[idx],
-    }));
+    return input.flatMap((entry, i) => {
+        const vertices = normalizeTriangle(entry);
+        return vertices ? [{ sourceIndex: i, vertices, color: colors[i], alpha: alphas[i], label: labels[i] }] : [];
+    });
 }
 
 function buildTrianglesFromAtoms(structure: Structure, options: TriangleFacesOptions): TriangleFaceSpec[] {
@@ -2639,6 +2211,8 @@ function buildTrianglesFromAtoms(structure: Structure, options: TriangleFacesOpt
         locC.unit.conformation.position(locC.elementIndex, c);
 
         triangles.push({
+            sourceIndex: i,
+            atoms: triplet,
             vertices: [
                 [a[0], a[1], a[2]],
                 [b[0], b[1], b[2]],
@@ -2659,7 +2233,9 @@ function prepareTriangleFacesData(plugin: PluginContext, options: TriangleFacesO
 
     const atomTriplets = options.atom_triplets ?? options.atomTriplets;
 
-    if (atomTriplets && atomTriplets.length > 0) {
+    // Explicit vertex meshes can carry mesh-local triplets. Only resolve
+    // molecular indices for faces whose positions actually come from atoms.
+    if (atomTriplets && atomTriplets.length > 0 && !options.vertices?.length) {
         const structureRef = plugin.managers.structure.hierarchy.current.structures.slice(-1)[0];
         const structure = structureRef?.cell.obj?.data as Structure | undefined;
         if (!structure) {
@@ -2697,8 +2273,9 @@ function prepareTriangleFacesData(plugin: PluginContext, options: TriangleFacesO
 
     return {
         triangles,
+        tag: options.tag,
         alpha,
-        entity_refs: Array.isArray(options.entity_refs) ? options.entity_refs : undefined,
+        entity_refs: options.entity_refs && triangles.map(t => options.entity_refs?.[t.sourceIndex]),
         name,
         edges: edgesConfig,
         normals: normalsConfig,

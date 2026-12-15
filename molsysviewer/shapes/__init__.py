@@ -331,6 +331,8 @@ class ShapesManager:
         def _atom_indices(options: dict) -> list[int]:
             indices: set[int] = set()
             for key in ("atom_indices", "atom_pairs", "atom_triplets", "atom_quads"):
+                if key == "atom_triplets" and options.get("vertices"):
+                    continue
                 stack = [options.get(key)]
                 while stack:
                     value = stack.pop()
@@ -875,6 +877,7 @@ class ShapesManager:
         tag=None,
         layer_tag=None,
         name=None,
+        entity_refs=None,
         skip_digestion=False,
     ):
         return self.tubes.add_channel_tube(
@@ -899,6 +902,7 @@ class ShapesManager:
             tag=tag,
             layer_tag=layer_tag,
             name=name,
+            entity_refs=entity_refs,
             skip_digestion=True,
         )
 
@@ -923,6 +927,7 @@ class ShapesManager:
         tag=None,
         layer_tag=None,
         name=None,
+        entity_refs=None,
         skip_digestion=False,
     ):
         return self.rings.add_rings(
@@ -941,6 +946,7 @@ class ShapesManager:
             tag=tag,
             layer_tag=layer_tag,
             name=name,
+            entity_refs=entity_refs,
             skip_digestion=True,
         )
 
