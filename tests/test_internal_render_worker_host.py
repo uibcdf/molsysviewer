@@ -233,7 +233,7 @@ def test_real_worker_loads_the_pentalanine_demo_through_array_native():
                 )
             assert view._ready is True  # noqa: SLF001
             assert view.molsys.get_n_atoms() == 62
-            assert view.molsys.structures.n_structures == 100
+            assert view.molsys.structures.n_structures == 5000
             assert manager is not None and not manager.has_active
             assert host.failure is None
             assert host.last_structure_error is None

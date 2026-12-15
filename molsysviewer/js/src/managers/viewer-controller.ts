@@ -3703,8 +3703,8 @@ export class MolSysViewerController {
      * - **Ask only once the scene has content.** `resolveCameraReset` clears
      *   `cameraResetRequested` whether or not it acted, so a request made against
      *   an empty scene is consumed and silently lost.
-     * - **Re-ask if it did not take.** `radiusMax` still being 0 afterwards is
-     *   exactly the test Mol*'s own `syncVisibility` uses for "never framed".
+     * - **Re-ask if it did not take.** Wait for Mol* to resolve this load's
+     *   snapshot provider against a scene with visible geometry.
      *
      * The request also sets `radiusMax` from a *finished* scene on its way past
      * (`canvas3d.js:691`, not gated by `manualReset`), so framing and the camera
@@ -3718,7 +3718,7 @@ export class MolSysViewerController {
         // State transforms can finish before Canvas3D commits their renderables.
         // Commit the first absolute geometry before reading its scene bounds.
         if (forceInitialGeometry) canvas3d.commit?.(true);
-        let requested = !forceInitialGeometry;
+        let resolved = false;
 
         const sceneHasContent = () => (canvas3d.boundingSphere?.radius ?? 0) > 0;
 
@@ -3730,10 +3730,11 @@ export class MolSysViewerController {
                 // Mol* may consume this reset after a later explicit snapshot
                 // or input. Preserve that current pose if this initial-fit
                 // owner has retired; otherwise keep Mol*'s native focus.
-                return token === this.frameRequestToken ? {} : camera.getSnapshot();
+                if (token !== this.frameRequestToken) return camera.getSnapshot();
+                resolved = true;
+                return {};
             } });
             canvas3d.requestDraw?.();
-            requested = true;
         };
         // Mol* 5.4.1 exposes cached sphere objects. With manualReset enabled,
         // the first all-scene bounds may still be zero until resolving a reset
@@ -3741,13 +3742,11 @@ export class MolSysViewerController {
         // deadlock the first shape-only frame.
         if (forceInitialGeometry) request();
 
-        // "Did it land?" cannot be `radiusMax > 0`: Mol*'s *default* is 10
-        // (`camera.js:230`), so that test passes on a camera that has never framed
-        // anything — it reported success here while the viewer sat unframed at its
-        // initial position. `resolveCameraReset` sets `radiusMax = getSceneRadius()`,
-        // so agreeing with the scene radius is what actually distinguishes them.
+        // Mol* starts at radiusMax 10, within the tolerance below for
+        // pentalanine (10.46). A previous scene may also have the same size.
+        // Check the radius only after this load's reset has actually run.
         const framed = () => {
-            if (!requested) return false;
+            if (!resolved) return false;
             if (forceInitialGeometry) {
                 const state = canvas3d.camera?.state;
                 const bounds = canvas3d.boundingSphereVisible;

@@ -194614,8 +194614,8 @@ var MolSysViewerController = class _MolSysViewerController {
    * - **Ask only once the scene has content.** `resolveCameraReset` clears
    *   `cameraResetRequested` whether or not it acted, so a request made against
    *   an empty scene is consumed and silently lost.
-   * - **Re-ask if it did not take.** `radiusMax` still being 0 afterwards is
-   *   exactly the test Mol*'s own `syncVisibility` uses for "never framed".
+   * - **Re-ask if it did not take.** Wait for Mol* to resolve this load's
+   *   snapshot provider against a scene with visible geometry.
    *
    * The request also sets `radiusMax` from a *finished* scene on its way past
    * (`canvas3d.js:691`, not gated by `manualReset`), so framing and the camera
@@ -194627,18 +194627,19 @@ var MolSysViewerController = class _MolSysViewerController {
     const token = ++this.frameRequestToken;
     const deadline = Date.now() + timeoutMs;
     if (forceInitialGeometry) canvas3d.commit?.(true);
-    let requested = !forceInitialGeometry;
+    let resolved = false;
     const sceneHasContent = () => (canvas3d.boundingSphere?.radius ?? 0) > 0;
     const request = () => {
       canvas3d.requestCameraReset?.({ durationMs: 0, snapshot: (_scene, camera2) => {
-        return token === this.frameRequestToken ? {} : camera2.getSnapshot();
+        if (token !== this.frameRequestToken) return camera2.getSnapshot();
+        resolved = true;
+        return {};
       } });
       canvas3d.requestDraw?.();
-      requested = true;
     };
     if (forceInitialGeometry) request();
     const framed = () => {
-      if (!requested) return false;
+      if (!resolved) return false;
       if (forceInitialGeometry) {
         const state = canvas3d.camera?.state;
         const bounds = canvas3d.boundingSphereVisible;
@@ -199624,6 +199625,10 @@ async function bootRenderWorker(options) {
     }
     if (value?.kind === "control") {
       const envelope = assertInboundEnvelope(value.envelope, options);
+      if (envelope.action === "request_camera_snapshot") {
+        await handleFrontendRequest(await controllerPromise, envelope.payload, sendDomain);
+        return;
+      }
       if (envelope.action === "request_image_export") {
         const request = envelope.payload;
         const controller2 = await controllerPromise;
@@ -201349,7 +201354,7 @@ function makeMissingAuthorityReporter(el) {
   };
 }
 function reportSceneRuntimeMismatch(el, canvasTarget, sceneVersion) {
-  const runtimeVersion = true ? "0.26.0+1.g249fd5fb.dirty" : "";
+  const runtimeVersion = true ? "0.26.0+2.gd739793f.dirty" : "";
   if (typeof sceneVersion !== "string" || !sceneVersion || !runtimeVersion) return;
   const release = (version) => version.split("+")[0].split(".dev")[0];
   if (release(sceneVersion) === release(runtimeVersion)) return;

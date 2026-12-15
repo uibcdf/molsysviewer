@@ -27,6 +27,7 @@ async def main() -> None:
             + json.dumps(
                 {
                     "client_url": client_url,
+                    "pid": diagnostics.pid,
                     "renderer": diagnostics.renderer,
                     "webgl2": diagnostics.webgl2,
                     "software_rendering": diagnostics.software_rendering,
@@ -34,10 +35,47 @@ async def main() -> None:
             ),
             flush=True,
         )
+        upload_started = False
         while True:
             command = (await asyncio.to_thread(sys.stdin.readline)).strip()
-            if command == "stop" or not command:
+            if not command:
+                # EOF also follows an assertion failure in the browser. Close
+                # the worker directly without waiting for more client input.
+                return
+            if command == "stop":
+                if upload_started:
+                    await service.worker_host.wait_for_structure(timeout=30)
                 break
+            if command == "prepare-upload":
+                # The HTTP response acknowledges Python loading the file.
+                # Require a fresh worker acknowledgement before teardown.
+                service.worker_host.structure_complete.clear()
+                upload_started = True
+                print("MSV_REMOTE_UPLOAD_READY=true", flush=True)
+                continue
+            if command == "camera":
+                previous = view._last_camera_snapshot  # noqa: SLF001
+                view._request_camera_snapshot(timeout_s=0)  # noqa: SLF001
+                await asyncio.wait_for(
+                    _wait_until(lambda: view._last_camera_snapshot is not previous), timeout=10  # noqa: SLF001
+                )
+                print("MSV_REMOTE_CAMERA=" + json.dumps(view._last_camera_snapshot), flush=True)  # noqa: SLF001
+                continue
+            if command == "selection":
+                await asyncio.wait_for(_wait_until(lambda: view.get_last_click_event() is not None), timeout=10)
+                pick = view.get_last_click_event()
+                print(
+                    "MSV_REMOTE_SELECTION="
+                    + json.dumps(
+                        {
+                            "kind": pick["kind"],
+                            "picked": pick.get("atom_indices", []),
+                            "selected": view.active_selection.atom_indices,
+                        }
+                    ),
+                    flush=True,
+                )
+                continue
             if command == "kill-worker":
                 process = service.worker_host.worker._process  # noqa: SLF001
                 if process is None:
@@ -67,12 +105,17 @@ async def main() -> None:
                     )
                 await service.worker_host.wait_for_structure(timeout=30)
                 recovered = service.worker_host.worker.diagnostics
+                if recovered is None:
+                    raise RuntimeError("Recovered worker did not report renderer diagnostics")
                 print(
                     "MSV_REMOTE_WORKER_RECOVERED="
                     + json.dumps(
                         {
                             "previous_pid": previous_pid,
-                            "pid": recovered.pid if recovered is not None else None,
+                            "pid": recovered.pid,
+                            "renderer": recovered.renderer,
+                            "webgl2": recovered.webgl2,
+                            "software_rendering": recovered.software_rendering,
                             "state": service.worker_recovery_state,
                         }
                     ),
@@ -96,6 +139,7 @@ async def main() -> None:
                 {
                     "video_connected": service.video_connected.is_set(),
                     "input_channel_open": service.input_channel_open.is_set(),
+                    "registrations": service.client_registration_count,
                     "worker_input_received": service.worker_input_received.is_set(),
                     "whole_visible": view.whole.visible,
                     "whole_representation": view.whole.representation,
@@ -104,7 +148,7 @@ async def main() -> None:
                     "label": view._last_label,
                     "active_selection_count": len(view.active_selection.atom_indices),
                     "context_kind": (view.get_last_context_event() or {}).get("kind"),
-                    "context_action": (view._last_context_action_event or {}).get("action"),  # noqa: SLF001
+                    "context_action": (view.get_last_context_action_event() or {}).get("action"),
                     "service_failure": service.failure,
                     "worker_host_failure": service.worker_host.failure,
                     "worker_recovery_count": service.worker_recovery_count,

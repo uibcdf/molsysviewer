@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { BehaviorSubject, Subject } from "rxjs";
 import { Camera } from "molstar/lib/mol-canvas3d/camera";
+import { Vec3 } from "molstar/lib/mol-math/linear-algebra";
 import { CameraManager } from "molstar/lib/mol-plugin-state/manager/camera";
 import { PluginCommandManager } from "molstar/lib/mol-plugin/command";
 import { Reset, SetSnapshot } from "molstar/lib/mol-plugin/behavior/static/camera";
@@ -75,6 +76,24 @@ function startAutomaticFraming(f: ReturnType<typeof fixture>) {
     f.camera.setState({ ...f.camera.getSnapshot(), position: [0, 0, 40], radius: 5, radiusMax: 10 } as any, 0);
     return f.controller.frameLoadedStructure(500) as Promise<void>;
 }
+
+test("a scene near Mol*'s default radiusMax still needs its own initial camera reset", async () => {
+    const f = fixture();
+    try {
+        // The first pentalanine representation spans a radius of about 10.46.
+        // Mol* starts at radiusMax 10 with the camera still at [0, 0, 100].
+        f.canvas.boundingSphere = { radius: 10.46 };
+        f.controller.frameRequestToken = 0;
+        const framing = f.controller.frameLoadedStructure(500);
+        assert.equal(f.requested(), 1, "the unframed camera must request native focus");
+        const focus = f.camera.getFocus(Vec3.create(9, 10, 2), 10.46);
+        f.commit({ ...focus, radiusMax: 10.46 });
+        await framing;
+        assert.deepEqual(f.camera.getSnapshot().position, focus.position);
+        assert.deepEqual(f.camera.getSnapshot().target, focus.target);
+        assert.equal(f.requested(), 1);
+    } finally { f.sync.dispose(); }
+});
 
 test("automatic framing cannot replace a newer explicit snapshot provider", async () => {
     const f = fixture();

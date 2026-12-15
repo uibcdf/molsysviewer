@@ -5,6 +5,7 @@ import type {
     StructureDataCancelMessage,
     StructureDataChunkMessage,
 } from "../messages/array-native-transport";
+import { handleFrontendRequest } from "../messages/frontend-requests";
 import { DATA_PLANE_ACTIONS, RAW_ACTIONS, categoryOf } from "../messages/runtime-actions";
 import { RemoteInputAdapter } from "../messages/remote-input-adapter";
 import type { RuntimeEnvelope } from "../messages/runtime-router";
@@ -248,6 +249,10 @@ export async function bootRenderWorker(options: RenderWorkerBootOptions): Promis
         }
         if (value?.kind === "control") {
             const envelope = assertInboundEnvelope(value.envelope, options);
+            if (envelope.action === "request_camera_snapshot") {
+                await handleFrontendRequest(await controllerPromise, envelope.payload, sendDomain);
+                return;
+            }
             if (envelope.action === "request_image_export") {
                 const request = envelope.payload as Record<string, unknown>;
                 const controller = await controllerPromise;
