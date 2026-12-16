@@ -84,6 +84,8 @@ async function run() {
     await page.evaluate(() => { (window as any).__messages = []; });
     
     const itemA = page.locator('[data-molsysviewer-group-item="true"]').first();
+    const original = await itemA.elementHandle();
+    assert.ok(original);
     await itemA.click();
     
     console.log("[E2E] Waiting for interaction_active_selection_changed event...");
@@ -101,10 +103,16 @@ async function run() {
     assert.ok(selection, "Should have found a selection event with items");
     assert.strictEqual(selection.items.length, 1, "Should have exactly 1 item selected");
     assert.ok(selection.atom_indices.length > 0, "Atom indices should not be empty");
+    assert.equal(await original.evaluate(node => node.isConnected &&
+        node === document.activeElement && node.getAttribute("aria-pressed") === "true"), true,
+        "Selecting a residue must preserve its button and keyboard focus");
     
     // 6. Right click on an item and check context menu
     await itemA.click({ button: "right" });
     await page.waitForSelector('[data-molsysviewer-context-menu="true"]');
+    assert.equal(await original.evaluate(node => node.isConnected && getComputedStyle(node).boxShadow !== "none"), true,
+        "Context highlighting must stay on the selected residue button");
+    await original.dispose();
     
     // 7. Verify "Annotation from Selection…" action in context menu and click it
     await page.locator('[data-molsysviewer-context-submenu^="Active selection"]').click();

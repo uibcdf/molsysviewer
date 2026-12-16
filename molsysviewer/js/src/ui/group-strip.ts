@@ -81,7 +81,9 @@ export class GroupStrip {
     private readonly annotationRecords = new Map<string, Array<{ tag: string; text: string }>>();
     private readonly collapsedMolecules = new Set<number>();
     private readonly collapsedComponents = new Set<string>();
-    private currentContextTarget: ContextMenuTarget | null = null;
+    private contextKey: string | null = null;
+    private contextTag?: string;
+    private readonly badges = new Map<HTMLSpanElement, { key: string; tag: string }>();
     private activeColorScheme: "neutral" | "physicochemical" = "neutral";
 
     setColorScheme(scheme: "neutral" | "physicochemical"): void {
@@ -161,7 +163,7 @@ export class GroupStrip {
         this.structure = structure;
         this.groupItems = items;
         this.activeColorScheme = state.colorScheme;
-        this.currentContextTarget = state.contextTarget;
+        this.storeContext(state.contextTarget);
         this.marks = state.marks;
         this.collapsedMolecules.clear();
         this.collapsedComponents.clear();
@@ -169,7 +171,9 @@ export class GroupStrip {
         for (const id of state.collapse?.components ?? []) this.collapsedComponents.add(id);
         this.annotationRecords.clear();
         for (const label of state.labels) this.recordLabel(label);
-        this.updateSelection(state.selection);
+        const scroll = this.storeSelection(state.selection);
+        this.render();
+        if (scroll) this.scrollToSelection();
     }
 
     setMarks(marks: Map<GroupSelectionItem, GroupMarks>): void {
@@ -184,6 +188,13 @@ export class GroupStrip {
     }
 
     updateSelection(selection: ActiveSelectionPayload): void {
+        const previous = this.selectedElementKeys;
+        const scroll = this.storeSelection(selection);
+        this.refreshHighlights(previous, this.contextKey);
+        if (scroll) this.scrollToSelection();
+    }
+
+    private storeSelection(selection: ActiveSelectionPayload): boolean {
         const nextElements = new Set<string>();
         const nextAnnotations = new Set<string>();
         const scopeAtoms = new Set<number>();
@@ -207,16 +218,25 @@ export class GroupStrip {
             || [...nextElements].some((k) => !this.selectedElementKeys.has(k));
         this.selectedElementKeys = nextElements;
         this.selectedAnnotationKeys = nextAnnotations;
-        this.render();
-        if (selectionChanged && nextElements.size > 0) {
-            const btn = this.row.querySelector?.("[data-group-item-selected]") as HTMLElement | null;
-            btn?.scrollIntoView?.({ behavior: "smooth", block: "nearest" });
-        }
+        return selectionChanged && nextElements.size > 0;
+    }
+
+    private scrollToSelection(): void {
+        const btn = this.row.querySelector?.("[data-group-item-selected]") as HTMLElement | null;
+        btn?.scrollIntoView?.({ behavior: "smooth", block: "nearest" });
     }
 
     updateContextTarget(target: ContextMenuTarget | null): void {
-        this.currentContextTarget = target;
-        this.render();
+        const previous = this.contextKey;
+        this.storeContext(target);
+        this.refreshHighlights(this.selectedElementKeys, previous);
+    }
+
+    private storeContext(target: ContextMenuTarget | null): void {
+        this.contextKey = target?.kind === "structure" && Array.isArray(target.atom_indices)
+            ? this.findSelectionKeyFromAtomIndices(target.atom_indices)
+            : null;
+        this.contextTag = target?.kind === "annotation" ? target.tag : undefined;
     }
 
     getCollapseState(): CollapseState {
@@ -290,12 +310,77 @@ export class GroupStrip {
     dispose(): void {
         this.drag.cancel();
         this.buttons.clear();
+        this.badges.clear();
         this.root.remove();
+    }
+
+    // Selection and context leave the hierarchy intact. Keep focus, range
+    // gestures and the scroll position of unrelated groups on their own nodes.
+    private refreshHighlights(previous: Set<string>, previousContext: string | null): void {
+        for (const [item, button] of this.buttons) {
+            const key = selectionKey(item);
+            const selected = this.selectedElementKeys.has(key);
+            if (previous.has(key) === selected && (previousContext === key) === (this.contextKey === key)) continue;
+            if (!selected && previous.has(key)) button.removeAttribute("data-group-item-selected");
+            this.styleButton(item, button, key);
+        }
+        for (const [badge, { key, tag }] of this.badges) this.styleBadge(badge, key, tag);
+    }
+
+    private styleButton(item: GroupSelectionItem, button: HTMLButtonElement, key: string): void {
+        const selected = this.selectedElementKeys.has(key);
+        button.setAttribute("aria-pressed", String(selected));
+        const contextSelected = this.contextKey === key;
+        const firstAtomIndex = item.atom_indices[0];
+        const customColorInt = firstAtomIndex !== undefined ? getPerAtomColor(firstAtomIndex) : undefined;
+        let colorHex: string | null = null;
+        if (customColorInt !== undefined) {
+            colorHex = "#" + customColorInt.toString(16).padStart(6, "0");
+        } else if (this.activeColorScheme === "physicochemical") {
+            const groupNameUpper = (item.group_name ?? "").split(" ")[0]?.toUpperCase() ?? "";
+            const residueClass = ResidueToClass[groupNameUpper];
+            if (residueClass) {
+                colorHex = PhysicochemicalColorsHex[residueClass];
+            }
+        }
+        if (selected) button.setAttribute("data-group-item-selected", "true");
+        Object.assign(button.style, {
+            border: selected
+                ? (colorHex ? `1px solid ${colorHex}` : "1px solid rgba(255,255,255,0.38)")
+                : contextSelected
+                    ? "1px solid rgba(251, 191, 36, 0.48)"
+                    : (colorHex ? `1px solid ${colorHex}50` : "1px solid rgba(255,255,255,0.12)"),
+            background: selected
+                ? (colorHex ? `${colorHex}55` : "rgba(255,255,255,0.18)")
+                : contextSelected
+                    ? "rgba(251, 191, 36, 0.12)"
+                    : (colorHex ? `${colorHex}22` : "rgba(255,255,255,0.06)"),
+            boxShadow: contextSelected ? "inset 0 0 0 1px rgba(251, 191, 36, 0.18)" : "none",
+        });
+    }
+
+    private styleBadge(badge: HTMLSpanElement, key: string, tag: string): void {
+        const annotationSelected = this.selectedAnnotationKeys.has(`${key}:annotation:${tag}`);
+        const annotationContextSelected = this.contextTag === tag;
+        Object.assign(badge.style, {
+            background: annotationSelected
+                ? "rgba(250, 204, 21, 0.22)"
+                : annotationContextSelected
+                    ? "rgba(251, 191, 36, 0.16)"
+                    : "rgba(110, 231, 183, 0.18)",
+            color: annotationSelected
+                ? "#fde68a"
+                : annotationContextSelected
+                    ? "#fcd34d"
+                    : "#b7f7dd",
+            boxShadow: annotationContextSelected ? "inset 0 0 0 1px rgba(251, 191, 36, 0.28)" : "none",
+        });
     }
 
     private render(): void {
         this.drag.cancel();
         this.buttons.clear();
+        this.badges.clear();
         this.row.replaceChildren();
         // Keyed on the items, not the structure. A panel-only endpoint has the
         // hierarchy relayed to it and no structure, and the strip draws entirely
@@ -321,9 +406,6 @@ export class GroupStrip {
         }
 
         const COLORS = ["#3b82f6", "#ef4444", "#10b981", "#f59e0b", "#8b5cf6", "#ec4899"];
-        const contextKey = this.currentContextTarget?.kind === "structure" && Array.isArray(this.currentContextTarget.atom_indices)
-            ? this.findSelectionKeyFromAtomIndices(this.currentContextTarget.atom_indices)
-            : null;
 
         for (const [molId, components] of hierarchy.entries()) {
             const molBox = document.createElement("div");
@@ -499,22 +581,6 @@ export class GroupStrip {
                     button.setAttribute("data-molsysviewer-group-item", "true");
                     button.setAttribute("data-chain-name", item.chain_name ?? "");
                     button.setAttribute("data-group-name", item.group_name ?? "");
-                    const selected = this.selectedElementKeys.has(key);
-                    button.setAttribute("aria-pressed", String(selected));
-                    const contextSelected = contextKey === key;
-                    const firstAtomIndex = item.atom_indices[0];
-                    const customColorInt = firstAtomIndex !== undefined ? getPerAtomColor(firstAtomIndex) : undefined;
-                    let colorHex: string | null = null;
-                    if (customColorInt !== undefined) {
-                        colorHex = "#" + customColorInt.toString(16).padStart(6, "0");
-                    } else if (this.activeColorScheme === "physicochemical") {
-                        const groupNameUpper = (item.group_name ?? "").split(" ")[0]?.toUpperCase() ?? "";
-                        const residueClass = ResidueToClass[groupNameUpper];
-                        if (residueClass) {
-                            colorHex = PhysicochemicalColorsHex[residueClass];
-                        }
-                    }
-
                     Object.assign(button.style, {
                         display: "flex",
                         alignItems: "center",
@@ -522,17 +588,6 @@ export class GroupStrip {
                         userSelect: "none",
                         padding: "4px 8px",
                         borderRadius: "999px",
-                        border: selected
-                            ? (colorHex ? `1px solid ${colorHex}` : "1px solid rgba(255,255,255,0.38)")
-                            : contextSelected
-                                ? "1px solid rgba(251, 191, 36, 0.48)"
-                                : (colorHex ? `1px solid ${colorHex}50` : "1px solid rgba(255,255,255,0.12)"),
-                        background: selected
-                            ? (colorHex ? `${colorHex}55` : "rgba(255,255,255,0.18)")
-                            : contextSelected
-                                ? "rgba(251, 191, 36, 0.12)"
-                                : (colorHex ? `${colorHex}22` : "rgba(255,255,255,0.06)"),
-                        boxShadow: contextSelected ? "inset 0 0 0 1px rgba(251, 191, 36, 0.18)" : "none",
                         color: "inherit",
                         cursor: "pointer",
                         whiteSpace: "nowrap",
@@ -541,7 +596,7 @@ export class GroupStrip {
                         textAlign: "left",
                         fontSize: "11px",
                     });
-                    if (selected) button.setAttribute("data-group-item-selected", "true");
+                    this.styleButton(item, button, key);
                     const text = document.createElement("span");
                     Object.assign(text.style, { overflow: "hidden", textOverflow: "ellipsis", marginRight: "auto" });
                     text.textContent = item.group_name ?? `${item.group_indices[0] ?? "?"}`;
@@ -552,28 +607,15 @@ export class GroupStrip {
                         const badge = document.createElement("span");
                         badge.setAttribute("data-molsysviewer-group-label", "true");
                         const primary = annotationRecords[0];
-                        const annotationSelected = this.selectedAnnotationKeys.has(`${key}:annotation:${primary.tag ?? ""}`);
-                        const annotationContextSelected =
-                            this.currentContextTarget?.kind === "annotation"
-                            && this.currentContextTarget.tag === primary.tag;
                         badge.textContent = annotationRecords.length > 1 ? ` ${annotationRecords.length}L` : " L";
                         Object.assign(badge.style, {
                             padding: "1px 3px",
                             borderRadius: "999px",
-                            background: annotationSelected
-                                ? "rgba(250, 204, 21, 0.22)"
-                                : annotationContextSelected
-                                    ? "rgba(251, 191, 36, 0.16)"
-                                    : "rgba(110, 231, 183, 0.18)",
-                            color: annotationSelected
-                                ? "#fde68a"
-                                : annotationContextSelected
-                                    ? "#fcd34d"
-                                    : "#b7f7dd",
                             fontSize: "10px",
                             fontWeight: "700",
-                            boxShadow: annotationContextSelected ? "inset 0 0 0 1px rgba(251, 191, 36, 0.28)" : "none",
                         });
+                        this.badges.set(badge, { key, tag: primary.tag });
+                        this.styleBadge(badge, key, primary.tag);
                         button.appendChild(badge);
                         button.title = annotationRecords.map((record) => record.text).join("\n");
                         badge.addEventListener("click", (event) => {

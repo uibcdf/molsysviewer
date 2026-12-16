@@ -201,6 +201,13 @@ async function run() {
         assert.deepStrictEqual(await events(), [[2, 3, 4], [2, 3, 4, 5]]);
         await items.nth(4).click({ modifiers: ["Shift"] });
         assert.deepStrictEqual((await events()).at(-1), [2, 3, 5]);
+        const marks = await items.evaluateAll(buttons => buttons.map((button, index) => ({
+            index, pressed: button.getAttribute("aria-pressed"), marked: button.hasAttribute("data-group-item-selected"),
+        })));
+        for (const { index, pressed, marked } of marks) {
+            assert.equal(marked, [2, 3, 5].includes(index));
+            assert.equal(pressed, String(marked));
+        }
         await checkLiveStrip(page);
         assert.deepStrictEqual(errors, []);
         console.log("[E2E] Range selection interaction test passed");
