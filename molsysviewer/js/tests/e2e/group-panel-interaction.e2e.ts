@@ -1,6 +1,7 @@
 import assert from "node:assert";
 import process from "node:process";
 import { chromium } from "./e2e-browser";
+import { checkDockResize } from "./dock-resize";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
 
@@ -24,12 +25,12 @@ async function run() {
 
     const browser = await chromium.launch(launchOptions as any);
     
-    const page = await browser.newPage();
+    const page = await browser.newPage({ deviceScaleFactor: 1.25 });
     const errors: string[] = [];
     page.on("pageerror", err => errors.push(String(err)));
     
     const harnessPath = resolve(__dirname, "harness.bundle.js");
-    const html = `<!doctype html><html><body><div id="root" style="width: 800px; height: 600px;"></div></body></html>`;
+    const html = `<!doctype html><html><body><div id="root" style="width: 1003px; height: 600px;"></div></body></html>`;
 
     await page.goto("about:blank");
     await page.setContent(html);
@@ -169,6 +170,7 @@ async function run() {
     });
     assert.deepEqual(resources[1], resources[0]);
     assert.deepEqual(resources[2], resources[0]);
+    await checkDockResize(page);
     
     console.log("[E2E] GroupPanel is visible. Opening...");
     const toggle = page.locator('[data-molsysviewer-group-panel-toggle="true"]');

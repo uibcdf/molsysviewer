@@ -2197,20 +2197,19 @@ export class MolSysViewerController {
         const ease = (t: number) => t * (2 - t);
 
         const tick = (now: number) => {
-            const t = Math.min((now - this.canvasInsetStart) / this.canvasInsetDuration, 1);
+            // The frame timestamp can predate the event that started this slide.
+            const elapsed = now - this.canvasInsetStart;
+            if (elapsed <= 0) {
+                this.canvasInsetAnimFrame = requestAnimationFrame(tick);
+                return;
+            }
+            const t = Math.min(elapsed / this.canvasInsetDuration, 1);
             const e = ease(t);
             const l = this.canvasInsetFrom.left + (this.canvasInsetTo.left - this.canvasInsetFrom.left) * e;
             const r = this.canvasInsetFrom.right + (this.canvasInsetTo.right - this.canvasInsetFrom.right) * e;
             this.canvasHost.style.left = `${l}px`;
             this.canvasHost.style.right = `${r}px`;
-            // Force a synchronous layout flush so that plugin.handleResize()
-            // reads the *new* offsetWidth in this same rAF tick and not the
-            // stale value from the previous frame.
-            // eslint-disable-next-line @typescript-eslint/no-unused-expressions
-            void this.canvasHost.offsetWidth;
-            // Tell Mol* to resize now: resizeCanvas() reads the new offsetWidth,
-            // sets canvas.width, and schedules a viewport update for the next
-            // _animate tick — keeps the molecule one frame behind at most.
+            // Mol* reads the new host dimensions synchronously in resizeCanvas.
             this.plugin.handleResize();
             if (t < 1) {
                 this.canvasInsetAnimFrame = requestAnimationFrame(tick);

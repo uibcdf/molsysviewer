@@ -193992,13 +193992,17 @@ var MolSysViewerController = class _MolSysViewerController {
     this.canvasInsetStart = performance.now();
     const ease2 = (t5) => t5 * (2 - t5);
     const tick = (now2) => {
-      const t5 = Math.min((now2 - this.canvasInsetStart) / this.canvasInsetDuration, 1);
+      const elapsed = now2 - this.canvasInsetStart;
+      if (elapsed <= 0) {
+        this.canvasInsetAnimFrame = requestAnimationFrame(tick);
+        return;
+      }
+      const t5 = Math.min(elapsed / this.canvasInsetDuration, 1);
       const e = ease2(t5);
       const l = this.canvasInsetFrom.left + (this.canvasInsetTo.left - this.canvasInsetFrom.left) * e;
       const r = this.canvasInsetFrom.right + (this.canvasInsetTo.right - this.canvasInsetFrom.right) * e;
       this.canvasHost.style.left = `${l}px`;
       this.canvasHost.style.right = `${r}px`;
-      void this.canvasHost.offsetWidth;
       this.plugin.handleResize();
       if (t5 < 1) {
         this.canvasInsetAnimFrame = requestAnimationFrame(tick);
