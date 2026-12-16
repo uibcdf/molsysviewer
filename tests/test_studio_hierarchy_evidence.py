@@ -41,10 +41,16 @@ def test_studio_comparison_keeps_draws_renderer_and_membership(data, size):
         }
         traces = results.parent / "2026-12-16-hp35-selection-egl"
         pointer = results.parent / "2026-12-16-hp35-hover-egl"
+        openings = results.parent / "2026-12-16-hp35-open-egl"
+        for name in _OPENING_CASES:
+            probes[openings / name] = "studio-open-1"
+        for name in _RESIZE_CASES:
+            probes[openings / name] = "studio-resize-1"
         for name in _POINTER_PROBES + _POINTER_PAIRS:
             probes[pointer / name] = "studio-hover-1"
         for order in ("", "-reverse"):
             probes[pointer / f"ordinary{order}-1"] = "studio-pointer-ordinary-1"
+            probes[openings / f"ordinary{order}-1"] = "studio-pointer-ordinary-1"
         probes[native / "direct-1"] = "studio-timeline-1"
         probes[native / "direct-reverse-1"] = "studio-reverse-1"
         probes[native / "screen-control"] = "screen-native-1"
@@ -450,15 +456,18 @@ def test_strip_pointer_pixels_and_clear(data, reverse):
     root = data[1].parent / "2026-12-16-hp35-hover-egl"
     order = "-reverse" if reverse else ""
     clean = root / "hover-1/cleared.png"
-    ordinary = root / f"ordinary{order}-1"
-    replay = json.loads((ordinary / "run-1.json").read_text())["browser"]["dock"]
-    assert replay["occlusion"] == "on"
-    assert [r["shading"] for r in replay["rows"][:2]] == ["off", "ssao"]
     traced = json.loads((root / f"final{order}-1/run-1.json").read_text())["browser"]["dock"]
-    assert replay["count"] == traced["count"] and replay["geometry"] == traced["geometry"]
-    for actual, expected in zip(replay["rows"], traced["rows"], strict=True):
-        for key in ("phase", "i", "atoms", "selected"):
-            assert actual.get(key) == expected.get(key)
+    for study in (root, root.parent / "2026-12-16-hp35-open-egl"):
+        ordinary = study / f"ordinary{order}-1"
+        replay = json.loads((ordinary / "run-1.json").read_text())["browser"]["dock"]
+        assert replay["occlusion"] == "on"
+        assert [r["shading"] for r in replay["rows"][:2]] == ["off", "ssao"]
+        assert replay["count"] == traced["count"] and replay["geometry"] == traced["geometry"]
+        for actual, expected in zip(replay["rows"], traced["rows"], strict=True):
+            for key in ("phase", "i", "atoms", "selected"):
+                assert actual.get(key) == expected.get(key)
+        for png in ("hover.png", "selected.png", "cleared.png"):
+            assert (root / f"final{order}-1" / png).read_bytes() == (ordinary / png).read_bytes()
     for case in ("hover", "final"):
         first = root / f"{case}{order}-1"
         second = root / f"{case}{order}-2"
@@ -466,8 +475,6 @@ def test_strip_pointer_pixels_and_clear(data, reverse):
         for mode in ("hover", "selected", "cleared"):
             png = f"{mode}.png"
             assert (first / png).read_bytes() == (second / png).read_bytes()
-            if case == "final":
-                assert (first / png).read_bytes() == (ordinary / png).read_bytes()
             if case == "final" and not reverse:
                 assert (first / png).read_bytes() == (root / "probe-live-1" / png).read_bytes()
         with (
@@ -483,6 +490,85 @@ def test_strip_pointer_pixels_and_clear(data, reverse):
             assert changed(selected, base) == bbox
             assert changed(hover, base) == (bbox if case == "final" else None)
             assert changed(selected, hover) == bbox
+
+
+_OPENING_CASES = (
+    "base-1",
+    "base-2",
+    "rest-1",
+    "quiet-1",
+    "layer-1",
+    "layer-2",
+    "row-1",
+    "row-2",
+    "final-1",
+    "final-2",
+    "base-gc",
+    "row-gc",
+    "final-gc",
+)
+_RESIZE_CASES = ("resize-1", "resize-bound-1")
+
+
+@pytest.mark.parametrize("name", _OPENING_CASES + _RESIZE_CASES)
+def test_reopening_preserves_the_current_frame_and_all_group_controls(data, strip_residues, name):
+    shared = data[1].parent
+    folder = shared / "2026-12-16-hp35-open-egl" / name
+    control = shared / "2026-12-16-hp35-hover-egl/final-1"
+    browser = json.loads((folder / "run-1.json").read_text())["browser"]
+    dock = browser["dock"]
+    reference = json.loads((control / "run-1.json").read_text())["browser"]["dock"]
+    assert browser["orbit"]["frame"] == 6
+    assert dock["initial"] == dock["final"] == reference["geometry"]
+    assert dock["count"] == reference["count"] == 31_056
+    assert dock["quiet"] == (name == "quiet-1")
+    assert dock["rest"] == (name == "rest-1")
+    toggles = [row for row in dock["rows"] if "doToggle" in row]
+    expected = ["open1"] + [phase for n in range(1, 6) for phase in (f"close{n}", f"open{n + 1}")]
+    assert [r["phase"] for r in toggles] == expected
+    assert [r["at"] for r in toggles] == [0, *range(5000, 15000, 1000)]
+    transitions = [kind for _, kind, prop, _ in dock["changes"] if prop == "transform"]
+    assert transitions == ["transitionstart", "transitionend"] * (1 if dock["rest"] else len(toggles))
+    assert [r["doToggle"] for r in toggles] == [True] + [not dock["rest"]] * 10
+    selected = []
+    pointer = [r for r in dock["rows"] if "selected" in r]
+    assert [r["phase"] for r in pointer] == ["hover1", "click1", "leave1", "hover3", "click3", "leave3"]
+    for r in pointer:
+        assert (r["eventAt"] is None) == dock["quiet"]
+        if not dock["quiet"] and r["phase"].startswith("click"):
+            selected = [strip_residues[int(r["phase"][-1])]]
+        assert r["selected"] == selected
+    for mode in ("selected", "cleared", "end"):
+        image = "selected" if mode == "selected" and not dock["quiet"] else "cleared"
+        assert (folder / f"{mode}.png").read_bytes() == (control / f"{image}.png").read_bytes()
+    samples = dock["samples"]
+    labels = ["initial", *expected, "end"]
+    if name.endswith("-gc"):
+        labels += ["beforeCollection", "collected"]
+    assert [r["label"] for r in samples] == labels
+    # The historical control kept several listeners per group. The row
+    # implementation keeps the hierarchy and a bounded set of listeners.
+    assert samples[0]["Nodes"] > dock["count"]
+    assert (samples[0]["JSEventListeners"] < dock["count"]) == name.startswith(("row-", "final-", "resize-"))
+
+
+@pytest.mark.parametrize("name", _RESIZE_CASES)
+def test_canvas_and_host_widths_match_during_each_transition(data, name):
+    folder = data[1].parent / "2026-12-16-hp35-open-egl" / name
+    dock = json.loads((folder / "run-1.json").read_text())["browser"]["dock"]
+    assert dock["bounded"] == (name == "resize-bound-1")
+    for row in dock["rows"]:
+        if "doToggle" not in row:
+            continue
+        opening = row["phase"].startswith("open")
+        target = 1360 if opening else 1920
+        reads = [(kind, value) for phase, kind, _, _, value in dock["sizes"] if phase == row["phase"]]
+        host = [w for kind, w in reads if kind == "host"]
+        surface = [w for kind, w in reads if kind == "surface"]
+        assert host and surface and host[-1] == surface[-1] == target
+        assert host == sorted(host, reverse=opening)
+        assert surface == sorted(surface, reverse=opening)
+        assert set(host) == set(surface)
 
 
 def test_water_vertices_colors_and_directed_bond_picks(data):

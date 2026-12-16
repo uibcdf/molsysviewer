@@ -61,6 +61,14 @@ hit testing boundary without changing coordinates or hiding other groups.
 Dispose of the welcome card with its controller so a reused host accepts
 pointer input in the new viewer.
 
+[Studio controls](performance/hp35_open_20261216.md#retained-memory)
+share listeners within each chain. Bind actions to mounted controls
+and retire them on a rebuild. A click on nested text addresses its
+button. A badge owns its annotation action. Moving within one button
+keeps the same hover. A drag suppresses the ensuing pointer click
+without suppressing keyboard activation. Keep the full hierarchy
+available through a dock transition.
+
 Load uses a scrollable editor with a fixed action/result footer. The initial
 source and action remain reachable at the default 480 px notebook height and
 minimum desktop geometry. Per-source Options retain labels, atom/frame filters

@@ -1241,3 +1241,24 @@ It produces the shareable JSON on standard output. Review it for
 private data and verify the camera, frame and digest comparison before
 retention. Keep notebooks, server logs and raw identifiers out of the
 shared inventory.
+
+## December 16 HP35 Studio reopening
+
+Verify `qualification/pre-1.0/2026-12-16-hp35-open-egl/` and each
+immediate child manifest. [Reopening Studio](performance/hp35_open_20261216.md)
+uses the large polymer fixture. `inputs.json` records the six earlier
+inventories, launch limits, versions, hashes of the two revisions
+and medians. Each launch retains raw JSON, GPU samples, three captures
+and a service log. Traces include per-action summaries.
+
+* `base-[12]`, `layer-[12]`, `quiet-1` and `rest-1` use `d58b1e4f`.
+  `final-[12]` uses `84c688db`. `row-[12]` omits the surface hint.
+  Keep these names for the probe switches. The three `-gc` runs add
+  a collection after the last image with the hierarchy mounted.
+* `ordinary-1` and `ordinary-reverse-1` repeat the untraced pointer
+  study with the product harness. `resize-1` and `resize-bound-1`
+  measure width reads. Only the latter changes canvas containment.
+* `probes/` adds source and build hashes, the fixed schedule and
+  diagnostic drivers, a reversible patch and two analysis scripts.
+  `browser/` records the first interaction suite on the isolated
+  listener change and the product unit and six-suite browser checks.

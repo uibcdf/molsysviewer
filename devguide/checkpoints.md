@@ -53,6 +53,10 @@ in the design. No Blender installation is needed to resume.
    resolves residue actions on the current frame and confines hit testing
    by chain. First hover plus click fell from 1,162 to 300 ms in this
    separate protocol. All six ordinary captures matched the traced runs.
+   [84c688db](https://git.uibcdf.org/MolI/molsysviewer/commit/84c688dbcb2482e6638bdc9b046a7168455466cb)
+   shares Studio listeners by chain and lets Chrome reuse the sliding
+   panel surface. [Reopening the dock](performance/hp35_open_20261216.md)
+   fell from 400 to 244 ms with all 31,056 groups mounted.
    The [Jupyter rerun](performance/hp35_hover_20261216.md#live-kernel-replay)
    preserved the two PNG controls, both Movie frames and the cameras
    across 30 cancelled exports with retries on the rebuilt runtime.
@@ -194,10 +198,9 @@ Keep native polling at 30. Neither waiting for a GPU fence nor waiting for
 a stable draw gave the first software Movie capture enough margin on four CPUs.
 
 Continue [0b](pre_1_0_rendering_work_plan.md#remaining-0b-work) with
-[the reopening and first highlight checks](performance/hp35_hover_20261216.md#next-measurements).
-Two untraced third openings exceeded 630 ms. Measure allocation,
-collection and painting through repeated openings. The first hover
-switched the overlay to SSAO. Pending marking links exclude compute.
+[the resize and first highlight checks](performance/hp35_open_20261216.md#next-measurements).
+The first hover switched the overlay to SSAO. Pending marking links
+exclude compute. Check ordinary styles and both pointer orders.
 Keep keyboard focus, drag ranges and detached Studio intact.
 The [experimental line writer](performance/hp35_native_20261216.md#validation-and-next-checks)
 matched nine styles and 977 water bond

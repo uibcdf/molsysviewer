@@ -307,9 +307,11 @@ images and both renderers as independent references.
    [Real pointer input after a seek](performance/hp35_hover_20261216.md)
    exposed stale residue targets and slow hit testing. `0e80e42e`
    resolves actions on the displayed frame and bounds hit testing
-   by chain. Measure the first shaded highlight and the long tail
-   of panel reopening on a physical display. Separate V8 collection,
-   painting and presentation before changing how the panel mounts.
+   by chain. [Repeated openings](performance/hp35_open_20261216.md)
+   separate collection from repainting. `84c688db` reduces retained
+   listeners and the median time to reopen the dock. Check the costs
+   of canvas resizing, the first shaded highlight and the tail of
+   repeated openings. Physical presentation remains unmeasured.
    [Vertex writes](performance/hp35_native_20261216.md#writing-water-vertices)
    took the largest share of samples in `createLinkLines`. The batched
    writer is an isolated experiment. Nine line styles and
