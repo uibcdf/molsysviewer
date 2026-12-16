@@ -201,6 +201,14 @@ async function run() {
             release = await mountCanvasPopupFixture(page, bridge); await captureCanvasPopupControllers(page);
             const witness = await page.context().newPage();
             releaseWitness = await mountCanvasPopupFixture(witness, witnessBridge); await captureCanvasPopupControllers(witness);
+            // The counter can already say 1 / 3 while the box, annotation
+            // and interactions from studio-live-capture-bridge.py are loading.
+            await witness.waitForFunction(() => {
+                const c = (window as any).__mirrorController, canvas = c.plugin.canvas3d;
+                return c.getStructureData()?.elementCount === 62 && canvas.reprCount.value === 4
+                    && canvas.commitQueueSize.value === 0 && !canvas.camera.transition.inTransition
+                    && !c.plugin.isBusy && !c.plugin.state.data.behaviors.isUpdating.value;
+            });
             const witnessBefore = await nativeState(witness), downloads: Download[] = [], unrelated: Download[] = [];
             page.on("download", d => unrelated.push(d)); witness.on("download", d => unrelated.push(d));
             let panel = await detach(page); panel.on("download", d => downloads.push(d));
