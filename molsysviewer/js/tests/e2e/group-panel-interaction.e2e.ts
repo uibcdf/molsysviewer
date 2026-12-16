@@ -70,6 +70,48 @@ async function run() {
     console.log("[E2E] Waiting for GroupPanel to be visible...");
     const panel = page.locator('[data-molsysviewer-group-panel="true"]');
     await panel.waitFor({ state: "visible", timeout: 30000 });
+
+    // Observe the real Mol* link requests during expansion, without forcing
+    // a draw, making a selection or relying on driver-specific timings.
+    const preparation = await page.evaluate(async () => {
+        const controller = (window as any).__controller;
+        const canvas = controller.plugin.canvas3d;
+        const { resources, extensions } = canvas.webgl;
+        const link = resources.linkPrograms;
+        const enabled = canvas.props.marking.enabled;
+        const settle = async () => {
+            while (controller.canvasInsetAnimFrame !== null) {
+                await new Promise(requestAnimationFrame);
+            }
+        };
+        const expand = async () => {
+            const calls: boolean[] = [];
+            resources.linkPrograms = (variants?: string[]) => {
+                if (variants?.length === 1 && variants[0] === "marking") {
+                    calls.push(controller.canvasInsetAnimFrame === null && controller.groupPanel.isExpanded());
+                }
+                return link.call(resources, variants);
+            };
+            try {
+                controller.groupPanel.setExpanded(true);
+                await settle();
+                controller.groupPanel.setExpanded(false);
+                await settle();
+            } finally {
+                resources.linkPrograms = link;
+            }
+            return calls;
+        };
+        const initial = await expand();
+        canvas.setProps({ marking: { enabled: false } });
+        const disabled = await expand();
+        canvas.setProps({ marking: { enabled } });
+        return { initial, disabled, supported: enabled && !!extensions.parallelShaderCompile,
+            selected: controller.activeSelection.getCurrentItems().length };
+    });
+    assert.deepEqual(preparation.initial, preparation.supported ? [true] : []);
+    assert.deepEqual(preparation.disabled, []);
+    assert.equal(preparation.selected, 0);
     
     console.log("[E2E] GroupPanel is visible. Opening...");
     const toggle = page.locator('[data-molsysviewer-group-panel-toggle="true"]');

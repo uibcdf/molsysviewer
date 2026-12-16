@@ -194012,6 +194012,10 @@ var MolSysViewerController = class _MolSysViewerController {
         this.canvasInsetAnimFrame = requestAnimationFrame(tick);
       } else {
         this.canvasInsetAnimFrame = null;
+        const canvas = this.plugin.canvas3d;
+        if (toLeft > fromLeft && this.groupPanel.isExpanded() && this.getStructureData() && canvas?.webgl.extensions.parallelShaderCompile && !canvas.webgl.isContextLost && canvas.props.marking.enabled) {
+          canvas.webgl.resources.linkPrograms(["marking"]);
+        }
       }
     };
     this.canvasInsetAnimFrame = requestAnimationFrame(tick);

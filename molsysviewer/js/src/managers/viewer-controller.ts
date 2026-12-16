@@ -2212,6 +2212,15 @@ export class MolSysViewerController {
                 this.canvasInsetAnimFrame = requestAnimationFrame(tick);
             } else {
                 this.canvasInsetAnimFrame = null;
+                // Linking at the start can stall the slide. Give pending
+                // marking programs a head start on the first Studio hover
+                // or selection, leaving finalization and drawing to Mol*.
+                const canvas = this.plugin.canvas3d;
+                if (toLeft > fromLeft && this.groupPanel.isExpanded() && this.getStructureData()
+                    && canvas?.webgl.extensions.parallelShaderCompile && !canvas.webgl.isContextLost
+                    && canvas.props.marking.enabled) {
+                    canvas.webgl.resources.linkPrograms(["marking"]);
+                }
             }
         };
 
