@@ -171,3 +171,44 @@ def test_gpu_request_rejects_software_even_if_the_name_matches(renderer):
         sample.update(expectedGpu=renderer, renderer=renderer, size=[1920, 1080])
     with pytest.raises(ValueError, match="GPU"):
         summarize(samples)
+
+
+def test_review_refuses_missing_cycles_and_a_legend_free_reopen(tmp_path):
+    from devtools.benchmarks.rendering_181l import verify, write_json
+    from devtools.benchmarks.rendering_181l_review import check_cycles
+
+    if not (result := os.environ.get("MOLSYSVIEWER_PUBLICATION")):
+        pytest.skip("Select an 181L publication bundle to check the reopened figure")
+    source = Path(result)
+    verify(source)
+    bundle = tmp_path / "bundle"
+    bundle.mkdir()
+    rows = [{"cycle": i} for i in range(1, 31)]
+    report = bundle / "measurements.json"
+    write_json(report, [{"cycles": rows[1:]}])
+    with pytest.raises(ValueError, match="30 consecutive"):
+        check_cycles(tmp_path, bundle)
+    write_json(report, [{"cycles": rows}])
+    shutil.copyfile(source / "no-legend.png", tmp_path / "cycle-1.png")
+    with pytest.raises(ValueError, match="Cycle 1 differs"):
+        check_cycles(tmp_path, bundle)
+
+
+def test_gallery_refuses_a_clipped_matched_export(tmp_path):
+    from devtools.benchmarks.rendering_181l import PUBLICATION, verify, write_json
+    from devtools.benchmarks.rendering_181l_review import check_gallery
+    from PIL import Image
+
+    if not (result := os.environ.get("MOLSYSVIEWER_PUBLICATION")):
+        pytest.skip("Select an 181L publication bundle for the cropping control")
+    source = Path(result)
+    verify(source)
+    bundle = tmp_path / "bundle"
+    bundle.mkdir()
+    write_json(bundle / "measurements.json", [{"run": i, "molsysviewer": {}} for i in range(1, 4)])
+    with Image.open(source / f"{PUBLICATION}.png") as image:
+        clipped = Image.new("RGB", (800, 600), "white")
+        clipped.paste(image, (0, -30))
+        clipped.save(tmp_path / "molsysviewer-1.png")
+    with pytest.raises(ValueError, match="cropped"):
+        check_gallery(tmp_path, bundle)
