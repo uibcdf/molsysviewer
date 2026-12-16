@@ -181968,6 +181968,9 @@ var GroupStrip = class {
       minHeight: "0",
       overflowY: "hidden",
       overflowX: "hidden",
+      // Each chain already clips its contents. Keep a highlight repaint
+      // within this chain instead of painting every offscreen strip.
+      contain: "paint",
       display: "flex",
       flex: "0 0 auto",
       paddingRight: "4px"
@@ -188766,7 +188769,9 @@ var PanelShell = class {
       minWidth: "100%",
       maxWidth: "100%",
       boxSizing: "border-box",
-      flex: "1 1 auto",
+      // The header determines the remaining height. Measuring the full
+      // hierarchy here would repeat that work on every badge change.
+      flex: "1 1 0px",
       overflowX: "auto",
       overflowY: "hidden"
     });
@@ -189512,7 +189517,8 @@ var FloatingPanelShell = class {
       minWidth: "100%",
       maxWidth: "100%",
       boxSizing: "border-box",
-      flex: "1 1 auto",
+      // Use the space below the header, even with a very large hierarchy.
+      flex: "1 1 0px",
       overflowX: "auto",
       overflowY: "hidden",
       minHeight: "0"

@@ -112,6 +112,9 @@ export class GroupStrip {
             minHeight: "0",
             overflowY: "hidden",
             overflowX: "hidden",
+            // Each chain already clips its contents. Keep a highlight repaint
+            // within this chain instead of painting every offscreen strip.
+            contain: "paint",
             display: "flex",
             flex: "0 0 auto",
             paddingRight: "4px",

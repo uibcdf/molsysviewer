@@ -84,6 +84,16 @@ async function run() {
     await page.evaluate(() => { (window as any).__messages = []; });
     
     const itemA = page.locator('[data-molsysviewer-group-item="true"]').first();
+    const body = page.locator("[data-molsysviewer-group-panel-body]");
+    const selectionCount = page.locator('[data-molsysviewer-group-panel-tab="selection"] span');
+    const strip = page.locator("[data-molsysviewer-group-strip]").first();
+    const dimensions = () => strip.evaluate(node => [node.clientWidth, node.clientHeight]);
+    const before = await dimensions();
+    assert.ok(before.every(size => size > 0));
+    // A changed count used to invalidate layout and paint across all chains.
+    // Guard the boundaries without a machine-dependent timing assertion.
+    assert.equal(await body.evaluate(node => getComputedStyle(node).flexBasis), "0px");
+    assert.equal(await strip.evaluate(node => getComputedStyle(node).contain), "paint");
     const original = await itemA.elementHandle();
     assert.ok(original);
     await itemA.click();
@@ -103,6 +113,13 @@ async function run() {
     assert.ok(selection, "Should have found a selection event with items");
     assert.strictEqual(selection.items.length, 1, "Should have exactly 1 item selected");
     assert.ok(selection.atom_indices.length > 0, "Atom indices should not be empty");
+    assert.equal(await selectionCount.textContent(), "4 atoms active · 0 saved");
+    assert.deepEqual(await dimensions(), before, "An updated count must leave the chain viewport stable");
+    await page.locator("#root").evaluate(node => { node.style.height = "480px"; });
+    const compact = await dimensions();
+    assert.ok(compact[1] > 0 && compact[1] < before[1], "The chain must fit a shorter host");
+    await page.locator("#root").evaluate(node => { node.style.height = "600px"; });
+    assert.deepEqual(await dimensions(), before);
     assert.equal(await original.evaluate(node => node.isConnected &&
         node === document.activeElement && node.getAttribute("aria-pressed") === "true"), true,
         "Selecting a residue must preserve its button and keyboard focus");

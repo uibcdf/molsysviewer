@@ -218,6 +218,8 @@ async function run() {
     const bridge = new PythonFixtureBridge(resolve(dir, "studio-usability-bridge.py"), resolve(dir, "../../../.."));
     const browser = await chromium.launch();
     const downloadDir = await mkdtemp(resolve(tmpdir(), "msv-studio-downloads-"));
+    // A shared /tmp filename can belong to a different user or concurrent job.
+    const reviewDir = process.env.MOLSYSVIEWER_STUDIO_DIAGNOSTICS_DIR || downloadDir;
     try {
         const fixture = await bridge.request();
         const page = await browser.newPage({ viewport: { width: 1200, height: 900 }, acceptDownloads: true });
@@ -489,7 +491,7 @@ async function run() {
         await navigation.selectOption("shapes"); assert.ok(await section("shapes").isVisible());
         assert.ok(await page.getByLabel("Shape type", { exact: true }).isVisible());
         assert.ok(await page.locator('[data-molsysviewer-group-panel-right]').evaluate(element => element.clientWidth > 300));
-        await page.screenshot({ path: "/tmp/msv-studio-review-compact.png" });
+        await page.screenshot({ path: resolve(reviewDir, "msv-studio-review-compact.png") });
         await page.evaluate(() => (window as any).__controller.setPanelMode("addons", true));
         await page.waitForFunction(() => document.querySelector<HTMLElement>('[data-molsysviewer-addons-panel-left]')!.style.display === "none");
         assert.ok(await page.getByLabel("Addon workspace", { exact: true }).isVisible());
@@ -509,7 +511,7 @@ async function run() {
         const shellWidth = await bounds(); assert.ok(parseFloat(shellWidth.width) <= 460);
         await navigation.selectOption("whole");
         assert.equal(await section("whole").locator('select:not([aria-label]):not([aria-labelledby])').count(), 0);
-        await page.screenshot({ path: "/tmp/msv-studio-review-wide.png" });
+        await page.screenshot({ path: resolve(reviewDir, "msv-studio-review-wide.png") });
 
         // Disposal during a drag must stop both global drag and host resize work.
         const endHeader = await dragHandle();

@@ -256,7 +256,9 @@ export class PanelShell {
             minWidth: "100%",
             maxWidth: "100%",
             boxSizing: "border-box",
-            flex: "1 1 auto",
+            // The header determines the remaining height. Measuring the full
+            // hierarchy here would repeat that work on every badge change.
+            flex: "1 1 0px",
             overflowX: "auto",
             overflowY: "hidden",
         });

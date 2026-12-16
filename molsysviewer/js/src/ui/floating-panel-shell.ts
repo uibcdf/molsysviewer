@@ -631,7 +631,8 @@ export class FloatingPanelShell {
             minWidth: "100%",
             maxWidth: "100%",
             boxSizing: "border-box",
-            flex: "1 1 auto",
+            // Use the space below the header, even with a very large hierarchy.
+            flex: "1 1 0px",
             overflowX: "auto",
             overflowY: "hidden",
             minHeight: "0",
