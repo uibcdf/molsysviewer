@@ -658,6 +658,7 @@ export async function profileRepresentativeArrayNativeLoad(
     controller: MolSysViewerController,
     metadataUrl: string,
     arrayUrls: string[],
+    profileRevisits = false,
 ) {
     const memory = () => (performance as Performance & {
         memory?: { usedJSHeapSize: number };
@@ -809,6 +810,49 @@ export async function profileRepresentativeArrayNativeLoad(
         }
     }
 
+    // Separate opt-in run on the original representation. All ten jumps
+    // point to already visited frames and return to frame 6. Observe the
+    // real Mol* task without holding on to earlier models or structures.
+    const revisits = [];
+    if (profileRevisits) {
+        const route = [9, 5, 0, 1, 9, 4, 6, 0, 5, 6];
+        if (frameIndices.at(-1) !== 6 || !route.every(i => frameIndices.includes(i)))
+            throw Error("Expected the ten-frame representative fixture");
+        const models = new Map<number, WeakRef<object>>();
+        const plugin = controller.plugin;
+        const runTask = plugin.runTask;
+        const tasks: { start: number; end: number }[] = [];
+        plugin.runTask = (task, options) => {
+            if (task.name !== "Update Tree") return runTask(task, options);
+            const event = { start: performance.now(), end: 0 };
+            tasks.push(event);
+            return runTask(task, options).finally(() => { event.end = performance.now(); });
+        };
+        try {
+            // First pass warms each route. Ten more give 100 timed draws.
+            for (let pass = 0; pass <= 10; pass++) {
+                for (const index of route) {
+                    tasks.length = 0;
+                    const start = performance.now();
+                    await controller.handleMessage({ op: "set_trajectory_frame", index }, { throwOnError: true });
+                    const committed = performance.now();
+                    const at = await nextDraw("revisit", index);
+                    const witness = drawWitnesses.pop()!;
+                    const model = controller.getStructureData()?.models[0];
+                    if (!model || witness.phase !== "revisit" || tasks.length !== 1 ||
+                        !(tasks[0].start >= start && tasks[0].end > tasks[0].start && tasks[0].end <= committed))
+                        throw Error("Ambiguous model update on frame " + index + ": " + JSON.stringify(tasks));
+                    const sameModel = models.get(index)?.deref() === model;
+                    models.set(index, new WeakRef(model));
+                    revisits.push({ pass, witness, sameModel, beforeTaskMs: tasks[0].start - start,
+                        taskMs: tasks[0].end - tasks[0].start, commandMs: committed - start, drawMs: at - start });
+                }
+            }
+        } finally {
+            plugin.runTask = runTask;
+        }
+    }
+
     let representationPeakHeap = memory();
     const representationSampler = window.setInterval(() => {
         representationPeakHeap = Math.max(representationPeakHeap, memory());
@@ -833,6 +877,7 @@ export async function profileRepresentativeArrayNativeLoad(
         atoms: metadata.n_atoms,
         structures: metadata.n_structures,
         drawWitnesses,
+        ...(profileRevisits && { revisits }),
         timingsMs: {
             fetch: fetchMs,
             decode: decodeMs,

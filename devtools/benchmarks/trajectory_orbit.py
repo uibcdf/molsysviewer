@@ -9,6 +9,38 @@ from statistics import median
 from struct import unpack_from
 
 
+def revisit_summary(rows):
+    """Check all ten warm-ups and 100 repeated model updates before taking percentiles."""
+    route = [9, 5, 0, 1, 9, 4, 6, 0, 5, 6]
+    if len(rows) != 110:
+        raise ValueError("Incomplete revisit series")
+    for i, row in enumerate(rows):
+        draw = row["witness"]
+        if (
+            row["pass"] != i // len(route)
+            or draw["phase"] != "revisit"
+            or draw["structureIndex"] != route[i % len(route)]
+            or type(row["sameModel"]) is not bool
+        ):
+            raise ValueError("Unexpected revisit route")
+        before, task, command, total = (row[k] for k in ("beforeTaskMs", "taskMs", "commandMs", "drawMs"))
+        if (
+            not all(type(v) in (int, float) and isfinite(v) for v in (before, task, command, total))
+            or before < 0
+            or task <= 0
+            or before + task > command + 1e-6
+            or command > total
+        ):
+            raise ValueError("Inconsistent revisit timing")
+    timed = rows[len(route) :]
+    return {
+        "same_model": sum(r["sameModel"] for r in timed),
+        "task_share_median": median(r["taskMs"] / r["drawMs"] for r in timed),
+        "post_command_median_ms": median(r["drawMs"] - r["commandMs"] for r in timed),
+        "p95_ms": {key: sorted(r[key] for r in timed)[94] for key in ("taskMs", "commandMs", "drawMs")},
+    }
+
+
 def summarize(fixtures, case, launches):
     if case not in {"large", "xlarge"} or len(launches) != 3:
         raise ValueError("Expected three launches of the same HP35 supercell")
@@ -29,6 +61,7 @@ def summarize(fixtures, case, launches):
     steps = [9, 5, 0, 1, 9, 4, 6]
     phases = ["load"] + ["navigation"] * len(steps) + ["representation"]
     first = launches[0]["browser"]
+    series = []
     metrics = []
     p95 = []
     for row in launches:
@@ -67,6 +100,11 @@ def summarize(fixtures, case, launches):
             or [d["structureIndex"] for d in draws] != [0, *steps, steps[-1]]
         ):
             raise ValueError("Wrong trajectory navigation order")
+        if ("revisits" in browser) != ("revisits" in first):
+            raise ValueError("Do not combine ordinary and profiled trajectory runs")
+        if "revisits" in browser:
+            series.append(revisit_summary(browser["revisits"]))
+            draws = draws + [r["witness"] for r in browser["revisits"]]
         for draw in draws:
             if draw["atoms"] != atoms or sorted(p["atomIndex"] for p in draw["probes"]) != [0, atoms // 2, atoms - 1]:
                 raise ValueError("Incomplete source atom witness")
@@ -119,7 +157,12 @@ def summarize(fixtures, case, launches):
                 "sampled_peak_rss_mib": peak,
             }
         )
-    return {"atoms": atoms, "orbit_p95_ms": p95, "medians": {k: median(m[k] for m in metrics) for k in metrics[0]}}
+    return {
+        "atoms": atoms,
+        "orbit_p95_ms": p95,
+        **({"revisits": series} if series else {}),
+        "medians": {k: median(m[k] for m in metrics) for k in metrics[0]},
+    }
 
 
 if __name__ == "__main__":

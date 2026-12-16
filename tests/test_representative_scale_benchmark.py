@@ -112,3 +112,31 @@ def test_verified_egl_orbit_and_trajectory_planes(case):
         with pytest.raises(ValueError, match=error):
             summarize(fixtures, case, rows)
         table[key] = before
+
+
+def test_egl_revisits_require_a_complete_route_and_independent_draw_witnesses():
+    from devtools.benchmarks.trajectory_orbit import summarize
+
+    if not (root := os.environ.get("MOLSYSVIEWER_RENDERING_DATA")):
+        pytest.skip("Select the shared HP35 fixtures and EGL revisit receipts")
+    base = Path(root) / "qualification/pre-1.0"
+    fixtures = base / "2026-12-11-scale/fixtures"
+    results = base / "2026-12-15-revisits-egl"
+    rows = [json.loads((results / f"run-{i}.json").read_text()) for i in range(1, 4)]
+    assert summarize(fixtures, "large", rows) == json.loads((results / "summary.json").read_text())
+    browser = rows[2]["browser"]
+    series = browser["revisits"]
+    for table, key, value, error in (
+        (browser, "revisits", series[:-1], "Incomplete revisit"),
+        (series[2], "pass", 1, "route"),
+        (series[17], "taskMs", series[17]["commandMs"] + 1, "timing"),
+        (series[94]["witness"]["probes"][1], "observed", [0.0] * 3, "coordinate plane"),
+    ):
+        old = table[key]
+        table[key] = value
+        with pytest.raises(ValueError, match=error):
+            summarize(fixtures, "large", rows)
+        table[key] = old
+    del browser["revisits"]
+    with pytest.raises(ValueError, match="combine"):
+        summarize(fixtures, "large", rows)
