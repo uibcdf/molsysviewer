@@ -165,6 +165,61 @@ def summarize_polling(launches):
     }
 
 
+def summarize_tctim_trace(row):
+    """Split the existing 100 confirmed draws at tick entry, keeping GPU time separate."""
+    from math import isfinite
+    from statistics import median
+
+    trace = row["trace"]
+    frames = trace["frames"]
+    if len(frames) != 111 or trace["count"] != len(frames) or len(row["intervals"]) != 100:
+        raise ValueError("Expected the initial draw, ten warm-ups and 100 contiguous TcTIM ticks")
+    if trace["gpu"] is not True:
+        raise ValueError("Missing WebGL timer queries")
+
+    # WebGL2 clientWaitSync with no wait. A timeout is an observation,
+    # whereas WAIT_FAILED makes the sample unusable.
+    already_signaled, timeout_expired, condition_satisfied = 0x911A, 0x911B, 0x911C
+    values = {key: [] for key in ("timeline", "draw", "between_ticks", "tick_to_draw", "gpu")}
+    pending = 0
+    for i, tick in enumerate(frames):
+        if (
+            tick["sequence"] != i + 1
+            or not all(
+                type(tick[k]) in (int, float) and isfinite(tick[k]) for k in ("clock", "enter", "at", "leave", "ns")
+            )
+            or tick["ns"] <= 0
+            or not tick["enter"] <= tick["at"] <= tick["leave"]
+        ):
+            raise ValueError("Invalid TcTIM tick or GPU query")
+        if i == 0:
+            if tick["prior"] is not None:
+                raise ValueError("Unexpected initial fence")
+            continue
+        last = frames[i - 1]
+        if tick["clock"] <= last["clock"] or tick["enter"] < last["leave"]:
+            raise ValueError("Nonmonotonic TcTIM trace")
+        if tick["prior"] not in (already_signaled, timeout_expired, condition_satisfied):
+            raise ValueError("Invalid WebGL fence status")
+        if i <= 10:
+            continue
+        delta = tick["at"] - last["at"]
+        if delta != row["intervals"][i - 11]:
+            raise ValueError("Trace does not match confirmed draw intervals")
+        pending += tick["prior"] == timeout_expired
+        values["timeline"].append(tick["clock"] - last["clock"])
+        values["draw"].append(delta)
+        values["between_ticks"].append(tick["enter"] - last["at"])
+        values["tick_to_draw"].append(tick["at"] - tick["enter"])
+        values["gpu"].append(tick["ns"] / 1_000_000)
+    return {
+        "pending_at_next_tick": pending,
+        "median_ms": {k: median(v) for k, v in values.items()},
+        "p95_ms": {k: sorted(v)[94] for k, v in values.items()},
+        "max_ms": {k: max(v) for k, v in values.items()},
+    }
+
+
 def check_tctim(work, bundle, observation):
     from math import isfinite
     from statistics import median

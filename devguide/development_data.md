@@ -1345,3 +1345,23 @@ relative to its `molsysmt/data/` directory.
 * `diagnostics/` preserves the unsupported device paths, the first
   process identification failure and the automatic POPC view without
   water lines. Exclude those runs from the comparison.
+
+## December 16 TcTIM cadence
+
+Verify `qualification/pre-1.0/2026-12-16-tctim-cadence-egl/` and
+its eight child manifests. The [study](performance/tctim_cadence_20261216.md)
+uses the original December 15 `tctim-orbit` image and a separately
+recovered `interface.msv`. Use the relative references in `inputs.json`.
+The scene digest is unchanged. `imports.json` records the exporting
+process and `cadence.json` summarizes three instrumented traces.
+
+* `ordinary/` and `trace/` each cover three Chrome processes.
+  `reuse/` covers 30 cycles and `gc/` six with explicit collection.
+  `cache/` and `second/` each start with a fresh NVIDIA cache.
+  `disabled/` is the intervening control. Retain the cache size
+  records. The driver caches themselves are disposable.
+* Each series retains raw measurements, memory samples, service status
+  and the SHA-256 of each native capture in `images.json`. All 51
+  match the existing PNG, so the inventory stores no duplicate images.
+  `probes/` holds inert source text and input digests. Use an empty
+  workspace for replay.

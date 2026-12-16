@@ -15,8 +15,11 @@ in the design. No Blender installation is needed to resume.
 
 1. [Verify the original figures](performance/rendering_181l_20261215.md#verify-from-a-fresh-clone)
    and [the new comparison](performance/181l_publication_20261215.md#read-the-figure).
-   The original native MolSysMT hash differs from the new one. Scientific
-   replay and an identical set of module fingerprints are separate checks.
+   On December 16 all eight figures passed scientific replay.
+   The reader's MolSysMT Python entry hash starts `7f4f8c40f26f`
+   versus `0d9621733c3f` in all eight producers. Its native extension
+   `baf0ea84c0e5` matches the six later runs. The two original controls
+   used `0a0d24ae5f1c`. Keep exact input verification separate.
 2. [Inspect the publication PNG](performance/181l_publication_20261215.md#what-changed).
    The markers locate two mouth centroids and the projection of chain A
    Asp10 O. The frozen structural plane clips its centre. Keep the MSV
@@ -214,10 +217,13 @@ measure delay before dispatch separately from the animation.
 The [second board and chemistry comparison](performance/water_lines_20261216.md)
 is complete. Use the device allocation check when distinguishing the
 three RTX 2080 Ti boards. Keep the prototype out of ordinary builds.
-Continue [0b](pre_1_0_rendering_work_plan.md#remaining-0b-work) by separating
-draw cadence from render work on the [TcTIM orbit](performance/181l_interaction_20261215.md#tctim-interface).
-Keep the 16.7 ms target, contact identities and matched camera path.
-Record peak memory and reuse on the same host. Ixtlilton's seat 0 was
+The [TcTIM replay](performance/tctim_cadence_20261216.md) reproduced
+both native picks and the original PNG on all 51 runs. The ordinary
+orbit p95 remained at 16.8–16.9 ms. The previous GPU work had finished
+on all 300 instrumented ticks. Keep the 16.7 ms target. Compare the
+first pick and export with matched driver cache histories.
+Continue [0b](pre_1_0_rendering_work_plan.md#remaining-0b-work) with
+the host review and human trials. Ixtlilton's seat 0 was
 still inactive on December 16. Use a physical display for presentation
 latency and Qt. Arrange the
 [blind figure reading and five Studio trials](performance/181l_publication_20261215.md#human-receiving)

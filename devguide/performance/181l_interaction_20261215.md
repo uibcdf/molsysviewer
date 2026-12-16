@@ -283,8 +283,9 @@ prepared the session and Chrome has loaded the harness. It excludes
 BCIF conversion and MSV recovery. The pick and orbit preserve the same
 structure and camera path. Process RSS across Chrome reached a sampled
 1,226 MiB. GPU framebuffer samples rose from 37 MB to 554 after picking
-and 659 after export. After disposal they were 214–218 MB. A separate
-peak trace and long reuse test are still needed.
+and 659 after export. After disposal they were 214–218 MB. The separate
+[peak trace and long reuse test](tctim_cadence_20261216.md) on the
+second GPU now cover 30 cycles.
 
 The gray cartoon and orange and blue Cα spheres are visible in the
 native image. Parts of the interface are occluded by the foreground
