@@ -74,6 +74,22 @@ try {
     await checkPick("mouth", [-1, 0.5, 0], { face: 8 }, [0, 2, 3]);
     await checkPick("mouth", [0, 1.5, 0], { face: 8 }, [2, 3]);
     await checkPick("mesh", [5.5, 0, 0], { face: 51 }, []);
+    // A restored or moved section draws a translucent disc in front of the
+    // channel. Only its two DOM handles should intercept pointer gestures.
+    for (const z of [0.2, 0.3]) {
+        const disc = await page.evaluate(async z => {
+            const w = window as any, c = w.c;
+            await c.handleMessage({ op: "set_sections", sections: [
+                { tag: "cut", point: [0, 0, z], normal: [0, 0, 1], invert: false },
+            ] }, { throwOnError: true });
+            const [{ ref }] = w.Harness.inspectTaggedRefs(c, "shape", "__msv_sgizmo_cut");
+            const { repr } = c.plugin.state.data.cells.get(ref).obj.data;
+            return repr.renderObjects.map(({ state }: any) => [state.visible, state.pickable]);
+        }, z);
+        assert.deepEqual(disc, [[true, false]]);
+        await checkPick("mouth", [-1, 0.5, 0], { face: 8 }, [0, 2, 3]);
+    }
+    await page.evaluate(() => (window as any).c.handleMessage({ op: "set_sections", sections: [] }));
     // Change representation without reusing any of the previous hit tags.
     await page.evaluate(async () => {
         const c = (window as any).c;

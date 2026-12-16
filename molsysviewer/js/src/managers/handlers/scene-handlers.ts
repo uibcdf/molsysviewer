@@ -318,11 +318,13 @@ export class SceneHandlers {
                 section.point[2] * NM_TO_A,
             ];
             const vertices = this._buildDiscVertices(centerA, section.normal, discRadius, 32);
+            // The two DOM handles edit the plane. Hits through the disc belong
+            // to the underlying scene, including labels and channel surfaces.
             const ref = await addTriangleFacesFromPython(this.plugin, {
                 vertices,
                 colors: 0x00e5ff,
                 alpha: 0.30,
-            });
+            }, { pickable: false });
             this.callbacks.registerShapeRef(ref, gizmoTag);
             this._sectionGizmoTags.add(gizmoTag);
         }

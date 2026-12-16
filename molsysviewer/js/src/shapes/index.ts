@@ -2068,6 +2068,7 @@ function TriangleFacesRepresentation(
 const TriangleFacesTransformParams = {
     data: PD.Value<TriangleFacesData>(undefined as any),
     props: PD.Value<TriangleFacesProps>(undefined as any),
+    pickable: PD.Boolean(true),
 };
 
 type TriangleFacesTransformParams = typeof TriangleFacesTransformParams;
@@ -2091,6 +2092,7 @@ export const TriangleFaces3D = MSVTransform({
 
             await repr.createOrUpdate(params.props, params.data).runInContext(ctx);
             applyTriangleFacesTransparency(repr, params.data);
+            repr.setState({ pickable: params.pickable });
 
             return new SO.Shape.Representation3D(
                 { repr, sourceData: params.data },
@@ -2102,6 +2104,7 @@ export const TriangleFaces3D = MSVTransform({
         return Task.create("Triangle Faces", async ctx => {
             await b.data.repr.createOrUpdate(newParams.props, newParams.data).runInContext(ctx);
             applyTriangleFacesTransparency(b.data.repr, newParams.data);
+            b.data.repr.setState({ pickable: newParams.pickable });
             b.data.sourceData = newParams.data;
             return StateTransformer.UpdateResult.Updated;
         });
@@ -2284,7 +2287,8 @@ function prepareTriangleFacesData(plugin: PluginContext, options: TriangleFacesO
 
 export async function addTriangleFacesFromPython(
     plugin: PluginContext,
-    options: TriangleFacesOptions
+    options: TriangleFacesOptions,
+    { pickable = true }: { pickable?: boolean } = {},
 ): Promise<StateObjectRef<SO.Shape.Representation3D> | undefined> {
     const data = prepareTriangleFacesData(plugin, options);
     if (!data) return undefined;
@@ -2303,6 +2307,7 @@ export async function addTriangleFacesFromPython(
         {
             data,
             props,
+            pickable,
         } as any,
         { tags: options.tag ?? "molsysviewer:triangle-faces" }
     );

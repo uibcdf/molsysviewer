@@ -166138,7 +166138,8 @@ function TriangleFacesRepresentation(ctx, getParams) {
 }
 var TriangleFacesTransformParams = {
   data: ParamDefinition.Value(void 0),
-  props: ParamDefinition.Value(void 0)
+  props: ParamDefinition.Value(void 0),
+  pickable: ParamDefinition.Boolean(true)
 };
 var TriangleFaces3D = MSVTransform({
   name: "molsysviewer-triangle-faces-3d",
@@ -166158,6 +166159,7 @@ var TriangleFaces3D = MSVTransform({
       );
       await repr.createOrUpdate(params.props, params.data).runInContext(ctx);
       applyTriangleFacesTransparency(repr, params.data);
+      repr.setState({ pickable: params.pickable });
       return new PluginStateObject.Shape.Representation3D(
         { repr, sourceData: params.data },
         { label: params.data.name }
@@ -166168,6 +166170,7 @@ var TriangleFaces3D = MSVTransform({
     return Task.create("Triangle Faces", async (ctx) => {
       await b16.data.repr.createOrUpdate(newParams.props, newParams.data).runInContext(ctx);
       applyTriangleFacesTransparency(b16.data.repr, newParams.data);
+      b16.data.repr.setState({ pickable: newParams.pickable });
       b16.data.sourceData = newParams.data;
       return Transformer.UpdateResult.Updated;
     });
@@ -166293,7 +166296,7 @@ function prepareTriangleFacesData(plugin, options) {
     normals: normalsConfig
   };
 }
-async function addTriangleFacesFromPython(plugin, options) {
+async function addTriangleFacesFromPython(plugin, options, { pickable = true } = {}) {
   const data = prepareTriangleFacesData(plugin, options);
   if (!data) return void 0;
   const props = {
@@ -166308,7 +166311,8 @@ async function addTriangleFacesFromPython(plugin, options) {
     TriangleFaces3D,
     {
       data,
-      props
+      props,
+      pickable
     },
     { tags: options.tag ?? "molsysviewer:triangle-faces" }
   );
@@ -168740,7 +168744,7 @@ var SceneHandlers = class {
         vertices,
         colors: 58879,
         alpha: 0.3
-      });
+      }, { pickable: false });
       this.callbacks.registerShapeRef(ref, gizmoTag);
       this._sectionGizmoTags.add(gizmoTag);
     }
