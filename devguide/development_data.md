@@ -991,7 +991,37 @@ Verify [the inventory](development_data.sha256) and each directory's
 | --- | --- |
 | `ordinary-egl`, `ordinary-swift` | Repeated ordinary reference under the same CPU limits as the new variant. These use the original filenames. |
 | `publication-egl`, `publication-swift` | Keep `181L-publication.png` beside `181L-publication.msv`. Compare `no-legend.png` for overlay changes. `interactive.png` shows the editable scene including the section disc. |
+| `ordinary2-egl`, `publication2-egl` | Reverse the order for a second GPU pair. Verify the same decoded figures and compare per-stage timing. |
+| `hover`, `hover60` | Three EGL launches each, with 100 wall entries after warm-up and five memory samples. Only the second series raises Mol* polling. |
+| `hover-fixed` | Same default polling after the controller fix. Check the run-to-run variation before proposing a rate change. |
+| `reopen`, `reopen-gc` | Original controller, 30 exports on one page. The separate GC diagnostic records heap, weak references and DOM counters. |
+| `reopen-fixed2`, `reopen-gc-fixed` | Same two measurements after the tooltip correction. The first ordinary run failed at cycle 11 and produced no verified bundle. The retry is a separate result. |
+| `gallery` | Untouched 1920 and 600 px openings, matched structure exports and raw measurements for both hosts. |
+| `gallery-rejected` | First attempt and native camera details. Exclude it from timing comparisons. |
+| `live-png` | Source kernel `recovery.json`. Contains 60 reply observations, Movie progress, endpoint and job digests, frame and camera, decoded controls and cleanup result. |
 
-The four sets contain raw `measurements.json` and derived `summary.json`.
+Each ordinary and publication bundle contains raw `measurements.json` and
+derived `summary.json`.
 The input for the composition is the edited MSV above. Retain both original
 [baseline directories](#december-15-rendering-baseline).
+
+[68498a76](https://git.uibcdf.org/MolI/molsysviewer/commit/68498a76d0d4e0fa0813022aa52ba9c7acce3661)
+records the browser protocol. The first probes used the pre-fix runtime
+from the `0aba2098` recipe. Its test harness digest starts `1047108b1862`.
+The [controller correction](https://git.uibcdf.org/MolI/molsysviewer/commit/88b918e61183f4779aa80067b6a3917bf6771aa5)
+changes the harness digest to `b043844ce2ec`. The source notebook check
+uses [17987d24](https://git.uibcdf.org/MolI/molsysviewer/commit/17987d24022f091dd71452b3f5bcc8c318c6ba87).
+These revisions identify the relevant implementation changes. Each run
+took place during development with the input digests in its own receipt.
+
+The [interaction study](performance/181l_interaction_20261215.md)
+documents the physical GPU probes and the software notebook separately.
+Each browser probe records the actual Python and harness fingerprints in
+`inputs.json`. Verify nested manifests as well as the shared inventory.
+
+```bash
+base=/fast_data_2/MolI/molsysviewer/local_data/qualification/pre-1.0/2026-12-15-181l-publication
+for set_dir in "$base"/*; do
+    (cd "$set_dir" && sha256sum --check --quiet SHA256SUMS) || exit 1
+done
+```

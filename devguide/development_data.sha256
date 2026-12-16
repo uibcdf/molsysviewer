@@ -36,5 +36,17 @@ f6570353688f499b185803bc555ef34f230ac2d476e42eb42ef0d7e83b89a56c  qualification/
 ccece083e3a5d899a707db29ddd7124b76d694d3f743ac73cd400bec4ad63119  qualification/pre-1.0/2026-12-15-181l-publication/publication-egl/SHA256SUMS
 97d2774acd0f8af6f07bc7692631adacd9dd8ef5478049c9522315a86a9aa96c  qualification/pre-1.0/2026-12-15-181l-publication/publication-swift/SHA256SUMS
 8e3ee7a7d8354eff8244d21ae63ed7baae29005cdfbcb43269f56282ce2c64a5  qualification/pre-1.0/2026-12-15-181l-publication/ordinary-swift/SHA256SUMS
+ca25ce62071f0cc05ad086e8ce7f5a5544fa5b7d3c02f364122776a2852b09b4  qualification/pre-1.0/2026-12-15-181l-publication/gallery/SHA256SUMS
+ddeb926f2768a84feea3d390c2b3a61060edd319235be03516b835ef72c74e90  qualification/pre-1.0/2026-12-15-181l-publication/gallery-rejected/SHA256SUMS
+f2356773722ed621d4078c73aafaa8bbedb472b0d6197f2e33b414d7a53195db  qualification/pre-1.0/2026-12-15-181l-publication/hover/SHA256SUMS
+07f2ba769d6116c1523d777c25d5c61de975571206335ab9012688e8b5fc67dd  qualification/pre-1.0/2026-12-15-181l-publication/hover60/SHA256SUMS
+ab27954b9c16df73a2fc4031b7d95e7cf44feb9675d0f365a201fa5e7947087e  qualification/pre-1.0/2026-12-15-181l-publication/live-png/SHA256SUMS
+f246bd5a4d133a3a48d5a6a434a6313206c93fd7f174c7fbcbc1ff7a1c92cd03  qualification/pre-1.0/2026-12-15-181l-publication/ordinary2-egl/SHA256SUMS
+cfd3b37b47e8dc24b3477bbe0f68075b3ae895608308efa6634d80f98546ef53  qualification/pre-1.0/2026-12-15-181l-publication/publication2-egl/SHA256SUMS
+bacbb39325dcb3544768c328b08912e140aeedebd37589a834afb0911da545ee  qualification/pre-1.0/2026-12-15-181l-publication/reopen/SHA256SUMS
+d21da136a3f889e7c94b14aa44d82c08630e03de54f8dbe9b1ab7dc9e7a4e669  qualification/pre-1.0/2026-12-15-181l-publication/reopen-gc/SHA256SUMS
+e3dcc33076c6558daf1a8ae3debf7c3ac51031e99fd735c31750834bcc2f8f09  qualification/pre-1.0/2026-12-15-181l-publication/hover-fixed/SHA256SUMS
+91cc595e699bf4033977c7a88c17fbfa4af493a728aafdc8982e71d9dacad75d  qualification/pre-1.0/2026-12-15-181l-publication/reopen-fixed2/SHA256SUMS
+b8b4c0892b42e43429edc76c88fc369c3211c8255fd6326157de963d041b4079  qualification/pre-1.0/2026-12-15-181l-publication/reopen-gc-fixed/SHA256SUMS
 6932ee3dbe371dc83f98797f5328542edef86de89c50036c27caae50c52dd318  qualification/pre-1.0/2026-12-15-rendering-181l/SHA256SUMS
 d11d763ad921eadf8a2bbb25d1729b5bc6d5adb8c5862cc2e73e4ef86dbd0943  qualification/pre-1.0/2026-12-15-rendering-181l-egl/SHA256SUMS

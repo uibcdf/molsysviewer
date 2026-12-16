@@ -62,8 +62,8 @@ software and GPU measurements.
 | [0a · request identity and precision](#0-reliable-exports-and-baseline-measurements) | Existing export paths | **Implemented** in `db3f0f02`. Keep late-reply and 16-bit controls. |
 | 0b · ordinary 181L | 0a | **Verified** on [SwiftShader and headless EGL](development_data.md#december-15-rendering-baseline). GPU draw p95 [missed the proposed target](performance/rendering_181l_20261215.md#results). |
 | 0b · [publication view](rendering_first_task.md#implementation-steps) | Verified 181L | **Implemented** in `0aba2098`. [Independent recovery and cost](performance/181l_publication_20261215.md). Human reading of the openings and projected Asp10 O remains open. |
-| 0b · [capture and recovery](#remaining-0b-work) | 0a | **Partial.** Live cancellation has a control. Changes during a long job, concurrent owners and recovery still need evidence. |
-| 0b · [measurements and review](#remaining-0b-work) | Ordinary 181L, then the new view | **Open.** Visible presentation and Qt need a physical display and GPU. Highlight latency, memory, gallery, tool comparisons and user trials remain open. |
+| 0b · [capture and recovery](#remaining-0b-work) | 0a | **Source checks implemented.** `17987d24` covers [one kernel and shared capture](performance/181l_interaction_20261215.md#live-jupyter-capture). `ff4a0d83` and `e57b332f` check [applied edits and isolation](performance/181l_interaction_20261215.md#studio-and-movie). Two software browser gates remain open. |
+| 0b · [measurements and review](#remaining-0b-work) | Ordinary 181L, then the new view | **Partial.** [181L interaction, retention and first gallery](performance/181l_interaction_20261215.md) exposed a tooltip retained on reused hosts, addressed in `88b918e6`. Check physical presentation, Qt, further comparisons and human trials. |
 | [1 · progressive lighting](#1-progressive-lighting-for-still-images) | 0 | **Feasibility only.** Verify the actual lit pass and restoration through Python and Studio. |
 | [2 · styles and panels](#2-reusable-publication-and-illustration-styles) | 1 | **Planned.** Recover a composed TcTIM figure with observations and scales. |
 | [3 · editable Blender scene](#3-editable-blender-scene) | 0 and frozen 181L | **Planned.** Invert the recovered cut with both mouths fixed. Can proceed alongside 1–2. |
@@ -250,7 +250,7 @@ complete 16-bit PNG except for the evidence entry. Version 1 remains
 readable. The [low-bit guard](../tests/test_figure_bundle_precision.py)
 checks samples independently and rejects substitution.
 
-**0b started.** The [181L control](performance/rendering_181l_20261215.md)
+**0b in progress.** The [181L control](performance/rendering_181l_20261215.md)
 checks the recovered cut, a complete orbit, a real wall pick, ordinary
 PNG pixels and session recovery in a second Python process. The reference
 keeps the original camera and includes the limitations visible in that view.
@@ -258,47 +258,35 @@ keeps the original camera and includes the limitations visible in that view.
 ### Remaining 0b work
 
 The [181L publication comparison](performance/181l_publication_20261215.md)
-includes the changed-cut and inverted-side controls. Exercise request
-ownership using ordinary images. Take each item below as
-a separate contribution.
+includes the changed-cut and inverted-side controls. Keep the ordinary
+images and both renderers as independent references.
 
-1. **Applied frame and pose.** Trace [frontend requests](../molsysviewer/viewer/frontend_requests.py),
-   [camera sync](../molsysviewer/js/src/managers/camera-sync.ts) and
-   [draw completion](../molsysviewer/js/src/managers/capture-presentation.ts).
-   Extend [camera intent](../tests/test_camera_intent_revision.py) and
-   [Studio capture](../molsysviewer/js/tests/e2e/studio-image-export.e2e.ts).
-   Change frame with a draw pending. Cancel request A, move the camera,
-   then request B at the same size. Check the applied pose and pixels for B.
-   A late reply from A must neither publish nor overwrite the camera edit.
-2. **Long jobs and shared capture.** Follow [Python export](../molsysviewer/exports.py),
-   [Studio ownership](../molsysviewer/js/src/managers/studio-image-exports.ts)
-   and the [image pass](../molsysviewer/js/src/managers/viewport-image-renderer.ts).
-   Extend [request tests](../tests/test_image_export_request.py) and
-   [Movie ownership](../tests/test_movie_async_ownership.py). Observe progress,
-   a responsive kernel, bounded waiting and one terminal result per request.
-   Keep ownership until GPU work settles. Close the endpoint, inject invalid
-   output and retry. Decode before atomic replacement. Preserve an existing
-   file on failure.
-3. **Live recovery.** Run [the PNG scenario](../tests/_jupyter_png.mjs) through
-   the [live PNG test](../tests/test_image_export_request.py). Use the
-   [installed procedure](development_data.md#repeating-the-notebook-checks)
-   for an installed claim. Test two independent views, then a detached panel
-   and Movie contending for the same canvas. Record request, endpoint, frame
-   and camera at each transition. Repeat 30 cycles on one kernel. A skipped
-   live test leaves the host open.
-4. **Performance.** Extend [the 181L driver](../devtools/benchmarks/rendering_181l.py)
-   and [browser timings](../molsysviewer/js/tests/perf/wall-baseline.ts),
-   then follow the [scene order](#commitments-across-phases). Time the
-   visible highlight independently of the pick event. Separate application
-   draws and physical presentation. Measure process memory and GPU usage
-   at idle, during navigation, during capture and after cleanup. Record
-   unsupported counters.
-5. **Human review.** Add the opening view and composed figure to the
-   [gallery and user trials](#commitments-across-phases). Use the
-   [visible Qt route](checkpoints.md#parallel-host-investigations) when a
-   display is available. Keep before/after images, anonymized task results,
-   independent visual findings and the first matched tool comparison.
-   State which devices or tools were unavailable.
+1. **Applied frame and pose implemented.** The [camera control](../tests/test_camera_intent_revision.py)
+   sends obsolete replies on both sides of a retry. [Studio](../molsysviewer/js/tests/e2e/studio-image-export.e2e.ts)
+   changes frame and camera with a draw pending and checks the new frame,
+   pose and pixels. Repeat the [registered software cases](performance/181l_interaction_20261215.md#studio-and-movie)
+   within their existing limits.
+2. **Long jobs and shared capture checked on source.** Keep
+   [invalid and misrouted reply controls](../tests/test_image_export_request.py),
+   [deadline and ownership tests](../tests/test_movie_async_ownership.py)
+   and [real Movie contention](../tests/_jupyter_png_movie.mjs). See the
+   [live results](performance/181l_interaction_20261215.md#live-jupyter-capture)
+   for progress, file protection and retry.
+3. **Live source recovery passed.** [The PNG scenario](../tests/_jupyter_png.mjs)
+   uses two views, a detached panel and 30 cycles on one kernel. Follow
+   the [installed procedure](development_data.md#repeating-the-notebook-checks)
+   separately for an installed claim.
+4. **Performance in progress.** Replay [the new driver](../devtools/benchmarks/rendering_181l_review.py)
+   for 181L. Keep [pointer, hit, marked draw and readback](performance/181l_interaction_20261215.md#wall-highlight)
+   separate. Check idle cost and moving interaction before considering a
+   change in polling. Follow the [scene order](#commitments-across-phases)
+   starting with TcTIM next. Measure physical presentation and peak memory
+   separately from browser samples.
+5. **Human review open.** Use the [opening gallery and paired exports](performance/181l_interaction_20261215.md#default-openings-and-a-matched-export),
+   [visible Qt route](checkpoints.md#parallel-host-investigations) and
+   [trial script](performance/181l_publication_20261215.md#human-receiving).
+   Keep anonymized results and errors. Extend the matched tool comparisons
+   where the applications are available.
 
 **Phase 0 review.** Recheck late delivery, invalid output, endpoint closure,
 concurrent views and successful retry. Require the ordinary figure and its
@@ -776,9 +764,10 @@ workers. Review remaining gaps before advertising support.
    and recover the ordinary figure. Compare the unchanged control and the
    [new publication view](rendering_first_task.md#implementation-steps) in
    separate output directories.
-2. **Capture and measurement work.** Choose one row from the
-   [remaining 0b work](#remaining-0b-work). Use a real Jupyter kernel for
-   cancellation and recovery. Keep Movie checks independent.
+2. **Capture and measurement work.** Start with the two software deadlines,
+   idle cost and larger-scene checks in [remaining 0b work](#remaining-0b-work).
+   Keep Movie checks independent and repeat the real kernel on installed
+   artifacts when qualifying that route.
 3. **After phase 0 review.** Progress [Mol* lighting](#1-progressive-lighting-for-still-images)
    and [portable scene transfer](#3-editable-blender-scene) independently.
    Use the [dependencies](#delivery-order) to schedule subsequent work.

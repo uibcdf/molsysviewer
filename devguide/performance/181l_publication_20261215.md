@@ -30,7 +30,7 @@ checkout=$PWD
 data=/fast_data_2/MolI/molsysviewer/local_data
 base=$data/qualification/pre-1.0/2026-12-15-181l-publication
 (cd "$data" && sha256sum --check --quiet "$checkout/devguide/development_data.sha256")
-for name in ordinary-egl publication-egl ordinary-swift publication-swift; do
+for name in ordinary-egl publication-egl ordinary-swift publication-swift ordinary2-egl publication2-egl; do
     (cd "$base/$name" && sha256sum --check --quiet SHA256SUMS)
     python -B devtools/benchmarks/rendering_181l.py verify "$base/$name" --same-inputs
 done
@@ -159,15 +159,24 @@ times are milliseconds.
 | --- | ---: | ---: | ---: | ---: | --- |
 | EGL ordinary | 5,495.4 | 371.0 | 371.0 | 52.9 | 16.9 / 16.9 / 16.9 |
 | EGL publication | 5,585.2 | 378.2 | 448.4 | 54.6 | 17.0 / 17.0 / 17.0 |
+| EGL ordinary, second pair | 5,513.0 | 382.3 | 382.3 | 52.1 | 16.8 / 16.8 / 16.8 |
+| EGL publication, second pair | 5,596.9 | 346.8 | 408.4 | 55.6 | 17.4 / 16.9 / 16.9 |
 | SwiftShader ordinary | 8,947.4 | 48,375.0 | 48,375.0 | 64.8 | 1,757.0 / 1,707.0 / 1,756.0 |
 | SwiftShader publication | 9,218.9 | 44,308.4 | 46,132.9 | 74.3 | 1,601.6 / 1,645.9 / 1,580.9 |
 
 | Publication only | Decode | Labels | Legend | Final encode |
 | --- | ---: | ---: | ---: | ---: |
 | EGL | 17.2 | 4.1 | 12.5 | 26.9 |
+| EGL, second pair | 16.9 | 4.0 | 12.0 | 21.4 |
 | SwiftShader | 15.8 | 5.9 | 42.0 | 1,644.0 |
 
-The GPU total increased by 20.9% while the native pass increased by 1.9%.
+The first GPU total increased by 20.9% while the native pass increased by 1.9%.
+That triggered another three launches per view, ordinary first this time.
+Both decoded digests repeated. The total increased by 6.8% and the native
+pass fell 9.3%. The second ranges overlap at 398.6–400.7 ms. The increase
+above 10% did not repeat. Both pairs pay for an extra decode and encode.
+Keep the original baseline and measure a single encode before adopting a
+production compositor.
 The software total fell 4.6%. The visible geometry and framing changed.
 These are end-to-end comparisons of two recipes, so neither delta isolates
 the overlay cost.
@@ -180,15 +189,16 @@ physical display latency.
 | --- | --- | --- |
 | EGL ordinary | 735.7 → 893.5 → 893.5 | 746 → 1,304 → 1,336 → 1,340 → 1,224 |
 | EGL publication | 817.9 → 975.7 → 975.7 | 749 → 1,330 → 1,370 → 1,380 → 1,259 |
+| EGL ordinary, second pair | 735.7 → 893.5 → 893.5 | 746 → 1,309 → 1,343 → 1,347 → 1,232 |
+| EGL publication, second pair | 817.9 → 975.7 → 975.7 | 748 → 1,324 → 1,365 → 1,375 → 1,256 |
 | SwiftShader ordinary | 206.6 → 364.4 → 364.4 | 785 → 1,376 → 1,453 → 1,365 → 1,100 |
 | SwiftShader publication | 288.8 → 446.6 → 446.6 | 785 → 1,499 → 1,506 → 1,460 → 1,103 |
 
 Browser figures are median snapshots of summed process RSS from this
 launch. Shared pages can be counted more than once. The browser remains
 open at disposal. Mol* reports logical allocated resources. Texture counts
-explain almost all of the extra 82.2 MiB on EGL. Measuring retained memory
-requires repeated reopen cycles on the same host. Keep those separate from
-same-kernel request retries.
+explain almost all of the extra 82.2 MiB on EGL. See [interaction and live capture](181l_interaction_20261215.md)
+for per-process GPU observations, controller disposal and request retries.
 
 ## Human receiving
 

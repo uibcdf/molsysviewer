@@ -21,10 +21,16 @@ in the design. No Blender installation is needed to resume.
    The markers locate two mouth centroids and the projection of chain A
    Asp10 O. The frozen structural plane clips its centre. Keep the MSV
    next to the PNG. A new camera must never redefine the section.
-3. [Resume phase 0b](#resume-development). The first matched GPU pair
-   measured 371.0 ms for the ordinary image and 448.4 ms with composition.
-   Both missed the proposed 16.7 ms orbit p95. Physical presentation and
-   independent human reading remain open.
+3. [Review the two matched GPU pairs](performance/181l_publication_20261215.md#results).
+   The first pair measured 371.0 ms ordinary and 448.4 ms with composition.
+   In the second pair the difference fell to 6.8%. Both missed the proposed
+   16.7 ms orbit p95.
+4. [Resume phase 0b](#resume-development). The [new measurements](performance/181l_interaction_20261215.md)
+   cover hover, repeated disposal, standalone Mol* and one live kernel.
+   Reusing a host exposed an unreleased tooltip. [88b918e6](https://git.uibcdf.org/MolI/molsysviewer/commit/88b918e61183f4779aa80067b6a3917bf6771aa5)
+   releases its listener and Mol* subscription. One ordinary series
+   failed at cycle 11. Its retry passed. [Retain any divergent PNGs](performance/181l_interaction_20261215.md#thirty-new-controllers-in-the-same-host)
+   for diagnosis. The public API is unchanged.
 
 **Scientific context.** The [channel and mouth checks](development_data.md#december-15-channel-and-mouth-picks)
 exercise the saved TopoMT and OpenCASTp selections for
@@ -141,10 +147,18 @@ with its owner's reading packet. Record findings against the exact revision.
 The [first-day exercise](rendering_first_task.md#first-day) now leads to a
 [working comparison](performance/181l_publication_20261215.md). Keep
 ordinary PNG defaults and use the benchmark for the print treatment.
-The [delivery table](pre_1_0_rendering_work_plan.md#delivery-order) records
-which [phase 0b checks](pre_1_0_rendering_work_plan.md#remaining-0b-work)
-still require evidence. Complete the phase review before promoting lighting
-or Blender experiments.
+The [live PNG scenario](performance/181l_interaction_20261215.md#live-jupyter-capture)
+passed 30 retries and a real Movie conflict in a source kernel. Check the
+[remaining browser evidence](performance/181l_interaction_20261215.md#studio-and-movie)
+before interpreting the hardware run. Recheck the two registered software
+suites on the provisioned host without changing timeouts or sampling.
+
+Continue [0b](pre_1_0_rendering_work_plan.md#remaining-0b-work) with the
+cost of idle and moving interaction, then TcTIM. Keep the polling experiment
+local. Use a physical display for presentation latency and Qt. Arrange the
+[blind figure reading and five Studio trials](performance/181l_publication_20261215.md#human-receiving)
+before deciding on a default. Complete the phase review before promoting
+lighting or Blender experiments.
 
 ### Parallel follow-up and qualification
 

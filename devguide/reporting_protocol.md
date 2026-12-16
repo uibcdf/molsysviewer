@@ -705,11 +705,22 @@ detached from either the notebook canvas or its canvas popup. It compares
 decoded RGBA SHA-256, size, transparency and native scene state against the
 associated canvas`s independent export, retains normal sampling quality and
 checks the stopped panel loop. It receives owner-only downloads, cancellation
-of a genuinely rendered held reply, recovery and origin closure without
-fallback to another View. Unit controls separately cover correlation, timeout,
+of a genuinely rendered held reply, a frame and camera edit with a draw
+pending, same-size retry and origin closure without fallback to another
+View. Check the image pass camera, the new draw and the decoded pixels.
+Unit controls separately cover correlation, timeout,
 transport retirement and independently owned requests. The whole integrated workflow has a 240-second bound after observed
 172-second receiving; individual operation deadlines are unchanged. Registration
 establishes addressability; actual Jupyter, Qt and covering qualification remain separate.
+
+The source Jupyter guard is
+`tests/test_image_export_request.py::test_live_jupyter_png_cancellation_and_recovery`
+with `MOLSYSVIEWER_JUPYTER_TEST=1`, or the same owner's
+`python tests/_jupyter_live_capture.py --profile png`. Its 360-second browser
+budget includes two views, 30 delayed replies and retries, Movie progress
+and detached Studio contention on the same canvas. Keep private logs local.
+Record both process cleanup and the decoded results. See the
+[live run](performance/181l_interaction_20261215.md#live-jupyter-capture).
 
 ### Native simulation-box browser guard profile
 

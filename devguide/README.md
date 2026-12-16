@@ -770,6 +770,7 @@ Git retains the plan.
 
 Measured evidence, not estimates. Each records the command that reproduces it.
 
+- [181L interaction, repeated disposal, opening gallery and live capture](performance/181l_interaction_20261215.md)
 - [181L publication comparison and independent recovery](performance/181l_publication_20261215.md)
 - [181L rendering and recovery](performance/rendering_181l_20261215.md)
   — ordinary PNG, interaction, WebGL resources and independent session checks.
