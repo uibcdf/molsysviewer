@@ -3,25 +3,28 @@
 ## Resume in one page
 
 **2026-12-15 — rendering phase 0b, in progress.** Start on Forgejo
-`main`. [38589f3c](https://git.uibcdf.org/MolI/molsysviewer/commit/38589f3ce427d22b0b43ff646410ac6b7c106d40)
-documents the first 181L measurements. [Phase 0a](pre_1_0_rendering_work_plan.md#0-reliable-exports-and-baseline-measurements)
+`main`. [0aba2098](https://git.uibcdf.org/MolI/molsysviewer/commit/0aba2098f23e93773d65c9f77093f0d382e8b7eb)
+adds the independent 181L publication case after the `f33f9701` onboarding
+checkpoint. The two original references are unchanged.
+[Phase 0a](pre_1_0_rendering_work_plan.md#0-reliable-exports-and-baseline-measurements)
 covered [late PNG replies](https://git.uibcdf.org/MolI/molsysviewer/issues/398)
 and [producer precision](https://git.uibcdf.org/MolI/molsysviewer/issues/399) in `db3f0f02`.
 The [seven feature phases](pre_1_0_rendering_work_plan.md) remain planned.
 Mol* is the interactive renderer. Blender is an optional external application
 in the design. No Blender installation is needed to resume.
 
-1. [Verify both saved 181L figures from a fresh clone](performance/rendering_181l_20261215.md#verify-from-a-fresh-clone).
-   The [shared references](development_data.md#december-15-rendering-baseline)
-   identify the two producers. Each directory contains an interactive image,
-   an ordinary PNG, its sibling MSV and three independent launches.
-2. Compare the [visual findings](performance/rendering_181l_20261215.md#first-visual-review)
-   with the [measurements](performance/rendering_181l_20261215.md#results).
-   The headless RTX 2080 Ti orbits took 16.8, 16.9 and 16.9 ms at p95,
-   above the proposed 16.7 ms target. Visible presentation remains unmeasured.
-3. [Make a separate publication figure](#resume-development). Keep both
-   references intact. Evaluate new rendering options before choosing public
-   names or changing defaults.
+1. [Verify the original figures](performance/rendering_181l_20261215.md#verify-from-a-fresh-clone)
+   and [the new comparison](performance/181l_publication_20261215.md#read-the-figure).
+   The original native MolSysMT hash differs from the new one. Scientific
+   replay and an identical set of module fingerprints are separate checks.
+2. [Inspect the publication PNG](performance/181l_publication_20261215.md#what-changed).
+   The markers locate two mouth centroids and the projection of chain A
+   Asp10 O. The frozen structural plane clips its centre. Keep the MSV
+   next to the PNG. A new camera must never redefine the section.
+3. [Resume phase 0b](#resume-development). The first matched GPU pair
+   measured 371.0 ms for the ordinary image and 448.4 ms with composition.
+   Both missed the proposed 16.7 ms orbit p95. Physical presentation and
+   independent human reading remain open.
 
 **Scientific context.** The [channel and mouth checks](development_data.md#december-15-channel-and-mouth-picks)
 exercise the saved TopoMT and OpenCASTp selections for
@@ -135,18 +138,13 @@ with its owner's reading packet. Record findings against the exact revision.
 
 ### Resume development
 
-Start with the [first-day exercise](rendering_first_task.md#first-day).
-The [publication assignment](rendering_first_task.md#implementation-steps)
-gives the source files, failure cases and acceptance checks for the next
-figure. Reframe the saved scene without recomputing the cut from the new
-camera. Check the legend in the decoded PNG and the scientific identities
-after independent recovery.
-
-The [delivery table](pre_1_0_rendering_work_plan.md#delivery-order) separates
-completed controls from open work. In parallel, take one of the
-[0b capture, measurement or review tasks](pre_1_0_rendering_work_plan.md#remaining-0b-work).
-The [decisions and experiments](pre_1_0_rendering_work_plan.md#decisions-and-experiments)
-identify choices that still need evidence before implementation.
+The [first-day exercise](rendering_first_task.md#first-day) now leads to a
+[working comparison](performance/181l_publication_20261215.md). Keep
+ordinary PNG defaults and use the benchmark for the print treatment.
+The [delivery table](pre_1_0_rendering_work_plan.md#delivery-order) records
+which [phase 0b checks](pre_1_0_rendering_work_plan.md#remaining-0b-work)
+still require evidence. Complete the phase review before promoting lighting
+or Blender experiments.
 
 ### Parallel follow-up and qualification
 

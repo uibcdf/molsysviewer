@@ -10,9 +10,9 @@ Git and `docs/content/developer/changes_notes.md` already preserve chronology.
 ## Read first
 
 Start at the [current checkpoint](checkpoints.md#resume-in-one-page).
-For a first contribution, follow the [181L exercise and assignment](rendering_first_task.md#first-day).
+For a first contribution, follow the [181L exercise and replay](rendering_first_task.md#first-day).
 It begins with the [instructions for a fresh clone](performance/rendering_181l_20261215.md#verify-from-a-fresh-clone)
-and ends with the evidence needed to review a publication figure.
+and ends with the [publication figure and review](performance/181l_publication_20261215.md).
 The [shared data inventory](development_data.md) identifies reusable inputs
 and evidence on Ixtlilton. The [rendering plan](pre_1_0_rendering_work_plan.md#delivery-order)
 tracks progress and dependencies after the [0.26.0 source tag](next_tag_0_26.md).
@@ -770,6 +770,7 @@ Git retains the plan.
 
 Measured evidence, not estimates. Each records the command that reproduces it.
 
+- [181L publication comparison and independent recovery](performance/181l_publication_20261215.md)
 - [181L rendering and recovery](performance/rendering_181l_20261215.md)
   — ordinary PNG, interaction, WebGL resources and independent session checks.
 - [`performance/trajectory_transport_baseline_2026_07.md`](performance/trajectory_transport_baseline_2026_07.md)

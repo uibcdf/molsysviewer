@@ -977,3 +977,21 @@ names. `interactive.png` shows the live surface after the first orbit.
 observed renderer, module fingerprints and hashes of the test bundles.
 `summary.json` can be recomputed with the
 [verification command](performance/rendering_181l_20261215.md#verify-from-a-fresh-clone).
+
+## December 15 publication view
+
+[MolSysViewer 0aba2098](https://git.uibcdf.org/MolI/molsysviewer/commit/0aba2098f23e93773d65c9f77093f0d382e8b7eb)
+records the recipe for the
+[publication comparison](performance/181l_publication_20261215.md).
+The new evidence root is `qualification/pre-1.0/2026-12-15-181l-publication/`.
+Verify [the inventory](development_data.sha256) and each directory's
+`SHA256SUMS` before reading it.
+
+| Subdirectories | Files and intended use |
+| --- | --- |
+| `ordinary-egl`, `ordinary-swift` | Repeated ordinary reference under the same CPU limits as the new variant. These use the original filenames. |
+| `publication-egl`, `publication-swift` | Keep `181L-publication.png` beside `181L-publication.msv`. Compare `no-legend.png` for overlay changes. `interactive.png` shows the editable scene including the section disc. |
+
+The four sets contain raw `measurements.json` and derived `summary.json`.
+The input for the composition is the edited MSV above. Retain both original
+[baseline directories](#december-15-rendering-baseline).

@@ -7,7 +7,7 @@ let a colleague reopen the exact scientific state behind it. Speed, visual
 quality, scientific accuracy and reproducibility each need their own evidence.
 
 **[0b is in progress](#delivery-order).** New to the project?
-Follow the [first-day exercise and 181L assignment](rendering_first_task.md).
+Follow the [first-day exercise and 181L replay](rendering_first_task.md).
 For the next sequence of contributions, [start here](#start-here).
 Keep the default renderer, dependency list, release gates and tag schedule
 unchanged. Follow the [scope expansion plan](pre_1_0_expansion_work_plan.md)
@@ -54,14 +54,14 @@ An old preview must be visibly stale and cannot supply a new atom pick.
 ## Delivery order
 
 **December 15 checkpoint.** Update the relevant row in place with the tested
-revision, evidence and next open check. Only ordinary 181L captures have
-a timing baseline so far.
+revision, evidence and next open check. Both 181L views have separate
+software and GPU measurements.
 
 | Work | Depends on | State and next evidence |
 | --- | --- | --- |
 | [0a · request identity and precision](#0-reliable-exports-and-baseline-measurements) | Existing export paths | **Implemented** in `db3f0f02`. Keep late-reply and 16-bit controls. |
 | 0b · ordinary 181L | 0a | **Verified** on [SwiftShader and headless EGL](development_data.md#december-15-rendering-baseline). GPU draw p95 [missed the proposed target](performance/rendering_181l_20261215.md#results). |
-| 0b · [publication view](rendering_first_task.md#implementation-steps) | Verified 181L | **Next.** Reframe the cut, include the legend and reopen the figure. **Visual review pending.** |
+| 0b · [publication view](rendering_first_task.md#implementation-steps) | Verified 181L | **Implemented** in `0aba2098`. [Independent recovery and cost](performance/181l_publication_20261215.md). Human reading of the openings and projected Asp10 O remains open. |
 | 0b · [capture and recovery](#remaining-0b-work) | 0a | **Partial.** Live cancellation has a control. Changes during a long job, concurrent owners and recovery still need evidence. |
 | 0b · [measurements and review](#remaining-0b-work) | Ordinary 181L, then the new view | **Open.** Visible presentation and Qt need a physical display and GPU. Highlight latency, memory, gallery, tool comparisons and user trials remain open. |
 | [1 · progressive lighting](#1-progressive-lighting-for-still-images) | 0 | **Feasibility only.** Verify the actual lit pass and restoration through Python and Studio. |
@@ -257,9 +257,9 @@ keeps the original camera and includes the limitations visible in that view.
 
 ### Remaining 0b work
 
-Start with the [181L assignment](rendering_first_task.md#implementation-steps).
-Produce one new figure and a negative test for a changed cut. In parallel,
-exercise request ownership using ordinary images. Take each item below as
+The [181L publication comparison](performance/181l_publication_20261215.md)
+includes the changed-cut and inverted-side controls. Exercise request
+ownership using ordinary images. Take each item below as
 a separate contribution.
 
 1. **Applied frame and pose.** Trace [frontend requests](../molsysviewer/viewer/frontend_requests.py),
@@ -280,7 +280,7 @@ a separate contribution.
    output and retry. Decode before atomic replacement. Preserve an existing
    file on failure.
 3. **Live recovery.** Run [the PNG scenario](../tests/_jupyter_png.mjs) through
-   the [live Jupyter tests](../tests/test_jupyter_live_capture.py). Use the
+   the [live PNG test](../tests/test_image_export_request.py). Use the
    [installed procedure](development_data.md#repeating-the-notebook-checks)
    for an installed claim. Test two independent views, then a detached panel
    and Movie contending for the same canvas. Record request, endpoint, frame
@@ -777,8 +777,7 @@ workers. Review remaining gaps before advertising support.
    [new publication view](rendering_first_task.md#implementation-steps) in
    separate output directories.
 2. **Capture and measurement work.** Choose one row from the
-   [remaining 0b work](#remaining-0b-work). Live request tests can start
-   while the figure is being composed. Use a real Jupyter kernel for
+   [remaining 0b work](#remaining-0b-work). Use a real Jupyter kernel for
    cancellation and recovery. Keep Movie checks independent.
 3. **After phase 0 review.** Progress [Mol* lighting](#1-progressive-lighting-for-still-images)
    and [portable scene transfer](#3-editable-blender-scene) independently.

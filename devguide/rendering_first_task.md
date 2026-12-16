@@ -1,9 +1,9 @@
 # First rendering task · a publication view of 181L
 
-**Approved for phase 0b. The publication figure is still to be built.**
+**Implemented and independently reopened in phase 0b. Human review remains open.**
 Start with the [current checkpoint](checkpoints.md#resume-in-one-page).
-The first contribution is a reproducible comparison of two views of the
-same channel. The ordinary capture cuts off part of the wall, the Asp10 O
+Repeat the [publication comparison](performance/181l_publication_20261215.md)
+on the same channel. The ordinary capture cuts off part of the wall, the Asp10 O
 label is small, and the saved legend is missing from the PNG.
 [Review the two images at their native size](performance/rendering_181l_20261215.md#first-visual-review).
 
@@ -21,8 +21,8 @@ label is small, and the saved legend is missing from the PNG.
    and who owns [figure observations](figure_observation_contract.md).
    Trace one saved figure through the exercise below. The PNG carries
    the observation and identifies the adjacent MSV containing the scene.
-3. Run the focused checks and the camera exercise. Then follow the
-   [implementation steps](#implementation-steps) in order. Use the
+3. Run the focused checks and the camera exercise. Then replay the
+   [implementation steps](#implementation-steps) and check the new results. Use the
    [phase table](pre_1_0_rendering_work_plan.md#delivery-order) to find
    the work that can proceed independently.
 
@@ -88,12 +88,12 @@ camera and retained the intended side.
 
 ## Implementation steps
 
-Use a separate benchmark case in a new output directory. Keep the original
-`run` and `verify` commands working on both archived results. The current
-[driver](../devtools/benchmarks/rendering_181l.py) fixes the stem, description,
-file list and 800 × 600 image checks. There is no publication option yet.
-Keep the first comparison at that size and record the variant in its own
-observation. Defer reusable style controls to [phase 2](pre_1_0_rendering_work_plan.md#2-reusable-publication-and-illustration-styles).
+The [driver](../devtools/benchmarks/rendering_181l.py) now accepts
+`run ... --publication` and detects the variant on verification.
+[Run commands and outcomes](performance/181l_publication_20261215.md#reproduce-the-measurements)
+use independent directories at 800 × 600. Both archived references remain
+readable. The checks below explain the implementation and how to review it.
+Reusable style controls belong to [phase 2](pre_1_0_rendering_work_plan.md#2-reusable-publication-and-illustration-styles).
 
 ### 1. Separate framing from the structural cut
 
@@ -102,9 +102,8 @@ Start a test with the verified, edited `181L.msv` above. The original
 `open-channel` once from the lining centroid and the original camera's
 `position - target`. Apply the new camera **after** recovering that cut.
 The [browser check](../molsysviewer/js/tests/e2e/surface-replay.probe.ts)
-currently derives its expected normal from the camera too. For the new case,
-use the frozen section as the independent expectation. Keep the existing
-camera-facing control intact.
+derives its expected normal from the camera only for the original control.
+The publication case uses the frozen section as its independent expectation.
 
 * Compare the section tag, point, normal and `invert` with the reference.
   [Scene handling](../molsysviewer/js/src/managers/handlers/scene-handlers.ts)
