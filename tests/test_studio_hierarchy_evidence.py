@@ -42,6 +42,12 @@ def test_studio_comparison_keeps_draws_renderer_and_membership(data, size):
         traces = results.parent / "2026-12-16-hp35-selection-egl"
         pointer = results.parent / "2026-12-16-hp35-hover-egl"
         openings = results.parent / "2026-12-16-hp35-open-egl"
+        shaded = results.parent / "2026-12-16-hp35-shade-egl"
+        for style in _SHADE_STYLES:
+            for order in ("", "-reverse"):
+                probes[shaded / f"{style}{order}-1"] = "studio-shade-hover-1"
+                if style != "space":
+                    probes[shaded / f"ordinary-{style}{order}-1"] = "studio-shade-ordinary-1"
         for name in _OPENING_CASES:
             probes[openings / name] = "studio-open-1"
         for name in _RESIZE_CASES:
@@ -390,6 +396,48 @@ def strip_residues(data):
     return groups
 
 
+_SHADE_STYLES = {"space": "spacefill", "sticks": "ball-and-stick", "ribbon": "cartoon"}
+
+
+def _expected_style_markers(style, marked_groups, bonds):
+    expected = Counter()
+    for atoms, bits in marked_groups:
+        if style == "ribbon":
+            expected["mesh", "element-loci", bits, tuple(atoms)] += 1
+            continue
+        for idx in atoms:
+            expected["spheres", "element-loci", bits, (idx,)] += 1
+        if style == "sticks":
+            for a, b in bonds:
+                if a in atoms and b in atoms:
+                    expected["cylinders", "bond-loci", bits, ((a, b), (b, a))] += 1
+                    expected["cylinders", "bond-loci", bits, ((b, a), (a, b))] += 1
+    return expected
+
+
+def _check_group_markers(rows, order, strip_residues, style, bonds=(), *, live=True):
+    # Hover sets bit 1. Selection sets bit 2 and can refer to another
+    # group. Each bond cylinder reports both orientations of its edge.
+    selected = None
+    for slot, idx in enumerate(order, 1):
+        for action in ("hover", "click", "leave"):
+            row = rows[f"{action}{slot}"]
+            assert row["i"] == idx and row["atoms"] == strip_residues[idx]
+            if action == "click":
+                selected = idx
+            assert row["selected"] == ([strip_residues[selected]] if selected else [])
+            bits = {selected: 2} if selected else {}
+            if live and action != "leave":
+                bits[idx] = bits.get(idx, 0) | 1
+            expected = _expected_style_markers(style, [(strip_residues[group], v) for group, v in bits.items()], bonds)
+            actual = Counter(
+                (m["type"], m["kind"], m["marker"], tuple(tuple(x) if isinstance(x, list) else x for x in m["atoms"]))
+                for m in row["markers"]
+            )
+            assert actual == expected
+            assert row["t"] <= row["eventAt"] <= row["dispatched"] <= row["eventAt"] + row["twoFrames"]
+
+
 @pytest.mark.parametrize("name", _POINTER_PROBES + _POINTER_PAIRS)
 def test_strip_after_seek_distinguishes_hover_from_selection(data, name, strip_residues):
     root = data[1].parent / "2026-12-16-hp35-hover-egl"
@@ -414,26 +462,7 @@ def test_strip_after_seek_distinguishes_hover_from_selection(data, name, strip_r
         "close2",
         "open3",
     ]
-    selected = []
-    for slot, i in enumerate(order, 1):
-        for action in ("hover", "click", "leave"):
-            row = rows[f"{action}{slot}"]
-            assert row["i"] == i and row["atoms"] == strip_residues[i]
-            if action == "click":
-                selected = [strip_residues[i]]
-            assert row["selected"] == selected
-            # Mol* stores highlight and selection in separate bits. A hover
-            # can coincide with the selection or address a different residue.
-            expected = {idx: 2 for group in selected for idx in group}
-            if live and action != "leave":
-                for idx in strip_residues[i]:
-                    expected[idx] = expected.get(idx, 0) | 1
-            assert len(row["markers"]) == len(expected)
-            assert all(m["kind"] == "element-loci" and m["type"] == "spheres" for m in row["markers"])
-            assert {tuple(m["atoms"]): m["marker"] for m in row["markers"]} == {
-                (idx,): v for idx, v in expected.items()
-            }
-            assert row["t"] <= row["eventAt"] <= row["dispatched"] <= row["eventAt"] + row["twoFrames"]
+    _check_group_markers(rows, order, strip_residues, "space", live=live)
     overlays = [
         r["phase"]
         for r in rows.values()
@@ -569,6 +598,78 @@ def test_canvas_and_host_widths_match_during_each_transition(data, name):
         assert host == sorted(host, reverse=opening)
         assert surface == sorted(surface, reverse=opening)
         assert set(host) == set(surface)
+
+
+def _check_overlay_program(rows):
+    programs = [
+        (r["phase"], e)
+        for r in rows
+        for e in r["native"]
+        if e[0] in ("link", "finalize") and e[3:5] == ["compute", "overlay"]
+    ]
+    assert [(phase, e[0]) for phase, e in programs] == [("hover1", "link"), ("hover1", "finalize")]
+    link, finalize = (e for _, e in programs)
+    assert link[5] == finalize[5] and link[2] <= finalize[1]
+    for label, interval in (("overlay-update", link), ("overlay-render", finalize)):
+        assert any(
+            event[0] == label and event[3] == "ssao" and event[1] <= interval[1] <= interval[2] <= event[2]
+            for event in rows[1]["native"]
+        )
+
+
+@pytest.mark.parametrize("style", _SHADE_STYLES)
+@pytest.mark.parametrize("order", ("", "-reverse"))
+def test_first_shaded_hover_keeps_source_atoms_bonds_and_camera(data, strip_residues, style, order):
+    from PIL import Image, ImageChops
+
+    shared = data[1].parent
+    study = shared / "2026-12-16-hp35-shade-egl"
+    trace = study / f"{style}{order}-1"
+    plain = (
+        shared / "2026-12-16-hp35-open-egl" / f"ordinary{order}-1"
+        if style == "space"
+        else study / f"ordinary-{style}{order}-1"
+    )
+    browser = json.loads((trace / "run-1.json").read_text())["browser"]
+    dock = browser["dock"]
+    replay = json.loads((plain / "run-1.json").read_text())["browser"]["dock"]
+    live = dock["liveStyle"]
+    assert live["frame"] == browser["orbit"]["frame"] == 6
+    assert live["occlusion"] == replay.get("occlusion") == "on"
+    assert dock["count"] == replay["count"] == 31_056
+    assert dock["geometry"] == replay["geometry"]
+    (representation,) = live["styles"]
+    assert representation["name"] == _SHADE_STYLES[style]
+    assert representation["typeParams"]["quality"] == "medium"
+    assert live["originalPose"] == live["before"] == dock["after"]
+    for axis in ("position", "up", "target"):
+        assert dock["after"][axis] == pytest.approx(browser["orbit"]["camera"][axis], abs=1e-10)
+    if style != "space":
+        assert live == replay["liveStyle"] and dock["after"] == replay["after"]
+    rows = dock["rows"]
+    assert [r["shading"] for r in rows] == ["off"] + ["ssao"] * (len(rows) - 1)
+    _check_overlay_program(rows)
+    for a, b in zip(rows, replay["rows"], strict=True):
+        for key in ("phase", "shading", "i", "atoms", "selected"):
+            assert a.get(key) == b.get(key)
+
+    topology = json.loads((data[0] / "polymer/fixtures/large/metadata.json").read_text())["bonds"]
+    indices = set(strip_residues[1] + strip_residues[3])
+    bonds = [
+        (a, b) for a, b in zip(topology["indexA"], topology["indexB"], strict=True) if a in indices and b in indices
+    ]
+    assert len(bonds) == 26
+    sequence = (3, 1) if order else (1, 3)
+    _check_group_markers({r["phase"]: r for r in rows}, sequence, strip_residues, style, bonds)
+
+    crops = []
+    for mode in ("hover", "selected", "cleared"):
+        file = f"{mode}.png"
+        assert (trace / file).read_bytes() == (plain / file).read_bytes()
+        with Image.open(trace / file) as frame:
+            crops.append(frame.convert("RGB").crop((720, 0, 1920, 1080)))
+    for a, b in ((0, 2), (1, 2), (0, 1)):
+        assert ImageChops.difference(crops[a], crops[b]).getbbox()
 
 
 def test_water_vertices_colors_and_directed_bond_picks(data):

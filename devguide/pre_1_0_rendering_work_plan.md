@@ -309,9 +309,12 @@ images and both renderers as independent references.
    resolves actions on the displayed frame and bounds hit testing
    by chain. [Repeated openings](performance/hp35_open_20261216.md)
    separate collection from repainting. `84c688db` reduces retained
-   listeners and the median time to reopen the dock. Check the costs
-   of canvas resizing, the first shaded highlight and the tail of
-   repeated openings. Physical presentation remains unmeasured.
+   listeners and the median time to reopen the dock. In
+   [three representations](performance/hp35_shading_20261216.md)
+   the first shaded hover finalized the same overlay variant. Test
+   whether it can be prepared without changing any visible state.
+   Continue checking canvas resize costs and the tail of repeated
+   openings. Physical presentation remains unmeasured.
    [Vertex writes](performance/hp35_native_20261216.md#writing-water-vertices)
    took the largest share of samples in `createLinkLines`. The batched
    writer is an isolated experiment. Nine line styles and

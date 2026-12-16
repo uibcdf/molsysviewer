@@ -1262,3 +1262,20 @@ and a service log. Traces include per-action summaries.
   diagnostic drivers, a reversible patch and two analysis scripts.
   `browser/` records the first interaction suite on the isolated
   listener change and the product unit and six-suite browser checks.
+
+## December 16 HP35 first hover
+
+Verify `qualification/pre-1.0/2026-12-16-hp35-shade-egl/` and each
+immediate child manifest. [First shaded hover](performance/hp35_shading_20261216.md)
+uses the product at `84c688db` on checkpoint `cee0894b` with the same
+large polymer fixture. `inputs.json` links the earlier inventories
+by SHA-256. `probes/` adds the guarded builder, the timing script
+and two build manifests. The instrumented runs use `shade.sha256`.
+The ordinary harness uses `plain.sha256` for its driver.
+
+Keep the folder names for reproduction. `ribbon`, `sticks` and `space`
+select cartoon, ball-and-stick and spacefill respectively. `reverse`
+starts with Ser3. The four `ordinary-*` runs complement the existing
+ordinary spacefill captures in the reopening inventory. Each of the
+ten launches retains raw results, three images, a summary with pixel
+comparisons and timing, a service log and GPU samples.

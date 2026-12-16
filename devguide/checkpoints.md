@@ -198,9 +198,11 @@ Keep native polling at 30. Neither waiting for a GPU fence nor waiting for
 a stable draw gave the first software Movie capture enough margin on four CPUs.
 
 Continue [0b](pre_1_0_rendering_work_plan.md#remaining-0b-work) with
-[the resize and first highlight checks](performance/hp35_open_20261216.md#next-measurements).
-The first hover switched the overlay to SSAO. Pending marking links
-exclude compute. Check ordinary styles and both pointer orders.
+[the first shaded draw](performance/hp35_shading_20261216.md#next-checks)
+and [resize checks](performance/hp35_open_20261216.md#two-layout-passes-during-resize).
+Both pointer orders in cartoon, ball-and-stick and spacefill spent
+76–86 ms finalizing the SSAO overlay on first hover. The current
+pending marking links exclude this compute variant.
 Keep keyboard focus, drag ranges and detached Studio intact.
 The [experimental line writer](performance/hp35_native_20261216.md#validation-and-next-checks)
 matched nine styles and 977 water bond
