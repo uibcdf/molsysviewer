@@ -19,7 +19,9 @@ in the design. No Blender installation is needed to resume.
    The reader's MolSysMT Python entry hash starts `7f4f8c40f26f`
    versus `0d9621733c3f` in all eight producers. Its native extension
    `baf0ea84c0e5` matches the six later runs. The two original controls
-   used `0a0d24ae5f1c`. Keep exact input verification separate.
+   used `0a0d24ae5f1c`. The [installed reader](performance/181l_installed_20261216.md)
+   recovered all eight figures. Its two MolSysMT hashes differ in both
+   series. Use a separate strict check for each native build.
 2. [Inspect the publication PNG](performance/181l_publication_20261215.md#what-changed).
    The markers locate two mouth centroids and the projection of chain A
    Asp10 O. The frozen structural plane clips its centre. Keep the MSV
@@ -230,6 +232,14 @@ disables picking on that disc alone. The label recovers atom 82.
 The wall recovers all 53 atoms. Both live camera poses and the frozen
 cut survived. All six new EGL images matched the corresponding controls.
 Keep the native Studio PNG separate from the print study.
+
+The [installed checks](performance/181l_installed_20261216.md) used a
+wheel built at `a47b4d93`. A fresh installation reproduced the full
+181L reader report. Five real kernels covered PNG retries, moving files,
+popup steps, view disposal and recovery after two hidden-tab timeouts.
+Use the [shared pair and replay commands](development_data.md#december-16-installed-rendering).
+The historical producer files, prolonged notebook campaign and hosted
+qualification remain separate.
 
 Continue [0b](pre_1_0_rendering_work_plan.md#remaining-0b-work) with
 the host review and human trials. Ixtlilton's seat 0 was

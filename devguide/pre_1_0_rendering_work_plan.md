@@ -268,18 +268,18 @@ images and both renderers as independent references.
    passed on eight CPUs with their existing limits. The four-CPU
    [diagnostic trace](performance/181l_interaction_20261215.md#software-deadlines-on-four-cpus)
    locates the long wait during GPU readback on SwiftShader.
-2. **Long jobs and shared capture checked on source.** Keep
+2. **Long jobs and shared capture checked on source and installed wheels.** Keep
    [invalid and misrouted reply controls](../tests/test_image_export_request.py),
    [deadline and ownership tests](../tests/test_movie_async_ownership.py)
    and [real Movie contention](../tests/_jupyter_png_movie.mjs). See the
    [live results](performance/181l_interaction_20261215.md#live-jupyter-capture)
    for progress, file protection and retry.
-3. **Live source recovery passed.** [The PNG scenario](../tests/_jupyter_png.mjs)
+3. **Live source and installed recovery passed.** [The PNG scenario](../tests/_jupyter_png.mjs)
    uses two views, a detached panel and 30 cycles on one kernel.
    The [December 16 repeat](performance/hp35_hover_20261216.md#live-kernel-replay)
-   matched the December 15 cameras and decoded controls. Follow
-   the [installed procedure](development_data.md#repeating-the-notebook-checks)
-   separately for an installed claim.
+   matched the December 15 cameras and decoded controls. The
+   [installed pair](performance/181l_installed_20261216.md#what-happened-in-the-notebook)
+   matched both runs and passed four further notebook profiles.
 4. **Performance in progress.** Replay [the new driver](../devtools/benchmarks/rendering_181l_review.py)
    for 181L. Keep [pointer, hit, marked draw and readback](performance/181l_interaction_20261215.md#wall-highlight)
    separate. [Two paired experiments](performance/181l_interaction_20261215.md#paired-polling-on-181l-and-tctim)
@@ -351,9 +351,9 @@ checking [host acceptance](#acceptance-and-handoff).
 
 | Surface | Evidence now available | Open check |
 | --- | --- | --- |
-| Python and saved figures | Both original 181L controls and all six [paired exports](performance/181l_publication_20261215.md#read-the-figure) passed scientific replay. The reader's MolSysMT fingerprints differ. | Verify exact producer inputs separately on an installed pair. |
+| Python and saved figures | Source and [installed readers](performance/181l_installed_20261216.md#what-the-reader-proves) recovered all eight figures. Both installed strict checks detected different MolSysMT inputs. | Check historical files by series if available. The two native builds differ. |
 | Browser and Studio | The [software checks](performance/181l_interaction_20261215.md#software-checks-on-eight-cpus) passed at eight CPUs. Four CPUs missed the Movie deadline. Both small EGL orbits missed 16.7 ms. | Measure presentation and the first native pick with a cold and a reused cache. Keep the four-CPU failure visible. |
-| Jupyter and detached Studio | [Source replay](performance/hp35_hover_20261216.md#live-kernel-replay) covered two views, ownership, retries and cancellation. | Keep installed recovery, popup and long notebook retention distinct from the 30 same-page TcTIM cycles. |
+| Jupyter and detached Studio | The [installed replay](performance/181l_installed_20261216.md#what-happened-in-the-notebook) covered 30 PNG retries, six stationary and eight moving saves, two popup steps, closing a view and two visible retries after hidden timeouts. | Repeat prolonged notebook retention separately from the 30 same-page TcTIM cycles when qualifying a candidate. |
 | Visible Qt | Unavailable on this host. No active desktop on seat 0. | Run the [visible checks](standalone_supported_environment.md#ixtlilton-visible-window-review) on a physical display. |
 | Human interpretation | Zero participants. The [automated rehearsal](performance/181l_trials_20261216.md) checks selection through the section disc and fresh MSV recovery. The publication compositor remains a benchmark. | Run the blind PNG reading and five independent Studio tasks. Record unavailable steps. |
 

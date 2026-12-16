@@ -858,21 +858,23 @@ def test_recorded_png_retries_match_across_studio_updates():
     import os
 
     if not (data := os.environ.get("MOLSYSVIEWER_RENDERING_DATA")):
-        pytest.skip("Select the two source-kernel PNG receipts")
+        pytest.skip("Select the source and installed kernel PNG receipts")
     root = Path(data) / "qualification/pre-1.0"
     before = json.loads((root / "2026-12-15-181l-publication/live-png/recovery.json").read_text())
     after = json.loads((root / "2026-12-16-studio-png/live-png/recovery.json").read_text())
-    for record in (before, after):
+    installed = json.loads((root / "2026-12-16-installed-rendering/recovery.json").read_text())
+    for record in (before, after, installed):
         assert record["png_recovered"] and record["png_cycles"] == 30
         replies = record["png_replies"]
         assert [r["action"] for r in replies] == ["hold", "retry"] * 30
         for key in ("id_sha256", "revision_sha256"):
             assert len({r[key] for r in replies}) == 60
-        assert all(r["camera"] == replies[0]["camera"] for r in replies)
+        assert all(r["camera"] == before["png_replies"][0]["camera"] for r in replies)
         passes = record["shared_passes"]
         assert all(r["frame"] == 2 for r in replies + passes)
         assert len({r["endpoint_sha256"] for r in replies + passes}) == 1
         assert [(r["width"], r["height"]) for r in passes] == [(160, 120), (160, 120), (1008, 480)]
+        assert [r["camera"] for r in passes] == [r["camera"] for r in before["shared_passes"]]
         progress = record["movie_progress"]
         assert [(p["frame_index"], p["frames_written"], p["time_ms"]) for p in progress] == [(0, 1, 0), (1, 2, 250)]
         assert len({p["job_id_sha256"] for p in progress}) == 1
@@ -880,7 +882,5 @@ def test_recorded_png_retries_match_across_studio_updates():
         assert record["control"] != record["witness"] and len(record["movie_frames"]) == 2
         assert not record["unexpected_page_errors"]
         assert record["process_cleanup"]["survivors"] == record["process_cleanup"]["errors"] == []
-    for key in ("control", "witness", "movie_frames"):
-        assert after[key] == before[key]
-    assert after["png_replies"][0]["camera"] == before["png_replies"][0]["camera"]
-    assert [r["camera"] for r in after["shared_passes"]] == [r["camera"] for r in before["shared_passes"]]
+        for key in ("control", "witness", "movie_frames"):
+            assert record[key] == before[key]

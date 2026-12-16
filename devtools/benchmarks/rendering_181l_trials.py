@@ -7,6 +7,7 @@ import shutil
 from pathlib import Path
 
 from devtools.benchmarks.rendering_181l import (
+    COMPARISON,
     PUBLICATION,
     REFERENCE,
     REFERENCE_ATOMS,
@@ -20,7 +21,7 @@ from devtools.benchmarks.rendering_181l import (
     verify,
 )
 
-FIGURE = REFERENCE.parent / "2026-12-15-181l-publication/publication-egl"
+FIGURE = COMPARISON / "publication-egl"
 STEPS = ("open", "channel", "oxygen", "labelled_png", "reopen")
 FIELDS = (
     "trial",

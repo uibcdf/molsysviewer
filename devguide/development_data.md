@@ -1399,3 +1399,115 @@ Use the corresponding `ordinary-egl` and `publication-egl` images from the
 December 15 comparison. The six new RGBA hashes match those two files.
 The wrapper used the current test harness and rebuilt the surface probe
 without writing to the harness while the browser checks were running.
+
+## December 16 installed rendering
+
+Verify `qualification/pre-1.0/2026-12-16-installed-rendering/SHA256SUMS`
+against the [inventory](development_data.sha256) and each file against
+that manifest. The [181L and notebook report](performance/181l_installed_20261216.md)
+covers this Linux development build on Python 3.14.10.
+
+| Artifact | Source revision | SHA-256 |
+| --- | --- | --- |
+| MolSysViewer `0.26.0+77.ga47b4d93` | `a47b4d938a856de0f44d1689fc33fcae218cbb45` | `b9c2e4664fe2c180ecfbe4ac4db3be86ae58de6c7903027d576c15d17d645ad0` |
+| Widget runtime in the wheel | Same source | `31932eccce5006cff87448f281eb7f8b72a3f0492f4e3c823610bc380376b179` |
+| MolSysMT `0.23.0+1132.g600e76ad4` | `600e76ad4f915fea9cdb9053eda03b170e16df09` | `04ba05b4182d1e94125e7196df0dfd1adf1c30a5f41bebb18423bc9d26ac3e6d` |
+
+`pair-shared.json` points to the retained MolSysViewer wheel and the
+existing MolSysMT wheel in its owner's shared data. `installed.json`
+reports scientific recovery and the four producer file comparisons.
+`recovery.json` records decoded pixels and hashed identifiers.
+`checks.json` covers the five live profiles. `module-checks.json.gz`
+keeps the original module names, paths relative to the installation
+and SHA-256 values. After the MolSysMT guard checked both snapshots
+in each kernel we replaced process IDs with local ordinals, the private
+prefix with `env` and the pair paths with the shared locations.
+
+### Replay from the retained wheels
+
+Run from the current MolSysViewer checkout in `MolI_dev@3.14`.
+Set `MSM` to a MolSysMT repository containing the observer revision.
+The offline step checks both archives, their RECORD entries and the
+kernel snapshots before creating a separate environment for the reader.
+The second installation reproduced the complete report byte for byte
+with the recorded support packages. Module counts can depend on the
+environment. The reader also verifies each of the eight original bundle
+manifests against the checkout.
+
+```bash
+(
+    set -eu -o pipefail
+    checkout=$PWD
+    data=/fast_data_2/MolI/molsysviewer/local_data
+    e="$data/qualification/pre-1.0/2026-12-16-installed-rendering"
+    (cd "$data" && sha256sum --quiet --check "$checkout/devguide/development_data.sha256")
+    (cd "$e" && sha256sum --quiet --check SHA256SUMS)
+    fresh=$(mktemp -d)
+    trap 'rm -rf -- "$fresh"' EXIT
+    export MPLCONFIGDIR="$fresh/mpl" PIP_CACHE_DIR="$fresh/pip"
+    export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 NUMBA_NUM_THREADS=1
+    observer=tests/molsysviewer_molsysmt/installed_jupyter_inputs.py
+    git -C "$MSM" archive 8f4fab9830828da93b0d611d2a4684c9b7e18dbb "$observer" | tar -x -C "$fresh"
+    python -I -B "$e/verify-recovery.py.txt" "$fresh"
+    python -B -m venv --system-site-packages "$fresh/env"
+    py="$fresh/env/bin/python"
+    "$py" -I -B - "$e/pair-shared.json" <<'PY'
+import json, subprocess, sys
+from pathlib import Path
+packages = json.loads(Path(sys.argv[1]).read_text())["packages"]
+subprocess.run([sys.executable, "-I", "-B", "-m", "pip", "install", "--ignore-installed",
+                "--no-index", "--no-deps", "--no-compile",
+                *(item["path"] for item in packages.values())], check=True)
+PY
+    cp -a "$CONDA_PREFIX"/lib/python3.14/site-packages/mmcif{,-1.1.1.dist-info} \
+        "$fresh/env/lib/python3.14/site-packages/"
+    "$py" -I -B devtools/benchmarks/rendering_181l.py verify-installed "$data" \
+        --pair "$e/pair-shared.json" --observer "$fresh/$observer" --output "$fresh/recovered.json"
+    cmp "$fresh/recovered.json" "$e/installed.json"
+)
+```
+
+For the [strict tests](../tests/test_181l_installed.py) set
+`MOLSYSVIEWER_RENDERING_DATA`, `MOLSYSVIEWER_181L_WHEEL_PYTHON`,
+`MOLSYSVIEWER_181L_PAIR` and `MOLSYSVIEWER_181L_OBSERVER` to the
+data root, isolated interpreter, pair receipt and extracted observer.
+Run them before removing the environment.
+
+### Repeating the live checks
+
+The receipt includes the command files as inert text. Read them before
+reuse. Start with a clean clone with tags and `main` at `a47b4d93` and the
+locked JS dependencies. Use the [wheel build procedure](#december-12-installed-studio-and-documentation-checks).
+Verify the [retention](#december-14-frame-feedback-and-closed-notebook-views)
+and [observer](#repeating-the-notebook-checks) receipts first. Use a fresh
+private short directory for `work` and a separate directory for `W`.
+Export the following paths with the variables from the example above.
+
+```bash
+export ROOT="$PWD" js="$PWD/molsysviewer/js" q="$data/qualification/pre-1.0"
+export ret="$q/2026-12-14-retention" follow="$q/2026-12-14-jupyter-followup"
+export rev=8f4fab9830828da93b0d611d2a4684c9b7e18dbb
+export G="$work/guard/tests/molsysviewer_molsysmt" PAIR="$work/pair.json"
+export t="$work/tree" py="$work/env/bin/python" MSM work W
+export MKL_NUM_THREADS=1 RAYON_NUM_THREADS=1 GOMAXPROCS=4 PW_CHROMIUM_BIN=/usr/bin/google-chrome
+bash "$e/prepare.sh.txt"
+bash "$e/install.sh.txt"
+bash "$e/live.sh.txt" png
+bash "$e/full.sh.txt" files
+bash "$e/extra.sh.txt" extra
+```
+
+The preparation rebuilds the wheel from a clean sdist with matching JS
+sources and checks its runtime. A rebuild can change archive bytes.
+`install.sh.txt` records the actual wheel digest, builds the harness in
+a test-only copy and applies the earlier notebook observer there. The
+five tests use individual deadlines inside bounded user services.
+Review available resources first. The services used CPUs 0–7, a 10 GiB
+memory high threshold, a 12 GiB limit, no swap and 512 tasks.
+
+Use `summarize.py.txt` on `$work/png` to produce a fresh `recovery.json`.
+The installed observer precedes the unique PNG origin assignment.
+`collect.py.txt` expects this file, the installed reader report and a
+new shared pair receipt under `$W/evidence`. Review the reduced outputs
+and verify the new inventory before removing both workspaces. Keep
+the raw notebooks, logs and authentication material private and temporary.

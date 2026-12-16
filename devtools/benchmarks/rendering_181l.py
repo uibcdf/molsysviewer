@@ -1,6 +1,7 @@
 """Measure the recovered 181L cut in SwiftShader or ANGLE/EGL and verify its portable figure."""
 
 import argparse
+import importlib
 import json
 import math
 import os
@@ -17,6 +18,9 @@ ROOT = Path(__file__).resolve().parents[2]
 JS = ROOT / "molsysviewer/js"
 E2E = JS / "tests/e2e"
 FILES = ("181L.msv", "181L.png", "interactive.png", "measurements.json", "summary.json")
+PYTHON_INPUTS = ("molsysviewer", "molsysviewer.exports", "molsysmt", "molsysmt._rust")
+# MolSysMT 8f4fab983, tests/molsysviewer_molsysmt/installed_jupyter_inputs.py
+OBSERVER_SHA256 = "67b9faa25a6a35228d2921011f342a37cf4e7b4a3bda4a0bb3c3c2a2877017e6"
 
 
 def digest(path):
@@ -131,7 +135,7 @@ def scene_identity(view):
 def origins():
     """Fingerprint the Python entry points and loaded native extension in each process."""
     files = {}
-    for name in ("molsysviewer", "molsysviewer.exports", "molsysmt", "molsysmt._rust"):
+    for name in PYTHON_INPUTS:
         module = sys.modules.get(name)
         if module is None:
             continue
@@ -145,6 +149,13 @@ def origins():
 # The original edited figure is immutable. Its complete state includes the
 # provider's shapes, all atom maps, the topology fingerprint and the live cut.
 REFERENCE = Path("qualification/pre-1.0/2026-12-15-rendering-181l")
+COMPARISON = REFERENCE.parent / "2026-12-15-181l-publication"
+FIGURE_SERIES = {
+    "originals": (REFERENCE, REFERENCE.with_name(REFERENCE.name + "-egl")),
+    "comparison": tuple(
+        COMPARISON / (style + suffix) for suffix in ("-egl", "-swift", "2-egl") for style in ("ordinary", "publication")
+    ),
+}
 REFERENCE_STATE = "740447eb997063d1cfe7ebf4afa0c75ef8e1b0f088cafd3adc323d616d2a939c"
 REFERENCE_XYZ = "574179d2bed442ecba0c01cb753688e10fde4406fb40cdb7d029c9c60040f951"
 REFERENCE_ATOMS = "d1cf1da6e167064297d5bc48277a4eaa9fdb1e41aeff03064292a01f90143e62"
@@ -365,6 +376,57 @@ def verify(directory, *, same_inputs=False):
     return summary
 
 
+def verify_installed(data_root, pair_path, observer, *, series=None, same_inputs=False):
+    """Replay frozen figures with a verified wheel pair in the actual reader process."""
+    if not sys.flags.isolated:
+        raise RuntimeError("Use python -I for installed recovery")
+    source = observer.read_bytes()
+    if sha256(source).hexdigest() != OBSERVER_SHA256:
+        raise ValueError("Unexpected MolSysMT observer SHA-256")
+    with TemporaryDirectory() as scratch:
+        # Execute exactly the reviewed bytes. Keep the raw, path-bearing records private.
+        script = Path(scratch) / "installed_jupyter_inputs.py"
+        script.write_bytes(source)
+        guard = runpy.run_path(str(script))
+        receipt = guard["read_pair_receipt"](pair_path)
+        if receipt["schema"] != "molsysmt.installed-wheel-pair@1":
+            raise ValueError("Expected a wheel pair")
+        pair = guard["InstalledPair"](receipt)
+        required = (*PYTHON_INPUTS, "molsysviewer.widget")
+        for name in required:
+            importlib.import_module(name)
+        start = pair.record_loaded(Path(scratch) / "start.json", required_modules=required)
+        inputs = {}
+        for name in PYTHON_INPUTS:
+            entry = start["modules"][name]
+            inputs[name] = {"file": "/".join(Path(entry["origin"]).parts[-2:]), "sha256": entry["sha256"]}
+
+        figures = {}
+        controls = FIGURE_SERIES[series] if series else (*FIGURE_SERIES["originals"], *FIGURE_SERIES["comparison"])
+        for relative in controls:
+            directory = verified_directory(data_root, relative, publication=relative.name.startswith("publication"))
+            verify(directory)
+            recorded = json.loads((directory / "measurements.json").read_text())["python_inputs"]
+            if recorded.keys() != inputs.keys():
+                raise ValueError(f"Unexpected producer module list in {relative}")
+            figures[str(relative)] = {"different_inputs": sorted(k for k in inputs if inputs[k] != recorded[k])}
+        end = pair.record_loaded(Path(scratch) / "end.json", baseline=start, required_modules=required)
+
+    matched = all(not row["different_inputs"] for row in figures.values())
+    if same_inputs and not matched:
+        raise ValueError("The independent reader loaded different Python inputs")
+    return {
+        "wheel_sha256": {k: v["sha256"] for k, v in receipt["packages"].items()},
+        "observer_sha256": OBSERVER_SHA256,
+        "runtime_sha256": end["runtime"]["sha256"],
+        "loaded_before": len(start["loaded_modules"]),
+        "loaded_after": len(end["loaded_modules"]),
+        "python_inputs": inputs,
+        "same_inputs": matched,
+        "verified_figures": figures,
+    }
+
+
 def observation(scene, data):
     first = data["launches"][0]
     extra = {}
@@ -473,7 +535,6 @@ def publish(staging, bundle, wall, inputs, scene, gpu):
 
 
 if __name__ == "__main__":
-    sys.path.insert(0, str(ROOT))
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     measure = commands.add_parser("run")
@@ -488,7 +549,22 @@ if __name__ == "__main__":
     check = commands.add_parser("verify")
     check.add_argument("directory", type=Path)
     check.add_argument("--same-inputs", action="store_true")
+    installed = commands.add_parser("verify-installed", help="Replay the eight fixed controls using python -I")
+    installed.add_argument("data_root", type=Path)
+    installed.add_argument("--pair", type=Path, required=True)
+    installed.add_argument("--observer", type=Path, required=True)
+    installed.add_argument("--output", type=Path, required=True)
+    installed.add_argument("--series", choices=FIGURE_SERIES, help="Limit the check to one producer's native build")
+    installed.add_argument("--same-inputs", action="store_true")
     args = parser.parse_args()
+    if args.command == "verify-installed":
+        report = verify_installed(
+            args.data_root, args.pair, args.observer, series=args.series, same_inputs=args.same_inputs
+        )
+        with args.output.open("x") as stream:
+            stream.write(json.dumps(report, sort_keys=True, indent=2) + "\n")
+        sys.exit(0)
+    sys.path.insert(0, str(ROOT))
     if args.command == "run":
         run(args.data_root, args.destination.absolute(), gpu=args.gpu, publication=args.publication)
     else:
