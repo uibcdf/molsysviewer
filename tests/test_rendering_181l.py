@@ -192,6 +192,14 @@ def test_review_refuses_missing_cycles_and_a_legend_free_reopen(tmp_path):
     shutil.copyfile(source / "no-legend.png", tmp_path / "cycle-1.png")
     with pytest.raises(ValueError, match="Cycle 1 differs"):
         check_cycles(tmp_path, bundle)
+    for row in rows[1:]:
+        shutil.copyfile(source / "no-legend.png", tmp_path / f"cycle-{row['cycle']}.png")
+    with pytest.raises(ValueError, match="30 divergent"):
+        check_cycles(tmp_path, bundle, diagnostic_parent=tmp_path)
+    (diagnostic,) = tmp_path.glob("failed-181l-*")
+    assert (diagnostic / "cycle-11.png").read_bytes() == (source / "no-legend.png").read_bytes()
+    assert len(json.loads((diagnostic / "failed.json").read_text())["cycles"]) == 30
+    assert not (diagnostic / "SHA256SUMS").exists()
 
 
 def test_gallery_refuses_a_clipped_matched_export(tmp_path):

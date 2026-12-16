@@ -7,7 +7,7 @@ import subprocess
 import sys
 from hashlib import sha256
 from pathlib import Path
-from tempfile import TemporaryDirectory
+from tempfile import TemporaryDirectory, mkdtemp
 
 if __name__ == "__main__":
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
@@ -52,18 +52,30 @@ def opening(work):
         return {"messages": messages, "sha256": BCIF}
 
 
-def check_cycles(work, bundle):
+def check_cycles(work, bundle, *, diagnostic_parent=None):
     from PIL import Image
 
     (data,) = json.loads((bundle / "measurements.json").read_text())
     if [row["cycle"] for row in data["cycles"]] != list(range(1, 31)):
         raise ValueError("Expected 30 consecutive captures")
+    mismatches = []
     for row in data["cycles"]:
-        with Image.open(work / f"cycle-{row['cycle']}.png") as image:
+        path = work / f"cycle-{row['cycle']}.png"
+        with Image.open(path) as image:
             pixels = sha256(image.convert("RGBA").tobytes()).hexdigest()
             if image.size != (800, 600) or pixels != "982e20a9b2f3af477602932ed5c185c2f42d236b55bd6a7b919b7789b0cac3b0":
-                raise ValueError(f"Cycle {row['cycle']} differs from the 181L EGL publication")
+                if diagnostic_parent is None:
+                    raise ValueError(f"Cycle {row['cycle']} differs from the 181L EGL publication")
+                mismatches.append(path)
             row["rgba_sha256"] = pixels
+    if mismatches:
+        # Never publish a failed series. Keep the divergent pixels available
+        # for diagnosis when the temporary staging directory is removed.
+        failed = Path(mkdtemp(prefix="failed-181l-", dir=diagnostic_parent))
+        for path in mismatches:
+            path.rename(failed / path.name)
+        write_json(failed / "failed.json", data)
+        raise ValueError(f"{len(mismatches)} divergent EGL captures. Inspect {failed}")
     write_json(bundle / "measurements.json", [data])
 
 
@@ -111,7 +123,7 @@ def run(case, root, destination, gpu):
         if inputs != origins() or harness != digest(E2E / "harness.bundle.js"):
             raise ValueError("Inputs changed while measuring")
         if case in {"reopen", "reopen-gc"}:
-            check_cycles(work, bundle)
+            check_cycles(work, bundle, diagnostic_parent=destination.parent)
         elif case == "gallery":
             check_gallery(work, bundle)
         write_json(
