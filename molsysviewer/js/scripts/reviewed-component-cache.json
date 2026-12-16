@@ -1,0 +1,7 @@
+{
+  "issue": "uibcdf/molsysviewer#356",
+  "version": "5.13.1",
+  "files": {
+    "lib/mol-model-formats/structure/basic/properties.js": "21f1c7480f359e11a06321d2b83d9f037226018ca2b5e38fb0402ac586ea8e34"
+  }
+}

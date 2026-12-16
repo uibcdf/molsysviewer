@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 import { mkdir, copyFile, readFile } from "node:fs/promises";
 import { build } from "esbuild";
 import { resolveBuildVersion } from "./resolve-version.mjs";
-import { molstarComponentCachePlugin } from "./molstar-component-cache.mjs";
+import { molstarCompatibilityPlugin } from "./molstar-compatibility.mjs";
 
 const __filename = fileURLToPath(import.meta.url);
 const root = path.resolve(path.dirname(__filename), "..");
@@ -35,7 +35,7 @@ await build({
   tsconfig: path.join(root, "tsconfig.json"),
   banner: { js: banner },
   define: { __MOLSYSVIEWER_VERSION__: JSON.stringify(runtimeVersion) },
-  plugins: [molstarComponentCachePlugin()],
+  plugins: [molstarCompatibilityPlugin()],
 });
 
 await copyFile(outfile, path.join(root, "..", "viewer.js"));

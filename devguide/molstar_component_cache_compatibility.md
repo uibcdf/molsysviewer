@@ -1,10 +1,10 @@
 # Mol* component-cache compatibility
 
 MolSysViewer's build applies a narrow lifetime repair to the private native
-component-name cache. The current migration source supports only the reviewed
-npm Mol* 5.13.1 module
-bytes, checked by version and SHA-256 in
-[`molstar-component-cache.mjs`](../molsysviewer/js/scripts/molstar-component-cache.mjs).
+component-name cache. The [cache module](../molsysviewer/js/scripts/molstar/component-cache.mjs)
+targets only the reviewed npm Mol* 5.13.1 source. The
+[shared builder](../molsysviewer/js/scripts/molstar-compatibility.mjs) checks
+the [version and SHA-256](../molsysviewer/js/scripts/reviewed-component-cache.json).
 Runtime, unit and browser-harness builds use the same adapter. Unknown
 versions or changed imported source fail the build for review. Installed
 `node_modules` files are never edited; the dependency version and lock remain

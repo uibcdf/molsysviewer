@@ -106,7 +106,7 @@ def validate_guard(root: Path, selector: str) -> list[str]:
             'platform: "node"' in builder,
             'format: "esm"' in builder,
             "const target = targets[process.argv[2]];" in builder,
-            "await build({ ...target, bundle: true, plugins: [molstarComponentCachePlugin()] });" in builder,
+            "await build({ ...target, bundle: true, plugins: [molstarCompatibilityPlugin()] });" in builder,
             "npm run build:test:js" in scripts.get("test:js", ""),
             "node --test tests/unit/dist-index.js" in scripts.get("test:js", ""),
         )

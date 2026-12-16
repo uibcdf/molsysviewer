@@ -1,4 +1,5 @@
 import { atomIndicesToLoci, sourceAtomIndex, sourceGroupIndex } from "../plugin/atom-indices";
+import { prepareMarking } from "../plugin/prepare-marking";
 import { getFloatingPanelSize } from "../ui/floating-panel-layout";
 import { PluginContext } from "molstar/lib/mol-plugin/context";
 import { createSecureRuntimeId } from "../messages/popup-channel";
@@ -2215,14 +2216,9 @@ export class MolSysViewerController {
                 this.canvasInsetAnimFrame = requestAnimationFrame(tick);
             } else {
                 this.canvasInsetAnimFrame = null;
-                // Linking at the start can stall the slide. Give pending
-                // marking programs a head start on the first Studio hover
-                // or selection, leaving finalization and drawing to Mol*.
-                const canvas = this.plugin.canvas3d;
-                if (toLeft > fromLeft && this.groupPanel.isExpanded() && this.getStructureData()
-                    && canvas?.webgl.extensions.parallelShaderCompile && !canvas.webgl.isContextLost
-                    && canvas.props.marking.enabled) {
-                    canvas.webgl.resources.linkPrograms(["marking"]);
+                // Linking at the start can stall the slide.
+                if (toLeft > fromLeft && this.groupPanel.isExpanded() && this.getStructureData()) {
+                    prepareMarking(this.plugin);
                 }
             }
         };

@@ -1,7 +1,7 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
-import { molstarComponentCachePlugin } from "./molstar-component-cache.mjs";
+import { molstarCompatibilityPlugin } from "./molstar-compatibility.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const targets = {
@@ -22,4 +22,4 @@ const targets = {
 };
 const target = targets[process.argv[2]];
 if (!target) throw new Error("Select the unit or harness build target.");
-await build({ ...target, bundle: true, plugins: [molstarComponentCachePlugin()] });
+await build({ ...target, bundle: true, plugins: [molstarCompatibilityPlugin()] });

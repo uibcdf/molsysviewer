@@ -1,0 +1,10 @@
+{
+  "issue": "MolI/molsysviewer#39",
+  "version": "5.13.1",
+  "files": {
+    "lib/mol-canvas3d/passes/hi-z.js": "18b286520d6e6bf2e769fa4e25661f63a1cf41c990b7dcacca84af46f1489594",
+    "lib/mol-canvas3d/canvas3d.js": "d03ebbac5104ae0b967b6f89866cfe60c54e6f36654ad2c855753bcbaa0fdb69",
+    "lib/mol-gl/webgl/context.js": "466c31353137ad608ac371c2ce100ef559bff41faacd7e8de3b287b233d70dc6",
+    "lib/mol-gl/webgl/resources.js": "b544278d22c5a517f8e25989593d98755d36dbea6b12d010e7c7c97db4bbbb5c"
+  }
+}

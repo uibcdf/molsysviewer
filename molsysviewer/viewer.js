@@ -45409,6 +45409,19 @@ function sourceChainIndex(model, chainIndex2) {
   return native(model) && model.sourceData.data?.has_source_chain_indices ? Number(model.atomicHierarchy.chains.label_asym_id.value(chainIndex2)) : chainIndex2;
 }
 
+// src/plugin/prepare-marking.ts
+function prepareMarking(plugin) {
+  const canvas = plugin.canvas3d;
+  if (!canvas?.webgl.extensions.parallelShaderCompile || canvas.webgl.isContextLost || !canvas.props.marking.enabled) return;
+  canvas.webgl.resources.linkPrograms(["marking"]);
+  const { renderer, postprocessing, illumination } = canvas.props;
+  if (!renderer.colorMarker || !(renderer.highlightStrength > 0 || renderer.selectStrength > 0) || illumination.enabled || !postprocessing.enabled || postprocessing.occlusion.name !== "on") return;
+  const draw = plugin.canvas3dContext?.passes.draw;
+  if (!draw) return;
+  const marking = draw.marking;
+  marking.molsysviewerPrepareSsao?.();
+}
+
 // src/ui/floating-panel-layout.ts
 function getFloatingPanelSize(hostWidth, hostHeight, fullscreen = false) {
   return {
@@ -118482,6 +118495,15 @@ function isMaterialColorMarker(rendererProps, markingProps) {
   return rendererProps.colorMarker && !markingProps.enabled;
 }
 var MarkingPass = class _MarkingPass {
+  molsysviewerPrepareSsao() {
+    const schema = { ...OverlaySchema };
+    Object.defineProperty(schema, "dRenderVariant", { value: DefineSpec("string") });
+    const program = this.webgl.resources.program({
+      dMarkingShading: ValueCell.create("ssao"),
+      dRenderVariant: ValueCell.create("compute")
+    }, OverlayShaderCode, schema);
+    program.destroy();
+  }
   static isEnabled(props) {
     return props.enabled;
   }
@@ -121035,6 +121057,10 @@ var HiZPass = class {
     this.sync = null;
     this.ready = false;
     this.frameLag = 0;
+    for (const td of this.levelData) {
+      td.framebuffer.destroy();
+      td.texture.destroy();
+    }
     this.levelData.length = 0;
     const { x, y, width, height } = this.viewport;
     this.setViewport(x, y, width, height);
@@ -193978,9 +194004,8 @@ var MolSysViewerController = class _MolSysViewerController {
         this.canvasInsetAnimFrame = requestAnimationFrame(tick);
       } else {
         this.canvasInsetAnimFrame = null;
-        const canvas = this.plugin.canvas3d;
-        if (toLeft > fromLeft && this.groupPanel.isExpanded() && this.getStructureData() && canvas?.webgl.extensions.parallelShaderCompile && !canvas.webgl.isContextLost && canvas.props.marking.enabled) {
-          canvas.webgl.resources.linkPrograms(["marking"]);
+        if (toLeft > fromLeft && this.groupPanel.isExpanded() && this.getStructureData()) {
+          prepareMarking(this.plugin);
         }
       }
     };

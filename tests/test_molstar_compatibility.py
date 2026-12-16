@@ -14,65 +14,108 @@ ROOT = Path(__file__).resolve().parents[1]
 JS = ROOT / "molsysviewer/js"
 
 
-@pytest.mark.parametrize("fault", ["none", "digest", "missing"])
-@pytest.mark.parametrize("boundary", ["image", "picking"])
-def test_image_assets_build_guard_rejects_changed_native_bytes(tmp_path, fault, boundary):
-    """The private readiness reader cannot silently consume changed native code."""
-    node = shutil.which("node")
-    assert node is not None
-    scripts = tmp_path / "scripts"
-    scripts.mkdir()
-    native = tmp_path / "node_modules/molstar"
-    native.mkdir(parents=True)
-    qualified = JS / "scripts/reviewed-image-assets.json"
-    manifest = json.loads(qualified.read_text(encoding="utf-8"))
-    assert (
-        manifest["version"]
-        == json.loads((JS / "node_modules/molstar/package.json").read_text(encoding="utf-8"))["version"]
-    )
-    assert set(manifest["files"]) == {
+_REVIEW_TARGETS = {
+    "component-cache": "lib/mol-model-formats/structure/basic/properties.js",
+    "image-assets": "lib/mol-canvas3d/passes/smaa.js",
+    "picking-readiness": "lib/mol-canvas3d/helper/pick-helper.js",
+    "marking-preparation": "lib/mol-canvas3d/passes/marking.js",
+    "depth-levels": "lib/mol-canvas3d/passes/hi-z.js",
+}
+
+
+def test_reviewed_readers_cover_their_native_inputs():
+    def files(name):
+        return set(json.loads((JS / "scripts" / f"reviewed-{name}.json").read_text())["files"])
+
+    assert files("image-assets") == {
         "lib/mol-canvas3d/passes/image.js",
         "lib/mol-canvas3d/passes/draw.js",
         "lib/mol-canvas3d/passes/postprocessing.js",
         "lib/mol-canvas3d/passes/smaa.js",
         "lib/mol-gl/webgl/texture.js",
     }
-    picking_path = JS / "scripts/reviewed-picking-readiness.json"
-    picking = json.loads(picking_path.read_text(encoding="utf-8"))
-    assert picking["version"] == manifest["version"]
-    assert set(picking["files"]) == {
+    assert files("picking-readiness") == {
         "lib/mol-canvas3d/helper/pick-helper.js",
         "lib/mol-canvas3d/passes/pick.js",
     }
-    for name, digest in (manifest["files"] | picking["files"]).items():
-        source = JS / "node_modules/molstar" / name
-        assert hashlib.sha256(source.read_bytes()).hexdigest() == digest
-        target = native / name
-        target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(source, target)
-    shutil.copy2(JS / "node_modules/molstar/package.json", native / "package.json")
-    shutil.copy2(JS / "scripts/molstar-component-cache.mjs", scripts)
-    shutil.copy2(qualified, scripts)
-    shutil.copy2(picking_path, scripts)
-    victim = native / (
-        "lib/mol-canvas3d/passes/smaa.js" if boundary == "image" else "lib/mol-canvas3d/helper/pick-helper.js"
-    )
+    shared = {"lib/mol-canvas3d/canvas3d.js", "lib/mol-gl/webgl/context.js", "lib/mol-gl/webgl/resources.js"}
+    assert files("depth-levels") == shared | {_REVIEW_TARGETS["depth-levels"]}
+    assert files("marking-preparation") == shared | {
+        "lib/mol-canvas3d/passes/draw.js",
+        "lib/mol-canvas3d/passes/marking.js",
+        "lib/mol-gl/compute/util.js",
+        "lib/mol-gl/webgl/program.js",
+        "lib/mol-gl/webgl/render-item.js",
+        "lib/mol-util/reference-cache.js",
+    }
+
+
+def _reviewed_checkout(tmp_path):
+    scripts = tmp_path / "scripts"
+    shutil.copytree(JS / "scripts", scripts)
+    provider = JS / "node_modules/molstar"
+    native = tmp_path / "node_modules/molstar"
+    native.mkdir(parents=True)
+    shutil.copy2(provider / "package.json", native / "package.json")
+    version = json.loads((provider / "package.json").read_text())["version"]
+    assert {p.stem.removeprefix("reviewed-") for p in scripts.glob("reviewed-*.json")} == set(_REVIEW_TARGETS)
+    for name, target in _REVIEW_TARGETS.items():
+        review = json.loads((scripts / f"reviewed-{name}.json").read_text())
+        assert review["issue"] and review["version"] == version and target in review["files"]
+        for file, digest in review["files"].items():
+            assert hashlib.sha256((provider / file).read_bytes()).hexdigest() == digest
+            (native / file).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(provider / file, native / file)
+    return native
+
+
+@pytest.mark.parametrize(
+    "boundary,fault",
+    [("image-assets", "none"), ("depth-levels", "conflict"), ("marking-preparation", "duplicate_anchor")]
+    + [(name, fault) for name in _REVIEW_TARGETS for fault in ("digest", "missing", "substitution", "after_setup")],
+)
+def test_build_guards_reviewed_native_inputs(tmp_path, fault, boundary):
+    """Check lazy inputs at setup and actual resolved files on load."""
+    node = shutil.which("node")
+    assert node is not None
+    native = _reviewed_checkout(tmp_path)
+    victim = native / _REVIEW_TARGETS[boundary]
+    entry = tmp_path / "entry.js"
+    entry.write_text("export const control = 1;\n")
+    extra = ""
     if fault == "digest":
-        victim.write_text(
-            victim.read_text(encoding="utf-8") + "\n// Unreviewed native modification.\n", encoding="utf-8"
-        )
+        victim.write_text(victim.read_text() + "\n// Changed.\n")
     elif fault == "missing":
         victim.unlink()
-    entry = tmp_path / "entry.js"
-    entry.write_text("export const control = 1;\n", encoding="utf-8")
+    elif fault in ("conflict", "duplicate_anchor"):
+        manifest = tmp_path / "scripts" / f"reviewed-{boundary}.json"
+        review = json.loads(manifest.read_text())
+        if fault == "conflict":
+            review["files"]["lib/mol-gl/webgl/resources.js"] = "0" * 64
+        else:
+            entry = victim
+            victim.write_text(victim.read_text() + "\n// export class MarkingPass {\n")
+            review["files"][_REVIEW_TARGETS[boundary]] = hashlib.sha256(victim.read_bytes()).hexdigest()
+        manifest.write_text(json.dumps(review))
+    elif fault == "substitution":
+        entry = tmp_path / "second/node_modules/molstar" / _REVIEW_TARGETS[boundary]
+        entry.parent.mkdir(parents=True)
+        shutil.copy2(victim, entry)
+    elif fault == "after_setup":
+        entry = victim
+        extra = (
+            ', { name: "change", setup(b) { b.onStart(() => appendFile('
+            + json.dumps(str(victim))
+            + ', "// changed")); } }'
+        )
     output = tmp_path / "output.js"
     builder = tmp_path / "build.mjs"
     builder.write_text(
         f"import {{ build }} from {json.dumps((JS / 'node_modules/esbuild/lib/main.js').as_uri())};\n"
-        f"import {{ molstarComponentCachePlugin }} from {json.dumps((scripts / 'molstar-component-cache.mjs').as_uri())};\n"
+        'import { appendFile } from "node:fs/promises";\n'
+        'import { molstarCompatibilityPlugin } from "./scripts/molstar-compatibility.mjs";\n'
         f"await build({{ entryPoints: [{json.dumps(str(entry))}], outfile: {json.dumps(str(output))}, "
-        "bundle: true, plugins: [molstarComponentCachePlugin()] });\n",
-        encoding="utf-8",
+        f"bundle: true, plugins: [molstarCompatibilityPlugin(){extra}] }});\n"
     )
     result = subprocess.run([node, str(builder)], capture_output=True, text=True, timeout=30)
     if fault == "none":
@@ -80,10 +123,15 @@ def test_image_assets_build_guard_rejects_changed_native_bytes(tmp_path, fault, 
         assert output.is_file()
     else:
         assert result.returncode != 0
-        assert not output.exists(), "An unqualified readiness seam must emit no bundle."
-        if fault == "digest":
-            expected = "image-asset source differs" if boundary == "image" else "picking-readiness source differs"
-            assert expected in result.stderr
+        assert not output.exists()
+        if fault in ("digest", "after_setup"):
+            assert f"{boundary} source differs" in result.stderr
+        if fault == "substitution":
+            assert "Unexpected Mol* provider" in result.stderr
+        if fault == "conflict":
+            assert "Conflicting Mol* reviews" in result.stderr
+        if fault == "duplicate_anchor":
+            assert "did not match exactly once" in result.stderr
 
 
 def test_component_cache_repair_preserves_native_chemistry_and_releases_inputs(tmp_path):
@@ -93,14 +141,14 @@ def test_component_cache_repair_preserves_native_chemistry_and_releases_inputs(t
     builder = tmp_path / "build.mjs"
     builder.write_text(
         f"import {{ build }} from {json.dumps((JS / 'node_modules/esbuild/lib/main.js').as_uri())};\n"
-        f"import {{ molstarComponentCachePlugin }} from "
-        f"{json.dumps((JS / 'scripts/molstar-component-cache.mjs').as_uri())};\n"
+        f"import {{ molstarCompatibilityPlugin }} from "
+        f"{json.dumps((JS / 'scripts/molstar-compatibility.mjs').as_uri())};\n"
         'import { writeFile } from "node:fs/promises";\n'
         "const adapted = process.argv[2] === 'adapted';\n"
         "const result = await build({ entryPoints: [process.argv[3]], outfile: process.argv[4],\n"
         '  absWorkingDir: process.argv[5], nodePaths: [process.argv[5] + "/node_modules"],\n'
         '  bundle: true, platform: "node", format: "esm", metafile: true,\n'
-        "  plugins: adapted ? [molstarComponentCachePlugin()] : [] });\n"
+        "  plugins: adapted ? [molstarCompatibilityPlugin()] : [] });\n"
         'await writeFile(process.argv[4] + ".inputs.json", JSON.stringify(result.metafile.inputs));\n',
         encoding="utf-8",
     )

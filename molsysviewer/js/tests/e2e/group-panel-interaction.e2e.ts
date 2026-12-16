@@ -78,14 +78,27 @@ async function run() {
         const canvas = controller.plugin.canvas3d;
         const { resources, extensions } = canvas.webgl;
         const link = resources.linkPrograms;
+        const program = resources.program;
+        const pass = controller.plugin.canvas3dContext.passes.draw;
         const enabled = canvas.props.marking.enabled;
+        const occlusion = canvas.props.postprocessing.occlusion;
         const settle = async () => {
+            const start = performance.now();
             while (controller.canvasInsetAnimFrame !== null) {
+                if (performance.now() - start > 5000) throw Error("Dock did not settle");
                 await new Promise(requestAnimationFrame);
             }
         };
         const expand = async () => {
             const calls: boolean[] = [];
+            const overlay: number[] = [];
+            resources.program = (defines: any, code: any, schema: any) => {
+                const result = program.call(resources, defines, code, schema);
+                if (code.name === "overlay" && defines.dMarkingShading.ref.value === "ssao") {
+                    overlay.push(result.id);
+                }
+                return result;
+            };
             resources.linkPrograms = (variants?: string[]) => {
                 if (variants?.length === 1 && variants[0] === "marking") {
                     calls.push(controller.canvasInsetAnimFrame === null && controller.groupPanel.isExpanded());
@@ -99,19 +112,63 @@ async function run() {
                 await settle();
             } finally {
                 resources.linkPrograms = link;
+                resources.program = program;
             }
-            return calls;
+            return { calls, overlay, shading: pass.marking.overlay.values.dMarkingShading.ref.value };
         };
         const initial = await expand();
+        const repeat = await expand();
         canvas.setProps({ marking: { enabled: false } });
         const disabled = await expand();
         canvas.setProps({ marking: { enabled } });
-        return { initial, disabled, supported: enabled && !!extensions.parallelShaderCompile,
+        canvas.setProps({ postprocessing: { occlusion: { name: "off", params: {} } } });
+        const unshaded = await expand();
+        canvas.setProps({ postprocessing: { occlusion } });
+        return { initial, repeat, disabled, unshaded, supported: enabled && !!extensions.parallelShaderCompile,
             selected: controller.activeSelection.getCurrentItems().length };
     });
-    assert.deepEqual(preparation.initial, preparation.supported ? [true] : []);
-    assert.deepEqual(preparation.disabled, []);
+    assert.deepEqual(preparation.initial.calls, preparation.supported ? [true] : []);
+    assert.equal(preparation.initial.overlay.length, preparation.supported ? 1 : 0);
+    assert.equal(preparation.initial.shading, "off");
+    assert.deepEqual(preparation.repeat, preparation.initial);
+    assert.deepEqual(preparation.disabled.calls, []);
+    assert.deepEqual(preparation.disabled.overlay, []);
+    assert.deepEqual(preparation.unshaded.overlay, []);
     assert.equal(preparation.selected, 0);
+
+    // A full native restoration used to retain one depth pyramid per cycle.
+    const resources = await page.evaluate(async () => {
+        const controller = (window as any).__controller;
+        const cv = controller.plugin.canvas3d;
+        const { gl, stats } = cv.webgl;
+        const draw = () => (window as any).Harness.readCanvasDraw(cv, () => performance.now(), 10000);
+        const snapshot = () => [stats.resourceCounts.texture, stats.resourceCounts.framebuffer];
+        await draw();
+        const counts = [snapshot()];
+        for (let cycle = 0; cycle < 2; cycle++) {
+            const ext = gl.getExtension("WEBGL_lose_context");
+            if (!ext) throw Error("Expected WEBGL_lose_context");
+            const waitFor = (type: string) => new Promise<void>((resolve, reject) => {
+                const timer = setTimeout(() => reject(Error("Timeout waiting for " + type)), 10000);
+                gl.canvas.addEventListener(type, () => { clearTimeout(timer); resolve(); }, { once: true });
+            });
+            const lost = waitFor("webglcontextlost");
+            ext.loseContext();
+            await lost;
+            if (!controller.webglContextLost) throw Error("Missing context loss");
+            const restored = waitFor("webglcontextrestored");
+            // The browser must finish dispatching the cancelled loss event
+            // before restoration is legal. A promise continuation can run inside it.
+            setTimeout(() => ext.restoreContext(), 0);
+            await restored;
+            if (controller.webglContextLost) throw Error("Missing context recovery");
+            await draw();
+            counts.push(snapshot());
+        }
+        return counts;
+    });
+    assert.deepEqual(resources[1], resources[0]);
+    assert.deepEqual(resources[2], resources[0]);
     
     console.log("[E2E] GroupPanel is visible. Opening...");
     const toggle = page.locator('[data-molsysviewer-group-panel-toggle="true"]');

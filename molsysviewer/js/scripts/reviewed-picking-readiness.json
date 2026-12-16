@@ -1,4 +1,5 @@
 {
+  "issue": "uibcdf/molsysviewer#389",
   "version": "5.13.1",
   "files": {
     "lib/mol-canvas3d/helper/pick-helper.js": "4db6799baa56ac800a11aa240264c4d83d3a79ac96ab66b20d386b4635cc4a90",

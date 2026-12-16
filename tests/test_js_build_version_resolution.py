@@ -78,9 +78,14 @@ def test_build_routes_refuse_unreviewed_molstar_cache_inputs(tmp_path, target, u
     if unreviewed == "version":
         metadata["version"] = "99.0.0"
     (provider / "package.json").write_text(json.dumps(metadata), encoding="utf-8")
-    # Keep the independent image-readiness boundary qualified so this fault
+    # Keep the independent native boundaries qualified so this fault
     # still reaches the component-cache bytes it is meant to exercise.
-    for manifest in ("reviewed-image-assets.json", "reviewed-picking-readiness.json"):
+    for manifest in (
+        "reviewed-image-assets.json",
+        "reviewed-picking-readiness.json",
+        "reviewed-depth-levels.json",
+        "reviewed-marking-preparation.json",
+    ):
         assets = json.loads((JS / "scripts" / manifest).read_text(encoding="utf-8"))
         for name in assets["files"]:
             target_file = provider / name
