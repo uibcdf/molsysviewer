@@ -1279,3 +1279,25 @@ starts with Ser3. The four `ordinary-*` runs complement the existing
 ordinary spacefill captures in the reopening inventory. Each of the
 ten launches retains raw results, three images, a summary with pixel
 comparisons and timing, a service log and GPU samples.
+
+## December 16 HP35 preparation and recovery
+
+Verify `qualification/pre-1.0/2026-12-16-hp35-warm-egl/` and every child
+manifest. The [measurement guide](performance/hp35_preparation_20261216.md)
+covers 34 launches on the same ten-plane polymer fixture. Preserve the
+folder names. The observer uses them to choose the style, order, context
+losses and captures.
+
+* Two controls repeat the previous shading study. Nine `cold-` and
+  `warm-` pairs isolate early program acquisition at `f024f96b`.
+  The initial restore captures include intermediate samples.
+* Seven `original-` and `integrated-` pairs compare the standard harness
+  at `f024f96b` and `75e92e40`. Repetitions 2 and 3 ran separately from
+  the software suites. Each folder holds the raw trace, GPU samples,
+  PNGs, timings and service log.
+* `inputs.json` records the builds and the earlier manifest hashes.
+  `probes/` holds the additional scripts and build inputs. Use
+  `original.sha256` for the earlier harness and `normal.sha256` for the
+  integrated one. `browser/` holds local validation logs.
+  `package-review.json` records the 5.14.0 registry integrity and nine
+  file comparisons without redistributing the package.

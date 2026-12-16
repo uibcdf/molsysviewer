@@ -1,0 +1,97 @@
+# Keeping MolSysViewer compatible with official Mol*
+
+**Implemented on the 5.13.1 source line.** Use one npm dependency and its
+lockfile. The runtime, unit tests and browser harness all use
+[the same esbuild plugin](../molsysviewer/js/scripts/molstar-compatibility.mjs).
+The plugin makes local edits in memory while bundling. Other applications
+can use the original installation. No developer has to patch an npm tree,
+carry a private distribution or keep a second source checkout.
+
+## Where a change belongs
+
+1. Keep scientific identity, coordinates, selections and reproducible scene
+   choices in the [owning component](core_and_addon_boundary.md). For example,
+   the capped peptide is one molecule even if a renderer infers a ligand
+   from the first residue. A presentation preference belongs to MolSysViewer.
+2. Prefer public Mol* APIs. A representation, color theme or behavior can
+   register with the existing plugin instance and release its listeners
+   and resources on disposal. Test independent instances and reopening.
+   Keep UI policy outside the provider. An optional scientific add-on
+   uses the MolSysViewer add-on contract. It need not ship its own Mol*.
+3. If a private read is essential, isolate the types and access inside
+   `src/plugin/` and register the reviewed files. Preserve upstream bytes
+   when a read suffices. Keep native details out of the Python API,
+   observation records, session files and portable scenes.
+4. Reserve a source edit for a demonstrated provider problem or a measured
+   capability gap. First retain the unmodified control. Keep one removable
+   module per change under `molsysviewer/js/scripts/molstar/`. Avoid global
+   prototype changes, install hooks and implicit resolution aliases.
+
+## Build inventory
+
+Each ID selects `scripts/reviewed-<id>.json` under `molsysviewer/js/`.
+It records the issue, version and SHA-256 of the relevant installed files.
+All five entries are active. This table covers this builder's scope.
+
+| ID | Effect and check | Retire when the official package passes the control |
+| --- | --- | --- |
+| [component-cache](../molsysviewer/js/scripts/molstar/component-cache.mjs) | Use weak keys only for the BasicData component-name cache. Compare [native chemistry and release of input buffers](molstar_component_cache_compatibility.md). | Unmodified readers release the tables and buffers and preserve the component map. Track [#37](pending_proposals/molstar_component_cache_upstream_followup.md). |
+| [picking-readiness](../molsysviewer/js/scripts/molstar/picking-readiness.mjs) | Finish a pending read on a synchronous pick even when the scene is clean. Run `native-picking-readiness` with independent viewers. | A first synchronous pick during an outstanding read returns the expected hit, including after a frame change. |
+| [image-assets](../molsysviewer/js/src/plugin/image-assets.ts) | Verify only. Wait for the two real SMAA textures. Run `studio-image-export` including cancellation and retry. | The native readiness signal covers completed uploads and matching first export pixels. |
+| [marking-preparation](../molsysviewer/js/scripts/molstar/marking-preparation.mjs) | Add a local method to reserve the SSAO overlay program. [Studio](../molsysviewer/js/src/plugin/prepare-marking.ts) decides when to call it. | Use a native preparation path after checking [cold hover, repeated opening, resource lifetime and image equivalence](performance/hp35_preparation_20261216.md). |
+| [depth-levels](../molsysviewer/js/scripts/molstar/depth-levels.mjs) | Release superseded Hi-Z textures and framebuffers during a context reset. Run `group-panel-interaction` and the [HP35 restore pair](performance/hp35_preparation_20261216.md#depth-resources). | A supported native context restores twice with stable counts and matching draws and picks. |
+
+The builder checks version and inputs before bundling, including paths
+absent from a small entry point. It verifies the resolved file and hashes
+the exact bytes used again on load. Multiple entries can review the same
+file if their hashes agree. Only one entry may edit it. Each replacement
+must match exactly once. A mismatch stops the build for review. The
+[guard tests](../tests/test_molstar_compatibility.py) cover missing files,
+changed bytes, a second provider, changes during a build, a conflicting
+review and an ambiguous anchor.
+
+## Upgrades and upstream work
+
+For each candidate inspect the official package, matching tag and current
+upstream work separately. Record branch, commit and artifact digest.
+For auxiliary probes use [the explicit provider builder](../molsysviewer/js/scripts/build-molstar-probe.mjs)
+and verify consumed bytes. Run the smallest native control first. Reapply
+only changes still needed, review each file and repeat the affected real
+workflows. Delete the module, review entry, manifest and optional caller
+when the replacement passes. Keep the behavioral regression test.
+Version numbers and matching individual files alone cannot qualify a
+package. See [#39](pending_proposals/qualify_molstar_5_13_1_pre_1_0.md)
+for host and installed-artifact work.
+
+Propose portable fixes upstream with a minimal example using stock Mol*,
+the affected versions, a failing test and a narrowly scoped change.
+Check open and closed work first and contribute to an existing report
+where possible. Discuss public hooks before generalizing a Studio-specific
+optimization. Keep local policy and chemical interpretation here.
+External publication requires the maintainer's authorization.
+
+### Review on 2026-12-16
+
+The installed runtime is npm 5.13.1. The separate inspection checkout was
+`master` at `3e4c9b428bbad63f6719e007d5468bd69260eebf`, with local tag
+`v5.13.1` at `a4e9cc79415213263090ee47bf380d2a33e0118e`. Neither selected
+the runtime. The [5.14.0 registry artifact](https://registry.npmjs.org/molstar/5.14.0)
+matched the registry SHA-512 and reported gitHead
+`1c8f9006168ce7a4d0e4fa590a4d413ec13eead7`. All nine files compared
+in [the recorded sample](performance/hp35_preparation_20261216.md#reproduction)
+matched the installed bytes. No upgrade was made.
+
+* **Cache.** The [development audit](https://github.com/molstar/molstar/blob/e6918d9ee9a7e165e648e7936cc1973113677c5a/.v6/perf-audit-3/bugs.md#L37)
+  already records the problem. The inspected [reader](https://github.com/molstar/molstar/blob/e6918d9ee9a7e165e648e7936cc1973113677c5a/packages/model/src/formats/structure/basic/properties.ts#L189)
+  still uses [a strong map](https://github.com/molstar/molstar/blob/e6918d9ee9a7e165e648e7936cc1973113677c5a/packages/core/src/util/memoize.ts#L29-L30).
+  Keep the existing follow-up.
+* **Depth.** The [5.14.0 reset](https://github.com/molstar/molstar/blob/1c8f9006168ce7a4d0e4fa590a4d413ec13eead7/src/mol-canvas3d/passes/hi-z.ts#L517-L525)
+  discards the level list before rebuilding. This is the first candidate
+  for a small upstream report if 5.x fixes are accepted. The
+  [development implementation](https://github.com/molstar/molstar/blob/e6918d9ee9a7e165e648e7936cc1973113677c5a/packages/graphics/src/canvas3d/passes/hi-z.ts#L773-L785)
+  has a different lifecycle. Establish its behavior independently.
+* **Interactions.** Development has [explicit pending picks](https://github.com/molstar/molstar/blob/e6918d9ee9a7e165e648e7936cc1973113677c5a/packages/graphics/src/canvas3d/helper/pick-helper.ts),
+  [canvas preparation](https://github.com/molstar/molstar/blob/e6918d9ee9a7e165e648e7936cc1973113677c5a/packages/graphics/src/canvas3d/canvas3d.ts#L1253)
+  and [marking preparation](https://github.com/molstar/molstar/blob/e6918d9ee9a7e165e648e7936cc1973113677c5a/packages/graphics/src/canvas3d/passes/marking.ts#L151).
+  These are source observations. Run the controls before proposing
+  equivalent APIs or dropping local adaptations.

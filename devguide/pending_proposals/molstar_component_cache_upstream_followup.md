@@ -28,6 +28,10 @@ is now adopted pre-1.0 under uibcdf/molsysviewer#372; future v6/evolution
 retains uibcdf/molsysviewer#115's post-1.0 scope. The selected 5.13.1 source
 still requires the exact-version/byte-checked repair.
 
+The [December 16 inspection](../molstar_compatibility.md#review-on-2026-12-16)
+found matching component-reader and memoizer bytes in npm 5.14.0.
+Development still uses strong keys. Keep the existing follow-up open.
+
 ## How
 
 At dependency/release review checkpoints, inspect the upstream

@@ -725,6 +725,8 @@ Git retains the plan.
 
 ### Runtime and protocol
 
+- [Mol* compatibility](molstar_compatibility.md) — extension ownership,
+  the build inventory, retirement criteria and the upstream review.
 - [`data_plane_architecture.md`](data_plane_architecture.md) — how structural
   arrays travel as typed binary buffers, planar per structure. **Complete for
   pre-1.0** (D0–D4 and the Qt payload scheme).

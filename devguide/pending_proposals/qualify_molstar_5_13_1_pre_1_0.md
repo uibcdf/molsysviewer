@@ -28,6 +28,11 @@ scope and its outstanding source/installed exits without waiting for v6.
 The [#369 assessment](../molstar_integration_review_20261112.md) supplies the
 three baselines, capability matrix, native comparisons and migration rationale.
 Its historical receiving qualifies neither this migration nor a new package.
+
+The [current compatibility inventory](../molstar_compatibility.md#build-inventory)
+includes Studio preparation and depth recovery in `75e92e40`. Carry these
+changes into the next source and installed checks. The [HP35 runs](../performance/hp35_preparation_20261216.md)
+cover local browser behavior only.
 This is an additional stream in #315, without changing its original 46 outcomes.
 
 ## Frozen inputs and recovery

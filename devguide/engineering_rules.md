@@ -29,6 +29,9 @@ destroyed by any per-atom colouring. It took a whole phase to unwind. See
 Code that contradicts it is a bug. Changing the behaviour it describes means **editing that file in
 the same commit** and declaring the change in its §Migration table.
 
+For Mol* changes use the [integration and compatibility guide](molstar_compatibility.md).
+It separates public extensions, private reads and reviewed build edits.
+
 **Breaking changes are declared, never softened.** No shims, no deprecation periods. MolSysViewer
 has no external users; a shim buys nothing and hides the break.
 

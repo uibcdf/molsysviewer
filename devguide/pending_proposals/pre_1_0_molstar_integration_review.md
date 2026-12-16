@@ -32,6 +32,10 @@ The [1.0 closure route](../path_to_1_0.md#closure-route) and
 include this additional requirement. It does not alter the original 46-outcome
 denominator or count as delivered work merely because this record exists.
 
+The [December 16 review](../molstar_compatibility.md#review-on-2026-12-16)
+records the current package comparison, development sources and active
+build adaptations. The selected dependency remains 5.13.1.
+
 ## Finding reconciliation — 2026-11-29
 
 The [dated assessment](../molstar_integration_review_20261112.md#disposition-ledger)

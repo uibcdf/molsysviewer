@@ -43,6 +43,22 @@ def test_studio_comparison_keeps_draws_renderer_and_membership(data, size):
         pointer = results.parent / "2026-12-16-hp35-hover-egl"
         openings = results.parent / "2026-12-16-hp35-open-egl"
         shaded = results.parent / "2026-12-16-hp35-shade-egl"
+        warm = results.parent / "2026-12-16-hp35-warm-egl"
+        for case in _PRODUCT_CASES:
+            for variant in ("original", "integrated"):
+                probes[warm / f"{variant}-{case}"] = "studio-warm-product-1"
+        for control in ("ribbon-1", "sticks-reverse-1"):
+            probes[warm / control] = "studio-shade-hover-1"
+        for case in _PREPARATION_PAIRS:
+            schema = "studio-warm-1"
+            if case.startswith("settle-"):
+                schema = "studio-warm-settled-1"
+            elif case.startswith(("repeat-", "intact-")):
+                schema = "studio-warm-compare-1"
+            elif case.startswith("first-"):
+                schema = "studio-warm-first-1"
+            for variant in ("cold", "warm"):
+                probes[warm / f"{variant}-{case}"] = schema
         for style in _SHADE_STYLES:
             for order in ("", "-reverse"):
                 probes[shaded / f"{style}{order}-1"] = "studio-shade-hover-1"
@@ -670,6 +686,170 @@ def test_first_shaded_hover_keeps_source_atoms_bonds_and_camera(data, strip_resi
             crops.append(frame.convert("RGB").crop((720, 0, 1920, 1080)))
     for a, b in ((0, 2), (1, 2), (0, 1)):
         assert ImageChops.difference(crops[a], crops[b]).getbbox()
+
+
+_PREPARATION_PAIRS = {
+    "ribbon-1": "ribbon-1",
+    "sticks-reverse-1": "sticks-reverse-1",
+    "space-1": "space-1",
+    "quick-space-reverse-1": "space-reverse-1",
+    "restore-ribbon-1": "ribbon-1",
+    "settle-restore-ribbon-1": "ribbon-1",
+    "intact-restore-ribbon-1": "ribbon-1",
+    "repeat-restore-ribbon-1": "ribbon-1",
+    "first-intact-restore-ribbon-1": "ribbon-1",
+}
+
+
+@pytest.mark.parametrize("case,reference", _PREPARATION_PAIRS.items())
+def test_early_overlay_link_preserves_the_scene_and_reuses_the_native_program(data, case, reference):
+    shared = data[1].parent
+    study = shared / "2026-12-16-hp35-warm-egl"
+    original = shared / "2026-12-16-hp35-shade-egl" / reference
+    previous = json.loads((original / "run-1.json").read_text())["browser"]["dock"]
+    control = None
+    for prepared, prefix in ((False, "cold"), (True, "warm")):
+        folder = study / f"{prefix}-{case}"
+        dock = json.loads((folder / "run-1.json").read_text())["browser"]["dock"]
+        prep = dock["preparation"]
+        assert prep["warm"] is prepared and prep["quick"] == case.startswith("quick-")
+        assert prep["calls"] == 3
+        for key in ("liveStyle", "after", "geometry", "count"):
+            assert dock[key] == previous[key]
+        for row, before in zip(dock["rows"], previous["rows"], strict=True):
+            for key in ("phase", "i", "atoms", "selected", "shading", "markers"):
+                assert row.get(key) == before.get(key)
+        for filename in ("hover.png", "selected.png", "cleared.png"):
+            captured = (folder / filename).read_bytes()
+            assert captured == (study / f"cold-{case}" / filename).read_bytes()
+            same_as_previous = captured == (original / filename).read_bytes()
+            assert same_as_previous != (prep["quick"] and filename == "hover.png")
+        states = {sample["label"]: sample for sample in prep["states"]}
+        for label, state in states.items():
+            assert not state["selected"]
+            assert bool(state["markers"]) == (label == "hover")
+        assert states["open"]["shading"] == "off"
+        assert states["hover"]["shading"] == "ssao"
+        # These pre-repair receipts measure a second independent problem.
+        # Hi-Z discards its old levels on every restore in 5.13.1.
+        for before, after in (("open", "prepared"), ("clear", "used")):
+            if after in states:
+                counts = states[before]["counts"].copy()
+                counts["texture"] += 11
+                counts["framebuffer"] += 11
+                assert states[after]["counts"] == counts
+        assert states["end"]["counts"] == states.get("used", states["clear"])["counts"]
+        if not prepared:
+            assert not prep["reservations"]
+            _check_overlay_program(dock["rows"])
+            control = states
+        else:
+            reservations = prep["reservations"]
+            assert [e["phase"] for e in reservations] == ["open1", "open2", "open3"]
+            assert all(e["was"] == e["now"] and e["mode"] == "ssao" for e in reservations)
+            programs = [(r["phase"], e) for r in dock["rows"] for e in r["native"] if e[3:5] == ["compute", "overlay"]]
+            assert [(phase, e[0]) for phase, e in programs] == [("open1", "link"), ("hover1", "finalize")]
+            link, finalize = (event for _, event in programs)
+            assert {e["program"] for e in reservations} == {link[5]} == {finalize[5]}
+            assert reservations[0]["start"] <= link[1] <= link[2] <= reservations[0]["end"] <= finalize[1]
+            for label in states:
+                # The final dock inset precedes the next native viewport commit.
+                if label != "open":
+                    assert states[label]["bytes"] == control[label]["bytes"]
+                counts = control[label]["counts"].copy()
+                if label in ("open", "prepared"):
+                    counts["program"] += 1
+                    counts["shader"] += 2
+                assert states[label]["counts"] == counts
+        reports = prep["reports"]
+        if "restore-" in case and "intact-" not in case:
+            assert [r["label"] for r in reports] == ["prepared", "used"]
+            for report in reports:
+                assert report["messages"] == ["webgl_context_lost", "webgl_context_restored"]
+                assert report["start"] <= report["lost"] < report["sent"] <= report["back"] <= report["draw"]
+        else:
+            assert not reports
+        if "accumulation" in dock:
+            _check_converged_captures(study, folder, dock)
+
+
+def _check_converged_captures(study, folder, dock):
+    import zlib
+
+    from PIL import Image
+
+    acc = dock["accumulation"]
+    labels = {c["label"]: c["last"] for c in acc["captures"]}
+    assert {"before", "recovered", "reused"} <= labels.keys()
+    for name, last in labels.items():
+        sample = acc["samples"][last]
+        assert sample["label"] == name and sample["out"] == -2
+        file = folder / f"{name}.png"
+        with Image.open(file) as frame:
+            crop = frame.crop((800, 200, 1760, 880)).convert("RGBA").transpose(Image.Transpose.FLIP_TOP_BOTTOM)
+            assert zlib.crc32(crop.tobytes()) == sample["crc"]
+        reference = "again" if name in ("redraw", "first") else "cleared"
+        assert file.read_bytes() == (folder / f"{reference}.png").read_bytes()
+    assert (folder / "again.png").read_bytes() == (study / "cold-intact-restore-ribbon-1/again.png").read_bytes()
+    assert acc["markers"] == dock["rows"][1]["markers"]
+    if "redraw" in labels:
+        assert not acc["active"] and acc["markers"] == acc["redrawn"]
+    if "first" in labels:
+        assert not acc["prior"] and acc["first"] == acc["refreshed"] == acc["markers"]
+
+
+_PRODUCT_CASES = ("ribbon-1", "sticks-reverse-1", "space-1", "restore-ribbon-1", "ribbon-2", "space-2", "space-3")
+
+
+@pytest.mark.parametrize("case", _PRODUCT_CASES)
+def test_bundled_overlay_and_depth_recovery_match_real_residue_picks(data, case):
+    study = data[1].parent / "2026-12-16-hp35-warm-egl"
+    restoration = case.startswith("restore-")
+    style = case.rsplit("-", 1)[0]
+    reference = study / ("cold-repeat-restore-ribbon-1" if restoration else f"cold-{style}-1")
+    trace = json.loads((reference / "run-1.json").read_text())["browser"]["dock"]
+    for variant in ("original", "integrated"):
+        folder = study / f"{variant}-{case}"
+        dock = json.loads((folder / "run-1.json").read_text())["browser"]["dock"]
+        for key in ("liveStyle", "after", "count", "geometry"):
+            assert dock[key] == trace[key]
+        expected_images = {p.name: p.read_bytes() for p in reference.glob("*.png")}
+        assert {p.name: p.read_bytes() for p in folder.glob("*.png")} == expected_images
+        for row, picked in zip(dock["rows"], trace["rows"], strict=True):
+            for key in ("phase", "shading", "i", "atoms", "selected"):
+                assert row.get(key) == picked.get(key)
+            if "markers" in row:
+                assert all(m["instanceId"] == 0 for m in picked["markers"])
+                assert row["markers"] == [
+                    dict(type=m["type"], k=m["groupId"], marker=m["marker"]) for m in picked["markers"]
+                ]
+        prep = dock["preparation"]
+        usage = prep["programs"]
+        assert len({e["id"] for e in usage}) == 1
+        assert {e["shading"] for e in usage} == {"ssao"}
+        phases = ["open1", "hover1", "open2", "open3"] if variant == "integrated" else ["hover1"]
+        assert [e["phase"] for e in usage] == phases
+        states = {e["label"]: e for e in prep["states"]}
+        assert all(not e["selected"] for e in prep["states"])
+        assert states["open"]["shading"] == "off"
+        assert states["open"]["counts"]["program"] == states["start"]["counts"]["program"] + (variant == "integrated")
+        assert states["end"]["counts"] == states.get("used", states["clear"])["counts"]
+        if restoration:
+            _check_converged_captures(study, folder, dock)
+            assert [r["label"] for r in prep["reports"]] == ["prepared", "used"]
+            for report in prep["reports"]:
+                assert report["messages"] == ["webgl_context_lost", "webgl_context_restored"]
+            for before, after in (("open", "prepared"), ("clear", "used")):
+                expected = states[before]["counts"].copy()
+                assert states[after]["size"] == [1360, 1080]
+                if variant == "original":
+                    expected["texture"] += 11
+                    expected["framebuffer"] += 11
+                assert states[after]["counts"] == expected
+            extra = states["used"]["bytes"]["texture"] - states["clear"]["bytes"]["texture"]
+            assert extra == (5592404 if variant == "original" else 0)
+        else:
+            assert not prep["reports"]
 
 
 def test_water_vertices_colors_and_directed_bond_picks(data):
