@@ -296,11 +296,13 @@ images and both renderers as independent references.
    writes. [Geometry and first mount](performance/hp35_studio_20261216.md)
    are measured separately. `6e7fc2a8` builds each chain once and
    `267ec82b` preserves the buttons through selection and context changes.
-   [Three traces](performance/hp35_studio_20261216.md#what-takes-time-after-a-click)
-   separate layout and canvas work. Reverse the selection order and
-   isolate the cause of the repeated layout.
-   Profile the edge loop and buffer finalization inside `createLinkLines`
-   without hiding water or changing its representation.
+   [Both selection orders](performance/hp35_layout_20261216.md)
+   exposed costly layout after count changes. The panel now fills the
+   remaining height, confines paint to each chain and
+   [indexes mounted groups](performance/hp35_layout_20261216.md#dispatch-and-the-group-index).
+   Separate the first canvas update from presentation. The edge loop dominates
+   `createLinkLines`. Distinguish bond filters, coordinates, style and
+   vertex writes without hiding water or changing its representation.
    The [memory measurements](performance/hp35_studio_20261216.md#memory-and-scale)
    suggest insufficient headroom for a million atoms. Reassess
    on a larger allocation and check physical presentation.

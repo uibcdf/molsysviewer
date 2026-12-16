@@ -29,25 +29,40 @@ def test_studio_comparison_keeps_draws_renderer_and_membership(data, size):
     fixtures = reference / "polymer/fixtures"
     before = _series(reference / "studio" / size, fixtures, size)
     current = _series(results / size, fixtures, size)
-    diagnostics = []
-    kind = "geometry-mount-1" if size == "xlarge" else "studio-clicks-1"
-    probe = "mount" if size == "xlarge" else "click"
+    folder = results.parent / "2026-12-16-hp35-layout-egl"
+    if size == "large":
+        current.extend(_series(results / "memory-large", fixtures, size))
+        probes = {
+            folder / "isolate": "studio-layout-probe-1",
+            folder / "contain": "studio-containment-1",
+            folder / "flex": "studio-flex-probe-1",
+            folder / "body": "studio-body-probe-1",
+        }
+        traces = results.parent / "2026-12-16-hp35-selection-egl"
+        for launch in range(1, 4):
+            probes[traces / f"trace-{launch}"] = "studio-timeline-1"
+            probes[folder / f"forward-{launch}"] = "studio-timeline-1"
+            probes[folder / f"indexed-{launch}"] = "studio-timeline-1"
+            for case in ("reverse", "replay", "indexed-reverse"):
+                probes[folder / f"{case}-{launch}"] = "studio-reverse-1"
+        for launch in (1, 2):
+            for case in ("before", "after", "indexed"):
+                probes[folder / f"dispatch-{case}-{launch}"] = "studio-dispatch-1"
+    else:
+        probes = {folder / f"edges-{launch}": "water-edges-1" for launch in (1, 2)}
     for suffix in ("before", "after"):
-        row = json.loads((results / f"{probe}-{suffix}/run-1.json").read_text())
-        assert row["schemaVersion"] == kind
+        if size == "large":
+            probes[results / f"click-{suffix}"] = "studio-clicks-1"
+        else:
+            probes[results / f"mount-{suffix}"] = "geometry-mount-1"
+
+    diagnostics = []
+    for path, schema in probes.items():
+        row = json.loads((path / "run-1.json").read_text())
+        assert row["schemaVersion"] == schema
         with pytest.raises(ValueError, match="standard trajectory benchmark schema"):
             summarize(fixtures, size, [*current[:2], row])
         diagnostics.append(row)
-
-    if size == "large":
-        current.extend(_series(results / "memory-large", fixtures, size))
-        traces = results.parent / "2026-12-16-hp35-selection-egl"
-        for launch in range(1, 4):
-            row = json.loads((traces / f"trace-{launch}/run-1.json").read_text())
-            assert row["schemaVersion"] == "studio-timeline-1"
-            with pytest.raises(ValueError, match="standard trajectory benchmark schema"):
-                summarize(fixtures, size, [*current[:2], row])
-            diagnostics.append(row)
     control = before[0]["browser"]
     for sample in current + diagnostics:
         for key in ("fixtureFiles", "pythonPreparation", "drawCriterion", "case", "structures"):
@@ -132,29 +147,28 @@ def test_studio_selection_keeps_source_atoms_and_pixels(data):
     assert (results / "click-after/selected.png").read_bytes() != (results / "click-after/context.png").read_bytes()
 
 
-@pytest.mark.parametrize("launch", [1, 2, 3])
-def test_studio_timeline_matches_clicks_and_does_not_count_nested_paints_twice(data, launch):
-    _, results = data
-    control = results / "click-after"
-    reference = json.loads((control / "run-1.json").read_text())["browser"]
-    folder = results.parent / f"2026-12-16-hp35-selection-egl/trace-{launch}"
-    browser = json.loads((folder / "run-1.json").read_text())["browser"]
+def _check_timeline(folder, browser):
+    """Independently reconstruct the intervals, including nested Paint events."""
     summaries = json.loads((folder / "summary.json").read_text())
     trace = browser["timeline"]
-    for name in ("selected.png", "context.png"):
-        assert (folder / name).read_bytes() == (control / name).read_bytes()
-    for original, sample, summary in zip(reference["samples"], browser["samples"], summaries, strict=True):
-        for key in ("mode", "i", "selected", "atoms", "count", "retained"):
-            assert sample[key] == original[key]
+    for sample, summary in zip(browser["samples"], summaries, strict=True):
         prefix = f"hp35:{sample['mode']}{sample['i']}:"
         assert summary["operation"] == prefix
         marks = [(name.removeprefix(prefix), start) for name, start, _ in trace if name.startswith(prefix)]
         (begin,) = [t for name, t in marks if name == "start"]
+        (sent,) = [t for name, t in marks if name == "dispatched"]
         (end,) = [t for name, t in marks if name == "callback2"]
+        assert summary["ms"]["dispatch"] == (sent - begin) / 1000
+        ticks = zip(
+            [t for name, t in marks if name == "tick-in"], [t for name, t in marks if name == "tick-out"], strict=True
+        )
+        assert summary["ms"]["tick"] == sum(stop - start for start, stop in ticks) / 1000
         assert summary["ms"]["elapsed"] == (end - begin) / 1000
         assert summary["ms"]["elapsed"] == pytest.approx(sample["twoFrames"], abs=1)
         draws = [t for name, t in marks if name == "didDraw"]
-        assert summary["draws"] == len(draws) == (2 if sample["mode"] == "select" else 0)
+        assert summary["draws"] == len(draws)
+        if sample["mode"] in ("select", "context", "clear"):
+            assert len(draws) == (2 if sample["mode"] == "select" else 0)
         for event in ("Layout", "Paint"):
             edges = {begin, end}
             spans = [(t, t + dt) for name, t, dt in trace if name == event]
@@ -164,3 +178,102 @@ def test_studio_timeline_matches_clicks_and_does_not_count_nested_paints_twice(d
                 b - a for a, b in zip(ordered, ordered[1:]) if any(start <= a and b <= stop for start, stop in spans)
             )
             assert summary["ms"][event] == covered / 1000
+
+
+def test_studio_layout_probe_isolates_the_count_and_keeps_pane_geometry(data):
+    _, results = data
+    layout = results.parent / "2026-12-16-hp35-layout-egl"
+    for experiment in ("isolate", "contain", "flex", "body"):
+        run = json.loads((layout / experiment / "run-1.json").read_text())["browser"]
+        _check_timeline(layout / experiment, run)
+        assert run["total"] == 31056
+        for row in run["samples"]:
+            assert row["sameSize"] and row["currentGeometry"] == run["geometry"]
+            assert row["calls"] == 48 and row["writes"] == 1
+            assert row["scroll"] == (row["mode"] not in ("noScroll", "bothOff"))
+            assert row["enabled"] == (row["mode"] not in ("noCount", "bothOff"))
+            if row["enabled"]:
+                assert row["badge"] == f"{len(row['atoms'])} atoms active · 0 saved"
+
+
+@pytest.mark.parametrize("launch", [1, 2, 3])
+@pytest.mark.parametrize("reverse", [False, True])
+def test_studio_selection_order_preserves_source_and_panel_images(data, launch, reverse):
+    _, results = data
+    layout = results.parent / "2026-12-16-hp35-layout-egl"
+    if reverse:
+        control = layout / f"reverse-{launch}"
+        updated = layout / f"replay-{launch}"
+        indexed = layout / f"indexed-reverse-{launch}"
+    else:
+        control = results.parent / f"2026-12-16-hp35-selection-egl/trace-{launch}"
+        updated = layout / f"forward-{launch}"
+        indexed = layout / f"indexed-{launch}"
+    original = json.loads((results / "click-after/run-1.json").read_text())["browser"]
+    atoms = {s["i"]: s["atoms"] for s in original["samples"] if s["mode"] == "select"}
+    first, second = (3, 1) if reverse else (1, 3)
+    for folder in (control, updated, indexed):
+        record = json.loads((folder / "run-1.json").read_text())
+        assert record["browserProcessRssMb"]["missed"] == 0
+        run = record["browser"]
+        _check_timeline(folder, run)
+        assert run["total"] == original["total"] == 31056
+        assert [(s["i"], s["mode"], s["selected"]) for s in run["samples"]] == [
+            (first, "select", first),
+            (second, "select", second),
+            (6, "context", second),
+            (6, "clear", second),
+        ]
+        for s in run["samples"]:
+            assert s["atoms"] == atoms[s["selected"]]
+            assert s["retained"] == s["count"] == 38
+    for name in ("selected.png", "context.png"):
+        assert (updated / name).read_bytes() == (control / name).read_bytes()
+        assert (indexed / name).read_bytes() == (control / name).read_bytes()
+        if not reverse:
+            assert (control / name).read_bytes() == (results / "click-after" / name).read_bytes()
+
+
+def test_studio_dispatch_probe_checks_repeated_selection_and_context(data):
+    _, results = data
+    folder = results.parent / "2026-12-16-hp35-layout-egl"
+    original = json.loads((results / "click-after/run-1.json").read_text())["browser"]
+    for case in ("before", "after", "indexed"):
+        for launch in (1, 2):
+            path = folder / f"dispatch-{case}-{launch}"
+            browser = json.loads((path / "run-1.json").read_text())["browser"]
+            _check_timeline(path, browser)
+            assert len(browser["samples"]) == 20
+            for i, sample in enumerate(browser["samples"]):
+                control = original["samples"][i % 4]
+                assert sample["mode"] == f"{i // 4}-{control['mode']}"
+                for key in ("i", "atoms", "selected", "retained", "count"):
+                    assert sample[key] == control[key]
+                calls, elapsed = sample["times"]["strip.refreshHighlights"]
+                assert calls == 48 and 0 <= elapsed <= sample["sync"]
+            for name in ("selected.png", "context.png"):
+                assert (path / name).read_bytes() == (results / "click-after" / name).read_bytes()
+
+
+def test_water_edge_timings_and_source_identities(data):
+    reference, results = data
+    layout = results.parent / "2026-12-16-hp35-layout-egl"
+    atoms = json.loads((reference / "polymer/fixtures/xlarge/metadata.json").read_text())["atoms"]
+    for launch in (1, 2):
+        run = json.loads((layout / f"edges-{launch}/run-1.json").read_text())["browser"]
+        for row in run["revisits"]:
+            lines, points = row["line"]
+            assert lines["name"] == "intra-bond" and points["name"] == "element-point"
+            assert len(row["geo"]) == 72
+            previous = lines["start"]
+            for i, group in enumerate(row["geo"]):
+                start, enter, loop, finish, buffers, leave, end, size, bonds, count, reused, *indices = group
+                assert previous <= start <= enter <= loop <= finish <= buffers <= leave <= end <= lines["end"]
+                assert (size, bonds, count, reused) == (3762, 2508, 5016, 3)
+                assert len(indices) == 6
+                assert {atoms["chain_index"][j] for j in indices} == {2 * i + 1}
+                assert {atoms["residue_name"][j] for j in indices} == {"HOH"}
+                assert [atoms["atom_name"][j] for j in indices] == ["O", "H1", "O", "H1", "H2", "O"]
+                for a, b in zip(indices[::2], indices[1::2], strict=True):
+                    assert atoms["residue_index"][a] == atoms["residue_index"][b]
+                previous = end

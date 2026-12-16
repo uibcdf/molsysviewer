@@ -43,6 +43,13 @@ and context changes update the existing residue buttons. They preserve
 keyboard focus and keep the active selection distinct from the context
 target. [Browser checks and measurements](performance/hp35_studio_20261216.md#selection-and-context)
 cover these updates and the return to Studio from a detached panel.
+The docked and floating shells allocate the remaining height to the
+content. Each chain clips its paint to the existing scroll area. Keep
+the counter accurate as the selection changes and preserve the chain
+viewport through a resize. See the [layout comparison](performance/hp35_layout_20261216.md#layout-controls).
+The group index belongs to the mounted buttons. Retire it on rebuild
+or disposal. A selection key may identify multiple occurrences. Keep
+all of them consistent when updating a selection or context highlight.
 
 Load uses a scrollable editor with a fixed action/result footer. The initial
 source and action remain reachable at the default 480 px notebook height and

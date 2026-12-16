@@ -37,6 +37,13 @@ in the design. No Blender installation is needed to resume.
    each chain once and preserve residue buttons during selection and
    context changes. Median load-to-draw time after decoding fell from
    19.42 to 9.54 s at 104,856 atoms and from 63.89 to 29.56 s at 314,568.
+   [Studio layout](performance/hp35_layout_20261216.md) now uses the
+   space below the header and confines repaints to individual chains.
+   An index updates highlights by the existing group keys. At 104,856
+   atoms the median time to two animation callbacks on the second
+   selection fell from 283 to 47 ms and from 276 to 48 ms in reverse
+   order. The first selection still took about 175 ms. The 24 panel
+   crops across both changes matched the controls.
    Reusing a host exposed an unreleased tooltip. [88b918e6](https://git.uibcdf.org/MolI/molsysviewer/commit/88b918e61183f4779aa80067b6a3917bf6771aa5)
    releases its listener and Mol* subscription. One ordinary series
    failed at cycle 11. The retry and two more 30-cycle series passed.
@@ -175,16 +182,14 @@ Keep native polling at 30. Neither waiting for a GPU fence nor waiting for
 a stable draw gave the first software Movie capture enough margin on four CPUs.
 
 Continue [0b](pre_1_0_rendering_work_plan.md#remaining-0b-work) with
-[Studio response and scale limits](performance/hp35_studio_20261216.md#next-measurements).
-The [second click](performance/hp35_studio_20261216.md#what-takes-time-after-a-click)
-spent 140–146 ms in layout and 6.4–6.6 ms in canvas ticks. Reverse the
-order and identify the layout invalidation. Separate presentation from
-drawing. Check the initial hierarchy cost without losing groups,
-keyboard focus, drag ranges or detached Studio. In Mol* 5.13.1
-[`createLinkLines`](performance/hp35_studio_20261216.md#water-geometry)
-accounts for about 90% of the water line update. Separate the edge loop
-and buffer finalization before considering reuse. Keep the entire
-solvent and use the polymer fixtures for the Studio control.
+[selection and water geometry](performance/hp35_layout_20261216.md#next-measurements).
+Separate the first canvas update from physical presentation. Keep
+keyboard focus, drag ranges and detached Studio intact. The
+[water edge loop](performance/hp35_layout_20261216.md#water-edge-loop)
+in Mol* 5.13.1 used about 99% of the time in `createLinkLines` and
+already reused all three measured arrays. Isolate position, style
+and vertex work before considering reuse. Keep the entire solvent
+and use the polymer fixtures for the Studio control.
 Use a physical display for presentation latency and Qt. Arrange the
 [blind figure reading and five Studio trials](performance/181l_publication_20261215.md#human-receiving)
 before deciding on a default. Complete the phase review before promoting

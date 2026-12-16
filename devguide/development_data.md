@@ -1151,3 +1151,29 @@ The extra builder in `probes/` takes the preceding selection builder
 as input. Run `python -B probes/measure.py.txt trace-1/run-1.json`
 from this directory to recompute a summary. The [selection traces](performance/hp35_studio_20261216.md#what-takes-time-after-a-click)
 are separate from the uninstrumented comparison.
+
+## December 16 Studio layout and water edges
+
+Check the root and each immediate child manifest under
+`qualification/pre-1.0/2026-12-16-hp35-layout-egl/`. The
+[comparison](performance/hp35_layout_20261216.md) reuses the polymer
+fixtures and both [previous December 16 directories](#december-16-hp35-hierarchy-and-interaction).
+Their root hashes and the revisions are in `inputs.json`.
+
+* `reverse-1/` through `reverse-3/` use the earlier product with Ser3
+  first. `replay-*/` repeats that order after the change. `forward-*/`
+  repeats Met1 first for comparison with the previous
+  `2026-12-16-hp35-selection-egl/trace-*/`. After indexing the groups,
+  `indexed-1/` through `indexed-3/` start with Met1 and
+  `indexed-reverse-*/` starts with Ser3.
+* `isolate/`, `contain/`, `flex/` and `body/` are independent
+  experiments. Counter suppression and temporary CSS apply only inside
+  those probes. `dispatch-*/` contains separate method timings for
+  the control, the layout change and the index.
+* `edges-1/` and `edges-2/` record the full solvent update on the
+  larger fixture. The geometry tuple and time origin are in `inputs.json`.
+* `probes/` contains the incremental builders and source and harness
+  digests. Use the earlier observers and builders as described in the
+  [reproduction procedure](performance/hp35_layout_20261216.md#verification-and-reproduction).
+  `browser/` holds the separate software checks, including the initial
+  screenshot path failure and the subsequent compact and wide captures.
