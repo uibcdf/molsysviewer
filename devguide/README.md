@@ -10,11 +10,12 @@ Git and `docs/content/developer/changes_notes.md` already preserve chronology.
 ## Read first
 
 Start at the [current checkpoint](checkpoints.md#resume-in-one-page).
-It links the [instructions for a fresh clone](performance/rendering_181l_20261215.md#verify-from-a-fresh-clone)
-and the [next rendering task](checkpoints.md#resume-development).
+For a first contribution, follow the [181L exercise and assignment](rendering_first_task.md#first-day).
+It begins with the [instructions for a fresh clone](performance/rendering_181l_20261215.md#verify-from-a-fresh-clone)
+and ends with the evidence needed to review a publication figure.
 The [shared data inventory](development_data.md) identifies reusable inputs
-and evidence on Ixtlilton. The [rendering plan](pre_1_0_rendering_work_plan.md#start-here)
-gives the order of work after the [0.26.0 source tag](next_tag_0_26.md).
+and evidence on Ixtlilton. The [rendering plan](pre_1_0_rendering_work_plan.md#delivery-order)
+tracks progress and dependencies after the [0.26.0 source tag](next_tag_0_26.md).
 
 For the joint 1.0 review, use the
 [candidate checklist](checkpoints.md#candidate-acceptance-checklist). The

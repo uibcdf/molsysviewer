@@ -135,25 +135,18 @@ with its owner's reading packet. Record findings against the exact revision.
 
 ### Resume development
 
-Follow [the phase 0b sequence](pre_1_0_rendering_work_plan.md#start-here).
+Start with the [first-day exercise](rendering_first_task.md#first-day).
+The [publication assignment](rendering_first_task.md#implementation-steps)
+gives the source files, failure cases and acceptance checks for the next
+figure. Reframe the saved scene without recomputing the cut from the new
+camera. Check the legend in the decoded PNG and the scientific identities
+after independent recovery.
 
-1. Start from the [edited wall fixture](../molsysviewer/js/tests/e2e/surface-replay-fixture.py).
-   Use a new name and output directory. Frame both openings without clipping
-   the wall, make Asp10 O legible, and record the choice of section disc.
-   Check the [native capture](../molsysviewer/js/src/managers/viewport-image-renderer.ts)
-   and [Movie overlay composition](../molsysviewer/js/src/ui/movie-overlay-composition.ts)
-   for a way to include the requested scientific legend without editor controls.
-2. Save the new PNG and MSV together. Repeat the wall pick and independent
-   recovery in the [181L harness](../devtools/benchmarks/rendering_181l.py).
-   Keep the OpenCASTp observation, 1,441 atoms at frame 0, the 53 lining
-   atoms, both mouth planes and the chain A Asp10 O anchor at source index 82.
-   Verify the new camera on reload. Record the before/after images, costs
-   and [independent visual review](performance/rendering_181l_20261215.md#first-visual-review).
-3. Exercise pending structure and camera changes, cancellation, retry and
-   long jobs in Jupyter. Measure visible highlighting, presentation and
-   memory over 30 cycles. Keep the visible Qt/GPU review separate from
-   headless runs. Review the remaining [phase 0 requirements](pre_1_0_rendering_work_plan.md#0-reliable-exports-and-baseline-measurements)
-   before moving on to the lighting comparison.
+The [delivery table](pre_1_0_rendering_work_plan.md#delivery-order) separates
+completed controls from open work. In parallel, take one of the
+[0b capture, measurement or review tasks](pre_1_0_rendering_work_plan.md#remaining-0b-work).
+The [decisions and experiments](pre_1_0_rendering_work_plan.md#decisions-and-experiments)
+identify choices that still need evidence before implementation.
 
 ### Parallel follow-up and qualification
 
