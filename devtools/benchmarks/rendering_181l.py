@@ -82,22 +82,31 @@ def summarize(samples):
     }
 
 
-def scene_identity(view):
-    """Bind the measurements to the ordered coordinates and complete restored state."""
+def coordinate_digest(view):
     import numpy as np
 
     from molsysviewer import pyunitwizard as puw
 
+    coordinates = np.asarray(puw.get_value(view.get_coordinates(), to_unit="angstrom"), dtype="<f8")
+    if coordinates.shape != (1, 1441, 3) or not np.isfinite(coordinates).all():
+        raise ValueError("Unexpected 181L coordinates")
+    return sha256(coordinates.tobytes()).hexdigest()
+
+
+def atom_table_digest(view):
+    atoms = next(m["payload"]["atoms"] for m in view._build_export_messages() if m["op"] == "load_molsys_payload")
+    return sha256(canonical(atoms)).hexdigest()
+
+
+def scene_identity(view):
+    """Bind the measurements to the ordered coordinates and complete restored state."""
     state = view.export_state()
     (region,) = state["regions"]
     (shape,) = [s for s in state["shapes"] if s["op"] == "add_pocket_surface"]
     options = shape["options"]
-    coordinates = np.asarray(puw.get_value(view.get_coordinates(), to_unit="angstrom"), dtype="<f8")
     anchor = state["annotations"][0]["anchor"]
     if (
-        coordinates.shape != (1, 1441, 3)
-        or not np.isfinite(coordinates).all()
-        or state["view"]["structure_index"] != 0
+        state["view"]["structure_index"] != 0
         or len(set(region["atom_indices"])) != 53
         or region["atom_indices"] != options["atom_indices"]
         or len(options["mouth_atom_indices"]) != 2
@@ -107,7 +116,7 @@ def scene_identity(view):
         raise ValueError("Unexpected 181L structure or cavity identity")
     return {
         "state_sha256": sha256(canonical(state)).hexdigest(),
-        "coordinates_angstrom_f64le_sha256": sha256(coordinates.tobytes()).hexdigest(),
+        "coordinates_angstrom_f64le_sha256": coordinate_digest(view),
         "frame": state["view"]["structure_index"],
         "camera": state["view"]["camera"],
         "provider_tag": shape["tag"],
@@ -167,8 +176,7 @@ def publication_identity(view):
 
     scene = scene_identity(view)
     state = view.export_state()
-    atoms = next(m["payload"]["atoms"] for m in view._build_export_messages() if m["op"] == "load_molsys_payload")
-    atom_digest = sha256(canonical(atoms)).hexdigest()
+    atom_digest = atom_table_digest(view)
     if scene["coordinates_angstrom_f64le_sha256"] != REFERENCE_XYZ or atom_digest != REFERENCE_ATOMS:
         raise ValueError("Ordered atoms or coordinates differ from the reference")
     if state["legend"] != KEY or scene["camera"] != PUBLICATION_CAMERA:
@@ -219,11 +227,9 @@ def publication_identity(view):
     return scene
 
 
-def prepare_publication(data_root, staging):
-    """Recover the cut before changing the camera. Never run a scientific provider."""
-    import molsysviewer as msv
-
-    reference = data_root / REFERENCE
+def verified_directory(data_root, relative, *, publication=False):
+    """Match the bundle and its inventory to this checkout before using either stimulus."""
+    reference = data_root / relative
     inventory = {
         name: code
         for code, name in (
@@ -231,10 +237,18 @@ def prepare_publication(data_root, staging):
         )
     }
     if (
-        digest(reference / "SHA256SUMS") != inventory[str(REFERENCE / "SHA256SUMS")]
-        or manifest(reference) != (reference / "SHA256SUMS").read_text()
+        digest(reference / "SHA256SUMS") != inventory[str(relative / "SHA256SUMS")]
+        or manifest(reference, publication) != (reference / "SHA256SUMS").read_text()
     ):
         raise ValueError("Unexpected 181L reference bytes")
+    return reference
+
+
+def prepare_publication(data_root, staging):
+    """Recover the cut before changing the camera. Never run a scientific provider."""
+    import molsysviewer as msv
+
+    reference = verified_directory(data_root, REFERENCE)
     original = msv.read_figure_evidence(reference / "181L.png")["observation"]
     baseline = original["scene"]
     with msv.load_session(reference / "181L.msv") as view:
@@ -348,7 +362,7 @@ def verify(directory, *, same_inputs=False):
         raise ValueError("Restored state differs from the producer's observation")
     if same_inputs and data["python_inputs"] != origins():
         raise ValueError("The independent reader loaded different Python inputs")
-    print(json.dumps(summary))
+    return summary
 
 
 def observation(scene, data):
@@ -478,4 +492,4 @@ if __name__ == "__main__":
     if args.command == "run":
         run(args.data_root, args.destination.absolute(), gpu=args.gpu, publication=args.publication)
     else:
-        verify(args.directory, same_inputs=args.same_inputs)
+        print(json.dumps(verify(args.directory, same_inputs=args.same_inputs)))

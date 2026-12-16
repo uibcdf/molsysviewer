@@ -1365,3 +1365,37 @@ process and `cadence.json` summarizes three instrumented traces.
   match the existing PNG, so the inventory stores no duplicate images.
   `probes/` holds inert source text and input digests. Use an empty
   workspace for replay.
+
+### 181L Studio rehearsal on December 16
+
+Verify `qualification/pre-1.0/2026-12-16-181l-studio-egl/SHA256SUMS`
+and `probes/SHA256SUMS`. The [study](performance/181l_trials_20261216.md)
+used the original `2026-12-15-rendering-181l/181L.msv` and Chrome on GPU 1.
+The two PNGs are automated Studio downloads. No participant data.
+
+* `direct2.txt` records the intercepted click on the previous runtime.
+  `query2.txt` records its independent selection control. `after.txt`
+  and `wall.txt` record the corrected pointer routes. The SwiftShader
+  regression appears in `red.txt` and `green.txt`.
+* `replay.json` records the three live poses per route, ordered selections,
+  independent reader hashes, state and PNG digests. The six temporary
+  session archives inherited a producer path from the source MSV. Keep
+  their digests here and use the registered original for new runs.
+* `sources.json` identifies the final source inputs. The inert scripts
+  under `probes/` use `control.mjs` for the query, `direct2.mjs` for
+  the old menu, `oxygen.mjs` for the new menu and `driver.mjs` for
+  the wall. Bundle each as stdin from `molsysviewer/js` with esbuild
+  using `--bundle --platform=node --format=cjs --external:playwright`.
+  Use a fresh scratch directory with `start.msv` and the Python environment
+  of the checkout under test. Supply `W`, `ROOT`, `PYTHON` and the JS
+  package's `node_modules` as `NODE_PATH`. Keep each run's outputs
+  separate. The device wrapper and service limits are specific to
+  Ixtlilton. Review the current allocation before using them.
+
+Verify `qualification/pre-1.0/2026-12-16-181l-pick-replay/SHA256SUMS`
+for the [six additional renders](performance/181l_trials_20261216.md#figure-regression-after-the-change).
+The receipt contains the raw measurements, summaries and harness commands.
+Use the corresponding `ordinary-egl` and `publication-egl` images from the
+December 15 comparison. The six new RGBA hashes match those two files.
+The wrapper used the current test harness and rebuilt the surface probe
+without writing to the harness while the browser checks were running.

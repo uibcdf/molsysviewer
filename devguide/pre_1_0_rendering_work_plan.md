@@ -335,7 +335,7 @@ images and both renderers as independent references.
    on a larger allocation and check physical presentation.
 5. **Human review open.** Use the [opening gallery and paired exports](performance/181l_interaction_20261215.md#default-openings-and-a-matched-export),
    [visible Qt route](checkpoints.md#parallel-host-investigations) and
-   [trial script](performance/181l_publication_20261215.md#human-receiving).
+   [trial script and verified files](performance/181l_trials_20261216.md#run-the-two-observations-separately).
    Keep anonymized results and errors. Extend the matched tool comparisons
    where the applications are available.
 
@@ -355,7 +355,7 @@ checking [host acceptance](#acceptance-and-handoff).
 | Browser and Studio | The [software checks](performance/181l_interaction_20261215.md#software-checks-on-eight-cpus) passed at eight CPUs. Four CPUs missed the Movie deadline. Both small EGL orbits missed 16.7 ms. | Measure presentation and the first native pick with a cold and a reused cache. Keep the four-CPU failure visible. |
 | Jupyter and detached Studio | [Source replay](performance/hp35_hover_20261216.md#live-kernel-replay) covered two views, ownership, retries and cancellation. | Keep installed recovery, popup and long notebook retention distinct from the 30 same-page TcTIM cycles. |
 | Visible Qt | Unavailable on this host. No active desktop on seat 0. | Run the [visible checks](standalone_supported_environment.md#ixtlilton-visible-window-review) on a physical display. |
-| Human interpretation | Untested. The 181L publication compositor is still a benchmark. | Run the blind PNG reading and five independent Studio tasks. Record unavailable steps. |
+| Human interpretation | Zero participants. The [automated rehearsal](performance/181l_trials_20261216.md) checks selection through the section disc and fresh MSV recovery. The publication compositor remains a benchmark. | Run the blind PNG reading and five independent Studio tasks. Record unavailable steps. |
 
 Comparison panes, offline HTML and optional engine workflows still
 require their own demonstrations in the relevant phases.

@@ -202,7 +202,9 @@ for per-process GPU observations, controller disposal and request retries.
 
 ## Human receiving
 
-**Pending, zero participants.** Show the standalone PNG at native size
+**Pending, zero participants.** Prepare the
+[separate stimuli and observation sheets](181l_trials_20261216.md#run-the-two-observations-separately).
+Show the standalone PNG at native size
 without the legend-off control, MSV, explanatory caption or cues. Record
 the reader's first interpretation of each colour and leader. Ask them
 to locate the channel, both openings and Asp10 O, explain the red marker

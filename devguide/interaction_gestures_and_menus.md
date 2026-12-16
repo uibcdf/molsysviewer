@@ -14,6 +14,9 @@ Implementation note:
   are addressable; fully transparent Whole ownership masks stay excluded
 - hover, click and context resolve a shape's current registered owner and tag;
   atomless shapes remain selectable and visually marked as objects
+- the translucent section disc is an editing guide. Hits pass through it
+  to the scene. Its separate move and rotation handles own plane edits.
+  [181L regression](performance/181l_trials_20261216.md#what-blocked-selection)
 - left-button drag and right-button drag already participate in canvas navigation and must remain compatible with interaction semantics
 
 | Gesture | Target | Default effect | Selection effect | Context effect | Notes |

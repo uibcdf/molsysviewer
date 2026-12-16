@@ -222,11 +222,20 @@ both native picks and the original PNG on all 51 runs. The ordinary
 orbit p95 remained at 16.8–16.9 ms. The previous GPU work had finished
 on all 300 instrumented ticks. Keep the 16.7 ms target. Compare the
 first pick and export with matched driver cache histories.
+
+The [181L Studio rehearsal](performance/181l_trials_20261216.md)
+found that the editing disc intercepted right clicks on Asp10 O.
+[a45ac5bf](https://git.uibcdf.org/MolI/molsysviewer/commit/a45ac5bfe1a5299b6c52fe0e8823771e3b631c33)
+disables picking on that disc alone. The label recovers atom 82.
+The wall recovers all 53 atoms. Both live camera poses and the frozen
+cut survived. All six new EGL images matched the corresponding controls.
+Keep the native Studio PNG separate from the print study.
+
 Continue [0b](pre_1_0_rendering_work_plan.md#remaining-0b-work) with
 the host review and human trials. Ixtlilton's seat 0 was
 still inactive on December 16. Use a physical display for presentation
 latency and Qt. Arrange the
-[blind figure reading and five Studio trials](performance/181l_publication_20261215.md#human-receiving)
+[blind figure reading and five Studio trials](performance/181l_trials_20261216.md#run-the-two-observations-separately)
 before deciding on a default. Complete the phase review before promoting
 lighting or Blender experiments.
 
