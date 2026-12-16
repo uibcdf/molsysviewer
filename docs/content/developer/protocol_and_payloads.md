@@ -145,6 +145,21 @@ Legacy payloads without this declaration retain backend validation; missing
 metadata is unknown, not proof of membership. The declaration is a UI hint,
 never authority to bypass Python scope resolution.
 
+For systems with terminal caps, both encoders send the optional
+`atoms.entity_types` table once per topology. Use each atom's native
+`entity_index` to look up its MolSysMT type. Entity IDs are labels and
+the row order in Mol* can differ. When one label maps unambiguously to
+a peptide or protein with both a terminal cap and an amino acid, the
+browser supplies Mol* with a polymer entity including the caps. This
+prevents an initial ACE group from determining the entire entity's type.
+Other labels, missing assignments and older payloads without the table
+keep the native Mol* classification.
+
+The automatic style still depends on structure size. A short peptide
+can appear as balls and sticks while HP35 appears as a cartoon.
+Both keep their full polymer membership. An explicit representation
+in a saved scene takes precedence over the opening style.
+
 The static payload reads covalent bonds from the native `ChemicalStates`
 reference state, independently of `Topology`. It does not infer bonds from
 coordinates or choose state zero when the reference is ambiguous. An absent

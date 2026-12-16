@@ -140,6 +140,13 @@ def serialize_static_molsys_payload(molsys: Any, n_atoms: int, *, chemical_state
         ),
         "group_type": _column(_atom_attribute(molsys, "group_type"), n_atoms, default="", cast=str),
     }
+    # Mol* otherwise infers entity type from the first residue, which can
+    # be a terminal cap. Keep the native table in entity-index order, once
+    # per topology. Neither author labels nor molecule names are unique.
+    if "terminal capping" in atoms["group_type"]:
+        types = msm.get(molsys, element="entity", entity_type=True, skip_digestion=True)
+        if types is not None:
+            atoms["entity_types"] = [value if isinstance(value, str) else None for value in types]
 
     states = molsys.chemical_states
     bonds_frame = (

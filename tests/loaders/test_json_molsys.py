@@ -17,6 +17,22 @@ def test_json_payload_uses_the_same_canonical_topology_as_array_native():
     assert json_payload["bonds"] == array_payload.metadata["bonds"]
 
 
+@pytest.mark.parametrize(("name", "count"), [("dialanine", 22), ("pentalanine", 62), ("chicken_villin_HP35", 605)])
+def test_capped_peptide_identity_survives_both_transports(name, count):
+    import molsysmt as msm
+    from molsysviewer.loaders.array_native_molsys import serialize_array_native_molsys
+
+    with demo[name] as original:
+        molsys = msm.extract(original.molsys, structure_indices=0)
+        expected = msm.get(molsys, element="atom", entity_type=True)
+        atoms = serialize_json_molsys(molsys)["atoms"]
+        assert atoms == serialize_array_native_molsys(molsys).metadata["atoms"]
+        assigned = [atoms["entity_types"][i] for i in atoms["entity_index"]]
+        assert assigned == list(expected)
+        assert assigned.count("peptide") == count
+        assert [t for t, g in zip(assigned, atoms["group_type"]) if g == "terminal capping"] == ["peptide"] * 12
+
+
 def test_entity_membership_spans_chains_and_survives_missing_assignments():
     import molsysmt as msm
     from molsysviewer.loaders.array_native_molsys import serialize_array_native_molsys

@@ -7,7 +7,8 @@ import { StateObjectRef } from "molstar/lib/mol-state";
 import { Column } from "molstar/lib/mol-data/db/column";
 import { Table } from "molstar/lib/mol-data/db/table";
 import { ParamDefinition as PD } from "molstar/lib/mol-util/param-definition";
-import { BasicSchema, createBasic } from "molstar/lib/mol-model-formats/structure/basic/schema";
+import { BasicSchema, createBasic, type BasicData } from "molstar/lib/mol-model-formats/structure/basic/schema";
+import { getEntityData } from "molstar/lib/mol-model-formats/structure/basic/entities";
 import { Topology } from "molstar/lib/mol-model/structure/topology";
 import { Coordinates, Frame } from "molstar/lib/mol-model/structure/coordinates";
 import { Model } from "molstar/lib/mol-model/structure/model";
@@ -48,6 +49,8 @@ export interface MolSysAtomPayload {
     unassigned_scope_atoms?: { group: "all" | number[]; chain: "all" | number[] };
     entity_index?: (number | null)[];
     entity_id?: string[];
+    /** Optional MolSysMT entity table, indexed by entity_index, not by label or atom. */
+    entity_types?: (string | null)[];
     formal_charge?: number[];
     molecule_id?: number[];
     molecule_name?: string[];
@@ -241,6 +244,47 @@ export async function loadStructureFromMolSysPayload(
     };
 }
 
+function molSysBasicData(atoms: MolSysAtomPayload, atomSite: BasicData["atom_site"]) {
+    const basic = createBasic({ atom_site: atomSite }, true);
+    const { entity_types: types, entity_index: indices, entity_id: ids, group_type: groups } = atoms;
+    const n = atomSite._rowCount;
+    if (!types?.length || indices?.length !== n || ids?.length !== n || groups?.length !== n) return basic;
+
+    // Mol* infers the type from the first component when the entity table
+    // is absent. A cap can come first. Only project an unambiguous native
+    // peptide/protein with both a cap and an amino acid in this selection.
+    const capped = new Set<string>(), amino = new Set<string>();
+    const owner = new Map<string, number | null>();
+    for (let i = 0; i < n; i++) {
+        const id = ids[i], index = indices[i];
+        if (!id || (owner.has(id) && owner.get(id) !== index)) {
+            owner.set(id, null);
+            continue;
+        }
+        owner.set(id, index);
+        if (groups[i] === "terminal capping") capped.add(id);
+        if (groups[i] === "amino acid") amino.add(id);
+    }
+    const polymers = new Set<string>();
+    for (const id of capped) {
+        const index = owner.get(id);
+        if (index == null || !amino.has(id)) continue;
+        if (types[index] === "peptide" || types[index] === "protein") polymers.add(id);
+    }
+    if (!polymers.size) return basic;
+
+    // Preserve Mol*'s row order and its classification of every other
+    // entity. With type supplied Mol* scans past a cap for the subtype.
+    const { data } = getEntityData(basic);
+    const array = Array.from(data.type.toArray(), (type, i) =>
+        polymers.has(data.id.value(i)) ? "polymer" : type);
+    const entity = Table.ofPartialColumns(BasicSchema.entity, {
+        id: data.id,
+        type: Column.ofArray({ array, schema: BasicSchema.entity.type }),
+    }, data._rowCount);
+    return { ...basic, entity };
+}
+
 export async function createMolSysPayloadTrajectory(plugin: PluginContext, payload: MolSysPayload, label?: string) {
     if (!payload?.atoms || !payload.structures || payload.structures.length === 0) {
         throw new Error("MolSys payload requires atoms and at least one structure");
@@ -253,7 +297,7 @@ export async function createMolSysPayloadTrajectory(plugin: PluginContext, paylo
 
     const firstStructure = payload.structures[0];
     const atomSite = createAtomSiteTable(payload, atomCount, firstStructure);
-    const basic = createBasic({ atom_site: atomSite }, true);
+    const basic = molSysBasicData(payload.atoms, atomSite);
     const topology = Topology.create(
         label ?? "MolSysMT",
         basic,
@@ -307,7 +351,7 @@ export async function loadStructureFromArrayNativeMolSys(
 
     const firstAxes = planarAxisViews(payload.coordinates, atomCount, 0);
     const atomSite = createAtomSiteTableFromAxes(payload, atomCount, firstAxes);
-    const basic = createBasic({ atom_site: atomSite }, true);
+    const basic = molSysBasicData(payload.atoms, atomSite);
     const topology = Topology.create(
         label ?? "MolSysMT",
         basic,

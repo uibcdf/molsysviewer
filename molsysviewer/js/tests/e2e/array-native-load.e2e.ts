@@ -1,12 +1,88 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { chromium } from "./e2e-browser";
+import { fixtureEnvironment, withFixtureWorkspace } from "./fixture-workspace";
+import type { Page } from "playwright";
+import type { MolSysViewerController } from "../../src/managers/viewer-controller";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
-async function run(): Promise<void> {
+async function checkCappedPeptide(page: Page, workspace: string) {
+    const fixture = spawnSync(process.env.PYTHON || "python", [
+        resolve(__dirname, "capped-peptide-bridge.py"), workspace,
+    ], {
+        env: { ...fixtureEnvironment(workspace), PYTHONPATH: resolve(__dirname, "../../../..") },
+        encoding: "utf8", maxBuffer: 8 * 1024 * 1024,
+    });
+    assert.equal(fixture.status, 0, fixture.stderr || fixture.stdout);
+    const results = await page.evaluate(async ({ payload, axes, restored }) => {
+        const harness = (window as any).Harness;
+        const controller: MolSysViewerController = await harness.createController("root");
+        const load = (atoms: typeof payload.atoms) => controller.handleMessage({
+            op: "load_molsys_payload", payload: { ...payload, atoms },
+        }, { throwOnError: true });
+        function inspect() {
+            const structure = controller.getStructureData()!;
+            const { data, subtype } = structure.models[0].entities;
+            const polymer = [];
+            for (const unit of structure.units) {
+                const hierarchy = unit.model.atomicHierarchy;
+                for (let i = 0; i < unit.elements.length; i++) {
+                    const e = unit.elements[i];
+                    const chain = hierarchy.chainAtomSegments.index[e];
+                    const entity = hierarchy.index.getEntityFromChain(chain);
+                    if (data.type.value(entity) === "polymer") polymer.push(hierarchy.atomSourceIndex.value(e));
+                }
+            }
+            const styles: { name: string; hidden: boolean }[] = harness.inspectScene(controller).wholeReprs;
+            return {
+                polymer: polymer.sort((a, b) => a - b),
+                types: Array.from(data.type.toArray()), subtypes: Array.from(subtype.toArray()),
+                styles: styles.filter(r => !r.hidden).map(r => r.name).sort(),
+            };
+        }
+        try {
+            await controller.loadArrayNativeMolSysPayload({
+                atoms: payload.atoms, bonds: payload.bonds, nAtoms: payload.atoms.atom_id.length,
+                nStructures: 1, coordinates: new Float32Array(axes),
+            }, "HP35");
+            const array = inspect();
+            const atoms = payload.atoms;
+            await load(atoms);
+            const json = inspect();
+            await load({
+                ...atoms, entity_types: ["water", "ion", "peptide"],
+                entity_index: atoms.entity_index.map((i: number) => [2, 0, 1][i]),
+            });
+            const reordered = inspect();
+            const controls = [];
+            for (const patch of [
+                { entity_types: undefined },
+                { entity_types: ["small molecule", "water", "ion"] },
+                { entity_index: [null, ...atoms.entity_index.slice(1)] },
+                { entity_id: atoms.entity_id.map(() => "duplicate") },
+            ]) {
+                await load({ ...atoms, ...patch });
+                controls.push(inspect().polymer.length);
+            }
+            for (const message of restored) await controller.handleMessage(message, { throwOnError: true });
+            return { array, json, reordered, controls, session: inspect() };
+        } finally { controller.dispose(); }
+    }, JSON.parse(fixture.stdout));
+    assert.deepEqual(results.array, results.json);
+    assert.deepEqual(results.reordered, results.json);
+    assert.deepEqual(results.json.types, ["polymer", "water", "non-polymer"]);
+    assert.deepEqual(results.json.subtypes, ["polypeptide(L)", "other", "ion"]);
+    assert.deepEqual(results.json.polymer, Array.from({ length: 605 }, (_, i) => i));
+    assert.deepEqual(results.json.styles, ["ball-and-stick", "ball-and-stick", "cartoon"]);
+    assert.deepEqual(results.controls, [0, 0, 0, 0]);
+    assert.deepEqual(results.session, { ...results.json, styles: ["ball-and-stick"] });
+}
+
+async function run(workspace: string): Promise<void> {
     const browser = await chromium.launch();
     try {
         const page = await browser.newPage({ viewport: { width: 900, height: 700 } });
@@ -36,7 +112,9 @@ async function run(): Promise<void> {
             try {
                 await controller.handleArrayNativeMolSysMessage({ op: "load_molsys_array_payload" }, []);
             } catch { decodeFailed = true; }
-            return { loaded, welcome: [pendingWelcome, loadedWelcome, clearedWelcome, welcome()], decodeFailed };
+            const result = { loaded, welcome: [pendingWelcome, loadedWelcome, clearedWelcome, welcome()], decodeFailed };
+            controller.dispose();
+            return result;
         });
 
         assert.equal(result.decodeFailed, true);
@@ -52,14 +130,16 @@ async function run(): Promise<void> {
                 "structure_data_complete",
             ],
         });
+        await checkCappedPeptide(page, workspace);
         assert.deepEqual(errors, []);
         console.log("[E2E array-native] typed buffers created a 3-atom, 2-structure Mol* trajectory");
+        console.log("[E2E HP35] both transports preserve 605 polymer atoms and session replay restores the explicit style");
     } finally {
         await browser.close();
     }
 }
 
-run().catch(error => {
+withFixtureWorkspace("array-native", run).catch(error => {
     console.error(error);
     process.exit(1);
 });

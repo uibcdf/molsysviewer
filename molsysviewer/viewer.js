@@ -162799,6 +162799,38 @@ async function loadStructureFromMolSysPayload(plugin, payload, label2, options) 
     structure: preset?.structure?.ref
   };
 }
+function molSysBasicData(atoms2, atomSite) {
+  const basic = createBasic({ atom_site: atomSite }, true);
+  const { entity_types: types2, entity_index: indices2, entity_id: ids, group_type: groups } = atoms2;
+  const n = atomSite._rowCount;
+  if (!types2?.length || indices2?.length !== n || ids?.length !== n || groups?.length !== n) return basic;
+  const capped = /* @__PURE__ */ new Set(), amino = /* @__PURE__ */ new Set();
+  const owner = /* @__PURE__ */ new Map();
+  for (let i = 0; i < n; i++) {
+    const id = ids[i], index = indices2[i];
+    if (!id || owner.has(id) && owner.get(id) !== index) {
+      owner.set(id, null);
+      continue;
+    }
+    owner.set(id, index);
+    if (groups[i] === "terminal capping") capped.add(id);
+    if (groups[i] === "amino acid") amino.add(id);
+  }
+  const polymers = /* @__PURE__ */ new Set();
+  for (const id of capped) {
+    const index = owner.get(id);
+    if (index == null || !amino.has(id)) continue;
+    if (types2[index] === "peptide" || types2[index] === "protein") polymers.add(id);
+  }
+  if (!polymers.size) return basic;
+  const { data } = getEntityData(basic);
+  const array2 = Array.from(data.type.toArray(), (type3, i) => polymers.has(data.id.value(i)) ? "polymer" : type3);
+  const entity2 = Table.ofPartialColumns(BasicSchema.entity, {
+    id: data.id,
+    type: Column.ofArray({ array: array2, schema: BasicSchema.entity.type })
+  }, data._rowCount);
+  return { ...basic, entity: entity2 };
+}
 async function createMolSysPayloadTrajectory(plugin, payload, label2) {
   if (!payload?.atoms || !payload.structures || payload.structures.length === 0) {
     throw new Error("MolSys payload requires atoms and at least one structure");
@@ -162809,7 +162841,7 @@ async function createMolSysPayloadTrajectory(plugin, payload, label2) {
   }
   const firstStructure = payload.structures[0];
   const atomSite = createAtomSiteTable(payload, atomCount2, firstStructure);
-  const basic = createBasic({ atom_site: atomSite }, true);
+  const basic = molSysBasicData(payload.atoms, atomSite);
   const topology = Topology.create(
     label2 ?? "MolSysMT",
     basic,
@@ -162848,7 +162880,7 @@ async function loadStructureFromArrayNativeMolSys(plugin, payload, label2, optio
   }
   const firstAxes = planarAxisViews(payload.coordinates, atomCount2, 0);
   const atomSite = createAtomSiteTableFromAxes(payload, atomCount2, firstAxes);
-  const basic = createBasic({ atom_site: atomSite }, true);
+  const basic = molSysBasicData(payload.atoms, atomSite);
   const topology = Topology.create(
     label2 ?? "MolSysMT",
     basic,
