@@ -38,7 +38,8 @@ async function nativeState(page: Page) {
         const c = (window as any).__mirrorController, gl = c.plugin.canvas3d.webgl.gl;
         return { atoms: c.getStructureData()?.elementCount ?? 0, representations: c.plugin.canvas3d.reprCount.value,
             size: [gl.drawingBufferWidth, gl.drawingBufferHeight], animating: c.plugin.animationLoop.isAnimating,
-            camera: c.getCameraSnapshot(), background: c.plugin.canvas3d.props.renderer.backgroundColor,
+            camera: c.getCameraSnapshot(), frame: c.trajectory.getTrajectoryState().currentFrame,
+            background: c.plugin.canvas3d.props.renderer.backgroundColor,
             screenshot: c.plugin.helpers.viewportScreenshot?.values };
     });
 }
@@ -95,6 +96,10 @@ async function capture(panel: Page, source: Page, authority: Page, workspace: st
     const bytes = await readFile(path), uri = "data:image/png;base64," + bytes.toString("base64");
     const actual = await decode(panel, uri), captured = await nativeState(source);
     assert.deepEqual([actual.width, actual.height], before.size);
+    assert.equal(captured.frame, before.frame);
+    const rendered = await source.evaluate(() =>
+        (window as any).__mirrorController.plugin.helpers.viewportScreenshot.imagePass._camera.getSnapshot());
+    for (const key of ["position", "target", "up"]) assert.deepEqual(rendered[key], before.camera[key]);
     assert.ok(actual.visible > 100, "the image must contain the real molecular scene");
     if (transparent) assert.ok(actual.transparent > 100); else assert.equal(actual.transparent, 0);
     // Compare decoded pixels with an independent public/native export from the
@@ -124,6 +129,7 @@ async function capture(panel: Page, source: Page, authority: Page, workspace: st
     assert.equal(after.animating, true); assert.equal(local.atoms, 0); assert.equal(local.representations, 0);
     assert.equal(local.animating, false, "export must never restart the hidden Studio renderer");
     console.log("[E2E Studio PNG] " + name + ": exact native pixels, stopped panel");
+    return actual;
 }
 
 /** Delay only a genuine completed native result; never replace image data. */
@@ -134,11 +140,52 @@ async function holdNativeReply(source: Page) {
         c.getImageDataUri = async function(options: any) {
             const result = await original.call(this, options);
             if (options?.nativeViewport) {
+                w.__pngHeldUri = result;
                 await new Promise<void>(resolve => { w.__pngRelease = resolve; w.__pngReplyReady = true; });
             }
             return result;
         };
         w.__pngRestore = () => { c.getImageDataUri = original; w.__pngRelease?.(); };
+    });
+}
+
+/** Move the real Python player with a draw pending, then retire A at the new pose. */
+async function changeScene(page: Page) {
+    const state = await nativeState(page);
+    assert.equal(state.frame, 0);
+    const snapshot = state.camera, [x, y, z] = snapshot.position.map((v: number, i: number) => v - snapshot.target[i]);
+    snapshot.position = [z, y, -x].map((v, i) => v + snapshot.target[i]);
+    const [a, b, d] = snapshot.up;
+    snapshot.up = [d, b, -a];
+    await page.evaluate(async snapshot => {
+        const w = window as any, c = w.__mirrorController, canvas = c.plugin.canvas3d;
+        c.plugin.animationLoop.stop({ noDraw: true });
+        w.__pngDrawObserver = canvas.didDraw.subscribe(() => {
+            w.__pngDraw = { camera: c.getCameraSnapshot(), frame: c.trajectory.getTrajectoryState().currentFrame };
+        });
+        w.__pngDraw = undefined; // Ignore the observable's synchronous replay.
+        canvas.requestDraw();
+        await w.__popupWidgetModel.send({ mirror_fixture: "frame", index: 1 });
+        await w.__popupWidgetModel.send({ mirror_fixture: "camera", snapshot });
+        // The native image owns the scene queue until the promise settles.
+        // Both new intents are now in that queue while the old draw is pending.
+        w.__pngRestore();
+    }, snapshot);
+    try {
+        await page.waitForFunction(() => (window as any).__mirrorController.trajectory.getTrajectoryState().currentFrame === 1);
+        assert.equal(await page.evaluate(() => (window as any).__pngDraw), undefined);
+    } finally {
+        await page.evaluate(() => (window as any).__mirrorController.plugin.animationLoop.start());
+    }
+    await page.waitForFunction(expected => {
+        const drawn = (window as any).__pngDraw;
+        return drawn?.frame === 1 && ["position", "target", "up"].every(key =>
+            drawn.camera[key].every((v: number, i: number) => Math.abs(v - expected[key][i]) < 1e-5));
+    }, snapshot);
+    return page.evaluate(() => {
+        const w = window as any;
+        w.__pngDrawObserver.unsubscribe();
+        return w.__pngDraw.camera;
     });
 }
 
@@ -163,9 +210,14 @@ async function run() {
             await page.waitForFunction(() => (window as any).__pngReplyReady, null, { timeout: 120000 });
             await panel.getByRole("button", { name: "Cancel PNG", exact: true }).click();
             assert.match(await status(panel).innerText(), /cancelled/);
-            await page.evaluate(() => (window as any).__pngRestore());
-            // The next source export queues behind the released genuine reply.
-            await capture(panel, page, page, workspace, "primary-after-cancel", true);
+            const previous = await decode(page, await page.evaluate(() => (window as any).__pngHeldUri));
+            const moved = await changeScene(page);
+            const retry = await capture(panel, page, page, workspace, "primary-after-cancel", true);
+            assert.deepEqual([retry.width, retry.height], [previous.width, previous.height]);
+            assert.notEqual(retry.sha256, previous.sha256);
+            const applied = await nativeState(page);
+            assert.equal(applied.frame, 1);
+            assert.deepEqual(applied.camera, moved);
             assert.equal(downloads.length, 2);
             await panel.close();
 

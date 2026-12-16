@@ -7,6 +7,7 @@ from molsysviewer.standalone_qt.utils import QtMessageBridge
 from molsysviewer.standalone_qt.view_channel import QtViewChannel
 
 import molsysviewer as msv
+from tests._png_samples import png_uri
 
 POSE = {"position": [10.0, 20.0, 30.0], "target": [1.0, 2.0, 3.0], "up": [0.0, 1.0, 0.0]}
 
@@ -29,6 +30,42 @@ def poses(messages):
 
 def seeds(messages):
     return [message for message in messages if message.get("op") == "set_camera_sync_revision"]
+
+
+def test_cancelled_png_cannot_complete_a_same_size_retry_after_frame_and_camera_edits():
+    with msv.demo["pentalanine"] as view:
+        view._ready = True
+        messages = observe(view)
+
+        def start(camera):
+            view.camera.set_snapshot(camera)
+            return view._begin_image_export(width_px=32, height_px=32, camera_snapshot=camera, timeout_s=5)
+
+        def deliver(request, red):
+            view._handle_frontend_event(
+                dict(
+                    event="image_export",
+                    format="png",
+                    request_id=request.request_id,
+                    capture_revision=request.revision,
+                    data_uri=png_uri(32, 32, red=red),
+                )
+            )
+
+        first = start(deepcopy(POSE))
+        view._image_requests.cancel(first)
+        view.player.go_to_structure(1)
+        moved = {**deepcopy(POSE), "position": [30.0, 20.0, 10.0]}
+        second = start(moved)
+        assert first.request_id != second.request_id and first.revision != second.revision
+        deliver(first, 10)
+        assert first.future.cancelled() and not second.future.done()
+        deliver(second, 20)
+        deliver(first, 10)
+        assert second.future.result(timeout=1)["data_uri"] == png_uri(32, 32, red=20)
+        assert view.player.index == 1 and view.camera.get_snapshot() == moved
+        assert [message["camera_revision"] for message in poses(messages)] == [1, 2]
+        assert not view._image_requests._pending
 
 
 def test_explicit_intent_has_one_revision_across_all_endpoints_and_no_portable_metadata():
