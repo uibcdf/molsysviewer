@@ -72,6 +72,9 @@ export class GroupStrip {
     private readonly title: HTMLDivElement;
     private readonly row: HTMLDivElement;
     private readonly buttons = new Map<GroupSelectionItem, HTMLButtonElement>();
+    // Local and relayed hierarchies use the same selection keys. Retain all
+    // mounted occurrences so a highlight can change without scanning the DOM.
+    private readonly itemsByKey = new Map<string, GroupSelectionItem[]>();
     private readonly drag: GroupStripDrag;
     private marks = new Map<GroupSelectionItem, GroupMarks>();
     private groupItems: GroupSelectionItem[] = [];
@@ -311,23 +314,45 @@ export class GroupStrip {
     }
 
     dispose(): void {
+        this.clearBindings();
+        this.root.remove();
+    }
+
+    private clearBindings(): void {
         this.drag.cancel();
         this.buttons.clear();
+        this.itemsByKey.clear();
         this.badges.clear();
-        this.root.remove();
     }
 
     // Selection and context leave the hierarchy intact. Keep focus, range
     // gestures and the scroll position of unrelated groups on their own nodes.
     private refreshHighlights(previous: Set<string>, previousContext: string | null): void {
-        for (const [item, button] of this.buttons) {
-            const key = selectionKey(item);
-            const selected = this.selectedElementKeys.has(key);
-            if (previous.has(key) === selected && (previousContext === key) === (this.contextKey === key)) continue;
-            if (!selected && previous.has(key)) button.removeAttribute("data-group-item-selected");
-            this.styleButton(item, button, key);
+        const next = this.selectedElementKeys;
+        if (previous !== next) {
+            // Bound the work for a selection spanning many other chains.
+            const keys = previous.size + next.size < this.itemsByKey.size
+                ? new Set([...previous, ...next]) : this.itemsByKey.keys();
+            for (const key of keys) {
+                const selected = next.has(key);
+                if (previous.has(key) !== selected) this.refreshGroup(key, !selected);
+            }
+        }
+        if (previousContext !== this.contextKey) {
+            if (previousContext !== null) this.refreshGroup(previousContext);
+            if (this.contextKey !== null) this.refreshGroup(this.contextKey);
         }
         for (const [badge, { key, tag }] of this.badges) this.styleBadge(badge, key, tag);
+    }
+
+    private refreshGroup(key: string, deselected = false): void {
+        const items = this.itemsByKey.get(key);
+        if (!items) return;
+        for (const item of items) {
+            const button = this.buttons.get(item)!;
+            if (deselected) button.removeAttribute("data-group-item-selected");
+            this.styleButton(item, button, key);
+        }
     }
 
     private styleButton(item: GroupSelectionItem, button: HTMLButtonElement, key: string): void {
@@ -381,9 +406,7 @@ export class GroupStrip {
     }
 
     private render(): void {
-        this.drag.cancel();
-        this.buttons.clear();
-        this.badges.clear();
+        this.clearBindings();
         this.row.replaceChildren();
         // Keyed on the items, not the structure. A panel-only endpoint has the
         // hierarchy relayed to it and no structure, and the strip draws entirely
@@ -580,6 +603,9 @@ export class GroupStrip {
                     const key = selectionKey(item);
                     const button = document.createElement("button");
                     this.buttons.set(item, button);
+                    const occurrences = this.itemsByKey.get(key);
+                    if (occurrences) occurrences.push(item);
+                    else this.itemsByKey.set(key, [item]);
                     button.type = "button";
                     button.setAttribute("data-molsysviewer-group-item", "true");
                     button.setAttribute("data-chain-name", item.chain_name ?? "");

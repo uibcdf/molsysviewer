@@ -181949,6 +181949,9 @@ var GroupStrip = class {
     this.onContext = onContext;
     this.onAnnotationContext = onAnnotationContext;
     this.buttons = /* @__PURE__ */ new Map();
+    // Local and relayed hierarchies use the same selection keys. Retain all
+    // mounted occurrences so a highlight can change without scanning the DOM.
+    this.itemsByKey = /* @__PURE__ */ new Map();
     this.marks = /* @__PURE__ */ new Map();
     this.groupItems = [];
     this.selectedElementKeys = /* @__PURE__ */ new Set();
@@ -182150,22 +182153,40 @@ var GroupStrip = class {
     return makeLociForItem(this.structure, item2);
   }
   dispose() {
+    this.clearBindings();
+    this.root.remove();
+  }
+  clearBindings() {
     this.drag.cancel();
     this.buttons.clear();
+    this.itemsByKey.clear();
     this.badges.clear();
-    this.root.remove();
   }
   // Selection and context leave the hierarchy intact. Keep focus, range
   // gestures and the scroll position of unrelated groups on their own nodes.
   refreshHighlights(previous, previousContext) {
-    for (const [item2, button2] of this.buttons) {
-      const key3 = selectionKey(item2);
-      const selected = this.selectedElementKeys.has(key3);
-      if (previous.has(key3) === selected && previousContext === key3 === (this.contextKey === key3)) continue;
-      if (!selected && previous.has(key3)) button2.removeAttribute("data-group-item-selected");
-      this.styleButton(item2, button2, key3);
+    const next = this.selectedElementKeys;
+    if (previous !== next) {
+      const keys3 = previous.size + next.size < this.itemsByKey.size ? /* @__PURE__ */ new Set([...previous, ...next]) : this.itemsByKey.keys();
+      for (const key3 of keys3) {
+        const selected = next.has(key3);
+        if (previous.has(key3) !== selected) this.refreshGroup(key3, !selected);
+      }
+    }
+    if (previousContext !== this.contextKey) {
+      if (previousContext !== null) this.refreshGroup(previousContext);
+      if (this.contextKey !== null) this.refreshGroup(this.contextKey);
     }
     for (const [badge, { key: key3, tag: tag2 }] of this.badges) this.styleBadge(badge, key3, tag2);
+  }
+  refreshGroup(key3, deselected = false) {
+    const items = this.itemsByKey.get(key3);
+    if (!items) return;
+    for (const item2 of items) {
+      const button2 = this.buttons.get(item2);
+      if (deselected) button2.removeAttribute("data-group-item-selected");
+      this.styleButton(item2, button2, key3);
+    }
   }
   styleButton(item2, button2, key3) {
     const selected = this.selectedElementKeys.has(key3);
@@ -182200,9 +182221,7 @@ var GroupStrip = class {
     });
   }
   render() {
-    this.drag.cancel();
-    this.buttons.clear();
-    this.badges.clear();
+    this.clearBindings();
     this.row.replaceChildren();
     this.root.style.display = this.groupItems.length === 0 ? "none" : "block";
     if (this.groupItems.length === 0) return;
@@ -182381,6 +182400,9 @@ var GroupStrip = class {
           const key3 = selectionKey(item2);
           const button2 = document.createElement("button");
           this.buttons.set(item2, button2);
+          const occurrences = this.itemsByKey.get(key3);
+          if (occurrences) occurrences.push(item2);
+          else this.itemsByKey.set(key3, [item2]);
           button2.type = "button";
           button2.setAttribute("data-molsysviewer-group-item", "true");
           button2.setAttribute("data-chain-name", item2.chain_name ?? "");

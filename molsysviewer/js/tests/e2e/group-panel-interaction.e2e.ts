@@ -174,6 +174,17 @@ async function run() {
     
     assert.strictEqual(lastAction.text, "My Test Label");
 
+    // Adding a label rebuilds the row. Switching chains must update the
+    // current buttons, including the previously selected, labelled group.
+    const itemB = page.locator('[data-molsysviewer-group-item][data-chain-name="B"]').first();
+    await itemB.click();
+    await page.locator('[data-group-item-selected][data-chain-name="B"]').waitFor({ timeout: 5000 });
+    assert.equal(await itemB.getAttribute("aria-pressed"), "true");
+    assert.equal(await itemA.getAttribute("aria-pressed"), "false");
+    assert.equal(await itemA.getAttribute("data-group-item-selected"), null);
+    assert.equal(await selectionCount.textContent(), "2 atoms active · 0 saved");
+    assert.ok(await badge.isVisible());
+
     await browser.close();
     
     assert.strictEqual(errors.length, 0, `Console errors: ${errors.join("; ")}`);
