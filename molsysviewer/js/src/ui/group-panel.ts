@@ -928,7 +928,9 @@ export class GroupPanel {
             },
             setBadge: (text) => {
                 const badge = this.tabs.get(key)?.badge;
-                if (badge) badge.textContent = text;
+                // Replacing an identical text node on each frame can relayout
+                // the entire molecular hierarchy, even in a collapsed panel.
+                if (badge && badge.textContent !== text) badge.textContent = text;
             },
         };
     }

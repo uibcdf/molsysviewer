@@ -3,6 +3,7 @@ import { spawnSync } from "node:child_process";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Locator, Page } from "playwright";
+import { withFixtureWorkspace } from "./fixture-workspace";
 
 const dir = dirname(fileURLToPath(import.meta.url));
 import { PythonFixtureBridge } from "./python-fixture-bridge";
@@ -214,17 +215,17 @@ async function checkCalculationForms(page: Page) {
     }
     return selectedCases.length;
 }
-function scientificFixture() {
+function scientificFixture(directory: string) {
     const result = spawnSync(process.env.PYTHON || "python", [resolve(dir, "../../../../devtools/qualify_interactions.py"),
-        `/tmp/msv-interactions-scientific-browser-${process.pid}`, "--browser-fixture"],
+        resolve(directory, "periodic"), "--browser-fixture"],
         { encoding: "utf8", cwd: resolve(dir, "../../../.."), maxBuffer: 16 * 1024 * 1024 });
     assert.equal(result.status, 0, result.stderr || result.stdout);
     return JSON.parse(result.stdout);
 }
-async function checkFamilyGeometry(page: Page) {
+async function checkFamilyGeometry(page: Page, directory: string) {
     console.log("[E2E interaction geometry] calculating family fixtures");
     const result = spawnSync(process.env.PYTHON || "python", [resolve(dir, "../../../../devtools/qualify_interaction_families.py"),
-        `/tmp/msv-interaction-families-browser-${process.pid}`],
+        resolve(directory, "families")],
         { encoding: "utf8", cwd: resolve(dir, "../../../.."), maxBuffer: 64 * 1024 * 1024 });
     assert.equal(result.status, 0, result.stderr || result.stdout);
     const fixture = JSON.parse(result.stdout);
@@ -272,17 +273,21 @@ async function checkFamilyGeometry(page: Page) {
         console.log(`[E2E interaction geometry] ${item.kind}: original and restored meshes passed`);
     }
 }
-async function checkScientificGeometry(page: Page) {
+async function checkScientificGeometry(page: Page, directory: string) {
     console.log("[E2E interaction geometry] calculating periodic fixtures");
-    const fixture = scientificFixture();
+    const fixture = scientificFixture(directory);
     console.log("[E2E interaction geometry] periodic fixtures ready");
     assert.ok(fixture.nonzero_image_observations > 0);
     const errors: string[] = [];
     page.on("pageerror", (error: Error) => errors.push(String(error)));
     for (const messages of [fixture.initial_messages, fixture.restored_messages]) {
         await freshController(page);
+        const badge = page.locator('[data-molsysviewer-group-panel-tab="interactions"] > span');
+        assert.equal(await badge.textContent(), "0");
         await apply(page, messages);
         await apply(page, fixture.series);
+        assert.equal(await badge.textContent(), "1");
+        const counter = await badge.evaluateHandle(element => element.firstChild);
         for (const frame of [0, 3, 2]) {
             await apply(page, [{ op: "set_trajectory_frame", index: frame }]);
             await page.waitForFunction((expectedFrame: number) => {
@@ -290,6 +295,10 @@ async function checkScientificGeometry(page: Page) {
                 const refs = (window as any).Harness.inspectTaggedRefs(c, "interaction", "real-hb");
                 return refs.some((item: any) => c.plugin.state.data.cells.get(item.ref)?.obj?.data?.sourceData?.interaction?.frame === expectedFrame);
             }, frame);
+            // A real frame update must change the mesh without replacing
+            // the unchanged counter and invalidating the hierarchy layout.
+            assert.ok(await badge.evaluate((element, node) =>
+                node !== null && element.firstChild === node && element.textContent === "1", counter));
             const meshes = await page.evaluate(() => {
                 const c = (window as any).__controller;
                 return (window as any).Harness.inspectTaggedRefs(c, "interaction", "real-hb").map((item: any) => {
@@ -312,7 +321,8 @@ async function checkScientificGeometry(page: Page) {
                 assert.ok(Math.abs(meshes[0].links[index].radius - 0.2) < 1e-6);
             }
         }
-        await page.screenshot({ path: `/tmp/msv-interactions-scientific-${messages === fixture.initial_messages ? "original" : "restored"}.png` });
+        await counter.dispose();
+        await page.screenshot({ path: resolve(directory, messages === fixture.initial_messages ? "original.png" : "restored.png") });
         assert.deepEqual(errors, []);
     }
 }
@@ -602,8 +612,10 @@ export async function runInteractionsSuite(chromium: typeof import("./e2e-browse
             return;
         }
         if (mode === "geometry") {
-            await checkScientificGeometry(page);
-            await checkFamilyGeometry(page);
+            await withFixtureWorkspace("interaction-geometry", async directory => {
+                await checkScientificGeometry(page, directory);
+                await checkFamilyGeometry(page, directory);
+            });
             assert.deepEqual(errors, []);
             console.log("[E2E interactions geometry] passed");
             return;

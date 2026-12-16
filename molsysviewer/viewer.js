@@ -190694,7 +190694,7 @@ var GroupPanel = class {
       },
       setBadge: (text2) => {
         const badge = this.tabs.get(key3)?.badge;
-        if (badge) badge.textContent = text2;
+        if (badge && badge.textContent !== text2) badge.textContent = text2;
       }
     };
   }
