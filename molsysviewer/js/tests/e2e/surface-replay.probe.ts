@@ -61,13 +61,13 @@ async function applyMessages(page: Page, messages: unknown[], camera: Record<str
 
 async function pocket(page: Page, mode: string, scene: any) {
     const { tag, atoms, region } = scene;
-    const result = await page.evaluate(({ tag, region }) => {
+    const result = await page.evaluate(({ tag, region, publication }) => {
         const w = window as any, c = w.c, h = w.Harness;
         const data = (ref: string) => c.plugin.state.data.cells.get(ref)?.obj?.data;
         const source = (u: any, i: number) => u.model.atomicHierarchy.atomSourceIndex.value(i);
         const lining = data(c.state.regionIndex.get(region).component).units.flatMap((unit: any) =>
             Array.from(unit.elements, (element: any) => source(unit, element)));
-        const labels = h.inspectTaggedRefs(c, "annotation", "lining").flatMap(({ ref }: any) =>
+        const labels = publication ? c.annotations.getSpec("lining").atom_indices : h.inspectTaggedRefs(c, "annotation", "lining").flatMap(({ ref }: any) =>
             data(ref)?.repr?.getAllLoci().flatMap(({ shape }: any) => shape.sourceData.infos.flatMap(({ loci }: any) =>
                 loci.elements.flatMap(({ unit, indices }: any) => Array.from({ length: h.OrderedSet.size(indices) },
                     (_, i) => source(unit, unit.elements[h.OrderedSet.getAt(indices, i)]))))) ?? []);
@@ -93,7 +93,7 @@ async function pocket(page: Page, mode: string, scene: any) {
                 rotations: Array.from(values.uClipObjectRotation.ref.value), points: Array.from(values.uClipObjectPosition.ref.value) };
         });
         return { lining, labels, legend, layers, hit };
-    }, { tag, region });
+    }, { tag, region, publication: !!scene.section });
     assert.deepEqual(result.lining.sort((a: number, b: number) => a - b), atoms);
     assert.deepEqual(result.labels, [atoms[0]]);
     assert.deepEqual(result.legend, scene.legend.map(({ label, color }: any) => ({
@@ -129,6 +129,12 @@ async function checkStructuralSection(page: Page, mode: string, scene: any) {
         : scene.messages.find((m: any) => m.op === "add_pocket_blob" && m.options.tag === scene.tag).options.centers;
     const center = [0, 1, 2].map(k => points.reduce((sum, point) => sum + point[k], 0) / points.length);
     const delta = scene.camera.position.map((v: number, i: number) => v - scene.camera.target[i]);
+    const expected = scene.section ?? { point: center.map(x => x / 10),
+        normal: delta.map((x: number) => x / Math.hypot(...delta)), invert: false };
+    if (scene.section) {
+        assert.equal(expected.tag, "open-channel");
+        assert.deepEqual(scene.messages.find((m: any) => m.op === "set_sections").sections, [expected]);
+    }
     const clips = await page.evaluate(() => {
         const component = (window as any).c.plugin.managers.structure.component;
         return component.currentStructures.flatMap((s: any) => s.components.flatMap((c: any) =>
@@ -144,12 +150,12 @@ async function checkStructuralSection(page: Page, mode: string, scene: any) {
     assert.ok(clips.length > 0, "No visible structure to cut");
     for (const clip of clips) {
         assert.equal(clip.count, 1);
-        assert.ok(!clip.invert);
+        assert.equal(Boolean(clip.invert), expected.invert);
         const [x, y, z, w] = clip.rotation;
         const normal = [2 * (x * y - z * w), 1 - 2 * (x * x + z * z), 2 * (y * z + x * w)];
         for (let j = 0; j < 3; j++) {
-            assert.ok(Math.abs(clip.point[j] - center[j]) < 1e-4);
-            assert.ok(Math.abs(normal[j] - delta[j] / Math.hypot(...delta)) < 1e-5);
+            assert.ok(Math.abs(clip.point[j] - expected.point[j] * 10) < 1e-4);
+            assert.ok(Math.abs(normal[j] - expected.normal[j]) < 1e-5);
         }
     }
     console.log(JSON.stringify({ mode, center, structuralObjects: clips.length }));

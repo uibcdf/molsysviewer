@@ -1,7 +1,80 @@
-"""Offline controls for the opt-in 181L benchmark."""
+"""Offline controls and opt-in recovery of the shared 181L benchmark."""
+
+import json
+import os
+import shutil
+from pathlib import Path
 
 import pytest
 from devtools.benchmarks.rendering_181l import run, summarize
+
+
+def test_publication_rejects_swapped_session_missing_key_and_wrong_anchor(tmp_path):
+    from devtools.benchmarks.rendering_181l import PUBLICATION, REFERENCE, check_pixels, manifest, verify
+    from PIL import Image
+
+    import molsysviewer as msv
+
+    root = os.environ.get("MOLSYSVIEWER_RENDERING_DATA")
+    result = os.environ.get("MOLSYSVIEWER_PUBLICATION")
+    if not root or not result:
+        pytest.skip("Select the 181L shared data root and a publication result")
+    source = Path(result)
+    verify(source)
+    png = source / f"{PUBLICATION}.png"
+    scene = msv.read_figure_evidence(png)["observation"]["scene"]
+    control = source / "no-legend.png"
+    composition = json.loads((source / "measurements.json").read_text())["launches"][0]["composition"]
+    with pytest.raises(ValueError, match="swatch"):
+        check_pixels(control, control, composition, scene)
+    # Remove the same area in both versions to isolate text from the overlay delta guard.
+    blank, baseline = tmp_path / "blank.png", tmp_path / "baseline.png"
+    for area, error in [((64, 34, 208, 65), "swatch"), ((626, 335, 710, 356), "callout")]:
+        for path, output in [(png, blank), (control, baseline)]:
+            with Image.open(path) as image:
+                image.paste(image.getpixel((0, 0)), area)
+                image.save(output)
+        with pytest.raises(ValueError, match=error):
+            check_pixels(blank, baseline, composition, scene)
+    composition["labels"][0]["anchor"][0] += 3
+    with pytest.raises(ValueError, match="projected"):
+        check_pixels(png, control, composition, scene)
+    # A valid outer inventory must not let a different, equally valid MSV through.
+    wrong = shutil.copytree(source, tmp_path / "wrong")
+    shutil.copyfile(Path(root) / REFERENCE / "181L.msv", wrong / f"{PUBLICATION}.msv")
+    (wrong / "SHA256SUMS").write_text(manifest(wrong, publication=True))
+    with pytest.raises(ValueError, match="Session SHA-256"):
+        verify(wrong)
+
+
+@pytest.mark.parametrize("mutation", ["camera_normal", "invert"])
+def test_consistently_reopened_publication_rejects_a_different_cut(tmp_path, mutation):
+    from devtools.benchmarks.rendering_181l import prepare_publication, publication_identity
+
+    import molsysviewer as msv
+
+    if not (root := os.environ.get("MOLSYSVIEWER_RENDERING_DATA")):
+        pytest.skip("Set MOLSYSVIEWER_RENDERING_DATA to the shared data root for the 181L recovery test")
+    wall = prepare_publication(Path(root), tmp_path)
+    changed = tmp_path / "wrong.msv"
+    with msv.load_session(tmp_path / "scene.msv") as view:
+        scene = publication_identity(view)
+        assert scene["sections"] == [wall["section"]]
+        assert scene["annotation"]["indices"] == [82]
+        (section,) = view.scene.sections()
+        if mutation == "camera_normal":
+            camera = scene["camera"]
+            section.set_normal([p - t for p, t in zip(camera["position"], camera["target"], strict=True)])
+        else:
+            section.set_invert(True)
+        wrong = view.export_state()
+        view.save_session(changed)
+    with msv.load_session(changed) as reopened:
+        assert reopened.export_state() == wrong
+        assert wrong["view"]["camera"] == scene["camera"]
+        assert wrong["sections"] != scene["sections"]
+        with pytest.raises(ValueError, match="reference"):
+            publication_identity(reopened)
 
 
 def launches():

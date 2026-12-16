@@ -33,6 +33,7 @@ import { HelpOverlay } from "../../src/ui/help-overlay";
 import { ModelSymmetry } from "molstar/lib/mol-model-formats/structure/property/symmetry";
 import { probeNativePickingReadiness } from "./native-picking-readiness-scenarios";
 
+export { captureWallPublication } from "../perf/wall-publication";
 export { OrderedSet, RemoteInputAdapter, probeNativePickingReadiness, profileTrajectoryWindow, readCanvasDraw };
 
 /** Read the native contract independently of its property-storage strategy. */

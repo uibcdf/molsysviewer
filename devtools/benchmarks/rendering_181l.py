@@ -31,8 +31,9 @@ def write_json(path, value):
     path.write_text(json.dumps(value, sort_keys=True, allow_nan=False, indent=2) + "\n")
 
 
-def manifest(directory):
-    return "".join(f"{digest(directory / name)}  {name}\n" for name in FILES)
+def manifest(directory, publication=False):
+    files = (f"{PUBLICATION}.png", f"{PUBLICATION}.msv", "no-legend.png", *FILES[2:]) if publication else FILES
+    return "".join(f"{digest(directory / name)}  {name}\n" for name in files)
 
 
 def summarize(samples):
@@ -40,6 +41,8 @@ def summarize(samples):
     if len(samples) != 3:
         raise ValueError("Expected three independent launches")
     timings = ("mountMs", "renderMs", "pickMs")
+    if "composition" in samples[0]:
+        timings += ("decodeMs", "labelMs", "legendMs", "encodeMs", "totalMs")
     orbits, resources = [], []
     for run, sample in enumerate(samples, 1):
         if sample["run"] != run or len(sample["intervals"]) != 100:
@@ -47,6 +50,8 @@ def summarize(samples):
         for key in ("browser", "renderer", "size", "dpr", "settings", "layers", "rgba_sha256"):
             if sample[key] != samples[0][key]:
                 raise ValueError(f"Launch {run} changed {key}")
+        if sample.get("composition") != samples[0].get("composition"):
+            raise ValueError("Publication composition changed between launches")
         gpu = samples[0].get("expectedGpu")
         renderer = sample["renderer"]
         if gpu:
@@ -128,21 +133,217 @@ def origins():
     return files
 
 
+# The original edited figure is immutable. Its complete state includes the
+# provider's shapes, all atom maps, the topology fingerprint and the live cut.
+REFERENCE = Path("qualification/pre-1.0/2026-12-15-rendering-181l")
+REFERENCE_STATE = "740447eb997063d1cfe7ebf4afa0c75ef8e1b0f088cafd3adc323d616d2a939c"
+REFERENCE_XYZ = "574179d2bed442ecba0c01cb753688e10fde4406fb40cdb7d029c9c60040f951"
+REFERENCE_ATOMS = "d1cf1da6e167064297d5bc48277a4eaa9fdb1e41aeff03064292a01f90143e62"
+PUBLICATION_CAMERA = {
+    "mode": "perspective",
+    "fov": math.pi / 4,
+    "position": [32, -5, 60],
+    "target": [34, 12, 9],
+    "up": [-0.24, 1, 0],
+}
+PUBLICATION = "181L-publication"
+KEY = {"items": [{"color": 0x2266CC, "label": "Channel 1 wall"}], "position": "top-left"}
+
+
+def callouts(mouths):
+    """The two ordered atom sets are the wall's saved mouth groups."""
+    return [
+        ("lining", "Asp10 O", [82], [9, -2, 3]),
+        ("mouth-1", "Mouth 1", mouths[0], [-11, 5, 4]),
+        ("mouth-2", "Mouth 2", mouths[1], [10, 5, 4]),
+    ]
+
+
+def publication_identity(view):
+    """Undo only the declared presentation edits on a detached state for comparison."""
+    import numpy as np
+
+    from molsysviewer import pyunitwizard as puw
+
+    scene = scene_identity(view)
+    state = view.export_state()
+    atoms = next(m["payload"]["atoms"] for m in view._build_export_messages() if m["op"] == "load_molsys_payload")
+    atom_digest = sha256(canonical(atoms)).hexdigest()
+    if scene["coordinates_angstrom_f64le_sha256"] != REFERENCE_XYZ or atom_digest != REFERENCE_ATOMS:
+        raise ValueError("Ordered atoms or coordinates differ from the reference")
+    if state["legend"] != KEY or scene["camera"] != PUBLICATION_CAMERA:
+        raise ValueError("Unexpected publication composition")
+    # Project in a second implementation from the stored camera and ordered
+    # coordinates. This checks the actual image pass, including the Y flip.
+    camera = scene["camera"]
+    eye = np.array(camera["position"])
+    forward = camera["target"] - eye
+    forward = forward / np.linalg.norm(forward)
+    right = np.cross(forward, camera["up"])
+    right /= np.linalg.norm(right)
+    up = np.cross(right, forward)
+    focal = 300 / math.tan(camera["fov"] / 2)
+    xyz = puw.get_value(view.get_coordinates(), to_unit="angstrom")[0]
+    scene["anchors_px"] = []
+    labels = state["annotations"]
+    for label, (tag, text, indices, offset) in zip(labels, callouts(scene["mouths"]), strict=True):
+        vector = xyz[indices].mean(axis=0) - eye
+        scale = focal / np.dot(forward, vector)
+        scene["anchors_px"].append(
+            [float(400 + scale * np.dot(right, vector)), float(300 - scale * np.dot(up, vector))]
+        )
+        options = label["options"]
+        if (
+            label["tag"] != tag
+            or label["anchor"]["indices"] != indices
+            or label["broken"]
+            or label["hidden"]
+            or options["text"] != text
+            or options["offset"] != offset
+            or not options["leader_line"]
+        ):
+            raise ValueError("Unexpected publication annotation")
+    scene.update(atom_table_sha256=atom_digest, legend=state["legend"].copy(), callouts=[a["options"] for a in labels])
+    state["annotations"] = [
+        {**labels[0], "options": {"text": "Channel 1 · Asp10 O", "tag": "lining", "layer_tag": "lining"}}
+    ]
+    state["legend"]["position"] = "bottom-left"
+    state["view"]["camera"] = {"position": [40, 2, 55], "target": [26, 7, 4], "up": [0, 1, 0]}
+    for item in state["shapes"] + state["layers"]:
+        if item.get("op") in ("add_alpha_sphere_set", "add_triangle_faces") or item["tag"].endswith("-support"):
+            if item["hidden"] is not True:
+                raise ValueError("Unexpected visible support geometry")
+            item["hidden"] = False
+    if sha256(canonical(state)).hexdigest() != REFERENCE_STATE:
+        raise ValueError("Scientific state or structural cut differs from the reference")
+    return scene
+
+
+def prepare_publication(data_root, staging):
+    """Recover the cut before changing the camera. Never run a scientific provider."""
+    import molsysviewer as msv
+
+    reference = data_root / REFERENCE
+    inventory = {
+        name: code
+        for code, name in (
+            line.split(maxsplit=1) for line in (ROOT / "devguide/development_data.sha256").read_text().splitlines()
+        )
+    }
+    if (
+        digest(reference / "SHA256SUMS") != inventory[str(REFERENCE / "SHA256SUMS")]
+        or manifest(reference) != (reference / "SHA256SUMS").read_text()
+    ):
+        raise ValueError("Unexpected 181L reference bytes")
+    original = msv.read_figure_evidence(reference / "181L.png")["observation"]
+    baseline = original["scene"]
+    with msv.load_session(reference / "181L.msv") as view:
+        if scene_identity(view) != baseline or baseline["state_sha256"] != REFERENCE_STATE:
+            raise ValueError("Unexpected reference scene")
+        state = view.export_state()
+        view.camera.set_snapshot(PUBLICATION_CAMERA.copy())
+        # Only one face mesh was saved. Show both openings symmetrically
+        # through their actual wall clips and two atom-anchored callouts.
+        for shape in state["shapes"]:
+            if shape["op"] in ("add_alpha_sphere_set", "add_triangle_faces"):
+                view.shapes.hide(shape["tag"])
+        view.annotations.delete("lining")
+        for tag, text, indices, offset in callouts(baseline["mouths"]):
+            view.annotations.add(
+                text,
+                tag=tag,
+                atom_indices=indices,
+                offset=offset,
+                leader_line=True,
+                leader_line_style="solid",
+                label_style={"size_em": 1.25, "background": True, "background_opacity": 1.0, "color": "#FFFFFF"},
+            )
+        view.scene.set_legend([("Channel 1 wall", 0x2266CC)], position=KEY["position"])
+        expected = publication_identity(view)
+        view.save_session(staging / "scene.msv")
+    with msv.load_session(staging / "scene.msv") as view:
+        if publication_identity(view) != expected:
+            raise ValueError("Publication session changed on reload")
+        return dict(
+            sha256=original["source_sha256"],
+            camera=expected["camera"],
+            section=baseline["sections"][0],
+            tag=baseline["provider_tag"],
+            atoms=baseline["lining"],
+            mouths=baseline["mouths"],
+            legend=KEY["items"],
+            region=state["regions"][0]["tag"],
+            alphas=[0.72],
+            redrawn=True,
+            messages=view._build_export_messages(),
+        )
+
+
+def check_pixels(png, without_legend, composition, scene):
+    """Check the actual key and the uncluttered image margins on both devices."""
+    import numpy as np
+    from PIL import Image
+
+    with Image.open(png) as image, Image.open(without_legend) as control:
+        if image.size != (800, 600) or control.size != image.size:
+            raise ValueError("Unexpected publication size")
+        rgb = np.array(image.convert("RGB"))
+        base = np.array(control.convert("RGB"))
+    key = composition["legend"]
+    x, y = key["x"], key["y"]
+    right, bottom = x + math.ceil(key["width"]), y + math.ceil(key["height"])
+    if (x, y) != (24, 24) or not (180 <= right <= 244 and 66 <= bottom <= 84):
+        raise ValueError("Unexpected legend bounds")
+    delta = (rgb != base).any(axis=2)
+    text_area = np.s_[y + 10 : bottom - 10, x + 40 : right - 6]
+    changed_text = delta[text_area] & np.all(rgb[text_area] > 200, axis=2)
+    delta[y:bottom, x:right] = False
+    if delta.any() or np.any(base[y:bottom, x:right] != base[0, 0]):
+        raise ValueError("Legend overlaps the molecule or altered unrelated pixels")
+    chip = rgb[y + 17 : y + 34, x + 15 : x + 33]
+    if np.all(chip == [34, 102, 204], axis=2).sum() < 180 or changed_text.sum() < 150:
+        raise ValueError("Missing legend swatch or text")
+    border = (rgb != rgb[0, 0]).any(axis=2)
+    border[12:-12, 12:-12] = False
+    if border.any():
+        raise ValueError("Clipped publication image")
+    for item, name, projected in zip(
+        composition["labels"], ("Asp10 O", "Mouth 1", "Mouth 2"), scene["anchors_px"], strict=True
+    ):
+        if not math.dist(item["anchor"], projected) <= 1:
+            raise ValueError("Wrong projected annotation position")
+        x, y = map(round, item["anchor"])
+        if item["text"] != name or not (16 < x < 784 and 16 < y < 584):
+            raise ValueError("Wrong label or anchor")
+        if bytes(rgb[y, x]).hex() != item["color"][1:]:
+            raise ValueError("Missing anchor in the published image")
+        end_x, end_y = item["end"]
+        columns = slice(end_x + 6, end_x + 90) if x < end_x else slice(end_x - 90, end_x - 6)
+        label = rgb[end_y - 10 : end_y + 11, columns]
+        color = list(bytes.fromhex(item["color"][1:]))
+        if np.all(label == color, axis=2).sum() < 150:
+            raise ValueError("Missing callout text in the published image")
+
+
 def verify(directory, *, same_inputs=False):
     import molsysviewer as msv
 
-    if (directory / "SHA256SUMS").read_text() != manifest(directory):
+    publication = (directory / f"{PUBLICATION}.png").is_file()
+    stem = PUBLICATION if publication else "181L"
+    if (directory / "SHA256SUMS").read_text() != manifest(directory, publication):
         raise ValueError("Benchmark files differ from the manifest")
     data = json.loads((directory / "measurements.json").read_text())
     samples = data["launches"]
     summary = summarize(samples)
     if summary != json.loads((directory / "summary.json").read_text()):
         raise ValueError("Summary differs from raw measurements")
-    record = msv.read_figure_evidence(directory / "181L.png")
+    record = msv.read_figure_evidence(directory / f"{stem}.png")
     if record["rgba_sha256"] != samples[0]["rgba_sha256"] or record["size_px"] != [800, 600]:
         raise ValueError("Decoded reference changed")
-    with msv.load_session(directory / "181L.msv") as view:
-        scene = scene_identity(view)
+    with msv.load_session(directory / f"{stem}.msv") as view:
+        scene = publication_identity(view) if publication else scene_identity(view)
+    if publication:
+        check_pixels(directory / f"{stem}.png", directory / "no-legend.png", samples[0]["composition"], scene)
     if record["observation"] != observation(scene, data):
         raise ValueError("Restored state differs from the producer's observation")
     if same_inputs and data["python_inputs"] != origins():
@@ -152,8 +353,12 @@ def verify(directory, *, same_inputs=False):
 
 def observation(scene, data):
     first = data["launches"][0]
+    extra = {}
+    if "composition" in first:
+        extra = {"variant": PUBLICATION, "reference_state_sha256": REFERENCE_STATE, "composition": first["composition"]}
     return {
         "schema": "molsysviewer.rendering-181l@1",
+        **extra,
         "source_sha256": data["source_sha256"],
         "scene": scene,
         "renderer": first["renderer"],
@@ -161,7 +366,7 @@ def observation(scene, data):
     }
 
 
-def run(data_root, destination, *, gpu=None):
+def run(data_root, destination, *, gpu=None, publication=False):
     if gpu is not None and not gpu.strip():
         raise ValueError("Specify the expected GPU model")
     if destination.exists() or destination.is_symlink():
@@ -171,15 +376,18 @@ def run(data_root, destination, *, gpu=None):
     with TemporaryDirectory(dir=destination.parent) as work:
         staging = Path(work)
         bundle = staging / "bundle"
-        fixture = runpy.run_path(str(E2E / "surface-replay-fixture.py"))
-        fixture["receive"](data_root, staging / "scenes.json", wall_session=staging / "scene.msv")
+        if publication:
+            write_json(staging / "scenes.json", {"wall": prepare_publication(data_root, staging)})
+        else:
+            fixture = runpy.run_path(str(E2E / "surface-replay-fixture.py"))
+            fixture["receive"](data_root, staging / "scenes.json", wall_session=staging / "scene.msv")
         import molsysviewer as msv
 
         wall = json.loads((staging / "scenes.json").read_text())["wall"]
         with msv.load_session(staging / "scene.msv") as view:
             if canonical(view._build_export_messages()) != canonical(wall["messages"]):
                 raise ValueError("The browser payload differs from the frozen session")
-            scene = scene_identity(view)
+            scene = publication_identity(view) if publication else scene_identity(view)
         inputs = origins()
         command = ["npm", "run", "probe:surface-replay", "--", "--baseline", str(staging)]
         if gpu:
@@ -200,6 +408,7 @@ def publish(staging, bundle, wall, inputs, scene, gpu):
 
     import molsysviewer as msv
 
+    publication = "section" in wall
     samples = []
     for run_id in range(1, 4):
         path = staging / f"launch-{run_id}"
@@ -211,6 +420,8 @@ def publish(staging, bundle, wall, inputs, scene, gpu):
             if image.size != (800, 600) or all(low == high for low, high in rgba.getextrema()[:3]):
                 raise ValueError("Invalid 181L reference image")
             sample["rgba_sha256"] = sha256(rgba.tobytes()).hexdigest()
+        if publication:
+            check_pixels(path.with_suffix(".png"), staging / f"no-legend-{run_id}.png", sample["composition"], scene)
         samples.append(sample)
     summary = summarize(samples)
     data = {
@@ -225,19 +436,26 @@ def publish(staging, bundle, wall, inputs, scene, gpu):
         "test_bundles": {name: digest(E2E / name) for name in ("harness.bundle.js", "surface-replay.probe.js")},
     }
     with msv.load_session(staging / "scene.msv") as view:
-        if scene_identity(view) != scene or origins() != inputs:
+        identity = publication_identity if publication else scene_identity
+        if identity(view) != scene or origins() != inputs:
             raise ValueError("The session or Python inputs changed during measurement")
         view.export.figure_bundle(
             bundle,
-            stem="181L",
+            stem=PUBLICATION if publication else "181L",
             filename=staging / "launch-1.png",
             observation=observation(scene, data),
-            description="181L OpenCASTp channel 1, ordinary Mol* image pass from the recovered cut.",
+            description=(
+                "181L OpenCASTp channel 1, publication view with mouth centroids and Asp10 O."
+                if publication
+                else "181L OpenCASTp channel 1, ordinary Mol* image pass from the recovered cut."
+            ),
         )
+    if publication:
+        (staging / "no-legend-1.png").rename(bundle / "no-legend.png")
     (staging / "interactive.png").rename(bundle / "interactive.png")
     write_json(bundle / "measurements.json", data)
     write_json(bundle / "summary.json", summary)
-    (bundle / "SHA256SUMS").write_text(manifest(bundle))
+    (bundle / "SHA256SUMS").write_text(manifest(bundle, publication))
 
 
 if __name__ == "__main__":
@@ -248,6 +466,9 @@ if __name__ == "__main__":
     measure.add_argument("data_root", type=Path)
     measure.add_argument("destination", type=Path)
     measure.add_argument(
+        "--publication", action="store_true", help="Reframe the frozen edited wall and compose its key"
+    )
+    measure.add_argument(
         "--gpu", metavar="MODEL", help="Require this renderer substring using ANGLE/EGL at 1920 × 1080"
     )
     check = commands.add_parser("verify")
@@ -255,6 +476,6 @@ if __name__ == "__main__":
     check.add_argument("--same-inputs", action="store_true")
     args = parser.parse_args()
     if args.command == "run":
-        run(args.data_root, args.destination.absolute(), gpu=args.gpu)
+        run(args.data_root, args.destination.absolute(), gpu=args.gpu, publication=args.publication)
     else:
         verify(args.directory, same_inputs=args.same_inputs)

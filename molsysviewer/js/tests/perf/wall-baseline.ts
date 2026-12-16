@@ -5,8 +5,9 @@ import { resolve } from "node:path";
 import { chromium as localChromium, type Page } from "playwright";
 import { chromium } from "../e2e/e2e-browser";
 
-async function capture(page: Page, camera: any, expectedGpu?: string) {
-    return page.evaluate(async ({ camera, expectedGpu }) => {
+async function capture(page: Page, scene: any, expectedGpu?: string) {
+    return page.evaluate(async ({ scene, expectedGpu }) => {
+        const camera = scene.camera;
         const w = window as any, c = w.c, canvas = c.plugin.canvas3d;
         const gl = canvas.webgl.gl, ext = gl.getExtension("WEBGL_debug_renderer_info");
         const renderer = ext && gl.getParameter(ext.UNMASKED_RENDERER_WEBGL);
@@ -27,10 +28,14 @@ async function capture(page: Page, camera: any, expectedGpu?: string) {
         const before = canvas.webgl.resources.getByteCounts();
         const options = { width: 800, height: 600, scale: 1, preset: "current", transparent: false };
         const start = performance.now();
-        const uri = await c.getImageDataUri({ ...options, cameraSnapshot: camera, signal: new AbortController().signal });
-        const renderMs = performance.now() - start;
+        const result = scene.section
+            ? await w.Harness.captureWallPublication(c, scene, options)
+            : { uri: await c.getImageDataUri({ ...options, cameraSnapshot: camera, signal: new AbortController().signal }),
+                renderMs: performance.now() - start };
         const afterCapture = canvas.webgl.resources.getByteCounts();
+        await w.sampleBrowserMemory("afterCapture");
         console.info("181L image pass finished");
+        const { uri } = result;
         if (typeof uri !== "string" || !uri.startsWith("data:image/png;base64,")) {
             throw new Error("The ordinary image pass returned no PNG");
         }
@@ -70,8 +75,8 @@ async function capture(page: Page, camera: any, expectedGpu?: string) {
             previous = at;
         }
         const webglBytes = { before, afterCapture, afterOrbit: canvas.webgl.resources.getByteCounts() };
-        return { renderer, size, dpr: devicePixelRatio, settings, uri, renderMs, intervals, webglBytes };
-    }, { camera, expectedGpu });
+        return { renderer, size, dpr: devicePixelRatio, settings, ...result, intervals, webglBytes };
+    }, { scene, expectedGpu });
 }
 
 export async function runWallBaseline(
@@ -93,6 +98,32 @@ export async function runWallBaseline(
         }) : await chromium.launch();
         try {
             const page = await browser.newPage({ viewport, deviceScaleFactor: 1 });
+            const browserRssKiB: Record<string, number | null> = {};
+            // The software launcher exposes an isolated context, not the raw browser.
+            const launched = page.context().browser();
+            assert.ok(launched);
+            const session = await launched.newBrowserCDPSession();
+            // CDP identifies only this launch. Summed RSS includes shared pages.
+            // Never poll the browser in the timed orbit or inside the image pass.
+            const sampleMemory = async (stage: string) => {
+                browserRssKiB[stage] = null;
+                if (process.platform !== "linux") return;
+                const { processInfo } = await session.send("SystemInfo.getProcessInfo");
+                let total = 0;
+                for (const { id } of processInfo) {
+                    try {
+                        const row = /^VmRSS:\s+(\d+) kB$/m.exec(readFileSync("/proc/" + id + "/status", "utf8"));
+                        if (!row) return;
+                        total += Number(row[1]);
+                    } catch (error: any) {
+                        if (error.code === "ENOENT" || error.code === "EACCES") return;
+                        throw error;
+                    }
+                }
+                browserRssKiB[stage] = total || null;
+            };
+            await page.exposeFunction("sampleBrowserMemory", sampleMemory);
+            await sampleMemory("idle");
             const errors: string[] = [];
             page.on("pageerror", error => errors.push(error.message));
             page.on("console", message => {
@@ -102,8 +133,12 @@ export async function runWallBaseline(
             const start = performance.now();
             await mount(page, wall, viewport.width, viewport.height);
             const mountMs = performance.now() - start;
+            await sampleMemory("mounted");
             console.log("Mounted 181L launch", run);
-            const { uri, ...sample } = await capture(page, wall.camera, expectedGpu);
+            const { uri, withoutLegend, ...sample } = await capture(page, wall, expectedGpu);
+            await sampleMemory("afterOrbit");
+            if (wall.section) writeFileSync(resolve(directory, "no-legend-" + run + ".png"),
+                Buffer.from(withoutLegend.split(",")[1], "base64"));
             assert.deepEqual(sample.size, [viewport.width, viewport.height]);
             assert.equal(sample.dpr, 1);
             const stem = resolve(directory, "launch-" + run);
@@ -115,9 +150,10 @@ export async function runWallBaseline(
             const pickMs = await page.evaluate(() => (window as any).pickMs);
             assert.ok(Number.isFinite(pickMs) && pickMs >= 0);
             await page.evaluate(() => (window as any).c.dispose());
+            await sampleMemory("disposed");
             assert.deepEqual(errors, []);
             writeFileSync(stem + ".json", JSON.stringify({
-                run, browser: browser.version(), expectedGpu, mountMs, pickMs, ...sample, layers,
+                run, browser: browser.version(), expectedGpu, mountMs, pickMs, ...sample, layers, browserRssKiB,
             }));
             console.log("Completed 181L launch", run);
         } finally {
