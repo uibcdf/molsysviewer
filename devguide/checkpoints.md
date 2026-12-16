@@ -26,11 +26,14 @@ in the design. No Blender installation is needed to resume.
    In the second pair the difference fell to 6.8%. Both missed the proposed
    16.7 ms orbit p95.
 4. [Resume phase 0b](#resume-development). The [new measurements](performance/181l_interaction_20261215.md)
-   cover hover, repeated disposal, standalone Mol* and one live kernel.
+   cover 181L and TcTIM interaction, repeated disposal, standalone Mol*
+   and one live kernel. [Two HP35 sizes](performance/trajectory_scale_20261211.md#physical-gpu-follow-up-on-december-15)
+   now have three physical GPU runs each.
    Reusing a host exposed an unreleased tooltip. [88b918e6](https://git.uibcdf.org/MolI/molsysviewer/commit/88b918e61183f4779aa80067b6a3917bf6771aa5)
    releases its listener and Mol* subscription. One ordinary series
-   failed at cycle 11. Its retry passed. [Retain any divergent PNGs](performance/181l_interaction_20261215.md#thirty-new-controllers-in-the-same-host)
-   for diagnosis. The public API is unchanged.
+   failed at cycle 11. The retry and two more 30-cycle series passed.
+   [86d3195c](performance/181l_interaction_20261215.md#locating-a-divergent-png)
+   separates native, label and key changes on any recurrence. The public API is unchanged.
 
 **Scientific context.** The [channel and mouth checks](development_data.md#december-15-channel-and-mouth-picks)
 exercise the saved TopoMT and OpenCASTp selections for
@@ -153,9 +156,20 @@ passed 30 retries and a real Movie conflict in a source kernel. Check the
 before interpreting the hardware run. Recheck the two registered software
 suites on the provisioned host without changing timeouts or sampling.
 
-Continue [0b](pre_1_0_rendering_work_plan.md#remaining-0b-work) with the
-cost of idle and moving interaction, then TcTIM. Keep the polling experiment
-local. Use a physical display for presentation latency and Qt. Arrange the
+[34ccb83c](https://git.uibcdf.org/MolI/molsysviewer/commit/34ccb83c4577ad5321fb10771c26964e4dc04a04)
+covers the paired [idle and movement measurements](performance/181l_interaction_20261215.md#paired-polling-on-181l-and-tctim),
+[TcTIM picks and orbit](performance/181l_interaction_20261215.md#tctim-interface)
+and [Movie diagnostic](performance/181l_interaction_20261215.md#software-deadlines-on-four-cpus).
+Keep native polling at 30. Neither waiting for a GPU fence nor waiting for
+a stable draw gave the first software Movie capture enough margin.
+
+Continue [0b](pre_1_0_rendering_work_plan.md#remaining-0b-work) inside the
+Mol* state update on [repeated HP35 seeks](performance/trajectory_scale_20261211.md#revisiting-confirmed-frames).
+At 104,856 atoms the orbit met the proposed draw target. Revisits
+missed 100 ms even with the same model objects. Profile structure
+and representation updates independently before designing a cache.
+Repeat the longer series on 314,568 atoms after the smaller case.
+Use a physical display for presentation latency and Qt. Arrange the
 [blind figure reading and five Studio trials](performance/181l_publication_20261215.md#human-receiving)
 before deciding on a default. Complete the phase review before promoting
 lighting or Blender experiments.

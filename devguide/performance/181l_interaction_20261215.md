@@ -17,7 +17,7 @@ coordinate hash agree with those of the archived OpenCASTp scene.
 
 ```bash
 data=/fast_data_2/MolI/molsysviewer/local_data
-for case in hover hover60 gallery reopen reopen-gc; do
+for case in hover hover60 gallery reopen reopen-gc reopen-stages polling tctim; do
     python -B devtools/benchmarks/rendering_181l_review.py "$case" "$data" "$PWD/$case" --gpu "GeForce RTX 2080 Ti"
 done
 ```
@@ -64,13 +64,51 @@ series. A fresh default series with the tooltip fix produced just seven
 moves over 50 ms out of 300 and resolved-hit-to-draw p95 of 17.9, 18.0
 and 18.2 ms. This test mounts only once per browser. The change in the
 tail cannot be attributed to disposal, and 60 Hz has no demonstrated
-advantage over the new default series. Interleave both settings on the
-same revision, measure idle CPU and GPU cost and check moving interaction
-on a larger scene before proposing any change to defaults.
+advantage over the new default series. The [interleaved trials](#paired-polling-on-181l-and-tctim) below
+measure the cost of both settings in motion.
 
 The Python telemetry deduplication in MolSysViewer comes after native
 interaction. A readback in headless EGL cannot certify the visible 50 ms
 target.
+
+### Paired polling on 181L and TcTIM
+
+The [paired experiment](../../molsysviewer/js/tests/perf/interaction-polling.mjs)
+uses the publication scene and the [TcTIM interface](#tctim-interface).
+Run `polling` twice into different directories. Each series starts
+four independent browsers and reverses the scene order on alternate
+launches. Each page tries both rates, with 30 first on launches 1 and
+4. A move over the centre and back precedes 30 warm-up frames.
+Measure 240 idle animation frames and then four horizontal traversals
+at y = 520, between x = 480 and 1440. All 240 pointer moves per trial
+reached the page. Verify the applied rate, camera, frame and model
+identity. The two input receipts are byte-identical.
+
+Reported values are medians of four launches in each series, shown
+as first / repeat. CPU is the sum of Chrome process CPU seconds divided
+by the elapsed measurement window, expressed as a percentage of one
+logical CPU. Motion lasted about 4.1 seconds. Counts are per window.
+A hit is a nonempty representation hover. Several events can hit the
+same representation. A draw is the native `didDraw` notification.
+
+| Scene | maxFps | Idle CPU % | Moving CPU % | Hover events | Hits | Draws in motion |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 181L | 30 | 5.75 / 8.25 | 72.39 / 65.43 | 91 / 90 | 63 / 63.5 | 119 / 121.5 |
+| 181L | 60 | 5.62 / 5.86 | 72.25 / 71.13 | 155.5 / 154.5 | 109 / 108 | 122 / 124 |
+| TcTIM | 30 | 5.38 / 5.75 | 56.18 / 58.39 | 91.5 / 89.5 | 50 / 49.5 | 137 / 137 |
+| TcTIM | 60 | 5.88 / 5.62 | 62.02 / 62.82 | 153.5 / 154.5 | 82.5 / 84 | 150.5 / 155 |
+
+**Keep the default at 30.** More hovers did not establish a shorter
+time to visible feedback. On TcTIM the median CPU increase was 10.4%
+and then 7.6%. Seven of eight paired launches used more CPU at 60.
+The proposed 10% investigation threshold was crossed only once.
+On 181L the changes were −0.2% and +8.7%. Trial order matters, especially
+at idle. All idle windows had zero moves, hovers and draws. Only four
+of 64 windows had three valid process-matched NVIDIA SM utilization
+samples after discarding the initial report. Keep the incomplete data
+as null. GPU cost and physical presentation remain open. Before any
+rate change, measure both together with the latency of correctly
+highlighted atoms in motion.
 
 ### Memory boundaries
 
@@ -144,6 +182,25 @@ runs. Collecting the heap reduces that rise. The GPU process retains
 memory after all tracked canvases are gone. Separate renderer RSS and
 GPU process caches over longer runs before attributing the residual.
 
+### Locating a divergent PNG
+
+One more ordinary series, `reopen-confirmation`, matched 30 of 30
+full images. In [86d3195c](https://git.uibcdf.org/MolI/molsysviewer/commit/86d3195cc8c5780b9698da1cf0049e08a1f6d0ea)
+`reopen-stages` also retains the native image from the same pass before
+composition. It checks three decoded RGBA digests per cycle. All 30
+cycles agreed at all three boundaries. The first verified native image
+from this series supplied the new control (`3d0c367e0f12`). The
+existing labelled and final images (`3683c37fb3fc`, `982e20a9b2f3`)
+remain independently pinned. The extra diagnostic consumes memory
+and must be kept separate from ordinary timings.
+
+On a mismatch inspect `first_difference` in `failed.json` and compare
+the native pass, the labels and the key in order. Keep the failed
+images, inputs and a complete matching cycle when available. The
+[tests](../../tests/test_rendering_181l.py) cover a single changed
+channel value and an unreadable image, as well as later-stage
+changes. No new series recovers the lost pixels from cycle 11.
+
 ## Live Jupyter capture
 
 Run on a provisioned checkout with the built runtime, Playwright,
@@ -189,6 +246,54 @@ check that retries clear ownership. [Movie tests](../../tests/test_movie_async_o
 exercise a PNG deadline during contention. The [camera control](../../tests/test_camera_intent_revision.py)
 delivers a retired reply before and after the correct one. Keep these
 fault injections distinct from the live browser observations.
+
+## TcTIM interface
+
+The [cookbook](../../docs/content/user/cookbook/tctim_interface_figure.py)
+uses the MolSysMT copy of 1TCD. Its compressed BCIF digest starts
+`6f15f9412a97`. Recompute the 103 interchain Cα contacts at or below
+8 Å without periodic boundaries. Save and reload the session. Verify
+the report, distance calculation, 34 participating residues on each
+chain, ordered atom table and coordinates for all 3,983 atoms on frame
+zero. At the applied draw, check all source indices and coordinates in
+Mol* to 0.0001 Å, and the requested eye, target and up to 0.00001 per
+component. The [probe](../../molsysviewer/js/tests/perf/tctim-orbit.mjs)
+uses three Chrome processes, a 1920 × 1080 drawing buffer and DPR 1.
+
+Each native pick projects a reported Cα onto the canvas, starting
+with the nearest on each chain. It must return the same source index.
+All three launches hit A His96 (701) and B Thr76 (2460) on the first
+attempt. The first search took 255.3, 71.2 and 67.9 ms. The second took
+0.7–0.8 ms. This includes projection and identification, without a
+pointer event. Independent reloading of the retained MSV and geometric
+recalculation also passed. The negative controls exchange chain
+membership, remove an orbit step and reduce sampling.
+
+| Stage | Result |
+| --- | --- |
+| Read and parse the prepared local JSON | Medians 1.9 and 15.3 ms |
+| Mount, wait for draw and check coordinates | Median 3,149.6 ms |
+| File read through both confirmed picks | Median 3,261.7 ms |
+| Native image export at 900 × 600 | Median 247.0 ms, same decoded RGBA on all three runs |
+| Y orbit after 10 warm-up steps | 100 intervals per launch, p95 16.9 / 16.9 / 16.8 ms |
+
+Each interval ends on a confirmed application draw. All three missed
+the proposed 16.7 ms target. The initial clock starts after Python has
+prepared the session and Chrome has loaded the harness. It excludes
+BCIF conversion and MSV recovery. The pick and orbit preserve the same
+structure and camera path. Process RSS across Chrome reached a sampled
+1,226 MiB. GPU framebuffer samples rose from 37 MB to 554 after picking
+and 659 after export. After disposal they were 214–218 MB. A separate
+peak trace and long reuse test are still needed.
+
+The gray cartoon and orange and blue Cα spheres are visible in the
+native image. Parts of the interface are occluded by the foreground
+cartoon. Do not count contacts from the image. For inspection use the
+MSV and saved report. This PNG is a benchmark of the native image pass,
+without the cookbook's embedded evidence. Its settings were current
+appearance, opaque background, SMAA, sample level 4, occlusion reuse
+off and illumination off. Tests reapply the cookbook's central colour
+check and compare the entire RGBA array.
 
 ## Default openings and a matched export
 
@@ -284,9 +389,76 @@ and closed-origin checks passed. Movie decoded both formats, verified
 the moving cursor, curve, legend and units, refused changed layouts
 without replacing the destination, and exported with overlays excluded.
 
+### Software deadlines on four CPUs
+
+The registered Studio trial on CPUs 4–7 completed the assertions for
+three decoded images, cancellation and origin closure. The 240 s runner
+deadline expired before completion. A development trial overlapped
+decoding immutable panel bytes with rendering the reference and closed
+the two disconnected Python workers concurrently. It timed out after
+the third comparison. Both services used about 14.4 CPU minutes and
+peaked at 2.1 GiB. The experiment was removed. There is no evidence
+that cleanup alone accounts for this timeout.
+
+For Movie, keep the 15 s renderer deadline in the fixture. The separate
+[trace](../../molsysviewer/js/tests/perf/movie-capture-trace.ts) uses
+the same Pentalanine overlay fixture, source indices 4999, 0, 73 and
+1280 × 720 ZIP. Only this diagnostic allows 55 s per request to observe
+where the first one finishes. Start a fresh Chrome for each case.
+From `molsysviewer/js` with the development interpreter in `PYTHON`
+and Chrome 159 in `PW_CHROMIUM_BIN`, use a four-CPU quota on CPUs
+12–15. Rebuild the harness first. Keep the temporary module within
+the package so Playwright resolves from the installed dependencies.
+
+```bash
+npm run build:harness
+scratch=$(mktemp -d ./.movie-trace-XXXXXXXX)
+./node_modules/.bin/esbuild tests/perf/movie-capture-trace.ts --platform=node --bundle --format=esm \
+    --external:playwright --outfile="$scratch/trace.mjs"
+for mode in loaded fence steady; do
+    node "$scratch/trace.mjs" "$mode" "$scratch/$mode" > "$scratch/$mode.log" || exit 1
+done
+```
+
+Compare `frames/00000000.png` through `frames/00000003.png` in each
+`trace.zip` by SHA-256 of decoded RGBA. Preserve the trace lines and
+digests before disposing of the task directory. The shared receipt
+records three exploratory trials and one replay of the consolidated
+script (`steady-check`). Corresponding frames were identical throughout.
+
+| First image, ms | Command to dispatch | Image API | readPixels | PNG encoding |
+| --- | ---: | ---: | ---: | ---: |
+| After overlay setup | 15,387.4 | 15,157.7 | 12,580.6 | 677.9 |
+| Idle scene and GPU fence | 15,063.3 | 14,870.0 | 12,774.0 | 655.4 |
+| Also wait for a frame with no new draw | 15,382.7 | 14,904.9 | 13,192.4 | 640.9 |
+| Repeat the last condition | 15,708.2 | 15,315.6 | 13,541.5 | 555.5 |
+
+These page-clock intervals overlap. Dispatch is the first frontend
+`movie_frame` send, before Python receives it. Readback includes
+waiting for queued rendering. It cannot isolate the transfer cost.
+The installed Mol* 5.13.1 screenshot helper sets 128 occlusion samples
+when enabled. The trace records four draws at level 2 with SMAA,
+occlusion enabled and no occlusion reuse. Later image calls took
+13.1–14.1 s. Waiting for the first scene to settle did not provide
+sufficient margin. Repeat the registered cases on the provisioned
+software host under their original limits. The
+[earlier resource comparison](../pending_proposals/qualify_molstar_5_13_1_pre_1_0.md)
+also recorded a first-ZIP timeout at four CPUs.
+
 ## Validation scope
 
-The selected Python run passed 603 tests, with the unrelated live
+After the staged PNG, paired polling and TcTIM changes, 485 tests
+passed with the shared bundles present. Run the command below with
+the data environment specified in this section. It includes the
+separate TcTIM cookbook recovery and the comparison of both sources.
+
+```bash
+python -B -m pytest --receptor=llm tests/test_rendering_181l.py tests/test_e2e_reliability.py \
+    tests/test_reporting_protocol.py \
+    tests/test_tctim_figure_evidence.py::test_reopened_tctim_matches_geometric_reference_and_rejects_changed_coordinates
+```
+
+The earlier selected Python run passed 603 tests, with the unrelated live
 work-files scenario skipped and five marked cases deselected. The
 30-retry notebook test ran separately. The 25 figure tests passed again
 after adding the divergent-image control. Reporting and producer precision
@@ -302,8 +474,8 @@ python -B -m pytest --receptor=llm tests/test_camera_intent_revision.py tests/te
 python -B -m pytest --receptor=llm tests/test_reporting_protocol.py tests/test_figure_bundle_precision.py
 ```
 
-On the rebuilt runtime, `npm run test:js` passed 532 tests. TypeScript
-`tsc --noEmit` and the registered `--lane=core --suites=endpoint-lifecycle`
+On the rebuilt runtime, `npm run test:js` passed 532 tests. The source
+TypeScript project check `tsc --noEmit` and the registered `--lane=core --suites=endpoint-lifecycle`
 passed. Both direct EGL cases passed again. The registered SwiftShader
 deadlines above remain unresolved. The incremental commits use `[skip ci]`.
 Full hosted, installed and visible-display qualification remain open.

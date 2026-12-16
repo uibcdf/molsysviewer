@@ -62,8 +62,8 @@ software and GPU measurements.
 | [0a · request identity and precision](#0-reliable-exports-and-baseline-measurements) | Existing export paths | **Implemented** in `db3f0f02`. Keep late-reply and 16-bit controls. |
 | 0b · ordinary 181L | 0a | **Verified** on [SwiftShader and headless EGL](development_data.md#december-15-rendering-baseline). GPU draw p95 [missed the proposed target](performance/rendering_181l_20261215.md#results). |
 | 0b · [publication view](rendering_first_task.md#implementation-steps) | Verified 181L | **Implemented** in `0aba2098`. [Independent recovery and cost](performance/181l_publication_20261215.md). Human reading of the openings and projected Asp10 O remains open. |
-| 0b · [capture and recovery](#remaining-0b-work) | 0a | **Source checks implemented.** `17987d24` covers [one kernel and shared capture](performance/181l_interaction_20261215.md#live-jupyter-capture). `ff4a0d83` and `e57b332f` check [applied edits and isolation](performance/181l_interaction_20261215.md#studio-and-movie). Two software browser gates remain open. |
-| 0b · [measurements and review](#remaining-0b-work) | Ordinary 181L, then the new view | **Partial.** [181L interaction, retention and first gallery](performance/181l_interaction_20261215.md) exposed a tooltip retained on reused hosts, addressed in `88b918e6`. Check physical presentation, Qt, further comparisons and human trials. |
+| 0b · [capture and recovery](#remaining-0b-work) | 0a | **Source checks implemented.** `17987d24` covers [one kernel and shared capture](performance/181l_interaction_20261215.md#live-jupyter-capture). `ff4a0d83` and `e57b332f` check [applied edits and isolation](performance/181l_interaction_20261215.md#studio-and-movie). Two [software deadlines](performance/181l_interaction_20261215.md#software-deadlines-on-four-cpus) remain open. |
+| 0b · [measurements and review](#remaining-0b-work) | Ordinary 181L, then the new view | **Partial.** [181L interaction, retention and first gallery](performance/181l_interaction_20261215.md) exposed a tooltip retained on reused hosts, addressed in `88b918e6`. The [TcTIM comparison](performance/181l_interaction_20261215.md#tctim-interface) and [two HP35 orbits](performance/trajectory_scale_20261211.md#physical-gpu-follow-up-on-december-15) are measured. Check seeks, presentation, Qt and human trials. |
 | [1 · progressive lighting](#1-progressive-lighting-for-still-images) | 0 | **Feasibility only.** Verify the actual lit pass and restoration through Python and Studio. |
 | [2 · styles and panels](#2-reusable-publication-and-illustration-styles) | 1 | **Planned.** Recover a composed TcTIM figure with observations and scales. |
 | [3 · editable Blender scene](#3-editable-blender-scene) | 0 and frozen 181L | **Planned.** Invert the recovered cut with both mouths fixed. Can proceed alongside 1–2. |
@@ -265,7 +265,9 @@ images and both renderers as independent references.
    sends obsolete replies on both sides of a retry. [Studio](../molsysviewer/js/tests/e2e/studio-image-export.e2e.ts)
    changes frame and camera with a draw pending and checks the new frame,
    pose and pixels. Repeat the [registered software cases](performance/181l_interaction_20261215.md#studio-and-movie)
-   within their existing limits.
+   within their existing limits on the provisioned software host. The
+   [diagnostic trace](performance/181l_interaction_20261215.md#software-deadlines-on-four-cpus)
+   locates the long wait during GPU readback on SwiftShader.
 2. **Long jobs and shared capture checked on source.** Keep
    [invalid and misrouted reply controls](../tests/test_image_export_request.py),
    [deadline and ownership tests](../tests/test_movie_async_ownership.py)
@@ -278,10 +280,17 @@ images and both renderers as independent references.
    separately for an installed claim.
 4. **Performance in progress.** Replay [the new driver](../devtools/benchmarks/rendering_181l_review.py)
    for 181L. Keep [pointer, hit, marked draw and readback](performance/181l_interaction_20261215.md#wall-highlight)
-   separate. Check idle cost and moving interaction before considering a
-   change in polling. Follow the [scene order](#commitments-across-phases)
-   starting with TcTIM next. Measure physical presentation and peak memory
-   separately from browser samples.
+   separate. [Two paired experiments](performance/181l_interaction_20261215.md#paired-polling-on-181l-and-tctim)
+   measured idle and moving interaction on both 181L and TcTIM. Keep
+   native polling at 30. The [TcTIM orbit](performance/181l_interaction_20261215.md#tctim-interface)
+   missed 16.7 ms. [Both HP35 fixtures](performance/trajectory_scale_20261211.md#physical-gpu-follow-up-on-december-15)
+   now have EGL draw, navigation, disposal and orbit measurements.
+   [Repeated seeks](performance/trajectory_scale_20261211.md#revisiting-confirmed-frames)
+   isolated the cost to the native state update on 104,856 atoms.
+   Separate model, structure, representation and geometry work inside it
+   before considering another cache. Repeat at the larger scale.
+   Establish a memory budget for one million atoms before stressing the
+   shared host. Check process-specific GPU cost and physical presentation.
 5. **Human review open.** Use the [opening gallery and paired exports](performance/181l_interaction_20261215.md#default-openings-and-a-matched-export),
    [visible Qt route](checkpoints.md#parallel-host-investigations) and
    [trial script](performance/181l_publication_20261215.md#human-receiving).
@@ -764,8 +773,8 @@ workers. Review remaining gaps before advertising support.
    and recover the ordinary figure. Compare the unchanged control and the
    [new publication view](rendering_first_task.md#implementation-steps) in
    separate output directories.
-2. **Capture and measurement work.** Start with the two software deadlines,
-   idle cost and larger-scene checks in [remaining 0b work](#remaining-0b-work).
+2. **Capture and measurement work.** Continue with frame command timing,
+   the two software deadlines and physical presentation in [remaining 0b work](#remaining-0b-work).
    Keep Movie checks independent and repeat the real kernel on installed
    artifacts when qualifying that route.
 3. **After phase 0 review.** Progress [Mol* lighting](#1-progressive-lighting-for-still-images)

@@ -996,6 +996,11 @@ Verify [the inventory](development_data.sha256) and each directory's
 | `hover-fixed` | Same default polling after the controller fix. Check the run-to-run variation before proposing a rate change. |
 | `reopen`, `reopen-gc` | Original controller, 30 exports on one page. The separate GC diagnostic records heap, weak references and DOM counters. |
 | `reopen-fixed2`, `reopen-gc-fixed` | Same two measurements after the tooltip correction. The first ordinary run failed at cycle 11 and produced no verified bundle. The retry is a separate result. |
+| `reopen-confirmation` | Further ordinary replay with 30 matching publication images. |
+| `stages` | Separate replay with 30 native, labelled and final RGBA digests plus the matching `native.png` control. |
+| `polling`, `polling-repeat` | Two paired series of four launches each. Keep the raw event times, CPU and available GPU counters, and recovered TcTIM interface identities. |
+| `tctim-orbit` | Three launches with both picks, 100 draws each, `interface.msv` and the native `interface.png`. Use the inputs receipt for the report. The image has no embedded evidence. |
+| `movie-trace` | Four software ZIP traces with per-frame RGBA digests. The diagnostic allowed 55 s per request. Exclude it from registered test results. |
 | `gallery` | Untouched 1920 and 600 px openings, matched structure exports and raw measurements for both hosts. |
 | `gallery-rejected` | First attempt and native camera details. Exclude it from timing comparisons. |
 | `live-png` | Source kernel `recovery.json`. Contains 60 reply observations, Movie progress, endpoint and job digests, frame and camera, decoded controls and cleanup result. |
@@ -1014,6 +1019,14 @@ uses [17987d24](https://git.uibcdf.org/MolI/molsysviewer/commit/17987d24022f091d
 These revisions identify the relevant implementation changes. Each run
 took place during development with the input digests in its own receipt.
 
+The confirmation used the `5672f0ef` baseline. [86d3195c](https://git.uibcdf.org/MolI/molsysviewer/commit/86d3195cc8c5780b9698da1cf0049e08a1f6d0ea)
+records the three-stage check, including the native digest from the
+first matched cycle. The staged and subsequent GPU harness digest starts
+`4f6a2de82442`. [34ccb83c](https://git.uibcdf.org/MolI/molsysviewer/commit/34ccb83c4577ad5321fb10771c26964e4dc04a04)
+contains the paired measurement, TcTIM checks and consolidated Movie
+trace. The first polling summary was derived from the raw records
+after collection. The repeat produced it inline with identical inputs.
+
 The [interaction study](performance/181l_interaction_20261215.md)
 documents the physical GPU probes and the software notebook separately.
 Each browser probe records the actual Python and harness fingerprints in
@@ -1025,3 +1038,25 @@ for set_dir in "$base"/*; do
     (cd "$set_dir" && sha256sum --check --quiet SHA256SUMS) || exit 1
 done
 ```
+
+## December 15 physical trajectory measurements
+
+[The HP35 protocol](performance/trajectory_scale_20261211.md#physical-gpu-follow-up-on-december-15)
+uses the [original inputs](#december-11-trajectory-scale-and-kernel-control).
+Under `qualification/pre-1.0/` check the root inventory here, the
+three dated directories' manifests and all relevant fixture and result
+subdirectory manifests. The original files remain unchanged.
+
+* [e824797d](https://git.uibcdf.org/MolI/molsysviewer/commit/e824797d4513001a6e75012b2abae8f7504196c3)
+  produced the `2026-12-15-scale-egl/` protocol. Its `large/` and
+  `xlarge/` results each contain three raw browser reports, the device
+  monitor readings and an independently recomputable `summary.json`.
+  The root `inputs.json` identifies the harness, observer, compiled
+  benchmark, hardware and software versions.
+* [6d406e7d](https://git.uibcdf.org/MolI/molsysviewer/commit/6d406e7d95c08d15dcac880081c66bc591de850f)
+  adds `2026-12-15-revisits-egl/` with three separate profiled runs of
+  the 104,856-atom case. Keep the 10 warm-ups per run separate from the
+  100 timed returns. Recheck identity, timings and draw witnesses with
+  the [offline verifier](../devtools/benchmarks/trajectory_orbit.py).
+  The optional trace changes the harness bytes. Use the input digest
+  recorded in this directory for this series.
