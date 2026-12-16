@@ -621,6 +621,7 @@ export class MolSysViewerController {
     private readonly activeSelection: ActiveSelectionController;
     private applyingSelectionProjection = false;
     private readonly toolStatusOverlay: ToolStatusOverlay;
+    private readonly hoverTooltip: HoverTooltip;
     private readonly pointPlacement: PointPlacementOverlay;
     private readonly legendOverlay: LegendOverlay;
     private readonly trajectoryPlotOverlay: TrajectoryPlotOverlay;
@@ -1182,7 +1183,7 @@ export class MolSysViewerController {
         this.systemSyncOverlay = new SystemSyncOverlay(host, () => this.notify?.({
             event: "interaction_context_action", action: "sync_system_edits",
         }));
-        new HoverTooltip(host, plugin);
+        this.hoverTooltip = new HoverTooltip(host, plugin);
         this.measurementTools = new MeasurementToolController(plugin, emitInteractionEvent, async ({ action, picks_atom_indices, endpoint_policy }) => {
             const tag = this.nextMeasurementTag();
             const structure = this.getStructureData();
@@ -2036,6 +2037,7 @@ export class MolSysViewerController {
         this.measurementTools.dispose();
         this.pointPlacement.cancel();
         this.toolStatusOverlay.dispose();
+        this.hoverTooltip.dispose();
         this.legendOverlay.dispose();
         this.trajectoryPlotOverlay.dispose();
         this.resultPlotOverlay.dispose();

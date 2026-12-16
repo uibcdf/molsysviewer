@@ -1,3 +1,5 @@
+import type { PluginContext } from "molstar/lib/mol-plugin/context";
+
 /**
  * HoverTooltip – floating overlay that follows the mouse pointer and shows the
  * label of the hovered Mol* loci.  Works for all loci kinds: structure elements,
@@ -15,8 +17,9 @@ export class HoverTooltip {
     private lastMouseX = 0;
     private lastMouseY = 0;
     private readonly onMouseMove: (e: MouseEvent) => void;
+    private readonly labelSubscription: { unsubscribe(): void };
 
-    constructor(host: HTMLElement, plugin: any) {
+    constructor(host: HTMLElement, plugin: PluginContext) {
         this.host = host;
 
         this.el = document.createElement("div");
@@ -51,16 +54,10 @@ export class HoverTooltip {
         };
         host.addEventListener("mousemove", this.onMouseMove, { passive: true });
 
-        // Subscribe to Mol*'s label highlight observable
-        const labelsObs = plugin?.behaviors?.labels?.highlight;
-        if (typeof labelsObs?.subscribe === "function") {
-            labelsObs.subscribe((ev: { labels: string[] }) => {
-                this.setLabels(ev.labels);
-            });
-        }
+        this.labelSubscription = plugin.behaviors.labels.highlight.subscribe(({ labels }) => this.setLabels(labels));
     }
 
-    private setLabels(labels: string[]) {
+    private setLabels(labels: readonly string[]) {
         const text = labels.filter(l => !!l).join(" · ");
         if (!text) {
             this.el.style.display = "none";
@@ -99,6 +96,7 @@ export class HoverTooltip {
     }
 
     dispose() {
+        this.labelSubscription.unsubscribe();
         this.host.removeEventListener("mousemove", this.onMouseMove);
         this.el.remove();
     }

@@ -192038,12 +192038,7 @@ var HoverTooltip = class {
       this.reposition();
     };
     host.addEventListener("mousemove", this.onMouseMove, { passive: true });
-    const labelsObs = plugin?.behaviors?.labels?.highlight;
-    if (typeof labelsObs?.subscribe === "function") {
-      labelsObs.subscribe((ev) => {
-        this.setLabels(ev.labels);
-      });
-    }
+    this.labelSubscription = plugin.behaviors.labels.highlight.subscribe(({ labels: labels3 }) => this.setLabels(labels3));
   }
   setLabels(labels3) {
     const text2 = labels3.filter((l) => !!l).join(" \xB7 ");
@@ -192076,6 +192071,7 @@ var HoverTooltip = class {
     this.el.style.top = `${y}px`;
   }
   dispose() {
+    this.labelSubscription.unsubscribe();
     this.host.removeEventListener("mousemove", this.onMouseMove);
     this.el.remove();
   }
@@ -192608,7 +192604,7 @@ var MolSysViewerController = class _MolSysViewerController {
       event: "interaction_context_action",
       action: "sync_system_edits"
     }));
-    new HoverTooltip(host, plugin);
+    this.hoverTooltip = new HoverTooltip(host, plugin);
     this.measurementTools = new MeasurementToolController(plugin, emitInteractionEvent, async ({ action, picks_atom_indices, endpoint_policy }) => {
       const tag2 = this.nextMeasurementTag();
       const structure = this.getStructureData();
@@ -193771,6 +193767,7 @@ var MolSysViewerController = class _MolSysViewerController {
     this.measurementTools.dispose();
     this.pointPlacement.cancel();
     this.toolStatusOverlay.dispose();
+    this.hoverTooltip.dispose();
     this.legendOverlay.dispose();
     this.trajectoryPlotOverlay.dispose();
     this.resultPlotOverlay.dispose();
@@ -201925,7 +201922,7 @@ function makeMissingAuthorityReporter(el) {
   };
 }
 function reportSceneRuntimeMismatch(el, canvasTarget, sceneVersion) {
-  const runtimeVersion = true ? "0.26.0+2.gd739793f.dirty" : "";
+  const runtimeVersion = true ? "0.26.0+35.gf33f9701" : "";
   if (typeof sceneVersion !== "string" || !sceneVersion || !runtimeVersion) return;
   const release = (version) => version.split("+")[0].split(".dev")[0];
   if (release(sceneVersion) === release(runtimeVersion)) return;
