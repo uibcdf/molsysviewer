@@ -156,23 +156,28 @@ The [first-day exercise](rendering_first_task.md#first-day) now leads to a
 ordinary PNG defaults and use the benchmark for the print treatment.
 The [live PNG scenario](performance/181l_interaction_20261215.md#live-jupyter-capture)
 passed 30 retries and a real Movie conflict in a source kernel. Check the
-[remaining browser evidence](performance/181l_interaction_20261215.md#studio-and-movie)
-before interpreting the hardware run. Recheck the two registered software
-suites on the provisioned host without changing timeouts or sampling.
+[browser evidence](performance/181l_interaction_20261215.md#studio-and-movie)
+before interpreting the hardware run. The [eight-CPU checks](performance/181l_interaction_20261215.md#software-checks-on-eight-cpus)
+passed Studio, Movie and interaction geometry with unchanged limits.
+The four-CPU failures remain relevant on constrained hosts. Movie
+retains a local source path in its manifest. Review that field before
+sharing the original containers.
 
 [34ccb83c](https://git.uibcdf.org/MolI/molsysviewer/commit/34ccb83c4577ad5321fb10771c26964e4dc04a04)
 covers the paired [idle and movement measurements](performance/181l_interaction_20261215.md#paired-polling-on-181l-and-tctim),
 [TcTIM picks and orbit](performance/181l_interaction_20261215.md#tctim-interface)
 and [Movie diagnostic](performance/181l_interaction_20261215.md#software-deadlines-on-four-cpus).
 Keep native polling at 30. Neither waiting for a GPU fence nor waiting for
-a stable draw gave the first software Movie capture enough margin.
+a stable draw gave the first software Movie capture enough margin on four CPUs.
 
 Continue [0b](pre_1_0_rendering_work_plan.md#remaining-0b-work) with
-[HP35 water updates and initial load](performance/hp35_state_updates_20261215.md#studio-layout-during-seeks).
+[HP35 water updates and initial load](performance/hp35_state_updates_20261215.md#water-lines-and-points).
 At 104,856 atoms all three confirmed seek p95 values are now under 100 ms.
-At 314,568 atoms they range from 227.3 to 244.1 ms. Profile water lines
-and points without hiding solvent. Compare first mount and expansion of
-the full group hierarchy separately. Keep the December 11 and polymer
+At 314,568 atoms they range from 227.3 to 244.1 ms. A separate diagnostic
+measured median water updates of 80.5 ms for lines and 10.4 ms for points.
+Separate line construction from the other update work without hiding
+solvent. Compare first mount and expansion of the full group hierarchy
+separately. Keep the December 11 and polymer
 fixtures distinct and use the polymer fixtures for the Studio control.
 Use a physical display for presentation latency and Qt. Arrange the
 [blind figure reading and five Studio trials](performance/181l_publication_20261215.md#human-receiving)

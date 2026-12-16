@@ -144,6 +144,8 @@ def revisit_summary(rows):
 def summarize(fixtures, case, launches):
     if case not in {"large", "xlarge"} or len(launches) != 3:
         raise ValueError("Expected three launches of the same HP35 supercell")
+    if any(row.get("schemaVersion") != 2 for row in launches):
+        raise ValueError("Expected the standard trajectory benchmark schema for all three launches")
     atoms = {"large": 104856, "xlarge": 314568}[case]
     root = fixtures / case
     checks = (root / "SHA256SUMS").read_text().splitlines()

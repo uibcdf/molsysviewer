@@ -62,7 +62,7 @@ software and GPU measurements.
 | [0a · request identity and precision](#0-reliable-exports-and-baseline-measurements) | Existing export paths | **Implemented** in `db3f0f02`. Keep late-reply and 16-bit controls. |
 | 0b · ordinary 181L | 0a | **Verified** on [SwiftShader and headless EGL](development_data.md#december-15-rendering-baseline). GPU draw p95 [missed the proposed target](performance/rendering_181l_20261215.md#results). |
 | 0b · [publication view](rendering_first_task.md#implementation-steps) | Verified 181L | **Implemented** in `0aba2098`. [Independent recovery and cost](performance/181l_publication_20261215.md). Human reading of the openings and projected Asp10 O remains open. |
-| 0b · [capture and recovery](#remaining-0b-work) | 0a | **Source checks implemented.** `17987d24` covers [one kernel and shared capture](performance/181l_interaction_20261215.md#live-jupyter-capture). `ff4a0d83` and `e57b332f` check [applied edits and isolation](performance/181l_interaction_20261215.md#studio-and-movie). Two [software deadlines](performance/181l_interaction_20261215.md#software-deadlines-on-four-cpus) remain open. |
+| 0b · [capture and recovery](#remaining-0b-work) | 0a | **Source checks implemented.** `17987d24` covers [one kernel and shared capture](performance/181l_interaction_20261215.md#live-jupyter-capture). `ff4a0d83` and `e57b332f` check [applied edits and isolation](performance/181l_interaction_20261215.md#studio-and-movie). [Studio and Movie](performance/181l_interaction_20261215.md#software-checks-on-eight-cpus) passed on eight CPUs after exceeding deadlines on four. |
 | 0b · [measurements and review](#remaining-0b-work) | Ordinary 181L, then the new view | **Partial.** [181L interaction, retention and first gallery](performance/181l_interaction_20261215.md) exposed a tooltip retained on reused hosts, addressed in `88b918e6`. The [TcTIM comparison](performance/181l_interaction_20261215.md#tctim-interface) and [two HP35 orbits](performance/trajectory_scale_20261211.md#physical-gpu-follow-up-on-december-15) are measured. [Repeated seeks](performance/hp35_state_updates_20261215.md) met 100 ms at 104,856 atoms. Check larger seeks, presentation, Qt and human trials. |
 | [1 · progressive lighting](#1-progressive-lighting-for-still-images) | 0 | **Feasibility only.** Verify the actual lit pass and restoration through Python and Studio. |
 | [2 · styles and panels](#2-reusable-publication-and-illustration-styles) | 1 | **Planned.** Recover a composed TcTIM figure with observations and scales. |
@@ -264,8 +264,8 @@ images and both renderers as independent references.
 1. **Applied frame and pose implemented.** The [camera control](../tests/test_camera_intent_revision.py)
    sends obsolete replies on both sides of a retry. [Studio](../molsysviewer/js/tests/e2e/studio-image-export.e2e.ts)
    changes frame and camera with a draw pending and checks the new frame,
-   pose and pixels. Repeat the [registered software cases](performance/181l_interaction_20261215.md#studio-and-movie)
-   within their existing limits on the provisioned software host. The
+   pose and pixels. The [registered software cases](performance/181l_interaction_20261215.md#software-checks-on-eight-cpus)
+   passed on eight CPUs with their existing limits. The four-CPU
    [diagnostic trace](performance/181l_interaction_20261215.md#software-deadlines-on-four-cpus)
    locates the long wait during GPU readback on SwiftShader.
 2. **Long jobs and shared capture checked on source.** Keep
@@ -293,8 +293,9 @@ images and both renderers as independent references.
    `45219683` preserves polymer identity and the size-dependent opening.
    [Studio layout](performance/hp35_state_updates_20261215.md#studio-layout-during-seeks)
    accounted for most of that delay. `c893ccce` avoids redundant counter
-   writes. Check water updates at 314,568 atoms, first mount and panel
-   expansion before designing a cache.
+   writes. [Water line updates](performance/hp35_state_updates_20261215.md#water-lines-and-points)
+   dominate point updates at 314,568 atoms. Separate geometry construction,
+   first mount and panel expansion before designing a cache.
    Establish a memory budget for one million atoms before stressing the
    shared host. Check process-specific GPU cost and physical presentation.
 5. **Human review open.** Use the [opening gallery and paired exports](performance/181l_interaction_20261215.md#default-openings-and-a-matched-export),
@@ -780,7 +781,7 @@ workers. Review remaining gaps before advertising support.
    [new publication view](rendering_first_task.md#implementation-steps) in
    separate output directories.
 2. **Capture and measurement work.** Continue with [HP35 browser timing](performance/hp35_state_updates_20261215.md),
-   the two software deadlines and physical presentation in [remaining 0b work](#remaining-0b-work).
+   physical presentation and human trials in [remaining 0b work](#remaining-0b-work).
    Keep Movie checks independent and repeat the real kernel on installed
    artifacts when qualifying that route.
 3. **After phase 0 review.** Progress [Mol* lighting](#1-progressive-lighting-for-still-images)

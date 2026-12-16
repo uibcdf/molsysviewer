@@ -360,8 +360,8 @@ CPUs 0–7. The registered Studio run at the changes in `ff4a0d83` exceeded
 closure. A direct `node tests/e2e/studio-image-export.e2e.js` run on
 CPUs 12–15 passed in a 239.9 s service. Movie hit the fixture's 15 s
 `seek_movie` renderer deadline on the first 1280 × 720 ZIP, including on
-the direct retry. Keep both software gates open. Recheck with the same
-deadlines on the provisioned host.
+the direct retry. The [eight-CPU check](#software-checks-on-eight-cpus)
+below keeps these deadlines and records the two outcomes separately.
 
 For diagnosis only, run the built cases directly via the
 [shared browser adapter](../../molsysviewer/js/tests/e2e/e2e-browser.ts)
@@ -440,10 +440,52 @@ The installed Mol* 5.13.1 screenshot helper sets 128 occlusion samples
 when enabled. The trace records four draws at level 2 with SMAA,
 occlusion enabled and no occlusion reuse. Later image calls took
 13.1–14.1 s. Waiting for the first scene to settle did not provide
-sufficient margin. Repeat the registered cases on the provisioned
-software host under their original limits. The
+sufficient margin on four CPUs. The
 [earlier resource comparison](../pending_proposals/qualify_molstar_5_13_1_pre_1_0.md)
 also recorded a first-ZIP timeout at four CPUs.
+
+### Software checks on eight CPUs
+
+**All three selected cases passed** at
+[c893ccce](https://git.uibcdf.org/MolI/molsysviewer/commit/c893cccee1448c29b624142409889b659debac1c).
+Only guide files and the offline scale test had tracked changes.
+Run each entry separately with `--lane=core` as above. Select
+`--suites=interactions-geometry` for the third case. These source
+observations cover individual SwiftShader runs on Ixtlilton. They leave
+the earlier four-CPU failures and hosted qualification separate.
+
+| Case | Service wall time | Suite limit | Peak memory |
+| --- | ---: | ---: | ---: |
+| Interaction geometry | 248.6 s | 360 s | 2.0 GiB |
+| Studio PNG | 153.0 s | 240 s | 2.2 GiB |
+| Movie composition | 150.3 s | 300 s | 1.2 GiB |
+
+The service includes runner startup and cleanup. Each used logical CPUs
+8–15 with an eight-CPU quota and 4 GiB memory limit. No service used
+swap. Studio and Movie disabled swap. Chrome 159.0.8154.58 used the
+normal software flags with Mol* 5.13.1. The Movie child had the optional
+imageio-ffmpeg 0.6.0 package on its import path and the same FFmpeg
+7.0.2-static executable as the EGL comparison. The renderer deadline
+remained 15 s. Its recorded MolSysMT native hash agreed with the
+independent 181L replays.
+
+* Studio matched the native pixels for the transparent image, the
+  changed pose after cancellation and the opaque popup. It passed
+  requester isolation, late reply, retry and origin closure.
+* Movie checked the decoded ZIP and MP4, playhead, legend, curve, units
+  and original indices 4999, 0 and 73. Position, opacity and minimization
+  changes protected the destination. Explicit exclusion also passed.
+  In the first decoded view the plot overlaps the edge of the molecule.
+  This deliberate placement tests overlays and needs separate visual
+  review for a publication layout.
+* All ten [interaction families](hp35_state_updates_20261215.md#validation-on-ixtlilton)
+  passed before and after recovery.
+
+The [shared evidence](../development_data.md#december-15-studio-and-movie-software-checks)
+contains the original frame bytes and decoded checks. Both Movie formats
+embedded the absolute source path of the local H5MSM file. Review the
+source-reference policy before sharing raw Movie exports beyond the host.
+No export metadata policy changed in this check.
 
 ## Validation scope
 

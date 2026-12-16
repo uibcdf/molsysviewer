@@ -200,12 +200,35 @@ or paint event above the 0.5 ms recording threshold. The first had
 route with the panel collapsed. The separate pentalanine check verifies
 DOM identity with the panel expanded without making a timing claim.
 
-Next, separate the water line and point work for the 270,864 water atoms
-in the larger case. Keep the complete system, identical style, confirmed
-coordinates and original automatic opening. Check the cost of first
-mount and panel expansion separately. The unchanged badge does not
-reduce the size of the hierarchy. Continue to measure physical presentation
-on a separate route.
+## Water lines and points
+
+One separate launch on [fbdff68c](https://git.uibcdf.org/MolI/molsysviewer/commit/fbdff68c3a9e1db4b1c197c182f5f395064a858b)
+kept the original automatic style and all 314,568 atoms. The 270,864
+water atoms use two visuals. After ten warm-up steps, their serial
+updates took **80.5 ms for intra-unit bond lines and 10.4 ms for
+element points** at the median of 100 returns. The water cell took
+91.65 ms at the median. The median of the per-step line fractions
+was 88.0%. These intervals include browser work during the update.
+Use the three launches without the per-visual probe above for comparisons.
+
+The disposable harness timed each active child around
+`createOrUpdate(...).runInContext(runtime)` in the installed
+`mol-repr/representation.js`. The probe recorded the visual name,
+atom count and times relative to the same state task. It changed
+neither the installed package nor the application. The
+[test](../../tests/test_representative_scale_benchmark.py) requires
+each pair of intervals to fit within the water update. All load,
+navigation, style and 110 revisit witnesses agreed with the first
+verified Studio control. No tracked references survived. The
+diagnostic uses a distinct schema excluded from matched timing series.
+
+Next, distinguish line geometry construction in
+`mol-repr/structure/visual/bond-intra-unit-line.js` and
+`visual/util/link.js` from the remaining visual update. Keep the
+full solvent and check colors, geometry, ownership and picking before
+considering reuse. Measure first mount and expansion separately. The
+unchanged badge does not reduce the size of the hierarchy. Measure
+physical presentation on a separate route.
 
 ## Reproduce
 
@@ -280,6 +303,27 @@ Use the same Python and Node working directories as for the PNG probe.
 The script compares the production source on `c893ccce` with a build
 that reads only the badge module from `45219683`. Both builds must
 match the independently recorded harness hashes.
+
+For the [water diagnostic](../development_data.md#december-15-hp35-water-diagnostic)
+verify the source checksums from `molsysviewer/js`. Copy
+`build.mjs.txt` and `observer.py.txt` into empty scratch as
+`build.mjs` and `observer.py`. Export the absolute scratch path as
+`W`. Keep the physical GPU, polymer fixture root and safeguards
+above. The driver resolves Playwright from the current package, so
+the compiled driver digest depends on the absolute checkout path.
+
+```bash
+export MOLSYSVIEWER_SCALE_MATRIX=xlarge:10
+export MOLSYSVIEWER_SCALE_REVISITS=1 MOLSYSVIEWER_SCALE_STAGES=1
+unset MOLSYSVIEWER_SCALE_CPU_PROFILE
+node --input-type=module < "$W/build.mjs"
+python -B "$W/observer.py" water 1 1
+```
+
+Use `MOLSYSVIEWER_RENDERING_DATA` set to the shared root and run
+`python -B -m pytest --receptor=llm tests/test_representative_scale_benchmark.py`
+from the checkout root to check the saved evidence. This passed 11
+tests with the Windows-only memory API check skipped.
 
 ## Validation on Ixtlilton
 

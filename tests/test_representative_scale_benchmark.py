@@ -228,3 +228,46 @@ def test_capped_hp35_comparison_keeps_original_planes_and_all_copies(case):
                 ("Ion", copies * 2),
             ]
             assert parts[0]["representation"] == style
+
+
+def test_water_diagnostic_matches_verified_draws_and_stays_out_of_timing_series():
+    from devtools.benchmarks.trajectory_orbit import revisit_summary, summarize
+
+    if not (root := os.environ.get("MOLSYSVIEWER_RENDERING_DATA")):
+        pytest.skip("Select the independent HP35 water diagnostic")
+    base = Path(root) / "qualification/pre-1.0"
+    paired = base / "2026-12-15-hp35-state-egl"
+    probe = base / "2026-12-15-hp35-water-egl"
+    sample = json.loads((probe / "run-1.json").read_text())
+    summary = json.loads((probe / "summary.json").read_text())
+    controls = [json.loads((paired / f"studio/xlarge/run-{i}.json").read_text()) for i in range(1, 4)]
+    fixtures = paired / "polymer/fixtures"
+    summarize(fixtures, "xlarge", controls)
+    assert sample["schemaVersion"] == "line-diagnostic-1"
+    with pytest.raises(ValueError, match="standard trajectory benchmark schema"):
+        summarize(fixtures, "xlarge", [*controls[:2], sample])
+    for key in ("fixtureFiles", "pythonPreparation", "drawCriterion", "case", "structures"):
+        assert sample[key] == controls[0][key]
+    browser = sample["browser"]
+    assert not browser["survivors"] and not browser["detached"]
+    for key in ("drawWitnesses", "rendering"):
+        assert browser[key] == controls[0]["browser"][key]
+    rows = browser["revisits"]
+    assert revisit_summary(rows)["same_model"] == 100
+    times = {"water": [], "intra-bond": [], "element-point": []}
+    fractions = []
+    for row, control in zip(rows, controls[0]["browser"]["revisits"], strict=True):
+        assert row["witness"] == control["witness"]
+        (water,) = [s for s in row["tree"]["stages"] if s.get("component") == "Water"]
+        lines, points = row["line"]
+        assert [lines["name"], points["name"]] == water["visuals"] == ["intra-bond", "element-point"]
+        assert lines["atoms"] == points["atoms"] == water["atoms"] == 270864
+        assert water["startMs"] <= lines["start"] < lines["end"] <= points["start"] < points["end"] <= water["endMs"]
+        if row["pass"]:
+            times["water"].append(water["endMs"] - water["startMs"])
+            for part in (lines, points):
+                times[part["name"]].append(part["end"] - part["start"])
+            fractions.append(times["intra-bond"][-1] / times["water"][-1])
+    assert len(fractions) == summary["measured"] == 100
+    assert {k: statistics.median(v) for k, v in times.items()} == summary["median_ms"]
+    assert statistics.median(fractions) == summary["median_intra_bond_fraction"]

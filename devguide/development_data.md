@@ -1090,3 +1090,32 @@ subdirectory manifests. The original files remain unchanged.
   `c893ccce`. They use the unchanged 181L driver and the reviewed
   Studio harness. All six decoded digests match the corresponding
   [earlier images](performance/181l_publication_20261215.md).
+
+## December 15 Studio and Movie software checks
+
+Verify `qualification/pre-1.0/2026-12-15-studio-software/SHA256SUMS`
+and the manifests in `studio-images/` and `movie-images/`.
+[c893ccce](https://git.uibcdf.org/MolI/molsysviewer/commit/c893cccee1448c29b624142409889b659debac1c)
+supplied the product and browser cases. The [eight-CPU record](performance/181l_interaction_20261215.md#software-checks-on-eight-cpus)
+explains the runner and limits. `inputs.json` records them together
+with the original ZIP and MP4 digests. Check `compiled.sha256.txt` from
+`molsysviewer/js` after building. Direct controls have separate logs.
+
+Studio keeps three PNG pairs and camera observations. Movie keeps the
+four original PNG frames from the ZIP, its manifest and two decoded
+samples per format with pixel observations. The raw ZIP and MP4 embed
+the local source path. The stored manifest replaces the checkout parent
+with `$REPOS`. The inner Python origin receipt uses `$REPOS` and
+`$CONDA_PREFIX` and adds the checked module hashes. The stored images
+are unchanged. Recreate the containers with the registered Movie case.
+
+## December 15 HP35 water diagnostic
+
+Verify `qualification/pre-1.0/2026-12-15-hp35-water-egl/SHA256SUMS`.
+[fbdff68c](https://git.uibcdf.org/MolI/molsysviewer/commit/fbdff68c3a9e1db4b1c197c182f5f395064a858b)
+supplied the [single diagnostic run](performance/hp35_state_updates_20261215.md#water-lines-and-points).
+It uses the earlier `2026-12-15-hp35-state-egl/polymer/fixtures/xlarge/`
+and checks draw witnesses against `studio/xlarge/run-1.json` there.
+The build script pins the installed Mol* input. The directory contains
+the monitor, service log, source and compiled hashes, GPU samples,
+per-visual intervals and summary. Keep this separate from timing series.
