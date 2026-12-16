@@ -85,7 +85,7 @@ function inspect(c: any, scene: any, camera: any) {
         label("mouth-1", scene.mouths[0], [290, 140]), label("mouth-2", scene.mouths[1], [620, 158])];
 }
 
-export async function captureWallPublication(c: any, scene: any, options: any) {
+export async function captureWallPublication(c: any, scene: any, options: any, retainNative = false) {
     const h = (window as any).Harness, key = scene.legend[0].label;
     const swatch = document.querySelector<HTMLElement>("[data-molsysviewer-legend]")!;
     const old = swatch.style.visibility;
@@ -163,5 +163,6 @@ export async function captureWallPublication(c: any, scene: any, options: any) {
     const encodeMs = performance.now() - encode;
     const totalMs = performance.now() - started - (compose - control);
     return { uri, renderMs, totalMs, withoutLegend, decodeMs, labelMs, legendMs, encodeMs,
+        ...(retainNative ? { native: base } : {}),
         composition: { labels, legend: box, sectionDisc: false, projectedAtom: 82 } };
 }

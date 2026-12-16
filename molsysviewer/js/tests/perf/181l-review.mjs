@@ -199,16 +199,23 @@ async function reopen(browser) {
         }, scene.messages);
         const info = await check();
         assert.deepEqual(info.viewport, [1920, 1080]);
-        const { uri, resources } = await page.evaluate(async scene => {
+        const { outputs, resources } = await page.evaluate(async ({ scene, stages }) => {
             const { c, Harness } = window;
             if (c.getStructureData().elementCount !== 1441 || c.trajectory.getTrajectoryState().currentFrame !== 0)
                 throw Error("Wrong reopened structure");
             const result = await Harness.captureWallPublication(c, scene, {
                 width: 800, height: 600, scale: 1, preset: "current", transparent: false,
-            });
-            return { uri: result.uri, resources: c.plugin.canvas3d.webgl.resources.getByteCounts() };
-        }, scene);
-        writeFileSync(resolve(directory, "cycle-" + cycle + ".png"), Buffer.from(uri.split(",")[1], "base64"));
+            }, stages);
+            // Keep the original bytes from this pass. A diagnostic rerender can
+            // hide exactly the transient discrepancy that prompted the check.
+            const outputs = stages ? { "-native": result.native, "-labels": result.withoutLegend, "": result.uri }
+                : { "": result.uri };
+            return { outputs, resources: c.plugin.canvas3d.webgl.resources.getByteCounts() };
+        }, { scene, stages: mode === "reopen-stages" });
+        for (const [suffix, uri] of Object.entries(outputs)) {
+            assert.match(uri, /^data:image\/png;base64,/);
+            writeFileSync(resolve(directory, `cycle-${cycle}${suffix}.png`), Buffer.from(uri.split(",")[1], "base64"));
+        }
         await page.evaluate(async track => {
             if (track) {
                 const refs = window.released ??= { controller: [], plugin: [], canvas: [] };
@@ -232,7 +239,7 @@ async function reopen(browser) {
 }
 
 const results = [];
-const reopening = mode === "reopen" || mode === "reopen-gc";
+const reopening = ["reopen", "reopen-gc", "reopen-stages"].includes(mode);
 for (let run = 1; run <= (reopening ? 1 : 3); run++) {
     const browser = await chromium.launch({ headless: true, executablePath: process.env.PW_CHROMIUM_BIN ?? "/usr/bin/google-chrome",
         args: ["--use-gl=angle", "--use-angle=gl-egl", "--disable-software-rasterizer"] });

@@ -220,3 +220,49 @@ def test_gallery_refuses_a_clipped_matched_export(tmp_path):
         clipped.save(tmp_path / "molsysviewer-1.png")
     with pytest.raises(ValueError, match="cropped"):
         check_gallery(tmp_path, bundle)
+
+
+def test_reopen_localizes_first_changed_stage_without_losing_the_control(tmp_path):
+    from devtools.benchmarks.rendering_181l import PUBLICATION, verify, write_json
+    from devtools.benchmarks.rendering_181l_review import EGL_FINAL, EGL_NATIVE, check_cycles, pixel_digest
+    from PIL import Image
+
+    if not (result := os.environ.get("MOLSYSVIEWER_PUBLICATION")):
+        pytest.skip("Select the EGL 181L publication bundle for the per-stage comparison")
+    source = Path(result)
+    verify(source)
+    png = source / f"{PUBLICATION}.png"
+    if pixel_digest(png) != EGL_FINAL:
+        pytest.skip("This control requires EGL publication pixels")
+    bundle = tmp_path / "bundle"
+    bundle.mkdir()
+    rows = [{"cycle": i} for i in range(1, 31)]
+    write_json(bundle / "measurements.json", [{"cycles": rows}])
+    shutil.copyfile(source / "measurements.json", bundle / "inputs.json")
+    native = source.parent / "stages/native.png"
+    assert pixel_digest(native) == EGL_NATIVE
+    for row in rows:
+        stem = f"cycle-{row['cycle']}"
+        for suffix, path in (("-native", native), ("-labels", source / "no-legend.png"), ("", png)):
+            shutil.copyfile(path, tmp_path / f"{stem}{suffix}.png")
+    for name in ("1-labels", "1", "11-native", "20"):
+        path = tmp_path / f"cycle-{name}.png"
+        with Image.open(path) as image:
+            changed = image.convert("RGBA")
+        r, g, b, a = changed.getpixel((15, 19))
+        changed.putpixel((15, 19), (r ^ 1, g, b, a))
+        changed.save(path)
+    (tmp_path / "cycle-24-native.png").write_bytes(b"partial PNG")
+    with pytest.raises(ValueError, match="4 divergent"):
+        check_cycles(tmp_path, bundle, diagnostic_parent=tmp_path, stages=True)
+    (failed,) = tmp_path.glob("failed-181l-*")
+    report = json.loads((failed / "failed.json").read_text())
+    assert report["control_cycle"] == 2
+    bad = {r["cycle"]: r for r in report["cycles"] if "first_difference" in r}
+    assert {k: v["first_difference"] for k, v in bad.items()} == {1: "labels", 11: "native", 20: "final", 24: "native"}
+    assert bad[1]["differences"]["final"] == {"pixels": 1, "max_channel_delta": 1, "bounds_xyxy": [15, 19, 15, 19]}
+    assert bad[24]["differences"] == {"native": {"invalid_png": True}}
+    assert (failed / "cycle-2.png").read_bytes() == png.read_bytes()
+    assert (failed / "inputs.json").read_bytes() == (source / "measurements.json").read_bytes()
+    assert len(list(failed.glob("*.png"))) == 15
+    assert not (failed / "SHA256SUMS").exists()
