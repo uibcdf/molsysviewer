@@ -5,9 +5,11 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { chromium } from "playwright";
 import { gallery } from "./181l-gallery.mjs";
+import { tctimOrbit } from "./tctim-orbit.mjs";
+import { polling } from "./interaction-polling.mjs";
 
 const [, , directory, mode, expected] = process.argv;
-const scene = JSON.parse(readFileSync(resolve(directory, "scene.json")));
+const scene = mode === "tctim" ? undefined : JSON.parse(readFileSync(resolve(directory, "scene.json")));
 const bundle = resolve(directory, "bundle");
 const viewport = { width: 1920, height: 1080 };
 
@@ -240,11 +242,14 @@ async function reopen(browser) {
 
 const results = [];
 const reopening = ["reopen", "reopen-gc", "reopen-stages"].includes(mode);
-for (let run = 1; run <= (reopening ? 1 : 3); run++) {
+const runs = reopening ? 1 : mode === "polling" ? 4 : 3;
+for (let run = 1; run <= runs; run++) {
     const browser = await chromium.launch({ headless: true, executablePath: process.env.PW_CHROMIUM_BIN ?? "/usr/bin/google-chrome",
         args: ["--use-gl=angle", "--use-angle=gl-egl", "--disable-software-rasterizer"] });
     try {
-        const result = mode === "gallery" ? await gallery(browser, host, scene, directory, run)
+        const result = mode === "tctim" ? await tctimOrbit(browser, host, memory, directory, run)
+            : mode === "polling" ? await polling(browser, host, scene, run)
+            : mode === "gallery" ? await gallery(browser, host, scene, directory, run)
             : reopening ? await reopen(browser) : await hover(browser, run);
         results.push({ browser: browser.version(), ...result });
     } finally { await browser.close(); }

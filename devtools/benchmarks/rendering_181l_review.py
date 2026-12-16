@@ -1,8 +1,9 @@
-"""Measure openings, wall highlighting or controller disposal on verified 181L using EGL."""
+"""Measure 181L and TcTIM interaction, openings and 181L recovery on a verified EGL device."""
 
 import argparse
 import json
 import os
+import runpy
 import subprocess
 import sys
 from hashlib import sha256
@@ -17,6 +18,7 @@ from devtools.benchmarks.rendering_181l import (
     JS,
     REFERENCE_ATOMS,
     REFERENCE_XYZ,
+    ROOT,
     canonical,
     digest,
     origins,
@@ -24,6 +26,7 @@ from devtools.benchmarks.rendering_181l import (
     write_json,
 )
 
+TCTIM_RECIPE = ROOT / "docs/content/user/cookbook/tctim_interface_figure.py"
 BCIF = "d6390fe642fa865bb627635b5da136dacccc1b7ba85a331674d8ed86712344fc"
 
 
@@ -31,6 +34,192 @@ BCIF = "d6390fe642fa865bb627635b5da136dacccc1b7ba85a331674d8ed86712344fc"
 EGL_NATIVE = "3d0c367e0f12f9d8cb814896a6a08a68718b4d8128932149cf32bb938c2acda1"
 EGL_FINAL = "982e20a9b2f3af477602932ed5c185c2f42d236b55bd6a7b919b7789b0cac3b0"
 EGL_LABELS = "3683c37fb3fc0c25e2c16434666cc32e282576b4bf97bc6d34c1335baa901f97"
+
+
+def tctim(work):
+    """Replay the existing interface recipe and independently check its geometry."""
+    from collections import Counter
+
+    import molsysmt
+    import numpy as np
+
+    import molsysviewer as msv
+
+    path = Path(molsysmt.__file__).parent / "data/bcif_gz/1tcd.bcif.gz"
+    source = digest(path)
+    if source != "6f15f9412a97e38ffb01e0aec8ffa6016ac5d1ddf50042e0129583caf65be125":
+        raise ValueError("Unexpected TcTIM BCIF")
+    api = runpy.run_path(str(TCTIM_RECIPE))
+    with msv.demo["1TCD"] as view:
+        api["prepare_scene"](view)
+        record = api["scientific_record"](view, "interface")
+        view.save_session(work / "interface.msv")
+    with msv.load_session(work / "interface.msv") as view:
+        if (
+            api["scientific_record"](view, "interface") != record
+            or record["source_id"] != "PDB:1TCD"
+            or record["frame"] != 0
+            or record["n_contacts"] != 103
+            or Counter(r["chain_id"] for r in record["residues"]) != {"A": 34, "B": 34}
+            or not api["recalculate"](view, record) < 2e-5
+        ):
+            raise ValueError("TcTIM interface changed on recovery")
+        messages = view._build_export_messages()
+        payload = next(m["payload"] for m in messages if m["op"] == "load_molsys_payload")
+        xyz = np.asarray(payload["structures"][0]["coordinates"], dtype="<f8")
+        xyz_hash = sha256(xyz.tobytes()).hexdigest()
+        atoms = sha256(canonical(payload["atoms"])).hexdigest()
+        if (
+            xyz.shape != (3983, 3)
+            or xyz_hash != "c430d05f242fe396dd345fa05b86314b43ed84f98e9828837b740278b7f195dd"
+            or atoms != "aa74d208bacbb4da1461ae3d62fc1ffeb1710f48ae03fdf2c8b77048584dc630"
+        ):
+            raise ValueError("Unexpected TcTIM atom or coordinate identity")
+        return {
+            "camera": view.get_camera_snapshot(),
+            "messages": messages,
+            "inputs": {
+                "source_sha256": source,
+                "recipe_sha256": digest(TCTIM_RECIPE),
+                "atom_table_sha256": atoms,
+                "coordinates_sha256": xyz_hash,
+                "observation": record,
+            },
+        }
+
+
+def summarize_polling(launches):
+    """Compare the same two scenes within each browser, retaining missing counters."""
+    from math import isfinite
+    from statistics import mean, median
+
+    def number(v):
+        return type(v) in (int, float) and isfinite(v) and v >= 0
+
+    def counters(window, moving):
+        ms, elapsed = window["cpuWindowMs"], window["elapsedMs"]
+        cpu, sm = window["cpuSeconds"], window["smPercent"]
+        if not (number(elapsed) and number(ms) and 0 < elapsed <= ms and (cpu is None or number(cpu))):
+            raise ValueError("Invalid time interval")
+        for key in ("moves", "hover", "draws"):
+            times = window[key]
+            if not all(number(t) and t <= elapsed for t in times) or sorted(times) != times:
+                raise ValueError("Event outside measurement window")
+        moves, events, draws = (len(window[k]) for k in ("moves", "hover", "draws"))
+        hits = window["hits"]
+        if (
+            moves != (240 if moving else 0)
+            or type(hits) is not int
+            or not 0 <= hits <= events
+            or (moving and not (draws and hits))
+            or (not moving and events)
+        ):
+            raise ValueError("Incomplete pointer sweep or unexpected idle event")
+        if sm is not None and (
+            elapsed < 3000
+            or len(sm) != 3
+            or any(s["device"] != sm[0]["device"] or not number(s["sm"]) or s["sm"] > 100 for s in sm)
+        ):
+            raise ValueError("Invalid GPU samples")
+        return {
+            "seconds": elapsed / 1000,
+            "hover": events,
+            "hits": hits,
+            "draws": draws,
+            "cpu_percent": 100000 * cpu / ms if cpu is not None else None,
+            "sm_percent": mean(s["sm"] for s in sm) if sm is not None else None,
+        }
+
+    if len(launches) != 4:
+        raise ValueError("Expected four independent launches")
+    samples = {}
+    for index, row in enumerate(launches, 1):
+        order = ["wall", "tctim"] if index % 2 else ["tctim", "wall"]
+        rates = [30, 60] if index in (1, 4) else [60, 30]
+        if row["run"] != index or row["order"] != order or row["rates"] != rates:
+            raise ValueError("Unbalanced scene or polling order")
+        for name, atoms in (("wall", 1441), ("tctim", 3983)):
+            scene = row[name]
+            if (
+                scene["atoms"] != atoms
+                or scene["viewport"] != [1920, 1080]
+                or scene["dpr"] != 1
+                or scene["rate"] != 30
+                or scene["pose"] != launches[0][name]["pose"]
+                or scene["renderer"] != launches[0]["wall"]["renderer"]
+                or row["browser"] != launches[0]["browser"]
+                or [trial["rate"] for trial in scene["trials"]] != rates
+            ):
+                raise ValueError("Incompatible polling scenes")
+            for trial in scene["trials"]:
+                for state in ("idle", "motion"):
+                    key = f"{name}-{trial['rate']}-{state}"
+                    samples.setdefault(key, []).append(counters(trial[state], state == "motion"))
+
+    # A missing process or driver counter never contributes an apparent zero.
+    def complete_median(values):
+        return None if None in values else median(values)
+
+    return {
+        key: {field: complete_median([r[field] for r in rows]) for field in rows[0]} for key, rows in samples.items()
+    }
+
+
+def check_tctim(work, bundle, observation):
+    from math import isfinite
+    from statistics import median
+
+    from PIL import Image
+
+    check_colors = runpy.run_path(str(TCTIM_RECIPE))["check_interface_pixels"]
+    launches = json.loads((bundle / "measurements.json").read_text())
+    if [row["run"] for row in launches] != [1, 2, 3]:
+        raise ValueError("Expected three TcTIM launches")
+    members = {atom: r["chain_id"] for r in observation["residues"] for atom in r["atom_indices"]}
+    fields = ("readMs", "decodeMs", "mountAndCheckMs", "throughBothPicksMs", "renderMs")
+    for row in launches:
+        if (
+            row["atoms"] != 3983
+            or row["viewport"] != [1920, 1080]
+            or row["dpr"] != 1
+            or row["rate"] != 30
+            or row["settings"]["preset"] != "current"
+            or row["settings"]["illumination"]
+            or row["settings"]["antialiasing"] != "smaa"
+            or row["settings"]["multiSample"]["sampleLevel"] != 4
+            or row["settings"]["multiSample"]["mode"] != "on"
+            or [p["chain"] for p in row["picks"]] != ["A", "B"]
+            or any(members.get(p["atom"]) != p["chain"] for p in row["picks"])
+        ):
+            raise ValueError("Unexpected TcTIM view or pick")
+        intervals = row["intervals"]
+        if len(intervals) != 100 or not all(
+            type(v) in (int, float) and isfinite(v) and v > 0 for v in [*intervals, *(row[k] for k in fields)]
+        ):
+            raise ValueError("Incomplete TcTIM timing series")
+        path = work / f"tctim-{row['run']}.png"
+        with Image.open(path) as im:
+            if im.format != "PNG" or im.size != (900, 600):
+                raise ValueError("Unexpected TcTIM image")
+            rgba = im.convert("RGBA")
+            if rgba.getchannel("A").getextrema() != (255, 255):
+                raise ValueError("Expected an opaque TcTIM image")
+            check_colors(rgba)
+            row["rgba_sha256"] = sha256(rgba.tobytes()).hexdigest()
+        if any(row[k] != launches[0][k] for k in ("browser", "renderer", "pose", "settings", "rgba_sha256")):
+            raise ValueError("Inconsistent TcTIM launches")
+    # Keep the recovered session with the native image for independent inspection.
+    (work / "tctim-1.png").rename(bundle / "interface.png")
+    (work / "interface.msv").rename(bundle / "interface.msv")
+    write_json(bundle / "measurements.json", launches)
+    write_json(
+        bundle / "summary.json",
+        {
+            "median": {k: median(r[k] for r in launches) for k in fields},
+            "orbit_p95_ms": [sorted(r["intervals"])[94] for r in launches],
+            "rgba_sha256": launches[0]["rgba_sha256"],
+        },
+    )
 
 
 def opening(work):
@@ -169,7 +358,18 @@ def run(case, root, destination, gpu):
         raise ValueError("Specify the expected GPU model")
     with TemporaryDirectory(dir=destination.parent) as scratch:
         work = Path(scratch)
-        scene = opening(work) if case == "gallery" else prepare_publication(root, work)
+        if case == "tctim":
+            scene = tctim(work)
+            identity = scene["inputs"]
+        else:
+            scene = opening(work) if case == "gallery" else prepare_publication(root, work)
+            identity = {
+                "source_sha256": scene["sha256"],
+                "coordinates_sha256": REFERENCE_XYZ,
+                "atom_table_sha256": REFERENCE_ATOMS,
+            }
+        if case == "polling":
+            scene["tctim"] = tctim(work)
         write_json(work / "scene.json", scene)
         inputs = origins()
         bundle = work / "bundle"
@@ -186,16 +386,21 @@ def run(case, root, destination, gpu):
                 "harness": harness,
                 "molstar": json.loads((JS / "node_modules/molstar/package.json").read_text())["version"],
                 "scene_sha256": digest(work / "scene.json"),
-                "source_sha256": scene["sha256"],
-                "coordinates_sha256": REFERENCE_XYZ,
-                "atom_table_sha256": REFERENCE_ATOMS,
+                **identity,
+                **({"tctim": scene["tctim"]["inputs"]} if case == "polling" else {}),
                 "affinity": sorted(os.sched_getaffinity(0)),
             },
         )
         if case in {"reopen", "reopen-gc", "reopen-stages"}:
             check_cycles(work, bundle, diagnostic_parent=destination.parent, stages=case == "reopen-stages")
+        elif case == "tctim":
+            check_tctim(work, bundle, identity["observation"])
         elif case == "gallery":
             check_gallery(work, bundle)
+        elif case == "polling":
+            write_json(
+                bundle / "summary.json", summarize_polling(json.loads((bundle / "measurements.json").read_text()))
+            )
         checks = "".join(f"{digest(file)}  {file.name}\n" for file in sorted(bundle.iterdir()))
         (bundle / "SHA256SUMS").write_text(checks)
         bundle.rename(destination)
@@ -203,7 +408,9 @@ def run(case, root, destination, gpu):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("case", choices=["gallery", "hover", "hover60", "reopen", "reopen-gc", "reopen-stages"])
+    parser.add_argument(
+        "case", choices=["gallery", "hover", "hover60", "reopen", "reopen-gc", "reopen-stages", "polling", "tctim"]
+    )
     parser.add_argument("root", type=Path)
     parser.add_argument("destination", type=Path)
     parser.add_argument("--gpu", required=True)

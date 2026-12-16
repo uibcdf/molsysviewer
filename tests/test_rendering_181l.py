@@ -266,3 +266,74 @@ def test_reopen_localizes_first_changed_stage_without_losing_the_control(tmp_pat
     assert (failed / "inputs.json").read_bytes() == (source / "measurements.json").read_bytes()
     assert len(list(failed.glob("*.png"))) == 15
     assert not (failed / "SHA256SUMS").exists()
+
+
+def test_paired_polling_needs_both_scenes_complete_sweeps_and_matching_cameras():
+    from devtools.benchmarks.rendering_181l_review import summarize_polling
+
+    if not (directory := os.environ.get("MOLSYSVIEWER_PUBLICATION")):
+        pytest.skip("Select the EGL publication and sibling polling bundle")
+    bundle = Path(directory).parent / "polling"
+    runs = json.loads((bundle / "measurements.json").read_text())
+    assert summarize_polling(runs) == json.loads((bundle / "summary.json").read_text())
+    with pytest.raises(ValueError, match="four independent"):
+        summarize_polling(runs[:-1])
+    scene = runs[1]["tctim"]
+    trial = scene["trials"][0]
+    for table, field, value, reason in (
+        (runs[1], "rates", [30, 60], "Unbalanced"),
+        (scene, "pose", runs[0]["wall"]["pose"], "Incompatible"),
+        (trial["motion"], "moves", trial["motion"]["moves"][:-1], "Incomplete"),
+        (trial["idle"], "hover", [12.3], "unexpected idle"),
+        (trial["motion"], "hits", 0, "Incomplete"),
+        (trial["idle"], "cpuSeconds", float("nan"), "Invalid time"),
+        (trial["motion"], "smPercent", [{"device": 0, "sm": -1}] * 3, "GPU"),
+    ):
+        before = table[field]
+        table[field] = value
+        with pytest.raises(ValueError, match=reason):
+            summarize_polling(runs)
+        table[field] = before
+    trial["motion"]["cpuSeconds"] = trial["motion"]["smPercent"] = None
+    row = summarize_polling(runs)["tctim-60-motion"]
+    assert row["cpu_percent"] is None and row["sm_percent"] is None
+
+
+def test_recover_tctim_benchmark_session_and_require_both_chains(tmp_path):
+    import runpy
+
+    from devtools.benchmarks.rendering_181l import digest, write_json
+    from devtools.benchmarks.rendering_181l_review import TCTIM_RECIPE, check_tctim
+
+    import molsysviewer as msv
+
+    if not (directory := os.environ.get("MOLSYSVIEWER_PUBLICATION")):
+        pytest.skip("Select the EGL publication and sibling TcTIM bundle")
+    source = Path(directory).parent / "tctim-orbit"
+    inputs = json.loads((source / "inputs.json").read_text())
+    assert inputs["recipe_sha256"] == digest(TCTIM_RECIPE)
+    observation = inputs["observation"]
+    recipe = runpy.run_path(str(TCTIM_RECIPE))
+    shutil.copyfile(source / "interface.msv", tmp_path / "interface.msv")
+    with msv.load_session(tmp_path / "interface.msv") as view:
+        assert recipe["scientific_record"](view, "interface") == observation
+        assert recipe["recalculate"](view, observation) < 2e-5
+    bundle = tmp_path / "result"
+    bundle.mkdir()
+    launches = json.loads((source / "measurements.json").read_text())
+    for row in launches:
+        shutil.copyfile(source / "interface.png", tmp_path / f"tctim-{row['run']}.png")
+    for table, field, change, reason in (
+        (launches[1]["picks"][0], "atom", launches[1]["picks"][1]["atom"], "pick"),
+        (launches[2], "intervals", [16.0] * 99, "timing"),
+        (launches[0]["settings"]["multiSample"], "sampleLevel", 2, "view"),
+    ):
+        original = table[field]
+        table[field] = change
+        write_json(bundle / "measurements.json", launches)
+        with pytest.raises(ValueError, match=reason):
+            check_tctim(tmp_path, bundle, observation)
+        table[field] = original
+    write_json(bundle / "measurements.json", launches)
+    check_tctim(tmp_path, bundle, observation)
+    assert (bundle / "summary.json").read_bytes() == (source / "summary.json").read_bytes()
