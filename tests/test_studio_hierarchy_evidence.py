@@ -68,6 +68,13 @@ def test_studio_comparison_keeps_draws_renderer_and_membership(data, size):
             probes[openings / name] = "studio-open-1"
         for name in _RESIZE_CASES:
             probes[openings / name] = "studio-resize-1"
+        resize = results.parent / "2026-12-16-hp35-resize-egl"
+        for name in _RESIZE_PROBES:
+            probes[resize / name] = "studio-resize-1"
+        for name in _RESIZE_SERIES:
+            probes[resize / name] = "studio-resize-series-1"
+        for name in _ORDINARY_RESIZE:
+            probes[resize / name] = "studio-resize-ordinary-1"
         for name in _POINTER_PROBES + _POINTER_PAIRS:
             probes[pointer / name] = "studio-hover-1"
         for order in ("", "-reverse"):
@@ -116,8 +123,9 @@ def test_studio_comparison_keeps_draws_renderer_and_membership(data, size):
         browser = sample["browser"]
         assert set(browser["pinned"]) == {"controller", "structure", "model", "axis", "buffer"}
         assert not browser["survivors"] and not browser["detached"]
-        for key in ("drawWitnesses", "rendering"):
-            assert browser[key] == control[key]
+        assert browser["drawWitnesses"] == control["drawWitnesses"]
+        ratio = browser.get("dock", {}).get("evidence", {}).get("ratio", 1)
+        assert browser["rendering"] == {**control["rendering"], "devicePixelRatio": ratio}
         for key in ("camera", "wholeReprs", "viewport"):
             assert browser["orbit"][key] == control["orbit"][key]
         assert revisit_summary(browser["revisits"])["same_model"] == 100
@@ -553,6 +561,15 @@ _OPENING_CASES = (
     "final-gc",
 )
 _RESIZE_CASES = ("resize-1", "resize-bound-1")
+_RESIZE_PROBES = _RESIZE_CASES + tuple(
+    f"{variant}-1" for variant in "plain frame dock auto strict handles flat boxes flow size layout".split()
+)
+_RESIZE_SERIES = tuple(f"{stage}-{run}" for stage in ("before", "after") for run in ("1", "2", "fractional-1")) + (
+    "guard-fractional-1",
+)
+_ORDINARY_RESIZE = tuple(f"{stage}-ordinary-{run}" for stage in ("before", "after") for run in (1, 2, 3)) + (
+    "guard-ordinary-1",
+)
 
 
 @pytest.mark.parametrize("name", _OPENING_CASES + _RESIZE_CASES)
@@ -560,21 +577,30 @@ def test_reopening_preserves_the_current_frame_and_all_group_controls(data, stri
     shared = data[1].parent
     folder = shared / "2026-12-16-hp35-open-egl" / name
     control = shared / "2026-12-16-hp35-hover-egl/final-1"
+    _check_reopening(folder, control, strip_residues, row_listeners=name.startswith(("row-", "final-", "resize-")))
+
+
+def _check_reopening(folder, control, strip_residues, *, row_listeners, cycles=5, fractional=False):
+    name = folder.name
     browser = json.loads((folder / "run-1.json").read_text())["browser"]
     dock = browser["dock"]
     reference = json.loads((control / "run-1.json").read_text())["browser"]["dock"]
     assert browser["orbit"]["frame"] == 6
-    assert dock["initial"] == dock["final"] == reference["geometry"]
+    expected_geometry = [box.copy() for box in reference["geometry"]]
+    if fractional:
+        expected_geometry[0][-1] -= 216  # The same physical height uses 864 CSS pixels at 1.25.
+        expected_geometry[-1] = [568, 8, 976, 864]
+    assert dock["initial"] == dock["final"] == expected_geometry
     assert dock["count"] == reference["count"] == 31_056
     assert dock["quiet"] == (name == "quiet-1")
     assert dock["rest"] == (name == "rest-1")
     toggles = [row for row in dock["rows"] if "doToggle" in row]
-    expected = ["open1"] + [phase for n in range(1, 6) for phase in (f"close{n}", f"open{n + 1}")]
+    expected = ["open1"] + [phase for n in range(1, cycles + 1) for phase in (f"close{n}", f"open{n + 1}")]
     assert [r["phase"] for r in toggles] == expected
-    assert [r["at"] for r in toggles] == [0, *range(5000, 15000, 1000)]
+    assert [r["at"] for r in toggles] == [0, *range(5000, 5000 + cycles * 2000, 1000)]
     transitions = [kind for _, kind, prop, _ in dock["changes"] if prop == "transform"]
     assert transitions == ["transitionstart", "transitionend"] * (1 if dock["rest"] else len(toggles))
-    assert [r["doToggle"] for r in toggles] == [True] + [not dock["rest"]] * 10
+    assert [r["doToggle"] for r in toggles] == [True] + [not dock["rest"]] * (cycles * 2)
     selected = []
     pointer = [r for r in dock["rows"] if "selected" in r]
     assert [r["phase"] for r in pointer] == ["hover1", "click1", "leave1", "hover3", "click3", "leave3"]
@@ -583,6 +609,9 @@ def test_reopening_preserves_the_current_frame_and_all_group_controls(data, stri
         if not dock["quiet"] and r["phase"].startswith("click"):
             selected = [strip_residues[int(r["phase"][-1])]]
         assert r["selected"] == selected
+    if fractional:
+        control = folder.parent / "before-fractional-1"
+    assert (control / "selected.png").read_bytes() != (control / "cleared.png").read_bytes()
     for mode in ("selected", "cleared", "end"):
         image = "selected" if mode == "selected" and not dock["quiet"] else "cleared"
         assert (folder / f"{mode}.png").read_bytes() == (control / f"{image}.png").read_bytes()
@@ -591,22 +620,31 @@ def test_reopening_preserves_the_current_frame_and_all_group_controls(data, stri
     if name.endswith("-gc"):
         labels += ["beforeCollection", "collected"]
     assert [r["label"] for r in samples] == labels
+    if name in _ORDINARY_RESIZE:
+        assert all(set(sample) == {"label", "t"} for sample in samples)
+        assert "timeline" not in dock and "sizes" not in dock
+        return dock
     # The historical control kept several listeners per group. The row
     # implementation keeps the hierarchy and a bounded set of listeners.
     assert samples[0]["Nodes"] > dock["count"]
-    assert (samples[0]["JSEventListeners"] < dock["count"]) == name.startswith(("row-", "final-", "resize-"))
+    assert (samples[0]["JSEventListeners"] < dock["count"]) == row_listeners
+    return dock
 
 
 @pytest.mark.parametrize("name", _RESIZE_CASES)
 def test_canvas_and_host_widths_match_during_each_transition(data, name):
     folder = data[1].parent / "2026-12-16-hp35-open-egl" / name
     dock = json.loads((folder / "run-1.json").read_text())["browser"]["dock"]
+    _check_canvas_sizes(dock, name, 1920)
+
+
+def _check_canvas_sizes(dock, name, full_width):
     assert dock["bounded"] == (name == "resize-bound-1")
     for row in dock["rows"]:
         if "doToggle" not in row:
             continue
         opening = row["phase"].startswith("open")
-        target = 1360 if opening else 1920
+        target = full_width - 560 if opening else full_width
         reads = [(kind, value) for phase, kind, _, _, value in dock["sizes"] if phase == row["phase"]]
         host = [w for kind, w in reads if kind == "host"]
         surface = [w for kind, w in reads if kind == "surface"]
@@ -614,6 +652,33 @@ def test_canvas_and_host_widths_match_during_each_transition(data, name):
         assert host == sorted(host, reverse=opening)
         assert surface == sorted(surface, reverse=opening)
         assert set(host) == set(surface)
+        assert all(full_width - 560 <= w <= full_width for w in host)
+
+
+@pytest.mark.parametrize("name", _RESIZE_PROBES + _RESIZE_SERIES + _ORDINARY_RESIZE)
+def test_studio_canvas_resize_keeps_selection_and_draw_geometry(data, strip_residues, name):
+    shared = data[1].parent
+    folder = shared / "2026-12-16-hp35-resize-egl" / name
+    control = shared / "2026-12-16-hp35-hover-egl/final-1"
+    series = name in _RESIZE_SERIES + _ORDINARY_RESIZE
+    fractional = "fractional" in name
+    dock = _check_reopening(
+        folder, control, strip_residues, row_listeners=True, cycles=12 if series else 5, fractional=fractional
+    )
+    if name not in _ORDINARY_RESIZE:
+        _check_canvas_sizes(dock, name, 1536 if fractional else 1920)
+    if series:
+        evidence = dock["evidence"]
+        assert evidence["frame"] == 6
+        assert evidence["originalPose"] == evidence["finalPose"]
+        assert evidence["ratio"] == (1.25 if fractional else 1)
+        expected = {"size", "layout"} if name.startswith("after-") else {"none"}
+        assert set(evidence["contain"].split()) == expected
+    elif name not in _RESIZE_CASES:
+        metrics = dock["metrics"]
+        assert metrics["strategy"] == name.split("-")[0]
+        assert set(metrics["before"]) == {124}
+        assert (metrics["before"] != metrics["after"]) == (name == "auto-1")
 
 
 def _check_overlay_program(rows):

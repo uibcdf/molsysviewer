@@ -1301,3 +1301,23 @@ losses and captures.
   integrated one. `browser/` holds local validation logs.
   `package-review.json` records the 5.14.0 registry integrity and nine
   file comparisons without redistributing the package.
+
+## December 16 HP35 canvas resize
+
+Verify `qualification/pre-1.0/2026-12-16-hp35-resize-egl/` and each
+child manifest. The [comparison](performance/hp35_resize_20261216.md)
+uses the large HP35 polymer fixture. Keep the directory names.
+Each of the 27 launches includes raw measurements, a summary, three
+PNGs, a service log and device samples.
+
+* Thirteen short probes use the previous build with isolated interventions.
+  The `auto`, `flat` and `boxes` controls intentionally alter the hierarchy.
+* Seven traced and seven ordinary longer runs cover a dozen reopenings
+  each. `before-` uses `7cb50999`. `after-` is the discarded containment
+  prototype. **Only `guard-` uses the final runtime.** `fractional`
+  denotes 1.25 device pixels per CSS pixel. Compare PNGs at like scale.
+* `inputs.json` links earlier inventories. `probes/` holds the extra
+  builders, SHA-256 records, two experimental patches and the analysis
+  script. `browser/` retains the baseline failure, intermediate attempts,
+  intentional negative checks, candidate checks and final scoped validation.
+  Keep the Jupyter observations separate from any installed qualification.

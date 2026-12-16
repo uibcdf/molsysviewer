@@ -190,4 +190,5 @@ hierarchy, font uploads and ranges. The broader local check passed 597
 tests including the 75 offline hierarchy checks, 181L, trajectory scale,
 Studio PNG evidence and developer documentation. One Windows process
 memory test skipped on Linux. Hosted and installed qualification remain
-open. Continue [resize measurements and physical checks](hp35_open_20261216.md#next-measurements).
+open. See the [resize measurements](hp35_resize_20261216.md) and
+[remaining physical checks](hp35_open_20261216.md#next-measurements).

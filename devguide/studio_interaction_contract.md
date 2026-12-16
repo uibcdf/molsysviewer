@@ -51,6 +51,13 @@ The group index belongs to the mounted buttons. Retire it on rebuild
 or disposal. A selection key may identify multiple occurrences. Keep
 all of them consistent when updating a selection or context highlight.
 
+Dock animation starts at the current inset, including on reversal.
+An animation timestamp before the start must leave the canvas unchanged.
+Keep the host, Mol* surface and work plane aligned through intermediate
+sizes and apply pixel scaling to the backing store. Opening Studio must
+preserve the displayed frame, camera pose and point coordinates. See the
+[resize checks](performance/hp35_resize_20261216.md).
+
 The hierarchy may outlive the displayed trajectory frame. Keep source
 atom indices on the buttons. Resolve hover, double-click focus and the
 context target against the controller's current Mol* structure at the

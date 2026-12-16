@@ -57,6 +57,10 @@ in the design. No Blender installation is needed to resume.
    shares Studio listeners by chain and lets Chrome reuse the sliding
    panel surface. [Reopening the dock](performance/hp35_open_20261216.md)
    fell from 400 to 244 ms with all 31,056 groups mounted.
+   [b21cfe6c](performance/hp35_resize_20261216.md) bounds the canvas
+   through early animation frames and reversals. The untraced median
+   was 228 ms on both builds in the isolated comparison. CSS containment
+   remains experimental.
    The [Jupyter rerun](performance/hp35_hover_20261216.md#live-kernel-replay)
    preserved the two PNG controls, both Movie frames and the cameras
    across 30 cancelled exports with retries on the rebuilt runtime.
@@ -200,9 +204,13 @@ a stable draw gave the first software Movie capture enough margin on four CPUs.
 The [first shaded draw and context recovery](performance/hp35_preparation_20261216.md)
 are covered in `75e92e40`. Use the [Mol* compatibility inventory](molstar_compatibility.md)
 when changing native integration. The locked version remains 5.13.1.
-Continue [0b](pre_1_0_rendering_work_plan.md#remaining-0b-work) with
-[canvas resize and slow reopenings](performance/hp35_open_20261216.md#two-layout-passes-during-resize).
-Keep keyboard focus, drag ranges and detached Studio intact.
+[Canvas resize and repeated openings](performance/hp35_resize_20261216.md)
+now have fractional scale, reversal and untraced checks. For slow actions
+measure delay before dispatch separately from the animation.
+Continue [0b](pre_1_0_rendering_work_plan.md#remaining-0b-work) with the
+second device and a different water system. Ixtlilton reports three
+RTX 2080 Ti cards. Confirm the browser's actual device independently
+before attributing a result. The renderer name alone cannot distinguish them.
 The [experimental line writer](performance/hp35_native_20261216.md#validation-and-next-checks)
 matched nine styles and 977 water bond
 hits across three draws. Repeat without CPU sampling on another GPU
