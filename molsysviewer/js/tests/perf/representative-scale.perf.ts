@@ -11,7 +11,7 @@ import { fixtureEnvironment, withFixtureWorkspace } from "../e2e/fixture-workspa
 
 type RepresentativeHarness = Pick<
     typeof import("../e2e/harness"),
-    "createController" | "profileRepresentativeArrayNativeLoad" | "profileTrajectoryWindow"
+    "createController" | "readCanvasDraw" | "inspectScene" | "profileRepresentativeArrayNativeLoad" | "profileTrajectoryWindow"
 >;
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -20,6 +20,10 @@ const STRUCTURES = Number(process.env.MOLSYSVIEWER_SCALE_STRUCTURES ?? "1");
 const PYTHON = process.env.PYTHON ?? "python";
 const FIXTURES = process.env.MOLSYSVIEWER_SCALE_FIXTURES;
 const WINDOW_ONLY = process.env.MOLSYSVIEWER_SCALE_WINDOW === "1";
+const EXPECTED_GPU = process.env.MOLSYSVIEWER_SCALE_GPU?.trim();
+if (EXPECTED_GPU && (WINDOW_ONLY || !FIXTURES)) {
+    throw new Error("Hardware orbits require a verified shared draw fixture");
+}
 const EMITTER = resolve(__dirname, "../../../../devtools/benchmarks/representative_scale_gate.py");
 const MATRIX = (process.env.MOLSYSVIEWER_SCALE_MATRIX ?? `${CASE}:${STRUCTURES}`)
     .split(",")
@@ -161,7 +165,8 @@ async function runCase(
     if (!address || typeof address === "string") throw new Error("benchmark server has no port");
     const base = `http://127.0.0.1:${address.port}`;
 
-    const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+    const viewport = EXPECTED_GPU ? { width: 1920, height: 1080 } : { width: 1280, height: 900 };
+    const page = await browser.newPage({ viewport, deviceScaleFactor: 1 });
     const processMemoryBefore = WINDOW_ONLY ? null : processTreeMemory(browserPid);
     let processMemoryPeak = processMemoryBefore;
     let samples = 0;
@@ -178,7 +183,7 @@ async function runCase(
     let afterDispose: ProcessMemory | null = null;
     try {
         if (WINDOW_ONLY) await page.goto(base);
-        else await page.setContent('<div id="root" style="width:1280px;height:900px"></div>');
+        else await page.setContent(`<div id="root" style="width:${viewport.width}px;height:${viewport.height}px"></div>`);
         await page.addScriptTag({ path: resolve(__dirname, "../e2e/harness.bundle.js") });
         await page.waitForFunction(() => Boolean(
             (window as Window & { Harness?: RepresentativeHarness }).Harness,
@@ -213,7 +218,7 @@ async function runCase(
             return cdp.send("Runtime.getHeapUsage");
         };
         const beforeController = await collect();
-        const report = await page.evaluate(async ({ metadataUrl, arrayUrls }) => {
+        const report = await page.evaluate(async ({ metadataUrl, arrayUrls, gpu }) => {
             const harness = (window as Window & { Harness?: RepresentativeHarness }).Harness!;
             const longTasksMs: number[] = [];
             const observer = new PerformanceObserver(list => {
@@ -221,9 +226,6 @@ async function runCase(
             });
             observer.observe({ type: "longtask" });
             const controller = await harness.createController("root");
-            const measured = await harness.profileRepresentativeArrayNativeLoad(
-                controller, metadataUrl, arrayUrls,
-            );
             const gl = (controller as any).plugin.canvas3d?.webgl.gl as WebGLRenderingContext | undefined;
             if (!gl) throw new Error("Measured Mol* canvas has no WebGL context");
             const debug = gl.getExtension("WEBGL_debug_renderer_info");
@@ -236,19 +238,71 @@ async function runCase(
                 shadingLanguageVersion: gl.getParameter(gl.SHADING_LANGUAGE_VERSION),
                 identification: debug ? "unmasked" : "standard masked parameters; driver identity unavailable",
             };
-            for (const entry of observer.takeRecords()) longTasksMs.push(entry.duration);
-            observer.disconnect();
+            if (gpu && (!(gl instanceof WebGL2RenderingContext) || !debug || !rendering.renderer.includes(gpu)
+                || /swiftshader|llvmpipe|software|lavapipe|softpipe/i.test(rendering.renderer)
+                || gl.drawingBufferWidth !== 1920 || gl.drawingBufferHeight !== 1080 || devicePixelRatio !== 1)) {
+                throw Error("Expected physical WebGL2 at 1920 × 1080, got " + JSON.stringify(rendering));
+            }
+            const measured = await harness.profileRepresentativeArrayNativeLoad(
+                controller, metadataUrl, arrayUrls,
+            );
             const structure = controller.getStructureData();
             const model = structure?.models[0];
             const axis = model?.atomicConformation.x;
             if (!structure || !model || !ArrayBuffer.isView(axis)) throw new Error("Missing final coordinate axis");
+            // Run the optional orbit only after the seven seeks and the
+            // confirmed medium spacefill draw. Never transfer per-step data
+            // through Playwright inside the interval measurement.
+            let orbit;
+            if (gpu) {
+                const canvas = controller.plugin.canvas3d!;
+                const frame = measured.timingsMs.frameIndices.at(-1) ?? 0;
+                const ready = () => !controller.plugin.state.data.behaviors.isUpdating.value &&
+                    canvas.commitQueueSize.value === 0 && !canvas.camera.transition.inTransition;
+                const draw = () => harness.readCanvasDraw(canvas, () => performance.now(), 30000, undefined, ready);
+                await draw();
+                const camera = canvas.camera.getSnapshot();
+                const { wholeVisible, wholeReprs } = harness.inspectScene(controller);
+                if (!wholeVisible || !wholeReprs.some(r => r.name === "spacefill" && !r.hidden && r.typeParams.quality === "medium"))
+                    throw Error("Expected medium spacefill, got " + JSON.stringify(wholeReprs));
+                const offset = camera.position.map((v, j) => v - camera.target[j]);
+                const rotate = (out: typeof camera.up, [x, y, z]: number[], angle: number) => {
+                    out[0] = x * Math.cos(angle) + z * Math.sin(angle);
+                    out[1] = y;
+                    out[2] = z * Math.cos(angle) - x * Math.sin(angle);
+                };
+                const intervalsMs: number[] = [];
+                let previous = await draw();
+                for (let i = -9; i <= 100; i++) {
+                    const angle = i * 2 * Math.PI / 100;
+                    const { position, up } = canvas.camera.getSnapshot();
+                    rotate(position, offset, angle);
+                    rotate(up, camera.up, angle);
+                    for (let j = 0; j < 3; j++) position[j] += camera.target[j];
+                    canvas.camera.setState({ position, up }, 0);
+                    const at = await draw(), actual = canvas.camera.getSnapshot();
+                    if (controller.getStructureData() !== structure || controller.trajectory.getTrajectoryState()?.currentFrame !== frame
+                        || !(at > previous) || gl.isContextLost()) throw Error("Invalid trajectory draw at " + i);
+                    for (const key of ["position", "up", "target"] as const) {
+                        const wanted = { position, up, target: camera.target }[key];
+                        if (!wanted.every((v, axis) => Math.abs(actual[key][axis] - v) < 1e-5))
+                            throw Error("Trajectory orbit lost " + key + " at " + i);
+                    }
+                    if (i > 0) intervalsMs.push(at - previous);
+                    previous = at;
+                }
+                orbit = { camera, frame, wholeReprs, intervalsMs, p95Ms: [...intervalsMs].sort((a, b) => a - b)[94],
+                    viewport: [gl.drawingBufferWidth, gl.drawingBufferHeight], webglBytes: canvas.webgl.resources.getByteCounts() };
+            }
+            for (const entry of observer.takeRecords()) longTasksMs.push(entry.duration);
+            observer.disconnect();
             (window as Window & Partial<RetentionProbe>).retired = {
                 controller: new WeakRef(controller), structure: new WeakRef(structure),
                 model: new WeakRef(model), axis: new WeakRef(axis), buffer: new WeakRef(axis.buffer),
             };
             controller.dispose();
-            return { ...measured, rendering, longTasksMs, trackedBufferBytes: axis.buffer.byteLength };
-        }, urls);
+            return { ...measured, rendering, longTasksMs, trackedBufferBytes: axis.buffer.byteLength, ...(orbit && { orbit }) };
+        }, { ...urls, gpu: EXPECTED_GPU });
         const times = report.timingsMs;
         if (times.firstVisible < times.molstarLoadCommit ||
             times.frameChanges.some((ms, i) => ms < times.frameChangeCommits[i]) ||
@@ -310,7 +364,8 @@ async function runCase(
             },
             limitations: [
                 "JS heap excludes Mol* native, WebGL and GPU allocations; process-tree RSS is reported separately.",
-                "SwiftShader process RSS is not hardware-GPU VRAM evidence.",
+                EXPECTED_GPU ? "WebGL byte counts exclude driver allocations and are not peak VRAM."
+                    : "SwiftShader process RSS is not hardware-GPU VRAM evidence.",
                 "Fixture generation is MolSysMT-owned and reported separately.",
             ],
         };
@@ -338,8 +393,10 @@ async function run() {
         headless: true,
         executablePath: process.env.PW_CHROMIUM_BIN || "/usr/bin/google-chrome",
         args: [
-            "--no-sandbox", "--use-gl=angle", "--use-angle=swiftshader",
-            "--enable-unsafe-swiftshader", "--enable-precise-memory-info",
+            "--no-sandbox", "--use-gl=angle",
+            ...(EXPECTED_GPU ? ["--use-angle=gl-egl", "--disable-software-rasterizer"]
+                : ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"]),
+            "--enable-precise-memory-info",
             "--js-flags=--expose-gc",
         ],
     });

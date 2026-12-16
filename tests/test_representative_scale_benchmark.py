@@ -77,3 +77,38 @@ def test_windows_benchmark_memory_counters_are_available():
     current = _current_rss_bytes()
     peak = _peak_rss_bytes()
     assert 0 < current <= peak
+
+
+@pytest.mark.parametrize("case", ["large", "xlarge"])
+def test_verified_egl_orbit_and_trajectory_planes(case):
+    from devtools.benchmarks.trajectory_orbit import summarize
+
+    if not (root := os.environ.get("MOLSYSVIEWER_RENDERING_DATA")):
+        pytest.skip("Select the shared HP35 fixtures and EGL orbit receipts")
+    base = Path(root) / "qualification/pre-1.0"
+    fixtures = base / "2026-12-11-scale/fixtures"
+    results = base / "2026-12-15-scale-egl" / case
+    rows = [json.loads((results / f"run-{i}.json").read_text()) for i in range(1, 4)]
+    assert summarize(fixtures, case, rows) == json.loads((results / "summary.json").read_text())
+    b = rows[1]["browser"]
+    point = b["drawWitnesses"][2]["probes"][0]
+    # A matching but stale expected/observed pair must fail against the original file.
+    stale = b["drawWitnesses"][0]["probes"][0]["observed"]
+    original = point["observed"]
+    assert stale != original
+    point["observed"] = point["expected"] = stale
+    with pytest.raises(ValueError, match="coordinate plane"):
+        summarize(fixtures, case, rows)
+    point["observed"] = point["expected"] = original
+    for table, key, value, error in (
+        (b["orbit"], "frame", 0, "Incompatible"),
+        (b["orbit"], "intervalsMs", b["orbit"]["intervalsMs"][:-1], "Incomplete orbit"),
+        (b["orbit"], "p95Ms", 0, "nearest-rank"),
+        (b["timingsMs"], "frameFirstVisits", [True] * 7, "first visit"),
+        (b, "survivors", ["buffer"], "ownership"),
+    ):
+        before = table[key]
+        table[key] = value
+        with pytest.raises(ValueError, match=error):
+            summarize(fixtures, case, rows)
+        table[key] = before
