@@ -782,6 +782,59 @@ def test_async_live_png_cancellation_scene_change_and_recovery(tmp_path):
         asyncio.run(exercise(view))
 
 
+def test_concurrent_views_reject_misrouted_and_invalid_png_then_recover(tmp_path):
+    import asyncio
+
+    from molsysviewer.demo import demo
+
+    async def exercise(first, second):
+        paths = [tmp_path / "one.png", tmp_path / "two.png"]
+        queues = [asyncio.Queue(), asyncio.Queue()]
+        for view, path, queue in zip((first, second), paths, queues, strict=True):
+            path.write_bytes(b"previous")
+            view._ready = True
+            view.widget.send = queue.put_nowait
+
+        def deliver(view, message, uri):
+            view._handle_frontend_event(
+                dict(
+                    event="image_export",
+                    format="png",
+                    request_id=message["request_id"],
+                    capture_revision=message["capture_revision"],
+                    data_uri=uri,
+                )
+            )
+
+        def start(view, path):
+            return asyncio.create_task(view.export.image_async(path, width_px=32, height_px=32, timeout=2))
+
+        a, b = start(first, paths[0]), start(second, paths[1])
+        left, right = await asyncio.wait_for(asyncio.gather(*(q.get() for q in queues)), 1)
+        deliver(first, right, png_uri(32, 32, red=99))
+        deliver(second, left, png_uri(32, 32, red=99))
+        await asyncio.sleep(0)
+        assert not a.done() and not b.done()
+        deliver(first, left, png_uri(32, 32, raw=b"short"))
+        with pytest.raises(ValueError, match="PNG"):
+            await a
+        assert paths[0].read_bytes() == paths[1].read_bytes() == b"previous"
+        retry = start(first, paths[0])
+        fresh = await asyncio.wait_for(queues[0].get(), 1)
+        deliver(first, left, png_uri(32, 32, red=99))
+        deliver(second, right, png_uri(32, 32, red=22))
+        await b
+        assert paths[0].read_bytes() == b"previous" and not retry.done()
+        deliver(first, fresh, png_uri(32, 32, red=11))
+        await retry
+        assert [path.read_bytes() for path in paths] == [rgb_png(32, 32, red=i) for i in (11, 22)]
+        assert set(tmp_path.iterdir()) == set(paths)
+        assert not first._image_requests._pending and not second._image_requests._pending
+
+    with demo["dialanine"] as first, demo["pentalanine"] as second:
+        asyncio.run(exercise(first, second))
+
+
 @pytest.mark.jupyter_runtime
 def test_live_jupyter_png_cancellation_and_recovery(tmp_path):
     import json
@@ -795,4 +848,6 @@ def test_live_jupyter_png_cancellation_and_recovery(tmp_path):
     assert run(output, profile="png") == 0, f"PNG diagnostics in {output}"
     receipt = json.loads((output / "command-result.json").read_text())
     assert receipt["process_cleanup"]["survivors"] == receipt["process_cleanup"]["errors"] == []
-    assert json.loads((output / "observations.json").read_text())["png_recovered"] is True
+    result = json.loads((output / "observations.json").read_text())
+    assert result["png_recovered"] and result["png_cycles"] == 30
+    assert result["panel_busy_then_recovered"] and len(result["movie_progress"]) >= 2

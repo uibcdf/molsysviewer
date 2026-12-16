@@ -84,6 +84,31 @@ def test_public_async_movie_waits_for_foreign_scene_ownership(view, tmp_path, op
     asyncio.run(exercise())
 
 
+def test_png_deadline_does_not_cancel_movie_waiting_for_the_same_scene(view, tmp_path):
+    async def exercise():
+        path = tmp_path / "previous.png"
+        path.write_bytes(b"previous")
+        worker, release = hold_scene(view)
+        seek = asyncio.create_task(view.movie.seek_async(400))
+        try:
+            with pytest.raises(FrontendRequestError, match="request_timeout"):
+                await asyncio.wait_for(view.export.image_async(path, timeout=0.05), 1)
+            assert not seek.done() and not view._frontend_requests._pending
+            assert not view._image_requests._pending and path.read_bytes() == b"previous"
+            release.set()
+            worker.join(1)
+            await pending(view, seek)
+        finally:
+            release.set()
+            worker.join(1)
+            seek.cancel()
+            await asyncio.gather(seek, return_exceptions=True)
+        assert not worker.is_alive() and not view._frontend_requests._pending
+        assert not view._image_requests._pending and path.read_bytes() == b"previous"
+
+    asyncio.run(exercise())
+
+
 def test_pause_signal_survives_foreign_scene_ownership(view):
     async def exercise():
         play = asyncio.create_task(view.movie.play_async(loop=True))

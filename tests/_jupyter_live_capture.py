@@ -527,6 +527,16 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
                 source = Path(importlib.util.find_spec(name).origin).resolve()
                 origins[name] = (str(source), hashlib.sha256(source.read_bytes()).hexdigest())
             notebook["cells"][0]["source"].insert(0, f"_png_origins = {origins!r}\n")
+            notebook["cells"].append(
+                {
+                    "id": "independent-png",
+                    "cell_type": "code",
+                    "metadata": {},
+                    "source": ["witness = msv.demo['dialanine']\n", "witness"],
+                    "execution_count": None,
+                    "outputs": [],
+                }
+            )
         elif profile == "lifecycle":
             import runpy
 
@@ -624,7 +634,9 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
             # that last roundtrip and the final camera/cancellation controls;
             # retain each operation's 30-second readiness bound, public
             # five-second capture default and explicit ten-second delays.
-            result["browser_timeout_seconds"] = {"full": 420, "movie-story": 360}.get(profile, 240)
+            # The PNG profile now includes 30 real cancellation/retry pairs
+            # and Movie contention before a full native Studio download.
+            result["browser_timeout_seconds"] = {"full": 420, "movie-story": 360, "png": 360}.get(profile, 240)
             deadline = time.monotonic() + result["browser_timeout_seconds"]
             while browser.poll() is None:
                 if _track_owned_processes(owned):
