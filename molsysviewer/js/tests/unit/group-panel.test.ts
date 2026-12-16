@@ -691,7 +691,8 @@ test("GroupPanel preserves collapse state when strips are recreated", () => {
         const root = host.children[0];
         const moleculeCaption = findFirstByAttribute(root, "data-molsysviewer-group-strip-molecule-caption");
         assert.ok(moleculeCaption);
-        moleculeCaption.dispatch("click", { preventDefault() {}, stopPropagation() {} });
+        const row = findFirstByAttribute(root, "data-molsysviewer-group-strip-row")!;
+        row.dispatch("click", { target: moleculeCaption, preventDefault() {}, stopPropagation() {} });
         assert.strictEqual(findFirstGroupButton(root), null);
 
         panel.setStructure(undefined);

@@ -181734,104 +181734,102 @@ var GroupStripDrag = class {
     this.row = row3;
     this.buttons = buttons;
     this.commit = commit;
-  }
-  cancel() {
-    this.cancelGesture?.();
-  }
-  bind(button2, start4, groups) {
-    let suppressClick = false;
-    button2.addEventListener("click", (event) => {
-      if (suppressClick && event.detail) {
+    row3.addEventListener("click", (event) => {
+      if (!this.suppressClickOn?.contains(event.target)) return;
+      this.suppressClickOn = void 0;
+      if (event.detail) {
         event.preventDefault();
         event.stopImmediatePropagation();
       }
-      suppressClick = false;
     }, true);
-    button2.addEventListener("pointerdown", (down) => {
-      if (down.button !== 0 || !down.isPrimary || down.pointerType === "touch" || down.target.closest("[data-molsysviewer-group-label]")) return;
-      this.cancel();
-      suppressClick = false;
-      const doc = button2.ownerDocument;
-      const win = doc.defaultView;
-      const root = button2.getRootNode();
-      const id = down.pointerId;
-      const listeners = new AbortController();
-      const options = { signal: listeners.signal, capture: true };
-      let preview = [];
-      let target;
-      let pointer = down;
-      let animation = 0;
-      const clear2 = () => {
-        for (const item2 of preview) this.buttons.get(item2).style.outline = "";
-        preview = [];
-      };
-      const update10 = () => {
-        const hit = root.elementFromPoint(pointer.clientX, pointer.clientY)?.closest("[data-molsysviewer-group-item]");
-        const next = hit && this.row.contains(hit) ? groups.find((item2) => this.buttons.get(item2) === hit) : void 0;
-        if (target === next) return;
-        clear2();
-        target = next;
-        if (!target || target === start4) return;
-        const range2 = groupRange(groups, start4, target);
-        if (!range2.every((item2) => this.buttons.has(item2))) return;
-        preview = range2;
-        for (const item2 of preview) this.buttons.get(item2).style.outline = "2px solid #67e8f9";
-      };
-      const scroll = () => {
-        animation = 0;
-        const rect = this.row.getBoundingClientRect();
-        const { clientX: x, clientY: y } = pointer;
-        if (x < rect.left || x > rect.right || y < rect.top || y > rect.bottom) return;
-        const before = this.row.scrollTop;
-        this.row.scrollTop += y < rect.top + 16 ? -6 : y > rect.bottom - 16 ? 6 : 0;
-        if (this.row.scrollTop !== before) {
-          update10();
-          animation = win.requestAnimationFrame(scroll);
-        }
-      };
-      const cancel = () => {
-        this.cancelGesture = void 0;
-        listeners.abort();
-        button2.removeAttribute("data-molsysviewer-group-drag");
-        win.cancelAnimationFrame(animation);
-        clear2();
-        if (button2.hasPointerCapture(id)) button2.releasePointerCapture(id);
-      };
-      this.cancelGesture = cancel;
-      button2.setPointerCapture(id);
-      button2.setAttribute("data-molsysviewer-group-drag", "true");
-      win.addEventListener("pointermove", (event) => {
-        if (event.pointerId !== id) return;
-        pointer = event;
-        if (!suppressClick && Math.hypot(event.clientX - down.clientX, event.clientY - down.clientY) < 5) return;
-        suppressClick = true;
+  }
+  cancel() {
+    this.cancelGesture?.();
+    this.suppressClickOn = void 0;
+  }
+  start(down, button2, start4, groups) {
+    if (down.button !== 0 || !down.isPrimary || down.pointerType === "touch" || down.target.closest("[data-molsysviewer-group-label]")) return;
+    this.cancel();
+    const doc = button2.ownerDocument;
+    const win = doc.defaultView;
+    const root = button2.getRootNode();
+    const id = down.pointerId;
+    const listeners = new AbortController();
+    const options = { signal: listeners.signal, capture: true };
+    let preview = [];
+    let target;
+    let pointer = down;
+    let animation = 0;
+    const clear2 = () => {
+      for (const item2 of preview) this.buttons.get(item2).style.outline = "";
+      preview = [];
+    };
+    const update10 = () => {
+      const hit = root.elementFromPoint(pointer.clientX, pointer.clientY)?.closest("[data-molsysviewer-group-item]");
+      const next = hit && this.row.contains(hit) ? groups.find((item2) => this.buttons.get(item2) === hit) : void 0;
+      if (target === next) return;
+      clear2();
+      target = next;
+      if (!target || target === start4) return;
+      const range2 = groupRange(groups, start4, target);
+      if (!range2.every((item2) => this.buttons.has(item2))) return;
+      preview = range2;
+      for (const item2 of preview) this.buttons.get(item2).style.outline = "2px solid #67e8f9";
+    };
+    const scroll = () => {
+      animation = 0;
+      const rect = this.row.getBoundingClientRect();
+      const { clientX: x, clientY: y } = pointer;
+      if (x < rect.left || x > rect.right || y < rect.top || y > rect.bottom) return;
+      const before = this.row.scrollTop;
+      this.row.scrollTop += y < rect.top + 16 ? -6 : y > rect.bottom - 16 ? 6 : 0;
+      if (this.row.scrollTop !== before) {
         update10();
-        if (!animation) animation = win.requestAnimationFrame(scroll);
-      }, options);
-      win.addEventListener("pointerup", (event) => {
-        if (event.pointerId !== id) return;
-        pointer = event;
-        update10();
-        const end4 = preview.length > 1 ? target : void 0;
-        suppressClick ||= !!end4;
-        cancel();
-        if (end4) this.commit(end4, { shift: down.shiftKey, alt: false, rangeStart: start4 });
-      }, options);
-      win.addEventListener("pointercancel", (event) => {
-        if (event.pointerId === id) cancel();
-      }, options);
-      button2.addEventListener("lostpointercapture", (event) => {
-        if (event.pointerId === id) cancel();
-      }, options);
-      win.addEventListener("blur", cancel, { signal: listeners.signal });
-      win.addEventListener("keydown", (event) => {
-        if (event.key !== "Escape") return;
-        event.preventDefault();
-        event.stopPropagation();
-        suppressClick = true;
-        cancel();
-      }, options);
-    });
+        animation = win.requestAnimationFrame(scroll);
+      }
+    };
+    const cancel = () => {
+      this.cancelGesture = void 0;
+      listeners.abort();
+      button2.removeAttribute("data-molsysviewer-group-drag");
+      win.cancelAnimationFrame(animation);
+      clear2();
+      if (button2.hasPointerCapture(id)) button2.releasePointerCapture(id);
+    };
+    this.cancelGesture = cancel;
+    button2.setPointerCapture(id);
+    button2.setAttribute("data-molsysviewer-group-drag", "true");
+    win.addEventListener("pointermove", (event) => {
+      if (event.pointerId !== id) return;
+      pointer = event;
+      if (!this.suppressClickOn && Math.hypot(event.clientX - down.clientX, event.clientY - down.clientY) < 5) return;
+      this.suppressClickOn = button2;
+      update10();
+      if (!animation) animation = win.requestAnimationFrame(scroll);
+    }, options);
+    win.addEventListener("pointerup", (event) => {
+      if (event.pointerId !== id) return;
+      pointer = event;
+      update10();
+      const end4 = preview.length > 1 ? target : void 0;
+      if (end4) this.suppressClickOn = button2;
+      cancel();
+      if (end4) this.commit(end4, { shift: down.shiftKey, alt: false, rangeStart: start4 });
+    }, options);
+    win.addEventListener("pointercancel", (event) => {
+      if (event.pointerId === id) cancel();
+    }, options);
+    button2.addEventListener("lostpointercapture", (event) => {
+      if (event.pointerId === id) cancel();
+    }, options);
+    win.addEventListener("blur", cancel, { signal: listeners.signal });
+    win.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      event.stopPropagation();
+      this.suppressClickOn = button2;
+      cancel();
+    }, options);
   }
 };
 
@@ -181934,6 +181932,7 @@ var GroupStrip = class {
     // Local and relayed hierarchies use the same selection keys. Retain all
     // mounted occurrences so a highlight can change without scanning the DOM.
     this.itemsByKey = /* @__PURE__ */ new Map();
+    this.actions = /* @__PURE__ */ new Map();
     this.marks = /* @__PURE__ */ new Map();
     this.groupItems = [];
     this.selectedElementKeys = /* @__PURE__ */ new Set();
@@ -181982,6 +181981,7 @@ var GroupStrip = class {
     this.title.textContent = `Chain ${this.chainLabel}`;
     this.row = document.createElement("div");
     this.drag = new GroupStripDrag(this.row, this.buttons, this.onInteraction);
+    this.bindRow();
     this.row.setAttribute("data-molsysviewer-group-strip-row", "true");
     Object.assign(this.row.style, {
       display: "flex",
@@ -182138,6 +182138,7 @@ var GroupStrip = class {
   }
   clearBindings() {
     this.drag.cancel();
+    this.actions.clear();
     this.buttons.clear();
     this.itemsByKey.clear();
     this.badges.clear();
@@ -182200,6 +182201,59 @@ var GroupStrip = class {
       boxShadow: annotationContextSelected ? "inset 0 0 0 1px rgba(251, 191, 36, 0.28)" : "none"
     });
   }
+  // Row listeners survive a rebuild. Only controls in the current
+  // hierarchy have actions, including identical labels on distinct items.
+  actionAt(target) {
+    for (let node = target; node && node !== this.row; node = node.parentElement) {
+      const action = this.actions.get(node);
+      if (action) return action;
+    }
+  }
+  bindRow() {
+    this.row.addEventListener("click", (event) => {
+      const action = this.actionAt(event.target);
+      if (!action) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (action.kind === "molecule") {
+        if (!this.collapsedMolecules.delete(action.id)) this.collapsedMolecules.add(action.id);
+        this.render();
+      } else if (action.kind === "component") {
+        if (!this.collapsedComponents.delete(action.id)) this.collapsedComponents.add(action.id);
+        this.render();
+      } else {
+        const first4 = action.kind === "group" ? action.item : action.items[0];
+        this.onInteraction(first4, { shift: event.shiftKey, alt: event.altKey });
+        if (action.kind === "handle" && action.items.length > 1) this.onSelect(action.items, "add");
+      }
+    });
+    this.row.addEventListener("dblclick", (event) => {
+      const action = this.actionAt(event.target);
+      if (action?.kind !== "group") return;
+      event.preventDefault();
+      event.stopPropagation();
+      this.onFocus(action.item);
+    });
+    this.row.addEventListener("contextmenu", (event) => {
+      const action = this.actionAt(event.target);
+      if (action?.kind !== "group") return;
+      event.preventDefault();
+      event.stopPropagation();
+      this.onContext(action.item, event.pageX, event.pageY);
+    });
+    this.row.addEventListener("mouseenter", (event) => {
+      const action = event.target && this.actions.get(event.target);
+      if (action?.kind === "group") this.onHover(action.item);
+    }, true);
+    this.row.addEventListener("mouseleave", (event) => {
+      if (event.target && this.actions.get(event.target)?.kind === "group") this.onHover(null);
+    }, true);
+    this.row.addEventListener("pointerdown", (event) => {
+      const action = this.actionAt(event.target);
+      if (action?.kind !== "group") return;
+      this.drag.start(event, this.buttons.get(action.item), action.item, this.groupItems);
+    });
+  }
   render() {
     this.clearBindings();
     this.row.replaceChildren();
@@ -182260,16 +182314,7 @@ var GroupStrip = class {
         whiteSpace: "nowrap",
         cursor: "pointer"
       });
-      molCaption.addEventListener("click", (event) => {
-        event.preventDefault();
-        event.stopPropagation();
-        if (this.collapsedMolecules.has(molId)) {
-          this.collapsedMolecules.delete(molId);
-        } else {
-          this.collapsedMolecules.add(molId);
-        }
-        this.render();
-      });
+      this.actions.set(molCaption, { kind: "molecule", id: molId });
       molBox.appendChild(molCaption);
       const molHandle = document.createElement("div");
       molHandle.setAttribute("data-molsysviewer-group-strip-molecule-handle", String(molId));
@@ -182282,18 +182327,8 @@ var GroupStrip = class {
         cursor: "pointer",
         zIndex: "2"
       });
-      molHandle.addEventListener("click", (event) => {
-        event.preventDefault();
-        event.stopPropagation();
-        const mouseEvent = event;
-        const allItems = Array.from(components.values()).flat();
-        if (allItems.length > 0) {
-          this.onInteraction(allItems[0], { shift: mouseEvent.shiftKey, alt: mouseEvent.altKey });
-          if (allItems.length > 1) {
-            this.onSelect(allItems, "add");
-          }
-        }
-      });
+      const members = components.size === 1 ? components.values().next().value : Array.from(components.values()).flat();
+      this.actions.set(molHandle, { kind: "handle", items: members });
       molBox.appendChild(molHandle);
       if (moleculeCollapsed) {
         this.row.appendChild(molBox);
@@ -182338,16 +182373,7 @@ var GroupStrip = class {
           whiteSpace: "nowrap",
           cursor: "pointer"
         });
-        compCaption.addEventListener("click", (event) => {
-          event.preventDefault();
-          event.stopPropagation();
-          if (this.collapsedComponents.has(componentKey2)) {
-            this.collapsedComponents.delete(componentKey2);
-          } else {
-            this.collapsedComponents.add(componentKey2);
-          }
-          this.render();
-        });
+        this.actions.set(compCaption, { kind: "component", id: componentKey2 });
         compBox.appendChild(compCaption);
         const compHandle = document.createElement("div");
         compHandle.setAttribute("data-molsysviewer-group-strip-component-handle", String(compId3));
@@ -182360,17 +182386,7 @@ var GroupStrip = class {
           cursor: "pointer",
           zIndex: "3"
         });
-        compHandle.addEventListener("click", (event) => {
-          event.preventDefault();
-          event.stopPropagation();
-          const mouseEvent = event;
-          if (items.length > 0) {
-            this.onInteraction(items[0], { shift: mouseEvent.shiftKey, alt: mouseEvent.altKey });
-            if (items.length > 1) {
-              this.onSelect(items, "add");
-            }
-          }
-        });
+        this.actions.set(compHandle, { kind: "handle", items });
         compBox.appendChild(compHandle);
         if (componentCollapsed) {
           molBox.appendChild(compBox);
@@ -182456,29 +182472,7 @@ var GroupStrip = class {
             });
           }
           if (this.marks.has(item2)) showGroupMarks(button2, this.marks.get(item2), annotationRecords.map((label2) => label2.text));
-          this.drag.bind(button2, item2, this.groupItems);
-          button2.addEventListener("click", (event) => {
-            event.preventDefault();
-            event.stopPropagation();
-            const mouseEvent = event;
-            this.onInteraction(item2, { shift: mouseEvent.shiftKey, alt: mouseEvent.altKey });
-          });
-          button2.addEventListener("dblclick", (event) => {
-            event.preventDefault();
-            event.stopPropagation();
-            this.onFocus(item2);
-          });
-          button2.addEventListener("mouseenter", () => {
-            this.onHover(item2);
-          });
-          button2.addEventListener("mouseleave", () => {
-            this.onHover(null);
-          });
-          button2.addEventListener("contextmenu", (event) => {
-            event.preventDefault();
-            event.stopPropagation();
-            this.onContext(item2, event.pageX, event.pageY);
-          });
+          this.actions.set(button2, { kind: "group", item: item2 });
           compBox.appendChild(button2);
         }
         molBox.appendChild(compBox);
@@ -190111,6 +190105,7 @@ var GroupPanel = class {
     this.sharedShell = !!options?.sharedShell;
     this.shell = options?.sharedShell ? options.sharedShell : floating ? new FloatingPanelShell(this.host, { title: "Studio", navButtonLabel: "Add-ons" }) : new PanelShell(this.host, { title: "Studio", width: 560, toggleWidth: 26, navButtonLabel: "Add-ons" });
     this.root = this.shell.root;
+    if (!floating) this.root.style.willChange = "transform";
     this.toggleButton = this.shell.toggleButton;
     if (options?.sharedShell) {
       this.body = document.createElement("div");

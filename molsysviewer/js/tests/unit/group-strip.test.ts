@@ -388,7 +388,9 @@ test("GroupStrip routes group context menu to element target", () => {
         assert.ok(button);
         let prevented = false;
         let stopped = false;
-        (button as FakeElement).dispatch("contextmenu", {
+        const row = findFirstByAttribute((strip as any).root, "data-molsysviewer-group-strip-row")!;
+        row.dispatch("contextmenu", {
+            target: button,
             pageX: 20,
             pageY: 40,
             preventDefault() { prevented = true; },
@@ -481,17 +483,22 @@ test("GroupStrip can collapse and expand molecule and component sections", () =>
 
         assert.ok(findFirstGroupButton((strip as any).root));
 
-        const componentCaption = findFirstByAttribute((strip as any).root, "data-molsysviewer-group-strip-component-caption");
+        const row = findFirstByAttribute((strip as any).root, "data-molsysviewer-group-strip-row")!;
+        const toggle = (target: FakeElement) => row.dispatch("click", { target, preventDefault() {}, stopPropagation() {} });
+        const componentCaption = findFirstByAttribute(row, "data-molsysviewer-group-strip-component-caption");
         assert.ok(componentCaption);
-        (componentCaption as FakeElement).dispatch("click", { preventDefault() {}, stopPropagation() {} });
+        toggle(componentCaption);
         assert.strictEqual(findFirstGroupButton((strip as any).root), null);
 
-        (componentCaption as FakeElement).dispatch("click", { preventDefault() {}, stopPropagation() {} });
+        // Old controls cannot act on the rebuilt hierarchy.
+        toggle(componentCaption);
+        assert.strictEqual(findFirstGroupButton(row), null);
+        toggle(findFirstByAttribute(row, "data-molsysviewer-group-strip-component-caption")!);
         assert.ok(findFirstGroupButton((strip as any).root));
 
         const moleculeCaption = findFirstByAttribute((strip as any).root, "data-molsysviewer-group-strip-molecule-caption");
         assert.ok(moleculeCaption);
-        (moleculeCaption as FakeElement).dispatch("click", { preventDefault() {}, stopPropagation() {} });
+        toggle(moleculeCaption);
         assert.strictEqual(findFirstGroupButton((strip as any).root), null);
 
         strip.dispose();

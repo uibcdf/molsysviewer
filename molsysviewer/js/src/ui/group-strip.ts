@@ -13,6 +13,12 @@ type OnHover = (item: ActiveSelectionItem | null) => void;
 type OnContext = (item: ActiveSelectionItem, pageX: number, pageY: number) => void;
 type OnAnnotationContext = (target: ContextMenuTarget, pageX: number, pageY: number) => void;
 
+type StripAction =
+    | { kind: "group"; item: GroupSelectionItem }
+    | { kind: "molecule"; id: number }
+    | { kind: "component"; id: string }
+    | { kind: "handle"; items: GroupSelectionItem[] };
+
 type CollapseState = { molecules: number[]; components: string[] };
 type StripState = {
     colorScheme: "neutral" | "physicochemical";
@@ -51,6 +57,7 @@ export class GroupStrip {
     // Local and relayed hierarchies use the same selection keys. Retain all
     // mounted occurrences so a highlight can change without scanning the DOM.
     private readonly itemsByKey = new Map<string, GroupSelectionItem[]>();
+    private readonly actions = new Map<EventTarget, StripAction>();
     private readonly drag: GroupStripDrag;
     private marks = new Map<GroupSelectionItem, GroupMarks>();
     private groupItems: GroupSelectionItem[] = [];
@@ -122,6 +129,7 @@ export class GroupStrip {
 
         this.row = document.createElement("div");
         this.drag = new GroupStripDrag(this.row, this.buttons, this.onInteraction);
+        this.bindRow();
         this.row.setAttribute("data-molsysviewer-group-strip-row", "true");
         Object.assign(this.row.style, {
             display: "flex",
@@ -292,6 +300,7 @@ export class GroupStrip {
 
     private clearBindings(): void {
         this.drag.cancel();
+        this.actions.clear();
         this.buttons.clear();
         this.itemsByKey.clear();
         this.badges.clear();
@@ -377,6 +386,63 @@ export class GroupStrip {
         });
     }
 
+    // Row listeners survive a rebuild. Only controls in the current
+    // hierarchy have actions, including identical labels on distinct items.
+    private actionAt(target: EventTarget | null): StripAction | undefined {
+        for (let node = target as Element | null; node && node !== this.row; node = node.parentElement) {
+            const action = this.actions.get(node);
+            if (action) return action;
+        }
+    }
+
+    private bindRow(): void {
+        this.row.addEventListener("click", event => {
+            const action = this.actionAt(event.target);
+            if (!action) return;
+            event.preventDefault();
+            event.stopPropagation();
+            if (action.kind === "molecule") {
+                if (!this.collapsedMolecules.delete(action.id)) this.collapsedMolecules.add(action.id);
+                this.render();
+            } else if (action.kind === "component") {
+                if (!this.collapsedComponents.delete(action.id)) this.collapsedComponents.add(action.id);
+                this.render();
+            } else {
+                const first = action.kind === "group" ? action.item : action.items[0];
+                this.onInteraction(first, { shift: event.shiftKey, alt: event.altKey });
+                if (action.kind === "handle" && action.items.length > 1) this.onSelect(action.items, "add");
+            }
+        });
+        this.row.addEventListener("dblclick", event => {
+            const action = this.actionAt(event.target);
+            if (action?.kind !== "group") return;
+            event.preventDefault();
+            event.stopPropagation();
+            this.onFocus(action.item);
+        });
+        this.row.addEventListener("contextmenu", event => {
+            const action = this.actionAt(event.target);
+            if (action?.kind !== "group") return;
+            event.preventDefault();
+            event.stopPropagation();
+            this.onContext(action.item, event.pageX, event.pageY);
+        });
+        // Enter and leave do not bubble. Capture only the button's own
+        // boundary so moving between its text and badge keeps the hover.
+        this.row.addEventListener("mouseenter", event => {
+            const action = event.target && this.actions.get(event.target);
+            if (action?.kind === "group") this.onHover(action.item);
+        }, true);
+        this.row.addEventListener("mouseleave", event => {
+            if (event.target && this.actions.get(event.target)?.kind === "group") this.onHover(null);
+        }, true);
+        this.row.addEventListener("pointerdown", event => {
+            const action = this.actionAt(event.target);
+            if (action?.kind !== "group") return;
+            this.drag.start(event, this.buttons.get(action.item)!, action.item, this.groupItems);
+        });
+    }
+
     private render(): void {
         this.clearBindings();
         this.row.replaceChildren();
@@ -443,16 +509,7 @@ export class GroupStrip {
                 whiteSpace: "nowrap",
                 cursor: "pointer",
             });
-            molCaption.addEventListener("click", (event) => {
-                event.preventDefault();
-                event.stopPropagation();
-                if (this.collapsedMolecules.has(molId)) {
-                    this.collapsedMolecules.delete(molId);
-                } else {
-                    this.collapsedMolecules.add(molId);
-                }
-                this.render();
-            });
+            this.actions.set(molCaption, { kind: "molecule", id: molId });
             molBox.appendChild(molCaption);
 
             // Add invisible clickable area for molecule selection
@@ -467,18 +524,10 @@ export class GroupStrip {
                 cursor: "pointer",
                 zIndex: "2",
             });
-            molHandle.addEventListener("click", (event) => {
-                event.preventDefault();
-                event.stopPropagation();
-                const mouseEvent = event as MouseEvent;
-                const allItems = Array.from(components.values()).flat();
-                if (allItems.length > 0) {
-                    this.onInteraction(allItems[0], { shift: mouseEvent.shiftKey, alt: mouseEvent.altKey });
-                    if (allItems.length > 1) {
-                        this.onSelect(allItems, "add");
-                    }
-                }
-            });
+            // Most solvent molecules have just one component. Reuse its list.
+            const members = components.size === 1
+                ? components.values().next().value! : Array.from(components.values()).flat();
+            this.actions.set(molHandle, { kind: "handle", items: members });
             molBox.appendChild(molHandle);
 
             if (moleculeCollapsed) {
@@ -526,16 +575,7 @@ export class GroupStrip {
                     whiteSpace: "nowrap",
                     cursor: "pointer",
                 });
-                compCaption.addEventListener("click", (event) => {
-                    event.preventDefault();
-                    event.stopPropagation();
-                    if (this.collapsedComponents.has(componentKey)) {
-                        this.collapsedComponents.delete(componentKey);
-                    } else {
-                        this.collapsedComponents.add(componentKey);
-                    }
-                    this.render();
-                });
+                this.actions.set(compCaption, { kind: "component", id: componentKey });
                 compBox.appendChild(compCaption);
 
                 // Add invisible clickable area for component selection
@@ -550,17 +590,7 @@ export class GroupStrip {
                     cursor: "pointer",
                     zIndex: "3",
                 });
-                compHandle.addEventListener("click", (event) => {
-                    event.preventDefault();
-                    event.stopPropagation();
-                    const mouseEvent = event as MouseEvent;
-                    if (items.length > 0) {
-                        this.onInteraction(items[0], { shift: mouseEvent.shiftKey, alt: mouseEvent.altKey });
-                        if (items.length > 1) {
-                            this.onSelect(items, "add");
-                        }
-                    }
-                });
+                this.actions.set(compHandle, { kind: "handle", items });
                 compBox.appendChild(compHandle);
 
                 if (componentCollapsed) {
@@ -649,29 +679,7 @@ export class GroupStrip {
                         });
                     }
                     if (this.marks.has(item)) showGroupMarks(button, this.marks.get(item), annotationRecords.map(label => label.text));
-                    this.drag.bind(button, item, this.groupItems);
-                    button.addEventListener("click", (event) => {
-                        event.preventDefault();
-                        event.stopPropagation();
-                        const mouseEvent = event as MouseEvent;
-                        this.onInteraction(item, { shift: mouseEvent.shiftKey, alt: mouseEvent.altKey });
-                    });
-                    button.addEventListener("dblclick", (event) => {
-                        event.preventDefault();
-                        event.stopPropagation();
-                        this.onFocus(item);
-                    });
-                    button.addEventListener("mouseenter", () => {
-                        this.onHover(item);
-                    });
-                    button.addEventListener("mouseleave", () => {
-                        this.onHover(null);
-                    });
-                    button.addEventListener("contextmenu", (event) => {
-                        event.preventDefault();
-                        event.stopPropagation();
-                        this.onContext(item, (event as MouseEvent).pageX, (event as MouseEvent).pageY);
-                    });
+                    this.actions.set(button, { kind: "group", item });
                     compBox.appendChild(button);
                 }
                 molBox.appendChild(compBox);

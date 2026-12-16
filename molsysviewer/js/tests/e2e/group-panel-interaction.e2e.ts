@@ -228,6 +228,26 @@ async function run() {
     assert.equal(await selectionCount.textContent(), "2 atoms active · 0 saved");
     assert.ok(await badge.isVisible());
 
+    // Exercise descendants of a rebuilt button. The label owns its click,
+    // while the button text and keyboard activation address the residue.
+    const label = strip.locator("[data-molsysviewer-group-label]").first();
+    const latest = () => page.evaluate(() => (window as any).__messages
+        .filter((m: any) => m.event === "interaction_active_selection_changed").at(-1));
+    await label.click();
+    assert.equal((await latest()).items[0].source_kind, "annotation");
+    await itemA.locator("span").first().click();
+    assert.deepEqual((await latest()).atom_indices, selection.atom_indices);
+    assert.equal((await latest()).items[0].source_kind, "element");
+    const caption = strip.locator("[data-molsysviewer-group-strip-component-caption]").first();
+    await caption.click();
+    assert.equal(await caption.getAttribute("aria-expanded"), "false");
+    await caption.press("Enter");
+    assert.equal(await caption.getAttribute("aria-expanded"), "true");
+    await itemB.press("Enter");
+    assert.equal(await selectionCount.textContent(), "2 atoms active · 0 saved");
+    await itemA.press("Enter");
+    assert.deepEqual((await latest()).atom_indices, selection.atom_indices);
+
     await browser.close();
     
     assert.strictEqual(errors.length, 0, `Console errors: ${errors.join("; ")}`);

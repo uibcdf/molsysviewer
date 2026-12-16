@@ -242,6 +242,9 @@ export class GroupPanel {
                 ? new FloatingPanelShell(this.host, { title: "Studio", navButtonLabel: "Add-ons" })
                 : new PanelShell(this.host, { title: "Studio", width: 560, toggleWidth: 26, navButtonLabel: "Add-ons" }));
         this.root = this.shell.root;
+        // Only the dock translates the entire Studio hierarchy on each
+        // toggle. Let the browser reuse that surface across the slide.
+        if (!floating) this.root.style.willChange = "transform";
         this.toggleButton = this.shell.toggleButton;
 
         if (options?.sharedShell) {
