@@ -95,3 +95,12 @@ matched the installed bytes. No upgrade was made.
   and [marking preparation](https://github.com/molstar/molstar/blob/e6918d9ee9a7e165e648e7936cc1973113677c5a/packages/graphics/src/canvas3d/passes/marking.ts#L151).
   These are source observations. Run the controls before proposing
   equivalent APIs or dropping local adaptations.
+* **Line geometry.** The [second GPU comparison](performance/water_lines_20261216.md)
+  supports a 5.x experiment only. The standalone control shows a
+  lower median and inconsistent p95. The inspected
+  [development builder](https://github.com/molstar/molstar/blob/3e4c9b428bbad63f6719e007d5468bd69260eebf/packages/graphics/src/geo/geometry/lines/lines-builder.ts#L29-L61)
+  already packs two four-float records per line after `4937a3ff2`.
+  The experimental 5.x code writes four copies into separate buffers.
+  Keep the five reviewed entries unchanged. Reuse the geometry and
+  picking checks when evaluating a new layout. No upstream report
+  has been submitted for this experiment.

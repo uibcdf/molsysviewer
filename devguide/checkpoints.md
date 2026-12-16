@@ -61,6 +61,10 @@ in the design. No Blender installation is needed to resume.
    through early animation frames and reversals. The untraced median
    was 228 ms on both builds in the isolated comparison. CSS containment
    remains experimental.
+   The [water line experiment](performance/water_lines_20261216.md)
+   on GPU 1 improved median draw times on HP35 and solvated POPC.
+   The standalone p95 rose in four of six pairs. Keep the installed
+   writer and the current five Mol* compatibility entries.
    The [Jupyter rerun](performance/hp35_hover_20261216.md#live-kernel-replay)
    preserved the two PNG controls, both Movie frames and the cameras
    across 30 cancelled exports with retries on the rebuilt runtime.
@@ -207,16 +211,15 @@ when changing native integration. The locked version remains 5.13.1.
 [Canvas resize and repeated openings](performance/hp35_resize_20261216.md)
 now have fractional scale, reversal and untraced checks. For slow actions
 measure delay before dispatch separately from the animation.
-Continue [0b](pre_1_0_rendering_work_plan.md#remaining-0b-work) with the
-second device and a different water system. Ixtlilton reports three
-RTX 2080 Ti cards. Confirm the browser's actual device independently
-before attributing a result. The renderer name alone cannot distinguish them.
-The [experimental line writer](performance/hp35_native_20261216.md#validation-and-next-checks)
-matched nine styles and 977 water bond
-hits across three draws. Repeat without CPU sampling on another GPU
-and a chemically different system before proposing a native change.
-Keep all solvent and retain the polymer fixtures as controls.
-Use a physical display for presentation latency and Qt. Arrange the
+The [second board and chemistry comparison](performance/water_lines_20261216.md)
+is complete. Use the device allocation check when distinguishing the
+three RTX 2080 Ti boards. Keep the prototype out of ordinary builds.
+Continue [0b](pre_1_0_rendering_work_plan.md#remaining-0b-work) by separating
+draw cadence from render work on the [TcTIM orbit](performance/181l_interaction_20261215.md#tctim-interface).
+Keep the 16.7 ms target, contact identities and matched camera path.
+Record peak memory and reuse on the same host. Ixtlilton's seat 0 was
+still inactive on December 16. Use a physical display for presentation
+latency and Qt. Arrange the
 [blind figure reading and five Studio trials](performance/181l_publication_20261215.md#human-receiving)
 before deciding on a default. Complete the phase review before promoting
 lighting or Blender experiments.

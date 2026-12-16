@@ -1,4 +1,4 @@
-"""Verify three physical GPU runs against the original ten-frame HP35 planes."""
+"""Verify the HP35 orbit gate and separate water-line replay experiments."""
 
 import argparse
 import json
@@ -106,10 +106,13 @@ def tree_summary(rows):
     }
 
 
-def revisit_summary(rows):
+_HP35_ROUTE = (9, 5, 0, 1, 9, 4, 6, 0, 5, 6)
+_POPC_ROUTE = (4, 2, 0, 1, 4, 0, 3, 1, 2, 3)
+
+
+def revisit_summary(rows, *, route=_HP35_ROUTE):
     """Check all ten warm-ups and 100 repeated model updates before taking percentiles."""
-    route = [9, 5, 0, 1, 9, 4, 6, 0, 5, 6]
-    if len(rows) != 110:
+    if len(route) != 10 or len(rows) != 110:
         raise ValueError("Incomplete revisit series")
     for i, row in enumerate(rows):
         if ("tree" in row) != ("tree" in rows[0]):
@@ -146,7 +149,49 @@ def summarize(fixtures, case, launches):
         raise ValueError("Expected three launches of the same HP35 supercell")
     if any(row.get("schemaVersion") != 2 for row in launches):
         raise ValueError("Expected the standard trajectory benchmark schema for all three launches")
-    atoms = {"large": 104856, "xlarge": 314568}[case]
+    return _validate_series(fixtures, case, launches)
+
+
+def compare_line_writers(fixtures, case, control, prototype):
+    """Check one matched pair. Keep frame inspection out of timing comparisons."""
+    if case not in {"large", "xlarge", "popc"}:
+        raise ValueError("Unknown water fixture")
+    prefix = "popc" if case == "popc" else "hp"
+    inspection = "inspection" in control["browser"]
+    mode = "inspect" if inspection else "plain"
+    for variant, row in (("control", control), ("bulk", prototype)):
+        browser = row["browser"]
+        if (
+            row.get("schemaVersion") != "line-replay-1"
+            or row.get("variant") != f"{prefix}-{mode}-{variant}"
+            or ("inspection" in browser) != inspection
+            or (case == "popc" and browser.get("waterLines") != [52_680])
+            or not browser.get("revisits")
+            or any("tree" in r for r in browser["revisits"])
+        ):
+            raise ValueError("Expected matching unprofiled water-line variants")
+    summary = _validate_series(fixtures, case, [control, prototype])
+    if any(r["same_model"] != 100 for r in summary["revisits"]):
+        raise ValueError("Lost model reuse")
+    if inspection:
+        if control["browser"]["inspection"] != prototype["browser"]["inspection"]:
+            raise ValueError("Different water inspection results")
+        return None
+    result = {}
+    for variant, row, series in zip(("control", "bulk"), (control, prototype), summary["revisits"], strict=True):
+        timed = row["browser"]["revisits"][10:]
+        result[variant] = {
+            "task_ms": median(r["taskMs"] for r in timed),
+            "draw_ms": median(r["drawMs"] for r in timed),
+            "draw_p95_ms": series["p95_ms"]["drawMs"],
+        }
+    return result
+
+
+def _validate_series(fixtures, case, launches):
+    atoms = {"large": 104856, "xlarge": 314568, "popc": 78974}[case]
+    structures = 5 if case == "popc" else 10
+    route = _POPC_ROUTE if case == "popc" else _HP35_ROUTE
     root = fixtures / case
     checks = (root / "SHA256SUMS").read_text().splitlines()
     files = {}
@@ -157,10 +202,10 @@ def summarize(fixtures, case, launches):
             raise ValueError(f"Wrong checksum for {name}")
         if name == "array-0.bin":
             xyz = content
-    if len(xyz) != 10 * 3 * atoms * 4:
-        raise ValueError("Expected ten complete float32 coordinate planes")
+    if len(xyz) != structures * 3 * atoms * 4:
+        raise ValueError("Expected complete float32 coordinate planes")
     manifest = files.pop("manifest.json")
-    steps = [9, 5, 0, 1, 9, 4, 6]
+    steps = [4, 2, 0, 1, 4, 3] if case == "popc" else [9, 5, 0, 1, 9, 4, 6]
     phases = ["load"] + ["navigation"] * len(steps) + ["representation"]
     first = launches[0]["browser"]
     series = []
@@ -174,9 +219,9 @@ def summarize(fixtures, case, launches):
         timing = browser["timingsMs"]
         if (
             row["case"] != case
-            or row["structures"] != 10
+            or row["structures"] != structures
             or browser["atoms"] != atoms
-            or browser["structures"] != 10
+            or browser["structures"] != structures
             or {f["name"]: f["sha256"] for f in row["fixtureFiles"]} != files
             or row["pythonPreparation"]["manifestSha256"] != manifest
         ):
@@ -207,11 +252,16 @@ def summarize(fixtures, case, launches):
         if ("revisits" in browser) != ("revisits" in first):
             raise ValueError("Do not combine ordinary and profiled trajectory runs")
         if "revisits" in browser:
-            summary = revisit_summary(browser["revisits"])
+            summary = revisit_summary(browser["revisits"], route=route)
             if series and _layout(summary) != _layout(series[0]):
                 raise ValueError("Incompatible native transform layouts")
             series.append(summary)
             draws = draws + [r["witness"] for r in browser["revisits"]]
+        if "inspection" in browser:
+            inspected = [obs["witness"] for obs in browser["inspection"]]
+            if [r["structureIndex"] for r in inspected] != [steps[-1], steps[0], steps[-1]]:
+                raise ValueError("Wrong water inspection route")
+            draws = draws + inspected
         for draw in draws:
             if draw["atoms"] != atoms or sorted(p["atomIndex"] for p in draw["probes"]) != [0, atoms // 2, atoms - 1]:
                 raise ValueError("Incomplete source atom witness")

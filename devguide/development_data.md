@@ -1321,3 +1321,27 @@ PNGs, a service log and device samples.
   script. `browser/` retains the baseline failure, intermediate attempts,
   intentional negative checks, candidate checks and final scoped validation.
   Keep the Jupyter observations separate from any installed qualification.
+
+## December 16 water lines
+
+Verify `qualification/pre-1.0/2026-12-16-water-lines-egl/` and all
+18 child manifests. The [second GPU comparison](performance/water_lines_20261216.md)
+uses the unchanged HP35 polymer fixtures and the five POPC planes
+in `popc/`. Follow `inputs.json` to the earlier inventories. The
+source PSF and DCD remain in MolSysMT. `probes/popc.sha256.txt` is
+relative to its `molsysmt/data/` directory.
+
+* `source.json`, `box-check.json` and `imports.json` record independent
+  transfer checks and the modules loaded by the exporter.
+* `device.json` records two texture allocation challenges. Eight
+  `plain` launches contribute to `timings.json`. Six separate
+  `inspect` launches include the three views, geometry and picks.
+  `hp` uses 72 HP35 units and `large` uses 24. Each launch includes
+  device samples and a service result.
+* `standalone/` holds the official package input hashes and two series
+  of six Node processes. `boundaries.json` repeats the 5.x style tests.
+  The scripts and build fingerprints under `probes/` are inert text.
+  Rebuild in a fresh workspace. Do not execute from shared storage.
+* `diagnostics/` preserves the unsupported device paths, the first
+  process identification failure and the automatic POPC view without
+  water lines. Exclude those runs from the comparison.
