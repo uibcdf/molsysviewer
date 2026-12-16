@@ -165,6 +165,8 @@ def summarize(fixtures, case, launches):
     metrics = []
     p95 = []
     for row in launches:
+        if row.get("cpuSampled", False):
+            raise ValueError("Keep CPU sampling outside matched timings")
         browser = row["browser"]
         orbit = browser["orbit"]
         timing = browser["timingsMs"]

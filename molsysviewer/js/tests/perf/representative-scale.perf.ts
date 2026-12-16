@@ -1,7 +1,7 @@
 import { medianOrNull as median } from "./summary-statistics.js";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { createReadStream, readdirSync, readFileSync, statSync } from "node:fs";
+import { createReadStream, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -28,6 +28,8 @@ if (PROFILE_REVISITS && !EXPECTED_GPU) throw new Error("Revisit profiling requir
 if (EXPECTED_GPU && (WINDOW_ONLY || !FIXTURES)) {
     throw new Error("Hardware orbits require a verified shared draw fixture");
 }
+const CPU_PROFILE = process.env.MOLSYSVIEWER_SCALE_CPU_PROFILE;
+if (CPU_PROFILE && !PROFILE_STAGES) throw new Error("CPU sampling requires the tree timing probe");
 const EMITTER = resolve(__dirname, "../../../../devtools/benchmarks/representative_scale_gate.py");
 const MATRIX = (process.env.MOLSYSVIEWER_SCALE_MATRIX ?? `${CASE}:${STRUCTURES}`)
     .split(",")
@@ -41,6 +43,7 @@ const MATRIX = (process.env.MOLSYSVIEWER_SCALE_MATRIX ?? `${CASE}:${STRUCTURES}`
         return { caseName, structures };
     });
 
+if (CPU_PROFILE && MATRIX.length !== 1) throw new Error("Choose one case per CPU profile");
 type ProcessMemory = { totalMb: number; gpuMb: number; rendererMb: number };
 type RetentionProbe = { retired: Record<string, WeakRef<object>>; __controller: object };
 
@@ -221,6 +224,15 @@ async function runCase(
             await cdp.send("HeapProfiler.collectGarbage");
             return cdp.send("Runtime.getHeapUsage");
         };
+        if (CPU_PROFILE) {
+            await cdp.send("Profiler.enable");
+            await page.exposeFunction("traceRevisits", async (start: boolean) => {
+                if (start) return cdp.send("Profiler.start");
+                const { profile } = await cdp.send("Profiler.stop");
+                await cdp.send("Profiler.disable");
+                writeFileSync(CPU_PROFILE, JSON.stringify(profile), { flag: "wx" });
+            });
+        }
         const beforeController = await collect();
         const report = await page.evaluate(async ({ metadataUrl, arrayUrls, gpu, revisits, stages }) => {
             const harness = (window as Window & { Harness?: RepresentativeHarness }).Harness!;
@@ -249,6 +261,7 @@ async function runCase(
             }
             const measured = await harness.profileRepresentativeArrayNativeLoad(
                 controller, metadataUrl, arrayUrls, revisits, stages,
+                (window as Window & { traceRevisits?: (start: boolean) => Promise<void> }).traceRevisits,
             );
             const structure = controller.getStructureData();
             const model = structure?.models[0];
@@ -356,6 +369,7 @@ async function runCase(
         };
         output = {
             schemaVersion: 2,
+            ...(CPU_PROFILE && { cpuSampled: true }),
             drawCriterion: "fresh didDraw after command resolution with empty commit queue and matching source positions",
             case: caseName,
             structures,

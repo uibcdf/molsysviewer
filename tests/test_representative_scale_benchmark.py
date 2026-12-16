@@ -153,6 +153,10 @@ def test_physical_hp35_state_updates_have_one_complete_native_timing_series(case
     fixtures = base / "2026-12-11-scale/fixtures"
     rows = [json.loads((results / f"run-{i}.json").read_text()) for i in range(1, 4)]
     assert summarize(fixtures, case, rows) == json.loads((results / "summary.json").read_text())
+    rows[0]["cpuSampled"] = True
+    with pytest.raises(ValueError, match="CPU sampling"):
+        summarize(fixtures, case, rows)
+    del rows[0]["cpuSampled"]
     series = rows[1]["browser"]["revisits"]
     tree = series[0]["tree"]
     cells = tree["stages"]

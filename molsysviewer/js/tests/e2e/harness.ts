@@ -661,6 +661,7 @@ export async function profileRepresentativeArrayNativeLoad(
     arrayUrls: string[],
     profileRevisits = false,
     profileStages = false,
+    cpuProfile?: (start: boolean) => Promise<void>,
 ) {
     const memory = () => (performance as Performance & {
         memory?: { usedJSHeapSize: number };
@@ -835,6 +836,7 @@ export async function profileRepresentativeArrayNativeLoad(
         try {
             // First pass warms each route. Ten more give 100 timed draws.
             for (let pass = 0; pass <= 10; pass++) {
+                if (pass === 1 && cpuProfile) await cpuProfile(true);
                 for (const index of route) {
                     tasks.length = 0;
                     const start = performance.now();
@@ -853,6 +855,7 @@ export async function profileRepresentativeArrayNativeLoad(
                         taskMs: tasks[0].end - tasks[0].start, commandMs: committed - start, drawMs: at - start });
                 }
             }
+            if (cpuProfile) await cpuProfile(false);
         } finally {
             plugin.runTask = runTask;
             tree?.dispose();
