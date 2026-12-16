@@ -41,6 +41,13 @@ def test_studio_comparison_keeps_draws_renderer_and_membership(data, size):
 
     if size == "large":
         current.extend(_series(results / "memory-large", fixtures, size))
+        traces = results.parent / "2026-12-16-hp35-selection-egl"
+        for launch in range(1, 4):
+            row = json.loads((traces / f"trace-{launch}/run-1.json").read_text())
+            assert row["schemaVersion"] == "studio-timeline-1"
+            with pytest.raises(ValueError, match="standard trajectory benchmark schema"):
+                summarize(fixtures, size, [*current[:2], row])
+            diagnostics.append(row)
     control = before[0]["browser"]
     for sample in current + diagnostics:
         for key in ("fixtureFiles", "pythonPreparation", "drawCriterion", "case", "structures"):
@@ -123,3 +130,37 @@ def test_studio_selection_keeps_source_atoms_and_pixels(data):
     for name in ("selected.png", "context.png"):
         assert (results / "click-before" / name).read_bytes() == (results / "click-after" / name).read_bytes()
     assert (results / "click-after/selected.png").read_bytes() != (results / "click-after/context.png").read_bytes()
+
+
+@pytest.mark.parametrize("launch", [1, 2, 3])
+def test_studio_timeline_matches_clicks_and_does_not_count_nested_paints_twice(data, launch):
+    _, results = data
+    control = results / "click-after"
+    reference = json.loads((control / "run-1.json").read_text())["browser"]
+    folder = results.parent / f"2026-12-16-hp35-selection-egl/trace-{launch}"
+    browser = json.loads((folder / "run-1.json").read_text())["browser"]
+    summaries = json.loads((folder / "summary.json").read_text())
+    trace = browser["timeline"]
+    for name in ("selected.png", "context.png"):
+        assert (folder / name).read_bytes() == (control / name).read_bytes()
+    for original, sample, summary in zip(reference["samples"], browser["samples"], summaries, strict=True):
+        for key in ("mode", "i", "selected", "atoms", "count", "retained"):
+            assert sample[key] == original[key]
+        prefix = f"hp35:{sample['mode']}{sample['i']}:"
+        assert summary["operation"] == prefix
+        marks = [(name.removeprefix(prefix), start) for name, start, _ in trace if name.startswith(prefix)]
+        (begin,) = [t for name, t in marks if name == "start"]
+        (end,) = [t for name, t in marks if name == "callback2"]
+        assert summary["ms"]["elapsed"] == (end - begin) / 1000
+        assert summary["ms"]["elapsed"] == pytest.approx(sample["twoFrames"], abs=1)
+        draws = [t for name, t in marks if name == "didDraw"]
+        assert summary["draws"] == len(draws) == (2 if sample["mode"] == "select" else 0)
+        for event in ("Layout", "Paint"):
+            edges = {begin, end}
+            spans = [(t, t + dt) for name, t, dt in trace if name == event]
+            edges.update(t for span in spans for t in span if begin < t < end)
+            ordered = sorted(edges)
+            covered = sum(
+                b - a for a, b in zip(ordered, ordered[1:]) if any(start <= a and b <= stop for start, stop in spans)
+            )
+            assert summary["ms"][event] == covered / 1000

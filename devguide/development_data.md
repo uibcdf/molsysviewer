@@ -1142,3 +1142,12 @@ product and test revisions.
   harness identities and selected software browser logs. The first
   attempt to attribute graphics memory did not match Chrome's command
   line. Keep the missing samples distinct from zero memory use.
+
+Verify `qualification/pre-1.0/2026-12-16-hp35-selection-egl/` and its
+immediate child manifests separately. Its `inputs.json` pins the Studio
+root above. Each of `trace-1/` through `trace-3/` contains the filtered
+page timeline, screenshots, memory samples, service log and summary.
+The extra builder in `probes/` takes the preceding selection builder
+as input. Run `python -B probes/measure.py.txt trace-1/run-1.json`
+from this directory to recompute a summary. The [selection traces](performance/hp35_studio_20261216.md#what-takes-time-after-a-click)
+are separate from the uninstrumented comparison.

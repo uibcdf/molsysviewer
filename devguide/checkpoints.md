@@ -176,8 +176,10 @@ a stable draw gave the first software Movie capture enough margin on four CPUs.
 
 Continue [0b](pre_1_0_rendering_work_plan.md#remaining-0b-work) with
 [Studio response and scale limits](performance/hp35_studio_20261216.md#next-measurements).
-Separate browser layout, canvas drawing and presentation after a
-selection. Check the initial hierarchy cost without losing groups,
+The [second click](performance/hp35_studio_20261216.md#what-takes-time-after-a-click)
+spent 140–146 ms in layout and 6.4–6.6 ms in canvas ticks. Reverse the
+order and identify the layout invalidation. Separate presentation from
+drawing. Check the initial hierarchy cost without losing groups,
 keyboard focus, drag ranges or detached Studio. In Mol* 5.13.1
 [`createLinkLines`](performance/hp35_studio_20261216.md#water-geometry)
 accounts for about 90% of the water line update. Separate the edge loop
