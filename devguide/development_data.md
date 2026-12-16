@@ -1119,3 +1119,26 @@ and checks draw witnesses against `studio/xlarge/run-1.json` there.
 The build script pins the installed Mol* input. The directory contains
 the monitor, service log, source and compiled hashes, GPU samples,
 per-visual intervals and summary. Keep this separate from timing series.
+
+## December 16 HP35 hierarchy and interaction
+
+Verify the manifests in `qualification/pre-1.0/2026-12-16-hp35-studio-egl/`
+and each immediate child directory. Also verify the [December 15 inputs](#december-15-physical-trajectory-measurements).
+The [comparison](performance/hp35_studio_20261216.md) uses the unchanged
+`2026-12-15-hp35-state-egl/polymer/fixtures/` and compares against
+its sibling `studio/`. The new root's `inputs.json` lists the exact
+product and test revisions.
+
+* `mount-before/` and `mount-after/` compare `6674d415` and `6e7fc2a8`.
+  Each contains a separate water and panel diagnostic with 110 returns.
+* `click-before/` and `click-after/` compare `6e7fc2a8` and `267ec82b`.
+  Each has two Studio screenshots and the native source indices.
+* `large/` and `xlarge/` contain three standard EGL runs each on
+  `267ec82b`, with summaries and device memory samples.
+* `memory-large/` repeats the smaller case with the corrected graphics
+  process monitor. Only this series and `xlarge/` have `graphics.json`.
+  Keep these extra launches out of the timing comparison.
+* `probes/` contains the isolated builders, monitors, source hashes,
+  harness identities and selected software browser logs. The first
+  attempt to attribute graphics memory did not match Chrome's command
+  line. Keep the missing samples distinct from zero memory use.

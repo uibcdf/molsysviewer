@@ -222,12 +222,14 @@ navigation, style and 110 revisit witnesses agreed with the first
 verified Studio control. No tracked references survived. The
 diagnostic uses a distinct schema excluded from matched timing series.
 
-Next, distinguish line geometry construction in
+The [December 16 comparison](hp35_studio_20261216.md#water-geometry)
+separates line geometry construction in
 `mol-repr/structure/visual/bond-intra-unit-line.js` and
 `visual/util/link.js` from the remaining visual update. Keep the
 full solvent and check colors, geometry, ownership and picking before
-considering reuse. Measure first mount and expansion separately. The
-unchanged badge does not reduce the size of the hierarchy. Measure
+considering reuse. [First mount and expansion](hp35_studio_20261216.md#first-mount-and-expansion)
+now have separate measurements. The unchanged badge leaves the size
+of the hierarchy intact. Measure
 physical presentation on a separate route.
 
 ## Reproduce

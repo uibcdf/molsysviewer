@@ -2,7 +2,7 @@
 
 ## Resume in one page
 
-**2026-12-15 — rendering phase 0b, in progress.** Start on Forgejo
+**2026-12-16 — rendering phase 0b, in progress.** Start on Forgejo
 `main`. [0aba2098](https://git.uibcdf.org/MolI/molsysviewer/commit/0aba2098f23e93773d65c9f77093f0d382e8b7eb)
 adds the independent 181L publication case after the `f33f9701` onboarding
 checkpoint. The two original references are unchanged.
@@ -33,6 +33,10 @@ in the design. No Blender installation is needed to resume.
    keeps all 605 atoms of the capped HP35 peptide in the polymer.
    [c893ccce](https://git.uibcdf.org/MolI/molsysviewer/commit/c893cccee1448c29b624142409889b659debac1c)
    keeps an unchanged Studio counter stable during seeks.
+   [6e7fc2a8 and 267ec82b](performance/hp35_studio_20261216.md) build
+   each chain once and preserve residue buttons during selection and
+   context changes. Median load-to-draw time after decoding fell from
+   19.42 to 9.54 s at 104,856 atoms and from 63.89 to 29.56 s at 314,568.
    Reusing a host exposed an unreleased tooltip. [88b918e6](https://git.uibcdf.org/MolI/molsysviewer/commit/88b918e61183f4779aa80067b6a3917bf6771aa5)
    releases its listener and Mol* subscription. One ordinary series
    failed at cycle 11. The retry and two more 30-cycle series passed.
@@ -171,14 +175,14 @@ Keep native polling at 30. Neither waiting for a GPU fence nor waiting for
 a stable draw gave the first software Movie capture enough margin on four CPUs.
 
 Continue [0b](pre_1_0_rendering_work_plan.md#remaining-0b-work) with
-[HP35 water updates and initial load](performance/hp35_state_updates_20261215.md#water-lines-and-points).
-At 104,856 atoms all three confirmed seek p95 values are now under 100 ms.
-At 314,568 atoms they range from 227.3 to 244.1 ms. A separate diagnostic
-measured median water updates of 80.5 ms for lines and 10.4 ms for points.
-Separate line construction from the other update work without hiding
-solvent. Compare first mount and expansion of the full group hierarchy
-separately. Keep the December 11 and polymer
-fixtures distinct and use the polymer fixtures for the Studio control.
+[Studio response and scale limits](performance/hp35_studio_20261216.md#next-measurements).
+Separate browser layout, canvas drawing and presentation after a
+selection. Check the initial hierarchy cost without losing groups,
+keyboard focus, drag ranges or detached Studio. In Mol* 5.13.1
+[`createLinkLines`](performance/hp35_studio_20261216.md#water-geometry)
+accounts for about 90% of the water line update. Separate the edge loop
+and buffer finalization before considering reuse. Keep the entire
+solvent and use the polymer fixtures for the Studio control.
 Use a physical display for presentation latency and Qt. Arrange the
 [blind figure reading and five Studio trials](performance/181l_publication_20261215.md#human-receiving)
 before deciding on a default. Complete the phase review before promoting

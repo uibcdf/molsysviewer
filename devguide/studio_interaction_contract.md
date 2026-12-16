@@ -37,6 +37,13 @@ workflows remain available before loading molecules. Browser-only exports omit
 Python-backed Load. Legacy tab orders gain Load before System; subsequent
 deliberate ordering remains window-local. The Python API is unchanged (#265).
 
+System applies the data, collapse state, selection, context, labels and
+marks together when it receives a local or relayed hierarchy. Selection
+and context changes update the existing residue buttons. They preserve
+keyboard focus and keep the active selection distinct from the context
+target. [Browser checks and measurements](performance/hp35_studio_20261216.md#selection-and-context)
+cover these updates and the return to Studio from a detached panel.
+
 Load uses a scrollable editor with a fixed action/result footer. The initial
 source and action remain reachable at the default 480 px notebook height and
 minimum desktop geometry. Per-source Options retain labels, atom/frame filters
