@@ -226,11 +226,11 @@ current object on all 300 returns. Reusing those objects did not bring
 the draw p95 below the proposed 100 ms. The matching model alone
 does not prove reuse of a structure, representation or GPU geometry.
 
-Next, separate time waiting for the state queue from transform,
-representation and geometry updates inside Mol*. Compare the same
-route before changing any caching policy. Repeat the longer series at
-314,568 atoms separately. Preserve exact source-plane checks, including
-the negative control that substitutes coordinates from an earlier draw.
+The [state update comparison](hp35_state_updates_20261215.md) repeats
+this route at both sizes. It separates queue, structure and representation
+intervals and checks the corrected peptide membership against the original
+source planes. The original runs here retain their earlier classification.
+
 ### Reproduce the EGL runs
 
 Verify the shared manifests and select `MolI_dev@3.14` as above. Use

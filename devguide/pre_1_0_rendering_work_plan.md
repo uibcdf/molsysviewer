@@ -63,7 +63,7 @@ software and GPU measurements.
 | 0b · ordinary 181L | 0a | **Verified** on [SwiftShader and headless EGL](development_data.md#december-15-rendering-baseline). GPU draw p95 [missed the proposed target](performance/rendering_181l_20261215.md#results). |
 | 0b · [publication view](rendering_first_task.md#implementation-steps) | Verified 181L | **Implemented** in `0aba2098`. [Independent recovery and cost](performance/181l_publication_20261215.md). Human reading of the openings and projected Asp10 O remains open. |
 | 0b · [capture and recovery](#remaining-0b-work) | 0a | **Source checks implemented.** `17987d24` covers [one kernel and shared capture](performance/181l_interaction_20261215.md#live-jupyter-capture). `ff4a0d83` and `e57b332f` check [applied edits and isolation](performance/181l_interaction_20261215.md#studio-and-movie). Two [software deadlines](performance/181l_interaction_20261215.md#software-deadlines-on-four-cpus) remain open. |
-| 0b · [measurements and review](#remaining-0b-work) | Ordinary 181L, then the new view | **Partial.** [181L interaction, retention and first gallery](performance/181l_interaction_20261215.md) exposed a tooltip retained on reused hosts, addressed in `88b918e6`. The [TcTIM comparison](performance/181l_interaction_20261215.md#tctim-interface) and [two HP35 orbits](performance/trajectory_scale_20261211.md#physical-gpu-follow-up-on-december-15) are measured. Check seeks, presentation, Qt and human trials. |
+| 0b · [measurements and review](#remaining-0b-work) | Ordinary 181L, then the new view | **Partial.** [181L interaction, retention and first gallery](performance/181l_interaction_20261215.md) exposed a tooltip retained on reused hosts, addressed in `88b918e6`. The [TcTIM comparison](performance/181l_interaction_20261215.md#tctim-interface) and [two HP35 orbits](performance/trajectory_scale_20261211.md#physical-gpu-follow-up-on-december-15) are measured. [Repeated seeks](performance/hp35_state_updates_20261215.md) met 100 ms at 104,856 atoms. Check larger seeks, presentation, Qt and human trials. |
 | [1 · progressive lighting](#1-progressive-lighting-for-still-images) | 0 | **Feasibility only.** Verify the actual lit pass and restoration through Python and Studio. |
 | [2 · styles and panels](#2-reusable-publication-and-illustration-styles) | 1 | **Planned.** Recover a composed TcTIM figure with observations and scales. |
 | [3 · editable Blender scene](#3-editable-blender-scene) | 0 and frozen 181L | **Planned.** Invert the recovered cut with both mouths fixed. Can proceed alongside 1–2. |
@@ -287,8 +287,14 @@ images and both renderers as independent references.
    now have EGL draw, navigation, disposal and orbit measurements.
    [Repeated seeks](performance/trajectory_scale_20261211.md#revisiting-confirmed-frames)
    isolated the cost to the native state update on 104,856 atoms.
-   Separate model, structure, representation and geometry work inside it
-   before considering another cache. Repeat at the larger scale.
+   [State timings at both sizes](performance/hp35_state_updates_20261215.md)
+   place most elapsed time inside the first representation update.
+   The same comparison exposed a capped peptide classified as a ligand.
+   `45219683` preserves polymer identity and the size-dependent opening.
+   [Studio layout](performance/hp35_state_updates_20261215.md#studio-layout-during-seeks)
+   accounted for most of that delay. `c893ccce` avoids redundant counter
+   writes. Check water updates at 314,568 atoms, first mount and panel
+   expansion before designing a cache.
    Establish a memory budget for one million atoms before stressing the
    shared host. Check process-specific GPU cost and physical presentation.
 5. **Human review open.** Use the [opening gallery and paired exports](performance/181l_interaction_20261215.md#default-openings-and-a-matched-export),
@@ -773,7 +779,7 @@ workers. Review remaining gaps before advertising support.
    and recover the ordinary figure. Compare the unchanged control and the
    [new publication view](rendering_first_task.md#implementation-steps) in
    separate output directories.
-2. **Capture and measurement work.** Continue with frame command timing,
+2. **Capture and measurement work.** Continue with [HP35 browser timing](performance/hp35_state_updates_20261215.md),
    the two software deadlines and physical presentation in [remaining 0b work](#remaining-0b-work).
    Keep Movie checks independent and repeat the real kernel on installed
    artifacts when qualifying that route.

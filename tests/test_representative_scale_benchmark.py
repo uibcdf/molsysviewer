@@ -181,3 +181,50 @@ def test_physical_hp35_state_updates_have_one_complete_native_timing_series(case
         r.pop("tree", None)
     with pytest.raises(ValueError, match="Incompatible native"):
         summarize(fixtures, case, rows)
+
+
+@pytest.mark.parametrize("case", ["large", "xlarge"])
+def test_capped_hp35_comparison_keeps_original_planes_and_all_copies(case):
+    from devtools.benchmarks.trajectory_orbit import summarize
+
+    if not (root := os.environ.get("MOLSYSVIEWER_RENDERING_DATA")):
+        pytest.skip("Select the paired HP35 state update receipts")
+    base = Path(root) / "qualification/pre-1.0"
+    original = base / "2026-12-11-scale/fixtures" / case
+    comparison = base / "2026-12-15-hp35-state-egl"
+    fixtures = comparison / "polymer/fixtures"
+    for plane in ("array-0.bin", "array-1.bin"):
+        assert (fixtures / case / plane).read_bytes() == (original / plane).read_bytes()
+    topology = json.loads((fixtures / case / "metadata.json").read_text())
+    indices = topology["atoms"].pop("entity_index")
+    types = topology["atoms"].pop("entity_types")
+    assert topology == json.loads((original / "metadata.json").read_text())
+    copies = CASE_SPECS[case].copies
+    assert types.count("peptide") == copies
+    groups = topology["atoms"]["group_type"]
+    for index, group in zip(indices, groups, strict=True):
+        assert types[index] == ("peptide" if group in {"amino acid", "terminal capping"} else group)
+
+    results = comparison / "polymer" / case
+    rows = [json.loads((results / f"run-{i}.json").read_text()) for i in range(1, 4)]
+    updated = summarize(fixtures, case, rows)
+    assert updated == json.loads((results / "summary.json").read_text())
+    unchanged_badge = comparison / "studio" / case
+    confirmed = summarize(
+        fixtures, case, [json.loads((unchanged_badge / f"run-{i}.json").read_text()) for i in range(1, 4)]
+    )
+    assert confirmed == json.loads((unchanged_badge / "summary.json").read_text())
+    previous = json.loads((comparison / case / "summary.json").read_text())
+    for data, label, style in (
+        (previous, "Ligand", "ball-and-stick"),
+        (updated, "Polymer", "cartoon"),
+        (confirmed, "Polymer", "cartoon"),
+    ):
+        for launch in data["revisits"]:
+            parts = [s for s in launch["tree"]["stages"] if "representation" in s]
+            assert [(s["component"], s["atoms"]) for s in parts] == [
+                (label, copies * 605),
+                ("Water", copies * 3762),
+                ("Ion", copies * 2),
+            ]
+            assert parts[0]["representation"] == style

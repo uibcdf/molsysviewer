@@ -1044,7 +1044,7 @@ done
 [The HP35 protocol](performance/trajectory_scale_20261211.md#physical-gpu-follow-up-on-december-15)
 uses the [original inputs](#december-11-trajectory-scale-and-kernel-control).
 Under `qualification/pre-1.0/` check the root inventory here, the
-three dated directories' manifests and all relevant fixture and result
+dated directories' manifests and all relevant fixture and result
 subdirectory manifests. The original files remain unchanged.
 
 * [e824797d](https://git.uibcdf.org/MolI/molsysviewer/commit/e824797d4513001a6e75012b2abae8f7504196c3)
@@ -1060,3 +1060,33 @@ subdirectory manifests. The original files remain unchanged.
   the [offline verifier](../devtools/benchmarks/trajectory_orbit.py).
   The optional trace changes the harness bytes. Use the input digest
   recorded in this directory for this series.
+* [The state comparison](performance/hp35_state_updates_20261215.md)
+  uses `qualification/pre-1.0/2026-12-15-hp35-state-egl/`. Check
+  `SHA256SUMS` from each directory including the nested ones. The
+  root `inputs.json` records full revisions and digests of the drivers,
+  browser inputs and compiled test bundles. `control/` repeats
+  `3bf1ec48`. `large/` and `xlarge/` use the December 11 fixtures and
+  [819840b2](https://git.uibcdf.org/MolI/molsysviewer/commit/819840b2e8393c28e61b65a41dd40afdf9d8ce36).
+  `cpu/` adds an independent Chrome sample on
+  [29eb6cdd](https://git.uibcdf.org/MolI/molsysviewer/commit/29eb6cdd1160ce2b6847f05e41242f4db7971bcf).
+  The CPU profiles use repository-relative script URLs.
+* [45219683](https://git.uibcdf.org/MolI/molsysviewer/commit/452196832d72b935affc16787b24a71c1a85b29a)
+  produced the comparison's `polymer/fixtures/{large,xlarge}/` with
+  `emit_array_native_fixture` in the [scale driver](../devtools/benchmarks/representative_scale_gate.py).
+  The two binary planes for each size agree with their December 11
+  counterparts. Only the native entity indices and type table were
+  added to the metadata. `polymer/large/`, `polymer/xlarge/` and
+  `polymer/cpu/` use these inputs. `peptides/` holds the seven PNGs,
+  the offline comparison, native selections, cameras and probe sources.
+* [c893ccce](https://git.uibcdf.org/MolI/molsysviewer/commit/c893cccee1448c29b624142409889b659debac1c)
+  uses the same `polymer/fixtures/` for `studio/{large,xlarge}/`.
+  Compare `polymer/timeline/` and `studio/timeline/` separately from
+  timings. `diagnostics/` holds the reversible layout controls, scripts,
+  compilation hashes and the pentalanine mutation result. The first
+  exploratory hide control retained references in its callback and
+  is excluded from the retention evidence.
+  `studio/181l-ordinary/` and `studio/181l-publication/` contain fresh
+  three-launch EGL comparisons and independent verification on
+  `c893ccce`. They use the unchanged 181L driver and the reviewed
+  Studio harness. All six decoded digests match the corresponding
+  [earlier images](performance/181l_publication_20261215.md).

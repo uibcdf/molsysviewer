@@ -28,7 +28,11 @@ in the design. No Blender installation is needed to resume.
 4. [Resume phase 0b](#resume-development). The [new measurements](performance/181l_interaction_20261215.md)
    cover 181L and TcTIM interaction, repeated disposal, standalone Mol*
    and one live kernel. [Two HP35 sizes](performance/trajectory_scale_20261211.md#physical-gpu-follow-up-on-december-15)
-   now have three physical GPU runs each.
+   now have [matched before and after measurements](performance/hp35_state_updates_20261215.md).
+   [45219683](https://git.uibcdf.org/MolI/molsysviewer/commit/452196832d72b935affc16787b24a71c1a85b29a)
+   keeps all 605 atoms of the capped HP35 peptide in the polymer.
+   [c893ccce](https://git.uibcdf.org/MolI/molsysviewer/commit/c893cccee1448c29b624142409889b659debac1c)
+   keeps an unchanged Studio counter stable during seeks.
    Reusing a host exposed an unreleased tooltip. [88b918e6](https://git.uibcdf.org/MolI/molsysviewer/commit/88b918e61183f4779aa80067b6a3917bf6771aa5)
    releases its listener and Mol* subscription. One ordinary series
    failed at cycle 11. The retry and two more 30-cycle series passed.
@@ -163,12 +167,13 @@ and [Movie diagnostic](performance/181l_interaction_20261215.md#software-deadlin
 Keep native polling at 30. Neither waiting for a GPU fence nor waiting for
 a stable draw gave the first software Movie capture enough margin.
 
-Continue [0b](pre_1_0_rendering_work_plan.md#remaining-0b-work) inside the
-Mol* state update on [repeated HP35 seeks](performance/trajectory_scale_20261211.md#revisiting-confirmed-frames).
-At 104,856 atoms the orbit met the proposed draw target. Revisits
-missed 100 ms even with the same model objects. Profile structure
-and representation updates independently before designing a cache.
-Repeat the longer series on 314,568 atoms after the smaller case.
+Continue [0b](pre_1_0_rendering_work_plan.md#remaining-0b-work) with
+[HP35 water updates and initial load](performance/hp35_state_updates_20261215.md#studio-layout-during-seeks).
+At 104,856 atoms all three confirmed seek p95 values are now under 100 ms.
+At 314,568 atoms they range from 227.3 to 244.1 ms. Profile water lines
+and points without hiding solvent. Compare first mount and expansion of
+the full group hierarchy separately. Keep the December 11 and polymer
+fixtures distinct and use the polymer fixtures for the Studio control.
 Use a physical display for presentation latency and Qt. Arrange the
 [blind figure reading and five Studio trials](performance/181l_publication_20261215.md#human-receiving)
 before deciding on a default. Complete the phase review before promoting
