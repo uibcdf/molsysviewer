@@ -18,6 +18,16 @@ type OnHover = (item: ActiveSelectionItem | null) => void;
 type OnContext = (item: ActiveSelectionItem, pageX: number, pageY: number) => void;
 type OnAnnotationContext = (target: ContextMenuTarget, pageX: number, pageY: number) => void;
 
+type CollapseState = { molecules: number[]; components: string[] };
+type StripState = {
+    colorScheme: "neutral" | "physicochemical";
+    collapse?: CollapseState;
+    selection: ActiveSelectionPayload;
+    contextTarget: ContextMenuTarget | null;
+    labels: readonly AddLabelMessage[];
+    marks: Map<GroupSelectionItem, GroupMarks>;
+};
+
 function selectionKey(item: ActiveSelectionItem): string {
     const molPart = item.molecule_indices?.join(",") ?? "0";
     const compPart = item.component_indices?.join(",") ?? "0";
@@ -146,11 +156,20 @@ export class GroupStrip {
         this.host.appendChild(this.root);
     }
 
-    setData(structure: Structure | undefined, items: GroupSelectionItem[]): void {
+    /** Apply the complete hierarchy snapshot before creating any buttons. */
+    setData(structure: Structure | undefined, items: GroupSelectionItem[], state: StripState): void {
         this.structure = structure;
         this.groupItems = items;
-        if (!structure) this.annotationRecords.clear();
-        this.render();
+        this.activeColorScheme = state.colorScheme;
+        this.currentContextTarget = state.contextTarget;
+        this.marks = state.marks;
+        this.collapsedMolecules.clear();
+        this.collapsedComponents.clear();
+        for (const id of state.collapse?.molecules ?? []) this.collapsedMolecules.add(id);
+        for (const id of state.collapse?.components ?? []) this.collapsedComponents.add(id);
+        this.annotationRecords.clear();
+        for (const label of state.labels) this.recordLabel(label);
+        this.updateSelection(state.selection);
     }
 
     setMarks(marks: Map<GroupSelectionItem, GroupMarks>): void {
@@ -200,37 +219,29 @@ export class GroupStrip {
         this.render();
     }
 
-    getCollapseState(): { molecules: number[]; components: string[] } {
+    getCollapseState(): CollapseState {
         return {
             molecules: Array.from(this.collapsedMolecules.values()).sort((a, b) => a - b),
             components: Array.from(this.collapsedComponents.values()).sort(),
         };
     }
 
-    setCollapseState(state?: { molecules?: number[]; components?: string[] } | null): void {
-        this.collapsedMolecules.clear();
-        this.collapsedComponents.clear();
-        for (const molecule of state?.molecules ?? []) {
-            if (typeof molecule === "number") this.collapsedMolecules.add(molecule);
-        }
-        for (const component of state?.components ?? []) {
-            if (typeof component === "string") this.collapsedComponents.add(component);
-        }
-        this.render();
+    addLabelOverlay(msg: AddLabelMessage): void {
+        if (this.recordLabel(msg)) this.render();
     }
 
-    addLabelOverlay(msg: AddLabelMessage): void {
+    private recordLabel(msg: AddLabelMessage): boolean {
         const text = typeof msg.options?.text === "string" ? msg.options.text.trim() : "";
         const atomIndices = Array.isArray(msg.options?.atom_indices) ? msg.options.atom_indices : [];
         const tag = msg.tag ?? msg.options?.tag ?? "annotation";
-        if (!text || atomIndices.length === 0 || this.groupItems.length === 0) return;
+        if (!text || atomIndices.length === 0 || this.groupItems.length === 0) return false;
 
         const key = this.findSelectionKeyFromAtomIndices(atomIndices);
-        if (!key) return;
+        if (!key) return false;
         const records = this.annotationRecords.get(key) ?? [];
         records.push({ tag, text });
         this.annotationRecords.set(key, records);
-        this.render();
+        return true;
     }
 
     clearAnnotationOverlays(): void {
@@ -310,6 +321,9 @@ export class GroupStrip {
         }
 
         const COLORS = ["#3b82f6", "#ef4444", "#10b981", "#f59e0b", "#8b5cf6", "#ec4899"];
+        const contextKey = this.currentContextTarget?.kind === "structure" && Array.isArray(this.currentContextTarget.atom_indices)
+            ? this.findSelectionKeyFromAtomIndices(this.currentContextTarget.atom_indices)
+            : null;
 
         for (const [molId, components] of hierarchy.entries()) {
             const molBox = document.createElement("div");
@@ -487,10 +501,7 @@ export class GroupStrip {
                     button.setAttribute("data-group-name", item.group_name ?? "");
                     const selected = this.selectedElementKeys.has(key);
                     button.setAttribute("aria-pressed", String(selected));
-                    const contextSelected =
-                        this.currentContextTarget?.kind === "structure"
-                        && Array.isArray(this.currentContextTarget.atom_indices)
-                        && this.findSelectionKeyFromAtomIndices(this.currentContextTarget.atom_indices) === key;
+                    const contextSelected = contextKey === key;
                     const firstAtomIndex = item.atom_indices[0];
                     const customColorInt = firstAtomIndex !== undefined ? getPerAtomColor(firstAtomIndex) : undefined;
                     let colorHex: string | null = null;

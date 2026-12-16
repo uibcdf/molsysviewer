@@ -336,6 +336,7 @@ export class SystemPanel implements StudioPanel {
                 : "Molecular Hierarchy & Sequence",
         );
 
+        const marks = projectGroupMarks(items, this.regions, this.measurements);
         if (grouped.size > 0) {
             for (const [chain, chainItems] of grouped.entries()) {
                 let strip = this.strips.get(chain);
@@ -352,20 +353,18 @@ export class SystemPanel implements StudioPanel {
                     );
                     this.strips.set(chain, strip);
                 }
-                strip.setColorScheme(this.activeColorScheme);
-                strip.setData(this.structure, chainItems);
-                strip.setCollapseState(this.collapseStateByChain.get(chain));
-                strip.updateSelection(this.currentSelection);
-                strip.updateContextTarget(this.currentContextTarget);
-                strip.clearAnnotationOverlays();
-                for (const message of this.annotationMessages) {
-                    strip.addLabelOverlay(message);
-                }
+                strip.setData(this.structure, chainItems, {
+                    colorScheme: this.activeColorScheme,
+                    collapse: this.collapseStateByChain.get(chain),
+                    selection: this.currentSelection,
+                    contextTarget: this.currentContextTarget,
+                    labels: this.annotationMessages,
+                    marks,
+                });
             }
         }
 
         this.groups = items;
-        this.refreshMarks();
         this.callbacks.onRebuilt(naturalVisible);
         this.renderedStructure = this.structure;
         this.structureNeedsReconcile = false;

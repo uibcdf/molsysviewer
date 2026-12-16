@@ -84,10 +84,32 @@ async function run() {
             if (st && st.elementCount > 0) break;
             await new Promise(r => setTimeout(r, 100));
         }
-        const relayed = (viewer as any).getHierarchyItems();
-        (panel as any).setHierarchyItems(JSON.parse(JSON.stringify(relayed)));
-        await new Promise(r => setTimeout(r, 400));
-        const panelText = (document.getElementById("panel")!.textContent ?? "");
+        const relayed = viewer.getHierarchyItems();
+        const root = document.getElementById("panel")!;
+        panel.setHierarchyItems(structuredClone(relayed));
+        const panelText = root.textContent ?? "";
+
+        // Replay into an existing strip with new item identities. Count inserted
+        // residues, including those that might have been built and discarded.
+        const strip = root.querySelector("[data-molsysviewer-group-strip-row]")!;
+        const atoms = relayed[0].atom_indices;
+        for (const text of ["First", "Second"]) {
+            panel.groupPanel.addLabelOverlay({ op: "add_label", tag: text, options: { text, atom_indices: atoms } });
+        }
+        panel.groupPanel.setRegionMarks([{ tag: "Site", atom_indices: atoms }]);
+        const observer = new MutationObserver(() => {});
+        observer.observe(strip, { childList: true });
+        panel.setHierarchyItems(structuredClone(relayed));
+        const inserted = observer.takeRecords().flatMap(record => Array.from(record.addedNodes))
+            .filter((node): node is Element => node instanceof Element)
+            .reduce((count, node) => count + node.querySelectorAll("[data-molsysviewer-group-item]").length, 0);
+        observer.disconnect();
+        const first = strip.querySelector("button[data-molsysviewer-group-item]")!;
+        const replay = {
+            inserted, title: first.getAttribute("title"),
+            labels: first.querySelector("[data-molsysviewer-group-label]")?.textContent?.trim(),
+            region: first.querySelector("[data-molsysviewer-group-regions]")?.textContent,
+        };
 
         // A detached panel receives its initial mode as a controller message.
         await panel.handleMessage({ op: "set_panel_mode", panel: "addons", expanded: true });
@@ -96,7 +118,7 @@ async function run() {
             panelCards, viewerCards, panelReady: !!panel, viewerReady: !!viewer,
             panelAnimating: panel.plugin.animationLoop.isAnimating,
             viewerAnimating: viewer.plugin.animationLoop.isAnimating,
-            relayedCount: Array.isArray(relayed) ? relayed.length : -1,
+            relayedCount: Array.isArray(relayed) ? relayed.length : -1, replay,
             panelShowsHierarchy: panelText.includes("MET") && panelText.includes("ALA"),
             panelStudioVisible: (panel as any).groupPanel?.isVisible?.() ?? null,
             panelAddonsVisible: (panel as any).addonsPanel?.isVisible?.() ?? null,
@@ -109,6 +131,7 @@ async function run() {
         };
     });
 
+    assert.deepEqual(result.replay, { inserted: 2, title: "First\nSecond\nRegions: Site", labels: "2L", region: "R" });
     const panelRoot = page.locator("#panel");
     assert.equal(await panelRoot.locator('[data-molsysviewer-panel-stack-current="addons"]').isVisible(), true,
         "the shared header must select the panel opened by replay");

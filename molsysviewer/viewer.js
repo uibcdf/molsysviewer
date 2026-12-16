@@ -182014,11 +182014,20 @@ var GroupStrip = class {
       this.render();
     }
   }
-  setData(structure, items) {
+  /** Apply the complete hierarchy snapshot before creating any buttons. */
+  setData(structure, items, state) {
     this.structure = structure;
     this.groupItems = items;
-    if (!structure) this.annotationRecords.clear();
-    this.render();
+    this.activeColorScheme = state.colorScheme;
+    this.currentContextTarget = state.contextTarget;
+    this.marks = state.marks;
+    this.collapsedMolecules.clear();
+    this.collapsedComponents.clear();
+    for (const id of state.collapse?.molecules ?? []) this.collapsedMolecules.add(id);
+    for (const id of state.collapse?.components ?? []) this.collapsedComponents.add(id);
+    this.annotationRecords.clear();
+    for (const label2 of state.labels) this.recordLabel(label2);
+    this.updateSelection(state.selection);
   }
   setMarks(marks) {
     const previous = this.marks;
@@ -182069,28 +182078,20 @@ var GroupStrip = class {
       components: Array.from(this.collapsedComponents.values()).sort()
     };
   }
-  setCollapseState(state) {
-    this.collapsedMolecules.clear();
-    this.collapsedComponents.clear();
-    for (const molecule of state?.molecules ?? []) {
-      if (typeof molecule === "number") this.collapsedMolecules.add(molecule);
-    }
-    for (const component of state?.components ?? []) {
-      if (typeof component === "string") this.collapsedComponents.add(component);
-    }
-    this.render();
-  }
   addLabelOverlay(msg) {
+    if (this.recordLabel(msg)) this.render();
+  }
+  recordLabel(msg) {
     const text2 = typeof msg.options?.text === "string" ? msg.options.text.trim() : "";
     const atomIndices = Array.isArray(msg.options?.atom_indices) ? msg.options.atom_indices : [];
     const tag2 = msg.tag ?? msg.options?.tag ?? "annotation";
-    if (!text2 || atomIndices.length === 0 || this.groupItems.length === 0) return;
+    if (!text2 || atomIndices.length === 0 || this.groupItems.length === 0) return false;
     const key3 = this.findSelectionKeyFromAtomIndices(atomIndices);
-    if (!key3) return;
+    if (!key3) return false;
     const records = this.annotationRecords.get(key3) ?? [];
     records.push({ tag: tag2, text: text2 });
     this.annotationRecords.set(key3, records);
-    this.render();
+    return true;
   }
   clearAnnotationOverlays() {
     if (this.annotationRecords.size === 0) return;
@@ -182157,6 +182158,7 @@ var GroupStrip = class {
       if (item2.component_name) componentNames.set(compId3, item2.component_name);
     }
     const COLORS = ["#3b82f6", "#ef4444", "#10b981", "#f59e0b", "#8b5cf6", "#ec4899"];
+    const contextKey = this.currentContextTarget?.kind === "structure" && Array.isArray(this.currentContextTarget.atom_indices) ? this.findSelectionKeyFromAtomIndices(this.currentContextTarget.atom_indices) : null;
     for (const [molId, components] of hierarchy.entries()) {
       const molBox = document.createElement("div");
       const molColor = COLORS[molId % COLORS.length];
@@ -182323,7 +182325,7 @@ var GroupStrip = class {
           button2.setAttribute("data-group-name", item2.group_name ?? "");
           const selected = this.selectedElementKeys.has(key3);
           button2.setAttribute("aria-pressed", String(selected));
-          const contextSelected = this.currentContextTarget?.kind === "structure" && Array.isArray(this.currentContextTarget.atom_indices) && this.findSelectionKeyFromAtomIndices(this.currentContextTarget.atom_indices) === key3;
+          const contextSelected = contextKey === key3;
           const firstAtomIndex = item2.atom_indices[0];
           const customColorInt = firstAtomIndex !== void 0 ? getPerAtomColor(firstAtomIndex) : void 0;
           let colorHex = null;
@@ -182719,6 +182721,7 @@ var SystemPanel = class {
     this.ctx.setBadge(
       naturalVisible ? `${grouped.size} chain${grouped.size === 1 ? "" : "s"}, ${items.length} groups` : "Molecular Hierarchy & Sequence"
     );
+    const marks = projectGroupMarks(items, this.regions, this.measurements);
     if (grouped.size > 0) {
       for (const [chain2, chainItems] of grouped.entries()) {
         let strip = this.strips.get(chain2);
@@ -182735,19 +182738,17 @@ var SystemPanel = class {
           );
           this.strips.set(chain2, strip);
         }
-        strip.setColorScheme(this.activeColorScheme);
-        strip.setData(this.structure, chainItems);
-        strip.setCollapseState(this.collapseStateByChain.get(chain2));
-        strip.updateSelection(this.currentSelection);
-        strip.updateContextTarget(this.currentContextTarget);
-        strip.clearAnnotationOverlays();
-        for (const message of this.annotationMessages) {
-          strip.addLabelOverlay(message);
-        }
+        strip.setData(this.structure, chainItems, {
+          colorScheme: this.activeColorScheme,
+          collapse: this.collapseStateByChain.get(chain2),
+          selection: this.currentSelection,
+          contextTarget: this.currentContextTarget,
+          labels: this.annotationMessages,
+          marks
+        });
       }
     }
     this.groups = items;
-    this.refreshMarks();
     this.callbacks.onRebuilt(naturalVisible);
     this.renderedStructure = this.structure;
     this.structureNeedsReconcile = false;
