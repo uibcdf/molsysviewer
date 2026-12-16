@@ -1,4 +1,5 @@
 import { readCanvasDraw } from "../../src/managers/canvas-draw";
+import { observeTree } from "../perf/trajectory-tree";
 import { profileTrajectoryWindow } from "../perf/trajectory-window-probe";
 import { MolSysViewerController, normalizeContextInteractionEvent, normalizeInteractionEvent } from "../../src/managers/viewer-controller";
 import { ShapeGroup } from "molstar/lib/mol-model/shape";
@@ -659,6 +660,7 @@ export async function profileRepresentativeArrayNativeLoad(
     metadataUrl: string,
     arrayUrls: string[],
     profileRevisits = false,
+    profileStages = false,
 ) {
     const memory = () => (performance as Performance & {
         memory?: { usedJSHeapSize: number };
@@ -821,11 +823,13 @@ export async function profileRepresentativeArrayNativeLoad(
         const models = new Map<number, WeakRef<object>>();
         const plugin = controller.plugin;
         const runTask = plugin.runTask;
+        const tree = profileStages ? observeTree(plugin.state.data) : undefined;
         const tasks: { start: number; end: number }[] = [];
         plugin.runTask = (task, options) => {
             if (task.name !== "Update Tree") return runTask(task, options);
             const event = { start: performance.now(), end: 0 };
             tasks.push(event);
+            tree?.start(event.start);
             return runTask(task, options).finally(() => { event.end = performance.now(); });
         };
         try {
@@ -844,12 +848,14 @@ export async function profileRepresentativeArrayNativeLoad(
                         throw Error("Ambiguous model update on frame " + index + ": " + JSON.stringify(tasks));
                     const sameModel = models.get(index)?.deref() === model;
                     models.set(index, new WeakRef(model));
-                    revisits.push({ pass, witness, sameModel, beforeTaskMs: tasks[0].start - start,
+                    revisits.push({ pass, witness, sameModel, ...(tree && { tree: tree.finish() }),
+                        beforeTaskMs: tasks[0].start - start,
                         taskMs: tasks[0].end - tasks[0].start, commandMs: committed - start, drawMs: at - start });
                 }
             }
         } finally {
             plugin.runTask = runTask;
+            tree?.dispose();
         }
     }
 

@@ -140,3 +140,40 @@ def test_egl_revisits_require_a_complete_route_and_independent_draw_witnesses():
     del browser["revisits"]
     with pytest.raises(ValueError, match="combine"):
         summarize(fixtures, "large", rows)
+
+
+@pytest.mark.parametrize("case", ["large", "xlarge"])
+def test_physical_hp35_state_updates_have_one_complete_native_timing_series(case):
+    from devtools.benchmarks.trajectory_orbit import revisit_summary, summarize
+
+    if not (root := os.environ.get("MOLSYSVIEWER_RENDERING_DATA")):
+        pytest.skip("Select the shared HP35 plane and state update receipts")
+    base = Path(root) / "qualification/pre-1.0"
+    results = base / "2026-12-15-hp35-state-egl" / case
+    fixtures = base / "2026-12-11-scale/fixtures"
+    rows = [json.loads((results / f"run-{i}.json").read_text()) for i in range(1, 4)]
+    assert summarize(fixtures, case, rows) == json.loads((results / "summary.json").read_text())
+    series = rows[1]["browser"]["revisits"]
+    tree = series[0]["tree"]
+    cells = tree["stages"]
+    rep = next(c for c in cells if "representation" in c)
+    for table, field, value, reason in (
+        (tree, "queueDepth", -1, "Unattributed"),
+        (tree, "leftMs", series[0]["taskMs"] + 1, "Unattributed"),
+        (cells[2], "startMs", cells[1]["endMs"] - 1, "Overlapping"),
+        (rep, "retainedObjects", rep["objectsBefore"] + 1, "Impossible"),
+        (rep, "component", "wrong", "Changed transform"),
+        (rep, "geometryAfter", rep["geometryBefore"] - 1, "Impossible"),
+    ):
+        old = table[field]
+        table[field] = value
+        with pytest.raises(ValueError, match=reason):
+            revisit_summary(series)
+        table[field] = old
+    del series[3]["tree"]
+    with pytest.raises(ValueError, match="Partial"):
+        revisit_summary(series)
+    for r in series:
+        r.pop("tree", None)
+    with pytest.raises(ValueError, match="Incompatible native"):
+        summarize(fixtures, case, rows)

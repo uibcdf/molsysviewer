@@ -9,12 +9,111 @@ from statistics import median
 from struct import unpack_from
 
 
+def _stage_identity(stage):
+    kind = stage["transformer"]
+    if kind != "ms-plugin.structure-representation-3d":
+        return {"transformer": kind}
+    return {k: stage[k] for k in ("transformer", "component", "atoms", "representation", "visuals", "objectTypes")}
+
+
+def _layout(summary):
+    return [_stage_identity(s) for s in summary.get("tree", {}).get("stages", [])]
+
+
+def tree_summary(rows):
+    """Validate processing-to-ok intervals within the one serial Mol* update."""
+
+    def number(v):
+        return type(v) in (float, int) and isfinite(v) and v >= 0
+
+    layout = [_stage_identity(s) for s in rows[0]["tree"]["stages"]]
+    kinds = [s["transformer"] for s in layout]
+    if (
+        not layout
+        or kinds[0] != "ms-plugin.model-from-trajectory"
+        or "ms-plugin.structure-from-model" not in kinds
+        or "ms-plugin.structure-representation-3d" not in kinds
+    ):
+        raise ValueError("No complete native model and representation update")
+    for row in rows:
+        data = row["tree"]
+        cells = data["stages"]
+        if [_stage_identity(s) for s in cells] != layout:
+            raise ValueError("Changed transform or representation during the series")
+        start, end = data["enteredMs"], data["leftMs"]
+        depth = data["queueDepth"]
+        if (
+            type(depth) is not int
+            or depth < 0
+            or not number(start)
+            or not number(end)
+            or not start <= end <= row["taskMs"]
+        ):
+            raise ValueError("Unattributed state update")
+        previous = start
+        for cell in cells:
+            a, b = cell["startMs"], cell["endMs"]
+            if not (number(a) and number(b) and previous <= a <= b <= end):
+                raise ValueError("Overlapping or unowned transform")
+            previous = b
+            if "representation" in cell:
+                counts = [
+                    cell[k]
+                    for k in (
+                        "atoms",
+                        "geometryBefore",
+                        "geometryAfter",
+                        "objectsBefore",
+                        "objectsAfter",
+                        "retainedObjects",
+                    )
+                ]
+                if (
+                    not all(type(v) is int and v >= 0 for v in counts)
+                    or not cell["atoms"]
+                    or not cell["component"]
+                    or not cell["representation"]
+                    or not cell["visuals"]
+                    or not cell["objectTypes"]
+                    or (cell["sameRepresentation"] and cell["geometryAfter"] < cell["geometryBefore"])
+                    or type(cell["sameRepresentation"]) is not bool
+                    or cell["retainedObjects"] > min(cell["objectsBefore"], cell["objectsAfter"])
+                ):
+                    raise ValueError("Impossible representation counters")
+    # Exclude the warm-up pass only after checking all witnesses.
+    timed = rows[10:]
+    stages = []
+    for i, identity in enumerate(layout):
+        cells = [r["tree"]["stages"][i] for r in timed]
+        times = sorted(c["endMs"] - c["startMs"] for c in cells)
+        summary = {**identity, "median_ms": median(times), "p95_ms": times[94]}
+        if "representation" in identity:
+            summary.update(
+                reused=sum(c["sameRepresentation"] for c in cells),
+                geometry_changed=sum(
+                    c["sameRepresentation"] and c["geometryBefore"] != c["geometryAfter"] for c in cells
+                ),
+                retained_all=sum(c["objectsBefore"] == c["objectsAfter"] == c["retainedObjects"] > 0 for c in cells),
+            )
+        stages.append(summary)
+    return {
+        "max_queue_depth": max(r["tree"]["queueDepth"] for r in timed),
+        "activation_p95_ms": sorted(r["tree"]["enteredMs"] for r in timed)[94],
+        "unassigned_median_ms": median(
+            r["taskMs"] - sum(c["endMs"] - c["startMs"] for c in r["tree"]["stages"]) for r in timed
+        ),
+        "stages": stages,
+    }
+
+
 def revisit_summary(rows):
     """Check all ten warm-ups and 100 repeated model updates before taking percentiles."""
     route = [9, 5, 0, 1, 9, 4, 6, 0, 5, 6]
     if len(rows) != 110:
         raise ValueError("Incomplete revisit series")
     for i, row in enumerate(rows):
+        if ("tree" in row) != ("tree" in rows[0]):
+            raise ValueError("Partial state timing series")
         draw = row["witness"]
         if (
             row["pass"] != i // len(route)
@@ -34,6 +133,7 @@ def revisit_summary(rows):
             raise ValueError("Inconsistent revisit timing")
     timed = rows[len(route) :]
     return {
+        **({"tree": tree_summary(rows)} if "tree" in rows[0] else {}),
         "same_model": sum(r["sameModel"] for r in timed),
         "task_share_median": median(r["taskMs"] / r["drawMs"] for r in timed),
         "post_command_median_ms": median(r["drawMs"] - r["commandMs"] for r in timed),
@@ -103,7 +203,10 @@ def summarize(fixtures, case, launches):
         if ("revisits" in browser) != ("revisits" in first):
             raise ValueError("Do not combine ordinary and profiled trajectory runs")
         if "revisits" in browser:
-            series.append(revisit_summary(browser["revisits"]))
+            summary = revisit_summary(browser["revisits"])
+            if series and _layout(summary) != _layout(series[0]):
+                raise ValueError("Incompatible native transform layouts")
+            series.append(summary)
             draws = draws + [r["witness"] for r in browser["revisits"]]
         for draw in draws:
             if draw["atoms"] != atoms or sorted(p["atomIndex"] for p in draw["probes"]) != [0, atoms // 2, atoms - 1]:

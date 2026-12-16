@@ -22,6 +22,8 @@ const FIXTURES = process.env.MOLSYSVIEWER_SCALE_FIXTURES;
 const WINDOW_ONLY = process.env.MOLSYSVIEWER_SCALE_WINDOW === "1";
 const EXPECTED_GPU = process.env.MOLSYSVIEWER_SCALE_GPU?.trim();
 const PROFILE_REVISITS = process.env.MOLSYSVIEWER_SCALE_REVISITS === "1";
+const PROFILE_STAGES = process.env.MOLSYSVIEWER_SCALE_STAGES === "1";
+if (PROFILE_STAGES && !PROFILE_REVISITS) throw new Error("Tree timing requires the repeated seek series");
 if (PROFILE_REVISITS && !EXPECTED_GPU) throw new Error("Revisit profiling requires a named GPU");
 if (EXPECTED_GPU && (WINDOW_ONLY || !FIXTURES)) {
     throw new Error("Hardware orbits require a verified shared draw fixture");
@@ -220,7 +222,7 @@ async function runCase(
             return cdp.send("Runtime.getHeapUsage");
         };
         const beforeController = await collect();
-        const report = await page.evaluate(async ({ metadataUrl, arrayUrls, gpu, revisits }) => {
+        const report = await page.evaluate(async ({ metadataUrl, arrayUrls, gpu, revisits, stages }) => {
             const harness = (window as Window & { Harness?: RepresentativeHarness }).Harness!;
             const longTasksMs: number[] = [];
             const observer = new PerformanceObserver(list => {
@@ -246,7 +248,7 @@ async function runCase(
                 throw Error("Expected physical WebGL2 at 1920 × 1080, got " + JSON.stringify(rendering));
             }
             const measured = await harness.profileRepresentativeArrayNativeLoad(
-                controller, metadataUrl, arrayUrls, revisits,
+                controller, metadataUrl, arrayUrls, revisits, stages,
             );
             const structure = controller.getStructureData();
             const model = structure?.models[0];
@@ -304,7 +306,7 @@ async function runCase(
             };
             controller.dispose();
             return { ...measured, rendering, longTasksMs, trackedBufferBytes: axis.buffer.byteLength, ...(orbit && { orbit }) };
-        }, { ...urls, gpu: EXPECTED_GPU, revisits: PROFILE_REVISITS });
+        }, { ...urls, gpu: EXPECTED_GPU, revisits: PROFILE_REVISITS, stages: PROFILE_STAGES });
         const times = report.timingsMs;
         if (times.firstVisible < times.molstarLoadCommit ||
             times.frameChanges.some((ms, i) => ms < times.frameChangeCommits[i]) ||
