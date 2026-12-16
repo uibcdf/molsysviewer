@@ -275,7 +275,9 @@ images and both renderers as independent references.
    [live results](performance/181l_interaction_20261215.md#live-jupyter-capture)
    for progress, file protection and retry.
 3. **Live source recovery passed.** [The PNG scenario](../tests/_jupyter_png.mjs)
-   uses two views, a detached panel and 30 cycles on one kernel. Follow
+   uses two views, a detached panel and 30 cycles on one kernel.
+   The [December 16 repeat](performance/hp35_hover_20261216.md#live-kernel-replay)
+   matched the December 15 cameras and decoded controls. Follow
    the [installed procedure](development_data.md#repeating-the-notebook-checks)
    separately for an installed claim.
 4. **Performance in progress.** Replay [the new driver](../devtools/benchmarks/rendering_181l_review.py)
@@ -301,8 +303,13 @@ images and both renderers as independent references.
    remaining height, confines paint to each chain and
    [indexes mounted groups](performance/hp35_layout_20261216.md#dispatch-and-the-group-index).
    [First selection](performance/hp35_native_20261216.md#first-selection)
-   now starts pending marking links on the last dock resize. Measure
-   first hover, opening stalls and the overlay on a physical display.
+   now starts pending marking links on the last dock resize.
+   [Real pointer input after a seek](performance/hp35_hover_20261216.md)
+   exposed stale residue targets and slow hit testing. `0e80e42e`
+   resolves actions on the displayed frame and bounds hit testing
+   by chain. Measure the first shaded highlight and the long tail
+   of panel reopening on a physical display. Separate V8 collection,
+   painting and presentation before changing how the panel mounts.
    [Vertex writes](performance/hp35_native_20261216.md#writing-water-vertices)
    took the largest share of samples in `createLinkLines`. The batched
    writer is an isolated experiment. Nine line styles and

@@ -851,3 +851,36 @@ def test_live_jupyter_png_cancellation_and_recovery(tmp_path):
     result = json.loads((output / "observations.json").read_text())
     assert result["png_recovered"] and result["png_cycles"] == 30
     assert result["panel_busy_then_recovered"] and len(result["movie_progress"]) >= 2
+
+
+def test_recorded_png_retries_match_across_studio_updates():
+    import json
+    import os
+
+    if not (data := os.environ.get("MOLSYSVIEWER_RENDERING_DATA")):
+        pytest.skip("Select the two source-kernel PNG receipts")
+    root = Path(data) / "qualification/pre-1.0"
+    before = json.loads((root / "2026-12-15-181l-publication/live-png/recovery.json").read_text())
+    after = json.loads((root / "2026-12-16-studio-png/live-png/recovery.json").read_text())
+    for record in (before, after):
+        assert record["png_recovered"] and record["png_cycles"] == 30
+        replies = record["png_replies"]
+        assert [r["action"] for r in replies] == ["hold", "retry"] * 30
+        for key in ("id_sha256", "revision_sha256"):
+            assert len({r[key] for r in replies}) == 60
+        assert all(r["camera"] == replies[0]["camera"] for r in replies)
+        passes = record["shared_passes"]
+        assert all(r["frame"] == 2 for r in replies + passes)
+        assert len({r["endpoint_sha256"] for r in replies + passes}) == 1
+        assert [(r["width"], r["height"]) for r in passes] == [(160, 120), (160, 120), (1008, 480)]
+        progress = record["movie_progress"]
+        assert [(p["frame_index"], p["frames_written"], p["time_ms"]) for p in progress] == [(0, 1, 0), (1, 2, 250)]
+        assert len({p["job_id_sha256"] for p in progress}) == 1
+        assert record["panel_busy_then_recovered"] and record["retry_clicked"]
+        assert record["control"] != record["witness"] and len(record["movie_frames"]) == 2
+        assert not record["unexpected_page_errors"]
+        assert record["process_cleanup"]["survivors"] == record["process_cleanup"]["errors"] == []
+    for key in ("control", "witness", "movie_frames"):
+        assert after[key] == before[key]
+    assert after["png_replies"][0]["camera"] == before["png_replies"][0]["camera"]
+    assert [r["camera"] for r in after["shared_passes"]] == [r["camera"] for r in before["shared_passes"]]

@@ -1203,3 +1203,41 @@ and program timings are in `inputs.json`.
   `browser/` holds the two software logs and the early Studio layout
   captures. The browser runs used reviewed local changes on the
   logged parent commit. Source digests identify the tested trees.
+
+## December 16 HP35 pointer input
+
+Verify `qualification/pre-1.0/2026-12-16-hp35-hover-egl/` and every
+immediate child manifest. [Pointer measurements and reproduction](performance/hp35_hover_20261216.md)
+use the same large polymer fixture. The root `inputs.json` links the
+five prior inventories by digest and records versions, resource limits
+and per-phase medians. Each run includes three PNGs, the raw observation,
+GPU samples at 250 ms and a service log. Traced runs also have a summary.
+
+* `hover-*/` uses `c1d4fced`. `final-*/` uses `0e80e42e` with the same
+  driver. Each has two fresh launches per order. A `reverse` token puts
+  Ser3 first. `ordinary-*/` uses the regular product harness once per
+  order without a Chrome trace or native instrumentation.
+* `probe-*/`, `sweep-1/` and `live-*/` isolate structure identity and
+  hit testing on the control. The driver chooses the intervention by
+  directory name. Retain those names for reproduction.
+* `probes/` adds the drivers, source and build hashes and analysis
+  script. `browser/` records the blocked pointer before welcome card
+  cleanup, the successful rerun, five other suites and the JS unit run.
+  The optional failure patch applies only in a disposable worktree.
+
+## December 16 Studio PNG recovery
+
+Verify `qualification/pre-1.0/2026-12-16-studio-png/SHA256SUMS` and
+`live-png/SHA256SUMS` inside that directory. The [source kernel repeat](performance/hp35_hover_20261216.md#live-kernel-replay)
+uses the previous `2026-12-15-181l-publication/live-png/recovery.json`
+as its control. The new `sources.sha256` checks the driver and affected
+TypeScript inputs from the repository root. The module fingerprints
+in `live-png/recovery.json` were checked in the kernel. The MolSysMT
+Python entry changed between runs. Its native extension hash matched.
+
+Use `live-png/summarize.py.txt` with Python on a successful new
+`live-png` test output directory before removing that workspace.
+It produces the shareable JSON on standard output. Review it for
+private data and verify the camera, frame and digest comparison before
+retention. Keep notebooks, server logs and raw identifiers out of the
+shared inventory.

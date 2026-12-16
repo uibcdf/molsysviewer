@@ -51,6 +51,16 @@ The group index belongs to the mounted buttons. Retire it on rebuild
 or disposal. A selection key may identify multiple occurrences. Keep
 all of them consistent when updating a selection or context highlight.
 
+The hierarchy may outlive the displayed trajectory frame. Keep source
+atom indices on the buttons. Resolve hover, double-click focus and the
+context target against the controller's current Mol* structure at the
+time of the action, just as for selection. A relayed hierarchy carries
+no local 3D structure. The [pointer comparison](performance/hp35_hover_20261216.md)
+checks both orders of selection after a seek. Each chain keeps its own
+hit testing boundary without changing coordinates or hiding other groups.
+Dispose of the welcome card with its controller so a reused host accepts
+pointer input in the new viewer.
+
 Load uses a scrollable editor with a fixed action/result footer. The initial
 source and action remain reachable at the default 480 px notebook height and
 minimum desktop geometry. Per-source Options retain labels, atom/frame filters

@@ -40,6 +40,11 @@ def test_studio_comparison_keeps_draws_renderer_and_membership(data, size):
             folder / "body": "studio-body-probe-1",
         }
         traces = results.parent / "2026-12-16-hp35-selection-egl"
+        pointer = results.parent / "2026-12-16-hp35-hover-egl"
+        for name in _POINTER_PROBES + _POINTER_PAIRS:
+            probes[pointer / name] = "studio-hover-1"
+        for order in ("", "-reverse"):
+            probes[pointer / f"ordinary{order}-1"] = "studio-pointer-ordinary-1"
         probes[native / "direct-1"] = "studio-timeline-1"
         probes[native / "direct-reverse-1"] = "studio-reverse-1"
         probes[native / "screen-control"] = "screen-native-1"
@@ -351,6 +356,133 @@ def test_native_selection_links_and_marks_the_requested_atoms(data, reverse):
                 assert any(e[0] == "finalize" and e[3:5] == ["compute", "overlay"] for e in events)
             else:
                 assert not links and not finalized
+
+
+_POINTER_PROBES = (
+    "probe-cull-1",
+    "probe-layer-1",
+    "probe-live-1",
+    "sweep-1",
+    "live-depth-1",
+    "live-shift-1",
+    "live-two-1",
+)
+_POINTER_PAIRS = tuple(
+    f"{version}{order}-{launch}" for version in ("hover", "final") for order in ("", "-reverse") for launch in (1, 2)
+)
+
+
+@pytest.fixture(scope="module")
+def strip_residues(data):
+    atoms = json.loads((data[0] / "polymer/fixtures/large/metadata.json").read_text())["atoms"]
+    groups = {}
+    for group, name in ((1, "MET"), (3, "SER")):
+        indices = [i for i, residue in enumerate(atoms["residue_index"]) if residue == group]
+        assert all(atoms["chain_index"][i] == 0 and atoms["residue_name"][i] == name for i in indices)
+        groups[group] = indices
+    assert groups == {1: list(range(6, 23)), 3: list(range(42, 53))}
+    return groups
+
+
+@pytest.mark.parametrize("name", _POINTER_PROBES + _POINTER_PAIRS)
+def test_strip_after_seek_distinguishes_hover_from_selection(data, name, strip_residues):
+    root = data[1].parent / "2026-12-16-hp35-hover-egl"
+    folder = root / name
+    dock = json.loads((folder / "run-1.json").read_text())["browser"]["dock"]
+    assert dock["count"] == 31056
+    control = json.loads((root / "hover-1/run-1.json").read_text())["browser"]["dock"]
+    assert dock["geometry"] == control["geometry"]
+    live = name.startswith("final-") or "live" in name
+    order = (3, 1) if "reverse" in name else (1, 3)
+    rows = {r["phase"]: r for r in dock["rows"]}
+    assert list(rows) == [
+        "open1",
+        "hover1",
+        "click1",
+        "leave1",
+        "hover2",
+        "click2",
+        "leave2",
+        "close1",
+        "open2",
+        "close2",
+        "open3",
+    ]
+    selected = []
+    for slot, i in enumerate(order, 1):
+        for action in ("hover", "click", "leave"):
+            row = rows[f"{action}{slot}"]
+            assert row["i"] == i and row["atoms"] == strip_residues[i]
+            if action == "click":
+                selected = [strip_residues[i]]
+            assert row["selected"] == selected
+            # Mol* stores highlight and selection in separate bits. A hover
+            # can coincide with the selection or address a different residue.
+            expected = {idx: 2 for group in selected for idx in group}
+            if live and action != "leave":
+                for idx in strip_residues[i]:
+                    expected[idx] = expected.get(idx, 0) | 1
+            assert len(row["markers"]) == len(expected)
+            assert all(m["kind"] == "element-loci" and m["type"] == "spheres" for m in row["markers"])
+            assert {tuple(m["atoms"]): m["marker"] for m in row["markers"]} == {
+                (idx,): v for idx, v in expected.items()
+            }
+            assert row["t"] <= row["eventAt"] <= row["dispatched"] <= row["eventAt"] + row["twoFrames"]
+    overlays = [
+        r["phase"]
+        for r in rows.values()
+        for e in r["native"]
+        if e[0] == "finalize" and e[3:5] == ["compute", "overlay"]
+    ]
+    assert overlays == ["hover1" if live else "click1"]
+    if "calls" in dock:
+        for slot in (1, 2):
+            focus, mark = [c for c in dock["calls"] if c["phase"] == f"hover{slot}"]
+            assert focus["op"] == "focus" and not focus["same"] and not focus["sameModel"]
+            assert mark["op"] == "mark" and mark["action"] == 1
+            assert mark["same"] == mark["sameModel"] == live
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+def test_strip_pointer_pixels_and_clear(data, reverse):
+    from PIL import Image, ImageChops
+
+    root = data[1].parent / "2026-12-16-hp35-hover-egl"
+    order = "-reverse" if reverse else ""
+    clean = root / "hover-1/cleared.png"
+    ordinary = root / f"ordinary{order}-1"
+    replay = json.loads((ordinary / "run-1.json").read_text())["browser"]["dock"]
+    assert replay["occlusion"] == "on"
+    assert [r["shading"] for r in replay["rows"][:2]] == ["off", "ssao"]
+    traced = json.loads((root / f"final{order}-1/run-1.json").read_text())["browser"]["dock"]
+    assert replay["count"] == traced["count"] and replay["geometry"] == traced["geometry"]
+    for actual, expected in zip(replay["rows"], traced["rows"], strict=True):
+        for key in ("phase", "i", "atoms", "selected"):
+            assert actual.get(key) == expected.get(key)
+    for case in ("hover", "final"):
+        first = root / f"{case}{order}-1"
+        second = root / f"{case}{order}-2"
+        assert (first / "cleared.png").read_bytes() == clean.read_bytes()
+        for mode in ("hover", "selected", "cleared"):
+            png = f"{mode}.png"
+            assert (first / png).read_bytes() == (second / png).read_bytes()
+            if case == "final":
+                assert (first / png).read_bytes() == (ordinary / png).read_bytes()
+            if case == "final" and not reverse:
+                assert (first / png).read_bytes() == (root / "probe-live-1" / png).read_bytes()
+        with (
+            Image.open(clean) as base,
+            Image.open(first / "hover.png") as hover,
+            Image.open(first / "selected.png") as selected,
+        ):
+            # Exclude Studio, its toggle and the residue tooltip at the left edge.
+            def changed(a, b):
+                return ImageChops.difference(a, b).crop((720, 0, 1920, 1080)).getbbox()
+
+            bbox = (229, 770, 254, 798) if reverse else (253, 751, 280, 787)
+            assert changed(selected, base) == bbox
+            assert changed(hover, base) == (bbox if case == "final" else None)
+            assert changed(selected, hover) == bbox
 
 
 def test_water_vertices_colors_and_directed_bond_picks(data):

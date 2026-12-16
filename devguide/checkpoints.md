@@ -48,6 +48,14 @@ in the design. No Blender installation is needed to resume.
    moved marking links to the last Studio dock resize. In four launches
    per version the first click fell from 186 to 117 ms. Opening rose
    from 415 to 443 ms and the median sum fell from 600 to 565 ms.
+   That study dispatched clicks directly. With [pointer input after a seek](performance/hp35_hover_20261216.md),
+   [0e80e42e](https://git.uibcdf.org/MolI/molsysviewer/commit/0e80e42e8de7452664291f2c90feec5fb2866a99)
+   resolves residue actions on the current frame and confines hit testing
+   by chain. First hover plus click fell from 1,162 to 300 ms in this
+   separate protocol. All six ordinary captures matched the traced runs.
+   The [Jupyter rerun](performance/hp35_hover_20261216.md#live-kernel-replay)
+   preserved the two PNG controls, both Movie frames and the cameras
+   across 30 cancelled exports with retries on the rebuilt runtime.
    Reusing a host exposed an unreleased tooltip. [88b918e6](https://git.uibcdf.org/MolI/molsysviewer/commit/88b918e61183f4779aa80067b6a3917bf6771aa5)
    releases its listener and Mol* subscription. One ordinary series
    failed at cycle 11. The retry and two more 30-cycle series passed.
@@ -186,10 +194,13 @@ Keep native polling at 30. Neither waiting for a GPU fence nor waiting for
 a stable draw gave the first software Movie capture enough margin on four CPUs.
 
 Continue [0b](pre_1_0_rendering_work_plan.md#remaining-0b-work) with
-[the remaining native checks](performance/hp35_native_20261216.md#validation-and-next-checks).
-Revisit the 583 ms opening, first hover and overlay finalization.
+[the reopening and first highlight checks](performance/hp35_hover_20261216.md#next-measurements).
+Two untraced third openings exceeded 630 ms. Measure allocation,
+collection and painting through repeated openings. The first hover
+switched the overlay to SSAO. Pending marking links exclude compute.
 Keep keyboard focus, drag ranges and detached Studio intact.
-The experimental line writer matched nine styles and 977 water bond
+The [experimental line writer](performance/hp35_native_20261216.md#validation-and-next-checks)
+matched nine styles and 977 water bond
 hits across three draws. Repeat without CPU sampling on another GPU
 and a chemically different system before proposing a native change.
 Keep all solvent and retain the polymer fixtures as controls.
