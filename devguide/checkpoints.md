@@ -42,8 +42,12 @@ in the design. No Blender installation is needed to resume.
    An index updates highlights by the existing group keys. At 104,856
    atoms the median time to two animation callbacks on the second
    selection fell from 283 to 47 ms and from 276 to 48 ms in reverse
-   order. The first selection still took about 175 ms. The 24 panel
-   crops across both changes matched the controls.
+   order. The 24 panel crops across both changes matched the controls.
+   The [first selection study](performance/hp35_native_20261216.md)
+   in [2974e437](https://git.uibcdf.org/MolI/molsysviewer/commit/2974e4377e6211e6cbe7d9bc11e83997d818a244)
+   moved marking links to the last Studio dock resize. In four launches
+   per version the first click fell from 186 to 117 ms. Opening rose
+   from 415 to 443 ms and the median sum fell from 600 to 565 ms.
    Reusing a host exposed an unreleased tooltip. [88b918e6](https://git.uibcdf.org/MolI/molsysviewer/commit/88b918e61183f4779aa80067b6a3917bf6771aa5)
    releases its listener and Mol* subscription. One ordinary series
    failed at cycle 11. The retry and two more 30-cycle series passed.
@@ -182,14 +186,13 @@ Keep native polling at 30. Neither waiting for a GPU fence nor waiting for
 a stable draw gave the first software Movie capture enough margin on four CPUs.
 
 Continue [0b](pre_1_0_rendering_work_plan.md#remaining-0b-work) with
-[selection and water geometry](performance/hp35_layout_20261216.md#next-measurements).
-Separate the first canvas update from physical presentation. Keep
-keyboard focus, drag ranges and detached Studio intact. The
-[water edge loop](performance/hp35_layout_20261216.md#water-edge-loop)
-in Mol* 5.13.1 used about 99% of the time in `createLinkLines` and
-already reused all three measured arrays. Isolate position, style
-and vertex work before considering reuse. Keep the entire solvent
-and use the polymer fixtures for the Studio control.
+[the remaining native checks](performance/hp35_native_20261216.md#validation-and-next-checks).
+Revisit the 583 ms opening, first hover and overlay finalization.
+Keep keyboard focus, drag ranges and detached Studio intact.
+The experimental line writer matched nine styles and 977 water bond
+hits across three draws. Repeat without CPU sampling on another GPU
+and a chemically different system before proposing a native change.
+Keep all solvent and retain the polymer fixtures as controls.
 Use a physical display for presentation latency and Qt. Arrange the
 [blind figure reading and five Studio trials](performance/181l_publication_20261215.md#human-receiving)
 before deciding on a default. Complete the phase review before promoting

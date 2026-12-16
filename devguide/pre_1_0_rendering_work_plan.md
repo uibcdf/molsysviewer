@@ -300,9 +300,14 @@ images and both renderers as independent references.
    exposed costly layout after count changes. The panel now fills the
    remaining height, confines paint to each chain and
    [indexes mounted groups](performance/hp35_layout_20261216.md#dispatch-and-the-group-index).
-   Separate the first canvas update from presentation. The edge loop dominates
-   `createLinkLines`. Distinguish bond filters, coordinates, style and
-   vertex writes without hiding water or changing its representation.
+   [First selection](performance/hp35_native_20261216.md#first-selection)
+   now starts pending marking links on the last dock resize. Measure
+   first hover, opening stalls and the overlay on a physical display.
+   [Vertex writes](performance/hp35_native_20261216.md#writing-water-vertices)
+   took the largest share of samples in `createLinkLines`. The batched
+   writer is an isolated experiment. Nine line styles and
+   [screen picks](performance/hp35_native_20261216.md#pixel-picks-after-a-frame-change)
+   matched. Repeat on another GPU and system without sampling.
    The [memory measurements](performance/hp35_studio_20261216.md#memory-and-scale)
    suggest insufficient headroom for a million atoms. Reassess
    on a larger allocation and check physical presentation.

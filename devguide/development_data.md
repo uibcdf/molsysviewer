@@ -1177,3 +1177,29 @@ Their root hashes and the revisions are in `inputs.json`.
   [reproduction procedure](performance/hp35_layout_20261216.md#verification-and-reproduction).
   `browser/` holds the separate software checks, including the initial
   screenshot path failure and the subsequent compact and wide captures.
+
+## December 16 HP35 marking and line writes
+
+Verify `qualification/pre-1.0/2026-12-16-hp35-native-egl/` and all
+immediate child manifests. The [comparison and procedure](performance/hp35_native_20261216.md)
+use the same polymer fixtures and the previous three December 16
+directories. The hashes for those inputs, host details, data fields
+and program timings are in `inputs.json`.
+
+* `native-base-*/` and `native-prepare-*/` use `b20d4a6f`. The latter
+  starts linking before opening. `native-ready-*/` uses the rejected
+  early placement from `probes/early.patch.txt` on that control.
+  `native-settle-*/` uses `2974e437` at the last inset update.
+  `direct-*/` replays the previous drivers against that source with
+  the regular harness. A `reverse` token means Ser3 first.
+* `water-1/` uses the control. `water-2/` uses `2974e437`.
+  `bulk-1/` and `bulk-2/` add an experimental line writer to the
+  latter in a disposable harness. Every folder includes a separate
+  CPU profile and classification alongside the original run.
+* `screen-control/` and `screen-bulk/` compare water bond picks on
+  frames 6, 9 and 6 on the smaller fixture. `probes/boundaries.json`
+  records the separate nine-style comparison.
+* `probes/` holds incremental builders, hashes and analysis scripts.
+  `browser/` holds the two software logs and the early Studio layout
+  captures. The browser runs used reviewed local changes on the
+  logged parent commit. Source digests identify the tested trees.

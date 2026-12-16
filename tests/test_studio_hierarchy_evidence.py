@@ -30,6 +30,7 @@ def test_studio_comparison_keeps_draws_renderer_and_membership(data, size):
     before = _series(reference / "studio" / size, fixtures, size)
     current = _series(results / size, fixtures, size)
     folder = results.parent / "2026-12-16-hp35-layout-egl"
+    native = results.parent / "2026-12-16-hp35-native-egl"
     if size == "large":
         current.extend(_series(results / "memory-large", fixtures, size))
         probes = {
@@ -39,6 +40,10 @@ def test_studio_comparison_keeps_draws_renderer_and_membership(data, size):
             folder / "body": "studio-body-probe-1",
         }
         traces = results.parent / "2026-12-16-hp35-selection-egl"
+        probes[native / "direct-1"] = "studio-timeline-1"
+        probes[native / "direct-reverse-1"] = "studio-reverse-1"
+        probes[native / "screen-control"] = "screen-native-1"
+        probes[native / "screen-bulk"] = "screen-write-1"
         for launch in range(1, 4):
             probes[traces / f"trace-{launch}"] = "studio-timeline-1"
             probes[folder / f"forward-{launch}"] = "studio-timeline-1"
@@ -48,8 +53,16 @@ def test_studio_comparison_keeps_draws_renderer_and_membership(data, size):
         for launch in (1, 2):
             for case in ("before", "after", "indexed"):
                 probes[folder / f"dispatch-{case}-{launch}"] = "studio-dispatch-1"
+            for order in ("", "-reverse"):
+                for case in ("base", "ready", "settle"):
+                    probes[native / f"native-{case}{order}-{launch}"] = "studio-native-1"
+        for order in ("", "-reverse"):
+            probes[native / f"native-prepare{order}-1"] = "studio-native-1"
     else:
         probes = {folder / f"edges-{launch}": "water-edges-1" for launch in (1, 2)}
+        for launch in (1, 2):
+            probes[native / f"water-{launch}"] = "water-samples-1"
+            probes[native / f"bulk-{launch}"] = "water-write-prototype-1"
     for suffix in ("before", "after"):
         if size == "large":
             probes[results / f"click-{suffix}"] = "studio-clicks-1"
@@ -212,7 +225,11 @@ def test_studio_selection_order_preserves_source_and_panel_images(data, launch, 
     original = json.loads((results / "click-after/run-1.json").read_text())["browser"]
     atoms = {s["i"]: s["atoms"] for s in original["samples"] if s["mode"] == "select"}
     first, second = (3, 1) if reverse else (1, 3)
-    for folder in (control, updated, indexed):
+    comparisons = [updated, indexed]
+    if launch == 1:
+        direct = "direct-reverse-1" if reverse else "direct-1"
+        comparisons.append(results.parent / "2026-12-16-hp35-native-egl" / direct)
+    for folder in [control, *comparisons]:
         record = json.loads((folder / "run-1.json").read_text())
         assert record["browserProcessRssMb"]["missed"] == 0
         run = record["browser"]
@@ -228,8 +245,8 @@ def test_studio_selection_order_preserves_source_and_panel_images(data, launch, 
             assert s["atoms"] == atoms[s["selected"]]
             assert s["retained"] == s["count"] == 38
     for name in ("selected.png", "context.png"):
-        assert (updated / name).read_bytes() == (control / name).read_bytes()
-        assert (indexed / name).read_bytes() == (control / name).read_bytes()
+        for folder in comparisons:
+            assert (folder / name).read_bytes() == (control / name).read_bytes()
         if not reverse:
             assert (control / name).read_bytes() == (results / "click-after" / name).read_bytes()
 
@@ -277,3 +294,131 @@ def test_water_edge_timings_and_source_identities(data):
                 for a, b in zip(indices[::2], indices[1::2], strict=True):
                     assert atoms["residue_index"][a] == atoms["residue_index"][b]
                 previous = end
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+def test_native_selection_links_and_marks_the_requested_atoms(data, reverse):
+    from PIL import Image, ImageChops
+
+    _, results = data
+    root = results.parent / "2026-12-16-hp35-native-egl"
+    order = "-reverse" if reverse else ""
+    ref = root / f"native-base{order}-2"
+    previous = results.parent / f"2026-12-16-hp35-layout-egl/indexed{order}-1"
+    control = json.loads((previous / "run-1.json").read_text())["browser"]
+    with Image.open(ref / "cleared.png") as clean, Image.open(ref / "context.png") as selected:
+        assert clean.size == selected.size == (1920, 1080)
+        # Ignore Studio and its toggle. The selected atoms are behind water.
+        delta = ImageChops.difference(clean, selected).crop((605, 0, 1920, 1080))
+        assert delta.getbbox() == ((368, 751, 395, 787) if reverse else (344, 770, 369, 798))
+
+    variants = Counter(["mesh", "mesh", "lines", "points", "spheres"])
+    for case in ("base-1", "base-2", "prepare-1", "ready-1", "ready-2", "settle-1", "settle-2"):
+        name, launch = case.split("-")
+        folder = root / f"native-{name}{order}-{launch}"
+        run = json.loads((folder / "run-1.json").read_text())["browser"]
+        assert run["parallel"] and run["total"] == 31056
+        _check_timeline(folder, run)
+        assert (folder / "selected.png").read_bytes() == (previous / "selected.png").read_bytes()
+        assert (folder / "context.png").read_bytes() == (ref / "context.png").read_bytes()
+        if name in ("ready", "settle") or launch == "2":
+            assert (folder / "cleared.png").read_bytes() == (root / "native-base-2/cleared.png").read_bytes()
+
+        def programs(events, step):
+            return {e[5]: e[4] for e in events if e[0] == step and e[3] == "marking"}
+
+        early = programs(run["preflight"], "link")
+        assert not programs(run["preflight"], "finalize")
+        if early:
+            first_pass = next(e[1] for e in run["preflight"] if e[0] == "multi")
+            first_link = next(e[1] for e in run["preflight"] if e[0] == "link")
+            assert (first_pass < first_link) == (name == "settle")
+        for i, (row, prior) in enumerate(zip(run["samples"], control["samples"], strict=True)):
+            for key in ("mode", "i", "selected", "atoms", "retained", "count"):
+                assert row[key] == prior[key]
+            assert [m["atoms"] for m in row["markers"]] == [[idx] for idx in row["atoms"]]
+            assert all(m["kind"] == "element-loci" and m["marker"] == 2 for m in row["markers"])
+            events = row["native"]
+            assert all(e[1] <= e[2] for e in events)
+            marks = [e for e in events if e[0] == "mark"]
+            assert len(marks) == int(i < 2)
+            if marks:
+                assert marks[0][1:6] == sorted(marks[0][1:6]) and marks[0][6] > 0
+            links, finalized = programs(events, "link"), programs(events, "finalize")
+            if i == 0:
+                assert Counter(finalized.values()) == variants
+                assert (early, links) == (({}, finalized) if name == "base" else (finalized, {}))
+                assert any(e[0] == "finalize" and e[3:5] == ["compute", "overlay"] for e in events)
+            else:
+                assert not links and not finalized
+
+
+def test_water_vertices_colors_and_directed_bond_picks(data):
+    import numpy as np
+
+    pair, studio = data
+    root = studio.parent / "2026-12-16-hp35-native-egl"
+    fixtures = pair / "polymer/fixtures/xlarge"
+    metadata = json.loads((fixtures / "metadata.json").read_text())
+    xyz = metadata["structural_arrays"][0]
+    assert (xyz["kind"], xyz["layout"], xyz["units"]) == ("coordinates", "structure-planar-c", "angstrom")
+    assert xyz["dtype"] == "float32" and xyz["endianness"] == "little" and xyz["buffer_index"] == 0
+    coordinates = np.memmap(fixtures / "array-0.bin", dtype="<f4", mode="r", shape=tuple(xyz["shape"]))
+    baseline = json.loads((root / "water-1/run-1.json").read_text())["browser"]["revisits"]
+    for case in ("water-1", "water-2", "bulk-1", "bulk-2"):
+        record = json.loads((root / case / "run-1.json").read_text())
+        assert record["cpuSampled"]
+        for row, original in zip(record["browser"]["revisits"], baseline, strict=True):
+            assert len(row["geo"]) == 72
+            assert [g[7:] for g in row["geo"]] == [g[7:] for g in original["geo"]]
+            assert all(g[7:13] == [3762, 2508, 5016, 3, 0, 1] for g in row["geo"])
+            assert row.get("water") == original.get("water")
+
+    # Resolve the picked indices against the fixture, independently of Mol*.
+    atoms = metadata["atoms"]
+    for row in baseline:
+        if row["pass"] != 0:
+            assert "water" not in row
+            continue
+        frame = coordinates[row["witness"]["structureIndex"]]
+        for i, (pick, group) in enumerate(zip(row["water"], row["geo"], strict=True)):
+            assert pick["type"] == "group" and pick["n"] == 5016
+            assert [j for target in pick["targets"] for j in target[:2]] == group[13:]
+            for a, b, color, *vertices in pick["targets"]:
+                assert atoms["chain_index"][a] == atoms["chain_index"][b] == 2 * i + 1
+                assert atoms["residue_name"][a] == atoms["residue_name"][b] == "HOH"
+                assert atoms["residue_index"][a] == atoms["residue_index"][b]
+                assert color == {"O": 0xFF2618, "H2": 0xFFFFFF}[atoms["atom_name"][a]]
+                assert np.array_equal(frame[:, a], vertices[:3])
+                assert np.array_equal((frame[:, a] + frame[:, b]) / 2, vertices[3:])
+
+
+def test_screen_picks_recover_the_same_water_after_returning_to_a_frame(data):
+    import numpy as np
+
+    pair, studio = data
+    root = studio.parent / "2026-12-16-hp35-native-egl"
+    fixtures = pair / "polymer/fixtures/large"
+    metadata = json.loads((fixtures / "metadata.json").read_text())
+    atoms = metadata["atoms"]
+    shape = tuple(metadata["structural_arrays"][0]["shape"])
+    xyz = np.memmap(fixtures / "array-0.bin", dtype="<f4", mode="r", shape=shape)
+    control, prototype = [
+        json.loads((root / folder / "run-1.json").read_text())["browser"]["screen"]
+        for folder in ("screen-control", "screen-bulk")
+    ]
+    assert control == prototype
+    assert control[0] == control[2]
+    assert [row["witness"]["structureIndex"] for row in control] == [6, 9, 6]
+    for row in control:
+        frame = xyz[row["witness"]["structureIndex"]]
+        assert len(row["hits"]) == row["kinds"]["bond-loci"] > 0
+        assert len({(p[0], p[1]) for p in row["hits"]}) == len(row["hits"])
+        for x, y, a, b, group, color, *vertices in row["hits"]:
+            assert x in range(645, 1276, 21) and y in range(285, 796, 17)
+            assert 0 <= group < 5016
+            assert atoms["residue_index"][a] == atoms["residue_index"][b]
+            assert atoms["residue_name"][a] == atoms["residue_name"][b] == "HOH"
+            assert color == (0xFF2618 if atoms["atom_name"][a] == "O" else 0xFFFFFF)
+            assert np.array_equal(frame[:, a], vertices[:3])
+            assert np.array_equal((frame[:, a] + frame[:, b]) / 2, vertices[3:])
