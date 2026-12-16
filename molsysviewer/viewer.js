@@ -37005,12 +37005,12 @@ function getAtomicResidueCount(structure) {
   }
   return atomicResidueCount;
 }
-(function(Structure7) {
-  Structure7.Empty = create3([]);
+(function(Structure6) {
+  Structure6.Empty = create3([]);
   function Loci4(structure) {
     return { kind: "structure-loci", structure };
   }
-  Structure7.Loci = Loci4;
+  Structure6.Loci = Loci4;
   function toStructureElementLoci(structure) {
     const elements = [];
     for (const unit2 of structure.units) {
@@ -37018,29 +37018,29 @@ function getAtomicResidueCount(structure) {
     }
     return element_exports.Loci(structure, elements);
   }
-  Structure7.toStructureElementLoci = toStructureElementLoci;
+  Structure6.toStructureElementLoci = toStructureElementLoci;
   function toSubStructureElementLoci(parent, structure) {
     return StructureSelection.toLociWithSourceUnits(StructureSelection.Singletons(parent, structure));
   }
-  Structure7.toSubStructureElementLoci = toSubStructureElementLoci;
+  Structure6.toSubStructureElementLoci = toSubStructureElementLoci;
   function isLoci(x) {
     return !!x && x.kind === "structure-loci";
   }
-  Structure7.isLoci = isLoci;
+  Structure6.isLoci = isLoci;
   function areLociEqual(a8, b16) {
     return a8.structure === b16.structure;
   }
-  Structure7.areLociEqual = areLociEqual;
+  Structure6.areLociEqual = areLociEqual;
   function isLociEmpty(loci) {
     return loci.structure.isEmpty;
   }
-  Structure7.isLociEmpty = isLociEmpty;
+  Structure6.isLociEmpty = isLociEmpty;
   function remapLoci(loci, structure) {
     if (structure === loci.structure)
       return loci;
     return Loci4(structure);
   }
-  Structure7.remapLoci = remapLoci;
+  Structure6.remapLoci = remapLoci;
   function create3(units, props = {}) {
     const unitMap = IntMap.Mutable();
     const unitIndexMap = IntMap.Mutable();
@@ -37106,12 +37106,12 @@ function getAtomicResidueCount(structure) {
       state.representativeModel = props.representativeModel;
     else if (props.parent)
       state.representativeModel = props.parent.representativeModel;
-    return new Structure7(units, unitMap, unitIndexMap, state);
+    return new Structure6(units, unitMap, unitIndexMap, state);
   }
-  Structure7.create = create3;
+  Structure6.create = create3;
   async function ofTrajectory(trajectory, ctx) {
     if (trajectory.frameCount === 0)
-      return Structure7.Empty;
+      return Structure6.Empty;
     const units = [];
     let first4 = void 0;
     let count4 = 0;
@@ -37131,7 +37131,7 @@ function getAtomicResidueCount(structure) {
     }
     return create3(units, { representativeModel: first4, label: first4.label });
   }
-  Structure7.ofTrajectory = ofTrajectory;
+  Structure6.ofTrajectory = ofTrajectory;
   function ofModel(model, props = {}) {
     const chains2 = model.atomicHierarchy.chainAtomSegments;
     const { index } = model.atomicHierarchy;
@@ -37192,7 +37192,7 @@ function getAtomicResidueCount(structure) {
     }
     return builder.getStructure();
   }
-  Structure7.ofModel = ofModel;
+  Structure6.ofModel = ofModel;
   function isWaterChain(model, chainIndex2) {
     const e = model.atomicHierarchy.index.getEntityFromChain(chainIndex2);
     return model.entities.data.type.value(e) === "water";
@@ -37219,7 +37219,7 @@ function getAtomicResidueCount(structure) {
     const newCS = SymmetryOperator.compose(SymmetryOperator.create(cs.name, transform4, cs), cs);
     return create3(units, { parent: s, coordinateSystem: newCS });
   }
-  Structure7.transform = transform3;
+  Structure6.transform = transform3;
   function instances(s, transforms) {
     for (const t5 of transforms) {
       if (!Mat4.isRotationAndTranslation(t5, SymmetryOperator.RotationTranslationEpsilon)) {
@@ -37241,7 +37241,7 @@ function getAtomicResidueCount(structure) {
     }
     return create3(units, { parent: s });
   }
-  Structure7.instances = instances;
+  Structure6.instances = instances;
   function mergeUnitsByOperator(s) {
     const groups = /* @__PURE__ */ new Map();
     for (const u2 of s.units) {
@@ -37276,7 +37276,7 @@ function getAtomicResidueCount(structure) {
       representativeModel: s.representativeModel
     });
   }
-  Structure7.mergeUnitsByOperator = mergeUnitsByOperator;
+  Structure6.mergeUnitsByOperator = mergeUnitsByOperator;
   class StructureBuilder2 {
     beginChainGroup() {
       this.chainGroupId++;
@@ -37332,19 +37332,19 @@ function getAtomicResidueCount(structure) {
       this.singleElementUnits = /* @__PURE__ */ new Map();
     }
   }
-  Structure7.StructureBuilder = StructureBuilder2;
+  Structure6.StructureBuilder = StructureBuilder2;
   function Builder(props = {}) {
     return new StructureBuilder2(props);
   }
-  Structure7.Builder = Builder;
+  Structure6.Builder = Builder;
   function hashCode6(s) {
     return s.hashCode;
   }
-  Structure7.hashCode = hashCode6;
+  Structure6.hashCode = hashCode6;
   function conformationHash(s) {
     return hashString(s.units.map((u2) => Unit.conformationId(u2)).join("|"));
   }
-  Structure7.conformationHash = conformationHash;
+  Structure6.conformationHash = conformationHash;
   function areUnitIdsEqual(a8, b16) {
     if (a8 === b16)
       return true;
@@ -37359,7 +37359,7 @@ function getAtomicResidueCount(structure) {
     }
     return true;
   }
-  Structure7.areUnitIdsEqual = areUnitIdsEqual;
+  Structure6.areUnitIdsEqual = areUnitIdsEqual;
   function areUnitIdsAndIndicesEqual(a8, b16) {
     if (a8 === b16)
       return true;
@@ -37371,7 +37371,7 @@ function getAtomicResidueCount(structure) {
     }
     return true;
   }
-  Structure7.areUnitIdsAndIndicesEqual = areUnitIdsAndIndicesEqual;
+  Structure6.areUnitIdsAndIndicesEqual = areUnitIdsAndIndicesEqual;
   function areHierarchiesEqual(a8, b16) {
     if (a8.hashCode !== b16.hashCode)
       return false;
@@ -37384,19 +37384,19 @@ function getAtomicResidueCount(structure) {
     }
     return true;
   }
-  Structure7.areHierarchiesEqual = areHierarchiesEqual;
+  Structure6.areHierarchiesEqual = areHierarchiesEqual;
   function areEquivalent(a8, b16) {
     return a8 === b16 || a8.hashCode === b16.hashCode && StructureSymmetry.areTransformGroupsEquivalent(a8.unitSymmetryGroups, b16.unitSymmetryGroups);
   }
-  Structure7.areEquivalent = areEquivalent;
+  Structure6.areEquivalent = areEquivalent;
   function areRootsEquivalent(a8, b16) {
     return areEquivalent(a8.root, b16.root);
   }
-  Structure7.areRootsEquivalent = areRootsEquivalent;
+  Structure6.areRootsEquivalent = areRootsEquivalent;
   function areRootsEqual(a8, b16) {
     return a8.root === b16.root;
   }
-  Structure7.areRootsEqual = areRootsEqual;
+  Structure6.areRootsEqual = areRootsEqual;
   class ElementLocationIterator {
     move() {
       this.advance();
@@ -37437,7 +37437,7 @@ function getAtomicResidueCount(structure) {
       }
     }
   }
-  Structure7.ElementLocationIterator = ElementLocationIterator;
+  Structure6.ElementLocationIterator = ElementLocationIterator;
   const distVec = Vec3();
   function unitElementMinDistance(unit2, p6, eRadius) {
     const { elements, conformation: c8 } = unit2, dV = distVec;
@@ -37461,7 +37461,7 @@ function getAtomicResidueCount(structure) {
     }
     return minD;
   }
-  Structure7.minDistanceToPoint = minDistanceToPoint;
+  Structure6.minDistanceToPoint = minDistanceToPoint;
   const distPivot = Vec3();
   function distance2(a8, b16) {
     if (a8.elementCount === 0 || b16.elementCount === 0)
@@ -37480,15 +37480,15 @@ function getAtomicResidueCount(structure) {
     }
     return minD;
   }
-  Structure7.distance = distance2;
+  Structure6.distance = distance2;
   function elementDescription(s) {
     return s.elementCount === 1 ? "1 element" : `${s.elementCount} elements`;
   }
-  Structure7.elementDescription = elementDescription;
+  Structure6.elementDescription = elementDescription;
   function validUnitPair(s, a8, b16) {
     return s.masterModel ? a8.model === b16.model || a8.model === s.masterModel || b16.model === s.masterModel : a8.model === b16.model;
   }
-  Structure7.validUnitPair = validUnitPair;
+  Structure6.validUnitPair = validUnitPair;
   function eachUnitPair(structure, callback, props) {
     const { maxRadius, validUnit, validUnitPair: validUnitPair2 } = props;
     if (!structure.units.some((u2) => validUnit(u2)))
@@ -37514,7 +37514,7 @@ function getAtomicResidueCount(structure) {
       }
     }
   }
-  Structure7.eachUnitPair = eachUnitPair;
+  Structure6.eachUnitPair = eachUnitPair;
   ;
   function eachAtomicHierarchyElement(structure, { chain: chain2, residue: residue2, atom: atom2 }) {
     const l = element_exports.Location.create(structure);
@@ -37550,8 +37550,8 @@ function getAtomicResidueCount(structure) {
       }
     }
   }
-  Structure7.eachAtomicHierarchyElement = eachAtomicHierarchyElement;
-  Structure7.DefaultSizeThresholds = {
+  Structure6.eachAtomicHierarchyElement = eachAtomicHierarchyElement;
+  Structure6.DefaultSizeThresholds = {
     /** Must be lower to be small */
     smallResidueCount: 10,
     /** Must be lower to be medium */
@@ -37584,9 +37584,9 @@ function getAtomicResidueCount(structure) {
     Size2[Size2["Large"] = 2] = "Large";
     Size2[Size2["Huge"] = 3] = "Huge";
     Size2[Size2["Gigantic"] = 4] = "Gigantic";
-  })(Size = Structure7.Size || (Structure7.Size = {}));
+  })(Size = Structure6.Size || (Structure6.Size = {}));
   function getSize(structure, thresholds = {}, residueCountFactor = 1) {
-    const t5 = { ...Structure7.DefaultSizeThresholds, ...thresholds };
+    const t5 = { ...Structure6.DefaultSizeThresholds, ...thresholds };
     if (structure.polymerResidueCount >= t5.largeResidueCount * residueCountFactor) {
       if (hasHighSymmetry(structure, t5)) {
         return Size.Huge;
@@ -37603,18 +37603,18 @@ function getAtomicResidueCount(structure) {
       return Size.Large;
     }
   }
-  Structure7.getSize = getSize;
-  Structure7.Index = CustomStructureProperty.createSimple("index", "root");
-  Structure7.MaxIndex = CustomStructureProperty.createSimple("max_index", "root");
+  Structure6.getSize = getSize;
+  Structure6.Index = CustomStructureProperty.createSimple("index", "root");
+  Structure6.MaxIndex = CustomStructureProperty.createSimple("max_index", "root");
   const PrincipalAxesProp = "__PrincipalAxes__";
   function getPrincipalAxes2(structure) {
     if (structure.currentPropertyData[PrincipalAxesProp])
       return structure.currentPropertyData[PrincipalAxesProp];
-    const principalAxes = element_exports.Loci.getPrincipalAxes(Structure7.toStructureElementLoci(structure));
+    const principalAxes = element_exports.Loci.getPrincipalAxes(Structure6.toStructureElementLoci(structure));
     structure.currentPropertyData[PrincipalAxesProp] = principalAxes;
     return principalAxes;
   }
-  Structure7.getPrincipalAxes = getPrincipalAxes2;
+  Structure6.getPrincipalAxes = getPrincipalAxes2;
 })(Structure || (Structure = {}));
 
 // node_modules/molstar/lib/mol-script/runtime/query/base.js
@@ -77290,20 +77290,20 @@ var PluginStateObject;
     class Trajectory extends PluginStateObject2.Create({ name: "Trajectory", typeClass: "Object" }) {
     }
     Molecule2.Trajectory = Trajectory;
-    class Structure7 extends PluginStateObject2.Create({ name: "Structure", typeClass: "Object" }) {
+    class Structure6 extends PluginStateObject2.Create({ name: "Structure", typeClass: "Object" }) {
     }
-    Molecule2.Structure = Structure7;
-    (function(Structure8) {
+    Molecule2.Structure = Structure6;
+    (function(Structure7) {
       class Representation3D extends CreateRepresentation3D({ name: "Structure 3D" }) {
       }
-      Structure8.Representation3D = Representation3D;
+      Structure7.Representation3D = Representation3D;
       class Representation3DState extends PluginStateObject2.Create({ name: "Structure 3D State", typeClass: "Object" }) {
       }
-      Structure8.Representation3DState = Representation3DState;
+      Structure7.Representation3DState = Representation3DState;
       class Selections extends PluginStateObject2.Create({ name: "Selections", typeClass: "Object" }) {
       }
-      Structure8.Selections = Selections;
-    })(Structure7 = Molecule2.Structure || (Molecule2.Structure = {}));
+      Structure7.Selections = Selections;
+    })(Structure6 = Molecule2.Structure || (Molecule2.Structure = {}));
   })(Molecule = PluginStateObject2.Molecule || (PluginStateObject2.Molecule = {}));
   let Volume2;
   (function(Volume3) {
@@ -181914,24 +181914,6 @@ function selectionKey(item2) {
   }
   return `${molPart}:${compPart}:${chainPart}:${groupPart}`;
 }
-function makeLociForItem(structure, item2) {
-  const target = new Set(item2.atom_indices);
-  const lociElements = [];
-  for (const unit2 of structure.units) {
-    if (!Unit.isAtomic(unit2)) continue;
-    const elements = unit2.elements;
-    const count4 = OrderedSet.size(elements);
-    const matched = [];
-    for (let i = 0; i < count4; i++) {
-      if (target.has(sourceAtomIndex(unit2.model, OrderedSet.getAt(elements, i)))) matched.push(i);
-    }
-    if (matched.length > 0) {
-      lociElements.push({ unit: unit2, indices: SortedArray.ofSortedArray(matched) });
-    }
-  }
-  if (lociElements.length === 0) return null;
-  return element_exports.Loci(structure, lociElements);
-}
 function buildHierarchyCaption(kind, index, name) {
   const prefix2 = kind === "molecule" ? "M" : "C";
   const cleanName = typeof name === "string" ? name.trim() : "";
@@ -181974,6 +181956,9 @@ var GroupStrip = class {
       // Each chain already clips its contents. Keep a highlight repaint
       // within this chain instead of painting every offscreen strip.
       contain: "paint",
+      // Give Blink a transform boundary for hit testing. Without it,
+      // a click can traverse tens of thousands of offscreen water rows.
+      transform: "translateX(0)",
       display: "flex",
       flex: "0 0 auto",
       paddingRight: "4px"
@@ -182022,8 +182007,7 @@ var GroupStrip = class {
     }
   }
   /** Apply the complete hierarchy snapshot before creating any buttons. */
-  setData(structure, items, state) {
-    this.structure = structure;
+  setData(items, state) {
     this.groupItems = items;
     this.activeColorScheme = state.colorScheme;
     this.storeContext(state.contextTarget);
@@ -182147,10 +182131,6 @@ var GroupStrip = class {
       this.annotationRecords.set(key3, next);
     }
     if (changed) this.render();
-  }
-  focusItem(item2) {
-    if (!this.structure) return null;
-    return makeLociForItem(this.structure, item2);
   }
   dispose() {
     this.clearBindings();
@@ -182624,11 +182604,8 @@ var SystemPanel = class {
    * Render from a hierarchy derived elsewhere, for an endpoint that has no
    * structure of its own — the popped-out Studio window.
    *
-   * The strips are drawn from these items alone; the `Structure` only ever fed
-   * `makeLociForItem`, whose loci drive camera focus, hover highlighting and the
-   * context menu — all operations on a *local* 3D canvas, which a panel-only
-   * window does not have. Those interactions travel to the host as events
-   * carrying `atom_indices` instead, so nothing the user can do here is lost.
+   * Strips use the same source atom indices in local and relayed views.
+   * Only the controller with a molecular canvas resolves current-frame loci.
    */
   setHierarchyItems(items) {
     if (this.structure) return;
@@ -182739,10 +182716,6 @@ var SystemPanel = class {
       strip.retagAnnotationOverlays(oldTag, newTag);
     }
   }
-  focusItem(item2) {
-    const chainName = item2.source_kind === "element" ? item2.chain_name ?? "?" : "?";
-    return this.strips.get(chainName)?.focusItem(item2) ?? null;
-  }
   captureCollapseState() {
     for (const [chain2, strip] of this.strips.entries()) {
       this.collapseStateByChain.set(chain2, strip.getCollapseState());
@@ -182801,7 +182774,7 @@ var SystemPanel = class {
           );
           this.strips.set(chain2, strip);
         }
-        strip.setData(this.structure, chainItems, {
+        strip.setData(chainItems, {
           colorScheme: this.activeColorScheme,
           collapse: this.collapseStateByChain.get(chain2),
           selection: this.currentSelection,
@@ -190847,9 +190820,6 @@ var GroupPanel = class {
   retagAnnotationOverlays(oldTag, newTag) {
     this.systemPanel.retagAnnotationOverlays(oldTag, newTag);
   }
-  focusItem(item2) {
-    return this.systemPanel.focusItem(item2);
-  }
   /** Hierarchy relayed from a host, for an endpoint with no structure. */
   setHierarchyItems(items) {
     this.systemPanel.setHierarchyItems(items);
@@ -192814,7 +192784,7 @@ var MolSysViewerController = class _MolSysViewerController {
     }, (item2, modifiers3) => {
       this.activeSelection.handleItemClick(item2, modifiers3);
     }, (item2) => {
-      const loci = this.groupPanel.focusItem(item2);
+      const loci = this.atomIndicesToLoci(item2.atom_indices);
       if (loci) void this.focusLoci(loci);
     }, (item2) => {
       if (!item2) {
@@ -192822,7 +192792,7 @@ var MolSysViewerController = class _MolSysViewerController {
         emitInteractionEvent({ event: "interaction_hover", kind: "empty" });
         return;
       }
-      const loci = this.groupPanel.focusItem(item2);
+      const loci = this.atomIndicesToLoci(item2.atom_indices);
       if (!loci) return;
       this.plugin.managers.interactivity.lociHighlights.highlightOnly({ loci }, false);
       emitInteractionEvent({
@@ -193844,6 +193814,7 @@ var MolSysViewerController = class _MolSysViewerController {
   }
   dispose() {
     this.disposed = true;
+    this.hideWelcomeCard();
     this.imageRenderer?.dispose();
     this.imageDownloads.dispose();
     this.comparison.close();
@@ -194175,7 +194146,7 @@ var MolSysViewerController = class _MolSysViewerController {
     }
   }
   openContextMenuForItem(item2, pageX, pageY, emitInteractionEvent) {
-    const loci = this.groupPanel.focusItem(item2);
+    const loci = this.atomIndicesToLoci(item2.atom_indices);
     if (!loci && !this.isPanelOnly) return;
     this.lastContextLoci = loci ?? null;
     const payload = {
@@ -196249,7 +196220,7 @@ var MolSysViewerController = class _MolSysViewerController {
     this.updateWelcomeState();
   }
   updateWelcomeState() {
-    if (this.welcomeDismissed || this.isPanelOnly || this.structureLoadPending || this.pointPlacement.active) {
+    if (this.disposed || this.welcomeDismissed || this.isPanelOnly || this.structureLoadPending || this.pointPlacement.active) {
       this.hideWelcomeCard();
       return;
     }

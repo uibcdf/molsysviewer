@@ -1301,7 +1301,9 @@ export class MolSysViewerController {
         }, (item, modifiers) => {
             this.activeSelection.handleItemClick(item, modifiers);
         }, (item) => {
-            const loci = this.groupPanel.focusItem(item);
+            // A trajectory seek preserves the hierarchy but replaces the Mol*
+            // structure. Resolve strip actions against the current frame.
+            const loci = this.atomIndicesToLoci(item.atom_indices);
             if (loci) void this.focusLoci(loci);
         }, (item) => {
             if (!item) {
@@ -1309,7 +1311,7 @@ export class MolSysViewerController {
                 emitInteractionEvent({ event: "interaction_hover", kind: "empty" });
                 return;
             }
-            const loci = this.groupPanel.focusItem(item);
+            const loci = this.atomIndicesToLoci(item.atom_indices);
             if (!loci) return;
             this.plugin.managers.interactivity.lociHighlights.highlightOnly({ loci }, false);
             emitInteractionEvent({
@@ -2015,6 +2017,7 @@ export class MolSysViewerController {
 
     dispose(): void {
         this.disposed = true;
+        this.hideWelcomeCard();
         this.imageRenderer?.dispose();
         this.imageDownloads.dispose();
         this.comparison.close();
@@ -2405,7 +2408,7 @@ export class MolSysViewerController {
         pageY: number,
         emitInteractionEvent: (msg: any) => void,
     ): void {
-        const loci = this.groupPanel.focusItem(item);
+        const loci = this.atomIndicesToLoci(item.atom_indices);
         if (!loci && !this.isPanelOnly) return;
         this.lastContextLoci = loci ?? null;
         const payload = {
@@ -4585,7 +4588,7 @@ export class MolSysViewerController {
         // Showing the card there covers the panels that are the entire point of
         // the window, and offers a "Load Crambin" button that would load into a
         // canvas the user cannot see.
-        if (this.welcomeDismissed || this.isPanelOnly || this.structureLoadPending || this.pointPlacement.active) {
+        if (this.disposed || this.welcomeDismissed || this.isPanelOnly || this.structureLoadPending || this.pointPlacement.active) {
             this.hideWelcomeCard();
             return;
         }

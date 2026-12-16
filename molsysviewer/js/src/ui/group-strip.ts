@@ -1,8 +1,3 @@
-import { sourceAtomIndex } from "../plugin/atom-indices";
-import { StructureElement, Structure, Unit } from "molstar/lib/mol-model/structure";
-import { OrderedSet } from "molstar/lib/mol-data/int/ordered-set";
-import { SortedArray } from "molstar/lib/mol-data/int/sorted-array";
-
 import { ActiveSelectionItem, ActiveSelectionPayload, ActiveSelectionSetOperation, GroupSelectionItem } from "../managers/active-selection";
 import { AddLabelMessage } from "../messages/viewer-messages";
 import { ContextMenuTarget } from "./context-menu";
@@ -40,25 +35,6 @@ function selectionKey(item: ActiveSelectionItem): string {
     return `${molPart}:${compPart}:${chainPart}:${groupPart}`;
 }
 
-function makeLociForItem(structure: Structure, item: ActiveSelectionItem): StructureElement.Loci | null {
-    const target = new Set(item.atom_indices);
-    const lociElements: { unit: Unit.Atomic; indices: any }[] = [];
-    for (const unit of structure.units) {
-        if (!Unit.isAtomic(unit)) continue;
-        const elements = unit.elements;
-        const count = OrderedSet.size(elements);
-        const matched: number[] = [];
-        for (let i = 0; i < count; i++) {
-            if (target.has(sourceAtomIndex(unit.model, OrderedSet.getAt(elements, i)))) matched.push(i);
-        }
-        if (matched.length > 0) {
-            lociElements.push({ unit, indices: SortedArray.ofSortedArray(matched) });
-        }
-    }
-    if (lociElements.length === 0) return null;
-    return StructureElement.Loci(structure, lociElements as any);
-}
-
 function buildHierarchyCaption(kind: "molecule" | "component", index: number, name?: string): string {
     const prefix = kind === "molecule" ? "M" : "C";
     const cleanName = typeof name === "string" ? name.trim() : "";
@@ -80,7 +56,6 @@ export class GroupStrip {
     private groupItems: GroupSelectionItem[] = [];
     private selectedElementKeys = new Set<string>();
     private selectedAnnotationKeys = new Set<string>();
-    private structure?: Structure;
     private readonly annotationRecords = new Map<string, Array<{ tag: string; text: string }>>();
     private readonly collapsedMolecules = new Set<number>();
     private readonly collapsedComponents = new Set<string>();
@@ -118,6 +93,9 @@ export class GroupStrip {
             // Each chain already clips its contents. Keep a highlight repaint
             // within this chain instead of painting every offscreen strip.
             contain: "paint",
+            // Give Blink a transform boundary for hit testing. Without it,
+            // a click can traverse tens of thousands of offscreen water rows.
+            transform: "translateX(0)",
             display: "flex",
             flex: "0 0 auto",
             paddingRight: "4px",
@@ -165,8 +143,7 @@ export class GroupStrip {
     }
 
     /** Apply the complete hierarchy snapshot before creating any buttons. */
-    setData(structure: Structure | undefined, items: GroupSelectionItem[], state: StripState): void {
-        this.structure = structure;
+    setData(items: GroupSelectionItem[], state: StripState): void {
         this.groupItems = items;
         this.activeColorScheme = state.colorScheme;
         this.storeContext(state.contextTarget);
@@ -308,11 +285,6 @@ export class GroupStrip {
         if (changed) this.render();
     }
 
-    focusItem(item: ActiveSelectionItem): StructureElement.Loci | null {
-        if (!this.structure) return null;
-        return makeLociForItem(this.structure, item);
-    }
-
     dispose(): void {
         this.clearBindings();
         this.root.remove();
@@ -408,9 +380,6 @@ export class GroupStrip {
     private render(): void {
         this.clearBindings();
         this.row.replaceChildren();
-        // Keyed on the items, not the structure. A panel-only endpoint has the
-        // hierarchy relayed to it and no structure, and the strip draws entirely
-        // from the items — the structure only ever fed `focusItem`.
         this.root.style.display = this.groupItems.length === 0 ? "none" : "block";
         if (this.groupItems.length === 0) return;
 

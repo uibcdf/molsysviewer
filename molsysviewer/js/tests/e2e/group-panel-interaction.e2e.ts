@@ -136,6 +136,7 @@ async function run() {
     // Guard the boundaries without a machine-dependent timing assertion.
     assert.equal(await body.evaluate(node => getComputedStyle(node).flexBasis), "0px");
     assert.equal(await strip.evaluate(node => getComputedStyle(node).contain), "paint");
+    assert.equal(await strip.evaluate(node => getComputedStyle(node).transform), "matrix(1, 0, 0, 1, 0, 0)");
     const original = await itemA.elementHandle();
     assert.ok(original);
     await itemA.click();

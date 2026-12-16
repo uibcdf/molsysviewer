@@ -1011,10 +1011,6 @@ export class GroupPanel {
         this.systemPanel.retagAnnotationOverlays(oldTag, newTag);
     }
 
-    focusItem(item: ActiveSelectionItem) {
-        return this.systemPanel.focusItem(item);
-    }
-
     /** Hierarchy relayed from a host, for an endpoint with no structure. */
     setHierarchyItems(items: GroupSelectionItem[]): void {
         this.systemPanel.setHierarchyItems(items);

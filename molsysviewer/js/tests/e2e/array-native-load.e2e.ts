@@ -10,6 +10,44 @@ import type { MolSysViewerController } from "../../src/managers/viewer-controlle
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
+async function checkStripAfterSeek(page: Page) {
+    await page.evaluate(async () => {
+        const harness = (window as any).Harness;
+        const controller = await harness.createController("root");
+        await harness.loadArrayNativeFixture(controller);
+    });
+    try {
+        await page.locator("[data-molsysviewer-group-panel-toggle]").click();
+        const residue = page.locator("[data-molsysviewer-group-item]");
+        await residue.waitFor();
+        // Keep the hierarchy mounted while GLY moves by 5 Å along x.
+        const shift = await page.evaluate(async () => {
+            const controller: MolSysViewerController = (window as any).__controller;
+            const x = () => controller.getStructureData()!.models[0].atomicConformation.x[0];
+            const start = x();
+            await controller.handleMessage({ op: "set_trajectory_frame", index: 1 }, { throwOnError: true });
+            controller.plugin.managers.interactivity.lociHighlights.addProvider(({ loci }) => {
+                if (loci.kind === "element-loci") {
+                    (window as any).__stripHighlight = loci.structure === controller.getStructureData();
+                }
+            });
+            return x() - start;
+        });
+        assert.equal(shift, 5);
+        await residue.hover();
+        assert.equal(await page.evaluate(() => (window as any).__stripHighlight), true);
+        await residue.dblclick();
+        await page.waitForFunction(() => (window as any).__controller.plugin.canvas3d.camera.state.target[0] >= 5);
+        await residue.click({ button: "right" });
+        assert.equal(await page.evaluate(() => {
+            const controller = (window as any).__controller;
+            return controller.lastContextLoci?.structure === controller.getStructureData();
+        }), true);
+    } finally {
+        await page.evaluate(() => (window as any).__controller.dispose());
+    }
+}
+
 async function checkCappedPeptide(page: Page, workspace: string) {
     const fixture = spawnSync(process.env.PYTHON || "python", [
         resolve(__dirname, "capped-peptide-bridge.py"), workspace,
@@ -114,10 +152,11 @@ async function run(workspace: string): Promise<void> {
             } catch { decodeFailed = true; }
             const result = { loaded, welcome: [pendingWelcome, loadedWelcome, clearedWelcome, welcome()], decodeFailed };
             controller.dispose();
-            return result;
+            return { ...result, afterDispose: welcome() };
         });
 
         assert.equal(result.decodeFailed, true);
+        assert.equal(result.afterDispose, 0, "the retired viewer must release its welcome card before host reuse");
         assert.deepEqual(result.welcome, [0, 0, 1, 1], "native completion and decoding failure release the pending state");
         assert.deepEqual(result.loaded, {
             atomCount: 3,
@@ -130,6 +169,7 @@ async function run(workspace: string): Promise<void> {
                 "structure_data_complete",
             ],
         });
+        await checkStripAfterSeek(page);
         await checkCappedPeptide(page, workspace);
         assert.deepEqual(errors, []);
         console.log("[E2E array-native] typed buffers created a 3-atom, 2-structure Mol* trajectory");

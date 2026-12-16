@@ -1,6 +1,5 @@
 import { Structure } from "molstar/lib/mol-model/structure";
 import {
-    ActiveSelectionItem,
     ActiveSelectionPayload,
     GroupSelectionItem,
     buildGroupItemsFromStructure,
@@ -158,11 +157,8 @@ export class SystemPanel implements StudioPanel {
      * Render from a hierarchy derived elsewhere, for an endpoint that has no
      * structure of its own — the popped-out Studio window.
      *
-     * The strips are drawn from these items alone; the `Structure` only ever fed
-     * `makeLociForItem`, whose loci drive camera focus, hover highlighting and the
-     * context menu — all operations on a *local* 3D canvas, which a panel-only
-     * window does not have. Those interactions travel to the host as events
-     * carrying `atom_indices` instead, so nothing the user can do here is lost.
+     * Strips use the same source atom indices in local and relayed views.
+     * Only the controller with a molecular canvas resolves current-frame loci.
      */
     setHierarchyItems(items: GroupSelectionItem[]): void {
         if (this.structure) return; // a real structure always wins over a relay
@@ -274,11 +270,6 @@ export class SystemPanel implements StudioPanel {
         }
     }
 
-    focusItem(item: ActiveSelectionItem) {
-        const chainName = item.source_kind === "element" ? (item.chain_name ?? "?") : "?";
-        return this.strips.get(chainName)?.focusItem(item) ?? null;
-    }
-
     captureCollapseState(): void {
         for (const [chain, strip] of this.strips.entries()) {
             this.collapseStateByChain.set(chain, strip.getCollapseState());
@@ -353,7 +344,7 @@ export class SystemPanel implements StudioPanel {
                     );
                     this.strips.set(chain, strip);
                 }
-                strip.setData(this.structure, chainItems, {
+                strip.setData(chainItems, {
                     colorScheme: this.activeColorScheme,
                     collapse: this.collapseStateByChain.get(chain),
                     selection: this.currentSelection,
