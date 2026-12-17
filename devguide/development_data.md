@@ -2394,6 +2394,73 @@ Use `--prepare-only` to compare builds, `--matrix` for type changes
 and context restoration, or `--all` for the full study. Review the
 results before removing the disposable workspace.
 
+## December 17 section motion and editing discs
+
+The [motion study](performance/181l_section_motion_20261217.md)
+uses `qualification/pre-1.0/2026-12-17-181l-section-motion-egl/`.
+Use the current source with the matching `probes/product.sha256.txt`
+and `probes/mesh-inputs.sha256.txt` to recover the updated build.
+The [control](https://git.uibcdf.org/MolI/molsysviewer/commit/d6e27a6d35111aee1592295ac0507910b4b2f2c6)
+uses `probes/original.sha256.txt`. Keep the same installed Mol*
+5.13.1 and the frozen providers from the [camera study](#december-17-cylinder-camera-limits).
+This replay builds the real test harness of the selected checkout.
+It verifies the changed product inputs separately from the original
+181L receiver and retains the original orbit driver hashes.
+
+* `inputs.json` records pair order, reference digests and harness
+  identities. `a` is the control, `b` is the change and `c` is the
+  independent publication rebuild. Each `next` and `reuse` folder
+  contains raw measurements and recomputable summaries. The first
+  holds the service log for both browser launches.
+* `base` has no timer interception. `trace` adds handler events,
+  timer queries, fence status and draws. `sample` also records the
+  temporal sampling sequence, live disc centres and object IDs.
+  The nine image hashes per launch refer to the same bytes as the
+  [moving sections](#december-17-moving-structural-sections-in-181l)
+  study. No duplicate PNGs, driver caches or bundles are needed.
+
+For offline validation from the current checkout in `MolI_dev@3.14` run
+
+```bash
+export ROOT="$PWD" js="$PWD/molsysviewer/js"
+export data=/fast_data_2/MolI/molsysviewer/local_data
+export q="$data/qualification/pre-1.0" MOLSYSVIEWER_RENDERING_DATA="$data"
+export proxy181="$q/2026-12-17-181l-proxy-egl"
+export sectionmotion="$q/2026-12-17-181l-section-motion-egl"
+(
+    set -e
+    cd "$data"
+    sha256sum -c --quiet "$ROOT/devguide/development_data.sha256"
+    cd "$sectionmotion"
+    sha256sum -c --quiet SHA256SUMS
+    for f in */SHA256SUMS
+    do
+        (cd "${f%/*}" && sha256sum -c --quiet SHA256SUMS)
+    done
+)
+python -B -m pytest --receptor=llm tests/test_181l_sections.py
+```
+
+For live replay reserve GPU 1 and CPUs 0–7 on Ixtlilton. Keep the
+verified data variables and set the source paths again from the
+selected checkout. Use a fresh disposable workspace for each run.
+
+```bash
+export ROOT="$PWD" js="$PWD/molsysviewer/js"
+export PYTHON="$(command -v python)" PW_CHROMIUM_BIN=/usr/bin/google-chrome
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 NUMBA_NUM_THREADS=1
+export MKL_NUM_THREADS=1 RAYON_NUM_THREADS=1 GOMAXPROCS=4
+export W="$(mktemp -d "$ROOT/.motion-181l-XXXXXXXX")"
+export MPLCONFIGDIR="$W/mpl"
+bash "$sectionmotion/probes/replay-motion.sh.txt" --one
+```
+
+The default recreates the independent publication pair. Use
+`--both` for both cameras with and without sample tracing or
+`--prepare-only` to verify the updated builds. Use `--control`
+in the separate `d6e27a6d` checkout. The probe stops if the
+selected harness differs. Remove the workspace after review.
+
 ## December 17 cylinder camera limits
 
 The [camera comparison](performance/181l_interior_20261217.md#tight-camera-limits)

@@ -2288,7 +2288,7 @@ function prepareTriangleFacesData(plugin: PluginContext, options: TriangleFacesO
 export async function addTriangleFacesFromPython(
     plugin: PluginContext,
     options: TriangleFacesOptions,
-    { pickable = true }: { pickable?: boolean } = {},
+    { pickable = true, previous }: { pickable?: boolean; previous?: StateObjectRef } = {},
 ): Promise<StateObjectRef<SO.Shape.Representation3D> | undefined> {
     const data = prepareTriangleFacesData(plugin, options);
     if (!data) return undefined;
@@ -2302,15 +2302,14 @@ export async function addTriangleFacesFromPython(
     };
 
     const builder = plugin.state.data.build();
-    const node = builder.toRoot().apply(
-        TriangleFaces3D,
-        {
-            data,
-            props,
-            pickable,
-        } as any,
-        { tags: options.tag ?? "molsysviewer:triangle-faces" }
-    );
+    const previousRef = StateObjectRef.resolveRef(previous);
+    const params = { data, props, pickable };
+    let ref = previousRef;
+    if (ref && plugin.state.data.cells.get(ref)?.transform.transformer === TriangleFaces3D) {
+        builder.to(ref).update(TriangleFaces3D, () => params);
+    } else {
+        ref = builder.toRoot().apply(TriangleFaces3D, params, { tags: options.tag ?? "molsysviewer:triangle-faces" }).ref;
+    }
 
     await PluginCommands.State.Update(plugin, {
         state: plugin.state.data,
@@ -2318,7 +2317,7 @@ export async function addTriangleFacesFromPython(
         options: { doNotLogTiming: true },
     });
 
-    return node.ref;
+    return ref;
 }
 
 // ------------------------------------------------------------------

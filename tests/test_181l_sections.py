@@ -9,7 +9,11 @@ from pathlib import Path
 
 import pytest
 from devtools.benchmarks.rendering_181l import REFERENCE, digest
-from devtools.benchmarks.rendering_181l_review import summarize_181l_orbit, summarize_section_motion
+from devtools.benchmarks.rendering_181l_review import (
+    summarize_181l_orbit,
+    summarize_section_motion,
+    summarize_section_trace,
+)
 
 
 def _read(path):
@@ -288,7 +292,7 @@ def test_section_removal_during_draw(study, interior):
     for pair in ("publication-sync-a", "ordinary-sync-a", metadata["replica"]):
         _check_saved_pair(study, source, pair)
     for pair, count in (("publication-trace-a", 11), ("publication-trace-b", 0)):
-        _check_saved_pair(study, source, pair)
+        _check_saved_pair(study, source, pair, stress=True)
         log = (source / f"{pair}-next/service.log").read_text()
         assert log.count(" none\n") == 38
         assert log.count("GL-failure") == log.count("none applied 1281 false") == count
@@ -296,7 +300,7 @@ def test_section_removal_during_draw(study, interior):
         assert "pixels differ" not in log and "Verified 93 loaded provider modules" in log
 
 
-def _check_saved_pair(study, source, pair):
+def _check_saved_pair(study, source, pair, *, stress=False):
     view, mode, _ = pair.split("-")
     size = 0
     for cache in ("next", "reuse"):
@@ -344,7 +348,7 @@ def _check_saved_pair(study, source, pair):
         specialized = 3 if mode == "section" else 0
         snapshots = study_data["snapshots"]
         sequence = ["one", "pair", "inverted", "none", "again", "restored"]
-        if mode == "trace":
+        if stress:
             sequence.extend(["inverted", "none", "again"] * 18 + ["restored"])
         assert [s["name"] for s in snapshots] == sequence
         reference = {s["name"]: (s["shader"], s["program"]) for s in control["sections"]["snapshots"]}
@@ -501,3 +505,111 @@ def test_near_plane_coverage_and_true_far_rejection(interior, proxy, device):
         front, back = (middle[side]["values"] for side in ("front", "back"))
         assert front[0] == back[0] == front[2] == back[2] == back[3] == 0
         assert 0 < front[1] < back[1] < front[3] < 1
+
+
+def test_section_trace_keeps_delivery_update_and_gpu_time_separate():
+    plane = {"point": [0, 0, 0], "normal": [0, 0, 1]}
+    rows, frames, events = [], [], []
+    for step in range(-10, 101):
+        start = (step + 10) * 17
+        frames.append(
+            dict(
+                step=step,
+                enter=start + 11,
+                at=start + 14,
+                leave=start + 16,
+                clock=start,
+                prior=None if step == -10 else 0x911C,
+                ns=7_500_000,
+                draws=[start + 14, start + 15],
+            )
+        )
+        if step == -10:
+            continue
+        point = [0, 0, 0.3 * sin(tau * step / 100)]
+        rows.append(dict(i=step, point=point, start=start, sent=start + 8, applied=start + 14, delta=17))
+        for key, a, b in (
+            ("syncSectionPosition", 0, 8),
+            ("_applyClipFromSections", 0, 6),
+            ("_repositionHandles", 6, 6),
+            ("_updateSectionGizmos", 6, 8),
+        ):
+            events.append(dict(step=step, key=key, start=start + a, end=start + b))
+    trace = {"frames": frames, "events": events}
+    result = summarize_section_trace(rows, plane, trace)
+    assert result["extra_draws"] == 100
+    assert result["p95_ms"] == dict(
+        timeline=17,
+        draw=17,
+        delivery=3,
+        update=8,
+        wait=3,
+        clip=6,
+        handles=0,
+        discs=2,
+        between_ticks=14,
+        tick_to_draw=3,
+        tail=2,
+        gpu=7.5,
+    )
+    for items, key, value, reason in (
+        (frames, "draws", [], "Unmatched"),
+        (frames, "ns", 0, "GPU query"),
+        (frames, "prior", 0x911D, "fence"),
+        (events, "end", float("nan"), "Overlapping"),
+        (events, "step", 101, "Unexpected"),
+    ):
+        old, items[21][key] = items[21][key], value
+        with pytest.raises(ValueError, match=reason):
+            summarize_section_trace(rows, plane, trace)
+        items[21][key] = old
+    with pytest.raises(ValueError, match="Missing section"):
+        summarize_section_trace(rows, plane, dict(frames=frames, events=events[:-1]))
+
+
+def test_section_motion_reuses_discs_without_altering_the_cut(study, proxy):
+    source = study.parent / "2026-12-17-181l-section-motion-egl"
+    inputs = _read(source / "inputs.json")
+    assert inputs["proxy"] == digest(proxy / "SHA256SUMS")
+    assert set(inputs["pairs"]) == {
+        f"{view}-{mode}-{rev}"
+        for view in ("publication", "ordinary")
+        for mode, rev in (("base", "a"), ("trace", "a"), ("sample", "a"), ("sample", "b"), ("base", "b"))
+    } | {"publication-sample-c"}
+    for pair in inputs["pairs"]:
+        _check_saved_pair(study, source, pair)
+        _, mode, revision = pair.split("-")
+        for cache in ("next", "reuse"):
+            folder = source / f"{pair}-{cache}"
+            sections = _read(folder / "result.json")["sections"]
+            metrics = _read(folder / "metrics.json")
+            if mode == "base":
+                assert "observations" not in sections
+                continue
+            for name, field in (("one", "cut"), ("pair", "second")):
+                trace = sections["observations"][name]
+                rows = sections["moves"][name]
+                timing = summarize_section_trace(rows, sections[field], trace)
+                assert metrics["trace"][name] == timing
+                assert timing["extra_draws"] == 100
+                if mode != "sample":
+                    continue
+                for frame in trace["frames"][1:]:
+                    assert [(s["index"], s["next"]) for s in frame["samples"]] == [(-1, 0), (0, 1)]
+                    assert all(s["mode"] == "temporal" and s["level"] == 2 and not s["force"] for s in frame["samples"])
+                for row in rows:
+                    points = [row["point"]] if name == "one" else [sections["cut"]["point"], row["point"]]
+                    for disc, point in zip(row["discs"], points, strict=True):
+                        assert disc["drawCount"] == 192
+                        assert disc["center"] == pytest.approx([x * 10 for x in point], abs=1e-5)
+                per_step = 1 if name == "one" else 2
+                for key in ("id", "ref"):
+                    identities = [tuple(disc[key] for disc in row["discs"]) for row in rows]
+                    if revision == "a":
+                        assert len({value for step in identities for value in step}) == per_step * len(rows)
+                    else:
+                        assert len(set(identities)) == 1
+                        assert len(set(identities[0])) == per_step
+                for op in ("registerShapeRef", "clearShapesByTag"):
+                    expected = per_step * len(rows) if revision == "a" else 0
+                    assert sum(e["key"] == op for e in trace["events"]) == expected

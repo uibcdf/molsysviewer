@@ -112,7 +112,9 @@ in the design. No Blender installation is needed to resume.
    remain isolated. The [integrated cylinder repairs](performance/181l_interior_20261217.md#final-build-and-next-check)
    bring both cold 181L views to the first mark in about 14.2 s,
    preserve clip state during removal and recover missing surfaces
-   at tight camera limits. Separate motion costs next.
+   at tight camera limits. [Section motion](performance/181l_section_motion_20261217.md)
+   now reuses editing meshes. Investigate the clip transaction and
+   occasional pauses with two planes next.
    The [Jupyter rerun](performance/hp35_hover_20261216.md#live-kernel-replay)
    preserved the two PNG controls, both Movie frames and the cameras
    across 30 cancelled exports with retries on the rebuilt runtime.
@@ -388,9 +390,21 @@ the independent publication pair retained nine images each and
 the complete wall. Scoped validation passed 152 rendering tests,
 77 compatibility and build checks, TypeScript, JS unit tests and
 the native picking, scientific workflow and scene contract browser
-suites. Hosted checks remain outstanding. Next [split section motion
-time](performance/181l_interior_20261217.md#final-build-and-next-check)
-against a fixed section. Applied p95 reached 21.9 ms on the rebuild.
+suites. Hosted checks remain outstanding. Applied p95 reached
+21.9 ms on the rebuild.
+
+Using `d6e27a6d` as control, [the motion study](performance/181l_section_motion_20261217.md)
+separated message delivery, clip application, editing discs, tick
+entry and GPU time. The second draw in each tick advances temporal
+sampling. Keep it. Updating the existing triangle shapes eliminated
+330 disc replacements per two-sweep opening. Plain p95 fell from
+17.2–19.0 to 16.9–17.2 ms. All 22 launches including the independent
+[replay](development_data.md#december-17-section-motion-and-editing-discs)
+retained the original nine images for each camera and the complete
+53-atom wall. The 181 scoped Python checks, TypeScript, JS unit tests
+and five core browser suites passed. Hosted checks remain open.
+Next [isolate clip updates and pauses](performance/181l_section_motion_20261217.md#recovery-and-next-check).
+Two cold intervals still exceeded 30 ms in the plain series.
 The [phase 0 review](pre_1_0_rendering_work_plan.md#remaining-0b-work)
 still needs physical presentation, visible Qt and human evidence.
 

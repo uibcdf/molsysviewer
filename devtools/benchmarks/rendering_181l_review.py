@@ -176,9 +176,6 @@ def _orbit_intervals(row):
 
 def summarize_orbit_trace(row):
     """Split 100 confirmed draws at tick entry, keeping GPU time separate."""
-    from math import isfinite
-    from statistics import median
-
     trace = row["trace"]
     frames = trace["frames"]
     intervals = _orbit_intervals(row)
@@ -186,6 +183,11 @@ def summarize_orbit_trace(row):
         raise ValueError("Expected the initial draw, ten warm-ups and 100 contiguous ticks")
     if trace["gpu"] is not True:
         raise ValueError("Missing WebGL timer queries")
+    return _draw_trace(frames, intervals, "sequence", 1)
+
+
+def _draw_trace(frames, intervals, counter, first):
+    from math import isfinite
 
     # WebGL2 clientWaitSync with no wait. A timeout is an observation,
     # whereas WAIT_FAILED makes the sample unusable.
@@ -194,22 +196,22 @@ def summarize_orbit_trace(row):
     pending = 0
     for i, tick in enumerate(frames):
         if (
-            type(tick["sequence"]) is not int
-            or tick["sequence"] != i + 1
+            type(tick[counter]) is not int
+            or tick[counter] != i + first
             or not all(
                 type(tick[k]) in (int, float) and isfinite(tick[k]) for k in ("clock", "enter", "at", "leave", "ns")
             )
             or tick["ns"] <= 0
             or not tick["enter"] <= tick["at"] <= tick["leave"]
         ):
-            raise ValueError("Invalid orbit tick or GPU query")
+            raise ValueError("Invalid canvas tick or GPU query")
         if i == 0:
             if tick["prior"] is not None:
                 raise ValueError("Unexpected initial fence")
             continue
         last = frames[i - 1]
         if tick["clock"] <= last["clock"] or tick["enter"] < last["leave"]:
-            raise ValueError("Nonmonotonic orbit trace")
+            raise ValueError("Nonmonotonic canvas trace")
         if tick["prior"] not in (already_signaled, timeout_expired, condition_satisfied):
             raise ValueError("Invalid WebGL fence status")
         if i <= 10:
@@ -223,8 +225,13 @@ def summarize_orbit_trace(row):
         values["between_ticks"].append(tick["enter"] - last["at"])
         values["tick_to_draw"].append(tick["at"] - tick["enter"])
         values["gpu"].append(tick["ns"] / 1_000_000)
+    return {"pending_at_next_tick": pending, **_timing_distribution(values)}
+
+
+def _timing_distribution(values):
+    from statistics import median
+
     return {
-        "pending_at_next_tick": pending,
         "median_ms": {k: median(v) for k, v in values.items()},
         "p95_ms": {k: sorted(v)[94] for k, v in values.items()},
         "max_ms": {k: max(v) for k, v in values.items()},
@@ -300,6 +307,69 @@ def summarize_section_motion(rows, plane):
         if step > 0:
             intervals.append(delta)
     return {"median_ms": median(intervals), "p95_ms": sorted(intervals)[94], "max_ms": max(intervals)}
+
+
+def summarize_section_trace(rows, plane, trace):
+    """Attribute the interval between two applied cuts, retaining later draws in the same tick."""
+    from math import isfinite
+
+    summarize_section_motion(rows, plane)
+    frames = trace["frames"]
+    if len(frames) != 111:
+        raise ValueError("Expected 111 section ticks")
+    result = _draw_trace(frames, [row["delta"] for row in rows[10:]], "step", -10)
+    phases = ("_applyClipFromSections", "_repositionHandles", "_updateSectionGizmos")
+    events = {i: {} for i in range(-9, 101)}
+    for event in trace["events"]:
+        key, step = event["key"], event["step"]
+        if key not in ("syncSectionPosition", *phases):
+            continue
+        if step not in events or key in events[step]:
+            raise ValueError(f"Unexpected section event {key} at step {step}")
+        events[step][key] = event
+
+    values = {key: [] for key in ("delivery", "update", "clip", "handles", "discs", "wait", "tail")}
+    extra_draws = 0
+    for row, previous, tick in zip(rows, frames[:-1], frames[1:], strict=True):
+        step, start, sent = row["i"], row["start"], row["sent"]
+        draws = tick["draws"]
+        if (
+            not draws
+            or not all(type(t) in (float, int) and isfinite(t) for t in draws)
+            or not tick["enter"] <= draws[0] <= tick["at"]
+            or draws[1:] != sorted(draws[1:])
+            or any(t < tick["at"] or t > tick["leave"] for t in draws[1:])
+            or tick["at"] != row["applied"]
+            or tick["at"] - previous["at"] != row["delta"]
+            or not previous["leave"] <= start <= sent <= tick["enter"]
+        ):
+            raise ValueError(f"Unmatched section draw at step {step}")
+        calls = events[step]
+        if len(calls) != 4:
+            raise ValueError(f"Missing section event at step {step}")
+        handler = calls["syncSectionPosition"]
+        times = [start, handler["start"]]
+        for key in phases:
+            times.extend((calls[key]["start"], calls[key]["end"]))
+        times.extend((handler["end"], sent))
+        if not all(type(t) in (float, int) and isfinite(t) for t in times) or times != sorted(times):
+            raise ValueError(f"Overlapping section events at step {step}")
+        if step <= 0:
+            continue
+        # Delivery starts at the previous confirmed draw. It includes the
+        # previous tick's tail and the scientific checks before the next message.
+        values["delivery"].append(start - previous["at"])
+        values["update"].append(sent - start)
+        for label, key in zip(("clip", "handles", "discs"), phases, strict=True):
+            values[label].append(calls[key]["end"] - calls[key]["start"])
+        values["wait"].append(tick["enter"] - sent)
+        values["tail"].append(tick["leave"] - tick["at"])
+        extra_draws += len(draws) - 1
+
+    for metric, summary in _timing_distribution(values).items():
+        result[metric].update(summary)
+    result["extra_draws"] = extra_draws
+    return result
 
 
 def summarize_tctim_hover(records, picks):

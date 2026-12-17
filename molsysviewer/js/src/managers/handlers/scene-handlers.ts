@@ -55,7 +55,12 @@ export class SceneHandlers {
 
     // ── Section gizmo state ────────────────────────────────────────────────
     private _activeSections: SectionEntry[] = [];
-    private _sectionGizmoTags = new Set<string>();
+    private _sectionGizmos = new Map<string, {
+        ref: string;
+        centerA: [number, number, number];
+        normal: SectionEntry["normal"];
+        radius: number;
+    }>();
     private _sectionHandles = new Map<string, HTMLElement>();
     private _sectionRimHandles = new Map<string, HTMLElement>();
     private _dragDisabledTags = new Set<string>();
@@ -296,13 +301,14 @@ export class SceneHandlers {
 
     private async _updateSectionGizmos(sections: SectionEntry[]) {
         const NM_TO_A = 10.0;
-        // Clear previous gizmo shapes
-        for (const tag of this._sectionGizmoTags) {
-            await this.callbacks.clearShapesByTag(tag);
-        }
-        this._sectionGizmoTags.clear();
-
         const visibleSections = sections.filter(section => !section.hidden);
+        const visible = new Set(visibleSections.map(section => section.tag));
+        for (const [tag, { ref }] of this._sectionGizmos) {
+            // A scene clear may have removed the cell independently.
+            if (visible.has(tag) && this.plugin.state.data.cells.has(ref)) continue;
+            await this.callbacks.clearShapesByTag(`__msv_sgizmo_${tag}`);
+            this._sectionGizmos.delete(tag);
+        }
         if (visibleSections.length === 0) return;
 
         const camera = this.plugin.canvas3d?.camera;
@@ -317,16 +323,25 @@ export class SceneHandlers {
                 section.point[1] * NM_TO_A,
                 section.point[2] * NM_TO_A,
             ];
-            const vertices = this._buildDiscVertices(centerA, section.normal, discRadius, 32);
+            const previous = this._sectionGizmos.get(section.tag);
+            if (previous && previous.radius === discRadius
+                && centerA.every((value, i) => value === previous.centerA[i])
+                && section.normal.every((value, i) => value === previous.normal[i])) continue;
+
+            // Keep a snapshot even when the drag handler mutates the active section.
+            const normal: SectionEntry["normal"] = [...section.normal];
+            const vertices = this._buildDiscVertices(centerA, normal, discRadius, 32);
             // The two DOM handles edit the plane. Hits through the disc belong
             // to the underlying scene, including labels and channel surfaces.
             const ref = await addTriangleFacesFromPython(this.plugin, {
                 vertices,
                 colors: 0x00e5ff,
                 alpha: 0.30,
-            }, { pickable: false });
-            this.callbacks.registerShapeRef(ref, gizmoTag);
-            this._sectionGizmoTags.add(gizmoTag);
+            }, { pickable: false, previous: previous?.ref });
+            const id = StateObjectRef.resolveRef(ref);
+            if (!id) continue;
+            if (id !== previous?.ref) this.callbacks.registerShapeRef(id, gizmoTag);
+            this._sectionGizmos.set(section.tag, { ref: id, centerA, normal, radius: discRadius });
         }
     }
 

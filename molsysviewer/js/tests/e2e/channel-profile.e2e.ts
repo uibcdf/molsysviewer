@@ -89,7 +89,51 @@ try {
         assert.deepEqual(disc, [[true, false]]);
         await checkPick("mouth", [-1, 0.5, 0], { face: 8 }, [0, 2, 3]);
     }
-    await page.evaluate(() => (window as any).c.handleMessage({ op: "set_sections", sections: [] }));
+    const motion = await page.evaluate(async () => {
+        const { c, Harness } = window as any;
+        const apply = (msg: any) => c.handleMessage(msg, { throwOnError: true });
+        const cut = { tag: "cut", point: [0, 0, 0.3], normal: [0, 0, 1] };
+        const side = { tag: "side", point: [0, 0, 0], normal: [1, 0, 0] };
+        const cells = c.plugin.state.data.cells;
+        const refs = (tag: string) => Harness.inspectTaggedRefs(c, "shape", "__msv_sgizmo_" + tag);
+        const read = (tag: string) => {
+            const found = refs(tag);
+            if (found.length !== 1) throw Error("Unexpected disc count for " + tag);
+            const ref = found[0].ref;
+            const { repr } = cells.get(ref).obj.data;
+            const [mesh] = repr.renderObjects;
+            const points = Array.from(mesh.values.aPosition.ref.value.slice(0, 192 * 3)) as number[];
+            if (!mesh.state.visible || mesh.state.pickable || mesh.values.drawCount.ref.value !== 192)
+                throw Error("Invalid editing mesh");
+            return { ref, id: mesh.id, version: repr.geometryVersion, center: points.slice(0, 3),
+                horizontal: points.every((v, i) => i % 3 !== 2 || v === points[2]) };
+        };
+        await apply({ op: "set_sections", sections: [cut, side] });
+        const fixed = read("cut"), initial = read("side");
+        await apply({ op: "sync_section_position", tag: "side", point: [0.1, 0, 0] });
+        const moved = read("side");
+        await apply({ op: "sync_section_position", tag: "side", point: [0.1, 0, 0], normal: [0, 0, 1] });
+        const rotated = read("side"), unchanged = read("cut");
+        await apply({ op: "clear_shapes_by_tag", tag: "__msv_sgizmo_side" });
+        await apply({ op: "sync_section_position", tag: "side", point: [0.1, 0, 0] });
+        const recovered = read("side");
+        await apply({ op: "set_sections", sections: [cut, { ...side, hidden: true }] });
+        const hidden = refs("side").length === 0 && !cells.has(recovered.ref);
+        await apply({ op: "set_sections", sections: [] });
+        const empty = refs("cut").length === 0 && !cells.has(fixed.ref);
+        return { fixed, unchanged, initial, moved, rotated, recovered, hidden, empty };
+    });
+    assert.deepEqual(motion.fixed, motion.unchanged);
+    for (const snapshot of [motion.moved, motion.rotated]) {
+        assert.equal(snapshot.ref, motion.initial.ref);
+        assert.equal(snapshot.id, motion.initial.id);
+        assert.deepEqual(snapshot.center, [1, 0, 0]);
+    }
+    assert.equal(motion.moved.horizontal, false);
+    assert.equal(motion.rotated.horizontal, true);
+    assert.notEqual(motion.recovered.ref, motion.initial.ref);
+    assert.deepEqual(motion.recovered.center, motion.rotated.center);
+    assert.ok(motion.recovered.horizontal && motion.hidden && motion.empty);
     // Change representation without reusing any of the previous hit tags.
     await page.evaluate(async () => {
         const c = (window as any).c;
