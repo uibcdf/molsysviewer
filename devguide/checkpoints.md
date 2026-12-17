@@ -95,6 +95,9 @@ in the design. No Blender installation is needed to resume.
    The [first applied draw](performance/181l_draw_20261216.md)
    waited for cylinder color in all 12 cold traces. Pausing replay
    delayed intermediate feedback and slowed reuse. Keep the current loop.
+   The [depth pilot](performance/181l_depth_20261217.md) saved 346–444 ms
+   on a cold opening. The first transparent draw on native cylinders
+   took 125–127 ms instead of 2–3 ms. Keep current depth scheduling.
    The [Jupyter rerun](performance/hp35_hover_20261216.md#live-kernel-replay)
    preserved the two PNG controls, both Movie frames and the cameras
    across 30 cancelled exports with retries on the rebuilt runtime.
@@ -320,9 +323,18 @@ complete cold scene. It removed all intermediate draws and increased
 the median on reuse. The pilot stays isolated. The
 [replay](development_data.md#december-16-first-applied-draw-of-181l)
 recovered both publication controls byte for byte, the wall mark
-and all 53 indices. Next [check depth consumers](performance/181l_draw_20261216.md#first-interaction-and-next-check)
-with opacity changes and context recovery. Physical presentation
-remains open.
+and all 53 indices.
+
+The [December 17 depth comparison](performance/181l_depth_20261217.md)
+at `f7b6a3a1` isolated two unused cylinder links. All 24 181L openings
+kept the two views and the 53-atom wall. The [native controls](development_data.md#december-17-cylinder-depth-in-181l)
+covered opacity, export, real picks and two context restorations per
+launch on SwiftShader and EGL. Deferral shifted a synchronous wait
+to the first transparent draw. Keep the pilot isolated. Next compare
+[181L orbit timing](performance/181l_depth_20261217.md#decision-and-next-check)
+for both cameras against the browser animation clock and GPU queries.
+The [phase 0 review](pre_1_0_rendering_work_plan.md#remaining-0b-work)
+still needs physical presentation, visible Qt and human evidence.
 
 The [181L Studio rehearsal](performance/181l_trials_20261216.md)
 found that the editing disc intercepted right clicks on Asp10 O.

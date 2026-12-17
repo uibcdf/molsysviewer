@@ -2200,3 +2200,63 @@ bash "$draw181/probes/replay.sh.txt" --one
 Use `--images` for all eight readbacks, `--all` for the full series or
 `--prepare-only` to verify the builders. Remove the task directory and
 its isolated dependencies and caches after inspection.
+
+## December 17 cylinder depth in 181L
+
+The [depth comparison](performance/181l_depth_20261217.md) lives under
+`qualification/pre-1.0/2026-12-17-181l-depth-egl/`. Use the same
+providers, reader, toolchain and device as the [first applied
+draw](#december-16-first-applied-draw-of-181l). The harness matches
+MolSysViewer `f7b6a3a1` with installed Mol* 5.13.1. Use this inventory
+and its offline tests.
+
+* `inputs.json` records the order of 12 pairs. A new Python process
+  and empty driver cache start each `-next` case. A fresh browser then
+  reuses both in `-reuse`. Cases ending in `px` before the cache suffix
+  include the first applied image. The other pairs isolate interaction.
+* `base-inputs.json` and `depth-inputs.json` identify the native inputs,
+  existing transformations and consumed bytes. `probes/` holds the
+  isolated browser and native comparisons as text. No provider file
+  gets replaced in the checkout or npm installation.
+* `cpu-*` and `gpu-*` contain native cylinder controls on SwiftShader and
+  physical EGL. The `first-` prefix identifies the earlier immediate
+  captures. The later controls wait for SMAA textures and time the
+  synchronous draws. Compare within each backend.
+
+From the MolSysViewer checkout in `MolI_dev@3.14` run the checks below.
+
+```bash
+export ROOT="$PWD" data=/fast_data_2/MolI/molsysviewer/local_data
+export q="$data/qualification/pre-1.0" js="$ROOT/molsysviewer/js"
+export depth181="$q/2026-12-17-181l-depth-egl" MOLSYSVIEWER_RENDERING_DATA="$data"
+(
+    set -e
+    cd "$data"
+    sha256sum -c --quiet "$ROOT/devguide/development_data.sha256"
+    cd "$depth181"
+    sha256sum -c --quiet SHA256SUMS
+    for f in */SHA256SUMS
+    do
+        (cd "${f%/*}" && sha256sum -c --quiet SHA256SUMS)
+    done
+)
+python -B -m pytest --receptor=llm tests/test_181l_depth.py
+```
+
+Reserve the original GPU and CPU allocation for live replay. Use
+a fresh directory. The default rebuilds both providers, repeats the
+settled SwiftShader pair and opens the publication pilot twice.
+
+```bash
+export PYTHON="$(command -v python)" PW_CHROMIUM_BIN=/usr/bin/google-chrome
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 NUMBA_NUM_THREADS=1
+export MKL_NUM_THREADS=1 RAYON_NUM_THREADS=1 GOMAXPROCS=4
+export W="$(mktemp -d "$ROOT/.depth-181l-XXXXXXXX")"
+export MPLCONFIGDIR="$W/mpl"
+(cd "$js" && npm run build:harness)
+bash "$depth181/probes/replay-depth.sh.txt" --one
+```
+
+Use `--native` for both native series, `--images` for the eight full
+181L captures, `--prepare-only` to check the builds or `--all` to
+repeat all cases. Remove the scratch directory after checking results.
