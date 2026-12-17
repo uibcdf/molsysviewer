@@ -1,5 +1,7 @@
 """Verify the moving structural sections, the native mixed clips and the recovered views."""
 
+import gzip
+import hashlib
 import json
 import os
 from math import sin, tau
@@ -78,6 +80,40 @@ def intervals(study):
     return study.parent / "2026-12-17-181l-intervals-egl"
 
 
+@pytest.fixture(scope="module")
+def interior(study):
+    return study.parent / "2026-12-17-181l-interior-egl"
+
+
+@pytest.fixture(scope="module")
+def proxy(study):
+    return study.parent / "2026-12-17-181l-proxy-egl"
+
+
+def test_interior_builds_and_failed_control(study, intervals, interior):
+    inputs = _read(interior / "inputs.json")
+    for ref in (study, intervals):
+        assert inputs["references"][ref.name] == digest(ref / "SHA256SUMS")
+        assert inputs["harness"] == _read(ref / "inputs.json")["harness"]
+    assert inputs["trial"] != inputs["harness"]
+    assert inputs["upstream"] == "30d4104dfdd825e729931370c2bce934a967b86d"
+    original = _read(interior / "body-type-control.js.json")
+    for mode in ("control", "shared"):
+        native = _read(interior / f"body-type-{mode}.js.json")
+        assert native == _read(interior / f"body-host-{mode}.js.json")
+        assert native == _read(interior / f"caps-type-{mode}.js.json")
+        assert native.keys() == original.keys()
+        for path, hashes in native.items():
+            assert hashes["original"] == original[path]["original"]
+            changed = mode == "shared" and path == "lib/mol-gl/shader/cylinders.frag.js"
+            assert (hashes["original"] != hashes["consumed"]) == changed
+    assert "page.evaluate: Error: GL error" in (interior / "failed.log").read_text()
+    assert inputs["failed"] == "publication-control-d-next"
+    assert set(inputs["partial"]) == {"draw", "one", "one-moved", "pair", "pair-moved", "inverted"}
+    expected = _read(study / "publication-control-a-next/result.json")["images"]
+    assert all(expected[k] == sha for k, sha in inputs["partial"].items())
+
+
 def test_interval_probe_changes_only_common_clip(study, intervals):
     reference = _read(study / "inputs.json")
     inputs = _read(intervals / "inputs.json")
@@ -130,13 +166,30 @@ def _check_native_images(study, stages, expected, confirmed, failed_removal):
         "gpu-interval",
         "gpu-interval-b",
         "gpu-interval-c",
+        "cpu-body-a",
+        "gpu-body-a",
+        "gpu-body-b",
+        "gpu-body-c",
+        "cpu-native",
+        "gpu-native",
+        "cpu-camera",
+        "gpu-camera",
     ],
 )
-def test_native_mixed_clips_and_recovery(study, intervals, prefix):
+def test_native_mixed_clips_and_recovery(study, intervals, interior, proxy, prefix):
     device = prefix.split("-")[0]
     confirmed = prefix != device
-    interval_probe = "-interval" in prefix
-    folder = intervals if interval_probe else study
+    if "-interval" in prefix:
+        folder, pilot = intervals, "once"
+    elif "-body" in prefix:
+        folder, pilot = interior, "shared"
+    elif "-native" in prefix:
+        folder, pilot = interior / "sync", "sync"
+    elif "-camera" in prefix:
+        folder, pilot = proxy, "near"
+        prefix = f"{device}-native"
+    else:
+        folder, pilot = study, "section"
     baseline = _read(study / f"{device}-control-next/result.json")
     low, high = baseline["first"]["objectId"], baseline["other"]["objectId"]
     assert low != high
@@ -162,7 +215,7 @@ def test_native_mixed_clips_and_recovery(study, intervals, prefix):
     assert expected["opaque"] == expected["none"] == expected["none-clear"] == expected["restored-again"]
     assert expected["pair"] == expected["one"] == expected["restored-one"] == expected["pair-again"]
     assert expected["sphere"] == expected["mixed"] != expected["pair"]
-    for mode in ("control", "once" if interval_probe else "section"):
+    for mode in (pilot,) if pilot in ("sync", "near") else ("control", pilot):
         case = f"{prefix}-{mode}-next"
         row = _read(folder / case / "result.json")
         assert row["provider"] == mode and row["device"] == device
@@ -171,7 +224,7 @@ def test_native_mixed_clips_and_recovery(study, intervals, prefix):
         assert row["first"] == baseline["first"] and row["other"] == baseline["other"]
         assert row["first"] == row["retained"] != row["other"] == row["again"]
         assert row["removed"] is None
-        if interval_probe:
+        if pilot == "once":
             variants = {
                 s["variant"]
                 for s in row["trace"]["shaders"]
@@ -179,6 +232,7 @@ def test_native_mixed_clips_and_recovery(study, intervals, prefix):
             }
             expected_variants = {"colorWboit", "pick", "marking", "depth", "emissive", "tracing"}
             assert variants == (expected_variants if mode == "once" else set())
+        if pilot != "section":
             assert [c.get("programs") for c in row["checks"]] == [c.get("programs") for c in baseline["checks"]]
         _check_native_images(study, row["stages"], expected, confirmed, case == "gpu-section-next")
         checks = {c["name"]: c for c in row["checks"]}
@@ -212,6 +266,38 @@ def test_saved_msv_motion_and_recovery(study, intervals, view, mode):
     source = intervals if mode == "once" else study
     inputs = _read(source / "inputs.json")
     (pair,) = [name for name in inputs["pairs"] if name.startswith(f"{view}-{mode}-")]
+    _check_saved_pair(study, source, pair)
+
+
+def test_interior_motion_and_recovery(study, interior):
+    pairs = _read(interior / "inputs.json")["pairs"]
+    assert len(set(pairs)) == 7
+    for view in ("ordinary", "publication"):
+        assert {f"{view}-shared-a", f"{view}-shared-b"} <= set(pairs)
+    for pair in pairs:
+        _check_saved_pair(study, interior, pair)
+
+
+def test_section_removal_during_draw(study, interior):
+    source = interior / "sync"
+    metadata = _read(source / "inputs.json")
+    assert metadata["replica"] == "publication-sync-b"
+    assert metadata["partial"] == _read(interior / "inputs.json")["partial"]
+    failure = (source / "publication-shared-a-next/service.log").read_text()
+    assert "page.evaluate: Error: GL error" in failure and "status=1/FAILURE" in failure
+    for pair in ("publication-sync-a", "ordinary-sync-a", metadata["replica"]):
+        _check_saved_pair(study, source, pair)
+    for pair, count in (("publication-trace-a", 11), ("publication-trace-b", 0)):
+        _check_saved_pair(study, source, pair)
+        log = (source / f"{pair}-next/service.log").read_text()
+        assert log.count(" none\n") == 38
+        assert log.count("GL-failure") == log.count("none applied 1281 false") == count
+        assert log.count("INVALID_VALUE") == count * 18
+        assert "pixels differ" not in log and "Verified 93 loaded provider modules" in log
+
+
+def _check_saved_pair(study, source, pair):
+    view, mode, _ = pair.split("-")
     size = 0
     for cache in ("next", "reuse"):
         folder = source / f"{pair}-{cache}"
@@ -257,10 +343,12 @@ def test_saved_msv_motion_and_recovery(study, intervals, view, mode):
             assert digest(study / "images" / f"{sha}.png") == sha
         specialized = 3 if mode == "section" else 0
         snapshots = study_data["snapshots"]
-        assert [s["name"] for s in snapshots] == ["one", "pair", "inverted", "none", "again", "restored"]
-        assert [(s["shader"], s["program"]) for s in snapshots] == [
-            (s["shader"], s["program"]) for s in control["sections"]["snapshots"]
-        ]
+        sequence = ["one", "pair", "inverted", "none", "again", "restored"]
+        if mode == "trace":
+            sequence.extend(["inverted", "none", "again"] * 18 + ["restored"])
+        assert [s["name"] for s in snapshots] == sequence
+        reference = {s["name"]: (s["shader"], s["program"]) for s in control["sections"]["snapshots"]}
+        assert [(s["shader"], s["program"]) for s in snapshots] == [reference[name] for name in sequence]
         for s in snapshots:
             assert s["start"] <= s["sent"] <= s["applied"]
             assert s["cylinders"] == 3 and s["special"] == (0 if s["name"] == "none" else specialized)
@@ -282,3 +370,134 @@ def test_saved_msv_motion_and_recovery(study, intervals, view, mode):
                 delta = [a - b for a, b in zip(point, plane["point"])]
                 along = sum(a * b for a, b in zip(delta, plane["normal"]))
                 assert delta == pytest.approx([along * v for v in plane["normal"]], abs=1e-8)
+
+
+@pytest.mark.parametrize("device", ["gpu", "cpu"])
+def test_draw_before_clip_removal_is_committed(interior, device):
+    empty = ["uniform1iv", "uniform1iv", "uniform3fv", "uniform4fv", "uniform3fv", "uniformMatrix4fv"]
+    for mode, count, error, uploads in (("plain", 0, 1281, empty), ("sync", 1, 0, [])):
+        row = _read(interior / f"sync/{device}-between-{mode}-next/result.json")
+        assert row["provider"] == mode and row["device"] == device
+        assert not row["errors"] and row["remaining"] == 0
+        assert row["rows"][-2:] == [
+            {"name": "between", "err": error, "uploads": uploads, "count": count},
+            {"name": "after", "err": 0},
+        ]
+        images = {s["name"]: s["png"] for s in row["stages"]}
+        assert images["front"] == images["between"] != images["after"] == images["base"]
+        for sha in images.values():
+            assert digest(interior / "caps" / f"{sha}.png") == sha
+
+
+@pytest.mark.parametrize("device", ["gpu", "cpu"])
+def test_interior_end_caps_and_depth(interior, device):
+    def load(mode):
+        row = _read(interior / f"{device}-frustum-{mode}-next/result.json")
+        assert row["provider"] == mode and row["device"] == device
+        assert set(row["gpus"]) == ({1} if device == "gpu" else set())
+        assert not row["errors"] and row["remaining"] == 0
+        assert len(row["stages"]) == len(row["rows"]) == 13
+        return row
+
+    control, shared = load("control"), load("shared")
+    combined = _read(interior / f"sync/{device}-end-sync-next/result.json")
+    assert combined["rows"] == control["rows"] and combined["stages"] == control["stages"]
+    assert not combined["errors"] and combined["remaining"] == 0
+    assert control["rows"] == shared["rows"]
+    assert control["stages"] == shared["stages"]
+    stages = {s["name"]: s for s in shared["stages"]}
+    rows = {r["name"]: r for r in shared["rows"]}
+    assert len(stages) == 13 and stages.keys() == rows.keys()
+    for name, stage in stages.items():
+        assert digest(interior / "caps" / f"{stage['png']}.png") == stage["png"]
+        if name == "transparent":
+            assert rows[name]["alpha"] == 0.45 and stage["front"] is stage["back"] is None
+            continue
+        for side in ("front", "back"):
+            sha = stage[side]["sha"]
+            pixels = gzip.decompress((interior / "caps" / f"{sha}.rgba.gz").read_bytes())
+            assert len(pixels) == 480 * 360 * 4 and hashlib.sha256(pixels).hexdigest() == sha
+            for point, value in zip(rows[name]["points"], stage[side]["values"], strict=True):
+                offset = 4 * (int(point[1]) * 480 + int(point[0]))
+                assert int.from_bytes(pixels[offset : offset + 4], "little") / 2**32 == value
+    # The original vertex shader loses coverage at the tight far limit on both devices.
+    assert rows["tight"]["picks"] == [0, 1, 2, None]
+    assert rows["tight-near"]["picks"] == [None] * 4
+    for a, b in (("tight", "far"), ("tight-near", "near")):
+        assert rows[a]["near"] == rows[b]["near"] and rows[a]["far"] < rows[b]["far"]
+        assert [p[:2] for p in rows[a]["points"]] == [p[:2] for p in rows[b]["points"]]
+    for name in rows.keys() - {"transparent", "tight", "tight-near"}:
+        assert rows[name]["picks"] == [0, 1, 2, 3]
+    for key in ("front", "back", "png"):
+        assert stages["base"][key] == stages["restored"][key]
+        assert stages["back"][key] == stages["opaque"][key]
+    assert stages["transparent"]["png"] != stages["opaque"]["png"]
+    # All four centre rays survive the cut. Off-centre rays can disappear entirely.
+    assert stages["front"]["back"]["values"] == stages["base"]["back"]["values"]
+    assert stages["back"]["front"]["values"] == stages["base"]["front"]["values"]
+    for name, side in (("front", "front"), ("back", "back"), ("near-cut", "front"), ("perspective", "front")):
+        projected = [p[2] for p in rows[name]["points"]]
+        assert stages[name][side]["values"] == pytest.approx(projected, abs=2e-6)
+    assert all(0 < depth < 1e-6 for depth in stages["near"]["front"]["values"])
+    assert not rows["hollow"]["solid"] and stages["hollow"]["png"] != stages["front"]["png"]
+
+
+def test_near_plane_181l_replay(study, interior, proxy):
+    inputs = _read(proxy / "inputs.json")
+    assert inputs["interior"] == digest(interior / "SHA256SUMS")
+    assert inputs["pairs"] == ["ordinary-near-a", "publication-near-a", "publication-near-b"]
+    for pair in inputs["pairs"]:
+        _check_saved_pair(study, proxy, pair)
+
+
+@pytest.mark.parametrize("device", ["gpu", "cpu"])
+def test_near_plane_coverage_and_true_far_rejection(interior, proxy, device):
+    def load(case):
+        row = _read(proxy / f"{device}-{case}-next/result.json")
+        assert row["device"] == device and row["provider"] == case.split("-")[-1]
+        assert set(row["gpus"]) == ({1} if device == "gpu" else set())
+        assert not row["errors"] and row["remaining"] == 0
+        for stage in row["stages"]:
+            for key in ("png", "front", "back"):
+                if stage[key] is None:
+                    continue
+                sha = stage[key] if key == "png" else stage[key]["sha"]
+                name = sha + (".png" if key == "png" else ".rgba.gz")
+                path = proxy / "buffers" / name
+                if not path.exists():
+                    path = interior / "caps" / name
+                data = path.read_bytes()
+                if key != "png":
+                    data = gzip.decompress(data)
+                    assert len(data) == 480 * 360 * 4
+                assert hashlib.sha256(data).hexdigest() == sha
+        return row
+
+    current = load("proxy-near")
+    baseline = _read(interior / f"sync/{device}-end-sync-next/result.json")
+    assert current["stages"][2:] == baseline["stages"][2:]
+    assert current["rows"][2:] == baseline["rows"][2:]
+    for before, after in zip(baseline["rows"][:2], current["rows"][:2], strict=True):
+        assert None in before["picks"]
+        assert after == {**before, "picks": [0, 1, 2, 3]}
+    images = {s["name"]: s["png"] for s in current["stages"]}
+    assert images["tight-near"] == images["near"]
+    if device == "gpu":
+        assert images["tight"] == images["far"]
+
+    # The box is only a proxy. Actual hits outside the depth range must still disappear.
+    original, updated = load("plane-sync"), load("plane-near")
+    assert original["rows"] == updated["rows"] and original["stages"] == updated["stages"]
+    for index, mode in ((0, "orthographic"), (3, "perspective")):
+        opened, cut, restored = updated["rows"][index : index + 3]
+        assert opened["mode"] == cut["mode"] == restored["mode"] == mode
+        assert (opened["near"], opened["far"], cut["near"], cut["far"]) == (11, 29, 16, 24)
+        # In perspective the nearer cylinder overlaps the last centre until it is clipped.
+        assert opened["picks"] == restored["picks"] == [0, 1, 2, 3 if index == 0 else 2]
+        assert cut["picks"] == [None, 1, None, 3]
+        first, middle, last = updated["stages"][index : index + 3]
+        for field in ("png", "front", "back"):
+            assert first[field] == last[field] != middle[field]
+        front, back = (middle[side]["values"] for side in ("front", "back"))
+        assert front[0] == back[0] == front[2] == back[2] == back[3] == 0
+        assert 0 < front[1] < back[1] < front[3] < 1

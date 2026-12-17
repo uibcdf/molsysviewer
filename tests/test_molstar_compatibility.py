@@ -22,6 +22,9 @@ _REVIEW_TARGETS = {
     "pick-linking": "lib/mol-canvas3d/helper/shader-manager.js",
     "hover-target": "lib/mol-canvas3d/helper/interaction-events.js",
     "animation-variants": "lib/mol-gl/shader/chunks/common-animation.glsl.js",
+    "cylinder-interior": "lib/mol-gl/shader/cylinders.frag.js",
+    "cylinder-near": "lib/mol-gl/shader/cylinders.vert.js",
+    "clip-state": "lib/mol-gl/webgl/render-item.js",
     "pending-programs": "lib/mol-gl/webgl/resources.js",
     "marking-preparation": "lib/mol-canvas3d/passes/marking.js",
     "depth-levels": "lib/mol-canvas3d/passes/hi-z.js",
@@ -66,6 +69,41 @@ def test_reviewed_readers_cover_their_native_inputs():
         "lib/mol-gl/shader/chunks/common-animation.glsl.js",
         "lib/mol-gl/webgl/render-item.js",
         "lib/mol-gl/webgl/resources.js",
+    }
+    assert files("cylinder-interior") == {
+        _REVIEW_TARGETS["cylinder-interior"],
+        "lib/mol-gl/shader/cylinders.vert.js",
+        "lib/mol-gl/shader/chunks/common-clip.glsl.js",
+        "lib/mol-gl/shader-code.js",
+        "lib/mol-gl/renderer.js",
+        "lib/mol-geo/geometry/cylinders/cylinders.js",
+    }
+    assert files("cylinder-near") == files("cylinder-interior") | {
+        "lib/mol-canvas3d/camera.js",
+        "lib/mol-gl/shader/chunks/assign-clipping-varying.glsl.js",
+    }
+    geometries = {
+        "mesh",
+        "points",
+        "spheres",
+        "cylinders",
+        "text",
+        "lines",
+        "direct-volume",
+        "image",
+        "texture-mesh",
+        "merged",
+    }
+    assert files("clip-state") == {
+        _REVIEW_TARGETS["clip-state"],
+        "lib/mol-gl/renderable.js",
+        "lib/mol-gl/renderable/schema.js",
+        "lib/mol-geo/geometry/base.js",
+        "lib/mol-util/clip.js",
+        "lib/mol-util/value-cell.js",
+        "lib/mol-gl/render-object.js",
+        "lib/mol-gl/webgl/program.js",
+        *(f"lib/mol-gl/renderable/{name}.js" for name in geometries),
     }
     shared = {"lib/mol-canvas3d/canvas3d.js", "lib/mol-gl/webgl/context.js", "lib/mol-gl/webgl/resources.js"}
     assert files("pending-programs") == shared | {
@@ -182,6 +220,42 @@ def test_build_guards_reviewed_native_inputs(tmp_path, fault, boundary):
             assert "Missing Mol* animation-variants review target" in result.stderr
         if fault == "duplicate_target":
             assert "Duplicate Mol* animation-variants review target" in result.stderr
+
+
+def test_cylinder_backports_share_caps_and_preserve_native_depth():
+    """Verify proxy coverage and analytical rejection in the actual 5.13.1 build."""
+    node = shutil.which("node")
+    assert node is not None
+    program = """
+        import { build } from 'esbuild';
+        import { molstarCompatibilityPlugin } from './scripts/molstar-compatibility.mjs';
+        const result = await build({
+            stdin: {
+                contents: "export * from 'molstar/lib/mol-gl/shader/cylinders.frag.js';" +
+                          "export * from 'molstar/lib/mol-gl/shader/cylinders.vert.js';",
+                resolveDir: process.cwd()
+            },
+            bundle: true, write: false, format: 'esm', plugins: [molstarCompatibilityPlugin()]
+        });
+        const url = 'data:text/javascript;base64,' + Buffer.from(result.outputFiles[0].contents).toString('base64');
+        process.stdout.write(JSON.stringify(await import(url)));
+    """
+    built = json.loads(subprocess.check_output([node, "--input-type=module", "-e", program], cwd=JS, timeout=30))
+    vertex = built["cylinders_vert"]
+    assert "if (gl_Position.z < -gl_Position.w) { gl_Position.z = -gl_Position.w; }" in " ".join(vertex.split())
+    assert "mvPosition.z -=" not in vertex
+    shader = built["cylinders_frag"]
+    assert "if (fragmentDepth < 0.0) discard;" in shader
+    assert "if (fragmentDepth > 1.0) discard;" in shader
+    block = shader[
+        shader.index("    if (uDoubleSided || solidInterior || depthBack)") : shader.index("\n}\n\nvoid main()")
+    ]
+    assert block.count("inside = fragmentDepth > 0.0;") == 3
+    assert block.index("if (!inside)") < block.index("if (topCap") < block.index("if (inside)")
+    assert block.count("solidInteriorCap(") == block.count("solidInteriorBackCap(") == 1
+    assert hashlib.sha256((block + "\n").encode()).hexdigest() == (
+        "3f67da21a2e31df431d4d4fb229a1e10c5124c1dcefe1a80fb50e91c45295ec7"
+    )
 
 
 def test_component_cache_repair_preserves_native_chemistry_and_releases_inputs(tmp_path):

@@ -1,0 +1,24 @@
+{
+  "issue": "MolI/molsysviewer#39",
+  "version": "5.13.1",
+  "files": {
+    "lib/mol-gl/webgl/render-item.js": "45e5ce65412e916c6049d2b392ef08bb2d70c5f55e4cad9676c002ff58c63d05",
+    "lib/mol-gl/renderable.js": "cd1f58b179406ad0f143566881811d800cc9b982f70ce7c0b52382763c48c1f2",
+    "lib/mol-gl/renderable/schema.js": "4a48a90be1f832160895faa98c4b45d02c3dfddb6ab37473390c283227e65d49",
+    "lib/mol-geo/geometry/base.js": "b6de0280378b802a4f36a9b9c907c7a857930bbc661817ddd5933cbde07d2788",
+    "lib/mol-util/clip.js": "d6da411d64ab2f7baca68de6c2b824639facc1855d0fe68d5e7e481894ac9e46",
+    "lib/mol-util/value-cell.js": "68a1a403f6346e679315055eb7e9b14678f6b17aa3021a87e1a13deacc1668c1",
+    "lib/mol-gl/render-object.js": "60a13d0b9584ce1e9093d8dfb1445ce81f1ec7f3db0fd1a6e9cdda364321359a",
+    "lib/mol-gl/webgl/program.js": "e0f7791a64b072fd5c75785a6d1b4c885c4389843f327b52582aa3b158e022a8",
+    "lib/mol-gl/renderable/mesh.js": "5ffabf18888f8cc562d5c02f2f8de5bd62ab5edb1ade16f99a9ae18c003f33a2",
+    "lib/mol-gl/renderable/points.js": "5779f1ca8be275d122d8fb0345a51083d46c5ce3f0a80d6b6bd2e4f1e0e8e032",
+    "lib/mol-gl/renderable/spheres.js": "a21588fb50ef667491e3bd2c73e580d17319177459fe674ee8a1a11ab1414ac1",
+    "lib/mol-gl/renderable/cylinders.js": "47836d7c8d6c001e5d9d3e90d16574abfc01f214cf5204883fb49a9ae59e012c",
+    "lib/mol-gl/renderable/text.js": "d1d504c7df1d9ab3429be865612cab6e2b54900f05084d6a05e1cf9073430e9a",
+    "lib/mol-gl/renderable/lines.js": "169d68c031cd91b188ca7245e5e37dc6c1e544cd7a7e9b36a9975ae2d7bc3e12",
+    "lib/mol-gl/renderable/direct-volume.js": "093d62e7e470ba684e18f7f72df8bd4fa62a253f5727fcd9f48b112beefb8b72",
+    "lib/mol-gl/renderable/image.js": "32df1d1abdd5bf220f984ec0fffd8a6e710888b08b73a0582984409e13c77b42",
+    "lib/mol-gl/renderable/texture-mesh.js": "4f7cd07091e06dab484f23cdabbe0b57250f40d25dda43e29ac00fa960ba9e06",
+    "lib/mol-gl/renderable/merged.js": "b31ae7ee3d6ac76280cc867ea779cc3373eb87b2fa649ab9f7e770c769f74557"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "issue": "MolI/molsysviewer#39",
+  "version": "5.13.1",
+  "files": {
+    "lib/mol-gl/shader/cylinders.frag.js": "96f5a19185e3df858979c54adec45c14700dc607e57e98c2fd5596b6c074cef3",
+    "lib/mol-gl/shader/cylinders.vert.js": "e8c75232f09cadb0fd88a86d7e86fc80ea661d1da7a381b920cf3b9f75ad11db",
+    "lib/mol-gl/shader/chunks/common-clip.glsl.js": "f919e8bfc6f73679be31939df32f1cd8d6388fd13465680b555e2f4a6d67bdbd",
+    "lib/mol-gl/shader-code.js": "87ea046e63cea47260714cdb5d674230e64ea95d3c3c975bb16df0c60269a40a",
+    "lib/mol-gl/renderer.js": "933f6c55863319b961c18e4091433a1d9ecbeacccad98b1558ad5e46cc6b32a8",
+    "lib/mol-geo/geometry/cylinders/cylinders.js": "6de596e57375fd8a1ae40957f2d27eaa4597687d7fcd515d775c5eedc42cd0dc"
+  }
+}

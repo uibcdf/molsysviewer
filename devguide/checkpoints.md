@@ -108,8 +108,11 @@ in the design. No Blender installation is needed to resume.
    [Moving sections](performance/181l_sections_20261217.md) recovered
    every wall click and original image in both cameras. A specialized
    pair delayed a mixed clip. Reusing the general ray intervals saved
-   2.38 s on the first pair in the native EGL median. Keep the current
-   renderer and [compare cylinder interiors](performance/181l_sections_20261217.md#next-check).
+   2.38 s on the first pair in the native EGL median. Both pilots
+   remain isolated. The [integrated cylinder repairs](performance/181l_interior_20261217.md#final-build-and-next-check)
+   bring both cold 181L views to the first mark in about 14.2 s,
+   preserve clip state during removal and recover missing surfaces
+   at tight camera limits. Separate motion costs next.
    The [Jupyter rerun](performance/hp35_hover_20261216.md#live-kernel-replay)
    preserved the two PNG controls, both Movie frames and the cameras
    across 30 cancelled exports with retries on the rebuilt runtime.
@@ -371,9 +374,23 @@ kept the same program counts and improved cold EGL timings with two
 planes. Neither pilot is in the build. The scoped rendering and
 compatibility checks passed 184 tests. Fresh builds recovered the
 publication pair for each pilot and the native EGL interval case.
-Next isolate the three
-[cylinder interior paths](performance/181l_sections_20261217.md#next-check)
-at the same general clip count, including near-plane and depth tests.
+
+Using `4adcff45` as control, [cylinder interiors](performance/181l_interior_20261217.md)
+reduced median cold EGL picking from 1,657 to 813 ms on the native
+one-plane case. The first publication rebuild exposed an invalid
+WebGL uniform upload on removal. Synchronizing clip values with each
+render-item update took the stress result from 11 errors in 38 removals
+to zero. A separate [near-plane comparison](development_data.md#december-17-cylinder-camera-limits)
+recovered four cylinder centres while retaining true far rejection.
+All three [compatibility changes](molstar_compatibility.md#build-inventory)
+are in the source build. Both original MSVs, two cache states and
+the independent publication pair retained nine images each and
+the complete wall. Scoped validation passed 152 rendering tests,
+77 compatibility and build checks, TypeScript, JS unit tests and
+the native picking, scientific workflow and scene contract browser
+suites. Hosted checks remain outstanding. Next [split section motion
+time](performance/181l_interior_20261217.md#final-build-and-next-check)
+against a fixed section. Applied p95 reached 21.9 ms on the rebuild.
 The [phase 0 review](pre_1_0_rendering_work_plan.md#remaining-0b-work)
 still needs physical presentation, visible Qt and human evidence.
 

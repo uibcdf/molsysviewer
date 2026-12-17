@@ -31,7 +31,7 @@ carry a private distribution or keep a second source checkout.
 
 Each ID selects `scripts/reviewed-<id>.json` under `molsysviewer/js/`.
 It records the issue, version and SHA-256 of the relevant installed files.
-All ten entries are active. This table covers this builder's scope.
+All thirteen entries are active. This table covers this builder's scope.
 
 | ID | Effect and check | Retire when the official package passes the control |
 | --- | --- | --- |
@@ -45,6 +45,9 @@ All ten entries are active. This table covers this builder's scope.
 | [animation-variants](../molsysviewer/js/scripts/molstar/animation-variants.mjs) | Backport the vertex guards from [Mol* 4937a3ff2](https://github.com/molstar/molstar/commit/4937a3ff2121bfda859dfe3f2ba5967cd2840f6f). Skip inactive wiggle and tumble in static programs. Preserve layer-only motion and global pause. | Retire the three edits together once a supported package passes the [six-state comparison and cold mark check](performance/tctim_marking_20261216.md) under [#39](https://git.uibcdf.org/MolI/molsysviewer/issues/39). |
 | [pending-programs](../molsysviewer/js/scripts/molstar/pending-programs.mjs) | Only submit unfinished graphics programs with live users. Retain the cached object and schedule it on reacquisition. | [Two owners, both drivers and HP35](performance/shared_programs_20261216.md) preserve picks, restore pixels, release the last program and skip unused links. Track [#39](https://git.uibcdf.org/MolI/molsysviewer/issues/39). |
 | [depth-levels](../molsysviewer/js/scripts/molstar/depth-levels.mjs) | Release superseded Hi-Z textures and framebuffers during a context reset. Run `group-panel-interaction` and the [HP35 restore pair](performance/hp35_preparation_20261216.md#depth-resources). | A supported native context restores twice with stable counts and matching draws and picks. |
+| [cylinder-interior](../molsysviewer/js/scripts/molstar/cylinder-interior.mjs) | Backport Mol* 30d4104df with the installed depth convention. Choose the body or end before clipping the interior. | Native [first use and depth](performance/181l_interior_20261217.md) preserve the speedup, both ends, mixed shapes, selections and restored images. |
+| [clip-state](../molsysviewer/js/scripts/molstar/clip-state.mjs) | Keep clip uniforms, count and variant together through a representation update. Check the [forced draw](performance/181l_interior_20261217.md#a-draw-during-clip-removal) and `native-picking-readiness`. | Native WebGL renders the committed state during add, invert and removal without empty uploads, invalid values or stale clips after commit. Review the upstream layout before proposing a fix. |
+| [cylinder-near](../molsysviewer/js/scripts/molstar/cylinder-near.mjs) | Adapt Mol* 59fa18bd3 to the 5.13.1 near plane. Leave analytical fragment depth in charge of rejection. | Native cylinders pass [tight camera limits](performance/181l_interior_20261217.md#tight-camera-limits) with both projections and real near and far exclusion. |
 
 The builder checks version and inputs before bundling, including paths
 absent from a small entry point. It verifies the resolved file and hashes
@@ -83,6 +86,14 @@ is enabled. Retain the one- and two-plane motions, mixed clips,
 normalization and context recovery checks for further comparisons.
 
 ## Upgrades and upstream work
+
+The three [181L controls](performance/181l_interior_20261217.md)
+are tracked under [#39](https://git.uibcdf.org/MolI/molsysviewer/issues/39).
+Retire them independently. The fragment and vertex adapters share
+read-only witnesses. Each owns one distinct shader. Upstream
+`master` uses reversed depth and different clip uniforms. Run the
+native controls against the selected package before carrying any
+of the adapters forward.
 
 For each candidate inspect the official package, matching tag and current
 upstream work separately. Record branch, commit and artifact digest.

@@ -7,7 +7,7 @@ import { MeshBuilder } from 'molstar/lib/mol-geo/geometry/mesh/mesh-builder';
 import { addSphere } from 'molstar/lib/mol-geo/geometry/mesh/builder/sphere';
 import { Lines } from 'molstar/lib/mol-geo/geometry/lines/lines';
 import { LinesBuilder } from 'molstar/lib/mol-geo/geometry/lines/lines-builder';
-import { Vec2, Vec3 } from 'molstar/lib/mol-math/linear-algebra';
+import { Mat4, Vec2, Vec3 } from 'molstar/lib/mol-math/linear-algebra';
 import { Color } from 'molstar/lib/mol-util/color';
 import { now } from 'molstar/lib/mol-util/now';
 import type { AsyncPickData } from 'molstar/lib/mol-canvas3d/passes/pick';
@@ -254,6 +254,39 @@ export async function probeNativeAnimationVariants() {
         gl.useProgram = use;
         dispose();
     }
+}
+
+/** Draw while an updated representation is still waiting for its scene commit. */
+export async function probeNativeClipCommit() {
+    const { c, canvas, representation, dispose } = await createSurface();
+    const gl = c.webgl.gl;
+    try {
+        c.setProps({ multiSample: { mode: 'off' } });
+        const draw = () => {
+            c.requestDraw();
+            c.tick(now(), { isSynchronous: true });
+            if (gl.isContextLost() || gl.getError() !== gl.NO_ERROR) throw Error('Invalid native clip draw.');
+            return canvas.toDataURL();
+        };
+        const plane = {
+            type: 'plane' as const, invert: false, position: Vec3.zero(), scale: Vec3.create(1, 1, 1),
+            rotation: { axis: Vec3.create(1, 0, 0), angle: 0 }, transform: Mat4.identity(),
+        };
+        representation.setState({ syncManually: true });
+        const original = draw();
+        let previous = original;
+        // A moved plane keeps the same program. Both its arrays and the count must wait.
+        for (const objects of [[plane], [{ ...plane, invert: true }], []]) {
+            await representation.createOrUpdate({ clip: { variant: 'pixel', objects } }).run();
+            if (draw() !== previous) throw Error('An uncommitted clip changed the visible mesh.');
+            c.update(representation);
+            c.commit(true);
+            const next = draw();
+            if (next === previous) throw Error('A committed clip did not change the visible mesh.');
+            previous = next;
+        }
+        if (previous !== original) throw Error('Removing the clip failed to restore the sphere.');
+    } finally { dispose(); }
 }
 
 /** Separate pointer delivery from the tick consuming its native pick. */

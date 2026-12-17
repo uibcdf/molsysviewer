@@ -3,6 +3,9 @@ import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { componentCache } from "./molstar/component-cache.mjs";
+import { clipState } from "./molstar/clip-state.mjs";
+import { cylinderNear } from "./molstar/cylinder-near.mjs";
+import { cylinderInterior } from "./molstar/cylinder-interior.mjs";
 import { depthLevels } from "./molstar/depth-levels.mjs";
 import { markingPreparation } from "./molstar/marking-preparation.mjs";
 import { pickingReadiness } from "./molstar/picking-readiness.mjs";
@@ -24,6 +27,9 @@ const reviews = [
   { id: "marking-preparation", patches: [markingPreparation] },
   { id: "depth-levels", patches: [depthLevels] },
   { id: "animation-variants", patches: animationVariants },
+  { id: "clip-state", patches: [clipState] },
+  { id: "cylinder-near", patches: [cylinderNear] },
+  { id: "cylinder-interior", patches: [cylinderInterior] },
   { id: "pending-programs", patches: [pendingPrograms] },
 ];
 
@@ -59,7 +65,7 @@ async function reviewedInputs(root, version) {
       throw new Error(`Missing Mol* ${id} review target.`);
     }
     for (const [file, digest] of Object.entries(review.files)) {
-      if (!/^lib\/(?:[a-z0-9-]+\/)+[a-z0-9-]+(?:\.glsl)?\.js$/.test(file)) {
+      if (!/^lib\/(?:[a-z0-9-]+\/)+[a-z0-9-]+(?:\.(?:glsl|frag|vert))?\.js$/.test(file)) {
         throw new Error(`Unexpected Mol* review path: ${file}`);
       }
       const existing = inputs.get(file);

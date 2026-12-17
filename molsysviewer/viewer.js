@@ -57272,8 +57272,7 @@ void main() {
     gl_Position = uProjection * mvPosition;
 
     if (gl_Position.z < -gl_Position.w) {
-        mvPosition.z -= 2.0 * (length(vEnd - vStart) + vSize); // avoid clipping
-        gl_Position.z = (uProjection * mvPosition).z;
+        gl_Position.z = -gl_Position.w;
     }
 
     #if defined(dDualColor) && defined(dRenderVariant_color) && (defined(dColorType_group) || defined(dColorType_groupInstance))
@@ -57520,58 +57519,50 @@ bool CylinderImpostor(
         h = -h;
         t = (-k1 - h) / k2;
         y = baoc + t * bard;
+        bool inside = false;
         if (y > 0.0 && y < baba) {
             interior = true;
             cameraNormal = -(oc + t * rayDir - ba * y / baba) / radius;
             modelPosition = rayOrigin + t * rayDir;
             viewPosition = (uView * vec4(modelPosition, 1.0)).xyz;
             fragmentDepth = calcDepth(viewPosition);
-            if (fragmentDepth > 0.0) {
-                #ifdef dSolidInterior
-                    if (depthBack) {
-                        if (!solidInteriorBackCap(entryPosition, cameraNormal, modelPosition, viewPosition, fragmentDepth)) return false;
-                    } else if (!solidInteriorCap(rayOrigin, rayDir, frontT, t, frontDepth, objectClipped, frontModelPosition, cameraNormal, modelPosition, viewPosition, fragmentDepth)) return false;
-                #endif
-                return true;
+            inside = fragmentDepth > 0.0;
+        }
+
+        if (!inside) {
+            if (topCap && y < 0.0) {
+                // top cap
+                t = -baoc / bard;
+                if (abs(k1 + k2 * t) < -h) {
+                    interior = true;
+                    cameraNormal = ba / baba;
+                    modelPosition = rayOrigin + t * rayDir;
+                    viewPosition = (uView * vec4(modelPosition, 1.0)).xyz;
+                    fragmentDepth = calcDepth(viewPosition);
+                    inside = fragmentDepth > 0.0;
+                }
+            } else if (bottomCap && y >= 0.0) {
+                // bottom cap
+                t = (baba - baoc) / bard;
+                if (abs(k1 + k2 * t) < -h) {
+                    interior = true;
+                    cameraNormal = -ba / baba;
+                    modelPosition = rayOrigin + t * rayDir;
+                    viewPosition = (uView * vec4(modelPosition, 1.0)).xyz;
+                    fragmentDepth = calcDepth(viewPosition);
+                    inside = fragmentDepth > 0.0;
+                }
             }
         }
 
-        if (topCap && y < 0.0) {
-            // top cap
-            t = -baoc / bard;
-            if (abs(k1 + k2 * t) < -h) {
-                interior = true;
-                cameraNormal = ba / baba;
-                modelPosition = rayOrigin + t * rayDir;
-                viewPosition = (uView * vec4(modelPosition, 1.0)).xyz;
-                fragmentDepth = calcDepth(viewPosition);
-                if (fragmentDepth > 0.0) {
-                    #ifdef dSolidInterior
-                        if (depthBack) {
-                            if (!solidInteriorBackCap(entryPosition, cameraNormal, modelPosition, viewPosition, fragmentDepth)) return false;
-                        } else if (!solidInteriorCap(rayOrigin, rayDir, frontT, t, frontDepth, objectClipped, frontModelPosition, cameraNormal, modelPosition, viewPosition, fragmentDepth)) return false;
-                    #endif
-                    return true;
-                }
-            }
-        } else if (bottomCap && y >= 0.0) {
-            // bottom cap
-            t = (baba - baoc) / bard;
-            if (abs(k1 + k2 * t) < -h) {
-                interior = true;
-                cameraNormal = -ba / baba;
-                modelPosition = rayOrigin + t * rayDir;
-                viewPosition = (uView * vec4(modelPosition, 1.0)).xyz;
-                fragmentDepth = calcDepth(viewPosition);
-                if (fragmentDepth > 0.0) {
-                    #ifdef dSolidInterior
-                        if (depthBack) {
-                            if (!solidInteriorBackCap(entryPosition, cameraNormal, modelPosition, viewPosition, fragmentDepth)) return false;
-                        } else if (!solidInteriorCap(rayOrigin, rayDir, frontT, t, frontDepth, objectClipped, frontModelPosition, cameraNormal, modelPosition, viewPosition, fragmentDepth)) return false;
-                    #endif
-                    return true;
-                }
-            }
+        // one call site of each: the compilers inline them with their clip loops, per site
+        if (inside) {
+            #ifdef dSolidInterior
+                if (depthBack) {
+                    if (!solidInteriorBackCap(entryPosition, cameraNormal, modelPosition, viewPosition, fragmentDepth)) return false;
+                } else if (!solidInteriorCap(rayOrigin, rayDir, frontT, t, frontDepth, objectClipped, frontModelPosition, cameraNormal, modelPosition, viewPosition, fragmentDepth)) return false;
+            #endif
+            return true;
         }
     }
 
@@ -62683,6 +62674,21 @@ function createRenderItem(ctx, drawMode, shaderCode, schema, values2, materialId
     values2.aVertex = ValueCell.create(fillSerial(new Float32Array(vertexCount)));
     schema.aVertex = AttributeSpec("float32", 1, 0);
   }
+  const clipCells = values2.dClipObjectCount && values2.uObjectId ? [
+    "dClipObjectCount",
+    "dClipVariant",
+    "uClipObjectType",
+    "uClipObjectInvert",
+    "uClipObjectPosition",
+    "uClipObjectRotation",
+    "uClipObjectScale",
+    "uClipObjectTransform"
+  ].map((key3) => {
+    const source = values2[key3];
+    const current2 = ValueRef.create(source.ref);
+    values2[key3] = current2;
+    return { source, current: current2 };
+  }) : void 0;
   const { attributeValues, defineValues, textureValues, materialTextureValues, uniformValues, materialUniformValues, bufferedUniformValues } = splitValues(schema, values2);
   const uniformValueEntries = Object.entries(uniformValues);
   const materialUniformValueEntries = Object.entries(materialUniformValues);
@@ -62866,6 +62872,9 @@ function createRenderItem(ctx, drawMode, shaderCode, schema, values2, materialId
     },
     update: () => {
       resetValueChanges(valueChanges);
+      if (clipCells) {
+        for (const { source, current: current2 } of clipCells) ValueRef.set(current2, source.ref);
+      }
       if (values2.aVertex) {
         const vertexCount = values2.uVertexCount.ref.value;
         if (values2.aVertex.ref.value.length < vertexCount) {

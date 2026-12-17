@@ -2394,6 +2394,135 @@ Use `--prepare-only` to compare builds, `--matrix` for type changes
 and context restoration, or `--all` for the full study. Review the
 results before removing the disposable workspace.
 
+## December 17 cylinder camera limits
+
+The [camera comparison](performance/181l_interior_20261217.md#tight-camera-limits)
+adds `qualification/pre-1.0/2026-12-17-181l-proxy-egl/`.
+It uses the preceding `interior-egl/sync` controls. The separate
+archive keeps the 13-state recovery, six explicit near and far
+checks per backend and build, the mixed clips, the two real 181L
+views and an independent publication pair. New PNGs and lossless
+depth arrays use the same naming in `buffers/`. Look up duplicates
+in the interior `caps/` and section `images/` directories.
+`probes/proxy-bundle.sha256.txt` identifies all eight builds.
+The new adapter was checked with the original 4adcff45 harness
+and scenarios to isolate renderer changes from new tests.
+
+Use the same checkout, installed dependency, hardware allocation
+and environment as for the [interior replay](#december-17-cylinder-interiors).
+Verify the current development manifest first. From the historical
+checkout with a newly built harness run
+
+```bash
+export proxy181="$q/2026-12-17-181l-proxy-egl"
+export W="$(mktemp -d "$ROOT/.proxy-181l-XXXXXXXX")"
+export MPLCONFIGDIR="$W/mpl"
+bash "$proxy181/probes/replay-proxy.sh.txt" --one
+```
+
+The script first reconstructs the combined interior control.
+Use `--prepare-only` to stop after verifying the programs, or
+`--all` to include SwiftShader and both MSVs. The default exercises
+EGL and publication. Use a separate fresh workspace for another
+recovery. The offline checks in `tests/test_181l_sections.py`
+use the current checkout and `MOLSYSVIEWER_RENDERING_DATA`.
+
+The cylinder-only replay encountered an intermittent GL error at
+removal. Its failed opening, the earlier completed opening, both
+stress pairs and the integrated solution are under `sync/`. Use a
+**fresh** disposable `W` in the same historical checkout for the
+combined replay. The script restores all candidate scripts in the
+temporary directory, checks the SHA-256 of the control and four
+combined programs, then forces the intermediate draw.
+
+```bash
+export W="$(mktemp -d "$ROOT/.interior-sync-XXXXXXXX")"
+export MPLCONFIGDIR="$W/mpl"
+bash "$interior181/sync/probes/replay-sync.sh.txt" --one
+```
+
+Use `--prepare-only` to check the builds, or `--all` to exercise
+both WebGL routes, both MSVs and 38 publication removals. Check
+every nested `SHA256SUMS` under `sync/`. The `between-plain` cases
+must detect the six empty uploads in the historical build.
+`publication-trace-a` uses the cylinder backport alone and
+`publication-trace-b` includes synchronization. Compare the
+`service.log` files. The number of failures in the original
+asynchronous study can vary. `publication-sync-b` records the
+independent rebuild, including a second browser with a reused cache.
+
+## December 17 cylinder interiors
+
+The [interior comparison](performance/181l_interior_20261217.md)
+uses `qualification/pre-1.0/2026-12-17-181l-interior-egl/` on
+Ixtlilton. Use **MolSysViewer 4adcff45** to reproduce the original
+side-by-side builds. Its native control predates the cylinder adapter.
+Use the current checkout to check the receipts.
+
+* `inputs.json` records the order of the successful runs, the failed
+  publication control and six partial frames, the SHA-256 references,
+  the Mol* revisions and the host. `failed.log` retains the error.
+  The control and shared variants have separate module inventories
+  for the native cylinders, depth cases and 181L browser harness.
+  `probes/tested.sha256.txt` identifies the three experimental bundles
+  checked against the integrated plugin. No bundles are stored.
+* `{cpu,gpu}-body-*-{control,shared}-next` uses the 37 frames of the
+  confirmed [section study](#december-17-moving-structural-sections-in-181l).
+  Each MSV pair references the same nine frame images as that study.
+  `publication-inspect-e` adds a GL error check before readback.
+  `publication-control-f` repeats the uninstrumented control.
+* `{cpu,gpu}-frustum-{control,shared}-next` refers to new images and
+  depth buffers in `caps/`. PNG names use the encoded image SHA-256.
+  Each `.rgba.gz` name uses the SHA-256 of the **uncompressed** 480 × 360
+  RGBA8 buffer. Rows start at the bottom. The transparent step has
+  a color image only. See `probes/caps.ts.txt` for the camera settings.
+
+From the current checkout in `MolI_dev@3.14` verify the archive.
+
+```bash
+export ROOT="$PWD" js="$PWD/molsysviewer/js"
+export data=/fast_data_2/MolI/molsysviewer/local_data
+export q="$data/qualification/pre-1.0" MOLSYSVIEWER_RENDERING_DATA="$data"
+export interior181="$q/2026-12-17-181l-interior-egl"
+(
+    set -e
+    cd "$data"
+    sha256sum -c --quiet "$ROOT/devguide/development_data.sha256"
+    for dir in "$interior181" "$q"/2026-12-17-181l-{sections,intervals,clip,orbit}-egl
+    do
+        cd "$dir"
+        sha256sum -c --quiet SHA256SUMS
+        for f in */SHA256SUMS
+        do
+            (cd "${f%/*}" && sha256sum -c --quiet SHA256SUMS)
+        done
+    done
+)
+python -B -m pytest --receptor=llm tests/test_181l_sections.py
+```
+
+For live replay use a separate clean checkout of `4adcff45` with the
+same installed dependencies as the [interval experiment](#december-17-ray-intervals-for-general-clipping).
+Reserve GPU 1 and CPUs 0–9. Keep the verified `data`, `q` and
+`interior181` variables above. From that checkout run
+
+```bash
+export ROOT="$PWD" js="$PWD/molsysviewer/js"
+export PYTHON="$(command -v python)" PW_CHROMIUM_BIN=/usr/bin/google-chrome
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 NUMBA_NUM_THREADS=1
+export MKL_NUM_THREADS=1 RAYON_NUM_THREADS=1 GOMAXPROCS=4
+export W="$(mktemp -d "$ROOT/.interior-181l-XXXXXXXX")"
+export MPLCONFIGDIR="$W/mpl"
+(cd "$js" && npm run build:harness)
+bash "$interior181/probes/replay-body.sh.txt" --one
+```
+
+The default replays the native EGL pilot, the publication pair and
+the 13-state depth comparison for the pilot. Use `--prepare-only`
+for builds, `--native` for the cold series, `--caps` for both depth
+controls and pilots, or `--all` for the successful series. Retain
+failures separately and remove the disposable workspace after review.
+
 ## December 17 moving structural sections in 181L
 
 The [moving section study](performance/181l_sections_20261217.md)
