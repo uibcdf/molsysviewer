@@ -13,6 +13,14 @@ async function run() {
         const result = await page.evaluate(() => (window as any).Harness.probeNativePickingReadiness());
         for (const observed of [result.primary, result.peer]) {
             assert.ok(observed.before);
+            assert.deepEqual(observed.first.id, observed.before);
+            assert.ok(observed.first.linked >= 2, 'Expected separate mesh and line programs.');
+            if (observed.first.parallel) {
+                assert.equal(observed.first.beforeLookup, observed.first.linked,
+                    'The first location lookup waited before submitting all pick programs.');
+            } else {
+                assert.equal(observed.first.beforeLookup, 1, 'Keep native linking without parallel compilation.');
+            }
             assert.deepEqual(observed.during, observed.before);
             assert.deepEqual(observed.resolved, observed.before);
             assert.deepEqual(observed.after, observed.before);
@@ -22,7 +30,8 @@ async function run() {
         }
         assert.deepEqual(result.witness, result.primary.before);
         assert.equal(result.witnessCameraUnchanged, true);
-        console.log('[E2E native picking] pending and late reads, unchanged cameras and peer disposal pass');
+        console.log('[E2E native picking] link order, pending and late reads, unchanged cameras and peer disposal pass',
+            { parallel: result.primary.first.parallel });
     } finally { await browser.close(); }
 }
 withFixtureWorkspace('native-picking-readiness', run).catch(error => { console.error(error); process.exit(1); });

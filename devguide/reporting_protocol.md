@@ -428,12 +428,16 @@ The bounded selector is exactly
 `npm run build:harness` and `npm run build:e2e:all`. Run
 `node tests/e2e/e2e-runner.js --lane=core --suites=native-picking-readiness`.
 The ordinary core deadline applies; missing WebGL2 or an opt-out fails acceptance.
-The native-only scenario builds a real mesh and checks synchronous picking
-before, during and after a pending asynchronous read, in two independent
-plugins. A separate real read must survive seven polls in its issuing
-task and return the same sphere on completion. The guard checks unchanged
-cameras and the retained plugin after peer
-disposal. The same scenario can be compiled with the explicit-provider probe
+The native-only scenario builds a sphere mesh and a line in two independent
+plugins. One starts with a synchronous pick and the other with an
+asynchronous pick. Record real WebGL link calls and the first location
+lookup. Check the provider's sequential fallback on SwiftShader and
+the parallel path separately on a supporting device. A single backend
+cannot establish both orders. The guard checks synchronous picking
+before, during and after a pending read. A separate real read must survive
+seven polls in its issuing task and return the same sphere on completion.
+Check unchanged cameras and the retained plugin after peer disposal.
+The same scenario can be compiled with the explicit-provider probe
 builder against unmodified native bytes as a counterfactual; that original
 failure is evidence of the defect, not a passing repaired result. No injected
 loci, selection retries or simulated native return values qualify this guard.

@@ -120319,6 +120319,9 @@ var ShaderManager = class _ShaderManager {
     return this.finalize(this.required, isSynchronous);
   }
   finalize(variants, isSynchronous) {
+    if (isSynchronous && variants?.length === 1 && variants[0] === "pick" && this.webgl.extensions.parallelShaderCompile) {
+      this.webgl.resources.linkPrograms(variants);
+    }
     return this.webgl.resources.finalizePrograms(variants, isSynchronous);
   }
 };

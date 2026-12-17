@@ -19,6 +19,7 @@ _REVIEW_TARGETS = {
     "image-assets": "lib/mol-canvas3d/passes/smaa.js",
     "picking-readiness": "lib/mol-canvas3d/helper/pick-helper.js",
     "pick-fence": "lib/mol-canvas3d/passes/pick.js",
+    "pick-linking": "lib/mol-canvas3d/helper/shader-manager.js",
     "marking-preparation": "lib/mol-canvas3d/passes/marking.js",
     "depth-levels": "lib/mol-canvas3d/passes/hi-z.js",
 }
@@ -42,6 +43,12 @@ def test_reviewed_readers_cover_their_native_inputs():
     assert files("pick-fence") == files("picking-readiness") | {
         "lib/mol-canvas3d/helper/ray-helper.js",
         "lib/mol-canvas3d/helper/interaction-events.js",
+    }
+    assert files("pick-linking") == {
+        "lib/mol-canvas3d/canvas3d.js",
+        "lib/mol-canvas3d/helper/shader-manager.js",
+        "lib/mol-gl/webgl/program.js",
+        "lib/mol-gl/webgl/resources.js",
     }
     shared = {"lib/mol-canvas3d/canvas3d.js", "lib/mol-gl/webgl/context.js", "lib/mol-gl/webgl/resources.js"}
     assert files("depth-levels") == shared | {_REVIEW_TARGETS["depth-levels"]}

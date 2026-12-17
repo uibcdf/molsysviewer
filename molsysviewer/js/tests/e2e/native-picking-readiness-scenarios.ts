@@ -5,6 +5,8 @@ import { ShapeRepresentation } from 'molstar/lib/mol-repr/shape/representation';
 import { Mesh } from 'molstar/lib/mol-geo/geometry/mesh/mesh';
 import { MeshBuilder } from 'molstar/lib/mol-geo/geometry/mesh/mesh-builder';
 import { addSphere } from 'molstar/lib/mol-geo/geometry/mesh/builder/sphere';
+import { Lines } from 'molstar/lib/mol-geo/geometry/lines/lines';
+import { LinesBuilder } from 'molstar/lib/mol-geo/geometry/lines/lines-builder';
 import { Vec2, Vec3 } from 'molstar/lib/mol-math/linear-algebra';
 import { Color } from 'molstar/lib/mol-util/color';
 import { now } from 'molstar/lib/mol-util/now';
@@ -17,11 +19,15 @@ async function createSurface() {
     host.append(canvas); document.body.append(host);
     const plugin = new PluginContext(DefaultPluginSpec());
     let representation: ShapeRepresentation<Mesh, Mesh, Mesh.Params> | undefined;
+    let line: ShapeRepresentation<Lines, Lines, Lines.Params> | undefined;
     let closed = false;
     const dispose = () => {
         if (closed) return;
         closed = true;
-        try { if (representation) { plugin.canvas3d?.remove(representation); representation.destroy(); } }
+        try {
+            if (line) { plugin.canvas3d?.remove(line); line.destroy(); }
+            if (representation) { plugin.canvas3d?.remove(representation); representation.destroy(); }
+        }
         finally { plugin.dispose(); host.remove(); }
     };
     try {
@@ -41,6 +47,13 @@ async function createSurface() {
             () => Color(0x008800), () => 1, () => 'native-sphere'), Mesh.Utils);
         await representation.createOrUpdate({ alpha: 1 }, mesh).run();
         c.add(representation);
+        // A second geometry requires a different pick program. Leave the sphere centre clear.
+        const edges = LinesBuilder.create(1, 1);
+        edges.add(-2, 3, 0, 2, 3, 0, 0);
+        line = ShapeRepresentation((_ctx, data: Lines) => Shape.create('native-line', data, data,
+            () => Color(0x224488), () => 1, () => 'native-line'), Lines.Utils);
+        await line.createOrUpdate({ alpha: 1 }, edges.getLines()).run();
+        c.add(line);
         c.requestCameraReset({ durationMs: 0 });
         c.requestDraw(); c.tick(now(), { isSynchronous: true });
         return { c, point: Vec2.create(canvas.clientWidth / 2, canvas.clientHeight / 2), dispose };
@@ -68,9 +81,40 @@ async function lateRead(surface: Awaited<ReturnType<typeof createSurface>>) {
     throw new Error('Native read remained pending.');
 }
 
-async function observe(surface: Awaited<ReturnType<typeof createSurface>>) {
+/** Record the order of real WebGL calls during the first pick only. */
+async function firstPick(surface: Awaited<ReturnType<typeof createSurface>>, asyncFirst: boolean) {
+    const { c, point } = surface;
+    const gl = c.webgl.gl;
+    const { linkProgram, getAttribLocation, getUniformLocation } = gl;
+    const links = new Set<WebGLProgram>();
+    let beforeLookup: number | undefined;
+    const lookup = (program: WebGLProgram) => {
+        if (links.has(program)) beforeLookup ??= links.size;
+    };
+    try {
+        gl.linkProgram = program => {
+            links.add(program);
+            linkProgram.call(gl, program);
+        };
+        gl.getAttribLocation = (program, name) => {
+            lookup(program);
+            return getAttribLocation.call(gl, program, name);
+        };
+        gl.getUniformLocation = (program, name) => {
+            lookup(program);
+            return getUniformLocation.call(gl, program, name);
+        };
+        const id = asyncFirst ? await lateRead(surface) : c.identify(point)?.id;
+        return { id, parallel: !!c.webgl.extensions.parallelShaderCompile, linked: links.size, beforeLookup };
+    } finally {
+        Object.assign(gl, { linkProgram, getAttribLocation, getUniformLocation });
+    }
+}
+
+async function observe(surface: Awaited<ReturnType<typeof createSurface>>, asyncFirst: boolean) {
     const { c, point } = surface;
     const camera = JSON.stringify(c.camera.getSnapshot());
+    const first = await firstPick(surface, asyncFirst);
     const before = c.identify(point);
     if (!before || (c.getLoci(before.id).loci as any).shape?.name !== 'native-sphere') {
         throw new Error('Positive control: native synchronous picking must identify the visible sphere.');
@@ -90,7 +134,7 @@ async function observe(surface: Awaited<ReturnType<typeof createSurface>>) {
         throw new Error('Positive control: picking after async completion must still identify the sphere.');
     }
     const late = await lateRead(surface);
-    return { before: before.id, during: during?.id ?? null, late,
+    return { first, before: before.id, during: during?.id ?? null, late,
         resolved: resolved && resolved !== 'pending' ? resolved.id : null, after: after.id,
         cameraUnchanged: camera === JSON.stringify(c.camera.getSnapshot()),
         cameraTransition: c.camera.transition.inTransition };
@@ -102,10 +146,10 @@ export async function probeNativePickingReadiness() {
     let second: Awaited<ReturnType<typeof createSurface>> | undefined;
     try {
         first = await createSurface();
-        const primary = await observe(first);
+        const primary = await observe(first, false);
         const witnessCamera = JSON.stringify(first.c.camera.getSnapshot());
         second = await createSurface();
-        const peer = await observe(second);
+        const peer = await observe(second, true);
         second.dispose(); second = undefined;
         const witness = first.c.identify(first.point);
         return { primary, peer, witness: witness?.id ?? null,
