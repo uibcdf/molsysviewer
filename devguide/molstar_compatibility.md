@@ -72,6 +72,13 @@ those passes on first use. Keep both out of the build inventory.
 When a supported package changes shader acquisition, rerun the
 interruption, paused picking and optional pass controls together.
 
+The [single-plane experiment](performance/181l_clip_20261217.md)
+reduced the cold first pick on cylinders. Switching from a plane to
+a sphere required three new program links. Keep the pilot outside
+the inventory. Any follow-up must check changing the type at the
+same clip count and returning to the original plane, along with
+multiple sections and context restoration.
+
 ## Upgrades and upstream work
 
 For each candidate inspect the official package, matching tag and current

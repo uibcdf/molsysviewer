@@ -102,6 +102,9 @@ in the design. No Blender installation is needed to resume.
    cut and recovered their original interactive images in all 24
    launches. Plain draw p95 was 16.8–17.0 ms. First highlights took
    about 3.6 s cold and 0.35 s with a reused cache after motion.
+   The [single-plane pilot](performance/181l_clip_20261217.md)
+   saved about 3.8 s from cold MSV read through the first highlight
+   after rotation. It delayed a change of clip shape. Keep it isolated.
    The [Jupyter rerun](performance/hp35_hover_20261216.md#live-kernel-replay)
    preserved the two PNG controls, both Movie frames and the cameras
    across 30 cancelled exports with retries on the rebuilt runtime.
@@ -342,8 +345,16 @@ clicks and PNGs. Both cameras missed 16.7 ms at p95. The longest
 measured GPU interval was 12.18 ms. A [fresh replay](development_data.md#december-17-orbits-of-both-181l-cameras)
 recovered both publication launches. The scoped rotation, first
 draw, depth, TcTIM cadence and 181L recovery checks passed 97 tests.
-Next isolate [first use of clipped cylinders](performance/181l_orbit_20261217.md#decision-and-next-check)
-in picking and marking. Keep both reference MSVs intact.
+The [cylinder comparison](performance/181l_clip_20261217.md) at
+`21529400` reproduced the cold wait using a plane outside the visible
+geometry. The pilot shortened the first pick and marked draw in
+both 181L views. All 16 openings retained the cut, atom identities
+and images. Switching from a plane to a sphere linked three more
+programs and delayed the first interaction. The [replay](development_data.md#december-17-cylinder-clipping-and-first-interaction)
+covers both native backends, changes in clip type and two context
+restorations each. The runtime still uses the current programs.
+Next compare [one and two moving sections](performance/181l_clip_20261217.md#decision-and-next-check)
+while preserving general clipping and both reference MSVs.
 The [phase 0 review](pre_1_0_rendering_work_plan.md#remaining-0b-work)
 still needs physical presentation, visible Qt and human evidence.
 

@@ -2325,3 +2325,71 @@ bash "$orbit181/probes/replay-orbit.sh.txt" --one
 Use `--prepare-only` to verify both builds or `--all` to repeat the
 24 launches. Use a new empty directory each time. Review the PNGs
 and traces, then remove the disposable workspace and driver caches.
+
+## December 17 cylinder clipping and first interaction
+
+The [cylinder study](performance/181l_clip_20261217.md) is under
+`qualification/pre-1.0/2026-12-17-181l-clip-egl/`. It uses the
+[orbit inputs](#december-17-orbits-of-both-181l-cameras) and a separate
+in-memory build of three Mol* modules. Use the checkout at `21529400`
+for the measured code and the same installed dependencies as the
+[depth controls](#december-17-cylinder-depth-in-181l).
+
+* `inputs.json` records the order and original manifests.
+  `native-inputs.json` lists the installed Mol* sources for the small
+  scene. The `native-control.js.json` and `native-single.js.json`
+  inventories give the hashes of the three original and consumed
+  modules. The real harness build checks the same three pairs.
+* `gpu-{a,b,c}-{plain,plane}` starts with zero or one clip object.
+  `gpu-single-{a,b,c}-plane` uses the isolated variant with the same
+  plane. `-next` starts empty and `-reuse` retains the driver cache.
+  The additional `{cpu,gpu}-{control,single}-next` runs change the
+  clip type and restore the context twice. Each stage refers to
+  `images/<sha256>.png`. Shared frames are stored once.
+* Real MSV pairs use `ordinary` or `publication` followed by
+  `plain-d` for the current renderer or `narrow-{a,b,c}` for the
+  pilot. As in the orbit evidence, `draw_sha256` refers to the
+  matching first draw. `probes/` holds the isolated build and replay
+  scripts as text. Keep them outside the production build.
+
+From the checkout in `MolI_dev@3.14`, check the files before use.
+
+```bash
+export ROOT="$PWD" js="$PWD/molsysviewer/js"
+export data=/fast_data_2/MolI/molsysviewer/local_data
+export q="$data/qualification/pre-1.0" MOLSYSVIEWER_RENDERING_DATA="$data"
+export clip181="$q/2026-12-17-181l-clip-egl"
+(
+    set -e
+    cd "$data"
+    sha256sum -c --quiet "$ROOT/devguide/development_data.sha256"
+    for folder in "$clip181" "$q/2026-12-17-181l-orbit-egl"
+    do
+        cd "$folder"
+        sha256sum -c --quiet SHA256SUMS
+        for f in */SHA256SUMS
+        do
+            (cd "${f%/*}" && sha256sum -c --quiet SHA256SUMS)
+        done
+    done
+)
+python -B -m pytest --receptor=llm tests/test_181l_clip.py
+```
+
+For live replay reserve GPU 1 and CPUs 0–7 on Ixtlilton. Use a
+new directory with the original environment. The default repeats
+the native pilot and publication pairs.
+
+```bash
+export PYTHON="$(command -v python)" PW_CHROMIUM_BIN=/usr/bin/google-chrome
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 NUMBA_NUM_THREADS=1
+export MKL_NUM_THREADS=1 RAYON_NUM_THREADS=1 GOMAXPROCS=4
+export W="$(mktemp -d "$ROOT/.clip-181l-XXXXXXXX")"
+export MPLCONFIGDIR="$W/mpl"
+(cd "$js" && npm run build:harness)
+bash "$clip181/probes/replay.sh.txt" --one
+```
+
+Use `--prepare-only` to compare builds, `--matrix` for type changes
+and context restoration, or `--all` for the full study. Review the
+results before removing the disposable workspace.
