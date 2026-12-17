@@ -135,3 +135,6 @@ stationary and moving input, repeated opening, memory and original
 images. Check the cost of crossing zero for active animation separately.
 The remaining [phase 0b work](../pre_1_0_rendering_work_plan.md#remaining-0b-work)
 includes physical presentation, human trials and larger memory capacity.
+
+The [HP35 study](hp35_variants_20261216.md) completed the interaction,
+memory and animation measurements on December 16.

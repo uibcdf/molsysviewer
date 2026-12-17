@@ -75,8 +75,10 @@ in the design. No Blender installation is needed to resume.
    [a77b1228](performance/tctim_pointer_20261216.md) also keeps a
    pending hover aligned with the current atom when the pointer moves.
    On cold EGL the [first mark after rotation](performance/tctim_marking_20261216.md)
-   fell from about 2.5 seconds to 607–723 ms. Revisit latency and the
-   orbit p95 remain open.
+   fell from about 2.5 seconds to 607–723 ms. The
+   [HP35 screen check](performance/hp35_variants_20261216.md#pointer-on-the-molecule)
+   recovered the right chain in about 310 ms through a marked draw.
+   Revisit latency and the orbit p95 remain open.
    The [Jupyter rerun](performance/hp35_hover_20261216.md#live-kernel-replay)
    preserved the two PNG controls, both Movie frames and the cameras
    across 30 cancelled exports with retries on the rebuilt runtime.
@@ -257,8 +259,17 @@ omits inactive animation in static vertex programs. The
 the two program waits from geometry and shading. Cold first draws fell
 71–75% in two launch orders. All 1,224 visits found the original atoms.
 Movie, both 181L figures and native animation controls passed. Export
-timing showed no consistent gain. Next repeat the [HP35 checks](performance/tctim_marking_20261216.md#next-measurement)
-before revisiting preparation policy. Physical presentation remains open.
+timing showed no consistent gain.
+
+The [HP35 replay](performance/hp35_variants_20261216.md) at `e3586043`
+covered cold and reused caches, all three styles, movement, reopening,
+native effects and two WebGL restores per build. Cold first hovers
+from the panel improved 90–91%. First activation of each native effect
+incurs compilation. A later static hover also linked three unused
+programs. The [disposable experiment](performance/hp35_variants_20261216.md#unused-marking-programs)
+skipped those links and recovered the requested effect on reuse.
+Keep it outside the runtime pending [shared program checks](performance/hp35_variants_20261216.md#next-measurement).
+Physical presentation remains open.
 
 The [181L Studio rehearsal](performance/181l_trials_20261216.md)
 found that the editing disc intercepted right clicks on Asp10 O.

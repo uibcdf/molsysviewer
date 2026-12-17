@@ -338,9 +338,12 @@ images and both renderers as independent references.
    recovered both chains and the background without a second GPU read
    for the first change. [Separating the two shader waits](performance/tctim_marking_20261216.md)
    led to skipping inactive animation in static vertex programs.
-   Cold first marks improved 71–75% in TcTIM. Recheck HP35 first
-   interaction, opening and memory with the new programs. Keep the
-   orbit target and the independent export measurement.
+   Cold first marks improved 71–75% in TcTIM. The
+   [HP35 replay](performance/hp35_variants_20261216.md) checked first
+   interaction, opening, memory and recovery. It isolated first use
+   of animated programs and a later wait for unused variants.
+   Check shared ownership before changing the pending program list.
+   Keep the orbit target and the independent export measurement.
    The [memory measurements](performance/hp35_studio_20261216.md#memory-and-scale)
    suggest insufficient headroom for a million atoms. Reassess
    on a larger allocation and check physical presentation.
@@ -841,7 +844,7 @@ workers. Review remaining gaps before advertising support.
    [new publication view](rendering_first_task.md#implementation-steps) in
    separate output directories.
 2. **Capture and measurement work.** Continue with physical presentation,
-   [HP35 after the vertex changes](performance/tctim_marking_20261216.md#next-measurement)
+   [shared shader lifetime](performance/hp35_variants_20261216.md#next-measurement)
    and human trials in [remaining 0b work](#remaining-0b-work).
    Keep Movie checks independent and repeat the real kernel on installed
    artifacts when qualifying that route.

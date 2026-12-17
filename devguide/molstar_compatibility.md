@@ -57,6 +57,11 @@ must match exactly once. A mismatch stops the build for review. The
 changed bytes, a second provider, changes during a build, a conflicting
 review and an ambiguous anchor.
 
+The [HP35 experiment with pending programs](performance/hp35_variants_20261216.md#unused-marking-programs)
+is outside this inventory. It changes a shared resource manager in a
+disposable build. The proposed scheduling change still needs independent
+ownership tests.
+
 ## Upgrades and upstream work
 
 For each candidate inspect the official package, matching tag and current

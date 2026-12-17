@@ -1,0 +1,200 @@
+"""Offline checks for HP35 Studio and native rendering with static vertex guards."""
+
+import json
+import os
+from hashlib import sha256
+from pathlib import Path
+
+import pytest
+
+
+def _read(path):
+    return json.loads(path.read_text())
+
+
+@pytest.fixture(scope="module")
+def study():
+    if not (root := os.environ.get("MOLSYSVIEWER_RENDERING_DATA")):
+        pytest.skip("Select the shared HP35 rendering measurements")
+    return Path(root) / "qualification/pre-1.0/2026-12-16-hp35-variants-egl"
+
+
+_CASES = {
+    "ribbon-1": "ribbon",
+    "ribbon-2": "ribbon",
+    "ribbon-3": "ribbon",
+    "space-1": "space",
+    "sticks-reverse-1": "sticks-reverse",
+    "restore-ribbon": "restore-ribbon",
+    "screen-ribbon": "ribbon",
+    "moving-ribbon": "ribbon",
+    "animation-ribbon": "ribbon",
+}
+
+
+@pytest.fixture(scope="module", params=["prior", "current"])
+def variant(request):
+    return request.param
+
+
+@pytest.mark.parametrize("case", _CASES)
+def test_studio_replays_the_original_scene(study, variant, case):
+    originals = study.parent / "2026-12-16-hp35-warm-egl"
+    control = originals / f"integrated-{_CASES[case]}-1"
+    folder = study / f"{variant}-{case}"
+    actual, expected = (_read(path / "run-1.json") for path in (folder, control))
+    assert actual["fixtureFiles"] == expected["fixtureFiles"]
+    browser, reference = actual["browser"], expected["browser"]
+    assert browser["atoms"] == 104_856 and browser["structures"] == 10
+    assert not browser["detached"] and not browser["survivors"]
+    for key in ("drawWitnesses", "rendering", "trackedBufferBytes"):
+        assert browser[key] == reference[key]
+    assert len(browser["revisits"]) == 110
+    for row, previous in zip(browser["revisits"], reference["revisits"], strict=True):
+        assert row["witness"] == previous["witness"]
+    assert len(browser["orbit"]["intervalsMs"]) == 100
+    for key in ("camera", "frame", "wholeReprs", "viewport", "webglBytes"):
+        assert browser["orbit"][key] == reference["orbit"][key]
+
+    dock = browser["dock"]
+    assert dock["count"] == 31_056 and dock["liveStyle"]["frame"] == 6
+    for key in ("liveStyle", "after", "geometry"):
+        assert dock[key] == reference["dock"][key]
+    for row, previous in zip(dock["rows"], reference["dock"]["rows"], strict=True):
+        for key in ("phase", "shading", "i", "atoms", "markers", "selected"):
+            assert row.get(key) == previous.get(key)
+    summary = _read(folder / "analysis.json")
+    assert summary["reference"] == control.name
+    images = {path.name: path for path in control.glob("*.png")}
+    if case in ("screen-ribbon", "moving-ribbon"):
+        # This strip hover follows actual canvas marks. The original
+        # converged Met1 image differs from the very first overlay.
+        images["hover.png"] = originals / "integrated-restore-ribbon-1/again.png"
+    assert summary["images"] == {name: sha256(path.read_bytes()).hexdigest() for name, path in images.items()}
+
+    prep = dock["preparation"]
+    assert len({p["id"] for p in prep["programs"]}) == 1
+    states = {s["label"]: s for s in prep["states"]}
+    assert states["open"]["counts"]["program"] == states["start"]["counts"]["program"] + 1
+    for key in ("counts", "bytes"):
+        assert states["end"][key] == states.get("used", states["clear"])[key]
+        if case == "restore-ribbon":
+            assert states["open"][key] == states["prepared"][key]
+            assert states["clear"][key] == states["used"][key]
+    if case == "restore-ribbon":
+        assert [r["label"] for r in prep["reports"]] == ["prepared", "used"]
+        for report in prep["reports"]:
+            assert report["messages"] == ["webgl_context_lost", "webgl_context_restored"]
+
+    before, after = map(int, (folder / "cache-bytes.txt").read_text().split())
+    assert (before > 0) == (case == "ribbon-2")
+    assert after > 0
+    gpu = _read(folder / "gpu-1.json")
+    assert gpu["graphics_processes"] == 1
+    assert {idx for _, idx, _ in gpu["process_samples"]} == {1}
+    assert summary["gpuPeak"] == max(size for _, _, size in gpu["process_samples"])
+
+
+@pytest.fixture(scope="module")
+def pick_targets(study):
+    path = study.parent / "2026-12-15-hp35-state-egl/polymer/fixtures/large/metadata.json"
+    atoms = _read(path)["atoms"]
+    targets = {(682, 510): []}
+    for x, chain, group, start in ((1012, "I", 5194, 17739), (1170, "K", 6488, 22108)):
+        indices = [i for i, residue in enumerate(atoms["residue_index"]) if residue == group]
+        assert indices == list(range(start, start + 20))
+        assert all(atoms["residue_name"][i] == "PHE" and atoms["chain_id"][i] == chain for i in indices)
+        targets[x, 579] = indices
+    return targets
+
+
+@pytest.mark.parametrize("case", ["screen", "moving"])
+def test_real_pointer_reaches_the_current_chain(study, variant, case, pick_targets):
+    folder = study / f"{variant}-{case}-ribbon"
+    dock = _read(folder / "run-1.json")["browser"]["dock"]
+    left, top, width, height = dock["geometry"][-1]
+    assert (left, top, width, height) == (568, 8, 1360, 1080)
+    motion = dock["motion"]
+    assert {(x, y): indices for x, y, indices in motion["sync"]} == pick_targets
+    a, b, blank = (1012, 579), (1170, 579), (682, 510)
+    steps = ([a, b, blank] if case == "moving" else []) + [a, blank, b, blank] * 2 + [b, a, blank, a, b, blank] * 6
+    moves = motion["moves"]
+    assert [(x, y) for _, x, y in moves] == steps
+    # Native hover uses local coordinates. Pointer events use page coordinates.
+    times = {}
+    for at, serial, x, y, atoms in motion["hits"]:
+        start, u, v = moves[serial - 1]
+        assert start <= at and (x + left, y + top) == (u, v)
+        assert atoms == pick_targets[u, v]
+        times.setdefault(serial, at)
+    captures = motion["captures"]
+    assert len(captures) == (34 if case == "moving" else 32)
+    assert [r["serial"] for r in captures] == [
+        i + 1 for i, p in enumerate(steps) if p == blank or steps[i + 1] == blank
+    ]
+    for i, capture in enumerate(captures):
+        assert times[capture["serial"]] <= capture["draw"] <= capture["end"]
+        if i % 2:
+            assert not capture["marked"] and capture["changed"] >= 10
+        else:
+            assert capture["marked"] == [dict(type="mesh", k=17, marker=1)]
+    ms = _read(folder / "analysis.json")["ms"]
+    assert ms["firstMark"] == round(captures[0]["draw"] - moves[0][0], 3)
+    assert ms["latestMark"] == round(captures[0]["draw"] - moves[captures[0]["serial"] - 1][0], 3)
+
+
+def test_native_animation_switches_preserve_pixels_and_reuse_programs(study):
+    frames = []
+    amplitudes = [(0, 0), (1, 0), (2, 0), (0, 0), (0, 1), (1, 1), (0, 0), (1, 0), (0, 0), (0, 1), (1, 1), (0, 0)]
+    for build in ("prior", "current"):
+        dock = _read(study / f"{build}-animation-ribbon/run-1.json")["browser"]["dock"]
+        steps = dock["motion"]["frames"]
+        assert [frame["time"] for frame in steps] == list(range(300, 10801, 300))
+        frames.append([f["digest"] for f in steps])
+        initial = steps[0]["digest"]
+        compiled = {(False, False)}
+        for index, pair in enumerate(amplitudes):
+            first, second, paused = steps[index * 3 : index * 3 + 3]
+            assert first["amplitude"] == list(pair)
+            assert second["amplitude"] is paused["amplitude"] is None
+            assert first["enabled"] and second["enabled"] and not paused["enabled"]
+            key = tuple(map(bool, pair))
+            assert first["links"] == int(build == "current" and key not in compiled)
+            compiled.add(key)
+            assert second["links"] == paused["links"] == 0
+            assert paused["digest"] == initial
+            if any(pair):
+                assert first["digest"] != second["digest"]
+            else:
+                assert first["digest"] == second["digest"] == initial
+            for frame in (first, second, paused):
+                assert 0 <= frame["update"] <= frame["draw"] <= frame["read"]
+        assert dock["motion"]["counts"][6] == dock["motion"]["counts"][-1]
+    assert frames[0] == frames[1]
+
+
+@pytest.mark.parametrize("resume, control, experiment", [(False, "trace", "pilot"), (True, "resume", "resumepilot")])
+def test_pending_program_experiment_keeps_an_effect_on_reacquisition(study, resume, control, experiment):
+    original = _read(study / "current-animation-ribbon/run-1.json")["browser"]["dock"]
+    images = _read(study / "current-animation-ribbon/analysis.json")["images"]
+    for scenario in (control, experiment):
+        folder = study / f"current-{scenario}-ribbon"
+        dock = _read(folder / "run-1.json")["browser"]["dock"]
+        assert _read(folder / "analysis.json")["images"] == images
+        for key in ("after", "count", "geometry", "liveStyle"):
+            assert dock[key] == original[key]
+        for row, reference in zip(dock["rows"], original["rows"], strict=True):
+            for key in ("phase", "atoms", "markers", "selected"):
+                assert row.get(key) == reference.get(key)
+        motion = dock["motion"]
+        assert [f["digest"] for f in motion["frames"]] == [f["digest"] for f in original["motion"]["frames"]]
+        color, marking = motion["submissions"][:3], motion["submissions"][3:]
+        assert len(color) == 3
+        assert all(s["phase"] == "animation" and s["uses"] > 0 for s in color)
+        assert all(s["phase"] == "hover1" and "#define dRenderVariant_marking" in s["defines"] for s in marking)
+        wiggle, tumble = "#define dWiggleAnimation", "#define dTumbleAnimation"
+        expected = [[wiggle], [tumble], [wiggle, tumble]]
+        if scenario == experiment:
+            expected = [[wiggle]] if resume else []
+        assert [[d for d in s["defines"] if d in (wiggle, tumble)] for s in marking] == expected
+        assert [s["defines"][0] for s in marking if s["uses"]] == ([wiggle] if resume else [])

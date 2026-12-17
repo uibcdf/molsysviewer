@@ -1796,3 +1796,70 @@ harness and copying its verified manifest to `$W/current.sha256`.
 The `181l` subdirectory preserves the timings and check summaries.
 Keep the original controls unchanged. Remove the task-owned cache,
 copy of the dependency tree and receiver after review.
+
+## December 16 HP35 vertex variants
+
+The [HP35 comparison](performance/hp35_variants_20261216.md) uses
+`qualification/pre-1.0/2026-12-16-hp35-variants-egl` on Ixtlilton.
+The 22 serial launches used source `e3586043` including the `c72fbdfa`
+runtime, the `5406bd44` control and a disposable build for the experiment.
+The full revisions, source inventories, execution order and the harness
+selected for each process are in `inputs.json`. The `prior` and `current`
+harness hashes match the [TcTIM manifests](#december-16-tctim-first-marking).
+Two additional traces use the `pilot` hash. Its edit lives only in
+`probes/pilot.sh.txt`. Use the recorded harness field for attribution.
+
+Each launch preserves the browser report, device and cache observations,
+service completion, image hashes and derived timings. The original PNGs
+remain in [the preparation inventory](#december-16-hp35-preparation-and-recovery).
+For the screen and moving cases compare the later Met1 hover with
+`integrated-restore-ribbon-1/again.png`. For the other PNGs use the
+folder indicated by `analysis.json`. The original ten-plane inputs
+remain under `2026-12-15-hp35-state-egl/polymer/fixtures/large`.
+
+From the checkout in `MolI_dev@3.14` verify the inventory before using
+the shared probes. For a live replay use the locked package and JS
+sources at `e3586043` and the current development inventory. The
+generated drivers embed the local Playwright import. If its location
+differs, review the differing driver hash separately.
+
+```bash
+export ROOT="$PWD" data=/fast_data_2/MolI/molsysviewer/local_data
+export q="$data/qualification/pre-1.0" js="$ROOT/molsysviewer/js"
+export hp="$q/2026-12-16-hp35-variants-egl"
+export MOLSYSVIEWER_RENDERING_DATA="$data"
+(
+    set -e
+    cd "$data"
+    sha256sum --check --quiet "$ROOT/devguide/development_data.sha256"
+    cd "$hp"
+    sha256sum --check --quiet SHA256SUMS
+    for f in */SHA256SUMS
+    do
+        (cd "${f%/*}" && sha256sum --check --quiet SHA256SUMS)
+    done
+)
+python -B -m pytest --receptor=llm tests/test_hp35_animation_variants.py
+```
+
+Check [device identity and capacity](performance/water_lines_20261216.md#device-identity-and-limits).
+The live procedure expects GPU 1 on PCI 03:00.0 and no other benchmark
+on the same allocation. Select an empty task directory and keep one
+bounded service per browser.
+
+```bash
+export PYTHON="$(command -v python)" PW_CHROMIUM_BIN=/usr/bin/google-chrome
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 NUMBA_NUM_THREADS=1
+export MKL_NUM_THREADS=1 RAYON_NUM_THREADS=1 GOMAXPROCS=4
+export W="$(mktemp -d "$ROOT/.hp-static-XXXXXXXX")"
+(cd "$js" && npm run build:harness)
+bash "$hp/probes/replay.sh.txt"
+```
+
+The default run rebuilds and verifies the drivers, then repeats the
+moving-pointer case with the current harness and a fresh cache.
+`--prepare-only` stops before Chrome. `--all` runs all 22 launches,
+including two disposable copies built from Git archives. Use a new
+`W` for each invocation. Check the raw observations and derived
+`analysis.json` against the saved case. Remove owned copies, caches
+and receiver outputs after inspection.
