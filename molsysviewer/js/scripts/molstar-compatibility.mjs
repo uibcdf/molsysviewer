@@ -4,6 +4,7 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import { componentCache } from "./molstar/component-cache.mjs";
 import { clipState } from "./molstar/clip-state.mjs";
+import { sectionProgress } from "./molstar/section-progress.mjs";
 import { cylinderNear } from "./molstar/cylinder-near.mjs";
 import { cylinderInterior } from "./molstar/cylinder-interior.mjs";
 import { depthLevels } from "./molstar/depth-levels.mjs";
@@ -28,6 +29,7 @@ const reviews = [
   { id: "depth-levels", patches: [depthLevels] },
   { id: "animation-variants", patches: animationVariants },
   { id: "clip-state", patches: [clipState] },
+  { id: "section-progress", patches: sectionProgress },
   { id: "cylinder-near", patches: [cylinderNear] },
   { id: "cylinder-interior", patches: [cylinderInterior] },
   { id: "pending-programs", patches: [pendingPrograms] },

@@ -2659,6 +2659,72 @@ native runs, `--early` for the original native controls and `--all`
 for all eight native and eight real launches. Review the results
 before removing the disposable workspace.
 
+## December 17 cost of moving the 181L cut
+
+The [component and input measurements](performance/181l_clip_cost_20261217.md)
+use `qualification/pre-1.0/2026-12-17-181l-clip-cost-egl/`. Keep the
+same installed Mol* 5.13.1, isolated receiver and GPU as for
+[section motion](#december-17-section-motion-and-editing-discs).
+The driver verifies the selected build and the earlier orbit inputs.
+
+* `inputs.json` records the 21 pairs in execution order. Each pair
+  starts with an empty driver cache in `next` and reopens in `reuse`.
+  The log covers both launches. The nine PNG hashes per launch refer
+  to the same controls as in [moving sections](#december-17-moving-structural-sections-in-181l).
+* `a` uses [6e275fcb](https://git.uibcdf.org/MolI/molsysviewer/commit/6e275fcba92398d27ed7d64843a30f7ce3f938b1).
+  The unsuccessful outer task in `b` is preserved as `probes/task.patch.txt`
+  relative to that control. `c` uses the reviewed section progress
+  adapter. `d` independently rebuilds `c` in an empty workspace.
+  The separate source and harness checksums are in `probes/`.
+* `base` keeps the original probe. `cost` records method spans,
+  temporal passes, GL queries, pointer notifications and Chromium
+  main thread intervals. `upload` adds the structural WebGL arguments.
+  `stack` identifies the first progress context and scheduler call.
+  `pace` schedules 60 moves per drag without waiting for each reply.
+  `repeat` reruns the ordinary control after the resource count
+  discrepancy in `ordinary-upload-a-next`. It uses the unchanged
+  upload driver from the directory of the frozen harness.
+  Resolve stack paths relative to the recorded harness. The stored
+  summaries can be recomputed from the raw events in `result.json`.
+
+For offline verification, use the same `ROOT`, `js`, `data`, `q` and
+`MOLSYSVIEWER_RENDERING_DATA` as for [section motion](#december-17-section-motion-and-editing-discs).
+
+```bash
+export cost181="$q/2026-12-17-181l-clip-cost-egl"
+(
+    set -e
+    cd "$data"
+    sha256sum -c --quiet "$ROOT/devguide/development_data.sha256"
+    cd "$cost181"
+    sha256sum -c --quiet SHA256SUMS
+    for f in */SHA256SUMS
+    do
+        (cd "${f%/*}" && sha256sum -c --quiet SHA256SUMS)
+    done
+)
+python -B -m pytest --receptor=llm tests/test_181l_sections.py
+```
+
+For live recovery on Ixtlilton use the [same environment and CPU limits](#december-17-section-motion-and-editing-discs)
+and a fresh workspace. Keep the control commit available locally.
+
+```bash
+export W="$(mktemp -d "$ROOT/.clipcost-181l-XXXXXXXX")"
+export MPLCONFIGDIR="$W/mpl"
+bash "$cost181/probes/replay-cost.sh.txt" --one
+```
+
+The default repeats both independent publication pairs. Use
+`--prepare-only` to rebuild all drivers, `--both` for both cameras
+and the stack trace or `--pace` to compare both publication builds at
+60 Hz. The latter builds a disposable control with the original
+handler and adapter list, then checks its bundle hash against `a`.
+Use `--repeat` for the same rebuild and the ordinary control pair.
+Use `--control` on the control checkout. Use `--task` only on a
+disposable control checkout after reviewing and applying the saved
+task patch there. Review the results before removing the workspace.
+
 ## December 17 ray intervals for general clipping
 
 The [general clipping follow-up](performance/181l_sections_20261217.md#reusing-ray-intervals)

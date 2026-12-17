@@ -76458,6 +76458,7 @@ var State2 = class {
   updateTree(tree, options) {
     const params = { tree, options };
     return Task.create("Update Tree", async (taskCtx) => {
+      if (options?.msvSectionMotion === true) taskCtx.update("Moving section", true);
       const removed = await this.updateQueue.enqueue(params);
       if (!removed)
         return;
@@ -139231,7 +139232,7 @@ var StructureComponentManager = class _StructureComponentManager extends Statefu
     this.updateState({ options });
     this.events.optionsUpdated.next(void 0);
   }
-  async setOptions(options) {
+  async setOptions(options, motion) {
     const interactionChanged = options.interactions !== this.state.options.interactions;
     this.updateState({ options });
     this.events.optionsUpdated.next(void 0);
@@ -139242,7 +139243,7 @@ var StructureComponentManager = class _StructureComponentManager extends Statefu
       }
     }
     return this.plugin.dataTransaction(async () => {
-      await update10.commit();
+      await update10.commit(motion === "msv-section-motion" ? { msvSectionMotion: true } : void 0);
       await this.plugin.state.updateBehavior(StructureFocusRepresentation, (p6) => {
         p6.ignoreHydrogens = options.hydrogens !== "all";
         p6.ignoreHydrogensVariant = options.hydrogens === "only-polar" ? "non-polar" : "all";
@@ -168368,6 +168369,11 @@ var PointPlacementOverlay = class {
   }
 };
 
+// src/plugin/section-motion.ts
+function moveSectionPlanes(manager, options) {
+  return manager.setOptions(options, "msv-section-motion");
+}
+
 // src/themes/physicochemical-color.ts
 var ResidueToClass = {
   // Three letter codes
@@ -168714,18 +168720,18 @@ var SceneHandlers = class {
     if (!entry) return;
     entry.point = [...msg.point];
     if (msg.normal) entry.normal = [...msg.normal];
-    await this._applyClipFromSections(this._activeSections);
+    await this._applyClipFromSections(this._activeSections, true);
     this._repositionHandles();
     await this._updateSectionGizmos(this._activeSections);
   }
   // Apply only the Mol* clip plane (fast path used during drag).
-  async _applyClipFromSections(sections) {
+  async _applyClipFromSections(sections, moving = false) {
     const NM_TO_ANGSTROM = 10;
     const visibleSections = sections.filter((section) => !section.hidden);
     if (visibleSections.length === 0) {
-      const currentOptions2 = this.plugin.managers.structure.component.state.options;
+      const currentOptions = this.plugin.managers.structure.component.state.options;
       await this.plugin.managers.structure.component.setOptions({
-        ...currentOptions2,
+        ...currentOptions,
         clipObjects: { variant: "pixel", objects: [] }
       });
       return;
@@ -168744,11 +168750,13 @@ var SceneHandlers = class {
         transform: Mat4.identity()
       };
     });
-    const currentOptions = this.plugin.managers.structure.component.state.options;
-    await this.plugin.managers.structure.component.setOptions({
-      ...currentOptions,
+    const manager = this.plugin.managers.structure.component;
+    const options = {
+      ...manager.state.options,
       clipObjects: { variant: "pixel", objects }
-    });
+    };
+    if (moving) await moveSectionPlanes(manager, options);
+    else await manager.setOptions(options);
   }
   // ── Gizmo disc (3D triangle faces) ────────────────────────────────────
   _buildDiscVertices(centerA, normal3, radius, segments2) {
@@ -168937,7 +168945,7 @@ var SceneHandlers = class {
       section.point[1] + n[1] * delta2 * A_TO_NM,
       section.point[2] + n[2] * delta2 * A_TO_NM
     ];
-    void this._applyClipFromSections(this._activeSections);
+    void this._applyClipFromSections(this._activeSections, true);
     this._repositionHandles();
     this.callbacks.notify({
       event: "section_moved",
@@ -169019,7 +169027,7 @@ var SceneHandlers = class {
     if (screenDx !== 0) n = this._rotateVec(n, up3, screenDx * DEG_PER_PX);
     if (screenDy !== 0) n = this._rotateVec(n, right, screenDy * DEG_PER_PX);
     section.normal = [n[0], n[1], n[2]];
-    void this._applyClipFromSections(this._activeSections);
+    void this._applyClipFromSections(this._activeSections, true);
     this._repositionHandles();
     this.callbacks.notify({
       event: "section_moved",

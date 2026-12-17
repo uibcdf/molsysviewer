@@ -132,9 +132,9 @@ instrumented publication launch the 31.5 ms step spent 24.9 ms
 applying the clip. A rebuilt 31.3 ms step spent only 10.7 ms there.
 There is more than one source of delay.
 
-Next isolate the component options transaction, representation
-updates and focus behavior inside clip application. Measure
-scheduler pauses independently. Compare the first few steps
-after adding a plane with steady motion. Retain both temporal
-passes and check the real Studio drag and final release separately
-from message completion. The 16.7 ms target remains open.
+The [follow-up](181l_clip_cost_20261217.md) measured the component
+transaction, representation updates, focus behavior and pauses.
+It located a progress notification inside the first visual and
+compared WebGL submissions during real pointer motion with release
+and synchronized updates. Both temporal passes remain enabled.
+The 16.7 ms target remains open.

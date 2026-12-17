@@ -113,8 +113,9 @@ in the design. No Blender installation is needed to resume.
    bring both cold 181L views to the first mark in about 14.2 s,
    preserve clip state during removal and recover missing surfaces
    at tight camera limits. [Section motion](performance/181l_section_motion_20261217.md)
-   now reuses editing meshes. Investigate the clip transaction and
-   occasional pauses with two planes next.
+   now reuses editing meshes. [Section progress](performance/181l_clip_cost_20261217.md)
+   reduced the wait to see a new cut in WebGL. Isolate occasional
+   long intervals after message completion next.
    The [Jupyter rerun](performance/hp35_hover_20261216.md#live-kernel-replay)
    preserved the two PNG controls, both Movie frames and the cameras
    across 30 cancelled exports with retries on the rebuilt runtime.
@@ -403,8 +404,20 @@ sampling. Keep it. Updating the existing triangle shapes eliminated
 retained the original nine images for each camera and the complete
 53-atom wall. The 181 scoped Python checks, TypeScript, JS unit tests
 and five core browser suites passed. Hosted checks remain open.
-Next [isolate clip updates and pauses](performance/181l_section_motion_20261217.md#recovery-and-next-check).
-Two cold intervals still exceeded 30 ms in the plain series.
+
+From `6e275fcb`, [the component and pointer study](performance/181l_clip_cost_20261217.md)
+isolated an early progress yield inside the first visual. Starting
+the interval on the moving section's data tree reduced median Studio
+input to first matching pass from 16.9 to 9.3 ms. At 60 Hz it fell
+from 18.2 to 6.2 ms. One intermediate input between draws had no
+separate pass. The [independent build](development_data.md#december-17-cost-of-moving-the-181l-cut)
+kept the original scientific state and images. Its one-plane p95
+reached 19.2 ms. All 42 openings recovered the reference images.
+The 183 scoped Python checks, 81 compatibility and build checks,
+TypeScript, JS unit tests and eight core browser suites passed.
+Hosted CI remains outstanding.
+[Next isolate long waits](performance/181l_clip_cost_20261217.md#next-check)
+after message completion and check the program inventory at opening.
 The [phase 0 review](pre_1_0_rendering_work_plan.md#remaining-0b-work)
 still needs physical presentation, visible Qt and human evidence.
 

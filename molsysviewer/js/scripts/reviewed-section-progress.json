@@ -1,0 +1,14 @@
+{
+  "issue": "MolI/molsysviewer#39",
+  "version": "5.13.1",
+  "files": {
+    "lib/mol-plugin-state/manager/structure/component.js": "decd9474d173d70818eeda6c43efd75dc3c1cc87d5c677d0d573281d614e1845",
+    "lib/mol-state/state.js": "ee232692154b873a04492bd096c8a2a93ccec5751d73c83b6042da1edc6f50fa",
+    "lib/mol-state/state/builder.js": "88a1dab67fd499172690271efe27f87fd7e95f5d24041b0e562f1a17b2844b83",
+    "lib/mol-task/execution/observable.js": "5755e2e204daacab9b4b485edae6e80008b62efefc4097260e22acb74eaaaed0",
+    "lib/mol-task/util/scheduler.js": "c70ea459b5ac283ff2e11bc3e08cf9369605f2b57a7e310519f2204c6888ec1f",
+    "lib/mol-plugin/util/task-manager.js": "eeb6adaf0b5e4a92d5f72e9cf4b09eec5be9775ae34dd8df5444fdc751ea8b3e",
+    "lib/mol-plugin-state/transforms/representation.js": "e193e78d45d604a378d697b591669721d87f3ee826e73f02caac4a14380d5829",
+    "lib/mol-repr/structure/units-representation.js": "447949d3979a4dd28f57955fef8f4f862c6ef5c824a4998ab6a8f5d855ef88ac"
+  }
+}

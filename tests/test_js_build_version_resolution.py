@@ -90,6 +90,7 @@ def test_build_routes_refuse_unreviewed_molstar_cache_inputs(tmp_path, target, u
         "reviewed-cylinder-interior.json",
         "reviewed-cylinder-near.json",
         "reviewed-clip-state.json",
+        "reviewed-section-progress.json",
         "reviewed-pending-programs.json",
         "reviewed-depth-levels.json",
         "reviewed-marking-preparation.json",

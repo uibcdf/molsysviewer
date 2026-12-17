@@ -3,10 +3,33 @@ import test from "node:test";
 import { Clip } from "molstar/lib/mol-util/clip";
 import { Mat4, Vec3 } from "molstar/lib/mol-math/linear-algebra";
 import { Plane3D } from "molstar/lib/mol-math/geometry/primitives/plane3d";
+import { State } from "molstar/lib/mol-state";
+import { PluginStateObject } from "molstar/lib/mol-plugin-state/objects";
+import { CreateObservableCtx } from "molstar/lib/mol-task/execution/observable";
 
 import { SceneHandlers } from "../../src/managers/handlers/scene-handlers";
 import { clipPlaneRotation } from "../../src/plugin/clip-plane";
 import { getPerAtomColor, setPerAtomColors } from "../../src/themes/per-atom-color";
+
+test("only a moving section starts the update tree progress interval early", async () => {
+    const state = State.create(new PluginStateObject.Root({}), { runTask: task => task.run() });
+    try {
+        for (const moving of [false, true, false]) {
+            const options = moving ? { msvSectionMotion: true, canUndo: false } : undefined;
+            const task = state.updateTree(state.build(), options);
+            const notifications: string[] = [];
+            const ctx = CreateObservableCtx(task, p => notifications.push(p.root.progress.message));
+            await task.runInContext(ctx);
+            assert.equal(ctx.lastUpdatedTime > 0, moving);
+            assert.deepEqual(notifications, []);
+            await ctx.update("Continuation");
+            assert.deepEqual(notifications, ["Continuation"]);
+            assert.equal(state.inUpdate, false);
+        }
+    } finally {
+        state.dispose();
+    }
+});
 
 test("Mol* clips the requested side of pocket mouths and sections", () => {
     const position = Vec3.create(2, -1, 4);

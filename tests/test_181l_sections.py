@@ -14,6 +14,7 @@ from devtools.benchmarks.rendering_181l_review import (
     summarize_section_motion,
     summarize_section_trace,
 )
+from devtools.benchmarks.section_timing import section_costs, section_drag
 
 
 def _read(path):
@@ -300,7 +301,7 @@ def test_section_removal_during_draw(study, interior):
         assert "pixels differ" not in log and "Verified 93 loaded provider modules" in log
 
 
-def _check_saved_pair(study, source, pair, *, stress=False):
+def _check_saved_pair(study, source, pair, *, stress=False, resource_offsets=None):
     view, mode, _ = pair.split("-")
     size = 0
     for cache in ("next", "reuse"):
@@ -352,7 +353,11 @@ def _check_saved_pair(study, source, pair, *, stress=False):
             sequence.extend(["inverted", "none", "again"] * 18 + ["restored"])
         assert [s["name"] for s in snapshots] == sequence
         reference = {s["name"]: (s["shader"], s["program"]) for s in control["sections"]["snapshots"]}
-        assert [(s["shader"], s["program"]) for s in snapshots] == [reference[name] for name in sequence]
+        ds, dp = (resource_offsets or {}).get(folder.name, (0, 0))
+        if resource_offsets is not None:
+            initial = study_data["initial"]
+            assert (initial["shader"] - ds, initial["program"] - dp) == reference["one"]
+        assert [(s["shader"] - ds, s["program"] - dp) for s in snapshots] == [reference[name] for name in sequence]
         for s in snapshots:
             assert s["start"] <= s["sent"] <= s["applied"]
             assert s["cylinders"] == 3 and s["special"] == (0 if s["name"] == "none" else specialized)
@@ -369,7 +374,11 @@ def _check_saved_pair(study, source, pair, *, stress=False):
             assert {s["program"] for s in [*steps, drag]} == {snap["program"]}
             assert {s["shader"] for s in [*steps, drag]} == {snap["shader"]}
             assert {s["special"] for s in [*steps, drag]} == {specialized}
-            assert len(drag["points"]) == 12 and drag["points"][-1] != pytest.approx(plane["point"])
+            if mode == "pace":
+                assert 1 <= len(drag["points"]) <= 60
+            else:
+                assert len(drag["points"]) == 12
+            assert drag["points"][-1] != pytest.approx(plane["point"])
             for point in drag["points"]:
                 delta = [a - b for a, b in zip(point, plane["point"])]
                 along = sum(a * b for a, b in zip(delta, plane["normal"]))
@@ -613,3 +622,89 @@ def test_section_motion_reuses_discs_without_altering_the_cut(study, proxy):
                 for op in ("registerShapeRef", "clearShapesByTag"):
                     expected = per_step * len(rows) if revision == "a" else 0
                     assert sum(e["key"] == op for e in trace["events"]) == expected
+
+
+def test_section_transactions_and_trusted_drag(study):
+    source = study.parent / "2026-12-17-181l-clip-cost-egl"
+    inputs = _read(source / "inputs.json")
+    assert inputs["motion"] == digest(study.parent / "2026-12-17-181l-section-motion-egl/SHA256SUMS")
+    assert inputs["sections"] == digest(study / "SHA256SUMS")
+    assert inputs["independent"] == ["publication-upload-d", "publication-base-d"]
+    assert set(inputs["pairs"]) == {
+        f"{view}-{mode}-{revision}"
+        for view in ("ordinary", "publication")
+        for revision in "abc"
+        for mode in ("base", "upload")
+    } | {
+        "ordinary-cost-a",
+        "ordinary-repeat-a",
+        "publication-cost-a",
+        "publication-stack-b",
+        "publication-stack-c",
+        "publication-pace-a",
+        "publication-pace-c",
+        *inputs["independent"],
+    }
+    assert len(set(inputs["harness"].values())) == 3
+    assert inputs["harness"]["c"] == inputs["harness"]["d"]
+    # The archived control missed the absolute resource baseline before
+    # motion. Pin the discrepancy, then check every increment independently.
+    offsets = {"ordinary-upload-a-next": (-6, -3)}
+    for pair in inputs["pairs"]:
+        _check_saved_pair(study, source, pair, resource_offsets=offsets)
+        _, mode, revision = pair.split("-")
+        for cache in ("next", "reuse"):
+            folder = source / f"{pair}-{cache}"
+            sections = _read(folder / "result.json")["sections"]
+            if mode == "base":
+                assert not {"timeline", "pointer", "observations"}.intersection(sections)
+                continue
+            metrics = _read(folder / "metrics.json")
+            if mode == "stack":
+                assert len(sections["taskProbe"]) == 4
+                for task in sections["taskProbe"]:
+                    first = task["contexts"][0]
+                    assert first[:2] == [0, "Update Tree"]
+                    assert first[2] == (revision == "b")
+                    assert (first[3] == 0) == (revision == "b")
+                    assert [s.count("immediatePromise") for s in task["stacks"]] == ([1] if revision == "b" else [])
+            for j, (name, field) in enumerate((("one", "cut"), ("pair", "second"))):
+                trace = sections["observations"][name]
+                rows = sections["moves"][name]
+                timing = summarize_section_trace(rows, sections[field], trace)
+                assert metrics["trace"][name] == timing
+                assert timing["extra_draws"] == 100
+                for frame in trace["frames"][1:]:
+                    assert [(s["index"], s["next"]) for s in frame["samples"]] == [(-1, 0), (0, 1)]
+                    assert all(s["mode"] == "temporal" and s["level"] == 2 and not s["force"] for s in frame["samples"])
+                costs = section_costs(rows, trace, sections["timeline"])
+                assert metrics["costs"][name] == costs
+                assert len(costs) == 110
+                pointer = sections["pointer"][name]
+                assert ("passes" in pointer) == (mode != "cost")
+                pace = sections["pace"][name] if mode == "pace" else None
+                drag = section_drag(pointer, sections["drags"][j], sections["cut"], sections["second"], pace)
+                assert metrics["drag"][name] == drag
+
+
+def test_section_timing_rejects_mismatched_browser_evidence(study):
+    case = study.parent / "2026-12-17-181l-clip-cost-egl/publication-upload-d-next"
+    s = _read(case / "result.json")["sections"]
+    pointer = s["pointer"]["pair"]
+    args = (s["drags"][1], s["cut"], s["second"])
+    with pytest.raises(ValueError, match="Incomplete WebGL drag"):
+        section_drag(dict(pointer, passes=[]), *args)
+    with pytest.raises(ValueError, match="final cut"):
+        section_drag(dict(pointer, centers=pointer["centers"][:1]), *args)
+    frame = next(p for p in pointer["passes"] if p["step"] == 2)
+    frame["submitted"][0]["positions"][0] += 1
+    with pytest.raises(ValueError, match="Mixed structural"):
+        section_drag(pointer, *args)
+    trace, rows, timeline = s["observations"]["pair"], s["moves"]["pair"], s["timeline"]
+    timeline["anchors"][0]["ts"] -= 1000
+    with pytest.raises(ValueError, match="clock anchors"):
+        section_costs(rows, trace, timeline)
+    timeline["anchors"][0]["ts"] += 1000
+    next(e for e in trace["events"] if e["key"] == "updateBehavior")["start"] = 0
+    with pytest.raises(ValueError, match="component"):
+        section_costs(rows, trace, timeline)

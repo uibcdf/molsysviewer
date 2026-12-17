@@ -31,7 +31,7 @@ carry a private distribution or keep a second source checkout.
 
 Each ID selects `scripts/reviewed-<id>.json` under `molsysviewer/js/`.
 It records the issue, version and SHA-256 of the relevant installed files.
-All thirteen entries are active. This table covers this builder's scope.
+All fourteen entries are active. This table covers this builder's scope.
 
 | ID | Effect and check | Retire when the official package passes the control |
 | --- | --- | --- |
@@ -47,6 +47,7 @@ All thirteen entries are active. This table covers this builder's scope.
 | [depth-levels](../molsysviewer/js/scripts/molstar/depth-levels.mjs) | Release superseded Hi-Z textures and framebuffers during a context reset. Run `group-panel-interaction` and the [HP35 restore pair](performance/hp35_preparation_20261216.md#depth-resources). | A supported native context restores twice with stable counts and matching draws and picks. |
 | [cylinder-interior](../molsysviewer/js/scripts/molstar/cylinder-interior.mjs) | Backport Mol* 30d4104df with the installed depth convention. Choose the body or end before clipping the interior. | Native [first use and depth](performance/181l_interior_20261217.md) preserve the speedup, both ends, mixed shapes, selections and restored images. |
 | [clip-state](../molsysviewer/js/scripts/molstar/clip-state.mjs) | Keep clip uniforms, count and variant together through a representation update. Check the [forced draw](performance/181l_interior_20261217.md#a-draw-during-clip-removal) and `native-picking-readiness`. | Native WebGL renders the committed state during add, invert and removal without empty uploads, invalid values or stale clips after commit. Review the upstream layout before proposing a fix. |
+| [section-progress](../molsysviewer/js/scripts/molstar/section-progress.mjs) | Start the data tree progress interval when moving an existing structural cut. Check `channel-profile`, ordinary progress and the [181L drag](performance/181l_clip_cost_20261217.md#verified-motion). | Native progress no longer yields on the first fast visual, or a public option controls that interval. Repeat pointer, final release and cancellation controls under [#39](https://git.uibcdf.org/MolI/molsysviewer/issues/39). |
 | [cylinder-near](../molsysviewer/js/scripts/molstar/cylinder-near.mjs) | Adapt Mol* 59fa18bd3 to the 5.13.1 near plane. Leave analytical fragment depth in charge of rejection. | Native cylinders pass [tight camera limits](performance/181l_interior_20261217.md#tight-camera-limits) with both projections and real near and far exclusion. |
 
 The builder checks version and inputs before bundling, including paths

@@ -11,6 +11,7 @@ import { Clip } from "molstar/lib/mol-util/clip";
 import { ParamDefinition as PD } from "molstar/lib/mol-util/param-definition";
 import { TrackballControlsParams } from "molstar/lib/mol-canvas3d/controls/trackball";
 import { clipPlaneRotation } from "../../plugin/clip-plane";
+import { moveSectionPlanes } from "../../plugin/section-motion";
 import { addTriangleFacesFromPython } from "../../shapes";
 import type { CameraIntentApplication } from "../camera-sync";
 import { clearPerAtomColors } from "../../themes/per-atom-color";
@@ -218,13 +219,13 @@ export class SceneHandlers {
         if (!entry) return;
         entry.point = [...msg.point] as [number, number, number];
         if (msg.normal) entry.normal = [...msg.normal] as [number, number, number];
-        await this._applyClipFromSections(this._activeSections);
+        await this._applyClipFromSections(this._activeSections, true);
         this._repositionHandles();
         await this._updateSectionGizmos(this._activeSections);
     }
 
     // Apply only the Mol* clip plane (fast path used during drag).
-    private async _applyClipFromSections(sections: SectionEntry[]) {
+    private async _applyClipFromSections(sections: SectionEntry[], moving = false) {
         const NM_TO_ANGSTROM = 10.0;
         const visibleSections = sections.filter(section => !section.hidden);
 
@@ -252,11 +253,13 @@ export class SceneHandlers {
             };
         });
 
-        const currentOptions = this.plugin.managers.structure.component.state.options;
-        await this.plugin.managers.structure.component.setOptions({
-            ...currentOptions,
+        const manager = this.plugin.managers.structure.component;
+        const options = {
+            ...manager.state.options,
             clipObjects: { variant: "pixel" as Clip.Variant, objects },
-        });
+        };
+        if (moving) await moveSectionPlanes(manager, options);
+        else await manager.setOptions(options);
     }
 
     // ── Gizmo disc (3D triangle faces) ────────────────────────────────────
@@ -487,7 +490,7 @@ export class SceneHandlers {
             section.point[2] + n[2] * delta * A_TO_NM,
         ];
 
-        void this._applyClipFromSections(this._activeSections);
+        void this._applyClipFromSections(this._activeSections, true);
         this._repositionHandles();
 
         this.callbacks.notify({
@@ -583,7 +586,7 @@ export class SceneHandlers {
 
         section.normal = [n[0], n[1], n[2]];
 
-        void this._applyClipFromSections(this._activeSections);
+        void this._applyClipFromSections(this._activeSections, true);
         this._repositionHandles();
 
         this.callbacks.notify({

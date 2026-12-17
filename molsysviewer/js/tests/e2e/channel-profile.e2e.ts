@@ -108,18 +108,36 @@ try {
             return { ref, id: mesh.id, version: repr.geometryVersion, center: points.slice(0, 3),
                 horizontal: points.every((v, i) => i % 3 !== 2 || v === points[2]) };
         };
-        await apply({ op: "set_sections", sections: [cut, side] });
+        // The progress hint belongs to the component tree commit only.
+        // Keep it off the editing mesh updates and saved component options.
+        const observed = async (msg: any, expected: number) => {
+            const data = c.plugin.state.data, update = data.updateTree;
+            const own = Object.getOwnPropertyDescriptor(data, "updateTree");
+            let hints = 0;
+            data.updateTree = function (tree: any, options: any) {
+                if (options?.msvSectionMotion) hints++;
+                return update.call(this, tree, options);
+            };
+            try { await apply(msg); }
+            finally {
+                if (own) Object.defineProperty(data, "updateTree", own);
+                else delete data.updateTree;
+            }
+            if (hints !== expected || "msvSectionMotion" in c.plugin.managers.structure.component.state.options)
+                throw Error("Unexpected section progress hint for " + msg.op);
+        };
+        await observed({ op: "set_sections", sections: [cut, side] }, 0);
         const fixed = read("cut"), initial = read("side");
-        await apply({ op: "sync_section_position", tag: "side", point: [0.1, 0, 0] });
+        await observed({ op: "sync_section_position", tag: "side", point: [0.1, 0, 0] }, 1);
         const moved = read("side");
-        await apply({ op: "sync_section_position", tag: "side", point: [0.1, 0, 0], normal: [0, 0, 1] });
+        await observed({ op: "sync_section_position", tag: "side", point: [0.1, 0, 0], normal: [0, 0, 1] }, 1);
         const rotated = read("side"), unchanged = read("cut");
         await apply({ op: "clear_shapes_by_tag", tag: "__msv_sgizmo_side" });
         await apply({ op: "sync_section_position", tag: "side", point: [0.1, 0, 0] });
         const recovered = read("side");
         await apply({ op: "set_sections", sections: [cut, { ...side, hidden: true }] });
         const hidden = refs("side").length === 0 && !cells.has(recovered.ref);
-        await apply({ op: "set_sections", sections: [] });
+        await observed({ op: "set_sections", sections: [] }, 0);
         const empty = refs("cut").length === 0 && !cells.has(fixed.ref);
         return { fixed, unchanged, initial, moved, rotated, recovered, hidden, empty };
     });

@@ -25,6 +25,7 @@ _REVIEW_TARGETS = {
     "cylinder-interior": "lib/mol-gl/shader/cylinders.frag.js",
     "cylinder-near": "lib/mol-gl/shader/cylinders.vert.js",
     "clip-state": "lib/mol-gl/webgl/render-item.js",
+    "section-progress": "lib/mol-plugin-state/manager/structure/component.js",
     "pending-programs": "lib/mol-gl/webgl/resources.js",
     "marking-preparation": "lib/mol-canvas3d/passes/marking.js",
     "depth-levels": "lib/mol-canvas3d/passes/hi-z.js",
@@ -81,6 +82,16 @@ def test_reviewed_readers_cover_their_native_inputs():
     assert files("cylinder-near") == files("cylinder-interior") | {
         "lib/mol-canvas3d/camera.js",
         "lib/mol-gl/shader/chunks/assign-clipping-varying.glsl.js",
+    }
+    assert files("section-progress") == {
+        _REVIEW_TARGETS["section-progress"],
+        "lib/mol-state/state.js",
+        "lib/mol-state/state/builder.js",
+        "lib/mol-task/execution/observable.js",
+        "lib/mol-task/util/scheduler.js",
+        "lib/mol-plugin/util/task-manager.js",
+        "lib/mol-plugin-state/transforms/representation.js",
+        "lib/mol-repr/structure/units-representation.js",
     }
     geometries = {
         "mesh",
