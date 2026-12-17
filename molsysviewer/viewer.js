@@ -113058,6 +113058,7 @@ var PickBuffers = class {
     this.groupBuffer.read(x, y, width, height);
     this.pickPass.bindDepth();
     this.depthBuffer.read(x, y, width, height);
+    this.lag = 0;
     this.fenceTimestamp = now();
     this.fenceSync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
     gl.flush();
@@ -113065,7 +113066,7 @@ var PickBuffers = class {
     if (isTimingMode)
       this.webgl.timer.markEnd("PickBuffers.asyncRead");
   }
-  check() {
+  check(currentScreenPick = false) {
     if (this.ready)
       return AsyncPickStatus.Resolved;
     if (this.fenceSync === null)
@@ -113074,7 +113075,8 @@ var PickBuffers = class {
     if (!isWebGL2(gl))
       return AsyncPickStatus.Failed;
     const res = gl.clientWaitSync(this.fenceSync, 0, 0);
-    if (res === gl.WAIT_FAILED || this.lag >= this.maxAsyncReadLag) {
+    const expired = currentScreenPick ? res === gl.TIMEOUT_EXPIRED && now() - this.fenceTimestamp >= 1e3 : this.lag >= this.maxAsyncReadLag;
+    if (res === gl.WAIT_FAILED || expired) {
       if (res !== gl.WAIT_FAILED && now() - this.fenceTimestamp < 1e3 / 60) {
         this.lag += 1;
         return AsyncPickStatus.Pending;
@@ -113296,7 +113298,7 @@ var PickHelper = class {
     }
     return {
       tryGet: () => {
-        const status = this.buffers.check();
+        const status = this.buffers.check(!this.dirty);
         if (status === AsyncPickStatus.Resolved) {
           return this.getPickData(x, y, camera2);
         } else if (status === AsyncPickStatus.Pending) {

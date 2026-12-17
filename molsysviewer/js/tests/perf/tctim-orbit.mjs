@@ -3,8 +3,9 @@ import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { mountVerified } from "./interaction-polling.mjs";
+import { tctimHover } from "./tctim-hover.mjs";
 
-export async function tctimOrbit(browser, host, memory, directory, run) {
+export async function tctimOrbit(browser, host, memory, directory, run, measureHover = false) {
     const { page, check, errors } = await host(browser, { width: 1920, height: 1080 });
     const session = await browser.newBrowserCDPSession();
     const samples = { idle: await memory(session) };
@@ -15,6 +16,12 @@ export async function tctimOrbit(browser, host, memory, directory, run) {
     const decoded = performance.now();
     const applied = await mountVerified(page, scene);
     const mounted = performance.now();
+    let pointer;
+    if (measureHover) {
+        const hovered = await tctimHover(page, scene);
+        for (const key of ["position", "target", "up"]) assert.deepEqual(hovered.pose[key], applied.pose[key]);
+        pointer = hovered.records;
+    }
     const picks = await page.evaluate(residues => {
         const { c, Harness, pollProbe } = window;
         const coords = new Map();
@@ -91,6 +98,6 @@ export async function tctimOrbit(browser, host, memory, directory, run) {
     await page.close();
     assert.deepEqual(errors, []);
     console.log("TcTIM", run, picks.map(p => p.atom), "export", Math.round(capture.renderMs), "ms");
-    return { run, ...info, ...applied, picks, ...capture, ...orbit, samples, readMs: read - start,
+    return { run, ...info, ...applied, pointer, picks, ...capture, ...orbit, samples, readMs: read - start,
         decodeMs: decoded - read, mountAndCheckMs: mounted - decoded, throughBothPicksMs: picked - start };
 }

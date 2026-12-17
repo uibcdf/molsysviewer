@@ -1,0 +1,109 @@
+"""Verify native TcTIM hover identity, camera, readback and cold-cache controls."""
+
+import json
+import os
+from hashlib import sha256
+from pathlib import Path
+
+import pytest
+from devtools.benchmarks.rendering_181l_review import summarize_tctim_hover
+
+
+def _read(path):
+    return json.loads(path.read_text())
+
+
+@pytest.mark.parametrize(
+    "mutation", ["missing", "other_chain", "position", "unchanged", "early_draw", "missing_time", "negative"]
+)
+def test_measurement_rejects_incomplete_or_unrelated_feedback(mutation):
+    points = [(701, 1066, 590), (2460, 1046, 601)]
+    picks = [{"atom": atom, "point": {"x": x, "y": y}} for atom, x, y in points]
+    rows = [
+        dict(atom=atom, x=x, y=y, changed=100, dispatch=1, hover=10, draw=20 + i, readback=30 + i)
+        for i, (atom, x, y) in enumerate(points * 51)
+    ]
+    rows[0].update(draw=3000, readback=3010)
+    assert summarize_tctim_hover(rows, picks)["revisit_p95_ms"]["draw"] == 116
+    if mutation == "missing":
+        rows.pop()
+    else:
+        rows[4].update(
+            {
+                "other_chain": {"atom": 2460},
+                "position": {"x": 1046},
+                "unchanged": {"changed": 0},
+                "early_draw": {"draw": 8},
+                "missing_time": {"readback": float("nan")},
+                "negative": {"dispatch": -1},
+            }[mutation]
+        )
+    with pytest.raises(ValueError):
+        summarize_tctim_hover(rows, picks)
+
+
+@pytest.fixture(scope="module")
+def study():
+    if not (root := os.environ.get("MOLSYSVIEWER_RENDERING_DATA")):
+        pytest.skip("Select the shared TcTIM pointer study")
+    folder = Path(root) / "qualification/pre-1.0"
+    control = folder / "2026-12-15-181l-publication/tctim-orbit"
+    study = folder / "2026-12-16-tctim-hover-egl"
+    assert _read(study / "inputs.json")["scene_sha256"] == _read(control / "inputs.json")["scene_sha256"]
+    return control, study
+
+
+@pytest.mark.parametrize("series", ["pointer", "repeat"])
+def test_hover_and_independent_picks_agree_with_the_original_interface(study, series):
+    control, root = study
+    original = _read(control / "measurements.json")[0]
+    folder = root / series
+    launches = _read(folder / "measurements.json")
+    summary = _read(folder / "summary.json")
+    png = sha256((control / "interface.png").read_bytes()).hexdigest()
+    assert _read(folder / "images.json") == {f"tctim-{i}.png": png for i in range(1, 4)}
+    assert [row["run"] for row in launches] == [1, 2, 3]
+    assert summary["pointer"] == [summarize_tctim_hover(row["pointer"], row["picks"]) for row in launches]
+    for row in launches:
+        for key in ("pose", "rate", "atoms", "viewport", "dpr", "settings", "rgba_sha256"):
+            assert row[key] == original[key]
+        assert [(p["chain"], p["atom"], p["attempts"]) for p in row["picks"]] == [("A", 701, 1), ("B", 2460, 1)]
+        assert len(row["intervals"]) == 100
+        assert [x["gpu"] for x in row["samples"]["picked"]["framebuffers"]] == [1]
+
+
+@pytest.mark.parametrize("before,after", [("plainwait", "steady"), ("linkwait", "linked"), ("idle", "quick")])
+def test_gpu_read_results_and_pointer_targets(study, before, after):
+    _, root = study
+    for name in (before, after):
+        folder = root / name
+        sizes = list(map(int, (folder / "cache-bytes.txt").read_text().split()))
+        assert len(sizes) == 3 and min(sizes[1:]) > sizes[0]
+        launches = _read(folder / "measurements.json")
+        assert [row["run"] for row in launches] == [1, 2]
+        for row in launches:
+            witness = row["check"]
+            assert witness["target"] == 701 and witness["model"] and witness["frame"] == 0
+            assert row["samples"]["framebuffers"][0]["gpu"] == 1
+            for k in ("position", "target", "up"):
+                assert witness["pose"][k] == row["pose"][k]
+            fence = row["waits"][0]
+            assert fence["reads"] == 4
+            results = [status for _, status in fence["results"]]
+            events = row["rows"]
+            assert all(r["trust"] and r["pos"] == [r["x"], r["y"]] for r in events)
+            assert (events[0]["x"], events[0]["y"]) == (1066, 590)
+            if name in ("plainwait", "linkwait") and row["run"] == 1:
+                assert results == [0x911B] * 6  # TIMEOUT_EXPIRED
+                assert len(events) == 1 and events[0]["kind"] == "empty-loci"
+                assert "draw" not in events[0]
+                continue
+            assert results[-1] in (0x911A, 0x911C)  # ALREADY_SIGNALED or CONDITION_SATISFIED
+            if name in ("steady", "linked") and row["run"] == 1:
+                assert results[:-1] == [0x911B] * (len(results) - 1) and len(results) > 6
+            assert len(events) == 6
+            for hit, atom in zip(events[::2], (701, 2460, 701), strict=True):
+                assert hit["atoms"] == [{"root": True, "atoms": [atom]}]
+                assert hit["start"] <= hit["hover"] <= hit["draw"] <= hit["read"]
+                assert max(hit["mark"]) > 0
+            assert all(r["kind"] == "empty-loci" for r in events[1::2])

@@ -31,12 +31,13 @@ carry a private distribution or keep a second source checkout.
 
 Each ID selects `scripts/reviewed-<id>.json` under `molsysviewer/js/`.
 It records the issue, version and SHA-256 of the relevant installed files.
-All five entries are active. This table covers this builder's scope.
+All six entries are active. This table covers this builder's scope.
 
 | ID | Effect and check | Retire when the official package passes the control |
 | --- | --- | --- |
 | [component-cache](../molsysviewer/js/scripts/molstar/component-cache.mjs) | Use weak keys only for the BasicData component-name cache. Compare [native chemistry and release of input buffers](molstar_component_cache_compatibility.md). | Unmodified readers release the tables and buffers and preserve the component map. Track [#37](pending_proposals/molstar_component_cache_upstream_followup.md). |
 | [picking-readiness](../molsysviewer/js/scripts/molstar/picking-readiness.mjs) | Finish a pending read on a synchronous pick even when the scene is clean. Run `native-picking-readiness` with independent viewers. | A first synchronous pick during an outstanding read returns the expected hit, including after a frame change. |
+| [pick-fence](../molsysviewer/js/scripts/molstar/pick-fence.mjs) | For an unchanged screen pick, allow a delayed fence to complete across fast polls. The pick helper in the previous row passes the scene validity flag. Run `native-picking-readiness` and `tctim-hover`. | Both native spheres and the first real pointer hit on cold TcTIM survive slow readback. Check termination on failure and remove the corresponding helper argument together with this entry. Track [#39](https://git.uibcdf.org/MolI/molsysviewer/issues/39). |
 | [image-assets](../molsysviewer/js/src/plugin/image-assets.ts) | Verify only. Wait for the two real SMAA textures. Run `studio-image-export` including cancellation and retry. | The native readiness signal covers completed uploads and matching first export pixels. |
 | [marking-preparation](../molsysviewer/js/scripts/molstar/marking-preparation.mjs) | Add a local method to reserve the SSAO overlay program. [Studio](../molsysviewer/js/src/plugin/prepare-marking.ts) decides when to call it. | Use a native preparation path after checking [cold hover, repeated opening, resource lifetime and image equivalence](performance/hp35_preparation_20261216.md). |
 | [depth-levels](../molsysviewer/js/scripts/molstar/depth-levels.mjs) | Release superseded Hi-Z textures and framebuffers during a context reset. Run `group-panel-interaction` and the [HP35 restore pair](performance/hp35_preparation_20261216.md#depth-resources). | A supported native context restores twice with stable counts and matching draws and picks. |

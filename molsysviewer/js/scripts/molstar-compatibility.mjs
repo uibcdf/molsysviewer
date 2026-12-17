@@ -6,6 +6,7 @@ import { componentCache } from "./molstar/component-cache.mjs";
 import { depthLevels } from "./molstar/depth-levels.mjs";
 import { markingPreparation } from "./molstar/marking-preparation.mjs";
 import { pickingReadiness } from "./molstar/picking-readiness.mjs";
+import { pickFence } from "./molstar/pick-fence.mjs";
 
 // One list for all product builds. Omitting a patch means verification only.
 // See devguide/molstar_compatibility.md for controls and retirement criteria.
@@ -13,6 +14,7 @@ const reviews = [
   { id: "component-cache", patch: componentCache },
   { id: "image-assets" },
   { id: "picking-readiness", patch: pickingReadiness },
+  { id: "pick-fence", patch: pickFence },
   { id: "marking-preparation", patch: markingPreparation },
   { id: "depth-levels", patch: depthLevels },
 ];

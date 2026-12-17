@@ -220,7 +220,35 @@ def summarize_tctim_trace(row):
     }
 
 
-def check_tctim(work, bundle, observation):
+def summarize_tctim_hover(records, picks):
+    """Keep each chain's first hit separate from the next 100 pointer entries."""
+    from math import isfinite
+    from statistics import median
+
+    if len(records) != 102 or [p["atom"] for p in picks] != [701, 2460]:
+        raise ValueError("Expected both visible TcTIM interface atoms and 100 revisits")
+    fields = ("dispatch", "hover", "draw", "readback")
+    for i, record in enumerate(records):
+        pick = picks[i % 2]
+        if (
+            record["atom"] != pick["atom"]
+            or any(type(record[k]) is not int or abs(record[k] - pick["point"][k]) > 0.5 for k in ("x", "y"))
+            or type(record["changed"]) is not int
+            or not 10 <= record["changed"] <= 41**2
+        ):
+            raise ValueError("Wrong hover target or missing local pixel change")
+        if not all(type(record[k]) in (int, float) and isfinite(record[k]) and record[k] >= 0 for k in fields) or not (
+            record["hover"] <= record["draw"] <= record["readback"]
+        ):
+            raise ValueError("Invalid TcTIM pointer timing")
+    return {
+        "first": records[:2],
+        "revisit_median_ms": {k: median(r[k] for r in records[2:]) for k in fields},
+        "revisit_p95_ms": {k: sorted(r[k] for r in records[2:])[94] for k in fields},
+    }
+
+
+def check_tctim(work, bundle, observation, *, hover=False):
     from math import isfinite
     from statistics import median
 
@@ -230,6 +258,8 @@ def check_tctim(work, bundle, observation):
     launches = json.loads((bundle / "measurements.json").read_text())
     if [row["run"] for row in launches] != [1, 2, 3]:
         raise ValueError("Expected three TcTIM launches")
+    if hover:
+        pointer = [summarize_tctim_hover(row["pointer"], row["picks"]) for row in launches]
     members = {atom: r["chain_id"] for r in observation["residues"] for atom in r["atom_indices"]}
     fields = ("readMs", "decodeMs", "mountAndCheckMs", "throughBothPicksMs", "renderMs")
     for row in launches:
@@ -270,6 +300,7 @@ def check_tctim(work, bundle, observation):
     write_json(
         bundle / "summary.json",
         {
+            **({"pointer": pointer} if hover else {}),
             "median": {k: median(r[k] for r in launches) for k in fields},
             "orbit_p95_ms": [sorted(r["intervals"])[94] for r in launches],
             "rgba_sha256": launches[0]["rgba_sha256"],
@@ -413,7 +444,7 @@ def run(case, root, destination, gpu):
         raise ValueError("Specify the expected GPU model")
     with TemporaryDirectory(dir=destination.parent) as scratch:
         work = Path(scratch)
-        if case == "tctim":
+        if case in {"tctim", "tctim-hover"}:
             scene = tctim(work)
             identity = scene["inputs"]
         else:
@@ -448,8 +479,8 @@ def run(case, root, destination, gpu):
         )
         if case in {"reopen", "reopen-gc", "reopen-stages"}:
             check_cycles(work, bundle, diagnostic_parent=destination.parent, stages=case == "reopen-stages")
-        elif case == "tctim":
-            check_tctim(work, bundle, identity["observation"])
+        elif case in {"tctim", "tctim-hover"}:
+            check_tctim(work, bundle, identity["observation"], hover=case == "tctim-hover")
         elif case == "gallery":
             check_gallery(work, bundle)
         elif case == "polling":
@@ -464,7 +495,18 @@ def run(case, root, destination, gpu):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "case", choices=["gallery", "hover", "hover60", "reopen", "reopen-gc", "reopen-stages", "polling", "tctim"]
+        "case",
+        choices=[
+            "gallery",
+            "hover",
+            "hover60",
+            "reopen",
+            "reopen-gc",
+            "reopen-stages",
+            "polling",
+            "tctim",
+            "tctim-hover",
+        ],
     )
     parser.add_argument("root", type=Path)
     parser.add_argument("destination", type=Path)

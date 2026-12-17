@@ -1,0 +1,10 @@
+{
+  "issue": "MolI/molsysviewer#39",
+  "version": "5.13.1",
+  "files": {
+    "lib/mol-canvas3d/passes/pick.js": "312268759f0a8590db5813add1f96578585d5545967b0023c962dfe9afdd062f",
+    "lib/mol-canvas3d/helper/pick-helper.js": "4db6799baa56ac800a11aa240264c4d83d3a79ac96ab66b20d386b4635cc4a90",
+    "lib/mol-canvas3d/helper/ray-helper.js": "097c85bf195f58743148865913bcd85bd92d2ad0b2bda3120f2f32556db8e01d",
+    "lib/mol-canvas3d/helper/interaction-events.js": "20855f16b0efdeb70f1408fa7e47f11c6b2280f4b783f1d55342fb3e03242397"
+  }
+}

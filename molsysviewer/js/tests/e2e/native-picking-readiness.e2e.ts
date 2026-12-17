@@ -16,12 +16,13 @@ async function run() {
             assert.deepEqual(observed.during, observed.before);
             assert.deepEqual(observed.resolved, observed.before);
             assert.deepEqual(observed.after, observed.before);
+            assert.deepEqual(observed.late, observed.before, 'A slow GPU fence lost the visible sphere.');
             assert.equal(observed.cameraUnchanged, true);
             assert.equal(observed.cameraTransition, false);
         }
         assert.deepEqual(result.witness, result.primary.before);
         assert.equal(result.witnessCameraUnchanged, true);
-        console.log('[E2E native picking] pending/synchronous reads, unchanged cameras and independent-view disposal pass');
+        console.log('[E2E native picking] pending and late reads, unchanged cameras and peer disposal pass');
     } finally { await browser.close(); }
 }
 withFixtureWorkspace('native-picking-readiness', run).catch(error => { console.error(error); process.exit(1); });

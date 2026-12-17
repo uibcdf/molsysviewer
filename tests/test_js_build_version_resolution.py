@@ -83,6 +83,7 @@ def test_build_routes_refuse_unreviewed_molstar_cache_inputs(tmp_path, target, u
     for manifest in (
         "reviewed-image-assets.json",
         "reviewed-picking-readiness.json",
+        "reviewed-pick-fence.json",
         "reviewed-depth-levels.json",
         "reviewed-marking-preparation.json",
     ):

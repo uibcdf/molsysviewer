@@ -430,7 +430,9 @@ The bounded selector is exactly
 The ordinary core deadline applies; missing WebGL2 or an opt-out fails acceptance.
 The native-only scenario builds a real mesh and checks synchronous picking
 before, during and after a pending asynchronous read, in two independent
-plugins. It checks unchanged cameras and the retained plugin after peer
+plugins. A separate real read must survive seven polls in its issuing
+task and return the same sphere on completion. The guard checks unchanged
+cameras and the retained plugin after peer
 disposal. The same scenario can be compiled with the explicit-provider probe
 builder against unmodified native bytes as a counterfactual; that original
 failure is evidence of the defect, not a passing repaired result. No injected

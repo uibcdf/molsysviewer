@@ -7,6 +7,7 @@ import { MeshBuilder } from 'molstar/lib/mol-geo/geometry/mesh/mesh-builder';
 import { addSphere } from 'molstar/lib/mol-geo/geometry/mesh/builder/sphere';
 import { Vec2, Vec3 } from 'molstar/lib/mol-math/linear-algebra';
 import { Color } from 'molstar/lib/mol-util/color';
+import { now } from 'molstar/lib/mol-util/now';
 
 async function createSurface() {
     const host = document.createElement('div');
@@ -15,7 +16,7 @@ async function createSurface() {
     Object.assign(canvas.style, { width: '100%', height: '100%', display: 'block' });
     host.append(canvas); document.body.append(host);
     const plugin = new PluginContext(DefaultPluginSpec());
-    let representation: ReturnType<typeof ShapeRepresentation> | undefined;
+    let representation: ShapeRepresentation<Mesh, Mesh, Mesh.Params> | undefined;
     let closed = false;
     const dispose = () => {
         if (closed) return;
@@ -41,9 +42,30 @@ async function createSurface() {
         await representation.createOrUpdate({ alpha: 1 }, mesh).run();
         c.add(representation);
         c.requestCameraReset({ durationMs: 0 });
-        c.requestDraw(); c.tick(performance.now(), { isSynchronous: true });
+        c.requestDraw(); c.tick(now(), { isSynchronous: true });
         return { c, point: Vec2.create(canvas.clientWidth / 2, canvas.clientHeight / 2), dispose };
     } catch (error) { dispose(); throw error; }
+}
+
+async function lateRead(surface: Awaited<ReturnType<typeof createSurface>>) {
+    const { c, point } = surface;
+    c.requestDraw();
+    c.tick(now(), { isSynchronous: true });
+    const read = c.asyncIdentify(point);
+    if (!read) throw new Error('Expected a native async read.');
+    // A new WebGL fence cannot signal during the task that inserted it.
+    // Poll past the native lag counter, then let the actual read complete.
+    for (let i = 0; i < 7; i++) {
+        if (read.tryGet() !== 'pending') throw new Error('Lost the outstanding GPU read during polling.');
+    }
+    await new Promise<void>(resolve => setTimeout(resolve, 40));
+    const deadline = performance.now() + 2000;
+    while (performance.now() < deadline) {
+        const hit = read.tryGet();
+        if (hit !== 'pending') return hit?.id ?? null;
+        await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+    }
+    throw new Error('Native read remained pending.');
 }
 
 async function observe(surface: Awaited<ReturnType<typeof createSurface>>) {
@@ -53,7 +75,7 @@ async function observe(surface: Awaited<ReturnType<typeof createSurface>>) {
     if (!before || (c.getLoci(before.id).loci as any).shape?.name !== 'native-sphere') {
         throw new Error('Positive control: native synchronous picking must identify the visible sphere.');
     }
-    c.requestDraw(); c.tick(performance.now(), { isSynchronous: true });
+    c.requestDraw(); c.tick(now(), { isSynchronous: true });
     const pending = c.asyncIdentify(point);
     // Same JavaScript task: no sleep, input injection or pending read first.
     const during = c.identify(point);
@@ -67,7 +89,8 @@ async function observe(surface: Awaited<ReturnType<typeof createSurface>>) {
     if (!after || (c.getLoci(after.id).loci as any).shape?.name !== 'native-sphere') {
         throw new Error('Positive control: picking after async completion must still identify the sphere.');
     }
-    return { before: before.id, during: during?.id ?? null,
+    const late = await lateRead(surface);
+    return { before: before.id, during: during?.id ?? null, late,
         resolved: resolved && resolved !== 'pending' ? resolved.id : null, after: after.id,
         cameraUnchanged: camera === JSON.stringify(c.camera.getSnapshot()),
         cameraTransition: c.camera.transition.inTransition };

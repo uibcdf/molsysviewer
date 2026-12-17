@@ -9,7 +9,8 @@ import { tctimOrbit } from "./tctim-orbit.mjs";
 import { polling } from "./interaction-polling.mjs";
 
 const [, , directory, mode, expected] = process.argv;
-const scene = mode === "tctim" ? undefined : JSON.parse(readFileSync(resolve(directory, "scene.json")));
+const isTcTIM = mode === "tctim" || mode === "tctim-hover";
+const scene = isTcTIM ? undefined : JSON.parse(readFileSync(resolve(directory, "scene.json")));
 const bundle = resolve(directory, "bundle");
 const viewport = { width: 1920, height: 1080 };
 
@@ -247,7 +248,7 @@ for (let run = 1; run <= runs; run++) {
     const browser = await chromium.launch({ headless: true, executablePath: process.env.PW_CHROMIUM_BIN ?? "/usr/bin/google-chrome",
         args: ["--use-gl=angle", "--use-angle=gl-egl", "--disable-software-rasterizer"] });
     try {
-        const result = mode === "tctim" ? await tctimOrbit(browser, host, memory, directory, run)
+        const result = isTcTIM ? await tctimOrbit(browser, host, memory, directory, run, mode === "tctim-hover")
             : mode === "polling" ? await polling(browser, host, scene, run)
             : mode === "gallery" ? await gallery(browser, host, scene, directory, run)
             : reopening ? await reopen(browser) : await hover(browser, run);
