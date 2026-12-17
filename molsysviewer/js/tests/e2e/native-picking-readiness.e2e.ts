@@ -50,6 +50,22 @@ async function checkHoverTargets(page: Page) {
     }
 }
 
+async function checkProgramOwnership(page: Page) {
+    const result = await page.evaluate(() => (window as any).Harness.probeNativeProgramOwnership());
+    assert.ok(result.shared && result.pending, 'Expected two render items sharing pending programs.');
+    assert.ok(result.retained, 'Releasing one handle prevented picking the surviving sphere.');
+    assert.equal(result.links, 0, 'Linked an unowned marking program.');
+    assert.equal(result.unusedReady, false, 'Finalized an unowned marking program.');
+    assert.ok(result.reused && result.ready, 'Reacquisition failed to schedule the cached program.');
+    assert.ok(result.picked, 'Picking changed after restoring the marked sphere.');
+    assert.match(result.initial, /^data:image\/png;base64,/);
+    assert.ok(result.initial !== result.firstMark && result.initial !== result.marked);
+    assert.ok(result.marked === result.restored, 'Settled highlight changed after restoration.');
+    assert.equal(result.remaining, 0);
+    assert.ok(result.programs > 0);
+    assert.equal(result.undisposed, 0, 'Native programs survived disposal.');
+}
+
 async function checkAnimationVariants(page: Page) {
     const frames = await page.evaluate(() => (window as any).Harness.probeNativeAnimationVariants());
     const still = frames[0].first;
@@ -100,7 +116,8 @@ async function run() {
         assert.equal(result.witnessCameraUnchanged, true);
         await checkHoverTargets(page);
         await checkAnimationVariants(page);
-        console.log('[E2E native picking] link order, pending reads, cameras, peer disposal, hover and animation pass',
+        await checkProgramOwnership(page);
+        console.log('[E2E native picking] link order, pending reads, cameras, peer disposal, hover, animation and shared programs pass',
             { parallel: result.primary.first.parallel });
     } finally { await browser.close(); }
 }

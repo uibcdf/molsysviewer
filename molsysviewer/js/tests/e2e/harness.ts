@@ -32,10 +32,10 @@ import { RemoteInputAdapter } from "../../src/messages/remote-input-adapter";
 import { Loci } from "molstar/lib/mol-model/loci";
 import { HelpOverlay } from "../../src/ui/help-overlay";
 import { ModelSymmetry } from "molstar/lib/mol-model-formats/structure/property/symmetry";
-import { createHoverSurface, probeNativeAnimationVariants, probeNativePickingReadiness } from "./native-picking-readiness-scenarios";
+import { createHoverSurface, probeNativeAnimationVariants, probeNativeProgramOwnership, probeNativePickingReadiness } from "./native-picking-readiness-scenarios";
 
 export { captureWallPublication } from "../perf/wall-publication";
-export { OrderedSet, RemoteInputAdapter, createHoverSurface, probeNativeAnimationVariants, probeNativePickingReadiness, profileTrajectoryWindow, readCanvasDraw };
+export { OrderedSet, RemoteInputAdapter, createHoverSurface, probeNativeAnimationVariants, probeNativeProgramOwnership, probeNativePickingReadiness, profileTrajectoryWindow, readCanvasDraw };
 
 /** Read the native contract independently of its property-storage strategy. */
 export function inspectNativeModelCell(model: any) {
@@ -295,6 +295,7 @@ declare global {
         probeNativePickingReadiness: typeof probeNativePickingReadiness;
         createHoverSurface: typeof createHoverSurface;
         probeNativeAnimationVariants: typeof probeNativeAnimationVariants;
+        probeNativeProgramOwnership: typeof probeNativeProgramOwnership;
         inspectSourceAtomCorrespondence: typeof inspectSourceAtomCorrespondence;
         profileExclusiveOwnership: typeof profileExclusiveOwnership;
         profileExclusiveOwnershipMask: typeof profileExclusiveOwnershipMask;
@@ -2205,6 +2206,7 @@ if (typeof window !== "undefined") {
         probeNativePickingReadiness,
         createHoverSurface,
         probeNativeAnimationVariants,
+        probeNativeProgramOwnership,
         inspectSourceAtomCorrespondence,
         profileExclusiveOwnership,
         profileExclusiveOwnershipMask,

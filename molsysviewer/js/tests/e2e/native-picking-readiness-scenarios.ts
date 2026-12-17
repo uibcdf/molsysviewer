@@ -12,28 +12,24 @@ import { Color } from 'molstar/lib/mol-util/color';
 import { now } from 'molstar/lib/mol-util/now';
 import type { AsyncPickData } from 'molstar/lib/mol-canvas3d/passes/pick';
 import { Interval } from 'molstar/lib/mol-data/int';
+import { MarkerAction } from 'molstar/lib/mol-util/marker-action';
 import { EveryLoci } from 'molstar/lib/mol-model/loci';
 import { Wiggle } from 'molstar/lib/mol-theme/wiggle';
 import { Visual } from 'molstar/lib/mol-repr/visual';
+import { waitForSmaaTextures } from '../../src/plugin/image-assets';
 
-async function createSurface() {
+async function createNativeCanvas() {
     const host = document.createElement('div');
     Object.assign(host.style, { position: 'relative', width: '480px', height: '360px' });
     const canvas = document.createElement('canvas');
     Object.assign(canvas.style, { width: '100%', height: '100%', display: 'block' });
     host.append(canvas); document.body.append(host);
     const plugin = new PluginContext(DefaultPluginSpec());
-    let representation: ShapeRepresentation<Mesh, Mesh, Mesh.Params> | undefined;
-    let line: ShapeRepresentation<Lines, Lines, Lines.Params> | undefined;
-    let closed = false;
-    const dispose = () => {
-        if (closed) return;
-        closed = true;
-        try {
-            if (line) { plugin.canvas3d?.remove(line); line.destroy(); }
-            if (representation) { plugin.canvas3d?.remove(representation); representation.destroy(); }
-        }
-        finally { plugin.dispose(); host.remove(); }
+    let disposed = false;
+    const close = () => {
+        if (disposed) return;
+        disposed = true;
+        try { plugin.dispose(); } finally { host.remove(); }
     };
     try {
         await plugin.init();
@@ -44,13 +40,37 @@ async function createSurface() {
         if (typeof (c.webgl.gl as WebGL2RenderingContext).fenceSync !== 'function') {
             throw new Error('This native GPU control requires WebGL2.');
         }
-        const builder = MeshBuilder.createState(128, 64);
-        builder.currentGroup = 0;
-        addSphere(builder, Vec3.create(0, 0, 0), 3, 2);
-        const mesh = MeshBuilder.getMesh(builder);
-        representation = ShapeRepresentation((_ctx, data: Mesh) => Shape.create('native-sphere', data, data,
-            () => Color(0x008800), () => 1, () => 'native-sphere'), Mesh.Utils);
-        await representation.createOrUpdate({ alpha: 1 }, mesh).run();
+        return { c, canvas, close, drawPass: plugin.canvas3dContext!.passes.draw };
+    } catch (error) { close(); throw error; }
+}
+
+async function createSphere() {
+    const builder = MeshBuilder.createState(128, 64);
+    builder.currentGroup = 0;
+    addSphere(builder, Vec3.create(0, 0, 0), 3, 2);
+    const mesh = MeshBuilder.getMesh(builder);
+    const representation = ShapeRepresentation((_ctx, data: Mesh) => Shape.create('native-sphere', data, data,
+        () => Color(0x008800), () => 1, () => 'native-sphere'), Mesh.Utils);
+    await representation.createOrUpdate({ alpha: 1 }, mesh).run();
+    return representation;
+}
+
+async function createSurface() {
+    const { c, canvas, close } = await createNativeCanvas();
+    let representation: ShapeRepresentation<Mesh, Mesh, Mesh.Params> | undefined;
+    let line: ShapeRepresentation<Lines, Lines, Lines.Params> | undefined;
+    let closed = false;
+    const dispose = () => {
+        if (closed) return;
+        closed = true;
+        try {
+            if (line) { c.remove(line); line.destroy(); }
+            if (representation) { c.remove(representation); representation.destroy(); }
+        }
+        finally { close(); }
+    };
+    try {
+        representation = await createSphere();
         c.add(representation);
         // A second geometry requires a different pick program. Leave the sphere centre clear.
         const edges = LinesBuilder.create(1, 1);
@@ -63,6 +83,130 @@ async function createSurface() {
         c.requestDraw(); c.tick(now(), { isSynchronous: true });
         return { c, canvas, representation, point: Vec2.create(canvas.clientWidth / 2, canvas.clientHeight / 2), dispose };
     } catch (error) { dispose(); throw error; }
+}
+
+/** Hold two real render items on the same cached shader, then release and reacquire it. */
+export async function probeNativeProgramOwnership() {
+    const { c, canvas, close, drawPass } = await createNativeCanvas();
+    const { gl, resources } = c.webgl;
+    const create = gl.createProgram, destroy = gl.deleteProgram;
+    const live = new Set<WebGLProgram>();
+    const handles: ReturnType<typeof resources.program>[] = [];
+    const owners = new Set<Awaited<ReturnType<typeof createSphere>>>();
+    const acquire = resources.program;
+    const add = async () => {
+        const sphere = await createSphere();
+        owners.add(sphere);
+        const start = handles.length;
+        c.add(sphere);
+        c.commit(true);
+        const captured = handles.slice(start);
+        const program = (variant: 'marking' | 'pick') => {
+            const found = captured.filter(p => p.variant === variant);
+            if (found.length !== 1) throw Error(`Expected one ${variant} handle, got ${found.length}.`);
+            return found[0];
+        };
+        return { sphere, pick: program('pick'), mark: program('marking') };
+    };
+    const remove = ({ sphere }: Awaited<ReturnType<typeof add>>) => {
+        c.remove(sphere);
+        c.commit(true);
+        sphere.destroy();
+        owners.delete(sphere);
+    };
+    const draw = () => {
+        c.requestDraw();
+        c.tick(now(), { isSynchronous: true });
+        if (gl.isContextLost() || gl.getError() !== gl.NO_ERROR) throw Error('Invalid shared-program draw.');
+        return canvas.toDataURL();
+    };
+    const centre = () => c.identify(Vec2.create(canvas.clientWidth / 2, canvas.clientHeight / 2))?.id;
+    const cycle = async () => {
+        const ext = gl.getExtension('WEBGL_lose_context');
+        if (!ext) throw Error('WebGL context loss is unavailable.');
+        const until = (event: string) => new Promise<void>((resolve, reject) => {
+            const id = setTimeout(() => reject(Error('Missing ' + event)), 15000);
+            canvas.addEventListener(event, () => { clearTimeout(id); resolve(); }, { once: true });
+        });
+        const lost = until('webglcontextlost');
+        ext.loseContext();
+        await lost;
+        if (!c.webgl.isContextLost) throw Error('Context loss was not observed.');
+        // Chrome authorizes restoration after dispatch of the cancelled loss event.
+        await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+        const restored = until('webglcontextrestored');
+        ext.restoreContext();
+        await restored;
+        if (c.webgl.isContextLost) throw Error('Context stayed lost.');
+    };
+    try {
+        c.setProps({ multiSample: { mode: 'off' } });
+        resources.program = (...args) => {
+            const p = acquire(...args);
+            handles.push(p);
+            return p;
+        };
+        // Settle the native camera helper before counting sphere submissions.
+        resources.linkPrograms(['marking']);
+        resources.finalizePrograms(['marking'], true);
+        const a = await add(), b = await add();
+        const shared = a.pick.id === b.pick.id && a.mark.id === b.mark.id;
+        c.requestCameraReset({ durationMs: 0 });
+        draw();
+        const pending = !a.mark.isReady() && !a.pick.isReady();
+        remove(a);
+        draw();
+        const retained = centre()?.objectId === b.sphere.renderObjects[0].id && b.pick.isReady();
+        remove(b);
+        await cycle();
+        // Observe both submission and finalization. Neither should consume
+        // an unowned marking program, even after restoring the context.
+        let links = 0;
+        const link = gl.linkProgram;
+        try {
+            gl.linkProgram = program => { links++; link.call(gl, program); };
+            resources.linkPrograms(['marking']);
+            resources.finalizePrograms(['marking'], true);
+        } finally { gl.linkProgram = link; }
+        const unusedReady = b.mark.isReady();
+        const third = await add(), fourth = await add();
+        const reused = third.mark.id === a.mark.id && fourth.mark.id === a.mark.id;
+        remove(fourth);
+        c.requestCameraReset({ durationMs: 0 });
+        const initial = draw();
+        const hit = centre();
+        if (!hit || hit.objectId !== third.sphere.renderObjects[0].id) throw Error('Wrong sphere after reacquisition.');
+        c.mark(c.getLoci(hit), MarkerAction.Highlight);
+        const firstMark = draw();
+        await waitForSmaaTextures(drawPass.marking);
+        const marked = draw();
+        const ready = third.mark.isReady();
+        // Track exact handles created in the final context through disposal.
+        gl.createProgram = () => {
+            const program = create.call(gl);
+            if (program) live.add(program);
+            return program;
+        };
+        gl.deleteProgram = program => {
+            if (program) live.delete(program);
+            destroy.call(gl, program);
+        };
+        await cycle();
+        const restored = draw();
+        const picked = centre()?.objectId === hit.objectId;
+        remove(third);
+        const remaining = c.reprCount.value;
+        const parallel = !!c.webgl.extensions.parallelShaderCompile;
+        const programs = live.size;
+        close();
+        return { parallel, shared, pending, retained, links, unusedReady, reused, ready, picked,
+            initial, firstMark, marked, restored, remaining, programs, undisposed: live.size };
+    } finally {
+        gl.createProgram = create; gl.deleteProgram = destroy;
+        resources.program = acquire;
+        for (const sphere of owners) { c.remove(sphere); sphere.destroy(); }
+        close();
+    }
 }
 
 /** Render the same mesh through zero, active and restored animation states. */

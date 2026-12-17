@@ -1,0 +1,13 @@
+{
+  "issue": "MolI/molsysviewer#39",
+  "version": "5.13.1",
+  "files": {
+    "lib/mol-canvas3d/canvas3d.js": "d03ebbac5104ae0b967b6f89866cfe60c54e6f36654ad2c855753bcbaa0fdb69",
+    "lib/mol-canvas3d/helper/shader-manager.js": "ab234c9653105c30a2cca759935bae05c4bb19fed99bd6f31ab9803cad4c34c8",
+    "lib/mol-gl/webgl/context.js": "466c31353137ad608ac371c2ce100ef559bff41faacd7e8de3b287b233d70dc6",
+    "lib/mol-gl/webgl/program.js": "e0f7791a64b072fd5c75785a6d1b4c885c4389843f327b52582aa3b158e022a8",
+    "lib/mol-gl/webgl/render-item.js": "45e5ce65412e916c6049d2b392ef08bb2d70c5f55e4cad9676c002ff58c63d05",
+    "lib/mol-gl/webgl/resources.js": "b544278d22c5a517f8e25989593d98755d36dbea6b12d010e7c7c97db4bbbb5c",
+    "lib/mol-util/reference-cache.js": "b4349301cd6c2ecfa42639e310e7b64fd9e499ff26f10c80bedf196a70b91a86"
+  }
+}

@@ -457,6 +457,17 @@ still move. Pause and restoration must reproduce the original pixels.
 For compatibility review, run this same scenario against the verified
 unmodified provider and compare all 18 PNGs within each backend.
 
+Use a separate plugin to exercise two render items sharing unfinished
+pick and marking programs. Remove the first and pick the second. Release
+both and restore WebGL before requesting marking. Count actual links
+and check readiness. The unowned program must stay unfinished. Reacquire
+the same cached program twice and remove one owner. Pick and mark the
+survivor, wait for the marking pass's own SMAA textures and restore again.
+Check identical settled pixels and the same pick. Track all programs
+created in the final context through deletion on disposal. Compare the
+initial, first marked, settled and restored PNGs with the verified native
+provider separately on sequential and parallel drivers.
+
 ### Moving-state capture browser guard profile
 
 The bounded selector is exactly

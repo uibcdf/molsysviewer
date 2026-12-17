@@ -22,6 +22,7 @@ _REVIEW_TARGETS = {
     "pick-linking": "lib/mol-canvas3d/helper/shader-manager.js",
     "hover-target": "lib/mol-canvas3d/helper/interaction-events.js",
     "animation-variants": "lib/mol-gl/shader/chunks/common-animation.glsl.js",
+    "pending-programs": "lib/mol-gl/webgl/resources.js",
     "marking-preparation": "lib/mol-canvas3d/passes/marking.js",
     "depth-levels": "lib/mol-canvas3d/passes/hi-z.js",
 }
@@ -67,6 +68,12 @@ def test_reviewed_readers_cover_their_native_inputs():
         "lib/mol-gl/webgl/resources.js",
     }
     shared = {"lib/mol-canvas3d/canvas3d.js", "lib/mol-gl/webgl/context.js", "lib/mol-gl/webgl/resources.js"}
+    assert files("pending-programs") == shared | {
+        "lib/mol-canvas3d/helper/shader-manager.js",
+        "lib/mol-gl/webgl/program.js",
+        "lib/mol-gl/webgl/render-item.js",
+        "lib/mol-util/reference-cache.js",
+    }
     assert files("depth-levels") == shared | {_REVIEW_TARGETS["depth-levels"]}
     assert files("marking-preparation") == shared | {
         "lib/mol-canvas3d/passes/draw.js",

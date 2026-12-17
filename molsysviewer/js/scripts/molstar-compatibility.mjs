@@ -10,6 +10,7 @@ import { pickFence } from "./molstar/pick-fence.mjs";
 import { pickLinking } from "./molstar/pick-linking.mjs";
 import { hoverTarget } from "./molstar/hover-target.mjs";
 import { animationVariants } from "./molstar/animation-variants.mjs";
+import { pendingPrograms } from "./molstar/pending-programs.mjs";
 
 // One list for all product builds. Omitting patches means verification only.
 // See devguide/molstar_compatibility.md for controls and retirement criteria.
@@ -23,6 +24,7 @@ const reviews = [
   { id: "marking-preparation", patches: [markingPreparation] },
   { id: "depth-levels", patches: [depthLevels] },
   { id: "animation-variants", patches: animationVariants },
+  { id: "pending-programs", patches: [pendingPrograms] },
 ];
 
 function applyEdits(source, { id, edits }) {

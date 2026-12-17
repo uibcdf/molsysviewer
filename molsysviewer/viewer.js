@@ -60629,11 +60629,8 @@ function createResources(gl, state, stats, extensions, parameters) {
     return hashFnv32a(array2).toString();
   }, (props) => {
     const program = createProgram(gl, state, extensions, parameters, getShader2, props);
-    if (program.variant !== "compute") {
-      pendingPrograms.add(program);
-    }
-    return wrap("program", program);
-  }, (program) => {
+    return { program: wrap("program", program), users: 0 };
+  }, ({ program }) => {
     pendingPrograms.delete(program);
     program.destroy();
   });
@@ -60654,7 +60651,24 @@ function createResources(gl, state, stats, extensions, parameters) {
       return wrap("framebuffer", createFramebuffer(gl));
     },
     program: (defineValues, shaderCode, schema) => {
-      return wrapCached(programCache.get({ defineValues, shaderCode, schema }));
+      const ref = programCache.get({ defineValues, shaderCode, schema });
+      const entry = ref.value;
+      const { program } = entry;
+      entry.users += 1;
+      if (entry.users === 1 && program.variant !== "compute" && !program.isReady()) {
+        pendingPrograms.add(program);
+      }
+      let released = false;
+      return {
+        ...program,
+        destroy: () => {
+          if (released) return;
+          released = true;
+          ref.free();
+          entry.users -= 1;
+          if (entry.users === 0) pendingPrograms.delete(program);
+        }
+      };
     },
     renderbuffer: (format, attachment, width, height) => {
       return wrap("renderbuffer", createRenderbuffer(gl, format, attachment, width, height));
@@ -159116,12 +159130,16 @@ function decodePopupEvent(event, expectedSource, expectedChannel, expectedEndpoi
 }
 
 // src/plugin/image-assets.ts
+var abortError = () => new DOMException("Image asset loading cancelled.", "AbortError");
 async function waitForImageAssets(pass, signals = [], timeoutMs = 5e3) {
-  const aborted = () => signals.some((signal) => signal.aborted);
-  const abortError = () => new DOMException("Image asset loading cancelled.", "AbortError");
-  if (aborted()) throw abortError();
+  if (signals.some((signal) => signal.aborted)) throw abortError();
   if (pass.props.postprocessing.antialiasing.name !== "smaa") return;
-  const smaa = pass.drawPass?.antialiasing?.smaa;
+  return waitForSmaaTextures(pass.drawPass, signals, timeoutMs);
+}
+async function waitForSmaaTextures(pass, signals = [], timeoutMs = 5e3) {
+  const aborted = () => signals.some((signal) => signal.aborted);
+  if (aborted()) throw abortError();
+  const smaa = pass?.antialiasing?.smaa;
   if (!smaa || typeof smaa.supported !== "boolean") throw new Error("Unqualified native SMAA image-asset boundary (#382).");
   if (!smaa.supported) return;
   const values2 = smaa.weightsRenderable?.values;
