@@ -163,10 +163,10 @@ Independent human interpretation is still open.
 The [shared receipt and replay](../development_data.md#december-16-tctim-pick-linking)
 cover all 43 TcTIM launches. The [offline tests](../../tests/test_tctim_hover.py)
 check link order, background hits and recovery without imposing
-driver-specific deadlines. Next move or cancel the pointer while
-the first read is still pending. Check which atom and coordinates
-reach the hover event. Measure the marking pass separately from
-identification before trying to speed up the rest of the interaction.
+driver-specific deadlines. The [moving pointer follow-up](tctim_pointer_20261216.md)
+covers changed targets and leaving the canvas while a read is
+outstanding. Measure the marking pass separately from identification
+before trying to speed up the rest of the interaction.
 
 ## Validation
 

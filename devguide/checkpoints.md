@@ -72,6 +72,8 @@ in the design. No Blender installation is needed to resume.
    writer. The [Mol* compatibility entries](molstar_compatibility.md#build-inventory)
    protect the [first TcTIM hover](performance/tctim_hover_20261216.md)
    and [submit pick programs together](performance/tctim_pick_linking_20261216.md).
+   [a77b1228](performance/tctim_pointer_20261216.md) also keeps a
+   pending hover aligned with the current atom when the pointer moves.
    On cold EGL the first mark took about 2.5 seconds after rotation.
    The [Jupyter rerun](performance/hp35_hover_20261216.md#live-kernel-replay)
    preserved the two PNG controls, both Movie frames and the cameras
@@ -238,11 +240,15 @@ waits for an actual identification request before submitting the pick
 programs together. [Both launch orders](performance/tctim_pick_linking_20261216.md#matched-build-comparison)
 reduced cold time to the first atom by 34–36% and to a marked draw by
 22–23%. A speculative startup request stalled one orbit step for
-1.31 s. Keep it experimental. Next measure a cursor that changes
-targets or leaves the canvas during a first read. Check the event
-coordinates and source atom before timing the mark. Isolate the first
-marking pass and repeat export timing. Presentation on a physical
-display remains open.
+1.31 s. Keep it experimental.
+
+[a77b1228](https://git.uibcdf.org/MolI/molsysviewer/commit/a77b12284e6cc5462f05de6fc873a1b96e6dc68d)
+corrects a [pending screen hover](performance/tctim_pointer_20261216.md)
+that could report A His96 over B Thr76 or the background. All six
+controlled changes, two same-pixel returns and 48 rapid pairs passed
+on the revised build. Both 181L figures recovered three times with
+matching RGBA. Next [isolate the first marking pass](performance/tctim_pointer_20261216.md#next-measurement)
+and repeat export timing. Presentation on a physical display remains open.
 
 The [181L Studio rehearsal](performance/181l_trials_20261216.md)
 found that the editing disc intercepted right clicks on Asp10 O.

@@ -1662,6 +1662,56 @@ processes. Compare their `bundle` directories with `product` and
 `blankproduct`. Check identities and measured orders independently of
 elapsed time.
 
+## December 16 TcTIM pointer movement
+
+The [pointer study](performance/tctim_pointer_20261216.md) compares
+`a01893c7` and `a77b1228`. The shared directory is
+`qualification/pre-1.0/2026-12-16-tctim-pointer-egl`. Verify its
+`SHA256SUMS` against [the component manifest](development_data.sha256)
+and each child manifest before using any evidence.
+
+The two `measurements.json` files contain the raw events. In
+`motion.moves`, each row records elapsed milliseconds, x, y and
+the trusted-input flag. In `motion.events`, the second value is
+the one-based index of the last input. The next two values are
+the event coordinates, followed by source indices. A clear on
+exit has no coordinates. The two scripts differ only in how long
+the WebGL observers stay installed. `make.py` also selects four
+follow-up visits for `control` and 102 for `product`. The native
+results compare the unmodified package and the revised harness.
+The `181l` directory records the six independent image checks.
+
+Use the [hover setup](#repeat-the-pointer-measurement) through the
+environment exports. Use this inventory and tests with the runtime
+and harness sources from `a77b1228`. Keep `W` empty and the original
+`record` and `q` exports. From the repository root in
+`MolI_dev@3.14`, run the following.
+
+```bash
+export motion="$q/2026-12-16-tctim-linking-egl"
+export pointer="$q/2026-12-16-tctim-pointer-egl"
+(
+    set -e
+    cd "$data"
+    sha256sum --check --quiet "$ROOT/devguide/development_data.sha256"
+    cd "$pointer"
+    sha256sum --check --quiet SHA256SUMS
+    for manifest in */SHA256SUMS
+    do
+        (cd "${manifest%/*}" && sha256sum --check --quiet SHA256SUMS)
+    done
+)
+(cd "$js" && npm run build:harness)
+bash "$pointer/probes/replay.sh.txt"
+MOLSYSVIEWER_RENDERING_DATA="$data" python -B -m pytest --receptor=llm tests/test_tctim_hover.py
+```
+
+The script checks inputs, compiles the official Mol* control, compares
+the consumed modules, runs the same browser probe with MolSysViewer,
+and launches two independent EGL processes. Use `--prepare-only`
+for the input checks. Compare `$W/product/bundle/analysis.json` with
+the retained results and remove the disposable tree after review.
+
 The separate `reverse.sh.txt` reconstructs the control harness with
 the earlier scripts in a disposable directory. Only use it with an
 exclusive test harness in a development checkout. It compares both

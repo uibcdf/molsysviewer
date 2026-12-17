@@ -154,3 +154,50 @@ def test_pick_programs_follow_motion_and_preserve_tctim_feedback(study, series):
         else:
             assert "empty" not in motion
             summarize_tctim_hover(row["pointer"], row["picks"])
+
+
+@pytest.mark.parametrize("series", ["control", "product"])
+def test_moving_pointer_never_relabels_a_previous_atom(study, series):
+    control, hover = study
+    root = hover.parent / "2026-12-16-tctim-pointer-egl"
+    original = _read(control / "measurements.json")[0]
+    assert _read(root / "inputs.json")["scene_sha256"] == _read(control / "inputs.json")["scene_sha256"]
+    folder = root / series
+    png = sha256((control / "interface.png").read_bytes()).hexdigest()
+    assert _read(folder / "images.json") == {f"tctim-{i}.png": png for i in (1, 2)}
+    rows = _read(folder / "measurements.json")
+    assert [r["run"] for r in rows] == [1, 2]
+    a, b, background, outside = (1066, 590), (1046, 601), (80, 540), (20, 20)
+    expected = {a: [701], b: [2460], background: [], outside: []}
+    for row in rows:
+        for key in ("pose", "rate", "atoms", "viewport", "dpr", "settings"):
+            assert row[key] == original[key]
+        assert [p["gpu"] for p in row["samples"]["picked"]["framebuffers"]] == [1]
+        assert [(p["chain"], p["atom"]) for p in row["picks"]] == [("A", 701), ("B", 2460)]
+        trace = row["motion"]
+        moves = [(x, y) for _, x, y, _ in trace["moves"]]
+        assert all(trusted for _, _, _, trusted in trace["moves"])
+        assert moves[:13] == [a, b, a, background, a, outside, b, a, b, a, outside, a, background]
+        assert moves[13:] == [a, b, background, b, a, background] * 12
+        assert [r[1:] for r in trace["reads"]] == [[1, 480, 270]] * 4
+        (fence,) = trace["fences"]
+        assert trace["moves"][0][0] <= fence[0] <= trace["moves"][1][0]
+        # Index each event by the last trusted input, including transient
+        # hits superseded by a correct result at the very same pixel.
+        matched, stale = set(), []
+        for t, serial, x, y, atoms in trace["events"]:
+            assert 1 <= serial <= len(moves)
+            position = moves[serial - 1]
+            assert trace["moves"][serial - 1][0] <= t
+            assert (x, y) == ((None, None) if position == outside else position)
+            if atoms == expected[position]:
+                matched.add(serial)
+            else:
+                stale.append(serial)
+        assert {2, 4, 7, 10, 11, 13} <= matched
+        assert all({i, i + 1} <= matched for i in range(15, 86, 3))
+        if series == "control":
+            assert stale[:3] == [2, 4, 7] and 12 not in matched
+        else:
+            assert stale == [] and 12 in matched
+            summarize_tctim_hover(row["pointer"], row["picks"])
