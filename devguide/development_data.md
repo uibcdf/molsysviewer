@@ -1602,3 +1602,74 @@ driver cache history above are specific to the Ixtlilton replay.
 ```bash
 python -B devtools/benchmarks/rendering_181l_review.py tctim-hover "$data" "$newdir" --gpu "GeForce RTX 2080 Ti"
 ```
+
+## December 16 TcTIM pick linking
+
+Verify `qualification/pre-1.0/2026-12-16-tctim-linking-egl/SHA256SUMS`
+against the [component inventory](development_data.sha256), then
+verify the manifest in each child directory. The [measurements](performance/tctim_pick_linking_20261216.md)
+use the [December 16 TcTIM hover](#december-16-tctim-hover) receiver.
+The recipe reproduced its complete import list and browser scene.
+The new `interface.msv` carries its own creation time. Keep the
+December 15 PNG as the reference for all these exports.
+
+| Inputs | Runs |
+| --- | --- |
+| `pilot.sha256.txt` | 24 exploratory launches from `a2879a48`. The first four schedules use the orbit in `orbit.js.txt`. The later `motion.js.txt` adds pointer schedules. `inputs.json` identifies each one. |
+| `original.sha256.txt` | `reference`, `blankreference` and `second` use the new native test fixture with the compatibility scripts from `a2879a48ce5dccbf29ec625be8d86218af8a74ec`. |
+| `product.sha256.txt` | `product`, `blankproduct`, `replica` and `repeat` use [`20c095ed`](https://git.uibcdf.org/MolI/molsysviewer/commit/20c095ed32c74c88ace7ae8d6a817d6b8e89581d). The first three retain WebGL traces. `repeat` uses the earlier driver without those traces. |
+| `native.json` | Synchronous and asynchronous WebGL controls. The original EGL assertion failed with one link before lookup. The two SwiftShader controls exercised the fallback. |
+| `181l` | Ordinary and publication EGL measurements with the product harness. The [earlier verification](#181l-studio-rehearsal-on-december-16) supplies the images and launch scripts. |
+
+The launch directories include per-process GPU allocation, peak memory
+and timings. Where present, each row of `cpu.json` records Unix time in
+milliseconds, cumulative CPU microseconds, number of throttled periods
+and cumulative throttled microseconds for the service. The observer
+requests a sample every 25 ms. The graphics monitor uses 250 ms.
+The first uses cgroup counters and the second uses `nvidia-smi`.
+Use the same [device checks and limits](performance/water_lines_20261216.md#device-identity-and-limits).
+
+### Replay with the updated build
+
+Follow [the previous setup](#repeat-the-pointer-measurement) through
+the environment exports, using the updated source for this run.
+Keep `record` pointed at the previous hover study. Give `W` a fresh
+empty directory. From the repository root in `MolI_dev@3.14`,
+run the following.
+
+```bash
+export motion="$q/2026-12-16-tctim-linking-egl"
+(
+    set -e
+    cd "$data"
+    sha256sum --check --quiet "$ROOT/devguide/development_data.sha256"
+    cd "$motion"
+    sha256sum --check --quiet SHA256SUMS
+    for manifest in */SHA256SUMS
+    do
+        (cd "${manifest%/*}" && sha256sum --check --quiet SHA256SUMS)
+    done
+)
+python -B -m pytest --receptor=llm tests/test_tctim_hover.py
+(cd "$js" && npm run build:harness)
+bash "$motion/probes/replay.sh.txt"
+```
+
+Use `--prepare-only` for an input check without a browser. The full
+command checks the original imports, runs the native EGL sphere and
+line control, then starts three atom-first and two background-first
+processes. Compare their `bundle` directories with `product` and
+`blankproduct`. Check identities and measured orders independently of
+elapsed time.
+
+The separate `reverse.sh.txt` reconstructs the control harness with
+the earlier scripts in a disposable directory. Only use it with an
+exclusive test harness in a development checkout. It compares both
+bundle hashes and rebuilds the product harness on exit. Supply the
+saved `original.sha256.txt` and `product.sha256.txt` in `W` without
+the `.txt` suffix and export
+`tc="$q/2026-12-15-181l-publication/tctim-orbit"` before running it.
+`wall.sh.txt` uses the same product hash and the isolated receiver.
+The six 181L launches run on CPUs 10–13 with four CPUs of quota,
+5 GiB memory high and 6 GiB maximum. Keep differences for review and
+remove owned caches and the isolated package after verification.

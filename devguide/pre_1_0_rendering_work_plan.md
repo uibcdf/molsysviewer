@@ -330,8 +330,11 @@ images and both renderers as independent references.
    memory and 30 reopens. At 16.8–16.9 ms the ordinary p95 still
    missed 16.7 ms. [Matched driver caches](performance/tctim_hover_20261216.md)
    exposed two missing first hits. `4ea4c07b` keeps a delayed GPU
-   result for an unchanged pick. Check the effect of shader preparation
-   on camera movement, cancellation and the first marked draw.
+   result for an unchanged pick. [Cold picking after rotation](performance/tctim_pick_linking_20261216.md)
+   is faster on parallel drivers with `20c095ed`. Linking during
+   rotation caused stalls. Keep preparation tied to an actual pick.
+   Test cancellation by a newer pointer target and the remaining
+   marking cost separately.
    The [memory measurements](performance/hp35_studio_20261216.md#memory-and-scale)
    suggest insufficient headroom for a million atoms. Reassess
    on a larger allocation and check physical presentation.
@@ -832,7 +835,7 @@ workers. Review remaining gaps before advertising support.
    [new publication view](rendering_first_task.md#implementation-steps) in
    separate output directories.
 2. **Capture and measurement work.** Continue with physical presentation,
-   [TcTIM shader preparation](performance/tctim_hover_20261216.md#early-linking-remains-experimental)
+   [first picks during pointer movement](performance/tctim_pick_linking_20261216.md#independent-checks)
    and human trials in [remaining 0b work](#remaining-0b-work).
    Keep Movie checks independent and repeat the real kernel on installed
    artifacts when qualifying that route.

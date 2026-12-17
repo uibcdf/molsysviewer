@@ -69,10 +69,10 @@ in the design. No Blender installation is needed to resume.
    The [water line experiment](performance/water_lines_20261216.md)
    on GPU 1 improved median draw times on HP35 and solvated POPC.
    The standalone p95 rose in four of six pairs. Keep the installed
-   writer. The [sixth Mol* compatibility entry](molstar_compatibility.md#build-inventory)
-   protects the [first TcTIM hover](performance/tctim_hover_20261216.md)
-   when the GPU takes several frames to return the atom. Cold startup
-   still costs about three seconds on the first marked draw.
+   writer. The [Mol* compatibility entries](molstar_compatibility.md#build-inventory)
+   protect the [first TcTIM hover](performance/tctim_hover_20261216.md)
+   and [submit pick programs together](performance/tctim_pick_linking_20261216.md).
+   On cold EGL the first mark took about 2.5 seconds after rotation.
    The [Jupyter rerun](performance/hp35_hover_20261216.md#live-kernel-replay)
    preserved the two PNG controls, both Movie frames and the cameras
    across 30 cancelled exports with retries on the rebuilt runtime.
@@ -231,10 +231,18 @@ on all 300 instrumented ticks. Keep the 16.7 ms target.
 fixes two [lost first hits](performance/tctim_hover_20261216.md#why-the-first-hover-vanished)
 with a cold driver cache. All 918 visits returned the right atom,
 including an isolated replay. Median time from pointer handler to marked
-draw on revisits was 34.3–34.4 ms. Test shader preparation during camera
-movement and cancellation next. Early linking delayed one animation
-callback by 258 ms. Keep it experimental. Measure presentation on a
-physical display independently.
+draw on revisits was 34.3–34.4 ms.
+
+[20c095ed](https://git.uibcdf.org/MolI/molsysviewer/commit/20c095ed32c74c88ace7ae8d6a817d6b8e89581d)
+waits for an actual identification request before submitting the pick
+programs together. [Both launch orders](performance/tctim_pick_linking_20261216.md#matched-build-comparison)
+reduced cold time to the first atom by 34–36% and to a marked draw by
+22–23%. A speculative startup request stalled one orbit step for
+1.31 s. Keep it experimental. Next measure a cursor that changes
+targets or leaves the canvas during a first read. Check the event
+coordinates and source atom before timing the mark. Isolate the first
+marking pass and repeat export timing. Presentation on a physical
+display remains open.
 
 The [181L Studio rehearsal](performance/181l_trials_20261216.md)
 found that the editing disc intercepted right clicks on Asp10 O.

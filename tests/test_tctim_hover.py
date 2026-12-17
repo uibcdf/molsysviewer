@@ -107,3 +107,50 @@ def test_gpu_read_results_and_pointer_targets(study, before, after):
                 assert hit["start"] <= hit["hover"] <= hit["draw"] <= hit["read"]
                 assert max(hit["mark"]) > 0
             assert all(r["kind"] == "empty-loci" for r in events[1::2])
+
+
+@pytest.mark.parametrize("series", ["reference", "product", "replica", "second", "blankreference", "blankproduct"])
+def test_pick_programs_follow_motion_and_preserve_tctim_feedback(study, series):
+    control, hover = study
+    root = hover.parent / "2026-12-16-tctim-linking-egl"
+    inputs = _read(root / "inputs.json")
+    assert inputs["scene_sha256"] == _read(control / "inputs.json")["scene_sha256"]
+    assert inputs["imports_sha256"] == sha256((hover / "imports.json").read_bytes()).hexdigest()
+    product = series in {"product", "replica", "blankproduct"}
+    count = 2 if series.startswith("blank") else 3
+    assert inputs["series"][series] == {
+        "inputs": "product.sha256.txt" if product else "original.sha256.txt",
+        "mode": "plain",
+        "launches": count,
+    }
+    folder = root / series
+    original = _read(control / "measurements.json")[0]
+    png = sha256((control / "interface.png").read_bytes()).hexdigest()
+    assert _read(folder / "images.json") == {f"tctim-{i}.png": png for i in range(1, count + 1)}
+    rows = _read(folder / "measurements.json")
+    assert [r["run"] for r in rows] == list(range(1, count + 1))
+    for row in rows:
+        for key in ("pose", "rate", "atoms", "viewport", "dpr", "settings"):
+            assert row[key] == original[key]
+        assert [p["gpu"] for p in row["samples"]["picked"]["framebuffers"]] == [1]
+        assert [p["atom"] for p in row["picks"]] == [701, 2460]
+        motion = row["motion"]
+        assert len(motion["intervals"]) == len(motion["where"]) == 120
+        assert min(motion["intervals"]) > 0 and len(row["intervals"]) == 100
+        assert motion["beforeInput"] == 0
+        start, duration, *_ = next(v for v in motion["finalizes"] if v[2:] == ["pick"])
+        links = [at for at, _ in motion["links"] if at < start + duration]
+        assert len(links) >= 2 and min(links) >= motion["where"][-1]
+        # Use call order, without imposing a hardware-dependent time budget.
+        if product:
+            assert max(links) <= start
+        else:
+            assert max(links) > start
+        if series.startswith("blank"):
+            assert motion["empty"]["links"] == len(links)
+            assert motion["empty"]["elapsed"] > 0
+            assert [p["atom"] for p in row["pointer"]] == [701, 2460, 701, 2460]
+            assert min(p["changed"] for p in row["pointer"]) >= 10
+        else:
+            assert "empty" not in motion
+            summarize_tctim_hover(row["pointer"], row["picks"])

@@ -110,9 +110,9 @@ However, the maximum animation callback gap before the pointer in
 the reused-cache run grew from 34 to 258 ms. The timing depends on
 other queued work. Keep automatic preparation out of this path.
 The [Studio-specific preparation](hp35_preparation_20261216.md)
-is unchanged. Next check animation, rotation and cancellation while
-linking, with matched cache histories. Measure actual presentation
-on a physical display.
+is unchanged. The [rotation follow-up](tctim_pick_linking_20261216.md)
+measured stalls and compared linking on demand with speculative work.
+Presentation on a physical display remains open.
 
 ## Independent checks
 
