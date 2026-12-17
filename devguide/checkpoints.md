@@ -84,6 +84,10 @@ in the design. No Blender installation is needed to resume.
    431 ms for wiggle and 6–7 ms on reuse. Both isolated compilation
    pilots delayed other interactions. Keep the current adapters.
    The orbit p95 and physical presentation remain open.
+   [Opening both 181L files](performance/181l_open_20261216.md) reached
+   the original wall in all 18 cases. Cold MSV read through marked draw
+   took 16.64 and 16.84 s at the median. Reusing Python and the driver
+   cache brought those medians to 3.78 and 4.37 s.
    The [Jupyter rerun](performance/hp35_hover_20261216.md#live-kernel-replay)
    preserved the two PNG controls, both Movie frames and the cameras
    across 30 cancelled exports with retries on the rebuilt runtime.
@@ -287,9 +291,16 @@ Delaying every shader slowed the first paused mark. Delaying only
 depth, emissive and tracing improved first color but raised the sum
 of four first draws by 7.5% and 11.2%. Neither pilot ships.
 Recover the [29 launches](development_data.md#december-16-hp35-asynchronous-effects)
-before revisiting this decision. Next measure [181L from the MSV read
-through the first pick](performance/hp35_async_20261216.md#decision-and-next-measurement).
-Physical presentation remains open.
+before revisiting this decision.
+
+The [181L file-to-highlight study](performance/181l_open_20261216.md)
+at `5731f33b` checked both cameras, the original cut, the two mouths
+and all 53 atoms through a real wall click. A fresh replay from the
+[shared files](development_data.md#december-16-opening-181l-through-the-first-pick)
+recovered the publication case. Next [separate add-on discovery from
+first file conversion](performance/181l_open_20261216.md#next-check).
+Keep the current discovery and registration contracts. Check the
+third publication export separately. Physical presentation remains open.
 
 The [181L Studio rehearsal](performance/181l_trials_20261216.md)
 found that the editing disc intercepted right clicks on Asp10 O.

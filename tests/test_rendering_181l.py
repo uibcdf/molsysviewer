@@ -337,3 +337,88 @@ def test_recover_tctim_benchmark_session_and_require_both_chains(tmp_path):
     write_json(bundle / "measurements.json", launches)
     check_tctim(tmp_path, bundle, observation)
     assert (bundle / "summary.json").read_bytes() == (source / "summary.json").read_bytes()
+
+
+@pytest.mark.parametrize("view", ["ordinary", "publication"])
+def test_msv_to_first_wall_highlight(view):
+    """Cold and reused programs must pick the same wall through the original section."""
+    from devtools.benchmarks.rendering_181l import (
+        COMPARISON,
+        PUBLICATION,
+        REFERENCE,
+        REFERENCE_ATOMS,
+        REFERENCE_XYZ,
+        digest,
+        verified_directory,
+    )
+
+    import molsysviewer as msv
+
+    if not (root := os.environ.get("MOLSYSVIEWER_RENDERING_DATA")):
+        pytest.skip("Select the shared 181L session and first pick measurements")
+    publication = view == "publication"
+    source = verified_directory(
+        Path(root), COMPARISON / "publication-egl" if publication else REFERENCE, publication=publication
+    )
+    stem = PUBLICATION if publication else "181L"
+    session = digest(source / f"{stem}.msv")
+    scene = msv.read_figure_evidence(source / f"{stem}.png")["observation"]["scene"]
+    folder = (Path(root) / REFERENCE.parent) / "2026-12-16-181l-open-egl"
+
+    def read(case):
+        return json.loads((folder / f"{view}-{case}/result.json").read_text())
+
+    target = read("target")
+    point = (949, 520) if publication else (1162, 333)
+    assert (target["pt"]["x"], target["pt"]["y"]) == point
+    assert target["pt"]["label"] == [82]
+    assert target["pt"]["lining"] == target["clicked"] == scene["lining"]
+    assert len(set(target["clicked"])) == 53
+    assert target["mouths"] == scene["mouths"] and len(scene["mouths"]) == target["pt"]["layer"]["count"] == 2
+    assert target["msv"] == session and target["state"] == scene["state_sha256"]
+    assert target["xyz"] == REFERENCE_XYZ and target["atomTable"] == REFERENCE_ATOMS
+    assert target["applied"]["atoms"] == 1441
+    for key in ("position", "target", "up"):
+        assert target["applied"]["pose"][key] == pytest.approx(scene["camera"][key], abs=1e-5)
+    (section,) = scene["sections"]
+    assert target["cut"] == section
+    assert len(target["clips"]) == 10
+    for clip in target["clips"]:
+        assert clip["count"] == 1 and clip["invert"] == section["invert"]
+        assert clip["point"] == pytest.approx([v * 10 for v in section["point"]], abs=1e-4)
+        x, y, z, w = clip["rotation"]
+        normal = [2 * (x * y - z * w), 1 - 2 * (x * x + z * z), 2 * (y * z + x * w)]
+        assert normal == pytest.approx(section["normal"], abs=1e-5)
+
+    for repeat in "abc":
+        previous = None
+        for suffix in ("", "-next", "-reuse"):
+            item = read(repeat + suffix)
+            for key in (
+                "msv",
+                "messages",
+                "state",
+                "xyz",
+                "atomTable",
+                "cut",
+                "clips",
+                "mouths",
+                "pt",
+                "clicked",
+                "applied",
+            ):
+                assert item[key] == target[key]
+            assert item["changed"] >= 10
+            assert item["info"]["viewport"] == [1920, 1080] and item["info"]["dpr"] == 1
+            assert {entry["gpu"] for entry in item["mem"]["framebuffers"]} == {1}
+            assert item["cacheBefore"] == (previous if suffix == "-reuse" else 0)
+            previous = item["cacheAfter"]
+            assert previous > 0
+            elapsed = item["elapsed"]
+            page = item["page"]
+            assert 0 < elapsed["loaded"] <= elapsed["exported"] <= elapsed["encoded"] <= elapsed["fromPython"]
+            assert elapsed["fromPython"] <= elapsed["decoded"] <= elapsed["mounted"] <= elapsed["request"]
+            assert elapsed["request"] <= elapsed["hit"] <= elapsed["mark"]
+            assert page["start"] == 0 < page["controller"] <= page["messages"] <= page["applied"]
+            assert page["applied"] <= page["pointer"] <= page["hit"] <= page["mark"] <= page["read"]
+            assert page["read"] <= page["exit"] <= page["empty"] <= page["clear"]

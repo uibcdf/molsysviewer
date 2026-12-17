@@ -2013,3 +2013,71 @@ name in `$W` with the corresponding shared series. Compare asynchronous
 image hashes to their own clock replay. Compare fixed times across
 launches. Remove the owned workspace, dependency copies and driver caches
 after inspection.
+
+## December 16 opening 181L through the first pick
+
+The [file-to-highlight benchmark](performance/181l_open_20261216.md)
+starts at a verified local MSV. The input files remain in the
+[ordinary](#december-15-rendering-baseline) and
+[publication](#181l-studio-rehearsal-on-december-16) series. The new
+`qualification/pre-1.0/2026-12-16-181l-open-egl` directory holds
+measurements and reproduction scripts only.
+
+* `points.json` records the two independent wall pixels. Directories
+  ending in `-target` include the searches. The `ordinary-1` trio is the
+  pilot with an extra scene transfer. Keep it out of the timed set.
+* Each `a`, `b` or `c` trio has a separate Python service. Its first
+  directory holds the service receipt. All three browsers start fresh.
+  `-next` keeps Python, with a new driver cache. `-reuse` keeps Python
+  and the `-next` cache. The root inventory lists every launch.
+* `result.json` includes times in milliseconds, ordered indices,
+  native clipping uniforms and device samples. `imports.json` records
+  the shared inner reader files. The two profiled Python calls live
+  in `profile.json` and use seconds. They are diagnostic.
+* `probes/` holds the driver sources, builder, pinned manifests and
+  commands as text. The [TcTIM receiver](#december-16-tctim-first-marking)
+  supplies the isolated MolSysMT source and extension. The
+  [shared program study](#december-16-shared-programs) supplies the
+  harness inventory. The [HP35 study](#december-16-hp35-vertex-variants)
+  supplies the GPU launcher.
+
+Use `MolI_dev@3.14` with MolSysViewer `5731f33b` or identical input
+files and a sibling MolSysMT clone containing `805061b8`. Verify the
+site inventory and every nested manifest before using the probes.
+
+```bash
+export ROOT="$PWD" data=/fast_data_2/MolI/molsysviewer/local_data
+export q="$data/qualification/pre-1.0" js="$ROOT/molsysviewer/js"
+export open181="$q/2026-12-16-181l-open-egl" MOLSYSVIEWER_RENDERING_DATA="$data"
+(
+    set -e
+    cd "$data"
+    sha256sum -c --quiet "$ROOT/devguide/development_data.sha256"
+    cd "$open181"
+    sha256sum -c --quiet SHA256SUMS
+    for f in */SHA256SUMS
+    do
+        (cd "${f%/*}" && sha256sum -c --quiet SHA256SUMS)
+    done
+)
+python -B -m pytest --receptor=llm tests/test_rendering_181l.py -k msv_to_first_wall_highlight
+```
+
+Use a fresh task directory for each live run on the original GPU allocation.
+The default repeats one publication opening from the saved target and
+checks it against the retained publication control.
+
+```bash
+export PYTHON="$(command -v python)" PW_CHROMIUM_BIN=/usr/bin/google-chrome
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 NUMBA_NUM_THREADS=1
+export MKL_NUM_THREADS=1 RAYON_NUM_THREADS=1 GOMAXPROCS=4
+export W="$(mktemp -d "$ROOT/.msv-pick-XXXXXXXX")"
+export MPLCONFIGDIR="$W/mpl"
+(cd "$js" && npm run build:harness)
+bash "$open181/probes/replay.sh.txt" --one
+```
+
+Other modes are `--calibrate` for the two pixel searches, `--pilot` for
+the excluded trio, `--all` for the 18 measured openings, `--profile`
+for the independent Python calls and `--prepare-only` for construction.
+Remove the task directory with its MolSysMT copy and caches after review.
