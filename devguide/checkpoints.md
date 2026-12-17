@@ -105,6 +105,11 @@ in the design. No Blender installation is needed to resume.
    The [single-plane pilot](performance/181l_clip_20261217.md)
    saved about 3.8 s from cold MSV read through the first highlight
    after rotation. It delayed a change of clip shape. Keep it isolated.
+   [Moving sections](performance/181l_sections_20261217.md) recovered
+   every wall click and original image in both cameras. A specialized
+   pair delayed a mixed clip. Reusing the general ray intervals saved
+   2.38 s on the first pair in the native EGL median. Keep the current
+   renderer and [compare cylinder interiors](performance/181l_sections_20261217.md#next-check).
    The [Jupyter rerun](performance/hp35_hover_20261216.md#live-kernel-replay)
    preserved the two PNG controls, both Movie frames and the cameras
    across 30 cancelled exports with retries on the rebuilt runtime.
@@ -353,8 +358,22 @@ and images. Switching from a plane to a sphere linked three more
 programs and delayed the first interaction. The [replay](development_data.md#december-17-cylinder-clipping-and-first-interaction)
 covers both native backends, changes in clip type and two context
 restorations each. The runtime still uses the current programs.
-Next compare [one and two moving sections](performance/181l_clip_20261217.md#decision-and-next-check)
-while preserving general clipping and both reference MSVs.
+At `b1b181c6` the [section study](performance/181l_sections_20261217.md)
+compared translation, inversion, removal and restoration of one
+and two structural planes. All eight real launches retained the
+original coordinates, independent mouth planes and image on return.
+One early native removal was black after context restoration.
+The [confirmed runs](development_data.md#december-17-moving-structural-sections-in-181l)
+matched all 37 frames per backend and build. The cause remains open.
+Specializing the pair increased live programs and delayed a mixed
+clip. A [general shader pilot](development_data.md#december-17-ray-intervals-for-general-clipping)
+kept the same program counts and improved cold EGL timings with two
+planes. Neither pilot is in the build. The scoped rendering and
+compatibility checks passed 184 tests. Fresh builds recovered the
+publication pair for each pilot and the native EGL interval case.
+Next isolate the three
+[cylinder interior paths](performance/181l_sections_20261217.md#next-check)
+at the same general clip count, including near-plane and depth tests.
 The [phase 0 review](pre_1_0_rendering_work_plan.md#remaining-0b-work)
 still needs physical presentation, visible Qt and human evidence.
 

@@ -75,9 +75,12 @@ interruption, paused picking and optional pass controls together.
 The [single-plane experiment](performance/181l_clip_20261217.md)
 reduced the cold first pick on cylinders. Switching from a plane to
 a sphere required three new program links. Keep the pilot outside
-the inventory. Any follow-up must check changing the type at the
-same clip count and returning to the original plane, along with
-multiple sections and context restoration.
+the inventory. A [section-specific pilot](performance/181l_sections_20261217.md)
+preserved the untagged switch but needed three new links for mixed
+objects. The [interval experiment](performance/181l_sections_20261217.md#reusing-ray-intervals)
+keeps the general programs and changes shared shader code. Neither
+is enabled. Retain the one- and two-plane motions, mixed clips,
+normalization and context recovery checks for further comparisons.
 
 ## Upgrades and upstream work
 

@@ -263,6 +263,45 @@ def summarize_181l_orbit(row, camera):
     return result
 
 
+def summarize_section_motion(rows, plane):
+    """Check a ±0.30 nm translation along a saved unit normal and time the 100 measured steps."""
+    from math import hypot, isfinite, sin, tau
+    from statistics import median
+
+    if len(rows) != 110:
+        raise ValueError("Expected ten warm-ups and 100 section updates")
+    origin, normal = plane["point"], plane["normal"]
+    if (
+        len(origin) != 3
+        or len(normal) != 3
+        or not all(type(v) in (int, float) and isfinite(v) for v in (*origin, *normal))
+        or abs(hypot(*normal) - 1) >= 1e-6
+    ):
+        raise ValueError("Expected a finite section point and unit normal")
+    intervals = []
+    previous = None
+    for step, row in enumerate(rows, start=-9):
+        if row["i"] != step or len(row["point"]) != 3:
+            raise ValueError(f"Missing section position at step {step}")
+        offset = 0.30 * sin(tau * step / 100)
+        for axis, position in enumerate(row["point"]):
+            expected = origin[axis] + normal[axis] * offset
+            if type(position) not in (int, float) or not isfinite(position) or abs(position - expected) >= 1e-6:
+                raise ValueError(f"Unexpected section translation at step {step}")
+        start, sent, applied, delta = (row[k] for k in ("start", "sent", "applied", "delta"))
+        if (
+            not all(type(v) in (int, float) and isfinite(v) for v in (start, sent, applied, delta))
+            or not start <= sent <= applied
+            or delta <= 0
+            or (previous is not None and (start < previous or delta != applied - previous))
+        ):
+            raise ValueError(f"Invalid section timing at step {step}")
+        previous = applied
+        if step > 0:
+            intervals.append(delta)
+    return {"median_ms": median(intervals), "p95_ms": sorted(intervals)[94], "max_ms": max(intervals)}
+
+
 def summarize_tctim_hover(records, picks):
     """Keep each chain's first hit separate from the next 100 pointer entries."""
     from math import isfinite

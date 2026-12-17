@@ -2393,3 +2393,117 @@ bash "$clip181/probes/replay.sh.txt" --one
 Use `--prepare-only` to compare builds, `--matrix` for type changes
 and context restoration, or `--all` for the full study. Review the
 results before removing the disposable workspace.
+
+## December 17 moving structural sections in 181L
+
+The [moving section study](performance/181l_sections_20261217.md)
+uses `qualification/pre-1.0/2026-12-17-181l-sections-egl/` on
+Ixtlilton. Start from the [cylinder study](#december-17-cylinder-clipping-and-first-interaction)
+and the same dependencies. The measured checkout is `b1b181c6`.
+Use the current review helpers and tests with those frozen inputs.
+
+* `inputs.json` records the original manifests, case names and build
+  hashes. The eight `*.js.json` inventories compare source bytes in the
+  native cylinder and real browser builds. Only the `verified-` versions
+  include the normalization fix. `early.log` records the rejected MSV run.
+* `{gpu,cpu}-{control,section}-next` records the early native checks.
+  The `gpu-section-next` removal PNG failed. The four
+  `{gpu,cpu}-confirmed-{control,section}-next` cases add normalization,
+  draw and corner checks. Each stage identifies its image by SHA-256.
+  A new replay rejects any difference from the corresponding control.
+* Each real pair has an empty driver cache (`-next`) and a fresh browser
+  with the retained cache (`-reuse`). `result.json` stores nine frame
+  hashes under `images`. Identical frames share one `images/<sha256>.png`.
+  For the original cut use `{ordinary,publication}-priorpx-next/draw.png`
+  from the [first draw](performance/181l_draw_20261216.md) evidence.
+  `metrics.json` contains the orbit and two sets of translation timings.
+  The probe sources and rebuild instructions are plain text in `probes/`.
+
+From the checkout in `MolI_dev@3.14`, check the files before use.
+
+```bash
+export ROOT="$PWD" js="$PWD/molsysviewer/js"
+export data=/fast_data_2/MolI/molsysviewer/local_data
+export q="$data/qualification/pre-1.0" MOLSYSVIEWER_RENDERING_DATA="$data"
+export section181="$q/2026-12-17-181l-sections-egl"
+export clip181="$q/2026-12-17-181l-clip-egl"
+(
+    set -e
+    cd "$data"
+    sha256sum -c --quiet "$ROOT/devguide/development_data.sha256"
+    for folder in "$section181" "$clip181" "$q/2026-12-17-181l-orbit-egl"
+    do
+        cd "$folder"
+        sha256sum -c --quiet SHA256SUMS
+        for f in */SHA256SUMS
+        do
+            (cd "${f%/*}" && sha256sum -c --quiet SHA256SUMS)
+        done
+    done
+)
+python -B -m pytest --receptor=llm tests/test_181l_sections.py -k 'not interval and not once'
+```
+
+For live replay reserve GPU 1 and CPUs 0–7 on Ixtlilton. Use a
+new directory with the original environment. The default repeats
+the publication pair with the corrected pilot.
+
+```bash
+export PYTHON="$(command -v python)" PW_CHROMIUM_BIN=/usr/bin/google-chrome
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 NUMBA_NUM_THREADS=1
+export MKL_NUM_THREADS=1 RAYON_NUM_THREADS=1 GOMAXPROCS=4
+export W="$(mktemp -d "$ROOT/.sections-181l-XXXXXXXX")"
+export MPLCONFIGDIR="$W/mpl"
+(cd "$js" && npm run build:harness)
+bash "$section181/probes/replay-moving.sh.txt" --one
+```
+
+Use `--prepare-only` for the builds, `--types` for the four confirmed
+native runs, `--early` for the original native controls and `--all`
+for all eight native and eight real launches. Review the results
+before removing the disposable workspace.
+
+## December 17 ray intervals for general clipping
+
+The [general clipping follow-up](performance/181l_sections_20261217.md#reusing-ray-intervals)
+uses `qualification/pre-1.0/2026-12-17-181l-intervals-egl/`. The
+source, dependencies and checks are the same as in the
+[moving section study](#december-17-moving-structural-sections-in-181l).
+Only the in-memory contents of `common-clip.glsl.js` change. The four
+`interval-*.js.json` inventories record each build.
+
+* `inputs.json` lists the native series and real pairs. `control` keeps
+  the original shader. `once` calculates each eligible interval once
+  per call to `clipExit`. The three native GPU pairs use separate empty
+  caches. The CPU pair uses SwiftShader. Compare stage PNG hashes with
+  the confirmed control of the same backend in the sections study.
+* `ordinary-once-a` and `publication-once-a` use both cache states.
+  All image hashes resolve to the same controls and files as above.
+  No duplicate image archive is needed.
+
+In the same environment, use the root and environment variables
+from the preceding section with a new empty workspace.
+
+```bash
+export interval181="$q/2026-12-17-181l-intervals-egl"
+(
+    set -e
+    cd "$data"
+    sha256sum -c --quiet "$ROOT/devguide/development_data.sha256"
+    cd "$interval181"
+    sha256sum -c --quiet SHA256SUMS
+    for f in */SHA256SUMS
+    do
+        (cd "${f%/*}" && sha256sum -c --quiet SHA256SUMS)
+    done
+)
+python -B -m pytest --receptor=llm tests/test_181l_sections.py
+export W="$(mktemp -d "$ROOT/.intervals-181l-XXXXXXXX")"
+export MPLCONFIGDIR="$W/mpl"
+bash "$interval181/probes/replay-interval.sh.txt" --one
+```
+
+The default checks the native GPU pilot and the publication pair.
+Use `--prepare-only` to verify both builds, `--native` for eight
+native launches or `--all` for the entire series. Review the
+results before removing the disposable workspace.
