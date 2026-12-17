@@ -63,7 +63,7 @@ software and GPU measurements.
 | 0b · ordinary 181L | 0a | **Verified** on [SwiftShader and headless EGL](development_data.md#december-15-rendering-baseline). GPU draw p95 [missed the proposed target](performance/rendering_181l_20261215.md#results). |
 | 0b · [publication view](rendering_first_task.md#implementation-steps) | Verified 181L | **Implemented** in `0aba2098`. [Independent recovery and cost](performance/181l_publication_20261215.md). Human reading of the openings and projected Asp10 O remains open. |
 | 0b · [capture and recovery](#remaining-0b-work) | 0a | **Source checks implemented.** `17987d24` covers [one kernel and shared capture](performance/181l_interaction_20261215.md#live-jupyter-capture). `ff4a0d83` and `e57b332f` check [applied edits and isolation](performance/181l_interaction_20261215.md#studio-and-movie). [Studio and Movie](performance/181l_interaction_20261215.md#software-checks-on-eight-cpus) passed on eight CPUs after exceeding deadlines on four. |
-| 0b · [measurements and review](#remaining-0b-work) | Ordinary 181L, then the new view | **Partial.** [181L interaction, retention and first gallery](performance/181l_interaction_20261215.md) exposed a tooltip retained on reused hosts, addressed in `88b918e6`. The [TcTIM comparison](performance/181l_interaction_20261215.md#tctim-interface) and [two HP35 orbits](performance/trajectory_scale_20261211.md#physical-gpu-follow-up-on-december-15) are measured. [Repeated seeks](performance/hp35_state_updates_20261215.md) met 100 ms at 104,856 atoms. [Studio load and selection](performance/hp35_studio_20261216.md) improved at 104,856 atoms. Load time also fell at 314,568. [Canvas resize](performance/hp35_resize_20261216.md) now covers interrupted slides. The [water line experiment](performance/water_lines_20261216.md) remains isolated. The [TcTIM replay](performance/tctim_cadence_20261216.md) covers GPU time and reuse. [Shared programs](performance/shared_programs_20261216.md) skip unused variants after animation. [Asynchronous activation](performance/hp35_async_20261216.md) preserves interrupted effects. Both compilation pilots delayed other work. [MSV to first wall hit](performance/181l_open_20261216.md) covers both 181L cameras. [Startup measurements](performance/181l_startup_20261216.md) support a provider proposal in MolSysMT. The [first applied draw](performance/181l_draw_20261216.md) retains the current loop. The [cylinder depth pilot](performance/181l_depth_20261217.md) delayed an opacity change. Continue physical presentation, Qt and human trials. |
+| 0b · [measurements and review](#remaining-0b-work) | Ordinary 181L, then the new view | **Partial.** [181L interaction, retention and first gallery](performance/181l_interaction_20261215.md) exposed a tooltip retained on reused hosts, addressed in `88b918e6`. The [TcTIM comparison](performance/181l_interaction_20261215.md#tctim-interface) and [two HP35 orbits](performance/trajectory_scale_20261211.md#physical-gpu-follow-up-on-december-15) are measured. [Repeated seeks](performance/hp35_state_updates_20261215.md) met 100 ms at 104,856 atoms. [Studio load and selection](performance/hp35_studio_20261216.md) improved at 104,856 atoms. Load time also fell at 314,568. [Canvas resize](performance/hp35_resize_20261216.md) now covers interrupted slides. The [water line experiment](performance/water_lines_20261216.md) remains isolated. The [TcTIM replay](performance/tctim_cadence_20261216.md) covers GPU time and reuse. [Shared programs](performance/shared_programs_20261216.md) skip unused variants after animation. [Asynchronous activation](performance/hp35_async_20261216.md) preserves interrupted effects. Both compilation pilots delayed other work. [MSV to first wall hit](performance/181l_open_20261216.md) covers both 181L cameras. [Startup measurements](performance/181l_startup_20261216.md) support a provider proposal in MolSysMT. The [first applied draw](performance/181l_draw_20261216.md) retains the current loop. The [cylinder depth pilot](performance/181l_depth_20261217.md) delayed an opacity change. [Both 181L orbits](performance/181l_orbit_20261217.md) missed 16.7 ms. Continue first interaction, physical presentation, Qt and human trials. |
 | [1 · progressive lighting](#1-progressive-lighting-for-still-images) | 0 | **Feasibility only.** Verify the actual lit pass and restoration through Python and Studio. |
 | [2 · styles and panels](#2-reusable-publication-and-illustration-styles) | 1 | **Planned.** Recover a composed TcTIM figure with observations and scales. |
 | [3 · editable Blender scene](#3-editable-blender-scene) | 0 and frozen 181L | **Planned.** Invert the recovered cut with both mouths fixed. Can proceed alongside 1–2. |
@@ -357,8 +357,13 @@ images and both renderers as independent references.
    feedback and slowed reuse. Keep the loop running. The [depth
    comparison](performance/181l_depth_20261217.md) found a cold gain
    but delayed the first transparent draw after context recovery.
-   Keep the current scheduler. Compare the browser and GPU clocks
-   during both 181L orbits.
+   Keep the current scheduler. [Both 181L orbits](performance/181l_orbit_20261217.md)
+   retained every plane, image and wall click. The plain p95 ranged
+   from 16.8 to 17.0 ms. The animation timeline reached 16.8 ms
+   and measured GPU intervals reached 12.18 ms. The first cylinder
+   location lookup accounted for over half the cold wait in each of
+   picking and marking in the earlier unpaused traces. Check first
+   use of these programs in an isolated native clipping control.
    Keep the orbit target and the independent export measurement.
    The [memory measurements](performance/hp35_studio_20261216.md#memory-and-scale)
    suggest insufficient headroom for a million atoms. Reassess
@@ -392,7 +397,7 @@ Retain the following scope for [host acceptance](#acceptance-and-handoff).
 | Surface | Evidence now available | Open check |
 | --- | --- | --- |
 | Python and saved figures | Source and [installed readers](performance/181l_installed_20261216.md#what-the-reader-proves) recovered all eight figures. Both installed strict checks detected different MolSysMT inputs. | Check historical files by series if available. The two native builds differ. |
-| Browser and Studio | The [software checks](performance/181l_interaction_20261215.md#software-checks-on-eight-cpus) passed at eight CPUs. Four CPUs missed the Movie deadline. Both small EGL orbits missed 16.7 ms. [TcTIM](performance/tctim_hover_20261216.md#pointer-and-pixels) recovered the first hover with both cache histories. [181L depth and opacity](performance/181l_depth_20261217.md) matched the native image controls. | Compare both 181L orbit clocks. Measure presentation separately. Keep the four-CPU failure visible. |
+| Browser and Studio | The [software checks](performance/181l_interaction_20261215.md#software-checks-on-eight-cpus) passed at eight CPUs. Four CPUs missed the Movie deadline. Both small EGL orbits missed 16.7 ms. [TcTIM](performance/tctim_hover_20261216.md#pointer-and-pixels) recovered the first hover with both cache histories. [181L depth and opacity](performance/181l_depth_20261217.md) matched the native image controls. [181L clocks](performance/181l_orbit_20261217.md) separate GPU time from confirmed draws. | Check first picking and marking. Measure presentation separately. Keep the four-CPU failure visible. |
 | Jupyter and detached Studio | The [installed replay](performance/181l_installed_20261216.md#what-happened-in-the-notebook) covered 30 PNG retries, six stationary and eight moving saves, two popup steps, closing a view and two visible retries after hidden timeouts. | Repeat prolonged notebook retention separately from the 30 same-page TcTIM cycles when qualifying a candidate. |
 | Visible Qt | Unavailable on this host. No active desktop on seat 0. | Run the [visible checks](standalone_supported_environment.md#ixtlilton-visible-window-review) on a physical display. |
 | Human interpretation | Zero participants. The [automated rehearsal](performance/181l_trials_20261216.md) checks selection through the section disc and fresh MSV recovery. The publication compositor remains a benchmark. | Run the blind PNG reading and five independent Studio tasks. Record unavailable steps. |
@@ -869,9 +874,9 @@ workers. Review remaining gaps before advertising support.
    and recover the ordinary figure. Compare the unchanged control and the
    [new publication view](rendering_first_task.md#implementation-steps) in
    separate output directories.
-2. **Capture and measurement work.** Continue with physical presentation,
-   [both 181L orbits](performance/181l_depth_20261217.md#decision-and-next-check)
-   and human trials in [remaining 0b work](#remaining-0b-work).
+2. **Capture and measurement work.** Continue with the
+   [first wall interaction](performance/181l_orbit_20261217.md#decision-and-next-check),
+   physical presentation and human trials in [remaining 0b work](#remaining-0b-work).
    Keep Movie checks independent and repeat the real kernel on installed
    artifacts when qualifying that route.
 3. **After phase 0 review.** Progress [Mol* lighting](#1-progressive-lighting-for-still-images)

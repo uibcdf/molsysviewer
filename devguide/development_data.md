@@ -2260,3 +2260,68 @@ bash "$depth181/probes/replay-depth.sh.txt" --one
 Use `--native` for both native series, `--images` for the eight full
 181L captures, `--prepare-only` to check the builds or `--all` to
 repeat all cases. Remove the scratch directory after checking results.
+
+## December 17 orbits of both 181L cameras
+
+The [orbit comparison](performance/181l_orbit_20261217.md) uses the
+same recovered MSVs, local imports, harness and device as the
+[first applied draw](#december-16-first-applied-draw-of-181l).
+The [TcTIM cadence probes](#december-16-tctim-cadence) supply the
+two timer hooks. The replay verifies the original and current driver
+hashes separately and compares their orbit loops before use.
+
+* `inputs.json` records the host, source, manifests and order of the
+  12 pairs. Each `-next` directory holds the service log for the pair.
+  Its `-reuse` partner uses a fresh browser in the same Python process
+  with the same driver cache. Each case includes the raw intervals,
+  poses and post-motion interaction in `result.json` and a derived
+  `metrics.json`. Only `timed` cases include GPU queries.
+* `draw_sha256` points to the byte-identical `draw.png` in the
+  corresponding `{view}-priorpx-{next,reuse}` first draw directory.
+  Compare the newly captured bytes on every live replay. The
+  `probes/` directory retains the builders, exact build hashes, verifier
+  and bounded launch commands as text.
+
+From the checkout in `MolI_dev@3.14`, verify the site inventory and
+the measurements before running the offline checks.
+
+```bash
+export ROOT="$PWD" js="$PWD/molsysviewer/js"
+export data=/fast_data_2/MolI/molsysviewer/local_data
+export q="$data/qualification/pre-1.0" MOLSYSVIEWER_RENDERING_DATA="$data"
+export orbit181="$q/2026-12-17-181l-orbit-egl"
+(
+    set -e
+    cd "$data"
+    sha256sum -c --quiet "$ROOT/devguide/development_data.sha256"
+    for folder in "$orbit181" "$q/2026-12-16-181l-draw-egl" \
+        "$q/2026-12-16-181l-open-egl" "$q/2026-12-16-tctim-cadence-egl"
+    do
+        cd "$folder"
+        sha256sum -c --quiet SHA256SUMS
+        for f in */SHA256SUMS
+        do
+            (cd "${f%/*}" && sha256sum -c --quiet SHA256SUMS)
+        done
+    done
+)
+python -B -m pytest --receptor=llm tests/test_181l_orbit.py tests/test_181l_first_draw.py
+```
+
+Reserve GPU 1 and CPUs 0–7 on Ixtlilton for live replay. With the
+[original toolchain](#december-16-first-applied-draw-of-181l) and
+the same harness inputs, repeat the traced publication pair.
+
+```bash
+export PYTHON="$(command -v python)" PW_CHROMIUM_BIN=/usr/bin/google-chrome
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 NUMBA_NUM_THREADS=1
+export MKL_NUM_THREADS=1 RAYON_NUM_THREADS=1 GOMAXPROCS=4
+export W="$(mktemp -d "$ROOT/.orbit-181l-XXXXXXXX")"
+export MPLCONFIGDIR="$W/mpl"
+(cd "$js" && npm run build:harness)
+bash "$orbit181/probes/replay-orbit.sh.txt" --one
+```
+
+Use `--prepare-only` to verify both builds or `--all` to repeat the
+24 launches. Use a new empty directory each time. Review the PNGs
+and traces, then remove the disposable workspace and driver caches.

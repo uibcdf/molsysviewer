@@ -99,6 +99,34 @@ def _check_draw(record, metrics, batched, cold):
 
 
 @pytest.mark.parametrize("view", VIEWS)
+@pytest.mark.parametrize("mode", ["a", "b"])
+def test_first_interaction_uses_both_cylinder_programs(study, view, mode):
+    # Use only the original, unpaused controls without a full-frame readback.
+    for cache in ("next", "reuse"):
+        record = _read(study / f"{view}-{mode}-{cache}/result.json")
+        trace = record["trace"]
+        for variant, before, after in (("pick", "pointer", "hit"), ("marking", "hit", "mark")):
+            start, end = (trace["zero"] + record["page"][key] for key in (before, after))
+            programs = []
+            for program in trace["programs"]:
+                shaders = [trace["shaders"][i] for i in program["shaders"]]
+                if len(shaders) == 2 and all(s["geometry"] == "cylinders" and s["variant"] == variant for s in shaders):
+                    programs.append(program)
+            (program,) = programs
+            calls = [e for e in trace["calls"] if e[3] == program["id"]]
+            (link,) = [e for e in calls if e[0] == "linkProgram"]
+            lookup = next(e for e in calls if e[0] in ("getUniformLocation", "getAttribLocation"))
+            assert lookup[0] == "getUniformLocation" and lookup[4] == "uDrawId"
+            assert start <= link[1] <= link[2] <= lookup[1] <= lookup[2] <= program["firstDraw"] <= end
+            # These bounds describe the frozen evidence only.
+            wait = lookup[2] - lookup[1]
+            if cache == "next":
+                assert wait > (end - start) / 2
+            else:
+                assert wait < 1
+
+
+@pytest.mark.parametrize("view", VIEWS)
 @pytest.mark.parametrize("mode", MODES)
 def test_first_draw_through_click(study, view, mode):
     target = _read(study.parent / f"2026-12-16-181l-open-egl/{view}-target/result.json")

@@ -165,15 +165,25 @@ def summarize_polling(launches):
     }
 
 
-def summarize_tctim_trace(row):
-    """Split the existing 100 confirmed draws at tick entry, keeping GPU time separate."""
+def _orbit_intervals(row):
+    from math import isfinite
+
+    intervals = row["intervals"]
+    if len(intervals) != 100 or not all(type(v) in (int, float) and isfinite(v) and v > 0 for v in intervals):
+        raise ValueError("Expected 100 positive confirmed draw intervals")
+    return intervals
+
+
+def summarize_orbit_trace(row):
+    """Split 100 confirmed draws at tick entry, keeping GPU time separate."""
     from math import isfinite
     from statistics import median
 
     trace = row["trace"]
     frames = trace["frames"]
-    if len(frames) != 111 or trace["count"] != len(frames) or len(row["intervals"]) != 100:
-        raise ValueError("Expected the initial draw, ten warm-ups and 100 contiguous TcTIM ticks")
+    intervals = _orbit_intervals(row)
+    if len(frames) != 111 or trace["count"] != len(frames):
+        raise ValueError("Expected the initial draw, ten warm-ups and 100 contiguous ticks")
     if trace["gpu"] is not True:
         raise ValueError("Missing WebGL timer queries")
 
@@ -184,27 +194,28 @@ def summarize_tctim_trace(row):
     pending = 0
     for i, tick in enumerate(frames):
         if (
-            tick["sequence"] != i + 1
+            type(tick["sequence"]) is not int
+            or tick["sequence"] != i + 1
             or not all(
                 type(tick[k]) in (int, float) and isfinite(tick[k]) for k in ("clock", "enter", "at", "leave", "ns")
             )
             or tick["ns"] <= 0
             or not tick["enter"] <= tick["at"] <= tick["leave"]
         ):
-            raise ValueError("Invalid TcTIM tick or GPU query")
+            raise ValueError("Invalid orbit tick or GPU query")
         if i == 0:
             if tick["prior"] is not None:
                 raise ValueError("Unexpected initial fence")
             continue
         last = frames[i - 1]
         if tick["clock"] <= last["clock"] or tick["enter"] < last["leave"]:
-            raise ValueError("Nonmonotonic TcTIM trace")
+            raise ValueError("Nonmonotonic orbit trace")
         if tick["prior"] not in (already_signaled, timeout_expired, condition_satisfied):
             raise ValueError("Invalid WebGL fence status")
         if i <= 10:
             continue
         delta = tick["at"] - last["at"]
-        if delta != row["intervals"][i - 11]:
+        if delta != intervals[i - 11]:
             raise ValueError("Trace does not match confirmed draw intervals")
         pending += tick["prior"] == timeout_expired
         values["timeline"].append(tick["clock"] - last["clock"])
@@ -218,6 +229,38 @@ def summarize_tctim_trace(row):
         "p95_ms": {k: sorted(v)[94] for k, v in values.items()},
         "max_ms": {k: max(v) for k, v in values.items()},
     }
+
+
+# Keep the entry point used by the archived TcTIM experiment.
+summarize_tctim_trace = summarize_orbit_trace
+
+
+def summarize_181l_orbit(row, camera):
+    """Check the full world-Y orbit against the saved camera before reporting its timing."""
+    from cmath import rect
+    from math import isfinite, tau
+    from statistics import median
+
+    intervals = _orbit_intervals(row)
+    if len(row["poses"]) != 110:
+        raise ValueError("Missing orbit poses")
+    target = camera["target"]
+    for step, pose in enumerate(row["poses"], start=-9):
+        turn = rect(1, -tau * step / 100)
+        for key in ("position", "up", "target"):
+            x, y, z = camera[key]
+            center = complex(target[0], target[2]) if key != "up" else 0j
+            rotated = center + (complex(x, z) - center) * turn
+            expected = (rotated.real, y, rotated.imag)
+            if len(pose[key]) != 3 or any(
+                type(v) not in (int, float) or not isfinite(v) or abs(v - ref) >= 1e-5
+                for v, ref in zip(pose[key], expected)
+            ):
+                raise ValueError(f"Wrong orbit {key} at step {step}")
+    result = {"median_ms": median(intervals), "p95_ms": sorted(intervals)[94], "max_ms": max(intervals)}
+    if "trace" in row:
+        result["trace"] = summarize_orbit_trace(row)
+    return result
 
 
 def summarize_tctim_hover(records, picks):
