@@ -201,3 +201,91 @@ def test_moving_pointer_never_relabels_a_previous_atom(study, series):
         else:
             assert stale == [] and 12 in matched
             summarize_tctim_hover(row["pointer"], row["picks"])
+
+
+@pytest.fixture(scope="module")
+def marking(study):
+    control, hover = study
+    root = hover.parent / "2026-12-16-tctim-marking-egl"
+    inputs = _read(root / "inputs.json")
+    assert inputs["scene_sha256"] == _read(control / "inputs.json")["scene_sha256"]
+    assert inputs["session_sha256"] == sha256((root / "interface.msv").read_bytes()).hexdigest()
+    return root
+
+
+@pytest.mark.parametrize("series", ["reference", "product", "replica", "second"])
+def test_marking_comparison_repeats_the_same_interface(study, marking, series):
+    control, _ = study
+    original = _read(control / "measurements.json")[0]
+    folder = marking / series
+    inputs = _read(marking / "inputs.json")["series"][series]
+    assert inputs["inputs"] == ("product.sha256.txt" if series in ("product", "replica") else "original.sha256.txt")
+    sizes = [int(v) for v in (folder / "cache-bytes.txt").read_text().split()]
+    assert len(sizes) == 4 and sizes[0] == 0 and min(sizes[1:]) > 0
+    png = sha256((control / "interface.png").read_bytes()).hexdigest()
+    assert _read(folder / "images.json") == {f"tctim-{i}.png": png for i in (1, 2, 3)}
+    rows = _read(folder / "measurements.json")
+    assert [r["run"] for r in rows] == [1, 2, 3]
+    for row, summary in zip(rows, _read(folder / "analysis.json"), strict=True):
+        for key in ("pose", "rate", "atoms", "viewport", "dpr", "settings"):
+            assert row[key] == original[key]
+        assert [(p["chain"], p["atom"]) for p in row["picks"]] == [("A", 701), ("B", 2460)]
+        assert [p["gpu"] for p in row["samples"]["picked"]["framebuffers"]] == [1]
+        motion = row["motion"]
+        assert motion["mode"] == "quiet" and not motion["stages"] and not motion["programs"]
+        assert len(motion["intervals"]) == 120 and len(row["intervals"]) == 100
+        summarize_tctim_hover(row["pointer"], row["picks"])
+        for key in ("hover", "draw", "readback"):
+            assert summary[key] == round(row["pointer"][0][key], 3)
+        assert summary["export_ms"] == round(row["renderMs"], 3)
+
+
+@pytest.mark.parametrize("series", ["stages", "device", "static", "staticgpu"])
+def test_marking_diagnostics_separate_identification_from_drawing(marking, series):
+    for row in _read(marking / series / "measurements.json"):
+        trace = row["motion"]
+        assert trace["gpu"] == (series in ("device", "staticgpu"))
+        assert [hit[1:] for hit in trace["hits"]] == [
+            ["element-loci", 1066, 590],
+            ["empty-loci", 80, 540],
+            ["element-loci", 1046, 601],
+            ["empty-loci", 80, 540],
+        ] * 2
+        stages = trace["stages"]
+        (pick,) = [s for s in stages if s["k"] == "finalizePrograms:pick"]
+        (mark,) = [s for s in stages if s["k"] == "finalizePrograms:color,marking,depth"]
+        assert pick["t"] <= trace["hits"][0][0] <= mark["t"]
+        for name in ("renderMarkingDepth", "renderMarkingMask", "renderSample"):
+            (stage,) = [s for s in stages if s["k"] == name]
+            assert stage["t"] >= mark["t"]
+            if trace["gpu"]:
+                assert stage["ns"] >= 0
+
+
+@pytest.mark.parametrize("device", ["gpu", "cpu"])
+def test_animation_variants_match_unmodified_molstar_frames(marking, device):
+    stock = _read(marking / f"stock-{device}.json")
+    product = _read(marking / f"product-{device}.json")
+    assert stock["renderer"] == product["renderer"]
+    assert ("2080 Ti" if device == "gpu" else "SwiftShader") in stock["renderer"]
+    assert stock["errors"] == product["errors"] == []
+    expected = {
+        "static": [False, False],
+        "wiggle": [True, False],
+        "tumble": [False, True],
+        "both": [True, True],
+        "layer": [True, False],
+        "restored": [False, False],
+    }
+    still = stock["data"][0]["images"][0]
+    for name, native, actual in zip(expected, stock["data"], product["data"], strict=True):
+        assert native["name"] == actual["name"] == name
+        assert native["uniforms"] == [True, True]
+        assert actual["uniforms"] == expected[name]
+        assert actual["images"] == native["images"]
+        first, second, paused = actual["images"]
+        assert paused == still
+        if any(expected[name]):
+            assert first != second
+        else:
+            assert first == second == still

@@ -74,7 +74,9 @@ in the design. No Blender installation is needed to resume.
    and [submit pick programs together](performance/tctim_pick_linking_20261216.md).
    [a77b1228](performance/tctim_pointer_20261216.md) also keeps a
    pending hover aligned with the current atom when the pointer moves.
-   On cold EGL the first mark took about 2.5 seconds after rotation.
+   On cold EGL the [first mark after rotation](performance/tctim_marking_20261216.md)
+   fell from about 2.5 seconds to 607–723 ms. Revisit latency and the
+   orbit p95 remain open.
    The [Jupyter rerun](performance/hp35_hover_20261216.md#live-kernel-replay)
    preserved the two PNG controls, both Movie frames and the cameras
    across 30 cancelled exports with retries on the rebuilt runtime.
@@ -247,8 +249,16 @@ corrects a [pending screen hover](performance/tctim_pointer_20261216.md)
 that could report A His96 over B Thr76 or the background. All six
 controlled changes, two same-pixel returns and 48 rapid pairs passed
 on the revised build. Both 181L figures recovered three times with
-matching RGBA. Next [isolate the first marking pass](performance/tctim_pointer_20261216.md#next-measurement)
-and repeat export timing. Presentation on a physical display remains open.
+matching RGBA.
+
+[c72fbdfa](https://git.uibcdf.org/MolI/molsysviewer/commit/c72fbdfa123c718f9768f38b8c5b9524c6ecfa14)
+omits inactive animation in static vertex programs. The
+[first marking study](performance/tctim_marking_20261216.md) separates
+the two program waits from geometry and shading. Cold first draws fell
+71–75% in two launch orders. All 1,224 visits found the original atoms.
+Movie, both 181L figures and native animation controls passed. Export
+timing showed no consistent gain. Next repeat the [HP35 checks](performance/tctim_marking_20261216.md#next-measurement)
+before revisiting preparation policy. Physical presentation remains open.
 
 The [181L Studio rehearsal](performance/181l_trials_20261216.md)
 found that the editing disc intercepted right clicks on Asp10 O.

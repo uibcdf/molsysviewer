@@ -1723,3 +1723,76 @@ the `.txt` suffix and export
 The six 181L launches run on CPUs 10–13 with four CPUs of quota,
 5 GiB memory high and 6 GiB maximum. Keep differences for review and
 remove owned caches and the isolated package after verification.
+
+## December 16 TcTIM first marking
+
+The [first marking report](performance/tctim_marking_20261216.md)
+uses `qualification/pre-1.0/2026-12-16-tctim-marking-egl` on Ixtlilton.
+The root manifest covers the input session, provenance, native package
+manifest, two backend comparisons and the child manifests. Each series
+holds measurements, analysis, PNG digests, driver cache sizes, CPU and
+memory samples and service completion. Compare the images with the
+original `tctim-orbit/interface.png`. The input, device and provenance
+rules of the [pointer study](#repeat-the-pointer-measurement) still apply.
+Use the current inventory, the locked dependencies and the harness and
+product sources at `c72fbdfa`. Start with its two blocks of environment
+exports through creation of an empty `W`. Omit the earlier launch commands.
+Check the GPU mapping and available memory before proceeding.
+
+```bash
+export motion="$q/2026-12-16-tctim-linking-egl"
+export pointer="$q/2026-12-16-tctim-pointer-egl"
+export marking="$q/2026-12-16-tctim-marking-egl"
+(
+    set -e
+    cd "$data"
+    sha256sum --check --quiet "$ROOT/devguide/development_data.sha256"
+    cd "$marking"
+    sha256sum --check --quiet SHA256SUMS
+    for manifest in */SHA256SUMS
+    do
+        (cd "${manifest%/*}" && sha256sum --check --quiet SHA256SUMS)
+    done
+)
+(cd "$js" && npm run build:harness)
+bash "$marking/probes/replay.sh.txt"
+MOLSYSVIEWER_RENDERING_DATA="$data" python -B -m pytest --receptor=llm tests/test_tctim_hover.py
+```
+
+The replay checks the isolated receiver, regenerates the scene, compares
+inner imports, compiles the pristine Mol* probe and verifies its entire
+native input set. It compares 18 images per backend and provider, then
+runs three product processes with a new cache per series. Use
+`--prepare-only` to stop after building the scripts and checking inputs.
+Compare `$W/product/bundle/analysis.json` with the original. For the
+six independent 181L checks, run `bash "$marking/probes/wall.sh.txt"`
+in the same prepared workspace once the other GPU work exits.
+
+The 14 series have their order, driver, mode, count and required
+input hashes in `inputs.json`. In a separate prepared workspace, use
+`bash "$W/run" NAME MODE COUNT` followed by
+`"$PYTHON" -B "$W/analyze.py" NAME` after selecting the corresponding
+harness and copying its verified manifest to `$W/current.sha256`.
+
+- `initial` uses the earlier linking study's unmodified driver and
+  generator. The other series use `create.py.txt`. For `stages`, `device`
+  and `untouched`, substitute `trace.js` for `links.js` in the disposable
+  generator and rerun it. The later driver adds shader observations
+  for `source`, `together` and `delayed`.
+- `static`, `staticgpu` and `freshstatic` used the intermediate harness
+  with the new adapter and the previous native fixture. Recreate it
+  by using the `5406bd44` harness and scenario sources with the
+  `c72fbdfa` build scripts. Verify `pilot.sha256.txt` before use.
+- `reference`, `product`, `replica` and `second` select `quiet` mode
+  and three launches each. Both controls use `5406bd44`. For the reverse
+  comparison we extracted `molsysviewer/js`, `molsysviewer/runtime_actions.json`
+  and `molsysviewer/remote_protocol.json` from that revision to a disposable
+  directory. Copy the locked dependency tree there, build its harness
+  and check `original.sha256.txt` from that JS directory. An external
+  symlink changes the esbuild paths and failed the digest check.
+  Select the isolated JS directory with `js` only for that control.
+  Verify `product.sha256.txt` before returning to the product.
+
+The `181l` subdirectory preserves the timings and check summaries.
+Keep the original controls unchanged. Remove the task-owned cache,
+copy of the dependency tree and receiver after review.

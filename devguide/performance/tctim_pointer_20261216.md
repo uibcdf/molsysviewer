@@ -142,3 +142,6 @@ export after clearing the mark with a fresh export in another process.
 Check source identity, changed pixels and camera before attributing a
 speed difference. Neither a completed draw nor a readback establishes
 presentation on a physical display.
+
+The [first marking study](tctim_marking_20261216.md) completed the
+browser measurements and compared both export orders on December 16.

@@ -31,7 +31,7 @@ carry a private distribution or keep a second source checkout.
 
 Each ID selects `scripts/reviewed-<id>.json` under `molsysviewer/js/`.
 It records the issue, version and SHA-256 of the relevant installed files.
-All eight entries are active. This table covers this builder's scope.
+All nine entries are active. This table covers this builder's scope.
 
 | ID | Effect and check | Retire when the official package passes the control |
 | --- | --- | --- |
@@ -42,12 +42,16 @@ All eight entries are active. This table covers this builder's scope.
 | [hover-target](../molsysviewer/js/scripts/molstar/hover-target.mjs) | Resolve a pending screen hover at the current pixel. Invalidate on exit and drag. Check re-entry and keyboard modifiers in `native-picking-readiness`. | Stock Mol* matches every hit to the latest pointer on the [sphere and TcTIM](performance/tctim_pointer_20261216.md), including over empty space. Remove the adapter and its review, retaining the browser guard under [#39](https://git.uibcdf.org/MolI/molsysviewer/issues/39). |
 | [image-assets](../molsysviewer/js/src/plugin/image-assets.ts) | Verify only. Wait for the two real SMAA textures. Run `studio-image-export` including cancellation and retry. | The native readiness signal covers completed uploads and matching first export pixels. |
 | [marking-preparation](../molsysviewer/js/scripts/molstar/marking-preparation.mjs) | Add a local method to reserve the SSAO overlay program. [Studio](../molsysviewer/js/src/plugin/prepare-marking.ts) decides when to call it. | Use a native preparation path after checking [cold hover, repeated opening, resource lifetime and image equivalence](performance/hp35_preparation_20261216.md). |
+| [animation-variants](../molsysviewer/js/scripts/molstar/animation-variants.mjs) | Backport the vertex guards from [Mol* 4937a3ff2](https://github.com/molstar/molstar/commit/4937a3ff2121bfda859dfe3f2ba5967cd2840f6f). Skip inactive wiggle and tumble in static programs. Preserve layer-only motion and global pause. | Retire the three edits together once a supported package passes the [six-state comparison and cold mark check](performance/tctim_marking_20261216.md) under [#39](https://git.uibcdf.org/MolI/molsysviewer/issues/39). |
 | [depth-levels](../molsysviewer/js/scripts/molstar/depth-levels.mjs) | Release superseded Hi-Z textures and framebuffers during a context reset. Run `group-panel-interaction` and the [HP35 restore pair](performance/hp35_preparation_20261216.md#depth-resources). | A supported native context restores twice with stable counts and matching draws and picks. |
 
 The builder checks version and inputs before bundling, including paths
 absent from a small entry point. It verifies the resolved file and hashes
 the exact bytes used again on load. Multiple entries can review the same
-file if their hashes agree. Only one entry may edit it. Each replacement
+file if their hashes agree. Only one entry may edit it. A single review
+can own coupled changes to several files, such as the values, schema and
+shader for animation. Every target must be listed exactly once in the
+adapter and covered by its own manifest. Each replacement
 must match exactly once. A mismatch stops the build for review. The
 [guard tests](../tests/test_molstar_compatibility.py) cover missing files,
 changed bytes, a second provider, changes during a build, a conflicting
