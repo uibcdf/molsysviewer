@@ -88,6 +88,10 @@ in the design. No Blender installation is needed to resume.
    the original wall in all 18 cases. Cold MSV read through marked draw
    took 16.64 and 16.84 s at the median. Reusing Python and the driver
    cache brought those medians to 3.78 and 4.37 s.
+   The [startup pilot](performance/181l_startup_20261216.md)
+   shifted about 0.57 s from opening to first use of the expert API.
+   [MolSysMT PR #765](https://git.uibcdf.org/MolI/molsysmt/pulls/765)
+   is awaiting review. MolSysViewer discovery remains unchanged.
    The [Jupyter rerun](performance/hp35_hover_20261216.md#live-kernel-replay)
    preserved the two PNG controls, both Movie frames and the cameras
    across 30 cancelled exports with retries on the rebuilt runtime.
@@ -297,10 +301,17 @@ The [181L file-to-highlight study](performance/181l_open_20261216.md)
 at `5731f33b` checked both cameras, the original cut, the two mouths
 and all 53 atoms through a real wall click. A fresh replay from the
 [shared files](development_data.md#december-16-opening-181l-through-the-first-pick)
-recovered the publication case. Next [separate add-on discovery from
-first file conversion](performance/181l_open_20261216.md#next-check).
-Keep the current discovery and registration contracts. Check the
-third publication export separately. Physical presentation remains open.
+recovered the publication case. The [startup comparison](performance/181l_startup_20261216.md)
+at `26179289` found shared import costs in both orders. The isolated
+MolSysMT factory retained all six providers and 26 panels through
+session recovery. [PR #765](https://git.uibcdf.org/MolI/molsysmt/pulls/765)
+proposes this change in MolSysMT. Repeat with the integrated reader
+and provider if accepted. The third export pause followed generation
+2 collection. Moving it earlier did not save time. Keep collection
+unchanged. The [shared replay](development_data.md#december-16-181l-startup-costs)
+recovered one ordinary case and both publication variants.
+Next trace the [first applied draw](performance/181l_startup_20261216.md#next-check)
+for both cameras. Physical presentation remains open.
 
 The [181L Studio rehearsal](performance/181l_trials_20261216.md)
 found that the editing disc intercepted right clicks on Asp10 O.

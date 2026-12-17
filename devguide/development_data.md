@@ -2081,3 +2081,62 @@ Other modes are `--calibrate` for the two pixel searches, `--pilot` for
 the excluded trio, `--all` for the 18 measured openings, `--profile`
 for the independent Python calls and `--prepare-only` for construction.
 Remove the task directory with its MolSysMT copy and caches after review.
+
+## December 16 181L startup costs
+
+The [startup study](performance/181l_startup_20261216.md) uses
+`qualification/pre-1.0/2026-12-16-181l-startup/`. It depends on the
+[first wall study](#december-16-opening-181l-through-the-first-pick)
+and its original inputs.
+
+* `inputs.json` lists process order, source revisions, device, limits and
+  reference hashes. `registry.json`, `plugins.json` and
+  `pilot-plugins.json` capture declarations and loaded provider files.
+* Each Python service has `result.json` with elapsed times in milliseconds.
+  The three graphics services have `cost.json` with generation 2 collection
+  events and `open-1.json` through `open-3.json` with the wall checks.
+* `probes/` contains the drivers, source checks and construction scripts
+  as text. The provider pilot applies only to an isolated archive.
+  Use the same editable provider files and the sibling MolSysMT repository
+  with both `805061b8` (reader) and `46de983b` (provider) available.
+
+From MolSysViewer `26179289` or matching product files with this
+inventory and test, use `MolI_dev@3.14` on Ixtlilton.
+
+```bash
+export ROOT="$PWD" data=/fast_data_2/MolI/molsysviewer/local_data
+export q="$data/qualification/pre-1.0" js="$ROOT/molsysviewer/js"
+export costs="$q/2026-12-16-181l-startup" MOLSYSVIEWER_RENDERING_DATA="$data"
+(
+    set -e
+    cd "$data"
+    sha256sum -c --quiet "$ROOT/devguide/development_data.sha256"
+    cd "$costs"
+    sha256sum -c --quiet SHA256SUMS
+    for f in */SHA256SUMS
+    do
+        (cd "${f%/*}" && sha256sum -c --quiet SHA256SUMS)
+    done
+)
+python -B -m pytest --receptor=llm tests/test_181l_startup.py
+```
+
+For a live replay reserve the original resources. Start with an empty
+directory. The default repeats the discovery-first ordinary case and
+the publication control and pilot in separate processes.
+
+```bash
+export PYTHON="$(command -v python)" PW_CHROMIUM_BIN=/usr/bin/google-chrome
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 NUMBA_NUM_THREADS=1
+export MKL_NUM_THREADS=1 RAYON_NUM_THREADS=1 GOMAXPROCS=4
+export W="$(mktemp -d "$ROOT/.open-components-XXXXXXXX")"
+export MPLCONFIGDIR="$W/mpl"
+(cd "$js" && npm run build:harness)
+bash "$costs/probes/replay36.sh.txt" --one
+```
+
+Use `--orders` for the 18 process comparisons, `--detail` for the three
+timed discovery traces, `--pilot` for all provider pairs with their
+ordinary control, `--graphics` for the nine browser launches and
+`--all` for the complete sequence. `--prepare-only` builds the common
+drivers. Remove the task directory and isolated copies after review.
