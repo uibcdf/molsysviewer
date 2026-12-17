@@ -2140,3 +2140,63 @@ timed discovery traces, `--pilot` for all provider pairs with their
 ordinary control, `--graphics` for the nine browser launches and
 `--all` for the complete sequence. `--prepare-only` builds the common
 drivers. Remove the task directory and isolated copies after review.
+
+## December 16 first applied draw of 181L
+
+The [first draw study](performance/181l_draw_20261216.md) is in
+`qualification/pre-1.0/2026-12-16-181l-draw-egl/`. Keep the
+[first wall study](#december-16-opening-181l-through-the-first-pick),
+[startup inventory](#december-16-181l-startup-costs) and their inputs.
+The sibling MolSysMT checkout supplies two archived trees, `805061b8`
+for the reader and `46de983b` for the provider. Keep the original native
+extension, generated versions and other providers available.
+
+* `inputs.json` gives the order of 14 pairs. In each pair, `-next`
+  starts a fresh Python process with an empty driver cache. `-reuse`
+  launches a new browser from the same process using that cache.
+* Each case has `result.json`. The first directory in a pair carries
+  its service log. Traced cases add `metrics.json`. Trace times use the
+  page clock in milliseconds. Subtract `trace.zero` for the origin of
+  `page`. The eight `draw.png` files are interactive framebuffers.
+* `probes/` holds the builders, hooks, checks and their hashes as text.
+  The batch pilot runs only in the experiment. It leaves both installed
+  packages and the MolSysViewer runtime alone.
+
+Use `MolI_dev@3.14` and the product inputs of MolSysViewer `1c230e39`
+with the updated inventory and offline tests.
+
+```bash
+export ROOT="$PWD" data=/fast_data_2/MolI/molsysviewer/local_data
+export q="$data/qualification/pre-1.0" js="$ROOT/molsysviewer/js"
+export draw181="$q/2026-12-16-181l-draw-egl" MOLSYSVIEWER_RENDERING_DATA="$data"
+(
+    set -e
+    cd "$data"
+    sha256sum -c --quiet "$ROOT/devguide/development_data.sha256"
+    cd "$draw181"
+    sha256sum -c --quiet SHA256SUMS
+    for f in */SHA256SUMS
+    do
+        (cd "${f%/*}" && sha256sum -c --quiet SHA256SUMS)
+    done
+)
+python -B -m pytest --receptor=llm tests/test_181l_first_draw.py
+```
+
+On the original GPU allocation start with a fresh directory. The
+default replays the publication control twice, checks the pixels,
+and repeats the first wall mark and click.
+
+```bash
+export PYTHON="$(command -v python)" PW_CHROMIUM_BIN=/usr/bin/google-chrome
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 NUMBA_NUM_THREADS=1
+export MKL_NUM_THREADS=1 RAYON_NUM_THREADS=1 GOMAXPROCS=4
+export W="$(mktemp -d "$ROOT/.draw-181l-XXXXXXXX")"
+export MPLCONFIGDIR="$W/mpl"
+(cd "$js" && npm run build:harness)
+bash "$draw181/probes/replay.sh.txt" --one
+```
+
+Use `--images` for all eight readbacks, `--all` for the full series or
+`--prepare-only` to verify the builders. Remove the task directory and
+its isolated dependencies and caches after inspection.

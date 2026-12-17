@@ -92,6 +92,9 @@ in the design. No Blender installation is needed to resume.
    shifted about 0.57 s from opening to first use of the expert API.
    [MolSysMT PR #765](https://git.uibcdf.org/MolI/molsysmt/pulls/765)
    is awaiting review. MolSysViewer discovery remains unchanged.
+   The [first applied draw](performance/181l_draw_20261216.md)
+   waited for cylinder color in all 12 cold traces. Pausing replay
+   delayed intermediate feedback and slowed reuse. Keep the current loop.
    The [Jupyter rerun](performance/hp35_hover_20261216.md#live-kernel-replay)
    preserved the two PNG controls, both Movie frames and the cameras
    across 30 cancelled exports with retries on the rebuilt runtime.
@@ -310,8 +313,16 @@ and provider if accepted. The third export pause followed generation
 2 collection. Moving it earlier did not save time. Keep collection
 unchanged. The [shared replay](development_data.md#december-16-181l-startup-costs)
 recovered one ordinary case and both publication variants.
-Next trace the [first applied draw](performance/181l_startup_20261216.md#next-check)
-for both cameras. Physical presentation remains open.
+The [first applied draw study](performance/181l_draw_20261216.md)
+at `1c230e39` checked both cameras in 28 openings. A paused loop
+created 22 fewer program objects and saved 0.92 and 0.68 s to the
+complete cold scene. It removed all intermediate draws and increased
+the median on reuse. The pilot stays isolated. The
+[replay](development_data.md#december-16-first-applied-draw-of-181l)
+recovered both publication controls byte for byte, the wall mark
+and all 53 indices. Next [check depth consumers](performance/181l_draw_20261216.md#first-interaction-and-next-check)
+with opacity changes and context recovery. Physical presentation
+remains open.
 
 The [181L Studio rehearsal](performance/181l_trials_20261216.md)
 found that the editing disc intercepted right clicks on Asp10 O.
