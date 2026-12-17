@@ -31,7 +31,7 @@ carry a private distribution or keep a second source checkout.
 
 Each ID selects `scripts/reviewed-<id>.json` under `molsysviewer/js/`.
 It records the issue, version and SHA-256 of the relevant installed files.
-All nine entries are active. This table covers this builder's scope.
+All ten entries are active. This table covers this builder's scope.
 
 | ID | Effect and check | Retire when the official package passes the control |
 | --- | --- | --- |
@@ -43,6 +43,7 @@ All nine entries are active. This table covers this builder's scope.
 | [image-assets](../molsysviewer/js/src/plugin/image-assets.ts) | Verify only. Wait for the two real SMAA textures. Run `studio-image-export` including cancellation and retry. | The native readiness signal covers completed uploads and matching first export pixels. |
 | [marking-preparation](../molsysviewer/js/scripts/molstar/marking-preparation.mjs) | Add a local method to reserve the SSAO overlay program. [Studio](../molsysviewer/js/src/plugin/prepare-marking.ts) decides when to call it. | Use a native preparation path after checking [cold hover, repeated opening, resource lifetime and image equivalence](performance/hp35_preparation_20261216.md). |
 | [animation-variants](../molsysviewer/js/scripts/molstar/animation-variants.mjs) | Backport the vertex guards from [Mol* 4937a3ff2](https://github.com/molstar/molstar/commit/4937a3ff2121bfda859dfe3f2ba5967cd2840f6f). Skip inactive wiggle and tumble in static programs. Preserve layer-only motion and global pause. | Retire the three edits together once a supported package passes the [six-state comparison and cold mark check](performance/tctim_marking_20261216.md) under [#39](https://git.uibcdf.org/MolI/molsysviewer/issues/39). |
+| [pending-programs](../molsysviewer/js/scripts/molstar/pending-programs.mjs) | Only submit unfinished graphics programs with live users. Retain the cached object and schedule it on reacquisition. | [Two owners, both drivers and HP35](performance/shared_programs_20261216.md) preserve picks, restore pixels, release the last program and skip unused links. Track [#39](https://git.uibcdf.org/MolI/molsysviewer/issues/39). |
 | [depth-levels](../molsysviewer/js/scripts/molstar/depth-levels.mjs) | Release superseded Hi-Z textures and framebuffers during a context reset. Run `group-panel-interaction` and the [HP35 restore pair](performance/hp35_preparation_20261216.md#depth-resources). | A supported native context restores twice with stable counts and matching draws and picks. |
 
 The builder checks version and inputs before bundling, including paths
@@ -57,10 +58,12 @@ must match exactly once. A mismatch stops the build for review. The
 changed bytes, a second provider, changes during a build, a conflicting
 review and an ambiguous anchor.
 
-The [HP35 experiment with pending programs](performance/hp35_variants_20261216.md#unused-marking-programs)
-is outside this inventory. It changes a shared resource manager in a
-disposable build. The proposed scheduling change still needs independent
-ownership tests.
+The [HP35 experiment](performance/hp35_variants_20261216.md#unused-marking-programs)
+used a temporary weak map. The reviewed implementation keeps the count on
+the cache entry inside `createResources`. Only this adapter changes
+`resources.js`. The animation guards can be retired independently.
+Keep [the shared program control](reporting_protocol.md#native-picking-readiness-browser-guard-profile)
+when reviewing either change.
 
 ## Upgrades and upstream work
 

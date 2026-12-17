@@ -78,7 +78,9 @@ in the design. No Blender installation is needed to resume.
    fell from about 2.5 seconds to 607–723 ms. The
    [HP35 screen check](performance/hp35_variants_20261216.md#pointer-on-the-molecule)
    recovered the right chain in about 310 ms through a marked draw.
-   Revisit latency and the orbit p95 remain open.
+   [Shared program scheduling](performance/shared_programs_20261216.md)
+   at `24ea428b` removes the extra marking work after animation.
+   First active draws and the orbit p95 remain open.
    The [Jupyter rerun](performance/hp35_hover_20261216.md#live-kernel-replay)
    preserved the two PNG controls, both Movie frames and the cameras
    across 30 cancelled exports with retries on the rebuilt runtime.
@@ -268,8 +270,15 @@ from the panel improved 90–91%. First activation of each native effect
 incurs compilation. A later static hover also linked three unused
 programs. The [disposable experiment](performance/hp35_variants_20261216.md#unused-marking-programs)
 skipped those links and recovered the requested effect on reuse.
-Keep it outside the runtime pending [shared program checks](performance/hp35_variants_20261216.md#next-measurement).
-Physical presentation remains open.
+
+[24ea428b](https://git.uibcdf.org/MolI/molsysviewer/commit/24ea428b12e33c3342d9f938f84a0adb3a2fcecd)
+integrates the [shared program change](performance/shared_programs_20261216.md).
+Two owners, both link modes, final release, reacquisition, WebGL recovery
+and disposal passed. After animation, traced HP35 panel hover fell from
+700.6 to 133.4 ms. With wiggle requested again it fell from 719.2 to
+300.0 ms. Keep the Studio preparation policy. Measure the
+[first active draw](performance/shared_programs_20261216.md#next-measurement)
+separately. Physical presentation remains open.
 
 The [181L Studio rehearsal](performance/181l_trials_20261216.md)
 found that the editing disc intercepted right clicks on Asp10 O.

@@ -30,6 +30,17 @@ _CASES = {
     "moving-ribbon": "ribbon",
     "animation-ribbon": "ribbon",
 }
+_SHARED_CASES = {
+    "ribbon-1": "ribbon",
+    "moving-ribbon": "ribbon",
+    "animation-ribbon": "ribbon",
+    "trace-ribbon": "ribbon",
+    "resume-ribbon": "ribbon",
+    "restore-ribbon": "restore-ribbon",
+    "restore-ribbon-2": "restore-ribbon",
+    "timing-restore-ribbon": "restore-ribbon",
+    "size-restore-ribbon": "restore-ribbon",
+}
 
 
 @pytest.fixture(scope="module", params=["prior", "current"])
@@ -37,11 +48,84 @@ def variant(request):
     return request.param
 
 
+@pytest.fixture(scope="module")
+def shared(study):
+    return study.parent / "2026-12-16-shared-programs-egl"
+
+
+@pytest.mark.parametrize("device", ["cpu", "gpu"])
+def test_cached_program_lifetime_on_each_driver(study, shared, device):
+    earlier = study.parent / "2026-12-16-tctim-marking-egl"
+    native, product = [_read(shared / f"{name}-{device}.json") for name in ("stock", "product")]
+    for row in (native, product):
+        assert row["device"] == device and not row["errors"]
+        assert row["renderer"] == _read(earlier / f"stock-{device}.json")["renderer"]
+    assert native["provider"] == "stock" and product["provider"] == "product"
+    assert native["observed"] == dict(
+        parallel=device == "gpu",
+        shared=True,
+        pending=True,
+        retained=True,
+        links=1,
+        unusedReady=True,
+        reused=True,
+        ready=True,
+        picked=True,
+        remaining=0,
+        programs=43,
+        undisposed=0,
+    )
+    assert product["observed"] == dict(native["observed"], links=0, unusedReady=False)
+    assert native["images"] == product["images"]
+    initial, first, marked, restored = product["images"]
+    assert initial != first and initial != marked and marked == restored
+
+
 @pytest.mark.parametrize("case", _CASES)
 def test_studio_replays_the_original_scene(study, variant, case):
+    _check_studio(study, study / f"{variant}-{case}", case, _CASES[case])
+
+
+@pytest.mark.parametrize("case", _SHARED_CASES)
+def test_program_scheduling_preserves_hp35(study, shared, case):
+    folder = f"current-{case}"
+    _check_studio(study, shared / folder, case, _SHARED_CASES[case])
+    after = _read(shared / folder / "run-1.json")["browser"]["dock"]
+    if _SHARED_CASES[case] == "restore-ribbon":
+        states = {s["label"]: s for s in after["preparation"]["states"]}
+        assert states["layout"]["at"] < states["open"]["at"] < states["prepared"]["at"]
+        for label in ("open", "prepared", "clear", "used", "end"):
+            assert states[label]["size"] == states[label]["target"] == [1360, 1080]
+    if case in ("trace-ribbon", "resume-ribbon", "animation-ribbon"):
+        before = _read(study / folder / "run-1.json")["browser"]["dock"]
+        for a, b in zip(before["motion"]["frames"], after["motion"]["frames"], strict=True):
+            for key in ("time", "amplitude", "enabled", "digest", "links"):
+                assert a[key] == b[key]
+        assert before["motion"]["counts"] == after["motion"]["counts"]
+
+
+def test_early_memory_sample_matches_pending_native_resize(shared):
+    def states(name):
+        prep = _read(shared / name / "run-1.json")["browser"]["dock"]["preparation"]
+        return {state["label"]: state for state in prep["states"]}
+
+    early = states("transient-restore-ribbon")
+    controlled = states("current-size-restore-ribbon")
+    assert early["open"]["bytes"] != early["prepared"]["bytes"]
+    assert controlled["pending"]["target"] == [1364, 1080]
+    assert early["open"]["size"] == controlled["pending"]["size"] == [1360, 1080]
+    for key in ("counts", "bytes"):
+        assert early["open"][key] == controlled["pending"][key] == controlled["wide"][key]
+        assert early["prepared"][key] == controlled["open"][key] == controlled["prepared"][key]
+    assert (
+        _read(shared / "transient-restore-ribbon/images.json")
+        == _read(shared / "current-size-restore-ribbon/analysis.json")["images"]
+    )
+
+
+def _check_studio(study, folder, case, style):
     originals = study.parent / "2026-12-16-hp35-warm-egl"
-    control = originals / f"integrated-{_CASES[case]}-1"
-    folder = study / f"{variant}-{case}"
+    control = originals / f"integrated-{style}-1"
     actual, expected = (_read(path / "run-1.json") for path in (folder, control))
     assert actual["fixtureFiles"] == expected["fixtureFiles"]
     browser, reference = actual["browser"], expected["browser"]
@@ -78,10 +162,10 @@ def test_studio_replays_the_original_scene(study, variant, case):
     assert states["open"]["counts"]["program"] == states["start"]["counts"]["program"] + 1
     for key in ("counts", "bytes"):
         assert states["end"][key] == states.get("used", states["clear"])[key]
-        if case == "restore-ribbon":
+        if style == "restore-ribbon":
             assert states["open"][key] == states["prepared"][key]
             assert states["clear"][key] == states["used"][key]
-    if case == "restore-ribbon":
+    if style == "restore-ribbon":
         assert [r["label"] for r in prep["reports"]] == ["prepared", "used"]
         for report in prep["reports"]:
             assert report["messages"] == ["webgl_context_lost", "webgl_context_restored"]
@@ -110,7 +194,14 @@ def pick_targets(study):
 
 @pytest.mark.parametrize("case", ["screen", "moving"])
 def test_real_pointer_reaches_the_current_chain(study, variant, case, pick_targets):
-    folder = study / f"{variant}-{case}-ribbon"
+    _check_pointer(study / f"{variant}-{case}-ribbon", case, pick_targets)
+
+
+def test_program_scheduling_preserves_moving_picks(shared, pick_targets):
+    _check_pointer(shared / "current-moving-ribbon", "moving", pick_targets)
+
+
+def _check_pointer(folder, case, pick_targets):
     dock = _read(folder / "run-1.json")["browser"]["dock"]
     left, top, width, height = dock["geometry"][-1]
     assert (left, top, width, height) == (568, 8, 1360, 1080)
@@ -174,11 +265,11 @@ def test_native_animation_switches_preserve_pixels_and_reuse_programs(study):
 
 
 @pytest.mark.parametrize("resume, control, experiment", [(False, "trace", "pilot"), (True, "resume", "resumepilot")])
-def test_pending_program_experiment_keeps_an_effect_on_reacquisition(study, resume, control, experiment):
+def test_pending_program_reacquisition(study, shared, resume, control, experiment):
     original = _read(study / "current-animation-ribbon/run-1.json")["browser"]["dock"]
     images = _read(study / "current-animation-ribbon/analysis.json")["images"]
-    for scenario in (control, experiment):
-        folder = study / f"current-{scenario}-ribbon"
+    for root, scenario in ((study, control), (study, experiment), (shared, control)):
+        folder = root / f"current-{scenario}-ribbon"
         dock = _read(folder / "run-1.json")["browser"]["dock"]
         assert _read(folder / "analysis.json")["images"] == images
         for key in ("after", "count", "geometry", "liveStyle"):
@@ -194,7 +285,8 @@ def test_pending_program_experiment_keeps_an_effect_on_reacquisition(study, resu
         assert all(s["phase"] == "hover1" and "#define dRenderVariant_marking" in s["defines"] for s in marking)
         wiggle, tumble = "#define dWiggleAnimation", "#define dTumbleAnimation"
         expected = [[wiggle], [tumble], [wiggle, tumble]]
-        if scenario == experiment:
+        if scenario == experiment or root == shared:
             expected = [[wiggle]] if resume else []
         assert [[d for d in s["defines"] if d in (wiggle, tumble)] for s in marking] == expected
         assert [s["defines"][0] for s in marking if s["uses"]] == ([wiggle] if resume else [])
+        assert [s["uses"] for s in marking if s["uses"]] == ([21] if resume else [])

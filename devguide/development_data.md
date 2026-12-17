@@ -1863,3 +1863,87 @@ including two disposable copies built from Git archives. Use a new
 `W` for each invocation. Check the raw observations and derived
 `analysis.json` against the saved case. Remove owned copies, caches
 and receiver outputs after inspection.
+
+## December 16 shared programs
+
+The [shared program comparison](performance/shared_programs_20261216.md)
+uses `qualification/pre-1.0/2026-12-16-shared-programs-egl`. Product
+sources and harness are from `24ea428b`. The [previous HP35 series](#december-16-hp35-vertex-variants)
+provides the earlier product. The original npm module inventory and
+animation controls are in [the marking study](#december-16-tctim-first-marking).
+The [original image directory](#december-16-hp35-preparation-and-recovery)
+owns the PNGs. Identical images are represented by their hashes.
+
+* The root records provider and product outcomes per driver, four PNG
+  hashes per case, inputs and parent manifests. `probes/` contains
+  scripts stored as text, including the independent receiver check.
+* Nine accepted HP35 launches keep raw measurements, GPU samples,
+  cache sizes, service receipts and analyses. The four restoration
+  cases distinguish panel layout and settled targets. The size case
+  deliberately stages a pending resize. `transient-restore-ribbon`
+  preserves the earlier failed memory comparison and eight image
+  hashes. Exclude it from passing counts.
+* `tctim/` contains the three same-interface controls, receiver
+  comparison, timings and device checks. Generated MSV archives include
+  a local reference. Read the embedded payload for comparison.
+  `181l/` holds the ordinary and publication measurements from three
+  fresh opens each.
+
+From the checkout in `MolI_dev@3.14` with the current inventory, verify
+every referenced directory before using its probes.
+
+```bash
+export ROOT="$PWD" data=/fast_data_2/MolI/molsysviewer/local_data
+export q="$data/qualification/pre-1.0" js="$ROOT/molsysviewer/js"
+export shared="$q/2026-12-16-shared-programs-egl"
+export MOLSYSVIEWER_RENDERING_DATA="$data"
+(
+    set -e
+    cd "$data"
+    sha256sum --check --quiet "$ROOT/devguide/development_data.sha256"
+    cd "$shared"
+    sha256sum --check --quiet SHA256SUMS
+    for f in */SHA256SUMS
+    do
+        (cd "${f%/*}" && sha256sum --check --quiet SHA256SUMS)
+    done
+)
+python -B -m pytest --receptor=llm tests/test_hp35_animation_variants.py tests/test_tctim_hover.py
+```
+
+Use the locked npm package, Chrome 159 and [the original allocation](performance/water_lines_20261216.md#device-identity-and-limits).
+The live script reconstructs the HP35 observers from verified inputs.
+Driver hashes include the Playwright import path. Start in an empty
+task directory for each mode. The native mode compares both providers
+on SwiftShader and GPU 1. Preparation alone builds and checks the
+drivers. The complete mode adds the nine accepted HP35 launches,
+the [TcTIM receiver](#december-16-tctim-first-marking) and 181L.
+It needs the recorded MolSysMT revision and native module. Run
+services serially.
+
+```bash
+export PYTHON="$(command -v python)" PW_CHROMIUM_BIN=/usr/bin/google-chrome
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 NUMBA_NUM_THREADS=1
+export MKL_NUM_THREADS=1 RAYON_NUM_THREADS=1 GOMAXPROCS=4
+export W="$(mktemp -d "$ROOT/.shared-programs-XXXXXXXX")"
+export MPLCONFIGDIR="$W/mpl"
+(cd "$js" && npm run build:harness)
+bash "$shared/probes/replay.sh.txt" --native
+```
+
+Select `--prepare-only` or `--all` for the other modes. After native
+recovery, the following commands independently replay just the moving
+pointer in the same workspace.
+
+```bash
+export pair="$q/2026-12-15-hp35-state-egl" scale="$q/2026-12-11-scale"
+export fixtures="$scale/fixtures" prior="$q/2026-12-15-revisits-egl"
+export old="$q/2026-12-15-hp35-water-egl" warm="$q/2026-12-16-hp35-warm-egl"
+export MOLSYSVIEWER_SCALE_FIXTURES="$pair/polymer/fixtures"
+bash "$W/new-run" current-moving-ribbon:moveb:movement
+"$PYTHON" -B "$W/analyze.py" current-moving-ribbon
+```
+
+Compare the images in `analysis.json` and the hit witnesses in
+`run-1.json` with their retained counterparts. Keep changed results
+separate. Remove the owned workspace and caches after inspection.

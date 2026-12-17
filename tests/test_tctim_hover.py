@@ -216,10 +216,38 @@ def marking(study):
 @pytest.mark.parametrize("series", ["reference", "product", "replica", "second"])
 def test_marking_comparison_repeats_the_same_interface(study, marking, series):
     control, _ = study
-    original = _read(control / "measurements.json")[0]
-    folder = marking / series
     inputs = _read(marking / "inputs.json")["series"][series]
     assert inputs["inputs"] == ("product.sha256.txt" if series in ("product", "replica") else "original.sha256.txt")
+    _check_interface(control, marking / series)
+
+
+def test_shared_program_replay_preserves_the_interface(study, marking):
+    control, _ = study
+    folder = marking.parent / "2026-12-16-shared-programs-egl"
+    assert (
+        _read(folder / "inputs.json")["native_inputs"]
+        == sha256((marking / "stock-inputs.json").read_bytes()).hexdigest()
+    )
+    comparison = _read(folder / "tctim/session-comparison.json")
+    assert comparison["datasets"] == 82 and comparison["h5_objects"] == 128
+    assert comparison["references"] == [
+        sha256((root / "interface.msv").read_bytes()).hexdigest() for root in (control, marking)
+    ]
+    _check_interface(control, folder / "tctim")
+
+
+@pytest.mark.parametrize("name", ["ordinary", "publication"])
+def test_shared_program_replay_preserves_181l(marking, name):
+    current = marking.parent / "2026-12-16-shared-programs-egl"
+    control, result = [_read(root / "181l" / f"{name}-measurements.json") for root in (marking, current)]
+    assert len(result["launches"]) == 3
+    for run, expected in zip(result["launches"], control["launches"], strict=True):
+        for key in ("dpr", "layers", "renderer", "rgba_sha256", "run", "settings", "size", "webglBytes"):
+            assert run[key] == expected[key]
+
+
+def _check_interface(control, folder):
+    original = _read(control / "measurements.json")[0]
     sizes = [int(v) for v in (folder / "cache-bytes.txt").read_text().split()]
     assert len(sizes) == 4 and sizes[0] == 0 and min(sizes[1:]) > 0
     png = sha256((control / "interface.png").read_bytes()).hexdigest()
