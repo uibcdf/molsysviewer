@@ -1511,3 +1511,94 @@ The installed observer precedes the unique PNG origin assignment.
 new shared pair receipt under `$W/evidence`. Review the reduced outputs
 and verify the new inventory before removing both workspaces. Keep
 the raw notebooks, logs and authentication material private and temporary.
+
+## December 16 TcTIM hover
+
+Verify the [inventory](development_data.sha256) and
+`qualification/pre-1.0/2026-12-16-tctim-hover-egl/SHA256SUMS`
+(SHA-256 `f2f9c5cb02511a69f207d68476d0c483d679e8eeac4c941564485a5466ba8647`).
+The root manifest binds the child manifests. The [report](performance/tctim_hover_20261216.md)
+covers MolSysViewer `ab1b851c` through
+[`4ea4c07b`](https://git.uibcdf.org/MolI/molsysviewer/commit/4ea4c07be7998f49c0dd9acebeb66fc166e79895)
+with installed Mol* 5.13.1. The source checkout of Mol* supplied
+no browser code. Use `inputs.json` for the exact inputs of each series.
+
+| Directory | Contents |
+| --- | --- |
+| `pilot`, `early`, `late`, `immediate` | Seven exploratory launches with different linking schedules. |
+| `plainwait`, `linkwait`, `idle` | Six launches before the change, including two empty hits. |
+| `steady`, `linked`, `quick` | Six corresponding launches with the new fence policy. |
+| `pointer`, `repeat`, `replay` | Three fresh Chrome processes each. Pointer, orbit, memory and image measurements. The isolated replay includes its own recovered MSV. Use the [original TcTIM PNG](performance/181l_interaction_20261215.md#tctim-interface) for all nine identical exports. |
+| `181l` | Six final EGL control renders. Compare the two measurement files with `2026-12-16-181l-pick-replay`. These services used CPUs 10–13, 5 GiB memory high and 6 GiB maximum. |
+| `probes` | Reviewable scripts, native diagnostics and source and harness hashes. The two patches describe earlier test harnesses. Use `final.sha256.txt` for replay. |
+| `support` | Two generated development version modules and the compressed Linux x86-64 MolSysMT extension. Its observed uncompressed SHA-256 starts `baf0ea84c0e5`. The original native build revision is unknown. |
+
+The first attempt from a changing MolSysMT checkout stopped at the
+import comparison. `rejected-imports.json` records the three different
+hashes. The final replay extracted the Python package from MolSysMT
+`805061b8b8762d397d2411d74d25ff0ca154052b` inside disposable storage.
+Only the generated module and native extension came from `support`.
+The script checks the files before and after the recipe and compares
+the actual inner imports to `imports.json`. A fresh MSV may have a
+different source ID and creation time. The recovered observation,
+ordered coordinates, atom table and serialized browser scene must match.
+
+### Repeat the pointer measurement
+
+From the checkout in `MolI_dev@3.14`, verify the data and run the
+offline tests first.
+
+```bash
+export data=/fast_data_2/MolI/molsysviewer/local_data
+export MOLSYSVIEWER_RENDERING_DATA="$data"
+export q="$data/qualification/pre-1.0" ROOT="$PWD"
+export record="$q/2026-12-16-tctim-hover-egl"
+(
+    set -e
+    cd "$data"
+    sha256sum --check --quiet "$ROOT/devguide/development_data.sha256"
+    cd "$record"
+    sha256sum --check --quiet SHA256SUMS
+    for manifest in */SHA256SUMS
+    do
+        (cd "${manifest%/*}" && sha256sum --check --quiet SHA256SUMS)
+    done
+)
+python -B -m pytest --receptor=llm tests/test_tctim_hover.py
+```
+
+For the exact run on Ixtlilton, use the source at `4ea4c07b`, the locked
+npm inputs and the sibling MolSysMT Git repository. Check the generated
+MolSysViewer version module against the retained text. If it differs,
+use a disposable source tree with the recorded module. Leave the active
+checkout untouched. Check the [device mapping and memory headroom](performance/water_lines_20261216.md#device-identity-and-limits)
+before starting. The GPU launcher expects PCI `03:00.0`, NVIDIA 1,
+`card0` and `renderD129`. The observer samples every 250 ms.
+
+```bash
+export js="$ROOT/molsysviewer/js" PYTHON="$(command -v python)"
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 NUMBA_NUM_THREADS=1
+export MKL_NUM_THREADS=1 RAYON_NUM_THREADS=1 GOMAXPROCS=4
+export PW_CHROMIUM_BIN=/usr/bin/google-chrome
+export pair="$q/2026-12-15-hp35-state-egl" prior="$q/2026-12-15-revisits-egl"
+export old="$q/2026-12-15-hp35-water-egl" scale="$q/2026-12-11-scale"
+export fixtures="$scale/fixtures" W="$(mktemp -d "$ROOT/.hover-XXXXXXXX")"
+(cd "$js" && npm run build:harness)
+bash "$record/probes/run.sh.txt"
+```
+
+Each run needs an empty `W`. Use `--prepare-only` to stop after the
+input checks. The two services use CPUs 0–7 with four CPUs of quota,
+10 GiB memory high, 12 GiB maximum, zero swap, 512 tasks and 610 s
+each. Check `$W/scene.log`, `$W/repeat.log` and `$W/repeat/bundle`.
+Retain relevant differences, then remove the disposable tree and its
+driver cache.
+
+For a new measurement on another RTX 2080 Ti, select an unused output
+path under an existing directory and run the ordinary benchmark.
+This route checks the model. The isolated device selection and
+driver cache history above are specific to the Ixtlilton replay.
+
+```bash
+python -B devtools/benchmarks/rendering_181l_review.py tctim-hover "$data" "$newdir" --gpu "GeForce RTX 2080 Ti"
+```

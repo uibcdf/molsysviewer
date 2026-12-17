@@ -53,7 +53,7 @@ def study():
     return control, study
 
 
-@pytest.mark.parametrize("series", ["pointer", "repeat"])
+@pytest.mark.parametrize("series", ["pointer", "repeat", "replay"])
 def test_hover_and_independent_picks_agree_with_the_original_interface(study, series):
     control, root = study
     original = _read(control / "measurements.json")[0]

@@ -328,8 +328,10 @@ images and both renderers as independent references.
    writer. The [TcTIM repeat](performance/tctim_cadence_20261216.md)
    separates browser cadence and GPU elapsed time and covers peak
    memory and 30 reopens. At 16.8–16.9 ms the ordinary p95 still
-   missed 16.7 ms. Compare matching cold and reused driver caches
-   for the first native pick.
+   missed 16.7 ms. [Matched driver caches](performance/tctim_hover_20261216.md)
+   exposed two missing first hits. `4ea4c07b` keeps a delayed GPU
+   result for an unchanged pick. Check the effect of shader preparation
+   on camera movement, cancellation and the first marked draw.
    The [memory measurements](performance/hp35_studio_20261216.md#memory-and-scale)
    suggest insufficient headroom for a million atoms. Reassess
    on a larger allocation and check physical presentation.
@@ -352,7 +354,7 @@ checking [host acceptance](#acceptance-and-handoff).
 | Surface | Evidence now available | Open check |
 | --- | --- | --- |
 | Python and saved figures | Source and [installed readers](performance/181l_installed_20261216.md#what-the-reader-proves) recovered all eight figures. Both installed strict checks detected different MolSysMT inputs. | Check historical files by series if available. The two native builds differ. |
-| Browser and Studio | The [software checks](performance/181l_interaction_20261215.md#software-checks-on-eight-cpus) passed at eight CPUs. Four CPUs missed the Movie deadline. Both small EGL orbits missed 16.7 ms. | Measure presentation and the first native pick with a cold and a reused cache. Keep the four-CPU failure visible. |
+| Browser and Studio | The [software checks](performance/181l_interaction_20261215.md#software-checks-on-eight-cpus) passed at eight CPUs. Four CPUs missed the Movie deadline. Both small EGL orbits missed 16.7 ms. [TcTIM](performance/tctim_hover_20261216.md#pointer-and-pixels) recovered the first hover with both cache histories. | Measure presentation and reduce the cold delay without stalling animation. Keep the four-CPU failure visible. |
 | Jupyter and detached Studio | The [installed replay](performance/181l_installed_20261216.md#what-happened-in-the-notebook) covered 30 PNG retries, six stationary and eight moving saves, two popup steps, closing a view and two visible retries after hidden timeouts. | Repeat prolonged notebook retention separately from the 30 same-page TcTIM cycles when qualifying a candidate. |
 | Visible Qt | Unavailable on this host. No active desktop on seat 0. | Run the [visible checks](standalone_supported_environment.md#ixtlilton-visible-window-review) on a physical display. |
 | Human interpretation | Zero participants. The [automated rehearsal](performance/181l_trials_20261216.md) checks selection through the section disc and fresh MSV recovery. The publication compositor remains a benchmark. | Run the blind PNG reading and five independent Studio tasks. Record unavailable steps. |
@@ -830,7 +832,7 @@ workers. Review remaining gaps before advertising support.
    [new publication view](rendering_first_task.md#implementation-steps) in
    separate output directories.
 2. **Capture and measurement work.** Continue with physical presentation,
-   the [first TcTIM pick](performance/tctim_cadence_20261216.md#first-pick-and-driver-cache)
+   [TcTIM shader preparation](performance/tctim_hover_20261216.md#early-linking-remains-experimental)
    and human trials in [remaining 0b work](#remaining-0b-work).
    Keep Movie checks independent and repeat the real kernel on installed
    artifacts when qualifying that route.

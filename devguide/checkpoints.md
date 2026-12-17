@@ -69,7 +69,10 @@ in the design. No Blender installation is needed to resume.
    The [water line experiment](performance/water_lines_20261216.md)
    on GPU 1 improved median draw times on HP35 and solvated POPC.
    The standalone p95 rose in four of six pairs. Keep the installed
-   writer and the current five Mol* compatibility entries.
+   writer. The [sixth Mol* compatibility entry](molstar_compatibility.md#build-inventory)
+   protects the [first TcTIM hover](performance/tctim_hover_20261216.md)
+   when the GPU takes several frames to return the atom. Cold startup
+   still costs about three seconds on the first marked draw.
    The [Jupyter rerun](performance/hp35_hover_20261216.md#live-kernel-replay)
    preserved the two PNG controls, both Movie frames and the cameras
    across 30 cancelled exports with retries on the rebuilt runtime.
@@ -222,8 +225,16 @@ three RTX 2080 Ti boards. Keep the prototype out of ordinary builds.
 The [TcTIM replay](performance/tctim_cadence_20261216.md) reproduced
 both native picks and the original PNG on all 51 runs. The ordinary
 orbit p95 remained at 16.8–16.9 ms. The previous GPU work had finished
-on all 300 instrumented ticks. Keep the 16.7 ms target. Compare the
-first pick and export with matched driver cache histories.
+on all 300 instrumented ticks. Keep the 16.7 ms target.
+
+[4ea4c07b](https://git.uibcdf.org/MolI/molsysviewer/commit/4ea4c07be7998f49c0dd9acebeb66fc166e79895)
+fixes two [lost first hits](performance/tctim_hover_20261216.md#why-the-first-hover-vanished)
+with a cold driver cache. All 918 visits returned the right atom,
+including an isolated replay. Median time from pointer handler to marked
+draw on revisits was 34.3–34.4 ms. Test shader preparation during camera
+movement and cancellation next. Early linking delayed one animation
+callback by 258 ms. Keep it experimental. Measure presentation on a
+physical display independently.
 
 The [181L Studio rehearsal](performance/181l_trials_20261216.md)
 found that the editing disc intercepted right clicks on Asp10 O.

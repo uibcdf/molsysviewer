@@ -156,11 +156,11 @@ Keep the first failed comparison and any divergent PNG. Delete the
 temporary workspace and its driver caches once evidence has been
 verified and preserved.
 
-Next compare the first native pick with a cold and a reused driver
-cache on a visible display. Record pointer dispatch, pick, marked draw
-and presentation separately. Keep the original cadence target and
-compare against the browser clock. This study introduces no product
-change or new setting.
+The [follow-up](tctim_hover_20261216.md) measured dispatch, pick and
+marked draw with cold and reused driver caches. Physical presentation
+remains open. Keep the original cadence target and compare against the
+browser clock. Use `d0a9e2e0` to reproduce this earlier harness and
+driver before the change to asynchronous reads.
 
 ## Validation
 

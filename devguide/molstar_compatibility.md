@@ -102,6 +102,6 @@ matched the installed bytes. No upgrade was made.
   [development builder](https://github.com/molstar/molstar/blob/3e4c9b428bbad63f6719e007d5468bd69260eebf/packages/graphics/src/geo/geometry/lines/lines-builder.ts#L29-L61)
   already packs two four-float records per line after `4937a3ff2`.
   The experimental 5.x code writes four copies into separate buffers.
-  Keep the five reviewed entries unchanged. Reuse the geometry and
+  Keep the experimental line writer out of the build. Reuse the geometry and
   picking checks when evaluating a new layout. No upstream report
   has been submitted for this experiment.
