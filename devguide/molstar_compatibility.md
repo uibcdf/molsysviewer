@@ -65,6 +65,13 @@ the cache entry inside `createResources`. Only this adapter changes
 Keep [the shared program control](reporting_protocol.md#native-picking-readiness-browser-guard-profile)
 when reviewing either change.
 
+Two [isolated HP35 pilots](performance/hp35_async_20261216.md)
+deferred shader acquisition until link time. Deferring every variant
+slowed a paused pick. Deferring depth, emissive and tracing delayed
+those passes on first use. Keep both out of the build inventory.
+When a supported package changes shader acquisition, rerun the
+interruption, paused picking and optional pass controls together.
+
 ## Upgrades and upstream work
 
 For each candidate inspect the official package, matching tag and current

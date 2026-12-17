@@ -1947,3 +1947,69 @@ bash "$W/new-run" current-moving-ribbon:moveb:movement
 Compare the images in `analysis.json` and the hit witnesses in
 `run-1.json` with their retained counterparts. Keep changed results
 separate. Remove the owned workspace and caches after inspection.
+
+## December 16 HP35 asynchronous effects
+
+The [activation and interruption study](performance/hp35_async_20261216.md)
+uses `qualification/pre-1.0/2026-12-16-hp35-async-egl`. It contains
+`inputs.json`, 29 launches and `probes/` stored as text. Product code
+is from `92518c1e`. The [shared program study](#december-16-shared-programs)
+provides its pinned harness, drivers and earlier verification chain.
+Keep both isolated builds outside the runtime and the npm installation.
+
+* Each directory holds a browser record, GPU observations, cache sizes,
+  service receipt and comparison with [the original Studio images](#december-16-hp35-preparation-and-recovery).
+  PNG hashes stand in for duplicate files. Read `browser.dock.motion` for
+  the inputs, program activity and frame witnesses.
+* `probes/series.txt.txt` maps each directory to a launcher, raw run
+  name, cache key and driver. The `prior-` prefix in a raw name selects
+  a disposable harness. Only the `policy` field in `inputs.json` and the
+  corresponding launcher distinguish the two experiments.
+* The timed runs exclude PNG capture during asynchronous activation.
+  Use `matched-pixels` for clock-matched images, `flow` for input bursts,
+  `paused-moving` for molecular picking, and `passes` for the cost of
+  activating each delayed variant. Never pool timings across these modes.
+
+Use `MolI_dev@3.14` and the [shared program environment](#december-16-shared-programs)
+with the same locked installation, checkout path and device allocation.
+From the checkout, verify the data before running any probes.
+
+```bash
+export ROOT="$PWD" data=/fast_data_2/MolI/molsysviewer/local_data
+export q="$data/qualification/pre-1.0" js="$ROOT/molsysviewer/js"
+export asyncset="$q/2026-12-16-hp35-async-egl"
+export MOLSYSVIEWER_RENDERING_DATA="$data"
+(
+    set -e
+    cd "$data"
+    sha256sum --check --quiet "$ROOT/devguide/development_data.sha256"
+    cd "$asyncset"
+    sha256sum --check --quiet SHA256SUMS
+    for f in */SHA256SUMS
+    do
+        (cd "${f%/*}" && sha256sum --check --quiet SHA256SUMS)
+    done
+)
+python -B -m pytest --receptor=llm tests/test_hp35_animation_variants.py
+```
+
+Use a fresh task directory for each live replay. The builder checks all
+three harnesses and pins the drivers before launching a browser.
+
+```bash
+export PYTHON="$(command -v python)" PW_CHROMIUM_BIN=/usr/bin/google-chrome
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 NUMBA_NUM_THREADS=1
+export MKL_NUM_THREADS=1 RAYON_NUM_THREADS=1 GOMAXPROCS=4
+export W="$(mktemp -d "$ROOT/.hp-async-XXXXXXXX")"
+export MPLCONFIGDIR="$W/mpl"
+(cd "$js" && npm run build:harness)
+bash "$asyncset/probes/replay.sh.txt" selective-passes
+```
+
+The default is `selective-matched-pixels`. A named series runs one case.
+Use `--prepare-only` to check construction or `--all` for the serial
+campaign. Compare `analysis.json` and `run-1.json` under the raw run
+name in `$W` with the corresponding shared series. Compare asynchronous
+image hashes to their own clock replay. Compare fixed times across
+launches. Remove the owned workspace, dependency copies and driver caches
+after inspection.

@@ -290,3 +290,171 @@ def test_pending_program_reacquisition(study, shared, resume, control, experimen
         assert [[d for d in s["defines"] if d in (wiggle, tumble)] for s in marking] == expected
         assert [s["defines"][0] for s in marking if s["uses"]] == ([wiggle] if resume else [])
         assert [s["uses"] for s in marking if s["uses"]] == ([21] if resume else [])
+
+
+@pytest.fixture(scope="module")
+def asynchronous(study):
+    return study.parent / "2026-12-16-hp35-async-egl"
+
+
+_POLICIES = ("product", "deferred", "selective")
+_SWITCHES = ["async", "cancel", "replace", "matched-pixels"]
+
+
+@pytest.mark.parametrize(
+    "policy,case",
+    [(p, s) for p in _POLICIES for s in _SWITCHES]
+    + [("product", "pixels")]
+    + [(p, s) for p in ("product", "selective") for s in ("async-2", "flow", "flow-2")],
+)
+def test_first_active_draw_and_input(study, asynchronous, policy, case):
+    folder = asynchronous / f"{policy}-{case}"
+    _check_studio(study, folder, "ribbon-1", "ribbon")
+    motion = _read(folder / "run-1.json")["browser"]["dock"]["motion"]
+    assert motion["multiSample"]["mode"] == "temporal"
+    assert motion["multiSample"]["sampleLevel"] == 2
+    steps = {s["label"]: s for s in motion["steps"]}
+    first = steps["first"]
+    pointer = motion["inputs"][0]
+    programs = motion["programs"]
+    assert [p["id"] for p in programs] == [0, 1, 2]
+    assert [p["phase"] for p in programs] == ["first", "changed" if case == "replace" else "tumble", "both"]
+    assert (pointer["x"], pointer["y"], pointer["i"]) == (55, 50, first["input"])
+    assert first["at"] <= first["updated"] <= programs[0]["at"] <= programs[0]["end"]
+    assert programs[0]["polls"][0][2] is False
+    if case.startswith("flow"):
+        assert len(motion["inputs"]) == 10
+        assert pointer["at"] <= first["updated"]
+        previous = first["at"]
+        for i, event in enumerate(motion["inputs"], 1):
+            assert (event["i"], event["x"], event["y"]) == (i, 54 + i, 50)
+            assert previous <= event["at"] <= event["received"]
+            assert event["frame"] == first["start"]
+            previous = event["received"]
+        assert previous <= first["first"]["at"]
+        ticks = motion["ticks"]
+        assert len(ticks) > 1 and ticks == sorted(ticks)
+        assert first["at"] <= ticks[0] < first["first"]["at"]
+    else:
+        assert len(motion["inputs"]) == 1
+        assert programs[0]["polls"][0][1] <= pointer["at"] <= pointer["received"] < programs[0]["lookup"][0]
+
+    wiggle, tumble = "#define dWiggleAnimation", "#define dTumbleAnimation"
+    for p, flags in zip(programs, [[wiggle], [tumble], [wiggle, tumble]], strict=True):
+        assert p["defines"] == [*flags, "#define dRenderVariant_colorWboit"]
+        assert p["polls"][-1][2] is True
+        assert all(not ready for _, _, ready in p["polls"][:-1])
+        assert p["polls"][-1][1] <= p["lookup"][0] <= p["lookup"][1] <= p["uses"][0]
+
+    if case in ("cancel", "replace"):
+        assert "first" not in first
+        changed, retry = steps["changed"], steps["retry"]
+        assert changed["amp"] == ([0, 0] if case == "cancel" else [0, 1])
+        assert pointer["received"] <= changed["at"] < changed["first"]["at"] <= retry["at"]
+        assert retry["at"] <= programs[0]["lookup"][0] <= retry["first"]["at"]
+    else:
+        assert pointer["received"] <= first["first"]["at"]
+
+    expected = {(0, 0): [], (1, 0): [0], (0, 1): [1], (1, 1): [2]}
+    for f in motion["frames"]:
+        step = steps[f["label"]]
+        assert f["amplitude"] == step["amp"] and f["enabled"] == step["enabled"]
+        assert f["used"] == expected[tuple(step["amp"])]
+        assert step["updated"] <= step["first"]["at"] <= f["at"]
+    assert steps["pause"]["enabled"] is False and steps["pause"]["amp"] == [1, 0]
+    assert steps["restored"]["enabled"] and steps["restored"]["amp"] == [0, 0]
+
+    reference = _read(study / "current-animation-ribbon/run-1.json")["browser"]["dock"]["motion"]
+    for a, b in zip(motion["control"]["frames"], reference["frames"], strict=True):
+        assert a["links"] == 0
+        for k in ("time", "amplitude", "enabled", "digest"):
+            assert a[k] == b[k]
+    if "pixels" in case:
+        still = reference["frames"][0]["digest"]
+        for step in motion["steps"]:
+            f = step["first"]
+            assert f["at"] <= f["read"]
+            assert (f["digest"] != still) == (step["enabled"] and any(step["amp"]))
+
+
+@pytest.mark.parametrize("policy", _POLICIES)
+def test_async_effect_pixels_at_the_exact_plugin_time(asynchronous, policy):
+    folder = asynchronous / f"{policy}-matched-pixels"
+    motion = _read(folder / "run-1.json")["browser"]["dock"]["motion"]
+    assert len(motion["steps"]) == 11
+    for step, frame in zip(motion["steps"], motion["replay"], strict=True):
+        assert step["first"]["time"] == frame["time"]
+        assert step["amp"] == frame["amplitude"] and step["enabled"] == frame["enabled"]
+        assert step["first"]["digest"] == frame["digest"]
+    variants = {"colorWboit"}
+    if policy != "deferred":
+        variants.update(("pick", "marking"))
+    if policy == "product":
+        variants.update(("depth", "emissive", "tracing"))
+    expected = {
+        (phase, f"#define dRenderVariant_{variant}", vertex)
+        for phase in ("first", "tumble", "both")
+        for variant in variants
+        for vertex in (True, False)
+    }
+    assert len(motion["compiles"]) == len(expected)
+    assert {(s["phase"], s["defines"][-1], s["vertex"]) for s in motion["compiles"]} == expected
+
+
+@pytest.mark.parametrize(
+    "case",
+    [f"{policy}-paused-moving" for policy in _POLICIES]
+    + ["product-paused-moving-2", "selective-paused-moving-2", "deferred-moving"],
+)
+def test_first_effect_preserves_pointer_targets(study, asynchronous, case, pick_targets):
+    folder = asynchronous / case
+    _check_studio(study, folder, "moving-ribbon", "ribbon")
+    _check_pointer(folder, "moving", pick_targets)
+
+
+@pytest.mark.parametrize("policy", ("product", "selective"))
+@pytest.mark.parametrize("suffix", ("", "-2"))
+def test_first_use_of_optional_passes(study, asynchronous, policy, suffix):
+    folder = asynchronous / f"{policy}-passes{suffix}"
+    _check_studio(study, folder, "ribbon-1", "ribbon")
+    motion = _read(folder / "run-1.json")["browser"]["dock"]["motion"]
+    control = _read(asynchronous / "product-passes/run-1.json")["browser"]["dock"]["motion"]
+    fixed = _read(study / "current-animation-ribbon/run-1.json")["browser"]["dock"]["motion"]
+    modes = {"ordinary": "colorWboit", "depth": "depth", "emissive": "emissive", "tracing": "tracing"}
+    labels = [f"{phase}-{mode}" for phase in ("control", "first", "reuse") for mode in modes] + ["restore"]
+    assert [s["label"] for s in motion["steps"]] == labels
+    for i, (step, original) in enumerate(zip(motion["steps"], control["steps"], strict=True), 1):
+        mode = step["label"].partition("-")[2] or "ordinary"
+        assert step["mode"] == mode
+        assert step["time"] == 300 * i
+        assert step["amplitude"] == int(5 <= i <= 12)
+        assert step["props"] == [
+            0.65 if mode == "depth" else 1,
+            0.35 if mode == "emissive" else 0,
+            step["amplitude"],
+            mode == "tracing",
+        ]
+        assert 0 <= step["updated"] <= step["draw"] <= step["read"]
+        assert step["digest"] == original["digest"]
+    images = [s["digest"] for s in motion["steps"]]
+    assert images[0] == images[-1] == fixed["frames"][0]["digest"]
+    assert len(set(images)) == 12
+
+    wiggle = "#define dWiggleAnimation"
+    variants = {f"#define dRenderVariant_{v}": mode for mode, v in modes.items()}
+    programs = [p for p in motion["programs"] if wiggle in p["defines"]]
+    assert [p["defines"] for p in programs] == [[wiggle, v] for v in variants]
+    for program in programs:
+        mode = variants[program["defines"][-1]]
+        assert program["phase"] == program["lookup"]["phase"] == f"first-{mode}"
+        assert program["uses"][0][0] == program["phase"]
+        assert f"reuse-{mode}" in {phase for phase, _ in program["uses"]}
+
+    shaders = [s for s in motion["compiles"] if wiggle in s["defines"]]
+    assert len(shaders) == 12
+    for variant in (*modes.values(), "marking", "pick"):
+        expected = "first-ordinary"
+        if policy == "selective" and variant in ("depth", "emissive", "tracing"):
+            expected = f"first-{variant}"
+        pair = [s for s in shaders if s["defines"] == [wiggle, f"#define dRenderVariant_{variant}"]]
+        assert {(s["phase"], s["vertex"]) for s in pair} == {(expected, True), (expected, False)}

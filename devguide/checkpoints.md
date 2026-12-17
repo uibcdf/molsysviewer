@@ -80,7 +80,10 @@ in the design. No Blender installation is needed to resume.
    recovered the right chain in about 310 ms through a marked draw.
    [Shared program scheduling](performance/shared_programs_20261216.md)
    at `24ea428b` removes the extra marking work after animation.
-   First active draws and the orbit p95 remain open.
+   [First active draws](performance/hp35_async_20261216.md) took
+   431 ms for wiggle and 6–7 ms on reuse. Both isolated compilation
+   pilots delayed other interactions. Keep the current adapters.
+   The orbit p95 and physical presentation remain open.
    The [Jupyter rerun](performance/hp35_hover_20261216.md#live-kernel-replay)
    preserved the two PNG controls, both Movie frames and the cameras
    across 30 cancelled exports with retries on the rebuilt runtime.
@@ -276,9 +279,17 @@ integrates the [shared program change](performance/shared_programs_20261216.md).
 Two owners, both link modes, final release, reacquisition, WebGL recovery
 and disposal passed. After animation, traced HP35 panel hover fell from
 700.6 to 133.4 ms. With wiggle requested again it fell from 719.2 to
-300.0 ms. Keep the Studio preparation policy. Measure the
-[first active draw](performance/shared_programs_20261216.md#next-measurement)
-separately. Physical presentation remains open.
+300.0 ms. Keep the Studio preparation policy.
+
+The [asynchronous HP35 study](performance/hp35_async_20261216.md)
+at `92518c1e` covered interruption, input, pause, picks and reuse.
+Delaying every shader slowed the first paused mark. Delaying only
+depth, emissive and tracing improved first color but raised the sum
+of four first draws by 7.5% and 11.2%. Neither pilot ships.
+Recover the [29 launches](development_data.md#december-16-hp35-asynchronous-effects)
+before revisiting this decision. Next measure [181L from the MSV read
+through the first pick](performance/hp35_async_20261216.md#decision-and-next-measurement).
+Physical presentation remains open.
 
 The [181L Studio rehearsal](performance/181l_trials_20261216.md)
 found that the editing disc intercepted right clicks on Asp10 O.

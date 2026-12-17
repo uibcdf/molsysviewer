@@ -176,11 +176,10 @@ the original qualification and checked offline.
 
 ## Next measurement
 
-Measure the first active color program on the ordinary asynchronous
-animation path. Record update, link, first lookup, first displayed
-effect, next input and reuse separately. Include a change back to
-static or to a different effect while the first is pending. Validate
-the chosen state, camera, pause and images with the same controls
-before considering a scheduling change. Keep Studio opening unchanged.
+The [asynchronous measurement](hp35_async_20261216.md) now separates
+update, link, first lookup, first draw, input and reuse. Changing back
+to static or to tumble while wiggle was pending preserved the chosen
+state. Keep Studio opening unchanged. The two compilation experiments
+delayed paused picking or optional passes.
 Track [physical presentation and human trials](../pre_1_0_rendering_work_plan.md#remaining-0b-work)
 independently.
