@@ -449,6 +449,14 @@ builder against unmodified native bytes as a counterfactual; that original
 failure is evidence of the defect, not a passing repaired result. No injected
 loci, selection retries or simulated native return values qualify this guard.
 
+On a fresh native surface, draw a mesh through static, wiggle, tumble,
+combined, layer-only and restored states. Observe active uniforms on the
+programs used for each draw. Compare two clock samples and a globally
+paused frame per state. A wiggle layer with zero base amplitude must
+still move. Pause and restoration must reproduce the original pixels.
+For compatibility review, run this same scenario against the verified
+unmodified provider and compare all 18 PNGs within each backend.
+
 ### Moving-state capture browser guard profile
 
 The bounded selector is exactly

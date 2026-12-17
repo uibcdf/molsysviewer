@@ -11,6 +11,10 @@ import { Vec2, Vec3 } from 'molstar/lib/mol-math/linear-algebra';
 import { Color } from 'molstar/lib/mol-util/color';
 import { now } from 'molstar/lib/mol-util/now';
 import type { AsyncPickData } from 'molstar/lib/mol-canvas3d/passes/pick';
+import { Interval } from 'molstar/lib/mol-data/int';
+import { EveryLoci } from 'molstar/lib/mol-model/loci';
+import { Wiggle } from 'molstar/lib/mol-theme/wiggle';
+import { Visual } from 'molstar/lib/mol-repr/visual';
 
 async function createSurface() {
     const host = document.createElement('div');
@@ -57,8 +61,55 @@ async function createSurface() {
         c.add(line);
         c.requestCameraReset({ durationMs: 0 });
         c.requestDraw(); c.tick(now(), { isSynchronous: true });
-        return { c, canvas, point: Vec2.create(canvas.clientWidth / 2, canvas.clientHeight / 2), dispose };
+        return { c, canvas, representation, point: Vec2.create(canvas.clientWidth / 2, canvas.clientHeight / 2), dispose };
     } catch (error) { dispose(); throw error; }
+}
+
+/** Render the same mesh through zero, active and restored animation states. */
+export async function probeNativeAnimationVariants() {
+    const { c, canvas, representation, dispose } = await createSurface();
+    const gl = c.webgl.gl;
+    const use = gl.useProgram;
+    const programs = new Set<WebGLProgram>();
+    try {
+        gl.useProgram = program => {
+            if (program) programs.add(program);
+            use.call(gl, program);
+        };
+        c.setProps({ multiSample: { mode: 'off' } });
+        c.resetTime(0);
+        let time = 0;
+        const draw = () => {
+            c.requestDraw();
+            c.tick((time += 300) as now.Timestamp, { isSynchronous: true });
+            return canvas.toDataURL();
+        };
+        const frames = [];
+        for (const [name, wiggleAmplitude, tumbleAmplitude] of [
+            ['static', 0, 0], ['wiggle', 1, 0], ['tumble', 0, 1], ['both', 1, 1],
+            ['layer', 0, 0], ['restored', 0, 0],
+        ] as const) {
+            const animation = { ...representation.props.animation, wiggleAmplitude, tumbleAmplitude };
+            await representation.createOrUpdate({ animation }).run();
+            // One mesh group and one instance. The layer contributes even with zero base amplitude.
+            const wiggle = name === 'layer' ? Wiggle(EveryLoci.kind, [{ loci: EveryLoci, value: 1 }]) : Wiggle.Empty;
+            Visual.setWiggle(representation.renderObjects[0], wiggle, (_, apply) => apply(Interval.ofBounds(0, 1)), true);
+            c.update(representation, true);
+            c.setProps({ renderer: { enableAnimation: true } });
+            programs.clear();
+            const first = draw(), second = draw();
+            const has = (uniform: string) => [...programs].some(p => gl.getUniformLocation(p, uniform) !== null);
+            const uniforms = [has('uWiggleAmplitude'), has('uTumbleAmplitude')];
+            c.setProps({ renderer: { enableAnimation: false } });
+            const paused = draw();
+            if (gl.getError() !== gl.NO_ERROR || gl.isContextLost()) throw Error('Invalid native animation draw.');
+            frames.push({ name, uniforms, first, second, paused });
+        }
+        return frames;
+    } finally {
+        gl.useProgram = use;
+        dispose();
+    }
 }
 
 /** Separate pointer delivery from the tick consuming its native pick. */

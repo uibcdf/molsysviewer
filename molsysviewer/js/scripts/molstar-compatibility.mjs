@@ -9,18 +9,20 @@ import { pickingReadiness } from "./molstar/picking-readiness.mjs";
 import { pickFence } from "./molstar/pick-fence.mjs";
 import { pickLinking } from "./molstar/pick-linking.mjs";
 import { hoverTarget } from "./molstar/hover-target.mjs";
+import { animationVariants } from "./molstar/animation-variants.mjs";
 
-// One list for all product builds. Omitting a patch means verification only.
+// One list for all product builds. Omitting patches means verification only.
 // See devguide/molstar_compatibility.md for controls and retirement criteria.
 const reviews = [
-  { id: "component-cache", patch: componentCache },
+  { id: "component-cache", patches: [componentCache] },
   { id: "image-assets" },
-  { id: "picking-readiness", patch: pickingReadiness },
-  { id: "pick-fence", patch: pickFence },
-  { id: "pick-linking", patch: pickLinking },
-  { id: "hover-target", patch: hoverTarget },
-  { id: "marking-preparation", patch: markingPreparation },
-  { id: "depth-levels", patch: depthLevels },
+  { id: "picking-readiness", patches: [pickingReadiness] },
+  { id: "pick-fence", patches: [pickFence] },
+  { id: "pick-linking", patches: [pickLinking] },
+  { id: "hover-target", patches: [hoverTarget] },
+  { id: "marking-preparation", patches: [markingPreparation] },
+  { id: "depth-levels", patches: [depthLevels] },
+  { id: "animation-variants", patches: animationVariants },
 ];
 
 function applyEdits(source, { id, edits }) {
@@ -43,21 +45,23 @@ async function verifiedSource(file, { id, digest }) {
 
 async function reviewedInputs(root, version) {
   const inputs = new Map();
-  for (const { id, patch } of reviews) {
+  for (const { id, patches = [] } of reviews) {
     const url = new URL(`./reviewed-${id}.json`, import.meta.url);
     const review = JSON.parse(await readFile(url, "utf8"));
     if (version !== review.version) {
       throw new Error(`Review Mol* ${version} ${id} compatibility before building (${review.issue}).`);
     }
-    if (!Object.keys(review.files).length || (patch && !review.files[patch.target])) {
+    const targets = new Map(patches.map(({ target, edits }) => [target, edits]));
+    if (targets.size !== patches.length) throw new Error(`Duplicate Mol* ${id} review target.`);
+    if (!Object.keys(review.files).length || patches.some(patch => !review.files[patch.target])) {
       throw new Error(`Missing Mol* ${id} review target.`);
     }
     for (const [file, digest] of Object.entries(review.files)) {
-      if (!/^lib\/(?:[a-z0-9-]+\/)+[a-z0-9-]+\.js$/.test(file)) {
+      if (!/^lib\/(?:[a-z0-9-]+\/)+[a-z0-9-]+(?:\.glsl)?\.js$/.test(file)) {
         throw new Error(`Unexpected Mol* review path: ${file}`);
       }
       const existing = inputs.get(file);
-      const edits = patch?.target === file ? patch.edits : undefined;
+      const edits = targets.get(file);
       if (existing && (existing.digest !== digest || (existing.edits && edits))) {
         throw new Error(`Conflicting Mol* reviews for ${file}.`);
       }
@@ -78,7 +82,7 @@ export function molstarCompatibilityPlugin() {
       // Check even lazy paths before emitting a bundle, then use exactly the
       // verified bytes on load. Shared witnesses can have only one writer.
       await Promise.all([...inputs.values()].map(input => verifiedSource(input.path, input)));
-      const files = [...inputs.keys()].map(file => file.replaceAll("/", "[\\\\/]").replace(".", "\\."));
+      const files = [...inputs.keys()].map(file => file.replaceAll("/", "[\\\\/]").replaceAll(".", "\\."));
       const filter = new RegExp(`[\\\\/](${files.join("|")})$`);
       build.onLoad({ filter, namespace: "file" }, async ({ path: file }) => {
         const relative = filter.exec(file)[1].replaceAll("\\", "/");

@@ -50,6 +50,28 @@ async function checkHoverTargets(page: Page) {
     }
 }
 
+async function checkAnimationVariants(page: Page) {
+    const frames = await page.evaluate(() => (window as any).Harness.probeNativeAnimationVariants());
+    const still = frames[0].first;
+    assert.match(still, /^data:image\/png;base64,/);
+    const states = [
+        ['static', false, false], ['wiggle', true, false], ['tumble', false, true],
+        ['both', true, true], ['layer', true, false], ['restored', false, false],
+    ] as const;
+    assert.equal(frames.length, states.length);
+    for (const [index, [name, wiggle, tumble]] of states.entries()) {
+        const frame = frames[index];
+        assert.equal(frame.name, name);
+        assert.deepEqual(frame.uniforms, [wiggle, tumble], `Unexpected active uniforms for ${name}.`);
+        assert.ok(frame.paused === still, `Global pause changed the original image for ${name}.`);
+        if (wiggle || tumble) {
+            assert.ok(frame.first !== frame.second, `No movement for ${name}.`);
+        } else {
+            assert.ok(frame.first === still && frame.second === still, `Static pixels changed for ${name}.`);
+        }
+    }
+}
+
 async function run() {
     const browser = await chromium.launch();
     try {
@@ -77,7 +99,8 @@ async function run() {
         assert.deepEqual(result.witness, result.primary.before);
         assert.equal(result.witnessCameraUnchanged, true);
         await checkHoverTargets(page);
-        console.log('[E2E native picking] link order, pending reads, cameras, peer disposal and moving targets pass',
+        await checkAnimationVariants(page);
+        console.log('[E2E native picking] link order, pending reads, cameras, peer disposal, hover and animation pass',
             { parallel: result.primary.first.parallel });
     } finally { await browser.close(); }
 }

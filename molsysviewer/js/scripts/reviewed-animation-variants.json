@@ -1,0 +1,13 @@
+{
+  "issue": "MolI/molsysviewer#39",
+  "version": "5.13.1",
+  "files": {
+    "lib/mol-geo/geometry/animation.js": "02448bb1dda722420f8a5bb7b989dcfae9deabfdd3eb95bd4084386d395c6891",
+    "lib/mol-gl/renderable/schema.js": "4a48a90be1f832160895faa98c4b45d02c3dfddb6ab37473390c283227e65d49",
+    "lib/mol-gl/shader/chunks/common-animation.glsl.js": "6fcd7648980ffbbd9dca4f4d27f47ad3307f23ea837495acdb1bf1ab048acdd8",
+    "lib/mol-gl/webgl/render-item.js": "45e5ce65412e916c6049d2b392ef08bb2d70c5f55e4cad9676c002ff58c63d05",
+    "lib/mol-gl/webgl/resources.js": "b544278d22c5a517f8e25989593d98755d36dbea6b12d010e7c7c97db4bbbb5c",
+    "lib/mol-gl/shader-code.js": "87ea046e63cea47260714cdb5d674230e64ea95d3c3c975bb16df0c60269a40a",
+    "lib/mol-geo/geometry/wiggle-data.js": "69d1844f81709b14a027373e7495ce3af521a533c01a6d2517f1f8938726ccce"
+  }
+}

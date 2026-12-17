@@ -21,6 +21,7 @@ _REVIEW_TARGETS = {
     "pick-fence": "lib/mol-canvas3d/passes/pick.js",
     "pick-linking": "lib/mol-canvas3d/helper/shader-manager.js",
     "hover-target": "lib/mol-canvas3d/helper/interaction-events.js",
+    "animation-variants": "lib/mol-gl/shader/chunks/common-animation.glsl.js",
     "marking-preparation": "lib/mol-canvas3d/passes/marking.js",
     "depth-levels": "lib/mol-canvas3d/passes/hi-z.js",
 }
@@ -56,6 +57,15 @@ def test_reviewed_readers_cover_their_native_inputs():
         "lib/mol-gl/webgl/program.js",
         "lib/mol-gl/webgl/resources.js",
     }
+    assert files("animation-variants") == {
+        "lib/mol-geo/geometry/animation.js",
+        "lib/mol-geo/geometry/wiggle-data.js",
+        "lib/mol-gl/renderable/schema.js",
+        "lib/mol-gl/shader-code.js",
+        "lib/mol-gl/shader/chunks/common-animation.glsl.js",
+        "lib/mol-gl/webgl/render-item.js",
+        "lib/mol-gl/webgl/resources.js",
+    }
     shared = {"lib/mol-canvas3d/canvas3d.js", "lib/mol-gl/webgl/context.js", "lib/mol-gl/webgl/resources.js"}
     assert files("depth-levels") == shared | {_REVIEW_TARGETS["depth-levels"]}
     assert files("marking-preparation") == shared | {
@@ -89,7 +99,13 @@ def _reviewed_checkout(tmp_path):
 
 @pytest.mark.parametrize(
     "boundary,fault",
-    [("image-assets", "none"), ("depth-levels", "conflict"), ("marking-preparation", "duplicate_anchor")]
+    [
+        ("image-assets", "none"),
+        ("depth-levels", "conflict"),
+        ("marking-preparation", "duplicate_anchor"),
+        ("animation-variants", "missing_target"),
+        ("animation-variants", "duplicate_target"),
+    ]
     + [(name, fault) for name in _REVIEW_TARGETS for fault in ("digest", "missing", "substitution", "after_setup")],
 )
 def test_build_guards_reviewed_native_inputs(tmp_path, fault, boundary):
@@ -105,10 +121,15 @@ def test_build_guards_reviewed_native_inputs(tmp_path, fault, boundary):
         victim.write_text(victim.read_text() + "\n// Changed.\n")
     elif fault == "missing":
         victim.unlink()
-    elif fault in ("conflict", "duplicate_anchor"):
+    elif fault == "duplicate_target":
+        adapter = tmp_path / "scripts/molstar/animation-variants.mjs"
+        adapter.write_text(adapter.read_text() + "\nanimationVariants.push(animationVariants[0]);\n")
+    elif fault in ("conflict", "duplicate_anchor", "missing_target"):
         manifest = tmp_path / "scripts" / f"reviewed-{boundary}.json"
         review = json.loads(manifest.read_text())
-        if fault == "conflict":
+        if fault == "missing_target":
+            del review["files"]["lib/mol-gl/renderable/schema.js"]
+        elif fault == "conflict":
             review["files"]["lib/mol-gl/webgl/resources.js"] = "0" * 64
         else:
             entry = victim
@@ -150,6 +171,10 @@ def test_build_guards_reviewed_native_inputs(tmp_path, fault, boundary):
             assert "Conflicting Mol* reviews" in result.stderr
         if fault == "duplicate_anchor":
             assert "did not match exactly once" in result.stderr
+        if fault == "missing_target":
+            assert "Missing Mol* animation-variants review target" in result.stderr
+        if fault == "duplicate_target":
+            assert "Duplicate Mol* animation-variants review target" in result.stderr
 
 
 def test_component_cache_repair_preserves_native_chemistry_and_releases_inputs(tmp_path):

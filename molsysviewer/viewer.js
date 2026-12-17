@@ -55267,6 +55267,7 @@ uniform float uTumbleFrequency;
 #endif
 
 vec3 applyWiggle(vec3 pos, float groupId, float instanceId) {
+    #if defined(dWiggleAnimation) || defined(dWiggle)
     if (!uEnableAnimation) return pos;
     float amplitude = uWiggleAmplitude;
     #ifdef dWiggle
@@ -55296,10 +55297,12 @@ vec3 applyWiggle(vec3 pos, float groupId, float instanceId) {
         pos.y += (fbm(vec3(s.x + 37.0, s.y, s.z + t)) / 0.4375 - 1.0) * amplitude;
         pos.z += (fbm(vec3(s.x + t, s.y + 73.0, s.z)) / 0.4375 - 1.0) * amplitude;
     }
+    #endif
     return pos;
 }
 
 mat4 applyTumble(mat4 transform, float instanceIndex, float objectId) {
+    #ifdef dTumbleAnimation
     if (!uEnableAnimation) return transform;
     if (uTumbleAmplitude > 0.0 && uTumbleSpeed > 0.0 && uTumbleFrequency > 0.0) {
         // Scale amplitude inversely with bounding-sphere radius (Stokes-Einstein: D ~ 1/r)
@@ -55344,6 +55347,7 @@ mat4 applyTumble(mat4 transform, float instanceIndex, float objectId) {
 
         return result;
     }
+    #endif
     return transform;
 }
 `;
@@ -62574,6 +62578,8 @@ var InteriorSchema = {
   uInteriorSubstance: UniformSpec("v4")
 };
 var AnimationSchema = {
+  dWiggleAnimation: DefineSpec("boolean"),
+  dTumbleAnimation: DefineSpec("boolean"),
   uWiggleSpeed: UniformSpec("f", "material"),
   uWiggleAmplitude: UniformSpec("f", "material"),
   uWiggleFrequency: UniformSpec("f", "material"),
@@ -66320,6 +66326,8 @@ function areAnimationPropsEqual(a8, b16) {
 }
 function createAnimationValues(props) {
   return {
+    dWiggleAnimation: ValueCell.create(props.wiggleAmplitude > 0),
+    dTumbleAnimation: ValueCell.create(props.tumbleAmplitude > 0),
     uWiggleSpeed: ValueCell.create(props.wiggleSpeed),
     uWiggleAmplitude: ValueCell.create(props.wiggleAmplitude),
     uWiggleFrequency: ValueCell.create(props.wiggleFrequency),
@@ -66330,6 +66338,8 @@ function createAnimationValues(props) {
   };
 }
 function updateAnimationValues(values2, props) {
+  ValueCell.updateIfChanged(values2.dWiggleAnimation, props.wiggleAmplitude > 0);
+  ValueCell.updateIfChanged(values2.dTumbleAnimation, props.tumbleAmplitude > 0);
   ValueCell.updateIfChanged(values2.uWiggleSpeed, props.wiggleSpeed);
   ValueCell.updateIfChanged(values2.uWiggleAmplitude, props.wiggleAmplitude);
   ValueCell.updateIfChanged(values2.uWiggleFrequency, props.wiggleFrequency);
