@@ -28,6 +28,14 @@ one RGB channel. Switching back reproduced the original PNG byte for
 byte. This establishes a reversible change. Image quality, print sizes,
 hardware cost and temporal stability still need evaluation.
 
+The [December 17 PNG experiment](performance/181l_lighting_20261217.md)
+extended this check to all four archived 181L views on SwiftShader
+and EGL. A repeated read of the screenshot pass resets illumination.
+Mol* also adjusts ray steps with elapsed time. The controlled schedule
+reproduced the lit pixels on each renderer across both PNG routes.
+Four iterations still showed visible grain. The Python option, Studio
+control and print-size review remain open.
+
 **Blender handoff.** The [native GLB exporter](https://github.com/molstar/molstar/blob/v5.13.1/src/extensions/geo-export/glb-exporter.ts)
 produced 13 meshes, two materials, no camera, no named nodes and no
 channel tag. A positive-Z clipping plane through the lining centroid

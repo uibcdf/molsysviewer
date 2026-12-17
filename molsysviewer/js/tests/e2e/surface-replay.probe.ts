@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import type { Page } from "playwright";
 import { chromium } from "./e2e-browser";
 import { runWallBaseline } from "../perf/wall-baseline";
+import { runLightingTrial } from "../perf/surface-lighting";
 import { withFixtureWorkspace, fixtureEnvironment } from "./fixture-workspace";
 
 const dir = dirname(fileURLToPath(import.meta.url));
@@ -226,6 +227,9 @@ async function comparison(page: Page, scene: any) {
 
 if (process.argv[2] === "--baseline") {
     await runWallBaseline(resolve(process.argv[3]), mount, pocket, process.argv[4]);
+} else if (process.argv[3] === "--lighting") {
+    assert.ok(process.argv[4], "Pass a new directory for lighting evidence");
+    await runLightingTrial(await loadScenes(), mount, pocket, resolve(process.argv[4]), process.argv[5]);
 } else {
     await replay();
 }

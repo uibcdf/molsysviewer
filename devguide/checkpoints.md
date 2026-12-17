@@ -2,14 +2,18 @@
 
 ## Resume in one page
 
-**2026-12-17 — rendering phase 0b, in progress.** Start on Forgejo
+**2026-12-17 — phase 1, progressive PNG lighting.** Start on Forgejo
 `main`. [0aba2098](https://git.uibcdf.org/MolI/molsysviewer/commit/0aba2098f23e93773d65c9f77093f0d382e8b7eb)
 adds the independent 181L publication case after the `f33f9701` onboarding
 checkpoint. The two original references are unchanged.
 [Phase 0a](pre_1_0_rendering_work_plan.md#0-reliable-exports-and-baseline-measurements)
 covered [late PNG replies](https://git.uibcdf.org/MolI/molsysviewer/issues/398)
 and [producer precision](https://git.uibcdf.org/MolI/molsysviewer/issues/399) in `db3f0f02`.
-The [seven feature phases](pre_1_0_rendering_work_plan.md) remain planned.
+The [seven feature phases](pre_1_0_rendering_work_plan.md) remain in scope.
+The [automated phase 0 review](pre_1_0_rendering_work_plan.md#remaining-0b-work)
+is complete on the measured hosts. Physical display work is deferred.
+The [lighting experiment](performance/181l_lighting_20261217.md) verified
+actual tracing on both PNG routes. Specify the Python option next.
 Mol* is the interactive renderer. Blender is an optional external application
 in the design. No Blender installation is needed to resume.
 
@@ -30,7 +34,7 @@ in the design. No Blender installation is needed to resume.
    The first pair measured 371.0 ms ordinary and 448.4 ms with composition.
    In the second pair the difference fell to 6.8%. Both missed the proposed
    16.7 ms orbit p95.
-4. [Resume phase 0b](#resume-development). The [new measurements](performance/181l_interaction_20261215.md)
+4. [Review the phase 0b evidence](#resume-development). The [new measurements](performance/181l_interaction_20261215.md)
    cover 181L and TcTIM interaction, repeated disposal, standalone Mol*
    and one live kernel. [Two HP35 sizes](performance/trajectory_scale_20261211.md#physical-gpu-follow-up-on-december-15)
    now have [matched before and after measurements](performance/hp35_state_updates_20261215.md).
@@ -114,8 +118,9 @@ in the design. No Blender installation is needed to resume.
    preserve clip state during removal and recover missing surfaces
    at tight camera limits. [Section motion](performance/181l_section_motion_20261217.md)
    now reuses editing meshes. [Section progress](performance/181l_clip_cost_20261217.md)
-   reduced the wait to see a new cut in WebGL. Isolate occasional
-   long intervals after message completion next.
+   reduced the wait to see a new cut in WebGL. [Six CPU comparisons](performance/181l_waits_20261217.md)
+   found prior GPU work pending at all 18 long initial intervals.
+   One later wait remains unexplained.
    The [Jupyter rerun](performance/hp35_hover_20261216.md#live-kernel-replay)
    preserved the two PNG controls, both Movie frames and the cameras
    across 30 cancelled exports with retries on the rebuilt runtime.
@@ -236,6 +241,15 @@ with its owner's reading packet. Record findings against the exact revision.
 ## What is next
 
 ### Resume development
+
+**Next task.** Start with [phase 1, step 2](pre_1_0_rendering_work_plan.md#1-progressive-lighting-for-still-images).
+Review the [pass and timing controls](performance/181l_lighting_20261217.md)
+and [repeatable 181L inputs](development_data.md#december-17-progressive-lighting).
+Keep the ordinary PNG request unchanged when the option is absent.
+Specify the actual pass, bounded iterations, denoising, unsupported
+requests and reproducibility in Python. The test records the native
+ray steps because the same iteration count produced different pixels
+under adaptive timing. No production API or default has changed.
 
 The [first-day exercise](rendering_first_task.md#first-day) now leads to a
 [working comparison](performance/181l_publication_20261215.md). Keep
@@ -416,8 +430,9 @@ reached 19.2 ms. All 42 openings recovered the reference images.
 The 183 scoped Python checks, 81 compatibility and build checks,
 TypeScript, JS unit tests and eight core browser suites passed.
 Hosted CI remains outstanding.
-[Next isolate long waits](performance/181l_clip_cost_20261217.md#next-check)
-after message completion and check the program inventory at opening.
+The [publication follow-up](performance/181l_waits_20261217.md)
+recovered all nine PNGs per launch. The older ordinary opening with
+three fewer programs remains unexplained.
 The [phase 0 review](pre_1_0_rendering_work_plan.md#remaining-0b-work)
 still needs physical presentation, visible Qt and human evidence.
 
@@ -437,13 +452,12 @@ Use the [shared pair and replay commands](development_data.md#december-16-instal
 The historical producer files, prolonged notebook campaign and hosted
 qualification remain separate.
 
-Continue [0b](pre_1_0_rendering_work_plan.md#remaining-0b-work) with
-the host review and human trials. Ixtlilton's seat 0 was
-still inactive on December 16. Use a physical display for presentation
-latency and Qt. Arrange the
-[blind figure reading and five Studio trials](performance/181l_trials_20261216.md#run-the-two-observations-separately)
-before deciding on a default. Complete the phase review before promoting
-lighting or Blender experiments.
+The December 17 [phase 0 review](pre_1_0_rendering_work_plan.md#remaining-0b-work)
+includes the 30-cycle source Jupyter rerun. Physical presentation,
+visible Qt and on-screen trials are deferred by the maintainer.
+The [blind figure reading and five Studio trials](performance/181l_trials_20261216.md#run-the-two-observations-separately)
+still have zero participants. Retain those checks before deciding on
+a default. The proposed 16.7 ms motion target remains open.
 
 ### Parallel follow-up and qualification
 

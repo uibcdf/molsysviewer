@@ -2725,6 +2725,129 @@ Use `--control` on the control checkout. Use `--task` only on a
 disposable control checkout after reviewing and applying the saved
 task patch there. Review the results before removing the workspace.
 
+## December 17 waits after section updates
+
+For the [CPU and GPU study](performance/181l_waits_20261217.md), use
+`qualification/pre-1.0/2026-12-17-181l-waits-egl/`. The manifest
+covers 12 launch records and six service time series. Each
+`*-next/sampling.json` spans both browsers in that service.
+Read the named column list before interpreting the raw counters.
+The PNG hashes resolve to the [moving section archive](#december-17-moving-structural-sections-in-181l)
+and the original orbits. The [offline tests](../tests/test_181l_sections.py)
+also recompute the metrics from the clocks and raw counters.
+
+Use the environment and paths from the [section motion checks](#december-17-section-motion-and-editing-discs).
+From the current checkout run the following verification.
+
+```bash
+export waits181="$q/2026-12-17-181l-waits-egl"
+(
+    set -e
+    cd "$data"
+    sha256sum -c --quiet "$ROOT/devguide/development_data.sha256"
+    cd "$waits181"
+    sha256sum -c --quiet SHA256SUMS
+    for f in */SHA256SUMS
+    do
+        (cd "${f%/*}" && sha256sum -c --quiet SHA256SUMS)
+    done
+)
+python -B -m pytest --receptor=llm tests/test_181l_sections.py
+```
+
+For live replay use a checkout of `29bdf547` with the same locked
+JS dependencies. Set `ROOT` and `js` to that checkout. This applies
+to the earlier [section cost probes](#december-17-cost-of-moving-the-181l-cut)
+as well. The original launcher hashes `surface-replay.probe.ts`.
+The new lighting entry changes that hash. A preparation attempt
+with the new entry stopped on line 4 of `inputs.sha256`. A fresh
+preparation with the original entry reproduced both drivers. Keep
+the input checks intact. Reserve CPU 8 for the external sampler
+in addition to CPUs 0–7 and GPU 1 on Ixtlilton.
+
+```bash
+export W="$(mktemp -d "$ROOT/.cadence-181l-XXXXXXXX")"
+export MPLCONFIGDIR="$W/mpl"
+bash "$waits181/probes/replay-waits.sh.txt" --prepare-only
+```
+
+Use `--measure` in a fresh workspace to repeat all six pairs.
+Review the outputs and remove the disposable directories after use.
+
+## December 17 progressive lighting
+
+The [PNG trial](performance/181l_lighting_20261217.md) uses
+`qualification/pre-1.0/2026-12-17-181l-lighting/`. Each entry in
+`final-sw`, `final-egl` and `reverse-egl` references ordinary, lit
+and restored PNGs by SHA-256 in `images/`. The JSON records retain
+camera, settings, per-iteration ray budgets, elapsed times and the
+original MSV digest. All three services verified the same 645 loaded
+MolSysViewer and 1,218 MolSysMT module hashes in the Python fixture
+process. See `imports.json` and the [frozen receiver](#december-17-waits-after-section-updates).
+The module comparison uses the earlier Python source subsets at
+`5731f33b` and `805061b8`, plus the version files and native extension
+from the receiver. The browser used the `29bdf547` harness and the
+new [lighting probe](../molsysviewer/js/tests/perf/surface-lighting.ts).
+`probes/lighting.sha256.txt` pins the test and installed Mol* inputs.
+
+The separate `jupyter.json` records the final phase 0 source control.
+It contains hashed request, endpoint, revision and job identifiers.
+The two 160 × 120 controls and the two Movie frames matched the
+December 16 `2026-12-16-studio-png/live-png/recovery.json` RGBA hashes.
+All six notebook input hashes matched that record. Keep the notebook,
+server logs, authentication material and local paths out of shared data.
+For live review use `MOLSYSVIEWER_JUPYTER_TEST=1` and
+`tests/test_image_export_request.py::test_live_jupyter_png_cancellation_and_recovery`
+with working local sockets in `MolI_dev@3.14`.
+
+For offline recovery use the following commands from the checkout.
+
+```bash
+export ROOT="$PWD" js="$PWD/molsysviewer/js"
+export data=/fast_data_2/MolI/molsysviewer/local_data
+export q="$data/qualification/pre-1.0" MOLSYSVIEWER_RENDERING_DATA="$data"
+export lit181="$q/2026-12-17-181l-lighting"
+(
+    set -e
+    cd "$data"
+    sha256sum -c --quiet "$ROOT/devguide/development_data.sha256"
+    cd "$lit181"
+    sha256sum -c --quiet SHA256SUMS
+    for f in */SHA256SUMS
+    do
+        (cd "${f%/*}" && sha256sum -c --quiet SHA256SUMS)
+    done
+)
+python -B -m pytest --receptor=llm tests/test_181l_lighting.py
+```
+
+For a local SwiftShader experiment pass the data root followed by
+`--lighting` and a new output directory to `npm run probe:surface-replay`
+from `molsysviewer/js` with `PYTHON` pointing to the selected interpreter.
+An additional device substring selects EGL and requires that renderer.
+This quick route uses the local receiver.
+
+For the recorded environment use Ixtlilton and a clean checkout of
+the revision introducing the probe. Reserve the same CPU and GPU
+as for the [section measurements](#december-17-section-motion-and-editing-discs).
+The archived launcher adds the frozen receiver, verifies the loaded
+module hashes and keeps the two GPU caches independent.
+
+```bash
+export PYTHON="$(command -v python)" PW_CHROMIUM_BIN=/usr/bin/google-chrome
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 NUMBA_NUM_THREADS=1
+export MKL_NUM_THREADS=1 RAYON_NUM_THREADS=1 GOMAXPROCS=4
+export W="$(mktemp -d "$ROOT/.lighting-181l-XXXXXXXX")"
+export MPLCONFIGDIR="$W/mpl"
+bash "$lit181/probes/prepare-light.sh.txt" --all
+```
+
+Use a fresh directory for each invocation. Select `--prepare-only`
+to check inputs and rebuild, `--software` for SwiftShader or
+`--hardware` for the two GPU orders. Compare new records by renderer.
+The adaptive trial can vary with timing. Remove disposable profiles,
+caches and receiver copies after review.
+
 ## December 17 ray intervals for general clipping
 
 The [general clipping follow-up](performance/181l_sections_20261217.md#reusing-ray-intervals)

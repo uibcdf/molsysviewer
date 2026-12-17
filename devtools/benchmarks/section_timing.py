@@ -1,6 +1,8 @@
 """Attribute 181L section edits at the component, browser and WebGL boundaries."""
 
+from bisect import bisect_left, bisect_right
 from collections import defaultdict
+from itertools import pairwise
 from math import isfinite
 from statistics import median
 
@@ -96,6 +98,80 @@ def section_costs(rows, trace, timeline):
             )
         )
     return costs
+
+
+def section_waits(sections, sampling, *, cores):
+    """Bracket draw intervals with complete cgroup reads from an independent CPU.
+
+    CDP, Node and the sampler use Linux monotonic microseconds. The two
+    round trips bound the browser marks on the host. Extend each interval
+    by the clock tolerance before selecting the outer samples. An increment
+    indicates possible overlap only, never time lost by the renderer.
+    """
+    if sampling["quota"] != "400000 100000" or sampling["cores"] != list(range(cores)):
+        raise ValueError("Unexpected service quota or CPU affinity")
+    if sampling["fields"] != [
+        "before_us",
+        "after_us",
+        "usage_us",
+        "periods",
+        "throttled",
+        "throttled_us",
+        "pressure_us",
+    ]:
+        raise ValueError("Unknown service counters")
+    samples = sampling["samples"]
+    if not samples or any(len(row) != 7 or any(type(v) is not int or v < 0 for v in row) for row in samples):
+        raise ValueError("Invalid service sample")
+    _ordered([t for row in samples for t in row[:2]], "service reads")
+    before, after, *counters = zip(*samples)
+    if any(any(a > b for a, b in pairwise(column)) for column in counters):
+        raise ValueError("Service counters went backwards")
+    marks = sections["calibration"]
+    if [m["key"] for m in marks] != ["msv-plane-clockBefore", "msv-plane-clockAfter"]:
+        raise ValueError("Missing clock calibration")
+    anchors = sections["timeline"]["anchors"]
+    _ordered(
+        [
+            after[0],
+            marks[0]["before"],
+            marks[0]["ts"],
+            marks[0]["after"],
+            *(m["ts"] for m in anchors),
+            marks[1]["before"],
+            marks[1]["ts"],
+            marks[1]["after"],
+            before[-1],
+        ],
+        "host clock",
+    )
+    offsets = [m["ts"] - 1000 * m["at"] for m in anchors]
+    offsets.extend(m["ts"] - 1000 * m["pageTime"] for m in marks)
+    tolerance = 250
+    if len(anchors) != 4 or not all(map(isfinite, offsets)) or max(offsets) - min(offsets) > tolerance:
+        raise ValueError("Mismatched page and host clocks")
+    origin = median(offsets)
+    result = {}
+    for name, start, end in (("one", anchors[0], anchors[1]), ("pair", anchors[2], anchors[3])):
+        frames = sections["observations"][name]["frames"]
+        _ordered([start["at"], *(f["at"] for f in frames), end["at"]], "draw window")
+        intervals = []
+        for previous, current in pairwise(frames):
+            lo = bisect_right(after, origin + previous["at"] * 1000 - tolerance) - 1
+            hi = bisect_left(before, origin + current["at"] * 1000 + tolerance)
+            if lo < 0 or hi >= len(samples):
+                raise ValueError("Uncovered draw interval")
+            intervals.append(
+                {
+                    "step": current["step"],
+                    "prior_busy": current["prior"] == 0x911B,  # WebGL TIMEOUT_EXPIRED
+                    "prior_gpu_ms": previous["ns"] / 1e6,
+                    "throttled_periods": samples[hi][4] - samples[lo][4],
+                    "max_gap_us": max(after[i + 1] - before[i] for i in range(lo, hi)),
+                }
+            )
+        result[name] = intervals
+    return result
 
 
 def _matches(actual, expected):

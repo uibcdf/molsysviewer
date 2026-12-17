@@ -1,12 +1,12 @@
 # MolSysViewer rendering work plan before 1.0
 
-**Approved scope, December 15, 2026.** Phase 0 is in progress. All seven
+**Approved scope, December 15, 2026.** The automated phase 0 review is complete. All seven
 feature phases remain in scope. Explore a molecule at interactive speed,
 turn a discovery into a figure or film without leaving MolSysViewer, and
 let a colleague reopen the exact scientific state behind it. Speed, visual
 quality, scientific accuracy and reproducibility each need their own evidence.
 
-**[0b is in progress](#delivery-order).** New to the project?
+**[Phase 1 is in progress](#delivery-order).** New to the project?
 Follow the [first-day exercise and 181L replay](rendering_first_task.md).
 For the next sequence of contributions, [start here](#start-here).
 Keep the default renderer, dependency list, release gates and tag schedule
@@ -53,7 +53,7 @@ An old preview must be visibly stale and cannot supply a new atom pick.
 
 ## Delivery order
 
-**December 16 checkpoint.** Update the relevant row in place with the tested
+**December 17 checkpoint.** Update the relevant row in place with the tested
 revision, evidence and next open check. Both 181L views have separate
 software and GPU measurements.
 
@@ -63,8 +63,8 @@ software and GPU measurements.
 | 0b · ordinary 181L | 0a | **Verified** on [SwiftShader and headless EGL](development_data.md#december-15-rendering-baseline). GPU draw p95 [missed the proposed target](performance/rendering_181l_20261215.md#results). |
 | 0b · [publication view](rendering_first_task.md#implementation-steps) | Verified 181L | **Implemented** in `0aba2098`. [Independent recovery and cost](performance/181l_publication_20261215.md). Human reading of the openings and projected Asp10 O remains open. |
 | 0b · [capture and recovery](#remaining-0b-work) | 0a | **Source checks implemented.** `17987d24` covers [one kernel and shared capture](performance/181l_interaction_20261215.md#live-jupyter-capture). `ff4a0d83` and `e57b332f` check [applied edits and isolation](performance/181l_interaction_20261215.md#studio-and-movie). [Studio and Movie](performance/181l_interaction_20261215.md#software-checks-on-eight-cpus) passed on eight CPUs after exceeding deadlines on four. |
-| 0b · [measurements and review](#remaining-0b-work) | Ordinary 181L, then the new view | **Partial.** [181L interaction, retention and first gallery](performance/181l_interaction_20261215.md) exposed a tooltip retained on reused hosts, addressed in `88b918e6`. The [TcTIM comparison](performance/181l_interaction_20261215.md#tctim-interface) and [two HP35 orbits](performance/trajectory_scale_20261211.md#physical-gpu-follow-up-on-december-15) are measured. [Repeated seeks](performance/hp35_state_updates_20261215.md) met 100 ms at 104,856 atoms. [Studio load and selection](performance/hp35_studio_20261216.md) improved at 104,856 atoms. Load time also fell at 314,568. [Canvas resize](performance/hp35_resize_20261216.md) now covers interrupted slides. The [water line experiment](performance/water_lines_20261216.md) remains isolated. The [TcTIM replay](performance/tctim_cadence_20261216.md) covers GPU time and reuse. [Shared programs](performance/shared_programs_20261216.md) skip unused variants after animation. [Asynchronous activation](performance/hp35_async_20261216.md) preserves interrupted effects. Both compilation pilots delayed other work. [MSV to first wall hit](performance/181l_open_20261216.md) covers both 181L cameras. [Startup measurements](performance/181l_startup_20261216.md) support a provider proposal in MolSysMT. The [first applied draw](performance/181l_draw_20261216.md) retains the current loop. The [cylinder depth pilot](performance/181l_depth_20261217.md) delayed an opacity change. [Both 181L orbits](performance/181l_orbit_20261217.md) missed 16.7 ms. The [single-plane pilot](performance/181l_clip_20261217.md) improved cold picking and delayed a shape change. [Moving sections](performance/181l_sections_20261217.md) retained both cameras. Shared ray intervals reduced the cold EGL wait for two planes. [Cylinder interiors and camera limits](performance/181l_interior_20261217.md) improved cold first use and corrected two clipping failures. [Section motion](performance/181l_section_motion_20261217.md) now reuses editing discs. [Input timing](performance/181l_clip_cost_20261217.md) improved during drag. Continue with waits after message completion, physical presentation, Qt and human trials. |
-| [1 · progressive lighting](#1-progressive-lighting-for-still-images) | 0 | **Feasibility only.** Verify the actual lit pass and restoration through Python and Studio. |
+| 0b · [measurements and review](#remaining-0b-work) | Ordinary 181L, then the new view | **Automated review complete.** [181L interaction, retention and first gallery](performance/181l_interaction_20261215.md) exposed a tooltip retained on reused hosts, addressed in `88b918e6`. The [TcTIM comparison](performance/181l_interaction_20261215.md#tctim-interface) and [two HP35 orbits](performance/trajectory_scale_20261211.md#physical-gpu-follow-up-on-december-15) are measured. [Repeated seeks](performance/hp35_state_updates_20261215.md) met 100 ms at 104,856 atoms. [Studio load and selection](performance/hp35_studio_20261216.md) improved at 104,856 atoms. Load time also fell at 314,568. [Canvas resize](performance/hp35_resize_20261216.md) now covers interrupted slides. The [water line experiment](performance/water_lines_20261216.md) remains isolated. The [TcTIM replay](performance/tctim_cadence_20261216.md) covers GPU time and reuse. [Shared programs](performance/shared_programs_20261216.md) skip unused variants after animation. [Asynchronous activation](performance/hp35_async_20261216.md) preserves interrupted effects. Both compilation pilots delayed other work. [MSV to first wall hit](performance/181l_open_20261216.md) covers both 181L cameras. [Startup measurements](performance/181l_startup_20261216.md) support a provider proposal in MolSysMT. The [first applied draw](performance/181l_draw_20261216.md) retains the current loop. The [cylinder depth pilot](performance/181l_depth_20261217.md) delayed an opacity change. [Both 181L orbits](performance/181l_orbit_20261217.md) missed 16.7 ms. The [single-plane pilot](performance/181l_clip_20261217.md) improved cold picking and delayed a shape change. [Moving sections](performance/181l_sections_20261217.md) retained both cameras. Shared ray intervals reduced the cold EGL wait for two planes. [Cylinder interiors and camera limits](performance/181l_interior_20261217.md) improved cold first use and corrected two clipping failures. [Section motion](performance/181l_section_motion_20261217.md) now reuses editing discs. [Input timing](performance/181l_clip_cost_20261217.md) improved during drag. [Independent CPU samples](performance/181l_waits_20261217.md) separate the initial second-plane waits from later pauses. Physical presentation, Qt and human trials remain open. |
+| [1 · progressive lighting](#1-progressive-lighting-for-still-images) | 0 | **Browser experiment.** [Actual passes and recovery](performance/181l_lighting_20261217.md) on both PNG routes. Specify the Python option next. No product setting yet. |
 | [2 · styles and panels](#2-reusable-publication-and-illustration-styles) | 1 | **Planned.** Recover a composed TcTIM figure with observations and scales. |
 | [3 · editable Blender scene](#3-editable-blender-scene) | 0 and frozen 181L | **Planned.** Invert the recovered cut with both mouths fixed. Can proceed alongside 1–2. |
 | [4 · Cycles stills](#4-still-images-with-blender-cycles) | 2, 3 | **Planned.** Compare CPU and physical GPU stills inside MolSysViewer. |
@@ -250,7 +250,7 @@ complete 16-bit PNG except for the evidence entry. Version 1 remains
 readable. The [low-bit guard](../tests/test_figure_bundle_precision.py)
 checks samples independently and rejects substitution.
 
-**0b in progress.** The [181L control](performance/rendering_181l_20261215.md)
+**0b automated review complete on the tested hosts.** The [181L control](performance/rendering_181l_20261215.md)
 checks the recovered cut, a complete orbit, a real wall pick, ordinary
 PNG pixels and session recovery in a second Python process. The reference
 keeps the original camera and includes the limitations visible in that view.
@@ -377,9 +377,10 @@ images and both renderers as independent references.
    now separate delivery, update, draw and GPU time. Reusing the
    editing discs brought plain p95 to 16.9–17.2 ms. [Section progress](performance/181l_clip_cost_20261217.md)
    reduced median input to first matching pass from 18.2 to 6.2 ms in
-   the 60 Hz publication test. Follow up the waits after message
-   completion and the variable resource inventory. The target for
-   applied p95 is still 16.7 ms.
+   the 60 Hz publication test. The [wait study](performance/181l_waits_20261217.md)
+   found pending GPU work at all 18 long initial intervals. One later
+   pause and the earlier ordinary inventory difference remain open.
+   The target for applied p95 is still 16.7 ms.
    Keep the orbit target and the independent export measurement.
    The [memory measurements](performance/hp35_studio_20261216.md#memory-and-scale)
    suggest insufficient headroom for a million atoms. Reassess
@@ -397,7 +398,7 @@ against the [host matrix](#acceptance-and-handoff). Record remaining gaps
 and their next checks before starting phase 1. A single passing Qt or
 browser run covers only that route.
 
-**December 17 partial review.** On `f7b6a3a1` the local source checks
+**December 17 source review.** On `f7b6a3a1` the local source checks
 covered late and misrouted replies, invalid PNG output, concurrent
 views, endpoint closure, retries, Movie ownership, camera state, the
 two 181L views and the [depth controls](performance/181l_depth_20261217.md).
@@ -413,10 +414,25 @@ Retain the following scope for [host acceptance](#acceptance-and-handoff).
 | Surface | Evidence now available | Open check |
 | --- | --- | --- |
 | Python and saved figures | Source and [installed readers](performance/181l_installed_20261216.md#what-the-reader-proves) recovered all eight figures. Both installed strict checks detected different MolSysMT inputs. | Check historical files by series if available. The two native builds differ. |
-| Browser and Studio | The [software checks](performance/181l_interaction_20261215.md#software-checks-on-eight-cpus) passed at eight CPUs. Four CPUs missed the Movie deadline. Both small EGL orbits missed 16.7 ms. [TcTIM](performance/tctim_hover_20261216.md#pointer-and-pixels) recovered the first hover with both cache histories. [181L depth and opacity](performance/181l_depth_20261217.md) matched the native image controls. [181L clocks](performance/181l_orbit_20261217.md) separate GPU time from confirmed draws. | Measure [section changes](performance/181l_clip_20261217.md#decision-and-next-check). Measure presentation separately. Keep the four-CPU failure visible. |
+| Browser and Studio | The [software checks](performance/181l_interaction_20261215.md#software-checks-on-eight-cpus) passed at eight CPUs. Four CPUs missed the Movie deadline. Both small EGL orbits missed 16.7 ms. [TcTIM](performance/tctim_hover_20261216.md#pointer-and-pixels) recovered the first hover with both cache histories. [181L depth and opacity](performance/181l_depth_20261217.md) matched the native image controls. [181L clocks](performance/181l_orbit_20261217.md) separate GPU time from confirmed draws. | Revisit the [residual delays](performance/181l_waits_20261217.md) if optimizing cuts. Measure presentation separately. Keep the four-CPU failure visible. |
 | Jupyter and detached Studio | The [installed replay](performance/181l_installed_20261216.md#what-happened-in-the-notebook) covered 30 PNG retries, six stationary and eight moving saves, two popup steps, closing a view and two visible retries after hidden timeouts. | Repeat prolonged notebook retention separately from the 30 same-page TcTIM cycles when qualifying a candidate. |
 | Visible Qt | Unavailable on this host. No active desktop on seat 0. | Run the [visible checks](standalone_supported_environment.md#ixtlilton-visible-window-review) on a physical display. |
 | Human interpretation | Zero participants. The [automated rehearsal](performance/181l_trials_20261216.md) checks selection through the section disc and fresh MSV recovery. The publication compositor remains a benchmark. | Run the blind PNG reading and five independent Studio tasks. Record unavailable steps. |
+
+**December 17 handoff.** On `29bdf547` the focused local selection passed
+183 checks of request correlation, late and invalid PNGs, endpoint lifetime,
+concurrent views, retry, Movie ownership, camera and 181L recovery. Two live
+controls were excluded. The separate [source Jupyter run](development_data.md#december-17-progressive-lighting)
+then passed all 30 cancellation and retry cycles, shared capture with Movie,
+panel recovery and cleanup. Both 181L views remain independently readable.
+The publication replay kept all nine output hashes in each of 12 launches.
+The proposed draw target remains unmet.
+
+The maintainer deferred checks that need a physical display on December 17.
+Keep visible Qt, display latency and on-screen trials pending for a suitable
+host. No human readings have been collected. The table above retains
+the next checks for each surface. This review allows the phase 1 experiment
+to proceed without certifying those hosts or a release.
 
 Comparison panes, offline HTML and optional engine workflows still
 require their own demonstrations in the relevant phases.
@@ -440,6 +456,9 @@ multisampling and illumination separate. Mol* 5.13.1 interprets
    pass at draw time on both ordinary and cancellable routes. Require the
    original pixels back on the pinned deterministic setup and unchanged
    frame and camera throughout.
+   The [December 17 experiment](performance/181l_lighting_20261217.md)
+   demonstrates both paths and the effect of adaptive tracing on pixels.
+   Keep the method interception confined to measurement.
 2. **Specify the option in Python.** Once the experiment identifies a viable
    path, follow the [API layering rule](engineering_rules.md#1-the-layering-rule-api-first).
    Extend [image requests](../tests/test_image_export_request.py) with the
@@ -890,13 +909,12 @@ workers. Review remaining gaps before advertising support.
    and recover the ordinary figure. Compare the unchanged control and the
    [new publication view](rendering_first_task.md#implementation-steps) in
    separate output directories.
-2. **Capture and measurement work.** Continue with the
-   [waits after section updates](performance/181l_clip_cost_20261217.md#next-check),
-   physical presentation and human trials in [remaining 0b work](#remaining-0b-work).
-   Keep Movie checks independent and repeat the real kernel on installed
-   artifacts when qualifying that route.
-3. **After phase 0 review.** Progress [Mol* lighting](#1-progressive-lighting-for-still-images)
-   and [portable scene transfer](#3-editable-blender-scene) independently.
+2. **Next implementation.** Start at step 2 of [Mol* lighting](#1-progressive-lighting-for-still-images).
+   Specify the explicit Python choice, the actual tracing schedule, and
+   unsupported hardware. Preserve the ordinary request when omitted.
+3. **Independent work.** Retain the [deferred 0b checks](#remaining-0b-work)
+   and repeat the real kernel on installed artifacts at qualification.
+   [Portable scene transfer](#3-editable-blender-scene) can proceed independently.
    Use the [dependencies](#delivery-order) to schedule subsequent work.
 
 For each contribution, record the revision, scene, command, host and result.

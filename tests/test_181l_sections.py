@@ -14,7 +14,7 @@ from devtools.benchmarks.rendering_181l_review import (
     summarize_section_motion,
     summarize_section_trace,
 )
-from devtools.benchmarks.section_timing import section_costs, section_drag
+from devtools.benchmarks.section_timing import section_costs, section_drag, section_waits
 
 
 def _read(path):
@@ -685,6 +685,69 @@ def test_section_transactions_and_trusted_drag(study):
                 pace = sections["pace"][name] if mode == "pace" else None
                 drag = section_drag(pointer, sections["drags"][j], sections["cut"], sections["second"], pace)
                 assert metrics["drag"][name] == drag
+
+
+def test_section_waits_and_independent_service_samples(study):
+    source = study.parent / "2026-12-17-181l-waits-egl"
+    inputs = _read(source / "inputs.json")
+    cost = study.parent / "2026-12-17-181l-clip-cost-egl"
+    assert inputs["cost"] == digest(cost / "SHA256SUMS")
+    assert inputs["sections"] == digest(study / "SHA256SUMS")
+    assert inputs["harness"] == _read(cost / "inputs.json")["harness"]["c"]
+    assert inputs["pairs"] == [
+        "publication-wide-a",
+        "publication-four-a",
+        "publication-four-b",
+        "publication-wide-b",
+        "publication-wide-c",
+        "publication-four-c",
+    ]
+    slow = []
+    for pair in inputs["pairs"]:
+        _check_saved_pair(study, source, pair, resource_offsets={})
+        sampling = _read(source / f"{pair}-next/sampling.json")
+        cores = 8 if "-wide-" in pair else 4
+        for cache in ("next", "reuse"):
+            folder = source / f"{pair}-{cache}"
+            s = _read(folder / "result.json")["sections"]
+            metrics = _read(folder / "metrics.json")
+            waits = section_waits(s, sampling, cores=cores)
+            assert waits == metrics["waits"]
+            for j, (name, plane) in enumerate((("one", "cut"), ("pair", "second"))):
+                trace, rows = s["observations"][name], s["moves"][name]
+                assert metrics["trace"][name] == summarize_section_trace(rows, s[plane], trace)
+                assert metrics["drag"][name] == section_drag(s["pointer"][name], s["drags"][j], s["cut"], s["second"])
+                costs = section_costs(rows, trace, s["timeline"])
+                assert metrics["costs"][name] == costs
+                for timing, wait in zip(costs, waits[name], strict=True):
+                    assert timing["step"] == wait["step"]
+                    if timing["elapsed"] > 2000 / 60:
+                        assert (name, cache) == ("pair", "next")
+                        slow.append({**timing, **wait})
+    # Historical counts from this recording only. New runs can differ.
+    initial = [r for r in slow if r["step"] <= 0]
+    assert len(initial) == 18 and len(slow) == 22
+    assert all(r["prior_busy"] and not r["throttled_periods"] for r in initial)
+    assert sum(r["throttled_periods"] > 0 for r in slow) == 1
+    assert sum(r["gc_overlap"] > 0 for r in slow) == 3
+
+
+def test_section_waits_reject_unmatched_clocks_and_service(study):
+    folder = study.parent / "2026-12-17-181l-waits-egl/publication-wide-a-next"
+    s = _read(folder / "result.json")["sections"]
+    sampling = _read(folder / "sampling.json")
+    with pytest.raises(ValueError, match="quota"):
+        section_waits(s, sampling, cores=4)
+    with pytest.raises(ValueError, match="quota"):
+        section_waits(s, dict(sampling, quota="max 100000"), cores=8)
+    with pytest.raises(ValueError, match="host clock"):
+        section_waits(s, dict(sampling, samples=sampling["samples"][-10:]), cores=8)
+    s["calibration"][0]["pageTime"] += 1
+    with pytest.raises(ValueError, match="page and host"):
+        section_waits(s, sampling, cores=8)
+    sampling["samples"][-1][4] = 0
+    with pytest.raises(ValueError, match="went backwards"):
+        section_waits(s, sampling, cores=8)
 
 
 def test_section_timing_rejects_mismatched_browser_evidence(study):
