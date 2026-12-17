@@ -8,6 +8,7 @@ import { markingPreparation } from "./molstar/marking-preparation.mjs";
 import { pickingReadiness } from "./molstar/picking-readiness.mjs";
 import { pickFence } from "./molstar/pick-fence.mjs";
 import { pickLinking } from "./molstar/pick-linking.mjs";
+import { hoverTarget } from "./molstar/hover-target.mjs";
 
 // One list for all product builds. Omitting a patch means verification only.
 // See devguide/molstar_compatibility.md for controls and retirement criteria.
@@ -17,6 +18,7 @@ const reviews = [
   { id: "picking-readiness", patch: pickingReadiness },
   { id: "pick-fence", patch: pickFence },
   { id: "pick-linking", patch: pickLinking },
+  { id: "hover-target", patch: hoverTarget },
   { id: "marking-preparation", patch: markingPreparation },
   { id: "depth-levels", patch: depthLevels },
 ];

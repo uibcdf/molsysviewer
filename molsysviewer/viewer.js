@@ -112627,9 +112627,16 @@ var Canvas3dInteractionHelper = class {
       return Vec2.create(this.endX, this.endY);
     }
   }
+  molsysviewerScreenHover() {
+    return !this.ray && !this.props.convertCoordsToRay && !this.input.pointerLock;
+  }
+  molsysviewerScreenMoved() {
+    return this.molsysviewerReenter || this.startX !== this.endX || this.startY !== this.endY;
+  }
   handleMove() {
     const xyChanged = this.startX !== this.endX || this.startY !== this.endY || this.input.pointerLock && !this.controls.isMoving;
-    if (xyChanged) {
+    if (xyChanged || this.molsysviewerReenter && this.molsysviewerScreenHover()) {
+      this.molsysviewerReenter = false;
       this.pickData = this.canvasAsyncIdentify(this.getTarget());
       this.startX = this.endX;
       this.startY = this.endY;
@@ -112652,6 +112659,11 @@ var Canvas3dInteractionHelper = class {
   tick(t5) {
     if (!this.inside)
       return;
+    if (this.pickData && !this.isInteracting && this.molsysviewerScreenHover() && this.molsysviewerScreenMoved()) {
+      if (t5 - this.prevT <= 1e3 / this.props.maxFps) return;
+      this.prevT = t5;
+      this.handleMove();
+    }
     if (this.pickData) {
       const pickData = this.pickData.tryGet();
       if (pickData !== "pending") {
@@ -112674,6 +112686,10 @@ var Canvas3dInteractionHelper = class {
     }
   }
   leave() {
+    if (this.molsysviewerScreenHover()) {
+      this.pickData = void 0;
+      this.molsysviewerReenter = true;
+    }
     this.inside = false;
     if (!Representation.Loci.isEmpty(this.prevLoci)) {
       this.prevLoci = Representation.Loci.Empty;
@@ -112710,6 +112726,7 @@ var Canvas3dInteractionHelper = class {
     if (ModifiersKeys.areEqual(modifiers3, this.modifiers))
       return;
     this.modifiers = modifiers3;
+    if (this.molsysviewerScreenHover() && (this.molsysviewerScreenMoved() || this.pickData)) return;
     this.events.hover.next({ current: this.prevLoci, buttons: this.buttons, button: this.button, modifiers: this.modifiers, page: Vec2.create(this.endX, this.endY), position: this.position });
   }
   outsideViewport(x, y, ray) {
@@ -112776,6 +112793,7 @@ var Canvas3dInteractionHelper = class {
     this.props = { ...ParamDefinition.getDefaultValues(Canvas3dInteractionHelperParams), ...props };
     input.drag.subscribe(({ x, y, buttons, button: button2, modifiers: modifiers3 }) => {
       this.isInteracting = true;
+      if (this.molsysviewerScreenHover()) this.pickData = void 0;
       this.drag(x, y, buttons, button2, modifiers3);
     });
     input.move.subscribe(({ x, y, inside, buttons, button: button2, modifiers: modifiers3, onElement, ray }) => {

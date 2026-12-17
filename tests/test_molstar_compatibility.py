@@ -20,6 +20,7 @@ _REVIEW_TARGETS = {
     "picking-readiness": "lib/mol-canvas3d/helper/pick-helper.js",
     "pick-fence": "lib/mol-canvas3d/passes/pick.js",
     "pick-linking": "lib/mol-canvas3d/helper/shader-manager.js",
+    "hover-target": "lib/mol-canvas3d/helper/interaction-events.js",
     "marking-preparation": "lib/mol-canvas3d/passes/marking.js",
     "depth-levels": "lib/mol-canvas3d/passes/hi-z.js",
 }
@@ -43,6 +44,11 @@ def test_reviewed_readers_cover_their_native_inputs():
     assert files("pick-fence") == files("picking-readiness") | {
         "lib/mol-canvas3d/helper/ray-helper.js",
         "lib/mol-canvas3d/helper/interaction-events.js",
+    }
+    assert files("hover-target") == files("picking-readiness") | {
+        "lib/mol-canvas3d/helper/interaction-events.js",
+        "lib/mol-canvas3d/canvas3d.js",
+        "lib/mol-util/input/input-observer.js",
     }
     assert files("pick-linking") == {
         "lib/mol-canvas3d/canvas3d.js",

@@ -2,8 +2,54 @@ import assert from 'node:assert/strict';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from "./e2e-browser";
+import type { Page } from 'playwright';
 import { withFixtureWorkspace } from './fixture-workspace';
 const dir = dirname(fileURLToPath(import.meta.url));
+async function checkHoverTargets(page: Page) {
+    const surface = await page.evaluateHandle(() => (window as any).Harness.createHoverSurface());
+    try {
+        const [x, y] = await surface.evaluate(s => [s.left, s.top]);
+        const centre = () => page.mouse.move(x + 240, y + 180);
+        const corner = () => page.mouse.move(x + 8, y + 8);
+        const leave = () => page.mouse.move(x + 510, y + 180);
+        const issue = () => surface.evaluate(s => s.tick());
+        const drain = () => surface.evaluate(s => [...s.tick(), ...s.tick()]);
+        const hit = { page: [240, 180], kind: 'group-loci' };
+        const empty = { page: [8, 8], kind: 'empty-loci' };
+        await centre();
+        assert.deepEqual(await issue(), []);
+        await corner();
+        assert.deepEqual(await drain(), [empty], 'A pending sphere hit followed the pointer to the background.');
+        await centre();
+        assert.deepEqual(await issue(), []);
+        await leave();
+        await corner();
+        assert.deepEqual(await drain(), [empty], 'A previous visit survived leaving the canvas.');
+        await centre();
+        assert.deepEqual(await drain(), [hit]);
+        await leave();
+        await centre();
+        assert.deepEqual(await drain(), [{ page: null, kind: 'empty-loci' }, hit],
+            'Re-entering at the same pixel must identify the sphere again.');
+        await corner();
+        await page.keyboard.down('Shift');
+        assert.deepEqual(await drain(), [empty], 'A modifier replayed the last hit at the new position.');
+        await page.keyboard.up('Shift');
+        assert.deepEqual(await drain(), [empty], 'A modifier at rest must still update hover.');
+        await centre();
+        assert.deepEqual(await issue(), []);
+        await page.mouse.down();
+        await corner();
+        assert.deepEqual(await drain(), [], 'A drag must not consume the pre-drag hover.');
+        await page.mouse.up();
+        await centre();
+        assert.deepEqual(await drain(), [hit]);
+    } finally {
+        await surface.evaluate(s => s.dispose());
+        await surface.dispose();
+    }
+}
+
 async function run() {
     const browser = await chromium.launch();
     try {
@@ -30,7 +76,8 @@ async function run() {
         }
         assert.deepEqual(result.witness, result.primary.before);
         assert.equal(result.witnessCameraUnchanged, true);
-        console.log('[E2E native picking] link order, pending and late reads, unchanged cameras and peer disposal pass',
+        await checkHoverTargets(page);
+        console.log('[E2E native picking] link order, pending reads, cameras, peer disposal and moving targets pass',
             { parallel: result.primary.first.parallel });
     } finally { await browser.close(); }
 }

@@ -10,6 +10,7 @@ import { LinesBuilder } from 'molstar/lib/mol-geo/geometry/lines/lines-builder';
 import { Vec2, Vec3 } from 'molstar/lib/mol-math/linear-algebra';
 import { Color } from 'molstar/lib/mol-util/color';
 import { now } from 'molstar/lib/mol-util/now';
+import type { AsyncPickData } from 'molstar/lib/mol-canvas3d/passes/pick';
 
 async function createSurface() {
     const host = document.createElement('div');
@@ -56,7 +57,35 @@ async function createSurface() {
         c.add(line);
         c.requestCameraReset({ durationMs: 0 });
         c.requestDraw(); c.tick(now(), { isSynchronous: true });
-        return { c, point: Vec2.create(canvas.clientWidth / 2, canvas.clientHeight / 2), dispose };
+        return { c, canvas, point: Vec2.create(canvas.clientWidth / 2, canvas.clientHeight / 2), dispose };
+    } catch (error) { dispose(); throw error; }
+}
+
+/** Separate pointer delivery from the tick consuming its native pick. */
+export async function createHoverSurface() {
+    const { c, canvas, point, dispose } = await createSurface();
+    try {
+        // Use a resolved buffer to reproduce the race independently of driver speed.
+        if (!c.identify(point) || c.identify(Vec2.create(8, 8))) {
+            throw new Error('Expected a sphere at the centre and background at the corner.');
+        }
+        // Freeze the rendered frame so highlighting cannot dirty the next pick.
+        c.pause(true);
+        const { left, top } = canvas.getBoundingClientRect();
+        const events: { page: number[] | null, kind: string }[] = [];
+        const sub = c.interaction.hover.subscribe(({ page, current }) => {
+            events.push({ page: page ? [...page] : null, kind: current.loci.kind });
+        });
+        let t: number = now();
+        return {
+            left, top,
+            tick() {
+                t += 1 + 1000 / c.props.interaction.maxFps;
+                c.tick(t as now.Timestamp, { isSynchronous: true });
+                return events.splice(0);
+            },
+            dispose() { sub.unsubscribe(); dispose(); },
+        };
     } catch (error) { dispose(); throw error; }
 }
 
@@ -72,13 +101,19 @@ async function lateRead(surface: Awaited<ReturnType<typeof createSurface>>) {
         if (read.tryGet() !== 'pending') throw new Error('Lost the outstanding GPU read during polling.');
     }
     await new Promise<void>(resolve => setTimeout(resolve, 40));
-    const deadline = performance.now() + 2000;
-    while (performance.now() < deadline) {
+    return resolvedId(read, 2000);
+}
+
+async function resolvedId(read: AsyncPickData, timeout: number) {
+    const deadline = performance.now() + timeout;
+    for (;;) {
+        // A delayed animation callback can arrive after the fence has signalled.
+        // Check the actual result before deciding whether to schedule another poll.
         const hit = read.tryGet();
         if (hit !== 'pending') return hit?.id ?? null;
+        if (performance.now() >= deadline) throw new Error('Native read remained pending.');
         await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
     }
-    throw new Error('Native read remained pending.');
 }
 
 /** Record the order of real WebGL calls during the first pick only. */
@@ -123,19 +158,15 @@ async function observe(surface: Awaited<ReturnType<typeof createSurface>>, async
     const pending = c.asyncIdentify(point);
     // Same JavaScript task: no sleep, input injection or pending read first.
     const during = c.identify(point);
-    let resolved: ReturnType<NonNullable<typeof pending>['tryGet']> = 'pending';
-    const deadline = performance.now() + 5000;
-    while (resolved === 'pending' && performance.now() < deadline) {
-        resolved = pending?.tryGet();
-        if (resolved === 'pending') await new Promise<void>(r => requestAnimationFrame(() => r()));
-    }
+    if (!pending) throw new Error('Expected an outstanding pick before synchronous identification.');
+    const resolved = await resolvedId(pending, 5000);
     const after = c.identify(point);
     if (!after || (c.getLoci(after.id).loci as any).shape?.name !== 'native-sphere') {
         throw new Error('Positive control: picking after async completion must still identify the sphere.');
     }
     const late = await lateRead(surface);
     return { first, before: before.id, during: during?.id ?? null, late,
-        resolved: resolved && resolved !== 'pending' ? resolved.id : null, after: after.id,
+        resolved, after: after.id,
         cameraUnchanged: camera === JSON.stringify(c.camera.getSnapshot()),
         cameraTransition: c.camera.transition.inTransition };
 }

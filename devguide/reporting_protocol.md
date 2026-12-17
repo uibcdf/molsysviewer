@@ -437,6 +437,13 @@ cannot establish both orders. The guard checks synchronous picking
 before, during and after a pending read. A separate real read must survive
 seven polls in its issuing task and return the same sphere on completion.
 Check unchanged cameras and the retained plugin after peer disposal.
+When an animation callback is delayed, check the actual result before
+deciding whether the polling budget permits another callback.
+After both plugins close, use a third plugin with a fixed rendered
+frame and real browser input. Separate delivery of the move from the
+next interaction tick. Check every event, including temporary hits on
+the background, leaving and re-entering at the same pixel, modifier
+changes and drag. A correct final hit alone cannot pass this guard.
 The same scenario can be compiled with the explicit-provider probe
 builder against unmodified native bytes as a counterfactual; that original
 failure is evidence of the defect, not a passing repaired result. No injected
