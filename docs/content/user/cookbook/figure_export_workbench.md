@@ -153,6 +153,12 @@ grain and increase export time. Denoising defaults to `True`. SSGI uses
 what is visible from the camera. Check the ordinary image before
 interpreting a dark edge as a feature of the molecule.
 
+When colour represents a measurement, use the same palette, units and
+`value_range` for every panel. Lighting can make two atoms with the same
+value look different. Nearby values can also share one palette colour.
+Keep the colour key and the underlying measurements with your figure
+so readers can check exact values.
+
 In a script, pass the same option to `view.export.image` or
 `view.export.figure`. To keep a separate recipe use
 `lit = base_figure.with_overrides(illumination=lighting)`. Call

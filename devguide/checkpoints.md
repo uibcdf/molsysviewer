@@ -16,7 +16,8 @@ The [lighting experiment](performance/181l_lighting_20261217.md),
 [Python image and figure exports](performance/181l_illumination_api_20261217.md)
 and [Studio downloads](performance/studio_illumination_20261218.md) complete
 steps 1–3. The [181L print comparison](performance/181l_print_20261218.md)
-covers three backgrounds. Scalar colours and human review remain open.
+and [TcTIM distance map](performance/tctim_scalar_20261218.md) cover the
+automated part of step 4. Human review at publication size is pending.
 Mol* is the interactive renderer. Blender is an optional external application
 in the design. No Blender installation is needed to resume.
 
@@ -245,15 +246,17 @@ with its owner's reading packet. Record findings against the exact revision.
 
 ### Resume development
 
-**Next task.** Continue [phase 1, step 4](pre_1_0_rendering_work_plan.md#1-progressive-lighting-for-still-images).
-The [print comparison](performance/181l_print_20261218.md) checks the
-categorical 181L wall. Select a separate real scalar observation with
-explicit units, values, range and colour key. At 2400 × 1800 compare
-ordinary, SSGI and ordinary again via headless EGL. Check that nearby
-values remain distinguishable under shading and that the colour scale
-and values survive independent replay. Keep the original 181L inputs
-and the [new evidence](development_data.md#december-18-181l-print-comparison)
-intact. Visible presentation and human review remain deferred.
+**Next task.** Prototype [one reversible 181L style](pre_1_0_rendering_work_plan.md#implementation-sequence-for-styles)
+with the existing Python API. Change one appearance setting on a copy
+of the publication figure. Compare apply, undo, reopen and Python replay
+against the unchanged camera, structural cut, 53 lining atoms, both
+mouths and OpenCASTp observation. Keep the gallery experimental pending
+review. Leave the [print controls](development_data.md#december-18-181l-print-comparison)
+and [TcTIM map](development_data.md#december-18-tctim-scalar-colours) intact.
+In `1e35f113` all 68 native site colours agree with the scientific
+mapping, yet shading obscures small differences at visible sites.
+Keep exact values accessible with each recipe. Phase 1 still needs
+human print review. Visible presentation remains deferred.
 
 The [first-day exercise](rendering_first_task.md#first-day) now leads to a
 [working comparison](performance/181l_publication_20261215.md). Keep

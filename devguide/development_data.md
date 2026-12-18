@@ -3043,3 +3043,50 @@ The preparation checks the restored publication session, imports, probe
 and harness against frozen hashes. Use `--hardware` to run all three
 backgrounds and compare the PNGs on Ixtlilton. Review and remove the
 temporary workspaces and disposable checkout afterwards.
+
+## December 18 TcTIM scalar colours
+
+The [scalar comparison](performance/tctim_scalar_20261218.md) uses
+`qualification/pre-1.0/2026-12-18-tctim-scalar-egl/`. Open
+`comparison.png` for the standard and two denoised results. Keep
+`distances.msv` with `observation.json` for the original contacts,
+per-site minima, units, partners and colour mapping. The two browser
+records are `primary.json` and `independent.json`. The matching text
+logs record service use. The original `interface.msv` stays in the
+December 16 TcTIM directory. Check both sets from the current checkout
+in `MolI_dev@3.14`.
+
+```bash
+export ROOT="$PWD" data=/fast_data_2/MolI/molsysviewer/local_data
+export q="$data/qualification/pre-1.0" MOLSYSVIEWER_RENDERING_DATA="$data"
+export scalar="$q/2026-12-18-tctim-scalar-egl" record="$q/2026-12-16-tctim-hover-egl"
+(
+    set -e
+    cd "$data"
+    sha256sum -c --quiet "$ROOT/devguide/development_data.sha256"
+    for dir in "$scalar" "$record"
+    do
+        (cd "$dir" && sha256sum -c --quiet SHA256SUMS)
+    done
+)
+python -B -m pytest --receptor=llm tests/test_tctim_scalar.py
+```
+
+For fresh runs use an isolated checkout of MolSysViewer `1e35f113`
+with the [Studio prerequisites](#december-18-studio-lighting) including
+the matching version file, locked npm dependencies and sibling MolSysMT
+revision. Point `ROOT` at that checkout and keep the verified data paths.
+
+```bash
+export W="$(mktemp -d "$ROOT/.scalar-XXXXXXXX")"
+bash "$scalar/replay.sh.txt" --prepare-only
+```
+
+Preparation checks the actual imports, reopened scene, observation,
+harness and probe against frozen hashes. The original writer and the
+independent reader both loaded 647 MolSysViewer modules and respectively
+1,207 and 1,205 MolSysMT modules. The two additional writer modules
+were used only during production. For a full replay on Ixtlilton with
+the same GPU allocation, use `--hardware` in a new empty workspace.
+It compares all four PNGs and the comparison sheet byte for byte.
+Review the results and remove the temporary checkouts and workspaces.
