@@ -2,7 +2,7 @@
 
 ## Resume in one page
 
-**2026-12-18 — phase 2, two-camera figure pilot.** Start on Forgejo
+**2026-12-18 — phase 2, TcTIM plot and print proof.** Start on Forgejo
 `main`. [0aba2098](https://git.uibcdf.org/MolI/molsysviewer/commit/0aba2098f23e93773d65c9f77093f0d382e8b7eb)
 adds the independent 181L publication case after the `f33f9701` onboarding
 checkpoint. The two original references are unchanged.
@@ -28,7 +28,11 @@ retains the accepted uniform colour and Export captures the originating
 canvas before generating code. Ordinary Studio and benchmark print images
 are separate controls. The [two-panel pilot](performance/181l_panels_20261218.md)
 rebuilds the 181L overview and detail from a recovered MSV. Its fixed
-layout uses the existing producer route. No public layout API was added.
+layout uses the existing producer route. The [TcTIM plot](performance/tctim_plot_20261218.md)
+in `84c8505d` links 68 exact minima to 103 measured contacts. The
+independent reader recovers the same measurements and molecular
+pixels from a 300 ppi proof. Both layouts are
+benchmarks. A public composition API remains open.
 Mol* is the interactive renderer. Blender is an optional external application
 in the design. No Blender installation is needed to resume.
 
@@ -257,15 +261,19 @@ with its owner's reading packet. Record findings against the exact revision.
 
 ### Resume development
 
-**Next task.** Continue [two panels, then a plot](pre_1_0_rendering_work_plan.md#implementation-sequence-for-styles).
-Verify the [181L panel control](development_data.md#december-18-181l-panels).
-Develop the quantitative comparison with the [TcTIM distances](performance/tctim_scalar_20261218.md).
-Bind each plot sample to its observation row, residue, chain and frame.
-Check common limits, units, omissions, panel overflow and independent
-recovery. Keep the two 181L poses, structural plane, projected Asp10 O,
-53 lining atoms and both mouths as the camera and crop regression.
-Preserve the distinction between a benchmark layout and a general
-figure API. Measure moving cuts on a larger
+**Next task.** Continue [print and review](pre_1_0_rendering_work_plan.md#implementation-sequence-for-styles).
+Verify the [TcTIM sheets](development_data.md#december-18-tctim-plot)
+and [181L panel control](development_data.md#december-18-181l-panels).
+Apply the independent print check to the two 181L poses. Test vector
+labels and leaders over native molecular rasters, especially Asp10 O
+and both mouths. Check projected anchors, crop and the original world
+plane against the 53 lining atoms. Account for existing raster labels
+before composing to avoid double annotation. Compare physical size,
+text, alpha edges over two backgrounds and real source resolution at
+300 and 600 ppi. Distinguish a larger render from a density change.
+Keep the benchmarks separate from general figure controls. The
+ensemble, uncertainty and coverage comparison also remains open.
+Measure moving cuts on a larger
 scene before making performance claims. Keep the gallery experimental
 pending review. Leave the [print controls](development_data.md#december-18-181l-print-comparison)
 and [TcTIM map](development_data.md#december-18-tctim-scalar-colours) intact.

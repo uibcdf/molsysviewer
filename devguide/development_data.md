@@ -3217,3 +3217,51 @@ bash "$pair_dir/replay.sh.txt" --hardware
 ```
 
 Remove the temporary workspace and checkout after checking the receipts.
+
+
+## December 18 TcTIM plot
+
+The [quantitative proof](performance/tctim_plot_20261218.md) lives in
+`qualification/pre-1.0/2026-12-18-tctim-plot-egl/`. Start with `preview.png`.
+Keep the PNG, MSV, SVG and PDF together in each of `full/bundle/` and
+`gap/bundle/`. The latter is an intentional omission control. The
+`control/` and `full/` render receipts cover the original scalar session
+and the session read from the new figure. The import receipts identify
+the actual modules used by each receiving process.
+
+In `MolI_dev@3.14`, verify the [181L inputs](#december-18-181l-panels)
+and the [TcTIM scalar data](#december-18-tctim-scalar-colours). From the
+checkout, verify the plot records and read both figures without a GPU.
+
+```bash
+export ROOT="$PWD" data=/fast_data_2/MolI/molsysviewer/local_data
+export q="$data/qualification/pre-1.0" MOLSYSVIEWER_RENDERING_DATA="$data"
+export plots="$q/2026-12-18-tctim-plot-egl"
+(
+    set -e
+    cd "$data"
+    sha256sum -c --quiet "$ROOT/devguide/development_data.sha256"
+    for dir in "$plots" "$q/2026-12-18-tctim-scalar-egl" "$q/2026-12-16-tctim-hover-egl"
+    do
+        (cd "$dir" && sha256sum -c --quiet SHA256SUMS)
+    done
+)
+python -B -m pytest --receptor=llm tests/test_tctim_plot.py tests/test_tctim_scalar.py tests/test_181l_print.py
+```
+
+For a full rebuild use a disposable checkout of `84c8505d`, the same
+Studio and EGL prerequisites, DejaVu Sans, `rsvg-convert` 2.62.4 and
+PySide6 with Qt PDF. Set `ROOT` to that checkout. Select `--rebuild` to
+use the verified molecular PNG without launching Chromium. Use
+`--hardware` to render the controls first and the recovered session last.
+Each mode needs a new empty workspace.
+
+```bash
+export W="$(mktemp -d "$ROOT/.tctim-plot-XXXXXXXX")"
+bash "$plots/replay.sh.txt" --hardware
+```
+
+The script checks source bytes, projections and import receipts. It
+compares SVG and PDF bytes, PNG density and decoded pixels across saves.
+A new MSV can have different ZIP metadata. Remove the disposable checkout
+and workspace after reviewing the replay.

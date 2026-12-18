@@ -65,7 +65,7 @@ software and GPU measurements.
 | 0b · [capture and recovery](#remaining-0b-work) | 0a | **Source checks implemented.** `17987d24` covers [one kernel and shared capture](performance/181l_interaction_20261215.md#live-jupyter-capture). `ff4a0d83` and `e57b332f` check [applied edits and isolation](performance/181l_interaction_20261215.md#studio-and-movie). [Studio and Movie](performance/181l_interaction_20261215.md#software-checks-on-eight-cpus) passed on eight CPUs after exceeding deadlines on four. |
 | 0b · [measurements and review](#remaining-0b-work) | Ordinary 181L, then the new view | **Automated review complete.** [181L interaction, retention and first gallery](performance/181l_interaction_20261215.md) exposed a tooltip retained on reused hosts, addressed in `88b918e6`. The [TcTIM comparison](performance/181l_interaction_20261215.md#tctim-interface) and [two HP35 orbits](performance/trajectory_scale_20261211.md#physical-gpu-follow-up-on-december-15) are measured. [Repeated seeks](performance/hp35_state_updates_20261215.md) met 100 ms at 104,856 atoms. [Studio load and selection](performance/hp35_studio_20261216.md) improved at 104,856 atoms. Load time also fell at 314,568. [Canvas resize](performance/hp35_resize_20261216.md) now covers interrupted slides. The [water line experiment](performance/water_lines_20261216.md) remains isolated. The [TcTIM replay](performance/tctim_cadence_20261216.md) covers GPU time and reuse. [Shared programs](performance/shared_programs_20261216.md) skip unused variants after animation. [Asynchronous activation](performance/hp35_async_20261216.md) preserves interrupted effects. Both compilation pilots delayed other work. [MSV to first wall hit](performance/181l_open_20261216.md) covers both 181L cameras. [Startup measurements](performance/181l_startup_20261216.md) support a provider proposal in MolSysMT. The [first applied draw](performance/181l_draw_20261216.md) retains the current loop. The [cylinder depth pilot](performance/181l_depth_20261217.md) delayed an opacity change. [Both 181L orbits](performance/181l_orbit_20261217.md) missed 16.7 ms. The [single-plane pilot](performance/181l_clip_20261217.md) improved cold picking and delayed a shape change. [Moving sections](performance/181l_sections_20261217.md) retained both cameras. Shared ray intervals reduced the cold EGL wait for two planes. [Cylinder interiors and camera limits](performance/181l_interior_20261217.md) improved cold first use and corrected two clipping failures. [Section motion](performance/181l_section_motion_20261217.md) now reuses editing discs. [Input timing](performance/181l_clip_cost_20261217.md) improved during drag. [Independent CPU samples](performance/181l_waits_20261217.md) separate the initial second-plane waits from later pauses. Physical presentation, Qt and human trials remain open. |
 | [1 · progressive lighting](#1-progressive-lighting-for-still-images) | 0 | **Automated comparisons complete.** [Python](performance/181l_illumination_api_20261217.md) and [Studio](performance/studio_illumination_20261218.md) preserve ordinary defaults. The [181L print comparison](performance/181l_print_20261218.md) covers three backgrounds. [TcTIM](performance/tctim_scalar_20261218.md) covers measured scalar colours in `1e35f113`. Human print review remains open. |
-| [2 · styles and panels](#2-reusable-publication-and-illustration-styles) | 1 | **Prototype.** [One reversible 181L style](performance/181l_preset_20261218.md) in `9f38b76a`. Next verify the Studio round trip. Public presets await review. |
+| [2 · styles and panels](#2-reusable-publication-and-illustration-styles) | 1 | **Prototype.** [Studio replay](performance/181l_studio_style_20261218.md), [two 181L poses](performance/181l_panels_20261218.md) and the [TcTIM plot and print proof](performance/tctim_plot_20261218.md) have independent checks. Continue with 181L print annotations. Public presets and composition controls remain open. |
 | [3 · editable Blender scene](#3-editable-blender-scene) | 0 and frozen 181L | **Planned.** Invert the recovered cut with both mouths fixed. Can proceed alongside 1–2. |
 | [4 · Cycles stills](#4-still-images-with-blender-cycles) | 2, 3 | **Planned.** Compare CPU and physical GPU stills inside MolSysViewer. |
 | [5 · Movie](#5-animations-and-video-through-movie) | 4 and Movie evaluator | **Planned.** Interrupt, resume and decode a timed sequence. |
@@ -545,13 +545,17 @@ high-precision passes with Cycles in phase 4.
    renders an overview and a detail with separate cameras. The existing
    [producer route](../molsysviewer/exports.py) preserves the sheet and
    its single source. A general layout in figure export is still pending.
-   Add a TcTIM quantitative plot using [composition checks](../tests/test_movie_composition.py)
-   for bounds and [figure observations](../tests/test_figure_observations.py)
-   for scientific values. Check linked scales, deliberate omissions,
-   overflow and missing samples in a clean reader.
+   The [TcTIM comparison](performance/tctim_plot_20261218.md) uses
+   [figure observations](../tests/test_figure_observations.py) and
+   checks bounds alongside [Movie composition](../tests/test_movie_composition.py).
+   Its [reader tests](../tests/test_tctim_plot.py) cover the 68 row
+   mappings, linked scales, two sites beyond the threshold, deliberate
+   omission, overflow and missing samples.
 4. **Print and review.** Test the [output matrix](#professional-outputs).
    Verify physical size, raster resolution, vector text and crop with an
-   independent reader. Compare gallery variants at the same size before
+   independent reader. TcTIM has a 300 ppi PNG, SVG and PDF proof.
+   Extend the check to 181L leaders and labels, two backgrounds and
+   600 ppi sources. Compare gallery variants at the same size before
    recommending defaults.
 
 **Exit.** Reopen the [TcTIM interface figure](../tests/test_tctim_figure_evidence.py)
