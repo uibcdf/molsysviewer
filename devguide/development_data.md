@@ -2949,3 +2949,49 @@ The default checks the native GPU pilot and the publication pair.
 Use `--prepare-only` to verify both builds, `--native` for eight
 native launches or `--all` for the entire series. Review the
 results before removing the disposable workspace.
+
+## December 18 Studio lighting
+
+The [Studio comparison](performance/studio_illumination_20261218.md)
+uses `qualification/pre-1.0/2026-12-18-studio-illumination/`. The two
+directories contain independent browser downloads, the corresponding
+camera and pixel records, a screenshot during cancellation, a run log
+and the hashes of the modules loaded by each Python bridge.
+`inputs.json` identifies the reviewed product, the working base reported
+by the browser runner, the test bundles and the original 181L wall.
+
+For offline checks in `MolI_dev@3.14` use the current checkout.
+
+```bash
+export ROOT="$PWD" data=/fast_data_2/MolI/molsysviewer/local_data
+export q="$data/qualification/pre-1.0" MOLSYSVIEWER_RENDERING_DATA="$data"
+export studio="$q/2026-12-18-studio-illumination" record="$q/2026-12-16-tctim-hover-egl"
+(
+    set -e
+    cd "$data"
+    sha256sum -c --quiet "$ROOT/devguide/development_data.sha256"
+    for dir in "$studio" "$record" "$record/support" "$record/probes" \
+        "$q/2026-12-17-181l-lighting" "$q/2026-12-17-181l-illumination-api"
+    do
+        (cd "$dir" && sha256sum -c --quiet SHA256SUMS)
+    done
+)
+python -B -m pytest --receptor=llm tests/test_181l_lighting.py
+```
+
+For a new browser run on Ixtlilton use a disposable checkout of
+`69d4f56e` with locked npm inputs and a sibling MolSysMT repository
+containing `805061b8`. Set `ROOT` to that checkout. Use the matching
+`$record/support/molsysviewer-version.py.txt` as its untracked
+`molsysviewer/_version.py`. Retain the verified data variables above.
+
+```bash
+export W="$(mktemp -d "$ROOT/.studio-light-XXXXXXXX")"
+bash "$studio/replay.sh.txt"
+```
+
+The launcher checks the inputs before receiving, builds the browser
+harness and tests, then verifies the inner processes against the frozen
+inputs. Use `--prepare-only` with a separate empty workspace to check
+the source inputs alone. Review the receipts and remove the disposable
+workspaces and checkout after use.

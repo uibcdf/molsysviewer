@@ -6,7 +6,8 @@ All 57 browser PNGs in 19 controlled triplets matched the
 [experiment at 011cdcce](181l_lighting_20261217.md) by SHA-256 on the
 same renderer. The [shared data](../development_data.md#december-17-python-illumination)
 and [offline checks](../../tests/test_181l_lighting.py) preserve the comparison.
-Studio controls and print-size evaluation remain open.
+The [December 18 follow-up](studio_illumination_20261218.md) connects Studio.
+Print-size evaluation remains open.
 
 ## What the PNG confirms
 
@@ -160,16 +161,7 @@ These are ordinary Studio and Movie regression checks.
 
 ## Remaining work
 
-Implement [the Studio panel](../pre_1_0_rendering_work_plan.md#1-progressive-lighting-for-still-images)
-using the same option and completion checks. The Python guard currently
-prevents sending a lit figure spec to a panel that cannot preserve it.
-Retain the check until state, replay and downloaded PNGs carry the
-setting. Check both [local downloads](../../molsysviewer/js/src/managers/viewport-image-downloads.ts)
-and [detached requests](../../molsysviewer/js/src/managers/studio-image-exports.ts).
-The browser owns the download in both cases. The Python PNG writer
-cannot add the receipt to those files. Round-trip preset, scale,
-background and illumination through the [panel actions](../../molsysviewer/viewer/panel_actions/viewport.py),
-[saved state](../../molsysviewer/viewer/state.py) and
-[copied Python recipe](../../molsysviewer/figures.py).
+The [Studio contract](../studio_interaction_contract.md#export-delivery)
+now covers browser receipts, workbench state and replay.
 Review 2400 × 1800 exports separately. Physical display
 validation, hosted CI and installed-artifact qualification remain open.

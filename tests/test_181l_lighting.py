@@ -181,3 +181,43 @@ def test_python_png_illumination_receipts_and_recovery(illumination_api, folder,
         for name in (ordinary, "ssgi.png", "witness.png"):
             with Image.open(directory / name) as image:
                 assert hashlib.sha256(image.convert("RGBA").tobytes()).hexdigest() == live["rgba_sha256"][name]
+
+
+@pytest.mark.parametrize(("scene", "atoms", "representations"), [("wall", 1441, 8), ("pentalanine", 62, 4)])
+def test_studio_downloads_match_the_origin_and_recover(lighting, scene, atoms, representations):
+    from PIL import Image
+
+    root = lighting.parent / "2026-12-18-studio-illumination"
+    inputs = _read(root / "inputs.json")
+    source = Path(os.environ["MOLSYSVIEWER_RENDERING_DATA"]) / "qualification/0.25/visual/181L-wall.msv"
+    assert inputs["session"] == digest(source)
+    directory = root / scene
+    modules = _read(directory / "imports.json")
+    assert {key: len(value) for key, value in modules.items()} == inputs["modules"][scene]
+    baseline = _read(directory / "ordinary.json")["before"]
+    assert (baseline["atoms"], baseline["representations"]) == (atoms, representations)
+    trials = {"ordinary": 0, "local-lit": 4, "detached-lit": 4, "restored": 0}
+    if scene == "wall":
+        trials["denoised"] = 64
+    hashes = {}
+    for name, count in trials.items():
+        record = _read(directory / f"{name}.json")
+        assert record["ms"] > 0 and record["before"] == record["after"] == baseline
+        path = directory / f"{name}.png"
+        with Image.open(path) as image:
+            assert list(image.size) == baseline["size"] == [520, 400]
+            metadata = image.info.get("MolSysViewer illumination")
+            image.verify()
+        if count:
+            requested = {"mode": "ssgi", "iterations": count, "denoise": count == 64}
+            actual = dict(requested, schedule="ssgi-ramp-v1", sample_level=4)
+            assert json.loads(metadata) == record["report"] == {"requested": requested, "actual": actual}
+        else:
+            assert metadata is record["report"] is None
+        with Image.open(path) as image:
+            rgba = image.convert("RGBA").tobytes()
+        assert hashlib.sha256(rgba).hexdigest() == record["pixels"]["sha256"]
+        hashes[name] = digest(path)
+    assert hashes["ordinary"] == hashes["restored"]
+    assert hashes["local-lit"] == hashes["detached-lit"]
+    assert len(set(hashes.values())) == len(set(trials.values()))
