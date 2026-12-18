@@ -5,6 +5,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { chromium, type Page } from "playwright";
 import { decode } from "../e2e/studio-image-tools";
+import { gallerySites } from "./wall-gallery";
 
 const output = resolve(process.argv[2]);
 const layers = process.argv[3] === "--layers";
@@ -23,8 +24,8 @@ const save = (name: string, uri: string) => {
 };
 
 /** Separate native passes for the vector proof. The regular sheet remains the annotated control. */
-async function renderLayer(page: Page, index: number, ppi: number, state: unknown) {
-    const result = await page.evaluate(async ({ scene, index, ppi }) => {
+async function renderLayer(page: Page, index: number, ppi: number, state: unknown, unfiltered = false) {
+    const result = await page.evaluate(async ({ scene, index, ppi, unfiltered }) => {
         const w = window as any, c = w.c, cv = c.plugin.canvas3d;
         const camera = scene.cameras[index], density = ppi / 100;
         const width = 800 * density, height = 600 * density;
@@ -58,6 +59,8 @@ async function renderLayer(page: Page, index: number, ppi: number, state: unknow
         }
         const ms = performance.now() - started;
         const pass = c.plugin.helpers.viewportScreenshot.imagePass;
+        const filter = pass.props.postprocessing.antialiasing.name;
+        if (unfiltered && filter !== "off") throw new Error("Edge control retained " + filter);
         if (pass.width !== width || pass.height !== height || pass.props.illumination.enabled) {
             throw new Error("Wrong native pass size or illumination recovery");
         }
@@ -79,14 +82,14 @@ async function renderLayer(page: Page, index: number, ppi: number, state: unknow
         const bytes = cv.webgl.resources.getByteCounts();
         await w.draw();
         return { uri, ppi, width, height, ms, bytes, actual, anchors, pose, margin, masked, after: w.snapshot() };
-    }, { scene, index, ppi });
+    }, { scene, index, ppi, unfiltered });
     const { uri, after, ...record } = result;
     assert.deepEqual(after, state);
     assert.deepEqual(record.masked, state);
     assert.deepEqual(record.pose, scene.cameras[index]);
     assert.deepEqual(record.actual, { ...scene.options.illumination, schedule: "ssgi-ramp-v1", sample_level: 4 });
     const id = "AB"[index];
-    const png = save(id + "-" + ppi, uri);
+    const png = save(id + "-" + ppi + (unfiltered ? "-off" : ""), uri);
     console.log(id, ppi, record.ms, png);
     return { id, ...record, png };
 }
@@ -156,7 +159,31 @@ async function run() {
                     const repeat = await renderLayer(page, index, 300, before);
                     assert.equal(repeat.png, rasters[0].png);
                 } else {
-                    for (const ppi of [300, 600]) rasters.push(await renderLayer(page, index, ppi, before));
+                    for (const ppi of [300, 600]) {
+                        rasters.push(await renderLayer(page, index, ppi, before));
+                        if (ppi === 300 && process.argv[4] === "--gallery") {
+                            const sites = await gallerySites(page, scene);
+                            const filter = await page.evaluate(async () => {
+                                const w = window as any, cv = w.c.plugin.canvas3d;
+                                const saved = w.c.plugin.helpers.viewportScreenshot.imagePass.props.postprocessing.antialiasing;
+                                const copy = structuredClone(saved);
+                                cv.setProps({ postprocessing: { antialiasing: { name: "off", params: {} } } });
+                                await w.draw();
+                                return copy;
+                            });
+                            try {
+                                const control = await renderLayer(page, index, ppi, before, true);
+                                writeFileSync(resolve(output, "AB"[index] + "-sites.json"),
+                                    JSON.stringify({ ...sites, filter, control }) + "\n");
+                            } finally {
+                                await page.evaluate(async filter => {
+                                    const w = window as any;
+                                    w.c.plugin.canvas3d.setProps({ postprocessing: { antialiasing: filter } });
+                                    await w.draw();
+                                }, filter);
+                            }
+                        }
+                    }
                 }
                 continue;
             }
