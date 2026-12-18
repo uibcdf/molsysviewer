@@ -1,10 +1,10 @@
-/** Fixed 800 × 600 experiment. Only the browser benchmark imports this recipe. */
+/** Benchmark-only 800 × 600 layout. Draw vectors again at the requested pixel density. */
 import { drawMovieOverlays, type MovieOverlaySnapshot } from "../../src/ui/movie-overlay-composition";
 
 type Point = [number, number];
 type Label = { text: string; anchor: Point; end: Point; color: string };
 
-function annotate(ctx: CanvasRenderingContext2D, { text, anchor, end, color }: Label) {
+function annotate(ctx: CanvasRenderingContext2D, { text, anchor, end, color }: Label, transparent: boolean) {
     const right = end[0] > anchor[0] ? 1 : -1;
     ctx.save();
     ctx.beginPath();
@@ -31,6 +31,16 @@ function annotate(ctx: CanvasRenderingContext2D, { text, anchor, end, color }: L
     ctx.textBaseline = "middle";
     const x = end[0] + 9 * right, edge = x + right * ctx.measureText(text).width;
     if (edge < 16 || edge > 784) throw new Error("Clipped publication label");
+    // A transparent figure can end up on any paper colour. Keep the type
+    // solid at reduced page widths, with a backing only under the caption.
+    if (transparent) {
+        const projected = text === "Asp10 O";
+        ctx.fillStyle = "white";
+        ctx.beginPath();
+        ctx.roundRect(Math.min(x, edge) - 6, end[1] - 13, Math.abs(edge - x) + 12, projected ? 46 : 26, 5);
+        ctx.fill();
+        ctx.fillStyle = color;
+    }
     ctx.fillText(text, x, end[1]);
     // The frozen structural clip removes the centre of atom 82. Mark its
     // projection explicitly so the dot cannot be read as a visible sphere.
@@ -56,11 +66,12 @@ function legend(c: any, expected: string): MovieOverlaySnapshot {
 }
 
 /** Check native positions and line origins before replacing the editing graphics for print. */
-function inspect(c: any, scene: any, camera: any) {
+function inspect(c: any, scene: any, camera: any, density: number) {
     const h = (window as any).Harness;
     const xyz = scene.messages.find((m: any) => m.op === "load_molsys_payload").payload.structures[0].coordinates;
     const project = (v: number[]): Point => {
-        const [x, y, z, w] = camera.project([], v);
+        const [px, py, z, w] = camera.project([], v);
+        const x = px / density, y = py / density;
         if (!(x > 16 && x < 784 && y > 16 && y < 584 && z > 0 && z < 1 && w > 0)) {
             throw new Error("Publication geometry outside the image");
         }
@@ -86,6 +97,10 @@ function inspect(c: any, scene: any, camera: any) {
 }
 
 export async function captureWallPublication(c: any, scene: any, options: any, retainNative = false) {
+    const density = options.width * options.scale / 800;
+    if (![1, 3].includes(density) || options.height * options.scale !== 600 * density) {
+        throw new Error("Use the reference or 3× publication dimensions");
+    }
     const h = (window as any).Harness, key = scene.legend[0].label;
     const swatch = document.querySelector<HTMLElement>("[data-molsysviewer-legend]")!;
     const old = swatch.style.visibility;
@@ -124,32 +139,42 @@ export async function captureWallPublication(c: any, scene: any, options: any, r
     const signal = new AbortController().signal;
     const started = performance.now();
     const overlay = legend(c, key);
+    const box = overlay.layers[0].output;
+    box.x *= density; box.y *= density; box.width *= density; box.height *= density;
     const start = performance.now();
     const base = await capture(signal);
+    if (typeof base !== "string") throw new Error(base?.message ?? "Missing publication image");
     const renderMs = performance.now() - start;
     const camera = c.plugin.helpers.viewportScreenshot.imagePass._camera;
     for (const name of ["position", "up", "target", "mode", "fov"]) {
         if (JSON.stringify(camera.state[name]) !== JSON.stringify(scene.camera[name])) throw new Error("Wrong image camera");
     }
-    const labels = inspect(c, scene, camera);
+    const labels = inspect(c, scene, camera, density);
     const canvas = document.createElement("canvas");
-    canvas.width = 800; canvas.height = 600;
+    canvas.width = 800 * density; canvas.height = 600 * density;
     const ctx = canvas.getContext("2d")!;
     const decode = performance.now();
     const image = new Image();
     image.src = base;
     await image.decode();
-    if (image.width !== 800 || image.height !== 600) throw new Error("Invalid native size");
+    if (image.width !== canvas.width || image.height !== canvas.height) throw new Error("Invalid native size");
     ctx.drawImage(image, 0, 0);
     const decodeMs = performance.now() - decode;
     const first = performance.now();
-    for (const label of labels) annotate(ctx, label);
+    ctx.save();
+    ctx.scale(density, density);
+    for (const label of labels) {
+        if (!options.transparent && options.preset === "publication-dark") {
+            label.color = label.text === "Asp10 O" ? "#ffb39d" : "#cce5ff";
+        }
+        annotate(ctx, label, options.transparent);
+    }
+    ctx.restore();
     const labelMs = performance.now() - first;
     const control = performance.now();
     const withoutLegend = canvas.toDataURL();
     const compose = performance.now();
     // Confine SVG edge filtering to the declared integer pixel extent.
-    const box = overlay.layers[0].output;
     const tile = document.createElement("canvas");
     tile.width = Math.ceil(box.width);
     tile.height = Math.ceil(box.height);
@@ -164,5 +189,6 @@ export async function captureWallPublication(c: any, scene: any, options: any, r
     const totalMs = performance.now() - started - (compose - control);
     return { uri, renderMs, totalMs, withoutLegend, decodeMs, labelMs, legendMs, encodeMs,
         ...(retainNative ? { native: base } : {}),
-        composition: { labels, legend: box, sectionDisc: false, projectedAtom: 82 } };
+        composition: { labels, ...(density === 1 ? {} : { labelScale: density }),
+            legend: box, sectionDisc: false, projectedAtom: 82 } };
 }
