@@ -119,9 +119,9 @@ async function run() {
         }, scene);
         assert.match(renderer, /RTX 2080 Ti/);
         const panels: Panel[] = [], runs: Run[] = [];
-        const rasters = [];
+        const rasters: Awaited<ReturnType<typeof renderLayer>>[] = [];
         for (const index of [0, 1, 0]) {
-            const { uri, before, after, composition, renderMs, totalMs, firstRadius } = await page.evaluate(async ({ scene, index }) => {
+            const { before, firstRadius } = await page.evaluate(async ({ scene, index }) => {
                 const w = window as any, c = w.c, cv = c.plugin.canvas3d;
                 const camera = scene.cameras[index];
                 const activate = async () => {
@@ -142,20 +142,34 @@ async function run() {
                 await activate();
                 const firstRadius = c.getCameraSnapshot().radius;
                 await activate();
-                const before = snapshot();
                 w.snapshot = snapshot;
-                const { uri, composition, renderMs, totalMs } = await w.Harness.captureWallPublication(c,
-                    { ...scene, camera }, { width: 2400, height: 1800, scale: scene.options.scale,
-                        preset: scene.options.preset, transparent: false, illumination: scene.options.illumination });
-                await w.draw();
-                if (!w.tiles[index]) w.tiles[index] = uri;
-                return { uri, composition, before, after: snapshot(), renderMs, totalMs, firstRadius };
+                return { before: snapshot(), firstRadius };
             }, { scene, index });
-            assert.deepEqual(after, before);
             assert.equal(before.frame, 0);
             assert.equal(before.clips.length, 10);
             assert.ok(before.clips.every((clip: number[]) => clip[0] === 1));
             assert.deepEqual(before.camera, { ...before.camera, ...scene.cameras[index] });
+            // Vector labels have their own renderer. Do not rasterize Canvas2D
+            // text or marker edges as a prerequisite for a native layer.
+            if (layers) {
+                if (rasters.length === 4) {
+                    const repeat = await renderLayer(page, index, 300, before);
+                    assert.equal(repeat.png, rasters[0].png);
+                } else {
+                    for (const ppi of [300, 600]) rasters.push(await renderLayer(page, index, ppi, before));
+                }
+                continue;
+            }
+            const { uri, after, composition, renderMs, totalMs } = await page.evaluate(async ({ scene, index }) => {
+                const w = window as any;
+                const { uri, composition, renderMs, totalMs } = await w.Harness.captureWallPublication(w.c,
+                    { ...scene, camera: scene.cameras[index] }, { width: 2400, height: 1800, scale: scene.options.scale,
+                        preset: scene.options.preset, transparent: false, illumination: scene.options.illumination });
+                await w.draw();
+                if (!w.tiles[index]) w.tiles[index] = uri;
+                return { uri, composition, after: w.snapshot(), renderMs, totalMs };
+            }, { scene, index });
+            assert.deepEqual(after, before);
             const panel: Panel = {
                 id: "AB"[index], crop: ["overview", "channel detail"][index],
                 bounds: [2412 * index, 180, 2400, 1800], options: scene.options,
@@ -168,11 +182,13 @@ async function run() {
                 assert.equal(png, runs[index].png);
             } else panels.push(panel);
             runs.push({ id: panel.id, renderMs, totalMs, firstRadius, clips: before.clips, png });
-            if (layers && runs.length <= 2) {
-                for (const ppi of [300, 600]) rasters.push(await renderLayer(page, index, ppi, before));
-            }
         }
-        if (layers) writeFileSync(resolve(output, "layers.json"), JSON.stringify(rasters, null, 2) + "\n");
+        if (layers) {
+            await page.evaluate(() => (window as any).c.dispose());
+            assert.deepEqual(errors, []);
+            writeFileSync(resolve(output, "layers.json"), JSON.stringify({ renderer, rasters }, null, 2) + "\n");
+            return;
+        }
         const { sheet, preview } = await page.evaluate(async panels => {
             const canvas = document.createElement("canvas");
             canvas.width = 4812; canvas.height = 1980;

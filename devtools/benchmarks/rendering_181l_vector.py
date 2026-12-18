@@ -36,14 +36,14 @@ def _stable(record):
 
 
 def _control(folder, control):
-    """The interleaved A/B/A captures must still reproduce the annotated sheet."""
-    run = _read(folder / "panels.json")
+    """Keep the verified historical layout independent of new Canvas2D drawing."""
     original = _read(control / "panels.json")
-    for result in (run, original):
-        for visit in result["runs"]:
-            del visit["renderMs"], visit["totalMs"]
-    _check(run == original, "Changed 181L camera, cut or annotated control")
-    return original
+    record = read_figure_evidence(control / "bundle/181L-panels.png")
+    _check(original["panels"] == record["observation"]["panels"], "Changed annotated reference")
+    run = _read(folder / "layers.json")
+    _check(run["renderer"] == original["renderer"], "Changed WebGL renderer")
+    _check(len(run["rasters"]) == 4, "Missing or extra native passes")
+    return original, run["rasters"]
 
 
 def observation(source, view, control, passes, ppi):
@@ -174,8 +174,7 @@ def _proof_paths(folder, ppi):
 
 
 def compose(source, control, folder):
-    reference = _control(folder, control)
-    layers = _read(folder / "layers.json")
+    reference, layers = _control(folder, control)
     with load_session(source) as view:
         for ppi in DENSITIES:
             start = perf_counter()
@@ -224,9 +223,7 @@ def embedded(svg):
 
 
 def verify(source, control, folder):
-    reference = _control(folder, control)
-    layers = _read(folder / "layers.json")
-    _check(len(layers) == 4, "Missing or extra native passes")
+    reference, layers = _control(folder, control)
     with load_session(source) as original:
         for ppi in DENSITIES:
             start = perf_counter()

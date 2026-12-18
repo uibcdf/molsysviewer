@@ -33,7 +33,7 @@ def study():
             source,
             view,
             json.loads((control / "panels.json").read_text()),
-            json.loads((folder / "layers.json").read_text()),
+            json.loads((folder / "layers.json").read_text())["rasters"],
         )
 
 
