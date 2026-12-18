@@ -2,7 +2,7 @@
 
 ## Resume in one page
 
-**2026-12-18 — phase 2, TcTIM plot and print proof.** Start on Forgejo
+**2026-12-18 — phase 2, 181L at two print resolutions.** Start on Forgejo
 `main`. [0aba2098](https://git.uibcdf.org/MolI/molsysviewer/commit/0aba2098f23e93773d65c9f77093f0d382e8b7eb)
 adds the independent 181L publication case after the `f33f9701` onboarding
 checkpoint. The two original references are unchanged.
@@ -31,8 +31,12 @@ rebuilds the 181L overview and detail from a recovered MSV. Its fixed
 layout uses the existing producer route. The [TcTIM plot](performance/tctim_plot_20261218.md)
 in `84c8505d` links 68 exact minima to 103 measured contacts. The
 independent reader recovers the same measurements and molecular
-pixels from a 300 ppi proof. Both layouts are
-benchmarks. A public composition API remains open.
+pixels from a 300 ppi proof. The [181L vector proof](performance/181l_vector_20261218.md)
+in `f7d431f8` recovers native 300 and 600 ppi layers, selectable labels,
+the original cut, two mouths and the projection of Asp10 O. Its SVG and
+PDF replay is independent of a one-level Canvas2D marker variation in
+the earlier raster comparison. Both layouts are benchmarks. A public
+composition API remains open.
 Mol* is the interactive renderer. Blender is an optional external application
 in the design. No Blender installation is needed to resume.
 
@@ -262,17 +266,18 @@ with its owner's reading packet. Record findings against the exact revision.
 ### Resume development
 
 **Next task.** Continue [print and review](pre_1_0_rendering_work_plan.md#implementation-sequence-for-styles).
-Verify the [TcTIM sheets](development_data.md#december-18-tctim-plot)
-and [181L panel control](development_data.md#december-18-181l-panels).
-Apply the independent print check to the two 181L poses. Test vector
-labels and leaders over native molecular rasters, especially Asp10 O
-and both mouths. Check projected anchors, crop and the original world
-plane against the 53 lining atoms. Account for existing raster labels
-before composing to avoid double annotation. Compare physical size,
-text, alpha edges over two backgrounds and real source resolution at
-300 and 600 ppi. Distinguish a larger render from a density change.
-Keep the benchmarks separate from general figure controls. The
-ensemble, uncertainty and coverage comparison also remains open.
+Verify the [181L vector sheets](development_data.md#december-18-181l-vector-proofs)
+and [TcTIM distances](development_data.md#december-18-tctim-plot).
+Compare gallery variants at matched physical size, with the same
+source, cut and cameras. Start with the 181L automatic and neutral
+styles. Check scientific readability, greyscale and colour-vision
+simulations. Avoid judging the 600 ppi result at twice the physical
+size. Keep automatic checks separate from the deferred human review.
+For the [ensemble comparison](pre_1_0_rendering_work_plan.md#scientific-visualization-across-phases)
+use the [controlled persistence case](../tests/test_interactions_scene.py)
+as a first coverage check. Label those observations synthetic. Keep
+the measured 1TCD frame separate. Uncertainty and a second property
+need their own interpretation, units and scales.
 Measure moving cuts on a larger
 scene before making performance claims. Keep the gallery experimental
 pending review. Leave the [print controls](development_data.md#december-18-181l-print-comparison)

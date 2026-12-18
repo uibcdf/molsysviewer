@@ -3265,3 +3265,68 @@ The script checks source bytes, projections and import receipts. It
 compares SVG and PDF bytes, PNG density and decoded pixels across saves.
 A new MSV can have different ZIP metadata. Remove the disposable checkout
 and workspace after reviewing the replay.
+
+
+## December 18 181L vector proofs
+
+The [print and alpha comparison](performance/181l_vector_20261218.md)
+uses `qualification/pre-1.0/2026-12-18-181l-vector-egl/`. Preview the same
+transparent sheet on `white.png` and `navy.png`. Keep all four
+`181L-channel` files together in each of `300/` and `600/`. Each
+SVG contains both native PNGs. The page PNG carries the observation
+and points to the sibling MSV. `layers.json` records the cameras,
+clip uniforms, anchor projections, margins and render passes.
+`proof.txt` records the maximum RGB error over white and navy,
+in that order, outside the vector marks.
+
+In `MolI_dev@3.14` verify the [panel inputs](#december-18-181l-panels)
+and the [TcTIM proofs](#december-18-tctim-plot), then read the new
+sheets without a GPU. The PDF reader needs PySide6 with Qt PDF.
+
+```bash
+export ROOT="$PWD" data=/fast_data_2/MolI/molsysviewer/local_data
+export q="$data/qualification/pre-1.0" MOLSYSVIEWER_RENDERING_DATA="$data"
+export board="$q/2026-12-18-181l-panels-egl"
+export trial="$q/2026-12-18-181l-studio-style-egl"
+export proof="$q/2026-12-18-181l-vector-egl"
+(
+    set -e
+    cd "$data"
+    sha256sum -c --quiet "$ROOT/devguide/development_data.sha256"
+    for dir in "$board" "$trial" "$proof"
+    do
+        (cd "$dir" && sha256sum -c --quiet SHA256SUMS)
+    done
+)
+python -B -m devtools.benchmarks.rendering_181l_vector verify "$trial/create/work.msv" "$board" "$proof"
+python -B -m devtools.benchmarks.rendering_181l_pdf "$proof"
+python -B -m pytest --receptor=llm tests/test_181l_vector.py tests/test_181l_print.py
+```
+
+For hardware replay use a disposable checkout of `f7d431f8` with
+the Studio prerequisites, DejaVu Sans, librsvg 2.62.4, Qt PDF and
+the recorded EGL device. Set `ROOT` to that checkout. The launcher
+starts from the 600 ppi MSV, checks the original projection digest,
+renders both densities and compares native PNGs, SVGs, PDFs, sheet
+pixels, alpha, physical resolution and import receipts. It checks
+for over 8500 MiB free on GPU 1 before starting Chromium. Choose
+`--prepare-only` to stop before rendering.
+
+```bash
+export W="$(mktemp -d "$ROOT/.181l-vector-XXXXXXXX")"
+bash "$proof/replay.sh.txt" --hardware
+```
+
+The separate Canvas2D diagnostic is optional. Run after preparing
+the workspace above. Compare with `arc.json`. The edge colour may vary.
+
+```bash
+(
+    cd "$ROOT/molsysviewer/js"
+    export RESULT=point GLCASE=point PW_CHROMIUM_BIN="$W/gpu"
+    mkdir -p "$W/point"
+    node --input-type=module - "$board/panels.json" < "$proof/arc-probe.mjs.txt"
+)
+```
+
+Remove the disposable workspace and checkout once the comparison is complete.
