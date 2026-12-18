@@ -101,9 +101,29 @@ print("MSV_CAPTURE_JSON true")`);
     }
 }
 
+async function exerciseIllumination(kernel) {
+    return kernel(`_lit_path = _output / "ssgi.png"
+_lighting = {"mode": "ssgi", "iterations": 4, "denoise": False}
+await view.export.image_async(_lit_path, width_px=160, height_px=120, preset="publication-light",
+                              illumination=_lighting, timeout=30)
+with Image.open(_lit_path) as image:
+    assert image.size == (160, 120)
+    assert hashlib.sha256(image.convert("RGBA").tobytes()).hexdigest() != _reference
+    _receipt = json.loads(image.info["MolSysViewer illumination"])
+assert _receipt["requested"] == _lighting
+assert all(_receipt["actual"][k] == v for k, v in _lighting.items())
+assert _receipt["actual"]["schedule"] == "ssgi-ramp-v1"
+assert await _render("publication-light") == _reference
+with Image.open(_png) as image:
+    assert "MolSysViewer illumination" not in image.info
+assert view.player.index == 2 and not view._image_requests._pending
+print("MSV_CAPTURE_JSON " + json.dumps(_receipt))`);
+}
+
 export async function receivePng({page, kernel, report}) {
     const ids = await mountWitness(page, kernel);
     try {
+        report.illumination = await exerciseIllumination(kernel);
         await exerciseReplies(page, kernel, report, ids);
         await shareMovieCanvas(page, kernel, report);
         await kernel(`_check_sources()

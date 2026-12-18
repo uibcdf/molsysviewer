@@ -7,6 +7,7 @@ from typing import Any
 from smonitor import signal
 
 from ._private.argdigest import digest
+from ._private.image_illumination import normalize_illumination
 from .figures import FigureSpec
 
 
@@ -169,9 +170,15 @@ class ExportManager:
         transparent: bool = False,
         preset: str = "current",
         camera_snapshot: dict[str, Any] | None = None,
+        illumination: dict[str, Any] | None = None,
         skip_digestion: bool = False,
     ) -> None:
-        """Export a PNG from a native or headless view. Await image_async in a live notebook."""
+        """Export a PNG from a native or headless view. Await image_async in a live notebook.
+
+        For progressive lighting use illumination={"mode": "ssgi", "iterations": 64}.
+        Choose a power of two from 4 through 256. Denoising defaults to True.
+        Omit illumination to retain the ordinary PNG path and file format.
+        """
         self._view._export_image_impl(  # noqa: SLF001
             output_filename,
             width_px=width_px,
@@ -180,6 +187,7 @@ class ExportManager:
             transparent=transparent,
             preset=preset,
             camera_snapshot=camera_snapshot,
+            illumination=normalize_illumination(illumination),
         )
 
     @signal(tags=["export", "image"], extra_factory=_export_image_signal_extra)
@@ -194,6 +202,7 @@ class ExportManager:
         transparent: bool = False,
         preset: str = "current",
         camera_snapshot: dict[str, Any] | None = None,
+        illumination: dict[str, Any] | None = None,
         timeout: float = 5.0,
         skip_digestion: bool = False,
     ) -> None:
@@ -201,7 +210,8 @@ class ExportManager:
 
         Await this method after the view has loaded. Pause playback and keep
         the scene stable during capture. The timeout in seconds includes
-        waiting for scene ownership. Cancellation before publication leaves
+        waiting for scene ownership. Progressive illumination takes the same
+        settings as image(). Allow time for tracing and first use. Cancellation before publication leaves
         the destination intact. File validation and writing are synchronous.
         """
         from .viewer.visual_capture import save_live_png
@@ -216,6 +226,7 @@ class ExportManager:
             transparent=transparent,
             preset=preset,
             camera_snapshot=camera_snapshot,
+            illumination=normalize_illumination(illumination),
         )
 
     @signal(tags=["export", "figure"], extra_factory=_export_figure_signal_extra)
@@ -231,6 +242,7 @@ class ExportManager:
         background: str = "white",
         preset: str = "publication-light",
         camera_snapshot: dict[str, Any] | None = None,
+        illumination: dict[str, Any] | None = None,
         skip_digestion: bool = False,
     ) -> None:
         """Export a first figure-oriented PNG using stronger defaults than raw image export."""
@@ -247,6 +259,8 @@ class ExportManager:
             resolved_scale = scale if scale != 2.0 else figure_spec.scale
             resolved_background = background if background != "white" else figure_spec.background
             resolved_preset = preset if preset != "publication-light" else figure_spec.preset
+            if illumination is None:
+                illumination = figure_spec.illumination
             resolved_camera_snapshot = camera_snapshot if camera_snapshot is not None else figure_spec.camera_snapshot
 
         self._view._export_figure_impl(  # noqa: SLF001
@@ -257,6 +271,7 @@ class ExportManager:
             background=resolved_background,
             preset=resolved_preset,
             camera_snapshot=resolved_camera_snapshot,
+            illumination=normalize_illumination(illumination),
         )
 
     @signal(tags=["export", "figure"])

@@ -1,4 +1,4 @@
-/** Opt-in experiment only. Instrument the real PNG routes without changing the live canvas. */
+/** Check both production PNG routes against the native passes and an isolated adaptive control. */
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -76,18 +76,23 @@ async function capture(page: Page, trial: Trial) {
                 ordinary++;
                 return multi.call(this, index, ctx, props, ...args);
             };
-            // Both routes have now obtained their final pass and waited for image assets.
+            // Only the historical adaptive control may override the pass here.
+            // All repeatable trials must arrive with the production settings.
             pass.getImageData = async function(...args: any[]) {
                 reads++;
                 const previous = this.props.illumination;
-                if (lit) this.setProps({ illumination });
+                if (lit && adaptive) this.setProps({ illumination });
                 try { return await get.apply(this, args); }
-                finally { if (lit) this.setProps({ illumination: previous }); }
+                finally { if (lit && adaptive) this.setProps({ illumination: previous }); }
             };
             try {
                 const signal = route === "cancellable" ? new AbortController().signal : undefined;
+                const records: unknown[] = [];
+                const requested = lit && !adaptive ? { mode: "ssgi", iterations: 2 ** exponent, denoise: true } : undefined;
                 const start = performance.now();
-                const uri = await c.getImageDataUri({ ...options, signal });
+                const uri = await c.getImageDataUri({
+                    ...options, signal, illumination: requested, onIllumination: (record: unknown) => records.push(record),
+                });
                 const duration = performance.now() - start;
                 verify(c.getCameraSnapshot());
                 if (typeof uri !== "string" || !uri.startsWith("data:image/png;base64,")
@@ -96,7 +101,7 @@ async function capture(page: Page, trial: Trial) {
                     || JSON.stringify(pass.props.multiSample) !== JSON.stringify(sampling)) {
                     throw new Error("Invalid PNG or leaked settings after " + stage);
                 }
-                captures.push({ stage, ms: duration, uri, reads, iterations, rays, ordinary });
+                captures.push({ stage, ms: duration, uri, reads, iterations, rays, ordinary, records });
             } finally {
                 pass.getImageData = get;
                 gi.tracing.getAdjustedProps = adjust;
@@ -172,6 +177,8 @@ export async function runLightingTrial(
                 assert.ok(evidence.changed > 0);
                 const sequence = Array.from({ length: count }, (_, i) => i + 1);
                 assert.deepEqual(captures.map(r => r.iterations), [[], sequence, []]);
+                const expected = { mode: "ssgi", iterations: count, denoise: true, schedule: "ssgi-ramp-v1", sample_level: 2 };
+                assert.deepEqual(captures.map(r => r.records), [[], adaptive ? [] : [expected], []]);
                 const samples = captures[1].rays;
                 assert.deepEqual(samples.map(r => r.iteration), sequence.map(i => i - 1));
                 assert.ok(samples.every(r => r.rendersPerFrame === 1));
@@ -196,9 +203,48 @@ export async function runLightingTrial(
                 writeFileSync(resolve(output, key + ".json"), JSON.stringify(result, null, 2) + "\n");
                 console.log(key, evidence.changed, images.map(r => r.ms.toFixed(1)));
             }
+            if (mode === "wall") await interruptLighting(page, reference!);
             await pocket(page, mode, scene);
             await page.evaluate(() => (window as any).c.dispose());
             assert.deepEqual(errors, []);
         }
     } finally { await browser.close(); }
+}
+
+async function interruptLighting(page: Page, reference: string) {
+    const result = await page.evaluate(async reference => {
+        const c = (window as any).c, cv = c.plugin.canvas3d, pass = c.plugin.helpers.viewportScreenshot.imagePass;
+        const gi = pass.illuminationPass, render = gi.render;
+        const options = { width: 320, height: 240, sampleLevel: 2, preset: "current", transparent: false };
+        const illumination = { mode: "ssgi", iterations: 64, denoise: false };
+        const abort = new AbortController();
+        const state = () => JSON.stringify([c.getCameraSnapshot(), c.trajectory.getTrajectoryState().currentFrame,
+            cv.props.illumination, pass.props.illumination, pass.props.multiSample]);
+        const initial = state();
+        let steps = 0, receipts = 0, rejected = false;
+        gi.render = function(ctx: any, props: any, ...args: any[]) {
+            if (props.illumination.denoise) throw new Error("Denoising stayed enabled");
+            const value = render.call(this, ctx, props, ...args);
+            if (++steps === 2) abort.abort();
+            return value;
+        };
+        try {
+            await c.getImageDataUri({ ...options, illumination, signal: abort.signal, onIllumination: () => receipts++ });
+        } catch (error) {
+            if (!abort.signal.aborted) throw error;
+            rejected = true;
+        } finally { gi.render = render; }
+        if (state() !== initial) throw new Error("Cancelled SSGI leaked camera, frame or pass settings");
+        // Exercise the native support predicate with one required capability withheld.
+        const extensions = cv.webgl.extensions, float = extensions.colorBufferFloat;
+        let unsupported;
+        try {
+            extensions.colorBufferFloat = null;
+            unsupported = await c.getImageDataUri({ ...options, illumination, onIllumination: () => receipts++ });
+        } finally { extensions.colorBufferFloat = float; }
+        const uri = await c.getImageDataUri(options);
+        return { steps, receipts, rejected, error: unsupported?.error_type, recovered: uri === reference && state() === initial };
+    }, reference);
+    assert.deepEqual(result, { steps: 2, receipts: 0, rejected: true, error: "SSGI_UNSUPPORTED", recovered: true });
+    console.log(JSON.stringify(result));
 }

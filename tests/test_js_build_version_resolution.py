@@ -82,6 +82,7 @@ def test_build_routes_refuse_unreviewed_molstar_cache_inputs(tmp_path, target, u
     # still reaches the component-cache bytes it is meant to exercise.
     for manifest in (
         "reviewed-image-assets.json",
+        "reviewed-image-illumination.json",
         "reviewed-picking-readiness.json",
         "reviewed-pick-fence.json",
         "reviewed-pick-linking.json",

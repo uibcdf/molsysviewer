@@ -1,0 +1,10 @@
+{
+  "issue": "MolI/molsysviewer#39",
+  "version": "5.13.1",
+  "files": {
+    "lib/mol-canvas3d/passes/image.js": "c825d20f26c609ff53069b3129775adbf4688ce9e220fd7acce04619e77a1d40",
+    "lib/mol-canvas3d/passes/illumination.js": "f0d70ff685f34a54b74bd719fc4ae621889aad9931e7a8132fe6b1f4394e24b4",
+    "lib/mol-canvas3d/passes/tracing.js": "28436dd5f69a479b4fefde2554ce7edd9ec5a7706437a050b64a9d27624965b0",
+    "lib/mol-plugin/util/viewport-screenshot.js": "57bb8f257a84db26a135e143b9bb966f51a95366b6ce60de6a1e59233d0f8fc6"
+  }
+}

@@ -823,6 +823,25 @@ At this stage these presets are intentionally modest. They currently steer only
 the background treatment used during the capture itself, and the live viewer
 state is restored immediately after export.
 
+For an opt-in progressive still, pass
+`illumination={"mode": "ssgi", "iterations": 64, "denoise": True}` to
+`image`, `image_async`, `figure` or `FigureSpec`. The iteration count must
+be a power of two from 4 to 256. Denoising defaults to true. An explicit
+recipe on `figure` overrides the one in its spec. An omitted option
+inherits the spec if present and otherwise leaves the ordinary PNG
+unchanged. See the [notebook example](../user/cookbook/figure_export_workbench.md#try-progressive-lighting-in-python).
+Increase the live timeout to allow for tracing. Studio does not yet
+support this setting and `set_figure_spec` rejects a lit spec.
+
+An illuminated PNG carries an iTXt field named `MolSysViewer illumination`.
+Its JSON contains the normalized `requested` recipe and the renderer's
+`actual` result with completed iterations, `schedule` and `sample_level`.
+The latter describes the sampling setting preserved on the pass. Mol*
+uses it to choose camera jitter during tracing. It is independent of
+the requested iteration budget and output scale.
+Unsupported hardware, missing confirmation or incomplete rendering fails
+the export before publication. The setting applies only to the still.
+
 `view.export.figure(...)` is now the first explicit figure-oriented wrapper above
 raw image export. It currently provides:
 

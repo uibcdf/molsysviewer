@@ -17,6 +17,7 @@ JS = ROOT / "molsysviewer/js"
 _REVIEW_TARGETS = {
     "component-cache": "lib/mol-model-formats/structure/basic/properties.js",
     "image-assets": "lib/mol-canvas3d/passes/smaa.js",
+    "image-illumination": "lib/mol-canvas3d/passes/tracing.js",
     "picking-readiness": "lib/mol-canvas3d/helper/pick-helper.js",
     "pick-fence": "lib/mol-canvas3d/passes/pick.js",
     "pick-linking": "lib/mol-canvas3d/helper/shader-manager.js",
@@ -36,6 +37,12 @@ def test_reviewed_readers_cover_their_native_inputs():
     def files(name):
         return set(json.loads((JS / "scripts" / f"reviewed-{name}.json").read_text())["files"])
 
+    assert files("image-illumination") == {
+        "lib/mol-canvas3d/passes/image.js",
+        "lib/mol-canvas3d/passes/illumination.js",
+        "lib/mol-canvas3d/passes/tracing.js",
+        "lib/mol-plugin/util/viewport-screenshot.js",
+    }
     assert files("image-assets") == {
         "lib/mol-canvas3d/passes/image.js",
         "lib/mol-canvas3d/passes/draw.js",

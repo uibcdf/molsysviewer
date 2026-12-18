@@ -1,4 +1,5 @@
 import type { MolSysViewerController } from "../managers/viewer-controller";
+import type { IlluminationRecord } from "../plugin/image-illumination";
 import { readCanvasDraw } from "../managers/canvas-draw";
 import type { MovingVisualSnapshot } from "./visual-state-snapshot";
 import { captureMovieFrame } from "./movie-frame-capture";
@@ -174,7 +175,7 @@ export async function handleFrontendRequest(controller: RequestController, messa
     if (message.op !== "request_image_export") throw new Error("Unknown frontend request.");
     const studioImage = isStudioImageRequest(message);
     const correlated = needsCaptureReservation(message);
-    const size: { rendered_width?: number; rendered_height?: number } = {};
+    const output: { rendered_width?: number; rendered_height?: number; illumination?: IlluminationRecord } = {};
     const options = {
         width: typeof message.width === "number" ? message.width : undefined,
         height: typeof message.height === "number" ? message.height : undefined,
@@ -182,9 +183,13 @@ export async function handleFrontendRequest(controller: RequestController, messa
         transparent: !!message.transparent,
         preset: typeof message.preset === "string" ? message.preset : undefined,
         cameraSnapshot: message.camera_snapshot && typeof message.camera_snapshot === "object" ? message.camera_snapshot : undefined,
+        ...(message.illumination === undefined ? {} : {
+            illumination: message.illumination,
+            onIllumination: (record: IlluminationRecord) => { output.illumination = record; },
+        }),
         ...(correlated ? { signal: capture?.signal } : {}),
         ...(studioImage ? { nativeViewport: true } : correlated ? {
-            onSize: (width: number, height: number) => { size.rendered_width = width; size.rendered_height = height; },
+            onSize: (width: number, height: number) => { output.rendered_width = width; output.rendered_height = height; },
         } : {}),
     };
     const metadata = {
@@ -198,7 +203,7 @@ export async function handleFrontendRequest(controller: RequestController, messa
         if (capture?.signal.aborted) return;
         const result = await controller.getImageDataUri(options);
         if (capture?.signal.aborted) return;
-        if (typeof result === "string" && result) send({ ...metadata, ...size, data_uri: result });
+        if (typeof result === "string" && result) send({ ...metadata, ...output, data_uri: result });
         else if (result && typeof result === "object" && result.success === false) send({ ...result, ...metadata });
         else if (correlated) send({ ...metadata, success: false, message: "PNG rendering returned no image." });
     } catch (error) {

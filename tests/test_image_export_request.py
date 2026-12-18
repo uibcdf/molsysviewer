@@ -34,6 +34,123 @@ def test_request_image_export_sends_message_when_ready():
     ]
 
 
+@pytest.mark.parametrize(
+    "invalid",
+    [
+        "ssgi",
+        {},
+        {"mode": "unknown", "iterations": 4},
+        {"mode": "ssgi"},
+        {"mode": "ssgi", "iterations": 4, "denoise": 1},
+        {"mode": "ssgi", "iterations": 4, "targetFps": 30},
+        *({"mode": "ssgi", "iterations": n} for n in (False, 0, 2, 4.0, 5, 512)),
+    ],
+)
+def test_illumination_rejects_invalid_recipes_before_dispatch(invalid, tmp_path):
+    with MolSysView() as view:
+        view._ready = True
+        sent = []
+        view.widget.send = sent.append
+        with pytest.raises(ValueError):
+            view.export.image(str(tmp_path / "invalid.png"), illumination=invalid)
+        with pytest.raises(ValueError):
+            FigureSpec(illumination=invalid)
+        assert not sent and not list(tmp_path.iterdir())
+
+
+def test_ssgi_png_requires_a_matching_render_record_and_preserves_image_data(tmp_path):
+    import asyncio
+    import json
+
+    from molsysviewer._private.png import chunks
+    from molsysviewer.demo import demo
+    from PIL import Image
+
+    request = {"mode": "ssgi", "iterations": 4, "denoise": False}
+    actual = {**request, "schedule": "ssgi-ramp-v1", "sample_level": 2}
+    path = tmp_path / "lit.png"
+    path.write_bytes(b"existing")
+    with demo["dialanine"] as view:
+        view._ready = True
+        records = []
+
+        def reply(message):
+            if message["op"] != "request_image_export":
+                return
+            assert message["illumination"] == request
+            view._handle_frontend_event(
+                dict(
+                    event="image_export",
+                    format="png",
+                    data_uri=png_uri(16, 16),
+                    rendered_width=16,
+                    rendered_height=16,
+                    request_id=message["request_id"],
+                    capture_revision=message["capture_revision"],
+                    **records.pop(0),
+                )
+            )
+
+        view.widget.send = reply
+        for mismatch in (
+            None,
+            request,
+            {**actual, "iterations": 8},
+            {**actual, "iterations": 4.0},
+            {**actual, "mode": "ordinary"},
+            {**actual, "denoise": 0},
+            {**actual, "schedule": "adaptive"},
+            {**actual, "sample_level": False},
+        ):
+            records.append({} if mismatch is None else {"illumination": mismatch})
+            with pytest.raises(ValueError, match="confirm"):
+                view.export.image(str(path), illumination=request)
+            assert path.read_bytes() == b"existing"
+        records.append({"success": False, "error_type": "SSGI_UNSUPPORTED", "message": "Lighting unavailable"})
+        with pytest.raises(ValueError, match="Lighting unavailable"):
+            asyncio.run(view.export.image_async(str(path), illumination=request))
+        assert path.read_bytes() == b"existing"
+        for export in (
+            lambda: view.export.image(str(path), illumination=request),
+            lambda: asyncio.run(view.export.image_async(str(path), illumination=request)),
+            lambda: view.export.figure(str(path), figure_spec=FigureSpec(illumination=request)),
+        ):
+            records.append({"illumination": actual})
+            export()
+            with Image.open(path) as image:
+                assert json.loads(image.info["MolSysViewer illumination"]) == {"requested": request, "actual": actual}
+            assert [bytes(c) for tag, c in chunks(path.read_bytes()) if tag == b"IDAT"] == [
+                bytes(c) for tag, c in chunks(rgb_png(16, 16)) if tag == b"IDAT"
+            ]
+        assert not records and not view._image_requests._pending
+
+
+def test_illumination_figure_recipe_and_headless_checks(tmp_path):
+    import json
+
+    original = {"mode": "ssgi", "iterations": 64}
+    normalized = dict(original, denoise=True)
+    with MolSysView() as view:
+        spec = FigureSpec.from_view(view, illumination=original, include_camera=False)
+        original["iterations"] = 32
+        assert spec.illumination == normalized
+        assert FigureSpec(**spec.info()) == spec
+        assert "illumination" not in FigureSpec().info()
+        assert all(s.illumination == normalized for s in spec.build_publication_variants().values())
+        assert spec.with_overrides(illumination=original).illumination == dict(original, denoise=True)
+        with pytest.raises(ValueError, match="Studio"):
+            view.set_figure_spec(spec)
+        view._ready = True
+        assert _capture_request(view, illumination=original)[0]["illumination"] == dict(original, denoise=True)
+        out = tmp_path / "headless.png"
+        with pytest.raises(ValueError, match="confirm"):
+            view._publish_headless_png(out, png_uri(), 1, 1, 1, normalized, None)
+        assert not out.exists()
+        actual = dict(normalized, sample_level=4, schedule="ssgi-ramp-v1")
+        view._publish_headless_png(out, png_uri(), 1, 1, 1, normalized, json.dumps(actual))
+        assert b"MolSysViewer illumination" in out.read_bytes()
+
+
 def test_request_image_export_includes_camera_snapshot_when_provided():
     view = MolSysView(debug_js=True)
     view._ready = True  # noqa: SLF001
@@ -850,6 +967,7 @@ def test_live_jupyter_png_cancellation_and_recovery(tmp_path):
     assert receipt["process_cleanup"]["survivors"] == receipt["process_cleanup"]["errors"] == []
     result = json.loads((output / "observations.json").read_text())
     assert result["png_recovered"] and result["png_cycles"] == 30
+    assert result["illumination"]["actual"]["iterations"] == 4
     assert result["panel_busy_then_recovered"] and len(result["movie_progress"]) >= 2
 
 

@@ -906,6 +906,8 @@ class SceneMixin:
         """Anchor a figure recipe to the viewer workbench Scene section."""
         if not isinstance(figure_spec, FigureSpec):
             raise TypeError("set_figure_spec expects a FigureSpec instance.")
+        if figure_spec.illumination is not None:
+            raise ValueError("Studio cannot retain illumination yet. Use view.export.figure(..., figure_spec=spec).")
         payload: dict = {
             "op": "set_figure_spec",
             "figure_preset": figure_spec.preset,

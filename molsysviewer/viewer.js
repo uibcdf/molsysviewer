@@ -159194,6 +159194,76 @@ async function waitForSmaaTextures(pass, signals = [], timeoutMs = 5e3) {
   });
 }
 
+// src/plugin/image-illumination.ts
+function imageIllumination(value) {
+  const data = value;
+  const count4 = data?.iterations;
+  if (data?.mode !== "ssgi" || typeof data.denoise !== "boolean" || typeof count4 !== "number" || !Number.isInteger(count4) || count4 < 4 || count4 > 256 || (count4 & count4 - 1) !== 0 || Object.keys(data).some((key3) => !["mode", "iterations", "denoise"].includes(key3))) {
+    throw new Error("Expected SSGI illumination, a power of two from 4 to 256 iterations and a denoise flag.");
+  }
+  return { mode: "ssgi", iterations: count4, denoise: data.denoise };
+}
+async function illuminatedImage(pass, ctx, size4, requested, signal) {
+  const previous = pass.props.illumination;
+  const sampling = pass.props.multiSample;
+  const settings = {
+    ...previous,
+    enabled: true,
+    maxIterations: Math.log2(requested.iterations),
+    denoise: requested.denoise,
+    // Zero FPS makes the native time budget unbounded. Steps ramp by one
+    // per iteration from 16 to 32, then refinements increase from 1 to 4.
+    targetFps: 0,
+    steps: 32,
+    refineSteps: 4,
+    rendersPerFrame: [1, 1]
+  };
+  let started = false, completed = 0;
+  function checkPass() {
+    signal.throwIfAborted();
+    if (pass.props.illumination !== settings || pass.props.multiSample !== sampling) {
+      throw new Error("The image pass changed during SSGI tracing.");
+    }
+  }
+  const progress = {
+    isSynchronous: ctx.isSynchronous,
+    get shouldUpdate() {
+      checkPass();
+      return true;
+    },
+    update(event) {
+      checkPass();
+      if (!event || typeof event === "string") throw new Error("Missing SSGI tracing progress.");
+      if (!started) {
+        if (event.max !== requested.iterations) throw new Error("Unexpected SSGI iteration budget.");
+        started = true;
+        return ctx.update({ ...event, current: 0 });
+      }
+      if (event.current !== completed + 1 || event.max !== void 0) {
+        throw new Error("Unexpected SSGI iteration sequence.");
+      }
+      completed++;
+      if (ctx.shouldUpdate || completed === requested.iterations) return ctx.update(event);
+    }
+  };
+  pass.setProps({ illumination: settings });
+  try {
+    const data = await pass.getImageData(progress, size4.width, size4.height, size4.viewport);
+    checkPass();
+    if (completed !== requested.iterations) throw new Error("Mol* did not complete the requested SSGI pass.");
+    const record6 = {
+      mode: "ssgi",
+      iterations: completed,
+      denoise: settings.denoise,
+      schedule: "ssgi-ramp-v1",
+      sample_level: sampling.mode === "off" ? 0 : sampling.sampleLevel
+    };
+    return { data, record: record6 };
+  } finally {
+    pass.setProps({ illumination: previous });
+  }
+}
+
 // src/ui/movie-overlay-composition.ts
 var ns = "http://www.w3.org/2000/svg";
 var MovieOverlayError = class extends Error {
@@ -159662,6 +159732,17 @@ var ViewportImageRenderer = class {
     }
     const helper = source.plugin.helpers.viewportScreenshot;
     if (!helper) return;
+    if (options.illumination !== void 0) {
+      options = { ...options, illumination: imageIllumination(options.illumination) };
+      const canvas = source.plugin.canvas3d;
+      if (!canvas || !IlluminationPass.isSupported(canvas.webgl)) return {
+        success: false,
+        error_type: "SSGI_UNSUPPORTED",
+        message: "The originating WebGL canvas does not support SSGI illumination.",
+        requested_width: scaledWidth,
+        requested_height: scaledHeight
+      };
+    }
     const signal = options.signal ? AbortSignal.any([this.lifetime.signal, options.signal]) : this.lifetime.signal;
     signal.throwIfAborted();
     const snapshot = options.cameraSnapshot ? source.getCameraSnapshot() : void 0;
@@ -159708,7 +159789,7 @@ var ViewportImageRenderer = class {
       if (appliedCamera && cameraSyncFingerprint(source.getCameraSnapshot()) !== appliedCamera) {
         throw new Error("The camera changed before PNG export.");
       }
-      const uri = options.signal ? await this.renderCancellable(source.plugin, options, scaledWidth, scaledHeight, signal) : await helper.getImageDataUri();
+      const uri = options.signal || options.illumination ? await this.renderCancellable(source.plugin, options, scaledWidth, scaledHeight, signal) : await helper.getImageDataUri();
       signal.throwIfAborted();
       if (appliedCamera && cameraSyncFingerprint(source.getCameraSnapshot()) !== appliedCamera) {
         throw new Error("The camera changed during PNG export.");
@@ -159732,7 +159813,7 @@ var ViewportImageRenderer = class {
   }
   async renderCancellable(plugin, options, width, height, signal) {
     const helper = plugin.helpers.viewportScreenshot;
-    const task = Task.create(options.nativeViewport || options.onSize ? "Render PNG image" : "Render Movie frame", async (ctx) => {
+    const task = Task.create(options.nativeViewport || options.onSize || options.illumination ? "Render PNG image" : "Render Movie frame", async (ctx) => {
       const running = plugin.animationLoop.isAnimating;
       if (running) plugin.animationLoop.stop({ noDraw: true });
       try {
@@ -159742,8 +159823,13 @@ var ViewportImageRenderer = class {
         await pass.updateBackground();
         signal.throwIfAborted();
         const size4 = options.nativeViewport ? helper.getSizeAndViewport() : { width, height, viewport: void 0 };
-        const data = await pass.getImageData(ctx, size4.width, size4.height, size4.viewport);
+        const lit = options.illumination ? await illuminatedImage(pass, ctx, size4, options.illumination, signal) : void 0;
+        const data = lit ? lit.data : await pass.getImageData(ctx, size4.width, size4.height, size4.viewport);
         signal.throwIfAborted();
+        if (lit) {
+          if (plugin.canvas3d?.webgl.gl.isContextLost() !== false) throw new Error("Lost WebGL context during SSGI.");
+          options.onIllumination?.(lit.record);
+        }
         const canvas = document.createElement("canvas");
         canvas.width = data.width;
         canvas.height = data.height;
@@ -197142,7 +197228,7 @@ async function handleFrontendRequest(controller, message, send, capture) {
   if (message.op !== "request_image_export") throw new Error("Unknown frontend request.");
   const studioImage = isStudioImageRequest(message);
   const correlated = needsCaptureReservation(message);
-  const size4 = {};
+  const output = {};
   const options = {
     width: typeof message.width === "number" ? message.width : void 0,
     height: typeof message.height === "number" ? message.height : void 0,
@@ -197150,11 +197236,17 @@ async function handleFrontendRequest(controller, message, send, capture) {
     transparent: !!message.transparent,
     preset: typeof message.preset === "string" ? message.preset : void 0,
     cameraSnapshot: message.camera_snapshot && typeof message.camera_snapshot === "object" ? message.camera_snapshot : void 0,
+    ...message.illumination === void 0 ? {} : {
+      illumination: message.illumination,
+      onIllumination: (record6) => {
+        output.illumination = record6;
+      }
+    },
     ...correlated ? { signal: capture?.signal } : {},
     ...studioImage ? { nativeViewport: true } : correlated ? {
       onSize: (width, height) => {
-        size4.rendered_width = width;
-        size4.rendered_height = height;
+        output.rendered_width = width;
+        output.rendered_height = height;
       }
     } : {}
   };
@@ -197174,7 +197266,7 @@ async function handleFrontendRequest(controller, message, send, capture) {
     if (capture?.signal.aborted) return;
     const result2 = await controller.getImageDataUri(options);
     if (capture?.signal.aborted) return;
-    if (typeof result2 === "string" && result2) send({ ...metadata, ...size4, data_uri: result2 });
+    if (typeof result2 === "string" && result2) send({ ...metadata, ...output, data_uri: result2 });
     else if (result2 && typeof result2 === "object" && result2.success === false) send({ ...result2, ...metadata });
     else if (correlated) send({ ...metadata, success: false, message: "PNG rendering returned no image." });
   } catch (error2) {
@@ -202507,7 +202599,12 @@ async function bootDocsView(opts) {
     if (!canvas) throw new Error("Exported scene has no WebGL canvas.");
     await waitForCanvasDraw(canvas);
     if (ui.headless_image) {
-      const png = await controller.getImageDataUri(ui.headless_image);
+      const png = await controller.getImageDataUri({
+        ...ui.headless_image,
+        onIllumination: (record6) => {
+          hostEl.dataset.molsysviewerIllumination = JSON.stringify(record6);
+        }
+      });
       if (typeof png !== "string" || !png.startsWith("data:image/png;base64,")) {
         throw new Error(png && typeof png === "object" ? png.message : "Mol* did not produce a PNG.");
       }

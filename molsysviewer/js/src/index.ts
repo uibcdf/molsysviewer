@@ -645,7 +645,10 @@ export async function bootDocsView(opts: {
         if (!canvas) throw new Error("Exported scene has no WebGL canvas.");
         await waitForCanvasDraw(canvas);
         if (ui.headless_image) {
-            const png = await controller.getImageDataUri(ui.headless_image);
+            const png = await controller.getImageDataUri({
+                ...ui.headless_image,
+                onIllumination: record => { hostEl.dataset.molsysviewerIllumination = JSON.stringify(record); },
+            });
             if (typeof png !== "string" || !png.startsWith("data:image/png;base64,")) {
                 throw new Error(png && typeof png === "object" ? png.message : "Mol* did not produce a PNG.");
             }

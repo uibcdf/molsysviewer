@@ -4,6 +4,7 @@ import { BehaviorSubject } from "rxjs";
 import { Camera } from "molstar/lib/mol-canvas3d/camera";
 import { readCanvasDraw, waitForCanvasDraw } from "../../src/managers/canvas-draw";
 import { CapturePresentationFence } from "../../src/managers/capture-presentation";
+import { imageIllumination, illuminatedImage } from "../../src/plugin/image-illumination";
 import { captureAtScenePrefix, handleFrontendRequest, needsCaptureReservation, VisualStateCaptureRequests } from "../../src/messages/frontend-requests";
 
 test("Python PNG reserves the scene and echoes the pair and resolved size without Studio ownership", async () => {
@@ -25,9 +26,50 @@ test("Python PNG reserves the scene and echoes the pair and resolved size withou
         assert.equal(replies[0].capture_revision, message.capture_revision);
         assert.equal(replies[0].rendered_width, 360);
         assert.equal(replies[0].rendered_height, 240);
+        assert.equal("illumination" in replies[0], false);
         assert.equal("studio_image_request_id" in replies[0], false);
         assert.equal(requests.reserve(message), null);
     } finally { requests.dispose(); }
+});
+
+test("Python PNG reports only the illumination completed by this capture", async () => {
+    const requests = new VisualStateCaptureRequests(), replies: any[] = [];
+    const illumination = { mode: "ssgi", iterations: 4, denoise: false };
+    const message = { op: "request_image_export", request_id: "python", capture_revision: "lit", illumination };
+    const actual = { ...illumination, schedule: "ssgi-ramp-v1", sample_level: 2 };
+    const controller: any = { getImageDataUri: async (options: any) => {
+        assert.deepEqual(options.illumination, illumination);
+        options.onIllumination(actual);
+        return "data:image/png;base64,iVBORw0KGgo";
+    } };
+    try {
+        await handleFrontendRequest(controller, message, reply => replies.push(reply), requests.reserve(message)!);
+        assert.deepEqual(replies[0].illumination, actual);
+        assert.equal(replies[0].capture_revision, message.capture_revision);
+    } finally { requests.dispose(); }
+});
+
+test("SSGI rejects ordinary fallback, missing iterations and changed native progress", async () => {
+    const request = imageIllumination({ mode: "ssgi", iterations: 4, denoise: true });
+    for (const invalid of [null, false, { ...request, denoise: 1 }, { ...request, steps: 16 },
+        ...[0, 2, 4.5, 5, 512].map(iterations => ({ ...request, iterations }))]) {
+        assert.throws(() => imageIllumination(invalid), /SSGI/);
+    }
+    const previous = { enabled: false };
+    const ctx = { isSynchronous: false, shouldUpdate: false, update() {} };
+    for (const events of [[], [{ max: 8 }], [{ max: 4 }, { current: 1 }], [{ max: 4 }, { current: 2 }]]) {
+        const pass: any = {
+            props: { illumination: previous, multiSample: { mode: "on", sampleLevel: 2 } },
+            setProps(value: object) { Object.assign(this.props, value); },
+            async getImageData(progress: typeof ctx & { update: (event: object) => void }) {
+                for (const event of events) progress.update(event);
+                return {};
+            },
+        };
+        await assert.rejects(illuminatedImage(pass, ctx, { width: 1, height: 1 }, request,
+            new AbortController().signal), /SSGI/);
+        assert.equal(pass.props.illumination, previous);
+    }
 });
 
 test("Python PNG errors retain both identifiers and cancellation suppresses late pixels", async () => {

@@ -380,7 +380,14 @@ async def save_live_png(view, path, *, timeout: float, **options) -> None:
 
         def commit():
             captured.validate(view)
-            view._publish_image_export(path, reply, options["width_px"], options["height_px"], options["scale"])
+            view._publish_image_export(
+                path,
+                reply,
+                options["width_px"],
+                options["height_px"],
+                options["scale"],
+                illumination=options.get("illumination"),
+            )
 
         await _capture_owned_call(view, commit, deadline=deadline)
     finally:

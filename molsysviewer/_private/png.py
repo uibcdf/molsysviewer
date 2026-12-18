@@ -1,5 +1,6 @@
 """Validate PNG framing without requiring the optional figure dependencies."""
 
+import json
 import math
 import os
 import struct
@@ -8,6 +9,7 @@ import zlib
 from pathlib import Path
 
 SIGNATURE = b"\x89PNG\r\n\x1a\n"
+ILLUMINATION_KEY = "MolSysViewer illumination"
 
 
 def chunks(blob):
@@ -68,6 +70,10 @@ def _validate_canvas(blob, width, height, scale):
                     raise ValueError(f"PNG dimensions {w}x{h} differ from {expected[0]}x{expected[1]}.")
             stride = 1 + w * (4 if colour == 6 else 3)
             size = stride * h
+        elif (
+            tag in (b"iTXt", b"tEXt", b"zTXt") and bytes(chunk[8:88]).partition(b"\x00")[0] == ILLUMINATION_KEY.encode()
+        ):
+            raise ValueError("Unexpected illumination metadata in a raw canvas PNG.")
         elif tag == b"IDAT":
             data = chunk[8:-4]
             while data:
@@ -86,7 +92,7 @@ def _validate_canvas(blob, width, height, scale):
             raise ValueError("Incomplete PNG image data.")
 
 
-def write_canvas_png(filename, blob, width, height, scale):
+def write_canvas_png(filename, blob, width, height, scale, *, illumination=None):
     """Validate before staging and publish only a completely written PNG."""
     try:
         _validate_canvas(blob, width, height, scale)
@@ -95,5 +101,12 @@ def write_canvas_png(filename, blob, width, height, scale):
     destination = Path(filename)
     with tempfile.TemporaryDirectory(dir=destination.parent, prefix=".msv-png-") as scratch:
         temporary = Path(scratch) / "image.png"
-        temporary.write_bytes(blob)
+        if illumination is None:
+            temporary.write_bytes(blob)
+        else:
+            # Insert the receipt after the validated signature and IHDR. Preserve all image samples.
+            header = len(SIGNATURE) + 12 + 13
+            record = text_chunk(ILLUMINATION_KEY, json.dumps(illumination, allow_nan=False, sort_keys=True))
+            with temporary.open("wb") as stream:
+                stream.writelines((blob[:header], record, memoryview(blob)[header:]))
         os.replace(temporary, destination)

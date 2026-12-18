@@ -24,6 +24,7 @@ from .._private.argdigest import digest
 from .._private.argdigest.argument.background import digest_background
 from .._private.argdigest.argument.controls_mode import digest_controls_mode
 from .._private.argdigest.argument.viewer_mode import digest_viewer_mode
+from .._private.image_illumination import illumination_record, normalize_illumination
 from .._private.smonitor import CATALOG, META, PACKAGE_ROOT
 from .._private.smonitor.warnings import StructureStreamFallbackWarning, warn
 from .._private.smonitor_emit import emit_suppressed_exception
@@ -3604,6 +3605,7 @@ class MolSysView(
         transparent: bool = False,
         preset: str = "current",
         camera_snapshot: dict | None = None,
+        illumination: dict | None = None,
         timeout_s: float,
     ):
         """Reserve before sending. Even an immediate reply belongs to this request."""
@@ -3619,6 +3621,8 @@ class MolSysView(
             payload["height"] = int(height_px)
         if camera_snapshot:
             payload["camera_snapshot"] = dict(camera_snapshot)
+        if illumination is not None:
+            payload["illumination"] = normalize_illumination(illumination)
         request = self._image_requests.begin(
             endpoint_id="primary", reply_event="image_export", revision=uuid.uuid4().hex, timeout=timeout_s
         )
@@ -3875,6 +3879,7 @@ class MolSysView(
         transparent: bool = False,
         preset: str = "current",
         camera_snapshot: dict | None = None,
+        illumination: dict | None = None,
         timeout_s: float = _HEADLESS_RENDER_TIMEOUT_S,
     ) -> None:
         """Render the scene without a live Jupyter frontend and save a PNG.
@@ -3901,6 +3906,7 @@ class MolSysView(
                 transparent=transparent,
                 preset=preset,
                 camera_snapshot=camera_snapshot,
+                illumination=illumination,
                 timeout_s=timeout_s,
             )
             return
@@ -3919,6 +3925,7 @@ class MolSysView(
                 transparent=transparent,
                 preset=preset,
                 camera_snapshot=camera_snapshot,
+                illumination=illumination,
                 timeout_s=timeout_s,
             )
             return
@@ -3929,7 +3936,9 @@ class MolSysView(
 
         raise RuntimeError("Headless image export failed.\n" + "\n".join(f"  • {e}" for e in errors))
 
-    def _headless_image_page(self, runtime_url, width, height, scale, transparent, preset, camera_snapshot):
+    def _headless_image_page(
+        self, runtime_url, width, height, scale, transparent, preset, camera_snapshot, illumination=None
+    ):
         return self._build_lite_html(
             title="MolSysViewer Headless Export",
             include_controls=False,
@@ -3944,17 +3953,18 @@ class MolSysView(
                 "transparent": transparent,
                 "preset": preset,
                 "cameraSnapshot": camera_snapshot,
+                **({"illumination": normalize_illumination(illumination)} if illumination is not None else {}),
             },
         )
 
     @staticmethod
-    def _write_png_data_uri(output_filename, data_uri, width=None, height=None, scale=1.0):
+    def _write_png_data_uri(output_filename, data_uri, width=None, height=None, scale=1.0, *, illumination=None):
         from .._private.png import write_canvas_png
 
         if not isinstance(data_uri, str) or not data_uri.startswith("data:image/png;base64,"):
             raise RuntimeError("Frontend image export did not return a PNG data URI.")
         image_bytes = base64.b64decode(data_uri.split(",", 1)[1], validate=True)
-        write_canvas_png(output_filename, image_bytes, width, height, scale)
+        write_canvas_png(output_filename, image_bytes, width, height, scale, illumination=illumination)
 
     def _export_image_headless_qt(
         self,
@@ -3966,6 +3976,7 @@ class MolSysView(
         transparent: bool = False,
         preset: str = "current",
         camera_snapshot: dict | None = None,
+        illumination: dict | None = None,
         timeout_s: float = _HEADLESS_RENDER_TIMEOUT_S,
     ) -> None:
         """Headless render via Qt WebEngine (PySide6_uibcdf or PySide6)."""
@@ -4006,7 +4017,7 @@ class MolSysView(
 
         w, h = int(width_px or 1280), int(height_px or 720)
         html = self._headless_image_page(
-            viewer_js.resolve().as_uri(), w, h, scale, transparent, preset, camera_snapshot
+            viewer_js.resolve().as_uri(), w, h, scale, transparent, preset, camera_snapshot, illumination
         )
 
         with tempfile.TemporaryDirectory(prefix="molsysviewer-qt-") as directory:
@@ -4031,14 +4042,19 @@ class MolSysView(
                     if state:
                         return
                     if isinstance(result, str) and result:
-                        state["png" if result.startswith("data:") else "error"] = result
+                        state["result"] = result
                         loop.quit()
                     else:
                         poll.start(200)
 
                 view.page().runJavaScript(  # type: ignore[union-attr]
-                    "document.getElementById('molsysviewer-root')?.dataset.molsysviewerPng || "
-                    "document.getElementById('molsysviewer-root')?.dataset.molsysviewerImageError || ''",
+                    """(() => {
+                        const d = document.getElementById('molsysviewer-root')?.dataset;
+                        if (d?.molsysviewerImageError) return d.molsysviewerImageError;
+                        if (!d?.molsysviewerPng) return '';
+                        return d.molsysviewerIllumination
+                            ? JSON.stringify([d.molsysviewerPng, d.molsysviewerIllumination]) : d.molsysviewerPng;
+                    })()""",
                     _cb,
                 )
 
@@ -4074,9 +4090,19 @@ class MolSysView(
                 view.stop()
                 view.close()
                 view.deleteLater()
+                # This private event loop has already exited. Deliver only the
+                # hidden view's deferred deletion before its profile shuts down.
+                _c.QCoreApplication.sendPostedEvents(view, _c.QEvent.Type.DeferredDelete)
             if state.get("error"):
                 raise RuntimeError(state["error"])
-            self._write_png_data_uri(output_filename, state.get("png"), w, h, scale)
+            result = state.get("result", "")
+            if result.startswith("data:"):
+                png, actual = result, None
+            elif result.startswith("["):
+                png, actual = json.loads(result)
+            else:
+                raise RuntimeError(result or "Qt returned no image.")
+            self._publish_headless_png(output_filename, png, w, h, scale, illumination, actual)
 
     def _export_image_headless_playwright(
         self,
@@ -4088,6 +4114,7 @@ class MolSysView(
         transparent: bool = False,
         preset: str = "current",
         camera_snapshot: dict | None = None,
+        illumination: dict | None = None,
         timeout_s: float = _HEADLESS_RENDER_TIMEOUT_S,
     ) -> None:
         """Headless render via playwright (shared Chromium browser binary)."""
@@ -4109,7 +4136,7 @@ class MolSysView(
         with runtime_html_server(viewer_js_path) as host:
             w, h = int(width_px or 1280), int(height_px or 720)
             html = self._headless_image_page(
-                f"{host.origin}/viewer.js", w, h, scale, transparent, preset, camera_snapshot
+                f"{host.origin}/viewer.js", w, h, scale, transparent, preset, camera_snapshot, illumination
             )
             (host.directory / "view.html").write_text(html, encoding="utf-8")
             with sync_playwright() as pw:
@@ -4127,9 +4154,21 @@ class MolSysView(
                     root.wait_for(state="attached", timeout=int(timeout_s * 1000))
                     if error := root.get_attribute("data-molsysviewer-image-error"):
                         raise RuntimeError(error)
-                    self._write_png_data_uri(output_filename, root.get_attribute("data-molsysviewer-png"), w, h, scale)
+                    self._publish_headless_png(
+                        output_filename,
+                        root.get_attribute("data-molsysviewer-png"),
+                        w,
+                        h,
+                        scale,
+                        illumination,
+                        root.get_attribute("data-molsysviewer-illumination"),
+                    )
                 finally:
                     browser.close()
+
+    def _publish_headless_png(self, filename, png, width, height, scale, illumination, actual):
+        record = illumination_record(illumination, json.loads(actual) if actual is not None else None)
+        self._write_png_data_uri(filename, png, width, height, scale, illumination=record)
 
     def _export_image_impl(
         self,
@@ -4141,10 +4180,11 @@ class MolSysView(
         transparent: bool = False,
         preset: str = "current",
         camera_snapshot: dict | None = None,
+        illumination: dict | None = None,
         skip_digestion: bool = False,
     ) -> None:
         """Export the current viewer scene as a PNG image file."""
-        event = self._request_image_export(
+        options = dict(
             width_px=width_px,
             height_px=height_px,
             scale=scale,
@@ -4152,21 +4192,18 @@ class MolSysView(
             preset=preset,
             camera_snapshot=camera_snapshot,
         )
+        if illumination is not None:
+            options["illumination"] = illumination
+        # Progressive tracing can exceed the short interactive screenshot deadline.
+        timing = {"timeout_s": _HEADLESS_RENDER_TIMEOUT_S} if illumination is not None else {}
+        event = self._request_image_export(**options, **timing)
         if event is None:
-            self._export_image_headless(
-                output_filename,
-                width_px=width_px,
-                height_px=height_px,
-                scale=scale,
-                transparent=transparent,
-                preset=preset,
-                camera_snapshot=camera_snapshot,
-            )
+            self._export_image_headless(output_filename, **options)
             return
 
-        self._publish_image_export(output_filename, event, width_px, height_px, scale)
+        self._publish_image_export(output_filename, event, width_px, height_px, scale, illumination=illumination)
 
-    def _publish_image_export(self, output_filename, event, width_px, height_px, scale):
+    def _publish_image_export(self, output_filename, event, width_px, height_px, scale, *, illumination=None):
         if event.get("success") is False or event.get("error_type"):
             message = event.get("message")
             if not isinstance(message, str) or not message:
@@ -4182,7 +4219,10 @@ class MolSysView(
             if not all(type(value) is int and value > 0 for value in (width_px, height_px)):
                 raise ValueError("Missing resolved canvas PNG dimensions.")
             scale = 1.0
-        self._write_png_data_uri(output_filename, event.get("data_uri"), width_px, height_px, scale)
+        record = illumination_record(illumination, event.get("illumination"))
+        self._write_png_data_uri(
+            output_filename, event.get("data_uri"), width_px, height_px, scale, illumination=record
+        )
 
     def _export_figure_impl(
         self,
@@ -4194,6 +4234,7 @@ class MolSysView(
         background: str = "white",
         preset: str = "publication-light",
         camera_snapshot: dict | None = None,
+        illumination: dict | None = None,
         skip_digestion: bool = False,
     ) -> None:
         """Export a first figure-oriented PNG by mapping figure defaults onto image export."""
@@ -4221,6 +4262,7 @@ class MolSysView(
             transparent=transparent,
             preset=export_preset,
             camera_snapshot=camera_snapshot,
+            **({"illumination": illumination} if illumination is not None else {}),
             skip_digestion=True,
         )
 

@@ -888,6 +888,7 @@ export type RequestCameraSnapshotMessage = {
 
 export type RequestImageExportMessage = {
     op: "request_image_export";
+    illumination?: import("../plugin/image-illumination").ImageIllumination;
     request_id?: string;
     capture_revision?: string;
     studio_image_request_id?: string;

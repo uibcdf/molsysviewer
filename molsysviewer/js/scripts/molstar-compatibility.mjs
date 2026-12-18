@@ -21,6 +21,7 @@ import { pendingPrograms } from "./molstar/pending-programs.mjs";
 const reviews = [
   { id: "component-cache", patches: [componentCache] },
   { id: "image-assets" },
+  { id: "image-illumination" },
   { id: "picking-readiness", patches: [pickingReadiness] },
   { id: "pick-fence", patches: [pickFence] },
   { id: "pick-linking", patches: [pickLinking] },

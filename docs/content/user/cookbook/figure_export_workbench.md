@@ -132,6 +132,45 @@ waits for its own canvas reply. If it times out, the previous file stays
 intact. Wait for the scene to finish loading and retry. A view without a
 ready frontend uses the headless renderer.
 
+### Try progressive lighting in Python
+
+To bring out depth around a pocket, export a second PNG with screen-space
+global illumination (SSGI). Keep the camera and size fixed when comparing
+the two images. In a live notebook start with a small preview.
+
+```python
+lighting = {"mode": "ssgi", "iterations": 16, "denoise": True}
+for name, option in [("ordinary", None), ("lit", lighting)]:
+    await view.export.image_async(
+        f"dialanine_{name}.png", width_px=400, height_px=300,
+        camera_snapshot=base_figure.camera_snapshot,
+        illumination=option, timeout=60,
+    )
+```
+
+Use a power of two from 4 to 256 iterations. More iterations can reduce
+grain and increase export time. Denoising defaults to `True`. SSGI uses
+what is visible from the camera. Check the ordinary image before
+interpreting a dark edge as a feature of the molecule.
+
+In a script, pass the same option to `view.export.image` or
+`view.export.figure`. To keep a separate recipe use
+`lit = base_figure.with_overrides(illumination=lighting)`. Keep the
+ordinary recipe for Studio until its export panel supports this option.
+If the renderer cannot complete the requested lighting, the export
+fails and leaves the previous file intact.
+
+You can inspect the settings saved in the lit PNG with Pillow.
+
+```python
+import json
+from PIL import Image
+
+with Image.open("dialanine_lit.png") as image:
+    lighting_record = json.loads(image.info["MolSysViewer illumination"])
+print(lighting_record["requested"], lighting_record["actual"])
+```
+
 ## 5. Derive small named variants
 
 If you want a few closely related outputs, derive them from the same base

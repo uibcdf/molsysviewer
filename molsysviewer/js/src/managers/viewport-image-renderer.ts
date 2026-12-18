@@ -1,7 +1,9 @@
 import type { Camera } from "molstar/lib/mol-canvas3d/camera";
+import { IlluminationPass } from "molstar/lib/mol-canvas3d/passes/illumination";
 import type { PluginContext } from "molstar/lib/mol-plugin/context";
 import { Task } from "molstar/lib/mol-task";
 import { waitForImageAssets } from "../plugin/image-assets";
+import { imageIllumination, illuminatedImage, type ImageIllumination, type IlluminationRecord } from "../plugin/image-illumination";
 import { drawMovieOverlays, type MovieOverlaySnapshot } from "../ui/movie-overlay-composition";
 import { cameraSyncFingerprint } from "./camera-sync";
 import type { SceneHandlers } from "./handlers/scene-handlers";
@@ -14,6 +16,8 @@ export type ViewportImageOptions = {
     preset?: string;
     cameraSnapshot?: Camera.Snapshot;
     sampleLevel?: number;
+    illumination?: ImageIllumination;
+    onIllumination?: (record: IlluminationRecord) => void;
     signal?: AbortSignal;
     movieOverlays?: MovieOverlaySnapshot;
     nativeViewport?: boolean;
@@ -97,6 +101,15 @@ export class ViewportImageRenderer {
         }
         const helper = source.plugin.helpers.viewportScreenshot;
         if (!helper) return;
+        if (options.illumination !== undefined) {
+            options = { ...options, illumination: imageIllumination(options.illumination) };
+            const canvas = source.plugin.canvas3d;
+            if (!canvas || !IlluminationPass.isSupported(canvas.webgl)) return {
+                success: false, error_type: "SSGI_UNSUPPORTED",
+                message: "The originating WebGL canvas does not support SSGI illumination.",
+                requested_width: scaledWidth, requested_height: scaledHeight,
+            };
+        }
         const signal = options.signal ? AbortSignal.any([this.lifetime.signal, options.signal]) : this.lifetime.signal;
         signal.throwIfAborted();
         const snapshot = options.cameraSnapshot ? source.getCameraSnapshot() : undefined;
@@ -144,7 +157,7 @@ export class ViewportImageRenderer {
             if (appliedCamera && cameraSyncFingerprint(source.getCameraSnapshot()) !== appliedCamera) {
                 throw new Error("The camera changed before PNG export.");
             }
-            const uri = options.signal
+            const uri = options.signal || options.illumination
                 ? await this.renderCancellable(source.plugin, options, scaledWidth, scaledHeight, signal)
                 : await helper.getImageDataUri();
             signal.throwIfAborted();
@@ -170,7 +183,7 @@ export class ViewportImageRenderer {
     private async renderCancellable(plugin: PluginContext, options: ViewportImageOptions,
         width: number, height: number, signal: AbortSignal): Promise<string> {
         const helper = plugin.helpers.viewportScreenshot!;
-        const task = Task.create(options.nativeViewport || options.onSize ? "Render PNG image" : "Render Movie frame", async ctx => {
+        const task = Task.create(options.nativeViewport || options.onSize || options.illumination ? "Render PNG image" : "Render Movie frame", async ctx => {
             const running = plugin.animationLoop.isAnimating;
             if (running) plugin.animationLoop.stop({ noDraw: true });
             try {
@@ -180,8 +193,15 @@ export class ViewportImageRenderer {
                 await pass.updateBackground();
                 signal.throwIfAborted();
                 const size = options.nativeViewport ? helper.getSizeAndViewport() : { width, height, viewport: undefined };
-                const data = await pass.getImageData(ctx, size.width, size.height, size.viewport);
+                const lit = options.illumination
+                    ? await illuminatedImage(pass, ctx, size, options.illumination, signal)
+                    : undefined;
+                const data = lit ? lit.data : await pass.getImageData(ctx, size.width, size.height, size.viewport);
                 signal.throwIfAborted();
+                if (lit) {
+                    if (plugin.canvas3d?.webgl.gl.isContextLost() !== false) throw new Error("Lost WebGL context during SSGI.");
+                    options.onIllumination?.(lit.record);
+                }
                 const canvas = document.createElement("canvas");
                 canvas.width = data.width;
                 canvas.height = data.height;

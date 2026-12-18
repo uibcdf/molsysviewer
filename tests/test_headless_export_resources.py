@@ -2,6 +2,7 @@
 
 import hashlib
 import importlib.util
+import json
 import os
 import shutil
 import subprocess
@@ -13,6 +14,7 @@ import imageio.v3 as imageio
 import molsysmt as msm
 import pytest
 from molsysviewer._private.html_server import runtime_html_server
+from PIL import Image
 
 import molsysviewer as msv
 
@@ -53,13 +55,22 @@ def test_html_server_releases_socket_thread_and_workspace_on_exit(tmp_path, fail
     reason="Optional Qt WebEngine backend",
 )
 def test_qt_timeout_cleans_page_and_next_export_can_complete(tmp_path):
-    # Run Qt in its own process but reuse its application for both requests.
+    # Run Qt in its own process and reuse its application across requests.
     core = Path(msv.__file__).resolve().parent / "viewer/core.py"
     script = """
 import hashlib, pathlib, sys, tempfile
 import molsysmt as msm
 import molsysviewer as msv
 import molsysviewer.viewer.core as core
+try:
+    from PySide6.QtWidgets import QApplication
+    from PySide6.QtWebEngineWidgets import QWebEngineView
+except ImportError:
+    from PySide6_uibcdf.QtWidgets import QApplication
+    from PySide6_uibcdf.QtWebEngineWidgets import QWebEngineView
+def check_cleanup():
+    assert not list(directory.glob("molsysviewer-qt-*"))
+    assert not any(isinstance(w, QWebEngineView) for w in QApplication.topLevelWidgets())
 assert pathlib.Path(core.__file__).resolve() == pathlib.Path(sys.argv[1])
 assert hashlib.sha256(pathlib.Path(core.__file__).read_bytes()).hexdigest() == sys.argv[2]
 assert pathlib.Path(msm.__file__).resolve() == pathlib.Path(sys.argv[3])
@@ -73,9 +84,20 @@ with msv.demo["dialanine"] as view:
     else:
         raise AssertionError("Expected the first render to time out")
     assert not output.exists()
-    assert not list(directory.glob("molsysviewer-qt-*"))
+    check_cleanup()
+    view._export_image_headless_qt(
+        str(directory / "traced.png"), width_px=320, height_px=240, illumination={"mode": "ssgi", "iterations": 4},
+    )
+    check_cleanup()
     view._export_image_headless_qt(str(output), width_px=320, height_px=240)
-    assert not list(directory.glob("molsysviewer-qt-*"))
+    check_cleanup()
+    view.export.figure_bundle(
+        directory / "bundle", stem="peptide", observation={"schema": "test.lighting@1"},
+        figure_spec=msv.FigureSpec(
+            width_px=160, height_px=120, scale=1.0, illumination={"mode": "ssgi", "iterations": 4},
+        ),
+    )
+    check_cleanup()
 """
     result = subprocess.run(
         [
@@ -99,6 +121,17 @@ with msv.demo["dialanine"] as view:
     )
     assert result.returncode == 0, result.stdout + result.stderr
     assert imageio.imread(tmp_path / "second.png").shape[:2] == (240, 320)
+    with Image.open(tmp_path / "second.png") as ordinary, Image.open(tmp_path / "traced.png") as traced:
+        assert "MolSysViewer illumination" not in ordinary.info
+        assert json.loads(traced.info["MolSysViewer illumination"])["actual"]["iterations"] == 4
+        assert ordinary.size == traced.size and ordinary.tobytes() != traced.tobytes()
+    figure = tmp_path / "bundle" / "peptide.png"
+    evidence = msv.read_figure_evidence(figure)
+    assert evidence["observation"] == {"schema": "test.lighting@1"}
+    assert evidence["figure"]["illumination"] == {"mode": "ssgi", "iterations": 4, "denoise": True}
+    with Image.open(figure) as image:
+        assert image.size == (160, 120)
+        assert json.loads(image.info["MolSysViewer illumination"])["requested"] == evidence["figure"]["illumination"]
 
 
 @pytest.mark.skipif(os.name == "nt", reason="POSIX read-only directory permission guard")
@@ -125,6 +158,10 @@ with msv.demo["dialanine"] as view:
     view._export_image_headless_playwright(
         sys.argv[2], width_px=160, height_px=120, scale=2, transparent=True, timeout_s=45,
     )
+    view._export_image_headless_playwright(
+        sys.argv[2] + ".lit.png", width_px=160, height_px=120, transparent=True,
+        illumination={"mode": "ssgi", "iterations": 4, "denoise": False}, timeout_s=45,
+    )
 """
     try:
         result = subprocess.run(
@@ -149,6 +186,11 @@ with msv.demo["dialanine"] as view:
         assert image.shape == (240, 320, 4)
         assert image[0, 0, 3] == 0
         assert (image[24:-24, 32:-32, 3] > 0).sum() > 100
+        with Image.open(str(output) + ".lit.png") as traced:
+            record = json.loads(traced.info["MolSysViewer illumination"])
+            assert record["actual"]["denoise"] is False
+            assert record["actual"]["iterations"] == 4
+            assert traced.size == (160, 120) and traced.convert("RGBA").getpixel((0, 0))[3] == 0
         assert not list(package.glob("tmp*.html"))
     finally:
         for directory in directories:

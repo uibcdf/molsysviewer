@@ -9,6 +9,7 @@ from typing import Any
 from smonitor import signal
 
 from ._private.argdigest import digest
+from ._private.image_illumination import normalize_illumination
 
 
 def _workbench_figure_spec(view):
@@ -40,8 +41,10 @@ class FigureSpec:
     background: str = "white"
     preset: str = "publication-light"
     camera_snapshot: dict[str, Any] | None = None
+    illumination: dict[str, Any] | None = None
 
     def __post_init__(self) -> None:
+        object.__setattr__(self, "illumination", normalize_illumination(self.illumination))
         if self.width_px is not None and (not isinstance(self.width_px, int) or self.width_px <= 0):
             raise ValueError("FigureSpec.width_px must be a positive integer or None.")
         if self.height_px is not None and (not isinstance(self.height_px, int) or self.height_px <= 0):
@@ -71,6 +74,7 @@ class FigureSpec:
             "background": self.background,
             "preset": self.preset,
             "camera_snapshot": deepcopy(self.camera_snapshot),
+            **({"illumination": dict(self.illumination)} if self.illumination is not None else {}),
         }
 
     @classmethod
@@ -85,6 +89,7 @@ class FigureSpec:
         scale: float = 2.0,
         background: str = "white",
         preset: str = "publication-light",
+        illumination: dict[str, Any] | None = None,
         include_camera: bool = True,
         skip_digestion: bool = False,
     ) -> "FigureSpec":
@@ -107,6 +112,7 @@ class FigureSpec:
             background=background,
             preset=preset,
             camera_snapshot=camera_snapshot,
+            illumination=illumination,
         )
 
     @signal()
@@ -120,6 +126,7 @@ class FigureSpec:
         background: str | None = None,
         preset: str | None = None,
         camera_snapshot: dict[str, Any] | None = None,
+        illumination: dict[str, Any] | None = None,
         include_camera_snapshot: bool = True,
         skip_digestion: bool = False,
     ) -> "FigureSpec":
@@ -139,6 +146,8 @@ class FigureSpec:
             updates["background"] = background
         if preset is not None:
             updates["preset"] = preset
+        if illumination is not None:
+            updates["illumination"] = illumination
         if include_camera_snapshot:
             if camera_snapshot is not None:
                 updates["camera_snapshot"] = dict(camera_snapshot)
