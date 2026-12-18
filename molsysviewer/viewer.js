@@ -168782,6 +168782,7 @@ var SceneHandlers = class {
         ...currentOptions,
         clipObjects: { variant: "pixel", objects: [] }
       });
+      await this.callbacks.syncOwnedSectionClips?.();
       return;
     }
     const objects = visibleSections.map((s) => {
@@ -168805,6 +168806,7 @@ var SceneHandlers = class {
     };
     if (moving) await moveSectionPlanes(manager, options);
     else await manager.setOptions(options);
+    await this.callbacks.syncOwnedSectionClips?.();
   }
   // ── Gizmo disc (3D triangle faces) ────────────────────────────────────
   _buildDiscVertices(centerA, normal3, radius, segments2) {
@@ -169732,6 +169734,35 @@ var StateHandlers = class {
     if (typeof msg.representation === "string" && msg.representation.trim() !== "") return "own";
     return "none";
   }
+  withActiveSections(params) {
+    const clip = this.plugin.managers.structure.component.state.options.clipObjects;
+    return clip?.objects.length ? { ...params, clip } : params;
+  }
+  // Mol* updates the existing component representations when sections move.
+  // A preset built later starts with fresh defaults. Only restore its planes,
+  // preserving the preset's material, lighting and other parameters.
+  async syncSectionClips(refs, includeClear = false) {
+    const clip = this.plugin.managers.structure.component.state.options.clipObjects;
+    if (!clip || !includeClear && !clip.objects.length) return;
+    const state = this.plugin.state.data;
+    const changed = refs.filter((ref) => {
+      const params = state.cells.get(ref)?.transform.params?.type?.params;
+      return params && !ParamDefinition.areEqual(Clip.Params, params.clip, clip);
+    });
+    if (!changed.length) return;
+    const update10 = state.build();
+    for (const ref of changed) {
+      update10.to(ref).update(StateTransforms.Representation.StructureRepresentation3D, (params) => {
+        params.type.params.clip = clip;
+      });
+    }
+    await update10.commit({ doNotUpdateCurrent: true });
+  }
+  async syncOwnedSectionClips() {
+    const refs = this.currentGlobalRepresentationRefs();
+    for (const entry of this.regionIndex.values()) refs.push(...entry.representations);
+    await this.syncSectionClips(refs, true);
+  }
   async addTypedRegionRepresentation(componentRef, tag2, reprType, params) {
     const structuralColor = this.getStructuralColorThemeFromParams(reprType, params);
     const cleanParams = this.omitStructuralColorKeys(params);
@@ -169742,13 +169773,22 @@ var StateHandlers = class {
       componentRef,
       {
         type: reprType,
-        typeParams: cleanParams,
+        typeParams: this.withActiveSections(cleanParams),
         ...structuralColor.color ? { color: structuralColor.color } : {},
         ...structuralColor.colorParams ? { colorParams: structuralColor.colorParams } : {}
       },
       { tag: tag2 }
     );
     return repr?.ref ? [repr.ref] : [];
+  }
+  async applyRepresentationPreset(parent, preset, params) {
+    const ref = StateObjectRef.resolveRef(parent);
+    if (!ref) throw new Error(`Missing structure for preset ${preset}`);
+    const applied = await this.plugin.builders.structure.representation.applyPreset(ref, preset, params);
+    if (!applied) throw new Error(`Could not apply representation preset ${preset}`);
+    const refs = this.collectRefsFromPreset(applied);
+    await this.syncSectionClips(refs);
+    return refs;
   }
   async addOwnRegionRepresentations(componentRef, tag2, msg) {
     const params = msg.params ?? {};
@@ -169762,15 +169802,10 @@ var StateHandlers = class {
       const userPreset = msg.user_preset || {};
       const { base, rules } = userPreset;
       if (base) {
-        const applied = await this.plugin.builders.structure.representation.applyPreset(
-          { ref: componentRef },
-          base,
-          {
-            ...cleanParams,
-            ...structuralColor.theme ? { theme: structuralColor.theme } : {}
-          }
-        );
-        const presetRefs = this.collectRefsFromPreset(applied);
+        const presetRefs = await this.applyRepresentationPreset(componentRef, base, {
+          ...cleanParams,
+          ...structuralColor.theme ? { theme: structuralColor.theme } : {}
+        });
         await this.includeRegionBoundaryBonds(presetRefs, cleanParams);
         refs.push(...presetRefs);
       }
@@ -169787,16 +169822,12 @@ var StateHandlers = class {
       }
       return refs;
     }
-    if (msg.preset) {
-      const applied = await this.plugin.builders.structure.representation.applyPreset(
-        { ref: componentRef },
-        msg.preset,
-        {
-          ...cleanParams,
-          ...structuralColor.theme ? { theme: structuralColor.theme } : {}
-        }
-      );
-      const presetRefs = this.collectRefsFromPreset(applied);
+    const preset = msg.preset;
+    if (preset) {
+      const presetRefs = await this.applyRepresentationPreset(componentRef, preset, {
+        ...cleanParams,
+        ...structuralColor.theme ? { theme: structuralColor.theme } : {}
+      });
       await this.includeRegionBoundaryBonds(presetRefs, cleanParams);
       refs.push(...presetRefs);
       return refs;
@@ -170459,7 +170490,7 @@ var StateHandlers = class {
     try {
       next = createStructureRepresentationParams(this.plugin, structure, {
         type: representation,
-        typeParams: cleanParams,
+        typeParams: this.withActiveSections(cleanParams),
         ...structuralColor.color ? { color: structuralColor.color } : {},
         ...structuralColor.colorParams ? { colorParams: structuralColor.colorParams } : {},
         ...structuralSize.size ? { size: structuralSize.size } : {},
@@ -170520,20 +170551,19 @@ var StateHandlers = class {
     );
     const cleanParams = this.omitStructuralColorKeys(msg.params);
     const refsToClear = this.collectBaselineGlobalRepresentationRefs();
-    this.globalReprs.clear();
+    const nextRefs = /* @__PURE__ */ new Set();
+    const addPreset = async (preset) => {
+      const refs = await this.applyRepresentationPreset(structureRef, preset, {
+        ...cleanParams,
+        ...structuralColor.theme ? { theme: structuralColor.theme } : {}
+      });
+      refs.forEach((ref) => nextRefs.add(ref));
+    };
     if (msg.user_preset) {
       const userPreset = msg.user_preset || {};
       const base = userPreset.base;
       const rules = Array.isArray(userPreset.rules) ? userPreset.rules : [];
-      if (base) {
-        const applied = await this.plugin.builders.structure.representation.applyPreset(
-          { ref: structureRef },
-          base,
-          { ...cleanParams, ...structuralColor.theme ? { theme: structuralColor.theme } : {} }
-        );
-        const refs = this.collectRefsFromPreset(applied);
-        refs.forEach((ref) => this.globalReprs.add(ref));
-      }
+      if (base) await addPreset(base);
       for (const rule of rules) {
         const atomIndices = Array.isArray(rule?.atom_indices) ? rule.atom_indices.map((i) => typeof i === "number" ? Math.trunc(i) : Number(i)).filter((i) => Number.isFinite(i)) : [];
         if (atomIndices.length === 0) continue;
@@ -170555,10 +170585,10 @@ var StateHandlers = class {
         const reprType = rule?.representation ?? DEFAULT_GLOBAL_REPRESENTATION;
         const repr = this.plugin.builders.structure.representation.buildRepresentation(
           update10,
-          { ref: componentRef },
+          componentRef,
           {
             type: reprType,
-            typeParams: rule?.params ?? {},
+            typeParams: this.withActiveSections(rule?.params ?? {}),
             ...structuralColor.color ? { color: structuralColor.color } : {},
             ...structuralColor.colorParams ? { colorParams: structuralColor.colorParams } : {},
             ...structuralSize.size ? { size: structuralSize.size } : {},
@@ -170567,17 +170597,10 @@ var StateHandlers = class {
           { tag: "global" }
         );
         await update10.commit({ revertOnError: false });
-        if (repr?.ref) this.globalReprs.add(repr.ref);
+        if (repr?.ref) nextRefs.add(repr.ref);
       }
     } else if (msg.preset) {
-      const presetId = msg.preset in PresetStructureRepresentations ? msg.preset : msg.preset;
-      const applied = await this.plugin.builders.structure.representation.applyPreset(
-        { ref: structureRef },
-        presetId,
-        { ...cleanParams, ...structuralColor.theme ? { theme: structuralColor.theme } : {} }
-      );
-      const refs = this.collectRefsFromPreset(applied);
-      refs.forEach((ref) => this.globalReprs.add(ref));
+      await addPreset(msg.preset);
     } else {
       const update10 = this.plugin.state.data.build();
       const reprType = msg.representation ?? DEFAULT_GLOBAL_REPRESENTATION;
@@ -170586,7 +170609,7 @@ var StateHandlers = class {
         structure,
         {
           type: reprType,
-          typeParams: cleanParams,
+          typeParams: this.withActiveSections(cleanParams),
           ...structuralColor.color ? { color: structuralColor.color } : {},
           ...structuralColor.colorParams ? { colorParams: structuralColor.colorParams } : {},
           ...structuralSize.size ? { size: structuralSize.size } : {},
@@ -170612,8 +170635,11 @@ var StateHandlers = class {
       );
       await update10.commit({ revertOnError: false });
       const reprRef = repr?.ref ?? repr?.selector?.ref;
-      if (reprRef) this.globalReprs.add(reprRef);
+      if (reprRef) nextRefs.add(reprRef);
     }
+    this.globalReprs.clear();
+    nextRefs.forEach((ref) => this.globalReprs.add(ref));
+    this.lastWholeRepresentation = { ...msg };
     const stillToClear = refsToClear.filter((ref) => !this.globalReprs.has(ref));
     if (stillToClear.length > 0) {
       await Promise.all(stillToClear.map((ref) => this.removeStateObject(ref)));
@@ -170631,7 +170657,6 @@ var StateHandlers = class {
     await this.repaintInheritedRegions();
     this.transparencyInitialized = false;
     await this.applyComposedTransparency();
-    this.lastWholeRepresentation = { ...msg };
   }
   async showWhole(msg) {
     await this.handleShowHideGlobal(false, msg.target ?? "whole");
@@ -170690,6 +170715,7 @@ var StateHandlers = class {
     }
   }
   async clearState() {
+    this.lastWholeRepresentation = null;
     if (this.tagIndex.size > 0) {
       await Promise.all(Array.from(this.tagIndex.values()).flatMap((set4) => Array.from(set4)).map((ref) => this.removeStateObject(ref)));
       this.tagIndex.clear();
@@ -170829,14 +170855,9 @@ var StateHandlers = class {
   }
   async ensureDefaultGlobalRepresentation() {
     const structureRef = this.callbacks.getLoadedStructure()?.structure;
-    if (!structureRef || this.globalReprs.size > 0) return;
+    if (!structureRef || this.globalReprs.size > 0 || this.lastWholeRepresentation) return;
     try {
-      const applied = await this.plugin.builders.structure.representation.applyPreset(
-        { ref: structureRef },
-        "auto",
-        {}
-      );
-      const refs = this.collectRefsFromPreset(applied);
+      const refs = await this.applyRepresentationPreset(structureRef, "auto", {});
       refs.forEach((ref) => this.globalReprs.add(ref));
       if (this.globalReprs.size === 0) {
         const repr = await this.plugin.builders.structure.representation.addRepresentation(
@@ -170910,6 +170931,7 @@ var StateHandlers = class {
    */
   async clearGlobalRepresentations() {
     this.globalReprs.clear();
+    this.lastWholeRepresentation = null;
   }
   captureInitialGlobalRepresentations() {
     if (this.globalReprs.size > 0) return;
@@ -193502,6 +193524,7 @@ var MolSysViewerController = class _MolSysViewerController {
       unregisterRef: (ref, tag2) => this.state.unregisterTaggedRef(ref, tag2, "measurement")
     });
     this.scene = new SceneHandlers(plugin, host, {
+      syncOwnedSectionClips: () => this.state.syncOwnedSectionClips(),
       applyCameraNavigation: (operation2, hooks) => this.withCameraNavigation(operation2, hooks),
       clearShapes: () => this.state.clearShapesByTag(),
       // clear all shapes

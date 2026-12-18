@@ -4,6 +4,8 @@ import test from "node:test";
 import { StructureElement } from "molstar/lib/mol-model/structure";
 import { StateHandlers } from "../../src/managers/handlers/state-handlers";
 
+const componentManager = () => ({ state: { options: { clipObjects: { variant: "pixel", objects: [] } } } });
+
 test("state handler emits layer ack and keeps metadata through retag", async () => {
     const notifications: any[] = [];
     const plugin: any = { state: { data: {} } };
@@ -271,6 +273,7 @@ test("state handler styles a newly-created bare region without rebuilding its co
     let componentCommits = 0;
     let representationAdds = 0;
     const plugin: any = {
+        managers: { structure: { component: componentManager() } },
         state: {
             data: {
                 cells: new Map([["component-ref", undefined], ["repr-ref", undefined]]),
@@ -393,6 +396,7 @@ test("state handler reset_representation removes the visual instead of adding ca
     const addedTypes: string[] = [];
     let removed = 0;
     const plugin: any = {
+        managers: { structure: { component: componentManager() } },
         state: {
             data: {
                 cells: new Map([["component-ref-0", undefined], ["component-ref-1", undefined], ["repr-1", undefined]]),
@@ -458,6 +462,7 @@ test("state handler inherit region follows the live whole representation type", 
     // models the user restyling the whole; the inherit region must follow.
     let wholeType = "line";
     const plugin: any = {
+        managers: { structure: { component: componentManager() } },
         state: {
             data: {
                 cells: {
@@ -779,6 +784,7 @@ test("state handler clears orphan default global representations before applying
     const plugin: any = {
         managers: {
             structure: {
+                component: componentManager(),
                 hierarchy: {
                     current: {
                         structures: [
@@ -843,6 +849,7 @@ test("state handler replaces prior explicit global representation on subsequent 
     const plugin: any = {
         managers: {
             structure: {
+                component: componentManager(),
                 hierarchy: {
                     current: { structures: [{ representations: [], components: [] }] },
                 },
@@ -961,6 +968,7 @@ test("state handler maps structural color_scheme to a Mol* color theme for direc
         },
         managers: {
             structure: {
+                component: componentManager(),
                 hierarchy: {
                     current: { structures: [{ representations: [], components: [] }] },
                 },
@@ -1029,6 +1037,7 @@ test("state handler maps curated structural color and size schemes for direct gl
         },
         managers: {
             structure: {
+                component: componentManager(),
                 hierarchy: {
                     current: { structures: [{ representations: [], components: [] }] },
                 },
@@ -1098,6 +1107,7 @@ test("state handler accepts advanced Mol* color and size themes for direct globa
         },
         managers: {
             structure: {
+                component: componentManager(),
                 hierarchy: {
                     current: { structures: [{ representations: [], components: [] }] },
                 },
@@ -1170,6 +1180,7 @@ test("state handler gives curated structural color and size schemes priority ove
         },
         managers: {
             structure: {
+                component: componentManager(),
                 hierarchy: {
                     current: { structures: [{ representations: [], components: [] }] },
                 },

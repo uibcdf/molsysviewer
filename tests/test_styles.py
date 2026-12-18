@@ -3,6 +3,48 @@ from molsysviewer.config.user_presets import user_presets
 from molsysviewer import MolSysView, Style, demo
 
 
+def test_181l_explicit_auto_colour_keeps_publication_scene(tmp_path):
+    """One reversible look must keep the OpenCASTp channel and its cut."""
+    import os
+    from pathlib import Path
+
+    import pytest
+    from devtools.benchmarks.rendering_181l import COMPARISON, publication_identity, verified_directory
+
+    import molsysviewer as msv
+
+    if not (data := os.environ.get("MOLSYSVIEWER_RENDERING_DATA")):
+        pytest.skip("Select the shared 181L publication session")
+    original = verified_directory(Path(data), COMPARISON / "publication-egl", publication=True)
+    source = original / "181L-publication.msv"
+    styled = tmp_path / "styled.msv"
+    with msv.load_session(source) as view:
+        identity = publication_identity(view)
+        before = view.export_state()
+        assert view.styles.current() is None
+        view.styles.apply(style=Style(preset="auto", params={"color": "#9DA9B8"}))
+        after = view.export_state()
+        theme = {"name": "uniform", "params": {"value": 0x9DA9B8}}
+        expected = dict(before["whole"], preset="auto", params={"molstar_color_theme": theme})
+        assert after == {**before, "whole": expected}
+        code = view._whole_summary_record()["representation_python"]
+        view.save_session(styled)
+        assert view.history.undo() and view.export_state() == before
+        assert publication_identity(view) == identity
+        assert view.history.redo() and view.export_state() == after
+    with msv.load_session(styled) as reopened, msv.load_session(source) as replay:
+        assert reopened.export_state() == after
+        assert reopened._whole_summary_record()["representation_python"] == code
+        exec(code, {"view": replay})  # noqa: S102
+        assert replay.export_state() == after
+        for candidate in (reopened, replay):
+            messages = candidate._build_export_messages()
+            (whole,) = [m for m in messages if m["op"] == "set_whole_representation"]
+            assert whole["preset"] == "auto" and whole["params"] == expected["params"]
+            assert candidate.whole.preset == "auto"
+            assert candidate.export_state()["sections"] == identity["sections"]
+
+
 def test_style_requires_exactly_one_source():
     try:
         Style(representation="cartoon", preset="auto")
@@ -102,10 +144,10 @@ def test_styles_curated_scheme_has_priority_over_advanced_molstar_theme_param():
     }
 
 
-def test_styles_current_recognizes_user_preset_names(tmp_path):
+def test_styles_current_recognizes_user_preset_names(monkeypatch):
     view = demo["dialanine"]
     preset_name = "demo-style"
-    user_presets[preset_name] = {"base": "auto", "options": {}, "rules": []}
+    monkeypatch.setitem(user_presets, preset_name, {"base": "auto", "options": {}, "rules": []})
     view.styles.apply(style=Style(user_preset=preset_name, params={}))
     current = view.styles.current()
     assert current is not None

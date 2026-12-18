@@ -1852,6 +1852,7 @@ export class MolSysViewerController {
         });
 
         this.scene = new SceneHandlers(plugin, host, {
+            syncOwnedSectionClips: () => this.state.syncOwnedSectionClips(),
             applyCameraNavigation: (operation, hooks) => this.withCameraNavigation(operation, hooks),
             clearShapes: () => this.state.clearShapesByTag(), // clear all shapes
             clearLabels: async () => {

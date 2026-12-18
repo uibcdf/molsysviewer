@@ -121,6 +121,52 @@ async function run() {
         );
         out.push({ ...census("after show B"), shown });
 
+        const send = (message: any) => controller.handleMessage(message, { throwOnError: true });
+        const types = (refs: Iterable<string>) => Array.from(refs, ref => {
+            const cell = plugin.state.data.cells.get(ref);
+            if (!cell?.obj?.data?.repr || cell.state.isHidden) throw new Error("Missing or hidden representation");
+            return cell.transform.params.type.name;
+        }).sort();
+        const initial = types(state.globalReprs);
+        await send({ op: "set_whole_representation", preset: "empty" });
+        await send({ op: "show_whole", target: "whole" });
+        out.push(census("explicit empty"));
+        await send({ op: "set_whole_representation", preset: "auto" });
+        out.push({ ...census("explicit auto"), initial, types: types(state.globalReprs),
+            coarse: controller.getStructureData().isCoarseGrained });
+        const before = Array.from(state.globalReprs);
+        let failure = "";
+        try {
+            await state.setWholeRepresentation({ op: "set_whole_representation", preset: "missing-preset" });
+        } catch (error) { failure = String(error); }
+        out.push({ label: "unavailable", failure, before, after: Array.from(state.globalReprs), types: types(state.globalReprs) });
+        await send({
+            op: "set_whole_representation",
+            user_preset: { base: "auto", rules: [{ atom_indices: [0, 1], representation: "ball-and-stick" }] },
+        });
+        out.push({ ...census("custom preset"), types: types(state.globalReprs) });
+        await send({ op: "create_region", tag: "part", atom_indices: [0, 1], preset: "atomic-detail" });
+        const regionTypes = () => types(state.regionIndex.get("part").representations);
+        out.push({ label: "region preset", types: regionTypes() });
+        const cut = { tag: "cut", point: [0.4, 0.2, 0.3], normal: [0, 0, 1], invert: true };
+        await send({ op: "set_sections", sections: [cut] });
+        await send({ op: "set_region_representation", tag: "part", user_preset: { base: "auto" } });
+        out.push({ label: "custom region", types: regionTypes() });
+        const planes = (refs: Iterable<string>) => Array.from(refs, ref => {
+            const clip = plugin.state.data.cells.get(ref).transform.params.type.params.clip;
+            return clip.objects.map((p: any) => [p.type, ...p.position, p.invert]);
+        });
+        const region = planes(state.regionIndex.get("part").representations);
+        await send({ op: "set_whole_representation", preset: "auto" });
+        const preset = planes(state.globalReprs);
+        await send({ op: "set_whole_representation", preset: "empty" });
+        await send({ op: "set_whole_representation", representation: "spacefill" });
+        const direct = planes(state.globalReprs);
+        await send({ op: "sync_section_position", tag: "cut", point: [0.6, 0.2, 0.3] });
+        const moved = planes(state.globalReprs);
+        await send({ op: "set_sections", sections: [] });
+        out.push({ label: "sections", region, preset, direct, moved, cleared: planes(state.globalReprs) });
+        controller.dispose();
         return out;
     }, { a: PDB_A, b: PDB_B });
 
@@ -148,6 +194,27 @@ async function run() {
         true,
         "show_whole did not restore the replacement structure",
     );
+    assert.strictEqual(report.find(row => row.label === "explicit empty").held, 0);
+    const automatic = report.find(row => row.label === "explicit auto");
+    // The sparse two-residue PDB is classified as coarse-grained by Mol*.
+    assert.strictEqual(automatic.coarse, true);
+    assert.deepStrictEqual(automatic.initial, ["spacefill"]);
+    assert.deepStrictEqual(automatic.types, automatic.initial);
+    const failed = report.find(row => row.label === "unavailable");
+    assert.match(failed.failure, /missing-preset/);
+    assert.deepStrictEqual(failed.before, failed.after);
+    assert.deepStrictEqual(failed.types, automatic.initial);
+    assert.deepStrictEqual(report.find(row => row.label === "custom preset").types,
+        [...automatic.initial, "ball-and-stick"].sort());
+    for (const label of ["region preset", "custom region"]) {
+        assert.deepStrictEqual(report.find(row => row.label === label).types, ["spacefill"], label);
+    }
+    const sections = report.find(row => row.label === "sections");
+    for (const key of ["region", "preset", "direct"]) {
+        assert.deepStrictEqual(sections[key], [[["plane", 4, 2, 3, true]]], key);
+    }
+    assert.deepStrictEqual(sections.moved, [[["plane", 6, 2, 3, true]]]);
+    assert.deepStrictEqual(sections.cleared, [[]]);
     assert.deepStrictEqual(errors, [], `page errors: ${errors.join(" | ")}`);
 
     console.log("[E2E global-reprs] PASS");

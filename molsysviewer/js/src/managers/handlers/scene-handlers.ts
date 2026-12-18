@@ -39,6 +39,7 @@ export interface SceneCallbacks {
     clearShapesByTag: (tag?: string) => Promise<void>;
     registerShapeRef: (ref: StateObjectRef | undefined, tag: string) => void;
     removeLoadedStructure: () => Promise<void>;
+    syncOwnedSectionClips?: () => Promise<void>;
     notify: (msg: any) => void;
     applyCameraNavigation?: (operation: () => void | Promise<void>, hooks?: CameraIntentApplication) => Promise<void>;
 }
@@ -235,6 +236,7 @@ export class SceneHandlers {
                 ...currentOptions,
                 clipObjects: { variant: "pixel" as Clip.Variant, objects: [] },
             });
+            await this.callbacks.syncOwnedSectionClips?.();
             return;
         }
 
@@ -260,6 +262,7 @@ export class SceneHandlers {
         };
         if (moving) await moveSectionPlanes(manager, options);
         else await manager.setOptions(options);
+        await this.callbacks.syncOwnedSectionClips?.();
     }
 
     // ── Gizmo disc (3D triangle faces) ────────────────────────────────────
