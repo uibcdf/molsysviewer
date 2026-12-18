@@ -3330,3 +3330,74 @@ the workspace above. Compare with `arc.json`. The edge colour may vary.
 ```
 
 Remove the disposable workspace and checkout once the comparison is complete.
+
+## December 18 181L gallery
+
+The [matched comparison](performance/181l_gallery_20261218.md) is in
+`qualification/pre-1.0/2026-12-18-181l-gallery-egl/`. Open `gallery.html` offline
+or inspect `gallery.png`, `grey.png` and `deutan.png`. The latter two
+show the channel detail over navy. For print use the PDFs in
+`{auto,selective,carbon}/{300,600}/`. Keep each PDF alongside its SVG,
+PNG and MSV. The neutral sheets live in the [original vector record](#december-18-181l-vector-proofs).
+The gallery retains new neutral measurements and both unfiltered controls
+for every style. Read `metrics.json` for the nominal ink contrast, alpha
+differences and shaded atom samples. The corresponding camera, clip,
+theme and pick records are in `layers.json` and `{A,B}-sites.json`.
+
+Use `MolI_dev@3.14` with the [Studio inputs](#december-18-181l-studio-style)
+and vector prerequisites. Check both new records and the controlling
+inputs before using them. The following local tests need librsvg,
+DejaVu Sans and PySide6 Qt PDF for full coverage.
+
+```bash
+export ROOT="$PWD" data=/fast_data_2/MolI/molsysviewer/local_data
+export q="$data/qualification/pre-1.0" MOLSYSVIEWER_RENDERING_DATA="$data"
+export gallery="$q/2026-12-18-181l-gallery-egl" ensemble="$q/2026-12-18-tctim-persistence"
+(
+    set -e
+    cd "$data"
+    sha256sum -c --quiet "$ROOT/devguide/development_data.sha256"
+    for dir in "$q/2026-12-18-181l-panels-egl" "$q/2026-12-18-181l-studio-style-egl" \
+        "$q/2026-12-18-181l-vector-egl" "$gallery" "$ensemble"
+    do
+        (cd "$dir" && sha256sum -c --quiet SHA256SUMS)
+    done
+)
+python -B -m pytest --receptor=llm tests/test_181l_gallery.py tests/test_tctim_persistence_figure.py
+```
+
+For full reproduction use a disposable checkout of `126bd2b3` with the
+previous hardware and Studio prerequisites. From that checkout set the
+variables above. The gallery probe changed in `3e60db1b`. Use the original
+checkout specified above for historical vector replay. Keep the two
+sets of source checks separate.
+
+```bash
+export W="$(mktemp -d "$ROOT/.gallery-replay-XXXXXXXX")"
+bash "$gallery/replay.sh.txt" --hardware
+bash "$ensemble/replay.sh.txt"
+```
+
+The first command after workspace creation checks isolated sources and
+the harness, then requires the recorded EGL device. Use `--prepare-only`
+instead of `--hardware` to build and check the four fixtures without GPU
+access. Both modes leave the isolated Python inputs ready for the next
+comparison. Remove the disposable workspace and checkout when finished.
+
+## December 18 TcTIM persistence
+
+The [synthetic comparison](performance/tctim_persistence_20261218.md)
+uses `qualification/pre-1.0/2026-12-18-tctim-persistence/`. Open `preview.png`
+and keep the four files in `print/` together. Its input is the test
+fixture on repeated 1TCD coordinates. The observations are independent
+of the [measured interface](#december-18-tctim-plot). Use the manifest
+verification and tests in the [gallery instructions](#december-18-181l-gallery).
+After either gallery preparation mode, the ensemble replay uses fresh
+processes on CPU. It verifies actual import receipts, regenerated marks,
+text, pixels and scientific content. For a standalone check of the
+stored bundle after verifying hashes, run the following.
+
+```bash
+python -B -m devtools.benchmarks.tctim_persistence verify "$ensemble/print"
+python -B -m devtools.benchmarks.tctim_persistence_pdf "$ensemble/print"
+```

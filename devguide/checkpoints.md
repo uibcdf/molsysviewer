@@ -2,7 +2,7 @@
 
 ## Resume in one page
 
-**2026-12-18 — phase 2, 181L at two print resolutions.** Start on Forgejo
+**2026-12-18 — phase 2, 181L style comparisons and TcTIM coverage.** Start on Forgejo
 `main`. [0aba2098](https://git.uibcdf.org/MolI/molsysviewer/commit/0aba2098f23e93773d65c9f77093f0d382e8b7eb)
 adds the independent 181L publication case after the `f33f9701` onboarding
 checkpoint. The two original references are unchanged.
@@ -37,6 +37,13 @@ the original cut, two mouths and the projection of Asp10 O. Its SVG and
 PDF replay is independent of a one-level Canvas2D marker variation in
 the earlier raster comparison. Both layouts are benchmarks. A public
 composition API remains open.
+The [181L gallery](performance/181l_gallery_20261218.md) in `3e60db1b`
+compares four recipes at the same physical size. All 53 lining
+assignments survive. Changing colour can affect edge alpha through
+SMAA. The [TcTIM synthetic proof](performance/tctim_persistence_20261218.md)
+in `126bd2b3` recovers two presence fractions, four coverage states,
+the sensitivity to frame 18 and three distances in a fresh process.
+Keep it separate from measured 1TCD. Both replay protocols passed.
 Mol* is the interactive renderer. Blender is an optional external application
 in the design. No Blender installation is needed to resume.
 
@@ -265,19 +272,17 @@ with its owner's reading packet. Record findings against the exact revision.
 
 ### Resume development
 
-**Next task.** Continue [print and review](pre_1_0_rendering_work_plan.md#implementation-sequence-for-styles).
-Verify the [181L vector sheets](development_data.md#december-18-181l-vector-proofs)
-and [TcTIM distances](development_data.md#december-18-tctim-plot).
-Compare gallery variants at matched physical size, with the same
-source, cut and cameras. Start with the 181L automatic and neutral
-styles. Check scientific readability, greyscale and colour-vision
-simulations. Avoid judging the 600 ppi result at twice the physical
-size. Keep automatic checks separate from the deferred human review.
-For the [ensemble comparison](pre_1_0_rendering_work_plan.md#scientific-visualization-across-phases)
-use the [controlled persistence case](../tests/test_interactions_scene.py)
-as a first coverage check. Label those observations synthetic. Keep
-the measured 1TCD frame separate. Uncertainty and a second property
-need their own interpretation, units and scales.
+**Next task.** Continue [phase 2](pre_1_0_rendering_work_plan.md#2-reusable-publication-and-illustration-styles).
+Verify the [matched gallery and synthetic proof](development_data.md#december-18-181l-gallery).
+Compare an illustrative treatment with the automatic and selective
+181L controls. Start with supported Mol* lighting and outline settings
+on a disposable canvas. Check whether small molecules and the translucent
+lining remain distinct in greyscale and on navy. Hold the source,
+cut, cameras, physical size and scientific labels fixed. Keep the
+181L chain palette local to this case. Check a second system before
+considering a general preset. Public controls and default changes
+remain decisions for the maintainer. The synthetic two-outcome
+comparison leaves statistical uncertainty on a real ensemble open.
 Measure moving cuts on a larger
 scene before making performance claims. Keep the gallery experimental
 pending review. Leave the [print controls](development_data.md#december-18-181l-print-comparison)

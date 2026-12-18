@@ -65,7 +65,7 @@ software and GPU measurements.
 | 0b · [capture and recovery](#remaining-0b-work) | 0a | **Source checks implemented.** `17987d24` covers [one kernel and shared capture](performance/181l_interaction_20261215.md#live-jupyter-capture). `ff4a0d83` and `e57b332f` check [applied edits and isolation](performance/181l_interaction_20261215.md#studio-and-movie). [Studio and Movie](performance/181l_interaction_20261215.md#software-checks-on-eight-cpus) passed on eight CPUs after exceeding deadlines on four. |
 | 0b · [measurements and review](#remaining-0b-work) | Ordinary 181L, then the new view | **Automated review complete.** [181L interaction, retention and first gallery](performance/181l_interaction_20261215.md) exposed a tooltip retained on reused hosts, addressed in `88b918e6`. The [TcTIM comparison](performance/181l_interaction_20261215.md#tctim-interface) and [two HP35 orbits](performance/trajectory_scale_20261211.md#physical-gpu-follow-up-on-december-15) are measured. [Repeated seeks](performance/hp35_state_updates_20261215.md) met 100 ms at 104,856 atoms. [Studio load and selection](performance/hp35_studio_20261216.md) improved at 104,856 atoms. Load time also fell at 314,568. [Canvas resize](performance/hp35_resize_20261216.md) now covers interrupted slides. The [water line experiment](performance/water_lines_20261216.md) remains isolated. The [TcTIM replay](performance/tctim_cadence_20261216.md) covers GPU time and reuse. [Shared programs](performance/shared_programs_20261216.md) skip unused variants after animation. [Asynchronous activation](performance/hp35_async_20261216.md) preserves interrupted effects. Both compilation pilots delayed other work. [MSV to first wall hit](performance/181l_open_20261216.md) covers both 181L cameras. [Startup measurements](performance/181l_startup_20261216.md) support a provider proposal in MolSysMT. The [first applied draw](performance/181l_draw_20261216.md) retains the current loop. The [cylinder depth pilot](performance/181l_depth_20261217.md) delayed an opacity change. [Both 181L orbits](performance/181l_orbit_20261217.md) missed 16.7 ms. The [single-plane pilot](performance/181l_clip_20261217.md) improved cold picking and delayed a shape change. [Moving sections](performance/181l_sections_20261217.md) retained both cameras. Shared ray intervals reduced the cold EGL wait for two planes. [Cylinder interiors and camera limits](performance/181l_interior_20261217.md) improved cold first use and corrected two clipping failures. [Section motion](performance/181l_section_motion_20261217.md) now reuses editing discs. [Input timing](performance/181l_clip_cost_20261217.md) improved during drag. [Independent CPU samples](performance/181l_waits_20261217.md) separate the initial second-plane waits from later pauses. Physical presentation, Qt and human trials remain open. |
 | [1 · progressive lighting](#1-progressive-lighting-for-still-images) | 0 | **Automated comparisons complete.** [Python](performance/181l_illumination_api_20261217.md) and [Studio](performance/studio_illumination_20261218.md) preserve ordinary defaults. The [181L print comparison](performance/181l_print_20261218.md) covers three backgrounds. [TcTIM](performance/tctim_scalar_20261218.md) covers measured scalar colours in `1e35f113`. Human print review remains open. |
-| [2 · styles and panels](#2-reusable-publication-and-illustration-styles) | 1 | **Prototype.** [Studio replay](performance/181l_studio_style_20261218.md), [two 181L poses](performance/181l_panels_20261218.md), the [TcTIM plot](performance/tctim_plot_20261218.md) and [181L vector proofs](performance/181l_vector_20261218.md) have independent checks. Compare styles at matched print size. Public presets and composition controls remain open. |
+| [2 · styles and panels](#2-reusable-publication-and-illustration-styles) | 1 | **Prototype.** [Studio replay](performance/181l_studio_style_20261218.md), [two 181L poses](performance/181l_panels_20261218.md), the [TcTIM plot](performance/tctim_plot_20261218.md), [181L vector proofs](performance/181l_vector_20261218.md), [matched styles](performance/181l_gallery_20261218.md) and [synthetic coverage](performance/tctim_persistence_20261218.md) have independent checks. Illustration, human review, public presets and composition controls remain open. |
 | [3 · editable Blender scene](#3-editable-blender-scene) | 0 and frozen 181L | **Planned.** Invert the recovered cut with both mouths fixed. Can proceed alongside 1–2. |
 | [4 · Cycles stills](#4-still-images-with-blender-cycles) | 2, 3 | **Planned.** Compare CPU and physical GPU stills inside MolSysViewer. |
 | [5 · Movie](#5-animations-and-video-through-movie) | 4 and Movie evaluator | **Planned.** Interrupt, resume and decode a timed sequence. |
@@ -556,8 +556,11 @@ high-precision passes with Cycles in phase 4.
    independent reader. TcTIM has a 300 ppi PNG, SVG and PDF proof.
    The [181L checks](performance/181l_vector_20261218.md) cover vector
    labels and leaders, a recovered cut, alpha over two backgrounds
-   and native 300 and 600 ppi sources. Compare gallery variants at
-   matched physical size before recommending defaults.
+   and native 300 and 600 ppi sources. The [four-way gallery](performance/181l_gallery_20261218.md)
+   now compares automatic, uniform, carbon and selective treatments
+   at matched physical size. Preserve the same scientific checks for
+   the illustrative treatment. Collect human legibility and preference
+   separately before recommending defaults.
 
 **Exit.** Reopen the [TcTIM interface figure](../tests/test_tctim_figure_evidence.py)
 in a clean interpreter. Recover the same observations, cameras, annotations
@@ -572,6 +575,12 @@ and show uncertainty, coverage and a second property simultaneously using
 independent channels such as colour and glyph length. Give each quantity
 its own units, limits and legend. A missing value must remain distinguishable
 from zero, an excluded sample and an unevaluated frame.
+
+The [synthetic TcTIM proof](performance/tctim_persistence_20261218.md)
+separates four states, two denominators, the two possible outcomes of
+evaluating frame 18 and a distance axis in nm. It exercises missing
+coverage on fixed coordinates. Statistical uncertainty on a measured
+ensemble remains open.
 
 For phases 3–4 prototype scalar fields, vector glyphs, electron density
 and electrostatic potential from verified provider data. Test grid origin,
