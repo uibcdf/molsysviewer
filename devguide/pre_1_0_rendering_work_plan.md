@@ -533,12 +533,14 @@ high-precision passes with Cycles in phase 4.
    [style tests](../tests/test_styles.py) cover apply, undo, redo,
    reopen and Python replay. Keep the explicit auto control and check
    the rendered cut during live changes as well as on session recovery.
-2. **One Studio round trip.** Map the recipe through
+2. **One Studio round trip tested.** The [181L comparison](performance/181l_studio_style_20261218.md)
+   starts with a session without figure options. It checks the
+   [style composer](../molsysviewer/js/src/ui/panels/style-composer.ts),
    [FigureSpec](../molsysviewer/figures.py), [session state](../molsysviewer/session.py)
-   and the [style composer](../molsysviewer/js/src/ui/panels/style-composer.ts).
-   Extend [workbench checks](../tests/test_workbench_figure_state.py).
-   Compare the recovered recipe with the one produced by **Copy Python**.
-   Test an existing session with none of the new options.
+   and both **Copy Python** actions. The [workbench checks](../tests/test_workbench_figure_state.py)
+   recover the same scene. The Studio download still includes editing
+   graphics and omits the overlay legend. Keep the benchmark composition
+   distinct when designing publication panels.
 3. **Two panels, then a plot.** Extend [figure export](../molsysviewer/exports.py)
    from one panel to an overview and detail with separate cameras. Add the
    quantitative overlay using [composition checks](../tests/test_movie_composition.py)

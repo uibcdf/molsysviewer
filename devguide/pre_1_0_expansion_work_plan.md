@@ -381,8 +381,10 @@ switching or removing an overlay.
 [Focus and session guards](../tests/test_state_focus_overlays.py) ·
 [Browser guard](../molsysviewer/js/tests/e2e/studio-usability.e2e.ts)
 
-Studio and Python share `FigureSpec`. Replaying the copied figure recipe in
-a fresh view reproduced the camera, preset, scale and background.
+Studio and Python share `FigureSpec`. Export requests a visual capture from
+the originating canvas for each correlated copy. Replaying the two
+[181L fragments](performance/181l_studio_style_20261218.md) in a fresh view
+reproduced the representation, camera, preset, scale, background and lighting.
 [Figure guard](../tests/test_workbench_figure_state.py) ·
 [Figure workflow](../docs/content/user/cookbook/figure_export_workbench.md)
 

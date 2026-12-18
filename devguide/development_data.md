@@ -3138,3 +3138,49 @@ Use `--prepare-only` in another empty workspace to stop there.
 Hardware replay compares both corrected variants, the live changes and
 the sheet. Its left column uses the archived failure. Remove the temporary
 workspaces and disposable checkout after review.
+
+## December 18 181L Studio style
+
+The [three Studio paths](performance/181l_studio_style_20261218.md)
+use `qualification/pre-1.0/2026-12-18-181l-studio-style-egl/`.
+Start with `create/work.msv`. Compare `studio.png` and `publication.png`
+separately across `create/`, `reopen/` and `python/`. Each `studio.json`
+contains the two clipboard results, camera samples, structural planes,
+image sizes and timings. The import receipts record the actual Python
+files. `before.json` retains the two original errors.
+
+Verify the shared inputs and compare the figure with the earlier style
+and print controls from the checkout in `MolI_dev@3.14`.
+
+```bash
+export ROOT="$PWD" data=/fast_data_2/MolI/molsysviewer/local_data
+export q="$data/qualification/pre-1.0" MOLSYSVIEWER_RENDERING_DATA="$data"
+export trial="$q/2026-12-18-181l-studio-style-egl"
+(
+    set -e
+    cd "$data"
+    sha256sum -c --quiet "$ROOT/devguide/development_data.sha256"
+    for dir in "$trial" "$q/2026-12-18-181l-preset-egl" "$q/2026-12-18-181l-print-egl" "$q/2026-12-15-181l-publication/publication-egl"
+    do
+        (cd "$dir" && sha256sum -c --quiet SHA256SUMS)
+    done
+)
+python -B -m pytest --receptor=llm tests/test_181l_print.py tests/test_workbench_figure_state.py
+```
+
+For a new measurement, use the [Studio prerequisites](#december-18-studio-lighting)
+and the [recorded source revision](performance/181l_studio_style_20261218.md)
+in a disposable checkout. Set `ROOT` to that checkout. Use an empty
+workspace for each run. The launcher rebuilds the runtime and probes.
+
+```bash
+export W="$(mktemp -d "$ROOT/.studio-style-XXXXXXXX")"
+bash "$trial/prepare.sh.txt" --hardware
+```
+
+Use `--prepare-only` to stop after the input and build checks. The hardware
+run checks the assigned RTX 2080 Ti, runs three independent authorities,
+then compares the import digests, images and all recorded fields except
+elapsed times. Compare the MSV contents through the state reader. Archive
+bytes can differ between saves. Remove the workspaces and disposable
+checkout after review.
