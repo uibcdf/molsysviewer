@@ -11,6 +11,7 @@ from runpy import run_path
 import molsysmt as msm
 import numpy as np
 import pytest
+from devtools.benchmarks.tctim_interface_fixture import make_interface_view
 from molsysviewer._pyunitwizard import puw
 from molsysviewer.demo import demo
 from molsysviewer.interactions import _to_plain
@@ -51,45 +52,6 @@ def view():
         measure_units={"distance": "nm"},
     )
     view.interactions.attach(result, name="contacts", assume_aligned=True)
-    return view
-
-
-def make_interface_view(*, second_relation_frame=0, source_frames=None):
-    """Parallel cross-chain observations on real TcTIM axes, with known coverage."""
-    with demo["1TCD"] as source:
-        view = msv.new_view(source.molsys, structure_indices=[0, 0, 0, 0])
-    chain_a, next_a, chain_b = msm.get(
-        view.molsys, element="group", selection=[0, 1, 249], atom_index=True, skip_digestion=True
-    )
-    records = [
-        {
-            "structure_index": frame,
-            "interaction_type": "hydrophobic_contact",
-            "participants": [
-                {"role": "atom", "atom_indices": [a]},
-                {"role": "atom", "atom_indices": [b]},
-            ],
-            "measurements": {"distance": distance},
-        }
-        for (a, b), distance, frame in zip(
-            [(chain_a[0], chain_b[0]), (chain_a[0], chain_b[0]), (chain_a[1], chain_b[0]), (chain_a[0], next_a[0])],
-            [0.3, 0.31, 0.35, 0.4],
-            [0, 0, second_relation_frame, 0],
-            strict=True,
-        )
-    ]
-    result = msm.Interactions.from_records(
-        records,
-        n_atoms=view.molsys.get_n_atoms(),
-        n_structures=4,
-        evaluated_structure_indices=[0, 1, 3],
-        source_n_structures=max(source_frames) + 1 if source_frames else None,
-        structure_source_indices=source_frames,
-        method="interface_fixture",
-        measure_units={"distance": "nm"},
-    )
-    view.interactions.attach(result, name="contacts", assume_aligned=True)
-    view.interactions.add("contacts", tag="interface", structure_indices=[0, 1, 2])
     return view
 
 
