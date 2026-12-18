@@ -3184,3 +3184,36 @@ then compares the import digests, images and all recorded fields except
 elapsed times. Compare the MSV contents through the state reader. Archive
 bytes can differ between saves. Remove the workspaces and disposable
 checkout after review.
+
+## December 18 181L panels
+
+The [overview and channel detail](performance/181l_panels_20261218.md)
+use `qualification/pre-1.0/2026-12-18-181l-panels-egl/`. Start with
+`preview.png`. Keep `bundle/181L-panels.png` and `bundle/181L-panels.msv`
+together for a clean read. The first and second rendering receipts are
+`panels.json` and `restored.json`. The three input receipts cover Python
+scene preparation, figure publication and independent verification.
+
+Use the [Studio input verification](#december-18-181l-studio-style)
+in `MolI_dev@3.14`, then check the two panels.
+
+```bash
+export pair_dir="$q/2026-12-18-181l-panels-egl"
+(cd "$pair_dir" && sha256sum -c --quiet SHA256SUMS)
+python -B -m devtools.benchmarks.rendering_181l_panels verify "$trial/create/work.msv" "$pair_dir"
+python -B -m pytest --receptor=llm tests/test_181l_print.py
+```
+
+For hardware reproduction, use the same prerequisites, a disposable
+checkout of `3cc50bde` and an empty workspace. Set `ROOT` to that
+checkout. The launcher compares the two cameras, all render passes,
+the import paths and hashes, and the composite pixels. Use
+`--prepare-only` to stop before running Chromium.
+
+```bash
+export W="$(mktemp -d "$ROOT/.panels-XXXXXXXX")"
+bash "$pair_dir/replay.sh.txt" --hardware
+(cd "$W" && sha256sum -c --quiet "$pair_dir/fixtures.sha256.txt")
+```
+
+Remove the temporary workspace and checkout after checking the receipts.

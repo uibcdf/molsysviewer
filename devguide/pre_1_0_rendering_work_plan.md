@@ -541,9 +541,11 @@ high-precision passes with Cycles in phase 4.
    recover the same scene. The Studio download still includes editing
    graphics and omits the overlay legend. Keep the benchmark composition
    distinct when designing publication panels.
-3. **Two panels, then a plot.** Extend [figure export](../molsysviewer/exports.py)
-   from one panel to an overview and detail with separate cameras. Add the
-   quantitative overlay using [composition checks](../tests/test_movie_composition.py)
+3. **Two panels, then a plot.** The [181L pilot](performance/181l_panels_20261218.md)
+   renders an overview and a detail with separate cameras. The existing
+   [producer route](../molsysviewer/exports.py) preserves the sheet and
+   its single source. A general layout in figure export is still pending.
+   Add a TcTIM quantitative plot using [composition checks](../tests/test_movie_composition.py)
    for bounds and [figure observations](../tests/test_figure_observations.py)
    for scientific values. Check linked scales, deliberate omissions,
    overflow and missing samples in a clean reader.

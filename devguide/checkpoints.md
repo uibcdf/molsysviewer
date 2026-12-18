@@ -2,7 +2,7 @@
 
 ## Resume in one page
 
-**2026-12-18 — phase 2, Studio style and figure recovery.** Start on Forgejo
+**2026-12-18 — phase 2, two-camera figure pilot.** Start on Forgejo
 `main`. [0aba2098](https://git.uibcdf.org/MolI/molsysviewer/commit/0aba2098f23e93773d65c9f77093f0d382e8b7eb)
 adds the independent 181L publication case after the `f33f9701` onboarding
 checkpoint. The two original references are unchanged.
@@ -26,7 +26,9 @@ The [Studio round trip](performance/181l_studio_style_20261218.md) recovers
 the same scene from a work file or both Python fragments. The editor
 retains the accepted uniform colour and Export captures the originating
 canvas before generating code. Ordinary Studio and benchmark print images
-are separate controls.
+are separate controls. The [two-panel pilot](performance/181l_panels_20261218.md)
+rebuilds the 181L overview and detail from a recovered MSV. Its fixed
+layout uses the existing producer route. No public layout API was added.
 Mol* is the interactive renderer. Blender is an optional external application
 in the design. No Blender installation is needed to resume.
 
@@ -255,14 +257,15 @@ with its owner's reading packet. Record findings against the exact revision.
 
 ### Resume development
 
-**Next task.** Start [two panels, then a plot](pre_1_0_rendering_work_plan.md#implementation-sequence-for-styles).
-Use the [Studio controls](development_data.md#december-18-181l-studio-style)
-to separate the original view, the exported PNG and the print layout.
-Check an overview and a detail with independent cameras, the same
-structural plane, 53 lining atoms, both mouths and OpenCASTp observation.
-Preserve each panel's source, frame and crop. Check that a change of view
-leaves the world-space section fixed. Keep editing graphics out of the
-artwork and the scientific legend visible. Measure moving cuts on a larger
+**Next task.** Continue [two panels, then a plot](pre_1_0_rendering_work_plan.md#implementation-sequence-for-styles).
+Verify the [181L panel control](development_data.md#december-18-181l-panels).
+Develop the quantitative comparison with the [TcTIM distances](performance/tctim_scalar_20261218.md).
+Bind each plot sample to its observation row, residue, chain and frame.
+Check common limits, units, omissions, panel overflow and independent
+recovery. Keep the two 181L poses, structural plane, projected Asp10 O,
+53 lining atoms and both mouths as the camera and crop regression.
+Preserve the distinction between a benchmark layout and a general
+figure API. Measure moving cuts on a larger
 scene before making performance claims. Keep the gallery experimental
 pending review. Leave the [print controls](development_data.md#december-18-181l-print-comparison)
 and [TcTIM map](development_data.md#december-18-tctim-scalar-colours) intact.
