@@ -8,6 +8,7 @@ import type { Page } from "playwright";
 import { chromium } from "./e2e-browser";
 import { runWallBaseline } from "../perf/wall-baseline";
 import { runWallPrint } from "../perf/wall-print";
+import { runScalarPrint } from "../perf/tctim-scalar";
 import { runLightingTrial } from "../perf/surface-lighting";
 import { withFixtureWorkspace, fixtureEnvironment } from "./fixture-workspace";
 
@@ -226,7 +227,9 @@ async function comparison(page: Page, scene: any) {
     console.log(JSON.stringify({ mode: "comparison", sha256: scene.sha256, pairs: scene.pairs.length, hits }));
 }
 
-if (process.argv[2] === "--print") {
+if (process.argv[2] === "--scalar") {
+    await runScalarPrint(resolve(process.argv[3]), resolve(process.argv[4]), mount);
+} else if (process.argv[2] === "--print") {
     await runWallPrint(resolve(process.argv[3]), resolve(process.argv[4]), process.argv[5], mount, pocket);
 } else if (process.argv[2] === "--baseline") {
     await runWallBaseline(resolve(process.argv[3]), mount, pocket, process.argv[4]);
