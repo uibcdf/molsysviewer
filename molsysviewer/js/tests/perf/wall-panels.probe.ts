@@ -3,10 +3,11 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { chromium } from "playwright";
+import { chromium, type Page } from "playwright";
 import { decode } from "../e2e/studio-image-tools";
 
 const output = resolve(process.argv[2]);
+const layers = process.argv[3] === "--layers";
 const scene = JSON.parse(readFileSync(resolve(output, "fixture.json"), "utf8"));
 type Panel = {
     id: string; crop: string; bounds: number[]; options: Record<string, unknown>;
@@ -20,6 +21,75 @@ const save = (name: string, uri: string) => {
     writeFileSync(resolve(output, name + ".png"), bytes);
     return createHash("sha256").update(bytes).digest("hex");
 };
+
+/** Separate native passes for the vector proof. The regular sheet remains the annotated control. */
+async function renderLayer(page: Page, index: number, ppi: number, state: unknown) {
+    const result = await page.evaluate(async ({ scene, index, ppi }) => {
+        const w = window as any, c = w.c, cv = c.plugin.canvas3d;
+        const camera = scene.cameras[index], density = ppi / 100;
+        const width = 800 * density, height = 600 * density;
+        const repr = (kind: string, tag: string) => {
+            const rows = w.Harness.inspectTaggedRefs(c, kind, tag);
+            if (rows.length !== 1) throw new Error("Ambiguous print object: " + tag);
+            return c.plugin.state.data.cells.get(rows[0].ref).obj.data.repr;
+        };
+        const graphics = [repr("shape", "__msv_sgizmo_" + scene.section.tag),
+            ...["lining", "mouth-1", "mouth-2"].map(tag => repr("annotation", tag))];
+        const check = (visible: boolean) => {
+            if (graphics.some(r => r.state.visible !== visible || r.renderObjects.some((o: any) => o.state.visible !== visible))) {
+                throw new Error("Unexpected section or label visibility");
+            }
+        };
+        check(true);
+        let actual = null, masked: unknown, uri: string;
+        const started = performance.now();
+        try {
+            for (const r of graphics) r.setState({ visible: false });
+            check(false);
+            uri = await c.getImageDataUri({ width, height, scale: 1, transparent: true, cameraSnapshot: camera,
+                preset: scene.options.preset, illumination: scene.options.illumination,
+                onIllumination: (v: unknown) => { actual = v; } });
+            if (typeof uri !== "string") throw new Error(JSON.stringify(uri));
+            check(false);
+            masked = w.snapshot();
+        } finally {
+            for (const r of graphics) r.setState({ visible: true });
+            check(true);
+        }
+        const ms = performance.now() - started;
+        const pass = c.plugin.helpers.viewportScreenshot.imagePass;
+        if (pass.width !== width || pass.height !== height || pass.props.illumination.enabled) {
+            throw new Error("Wrong native pass size or illumination recovery");
+        }
+        const xyz = scene.messages.find((m: any) => m.op === "load_molsys_payload").payload.structures[0].coordinates;
+        const anchors = [[82], ...scene.mouths].map((indices: number[]) => {
+            const center = [0, 1, 2].map(k => indices.reduce((s, i) => s + xyz[i][k], 0) / indices.length);
+            return pass._camera.project([], center).slice(0, 2);
+        });
+        const pose = Object.fromEntries(Object.keys(camera).map(k => [k, pass._camera.state[k]]));
+        const mesh = repr("shape", scene.tag).getAllLoci()[0].shape.geometry;
+        const vertices = mesh.vertexBuffer.ref.value;
+        let margin = Infinity;
+        for (let offset = 0; offset < mesh.vertexCount * 3; offset += 3) {
+            const [x, y, z, w] = pass._camera.project([], vertices.subarray(offset, offset + 3));
+            if (!(z > 0 && z < 1 && w > 0)) throw new Error("Wall outside the image frustum");
+            margin = Math.min(margin, x, width - x, y, height - y);
+        }
+        if (!(margin > 16 * density && Number.isFinite(margin))) throw new Error("Clipped channel wall");
+        const bytes = cv.webgl.resources.getByteCounts();
+        await w.draw();
+        return { uri, ppi, width, height, ms, bytes, actual, anchors, pose, margin, masked, after: w.snapshot() };
+    }, { scene, index, ppi });
+    const { uri, after, ...record } = result;
+    assert.deepEqual(after, state);
+    assert.deepEqual(record.masked, state);
+    assert.deepEqual(record.pose, scene.cameras[index]);
+    assert.deepEqual(record.actual, { ...scene.options.illumination, schedule: "ssgi-ramp-v1", sample_level: 4 });
+    const id = "AB"[index];
+    const png = save(id + "-" + ppi, uri);
+    console.log(id, ppi, record.ms, png);
+    return { id, ...record, png };
+}
 
 async function run() {
     const browser = await chromium.launch({
@@ -49,6 +119,7 @@ async function run() {
         }, scene);
         assert.match(renderer, /RTX 2080 Ti/);
         const panels: Panel[] = [], runs: Run[] = [];
+        const rasters = [];
         for (const index of [0, 1, 0]) {
             const { uri, before, after, composition, renderMs, totalMs, firstRadius } = await page.evaluate(async ({ scene, index }) => {
                 const w = window as any, c = w.c, cv = c.plugin.canvas3d;
@@ -72,6 +143,7 @@ async function run() {
                 const firstRadius = c.getCameraSnapshot().radius;
                 await activate();
                 const before = snapshot();
+                w.snapshot = snapshot;
                 const { uri, composition, renderMs, totalMs } = await w.Harness.captureWallPublication(c,
                     { ...scene, camera }, { width: 2400, height: 1800, scale: scene.options.scale,
                         preset: scene.options.preset, transparent: false, illumination: scene.options.illumination });
@@ -96,7 +168,11 @@ async function run() {
                 assert.equal(png, runs[index].png);
             } else panels.push(panel);
             runs.push({ id: panel.id, renderMs, totalMs, firstRadius, clips: before.clips, png });
+            if (layers && runs.length <= 2) {
+                for (const ppi of [300, 600]) rasters.push(await renderLayer(page, index, ppi, before));
+            }
         }
+        if (layers) writeFileSync(resolve(output, "layers.json"), JSON.stringify(rasters, null, 2) + "\n");
         const { sheet, preview } = await page.evaluate(async panels => {
             const canvas = document.createElement("canvas");
             canvas.width = 4812; canvas.height = 1980;
