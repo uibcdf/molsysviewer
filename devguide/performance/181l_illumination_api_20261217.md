@@ -7,7 +7,7 @@ All 57 browser PNGs in 19 controlled triplets matched the
 same renderer. The [shared data](../development_data.md#december-17-python-illumination)
 and [offline checks](../../tests/test_181l_lighting.py) preserve the comparison.
 The [December 18 follow-up](studio_illumination_20261218.md) connects Studio.
-Print-size evaluation remains open.
+The [print comparison](181l_print_20261218.md) covers three backgrounds.
 
 ## What the PNG confirms
 
@@ -163,5 +163,5 @@ These are ordinary Studio and Movie regression checks.
 
 The [Studio contract](../studio_interaction_contract.md#export-delivery)
 now covers browser receipts, workbench state and replay.
-Review 2400 × 1800 exports separately. Physical display
+Review scalar colours separately. Physical display
 validation, hosted CI and installed-artifact qualification remain open.

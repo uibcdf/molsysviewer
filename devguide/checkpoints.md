@@ -15,7 +15,8 @@ is complete on the measured hosts. Physical display work is deferred.
 The [lighting experiment](performance/181l_lighting_20261217.md),
 [Python image and figure exports](performance/181l_illumination_api_20261217.md)
 and [Studio downloads](performance/studio_illumination_20261218.md) complete
-steps 1–3. Evaluate print output next.
+steps 1–3. The [181L print comparison](performance/181l_print_20261218.md)
+covers three backgrounds. Scalar colours and human review remain open.
 Mol* is the interactive renderer. Blender is an optional external application
 in the design. No Blender installation is needed to resume.
 
@@ -244,15 +245,15 @@ with its owner's reading packet. Record findings against the exact revision.
 
 ### Resume development
 
-**Next task.** Start with [phase 1, step 4](pre_1_0_rendering_work_plan.md#1-progressive-lighting-for-still-images).
-Use the [Python example](../docs/content/user/cookbook/figure_export_workbench.md#try-progressive-lighting-in-python)
-and [181L comparisons](performance/181l_illumination_api_20261217.md).
-At 2400 × 1800 compare ordinary and progressive captures on light, dark
-and transparent backgrounds using headless EGL. Record time, memory and
-recovery. Inspect edges, text, cavity depth and scalar colours. Use the
-publication framing for scientific reading. The original wall has a
-deliberate role as a control and clips at the top of the Studio test.
-Keep visible display validation deferred.
+**Next task.** Continue [phase 1, step 4](pre_1_0_rendering_work_plan.md#1-progressive-lighting-for-still-images).
+The [print comparison](performance/181l_print_20261218.md) checks the
+categorical 181L wall. Select a separate real scalar observation with
+explicit units, values, range and colour key. At 2400 × 1800 compare
+ordinary, SSGI and ordinary again via headless EGL. Check that nearby
+values remain distinguishable under shading and that the colour scale
+and values survive independent replay. Keep the original 181L inputs
+and the [new evidence](development_data.md#december-18-181l-print-comparison)
+intact. Visible presentation and human review remain deferred.
 
 The [first-day exercise](rendering_first_task.md#first-day) now leads to a
 [working comparison](performance/181l_publication_20261215.md). Keep

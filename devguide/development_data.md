@@ -2995,3 +2995,51 @@ harness and tests, then verifies the inner processes against the frozen
 inputs. Use `--prepare-only` with a separate empty workspace to check
 the source inputs alone. Review the receipts and remove the disposable
 workspaces and checkout after use.
+
+## December 18 181L print comparison
+
+Use `qualification/pre-1.0/2026-12-18-181l-print-egl/` for the
+[print comparison](performance/181l_print_20261218.md). The original
+session remains in [the publication set](#december-15-publication-view).
+In each background directory, compare `ordinary-figure.png` with
+`denoised-figure.png`. The `native` and `withoutLegend` files isolate the
+render and callouts. These benchmark PNGs use sidecar records. Keep
+`print.json`, the real pick log and `identity.json` with them.
+`control.json` and `control.txt` describe the three smaller reference
+replays. `overview.png` and `detail.png` show the browser comparisons.
+
+The experiment used MolSysViewer `5a1d966a` with the same frozen Python
+inputs as [Studio](#december-18-studio-lighting). The Python receiver
+matched the recorded bytes for 649 MolSysViewer and 1,218 MolSysMT
+modules. Verify from the current clone in `MolI_dev@3.14` first.
+
+```bash
+export ROOT="$PWD" data=/fast_data_2/MolI/molsysviewer/local_data
+export q="$data/qualification/pre-1.0" MOLSYSVIEWER_RENDERING_DATA="$data"
+export print181="$q/2026-12-18-181l-print-egl"
+export MOLSYSVIEWER_PUBLICATION="$q/2026-12-15-181l-publication/publication-egl"
+(
+    set -e
+    cd "$data"
+    sha256sum -c --quiet "$ROOT/devguide/development_data.sha256"
+    for dir in "$print181" "$MOLSYSVIEWER_PUBLICATION"
+    do
+        (cd "$dir" && sha256sum -c --quiet SHA256SUMS)
+    done
+)
+python -B -m pytest --receptor=llm tests/test_181l_print.py
+```
+
+For fresh measurements use a disposable checkout of `5a1d966a` with
+the Studio receiver prerequisites above and the same GPU allocation.
+Update `ROOT` to that checkout. Start a new workspace per invocation.
+
+```bash
+export W="$(mktemp -d "$ROOT/.print-181l-XXXXXXXX")"
+bash "$print181/replay.sh.txt" --prepare-only
+```
+
+The preparation checks the restored publication session, imports, probe
+and harness against frozen hashes. Use `--hardware` to run all three
+backgrounds and compare the PNGs on Ixtlilton. Review and remove the
+temporary workspaces and disposable checkout afterwards.

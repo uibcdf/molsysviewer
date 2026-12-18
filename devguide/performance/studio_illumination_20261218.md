@@ -83,7 +83,7 @@ in its layout lane, `studio-image-export` and `popup-scene-bootstrap`
 in 377.8 seconds. It covered ordinary alpha, popup origin, late replies
 and visible retry on a headless page.
 
-These are scoped source checks. The [next comparison](../pre_1_0_rendering_work_plan.md#1-progressive-lighting-for-still-images)
-needs a physical GPU at 2400 × 1800 with three backgrounds. Human
+These are scoped source checks. The [print comparison](181l_print_20261218.md)
+uses a physical GPU at 2400 × 1800 with three backgrounds. Human
 interpretation, visible presentation, installed qualification and hosted
 CI remain open.
