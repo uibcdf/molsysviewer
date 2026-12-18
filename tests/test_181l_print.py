@@ -104,6 +104,29 @@ def test_studio_style_session_and_both_python_fragments_recover_the_same_181l_pr
         assert digest(folder / "publication.png") == print_control["hashes"]["figure"]
 
 
+def test_two_181l_cameras_recover_one_channel_and_plane(printing):
+    from devtools.benchmarks.rendering_181l_panels import verify
+
+    root, identity = printing
+    trial = root.parent / "2026-12-18-181l-studio-style-egl"
+    pair = root.parent / "2026-12-18-181l-panels-egl"
+    saved = verify(trial / "create/work.msv", pair)["observation"]
+    control = _read(trial / "create/studio.json")
+    expected = control["records"][0]["clips"]
+    assert saved["mouths"] == identity["mouths"] and saved["lining"] == identity["lining"]
+    assert saved["section"] == identity["sections"][0]
+    assert saved["projected_atom"] == identity["annotation"]
+    for record in ("panels", "restored"):
+        measured = _read(pair / f"{record}.json")
+        assert measured["panels"] == saved["panels"]
+        assert [run["id"] for run in measured["runs"]] == ["A", "B", "A"]
+        first, detail, last = measured["runs"]
+        assert first["png"] == last["png"] == digest(trial / "create/publication.png")
+        assert detail["png"] != first["png"]
+        assert all(run["clips"] == expected for run in measured["runs"])
+    assert _read(pair / "panels.json")["png"] == _read(pair / "restored.json")["png"]
+
+
 def test_explicit_auto_and_neutral_style_recover_after_live_changes(printing):
     root, identity = printing
     study = root.parent / "2026-12-18-181l-preset-egl"
