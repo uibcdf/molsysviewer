@@ -31,7 +31,7 @@ import {
 import { PopupReplayLog } from "./messages/popup-replay-log";
 import { WidgetEnvelopeAdapter } from "./messages/widget-envelope";
 import { ownFrameQuery } from "./messages/frame-query";
-import { ownMovieIntent } from "./messages/movie-studio-intent";
+import { ownStudioCaptureIntent } from "./messages/studio-capture-intent";
 import { MovieWebPlayer } from "./managers/movie-web-player";
 import { ACTION_CATEGORIES, FRONTEND_AUTHORITATIVE } from "./messages/runtime-actions";
 
@@ -433,7 +433,7 @@ export async function bootDocsView(opts: {
     const missingAuthority = makeMissingAuthorityReporter(hostEl);
     const controllerPromise = MolSysViewerController.create(target, message => {
         if (hasAuthority) {
-            notifyHost(ownMovieIntent(ownCanvasEvent(message, primaryEndpoint), primaryEndpoint, primaryEndpoint));
+            notifyHost(ownStudioCaptureIntent(ownCanvasEvent(message, primaryEndpoint), primaryEndpoint, primaryEndpoint));
             return;
         }
         const projection = frontendSceneProjection(message);
@@ -606,7 +606,7 @@ export async function bootDocsView(opts: {
                 case "molsysviewer-popup-interaction":
                     {
                         if (hasAuthority) {
-                            notifyHost(ownMovieIntent(ownCanvasEvent(data, popupMessage.channel.popupEndpointId),
+                            notifyHost(ownStudioCaptureIntent(ownCanvasEvent(data, popupMessage.channel.popupEndpointId),
                                 popupMessage.channel.popupEndpointId,
                                 popupMessage.channel.mode === "canvas" ? popupMessage.channel.popupEndpointId : primaryEndpoint));
                             break;
@@ -1021,7 +1021,7 @@ export function render({ model, el, runtimeSource }: { model: any; el: HTMLEleme
         const sendEndpointAction = (message: Record<string, unknown>, owner: string, canvas: string) => {
             if (studioImages?.handle(owner, canvas, message)) return null;
             message = ownCanvasEvent(message, owner);
-            message = ownMovieIntent(message, owner, canvas);
+            message = ownStudioCaptureIntent(message, owner, canvas);
             const correlated = message.event === "interaction_context_action"
                 && typeof message.request_id === "string" && message.request_id.trim() !== "";
             const owned = correlated ? { ...message, _studio_owner_endpoint_id: owner } : message;

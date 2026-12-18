@@ -179426,6 +179426,23 @@ var STRUCTURAL_COLOR_OPTIONS = [
   { value: "uniform", label: "Uniform color" }
 ];
 var QUALITY_OPTIONS = ["auto", "lowest", "lower", "low", "medium", "high", "higher", "highest", "custom"];
+function uniformThemeColor(params) {
+  if (typeof params.color_scheme === "string" && params.color_scheme.trim()) return;
+  const theme = params.molstar_color_theme;
+  const value = theme?.params?.value;
+  if (theme?.name !== "uniform" || typeof value !== "number" || !Number.isInteger(value) || value < 0 || value > 16777215) return;
+  return "#" + value.toString(16).padStart(6, "0");
+}
+function withStructuralColor(params, scheme, uniform) {
+  if (!scheme || scheme === "uniform" && uniformThemeColor(params) === uniform) return params;
+  const next = { ...params };
+  delete next.color;
+  delete next.color_scheme;
+  delete next.molstar_color_theme;
+  if (scheme === "uniform") next.color = uniform;
+  else next.color_scheme = scheme;
+  return next;
+}
 function makeStyleControlRow(label2, control) {
   const row3 = document.createElement("div");
   Object.assign(row3.style, {
@@ -179521,7 +179538,8 @@ function createStyleDraftControls(options) {
   qualitySelect.setAttribute(`data-molsysviewer-${options.dataPrefix}-quality`, options.id);
   const customColorInput = document.createElement("input");
   customColorInput.type = "color";
-  customColorInput.value = "#3b82f6";
+  const uniform = uniformThemeColor(params);
+  customColorInput.value = uniform ?? "#3b82f6";
   customColorInput.setAttribute(`data-molsysviewer-${options.dataPrefix}-uniform-color`, options.id);
   Object.assign(customColorInput.style, {
     width: "24px",
@@ -179537,7 +179555,7 @@ function createStyleDraftControls(options) {
   });
   const colorSchemeSelect = makeStyledSelect(
     STRUCTURAL_COLOR_OPTIONS,
-    typeof params.color_scheme === "string" ? params.color_scheme : "",
+    uniform ? "uniform" : typeof params.color_scheme === "string" ? params.color_scheme : "",
     (value) => {
       customColorInput.style.display = value === "uniform" ? "inline-block" : "none";
     }
@@ -180571,21 +180589,12 @@ var RegionsPanel = class extends BasePanel {
         alpha: Number(opacity.value),
         quality: quality2.value
       };
-      if (colorScheme.value === "uniform") {
-        delete nextParams.color_scheme;
-        delete nextParams.molstar_color_theme;
-        nextParams.color = customColorInput.value;
-      } else if (colorScheme.value) {
-        delete nextParams.color;
-        delete nextParams.molstar_color_theme;
-        nextParams.color_scheme = colorScheme.value;
-      }
       return {
         action: "set_region_representation",
         details: {
           tag: tag2,
           ...selectedPreset ? { preset: selectedPreset } : selectedRepresentation ? { representation: selectedRepresentation } : item2.preset ? { preset: item2.preset } : { representation: item2.representation ?? "inherit" },
-          params: nextParams
+          params: withStructuralColor(nextParams, colorScheme.value, customColorInput.value)
         }
       };
     };
@@ -184038,26 +184047,31 @@ var WholePanel = class {
       marginBottom: "2px"
     });
     section.appendChild(cardTitle);
+    const params = summary.params ?? {};
+    const accepted2 = uniformThemeColor(params);
+    const applyColor = (value) => {
+      this.ctx.onAction("set_whole_representation", {
+        ...summary.preset ? { preset: summary.preset } : summary.representation ? { representation: summary.representation } : Object.keys(params).length ? {} : { preset: "auto" },
+        params: withStructuralColor(params, value, uniform.value)
+      });
+    };
     const scheme = makeStyledSelect(
-      (summary.color_schemes || []).length ? summary.color_schemes.map((value) => ({ value, label: labelFromToken(value) })) : [{ value: "", label: "No schemes available" }],
+      (summary.color_schemes || []).length ? [
+        ...accepted2 ? [{ value: "", label: "Uniform" }] : [],
+        ...summary.color_schemes.map((value) => ({ value, label: labelFromToken(value) }))
+      ] : [{ value: "", label: "No schemes available" }],
       summary.color_scheme ?? "",
       (value) => {
-        if (value) this.ctx.onAction("set_whole_color_scheme", { scheme: value });
+        if (value) applyColor(value);
       }
     );
     scheme.setAttribute("data-molsysviewer-whole-color-scheme", "true");
     section.appendChild(row("Theme", scheme));
     const uniform = document.createElement("input");
     uniform.type = "color";
-    uniform.value = "#3b82f6";
+    uniform.value = accepted2 ?? "#3b82f6";
     uniform.setAttribute("data-molsysviewer-whole-uniform-color", "true");
-    uniform.addEventListener("change", () => {
-      this.ctx.onAction("set_whole_representation", {
-        representation: summary.representation ?? void 0,
-        preset: summary.preset ?? void 0,
-        params: { ...summary.params, color: uniform.value }
-      });
-    });
+    uniform.addEventListener("change", () => applyColor("uniform"));
     section.appendChild(row("Uniform", uniform));
     const attrWrap = document.createElement("div");
     Object.assign(attrWrap.style, { display: "flex", alignItems: "center", gap: "6px", flexWrap: "wrap" });
@@ -199666,9 +199680,9 @@ var WidgetEnvelopeAdapter = class {
   }
 };
 
-// src/messages/movie-studio-intent.ts
-function ownMovieIntent(message, owner, canvas) {
-  return message?.event === "interaction_context_action" && typeof message.action === "string" && message.action.startsWith("movie_") ? { ...message, _studio_owner_endpoint_id: owner, _capture_endpoint_id: canvas } : message;
+// src/messages/studio-capture-intent.ts
+function ownStudioCaptureIntent(message, owner, canvas) {
+  return message?.event === "interaction_context_action" && typeof message.action === "string" && (message.action.startsWith("movie_") || message.action === "copy_figure_python") ? { ...message, _studio_owner_endpoint_id: owner, _capture_endpoint_id: canvas } : message;
 }
 
 // src/managers/movie-web-player.ts
@@ -202584,7 +202598,7 @@ async function bootDocsView(opts) {
   const missingAuthority = makeMissingAuthorityReporter(hostEl);
   const controllerPromise = MolSysViewerController.create(target, (message) => {
     if (hasAuthority) {
-      notifyHost(ownMovieIntent(ownCanvasEvent(message, primaryEndpoint), primaryEndpoint, primaryEndpoint));
+      notifyHost(ownStudioCaptureIntent(ownCanvasEvent(message, primaryEndpoint), primaryEndpoint, primaryEndpoint));
       return;
     }
     const projection = frontendSceneProjection(message);
@@ -202732,7 +202746,7 @@ async function bootDocsView(opts) {
         case "molsysviewer-popup-interaction":
           {
             if (hasAuthority) {
-              notifyHost(ownMovieIntent(
+              notifyHost(ownStudioCaptureIntent(
                 ownCanvasEvent(data, popupMessage.channel.popupEndpointId),
                 popupMessage.channel.popupEndpointId,
                 popupMessage.channel.mode === "canvas" ? popupMessage.channel.popupEndpointId : primaryEndpoint
@@ -203022,7 +203036,7 @@ function render({ model, el, runtimeSource }) {
   const sendEndpointAction = (message, owner, canvas) => {
     if (studioImages?.handle(owner, canvas, message)) return null;
     message = ownCanvasEvent(message, owner);
-    message = ownMovieIntent(message, owner, canvas);
+    message = ownStudioCaptureIntent(message, owner, canvas);
     const correlated = message.event === "interaction_context_action" && typeof message.request_id === "string" && message.request_id.trim() !== "";
     const owned = correlated ? { ...message, _studio_owner_endpoint_id: owner } : message;
     if (message.event !== "interaction_context_action" || message.action !== "save_work_file" && message.action !== "cancel_work_file") {

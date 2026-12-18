@@ -194,6 +194,26 @@ def prepare_live_capture(view, *, timeout: float, endpoint_id=None):
     return captured, request
 
 
+def schedule_capture_expiry(view, request) -> None:
+    """Bound a Studio capture even when the renderer never sends another event."""
+
+    def arm():
+        if request.future.done():
+            return
+        remaining = request.deadline - time.monotonic()
+        if remaining <= 0:
+            view._frontend_requests.expire()
+            return
+        try:
+            timer = view.widget._schedule_callback(remaining, arm)
+        except Exception as error:
+            view._frontend_requests.cancel(request)
+            raise FrontendRequestError(reason="scheduler_unavailable") from error
+        request.future.add_done_callback(lambda _: timer.cancel())
+
+    arm()
+
+
 def send_live_capture(
     view, request, *, protocol_version: int = 1, movie_preview=None, movie_frame=None, movie_environment_capture=False
 ) -> None:

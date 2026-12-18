@@ -6,7 +6,7 @@ import type { RegionDetails, RegionSummary, SavedSelectionSummary, SelectionQuer
 import { BasePanel } from "./base-panel";
 import { PanelAction, PanelContext } from "./types";
 import { makeButton, makeSectionHeader, makeStyledSelect, scalarColorRangeFromInput } from "./ui-helpers";
-import { FALLBACK_PRESETS, bindContinuousHistory, createStyleDraftControls, makeStyleControlRow } from "./style-composer";
+import { FALLBACK_PRESETS, bindContinuousHistory, createStyleDraftControls, makeStyleControlRow, withStructuralColor } from "./style-composer";
 import { StudioPythonCopy } from "./python-copy";
 import { ManualQueryComposer } from "../query-composer";
 
@@ -889,15 +889,6 @@ export class RegionsPanel extends BasePanel {
                 alpha: Number(opacity.value),
                 quality: quality.value,
             };
-            if (colorScheme.value === "uniform") {
-                delete nextParams.color_scheme;
-                delete nextParams.molstar_color_theme;
-                nextParams.color = customColorInput.value;
-            } else if (colorScheme.value) {
-                delete nextParams.color;
-                delete nextParams.molstar_color_theme;
-                nextParams.color_scheme = colorScheme.value;
-            }
             return {
                 action: "set_region_representation",
                 details: {
@@ -909,7 +900,7 @@ export class RegionsPanel extends BasePanel {
                             : item.preset
                                 ? { preset: item.preset }
                                 : { representation: item.representation ?? "inherit" }),
-                    params: nextParams,
+                    params: withStructuralColor(nextParams, colorScheme.value, customColorInput.value),
                 },
             };
         };

@@ -2,6 +2,7 @@ import assert from "node:assert";
 import test from "node:test";
 
 import { GroupPanel } from "../../src/ui/group-panel";
+import { createStyleDraftControls, uniformThemeColor, withStructuralColor } from "../../src/ui/panels/style-composer";
 import type { AnnotationSummary } from "../../src/ui/panels/annotations-panel";
 
 class FakeElement {
@@ -1911,6 +1912,60 @@ test("GroupPanel Whole panel renders summary and confirms hiding base-only regio
         assert.deepStrictEqual(actions, []);
     } finally {
         (globalThis as any).window = previousWindow;
+        restore();
+    }
+});
+
+test("Whole and region colours recover accepted uniform themes and replace competing sources", () => {
+    const restore = installFakeDom();
+    try {
+        const host = new FakeElement() as any;
+        const actions: Array<{ action: string; details?: any }> = [];
+        const panel = new GroupPanel(host, () => {}, () => {}, () => {}, () => {}, () => {}, () => {}, () => {}, () => {},
+            (action, details) => actions.push({ action, details }));
+        const uniform = (value: number) => ({ molstar_color_theme: { name: "uniform", params: { value } } });
+        const params = { ...uniform(0x9da9b8), alpha: 0.7, quality: "medium" };
+        const summary = { representation: "line", preset: null, params, visible: true, color_scheme: null,
+            color_schemes: ["chain_default"], available_attributes: [], inheriting_region_count: 0,
+            none_state_region_count: 0, covering_layer_count: 0 };
+        panel.setWholeSummary(summary);
+        const field = (key: string) => findFirstByAttribute(host.children[0], "data-molsysviewer-whole-" + key, "true")!;
+        assert.equal(field("uniform-color").value, "#9da9b8");
+        const scheme = field("color-scheme");
+        scheme.value = "chain_default";
+        scheme.dispatch("change", {});
+        const named = { alpha: 0.7, quality: "medium", color_scheme: "chain_default" };
+        assert.deepStrictEqual(actions.at(-1), { action: "set_whole_representation",
+            details: { representation: "line", params: named } });
+        panel.setWholeSummary({ ...summary, representation: null, preset: "auto",
+            color_scheme: "chain_default", params: { ...params, ...named } });
+        const input = field("uniform-color");
+        input.value = "#000000";
+        input.dispatch("change", {});
+        assert.deepStrictEqual(actions.at(-1), { action: "set_whole_representation",
+            details: { preset: "auto", params: { alpha: 0.7, quality: "medium", color: "#000000" } } });
+        assert.equal(uniformThemeColor(params), "#9da9b8");
+        assert.equal(uniformThemeColor({ ...params, ...named }), undefined);
+        assert.equal(uniformThemeColor(uniform(0x1000000)), undefined);
+        assert.equal(withStructuralColor(params, "", "#ffffff"), params);
+        assert.equal(withStructuralColor(params, "uniform", "#9da9b8"), params);
+        panel.setWholeSummary({ ...summary, representation: null, params: { alpha: 0.7 } });
+        const implicit = field("uniform-color");
+        implicit.value = "#224466";
+        implicit.dispatch("change", {});
+        assert.deepStrictEqual(actions.at(-1)?.details, { params: { alpha: 0.7, color: "#224466" } });
+        panel.setWholeSummary({ ...summary, representation: null, params: {} });
+        const pristine = field("uniform-color");
+        pristine.value = "#224466";
+        pristine.dispatch("change", {});
+        assert.deepStrictEqual(actions.at(-1)?.details, { preset: "auto", params: { color: "#224466" } });
+        const controls = createStyleDraftControls({ id: "site", dataPrefix: "region-style",
+            representations: ["line"], presets: [], params: uniform(0) });
+        assert.equal(controls.colorSchemeSelect.value, "uniform");
+        assert.equal(controls.customColorInput.value, "#000000");
+        assert.equal(controls.customColorInput.style.display, "inline-block");
+        panel.dispose();
+    } finally {
         restore();
     }
 });

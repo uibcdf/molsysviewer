@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { ownMovieIntent } from "../../src/messages/movie-studio-intent";
+import { ownStudioCaptureIntent } from "../../src/messages/studio-capture-intent";
 import { PopupReplayLog } from "../../src/messages/popup-replay-log";
 import { MoviePanel, type MoviePanelState } from "../../src/ui/panels/movie-panel";
 import type { PanelContext } from "../../src/ui/panels/types";
@@ -12,15 +12,19 @@ function editor(onAction: (...args: any[]) => void = () => {}) {
     return new MoviePanel({ onAction, setBadge: () => {} } as unknown as PanelContext) as any;
 }
 
-test("Movie intentions belong to the authenticated panel and its actual canvas", () => {
+test("Movie and figure copy belong to the authenticated panel and its actual canvas", () => {
     const draft = { event: "interaction_context_action", action: "movie_start", request_id: "new-plan",
         _studio_owner_endpoint_id: "forged-owner", _capture_endpoint_id: "forged-canvas", duration_ms: 1000 };
-    assert.deepEqual(ownMovieIntent(draft, "panel-real", "canvas-real"), {
+    const copy = { ...draft, action: "copy_figure_python" };
+    assert.deepEqual(ownStudioCaptureIntent(copy, "panel-real", "canvas-real"), {
+        ...copy, _studio_owner_endpoint_id: "panel-real", _capture_endpoint_id: "canvas-real",
+    });
+    assert.deepEqual(ownStudioCaptureIntent(draft, "panel-real", "canvas-real"), {
         ...draft, _studio_owner_endpoint_id: "panel-real", _capture_endpoint_id: "canvas-real",
     });
     assert.equal(draft._capture_endpoint_id, "forged-canvas", "connector ownership must not mutate the caller draft");
     const ordinary = { event: "visual_state_snapshot", _capture_endpoint_id: "actual-receiver" };
-    assert.equal(ownMovieIntent(ordinary, "owner", "canvas"), ordinary);
+    assert.equal(ownStudioCaptureIntent(ordinary, "owner", "canvas"), ordinary);
 });
 
 test("Movie editor pages and request identifiers are not replayed into later popup owners", () => {

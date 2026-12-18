@@ -51,6 +51,59 @@ def _rgba(path, sha):
         return np.asarray(image.convert("RGBA"))
 
 
+def test_studio_style_session_and_both_python_fragments_recover_the_same_181l_print(printing):
+    from hashlib import sha256
+
+    from molsysviewer.viewer.panel_actions.viewport import copy_figure_python
+    from PIL import Image
+
+    import molsysviewer as msv
+
+    root, identity = printing
+    study = root.parent / "2026-12-18-181l-preset-egl"
+    directory = root.parent / "2026-12-18-181l-studio-style-egl"
+    source = Path(os.environ["MOLSYSVIEWER_RENDERING_DATA"]) / COMPARISON / "publication-egl" / "181L-publication.msv"
+    created = _read(directory / "create/studio.json")
+    session = directory / "create/work.msv"
+    (camera,) = (r["camera"] for r in created["records"] if r["name"] == "after export")
+    assert camera == {**camera, **identity["camera"]}
+    with msv.load_session(source) as view, msv.load_session(session) as work:
+        original = view.export_state()
+        assert "figure" not in original
+        view.styles.apply(style=msv.Style(preset="auto", params={"color": "#9da9b8"}))
+        figure = msv.FigureSpec(scale=1, illumination={"mode": "ssgi", "iterations": 64})
+        view.set_figure_spec(figure)
+        expected = view.export_state()
+        assert expected == {**original, "whole": created["whole"], "figure": created["figure"]}
+        expected["view"]["camera"] = camera
+        assert work.export_state() == expected
+        # JSON session keys are sorted. Restore the live key order for an exact code comparison.
+        view.set_camera_snapshot(camera)
+        assert created["representation"] == view._whole_summary_record()["representation_python"]
+        assert created["recipe"] == copy_figure_python(view, {})
+    clips = _read(study / "live.json")["records"][0]["clips"]
+    print_control = _read(study / "neutral.json")["records"][1]
+    for mode in ("create", "reopen", "python"):
+        folder = directory / mode
+        record = _read(folder / "studio.json")
+        assert record["mode"] == mode
+        for key in ("renderer", "whole", "figure", "representation", "recipe", "png"):
+            assert record[key] == created[key]
+        checks = record["records"]
+        stages = ["initial"] + (["chain", "uniform"] if mode == "create" else [])
+        assert [r["name"] for r in checks] == [*stages, "after export", "before publication", "after publication"]
+        assert all(r["clips"] == clips for r in checks)
+        assert all(r["camera"] == camera for r in checks[:-2])
+        assert checks[-2]["camera"] == checks[-1]["camera"]
+        assert checks[-1]["camera"] == {**checks[-1]["camera"], **identity["camera"]}
+        with Image.open(folder / "studio.png") as image:
+            assert image.size == (1200, 900)
+            assert sha256(image.convert("RGBA").tobytes()).hexdigest() == record["png"]["sha256"]
+        assert digest(folder / "studio.png") == digest(directory / "create/studio.png")
+        assert record["publication"]["composition"] == print_control["composition"]
+        assert digest(folder / "publication.png") == print_control["hashes"]["figure"]
+
+
 def test_explicit_auto_and_neutral_style_recover_after_live_changes(printing):
     root, identity = printing
     study = root.parent / "2026-12-18-181l-preset-egl"

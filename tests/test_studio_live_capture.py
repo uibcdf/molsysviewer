@@ -75,6 +75,46 @@ def results(messages):
     return [message for message in messages if message.get("op") == "studio_action_result"]
 
 
+@pytest.mark.parametrize("edit", [False, True])
+def test_figure_copy_captures_only_the_originating_canvas_and_recipe(view, messages, edit):
+    async def receive():
+        view._endpoint_transfers.register("canvas-A", "canvas")
+        view._endpoint_transfers.register("panel-B", "panel")
+        view.set_figure_spec(msv.FigureSpec(scale=1, illumination={"mode": "ssgi", "iterations": 64}))
+        request = {
+            "action": "copy_figure_python",
+            "request_id": "copy",
+            "_studio_owner_endpoint_id": "panel-B",
+            "_capture_endpoint_id": "canvas-A",
+        }
+        future = dispatch_panel_action(view, request)
+        (ticket,) = view._frontend_requests._pending.values()
+        assert ticket.endpoint_id == "canvas-A"
+        stale = {**CAMERA, "position": [0, 0, 20]}
+        view._handle_frontend_event({"event": "camera_snapshot", "snapshot": stale})
+        reply(view, ticket, camera=stale, endpoint="primary")
+        assert not future.done() and not results(messages)
+        if edit:
+            view.set_figure_spec(msv.FigureSpec(scale=3))
+        reply(view, ticket)
+        (receipt,) = results(messages)
+        assert receipt["request_id"] == "copy" and receipt["target_endpoint_id"] == "panel-B"
+        if edit:
+            with pytest.raises(FrontendRequestError, match="scene_changed"):
+                future.result(timeout=0)
+            assert not receipt["ok"] and "python_code" not in receipt
+        else:
+            assert receipt["ok"] and receipt["python_code"] == future.result(timeout=0)
+            with msv.demo["pentalanine"] as fresh:
+                exec(receipt["python_code"], {"view": fresh})  # noqa: S102
+                assert fresh.get_camera_snapshot() == CAMERA
+                assert fresh.export_state()["figure"] == view.export_state()["figure"]
+        assert view.camera.get_snapshot() == stale
+        assert not view._frontend_requests._pending and not view.widget._scheduled_callbacks
+
+    asyncio.run(receive())
+
+
 def read_state(path, kind):
     if kind == "state":
         return json.loads(path.read_text())

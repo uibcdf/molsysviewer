@@ -39,6 +39,29 @@ export const STRUCTURAL_COLOR_OPTIONS = [
 
 export const QUALITY_OPTIONS = ["auto", "lowest", "lower", "low", "medium", "high", "higher", "highest", "custom"];
 
+/** Python stores a picked colour as a normalized Mol* theme. A named scheme takes precedence. */
+export function uniformThemeColor(params: Record<string, unknown>): string | undefined {
+    if (typeof params.color_scheme === "string" && params.color_scheme.trim()) return;
+    const theme = params.molstar_color_theme as { name?: string; params?: { value?: unknown } } | undefined;
+    const value = theme?.params?.value;
+    if (theme?.name !== "uniform" || typeof value !== "number" || !Number.isInteger(value)
+        || value < 0 || value > 0xffffff) return;
+    return "#" + value.toString(16).padStart(6, "0");
+}
+
+/** Only an explicit colour edit replaces the previous structural colour source. */
+export function withStructuralColor(params: Record<string, unknown>, scheme: string, uniform: string) {
+    // Region controls also submit the current selection on quality or opacity changes.
+    if (!scheme || (scheme === "uniform" && uniformThemeColor(params) === uniform)) return params;
+    const next = { ...params };
+    delete next.color;
+    delete next.color_scheme;
+    delete next.molstar_color_theme;
+    if (scheme === "uniform") next.color = uniform;
+    else next.color_scheme = scheme;
+    return next;
+}
+
 export function makeStyleControlRow(label: string, control: HTMLElement): HTMLDivElement {
     const row = document.createElement("div");
     Object.assign(row.style, {
@@ -167,7 +190,8 @@ export function createStyleDraftControls(options: {
 
     const customColorInput = document.createElement("input");
     customColorInput.type = "color";
-    customColorInput.value = "#3b82f6";
+    const uniform = uniformThemeColor(params);
+    customColorInput.value = uniform ?? "#3b82f6";
     customColorInput.setAttribute(`data-molsysviewer-${options.dataPrefix}-uniform-color`, options.id);
     Object.assign(customColorInput.style, {
         width: "24px",
@@ -183,7 +207,7 @@ export function createStyleDraftControls(options: {
     });
     const colorSchemeSelect = makeStyledSelect(
         STRUCTURAL_COLOR_OPTIONS,
-        typeof params.color_scheme === "string" ? params.color_scheme : "",
+        uniform ? "uniform" : typeof params.color_scheme === "string" ? params.color_scheme : "",
         (value) => {
             customColorInput.style.display = value === "uniform" ? "inline-block" : "none";
         },

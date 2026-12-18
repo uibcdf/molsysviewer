@@ -12,15 +12,17 @@ from ._private.argdigest import digest
 from ._private.image_illumination import normalize_illumination
 
 
-def _workbench_figure_spec(view):
+def _workbench_figure_spec(view, *, camera_snapshot=None):
     settings = view._current_figure_spec or {}
-    return FigureSpec.from_view(
-        view,
+    options = dict(
         scale=settings.get("figure_scale", 2.0),
         background=settings.get("figure_background", "white"),
         preset=settings.get("figure_preset", "publication-light"),
         illumination=settings.get("figure_illumination"),
     )
+    if camera_snapshot is not None:
+        return FigureSpec(camera_snapshot=camera_snapshot, **options)
+    return FigureSpec.from_view(view, **options)
 
 
 @signal(tags=["export", "figure"])

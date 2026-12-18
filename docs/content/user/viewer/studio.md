@@ -100,10 +100,16 @@ the group.
 
 ## Copying a figure or representation to Python
 
-**Export → Copy Python** copies the workbench figure preset, scale, background
-and the primary camera snapshot when available. Run it with a variable named
-`view` that holds the intended molecular scene. The generated `spec` can be
-passed to `view.export.figure(..., figure_spec=spec)`.
+**Export → Copy Python** copies the figure preset, scale, background,
+lighting and the camera from the canvas that opened Studio. Keep that canvas
+open until the copy completes. If Studio cannot confirm the view, or if the
+scene changes during capture, let the view settle and try again.
+
+To reproduce both a molecular style and a figure, open the same starting
+scene in a notebook as `view`. Run the fragment from **Whole** first, then
+the fragment from **Export**. Pass its `spec` to
+`view.export.figure(..., figure_spec=spec)`. Keep the same frame, annotations
+and sections in the starting scene. Save a session to carry them together.
 
 Choose a representation or preset in **Studio →
 Whole**, then click **Copy Python** in the **Representation** card. Paste the
@@ -117,6 +123,10 @@ When **Whole** shows a scene style name, the fragment calls
 replay it without loading the original project’s style registry. Editing the
 representation directly clears the name and switches the copied call back to
 `view.whole.set_representation`.
+
+Choosing **Uniform** replaces the previous structural color scheme. The
+picker shows the accepted color after you reopen the session. Choosing a
+named scheme replaces that uniform color. Atom color layers are separate.
 
 To reproduce a highlight, select atoms in **Studio → Selections**, choose a
 **Focus style** and click **Apply focus style**. Click **Copy Python** beside
@@ -349,6 +359,9 @@ Focused controls have a visible outline.
 Export shows PNG dimensions from the actual canvas drawing buffer and selected
 scale. Choose the light or dark preset and whether the background is transparent.
 **Download PNG Image** saves the image in your browser.
+Check the downloaded image before using it in a figure. It includes 3D
+editing aids such as the section disc. A legend over the interactive
+canvas is outside this PNG.
 If you notice a wrong setting while the image renders, choose **Cancel PNG**.
 Wait until the download button becomes available again before retrying.
 In a detached Studio, the image comes from the canvas that opened the panel.

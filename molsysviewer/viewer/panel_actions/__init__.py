@@ -192,7 +192,7 @@ def dispatch_panel_action(view: Any, content: Mapping[str, Any]):
 
                 def completed(future):
                     try:
-                        future.result()
+                        result = future.result()
                     except BaseException as error:
                         _studio_result(view, intent, domain, error)
                         if (
@@ -202,7 +202,9 @@ def dispatch_panel_action(view: Any, content: Mapping[str, Any]):
                         ):
                             view._send_backend_error_ack(intent, error)
                     else:
-                        _studio_result(view, intent, domain)
+                        _studio_result(
+                            view, intent, domain, python_code=result if action in PYTHON_COPY_ACTIONS else None
+                        )
 
                 pending.add_done_callback(completed)
                 return pending

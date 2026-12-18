@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from concurrent.futures import Future
 from typing import Any, Mapping
 
 import numpy as np
@@ -151,16 +152,45 @@ def remove_section(view: Any, content: Mapping[str, Any]) -> None:
     _section(view, content, "remove_section").delete(skip_digestion=True)
 
 
-def copy_figure_python(view: Any, content: Mapping[str, Any]) -> str:
+def _figure_python(spec: FigureSpec) -> str:
     from ..._private.python_snippets import python_call
-    from ...figures import _workbench_figure_spec
 
-    spec = _workbench_figure_spec(view)
     lines = ["from molsysviewer import FigureSpec", "spec = " + python_call("FigureSpec", kwargs=spec.info())]
     if spec.camera_snapshot is not None:
         lines.append("view.set_camera_snapshot(spec.camera_snapshot)")
     lines.append("view.set_figure_spec(spec)")
     return "\n".join(lines)
+
+
+def copy_figure_python(view: Any, content: Mapping[str, Any]) -> str | Future:
+    """Use the originating canvas for Studio, even before passive camera telemetry arrives."""
+    from ...figures import _workbench_figure_spec
+    from ..visual_capture import finish_live_capture, prepare_live_capture, schedule_capture_expiry, send_live_capture
+
+    if "request_id" not in content:
+        return _figure_python(_workbench_figure_spec(view))
+
+    captured, ticket = prepare_live_capture(view, timeout=10.0, endpoint_id=content.get("_capture_endpoint_id"))
+    schedule_capture_expiry(view, ticket)
+    result = Future()
+
+    def completed(future):
+        if not result.set_running_or_notify_cancel():
+            return
+        try:
+            reply = future.result()
+            with view._system_edits._locked():
+                state = finish_live_capture(view, captured, reply).state
+                spec = _workbench_figure_spec(view, camera_snapshot=state["view"]["camera"])
+            code = _figure_python(spec)
+        except Exception as error:
+            result.set_exception(error)
+        else:
+            result.set_result(code)
+
+    ticket.future.add_done_callback(completed)
+    send_live_capture(view, ticket, protocol_version=captured.protocol_version)
+    return result
 
 
 def set_figure_spec(view: Any, content: Mapping[str, Any]) -> None:

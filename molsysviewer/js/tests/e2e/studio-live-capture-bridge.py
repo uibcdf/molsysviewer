@@ -20,6 +20,20 @@ from molsysviewer import FigureSpec
 
 
 def inspect_artifact(view, event):
+    if event.get("style_wall"):
+        from devtools.benchmarks.rendering_181l import scene_identity
+
+        scene = scene_identity(view)
+        payload = next(m for m in view._build_export_messages() if m["op"] == "load_molsys_payload")
+        return {
+            "wall": {
+                "section": scene["sections"][0],
+                "tag": scene["provider_tag"],
+                "mouths": scene["mouths"],
+                "legend": view.export_state()["legend"]["items"],
+                "messages": [payload],
+            }
+        }
     if "studio_navigation" in event:
         if event["studio_navigation"] == "reset":
             view.camera.reset()
@@ -43,7 +57,42 @@ def inspect_artifact(view, event):
     return {"saved_state": json.loads(path.read_text())}
 
 
+def replay_style_copy(view, path):
+    """Execute only matching library-generated code on the original 181L scene."""
+    from devtools.benchmarks.rendering_181l import publication_identity
+    from molsysviewer.viewer.panel_actions.viewport import copy_figure_python
+
+    expected = publication_identity(view)
+    receipt = json.loads(path.read_text())
+    (camera,) = (record["camera"] for record in receipt["records"] if record["name"] == "after export")
+    assert camera == {**camera, **expected["camera"]}
+    with msv.load_session(path.with_name("work.msv")) as work:
+        assert work.get_camera_snapshot() == camera
+        # Recover the same key order as the live reply after canonical MSV serialization.
+        work.set_camera_snapshot(camera)
+        representation = work._whole_summary_record()["representation_python"]
+        recipe = copy_figure_python(work, {})
+        assert (representation, recipe) == (receipt["representation"], receipt["recipe"])
+        exec(representation, {"view": view})  # noqa: S102
+        exec(recipe, {"view": view})  # noqa: S102
+        assert view.export_state() == work.export_state()
+
+
 def main():
+    if "--style-181l" in sys.argv:
+        from devtools.benchmarks.rendering_181l import (
+            REFERENCE_ATOMS,
+            REFERENCE_XYZ,
+            atom_table_digest,
+            coordinate_digest,
+        )
+
+        path = Path(sys.argv[sys.argv.index("--style-181l") + 1])
+        view = msv.load_session(path)
+        assert atom_table_digest(view) == REFERENCE_ATOMS and coordinate_digest(view) == REFERENCE_XYZ
+        if "--style-copy" in sys.argv:
+            replay_style_copy(view, Path(sys.argv[sys.argv.index("--style-copy") + 1]))
+        return serve(view)
     if "--exercise-session-size-advisory" in sys.argv:
         scale_budget.DEFAULT_SESSION_COORDINATE_BUDGET_BYTES = 4096
     if "--lighting-181l" in sys.argv:

@@ -1,7 +1,10 @@
 import type { WholeDetails, WholeSummary } from "../group-panel";
 import { nameControls, makeButton, makeSectionHeader, makeStyledSelect, scalarColorRangeFromInput } from "./ui-helpers";
 import { PanelContext, StudioPanel } from "./types";
-import { FALLBACK_PRESETS, FALLBACK_REPRESENTATIONS, bindContinuousHistory, createStyleDraftControls } from "./style-composer";
+import {
+    FALLBACK_PRESETS, FALLBACK_REPRESENTATIONS, bindContinuousHistory, createStyleDraftControls,
+    uniformThemeColor, withStructuralColor,
+} from "./style-composer";
 import { makePythonCopy } from "./python-copy";
 
 function labelFromToken(value: string): string {
@@ -371,13 +374,25 @@ export class WholePanel implements StudioPanel {
         });
         section.appendChild(cardTitle);
 
+        const params = summary.params ?? {};
+        const accepted = uniformThemeColor(params);
+        const applyColor = (value: string) => {
+            // Only an unconfigured load uses Mol* auto. A params-only command already owns a cartoon.
+            this.ctx.onAction("set_whole_representation", {
+                ...(summary.preset ? { preset: summary.preset }
+                    : summary.representation ? { representation: summary.representation }
+                        : Object.keys(params).length ? {} : { preset: "auto" }),
+                params: withStructuralColor(params, value, uniform.value),
+            });
+        };
         const scheme = makeStyledSelect(
             (summary.color_schemes || []).length
-                ? summary.color_schemes.map(value => ({ value, label: labelFromToken(value) }))
+                ? [...(accepted ? [{ value: "", label: "Uniform" }] : []),
+                    ...summary.color_schemes.map(value => ({ value, label: labelFromToken(value) }))]
                 : [{ value: "", label: "No schemes available" }],
             summary.color_scheme ?? "",
             value => {
-                if (value) this.ctx.onAction("set_whole_color_scheme", { scheme: value });
+                if (value) applyColor(value);
             },
         );
         scheme.setAttribute("data-molsysviewer-whole-color-scheme", "true");
@@ -385,15 +400,9 @@ export class WholePanel implements StudioPanel {
 
         const uniform = document.createElement("input");
         uniform.type = "color";
-        uniform.value = "#3b82f6";
+        uniform.value = accepted ?? "#3b82f6";
         uniform.setAttribute("data-molsysviewer-whole-uniform-color", "true");
-        uniform.addEventListener("change", () => {
-            this.ctx.onAction("set_whole_representation", {
-                representation: summary.representation ?? undefined,
-                preset: summary.preset ?? undefined,
-                params: { ...summary.params, color: uniform.value },
-            });
-        });
+        uniform.addEventListener("change", () => applyColor("uniform"));
         section.appendChild(row("Uniform", uniform));
 
         const attrWrap = document.createElement("div");

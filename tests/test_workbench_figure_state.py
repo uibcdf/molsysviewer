@@ -101,6 +101,30 @@ def test_copied_workbench_figure_recipe_replays_camera_and_export_settings(light
         assert fresh.export_state()["figure"] == source.export_state()["figure"]
 
 
+def test_whole_and_figure_copy_rebuild_a_session_over_an_unstyled_source(tmp_path):
+    from molsysviewer.viewer.panel_actions.viewport import copy_figure_python
+    from molsysviewer.viewer.panel_actions.whole import set_whole_representation
+
+    original, work = tmp_path / "source.msv", tmp_path / "style.msv"
+    with msv.demo["pentalanine"] as scene:
+        scene.set_camera_snapshot({"position": [32, -5, 60], "target": [34, 12, 9], "up": [-0.24, 1, 0]})
+        assert "figure" not in scene.export_state()
+        scene.save_session(original)
+        set_whole_representation(scene, {"preset": "auto", "params": {"color": "#9da9b8"}})
+        scene.set_figure_spec(FigureSpec(scale=1, illumination={"mode": "ssgi", "iterations": 64}))
+        expected = scene.export_state()
+        scene.save_session(work)
+    with msv.load_session(work) as restored, msv.load_session(original) as replay:
+        assert restored.export_state() == expected
+        representation = restored._whole_summary_record()["representation_python"]
+        recipe = copy_figure_python(restored, {})
+        assert "figure" not in replay.export_state()
+        exec(representation, {"view": replay})  # noqa: S102
+        assert replay.export_state() == {key: value for key, value in expected.items() if key != "figure"}
+        exec(recipe, {"view": replay})  # noqa: S102
+        assert replay.export_state() == expected
+
+
 def test_panel_illumination_is_detached_and_ordinary_projection_resets_it(view):
     from molsysviewer.viewer.panel_actions.viewport import set_figure_spec
 
