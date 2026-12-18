@@ -1,5 +1,6 @@
 """Replay the saved 181L PNG lighting evidence without a browser or display."""
 
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -104,3 +105,79 @@ def test_181l_egl_wall_convergence_with_reversed_order(lighting):
     assert series[0] == series[1]
     *samples, reference = [_rgb(lighting, sha) for sha in series[0]]
     assert [np.count_nonzero(abs(x - reference).max(axis=-1) > 3) for x in samples] == [15217, 10773, 2114]
+
+
+@pytest.fixture(scope="module")
+def illumination_api(lighting):
+    return lighting.with_name("2026-12-17-181l-illumination-api")
+
+
+@pytest.mark.parametrize("backend,expected", [("egl", 11), ("sw", 8)])
+def test_181l_production_tracing_matches_experimental_pass(lighting, illumination_api, backend, expected):
+    inputs = _read(illumination_api / "inputs.json")
+    assert inputs["previous_manifest_sha256"] == digest(lighting / "SHA256SUMS")
+    assert _read(illumination_api / "imports.json")["molsysmt"] == _read(lighting / "imports.json")["molsysmt"]
+    service = inputs["services"][backend]
+    assert service["interrupt"] == {
+        "steps": 2,
+        "receipts": 0,
+        "rejected": True,
+        "error": "SSGI_UNSUPPORTED",
+        "recovered": True,
+    }
+    assert service["picks"] == inputs["services"]["sw"]["picks"]
+    picks = {p["mode"]: p for p in service["picks"]}
+    assert set(picks) == {"wall", "solid", "wireframe", "levels"}
+    for mode, picked in picks.items():
+        assert picked["labels"] == [82] and picked["lining"] == 53
+        assert picked["pickedAtoms"] == (53 if mode == "wall" else 0)
+        assert sum(layer["clips"] for layer in picked["layers"]) == (2 if mode == "wall" else 0)
+    reference = lighting / f"final-{backend}"
+    trials = sorted((illumination_api / backend).glob("*-repeatable.json"))
+    assert len(trials) == expected
+    assert [p.name for p in trials] == sorted(p.name for p in reference.glob("*-repeatable.json"))
+    for path in trials:
+        previous = _read(reference / path.name)
+        trial = _read(path)
+        assert trial["scene"] == picks[trial["mode"]]["sha256"]
+        for key in ("mode", "route", "scene", "renderer", "browser", "camera", "options", "illumination"):
+            assert trial[key] == previous[key]
+        count = 2 ** trial["illumination"]["maxIterations"]
+        receipt = dict(mode="ssgi", iterations=count, denoise=True, schedule="ssgi-ramp-v1", sample_level=2)
+        assert [row["records"] for row in trial["images"]] == [[], [receipt], []]
+        for image, control in zip(trial["images"], previous["images"], strict=True):
+            assert image["ms"] > 0
+            for key in ("stage", "sha256", "reads", "ordinary", "iterations"):
+                assert image[key] == control[key]
+            assert digest(lighting / "images" / (image["sha256"] + ".png")) == image["sha256"]
+            for ray, original in zip(image["rays"], control["rays"], strict=True):
+                for key in ("iteration", "steps", "refineSteps", "rendersPerFrame"):
+                    assert ray[key] == original[key]
+
+
+@pytest.mark.parametrize("folder,ordinary,denoise", [("qt", "ordinary.png", True), ("jupyter", "test.png", False)])
+def test_python_png_illumination_receipts_and_recovery(illumination_api, folder, ordinary, denoise):
+    from PIL import Image
+
+    directory = illumination_api / folder
+    with Image.open(directory / "ssgi.png") as lit, Image.open(directory / ordinary) as before:
+        assert lit.size == before.size == ((320, 240) if denoise else (160, 120))
+        assert lit.convert("RGBA").tobytes() != before.convert("RGBA").tobytes()
+        assert "MolSysViewer illumination" not in before.info
+        receipt = json.loads(lit.info["MolSysViewer illumination"])
+        request = dict(mode="ssgi", iterations=4, denoise=denoise)
+        assert receipt["requested"] == request
+        assert receipt["actual"] == dict(request, schedule="ssgi-ramp-v1", sample_level=4)
+    if folder == "qt":
+        assert digest(directory / ordinary) == digest(directory / "again.png")
+    else:
+        live = _read(directory / "receipt.json")
+        assert live["illumination"] == receipt and live["png_recovered"] and live["panel_busy_then_recovered"]
+        assert live["process_cleanup"]["survivors"] == live["process_cleanup"]["errors"] == []
+        assert live["unexpected_page_errors"] == [] and live["png_cycles"] == 30
+        assert [row["action"] for row in live["png_replies"]] == ["hold", "retry"] * 30
+        for key in ("id_sha256", "revision_sha256"):
+            assert len({row[key] for row in live["png_replies"]}) == 60
+        for name in (ordinary, "ssgi.png", "witness.png"):
+            with Image.open(directory / name) as image:
+                assert hashlib.sha256(image.convert("RGBA").tobytes()).hexdigest() == live["rgba_sha256"][name]

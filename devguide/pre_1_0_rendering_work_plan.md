@@ -35,7 +35,7 @@ inside that process. Evaluate MolecularNodes separately for richer editing.
 
 | User choice | Where it runs | What comes back |
 | --- | --- | --- |
-| Explore, pick and make a Mol* figure | Existing interactive or headless Mol* route | Immediate navigation and PNG, including the proposed lighting option |
+| Explore, pick and make a Mol* figure | Existing interactive or headless Mol* route | Immediate navigation and PNG with optional progressive lighting in Python |
 | Hand off a scene | MolSysViewer writes portable data without Blender | A versioned package for a machine with Blender and the reviewed importer |
 | Edit in Blender | Blender imports the package and saves the project | A self-contained `.blend` file for further work in Blender |
 | Render with Cycles | Local Blender worker on a selected CPU or GPU | A still inside MolSysViewer in phase 4, an image sequence or video in phase 5 |
@@ -64,7 +64,7 @@ software and GPU measurements.
 | 0b · [publication view](rendering_first_task.md#implementation-steps) | Verified 181L | **Implemented** in `0aba2098`. [Independent recovery and cost](performance/181l_publication_20261215.md). Human reading of the openings and projected Asp10 O remains open. |
 | 0b · [capture and recovery](#remaining-0b-work) | 0a | **Source checks implemented.** `17987d24` covers [one kernel and shared capture](performance/181l_interaction_20261215.md#live-jupyter-capture). `ff4a0d83` and `e57b332f` check [applied edits and isolation](performance/181l_interaction_20261215.md#studio-and-movie). [Studio and Movie](performance/181l_interaction_20261215.md#software-checks-on-eight-cpus) passed on eight CPUs after exceeding deadlines on four. |
 | 0b · [measurements and review](#remaining-0b-work) | Ordinary 181L, then the new view | **Automated review complete.** [181L interaction, retention and first gallery](performance/181l_interaction_20261215.md) exposed a tooltip retained on reused hosts, addressed in `88b918e6`. The [TcTIM comparison](performance/181l_interaction_20261215.md#tctim-interface) and [two HP35 orbits](performance/trajectory_scale_20261211.md#physical-gpu-follow-up-on-december-15) are measured. [Repeated seeks](performance/hp35_state_updates_20261215.md) met 100 ms at 104,856 atoms. [Studio load and selection](performance/hp35_studio_20261216.md) improved at 104,856 atoms. Load time also fell at 314,568. [Canvas resize](performance/hp35_resize_20261216.md) now covers interrupted slides. The [water line experiment](performance/water_lines_20261216.md) remains isolated. The [TcTIM replay](performance/tctim_cadence_20261216.md) covers GPU time and reuse. [Shared programs](performance/shared_programs_20261216.md) skip unused variants after animation. [Asynchronous activation](performance/hp35_async_20261216.md) preserves interrupted effects. Both compilation pilots delayed other work. [MSV to first wall hit](performance/181l_open_20261216.md) covers both 181L cameras. [Startup measurements](performance/181l_startup_20261216.md) support a provider proposal in MolSysMT. The [first applied draw](performance/181l_draw_20261216.md) retains the current loop. The [cylinder depth pilot](performance/181l_depth_20261217.md) delayed an opacity change. [Both 181L orbits](performance/181l_orbit_20261217.md) missed 16.7 ms. The [single-plane pilot](performance/181l_clip_20261217.md) improved cold picking and delayed a shape change. [Moving sections](performance/181l_sections_20261217.md) retained both cameras. Shared ray intervals reduced the cold EGL wait for two planes. [Cylinder interiors and camera limits](performance/181l_interior_20261217.md) improved cold first use and corrected two clipping failures. [Section motion](performance/181l_section_motion_20261217.md) now reuses editing discs. [Input timing](performance/181l_clip_cost_20261217.md) improved during drag. [Independent CPU samples](performance/181l_waits_20261217.md) separate the initial second-plane waits from later pauses. Physical presentation, Qt and human trials remain open. |
-| [1 · progressive lighting](#1-progressive-lighting-for-still-images) | 0 | **Browser experiment.** [Actual passes and recovery](performance/181l_lighting_20261217.md) on both PNG routes. Specify the Python option next. No product setting yet. |
+| [1 · progressive lighting](#1-progressive-lighting-for-still-images) | 0 | **Steps 1 and 2 done.** [Python PNGs and figure recipes](performance/181l_illumination_api_20261217.md) preserve ordinary defaults. Connect Studio next, then evaluate print output. |
 | [2 · styles and panels](#2-reusable-publication-and-illustration-styles) | 1 | **Planned.** Recover a composed TcTIM figure with observations and scales. |
 | [3 · editable Blender scene](#3-editable-blender-scene) | 0 and frozen 181L | **Planned.** Invert the recovered cut with both mouths fixed. Can proceed alongside 1–2. |
 | [4 · Cycles stills](#4-still-images-with-blender-cycles) | 2, 3 | **Planned.** Compare CPU and physical GPU stills inside MolSysViewer. |
@@ -459,11 +459,10 @@ multisampling and illumination separate. Mol* 5.13.1 interprets
    The [December 17 experiment](performance/181l_lighting_20261217.md)
    demonstrates both paths and the effect of adaptive tracing on pixels.
    Keep the method interception confined to measurement.
-2. **Specify the option in Python.** Once the experiment identifies a viable
-   path, follow the [API layering rule](engineering_rules.md#1-the-layering-rule-api-first).
-   Extend [image requests](../tests/test_image_export_request.py) with the
-   omitted option, an explicit choice and an unsupported request. Verify
-   the requested and actual settings and preserve the old default.
+2. **Python option done.** Following the [API layering rule](engineering_rules.md#1-the-layering-rule-api-first),
+   [image requests](../tests/test_image_export_request.py) accept an explicit
+   illumination recipe. [The renderer confirms completed tracing](performance/181l_illumination_api_20261217.md).
+   The ordinary request and PNG remain unchanged when omitted.
 3. **Connect Studio.** Route the same choice from the
    [export panel](../molsysviewer/js/src/ui/panels/export-panel.ts) through
    [Studio image export](../molsysviewer/js/src/managers/studio-image-exports.ts).
@@ -909,9 +908,9 @@ workers. Review remaining gaps before advertising support.
    and recover the ordinary figure. Compare the unchanged control and the
    [new publication view](rendering_first_task.md#implementation-steps) in
    separate output directories.
-2. **Next implementation.** Start at step 2 of [Mol* lighting](#1-progressive-lighting-for-still-images).
-   Specify the explicit Python choice, the actual tracing schedule, and
-   unsupported hardware. Preserve the ordinary request when omitted.
+2. **Next implementation.** Start at step 3 of [Mol* lighting](#1-progressive-lighting-for-still-images).
+   Connect the existing Python choice to Studio. Keep each capture on
+   its originating canvas and verify both the saved PNG and ordinary recovery.
 3. **Independent work.** Retain the [deferred 0b checks](#remaining-0b-work)
    and repeat the real kernel on installed artifacts at qualification.
    [Portable scene transfer](#3-editable-blender-scene) can proceed independently.

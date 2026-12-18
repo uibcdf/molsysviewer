@@ -12,8 +12,9 @@ and [producer precision](https://git.uibcdf.org/MolI/molsysviewer/issues/399) in
 The [seven feature phases](pre_1_0_rendering_work_plan.md) remain in scope.
 The [automated phase 0 review](pre_1_0_rendering_work_plan.md#remaining-0b-work)
 is complete on the measured hosts. Physical display work is deferred.
-The [lighting experiment](performance/181l_lighting_20261217.md) verified
-actual tracing on both PNG routes. Specify the Python option next.
+The [lighting experiment](performance/181l_lighting_20261217.md) and
+[Python image and figure exports](performance/181l_illumination_api_20261217.md)
+complete steps 1 and 2. Connect the same option to Studio next.
 Mol* is the interactive renderer. Blender is an optional external application
 in the design. No Blender installation is needed to resume.
 
@@ -242,14 +243,15 @@ with its owner's reading packet. Record findings against the exact revision.
 
 ### Resume development
 
-**Next task.** Start with [phase 1, step 2](pre_1_0_rendering_work_plan.md#1-progressive-lighting-for-still-images).
-Review the [pass and timing controls](performance/181l_lighting_20261217.md)
-and [repeatable 181L inputs](development_data.md#december-17-progressive-lighting).
-Keep the ordinary PNG request unchanged when the option is absent.
-Specify the actual pass, bounded iterations, denoising, unsupported
-requests and reproducibility in Python. The test records the native
-ray steps because the same iteration count produced different pixels
-under adaptive timing. No production API or default has changed.
+**Next task.** Start with [phase 1, step 3](pre_1_0_rendering_work_plan.md#1-progressive-lighting-for-still-images).
+Use the [Python example](../docs/content/user/cookbook/figure_export_workbench.md#try-progressive-lighting-in-python)
+and [181L comparisons](performance/181l_illumination_api_20261217.md).
+Connect Studio's export panel, progress and cancellation to the same
+recipe. Carry it through workbench state and replay before removing
+the guard on lit specs in [set_figure_spec](../molsysviewer/viewer/scene.py).
+Verify the downloaded PNG in primary and detached views. Exercise
+timeout, unsupported hardware, oversize requests and ordinary recovery
+on each originating canvas. Keep visible display validation deferred.
 
 The [first-day exercise](rendering_first_task.md#first-day) now leads to a
 [working comparison](performance/181l_publication_20261215.md). Keep

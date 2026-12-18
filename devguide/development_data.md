@@ -2827,8 +2827,8 @@ from `molsysviewer/js` with `PYTHON` pointing to the selected interpreter.
 An additional device substring selects EGL and requires that renderer.
 This quick route uses the local receiver.
 
-For the recorded environment use Ixtlilton and a clean checkout of
-the revision introducing the probe. Reserve the same CPU and GPU
+For the historical experiment use Ixtlilton and a clean checkout of
+`011cdcce`. Reserve the same CPU and GPU
 as for the [section measurements](#december-17-section-motion-and-editing-discs).
 The archived launcher adds the frozen receiver, verifies the loaded
 module hashes and keeps the two GPU caches independent.
@@ -2847,6 +2847,63 @@ to check inputs and rebuild, `--software` for SwiftShader or
 `--hardware` for the two GPU orders. Compare new records by renderer.
 The adaptive trial can vary with timing. Remove disposable profiles,
 caches and receiver copies after review.
+
+## December 17 Python illumination
+
+The [production comparison](performance/181l_illumination_api_20261217.md)
+at [96469495](https://git.uibcdf.org/MolI/molsysviewer/commit/96469495629fffe3d78e10b3e30619db1b52c6d4)
+uses `qualification/pre-1.0/2026-12-17-181l-illumination-api/`.
+The `sw` and `egl` records reference the PNGs in the
+[earlier experiment](#december-17-progressive-lighting) by SHA-256.
+Keep the two directories together. The Qt and Jupyter files include the
+new PNG metadata. The latter set excludes notebooks, credentials, raw
+identifiers, job archives and local paths.
+
+`inputs.json` records the benchmark controls, device, picks and recovery.
+Both fixture processes matched `imports.json` for 647 MolSysViewer and
+1,218 MolSysMT modules. Use the same [frozen receiver](#december-17-waits-after-section-updates)
+for MolSysMT at `805061b8` with its pinned version and native extension.
+For the local MolSysViewer `_version.py`, the matching input is
+`2026-12-16-tctim-hover-egl/support/molsysviewer-version.py.txt`.
+Use a disposable checkout for that input. The independent Jupyter
+test used the local environment. Its six verified source hashes are
+in `jupyter/receipt.json`. No installed-artifact qualification is implied.
+
+For offline comparison use the current checkout and `MolI_dev@3.14`.
+
+```bash
+export ROOT="$PWD" data=/fast_data_2/MolI/molsysviewer/local_data
+export q="$data/qualification/pre-1.0" MOLSYSVIEWER_RENDERING_DATA="$data"
+export api="$q/2026-12-17-181l-illumination-api" PYTHON="$(command -v python)"
+(
+    set -e
+    cd "$data"
+    sha256sum -c --quiet "$ROOT/devguide/development_data.sha256"
+    for folder in "$api" "$q/2026-12-17-181l-lighting"
+    do
+        (cd "$folder" && sha256sum -c --quiet SHA256SUMS)
+    done
+)
+python -B -m pytest --receptor=llm tests/test_181l_lighting.py
+```
+
+For a fresh browser comparison use the product revision above, its locked
+npm dependencies and the same device allocation on Ixtlilton. Keep the
+current data manifest available for independent verification. Start a
+new workspace for each invocation.
+
+```bash
+export W="$(mktemp -d "$ROOT/.illumination-181l-XXXXXXXX")"
+bash "$api/prepare-api.sh.txt" --prepare-only
+```
+
+Select `--software` or `--hardware` to run the corresponding service.
+The launcher rebuilds the harness and probe, checks the receiver
+and compares the controlled triplets. The historical adaptive pair can
+vary with timing. The Qt control uses `QT_QPA_PLATFORM=offscreen` and
+`python -B "$api/qtprobe.py.txt" "$data/qualification/0.25/visual/181L-wall.msv" qt`
+with the checkout on `PYTHONPATH`. Remove the disposable workspaces
+after reviewing the results.
 
 ## December 17 ray intervals for general clipping
 

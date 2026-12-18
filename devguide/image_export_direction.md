@@ -62,6 +62,11 @@ transparent background. The [live and headless routes](../molsysviewer/viewer/co
 use the Mol* image renderer. The [headless checks](../tests/test_headless_export_resources.py)
 cover resources owned by Qt and Playwright.
 
+Python also offers optional [progressive lighting](performance/181l_illumination_api_20261217.md)
+for still images and figure recipes. The [worked example](../docs/content/user/cookbook/figure_export_workbench.md#try-progressive-lighting-in-python)
+compares two exports on one camera. The Studio controls and print review
+remain in [phase 1](pre_1_0_rendering_work_plan.md#1-progressive-lighting-for-still-images).
+
 ### 2. High-Resolution Export
 
 Good figures need more than canvas capture: supersampling or render scale,
