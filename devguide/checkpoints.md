@@ -2,7 +2,7 @@
 
 ## Resume in one page
 
-**2026-12-18 — phase 1, progressive PNG lighting.** Start on Forgejo
+**2026-12-18 — phase 2, first reversible style prototype.** Start on Forgejo
 `main`. [0aba2098](https://git.uibcdf.org/MolI/molsysviewer/commit/0aba2098f23e93773d65c9f77093f0d382e8b7eb)
 adds the independent 181L publication case after the `f33f9701` onboarding
 checkpoint. The two original references are unchanged.
@@ -18,6 +18,10 @@ and [Studio downloads](performance/studio_illumination_20261218.md) complete
 steps 1–3. The [181L print comparison](performance/181l_print_20261218.md)
 and [TcTIM distance map](performance/tctim_scalar_20261218.md) cover the
 automated part of step 4. Human review at publication size is pending.
+The [181L style trial](performance/181l_preset_20261218.md) exposed
+two regressions in the rendering path. `9f38b76a` resolves Mol* preset
+references and preserves section planes through live style changes.
+The neutral treatment is a comparison using the existing API.
 Mol* is the interactive renderer. Blender is an optional external application
 in the design. No Blender installation is needed to resume.
 
@@ -246,12 +250,15 @@ with its owner's reading packet. Record findings against the exact revision.
 
 ### Resume development
 
-**Next task.** Prototype [one reversible 181L style](pre_1_0_rendering_work_plan.md#implementation-sequence-for-styles)
-with the existing Python API. Change one appearance setting on a copy
-of the publication figure. Compare apply, undo, reopen and Python replay
-against the unchanged camera, structural cut, 53 lining atoms, both
-mouths and OpenCASTp observation. Keep the gallery experimental pending
-review. Leave the [print controls](development_data.md#december-18-181l-print-comparison)
+**Next task.** Check [one Studio round trip](pre_1_0_rendering_work_plan.md#implementation-sequence-for-styles)
+on a copy of the [181L controls](development_data.md#december-18-181l-presets).
+Compare the accepted Python representation, Studio style composer,
+Copy Python, FigureSpec and session recovery. Try a legacy session
+without the new choices. Keep the camera, structural plane, 53 lining
+atoms, both mouths and OpenCASTp observation unchanged. Check live
+and reopened captures separately. Measure moving cuts on a larger
+scene before making performance claims. Keep the gallery experimental
+pending review. Leave the [print controls](development_data.md#december-18-181l-print-comparison)
 and [TcTIM map](development_data.md#december-18-tctim-scalar-colours) intact.
 In `1e35f113` all 68 native site colours agree with the scientific
 mapping, yet shading obscures small differences at visible sites.

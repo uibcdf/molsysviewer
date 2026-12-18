@@ -51,6 +51,49 @@ def _rgba(path, sha):
         return np.asarray(image.convert("RGBA"))
 
 
+def test_explicit_auto_and_neutral_style_recover_after_live_changes(printing):
+    root, identity = printing
+    study = root.parent / "2026-12-18-181l-preset-egl"
+    original = _read(root / "light/print.json")
+    automatic = _read(study / "auto.json")
+    neutral = _read(study / "neutral.json")
+    fixtures = dict(line.split()[::-1] for line in (study / "fixtures.sha256.txt").read_text().splitlines())
+    for name, record in (("auto", automatic), ("slate", neutral)):
+        assert record["fixture"] == fixtures[f"{name}.json"]
+        assert record["renderer"] == original["renderer"]
+        assert record["layers"] == original["layers"]
+        for stage, control in zip(record["records"], original["records"], strict=True):
+            assert stage["stage"] == control["stage"] and stage["actual"] == control["actual"]
+            assert stage["initial"] == stage["recovered"]
+            assert stage["composition"] == control["composition"]
+            if name == "auto":
+                assert stage["hashes"] == control["hashes"]
+            else:
+                assert stage["hashes"]["native"] != control["hashes"]["native"]
+                image = "ordinary" if stage["stage"] == "restored" else stage["stage"]
+                for layer, expected in stage["hashes"].items():
+                    assert digest(study / "neutral" / f"{image}-{layer}.png") == expected
+        assert record["records"][0]["hashes"] == record["records"][-1]["hashes"]
+    live = _read(study / "live.json")
+    assert live["renderer"] == original["renderer"]
+    first, changed, restored = live["records"]
+    assert [first["name"], changed["name"], restored["name"]] == ["load", "apply", "restore"]
+    assert first["hash"] == restored["hash"] == automatic["records"][0]["hashes"]["native"]
+    assert changed["hash"] == neutral["records"][0]["hashes"]["native"]
+    assert first["camera"] == changed["camera"] == restored["camera"]
+    assert first["clips"] == changed["clips"] == restored["clips"]
+    for key in ("target", "position", "up"):
+        assert first["camera"][key] == identity["camera"][key]
+    (section,) = identity["sections"]
+    assert len(first["clips"]) == 10
+    for count, x, y, z, qx, qy, qz, qw, invert in first["clips"]:
+        assert count == 1 and invert == section["invert"]
+        np.testing.assert_allclose([x, y, z], np.array(section["point"]) * 10, rtol=0, atol=1e-5)
+        # Mol* rotates the plane's local Y axis with this quaternion.
+        normal = [2 * (qx * qy - qw * qz), 1 - 2 * (qx * qx + qz * qz), 2 * (qy * qz + qw * qx)]
+        np.testing.assert_allclose(normal, section["normal"], rtol=0, atol=1e-5)
+
+
 @pytest.mark.parametrize("background", ["light", "dark", "transparent"])
 def test_print_replays_and_recovers_all_layers(printing, background):
     root, identity = printing

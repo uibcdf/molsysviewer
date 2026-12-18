@@ -3090,3 +3090,51 @@ were used only during production. For a full replay on Ixtlilton with
 the same GPU allocation, use `--hardware` in a new empty workspace.
 It compares all four PNGs and the comparison sheet byte for byte.
 Review the results and remove the temporary checkouts and workspaces.
+
+## December 18 181L presets
+
+For the [reversible style experiment](performance/181l_preset_20261218.md)
+use `qualification/pre-1.0/2026-12-18-181l-preset-egl/`. Read
+`comparison.png` from left to right. The rejected fallback in `before.png`
+and the two `before-*` records came from `bdfedebd`. The intermediate
+`first-fix-live.json` documents the missing planes after correcting only
+the preset parent. Keep this separate from the final `live.json`.
+`auto.json` matches the [light print control](#december-18-181l-print-comparison).
+`slate.msv`, `neutral.json` and `neutral/` preserve the experimental
+colour and its six PNGs. The camera and section come from the original
+publication file. The fixture SHA in each print record identifies the
+projected messages. The wall source SHA identifies that original MSV.
+
+Verify from the current checkout in `MolI_dev@3.14`.
+
+```bash
+export ROOT="$PWD" data=/fast_data_2/MolI/molsysviewer/local_data
+export q="$data/qualification/pre-1.0" MOLSYSVIEWER_RENDERING_DATA="$data"
+export study="$q/2026-12-18-181l-preset-egl" record="$q/2026-12-16-tctim-hover-egl"
+(
+    set -e
+    cd "$data"
+    sha256sum -c --quiet "$ROOT/devguide/development_data.sha256"
+    for dir in "$study" "$q/2026-12-18-181l-print-egl" "$q/2026-12-15-181l-publication/publication-egl"
+    do
+        (cd "$dir" && sha256sum -c --quiet SHA256SUMS)
+    done
+)
+python -B -m pytest --receptor=llm tests/test_181l_print.py tests/test_styles.py
+```
+
+For fresh measurements use a disposable checkout of `9f38b76a` with
+the [Studio prerequisites](#december-18-studio-lighting), matching
+version file and GPU allocation. Update `ROOT` to that checkout.
+
+```bash
+export W="$(mktemp -d "$ROOT/.preset-XXXXXXXX")"
+bash "$study/replay.sh.txt" --hardware
+```
+
+The launcher verifies the 647 MolSysViewer and 1,218 MolSysMT imports,
+the original figure, both reopened projections and the browser inputs.
+Use `--prepare-only` in another empty workspace to stop there.
+Hardware replay compares both corrected variants, the live changes and
+the sheet. Its left column uses the archived failure. Remove the temporary
+workspaces and disposable checkout after review.
