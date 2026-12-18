@@ -55,6 +55,7 @@ export type SceneState = {
     figureScale?: number;
     figureVariants?: string[];
     figureBackground?: string;
+    figureIllumination?: import("../plugin/image-illumination").ImageIllumination;
     imageWidth?: number;
     imageHeight?: number;
     isDarkMode?: boolean;

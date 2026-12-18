@@ -172,7 +172,8 @@ def set_figure_spec(view: Any, content: Mapping[str, Any]) -> None:
         FigureSpec(
             preset=preset,
             scale=float(content.get("figure_scale", 2.0)),
-            background=background,
+            background=content.get("figure_background", background),
+            illumination=content.get("figure_illumination"),
         ),
         skip_digestion=True,
     )

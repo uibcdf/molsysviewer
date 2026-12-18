@@ -354,6 +354,19 @@ Wait until the download button becomes available again before retrying.
 In a detached Studio, the image comes from the canvas that opened the panel.
 Keep that canvas open until the download starts.
 
+For more depth around a pocket, open **Export → Lighting** and choose
+**Progressive (SSGI)**. This changes the PNG only. Studio starts with
+64 iterations and **Denoise** on. For a quick check, try 4 iterations at
+1×. Expect some grain. Increase the iterations for a cleaner image and
+watch the counter while it renders. Compare against **Standard** at the
+same size and camera before interpreting shadows near a cut.
+
+Save the session or use **Copy Python** to keep the choice. A downloaded
+HTML view can use its saved lighting. Change it in a live Python session.
+If your device cannot run SSGI, choose **Standard** to download an
+ordinary PNG. See the [lighting example](../cookbook/figure_export_workbench.md#try-progressive-lighting-in-python)
+to inspect the settings recorded in the PNG.
+
 **Download HTML View** downloads a self-contained browser view from the live
 Python session. It does not create a file on the Python host. Camera navigation
 works in the exported view; scene editing requires a live Python session. This

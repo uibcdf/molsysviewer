@@ -18,6 +18,7 @@ export type ViewportImageOptions = {
     sampleLevel?: number;
     illumination?: ImageIllumination;
     onIllumination?: (record: IlluminationRecord) => void;
+    onIlluminationProgress?: (completed: number) => void;
     signal?: AbortSignal;
     movieOverlays?: MovieOverlaySnapshot;
     nativeViewport?: boolean;
@@ -194,7 +195,7 @@ export class ViewportImageRenderer {
                 signal.throwIfAborted();
                 const size = options.nativeViewport ? helper.getSizeAndViewport() : { width, height, viewport: undefined };
                 const lit = options.illumination
-                    ? await illuminatedImage(pass, ctx, size, options.illumination, signal)
+                    ? await illuminatedImage(pass, ctx, size, options.illumination, signal, options.onIlluminationProgress)
                     : undefined;
                 const data = lit ? lit.data : await pass.getImageData(ctx, size.width, size.height, size.viewport);
                 signal.throwIfAborted();

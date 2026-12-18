@@ -138,8 +138,8 @@ def test_illumination_figure_recipe_and_headless_checks(tmp_path):
         assert "illumination" not in FigureSpec().info()
         assert all(s.illumination == normalized for s in spec.build_publication_variants().values())
         assert spec.with_overrides(illumination=original).illumination == dict(original, denoise=True)
-        with pytest.raises(ValueError, match="Studio"):
-            view.set_figure_spec(spec)
+        view.set_figure_spec(spec)
+        assert view._current_figure_spec["figure_illumination"] == normalized
         view._ready = True
         assert _capture_request(view, illumination=original)[0]["illumination"] == dict(original, denoise=True)
         out = tmp_path / "headless.png"

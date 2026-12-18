@@ -21,18 +21,34 @@ def test_figure_owner_rejects_nonfinite_or_boolean_scale(scale):
 
 
 @pytest.mark.parametrize("session", [False, True])
-def test_workbench_recipe_survives_file_roundtrip(view, tmp_path, session):
-    view.set_figure_spec(FigureSpec(scale=1.5, background="transparent", preset="publication-dark"))
+@pytest.mark.parametrize("lighting", [None, {"mode": "ssgi", "iterations": 64, "denoise": False}])
+def test_workbench_recipe_survives_file_roundtrip(view, tmp_path, session, lighting):
+    view.set_figure_spec(
+        FigureSpec(scale=1.5, background="transparent", preset="publication-dark", illumination=lighting)
+    )
     expected = dict(view._current_figure_spec)
     path = tmp_path / ("review.msv" if session else "review.json")
     (view.save_session if session else view.save_state)(path)
-    view.set_figure_spec(FigureSpec(scale=4, background="white"))
+    view.set_figure_spec(FigureSpec(scale=4, background="white", illumination={"mode": "ssgi", "iterations": 4}))
     if session:
         assert msv.load_session(path, view=view) is view
     else:
         view.load_state(path)
     assert view._current_figure_spec == expected
-    assert view.export_state()["figure"] == {"scale": 1.5, "background": "transparent", "preset": "publication-dark"}
+    recipe = {"scale": 1.5, "background": "transparent", "preset": "publication-dark"}
+    if lighting:
+        recipe["illumination"] = lighting
+    assert view.export_state()["figure"] == recipe
+    for messages in (
+        view._build_export_messages(),
+        view.build_popup_scene_snapshot("panel"),
+        view.build_popup_scene_snapshot("canvas"),
+    ):
+        replay = [m for m in messages if m["op"] == "set_figure_spec"]
+        assert replay == [expected]
+        if lighting:
+            replay[0]["figure_illumination"]["iterations"] = 4
+            assert view._current_figure_spec == expected
 
 
 @pytest.mark.parametrize(
@@ -41,6 +57,7 @@ def test_workbench_recipe_survives_file_roundtrip(view, tmp_path, session):
         [],
         {},
         {"scale": 2, "preset": "publication-light", "background": False},
+        {"scale": 2, "preset": "publication-light", "background": "white", "illumination": {"mode": "ssgi"}},
         *[
             {"scale": scale, "preset": "publication-light", "background": "white"}
             for scale in (True, 0, -1, float("nan"), float("inf"), "2")
@@ -69,13 +86,37 @@ def test_legacy_state_and_explicit_reset_keep_existing_contracts(view):
     assert view._current_figure_spec is None
 
 
-def test_copied_workbench_figure_recipe_replays_camera_and_export_settings():
+@pytest.mark.parametrize("lighting", [None, {"mode": "ssgi", "iterations": 16, "denoise": False}])
+def test_copied_workbench_figure_recipe_replays_camera_and_export_settings(lighting):
     from molsysviewer.viewer.panel_actions.viewport import copy_figure_python
 
     with msv.demo["dialanine"] as source, msv.demo["dialanine"] as fresh:
         source.set_camera_snapshot({"position": [1, 2, 30], "up": [0, 1, 0], "target": [1, 2, 0]})
-        source.set_figure_spec(msv.FigureSpec(scale=1.5, background="dark", preset="publication-dark"))
+        source.set_figure_spec(
+            msv.FigureSpec(scale=1.5, background="dark", preset="publication-dark", illumination=lighting)
+        )
         code = copy_figure_python(source, {})
         exec(code, {"view": fresh})
         assert fresh.get_camera_snapshot() == source.get_camera_snapshot()
         assert fresh.export_state()["figure"] == source.export_state()["figure"]
+
+
+def test_panel_illumination_is_detached_and_ordinary_projection_resets_it(view):
+    from molsysviewer.viewer.panel_actions.viewport import set_figure_spec
+
+    request = {"mode": "ssgi", "iterations": 64}
+    set_figure_spec(view, {"figure_illumination": request, "figure_variants": ["transparent"]})
+    request["iterations"] = 8
+    state = view.export_state()
+    assert state["figure"]["illumination"] == dict(mode="ssgi", iterations=64, denoise=True)
+    state["figure"]["illumination"]["iterations"] = 2
+    assert view.export_state()["figure"]["illumination"]["iterations"] == 64
+    assert view.export_state()["figure"]["background"] == "transparent"
+    set_figure_spec(view, {"figure_illumination": {"mode": "ssgi", "iterations": 64}, "figure_background": "current"})
+    assert view.export_state()["figure"]["background"] == "current"
+    with pytest.raises(ValueError):
+        set_figure_spec(view, {"figure_illumination": {"mode": "ssgi", "iterations": 3}})
+    assert view.export_state()["figure"]["illumination"]["iterations"] == 64
+    set_figure_spec(view, {})
+    assert "illumination" not in view.export_state()["figure"]
+    assert "figure_illumination" not in view._current_figure_spec

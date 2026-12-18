@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { ViewportImageDownloads } from "../../src/managers/viewport-image-downloads";
+import { studioPng } from "../../src/managers/studio-png";
 import { StudioImageExports, isStudioImageRequest } from "../../src/managers/studio-image-exports";
 
 const png = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAAB";
@@ -123,6 +124,74 @@ test("disposing the widget aborts pending PNGs without a download or further wor
     assert.equal(f.dispatched[1].message.op, "cancel_visual_state");
     f.broker.receive("primary", f.reply()); f.broker.handle("panel-a", "primary", request());
     assert.equal(f.dispatched.length, 2); assert.equal(f.delivered.length, 0);
+});
+
+const illumination = { mode: "ssgi" as const, iterations: 4, denoise: false };
+const receipt = { ...illumination, schedule: "ssgi-ramp-v1" as const, sample_level: 4 };
+
+test("only the originating canvas can report progress and complete a progressive download", () => {
+    const f = fixture();
+    try {
+        f.broker.handle("panel-a", "primary", { ...request(), illumination: { ...illumination, iterations: 5 } });
+        assert.equal(f.dispatched.length, 0);
+        assert.match(f.delivered.pop()!.result.error_message, /lighting/);
+        f.broker.handle("panel-a", "canvas-popup", { ...request(), illumination });
+        assert.deepEqual(f.dispatched[0].message.illumination, illumination);
+        const progress = { ...f.reply(), data_uri: undefined, image_progress: 2 };
+        f.broker.receive("primary", progress);
+        f.broker.receive("canvas-popup", { ...progress, capture_revision: "older" });
+        f.broker.receive("canvas-popup", { ...progress, image_progress: 5 });
+        assert.equal(f.delivered.length, 0);
+        f.broker.receive("canvas-popup", progress);
+        assert.equal(f.delivered[0].result.image_progress, 2);
+        assert.equal(f.delivered[0].owner, "panel-a");
+        f.broker.receive("canvas-popup", { ...f.reply(), illumination: receipt });
+        assert.deepEqual(f.delivered[1].result.illumination, receipt);
+        f.broker.receive("canvas-popup", progress);
+        assert.equal(f.delivered.length, 2);
+    } finally { f.broker.dispose(); }
+});
+
+test("Studio rejects missing or inconsistent tracing before opening a download link", async () => {
+    const messages: string[] = [], sent: Record<string, unknown>[] = [];
+    const host = new ViewportImageDownloads({
+        get document(): Document { throw new Error("unexpected download"); },
+        report: (_pending, message) => messages.push(message),
+        send: value => sent.push(value),
+    });
+    try {
+        await host.start({ scale: 1, preset: "current", transparent: false, illumination });
+        const request_id = sent[0].request_id as string;
+        host.receive({ request_id, ok: true, image_progress: 1 });
+        assert.match(messages.at(-1)!, /1 \/ 4 iterations/);
+        host.receive({ request_id, ok: true, image_data_uri: png });
+        assert.match(messages.at(-1)!, /did not confirm/);
+        assert.equal(studioPng(png), png);
+        assert.throws(() => studioPng(png, undefined, receipt), /Unexpected illumination/);
+        for (const bad of [{ iterations: 8 }, { denoise: true }, { sample_level: 6 }, { sample_level: false },
+            { mode: "standard" }, { schedule: "adaptive" }, { other: 1 }]) {
+            assert.throws(() => studioPng(png, illumination, { ...receipt, ...bad } as any), /did not confirm/);
+        }
+        assert.throws(() => studioPng(png, illumination, receipt), /header/);
+    } finally { host.dispose(); }
+});
+
+test("the local SSGI deadline aborts the active pass and suppresses stale output", async () => {
+    const reports: string[] = [];
+    const host = new ViewportImageDownloads({
+        get document(): Document { throw new Error("unexpected download"); },
+        report: (_pending, message) => reports.push(message),
+        render: async options => {
+            options.onIlluminationProgress?.(1);
+            await new Promise<void>(resolve => options.signal!.addEventListener("abort", () => resolve(), { once: true }));
+            options.onIlluminationProgress?.(2);
+            return png;
+        },
+    }, 5);
+    await host.start({ scale: 1, transparent: false, preset: "current", illumination });
+    assert.equal(reports.length, 3);
+    assert.match(reports.at(-1)!, /timed out/);
+    host.dispose();
 });
 
 test("a cancelled local download waits for the renderer and suppresses late success after disposal", async () => {

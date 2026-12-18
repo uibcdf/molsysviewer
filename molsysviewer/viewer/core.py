@@ -3687,6 +3687,8 @@ class MolSysView(
 
         request_id = f"image-download-{uuid.uuid4()}"
         figure = dict(self._current_figure_spec or {})
+        if figure.get("figure_illumination") is not None:
+            raise RuntimeError("Remote image downloads cannot confirm progressive lighting. Use a local Studio canvas.")
         variants = figure.get("figure_variants")
         payload = {
             "op": "request_image_export",

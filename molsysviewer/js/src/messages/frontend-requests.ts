@@ -186,6 +186,9 @@ export async function handleFrontendRequest(controller: RequestController, messa
         ...(message.illumination === undefined ? {} : {
             illumination: message.illumination,
             onIllumination: (record: IlluminationRecord) => { output.illumination = record; },
+            ...(studioImage ? { onIlluminationProgress: (completed: number) => {
+                if (!capture?.signal.aborted) send({ ...metadata, image_progress: completed });
+            } } : {}),
         }),
         ...(correlated ? { signal: capture?.signal } : {}),
         ...(studioImage ? { nativeViewport: true } : correlated ? {

@@ -6175,15 +6175,15 @@ var Table;
   function formatToString(table) {
     const sb = StringBuilder.create();
     const { _columns: cols, _rowCount } = table;
-    let headerLength = 1;
+    let headerLength2 = 1;
     StringBuilder.write(sb, "|");
     for (let i = 0; i < cols.length; i++) {
       StringBuilder.write(sb, cols[i]);
       StringBuilder.write(sb, "|");
-      headerLength += cols[i].length + 1;
+      headerLength2 += cols[i].length + 1;
     }
     StringBuilder.newline(sb);
-    StringBuilder.write(sb, new Array(headerLength + 1).join("-"));
+    StringBuilder.write(sb, new Array(headerLength2 + 1).join("-"));
     StringBuilder.newline(sb);
     for (let r = 0; r < _rowCount; r++) {
       StringBuilder.write(sb, "|");
@@ -13225,19 +13225,19 @@ var RuntimeContext;
 // node_modules/molstar/lib/mol-task/execution/progress.js
 var Progress;
 (function(Progress2) {
-  function _format(root, prefix2 = "") {
+  function _format(root, prefix3 = "") {
     const p6 = root.progress;
     if (!root.children.length) {
       if (p6.isIndeterminate)
-        return `${prefix2}${p6.taskName}: ${p6.message}`;
-      return `${prefix2}${p6.taskName}: [${p6.current}/${p6.max}] ${p6.message}`;
+        return `${prefix3}${p6.taskName}: ${p6.message}`;
+      return `${prefix3}${p6.taskName}: [${p6.current}/${p6.max}] ${p6.message}`;
     }
-    const newPrefix = prefix2 + "  |_ ";
+    const newPrefix = prefix3 + "  |_ ";
     const subTree = root.children.map((c8) => _format(c8, newPrefix));
     if (p6.isIndeterminate)
-      return `${prefix2}${p6.taskName}: ${p6.message}
+      return `${prefix3}${p6.taskName}: ${p6.message}
 ${subTree.join("\n")}`;
-    return `${prefix2}${p6.taskName}: [${p6.current}/${p6.max}] ${p6.message}
+    return `${prefix3}${p6.taskName}: [${p6.current}/${p6.max}] ${p6.message}
 ${subTree.join("\n")}`;
   }
   function format(p6) {
@@ -31830,14 +31830,14 @@ async function ungzip(runtime, file, buf) {
   if (flg & 1) {
     o += 2;
   }
-  const crc32 = toInt32(readUint(file, file.length - 8));
+  const crc322 = toInt32(readUint(file, file.length - 8));
   const isize = readUint(file, file.length - 4);
   if (buf === void 0)
     buf = new Uint8Array(isize);
   const blocks = new Uint8Array(file.buffer, file.byteOffset + o, file.length - o - 8);
   const inflated = await inflateRaw(runtime, blocks, buf);
   const crcValue = crc(inflated, 0, inflated.length);
-  if (crc32 !== crcValue) {
+  if (crc322 !== crcValue) {
     console.error("ungzip: checksums don't match");
   }
   return inflated;
@@ -59117,57 +59117,57 @@ function getDefinesCode(defines, ignore) {
   return lines.join("\n") + "\n";
 }
 function getGlsl100VertPrefix(extensions, shaderExtensions) {
-  const prefix2 = [];
+  const prefix3 = [];
   if (shaderExtensions.drawBuffers) {
     if (extensions.drawBuffers) {
-      prefix2.push("#define requiredDrawBuffers");
+      prefix3.push("#define requiredDrawBuffers");
     } else if (shaderExtensions.drawBuffers === "required") {
       throw new Error(`required 'GL_EXT_draw_buffers' extension not available`);
     }
   }
   if (shaderExtensions.multiDraw) {
     if (extensions.multiDraw) {
-      prefix2.push("#extension GL_ANGLE_multi_draw : require");
-      prefix2.push("#define enabledMultiDraw");
+      prefix3.push("#extension GL_ANGLE_multi_draw : require");
+      prefix3.push("#define enabledMultiDraw");
     } else if (shaderExtensions.multiDraw === "required") {
       throw new Error(`required 'GL_ANGLE_multi_draw' extension not available`);
     }
   }
-  return prefix2.join("\n") + "\n";
+  return prefix3.join("\n") + "\n";
 }
 function getGlsl100FragPrefix(extensions, shaderExtensions) {
-  const prefix2 = [
+  const prefix3 = [
     "#extension GL_OES_standard_derivatives : enable"
   ];
   if (shaderExtensions.fragDepth) {
     if (extensions.fragDepth) {
-      prefix2.push("#extension GL_EXT_frag_depth : enable");
-      prefix2.push("#define enabledFragDepth");
+      prefix3.push("#extension GL_EXT_frag_depth : enable");
+      prefix3.push("#define enabledFragDepth");
     } else if (shaderExtensions.fragDepth === "required") {
       throw new Error(`required 'GL_EXT_frag_depth' extension not available`);
     }
   }
   if (shaderExtensions.drawBuffers) {
     if (extensions.drawBuffers) {
-      prefix2.push("#extension GL_EXT_draw_buffers : require");
-      prefix2.push("#define requiredDrawBuffers");
-      prefix2.push("#define gl_FragColor gl_FragData[0]");
+      prefix3.push("#extension GL_EXT_draw_buffers : require");
+      prefix3.push("#define requiredDrawBuffers");
+      prefix3.push("#define gl_FragColor gl_FragData[0]");
     } else if (shaderExtensions.drawBuffers === "required") {
       throw new Error(`required 'GL_EXT_draw_buffers' extension not available`);
     }
   }
   if (shaderExtensions.shaderTextureLod) {
     if (extensions.shaderTextureLod) {
-      prefix2.push("#extension GL_EXT_shader_texture_lod : enable");
-      prefix2.push("#define enabledShaderTextureLod");
+      prefix3.push("#extension GL_EXT_shader_texture_lod : enable");
+      prefix3.push("#define enabledShaderTextureLod");
     } else if (shaderExtensions.shaderTextureLod === "required") {
       throw new Error(`required 'GL_EXT_shader_texture_lod' extension not available`);
     }
   }
   if (extensions.depthTexture) {
-    prefix2.push("#define depthTextureSupport");
+    prefix3.push("#define depthTextureSupport");
   }
-  return prefix2.join("\n") + "\n";
+  return prefix3.join("\n") + "\n";
 }
 var glsl300VertPrefixCommon = `
 #define attribute in
@@ -59185,80 +59185,80 @@ var glsl300FragPrefixCommon = `
 #define gl_FragDepthEXT gl_FragDepth
 `;
 function getGlsl300VertPrefix(extensions, shaderExtensions) {
-  const prefix2 = [
+  const prefix3 = [
     "#version 300 es"
   ];
   if (shaderExtensions.drawBuffers) {
     if (extensions.drawBuffers) {
-      prefix2.push("#define requiredDrawBuffers");
+      prefix3.push("#define requiredDrawBuffers");
     }
   }
   if (shaderExtensions.multiDraw) {
     if (extensions.multiDraw) {
-      prefix2.push("#extension GL_ANGLE_multi_draw : require");
-      prefix2.push("#define enabledMultiDraw");
+      prefix3.push("#extension GL_ANGLE_multi_draw : require");
+      prefix3.push("#define enabledMultiDraw");
     } else if (shaderExtensions.multiDraw === "required") {
       throw new Error(`required 'GL_ANGLE_multi_draw' extension not available`);
     }
   }
   if (shaderExtensions.clipCullDistance) {
     if (extensions.clipCullDistance) {
-      prefix2.push("#extension GL_ANGLE_clip_cull_distance : enable");
-      prefix2.push("#define enabledClipCullDistance");
+      prefix3.push("#extension GL_ANGLE_clip_cull_distance : enable");
+      prefix3.push("#define enabledClipCullDistance");
     } else if (shaderExtensions.clipCullDistance === "required") {
       throw new Error(`required 'GL_ANGLE_clip_cull_distance' extension not available`);
     }
   }
   if (shaderExtensions.conservativeDepth) {
     if (extensions.conservativeDepth) {
-      prefix2.push("#extension GL_EXT_conservative_depth : enable");
-      prefix2.push("#define enabledConservativeDepth");
+      prefix3.push("#extension GL_EXT_conservative_depth : enable");
+      prefix3.push("#define enabledConservativeDepth");
     } else if (shaderExtensions.conservativeDepth === "required") {
       throw new Error(`required 'GL_EXT_conservative_depth' extension not available`);
     }
   }
   if (shaderExtensions.multiview2) {
     if (extensions.multiview2) {
-      prefix2.push("#extension GL_OVR_multiview2 : require");
-      prefix2.push("#define enabledMultiview2");
+      prefix3.push("#extension GL_OVR_multiview2 : require");
+      prefix3.push("#define enabledMultiview2");
     } else if (shaderExtensions.multiview2 === "required") {
       throw new Error(`required 'GL_OVR_multiview2' extension not available`);
     }
   }
   if (extensions.noNonInstancedActiveAttribs) {
-    prefix2.push("#define noNonInstancedActiveAttribs");
+    prefix3.push("#define noNonInstancedActiveAttribs");
   }
-  prefix2.push(glsl300VertPrefixCommon);
-  return prefix2.join("\n") + "\n";
+  prefix3.push(glsl300VertPrefixCommon);
+  return prefix3.join("\n") + "\n";
 }
 function getGlsl300FragPrefix(extensions, parameters, shaderExtensions, outTypes) {
-  const prefix2 = [
+  const prefix3 = [
     "#version 300 es",
     `layout(location = 0) out highp ${outTypes[0] || "vec4"} out_FragData0;`
   ];
   if (shaderExtensions.fragDepth) {
     if (extensions.fragDepth) {
-      prefix2.push("#define enabledFragDepth");
+      prefix3.push("#define enabledFragDepth");
     }
   }
   if (shaderExtensions.drawBuffers) {
     if (extensions.drawBuffers) {
-      prefix2.push("#define requiredDrawBuffers");
+      prefix3.push("#define requiredDrawBuffers");
       for (let i = 1, il = parameters.maxDrawBuffers; i < il; ++i) {
-        prefix2.push(`layout(location = ${i}) out highp ${outTypes[i] || "vec4"} out_FragData${i};`);
+        prefix3.push(`layout(location = ${i}) out highp ${outTypes[i] || "vec4"} out_FragData${i};`);
       }
     }
   }
   if (shaderExtensions.shaderTextureLod) {
     if (extensions.shaderTextureLod) {
-      prefix2.push("#define enabledShaderTextureLod");
+      prefix3.push("#define enabledShaderTextureLod");
     }
   }
   if (extensions.depthTexture) {
-    prefix2.push("#define depthTextureSupport");
+    prefix3.push("#define depthTextureSupport");
   }
-  prefix2.push(glsl300FragPrefixCommon);
-  return prefix2.join("\n") + "\n";
+  prefix3.push(glsl300FragPrefixCommon);
+  return prefix3.join("\n") + "\n";
 }
 function transformGlsl300Frag(frag) {
   return frag.replace(/gl_FragData\[([0-9]+)\]/g, "out_FragData$1");
@@ -81439,7 +81439,7 @@ function parseJson(data) {
 }
 function readHeaderBlocks(view2) {
   let p6 = SIGNATURE.length;
-  const headerLength = view2.getUint32(p6 + 0, true);
+  const headerLength2 = view2.getUint32(p6 + 0, true);
   const nBlocks = view2.getUint32(p6 + 8, true);
   if (nBlocks < 1)
     throw new Error("Simularium binary file has no blocks.");
@@ -81453,7 +81453,7 @@ function readHeaderBlocks(view2) {
     });
     p6 += 12;
   }
-  if (blocks[0].offset !== headerLength) {
+  if (blocks[0].offset !== headerLength2) {
     throw new Error("Simularium binary header length does not match the first block offset.");
   }
   return blocks;
@@ -85128,9 +85128,9 @@ function formatGot(input, error2) {
   if (i === input.length) {
     return ", got the end of the input";
   }
-  const prefix2 = i > 0 ? "'..." : "'";
+  const prefix3 = i > 0 ? "'..." : "'";
   const suffix = input.length - i > 12 ? "...'" : "'";
-  return ` at line ${index.line} column ${index.column}, got ${prefix2}${input.slice(i, i + 12)}${suffix}`;
+  return ` at line ${index.line} column ${index.column}, got ${prefix3}${input.slice(i, i + 12)}${suffix}`;
 }
 function formatError(input, error2) {
   return `expected ${formatExpected(error2.expected)}${formatGot(input, error2)}`;
@@ -159082,15 +159082,15 @@ var POPUP_CHANNEL_PROTOCOL_VERSION = 1;
 function nonEmptyString(value) {
   return typeof value === "string" && value.trim().length > 0;
 }
-function createSecureRuntimeId(prefix2) {
+function createSecureRuntimeId(prefix3) {
   const cryptography = globalThis.crypto;
   const uuid = cryptography?.randomUUID?.();
-  if (uuid) return `${prefix2}-${uuid}`;
+  if (uuid) return `${prefix3}-${uuid}`;
   if (!cryptography?.getRandomValues) {
     throw new Error("Secure popup channel identity requires Web Crypto");
   }
   const words = cryptography.getRandomValues(new Uint32Array(4));
-  return `${prefix2}-${[...words].map((word) => word.toString(16).padStart(8, "0")).join("")}`;
+  return `${prefix3}-${[...words].map((word) => word.toString(16).padStart(8, "0")).join("")}`;
 }
 function createPopupChannelIdentity(viewerId, sessionId, mode, authorityEndpointId = "python", hostEndpointId = "host") {
   if (!nonEmptyString(viewerId) || !nonEmptyString(sessionId) || !nonEmptyString(authorityEndpointId) || !nonEmptyString(hostEndpointId)) {
@@ -159203,7 +159203,7 @@ function imageIllumination(value) {
   }
   return { mode: "ssgi", iterations: count4, denoise: data.denoise };
 }
-async function illuminatedImage(pass, ctx, size4, requested, signal) {
+async function illuminatedImage(pass, ctx, size4, requested, signal, onProgress) {
   const previous = pass.props.illumination;
   const sampling = pass.props.multiSample;
   const settings = {
@@ -159237,13 +159237,17 @@ async function illuminatedImage(pass, ctx, size4, requested, signal) {
       if (!started) {
         if (event.max !== requested.iterations) throw new Error("Unexpected SSGI iteration budget.");
         started = true;
+        onProgress?.(0);
         return ctx.update({ ...event, current: 0 });
       }
       if (event.current !== completed + 1 || event.max !== void 0) {
         throw new Error("Unexpected SSGI iteration sequence.");
       }
       completed++;
-      if (ctx.shouldUpdate || completed === requested.iterations) return ctx.update(event);
+      if (ctx.shouldUpdate || completed === requested.iterations || onProgress && completed === 1) {
+        onProgress?.(completed);
+        return ctx.update(event);
+      }
     }
   };
   pass.setProps({ illumination: settings });
@@ -159823,7 +159827,7 @@ var ViewportImageRenderer = class {
         await pass.updateBackground();
         signal.throwIfAborted();
         const size4 = options.nativeViewport ? helper.getSizeAndViewport() : { width, height, viewport: void 0 };
-        const lit = options.illumination ? await illuminatedImage(pass, ctx, size4, options.illumination, signal) : void 0;
+        const lit = options.illumination ? await illuminatedImage(pass, ctx, size4, options.illumination, signal, options.onIlluminationProgress) : void 0;
         const data = lit ? lit.data : await pass.getImageData(ctx, size4.width, size4.height, size4.viewport);
         signal.throwIfAborted();
         if (lit) {
@@ -159857,118 +159861,44 @@ var ViewportImageRenderer = class {
   }
 };
 
-// src/managers/studio-image-exports.ts
-function isStudioImageRequest(message) {
-  return message?.op === "request_image_export" && typeof message.studio_image_request_id === "string";
-}
+// src/managers/studio-png.ts
+var prefix2 = "data:image/png;base64,";
+var headerLength = prefix2.length + 44;
 function isPngDataUri(value) {
-  return typeof value === "string" && value.startsWith("data:image/png;base64,iVBORw0KGgo");
+  return typeof value === "string" && value.startsWith(prefix2 + "iVBORw0KGgo");
 }
-var StudioImageExports = class {
-  constructor(host, timeoutMs = 18e4) {
-    this.host = host;
-    this.timeoutMs = timeoutMs;
-    this.pending = /* @__PURE__ */ new Map();
-    this.closed = false;
+function crc32(bytes) {
+  let crc2 = 4294967295;
+  for (const byte of bytes) {
+    crc2 ^= byte;
+    for (let bit = 0; bit < 8; bit++) crc2 = crc2 >>> 1 ^ (crc2 & 1 ? 3988292384 : 0);
   }
-  handle(owner, renderer, message) {
-    if (message?.event !== "interaction_context_action" || !["download_image", "cancel_image_download"].includes(message.action)) return false;
-    const id = message.request_id;
-    if (this.closed || typeof id !== "string" || !id || id.length > 160 || !this.host.ownerIsLive(owner)) return true;
-    if (message.action === "cancel_image_download") {
-      for (const [key4, pending] of this.pending) if (pending.owner === owner && pending.uiRequest === id) {
-        this.finish(key4, "PNG export cancelled.", true);
-        break;
-      }
-      return true;
-    }
-    const fail = (error2) => this.deliver(owner, id, { ok: false, error_message: error2 });
-    if ([...this.pending.values()].some((pending) => pending.owner === owner)) {
-      fail("A PNG export from this panel is already running.");
-      return true;
-    }
-    if (!renderer || !this.host.rendererIsLive(renderer)) {
-      fail("The originating canvas is unavailable. Open Studio from a live canvas and try again.");
-      return true;
-    }
-    const scale = message.scale, preset = message.preset;
-    if (typeof scale !== "number" || !Number.isFinite(scale) || scale <= 0 || typeof message.transparent !== "boolean" || typeof preset !== "string") {
-      fail("The requested PNG settings are invalid.");
-      return true;
-    }
-    if (this.pending.size >= 32) {
-      fail("Too many image exports are pending. Try again after one finishes.");
-      return true;
-    }
-    const key3 = createSecureRuntimeId("studio-image");
-    const request = {
-      op: "request_image_export",
-      request_id: key3,
-      capture_revision: createSecureRuntimeId("image-revision"),
-      studio_image_request_id: key3,
-      scale,
-      transparent: message.transparent,
-      preset
-    };
-    const timer2 = setTimeout(() => this.finish(key3, "PNG export timed out. Please try again.", true), this.timeoutMs);
-    this.pending.set(key3, { owner, renderer, uiRequest: id, request, timer: timer2 });
-    try {
-      if (!this.host.dispatch(renderer, request)) this.finish(key3, "The originating canvas is unavailable.", true);
-    } catch {
-      this.finish(key3, "PNG export could not reach its originating canvas.", true);
-    }
-    return true;
+  return (crc2 ^ 4294967295) >>> 0;
+}
+function studioPng(uri, requested, actual) {
+  if (!isPngDataUri(uri)) throw new Error("PNG rendering returned no valid image.");
+  if (requested === void 0) {
+    if (actual !== void 0) throw new Error("Unexpected illumination on an ordinary PNG.");
+    return uri;
   }
-  receive(renderer, message) {
-    if (message?.event !== "image_export" || typeof message.studio_image_request_id !== "string") return false;
-    const key3 = message.studio_image_request_id, pending = this.pending.get(key3);
-    if (!pending || pending.renderer !== renderer || message.request_id !== key3 || message.capture_revision !== pending.request.capture_revision) return true;
-    clearTimeout(pending.timer);
-    this.pending.delete(key3);
-    if (isPngDataUri(message.data_uri)) this.deliver(
-      pending.owner,
-      pending.uiRequest,
-      { ok: true, image_data_uri: message.data_uri }
-    );
-    else this.deliver(pending.owner, pending.uiRequest, {
-      ok: false,
-      error_message: typeof message.message === "string" ? message.message : "PNG rendering returned no valid image."
-    });
-    return true;
+  if (actual?.mode !== requested.mode || actual.iterations !== requested.iterations || actual.denoise !== requested.denoise || actual.schedule !== "ssgi-ramp-v1" || !Number.isInteger(actual.sample_level) || actual.sample_level < 0 || actual.sample_level > 5 || Object.keys(actual).length !== 5) {
+    throw new Error("The originating canvas did not confirm the requested SSGI lighting.");
   }
-  closeEndpoint(endpoint) {
-    for (const [key3, pending] of this.pending) if (pending.owner === endpoint || pending.renderer === endpoint) {
-      this.finish(key3, "The PNG export window or its originating canvas closed.", true);
-    }
+  const header2 = uri.slice(0, headerLength);
+  if (header2.length !== headerLength || !atob(header2.slice(prefix2.length)).startsWith("\x89PNG\r\n\n\0\0\0\rIHDR")) {
+    throw new Error("Invalid canvas PNG header.");
   }
-  dispose() {
-    if (this.closed) return;
-    this.closed = true;
-    for (const key3 of this.pending.keys()) this.finish(key3, "PNG export cancelled.", true);
-  }
-  finish(key3, error2, cancel) {
-    const pending = this.pending.get(key3);
-    if (!pending) return;
-    clearTimeout(pending.timer);
-    this.pending.delete(key3);
-    if (cancel) try {
-      this.host.dispatch(pending.renderer, { ...pending.request, op: "cancel_visual_state" });
-    } catch {
-    }
-    this.deliver(pending.owner, pending.uiRequest, { ok: false, error_message: error2 });
-  }
-  deliver(owner, request, result2) {
-    if (this.closed || !this.host.ownerIsLive(owner)) return;
-    this.host.deliver(owner, {
-      ...result2,
-      op: "studio_action_result",
-      action: "download_image",
-      domain: "export",
-      request_id: request,
-      target_endpoint_id: owner
-    });
-  }
-};
+  const body = new TextEncoder().encode("MolSysViewer illumination\0\0\0\0\0" + JSON.stringify({ requested, actual }));
+  const size4 = body.length + (3 - body.length % 3) % 3;
+  const bytes = new Uint8Array(12 + size4);
+  const view2 = new DataView(bytes.buffer);
+  view2.setUint32(0, size4);
+  bytes.set([105, 84, 88, 116], 4);
+  bytes.set(body, 8);
+  bytes.fill(32, 8 + body.length, 8 + size4);
+  view2.setUint32(8 + size4, crc32(bytes.subarray(4, 8 + size4)));
+  return header2 + btoa(String.fromCharCode(...bytes)) + uri.slice(headerLength);
+}
 
 // src/managers/viewport-image-downloads.ts
 var ViewportImageDownloads = class {
@@ -159979,13 +159909,23 @@ var ViewportImageDownloads = class {
   }
   async start(options) {
     if (this.closed || this.pending) return;
+    let illumination;
+    if (options.illumination !== void 0) {
+      try {
+        illumination = imageIllumination(options.illumination);
+      } catch {
+        this.host.report(false, "Invalid PNG lighting settings.");
+        return;
+      }
+      options = { ...options, illumination };
+    }
     this.host.report(true, "Rendering PNG\u2026");
     if (!this.host.render) {
       try {
         if (!this.host.send) throw new Error("Use a canvas to export PNG images.");
         const id = createSecureRuntimeId("png-download");
-        const timer2 = setTimeout(() => this.cancel("PNG export timed out. Please try again."), this.timeoutMs);
-        this.pending = { id, timer: timer2 };
+        const timer3 = setTimeout(() => this.cancel("PNG export timed out. Please try again."), this.timeoutMs);
+        this.pending = { id, timer: timer3, illumination };
         this.host.send({ event: "interaction_context_action", action: "download_image", request_id: id, ...options });
       } catch (error2) {
         if (this.pending) this.cancel(String(error2));
@@ -159995,26 +159935,45 @@ var ViewportImageDownloads = class {
     }
     const local = new AbortController();
     this.pending = { local };
+    const timer2 = illumination ? setTimeout(() => local.abort("PNG export timed out. Please try again."), this.timeoutMs) : void 0;
     try {
-      const result2 = await this.host.render({ ...options, signal: local.signal, nativeViewport: true });
+      let actual;
+      const result2 = await this.host.render({
+        ...options,
+        signal: local.signal,
+        nativeViewport: true,
+        ...illumination ? {
+          onIllumination: (record6) => {
+            actual = record6;
+          },
+          onIlluminationProgress: (count4) => {
+            if (!local.signal.aborted) this.progress(illumination, count4);
+          }
+        } : {}
+      });
       if (local.signal.aborted) return;
       if (typeof result2 !== "string") throw new Error(result2?.message ?? "PNG rendering returned no image. Please try again.");
-      this.download(result2);
+      this.download(studioPng(result2, illumination, actual));
     } catch (error2) {
       if (!local.signal.aborted) this.host.report(false, error2 instanceof Error ? error2.message : String(error2));
     } finally {
+      clearTimeout(timer2);
       this.pending = void 0;
-      if (local.signal.aborted && !this.closed) this.host.report(false, "PNG export cancelled.");
+      if (local.signal.aborted && !this.closed) this.host.report(false, local.signal.reason);
     }
   }
   receive(reply) {
     const request = this.pending;
     if (!request || !("id" in request) || reply.request_id !== request.id) return;
+    if (reply.image_progress !== void 0) {
+      if (request.illumination) this.progress(request.illumination, reply.image_progress);
+      return;
+    }
     clearTimeout(request.timer);
     this.pending = void 0;
     try {
       if (!reply.ok || !reply.image_data_uri) throw new Error(reply.error_message || "PNG export failed.");
-      this.download(reply.image_data_uri);
+      this.download(studioPng(reply.image_data_uri, request.illumination, reply.illumination));
     } catch (error2) {
       this.host.report(false, error2 instanceof Error ? error2.message : String(error2));
     }
@@ -160023,7 +159982,7 @@ var ViewportImageDownloads = class {
     const request = this.pending;
     if (!request) return;
     if ("local" in request) {
-      request.local.abort();
+      request.local.abort(message);
       return;
     }
     this.pending = void 0;
@@ -160038,8 +159997,11 @@ var ViewportImageDownloads = class {
     this.closed = true;
     this.cancel();
   }
+  progress(request, completed) {
+    if (!Number.isInteger(completed) || completed < 0 || completed > request.iterations) return;
+    this.host.report(true, completed === request.iterations ? "Encoding PNG\u2026" : `Tracing light \xB7 ${completed} / ${request.iterations} iterations`);
+  }
   download(uri) {
-    if (!isPngDataUri(uri)) throw new Error("PNG rendering returned no valid image.");
     const doc = this.host.document, link = doc.createElement("a");
     link.href = uri;
     link.download = "molsysviewer.png";
@@ -176917,8 +176879,8 @@ function makeSwitch(label2, checked, onToggle) {
   });
   return button2;
 }
-function studioRequestId(prefix2) {
-  return `${prefix2}-${globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`}`;
+function studioRequestId(prefix3) {
+  return `${prefix3}-${globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`}`;
 }
 
 // src/ui/panels/panel-disclosures.ts
@@ -177893,13 +177855,21 @@ var ExportPanel = class extends BasePanel {
     const currentScale = typeof this.state.figureScale === "number" ? this.state.figureScale : 2;
     const currentVariants = this.state.figureVariants || ["dark", "transparent"];
     const isTransparent = this.state.figureBackground !== void 0 ? this.state.figureBackground === "transparent" : currentVariants.includes("transparent");
-    const updateFigureSpec = (preset, scale, trans) => {
+    const lighting = this.state.figureIllumination;
+    const updateFigureSpec = (preset, scale, trans, illumination = lighting ?? null) => {
       const variants = ["dark"];
       if (trans) variants.push("transparent");
+      if (this.hasAuthority) {
+        if (!this.imagePending && this.imageSource !== "unavailable") this.setImageResult(false, "");
+        downloadButton.disabled = true;
+      }
       this.ctx.onAction("set_figure_spec", {
         figure_preset: preset,
         figure_scale: scale,
-        figure_variants: variants
+        figure_variants: variants,
+        // Lighting and scale must preserve a background chosen in Python.
+        ...preset === currentPreset && trans === isTransparent && this.state.figureBackground ? { figure_background: this.state.figureBackground } : {},
+        ...illumination ? { figure_illumination: illumination } : {}
       });
     };
     const presetRow = document.createElement("div");
@@ -177936,6 +177906,49 @@ var ExportPanel = class extends BasePanel {
     figureCard.appendChild(makeCheckboxRow("Transparent Background", isTransparent, (checked) => {
       updateFigureSpec(currentPreset, currentScale, checked);
     }));
+    const changeLighting = (option) => updateFigureSpec(currentPreset, currentScale, isTransparent, option);
+    const selectSetting = (name, choices, value, change) => {
+      const row3 = document.createElement("label");
+      Object.assign(row3.style, {
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "space-between",
+        fontSize: "11px",
+        flexWrap: "wrap",
+        gap: "4px"
+      });
+      row3.textContent = name;
+      const select2 = makeStyledSelect(choices, value, change);
+      select2.setAttribute("aria-label", name);
+      select2.disabled = !this.hasAuthority;
+      row3.appendChild(select2);
+      figureCard.appendChild(row3);
+    };
+    selectSetting(
+      "Lighting",
+      [{ value: "standard", label: "Standard" }, { value: "ssgi", label: "Progressive (SSGI)" }],
+      lighting?.mode ?? "standard",
+      (mode) => changeLighting(mode === "ssgi" ? { mode, iterations: 64, denoise: true } : null)
+    );
+    if (lighting) {
+      selectSetting(
+        "Iterations",
+        [4, 8, 16, 32, 64, 128, 256].map((n) => ({ value: String(n), label: String(n) })),
+        String(lighting.iterations),
+        (value) => changeLighting({ ...lighting, iterations: Number(value) })
+      );
+      const denoise = makeCheckboxRow(
+        "Denoise",
+        lighting.denoise,
+        (checked) => changeLighting({ ...lighting, denoise: checked })
+      );
+      if (!this.hasAuthority) denoise.querySelector("input").disabled = true;
+      figureCard.appendChild(denoise);
+      const hint = document.createElement("div");
+      Object.assign(hint.style, { fontSize: "11px", lineHeight: "1.4", color: "rgba(244,244,245,0.78)" });
+      hint.textContent = "More iterations reduce grain and take longer. Try 4 at 1\xD7 for a quick preview.";
+      figureCard.appendChild(hint);
+    }
     if (this.hasAuthority) figureCard.appendChild(this.pythonCopy.controls("figure"));
     const downloadRow = document.createElement("div");
     Object.assign(downloadRow.style, { display: "flex", flexDirection: "column", gap: "6px", marginTop: "4px" });
@@ -182103,10 +182116,10 @@ function selectionKey(item2) {
   return `${molPart}:${compPart}:${chainPart}:${groupPart}`;
 }
 function buildHierarchyCaption(kind, index, name) {
-  const prefix2 = kind === "molecule" ? "M" : "C";
+  const prefix3 = kind === "molecule" ? "M" : "C";
   const cleanName = typeof name === "string" ? name.trim() : "";
-  if (cleanName.length === 0) return `${prefix2}${index}`;
-  return `${prefix2} ${cleanName}`;
+  if (cleanName.length === 0) return `${prefix3}${index}`;
+  return `${prefix3} ${cleanName}`;
 }
 var GroupStrip = class {
   constructor(host, chainLabel, onSelect, onInteraction, onFocus, onHover, onContext, onAnnotationContext) {
@@ -185061,7 +185074,7 @@ function renderSelectionDock(options) {
   const count4 = options.activeSelection.atom_indices.length;
   const hasActive = count4 > 0;
   const btnLabel = options.buttonLabel || "Set";
-  const prefix2 = options.dataAttributePrefix || "selection-dock";
+  const prefix3 = options.dataAttributePrefix || "selection-dock";
   const tabRow = document.createElement("div");
   Object.assign(tabRow.style, {
     display: "flex",
@@ -185091,7 +185104,7 @@ function renderSelectionDock(options) {
   const contentBox = document.createElement("div");
   Object.assign(contentBox.style, { marginTop: "4px" });
   const activeCard = document.createElement("div");
-  activeCard.setAttribute(`data-molsysviewer-${prefix2}-active-selection-card`, "true");
+  activeCard.setAttribute(`data-molsysviewer-${prefix3}-active-selection-card`, "true");
   if (options.activeTab === "active") {
     Object.assign(activeCard.style, {
       display: "flex",
@@ -185124,7 +185137,7 @@ function renderSelectionDock(options) {
     const useBtn = document.createElement("button");
     useBtn.type = "button";
     useBtn.textContent = btnLabel;
-    useBtn.setAttribute(`data-molsysviewer-${prefix2}-slot-set`, "0");
+    useBtn.setAttribute(`data-molsysviewer-${prefix3}-slot-set`, "0");
     useBtn.disabled = !hasActive;
     const greenNormal = "#34d399";
     const greenHover = "#10b981";
@@ -185161,7 +185174,7 @@ function renderSelectionDock(options) {
     contentBox.appendChild(activeCard);
   }
   const queryCard = document.createElement("div");
-  queryCard.setAttribute(`data-molsysviewer-${prefix2}-query-card`, "true");
+  queryCard.setAttribute(`data-molsysviewer-${prefix3}-query-card`, "true");
   if (options.activeTab === "query") {
     Object.assign(queryCard.style, {
       display: "flex",
@@ -185171,7 +185184,7 @@ function renderSelectionDock(options) {
     });
     queryCard.appendChild(options.queryComposer.element());
     const presetRow = document.createElement("div");
-    presetRow.setAttribute(`data-molsysviewer-${prefix2}-query-presets`, "true");
+    presetRow.setAttribute(`data-molsysviewer-${prefix3}-query-presets`, "true");
     Object.assign(presetRow.style, {
       display: "flex",
       flexWrap: "wrap",
@@ -185190,7 +185203,7 @@ function renderSelectionDock(options) {
       const chip = document.createElement("button");
       chip.type = "button";
       chip.textContent = preset.label;
-      chip.setAttribute(`data-molsysviewer-${prefix2}-query-preset`, preset.label);
+      chip.setAttribute(`data-molsysviewer-${prefix3}-query-preset`, preset.label);
       Object.assign(chip.style, {
         background: "rgba(99, 102, 241, 0.16)",
         border: "1px solid rgba(129, 140, 248, 0.34)",
@@ -185212,7 +185225,7 @@ function renderSelectionDock(options) {
     contentBox.appendChild(queryCard);
   }
   const savedCard = document.createElement("div");
-  savedCard.setAttribute(`data-molsysviewer-${prefix2}-saved-selection-card`, "true");
+  savedCard.setAttribute(`data-molsysviewer-${prefix3}-saved-selection-card`, "true");
   if (options.activeTab === "saved") {
     Object.assign(savedCard.style, {
       display: "flex",
@@ -185245,7 +185258,7 @@ function renderSelectionDock(options) {
           }
         }
       });
-      savedSelect.setAttribute(`data-molsysviewer-${prefix2}-saved-select`, "true");
+      savedSelect.setAttribute(`data-molsysviewer-${prefix3}-saved-select`, "true");
       Object.assign(savedSelect.style, {
         width: "100%",
         padding: "5px 8px",
@@ -195889,7 +195902,7 @@ var MolSysViewerController = class _MolSysViewerController {
         figureVariants: this.addonsScene?.figureVariants ?? ["dark", "transparent"]
       };
     }
-    if (op4 === "set_figure_spec") {
+    if (msg.op === "set_figure_spec") {
       const figureBackground = typeof msg.figure_background === "string" ? msg.figure_background : void 0;
       const figurePreset = typeof msg.figure_preset === "string" ? msg.figure_preset : void 0;
       const figureScale = typeof msg.figure_scale === "number" ? msg.figure_scale : void 0;
@@ -195899,7 +195912,10 @@ var MolSysViewerController = class _MolSysViewerController {
         ...figurePreset !== void 0 ? { figurePreset } : {},
         ...figureScale !== void 0 ? { figureScale } : {},
         ...figureVariants !== void 0 ? { figureVariants } : {},
-        ...figureBackground !== void 0 ? { figureBackground } : {}
+        ...figureBackground !== void 0 ? { figureBackground } : {},
+        // A projection is a complete recipe. Earlier files and ordinary
+        // recipes omit lighting and must clear any previous SSGI setting.
+        figureIllumination: msg.figure_illumination
       };
     }
   }
@@ -195956,6 +195972,7 @@ var MolSysViewerController = class _MolSysViewerController {
       figureScale: this.addonsScene?.figureScale,
       figureVariants: this.addonsScene?.figureVariants,
       figureBackground: this.addonsScene?.figureBackground,
+      figureIllumination: this.addonsScene?.figureIllumination,
       imageWidth: canvas3d?.webgl.gl.drawingBufferWidth,
       imageHeight: canvas3d?.webgl.gl.drawingBufferHeight,
       isDarkMode: this.scene.isDarkMode,
@@ -196778,6 +196795,7 @@ var MolSysViewerController = class _MolSysViewerController {
     await this.imageDownloads.start({
       preset: figure?.figurePreset || "publication-light",
       scale: figure?.figureScale || 2,
+      ...figure?.figureIllumination ? { illumination: figure.figureIllumination } : {},
       transparent: figure?.figureBackground !== void 0 ? figure.figureBackground === "transparent" : (figure?.figureVariants ?? ["transparent"]).includes("transparent")
     });
   }
@@ -197066,6 +197084,135 @@ function readMovieEnvironment(canvas) {
   });
 }
 
+// src/managers/studio-image-exports.ts
+function isStudioImageRequest(message) {
+  return message?.op === "request_image_export" && typeof message.studio_image_request_id === "string";
+}
+var StudioImageExports = class {
+  constructor(host, timeoutMs = 18e4) {
+    this.host = host;
+    this.timeoutMs = timeoutMs;
+    this.pending = /* @__PURE__ */ new Map();
+    this.closed = false;
+  }
+  handle(owner, renderer, message) {
+    if (message?.event !== "interaction_context_action" || !["download_image", "cancel_image_download"].includes(message.action)) return false;
+    const id = message.request_id;
+    if (this.closed || typeof id !== "string" || !id || id.length > 160 || !this.host.ownerIsLive(owner)) return true;
+    if (message.action === "cancel_image_download") {
+      for (const [key4, pending] of this.pending) if (pending.owner === owner && pending.uiRequest === id) {
+        this.finish(key4, "PNG export cancelled.", true);
+        break;
+      }
+      return true;
+    }
+    const fail = (error2) => this.deliver(owner, id, { ok: false, error_message: error2 });
+    if ([...this.pending.values()].some((pending) => pending.owner === owner)) {
+      fail("A PNG export from this panel is already running.");
+      return true;
+    }
+    if (!renderer || !this.host.rendererIsLive(renderer)) {
+      fail("The originating canvas is unavailable. Open Studio from a live canvas and try again.");
+      return true;
+    }
+    const scale = message.scale, preset = message.preset;
+    if (typeof scale !== "number" || !Number.isFinite(scale) || scale <= 0 || typeof message.transparent !== "boolean" || typeof preset !== "string") {
+      fail("The requested PNG settings are invalid.");
+      return true;
+    }
+    if (this.pending.size >= 32) {
+      fail("Too many image exports are pending. Try again after one finishes.");
+      return true;
+    }
+    let illumination;
+    try {
+      if (message.illumination !== void 0) illumination = imageIllumination(message.illumination);
+    } catch {
+      fail("The requested PNG lighting settings are invalid.");
+      return true;
+    }
+    const key3 = createSecureRuntimeId("studio-image");
+    const request = {
+      op: "request_image_export",
+      request_id: key3,
+      capture_revision: createSecureRuntimeId("image-revision"),
+      studio_image_request_id: key3,
+      scale,
+      transparent: message.transparent,
+      preset,
+      ...illumination ? { illumination } : {}
+    };
+    const timer2 = setTimeout(() => this.finish(key3, "PNG export timed out. Please try again.", true), this.timeoutMs);
+    this.pending.set(key3, { owner, renderer, uiRequest: id, request, timer: timer2 });
+    try {
+      if (!this.host.dispatch(renderer, request)) this.finish(key3, "The originating canvas is unavailable.", true);
+    } catch {
+      this.finish(key3, "PNG export could not reach its originating canvas.", true);
+    }
+    return true;
+  }
+  receive(renderer, message) {
+    if (message?.event !== "image_export" || typeof message.studio_image_request_id !== "string") return false;
+    const key3 = message.studio_image_request_id, pending = this.pending.get(key3);
+    if (!pending || pending.renderer !== renderer || message.request_id !== key3 || message.capture_revision !== pending.request.capture_revision) return true;
+    if (message.image_progress !== void 0) {
+      const count4 = message.image_progress;
+      if (pending.request.illumination && Number.isInteger(count4) && count4 >= 0 && count4 <= pending.request.illumination.iterations) {
+        this.deliver(pending.owner, pending.uiRequest, { ok: true, image_progress: count4 });
+      }
+      return true;
+    }
+    clearTimeout(pending.timer);
+    this.pending.delete(key3);
+    if (message.success !== false && !message.error_type && isPngDataUri(message.data_uri)) this.deliver(
+      pending.owner,
+      pending.uiRequest,
+      {
+        ok: true,
+        image_data_uri: message.data_uri,
+        ...message.illumination !== void 0 ? { illumination: message.illumination } : {}
+      }
+    );
+    else this.deliver(pending.owner, pending.uiRequest, {
+      ok: false,
+      error_message: typeof message.message === "string" ? message.message : "PNG rendering returned no valid image."
+    });
+    return true;
+  }
+  closeEndpoint(endpoint) {
+    for (const [key3, pending] of this.pending) if (pending.owner === endpoint || pending.renderer === endpoint) {
+      this.finish(key3, "The PNG export window or its originating canvas closed.", true);
+    }
+  }
+  dispose() {
+    if (this.closed) return;
+    this.closed = true;
+    for (const key3 of this.pending.keys()) this.finish(key3, "PNG export cancelled.", true);
+  }
+  finish(key3, error2, cancel) {
+    const pending = this.pending.get(key3);
+    if (!pending) return;
+    clearTimeout(pending.timer);
+    this.pending.delete(key3);
+    if (cancel) try {
+      this.host.dispatch(pending.renderer, { ...pending.request, op: "cancel_visual_state" });
+    } catch {
+    }
+    this.deliver(pending.owner, pending.uiRequest, { ok: false, error_message: error2 });
+  }
+  deliver(owner, request, result2) {
+    if (this.closed || !this.host.ownerIsLive(owner)) return;
+    this.host.deliver(owner, {
+      ...result2,
+      op: "studio_action_result",
+      action: "download_image",
+      domain: "export",
+      request_id: request,
+      target_endpoint_id: owner
+    });
+  }
+};
+
 // src/messages/frontend-requests.ts
 function captureKey(message) {
   return typeof message?.request_id === "string" && message.request_id.length > 0 && typeof message?.capture_revision === "string" && message.capture_revision.length > 0 ? JSON.stringify([message.request_id, message.capture_revision]) : null;
@@ -197240,7 +197387,10 @@ async function handleFrontendRequest(controller, message, send, capture) {
       illumination: message.illumination,
       onIllumination: (record6) => {
         output.illumination = record6;
-      }
+      },
+      ...studioImage ? { onIlluminationProgress: (completed) => {
+        if (!capture?.signal.aborted) send({ ...metadata, image_progress: completed });
+      } } : {}
     },
     ...correlated ? { signal: capture?.signal } : {},
     ...studioImage ? { nativeViewport: true } : correlated ? {

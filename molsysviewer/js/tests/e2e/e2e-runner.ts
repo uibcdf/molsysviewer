@@ -15,6 +15,7 @@ const SUITES = [
     "studio-usability",
     "studio-live-capture",
     "studio-image-export",
+    "studio-illumination",
     "box-trajectory",
     "trajectory-comparison",
     "moving-state-capture",

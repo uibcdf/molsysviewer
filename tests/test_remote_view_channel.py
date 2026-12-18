@@ -9,6 +9,8 @@ from molsysviewer.demo import demo
 from molsysviewer.remote import RemoteViewChannel
 from molsysviewer.viewer import MolSysView
 
+from molsysviewer import FigureSpec
+
 
 def make_channel(render_on="server"):
     control = []
@@ -328,6 +330,11 @@ def test_remote_png_download_routes_worker_artifact_to_the_human_client():
         assert ready["action"] == "remote_download_ready"
         assert ready["targetEndpointId"] == browser
         assert ready["payload"]["url"] == "/session/download/artifact"
+        view.set_figure_spec(FigureSpec(illumination={"mode": "ssgi", "iterations": 4}))
+        control.clear()
+        with pytest.raises(RuntimeError, match="cannot confirm progressive lighting"):
+            view._request_remote_image_download()
+        assert not control and not view._pending_remote_image_downloads
     finally:
         view.close()
         source.close()

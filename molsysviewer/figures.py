@@ -19,6 +19,7 @@ def _workbench_figure_spec(view):
         scale=settings.get("figure_scale", 2.0),
         background=settings.get("figure_background", "white"),
         preset=settings.get("figure_preset", "publication-light"),
+        illumination=settings.get("figure_illumination"),
     )
 
 

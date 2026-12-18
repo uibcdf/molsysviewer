@@ -155,8 +155,10 @@ interpreting a dark edge as a feature of the molecule.
 
 In a script, pass the same option to `view.export.image` or
 `view.export.figure`. To keep a separate recipe use
-`lit = base_figure.with_overrides(illumination=lighting)`. Keep the
-ordinary recipe for Studio until its export panel supports this option.
+`lit = base_figure.with_overrides(illumination=lighting)`. Call
+`view.set_figure_spec(lit)` to use it in **Studio → Export**.
+Switch **Lighting** back to **Standard** or call
+`view.set_figure_spec(base_figure)` to restore the original choice.
 If the renderer cannot complete the requested lighting, the export
 fails and leaves the previous file intact.
 

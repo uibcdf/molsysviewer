@@ -834,12 +834,13 @@ class StateMixin:
         return {field: recorded[field] for field in fields}
 
     def _export_figure_state(self) -> dict:
-        """The workbench stores preset, scale and background, not export-only overrides."""
+        """Persist the workbench settings independently of export-only size and camera."""
         recipe = self._current_figure_spec
         return {
             "preset": recipe["figure_preset"],
             "scale": recipe["figure_scale"],
             "background": recipe["figure_background"],
+            **({"illumination": dict(recipe["figure_illumination"])} if "figure_illumination" in recipe else {}),
         }
 
     @staticmethod
@@ -849,7 +850,7 @@ class StateMixin:
         fields = {"preset", "scale", "background"}
         if not isinstance(recorded, dict) or not fields <= set(recorded):
             raise ValueError("State figure must contain preset, scale and background.")
-        return FigureSpec(**{field: recorded[field] for field in fields})
+        return FigureSpec(illumination=recorded.get("illumination"), **{field: recorded[field] for field in fields})
 
     def _structure_identity(self) -> dict | None:
         """The system's identity, computed once per system rather than per snapshot.

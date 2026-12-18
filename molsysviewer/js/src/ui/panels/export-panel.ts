@@ -1,4 +1,5 @@
 import type { SceneState } from "../group-panel";
+import type { ImageIllumination } from "../../plugin/image-illumination";
 import { BasePanel } from "./base-panel";
 import { PanelContext } from "./types";
 import { WorkFileControls } from "./work-file-controls";
@@ -154,13 +155,25 @@ export class ExportPanel extends BasePanel {
         const isTransparent = this.state.figureBackground !== undefined
             ? this.state.figureBackground === "transparent" : currentVariants.includes("transparent");
 
-        const updateFigureSpec = (preset: string, scale: number, trans: boolean) => {
+        const lighting = this.state.figureIllumination;
+        const updateFigureSpec = (preset: string, scale: number, trans: boolean,
+            illumination: ImageIllumination | null = lighting ?? null) => {
             const variants = ["dark"];
             if (trans) variants.push("transparent");
+            // The projected recipe replaces this card. Do not render the old
+            // selection between a control change and the Python reply.
+            if (this.hasAuthority) {
+                if (!this.imagePending && this.imageSource !== "unavailable") this.setImageResult(false, "");
+                downloadButton.disabled = true;
+            }
             this.ctx.onAction("set_figure_spec", {
                 figure_preset: preset,
                 figure_scale: scale,
                 figure_variants: variants,
+                // Lighting and scale must preserve a background chosen in Python.
+                ...(preset === currentPreset && trans === isTransparent && this.state.figureBackground
+                    ? { figure_background: this.state.figureBackground } : {}),
+                ...(illumination ? { figure_illumination: illumination } : {}),
             });
         };
 
@@ -201,6 +214,36 @@ export class ExportPanel extends BasePanel {
         figureCard.appendChild(makeCheckboxRow("Transparent Background", isTransparent, (checked) => {
             updateFigureSpec(currentPreset, currentScale, checked);
         }));
+
+        const changeLighting = (option: ImageIllumination | null) =>
+            updateFigureSpec(currentPreset, currentScale, isTransparent, option);
+        const selectSetting = (name: string, choices: { value: string; label: string }[], value: string,
+            change: (value: string) => void) => {
+            const row = document.createElement("label");
+            Object.assign(row.style, { display: "flex", alignItems: "center", justifyContent: "space-between",
+                fontSize: "11px", flexWrap: "wrap", gap: "4px" });
+            row.textContent = name;
+            const select = makeStyledSelect(choices, value, change);
+            select.setAttribute("aria-label", name);
+            select.disabled = !this.hasAuthority;
+            row.appendChild(select);
+            figureCard.appendChild(row);
+        };
+        selectSetting("Lighting", [{ value: "standard", label: "Standard" }, { value: "ssgi", label: "Progressive (SSGI)" }],
+            lighting?.mode ?? "standard", mode => changeLighting(mode === "ssgi"
+                ? { mode, iterations: 64, denoise: true } : null));
+        if (lighting) {
+            selectSetting("Iterations", [4, 8, 16, 32, 64, 128, 256].map(n => ({ value: String(n), label: String(n) })),
+                String(lighting.iterations), value => changeLighting({ ...lighting, iterations: Number(value) }));
+            const denoise = makeCheckboxRow("Denoise", lighting.denoise,
+                checked => changeLighting({ ...lighting, denoise: checked }));
+            if (!this.hasAuthority) denoise.querySelector("input")!.disabled = true;
+            figureCard.appendChild(denoise);
+            const hint = document.createElement("div");
+            Object.assign(hint.style, { fontSize: "11px", lineHeight: "1.4", color: "rgba(244,244,245,0.78)" });
+            hint.textContent = "More iterations reduce grain and take longer. Try 4 at 1× for a quick preview.";
+            figureCard.appendChild(hint);
+        }
 
         if (this.hasAuthority) figureCard.appendChild(this.pythonCopy.controls("figure"));
 

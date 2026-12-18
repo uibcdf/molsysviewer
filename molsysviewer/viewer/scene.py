@@ -10,6 +10,7 @@ from smonitor import signal
 
 from .._private.argdigest import digest
 from .._private.exceptions import ArgumentError
+from .._private.image_illumination import normalize_illumination
 from .._pyunitwizard import puw
 from ..figures import FigureSpec
 from ..regions import Region
@@ -903,11 +904,9 @@ class SceneMixin:
     @signal(tags=["figure"])
     @digest()
     def set_figure_spec(self, figure_spec: FigureSpec, *, skip_digestion: bool = False) -> None:
-        """Anchor a figure recipe to the viewer workbench Scene section."""
+        """Set Studio's PNG preset, scale, background and optional progressive lighting."""
         if not isinstance(figure_spec, FigureSpec):
             raise TypeError("set_figure_spec expects a FigureSpec instance.")
-        if figure_spec.illumination is not None:
-            raise ValueError("Studio cannot retain illumination yet. Use view.export.figure(..., figure_spec=spec).")
         payload: dict = {
             "op": "set_figure_spec",
             "figure_preset": figure_spec.preset,
@@ -915,7 +914,9 @@ class SceneMixin:
             "figure_background": figure_spec.background,
             "figure_variants": list(figure_spec.build_publication_variants().keys()),
         }
-        self._current_figure_spec = dict(payload)
+        if figure_spec.illumination is not None:
+            payload["figure_illumination"] = normalize_illumination(figure_spec.illumination)
+        self._current_figure_spec = deepcopy(payload)
         self._send(payload)
 
 

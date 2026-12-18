@@ -1,5 +1,6 @@
 """One real Studio authority, with its connector loop alive between requests."""
 
+import hashlib
 import importlib.util
 import json
 import sys
@@ -45,6 +46,14 @@ def inspect_artifact(view, event):
 def main():
     if "--exercise-session-size-advisory" in sys.argv:
         scale_budget.DEFAULT_SESSION_COORDINATE_BUDGET_BYTES = 4096
+    if "--lighting-181l" in sys.argv:
+        path = Path(sys.argv[sys.argv.index("--lighting-181l") + 1])
+        assert hashlib.sha256(path.read_bytes()).hexdigest() == (
+            "a71c1027ed1ff74b605f159ab36266c2ef1cf282510b3e231652f2a99e78e512"
+        )
+        view = msv.load_session(path)
+        view.set_figure_spec(FigureSpec(scale=1, background="current"))
+        return serve(view)
     source = msv.demo["pentalanine"]
     try:
         view = msv.new_view(source.molsys, structure_indices=[0, 8, 3], controls_mode="compact")
@@ -59,6 +68,10 @@ def main():
     view.annotations.add("Saved live canvas", position="[1, 2, 3] nm", tag="live-note")
     view.interactions.hbonds.get_buch_hbonds(name="live-review", structure_indices="all", distance_threshold="0.4 nm")
     view.interactions.add("live-review", tag="live-hbonds")
+    serve(view)
+
+
+def serve(view):
     module_path = Path(__file__).with_name("canvas-popup-bridge.py")
     spec = importlib.util.spec_from_file_location("studio_canvas_fixture", module_path)
     module = importlib.util.module_from_spec(spec)

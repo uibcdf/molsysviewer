@@ -22,7 +22,7 @@ export function imageIllumination(value: unknown): ImageIllumination {
  */
 export async function illuminatedImage(
     pass: ImagePass, ctx: RuntimeContext, size: { width: number; height: number; viewport?: Parameters<ImagePass["getImageData"]>[3] },
-    requested: ImageIllumination, signal: AbortSignal,
+    requested: ImageIllumination, signal: AbortSignal, onProgress?: (completed: number) => void,
 ): Promise<{ data: ImageData; record: IlluminationRecord }> {
     const previous = pass.props.illumination;
     const sampling = pass.props.multiSample;
@@ -48,13 +48,17 @@ export async function illuminatedImage(
             if (!started) {
                 if (event.max !== requested.iterations) throw new Error("Unexpected SSGI iteration budget.");
                 started = true;
+                onProgress?.(0);
                 return ctx.update({ ...event, current: 0 });
             }
             if (event.current !== completed + 1 || event.max !== undefined) {
                 throw new Error("Unexpected SSGI iteration sequence.");
             }
             completed++;
-            if (ctx.shouldUpdate || completed === requested.iterations) return ctx.update(event);
+            if (ctx.shouldUpdate || completed === requested.iterations || (onProgress && completed === 1)) {
+                onProgress?.(completed);
+                return ctx.update(event);
+            }
         },
     };
     pass.setProps({ illumination: settings });

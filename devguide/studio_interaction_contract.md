@@ -168,6 +168,17 @@ PNG dimensions derive from the renderer drawing buffer and the requested scale,
 rounded exactly like the image exporter. `figure_background` projects the actual
 recipe background; `figure_variants` retains its publication catalogue meaning.
 
+**Lighting** starts on Standard unless the figure carries
+`figure_illumination`. Selecting Progressive requests 64 SSGI iterations
+with denoising. Subsequent changes keep the scale and background independent.
+The [browser download test](../molsysviewer/js/tests/e2e/studio-illumination.e2e.ts)
+checks both Studio paths. Completed iterations reach the requesting panel
+without retiring the request or extending its deadline. A lit download
+requires confirmation of the entire recipe. The initiating browser writes
+the same PNG iTXt record as Python. Cancellation, unsupported capabilities
+and missing confirmation produce no file. A saved HTML view can replay its
+option. Editing it needs Python. Remote worker downloads reject SSGI.
+
 Native Studio HTML export sends a request-specific transient `html_export_ready`
 reply using the existing self-contained exporter. Only the requesting controller
 downloads it; duplicate/shared replies do not download again. The reply bypasses
@@ -340,10 +351,12 @@ Guards: `tests/test_studio_work_persistence.py`, the coordinate-focus/draft test
 in `molsysviewer/js/tests/unit/group-panel.test.ts` and the real file, focus,
 layer visibility and exported-host workflows in `studio-usability.e2e.ts`.
 
-The workbench figure recipe is an optional `figure` field in state version 2:
-`preset`, finite positive `scale` and `background`. It captures the subset
-actually stored by `set_figure_spec`, not export-only pixel dimensions or camera
-overrides. Import validates it before mutation and restores through that owner.
+The optional `figure` field in state version 2 stores `preset`, finite positive
+`scale`, `background` and optional `illumination` for `set_figure_spec`.
+Export-only pixel dimensions and camera overrides stay outside it.
+Import validates it before mutation and restores through that owner.
+An ordinary recipe clears prior lighting. Python copy, the embedded and
+detached panels and HTML replay use the same saved choice.
 Legacy states without the field remain accepted and leave an existing recipe
 unchanged. Changing Whole's representation preserves figure controls; explicit
 viewer reset still clears them. `tests/test_workbench_figure_state.py` and the

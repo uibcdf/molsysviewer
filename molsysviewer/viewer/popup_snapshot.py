@@ -275,6 +275,8 @@ class PopupSnapshotMixin:
             },
             self._trajectory_summary_message(),
         ]
+        if self._current_figure_spec:
+            messages.append(deepcopy(self._current_figure_spec))
         if include_addons:
             messages.extend(self._build_addon_snapshot(mode="panel"))
         # Saved-selection records are complete `save_selection` messages.
@@ -331,8 +333,6 @@ class PopupSnapshotMixin:
         )
         messages.extend(self.interactions._static_messages())
         messages.append(self.interactions._summary_message())
-        if self._current_figure_spec:
-            messages.append(deepcopy(self._current_figure_spec))
         # A portable artifact owns a fresh peer-ordering domain. It cannot
         # acknowledge or inherit a live endpoint's outstanding camera intent.
         messages.append({"op": "set_camera_sync_revision", "camera_revision": 0})
@@ -365,8 +365,6 @@ class PopupSnapshotMixin:
         ]
         if self._result_plots._cards:
             messages.append(self._result_plots._message())
-        if self._current_figure_spec:
-            messages.append(deepcopy(self._current_figure_spec))
         messages.extend(
             message for message in self._build_panel_snapshot() if message.get("op") not in _PANEL_OPS_ALREADY_IN_CANVAS
         )

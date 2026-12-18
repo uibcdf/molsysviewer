@@ -678,7 +678,11 @@ export class MolSysViewerController {
     private dynamicRegionRequests = new Map<number, number>();
     private disposed = false;
     private capturePresentation?: CapturePresentationFence;
-    private addonsScene: { styleTag?: string; preset?: string; figurePreset?: string; figureScale?: number; figureVariants?: string[]; figureBackground?: string } | null = null;
+    private addonsScene: {
+        styleTag?: string; preset?: string; figurePreset?: string; figureScale?: number;
+        figureVariants?: string[]; figureBackground?: string;
+        figureIllumination?: import("../plugin/image-illumination").ImageIllumination;
+    } | null = null;
     private addonsList: AddonRuntimeSummary[] = [];
     private addonWorkspaces: WorkspaceRuntime[] = [];
     private addonPanels: AddonPanelRuntime[] = [];
@@ -3971,7 +3975,7 @@ export class MolSysViewerController {
             };
         }
 
-        if (op === "set_figure_spec") {
+        if (msg.op === "set_figure_spec") {
             const figureBackground = typeof (msg as any).figure_background === "string" ? (msg as any).figure_background as string : undefined;
             const figurePreset = typeof (msg as any).figure_preset === "string" ? (msg as any).figure_preset : undefined;
             const figureScale = typeof (msg as any).figure_scale === "number" ? (msg as any).figure_scale : undefined;
@@ -3982,6 +3986,9 @@ export class MolSysViewerController {
                 ...(figureScale !== undefined ? { figureScale } : {}),
                 ...(figureVariants !== undefined ? { figureVariants } : {}),
                 ...(figureBackground !== undefined ? { figureBackground } : {}),
+                // A projection is a complete recipe. Earlier files and ordinary
+                // recipes omit lighting and must clear any previous SSGI setting.
+                figureIllumination: msg.figure_illumination,
             };
         }
     }
@@ -4040,6 +4047,7 @@ export class MolSysViewerController {
             figureScale: this.addonsScene?.figureScale,
             figureVariants: this.addonsScene?.figureVariants,
             figureBackground: this.addonsScene?.figureBackground,
+            figureIllumination: this.addonsScene?.figureIllumination,
             imageWidth: canvas3d?.webgl.gl.drawingBufferWidth,
             imageHeight: canvas3d?.webgl.gl.drawingBufferHeight,
             isDarkMode: this.scene.isDarkMode,
@@ -4979,6 +4987,7 @@ export class MolSysViewerController {
         await this.imageDownloads.start({
             preset: figure?.figurePreset || "publication-light",
             scale: figure?.figureScale || 2.0,
+            ...(figure?.figureIllumination ? { illumination: figure.figureIllumination } : {}),
             transparent: figure?.figureBackground !== undefined
                 ? figure.figureBackground === "transparent" : (figure?.figureVariants ?? ["transparent"]).includes("transparent"),
         });

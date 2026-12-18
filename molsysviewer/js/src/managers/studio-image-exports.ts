@@ -1,21 +1,20 @@
 import { createSecureRuntimeId } from "../messages/popup-channel";
+import { isPngDataUri } from "./studio-png";
+import { imageIllumination, type ImageIllumination, type IlluminationRecord } from "../plugin/image-illumination";
 
-export type StudioImageOptions = { scale: number; transparent: boolean; preset: string };
+export type StudioImageOptions = { scale: number; transparent: boolean; preset: string; illumination?: ImageIllumination };
 export type StudioImageResult = {
     op: "studio_action_result"; action: "download_image"; domain: "export";
     request_id: string; target_endpoint_id: string; ok: boolean;
     image_data_uri?: string; error_message?: string;
+    image_progress?: number; illumination?: IlluminationRecord;
 };
 
 export function isStudioImageRequest(message: any): boolean {
     return message?.op === "request_image_export" && typeof message.studio_image_request_id === "string";
 }
 
-export function isPngDataUri(value: unknown): value is string {
-    return typeof value === "string" && value.startsWith("data:image/png;base64,iVBORw0KGgo");
-}
-
-type PendingImage = { owner: string; renderer: string; uiRequest: string; request: Record<string, unknown>;
+type PendingImage = { owner: string; renderer: string; uiRequest: string; request: Record<string, unknown> & StudioImageOptions;
     timer: ReturnType<typeof setTimeout> };
 
 /** Widget-owned PNG routing. A panel can never choose its renderer or recipient. */
@@ -55,9 +54,14 @@ export class StudioImageExports {
             fail("The requested PNG settings are invalid."); return true;
         }
         if (this.pending.size >= 32) { fail("Too many image exports are pending. Try again after one finishes."); return true; }
+        let illumination: ImageIllumination | undefined;
+        try {
+            if (message.illumination !== undefined) illumination = imageIllumination(message.illumination);
+        } catch { fail("The requested PNG lighting settings are invalid."); return true; }
         const key = createSecureRuntimeId("studio-image");
         const request = { op: "request_image_export", request_id: key, capture_revision: createSecureRuntimeId("image-revision"),
-            studio_image_request_id: key, scale, transparent: message.transparent, preset };
+            studio_image_request_id: key, scale, transparent: message.transparent, preset,
+            ...(illumination ? { illumination } : {}) };
         const timer = setTimeout(() => this.finish(key, "PNG export timed out. Please try again.", true), this.timeoutMs);
         this.pending.set(key, { owner, renderer, uiRequest: id, request, timer });
         try {
@@ -73,9 +77,18 @@ export class StudioImageExports {
         // unrelated Python image replies or downloads in another endpoint.
         if (!pending || pending.renderer !== renderer || message.request_id !== key
             || message.capture_revision !== pending.request.capture_revision) return true;
+        if (message.image_progress !== undefined) {
+            const count = message.image_progress;
+            if (pending.request.illumination && Number.isInteger(count) && count >= 0
+                && count <= pending.request.illumination.iterations) {
+                this.deliver(pending.owner, pending.uiRequest, { ok: true, image_progress: count });
+            }
+            return true;
+        }
         clearTimeout(pending.timer); this.pending.delete(key);
-        if (isPngDataUri(message.data_uri)) this.deliver(pending.owner, pending.uiRequest,
-            { ok: true, image_data_uri: message.data_uri });
+        if (message.success !== false && !message.error_type && isPngDataUri(message.data_uri)) this.deliver(pending.owner, pending.uiRequest,
+            { ok: true, image_data_uri: message.data_uri,
+                ...(message.illumination !== undefined ? { illumination: message.illumination } : {}) });
         else this.deliver(pending.owner, pending.uiRequest, { ok: false,
             error_message: typeof message.message === "string" ? message.message : "PNG rendering returned no valid image." });
         return true;
@@ -103,7 +116,8 @@ export class StudioImageExports {
         this.deliver(pending.owner, pending.uiRequest, { ok: false, error_message: error });
     }
 
-    private deliver(owner: string, request: string, result: Pick<StudioImageResult, "ok" | "image_data_uri" | "error_message">) {
+    private deliver(owner: string, request: string, result: Pick<StudioImageResult,
+        "ok" | "image_data_uri" | "error_message" | "image_progress" | "illumination">) {
         if (this.closed || !this.host.ownerIsLive(owner)) return;
         this.host.deliver(owner, { ...result, op: "studio_action_result", action: "download_image", domain: "export",
             request_id: request, target_endpoint_id: owner });

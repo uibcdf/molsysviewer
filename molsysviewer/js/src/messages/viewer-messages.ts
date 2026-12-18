@@ -759,6 +759,7 @@ export type SetWholeRepresentationMessage = {
 
 export type SetFigureSpecMessage = {
     op: "set_figure_spec";
+    figure_illumination?: import("../plugin/image-illumination").ImageIllumination;
     figure_preset?: string;
     figure_scale?: number;
     figure_variants?: string[];
@@ -1013,7 +1014,9 @@ export type KnownViewerMessage =
     { op: "interaction_action_result"; request_id: number; ok: boolean; analysis_name?: string; error_message?: string } |
     { op: "system_load_result"; request_id: string; ok: boolean; n_atoms?: number; n_structures?: number; n_sources?: number; error_message?: string } |
     SystemFileBrowseResult |
-    { op: "studio_action_result"; action: string; request_id: string; domain: string; ok: boolean; error_message?: string; image_data_uri?: string; python_code?: string } |
+    { op: "studio_action_result"; action: string; request_id: string; domain: string; ok: boolean; error_message?: string;
+        image_data_uri?: string; image_progress?: number; illumination?: import("../plugin/image-illumination").IlluminationRecord;
+        python_code?: string } |
     InteractionFrame | InteractionSeries | InteractionSummariesMessage |
     { op: "interaction_inspection"; request_id: number; result: InteractionInspection } |
     { op: "interaction_interface_report"; request_id: string; result: InteractionInterfaceReport } |

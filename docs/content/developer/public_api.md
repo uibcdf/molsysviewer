@@ -830,8 +830,11 @@ be a power of two from 4 to 256. Denoising defaults to true. An explicit
 recipe on `figure` overrides the one in its spec. An omitted option
 inherits the spec if present and otherwise leaves the ordinary PNG
 unchanged. See the [notebook example](../user/cookbook/figure_export_workbench.md#try-progressive-lighting-in-python).
-Increase the live timeout to allow for tracing. Studio does not yet
-support this setting and `set_figure_spec` rejects a lit spec.
+Increase the live timeout to allow for tracing. Pass the same spec to
+`view.set_figure_spec` to project it into Studio. Its optional
+`figure.illumination` field travels with saved workbench state and sessions.
+An ordinary spec clears the option. Direct image calls still require an
+explicit choice. Remote worker downloads cannot confirm SSGI and reject it.
 
 An illuminated PNG carries an iTXt field named `MolSysViewer illumination`.
 Its JSON contains the normalized `requested` recipe and the renderer's
@@ -863,7 +866,8 @@ raw image export. It currently provides:
 
 `view.set_figure_spec(figure_spec=FigureSpec(...))` connects a Python figure recipe
 to the controls in **Studio → Export** and stores its settings for HTML replay.
-The panel exposes the style preset, resolution scale and transparent background.
+The panel exposes the style preset, resolution scale, transparent background
+and lighting. Editing lighting requires a live Python session.
 
 `view.export.html(..., shared_runtime=...)` is a public, user-facing export mode.
 It must remain reproducible.

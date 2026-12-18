@@ -103,7 +103,8 @@ def test_e2e_runner_inventory_matches_every_scientific_suite():
     # 66: native synchronous picking stays valid during asynchronous GPU reads.
     # 67: two native trajectory panes, atom picks, camera sync and MSV recovery.
     # 68: independent profile rings, station radii and native mouth face picks.
-    assert len(expected) == 68
+    # 69: progressive Studio PNG, correlated progress and ordinary recovery.
+    assert len(expected) == 69
     assert declared == expected
     build_command = package["scripts"]["build:e2e:all"]
     compiled = set(re.findall(r"tests/e2e/([^ ]+)\.e2e\.ts", build_command))
