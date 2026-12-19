@@ -3401,3 +3401,63 @@ stored bundle after verifying hashes, run the following.
 python -B -m devtools.benchmarks.tctim_persistence verify "$ensemble/print"
 python -B -m devtools.benchmarks.tctim_persistence_pdf "$ensemble/print"
 ```
+
+## December 19 181L illustration
+
+The [illustration comparison](performance/181l_illustration_20261219.md)
+lives in `qualification/pre-1.0/2026-12-19-181l-illustration-egl/`. Open
+`gallery.html` to compare the automatic and selective controls with
+dark and light outlines. Open `outlines.html` to test inclusion of
+transparent surfaces. Both work locally without a server. Use
+`white-A.png`, `white-B.png`, `navy-A.png`, `navy-B.png`, `grey.png`
+and `deutan.png` as previews. The two collections preserve the original
+annotation geometry. See `leader.png` for a separate correction.
+
+Keep the four companion files in each `300/` and `600/` directory
+together. The main proofs live in `combined/`, `opaque/`, `pearl/` and
+`pearl_opaque/`. The extra `routed/` proof uses the `pearl_opaque`
+native layers and clears the water near Asp10 O. Each SVG embeds the
+original native images. Three 300 ppi diagnostic runs keep raw PNGs.
+`layers.json` records native settings and cold timings. `A-sites.json`
+and `B-sites.json` retain the assignments and picks. The source MSV
+is common to all treatments in the [previous gallery](#december-18-181l-gallery).
+
+Verify the [original inputs](#december-18-181l-gallery) and the new
+record before recovery with `MolI_dev@3.14`. These checks require no
+GPU. Use PySide6 with Qt PDF and librsvg with DejaVu Sans.
+
+```bash
+export ROOT="$PWD" data=/fast_data_2/MolI/molsysviewer/local_data
+export q="$data/qualification/pre-1.0" MOLSYSVIEWER_RENDERING_DATA="$data"
+export gallery="$q/2026-12-18-181l-gallery-egl" art="$q/2026-12-19-181l-illustration-egl"
+export board="$q/2026-12-18-181l-panels-egl"
+(
+    set -e
+    cd "$data"
+    sha256sum -c --quiet "$ROOT/devguide/development_data.sha256"
+    for dir in "$gallery" "$art" "$board"
+    do
+        (cd "$dir" && sha256sum -c --quiet SHA256SUMS)
+    done
+)
+python -B -m pytest --receptor=llm tests/test_181l_illustration.py tests/test_181l_gallery.py
+python -B -m devtools.benchmarks.rendering_181l_vector verify \
+    "$gallery/selective/style.msv" "$board" "$art/routed" --route-oxygen
+python -B -m devtools.benchmarks.rendering_181l_pdf "$art/routed"
+```
+
+For native reproduction use a disposable checkout of `c6ac6d79` and
+the same hardware, Chrome, Node dependencies and isolated Studio
+inputs as the preceding gallery. From that checkout set the variables
+above. Keep historical source checks at their recorded commits.
+
+```bash
+export W="$(mktemp -d "$ROOT/.illustration-replay-XXXXXXXX")"
+bash "$art/replay.sh.txt" --hardware
+```
+
+Use `--prepare-only` instead of `--hardware` to stop after fixture and
+module checks. Each invocation starts from an empty directory. The full
+route checks 22 native hashes, restoration, picks, shader cache state,
+print files, PDFium receipts, local HTML and metrics. Remove the
+disposable directory and checkout after verification.

@@ -2,7 +2,7 @@
 
 ## Resume in one page
 
-**2026-12-18 — phase 2, 181L style comparisons and TcTIM coverage.** Start on Forgejo
+**2026-12-19 — phase 2, 181L illustration and label clearance.** Start on Forgejo
 `main`. [0aba2098](https://git.uibcdf.org/MolI/molsysviewer/commit/0aba2098f23e93773d65c9f77093f0d382e8b7eb)
 adds the independent 181L publication case after the `f33f9701` onboarding
 checkpoint. The two original references are unchanged.
@@ -44,6 +44,13 @@ SMAA. The [TcTIM synthetic proof](performance/tctim_persistence_20261218.md)
 in `126bd2b3` recovers two presence fractions, four coverage states,
 the sensitivity to frame 18 and three distances in a fresh process.
 Keep it separate from measured 1TCD. Both replay protocols passed.
+The [181L illustration trial](performance/181l_illustration_20261219.md)
+in `c6ac6d79` reproduced 22 native images across seven treatments.
+SSGI ignores outlines by default in Mol* 5.13.1. The light outline on
+opaque objects is a candidate for navy. The fixed study revealed an
+overlap of the Asp10 O leader with F HOH 230 O. A separate proof
+clears that atom without moving the projected anchor or text. These
+are print experiments. The public API and initial view are unchanged.
 Mol* is the interactive renderer. Blender is an optional external application
 in the design. No Blender installation is needed to resume.
 
@@ -273,15 +280,15 @@ with its owner's reading packet. Record findings against the exact revision.
 ### Resume development
 
 **Next task.** Continue [phase 2](pre_1_0_rendering_work_plan.md#2-reusable-publication-and-illustration-styles).
-Verify the [matched gallery and synthetic proof](development_data.md#december-18-181l-gallery).
-Compare an illustrative treatment with the automatic and selective
-181L controls. Start with supported Mol* lighting and outline settings
-on a disposable canvas. Check whether small molecules and the translucent
-lining remain distinct in greyscale and on navy. Hold the source,
-cut, cameras, physical size and scientific labels fixed. Keep the
-181L chain palette local to this case. Check a second system before
-considering a general preset. Public controls and default changes
-remain decisions for the maintainer. The synthetic two-outcome
+Verify the [illustrative proofs](development_data.md#december-19-181l-illustration)
+and the [measured TcTIM figure](development_data.md#december-18-tctim-plot).
+Test the fill and outline treatments on the existing 1TCD quantitative
+view. Keep the camera, scalar limits, values, legend, assigned Viridis
+colours and linked plot fixed. Compare visibility at the same tested
+sites on white and navy. Distinguish changes to shading and outlines
+from changes to scientific values or membership. Keep the 181L
+chain palette local to that scene. A reusable preset, public controls
+and changes to defaults remain open decisions. The synthetic two-outcome
 comparison leaves statistical uncertainty on a real ensemble open.
 Measure moving cuts on a larger
 scene before making performance claims. Keep the gallery experimental
