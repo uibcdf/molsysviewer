@@ -6,9 +6,11 @@ import { resolve } from "node:path";
 import { chromium, type Page } from "playwright";
 import { decode } from "../e2e/studio-image-tools";
 import { gallerySites } from "./wall-gallery";
+import { illustrated } from "./wall-illustration";
 
 const output = resolve(process.argv[2]);
 const layers = process.argv[3] === "--layers";
+const illustration = layers && process.argv[4] === "--illustration";
 const scene = JSON.parse(readFileSync(resolve(output, "fixture.json"), "utf8"));
 type Panel = {
     id: string; crop: string; bounds: number[]; options: Record<string, unknown>;
@@ -24,7 +26,7 @@ const save = (name: string, uri: string) => {
 };
 
 /** Separate native passes for the vector proof. The regular sheet remains the annotated control. */
-async function renderLayer(page: Page, index: number, ppi: number, state: unknown, unfiltered = false) {
+async function renderLayer(page: Page, index: number, ppi: number, state: unknown, control?: "off" | "restored") {
     const result = await page.evaluate(async ({ scene, index, ppi, unfiltered }) => {
         const w = window as any, c = w.c, cv = c.plugin.canvas3d;
         const camera = scene.cameras[index], density = ppi / 100;
@@ -43,13 +45,18 @@ async function renderLayer(page: Page, index: number, ppi: number, state: unknow
         };
         check(true);
         let actual = null, masked: unknown, uri: string;
+        let art: unknown;
         const started = performance.now();
         try {
             for (const r of graphics) r.setState({ visible: false });
             check(false);
             uri = await c.getImageDataUri({ width, height, scale: 1, transparent: true, cameraSnapshot: camera,
                 preset: scene.options.preset, illumination: scene.options.illumination,
+                ...(w.artReceipt && { onIlluminationProgress: (n: number) => {
+                    if (n === scene.options.illumination.iterations) art = w.artReceipt();
+                } }),
                 onIllumination: (v: unknown) => { actual = v; } });
+            if (w.artReceipt && !art) throw new Error("Missing illustration receipt");
             if (typeof uri !== "string") throw new Error(JSON.stringify(uri));
             check(false);
             masked = w.snapshot();
@@ -81,15 +88,16 @@ async function renderLayer(page: Page, index: number, ppi: number, state: unknow
         if (!(margin > 16 * density && Number.isFinite(margin))) throw new Error("Clipped channel wall");
         const bytes = cv.webgl.resources.getByteCounts();
         await w.draw();
-        return { uri, ppi, width, height, ms, bytes, actual, anchors, pose, margin, masked, after: w.snapshot() };
-    }, { scene, index, ppi, unfiltered });
+        return { uri, ppi, width, height, ms, bytes, actual, anchors, pose, margin, masked, after: w.snapshot(),
+            ...(art ? { illustration: art } : {}) };
+    }, { scene, index, ppi, unfiltered: control === "off" });
     const { uri, after, ...record } = result;
     assert.deepEqual(after, state);
     assert.deepEqual(record.masked, state);
     assert.deepEqual(record.pose, scene.cameras[index]);
     assert.deepEqual(record.actual, { ...scene.options.illumination, schedule: "ssgi-ramp-v1", sample_level: 4 });
     const id = "AB"[index];
-    const png = save(id + "-" + ppi + (unfiltered ? "-off" : ""), uri);
+    const png = save(id + "-" + ppi + (control ? "-" + control : ""), uri);
     console.log(id, ppi, record.ms, png);
     return { id, ...record, png };
 }
@@ -155,6 +163,25 @@ async function run() {
             // Vector labels have their own renderer. Do not rasterize Canvas2D
             // text or marker edges as a prerequisite for a native layer.
             if (layers) {
+                if (illustration) {
+                    if (index === 0 && rasters.length > 0) {
+                        const restored = await renderLayer(page, index, 300, before, "restored");
+                        assert.equal(restored.png, scene.control);
+                        continue;
+                    }
+                    for (const ppi of scene.densities) {
+                        const layer = await illustrated(page, scene.illustration, ppi, async () => {
+                            const layer = await renderLayer(page, index, ppi, before);
+                            if (ppi === 300) {
+                                const sites = await gallerySites(page, scene);
+                                writeFileSync(resolve(output, "AB"[index] + "-sites.json"), JSON.stringify(sites) + "\n");
+                            }
+                            return layer;
+                        });
+                        rasters.push(layer);
+                    }
+                    continue;
+                }
                 if (rasters.length === 4) {
                     const repeat = await renderLayer(page, index, 300, before);
                     assert.equal(repeat.png, rasters[0].png);
@@ -172,7 +199,7 @@ async function run() {
                                 return copy;
                             });
                             try {
-                                const control = await renderLayer(page, index, ppi, before, true);
+                                const control = await renderLayer(page, index, ppi, before, "off");
                                 writeFileSync(resolve(output, "AB"[index] + "-sites.json"),
                                     JSON.stringify({ ...sites, filter, control }) + "\n");
                             } finally {

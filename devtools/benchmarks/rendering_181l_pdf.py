@@ -29,7 +29,17 @@ def _mask(native, labels, scale):
         x, y = (round(n * scale) for n in label["anchor"])
         end, line = (n * scale for n in label["end"])
         bend = end - 18 * scale if x < end else end + 18 * scale
-        pen.line([(x, y), (bend, line), (end, line)], fill=255, width=7 * scale, joint="curve")
+        points = [(x, y), (bend, line), (end, line)]
+        if "via" in label:
+            _check(
+                label["text"] == "Asp10 O" and label["via"] == [[bend / scale, label["anchor"][1]]],
+                "Unexpected oxygen leader",
+            )
+            points.insert(1, (bend, y))
+            clearance = Image.new("L", native.size)
+            ImageDraw.Draw(clearance).line(points, fill=255, width=7 * scale, joint="curve")
+            _check(alpha.histogram(mask=clearance)[0] == clearance.histogram()[255], "Leader crosses molecular ink")
+        pen.line(points, fill=255, width=7 * scale, joint="curve")
         # ImageDraw uses a flat end. The SVG has a round cap with a 2-unit radius.
         cap = 2 * scale + 1
         pen.ellipse((end - cap, line - cap, end + cap, line + cap), fill=255)

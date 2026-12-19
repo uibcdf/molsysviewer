@@ -46,7 +46,7 @@ def _control(folder, control):
     return original, run["rasters"]
 
 
-def observation(source, view, control, passes, ppi):
+def observation(source, view, control, passes, ppi, *, route_oxygen=False):
     _check(ppi in DENSITIES, "Unsupported print density")
     d = ppi // 100
     panels = []
@@ -77,6 +77,12 @@ def observation(source, view, control, passes, ppi):
         labels = ref["composition"]["labels"]
         np.testing.assert_allclose(anchors, list(_project(points, pose)), atol=0.001, rtol=0)
         np.testing.assert_allclose(anchors, [r["anchor"] for r in labels], atol=0.001, rtol=0)
+        if route_oxygen and layer["id"] == "B":
+            # Keep all text and scientific anchor positions. Leave the projection
+            # horizontally before passing the oxygen of HOH 230 in chain F.
+            oxygen, *rest = labels
+            _check(oxygen["text"] == "Asp10 O" and oxygen["end"] == [620, 345], "Unexpected detail label")
+            labels = [dict(oxygen, via=[[oxygen["end"][0] - 18, oxygen["anchor"][1]]]), *rest]
         panels.append(
             dict(
                 id=ref["id"],
@@ -139,11 +145,12 @@ def artwork(data, rasters):
             side = 1 if end > x else -1
             color = spec["color"]
             projected = spec["text"] == "Asp10 O"
+            points = [(x, y), *spec.get("via", []), (end - 18 * side, line), (end, line)]
             for stroke, width in (("white", 4), (color, 1.7)):
                 mark(
                     base,
                     "polyline",
-                    points=f"{x},{y} {end - 18 * side},{line} {end},{line}",
+                    points=" ".join(f"{a},{b}" for a, b in points),
                     fill="none",
                     stroke=stroke,
                     stroke_width=width,
@@ -173,12 +180,12 @@ def _proof_paths(folder, ppi):
     return stem.with_suffix(".png"), stem.with_suffix(".svg"), stem.with_suffix(".pdf")
 
 
-def compose(source, control, folder):
+def compose(source, control, folder, *, route_oxygen=False):
     reference, layers = _control(folder, control)
     with load_session(source) as view:
         for ppi in DENSITIES:
             start = perf_counter()
-            data = observation(source, view, reference, layers, ppi)
+            data = observation(source, view, reference, layers, ppi, route_oxygen=route_oxygen)
             rasters = [(folder / f"{tag}-{ppi}.png").read_bytes() for tag in "AB"]
             svg = artwork(data, rasters)
             image, vector, pdf = _proof_paths(folder, ppi)
@@ -222,7 +229,7 @@ def embedded(svg):
     return [base64.b64decode(uri.removeprefix(PREFIX), validate=True) for uri in images]
 
 
-def verify(source, control, folder):
+def verify(source, control, folder, *, route_oxygen=False):
     reference, layers = _control(folder, control)
     with load_session(source) as original:
         for ppi in DENSITIES:
@@ -231,7 +238,7 @@ def verify(source, control, folder):
             record = read_figure_evidence(image)
             with load_session(image.with_suffix(".msv")) as view:
                 _check(view.export_state() == original.export_state(), "Changed scientific session")
-                expected = observation(source, view, reference, layers, ppi)
+                expected = observation(source, view, reference, layers, ppi, route_oxygen=route_oxygen)
             expected["pdf_sha256"] = wall.digest(pdf)
             _check(wall.canonical(expected) == wall.canonical(record["observation"]), "Changed print observation")
             svg = vector.read_bytes()
@@ -248,5 +255,8 @@ if __name__ == "__main__":
     parser.add_argument("source", type=Path)
     parser.add_argument("control", type=Path)
     parser.add_argument("folder", type=Path)
+    parser.add_argument("--route-oxygen", action="store_true", help="Use the separate HOH 230 avoidance proof")
     args = parser.parse_args()
-    {"compose": compose, "verify": verify}[args.action](args.source, args.control, args.folder)
+    {"compose": compose, "verify": verify}[args.action](
+        args.source, args.control, args.folder, route_oxygen=args.route_oxygen
+    )

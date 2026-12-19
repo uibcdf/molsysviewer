@@ -25,7 +25,7 @@ canvas {width:100%; height:auto; display:block}
 footer {font-size:14px; margin-top:18px}
 @media(max-width:920px) {section {grid-template-columns:1fr} nav {gap:8px}}
 </style>
-<header><div><b>MolSysViewer &nbsp; / &nbsp; PRINT STUDY &nbsp; 01</b>
+<header><div><b>MolSysViewer &nbsp; / &nbsp; PRINT STUDY &nbsp; __STUDY__</b>
 <h1>181L &nbsp;·&nbsp; Channel and lining</h1></div><strong>OpenCASTp &nbsp;·&nbsp; 53 lining atoms</strong></header>
 <p>Compare both mouths, the projected Asp10 O and the separation between the channel, ligand and protein. The cut stays fixed in molecular coordinates.</p>
 <nav aria-label="Proof settings">
@@ -48,8 +48,8 @@ footer {font-size:14px; margin-top:18px}
 const filters = __FILTERS__;
 const previews = __PREVIEWS__;
 const $ = id => document.getElementById(id);
-const labels = { auto: "Automatic", selective: "Slate protein carbons", carbon: "Slate protein and ligand carbons", neutral: "Uniform slate base" };
-const pairs = [["auto","selective"],["carbon","neutral"],["neutral","auto"],["selective","carbon"],["auto","carbon"],["selective","neutral"]];
+const labels = __LABELS__;
+const pairs = __PAIRS__;
 pairs.forEach((_, i) => $("pair").add(new Option((i + 1) + " of 6", String(i))));
 const linear = Array.from({length:256}, (_, i) => {
     const v = i / 255;

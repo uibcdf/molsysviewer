@@ -167,7 +167,7 @@ def review(folder, q):
             tag, ppi = layer["id"], layer["ppi"]
             key = f"{tag}-{ppi}"
             index = "AB".index(tag)
-            image, svg, _ = vector._proof_paths(files, ppi)
+            _, svg, _ = vector._proof_paths(files, ppi)
             data = vector.embedded(svg.read_bytes())[index]
             _check(sha256(data).hexdigest() == layer["png"], "Different native PNG")
             with Image.open(io.BytesIO(data)) as native:
@@ -177,17 +177,39 @@ def review(folder, q):
                 entry = records[key] = {"alpha_vs_auto": _alpha(alpha, baseline[key])}
                 if ppi == 300:
                     entry.update(_evidence(path, layer, atoms, lining, xyz, native))
-            d = ppi // 100
-            left = 825 * index
-            bounds = tuple(v * d for v in (left, 75, left + 800, 675))
-            with Image.open(image) as sheet, io.BytesIO() as buf:
-                sheet.crop(bounds).resize((800, 600), Image.Resampling.LANCZOS).save(buf, format="PNG")
-                previews[f"{name}-{key}"] = base64.b64encode(buf.getvalue()).decode("ascii")
+            previews[f"{name}-{key}"] = preview(files, tag, ppi)
     return result, previews
 
 
-def gallery(previews):
+def preview(folder, tag, ppi):
+    sheet, _, _ = vector._proof_paths(folder, ppi)
+    with Image.open(sheet) as image, io.BytesIO() as out:
+        x = 825 * "AB".index(tag)
+        bounds = tuple(v * (ppi // 100) for v in (x, 75, x + 800, 675))
+        image.crop(bounds).resize((800, 600), Image.Resampling.LANCZOS).save(out, format="PNG")
+        return base64.b64encode(out.getvalue()).decode("ascii")
+
+
+COLOUR_LABELS = {
+    "auto": "Automatic",
+    "selective": "Slate protein carbons",
+    "carbon": "Slate protein and ligand carbons",
+    "neutral": "Uniform slate base",
+}
+
+
+def gallery(previews, *, study=1, labels=COLOUR_LABELS):
+    """Use the same six pair positions in both four-recipe studies."""
+    a, b, c, d = labels
+    pairs = [[a, b], [c, d], [d, a], [b, c], [a, c], [b, d]]
+    expected = {f"{name}-{tag}-{ppi}" for name in labels for tag in "AB" for ppi in vector.DENSITIES}
+    _check(set(previews) == expected, "Missing or unexpected gallery images")
+    _check(all(key.isidentifier() for key in labels), "Invalid recipe identifier")
+    # Preserve the original offline page byte for byte, including its JS object literal.
+    mapping = ", ".join(f"{key}: {json.dumps(value)}" for key, value in labels.items()).replace("<", "\\u003c")
     template = Path(__file__).with_name("181l_gallery.html").read_text()
+    template = template.replace("__STUDY__", f"{study:02d}").replace("__LABELS__", "{ " + mapping + " }")
+    template = template.replace("__PAIRS__", json.dumps(pairs, separators=(",", ":")))
     return template.replace("__FILTERS__", json.dumps(FILTERS)).replace("__PREVIEWS__", json.dumps(previews))
 
 

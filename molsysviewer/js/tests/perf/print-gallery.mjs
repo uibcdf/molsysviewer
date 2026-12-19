@@ -33,9 +33,30 @@ try {
         assert.deepEqual(await captions.allTextContents(), ["Sample 1", "Sample 2"]);
         await page.click("#reveal");
         await page.waitForSelector('#reveal[aria-pressed="true"]');
-        combos.add((await captions.allTextContents()).map(c => c.split(" · ")[1]).sort().join("/"));
+        const pair = (await captions.allTextContents()).map(c => c.replace(/^Sample [12] · /, ""));
+        assert.ok(pair.every(name => name && !name.startsWith("Sample ")));
+        combos.add(pair.sort().join("/"));
     }
     assert.equal(combos.size,6);
+    if (process.argv[5] === "--illustration") {
+        for (const [pair, paper, label, background] of [
+            ["0", "white", "dark", "#ffffff"], ["4", "navy", "light", "#101824"],
+        ]) {
+            await page.selectOption("#pair", pair);
+            await page.selectOption("#background", background);
+            await page.evaluate(() => draw());
+            await page.click("#reveal");
+            await page.waitForSelector('#reveal[aria-pressed="true"]');
+            assert.deepEqual(await captions.allTextContents(), [
+                "Sample 1 · Slate protein carbons", "Sample 2 · Fill and " + label + " outlines",
+            ]);
+            for (const camera of ["A", "B"]) {
+                await page.selectOption("#camera", camera);
+                await page.evaluate(() => draw());
+                await page.locator("section").screenshot({ path: process.argv[4] + "/" + paper + "-" + camera + ".png" });
+            }
+        }
+    }
     await page.selectOption("#background", "#101824");
     for (const id of ["A","B"]) for (const ppi of ["300","600"]) {
         await page.selectOption("#camera",id);
