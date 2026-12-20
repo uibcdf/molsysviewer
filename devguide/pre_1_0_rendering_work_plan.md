@@ -53,7 +53,7 @@ An old preview must be visibly stale and cannot supply a new atom pick.
 
 ## Delivery order
 
-**December 18 checkpoint.** Update the relevant row in place with the tested
+Update the relevant row in place with the tested
 revision, evidence and next open check. Both 181L views have separate
 software and GPU measurements.
 
@@ -932,10 +932,10 @@ workers. Review remaining gaps before advertising support.
    and recover the ordinary figure. Compare the unchanged control and the
    [new publication view](rendering_first_task.md#implementation-steps) in
    separate output directories.
-2. **Next implementation.** Check [one Studio round trip](#implementation-sequence-for-styles)
-   with [the reversible 181L recipe](performance/181l_preset_20261218.md).
-   Keep public presets unchanged pending review. Retain the
-   [scalar control](performance/tctim_scalar_20261218.md) for the gallery.
+2. **Next implementation.** Recover the 181L illustration and the measured
+   TcTIM figure. Compare fill and outlines on 1TCD at fixed camera and
+   scalar scale before considering a reusable preset.
+   [Offline preflight and experiment](checkpoints.md#resume-development)
 3. **Independent work.** Retain the [deferred 0b checks](#remaining-0b-work)
    and repeat the real kernel on installed artifacts at qualification.
    [Portable scene transfer](#3-editable-blender-scene) can proceed independently.

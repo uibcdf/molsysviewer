@@ -9,7 +9,10 @@ Git and `docs/content/developer/changes_notes.md` already preserve chronology.
 
 ## Read first
 
-Start at the [current checkpoint](checkpoints.md#resume-in-one-page).
+The current checkpoint gives the verified state, the next experiment and
+the work that can proceed independently. For the active rendering work,
+start with its offline preflight. [Current checkpoint](checkpoints.md#resume-in-one-page)
+· [Resume development](checkpoints.md#resume-development)
 For a first contribution, follow the [181L exercise and replay](rendering_first_task.md#first-day).
 It begins with the [instructions for a fresh clone](performance/rendering_181l_20261215.md#verify-from-a-fresh-clone)
 and ends with the [publication figure and review](performance/181l_publication_20261215.md).

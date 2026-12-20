@@ -2,10 +2,36 @@
 
 ## Resume in one page
 
-**2026-12-19 — phase 2, 181L illustration and label clearance.** Start on Forgejo
-`main`. [0aba2098](https://git.uibcdf.org/MolI/molsysviewer/commit/0aba2098f23e93773d65c9f77093f0d382e8b7eb)
-adds the independent 181L publication case after the `f33f9701` onboarding
-checkpoint. The two original references are unchanged.
+**2026-12-20 — phase 2, ready for the quantitative style comparison.**
+Start from Forgejo `main` in `MolI_dev@3.14`. The latest rendering
+checkpoint is `af06d6d4`. The current plan records dependencies and
+acceptance checks for each phase. [Delivery order](pre_1_0_rendering_work_plan.md#delivery-order)
+
+- **Completed.** Phase 0a is implemented. Phase 0b and phase 1 have
+  automated evidence on the measured hosts. Phase 2 has independently
+  readable 181L and TcTIM print proofs, a style gallery and 22 reproduced
+  181L illustration renders. The separate 181L proof routes the Asp10 O
+  leader clear of HOH 230. [181L results](performance/181l_illustration_20261219.md)
+- **Next experiment.** Apply the fill and outline settings to measured
+  1TCD. Compare the same visible sites on white and navy while holding
+  the 4–8 Å Viridis scale, contact data, legend and linked plot fixed.
+  Run the offline preflight before starting the GPU work. [Resume development](#resume-development)
+- **Independent work.** Begin with a portable, versioned package for
+  one frozen 181L frame and a reader that runs without Blender.
+  The editable import must recover the camera, the 53 lining atom
+  identities and both mouths. Invert the structural cut with the
+  mouths fixed. [Phase 3 acceptance](pre_1_0_rendering_work_plan.md#3-editable-blender-scene)
+- **Pending review.** Physical display, visible Qt and human print review
+  are deferred. Public presets and composition controls await a design
+  decision. Hosted CI remains due at the applicable validation checkpoints.
+  [Candidate checklist](#candidate-acceptance-checklist)
+
+## Rendering and performance evidence
+
+The isolated publication case in `0aba2098` follows the `f33f9701`
+onboarding checkpoint and preserves the two original references.
+[Publication case](performance/181l_publication_20261215.md)
+
 [Phase 0a](pre_1_0_rendering_work_plan.md#0-reliable-exports-and-baseline-measurements)
 covered [late PNG replies](https://git.uibcdf.org/MolI/molsysviewer/issues/398)
 and [producer precision](https://git.uibcdf.org/MolI/molsysviewer/issues/399) in `db3f0f02`.
@@ -280,24 +306,40 @@ with its owner's reading packet. Record findings against the exact revision.
 ### Resume development
 
 **Next task.** Continue [phase 2](pre_1_0_rendering_work_plan.md#2-reusable-publication-and-illustration-styles).
-Verify the [illustrative proofs](development_data.md#december-19-181l-illustration)
-and the [measured TcTIM figure](development_data.md#december-18-tctim-plot).
-Test the fill and outline treatments on the existing 1TCD quantitative
-view. Keep the camera, scalar limits, values, legend, assigned Viridis
-colours and linked plot fixed. Compare visibility at the same tested
-sites on white and navy. Distinguish changes to shading and outlines
-from changes to scientific values or membership. Keep the 181L
-chain palette local to that scene. A reusable preset, public controls
-and changes to defaults remain open decisions. The synthetic two-outcome
-comparison leaves statistical uncertainty on a real ensemble open.
-Measure moving cuts on a larger
-scene before making performance claims. Keep the gallery experimental
-pending review. Leave the [print controls](development_data.md#december-18-181l-print-comparison)
-and [TcTIM map](development_data.md#december-18-tctim-scalar-colours) intact.
-In `1e35f113` all 68 native site colours agree with the scientific
-mapping, yet shading obscures small differences at visible sites.
-Keep exact values accessible with each recipe. Phase 1 still needs
-human print review. Visible presentation remains deferred.
+Recover the measured TcTIM figure and the 181L illustration. Set up the
+checkout as a development install in `MolI_dev@3.14`, then run the following
+from the repository root. The tests reconstruct both figures without a GPU
+and use the Ixtlilton shared data, librsvg, DejaVu Sans and PySide6 Qt PDF.
+[Developer setup](../docs/content/developer/dev_setup.md)
+
+```bash
+export MOLSYSVIEWER_RENDERING_DATA=/fast_data_2/MolI/molsysviewer/local_data
+(
+    set -e
+    checkout="$PWD"
+    cd "$MOLSYSVIEWER_RENDERING_DATA"
+    sha256sum -c --quiet "$checkout/devguide/development_data.sha256"
+    for record in 2026-12-19-181l-illustration-egl 2026-12-18-181l-gallery-egl \
+        2026-12-18-181l-panels-egl 2026-12-18-tctim-plot-egl \
+        2026-12-18-tctim-scalar-egl 2026-12-16-tctim-hover-egl
+    do
+        (cd "qualification/pre-1.0/$record" && sha256sum -c --quiet SHA256SUMS)
+    done
+) && python -B -m pytest --receptor=llm \
+    tests/test_181l_illustration.py tests/test_tctim_plot.py tests/test_tctim_scalar.py
+```
+
+Use the existing camera, distances, atom membership, assigned colours,
+legend and linked plot as controls. Start with the 20 sites that passed
+the visibility check. Compare shading and contour effects over white and
+navy and preserve access to the exact distances. Keep the 181L chain
+palette local to 181L. Store the comparison and native receipts in shared
+data and update the delivery row with the result.
+[TcTIM measurements](performance/tctim_scalar_20261218.md#assigned-colours-and-displayed-pixels)
+· [Illustration recipe and data](development_data.md#december-19-181l-illustration)
+
+Statistical uncertainty on a measured ensemble and motion with a larger
+sectioned scene remain open. [Scientific visualization across phases](pre_1_0_rendering_work_plan.md#scientific-visualization-across-phases)
 
 The [first-day exercise](rendering_first_task.md#first-day) now leads to a
 [working comparison](performance/181l_publication_20261215.md). Keep
