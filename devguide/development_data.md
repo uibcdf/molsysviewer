@@ -3858,7 +3858,9 @@ Verify the archived files from the repository root. To repeat the
 probe, use `MolI_dev@3.14`, the locked JavaScript dependencies,
 Chromium with WebGL2 and the verified Blender executable. The test
 renders CPU locally and receives the archived OptiX image, so the
-replay can run without a Cycles GPU.
+replay can run without a Cycles GPU. Use `5c998222` for this original
+receiving-only control. The later probe at the same source path also
+exercises direct Studio dispatch.
 
 ```bash
 checkout="$PWD"
@@ -3885,3 +3887,42 @@ Set `MSV_BLENDER_EXE` to the verified Blender binary. The optional
 screenshot and inspection. The probe disposes its browser, Blender
 child and temporary fixture. Retire the generated probe bundle after
 the last check.
+
+## December 20 Studio Cycles dispatch
+
+The [prepared-scene control](performance/181l_studio_cycles_dispatch_20261220.md)
+uses MolSysViewer `c84bd42f`. The shared directory
+`qualification/pre-1.0/2026-12-20-181l-studio-cycles-dispatch/` holds
+the CPU and archived OptiX screenshots, browser inspection, producer
+identities, and test receipts. The browser inspection records the render
+camera, the live camera, the terminated process and the earlier image
+retained after cancellation and scene mismatch.
+
+Check the manifest of the new directory and the three upstream manifests
+before repeating the control. Use the [same build and probe command](#december-20-cycles-still-in-studio)
+from the dispatch producer. Set `PYTHON` to the explicit Python 3.14
+interpreter in `MolI_dev@3.14` and `MOLSYSVIEWER_STUDIO_CYCLES_EVIDENCE`
+to a fresh output directory. The test invokes the real Blender
+executable using the prepared CPU route and receives the archived
+OptiX PNG. It runs on Linux and inspects the Blender child lifecycle
+through `/proc`. The CPU gate can also be repeated with the focused
+[worker test](#december-20-cycles-cpu-still).
+
+```bash
+checkout="$PWD"
+data=/fast_data_2/MolI/molsysviewer/local_data
+base="$data/qualification/pre-1.0"
+(
+    set -euo pipefail
+    cd "$data"
+    sha256sum --check --quiet "$checkout/devguide/development_data.sha256"
+    for relative in \
+        2026-12-15-181l-publication/publication-egl \
+        2026-12-20-181l-editable-blender \
+        2026-12-20-181l-cycles-optix \
+        2026-12-20-181l-studio-cycles-dispatch
+    do
+        (cd "$base/$relative" && sha256sum --check --quiet SHA256SUMS)
+    done
+)
+```

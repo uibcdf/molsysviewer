@@ -32,9 +32,9 @@ with the repository's adapted notebook transport. It covers
 completion and display for CPU and OptiX files. The receiving job
 took 28.794 s. The focused Python run had 117 passing tests and three
 unselected host checks. All 539 JavaScript unit tests and the TypeScript
-check passed. Starting a render
-from Studio, preparing general live scenes for Blender, receiving
-through a native Jupyter kernel and visible Qt validation remain
-open. Keep Movie authoring in Mol*. The [video plan](../pre_1_0_rendering_work_plan.md#5-animations-and-video-through-movie)
+check passed. The [follow-up](181l_studio_cycles_dispatch_20261220.md)
+covers starting and cancelling a render from Studio. General live scene
+preparation, native Jupyter and visible Qt remain open. Keep Movie
+authoring in Mol*. The [video plan](../pre_1_0_rendering_work_plan.md#5-animations-and-video-through-movie)
 uses the same distinction between interactive authoring and
 explicit final rendering.

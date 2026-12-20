@@ -2,9 +2,9 @@
 
 ## Resume in one page
 
-**2026-12-20 — phase 4, Studio received the completed 181L still.**
+**2026-12-20 — phase 4, Studio launched and cancelled a prepared 181L render.**
 Start from Forgejo `main` in `MolI_dev@3.14`. The latest rendering
-producer is `5c998222`. The current plan records dependencies and
+producer is `c84bd42f`. The current plan records dependencies and
 acceptance checks for each phase. [Delivery order](pre_1_0_rendering_work_plan.md#delivery-order)
 
 - **Completed.** Phase 0a is implemented. Phase 0b and phase 1 have
@@ -32,9 +32,10 @@ acceptance checks for each phase. [Delivery order](pre_1_0_rendering_work_plan.m
 - **Physical Cycles GPU.** The [matched OptiX still](performance/181l_cycles_optix_20261220.md)
   ran on the selected RTX 2080 Ti with a separately observed Blender PID.
   Its half-alpha silhouette matched the CPU frame pixel for pixel.
-- **Studio still.** The [receiving check](performance/181l_studio_cycles_20261220.md)
-  displayed the CPU result and OptiX still while preserving the user's
-  later Mol* pose. The preview carries the captured camera and device.
+- **Studio still.** The [dispatch check](performance/181l_studio_cycles_dispatch_20261220.md)
+  launched Blender with the live 181L perspective camera from a prepared project.
+  Mol* stayed available during rendering. Cancellation reaped Blender and
+  retained the earlier image. A changed scene was refused.
 - **Pending review.** Physical display, visible Qt and human print review
   are deferred. Public presets and composition controls await a design
   decision. Hosted CI remains due at the applicable validation checkpoints.
@@ -319,12 +320,12 @@ with its owner's reading packet. Record findings against the exact revision.
 
 ### Resume development
 
-**Next implementation.** Connect an explicit render request to the
-[Studio still receiver](development_data.md#december-20-cycles-still-in-studio).
-Freeze the live composition at dispatch and keep the Mol* canvas
-interactive while an optional Blender worker runs. Cover cancellation,
-replacement and device errors before qualifying the native Jupyter
-and Qt routes and the TcTIM scene.
+**Next implementation.** Repeat the [181L dispatch](development_data.md#december-20-studio-cycles-dispatch)
+in a native Jupyter session. Exercise explicit OptiX selection and device
+failure from the same Studio control. Prepare TcTIM as a second source
+and check the contact-colour and measurement bindings before sharing the
+scene adapter. Qualify the visible Qt route separately. Use the same
+frozen camera contract when preparing the first short Movie sequence.
 [Phase 4 sequence](pre_1_0_rendering_work_plan.md#4-still-images-with-blender-cycles)
 
 **Remaining phase 2 work.** Verify the [1TCD proofs](development_data.md#december-20-tctim-illustration)
