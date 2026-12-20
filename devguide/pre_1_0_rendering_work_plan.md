@@ -6,7 +6,7 @@ turn a discovery into a figure or film without leaving MolSysViewer, and
 let a colleague reopen the exact scientific state behind it. Speed, visual
 quality, scientific accuracy and reproducibility each need their own evidence.
 
-**[Phase 2 has verified print comparisons](#delivery-order).** New to the project?
+**[Phase 3 has a verified portable 181L frame](#delivery-order).** New to the project?
 Follow the [first-day exercise and 181L replay](rendering_first_task.md).
 For the next sequence of contributions, [start here](#start-here).
 Keep the default renderer, dependency list, release gates and tag schedule
@@ -66,7 +66,7 @@ software and GPU measurements.
 | 0b · [measurements and review](#remaining-0b-work) | Ordinary 181L, then the new view | **Automated review complete.** [181L interaction, retention and first gallery](performance/181l_interaction_20261215.md) exposed a tooltip retained on reused hosts, addressed in `88b918e6`. The [TcTIM comparison](performance/181l_interaction_20261215.md#tctim-interface) and [two HP35 orbits](performance/trajectory_scale_20261211.md#physical-gpu-follow-up-on-december-15) are measured. [Repeated seeks](performance/hp35_state_updates_20261215.md) met 100 ms at 104,856 atoms. [Studio load and selection](performance/hp35_studio_20261216.md) improved at 104,856 atoms. Load time also fell at 314,568. [Canvas resize](performance/hp35_resize_20261216.md) now covers interrupted slides. The [water line experiment](performance/water_lines_20261216.md) remains isolated. The [TcTIM replay](performance/tctim_cadence_20261216.md) covers GPU time and reuse. [Shared programs](performance/shared_programs_20261216.md) skip unused variants after animation. [Asynchronous activation](performance/hp35_async_20261216.md) preserves interrupted effects. Both compilation pilots delayed other work. [MSV to first wall hit](performance/181l_open_20261216.md) covers both 181L cameras. [Startup measurements](performance/181l_startup_20261216.md) support a provider proposal in MolSysMT. The [first applied draw](performance/181l_draw_20261216.md) retains the current loop. The [cylinder depth pilot](performance/181l_depth_20261217.md) delayed an opacity change. [Both 181L orbits](performance/181l_orbit_20261217.md) missed 16.7 ms. The [single-plane pilot](performance/181l_clip_20261217.md) improved cold picking and delayed a shape change. [Moving sections](performance/181l_sections_20261217.md) retained both cameras. Shared ray intervals reduced the cold EGL wait for two planes. [Cylinder interiors and camera limits](performance/181l_interior_20261217.md) improved cold first use and corrected two clipping failures. [Section motion](performance/181l_section_motion_20261217.md) now reuses editing discs. [Input timing](performance/181l_clip_cost_20261217.md) improved during drag. [Independent CPU samples](performance/181l_waits_20261217.md) separate the initial second-plane waits from later pauses. Physical presentation, Qt and human trials remain open. |
 | [1 · progressive lighting](#1-progressive-lighting-for-still-images) | 0 | **Automated comparisons complete.** [Python](performance/181l_illumination_api_20261217.md) and [Studio](performance/studio_illumination_20261218.md) preserve ordinary defaults. The [181L print comparison](performance/181l_print_20261218.md) covers three backgrounds. [TcTIM](performance/tctim_scalar_20261218.md) covers measured scalar colours in `1e35f113`. Human print review remains open. |
 | [2 · styles and panels](#2-reusable-publication-and-illustration-styles) | 1 | **Prototype verified.** [Studio replay](performance/181l_studio_style_20261218.md), [181L vector proofs](performance/181l_vector_20261218.md), [synthetic coverage](performance/tctim_persistence_20261218.md) and [181L illustration](performance/181l_illustration_20261219.md) have independent checks. The [quantitative 1TCD comparison](performance/tctim_illustration_20261220.md) preserves exact values and measures contour effects on two papers. Human review and public controls remain open. |
-| [3 · editable Blender scene](#3-editable-blender-scene) | 0 and frozen 181L | **Next independent implementation.** Package one frame and verify it with a reader that works without Blender. Later invert the recovered cut with both mouths fixed. |
+| [3 · editable Blender scene](#3-editable-blender-scene) | 0 and frozen 181L | **Portable frame verified.** The [archive](performance/181l_scene_package_20261220.md) preserves the three clip planes and the camera. Next compare direct wall geometry with mapped GLB, then invert the recovered cut in an editable project. |
 | [4 · Cycles stills](#4-still-images-with-blender-cycles) | 2, 3 | **Planned.** Compare CPU and physical GPU stills inside MolSysViewer. |
 | [5 · Movie](#5-animations-and-video-through-movie) | 4 and Movie evaluator | **Planned.** Interrupt, resume and decode a timed sequence. |
 | [6 · interactive preview](#6-interactive-blender-preview-in-jupyter-and-qt) | 4 and sample identity from 5 | **Planned.** Scrub, reconnect and close without stale images or orphan workers. |
@@ -599,11 +599,11 @@ provider cases separately from verified rendering.
 
 ## 3. Editable Blender scene
 
-1. **Package a single frame.** Use the [session reader](../molsysviewer/session.py)
-   and [figure evidence](../molsysviewer/_private/figure_bundle.py) to identify
-   existing inputs. Add a package reader test without Blender. Adapt the
-   [member integrity cases](../tests/test_session_member_integrity.py) to
-   reject ambiguous paths and changed assets before import.
+1. **Single frame packaged.** The [181L package](performance/181l_scene_package_20261220.md)
+   recovers an ordered structure, three clip planes and the publication
+   observation with a [standard-library reader](../devtools/benchmarks/portable_scene.py).
+   [Tests](../tests/test_181l_scene_package.py) reject changed assets,
+   ambiguous members and an inverted cut that claims the original observation.
 2. **Transfer one wall.** Compare the importer with the native
    [pocket surface](../molsysviewer/js/src/shapes/pocket-surface.ts) and
    [scene clips](../molsysviewer/js/src/managers/handlers/scene-handlers.ts).
@@ -938,11 +938,10 @@ workers. Review remaining gaps before advertising support.
    and compare them with 181L when the human review resumes. Retain the
    [deferred 0b checks](#remaining-0b-work) and repeat the real kernel on
    installed artifacts at qualification.
-3. **Next independent implementation.** Start
-   [portable scene transfer](#3-editable-blender-scene) with one frozen
-   181L frame and an offline reader. Use the [dependencies](#delivery-order)
-   and [checkpoint](checkpoints.md#resume-development) for the work that
-   can continue in parallel.
+3. **Next independent implementation.** Reopen the [frozen 181L frame](development_data.md#december-20-portable-181l-frame).
+   Compare [direct wall geometry and mapped GLB](#3-editable-blender-scene).
+   Use the [dependencies](#delivery-order) and [checkpoint](checkpoints.md#resume-development)
+   for the work that can continue in parallel.
 
 For each contribution, record the revision, scene, command, host and result.
 Link the evidence, state any unresolved decision and name the next test.

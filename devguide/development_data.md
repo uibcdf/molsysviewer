@@ -3526,3 +3526,42 @@ python -B -m devtools.benchmarks.tctim_illustration review "$MOLSYSVIEWER_RENDER
 
 Verify the replay image hashes and remove disposable caches and bundles
 after review.
+
+## December 20 portable 181L frame
+
+The [phase 3 package](performance/181l_scene_package_20261220.md) lives in
+`qualification/pre-1.0/2026-12-20-181l-scene-package/`.
+MolSysViewer `51468b90` produced `181L-scene.zip` from the pinned
+[publication EGL figure](#december-15-publication-view).
+`producer.json` records the loaded scientific library hashes and both
+Python versions. `offline-summary.json` is the common output from the
+reference verifier and the standalone reader. The latter ran with
+Python 3.14.4 on the relocated archive and reader only.
+
+Run from the repository root. The first comparison uses only the
+standard library. The second reopens the original figure and uses
+`MolI_dev@3.14`. Both must match the same summary.
+
+```bash
+data=/fast_data_2/MolI/molsysviewer/local_data
+study="$data/qualification/pre-1.0/2026-12-20-181l-scene-package"
+checkout="$PWD"
+(
+    set -eo pipefail
+    cd "$data"
+    sha256sum --check --quiet "$checkout/devguide/development_data.sha256"
+    cd "$study"
+    sha256sum --check --quiet SHA256SUMS
+    /usr/bin/python3 -I -B -S "$checkout/devtools/benchmarks/portable_scene.py" \
+        "$study/181L-scene.zip" | cmp - "$study/offline-summary.json"
+    cd "$checkout"
+    python -B -m devtools.benchmarks.rendering_181l_scene_package verify \
+        "$data" "$study/181L-scene.zip" | cmp - "$study/offline-summary.json"
+)
+```
+
+For a new package, use the same source revision and replace `verify`
+with `create`. Choose an unused destination in a scratch directory.
+The two package files should match byte for byte. The reader and
+archive alone suffice to recover the frozen frame. The original data
+directory is needed for the independent source comparison.
