@@ -2,9 +2,9 @@
 
 ## Resume in one page
 
-**2026-12-20 — phase 3, editable 181L project reopened.**
+**2026-12-20 — phase 4, 181L Cycles CPU worker verified.**
 Start from Forgejo `main` in `MolI_dev@3.14`. The latest rendering
-producer is `c410dd72`. The current plan records dependencies and
+producer is `f1f32663`. The current plan records dependencies and
 acceptance checks for each phase. [Delivery order](pre_1_0_rendering_work_plan.md#delivery-order)
 
 - **Completed.** Phase 0a is implemented. Phase 0b and phase 1 have
@@ -22,7 +22,10 @@ acceptance checks for each phase. [Delivery order](pre_1_0_rendering_work_plan.m
   produced a [self-contained Blender project](performance/181l_blender_project_20261220.md).
   It reopened with the same camera, identity, scale and plane scopes.
   The built-in control inverts the structural cut while keeping both
-  wall mouths fixed. The Cycles CPU worker comes next.
+  wall mouths fixed.
+- **Cycles CPU.** Two fresh processes reproduced the 181L still and
+  its receipt. Cancellation during sampling preserved the previous image
+  and retired Blender and task staging. [Worker and still](performance/181l_cycles_cpu_20261220.md)
 - **Pending review.** Physical display, visible Qt and human print review
   are deferred. Public presets and composition controls await a design
   decision. Hosted CI remains due at the applicable validation checkpoints.
@@ -307,11 +310,12 @@ with its owner's reading packet. Record findings against the exact revision.
 
 ### Resume development
 
-**Next implementation.** Reopen the [verified 181L project](development_data.md#december-20-editable-181l-blender-project)
-and use it to build the isolated Cycles CPU worker. Cover the exact
-executable, missing engine, real CPU still, interruption, temporary
-files and preservation of the previous output before qualifying GPU
-selection. The project retains the 181L overlays as composition recipes.
+**Next implementation.** Use the [verified Cycles still](development_data.md#december-20-cycles-cpu-still)
+to exercise the figure boundary. Bind the frozen observation, camera
+and CPU recipe to the figure bundle. Independently compare anchors,
+alpha, silhouettes and overlay placement with the original Mol* image.
+Keep GPU device selection, render profiles and Studio receiving in
+the phase 4 sequence.
 [Phase 4 sequence](pre_1_0_rendering_work_plan.md#4-still-images-with-blender-cycles)
 
 **Remaining phase 2 work.** Verify the [1TCD proofs](development_data.md#december-20-tctim-illustration)

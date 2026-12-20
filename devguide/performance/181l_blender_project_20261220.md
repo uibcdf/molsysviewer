@@ -65,6 +65,5 @@ transform and atom mappings, and the same provider wall and overlay
 checks. This 181L project carries the tessellated render objects
 already present in Mol*.
 
-The next implementation is the optional
-[Cycles CPU worker](../pre_1_0_rendering_work_plan.md#4-still-images-with-blender-cycles).
-Its render, process cleanup and image comparison remain open.
+The subsequent [Cycles CPU worker](181l_cycles_cpu_20261220.md)
+used this frozen project to verify the first still and cancellation.

@@ -3694,3 +3694,51 @@ MOLSYSVIEWER_RENDERING_DATA="$data" MOLSYSVIEWER_181L_BLENDER="$MSV_BLENDER_EXE"
 ```
 
 Retire the task-owned Blender download, profiles and scratch after use.
+
+## December 20 Cycles CPU still
+
+The [first Cycles worker check](performance/181l_cycles_cpu_20261220.md)
+lives in `qualification/pre-1.0/2026-12-20-181l-cycles-cpu/`.
+The two independent runs produced identical `181L.png` and
+`render.json`, so there is one shared copy of each. `producer.json`
+binds these files to the official Blender 4.5.17 LTS build, the editable
+181L input and MolSysViewer producer `f1f32663`.
+
+From the checkout root with `MolI_dev@3.14` active, set
+`MSV_BLENDER_EXE` to the absolute path of the verified Blender
+executable. The SHA-256 for the official archive and its extracted
+executable are in the producer receipt. Use the same Linux x86-64
+build for a byte-for-byte replay.
+[Official Blender archives](https://download.blender.org/release/Blender4.5/)
+
+```bash
+checkout="$PWD"
+data=/fast_data_2/MolI/molsysviewer/local_data
+base="$data/qualification/pre-1.0"
+study="$base/2026-12-20-181l-cycles-cpu"
+source_project="$base/2026-12-20-181l-editable-blender"
+(
+    set -eu
+    (cd "$data" && sha256sum --check --quiet "$checkout/devguide/development_data.sha256")
+    (cd "$study" && sha256sum --check --quiet SHA256SUMS)
+    (cd "$source_project" && sha256sum --check --quiet SHA256SUMS)
+    work=$(mktemp -d "${TMPDIR:-/tmp}/msv-181l-cycles.XXXXXXXX")
+    trap 'rm -f -- "$work/181L.png" "$work/render.json"; rmdir -- "$work"' EXIT
+    OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 \
+        python -B -m devtools.benchmarks.cycles_cpu_worker "${MSV_BLENDER_EXE:?}" \
+        "$source_project/181L.blend" "$work/181L.png" --width 800 --height 600 \
+        --samples 24 --seed 181 --threads 4 > "$work/render.json"
+    cmp "$study/181L.png" "$work/181L.png"
+    cmp "$study/render.json" "$work/render.json"
+)
+```
+
+The worker stages its own project copy, private Blender profile and
+temporary PNG beside the requested output. A successful render validates
+the PNG before publication. The selected integration checks the real
+Blender process and preserves an existing destination on interruption.
+
+```bash
+MOLSYSVIEWER_RENDERING_DATA="$data" MOLSYSVIEWER_181L_BLENDER="$MSV_BLENDER_EXE" \
+    python -B -m pytest --receptor=llm tests/test_cycles_cpu_worker.py
+```
