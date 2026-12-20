@@ -75,6 +75,5 @@ For the editable project, apply the mapper and package camera under an
 explicit Blender unit conversion. Preserve the two wall planes when
 inverting the structural section. Verify an off-centre anchor and
 handedness after reopening a relocated `.blend`. This experiment supplies
-the geometry, clip scopes and comparison controls for that work. The
-actual Blender import, material and label realization, and Cycles
-rendering remain open.
+the geometry, clip scopes and comparison controls for the
+[subsequent Blender import and reopening](181l_blender_project_20261220.md).

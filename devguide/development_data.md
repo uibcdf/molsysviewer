@@ -3630,3 +3630,67 @@ The archived GPU wrapper uses `W`, `RESULT` and `GLCASE` to manage
 the per-launch caches. Review the hashes of the three bundles in
 `producer.json`. Remove the disposable bundles, caches and renders after
 review.
+
+## December 20 editable 181L Blender project
+
+The [Blender experiment](performance/181l_blender_project_20261220.md)
+lives in `qualification/pre-1.0/2026-12-20-181l-editable-blender/`.
+The only scene artifact is `181L.blend`. The project carries its source
+record, camera, uncropped meshes and the two structural cut variants.
+`inspection.json` records the relocated reception. `producer.json`
+identifies the official Blender 4.5.17 LTS archive, executable, source
+checksums and MolSysViewer producer `c410dd72`.
+[Official archives and checksums](https://download.blender.org/release/Blender4.5/)
+
+Verify the shared manifests from a checkout with `MolI_dev@3.14`
+active. Set `MSV_BLENDER_EXE` to the absolute path to the verified
+Blender executable. The renderer, Chrome and an active display
+are unnecessary for this check. The build below runs only if you
+choose to regenerate the project. The receive procedure here opens
+the preserved project using Blender with auto-execution disabled.
+
+```bash
+checkout="$PWD"
+data=/fast_data_2/MolI/molsysviewer/local_data
+base="$data/qualification/pre-1.0"
+study="$base/2026-12-20-181l-editable-blender"
+package="$base/2026-12-20-181l-scene-package"
+native="$base/2026-12-20-181l-wall-transfer-egl"
+(
+    set -eu
+    (cd "$data" && sha256sum --check --quiet "$checkout/devguide/development_data.sha256")
+    for folder in "$study" "$package" "$native"; do
+        (cd "$folder" && sha256sum --check --quiet SHA256SUMS)
+    done
+)
+work=$(mktemp -d "${TMPDIR:-/tmp}/msv-181l-blender.XXXXXXXX")
+python -B -m devtools.benchmarks.rendering_181l_blender prepare \
+    "$package/181L-scene.zip" "$native/scene.json" "$native/primary/geometry" "$work/source"
+mkdir "$work/receiver"
+cp "$study/181L.blend" "$work/receiver/moved.blend"
+cp devtools/benchmarks/blender_181l_project.py "$work/receiver/inspect_project.py"
+(
+    set -eu
+    cd "$work/receiver"
+    BLENDER_USER_RESOURCES="$work/receive-profile" "${MSV_BLENDER_EXE:?}" \
+        --background --factory-startup --disable-autoexec --threads 2 --python-exit-code 1 \
+        moved.blend --python inspect_project.py -- inspect receipt.json
+)
+cmp "$study/inspection.json" "$work/receiver/receipt.json"
+python -B -m devtools.benchmarks.rendering_181l_blender verify \
+    "$work/source/input.json" "$work/receiver/receipt.json"
+```
+
+To regenerate the project, run Blender with a separate empty profile
+and pass `build "$work/source/input.json" "$work/181L.blend"` to
+`devtools/benchmarks/blender_181l_project.py` after the `--`. For the
+automated build and relocation, run this test with the same shared data
+and executable. Evidence compares the inspection of regenerated
+projects. A frozen binary project also has its own SHA-256.
+
+```bash
+MOLSYSVIEWER_RENDERING_DATA="$data" MOLSYSVIEWER_181L_BLENDER="$MSV_BLENDER_EXE" \
+    python -B -m pytest --receptor=llm tests/test_181l_blender_project.py
+```
+
+Retire the task-owned Blender download, profiles and scratch after use.

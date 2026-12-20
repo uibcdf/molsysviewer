@@ -2,9 +2,9 @@
 
 ## Resume in one page
 
-**2026-12-20 — phase 3, mapped wall transfer verified.**
+**2026-12-20 — phase 3, editable 181L project reopened.**
 Start from Forgejo `main` in `MolI_dev@3.14`. The latest rendering
-producer is `3216be17`. The current plan records dependencies and
+producer is `c410dd72`. The current plan records dependencies and
 acceptance checks for each phase. [Delivery order](pre_1_0_rendering_work_plan.md#delivery-order)
 
 - **Completed.** Phase 0a is implemented. Phase 0b and phase 1 have
@@ -17,12 +17,12 @@ acceptance checks for each phase. [Delivery order](pre_1_0_rendering_work_plan.m
   contact data, legend and linked plot stayed fixed on white and navy.
   Local contrast changed. The plot remains necessary for exact readings.
   [1TCD evidence](performance/tctim_illustration_20261220.md)
-- **Portable scene and wall.** The [181L package](performance/181l_scene_package_20261220.md)
-  recovers the frozen frame with a standard-library reader. The
-  [wall transfer](performance/181l_wall_transfer_20261220.md) matches the
-  direct and recentered GLB vertices, source lining and both mouth planes.
-  Removing only the structural section changes the image and leaves the
-  GLB bytes intact. The editable Blender project comes next.
+- **Editable 181L.** The [portable frame](performance/181l_scene_package_20261220.md)
+  and [verified wall transfer](performance/181l_wall_transfer_20261220.md)
+  produced a [self-contained Blender project](performance/181l_blender_project_20261220.md).
+  It reopened with the same camera, identity, scale and plane scopes.
+  The built-in control inverts the structural cut while keeping both
+  wall mouths fixed. The Cycles CPU worker comes next.
 - **Pending review.** Physical display, visible Qt and human print review
   are deferred. Public presets and composition controls await a design
   decision. Hosted CI remains due at the applicable validation checkpoints.
@@ -307,14 +307,12 @@ with its owner's reading packet. Record findings against the exact revision.
 
 ### Resume development
 
-**Next implementation.** Use the [verified native node map and direct wall](development_data.md#december-20-181l-wall-transfer)
-with the [portable 181L frame](development_data.md#december-20-portable-181l-frame)
-to build an editable Blender project. Apply the camera, explicit
-Å-to-Blender conversion and individually scoped planes. Invert the
-structural section while preserving both mouth clips. Reopen the project
-away from the package and compare the lining identities and Asp10 O
-against the frozen reference.
-[Phase 3 sequence](pre_1_0_rendering_work_plan.md#3-editable-blender-scene)
+**Next implementation.** Reopen the [verified 181L project](development_data.md#december-20-editable-181l-blender-project)
+and use it to build the isolated Cycles CPU worker. Cover the exact
+executable, missing engine, real CPU still, interruption, temporary
+files and preservation of the previous output before qualifying GPU
+selection. The project retains the 181L overlays as composition recipes.
+[Phase 4 sequence](pre_1_0_rendering_work_plan.md#4-still-images-with-blender-cycles)
 
 **Remaining phase 2 work.** Verify the [1TCD proofs](development_data.md#december-20-tctim-illustration)
 and read them alongside [181L](development_data.md#december-19-181l-illustration)
