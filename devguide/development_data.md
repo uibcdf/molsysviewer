@@ -3843,3 +3843,45 @@ the live NVIDIA compute inventory. Select it with
 `MOLSYSVIEWER_181L_OPTIX_UUID`, `MOLSYSVIEWER_181L_BLENDER` and
 `MOLSYSVIEWER_RENDERING_DATA`. Retire the task-owned artifacts and
 the Blender download after review.
+
+## December 20 Cycles still in Studio
+
+The [Studio receiving control](performance/181l_studio_cycles_20261220.md)
+lives in `qualification/pre-1.0/2026-12-20-181l-studio-cycles/`.
+`studio-optix.png` shows the verified result alongside the live
+Mol* canvas. `studio-receiving.json` records the captured and current
+cameras, image hashes and the active-render witness. `producer.json`
+binds the screenshot and receipt to MolSysViewer `5c998222` and its
+generated runtime.
+
+Verify the archived files from the repository root. To repeat the
+probe, use `MolI_dev@3.14`, the locked JavaScript dependencies,
+Chromium with WebGL2 and the verified Blender executable. The test
+renders CPU locally and receives the archived OptiX image, so the
+replay can run without a Cycles GPU.
+
+```bash
+checkout="$PWD"
+data=/fast_data_2/MolI/molsysviewer/local_data
+study="$data/qualification/pre-1.0/2026-12-20-181l-studio-cycles"
+(
+    set -euo pipefail
+    (cd "$data" && sha256sum --check --quiet "$checkout/devguide/development_data.sha256")
+    (cd "$study" && sha256sum --check --quiet SHA256SUMS)
+)
+(
+    cd molsysviewer/js
+    npm run build:runtime
+    ./node_modules/.bin/esbuild tests/e2e/studio-cycles-still.probe.ts \
+        --bundle --platform=node --format=esm --outfile=tests/e2e/studio-cycles-still.probe.js \
+        --external:playwright --external:chromium-bidi/'*'
+)
+MOLSYSVIEWER_RENDERING_DATA="$data" MOLSYSVIEWER_181L_BLENDER="${MSV_BLENDER_EXE:?}" \
+    node molsysviewer/js/tests/e2e/studio-cycles-still.probe.js
+```
+
+Set `MSV_BLENDER_EXE` to the verified Blender binary. The optional
+`MOLSYSVIEWER_STUDIO_CYCLES_EVIDENCE` directory receives a new
+screenshot and inspection. The probe disposes its browser, Blender
+child and temporary fixture. Retire the generated probe bundle after
+the last check.

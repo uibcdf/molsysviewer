@@ -6,7 +6,7 @@ turn a discovery into a figure or film without leaving MolSysViewer, and
 let a colleague reopen the exact scientific state behind it. Speed, visual
 quality, scientific accuracy and reproducibility each need their own evidence.
 
-**[Phase 4 has matched 181L CPU and GPU stills](#delivery-order).** New to the project?
+**[Phase 4 has received a completed 181L still in Studio](#delivery-order).** New to the project?
 Follow the [first-day exercise and 181L replay](rendering_first_task.md).
 For the next sequence of contributions, [start here](#start-here).
 Keep the default renderer, dependency list, release gates and tag schedule
@@ -18,12 +18,12 @@ Track [Movie #34](https://git.uibcdf.org/MolI/molsysviewer/issues/34),
 
 ## What the scientist sees
 
-Select the 181L cavity, cut the protein and rotate it in Mol*. Open
-**Render** in Studio, choose a style and see the current framing at print
-size. Switch between the live image and a rendered result, compare them
-side by side or drag a divider across the same framing. Save the figure,
-send the same composition to Movie or open an editable copy in Blender.
-Every control should have a Python equivalent. These are proposed workflows.
+Explore the 181L cavity, position the cut and frame the scene in the
+interactive Mol* canvas. When the composition is ready, ask Studio
+to render that frozen scene with Cycles in the background. Compare the
+completed image with the live Mol* view at the same framing. Save the
+figure, send the composition to Movie or open an editable copy in
+Blender. Every control should have a Python equivalent.
 
 **Blender is an optional external application.** Keep the rendering controls,
 job handling, scene export and a small Blender adapter in MolSysViewer,
@@ -39,7 +39,7 @@ inside that process. Evaluate MolecularNodes separately for richer editing.
 | Hand off a scene | MolSysViewer writes portable data without Blender | A versioned package for a machine with Blender and the reviewed importer |
 | Edit in Blender | Blender imports the package and saves the project | A self-contained `.blend` file for further work in Blender |
 | Render with Cycles | Local Blender worker on a selected CPU or GPU | A still inside MolSysViewer in phase 4, an image sequence or video in phase 5 |
-| Preview while editing | Mol* handles gestures and picks while Blender refines the settled view | A linked preview in phase 6 that identifies its frame and any pending changes |
+| Request a linked draft preview | Mol* handles gestures and picks while Blender refines a settled view on the requested preview route | A phase 6 draft that identifies its frame and any pending changes |
 
 Opening a session or viewing a completed image must work with Blender
 absent. Explain how to enable unavailable choices. Run Blender only on
@@ -67,7 +67,7 @@ software and GPU measurements.
 | [1 · progressive lighting](#1-progressive-lighting-for-still-images) | 0 | **Automated comparisons complete.** [Python](performance/181l_illumination_api_20261217.md) and [Studio](performance/studio_illumination_20261218.md) preserve ordinary defaults. The [181L print comparison](performance/181l_print_20261218.md) covers three backgrounds. [TcTIM](performance/tctim_scalar_20261218.md) covers measured scalar colours in `1e35f113`. Human print review remains open. |
 | [2 · styles and panels](#2-reusable-publication-and-illustration-styles) | 1 | **Prototype verified.** [Studio replay](performance/181l_studio_style_20261218.md), [181L vector proofs](performance/181l_vector_20261218.md), [synthetic coverage](performance/tctim_persistence_20261218.md) and [181L illustration](performance/181l_illustration_20261219.md) have independent checks. The [quantitative 1TCD comparison](performance/tctim_illustration_20261220.md) preserves exact values and measures contour effects on two papers. Human review and public controls remain open. |
 | [3 · editable Blender scene](#3-editable-blender-scene) | 0 and frozen 181L | **181L exit verified.** The [editable project](performance/181l_blender_project_20261220.md) reopens in a separate Blender process with the original camera and 53 lining atoms. Its structural cut inverts while the two wall cuts stay fixed. A procedural assembly route remains exploratory. |
-| [4 · Cycles stills](#4-still-images-with-blender-cycles) | 2, 3 | **181L CPU and OptiX checked.** The [portable figure](performance/181l_cycles_figure_20261220.md) reopens with its scientific observation and callouts. The [hardware comparison](performance/181l_cycles_optix_20261220.md) verifies the selected RTX and the matched silhouette. Studio receiving and TcTIM remain open. |
+| [4 · Cycles stills](#4-still-images-with-blender-cycles) | 2, 3 | **Studio receives 181L stills.** The [portable figure](performance/181l_cycles_figure_20261220.md) and [hardware comparison](performance/181l_cycles_optix_20261220.md) provide reference images. The [Studio check](performance/181l_studio_cycles_20261220.md) preserves captured and live cameras. Direct render dispatch, native host checks and TcTIM remain open. |
 | [5 · Movie](#5-animations-and-video-through-movie) | 4 and Movie evaluator | **Planned.** Interrupt, resume and decode a timed sequence. |
 | [6 · interactive preview](#6-interactive-blender-preview-in-jupyter-and-qt) | 4 and sample identity from 5 | **Planned.** Scrub, reconnect and close without stale images or orphan workers. |
 | [7 · GPU comparison](#7-webgpu-and-native-gpu-rendering) | 1, 2, 4 and timing from 5 | **Planned.** Compare matched renders, picks and device recovery. |
@@ -651,10 +651,11 @@ from the feasibility check as a negative control for relying on meshes alone.
    [OptiX still](performance/181l_cycles_optix_20261220.md) verifies the
    physical device and compares the same camera, silhouette, alpha
    and label positions.
-3. **Compare in Studio.** Start from the [export panel](../molsysviewer/js/src/ui/panels/export-panel.ts)
-   and [originating canvas checks](../molsysviewer/js/tests/e2e/studio-image-export.e2e.ts).
-   Change the live pose during a still render. Show the correct frozen
-   result and keep the user's new pose. Begin preview interaction design here.
+3. **Studio receives completed 181L stills.** The [receiving control](performance/181l_studio_cycles_20261220.md)
+   shows a real CPU result and the archived OptiX still in **Studio → Export**.
+   Moving the live camera during the CPU render preserved the new
+   pose and the result's frozen camera. Starting a render from the panel
+   and delivering it through the native notebook and Qt routes remain open.
 
 Run [Cycles](https://www.cycles-renderer.org/features/) in an isolated
 local Blender process. Start with a CPU reference and add explicit GPU
@@ -680,6 +681,13 @@ interrupt the worker during rendering, preserve the existing file and
 complete a subsequent export.
 
 ## 5. Animations and video through Movie
+
+Author the animation in Movie with the interactive Mol* canvas. When
+the timeline is ready, select Cycles for the final image sequence or
+video. A script can also pair MolSysMT coordinates and results with
+Blender geometry, cameras and animation. Movie provides the shared
+sampling, scientific annotations and encoding workflow for scripts
+and Studio users.
 
 1. **Sample first.** Add a renderer-independent list of expected times,
    structures and observations to the [Movie story](../tests/test_movie_story.py).
@@ -730,9 +738,10 @@ Blender absent. Motion blur must never invent intermediate scientific states.
    same sequence. Include service time, time waiting in the queue, navigation
    p95 and retained resources after idle expiry.
 
-Extend the phase 4 comparison into a linked preview. During rotation,
-picking or scrubbing, keep Mol* interactive. After a short measured pause,
-send a low-resolution request and progressively refine the latest result.
+Offer an opt-in linked draft preview alongside the phase 4 comparison.
+During rotation, picking or scrubbing, keep the interactive Mol* canvas
+in charge. After a short measured pause, send a low-resolution request
+and progressively refine the latest result.
 Show the frame, progress and a cancel action. Allow a user to pin a prior
 result for comparison or promote a preview's recipe to a full render.
 
@@ -943,8 +952,8 @@ workers. Review remaining gaps before advertising support.
    and compare them with 181L when the human review resumes. Retain the
    [deferred 0b checks](#remaining-0b-work) and repeat the real kernel on
    installed artifacts at qualification.
-3. **Next independent implementation.** Reopen the [matched 181L CPU/GPU stills](development_data.md#december-20-181l-cycles-optix-comparison)
-   and use them in the [Studio receiving control](#4-still-images-with-blender-cycles).
+3. **Next independent implementation.** Use the [Studio still receiver](development_data.md#december-20-cycles-still-in-studio)
+   to implement an explicit render request with frozen inputs and a live Mol* canvas.
    Use the [dependencies](#delivery-order) and [checkpoint](checkpoints.md#resume-development)
    for the work that can continue in parallel.
 

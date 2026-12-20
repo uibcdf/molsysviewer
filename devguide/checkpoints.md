@@ -2,9 +2,9 @@
 
 ## Resume in one page
 
-**2026-12-20 — phase 4, matched 181L GPU still verified.**
+**2026-12-20 — phase 4, Studio received the completed 181L still.**
 Start from Forgejo `main` in `MolI_dev@3.14`. The latest rendering
-producer is `853b81df`. The current plan records dependencies and
+producer is `5c998222`. The current plan records dependencies and
 acceptance checks for each phase. [Delivery order](pre_1_0_rendering_work_plan.md#delivery-order)
 
 - **Completed.** Phase 0a is implemented. Phase 0b and phase 1 have
@@ -32,6 +32,9 @@ acceptance checks for each phase. [Delivery order](pre_1_0_rendering_work_plan.m
 - **Physical Cycles GPU.** The [matched OptiX still](performance/181l_cycles_optix_20261220.md)
   ran on the selected RTX 2080 Ti with a separately observed Blender PID.
   Its half-alpha silhouette matched the CPU frame pixel for pixel.
+- **Studio still.** The [receiving check](performance/181l_studio_cycles_20261220.md)
+  displayed the CPU result and OptiX still while preserving the user's
+  later Mol* pose. The preview carries the captured camera and device.
 - **Pending review.** Physical display, visible Qt and human print review
   are deferred. Public presets and composition controls await a design
   decision. Hosted CI remains due at the applicable validation checkpoints.
@@ -316,12 +319,12 @@ with its owner's reading packet. Record findings against the exact revision.
 
 ### Resume development
 
-**Next implementation.** Use the [matched 181L CPU/GPU stills](development_data.md#december-20-181l-cycles-optix-comparison)
-to receive a completed render alongside Mol* in Studio. Change the
-live camera while the request is in flight and verify that the
-completed image retains its frozen camera and explicit device.
-Continue the separate TcTIM and Jupyter/Qt checks before closing
-phase 4.
+**Next implementation.** Connect an explicit render request to the
+[Studio still receiver](development_data.md#december-20-cycles-still-in-studio).
+Freeze the live composition at dispatch and keep the Mol* canvas
+interactive while an optional Blender worker runs. Cover cancellation,
+replacement and device errors before qualifying the native Jupyter
+and Qt routes and the TcTIM scene.
 [Phase 4 sequence](pre_1_0_rendering_work_plan.md#4-still-images-with-blender-cycles)
 
 **Remaining phase 2 work.** Verify the [1TCD proofs](development_data.md#december-20-tctim-illustration)
