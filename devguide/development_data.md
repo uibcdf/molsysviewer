@@ -3072,6 +3072,13 @@ export scalar="$q/2026-12-18-tctim-scalar-egl" record="$q/2026-12-16-tctim-hover
 python -B -m pytest --receptor=llm tests/test_tctim_scalar.py
 ```
 
+The offline test reads the archived fixture identity from
+`fixture.sha256.txt` and checks it against both archived browser records.
+It checks the recovered coordinates, distances, assignments and images
+separately. The full historical fixture hash includes the original
+workspace's discovered add-ons. The [new illustration projection](#december-20-tctim-illustration)
+carries only the messages needed for the scientific scene.
+
 For fresh runs use an isolated checkout of MolSysViewer `1e35f113`
 with the [Studio prerequisites](#december-18-studio-lighting) including
 the matching version file, locked npm dependencies and sibling MolSysMT
@@ -3461,3 +3468,61 @@ module checks. Each invocation starts from an empty directory. The full
 route checks 22 native hashes, restoration, picks, shader cache state,
 print files, PDFium receipts, local HTML and metrics. Remove the
 disposable directory and checkout after verification.
+
+## December 20 TcTIM illustration
+
+The [1TCD comparison](performance/tctim_illustration_20261220.md) lives in
+`qualification/pre-1.0/2026-12-20-tctim-illustration-egl/`. View
+`proofs/preview.png` for thumbnails and the 12 sheets there for the
+unchanged measurement plot and full 300 ppi panel. The exact observations
+are in the [original TcTIM bundles](#december-18-tctim-plot).
+`scene.json` retains the fixed benchmark projection. Each browser receipt
+records native colours, picks, settings and image hashes. The two
+launches share the storage of identical PNG bytes. `producer.json`
+records the MolSysViewer source revision, bundle hashes and device. Its
+MolSysMT checkout and module hashes describe a subsequent Python replay
+that regenerated the identical fixture. The initial preparation did not
+retain an import inventory.
+
+Run from the checkout root in `MolI_dev@3.14`. This verification reads
+the original and new evidence without a browser or GPU.
+
+```bash
+export MOLSYSVIEWER_RENDERING_DATA=/fast_data_2/MolI/molsysviewer/local_data
+(
+    set -e
+    checkout="$PWD"
+    cd "$MOLSYSVIEWER_RENDERING_DATA"
+    sha256sum --check --quiet "$checkout/devguide/development_data.sha256"
+    for run in 2026-12-16-tctim-hover-egl 2026-12-18-tctim-scalar-egl \
+        2026-12-18-tctim-plot-egl 2026-12-20-tctim-illustration-egl
+    do
+        (cd "qualification/pre-1.0/$run" && sha256sum --check --quiet SHA256SUMS)
+    done
+) && python -B -m pytest --receptor=llm \
+    tests/test_tctim_scalar.py tests/test_tctim_plot.py tests/test_tctim_illustration.py
+```
+
+To repeat the native runs, use the source revision and runtime identified
+in `producer.json`, the lockfile, and the [Ixtlilton GPU preparation](#december-19-181l-illustration).
+Use an empty disposable workspace and a confirmed GPU. Set
+`work` to that workspace and `PW_CHROMIUM_BIN` to the checked hardware
+Chromium launcher. The archived wrapper uses `W`, `RESULT` and `GLCASE`
+to keep separate shader caches. Run with the development environment active.
+
+```bash
+study="$MOLSYSVIEWER_RENDERING_DATA/qualification/pre-1.0/2026-12-20-tctim-illustration-egl"
+mkdir "$work/primary" "$work/independent"
+python -B -m devtools.benchmarks.tctim_illustration prepare \
+    "$MOLSYSVIEWER_RENDERING_DATA" "$work/scene.json"
+cmp "$work/scene.json" "$study/scene.json"
+W="$work" RESULT=primary GLCASE=primary npm --prefix molsysviewer/js run probe:surface-replay -- \
+    --scalar-illustration "$work/scene.json" "$work/primary/images"
+W="$work" RESULT=independent GLCASE=independent npm --prefix molsysviewer/js run probe:surface-replay -- \
+    --scalar-illustration "$work/scene.json" "$work/independent/images"
+python -B -m devtools.benchmarks.tctim_illustration review "$MOLSYSVIEWER_RENDERING_DATA" \
+    "$work/scene.json" "$work/primary/images" "$work/proofs" --repeat "$work/independent/images"
+```
+
+Verify the replay image hashes and remove disposable caches and bundles
+after review.
