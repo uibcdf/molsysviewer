@@ -1,0 +1,124 @@
+"""Render one trusted, self-contained project inside the selected Blender."""
+
+import json
+import sys
+from hashlib import sha256
+from pathlib import Path
+
+import bpy
+from mathutils import Vector
+
+# Directions from the subject toward each light in camera coordinates.
+LIGHTS = (
+    ("Key", (-0.7, 0.9, 1.0), 2.0, 0.22),
+    ("Fill", (0.85, 0.35, 0.9), 0.75, 0.34),
+    ("Rim", (0.2, 0.65, -1.0), 1.3, 0.28),
+)
+
+
+def render(work):
+    if bpy.app.version[:2] != (4, 5):
+        raise RuntimeError(f"The CPU experiment requires Blender 4.5 LTS; received {bpy.app.version_string}")
+    if not bpy.app.build_options.cycles:
+        raise RuntimeError("The selected Blender build has no Cycles renderer")
+    if any(path not in {"", "//"} for path in bpy.utils.blend_paths(packed=False)):
+        raise ValueError("The render experiment requires a self-contained Blender project")
+    request = json.loads((work / "request.json").read_text())
+    scene = bpy.context.scene
+    camera = scene.camera
+    if camera is None:
+        raise ValueError("The Blender project has no active camera")
+    # Light a detached copy of the saved scene from the actual camera pose.
+    bpy.context.view_layer.update()
+    camera_rotation = camera.matrix_world.to_quaternion()
+    for obj in scene.objects:
+        if obj.type == "LIGHT":
+            obj.hide_render = True
+    rig = bpy.data.collections.new("MolSysViewer CPU still lights")
+    scene.collection.children.link(rig)
+    for name, direction, energy, angle in LIGHTS:
+        light = bpy.data.lights.new(name, "SUN")
+        light.energy = energy
+        light.angle = angle
+        obj = bpy.data.objects.new(name, light)
+        rig.objects.link(obj)
+        obj.rotation_euler = (camera_rotation @ -Vector(direction)).to_track_quat("-Z", "Y").to_euler()
+    scene.world = bpy.data.worlds.new("MolSysViewer neutral environment")
+    scene.world.use_nodes = True
+    background = scene.world.node_tree.nodes.get("Background")
+    background.inputs["Color"].default_value = (0.18, 0.18, 0.18, 1.0)
+    background.inputs["Strength"].default_value = 0.35
+
+    scene.render.engine = "CYCLES"
+    scene.cycles.device = "CPU"
+    scene.cycles.samples = request["samples"]
+    scene.cycles.seed = request["seed"]
+    scene.cycles.use_animated_seed = False
+    scene.cycles.use_adaptive_sampling = False
+    scene.cycles.use_denoising = False
+    scene.cycles.time_limit = 0
+    scene.cycles.max_bounces = 8
+    scene.cycles.transparent_max_bounces = 8
+    scene.render.threads_mode = "FIXED"
+    scene.render.threads = request["threads"]
+    scene.render.resolution_x, scene.render.resolution_y = request["size_px"]
+    scene.render.resolution_percentage = 100
+    scene.render.use_border = False
+    scene.render.film_transparent = True
+    scene.render.use_compositing = False
+    scene.render.use_sequencer = False
+    scene.render.image_settings.file_format = "PNG"
+    scene.render.image_settings.color_depth = "8"
+    scene.render.image_settings.color_mode = "RGBA"
+    scene.render.filepath = str(work / "still.png")
+    scene.display_settings.display_device = "sRGB"
+    scene.view_settings.view_transform = "AgX"
+    scene.view_settings.look = "None"
+    scene.view_settings.exposure = 0
+    scene.view_settings.gamma = 1
+
+    if bpy.ops.render.render(write_still=True) != {"FINISHED"}:
+        raise RuntimeError("Cycles did not finish the requested still")
+    source = None
+    if text := bpy.data.texts.get("MolSysViewer 181L source"):
+        stored = text.as_string()
+        frozen = json.loads(stored)["scene"]["source"]
+        source = {
+            "pdb_id": frozen["pdb_id"],
+            "frame": frozen["frame"],
+            "source_frame": frozen["source_frame"],
+            "embedded_input_sha256": sha256(stored.encode("ascii")).hexdigest(),
+        }
+    receipt = {
+        "schema": "molsysviewer.cycles-cpu-still@1",
+        "blender_version": bpy.app.version_string,
+        "blender_build": bpy.app.build_hash.decode("ascii"),
+        "engine": scene.render.engine,
+        "device": scene.cycles.device,
+        "camera": camera.name,
+        "camera_world": [list(row) for row in camera.matrix_world],
+        "blender_frame": scene.frame_current,
+        "source": source,
+        "size_px": [scene.render.resolution_x, scene.render.resolution_y],
+        "threads": scene.render.threads,
+        "samples": scene.cycles.samples,
+        "seed": scene.cycles.seed,
+        "denoise": scene.cycles.use_denoising,
+        "adaptive_sampling": scene.cycles.use_adaptive_sampling,
+        "bounces": scene.cycles.max_bounces,
+        "transparent_bounces": scene.cycles.transparent_max_bounces,
+        "film_transparent": scene.render.film_transparent,
+        "color": {
+            "transform": scene.view_settings.view_transform,
+            "look": scene.view_settings.look,
+            "display": scene.display_settings.display_device,
+            "exposure": scene.view_settings.exposure,
+            "gamma": scene.view_settings.gamma,
+        },
+        "lighting": {"sun_rig_camera_space": LIGHTS, "ambient_linear": [0.18, 0.18, 0.18], "ambient_strength": 0.35},
+    }
+    (work / "render.json").write_text(json.dumps(receipt, allow_nan=False, sort_keys=True))
+
+
+if __name__ == "__main__":
+    render(Path(sys.argv[sys.argv.index("--") + 1]))
