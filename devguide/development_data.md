@@ -3789,3 +3789,57 @@ embedded figure receipt.
         cmp - "$study/inspection.json"
 )
 ```
+
+## December 20 181L Cycles OptiX comparison
+
+The [matched CPU and OptiX stills](performance/181l_cycles_optix_20261220.md)
+live in `qualification/pre-1.0/2026-12-20-181l-cycles-optix/`.
+`comparison.png` shows both images with the same 181L callouts.
+`181L-optix.png` and `render.json` are the render observed through
+the NVIDIA compute-process inventory in `physical-device.json`.
+The second OptiX still and its receipt have their own hashes.
+`producer.json` links the earlier CPU and figure manifests and the
+Blender binary. The MolSysViewer producer is `853b81df`.
+
+Verify both comparisons from the checkout root in `MolI_dev@3.14`.
+This uses the archived images. The original scene and executables are
+needed for a new render.
+
+```bash
+checkout="$PWD"
+data=/fast_data_2/MolI/molsysviewer/local_data
+base="$data/qualification/pre-1.0"
+study="$base/2026-12-20-181l-cycles-optix"
+(
+    set -euo pipefail
+    (cd "$data" && sha256sum --check --quiet "$checkout/devguide/development_data.sha256")
+    (cd "$study" && sha256sum --check --quiet SHA256SUMS)
+    python -B -m devtools.benchmarks.rendering_181l_cycles_gpu \
+        "$data" "$study/181L-optix.png" "$study/render.json" | cmp - "$study/comparison.json"
+    python -B -m devtools.benchmarks.rendering_181l_cycles_gpu \
+        "$data" "$study/181L-optix-repeat.png" "$study/repeat-render.json" | cmp - "$study/repeat-comparison.json"
+)
+```
+
+For a new render, set `MSV_BLENDER_EXE` to the verified Blender
+executable and `MSV_OPTIX_UUID` to the available physical card's
+complete NVIDIA UUID. The command verifies the selection in Blender.
+Keep the new PNG and receipt in a disposable directory until their
+comparison has passed. New launches can differ by a small number
+of display levels. Compare them with the recorded tolerances.
+
+```bash
+work=$(mktemp -d "${TMPDIR:-/tmp}/msv-optix-replay.XXXXXXXX")
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 \
+    python -B -m devtools.benchmarks.cycles_cpu_worker "${MSV_BLENDER_EXE:?}" \
+    "$base/2026-12-20-181l-editable-blender/181L.blend" "$work/181L.png" \
+    --samples 24 --threads 4 --seed 181 --gpu-uuid "${MSV_OPTIX_UUID:?}" > "$work/render.json"
+python -B -m devtools.benchmarks.rendering_181l_cycles_gpu \
+    "$data" "$work/181L.png" "$work/render.json" --comparison "$work/comparison.png"
+```
+
+The [hardware test](../tests/test_181l_cycles_gpu.py) also samples
+the live NVIDIA compute inventory. Select it with
+`MOLSYSVIEWER_181L_OPTIX_UUID`, `MOLSYSVIEWER_181L_BLENDER` and
+`MOLSYSVIEWER_RENDERING_DATA`. Retire the task-owned artifacts and
+the Blender download after review.
