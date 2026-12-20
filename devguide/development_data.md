@@ -3565,3 +3565,68 @@ with `create`. Choose an unused destination in a scratch directory.
 The two package files should match byte for byte. The reader and
 archive alone suffice to recover the frozen frame. The original data
 directory is needed for the independent source comparison.
+
+## December 20 181L wall transfer
+
+The [wall transfer experiment](performance/181l_wall_transfer_20261220.md)
+lives in `qualification/pre-1.0/2026-12-20-181l-wall-transfer-egl/`.
+MolSysViewer `3216be17` mounted the publication frame and captured
+`primary/geometry/` and `independent/geometry/`. The two evidence trees
+share the storage of byte-identical outputs. The cold shader cache
+receipts and the renderer identity remain recorded for each launch.
+
+Keep the native GLB together with its `native.json` node map and the
+[portable frame](#december-20-portable-181l-frame). The direct wall
+is stored as consecutive binary triples in `positions.f32le`,
+`normals.f32le` and `triangles.u32le`. The PNG pair shows the native
+draw with and without the structural cut. Both retain the same two
+mouth clips. `comparison.json` records the independent geometry and
+clip checks. `producer.json` records the scripts, bundles and device,
+and the provider checkout used to regenerate and verify the fixture.
+
+From the checkout root with `MolI_dev@3.14` active, verify the files
+and reconstruct the comparison without Chromium or a GPU.
+
+```bash
+data=/fast_data_2/MolI/molsysviewer/local_data
+base="$data/qualification/pre-1.0"
+study="$base/2026-12-20-181l-wall-transfer-egl"
+package="$base/2026-12-20-181l-scene-package/181L-scene.zip"
+checkout="$PWD"
+(
+    set -eo pipefail
+    (cd "$data" && sha256sum --check --quiet "$checkout/devguide/development_data.sha256")
+    (cd "$study" && sha256sum --check --quiet SHA256SUMS)
+    (cd "$base/2026-12-20-181l-scene-package" && sha256sum --check --quiet SHA256SUMS)
+    python -B -m devtools.benchmarks.rendering_181l_wall_transfer compare \
+        "$package" "$study/scene.json" "$study/primary/geometry" \
+        --repeat "$study/independent/geometry" | cmp - "$study/comparison.json"
+)
+```
+
+To repeat the capture at the producer revision, use the locked npm
+dependencies and the [Ixtlilton GPU route](#december-19-181l-illustration).
+Set `PW_CHROMIUM_BIN` to the checked hardware launcher. Start with a clean,
+disposable build directory and keep the two shader caches separate. Use
+the same variables as above.
+
+```bash
+work=$(mktemp -d "$PWD/molsysviewer/js/.wall-transfer.XXXXXXXX")
+python -B -m devtools.benchmarks.rendering_181l_wall_transfer prepare \
+    "$data" "$package" "$work/scene.json"
+cmp "$study/scene.json" "$work/scene.json"
+node molsysviewer/js/scripts/build-wall-transfer.mjs "$work"
+for run in primary independent; do
+    mkdir "$work/$run"
+    W="$work" RESULT="$run" GLCASE="$run" node "$work/wall-transfer.probe.mjs" \
+        "$work/scene.json" "$work/$run/geometry"
+done
+python -B -m devtools.benchmarks.rendering_181l_wall_transfer compare \
+    "$package" "$work/scene.json" "$work/primary/geometry" \
+    --repeat "$work/independent/geometry" | cmp - "$study/comparison.json"
+```
+
+The archived GPU wrapper uses `W`, `RESULT` and `GLCASE` to manage
+the per-launch caches. Review the hashes of the three bundles in
+`producer.json`. Remove the disposable bundles, caches and renders after
+review.

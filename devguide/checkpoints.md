@@ -2,9 +2,9 @@
 
 ## Resume in one page
 
-**2026-12-20 — phase 3, portable 181L frame verified.**
+**2026-12-20 — phase 3, mapped wall transfer verified.**
 Start from Forgejo `main` in `MolI_dev@3.14`. The latest rendering
-producer is `51468b90`. The current plan records dependencies and
+producer is `3216be17`. The current plan records dependencies and
 acceptance checks for each phase. [Delivery order](pre_1_0_rendering_work_plan.md#delivery-order)
 
 - **Completed.** Phase 0a is implemented. Phase 0b and phase 1 have
@@ -17,11 +17,12 @@ acceptance checks for each phase. [Delivery order](pre_1_0_rendering_work_plan.m
   contact data, legend and linked plot stayed fixed on white and navy.
   Local contrast changed. The plot remains necessary for exact readings.
   [1TCD evidence](performance/tctim_illustration_20261220.md)
-- **Portable scene.** The [181L package](performance/181l_scene_package_20261220.md)
-  recovers one frame, the camera, the structural cut, two mouth planes
-  and 53 lining identities with a standard-library reader. Compare
-  the Mol* surface and clip states against a geometry transfer next.
-  [Phase 3 acceptance](pre_1_0_rendering_work_plan.md#3-editable-blender-scene)
+- **Portable scene and wall.** The [181L package](performance/181l_scene_package_20261220.md)
+  recovers the frozen frame with a standard-library reader. The
+  [wall transfer](performance/181l_wall_transfer_20261220.md) matches the
+  direct and recentered GLB vertices, source lining and both mouth planes.
+  Removing only the structural section changes the image and leaves the
+  GLB bytes intact. The editable Blender project comes next.
 - **Pending review.** Physical display, visible Qt and human print review
   are deferred. Public presets and composition controls await a design
   decision. Hosted CI remains due at the applicable validation checkpoints.
@@ -306,12 +307,13 @@ with its owner's reading packet. Record findings against the exact revision.
 
 ### Resume development
 
-**Next implementation.** Reopen the [portable 181L frame](development_data.md#december-20-portable-181l-frame).
-Then compare direct geometry transfer with Mol* GLB and explicit mappings
-for the three separately scoped planes. Check a missing plane with the
-[unchanged native GLB control](render_quality_vision.md#feasibility-check-on-181l).
-Keep the 53 lining atom identities and the Asp10 O anchor through transfer.
-An editable project and inversion in Blender remain pending.
+**Next implementation.** Use the [verified native node map and direct wall](development_data.md#december-20-181l-wall-transfer)
+with the [portable 181L frame](development_data.md#december-20-portable-181l-frame)
+to build an editable Blender project. Apply the camera, explicit
+Å-to-Blender conversion and individually scoped planes. Invert the
+structural section while preserving both mouth clips. Reopen the project
+away from the package and compare the lining identities and Asp10 O
+against the frozen reference.
 [Phase 3 sequence](pre_1_0_rendering_work_plan.md#3-editable-blender-scene)
 
 **Remaining phase 2 work.** Verify the [1TCD proofs](development_data.md#december-20-tctim-illustration)
