@@ -1,6 +1,7 @@
 """Render one trusted, self-contained project inside the selected Blender."""
 
 import json
+import math
 import os
 import re
 import sys
@@ -8,7 +9,7 @@ from hashlib import sha256
 from pathlib import Path
 
 import bpy
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 # Directions from the subject toward each light in camera coordinates.
 LIGHTS = (
@@ -45,6 +46,36 @@ def _enable_optix(scene, requested):
     }
 
 
+def apply_live_camera(camera, scene, packet, request):
+    snapshot = request["live_camera"]
+    if (
+        packet["format"] != "molsysviewer.181l-blender@1"
+        or packet["scene"]["source"]["session_sha256"] != request["source_session_sha256"]
+        or packet["scene"]["source"]["frame"] != 0
+        or scene.frame_current != 1
+        or packet["world_from_source"] != [[1, 0, 0], [0, 0, -1], [0, 1, 0]]
+        or not math.isfinite(packet["angstrom_per_unit"])
+        or packet["angstrom_per_unit"] <= 0
+        or snapshot["mode"] != "perspective"
+        or not 0 < snapshot["fov"] < math.pi
+    ):
+        raise ValueError("The prepared Blender project does not match the frozen perspective scene")
+    basis = Matrix(packet["world_from_source"])
+    position, target, up = (Vector(snapshot[key]) for key in ("position", "target", "up"))
+    forward = (basis @ (target - position)).normalized()
+    right = forward.cross(basis @ up).normalized()
+    if not right.length:
+        raise ValueError("The captured camera has no independent viewing and up directions")
+    camera.location = basis @ ((position - Vector(packet["origin_angstrom"])) / packet["angstrom_per_unit"])
+    camera.rotation_euler = Matrix((right, right.cross(forward), -forward)).transposed().to_euler()
+    camera.data.type = "PERSP"
+    camera.data.sensor_fit = "VERTICAL"
+    lens = camera.data.sensor_height / (2 * math.tan(snapshot["fov"] / 2))
+    camera.data.lens = lens
+    if not math.isclose(camera.data.lens, lens, rel_tol=1e-6):
+        raise ValueError("Blender could not represent the captured field of view")
+
+
 def render(work):
     if bpy.app.version[:2] != (4, 5):
         raise RuntimeError(f"The Cycles experiment requires Blender 4.5 LTS; received {bpy.app.version_string}")
@@ -57,6 +88,13 @@ def render(work):
     camera = scene.camera
     if camera is None:
         raise ValueError("The Blender project has no active camera")
+    text = bpy.data.texts.get("MolSysViewer 181L source")
+    stored = text.as_string() if text is not None else None
+    packet = json.loads(stored) if stored is not None else None
+    if "live_camera" in request:
+        if packet is None:
+            raise ValueError("The Blender project does not carry its source scene")
+        apply_live_camera(camera, scene, packet, request)
     # Light a detached copy of the saved scene from the actual camera pose.
     bpy.context.view_layer.update()
     camera_rotation = camera.matrix_world.to_quaternion()
@@ -110,9 +148,8 @@ def render(work):
     if bpy.ops.render.render(write_still=True) != {"FINISHED"}:
         raise RuntimeError("Cycles did not finish the requested still")
     source = None
-    if text := bpy.data.texts.get("MolSysViewer 181L source"):
-        stored = text.as_string()
-        frozen = json.loads(stored)["scene"]["source"]
+    if packet is not None:
+        frozen = packet["scene"]["source"]
         source = {
             "pdb_id": frozen["pdb_id"],
             "frame": frozen["frame"],
@@ -149,6 +186,8 @@ def render(work):
     }
     if gpu is not None:
         receipt["gpu"] = gpu
+    if "live_camera" in request:
+        receipt.update(live_camera=request["live_camera"], source_session_sha256=request["source_session_sha256"])
     (work / "render.json").write_text(json.dumps(receipt, allow_nan=False, sort_keys=True))
 
 

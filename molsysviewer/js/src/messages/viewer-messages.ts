@@ -913,6 +913,13 @@ export type StudioCyclesStill = {
 };
 
 export type ShowStudioCyclesStillMessage = { op: "show_studio_cycles_still"; still: StudioCyclesStill };
+export type StudioCyclesState = {
+    op: "set_studio_cycles_state";
+    phase: "idle" | "capturing" | "rendering" | "cancelling" | "cancelled" | "complete" | "error";
+    job_id: string | null;
+    device: "CPU" | "OptiX";
+    error_message: string | null;
+};
 
 export type ClearActiveSelectionMessage = {
     op: "clear_active_selection";
@@ -1107,6 +1114,7 @@ export type KnownViewerMessage =
     RequestCameraSnapshotMessage |
     RequestImageExportMessage |
     ShowStudioCyclesStillMessage |
+    StudioCyclesState |
     ClearActiveSelectionMessage |
     SetActiveSelectionMessage |
     SaveSelectionMessage |

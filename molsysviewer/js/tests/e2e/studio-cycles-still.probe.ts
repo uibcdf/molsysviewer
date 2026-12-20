@@ -25,7 +25,7 @@ async function run() {
             args: [
                 "--session", resolve(base, "2026-12-15-181l-publication/publication-egl/181L-publication.msv"),
                 "--project", resolve(base, "2026-12-20-181l-editable-blender/181L.blend"),
-                "--blender", blender, "--workspace", workspace,
+                "--blender", blender,
                 "--optix-png", resolve(base, "2026-12-20-181l-cycles-optix/181L-optix.png"),
                 "--optix-receipt", resolve(base, "2026-12-20-181l-cycles-optix/render.json"),
             ],
@@ -52,34 +52,52 @@ async function run() {
             await openExport(page);
             const before = await nativeState(page);
             assert.deepEqual(before.camera.position, [32, -5, 60]);
-            await bridge.request([{ cycles_fixture: "start" }]);
+            const setCamera = async (camera: typeof before.camera) => {
+                await page.evaluate(async pose => {
+                    const c = (window as any).__mirrorController;
+                    await c.setCameraSnapshot(pose, 0);
+                }, camera);
+                await page.waitForFunction(expected => {
+                    const c = (window as any).__mirrorController;
+                    return !c.plugin.canvas3d.camera.transition.inTransition
+                        && c.getCameraSnapshot().position.every((v: number, i: number) => Math.abs(v - expected[i]) < 1e-5);
+                }, camera.position);
+            };
+            const start = page.getByRole("button", { name: "Render with Cycles (CPU)" });
+            const inspect = () => bridge.request([{ cycles_fixture: "inspect" }]);
+            const phase = (expected: string, timeout = 15_000) =>
+                page.locator(`[data-molsysviewer-cycles-phase="${expected}"]`).waitFor({ timeout });
+            const waitForChild = async () => {
+                const deadline = performance.now() + 6000;
+                do {
+                    const running = (await inspect()).children;
+                    if (running.length) return running;
+                    await pause(35);
+                } while (performance.now() < deadline);
+                throw new Error("No real Blender process was observed");
+            };
+            const capture = { ...before.camera, position: [37, -2, 60], up: [0, 1, 0] };
+            await setCamera(capture);
+            const frozen = (await nativeState(page)).camera;
+            await start.click();
+            await phase("rendering");
+            const firstChild = await waitForChild();
             const rotation = { ...before.camera, position: [57, 19, 53], up: [0, 1, 0] };
-            await page.evaluate(async pose => {
-                const c = (window as any).__mirrorController;
-                await c.setCameraSnapshot(pose, 0);
-            }, rotation);
-            await page.waitForFunction(expected => {
-                const c = (window as any).__mirrorController;
-                return !c.plugin.canvas3d.camera.transition.inTransition
-                    && c.getCameraSnapshot().position.every((v: number, i: number) => Math.abs(v - expected[i]) < 1e-5);
-            }, rotation.position);
+            await setCamera(rotation);
             const moved = await nativeState(page);
             assert.notDeepEqual(moved.camera.position, before.camera.position);
-            assert.equal(await page.locator(selector).count(), 0);
-            let working = await bridge.request([{ cycles_fixture: "status" }]);
-            const movedWhileRendering = !working.render_finished;
+            assert.equal(await page.locator(`${selector} img`).count(), 0);
+            const movedWhileRendering = (await inspect()).children.some((pid: number) => firstChild.includes(pid));
             assert.ok(movedWhileRendering, "The live camera must move before the CPU render finishes");
-            const deadline = performance.now() + 55_000;
-            while (!working.render_finished && performance.now() < deadline) {
-                await pause(200);
-                working = await bridge.request([{ cycles_fixture: "status" }]);
-            }
-            assert.ok(working.render_finished && working.receipt, "Blender did not return a completed receipt");
-            const cpu = working.receipt;
+            await phase("complete", 90_000);
+            const cpu = (await inspect()).receipt;
             assert.equal(cpu.source.source_frame, 0);
             assert.equal(cpu.device, "CPU");
             assert.equal(cpu.samples, 96);
-            await bridge.request([{ cycles_fixture: "deliver" }]);
+            assert.deepEqual(cpu.live_camera, Object.fromEntries(
+                ["position", "target", "up", "mode", "fov"].map(key => [key, frozen[key]])));
+            assert.equal(cpu.source_session_sha256, createHash("sha256").update(await readFile(
+                resolve(base, "2026-12-15-181l-publication/publication-egl/181L-publication.msv"))).digest("hex"));
 
             async function check(receipt: any, device: string) {
                 const still = page.locator(selector);
@@ -101,10 +119,33 @@ async function run() {
             }
 
             const cpuResult = await check(cpu, "CPU");
+            if (output) await page.screenshot({ path: resolve(output, "studio-live-cpu.png") });
+            await start.click();
+            await phase("rendering");
+            const cancelledChildren = await waitForChild();
+            await page.getByRole("button", { name: "Cancel Cycles render" }).click();
+            await phase("cancelled");
+            const cancelled = await inspect();
+            assert.deepEqual(cancelled.children, []);
+            assert.equal(cancelled.receipt.png_sha256, cpu.png_sha256);
+            await check(cpu, "CPU");
+
+            await bridge.request([{ cycles_fixture: "change-scene" }]);
+            await start.click();
+            await phase("error");
+            assert.match(await page.locator(selector).getByRole("status").innerText(), /differs from the prepared Cycles scene/);
+            const changed = await inspect();
+            assert.deepEqual(changed.children, []);
+            assert.equal(changed.receipt.png_sha256, cpu.png_sha256);
+            await check(cpu, "CPU");
             const optix = (await bridge.request([{ cycles_fixture: "deliver-optix" }])).receipt;
             const optixResult = await check(optix, "OptiX");
-            assert.deepEqual(cpuResult.matrix, optixResult.matrix);
-            const saved = await bridge.request([{ cycles_fixture: "inspect" }]);
+            assert.notDeepEqual(cpuResult.matrix, optixResult.matrix);
+            const forward = frozen.target.map((value: number, i: number) => value - frozen.position[i]);
+            const length = Math.hypot(...forward);
+            const worldForward = [forward[0], -forward[2], forward[1]].map(value => value / length);
+            assert.ok(worldForward.every((value, i) => Math.abs(-cpuResult.matrix[i][2] - value) < 1e-6));
+            const saved = await inspect();
             assert.equal(saved.stored_preview, false);
             const still = page.locator(selector);
             await still.scrollIntoViewIfNeeded();
@@ -119,16 +160,18 @@ async function run() {
             assert.equal(createHash("sha256").update(await readFile(resolve(workspace, "download.png"))).digest("hex"), optix.png_sha256);
             if (output) {
                 await writeFile(resolve(output, "studio-receiving.json"), JSON.stringify({
-                    browser: browser.version(), before: before.camera, moved: moved.camera,
+                    browser: browser.version(), before: before.camera, frozen, moved: moved.camera,
                     after: (await nativeState(page)).camera, movedWhileRendering,
+                    cpuReceipt: cpu, cancelledChildren, childrenAfterCancel: cancelled.children,
+                    mismatchedSceneRefused: changed.children.length === 0 && changed.receipt.png_sha256 === cpu.png_sha256,
                     results: [cpuResult, optixResult], storedPreview: saved.stored_preview,
                 }, null, 2) + "\n");
             }
             await page.getByRole("button", { name: "Dismiss Cycles still" }).click();
-            await page.locator(selector).waitFor({ state: "detached" });
+            await page.locator(`${selector} img`).waitFor({ state: "detached" });
             assert.deepEqual((await nativeState(page)).camera, moved.camera);
             assert.deepEqual(errors, []);
-            console.log("[E2E Cycles Studio] real CPU run, archived OptiX, unchanged live pose; active at move:", movedWhileRendering);
+            console.log("[E2E Cycles Studio] live CPU camera, running child cancelled, changed scene refused, archived OptiX received");
         } finally {
             await release?.();
             await browser.close();

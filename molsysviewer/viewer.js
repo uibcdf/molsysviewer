@@ -177776,6 +177776,7 @@ var ExportPanel = class extends BasePanel {
     this.imageMessage = "";
     this.imageSource = "local";
     this.cyclesError = "";
+    this.cyclesActionError = "";
     this.workFiles = new WorkFileControls(ctx, hasAuthority);
     this.pythonCopy = new StudioPythonCopy(ctx, "copy_figure_python", "export", "Python figure recipe");
   }
@@ -177786,9 +177787,31 @@ var ExportPanel = class extends BasePanel {
     this.workFiles.setSessionSizeWarning(message);
   }
   updateStudioAction(result2) {
+    if (result2.request_id === this.cyclesRequest && this.cyclesRequest) {
+      this.cyclesRequest = void 0;
+      this.cyclesActionError = result2.ok ? "" : result2.error_message || "Cycles request failed.";
+      this.scheduleRender();
+      return;
+    }
     if (this.pythonCopy.update(result2)) return;
     super.updateStudioAction(result2);
     if (this.workFiles.updateResult(result2)) this.onRestoreComplete?.();
+  }
+  setCyclesState(state) {
+    this.cyclesState = state;
+    this.scheduleRender();
+  }
+  requestCycles(cancel) {
+    const job = this.cyclesState?.job_id;
+    if (this.cyclesRequest || (cancel ? !job : job)) return;
+    const requestId = studioRequestId("cycles-still");
+    this.cyclesRequest = requestId;
+    this.cyclesActionError = "";
+    this.ctx.onAction(
+      cancel ? "cycles_still_cancel" : "cycles_still_start",
+      { request_id: requestId, ...cancel ? { job_id: job } : {} }
+    );
+    this.scheduleRender();
   }
   setImageResult(pending, message) {
     this.imagePending = pending;
@@ -177874,7 +177897,7 @@ var ExportPanel = class extends BasePanel {
     this.host.replaceChildren();
     this.host.appendChild(makeSectionHeader("Export"));
     this.host.appendChild(this.renderGlobalStatusCard());
-    if (this.cyclesStill || this.cyclesError) this.host.appendChild(this.renderCyclesCard());
+    if (this.cyclesState || this.cyclesStill || this.cyclesError) this.host.appendChild(this.renderCyclesCard());
     this.host.appendChild(makeSectionHeader("Publication Figures & Images"));
     this.host.appendChild(this.renderFigureCard());
     this.host.appendChild(makeSectionHeader("HTML view"));
@@ -177886,6 +177909,36 @@ var ExportPanel = class extends BasePanel {
     const result2 = card2();
     result2.dataset.molsysviewerCyclesStill = "";
     result2.appendChild(makeSectionHeader("Cycles still"));
+    if (this.cyclesState) {
+      const { device, phase, job_id } = this.cyclesState;
+      result2.dataset.molsysviewerCyclesPhase = phase;
+      const start4 = makeButton2(`Render with Cycles (${device})`, () => this.requestCycles(false));
+      start4.dataset.molsysviewerCyclesStart = "";
+      start4.disabled = !!(this.cyclesRequest || job_id);
+      result2.appendChild(start4);
+      if (job_id && phase !== "cancelling") {
+        const cancel = makeButton2("Cancel Cycles render", () => this.requestCycles(true));
+        cancel.dataset.molsysviewerCyclesCancel = "";
+        cancel.disabled = !!this.cyclesRequest;
+        result2.appendChild(cancel);
+      }
+      const descriptions = {
+        idle: "",
+        capturing: "Capturing the live camera\u2026",
+        rendering: "Rendering in Blender\u2026",
+        cancelling: "Cancelling the render\u2026",
+        cancelled: "Render cancelled.",
+        complete: "Render complete.",
+        error: this.cyclesState.error_message || "Cycles render failed."
+      };
+      const message = this.cyclesActionError || descriptions[phase];
+      if (message) {
+        const status = document.createElement("div");
+        status.setAttribute("role", "status");
+        status.textContent = message;
+        result2.appendChild(status);
+      }
+    }
     if (this.cyclesError) {
       const status = document.createElement("div");
       status.setAttribute("role", "status");
@@ -177919,7 +177972,9 @@ var ExportPanel = class extends BasePanel {
       Object.assign(download2.style, { color: "#adbfff", fontSize: "11px", alignSelf: "flex-start" });
       result2.append(info, camera2, image, details, download2);
     }
-    result2.appendChild(makeButton2("Dismiss Cycles still", () => this.clearCyclesStill()));
+    if (this.cyclesStill || this.cyclesError) {
+      result2.appendChild(makeButton2("Dismiss Cycles still", () => this.clearCyclesStill()));
+    }
     return result2;
   }
   renderGlobalStatusCard() {
@@ -191097,6 +191152,9 @@ var GroupPanel = class {
   receiveCyclesStill(still) {
     void this.exportPanel.receiveCyclesStill(still);
   }
+  setCyclesState(state) {
+    this.exportPanel.setCyclesState(state);
+  }
   clearCyclesStill() {
     this.exportPanel.clearCyclesStill();
   }
@@ -194880,6 +194938,9 @@ var MolSysViewerController = class _MolSysViewerController {
           break;
         case "show_studio_cycles_still":
           if (!this.isPanelOnly) this.groupPanel.receiveCyclesStill(msg.still);
+          break;
+        case "set_studio_cycles_state":
+          if (!this.isPanelOnly) this.groupPanel.setCyclesState(msg);
           break;
         case "set_movie_state":
           this.groupPanel.setMovieState(msg);
@@ -199641,7 +199702,7 @@ var PopupReplayLog = class {
     if (!message || typeof message !== "object") return;
     const op4 = operation(message);
     if (!op4) return;
-    if (op4 === "html_export_ready" || op4 === "studio_action_result" || op4 === "measurement_series" || op4 === "show_studio_cycles_still" || op4 === "set_movie_state" || op4 === "result_plot_feedback" || op4 === "set_point_placement" || op4 === "system_file_browse_result" || op4 === "system_load_result") return;
+    if (op4 === "html_export_ready" || op4 === "studio_action_result" || op4 === "measurement_series" || op4 === "show_studio_cycles_still" || op4 === "set_studio_cycles_state" || op4 === "set_movie_state" || op4 === "result_plot_feedback" || op4 === "set_point_placement" || op4 === "system_file_browse_result" || op4 === "system_load_result") return;
     if (op4 === "mount_addon_panel" || op4 === "addon_panel_message") return;
     if (isAutomaticBoxClear(message)) return;
     const boxAdd = (value) => value?.op === "add_network_links" && value.options?.tag === BOX_TAG;
@@ -203798,7 +203859,7 @@ function render({ model, el, runtimeSource }) {
       queueFrontendRequest(msg, sendFrontendReply);
       return;
     }
-    const panelLocal = msg.op === "mount_addon_panel" || msg.op === "addon_panel_message" || msg.op === "studio_action_result" || msg.op === "show_studio_cycles_still" || relayTarget === envelopeAdapter.widgetHostEndpoint;
+    const panelLocal = msg.op === "mount_addon_panel" || msg.op === "addon_panel_message" || msg.op === "studio_action_result" || msg.op === "show_studio_cycles_still" || msg.op === "set_studio_cycles_state" || relayTarget === envelopeAdapter.widgetHostEndpoint;
     enqueueMessage(msg, { syncToPopup: !panelLocal, authorityCamera: true });
   };
   model.on("msg:custom", onCustomMsg);

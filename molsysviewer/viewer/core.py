@@ -81,7 +81,7 @@ from .interaction import InteractionMixin
 from .load import LoadMixin
 from .molsysmt_interface import MolSysMTInterfaceMixin
 from .movie import MovieManager
-from .panel_actions import _DEFERRED_MOVIE_ACTIONS, dispatch_panel_action
+from .panel_actions import _CYCLES_STILL_ACTIONS, _DEFERRED_MOVIE_ACTIONS, dispatch_panel_action
 from .panel_mode import PanelModeMixin
 from .popup_snapshot import PopupSnapshotMixin
 
@@ -183,6 +183,9 @@ class MolSysView(
             ("add-on result plots", self._result_plots._dispose),
             ("point placement draft", self._point_placement._retire),
         ]
+        cycles = self.export._cycles_studio
+        if cycles is not None:
+            actions.insert(0, ("pending Studio Cycles render", cycles.close))
         movie = getattr(self, "movie", None)
         if movie is not None:
             actions.insert(0, ("pending Movie review", movie._invalidate_observation))
@@ -1780,8 +1783,9 @@ class MolSysView(
         # edit owns the View. Preserve them until release, then re-enter through
         # the connector's host loop; scene commands keep their ordinary rejection.
         defer = None
-        movie_intent = (
-            content.get("event") == "interaction_context_action" and content.get("action") in _DEFERRED_MOVIE_ACTIONS
+        async_visual_intent = (
+            event == "interaction_context_action"
+            and content.get("action") in _DEFERRED_MOVIE_ACTIONS | _CYCLES_STILL_ACTIONS
         )
         if event == "trajectory_frame_changed":
             if _frame_receipt is None:
@@ -1816,12 +1820,11 @@ class MolSysView(
                 "point_placement_cancelled",
                 "point_placement_confirmed",
             }
-            or movie_intent
+            or async_visual_intent
         ):
-            # Movie live/control intentions have a separate async owner and
-            # are revalidated after admission. Do not lose their UI correlation
-            # merely because a brief host-loop callback owns the scene.
-            retained = deepcopy(dict(content)) if movie_intent else dict(content)
+            # Live capture controls have an async owner and are revalidated
+            # after admission. Preserve their UI correlation during scene edits.
+            retained = deepcopy(dict(content)) if async_visual_intent else dict(content)
             retained_context = copy_context()
 
             def defer():
@@ -1874,7 +1877,10 @@ class MolSysView(
                     "js_log",
                 }
                 and not self._is_read_only_addon_request(content)
-                and not (event == "interaction_context_action" and content.get("action") == "cancel_work_file")
+                and not (
+                    event == "interaction_context_action"
+                    and (content.get("action") == "cancel_work_file" or content.get("action") in _CYCLES_STILL_ACTIONS)
+                )
             ):
                 self._system_edits._notify(self)
                 return
@@ -1899,6 +1905,8 @@ class MolSysView(
             for message in messages:
                 self._deliver_transport_message(message)
             self._deliver_pending_camera_intent()
+            if self.export._cycles_studio is not None:
+                self.export._cycles_studio.publish()
         elif event in {
             "structure_data_begin_ack",
             "structure_data_chunk_ack",

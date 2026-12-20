@@ -26,6 +26,12 @@ def _sync_system_edits(view, content):
     view.addons.manager.system_edits.synchronize()
 
 
+def _cycles_still(view, content):
+    from .._cycles_studio import cycles_studio_action
+
+    cycles_studio_action(view, content)
+
+
 PYTHON_COPY_ACTIONS = {
     "copy_focus_python": "selections",
     "copy_region_python": "regions",
@@ -33,8 +39,11 @@ PYTHON_COPY_ACTIONS = {
     "copy_figure_python": "export",
 }
 
+_CYCLES_STILL_ACTIONS = frozenset({"cycles_still_start", "cycles_still_cancel"})
+
 STUDIO_RESULT_DOMAINS = {
     **PYTHON_COPY_ACTIONS,
+    **dict.fromkeys(_CYCLES_STILL_ACTIONS, "export"),
     "clear_view": "load",
     "save_work_file": "export",
     "cancel_work_file": "export",
@@ -98,6 +107,7 @@ def _build_handlers() -> dict[str, PanelActionHandler]:
         VIEWPORT_HANDLERS,
         TRAJECTORY_HANDLERS,
         PERSISTENCE_HANDLERS,
+        dict.fromkeys(_CYCLES_STILL_ACTIONS, _cycles_still),
         dict.fromkeys(MOVIE_ACTIONS | {"movie_inspect"}, movie_action),
     ):
         duplicates = handlers.keys() & domain.keys()

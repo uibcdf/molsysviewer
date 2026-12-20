@@ -1,5 +1,5 @@
 import type { SceneState } from "../group-panel";
-import type { StudioCyclesStill } from "../../messages/viewer-messages";
+import type { StudioCyclesState, StudioCyclesStill } from "../../messages/viewer-messages";
 import { isPngDataUri } from "../../managers/studio-png";
 import type { ImageIllumination } from "../../plugin/image-illumination";
 import { BasePanel } from "./base-panel";
@@ -7,7 +7,7 @@ import { PanelContext } from "./types";
 import { WorkFileControls } from "./work-file-controls";
 import { StudioPythonCopy } from "./python-copy";
 import type { StudioActionResult } from "./saved-list-tools";
-import { makeButton, makeCheckboxRow, makeSectionHeader, makeStyledSelect } from "./ui-helpers";
+import { makeButton, makeCheckboxRow, makeSectionHeader, makeStyledSelect, studioRequestId } from "./ui-helpers";
 
 function card(): HTMLDivElement {
     const element = document.createElement("div");
@@ -32,15 +32,40 @@ export class ExportPanel extends BasePanel {
     private cyclesStill?: { image: HTMLImageElement; receipt: StudioCyclesStill };
     private cyclesDecode?: HTMLImageElement;
     private cyclesError = "";
+    private cyclesState?: StudioCyclesState;
+    private cyclesRequest?: string;
+    private cyclesActionError = "";
     private workFiles: WorkFileControls;
     private readonly pythonCopy: StudioPythonCopy;
 
     setSystemLoaded(loaded: boolean): void { this.workFiles.setSystemLoaded(loaded); }
     setSessionSizeWarning(message: string): void { this.workFiles.setSessionSizeWarning(message); }
     override updateStudioAction(result: StudioActionResult): void {
+        if (result.request_id === this.cyclesRequest && this.cyclesRequest) {
+            this.cyclesRequest = undefined;
+            this.cyclesActionError = result.ok ? "" : result.error_message || "Cycles request failed.";
+            this.scheduleRender();
+            return;
+        }
         if (this.pythonCopy.update(result)) return;
         super.updateStudioAction(result);
         if (this.workFiles.updateResult(result)) this.onRestoreComplete?.();
+    }
+
+    setCyclesState(state: StudioCyclesState): void {
+        this.cyclesState = state;
+        this.scheduleRender();
+    }
+
+    private requestCycles(cancel: boolean): void {
+        const job = this.cyclesState?.job_id;
+        if (this.cyclesRequest || (cancel ? !job : job)) return;
+        const requestId = studioRequestId("cycles-still");
+        this.cyclesRequest = requestId;
+        this.cyclesActionError = "";
+        this.ctx.onAction(cancel ? "cycles_still_cancel" : "cycles_still_start",
+            { request_id: requestId, ...(cancel ? { job_id: job } : {}) });
+        this.scheduleRender();
     }
 
     setImageResult(pending: boolean, message: string): void {
@@ -149,7 +174,7 @@ export class ExportPanel extends BasePanel {
         this.host.appendChild(makeSectionHeader("Export"));
         this.host.appendChild(this.renderGlobalStatusCard());
 
-        if (this.cyclesStill || this.cyclesError) this.host.appendChild(this.renderCyclesCard());
+        if (this.cyclesState || this.cyclesStill || this.cyclesError) this.host.appendChild(this.renderCyclesCard());
 
         // 2. Publication Figures & Images Section
         this.host.appendChild(makeSectionHeader("Publication Figures & Images"));
@@ -166,6 +191,32 @@ export class ExportPanel extends BasePanel {
         const result = card();
         result.dataset.molsysviewerCyclesStill = "";
         result.appendChild(makeSectionHeader("Cycles still"));
+        if (this.cyclesState) {
+            const { device, phase, job_id } = this.cyclesState;
+            result.dataset.molsysviewerCyclesPhase = phase;
+            const start = makeButton(`Render with Cycles (${device})`, () => this.requestCycles(false));
+            start.dataset.molsysviewerCyclesStart = "";
+            start.disabled = !!(this.cyclesRequest || job_id);
+            result.appendChild(start);
+            if (job_id && phase !== "cancelling") {
+                const cancel = makeButton("Cancel Cycles render", () => this.requestCycles(true));
+                cancel.dataset.molsysviewerCyclesCancel = "";
+                cancel.disabled = !!this.cyclesRequest;
+                result.appendChild(cancel);
+            }
+            const descriptions = {
+                idle: "", capturing: "Capturing the live camera…", rendering: "Rendering in Blender…",
+                cancelling: "Cancelling the render…", cancelled: "Render cancelled.",
+                complete: "Render complete.", error: this.cyclesState.error_message || "Cycles render failed.",
+            };
+            const message = this.cyclesActionError || descriptions[phase];
+            if (message) {
+                const status = document.createElement("div");
+                status.setAttribute("role", "status");
+                status.textContent = message;
+                result.appendChild(status);
+            }
+        }
         if (this.cyclesError) {
             const status = document.createElement("div");
             status.setAttribute("role", "status");
@@ -200,7 +251,9 @@ export class ExportPanel extends BasePanel {
             Object.assign(download.style, { color: "#adbfff", fontSize: "11px", alignSelf: "flex-start" });
             result.append(info, camera, image, details, download);
         }
-        result.appendChild(makeButton("Dismiss Cycles still", () => this.clearCyclesStill()));
+        if (this.cyclesStill || this.cyclesError) {
+            result.appendChild(makeButton("Dismiss Cycles still", () => this.clearCyclesStill()));
+        }
         return result;
     }
 

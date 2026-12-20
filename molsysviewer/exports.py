@@ -106,6 +106,7 @@ class ExportManager:
 
     def __init__(self, view: Any) -> None:
         self._view = view
+        self._cycles_studio = None
 
     @signal(tags=["export", "html"], extra_factory=_export_html_signal_extra)
     @digest()
@@ -228,6 +229,34 @@ class ExportManager:
             camera_snapshot=camera_snapshot,
             illumination=normalize_illumination(illumination),
         )
+
+    @signal(tags=["export", "image", "cycles"])
+    @digest()
+    def configure_cycles_still(
+        self, filename: str | Path, *, session_path: str | Path, blender_executable: str | Path | None = None,
+        samples: int = 32, gpu_uuid: str | None = None, skip_digestion: bool = False,
+    ) -> None:
+        """Enable the experimental Cycles still control in the embedded Studio.
+
+        Supply a trusted, self-contained 181L Blender project and its exact
+        source session. Studio uses the active perspective camera and checks
+        that the scientific scene still matches that session. Blender 4.5 LTS
+        is found on PATH unless an executable is supplied. Rendering uses
+        CPU by default. An NVIDIA UUID explicitly selects OptiX.
+        """
+        from .viewer._cycles_studio import CyclesStudio
+
+        if self._view.closed:
+            raise RuntimeError("The MolSysViewer view is closed.")
+        if self._cycles_studio is not None and self._cycles_studio.job_id is not None:
+            raise RuntimeError("Cancel the current Cycles job before reconfiguring it.")
+        self._cycles_studio = CyclesStudio(self._view, filename, session_path, blender_executable, samples, gpu_uuid)
+        self._cycles_studio.publish()
+
+    @property
+    def last_cycles_still_observation(self) -> dict | None:
+        """Return a detached receipt for the most recent completed Studio render."""
+        return None if self._cycles_studio is None else self._cycles_studio.observation()
 
     @signal(tags=["export", "image"])
     @digest()

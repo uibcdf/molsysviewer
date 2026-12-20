@@ -8,6 +8,7 @@ def digest_filename(filename, caller=None):
     if caller in {
         "molsysviewer.exports.figure_bundle",
         "molsysviewer.exports.show_cycles_still",
+        "molsysviewer.exports.configure_cycles_still",
         "molsysviewer.figures.read_figure_evidence",
     }:
         if isinstance(filename, PathLike):

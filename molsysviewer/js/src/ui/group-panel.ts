@@ -26,7 +26,7 @@ import { MeasuresPanel, MeasurementSeries, MeasurementSettings, MeasurementSumma
 import { AnnotationsPanel, AnnotationSettings, AnnotationSummary } from "./panels/annotations-panel";
 import { InteractionsPanel } from "./panels/interactions-panel";
 import type { InteractionSummariesMessage, InteractionInspection, InteractionInterfaceReport, InteractionSummary, ContactPersistenceReport } from "../managers/handlers/interaction-handlers";
-import type { SetTrajectoryComparisonMessage, StudioCyclesStill } from "../messages/viewer-messages";
+import type { SetTrajectoryComparisonMessage, StudioCyclesState, StudioCyclesStill } from "../messages/viewer-messages";
 import { ShapesPanel, ShapeRenderStatus, ShapeSummary } from "./panels/shapes-panel";
 import { PanelShell } from "./panel-shell";
 import { CompactPanelNavigation } from "./compact-panel-navigation";
@@ -976,6 +976,7 @@ export class GroupPanel {
     setImageSource(source: "local" | "associated" | "unavailable"): void { this.exportPanel.setImageSource(source); }
     setImageResult(pending: boolean, message: string): void { this.exportPanel.setImageResult(pending, message); }
     receiveCyclesStill(still: StudioCyclesStill): void { void this.exportPanel.receiveCyclesStill(still); }
+    setCyclesState(state: StudioCyclesState): void { this.exportPanel.setCyclesState(state); }
     clearCyclesStill(): void { this.exportPanel.clearCyclesStill(); }
     setMovieState(state: MoviePanelState): void { this.moviePanel?.setState(state); }
 

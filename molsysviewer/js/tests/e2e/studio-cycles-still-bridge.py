@@ -1,16 +1,14 @@
-"""Render and present one frozen Cycles still on a real MolSysViewer view."""
+"""Exercise the configured Studio Cycles job on the real 181L view."""
 
 import argparse
-import asyncio
 import importlib.util
 import json
+import os
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(ROOT))
-
-from devtools.benchmarks.cycles_cpu_worker import render_cpu_still
 
 import molsysviewer as msv
 
@@ -18,39 +16,30 @@ import molsysviewer as msv
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--serve", action="store_true")
-    for name in ("session", "project", "blender", "workspace", "optix_png", "optix_receipt"):
+    for name in ("session", "project", "blender", "optix_png", "optix_receipt"):
         parser.add_argument("--" + name.replace("_", "-"), type=Path, required=True)
     args = parser.parse_args()
-    cpu_image = args.workspace / "render-cpu.png"
-    task = None
+    view = msv.load_session(args.session)
+    view.export.configure_cycles_still(
+        args.project, session_path=args.session, blender_executable=args.blender, samples=96
+    )
 
     def action(view, event):
-        nonlocal task
         operation = event.get("cycles_fixture")
-        if operation == "start":
-            if task is not None:
-                raise RuntimeError("The fixture owns one render")
-            # The browser must apply its new camera before this real CPU
-            # render finishes, including on a fast or busy receiving host.
-            task = asyncio.create_task(render_cpu_still(args.blender, args.project, cpu_image, samples=96))
-            return True
-        if operation == "status":
-            if task is None:
-                raise RuntimeError("The fixture has not started Blender")
-            return {"render_finished": task.done(), "receipt": task.result() if task.done() else None}
-        if operation == "deliver":
-            if task is None or not task.done():
-                raise RuntimeError("The actual Blender render is not complete")
-            view.export.show_cycles_still(cpu_image, observation=task.result())
+        if operation == "change-scene":
+            view.shapes.add_sphere(center="[3, 3, 3] nm", radius="0.3 nm", tag="changed-scene")
             return True
         if operation == "deliver-optix":
             receipt = json.loads(args.optix_receipt.read_text())
             view.export.show_cycles_still(args.optix_png, observation=receipt)
             return {"receipt": receipt}
         if operation == "inspect":
+            children = Path(f"/proc/self/task/{os.getpid()}/children").read_text().split()
             return {
+                "children": [int(pid) for pid in children],
+                "receipt": view.export.last_cycles_still_observation,
                 "stored_preview": any(
-                    op.get("op") == "show_studio_cycles_still" for op in view._build_export_messages()
+                    "cycles" in op.get("op", "") for op in view._build_export_messages()
                 )
             }
         return False
@@ -59,7 +48,7 @@ def main():
     spec = importlib.util.spec_from_file_location("studio_cycles_canvas", fixture)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    module.serve(msv.load_session(args.session), action, async_processing=True)
+    module.serve(view, action, async_processing=True)
 
 
 if __name__ == "__main__":

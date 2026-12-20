@@ -1835,6 +1835,7 @@ export function render({ model, el, runtimeSource }: { model: any; el: HTMLEleme
             const panelLocal = msg.op === "mount_addon_panel" || msg.op === "addon_panel_message"
                 || msg.op === "studio_action_result"
                 || msg.op === "show_studio_cycles_still"
+                || msg.op === "set_studio_cycles_state"
                 || relayTarget === envelopeAdapter.widgetHostEndpoint;
             enqueueMessage(msg, { syncToPopup: !panelLocal, authorityCamera: true });
         };
