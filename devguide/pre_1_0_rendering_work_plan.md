@@ -6,7 +6,7 @@ turn a discovery into a figure or film without leaving MolSysViewer, and
 let a colleague reopen the exact scientific state behind it. Speed, visual
 quality, scientific accuracy and reproducibility each need their own evidence.
 
-**[Phase 4 has a reproducible 181L CPU still](#delivery-order).** New to the project?
+**[Phase 4 has a portable 181L CPU figure](#delivery-order).** New to the project?
 Follow the [first-day exercise and 181L replay](rendering_first_task.md).
 For the next sequence of contributions, [start here](#start-here).
 Keep the default renderer, dependency list, release gates and tag schedule
@@ -67,7 +67,7 @@ software and GPU measurements.
 | [1 · progressive lighting](#1-progressive-lighting-for-still-images) | 0 | **Automated comparisons complete.** [Python](performance/181l_illumination_api_20261217.md) and [Studio](performance/studio_illumination_20261218.md) preserve ordinary defaults. The [181L print comparison](performance/181l_print_20261218.md) covers three backgrounds. [TcTIM](performance/tctim_scalar_20261218.md) covers measured scalar colours in `1e35f113`. Human print review remains open. |
 | [2 · styles and panels](#2-reusable-publication-and-illustration-styles) | 1 | **Prototype verified.** [Studio replay](performance/181l_studio_style_20261218.md), [181L vector proofs](performance/181l_vector_20261218.md), [synthetic coverage](performance/tctim_persistence_20261218.md) and [181L illustration](performance/181l_illustration_20261219.md) have independent checks. The [quantitative 1TCD comparison](performance/tctim_illustration_20261220.md) preserves exact values and measures contour effects on two papers. Human review and public controls remain open. |
 | [3 · editable Blender scene](#3-editable-blender-scene) | 0 and frozen 181L | **181L exit verified.** The [editable project](performance/181l_blender_project_20261220.md) reopens in a separate Blender process with the original camera and 53 lining atoms. Its structural cut inverts while the two wall cuts stay fixed. A procedural assembly route remains exploratory. |
-| [4 · Cycles stills](#4-still-images-with-blender-cycles) | 2, 3 | **CPU worker verified.** The [181L still](performance/181l_cycles_cpu_20261220.md) reproduced byte for byte in two fresh processes. Cancellation preserved the previous image. Next bind the independent CPU image and the frozen scientific observation in a figure bundle. |
+| [4 · Cycles stills](#4-still-images-with-blender-cycles) | 2, 3 | **CPU figure verified.** The [181L figure](performance/181l_cycles_figure_20261220.md) reopens with its scientific observation, original pixels and callouts. Use it as the reference for explicit physical-GPU selection and Studio comparison. |
 | [5 · Movie](#5-animations-and-video-through-movie) | 4 and Movie evaluator | **Planned.** Interrupt, resume and decode a timed sequence. |
 | [6 · interactive preview](#6-interactive-blender-preview-in-jupyter-and-qt) | 4 and sample identity from 5 | **Planned.** Scrub, reconnect and close without stale images or orphan workers. |
 | [7 · GPU comparison](#7-webgpu-and-native-gpu-rendering) | 1, 2, 4 and timing from 5 | **Planned.** Compare matched renders, picks and device recovery. |
@@ -645,10 +645,11 @@ from the feasibility check as a negative control for relying on meshes alone.
    ran twice in real Blender. The [worker tests](../tests/test_cycles_cpu_worker.py)
    exercise an absent executable, a failed render, timeout, invalid
    output, cancellation during sampling and a successful retry.
-2. **Independent image checks.** Connect the worker result to
-   [figure export](../molsysviewer/exports.py). Extend the
-   [precision controls](../tests/test_figure_bundle_precision.py) with the
-   original producer samples before comparing CPU and GPU.
+2. **Independent CPU figure verified.** The [181L comparison](performance/181l_cycles_figure_20261220.md)
+   uses [figure export](../molsysviewer/exports.py) to bind the original
+   producer pixels, frozen science, label layer and session. The matched
+   GPU still next needs its actual device receipt and a comparison against
+   the same camera, silhouette, alpha and label positions.
 3. **Compare in Studio.** Start from the [export panel](../molsysviewer/js/src/ui/panels/export-panel.ts)
    and [originating canvas checks](../molsysviewer/js/tests/e2e/studio-image-export.e2e.ts).
    Change the live pose during a still render. Show the correct frozen
@@ -941,9 +942,8 @@ workers. Review remaining gaps before advertising support.
    and compare them with 181L when the human review resumes. Retain the
    [deferred 0b checks](#remaining-0b-work) and repeat the real kernel on
    installed artifacts at qualification.
-3. **Next independent implementation.** Verify the [shared Cycles CPU still](development_data.md#december-20-cycles-cpu-still)
-   and carry the frozen observation and labels through the
-   [figure comparison](#4-still-images-with-blender-cycles).
+3. **Next independent implementation.** Verify the [portable 181L CPU figure](development_data.md#december-20-portable-cycles-181l-figure)
+   and use it as the reference for the [matched GPU still](#4-still-images-with-blender-cycles).
    Use the [dependencies](#delivery-order) and [checkpoint](checkpoints.md#resume-development)
    for the work that can continue in parallel.
 

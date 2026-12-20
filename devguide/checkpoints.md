@@ -2,9 +2,9 @@
 
 ## Resume in one page
 
-**2026-12-20 — phase 4, 181L Cycles CPU worker verified.**
+**2026-12-20 — phase 4, 181L Cycles CPU figure reopened.**
 Start from Forgejo `main` in `MolI_dev@3.14`. The latest rendering
-producer is `f1f32663`. The current plan records dependencies and
+producer is `c6a29109`. The current plan records dependencies and
 acceptance checks for each phase. [Delivery order](pre_1_0_rendering_work_plan.md#delivery-order)
 
 - **Completed.** Phase 0a is implemented. Phase 0b and phase 1 have
@@ -26,6 +26,9 @@ acceptance checks for each phase. [Delivery order](pre_1_0_rendering_work_plan.m
 - **Cycles CPU.** Two fresh processes reproduced the 181L still and
   its receipt. Cancellation during sampling preserved the previous image
   and retired Blender and task staging. [Worker and still](performance/181l_cycles_cpu_20261220.md)
+- **Cycles figure.** The [relocated 181L bundle](performance/181l_cycles_figure_20261220.md)
+  recovered the scientific observation, original samples and label layer.
+  At half alpha the Cycles and Mol* silhouettes overlap by 97.38% of their union.
 - **Pending review.** Physical display, visible Qt and human print review
   are deferred. Public presets and composition controls await a design
   decision. Hosted CI remains due at the applicable validation checkpoints.
@@ -310,12 +313,11 @@ with its owner's reading packet. Record findings against the exact revision.
 
 ### Resume development
 
-**Next implementation.** Use the [verified Cycles still](development_data.md#december-20-cycles-cpu-still)
-to exercise the figure boundary. Bind the frozen observation, camera
-and CPU recipe to the figure bundle. Independently compare anchors,
-alpha, silhouettes and overlay placement with the original Mol* image.
-Keep GPU device selection, render profiles and Studio receiving in
-the phase 4 sequence.
+**Next implementation.** Use the [portable CPU figure](development_data.md#december-20-portable-cycles-181l-figure)
+as the reference for physical-GPU device selection and receiving.
+Keep camera, structure, recipe and labels fixed for the matched
+image check. Record visual and numerical acceptance before delivering
+the result alongside Mol* in Studio and Jupyter.
 [Phase 4 sequence](pre_1_0_rendering_work_plan.md#4-still-images-with-blender-cycles)
 
 **Remaining phase 2 work.** Verify the [1TCD proofs](development_data.md#december-20-tctim-illustration)

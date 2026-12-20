@@ -3742,3 +3742,50 @@ Blender process and preserves an existing destination on interruption.
 MOLSYSVIEWER_RENDERING_DATA="$data" MOLSYSVIEWER_181L_BLENDER="$MSV_BLENDER_EXE" \
     python -B -m pytest --receptor=llm tests/test_cycles_cpu_worker.py
 ```
+
+## December 20 portable Cycles 181L figure
+
+The [figure comparison](performance/181l_cycles_figure_20261220.md)
+lives in `qualification/pre-1.0/2026-12-20-181l-cycles-figure/`.
+Open `comparison.png` to see the matched Mol* and Cycles images.
+`181L-cycles.png` and its sibling `181L-cycles.msv` hold the portable
+figure. `overlay.png` holds the labels and legend. `cycles-render.png`
+preserves the original CPU PNG as a hard link to the previous evidence
+while both directories share a filesystem. Keep the two original
+layers with the bundle for a complete independent check.
+
+In `MolI_dev@3.14`, verify the retained files and reopen the figure from
+the checkout root. This step uses the published bundle and its
+inspection. Blender, a browser and the external scene inputs are
+needed only for their separate producer checks.
+
+```bash
+checkout="$PWD"
+data=/fast_data_2/MolI/molsysviewer/local_data
+study="$data/qualification/pre-1.0/2026-12-20-181l-cycles-figure"
+(
+    set -euo pipefail
+    (cd "$data" && sha256sum --check --quiet "$checkout/devguide/development_data.sha256")
+    (cd "$study" && sha256sum --check --quiet SHA256SUMS)
+    python -B -m devtools.benchmarks.rendering_181l_cycles_figure receive "$study" | \
+        cmp - "$study/inspection.json"
+)
+```
+
+To reproduce the comparison from its frozen inputs, run the producer
+at `c6a29109`. Use the recorded Pillow version when comparing the
+regenerated label pixels. The rebuilt session is checked by its
+scientific state. Each save has its own file SHA-256 and matching
+embedded figure receipt.
+
+```bash
+(
+    set -euo pipefail
+    work=$(mktemp -d "${TMPDIR:-/tmp}/msv-cycles-figure.XXXXXXXX")
+    trap 'rm -rf -- "$work"' EXIT
+    export MPLCONFIGDIR="$work/mpl"
+    python -B -m devtools.benchmarks.rendering_181l_cycles_figure build "$data" "$work/figure"
+    python -B -m devtools.benchmarks.rendering_181l_cycles_figure receive "$work/figure" | \
+        cmp - "$study/inspection.json"
+)
+```
