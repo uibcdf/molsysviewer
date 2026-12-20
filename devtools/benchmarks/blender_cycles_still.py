@@ -1,6 +1,8 @@
 """Render one trusted, self-contained project inside the selected Blender."""
 
 import json
+import os
+import re
 import sys
 from hashlib import sha256
 from pathlib import Path
@@ -16,9 +18,36 @@ LIGHTS = (
 )
 
 
+def _enable_optix(scene, requested):
+    if os.environ.get("CUDA_VISIBLE_DEVICES") != requested["uuid"]:
+        raise RuntimeError("The selected NVIDIA device is not isolated in this Blender process")
+    prefs = bpy.context.preferences.addons["cycles"].preferences
+    try:
+        prefs.compute_device_type = "OPTIX"
+    except (TypeError, ValueError) as error:
+        raise RuntimeError("OptiX is unavailable in this Blender build and driver") from error
+    devices = prefs.get_devices_for_type("OPTIX")
+    matches = [device for device in devices if device.type == "OPTIX"]
+    if len(matches) != 1:
+        raise RuntimeError("Expected exactly one visible OptiX device")
+    selected = matches[0]
+    pci = re.search(r"_([0-9a-f]{4}:[0-9a-f]{2}:[0-9a-f]{2})_OptiX$", selected.id, flags=re.IGNORECASE)
+    if pci is None or pci[1].lower() != requested["pci_address"].rsplit(".", 1)[0]:
+        raise RuntimeError(f"OptiX enumerated an unexpected PCI slot: {selected.id}")
+    for device in prefs.devices:
+        device.use = device.id == selected.id
+    scene.cycles.device = "GPU"
+    return {
+        "backend": prefs.compute_device_type,
+        "cycles_id": selected.id,
+        "pci_slot": pci[1].lower(),
+        "physical": requested,
+    }
+
+
 def render(work):
     if bpy.app.version[:2] != (4, 5):
-        raise RuntimeError(f"The CPU experiment requires Blender 4.5 LTS; received {bpy.app.version_string}")
+        raise RuntimeError(f"The Cycles experiment requires Blender 4.5 LTS; received {bpy.app.version_string}")
     if not bpy.app.build_options.cycles:
         raise RuntimeError("The selected Blender build has no Cycles renderer")
     if any(path not in {"", "//"} for path in bpy.utils.blend_paths(packed=False)):
@@ -51,6 +80,7 @@ def render(work):
 
     scene.render.engine = "CYCLES"
     scene.cycles.device = "CPU"
+    gpu = _enable_optix(scene, request["gpu"]) if request.get("gpu") is not None else None
     scene.cycles.samples = request["samples"]
     scene.cycles.seed = request["seed"]
     scene.cycles.use_animated_seed = False
@@ -90,7 +120,7 @@ def render(work):
             "embedded_input_sha256": sha256(stored.encode("ascii")).hexdigest(),
         }
     receipt = {
-        "schema": "molsysviewer.cycles-cpu-still@1",
+        "schema": "molsysviewer.cycles-gpu-still@1" if gpu else "molsysviewer.cycles-cpu-still@1",
         "blender_version": bpy.app.version_string,
         "blender_build": bpy.app.build_hash.decode("ascii"),
         "engine": scene.render.engine,
@@ -117,6 +147,8 @@ def render(work):
         },
         "lighting": {"sun_rig_camera_space": LIGHTS, "ambient_linear": [0.18, 0.18, 0.18], "ambient_strength": 0.35},
     }
+    if gpu is not None:
+        receipt["gpu"] = gpu
     (work / "render.json").write_text(json.dumps(receipt, allow_nan=False, sort_keys=True))
 
 

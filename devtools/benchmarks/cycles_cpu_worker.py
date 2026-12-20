@@ -1,10 +1,12 @@
-"""Run one isolated Blender 4.5 Cycles CPU still for development."""
+"""Run an isolated Blender 4.5 Cycles still with CPU or one selected OptiX GPU."""
 
 import argparse
 import asyncio
+import csv
 import json
 import math
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -18,6 +20,33 @@ from pathlib import Path
 from molsysviewer._private.png import SIGNATURE, _validate_canvas, chunks
 
 WORKER = Path(__file__).with_name("blender_cycles_still.py")
+_UUID = re.compile(r"GPU-[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}", re.IGNORECASE)
+_PCI = re.compile(r"(?P<domain>[0-9a-f]{4,8}):(?P<slot>[0-9a-f]{2}:[0-9a-f]{2})\.(?P<function>[0-7])", re.IGNORECASE)
+
+
+def _nvidia_device(uuid):
+    """Resolve an explicit physical UUID through the host NVIDIA inventory."""
+    if not isinstance(uuid, str) or not _UUID.fullmatch(uuid):
+        raise ValueError("Select OptiX with a complete NVIDIA GPU UUID")
+    try:
+        inventory = subprocess.run(
+            ["nvidia-smi", f"--id={uuid}", "--query-gpu=uuid,pci.bus_id,name,driver_version", "--format=csv,noheader"],
+            check=True,
+            capture_output=True,
+            text=True,
+            timeout=5,
+        )
+    except (OSError, subprocess.SubprocessError) as error:
+        raise RuntimeError(f"OptiX GPU unavailable in the NVIDIA inventory: {uuid}") from error
+    rows = list(csv.reader(inventory.stdout.splitlines(), skipinitialspace=True))
+    if len(rows) != 1 or len(rows[0]) != 4 or rows[0][0].lower() != uuid.lower():
+        raise RuntimeError(f"The NVIDIA inventory did not resolve one physical GPU: {uuid}")
+    physical, address, name, driver = rows[0]
+    match = _PCI.fullmatch(address)
+    if not match:
+        raise RuntimeError(f"Unexpected PCI address for the selected OptiX GPU: {address}")
+    pci_slot = f"{int(match['domain'], 16):04x}:{match['slot'].lower()}"
+    return {"uuid": physical, "pci_address": f"{pci_slot}.{match['function']}", "name": name, "driver": driver}
 
 
 def _sha256(path):
@@ -37,7 +66,7 @@ async def _retire(launch):
     await asyncio.wait_for(process.communicate(), timeout=3)
 
 
-async def _run(command, work, timeout, on_line):
+async def _run(command, work, timeout, on_line, gpu):
     env = {
         **os.environ,
         "BLENDER_USER_RESOURCES": str(work / "profile"),
@@ -45,6 +74,13 @@ async def _run(command, work, timeout, on_line):
         "OMP_NUM_THREADS": "1",
         "OPENBLAS_NUM_THREADS": "1",
     }
+    if gpu is not None:
+        env.update(
+            CUDA_DEVICE_ORDER="PCI_BUS_ID",
+            CUDA_VISIBLE_DEVICES=gpu["uuid"],
+            CUDA_CACHE_PATH=str(work / "cuda-cache"),
+            OPTIX_CACHE_PATH=str(work / "optix-cache"),
+        )
     launch = asyncio.create_task(
         asyncio.create_subprocess_exec(
             *command,
@@ -87,16 +123,24 @@ async def _run(command, work, timeout, on_line):
                 raise asyncio.CancelledError
 
 
-def _read_result(work, requested):
+def _read_result(work, requested, gpu=None):
     try:
         native = json.loads((work / "render.json").read_text())
+        device, schema = ("CPU", "cpu") if gpu is None else ("GPU", "gpu")
         if (
-            native["schema"] != "molsysviewer.cycles-cpu-still@1"
-            or (native["engine"], native["device"]) != ("CYCLES", "CPU")
+            native["schema"] != f"molsysviewer.cycles-{schema}-still@1"
+            or (native["engine"], native["device"]) != ("CYCLES", device)
             or not native["film_transparent"]
             or any(native[key] != requested[key] for key in requested)
         ):
             raise ValueError("Blender reported a different still recipe")
+        if gpu is not None and (
+            native["gpu"]["physical"] != gpu
+            or native["gpu"]["backend"] != "OPTIX"
+            or native["gpu"]["pci_slot"] != gpu["pci_address"].rsplit(".", 1)[0]
+            or not native["gpu"]["cycles_id"].endswith("_OptiX")
+        ):
+            raise ValueError("Blender did not confirm the selected physical OptiX device")
         png = work / "still.png"
         if not 33 < png.stat().st_size <= 5 * math.prod(requested["size_px"]) + 1024 * 1024:
             raise ValueError("Unexpected Cycles PNG size")
@@ -115,7 +159,7 @@ def _read_result(work, requested):
     return native | {"png_sha256": sha256(clean).hexdigest()}
 
 
-async def render_cpu_still(
+async def render_still(
     blender,
     project,
     out,
@@ -128,6 +172,7 @@ async def render_cpu_still(
     timeout=120,
     overwrite=False,
     on_line=None,
+    gpu_uuid=None,
 ):
     """Render to private staging, retaining any previous image up to publication."""
     if (
@@ -158,6 +203,7 @@ async def render_cpu_still(
     if not overwrite and os.path.lexists(destination):
         raise FileExistsError(destination)
     request = {"size_px": [width, height], "samples": samples, "seed": seed, "threads": threads}
+    gpu = _nvidia_device(gpu_uuid) if gpu_uuid is not None else None
     with tempfile.TemporaryDirectory(prefix=".msv-cycles-", dir=destination.parent) as scratch:
         work = Path(scratch)
         shutil.copyfile(source, work / "input.blend")
@@ -168,7 +214,7 @@ async def render_cpu_still(
             "project_sha256": _sha256(work / "input.blend"),
             "script_sha256": _sha256(script),
         }
-        (work / "request.json").write_text(json.dumps(request, allow_nan=False))
+        (work / "request.json").write_text(json.dumps(request | {"gpu": gpu}, allow_nan=False))
         await _run(
             [
                 str(executable),
@@ -189,16 +235,22 @@ async def render_cpu_still(
             work,
             timeout,
             on_line,
+            gpu,
         )
         if _sha256(executable) != provenance["executable_sha256"]:
             raise ValueError("The selected Blender executable changed during the render")
-        result = _read_result(work, request) | provenance
+        result = _read_result(work, request, gpu) | provenance
         image = work / "still.png"
         if overwrite:
             os.replace(image, destination)
         else:
             os.link(image, destination)
         return result
+
+
+async def render_cpu_still(blender, project, out, **settings):
+    """Keep the original CPU-only development entry point."""
+    return await render_still(blender, project, out, gpu_uuid=None, **settings)
 
 
 if __name__ == "__main__":
@@ -213,8 +265,9 @@ if __name__ == "__main__":
     parser.add_argument("--threads", type=int, default=4)
     parser.add_argument("--timeout", type=float, default=120)
     parser.add_argument("--overwrite", action="store_true")
+    parser.add_argument("--gpu-uuid", help="Select one physical NVIDIA UUID for Cycles OptiX")
     try:
-        receipt = asyncio.run(render_cpu_still(**vars(parser.parse_args())))
+        receipt = asyncio.run(render_still(**vars(parser.parse_args())))
     except subprocess.CalledProcessError as error:
         parser.exit(1, f"Blender exited with code {error.returncode}\n{error.stderr}\n")
     print(json.dumps(receipt, allow_nan=False, indent=2, sort_keys=True))

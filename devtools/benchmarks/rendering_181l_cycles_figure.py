@@ -167,14 +167,12 @@ def _overlay(historical):
     return overlay
 
 
-def _sheet(native, composed):
+def _sheet(native, composed, *, titles=("Mol* publication capture", "Blender Cycles CPU")):
     mat = native.getpixel((0, 0))
     result = Image.new("RGBA", SHEET, mat)
     draw = ImageDraw.Draw(result)
     font = ImageFont.load_default(size=19)
-    for point, image, name in zip(
-        PANEL, (native, composed), ("Mol* publication capture", "Blender Cycles CPU"), strict=True
-    ):
+    for point, image, name in zip(PANEL, (native, composed), titles, strict=True):
         x, y = point
         draw.text((x + 24, 22), name, anchor="lm", fill="#173450", font=font)
         result.paste(_rgba_after_matting(image, mat), (x, y))
