@@ -177775,6 +177775,7 @@ var ExportPanel = class extends BasePanel {
     this.imagePending = false;
     this.imageMessage = "";
     this.imageSource = "local";
+    this.cyclesError = "";
     this.workFiles = new WorkFileControls(ctx, hasAuthority);
     this.pythonCopy = new StudioPythonCopy(ctx, "copy_figure_python", "export", "Python figure recipe");
   }
@@ -177804,6 +177805,53 @@ var ExportPanel = class extends BasePanel {
     if (source === "unavailable") this.imageMessage = "Use a canvas to export PNG images.";
     this.scheduleRender();
   }
+  async receiveCyclesStill(receipt) {
+    this.cyclesDecode?.removeAttribute("src");
+    this.cyclesDecode = void 0;
+    this.cyclesError = "";
+    if (!receipt || !isPngDataUri(receipt.image_data_uri) || receipt.image_data_uri.length > 12 * 1024 * 1024 || !Array.isArray(receipt.size_px) || receipt.size_px.length !== 2 || !receipt.size_px.every((n) => Number.isInteger(n) && n > 0 && n <= 4096) || typeof receipt.camera !== "string" || typeof receipt.device !== "string" || typeof receipt.image_sha256 !== "string" || !/^[a-f0-9]{64}$/.test(receipt.image_sha256) || !Array.isArray(receipt.camera_world) || receipt.camera_world.length !== 4 || !receipt.camera_world.every((row3) => Array.isArray(row3) && row3.length === 4 && row3.every(Number.isFinite))) {
+      this.cyclesError = "Invalid Cycles still.";
+      this.scheduleRender();
+      return;
+    }
+    const image = document.createElement("img");
+    this.cyclesDecode = image;
+    image.alt = "Cycles render from the captured camera";
+    image.src = receipt.image_data_uri;
+    Object.assign(image.style, {
+      width: "100%",
+      height: "auto",
+      maxHeight: "min(52vh, 440px)",
+      objectFit: "contain",
+      background: "#f8f8f8",
+      borderRadius: "4px"
+    });
+    try {
+      await image.decode();
+      if (this.cyclesDecode !== image) return;
+      if (image.naturalWidth !== receipt.size_px[0] || image.naturalHeight !== receipt.size_px[1]) {
+        throw new Error("Unexpected Cycles preview size.");
+      }
+      this.cyclesStill?.image.removeAttribute("src");
+      this.host?.querySelector("[data-molsysviewer-cycles-still]")?.remove();
+      this.cyclesStill = { image, receipt };
+    } catch {
+      if (this.cyclesDecode !== image) return;
+      this.cyclesError = "Studio could not display the Cycles PNG.";
+      image.removeAttribute("src");
+    }
+    this.cyclesDecode = void 0;
+    this.scheduleRender();
+  }
+  clearCyclesStill() {
+    if (!this.cyclesDecode && !this.cyclesStill && !this.cyclesError) return;
+    this.cyclesDecode?.removeAttribute("src");
+    this.cyclesStill?.image.removeAttribute("src");
+    this.cyclesDecode = void 0;
+    this.cyclesStill = void 0;
+    this.cyclesError = "";
+    this.host?.querySelector("[data-molsysviewer-cycles-still]")?.remove();
+  }
   setScene(state) {
     this.state = { ...state };
     this.scheduleRender();
@@ -177826,12 +177874,53 @@ var ExportPanel = class extends BasePanel {
     this.host.replaceChildren();
     this.host.appendChild(makeSectionHeader("Export"));
     this.host.appendChild(this.renderGlobalStatusCard());
+    if (this.cyclesStill || this.cyclesError) this.host.appendChild(this.renderCyclesCard());
     this.host.appendChild(makeSectionHeader("Publication Figures & Images"));
     this.host.appendChild(this.renderFigureCard());
     this.host.appendChild(makeSectionHeader("HTML view"));
     this.host.appendChild(this.renderDataCard());
     this.host.appendChild(makeSectionHeader("Save and restore work"));
     this.host.appendChild(this.workFiles.root);
+  }
+  renderCyclesCard() {
+    const result2 = card2();
+    result2.dataset.molsysviewerCyclesStill = "";
+    result2.appendChild(makeSectionHeader("Cycles still"));
+    if (this.cyclesError) {
+      const status = document.createElement("div");
+      status.setAttribute("role", "status");
+      status.textContent = this.cyclesError;
+      result2.appendChild(status);
+    }
+    if (this.cyclesStill) {
+      const { image, receipt } = this.cyclesStill;
+      result2.dataset.molsysviewerCyclesSha256 = receipt.image_sha256;
+      const info = document.createElement("div");
+      info.dataset.molsysviewerCyclesDevice = "";
+      info.style.fontSize = "11px";
+      info.textContent = `${receipt.device} \xB7 ${receipt.size_px.join(" \xD7 ")} px`;
+      const camera2 = document.createElement("div");
+      camera2.dataset.molsysviewerCyclesCamera = "";
+      camera2.style.fontSize = "11px";
+      const source = [receipt.source, Number.isInteger(receipt.source_frame) ? `source frame ${receipt.source_frame}` : null].filter(Boolean).join(" \xB7 ");
+      camera2.textContent = `Captured camera \xB7 ${receipt.camera}${source ? ` \xB7 ${source}` : ""}`;
+      const details = document.createElement("details");
+      const title = document.createElement("summary");
+      title.textContent = "Captured camera transform in Blender coordinates";
+      const transform3 = document.createElement("pre");
+      transform3.dataset.molsysviewerCyclesTransform = "";
+      transform3.textContent = receipt.camera_world.map((row3) => row3.join("  ")).join("\n");
+      transform3.style.overflow = "auto";
+      details.append(title, transform3);
+      const download2 = document.createElement("a");
+      download2.href = receipt.image_data_uri;
+      download2.download = "molsysviewer-cycles.png";
+      download2.textContent = "Download Cycles PNG";
+      Object.assign(download2.style, { color: "#adbfff", fontSize: "11px", alignSelf: "flex-start" });
+      result2.append(info, camera2, image, details, download2);
+    }
+    result2.appendChild(makeButton2("Dismiss Cycles still", () => this.clearCyclesStill()));
+    return result2;
   }
   renderGlobalStatusCard() {
     const globalCard = card2();
@@ -191005,6 +191094,12 @@ var GroupPanel = class {
   setImageResult(pending, message) {
     this.exportPanel.setImageResult(pending, message);
   }
+  receiveCyclesStill(still) {
+    void this.exportPanel.receiveCyclesStill(still);
+  }
+  clearCyclesStill() {
+    this.exportPanel.clearCyclesStill();
+  }
   setMovieState(state) {
     this.moviePanel?.setState(state);
   }
@@ -191068,6 +191163,7 @@ var GroupPanel = class {
   }
   dispose() {
     this.compactNavigation?.dispose();
+    this.exportPanel.clearCyclesStill();
     this.systemPanel.dispose();
     this.measuresPanel.dispose();
     if (!this.sharedShell) {
@@ -194782,6 +194878,9 @@ var MolSysViewerController = class _MolSysViewerController {
             this.addonsPanel.updateStudioAction(msg);
           }
           break;
+        case "show_studio_cycles_still":
+          if (!this.isPanelOnly) this.groupPanel.receiveCyclesStill(msg.still);
+          break;
         case "set_movie_state":
           this.groupPanel.setMovieState(msg);
           break;
@@ -194946,6 +195045,7 @@ var MolSysViewerController = class _MolSysViewerController {
           this.checkCameraAfterSceneMutation("clear_scene");
           break;
         case "clear_all":
+          this.groupPanel.clearCyclesStill();
           this.comparisonSettings = null;
           this.measurementSummaries = [];
           this.groupPanel.setRegionMarks([]);
@@ -199541,7 +199641,7 @@ var PopupReplayLog = class {
     if (!message || typeof message !== "object") return;
     const op4 = operation(message);
     if (!op4) return;
-    if (op4 === "html_export_ready" || op4 === "studio_action_result" || op4 === "measurement_series" || op4 === "set_movie_state" || op4 === "result_plot_feedback" || op4 === "set_point_placement" || op4 === "system_file_browse_result" || op4 === "system_load_result") return;
+    if (op4 === "html_export_ready" || op4 === "studio_action_result" || op4 === "measurement_series" || op4 === "show_studio_cycles_still" || op4 === "set_movie_state" || op4 === "result_plot_feedback" || op4 === "set_point_placement" || op4 === "system_file_browse_result" || op4 === "system_load_result") return;
     if (op4 === "mount_addon_panel" || op4 === "addon_panel_message") return;
     if (isAutomaticBoxClear(message)) return;
     const boxAdd = (value) => value?.op === "add_network_links" && value.options?.tag === BOX_TAG;
@@ -203556,7 +203656,7 @@ function render({ model, el, runtimeSource }) {
     if (opts?.authorityCamera) cameraSyncState.receive(msg);
     messageQueue = messageQueue.then(async () => {
       if (!msg || typeof msg !== "object") return;
-      if (debug) sendLog("info", "[MolSysViewer] msg from Python:", msg);
+      if (debug && msg.op !== "show_studio_cycles_still") sendLog("info", "[MolSysViewer] msg from Python:", msg);
       const controller = await controllerPromise;
       if (!await cameraSync?.handleMessage(msg)) await controller.handleMessage(msg);
       if (opts?.syncToPopup) popupMgr.send("molsysviewer-sync-op", msg);
@@ -203698,7 +203798,7 @@ function render({ model, el, runtimeSource }) {
       queueFrontendRequest(msg, sendFrontendReply);
       return;
     }
-    const panelLocal = msg.op === "mount_addon_panel" || msg.op === "addon_panel_message" || msg.op === "studio_action_result" || relayTarget === envelopeAdapter.widgetHostEndpoint;
+    const panelLocal = msg.op === "mount_addon_panel" || msg.op === "addon_panel_message" || msg.op === "studio_action_result" || msg.op === "show_studio_cycles_still" || relayTarget === envelopeAdapter.widgetHostEndpoint;
     enqueueMessage(msg, { syncToPopup: !panelLocal, authorityCamera: true });
   };
   model.on("msg:custom", onCustomMsg);

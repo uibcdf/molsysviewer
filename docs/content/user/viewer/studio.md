@@ -36,7 +36,7 @@ Switching sections keeps the current scene and selection.
 | Layers | Group scene objects and control their visibility together. |
 | Viewport | Compare trajectory frames and adjust the camera, background, lighting and clipping sections. |
 | Movie | Author, preview and export an experimental Movie in a compatible live view. |
-| Export | Download PNG/HTML, save scene states and restore experimental sessions. |
+| Export | Download PNG/HTML, inspect a completed Cycles image, and save or restore work. |
 | Settings | Configure automatic hiding and the reveal area of canvas controls. |
 
 Regions distinguish **Hide/Show** from **Enable/Disable**. A hidden enabled region
@@ -387,6 +387,17 @@ requirement appears beside unavailable creation actions; their drafts remain
 available and do not get stuck waiting for Python.
 This HTML view is distinct from the experimental standalone Qt host. Use the Python
 export API when you want to save to a path in the Python environment.
+
+## Inspecting a completed Cycles still
+
+Use the Mol* canvas to explore and frame a scene. After rendering its
+frozen project with Cycles, pass the completed PNG and its producer
+receipt from Python with
+`view.export.show_cycles_still(filename, observation=receipt)`.
+Open **Studio → Export → Cycles still** to see the recorded device,
+dimensions and captured camera. The still stays on that camera while
+you continue to navigate in Mol*. You can download the original PNG
+or dismiss the result.
 
 ## Saving and restoring work
 

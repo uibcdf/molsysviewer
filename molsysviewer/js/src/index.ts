@@ -1652,7 +1652,7 @@ export function render({ model, el, runtimeSource }: { model: any; el: HTMLEleme
             messageQueue = messageQueue
                 .then(async () => {
                     if (!msg || typeof msg !== "object") return;
-                    if (debug) sendLog("info", "[MolSysViewer] msg from Python:", msg);
+                    if (debug && msg.op !== "show_studio_cycles_still") sendLog("info", "[MolSysViewer] msg from Python:", msg);
                     const controller = await controllerPromise;
                     if (!(await cameraSync?.handleMessage(msg))) await controller.handleMessage(msg);
                     if (opts?.syncToPopup) popupMgr.send("molsysviewer-sync-op", msg);
@@ -1834,6 +1834,7 @@ export function render({ model, el, runtimeSource }: { model: any; el: HTMLEleme
             }
             const panelLocal = msg.op === "mount_addon_panel" || msg.op === "addon_panel_message"
                 || msg.op === "studio_action_result"
+                || msg.op === "show_studio_cycles_still"
                 || relayTarget === envelopeAdapter.widgetHostEndpoint;
             enqueueMessage(msg, { syncToPopup: !panelLocal, authorityCamera: true });
         };

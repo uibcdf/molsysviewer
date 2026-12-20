@@ -901,6 +901,19 @@ export type RequestImageExportMessage = {
     camera_snapshot?: any;
 };
 
+export type StudioCyclesStill = {
+    image_data_uri: string;
+    image_sha256: string;
+    size_px: [number, number];
+    camera: string;
+    camera_world: number[][];
+    device: string;
+    source: string | null;
+    source_frame: number | null;
+};
+
+export type ShowStudioCyclesStillMessage = { op: "show_studio_cycles_still"; still: StudioCyclesStill };
+
 export type ClearActiveSelectionMessage = {
     op: "clear_active_selection";
 };
@@ -1093,6 +1106,7 @@ export type KnownViewerMessage =
     SetWorkspacePanelMessage |
     RequestCameraSnapshotMessage |
     RequestImageExportMessage |
+    ShowStudioCyclesStillMessage |
     ClearActiveSelectionMessage |
     SetActiveSelectionMessage |
     SaveSelectionMessage |

@@ -1,4 +1,6 @@
 import type { SceneState } from "../group-panel";
+import type { StudioCyclesStill } from "../../messages/viewer-messages";
+import { isPngDataUri } from "../../managers/studio-png";
 import type { ImageIllumination } from "../../plugin/image-illumination";
 import { BasePanel } from "./base-panel";
 import { PanelContext } from "./types";
@@ -27,6 +29,9 @@ export class ExportPanel extends BasePanel {
     private imagePending = false;
     private imageMessage = "";
     private imageSource: "local" | "associated" | "unavailable" = "local";
+    private cyclesStill?: { image: HTMLImageElement; receipt: StudioCyclesStill };
+    private cyclesDecode?: HTMLImageElement;
+    private cyclesError = "";
     private workFiles: WorkFileControls;
     private readonly pythonCopy: StudioPythonCopy;
 
@@ -52,6 +57,58 @@ export class ExportPanel extends BasePanel {
         this.imageSource = source;
         if (source === "unavailable") this.imageMessage = "Use a canvas to export PNG images.";
         this.scheduleRender();
+    }
+
+    async receiveCyclesStill(receipt: StudioCyclesStill): Promise<void> {
+        this.cyclesDecode?.removeAttribute("src");
+        this.cyclesDecode = undefined;
+        this.cyclesError = "";
+        if (!receipt || !isPngDataUri(receipt.image_data_uri)
+            || receipt.image_data_uri.length > 12 * 1024 * 1024
+            || !Array.isArray(receipt.size_px) || receipt.size_px.length !== 2
+            || !receipt.size_px.every(n => Number.isInteger(n) && n > 0 && n <= 4096)
+            || typeof receipt.camera !== "string" || typeof receipt.device !== "string"
+            || typeof receipt.image_sha256 !== "string" || !/^[a-f0-9]{64}$/.test(receipt.image_sha256)
+            || !Array.isArray(receipt.camera_world) || receipt.camera_world.length !== 4
+            || !receipt.camera_world.every(row => Array.isArray(row) && row.length === 4 && row.every(Number.isFinite))) {
+            this.cyclesError = "Invalid Cycles still.";
+            this.scheduleRender();
+            return;
+        }
+        const image = document.createElement("img");
+        this.cyclesDecode = image;
+        image.alt = "Cycles render from the captured camera";
+        image.src = receipt.image_data_uri;
+        Object.assign(image.style, {
+            width: "100%", height: "auto", maxHeight: "min(52vh, 440px)", objectFit: "contain",
+            background: "#f8f8f8", borderRadius: "4px",
+        });
+        try {
+            await image.decode();
+            if (this.cyclesDecode !== image) return;
+            if (image.naturalWidth !== receipt.size_px[0] || image.naturalHeight !== receipt.size_px[1]) {
+                throw new Error("Unexpected Cycles preview size.");
+            }
+            this.cyclesStill?.image.removeAttribute("src");
+            this.host?.querySelector("[data-molsysviewer-cycles-still]")?.remove();
+            this.cyclesStill = { image, receipt };
+        } catch {
+            if (this.cyclesDecode !== image) return;
+            this.cyclesError = "Studio could not display the Cycles PNG.";
+            image.removeAttribute("src");
+        }
+        this.cyclesDecode = undefined;
+        this.scheduleRender();
+    }
+
+    clearCyclesStill(): void {
+        if (!this.cyclesDecode && !this.cyclesStill && !this.cyclesError) return;
+        this.cyclesDecode?.removeAttribute("src");
+        this.cyclesStill?.image.removeAttribute("src");
+        this.cyclesDecode = undefined;
+        this.cyclesStill = undefined;
+        this.cyclesError = "";
+        this.host?.querySelector("[data-molsysviewer-cycles-still]")?.remove();
     }
 
     constructor(private readonly ctx: PanelContext, private readonly hasAuthority = true,
@@ -92,6 +149,8 @@ export class ExportPanel extends BasePanel {
         this.host.appendChild(makeSectionHeader("Export"));
         this.host.appendChild(this.renderGlobalStatusCard());
 
+        if (this.cyclesStill || this.cyclesError) this.host.appendChild(this.renderCyclesCard());
+
         // 2. Publication Figures & Images Section
         this.host.appendChild(makeSectionHeader("Publication Figures & Images"));
         this.host.appendChild(this.renderFigureCard());
@@ -101,6 +160,48 @@ export class ExportPanel extends BasePanel {
         this.host.appendChild(this.renderDataCard());
         this.host.appendChild(makeSectionHeader("Save and restore work"));
         this.host.appendChild(this.workFiles.root);
+    }
+
+    private renderCyclesCard(): HTMLDivElement {
+        const result = card();
+        result.dataset.molsysviewerCyclesStill = "";
+        result.appendChild(makeSectionHeader("Cycles still"));
+        if (this.cyclesError) {
+            const status = document.createElement("div");
+            status.setAttribute("role", "status");
+            status.textContent = this.cyclesError;
+            result.appendChild(status);
+        }
+        if (this.cyclesStill) {
+            const { image, receipt } = this.cyclesStill;
+            result.dataset.molsysviewerCyclesSha256 = receipt.image_sha256;
+            const info = document.createElement("div");
+            info.dataset.molsysviewerCyclesDevice = "";
+            info.style.fontSize = "11px";
+            info.textContent = `${receipt.device} · ${receipt.size_px.join(" × ")} px`;
+            const camera = document.createElement("div");
+            camera.dataset.molsysviewerCyclesCamera = "";
+            camera.style.fontSize = "11px";
+            const source = [receipt.source, Number.isInteger(receipt.source_frame) ? `source frame ${receipt.source_frame}` : null]
+                .filter(Boolean).join(" · ");
+            camera.textContent = `Captured camera · ${receipt.camera}${source ? ` · ${source}` : ""}`;
+            const details = document.createElement("details");
+            const title = document.createElement("summary");
+            title.textContent = "Captured camera transform in Blender coordinates";
+            const transform = document.createElement("pre");
+            transform.dataset.molsysviewerCyclesTransform = "";
+            transform.textContent = receipt.camera_world.map(row => row.join("  ")).join("\n");
+            transform.style.overflow = "auto";
+            details.append(title, transform);
+            const download = document.createElement("a");
+            download.href = receipt.image_data_uri;
+            download.download = "molsysviewer-cycles.png";
+            download.textContent = "Download Cycles PNG";
+            Object.assign(download.style, { color: "#adbfff", fontSize: "11px", alignSelf: "flex-start" });
+            result.append(info, camera, image, details, download);
+        }
+        result.appendChild(makeButton("Dismiss Cycles still", () => this.clearCyclesStill()));
+        return result;
     }
 
     private renderGlobalStatusCard(): HTMLDivElement {

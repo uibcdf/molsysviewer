@@ -229,6 +229,24 @@ class ExportManager:
             illumination=normalize_illumination(illumination),
         )
 
+    @signal(tags=["export", "image"])
+    @digest()
+    def show_cycles_still(
+        self, filename: str | Path, *, observation: dict[str, Any], skip_digestion: bool = False
+    ) -> None:
+        """Show a completed Cycles PNG and its render receipt in the live Studio Export panel.
+
+        Supply the producer receipt as observation after rendering a frozen
+        project. The displayed still uses the captured camera and leaves the
+        live Mol* scene available for navigation.
+        """
+        from ._private.cycles_still import studio_cycles_still
+
+        if self._view.closed or not self._view._ready:
+            raise RuntimeError("Display the MolSysViewer view before presenting a Cycles still.")
+        still = studio_cycles_still(filename, observation)
+        self._view._send_runtime_only({"op": "show_studio_cycles_still", "still": still})
+
     @signal(tags=["export", "figure"], extra_factory=_export_figure_signal_extra)
     @digest()
     def figure(

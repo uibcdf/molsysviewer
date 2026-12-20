@@ -23,7 +23,7 @@ import { normalizeControlsMode, normalizeViewerMode } from "../ui/local-ui-model
 
 import { VARELA_ROUND_WOFF2_DATA_URL } from "../assets/varela-round/font-data";
 import { disposeControls } from "../ui/controls";
-import { ViewerMessage, KnownViewerMessage, type SetTrajectoryComparisonMessage, type SystemSyncStateMessage } from "../messages/viewer-messages";
+import { ViewerMessage, KnownViewerMessage, type SetTrajectoryComparisonMessage, type ShowStudioCyclesStillMessage, type SystemSyncStateMessage } from "../messages/viewer-messages";
 import { LoadedStructure } from "../plugin/structure";
 import { installFontAtlasUploads } from "../plugin/font-atlas-uploads";
 import { LoaderHandlers } from "./handlers/loader-handlers";
@@ -2799,6 +2799,9 @@ export class MolSysViewerController {
                     if (msg.action === "download_image") this.imageDownloads.receive(msg);
                     else { this.groupPanel.updateStudioAction(msg); this.addonsPanel.updateStudioAction(msg); }
                     break;
+                case "show_studio_cycles_still":
+                    if (!this.isPanelOnly) this.groupPanel.receiveCyclesStill((msg as ShowStudioCyclesStillMessage).still);
+                    break;
                 case "set_movie_state": this.groupPanel.setMovieState(msg); break;
                 case "interaction_inspection": this.groupPanel.updateInteractionInspection(msg.request_id, msg.result); break;
                 case "interaction_interface_report": this.groupPanel.updateInteractionInterface(msg.request_id, msg.result); break;
@@ -2911,6 +2914,7 @@ export class MolSysViewerController {
                         this.checkCameraAfterSceneMutation("clear_scene");
                     break;
                 case "clear_all":
+                    this.groupPanel.clearCyclesStill();
                     this.comparisonSettings = null;
                     this.measurementSummaries = [];
                     this.groupPanel.setRegionMarks([]);
