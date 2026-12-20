@@ -4,14 +4,28 @@ import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { chromium, type Page } from "playwright";
+import { illustrated, type IllustrationRecipe } from "./wall-illustration";
+
+type Stage = [string, number, boolean, IllustrationRecipe?];
+const scalarStages: Stage[] = [
+    ["ordinary", 0, false], ["denoised", 64, true], ["raw", 64, false],
+    ["long", 256, true], ["repeat", 64, true], ["restored", 0, false],
+];
 
 export async function runScalarPrint(
     source: string, output: string, mount: (page: Page, scene: any, width: number, height: number) => Promise<void>,
+    illustration = false,
 ) {
     assert.ok(process.env.PW_CHROMIUM_BIN && !process.env.E2E_WS_ENDPOINT);
     const bytes = readFileSync(source);
     const scene = JSON.parse(bytes.toString());
     assert.equal(scene.rows.length, 68);
+    const stages: Stage[] = illustration
+        ? Object.entries(scene.illustration as Record<string, IllustrationRecipe>)
+            .map(([name, recipe]) => [name, 64, true, recipe])
+        : scalarStages;
+    if (illustration) assert.deepEqual(stages.map(row => row[0]),
+        ["baseline", "dark-combined", "dark-outline", "fill", "ignored", "light-combined", "light-outline", "restored"]);
     mkdirSync(output);
     const browser = await chromium.launch({
         headless: true, executablePath: process.env.PW_CHROMIUM_BIN,
@@ -29,18 +43,16 @@ export async function runScalarPrint(
             if (!(gl instanceof WebGL2RenderingContext) || !ext) throw new Error("WebGL2 identity missing");
             await c.setCameraSnapshot(pose, 0);
             cv.commit(true);
-            await w.Harness.readCanvasDraw(cv, () => performance.now(), 30000, undefined,
+            w.draw = () => w.Harness.readCanvasDraw(cv, () => performance.now(), 30000, undefined,
                 () => !c.plugin.state.data.behaviors.isUpdating.value && cv.commitQueueSize.value === 0);
+            await w.draw();
             return String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL));
         }, scene.camera);
         assert.match(renderer, /RTX 2080 Ti/);
         assert.doesNotMatch(renderer, /swiftshader|llvmpipe|softpipe|lavapipe|software/i);
         const records = [];
-        for (const [stage, iterations, denoise] of [
-            ["ordinary", 0, false], ["denoised", 64, true], ["raw", 64, false],
-            ["long", 256, true], ["repeat", 64, true], ["restored", 0, false],
-        ] as const) {
-            const result = await page.evaluate(async ({ iterations, denoise }) => {
+        for (const [stage, iterations, denoise, recipe] of stages) {
+            const capture = () => page.evaluate(async ({ iterations, denoise, transparent }) => {
                 const w = window as any, c = w.c, cv = c.plugin.canvas3d;
                 const source = c.getStructureData();
                 const state = () => structuredClone({ pose: c.getCameraSnapshot(), frame: c.trajectory.getTrajectoryState().currentFrame,
@@ -62,14 +74,19 @@ export async function runScalarPrint(
                 const labels = Array.from(svg.querySelectorAll("text"), item => item.textContent);
                 const requested = iterations ? { mode: "ssgi", iterations, denoise } : null;
                 let actual = null;
+                let art: unknown;
                 const start = performance.now();
                 const uri = await c.getImageDataUri({
-                    width: 2400, height: 1800, scale: 1, preset: "current", transparent: false,
+                    width: 2400, height: 1800, scale: 1, preset: "current", transparent,
                     movieOverlays, signal: new AbortController().signal,
                     ...(requested ? { illumination: requested, onIllumination: (value: unknown) => { actual = value; } } : {}),
+                    ...(transparent && { onIlluminationProgress: (n: number) => {
+                        if (n === iterations) art = w.artReceipt();
+                    } }),
                 });
                 const ms = performance.now() - start;
                 if (typeof uri !== "string") throw new Error(uri?.message ?? "Missing image");
+                if (transparent && !art) throw new Error("Missing native illustration receipt");
                 if (source !== c.getStructureData()) throw new Error("TcTIM was replaced");
                 const pass = c.plugin.helpers.viewportScreenshot.imagePass;
                 const sites = [];
@@ -96,8 +113,10 @@ export async function runScalarPrint(
                     }
                 }
                 return { uri, before, after: state(), labels, swatches, box: key.output, requested, actual,
-                    sites, ms, webglBytes: cv.webgl.resources.getByteCounts(), sampleLevel: pass.props.multiSample.sampleLevel };
-            }, { iterations, denoise });
+                    sites, ms, webglBytes: cv.webgl.resources.getByteCounts(), sampleLevel: pass.props.multiSample.sampleLevel,
+                    ...(art ? { illustration: art } : {}) };
+            }, { iterations, denoise, transparent: Boolean(recipe) });
+            const result = recipe ? await illustrated(page, recipe, 300, capture) : await capture();
             const { uri, ...sample } = result;
             assert.deepEqual(sample.before, sample.after);
             assert.equal(sample.before.atoms, 3983);
@@ -123,11 +142,20 @@ export async function runScalarPrint(
             records.push({ stage, hash, ...sample });
         }
         assert.equal(records[0].hash, records.at(-1)!.hash);
-        assert.equal(records[1].hash, records.at(-2)!.hash);
-        assert.equal(new Set(records.map(item => item.hash)).size, 4);
+        if (illustration) {
+            assert.equal(records[0].hash, records.find(item => item.stage === "ignored")!.hash);
+        } else {
+            assert.equal(records[1].hash, records.at(-2)!.hash);
+            assert.equal(new Set(records.map(item => item.hash)).size, 4);
+        }
         for (const record of records.slice(1)) {
             assert.deepEqual(record.sites, records[0].sites);
-            assert.deepEqual(record.before, records[0].before);
+            const comparable = (state: typeof record.before) => {
+                if (!illustration) return state;
+                const { ignoreOutline: _trialSetting, ...illumination } = state.illumination;
+                return { ...state, illumination };
+            };
+            assert.deepEqual(comparable(record.before), comparable(records[0].before));
         }
         await page.evaluate(() => (window as any).c.dispose());
         assert.deepEqual(errors, []);

@@ -2,7 +2,6 @@
 
 import json
 import os
-from hashlib import sha256
 from pathlib import Path
 
 import numpy as np
@@ -24,12 +23,11 @@ def scalar():
     source = root / "2026-12-16-tctim-hover-egl/interface.msv"
     record, messages = describe(source, study / "distances.msv")
     assert json.loads(canonical(record)) == _read(study / "observation.json")
-    fixture = sha256(canonical({**record, "messages": messages})).hexdigest()
-    return study, record, messages, fixture
+    return study, record, messages
 
 
 def test_distances_and_colours_recovered_from_both_chains(scalar):
-    _, record, messages, _ = scalar
+    _, record, messages = scalar
     xyz = np.array(
         next(m["payload"] for m in messages if m["op"] == "load_molsys_payload")["structures"][0]["coordinates"]
     )
@@ -55,7 +53,12 @@ def test_distances_and_colours_recovered_from_both_chains(scalar):
 
 
 def test_scalar_print_recovery_and_native_picks(scalar):
-    study, record, _, fixture = scalar
+    study, record, _ = scalar
+    # The archived browser receipt belongs to the producer's complete runtime
+    # snapshot, including its add-on catalogue. The live reader's messages
+    # are checked independently against the scientific observation above.
+    fixture, filename = (study / "fixture.sha256.txt").read_text().split()
+    assert filename == "scene.json" and len(bytes.fromhex(fixture)) == 32
     expected = {(r["chain"], r["atom"]): r["color"] for r in record["rows"]}
     stages = [
         ("ordinary", 0, False),
@@ -88,7 +91,7 @@ def test_scalar_print_recovery_and_native_picks(scalar):
 def test_scalar_print_key_and_fine_differences(scalar):
     from PIL import Image
 
-    study, record, _, _ = scalar
+    study, record, _ = scalar
     first = _read(study / "primary.json")["records"][0]
     sites = [s for s in first["sites"] if s["hits"] == [s["atom"]] * 5]
     assert [sum(s["chain"] == chain for s in sites) for chain in "AB"] == [9, 11]

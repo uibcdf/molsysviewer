@@ -1,15 +1,15 @@
-/** Disposable 181L print experiment. Use native canvas settings and observe the actual SSGI pass. */
+/** Disposable print experiments. Observe the actual SSGI pass. */
 import assert from "node:assert/strict";
 import type { Page } from "playwright";
 
-type Recipe = {
+export type IllustrationRecipe = {
     fill: { ambient: number; diffuse: number } | null;
     outline: { threshold: number; color: number; includeTransparent: boolean } | null;
     ignoreOutline: boolean;
     scales: Record<number, number>;
 };
 
-export async function illustrated<T>(page: Page, recipe: Recipe, ppi: number, capture: () => Promise<T>) {
+export async function illustrated<T>(page: Page, recipe: IllustrationRecipe, ppi: number, capture: () => Promise<T>) {
     const original = await page.evaluate(() => {
         const w = window as any, cv = w.c.plugin.canvas3d;
         w.artSettings = () => {

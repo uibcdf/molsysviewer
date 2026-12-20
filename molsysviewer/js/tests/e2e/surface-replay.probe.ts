@@ -227,8 +227,8 @@ async function comparison(page: Page, scene: any) {
     console.log(JSON.stringify({ mode: "comparison", sha256: scene.sha256, pairs: scene.pairs.length, hits }));
 }
 
-if (process.argv[2] === "--scalar") {
-    await runScalarPrint(resolve(process.argv[3]), resolve(process.argv[4]), mount);
+if (process.argv[2] === "--scalar" || process.argv[2] === "--scalar-illustration") {
+    await runScalarPrint(resolve(process.argv[3]), resolve(process.argv[4]), mount, process.argv[2] === "--scalar-illustration");
 } else if (process.argv[2] === "--print") {
     await runWallPrint(resolve(process.argv[3]), resolve(process.argv[4]), process.argv[5], mount, pocket);
 } else if (process.argv[2] === "--baseline") {
