@@ -4076,3 +4076,67 @@ began. Check that only the first two PNGs exist. A request with
 sample count. Compare the result with the clean sequence and verify the
 reuse ledger. Close the temporary engine, encoder and replay workspace
 after collecting the checked results.
+
+## December 20 HED Cycles Movie
+
+The [lysozyme and HED benchmark](performance/hed_cycles_movie_20261220.md)
+uses MolSysViewer `2e89bbc1`. The shared directory is
+`qualification/pre-1.0/2026-12-20-hed-cycles-movie/`.
+`story/` contains the saved Movie, portable offline HTML, canonical
+coordinates and the expected samples. Each numbered directory under
+`native/` contains the geometry drawn by Mol*, the overlay raster and a
+receipt for the source frame, ownership, plot and legend. `packets/`
+contains the exact embedded inputs given to Blender. `video/` contains
+the transparent films, composed frames, renderer receipts and verified
+three-second MP4. The resume and independent timing ledgers and the focused
+regressions are in `receipts/`. The editable projects can be rebuilt from
+the frozen inputs.
+
+From the repository root in `MolI_dev@3.14`, use the declared JavaScript
+dependencies, the [pinned FFmpeg provider](#december-20-181l-cycles-movie),
+Blender 4.5.17 and a local Chromium with WebGL2. The renderer runs with four
+CPU threads. Replay starts from the retained Movie so the source and camera
+identity remain fixed. Run `prepare` to author and recover another copy
+of the same control.
+
+```bash
+root="$PWD"
+data=/fast_data_2/MolI/molsysviewer/local_data
+study="$data/qualification/pre-1.0/2026-12-20-hed-cycles-movie"
+encoder_study="$data/qualification/pre-1.0/2026-12-20-181l-cycles-movie"
+(cd "$data" && sha256sum --check --quiet "$root/devguide/development_data.sha256")
+(cd "$study" && sha256sum --check --quiet SHA256SUMS)
+work=$(mktemp -d "${TMPDIR:-/tmp}/msv-hed-cycles-movie.XXXXXXXX")
+python -B -m pip install --no-deps --only-binary=:all: --require-hashes \
+    --target "$work/encoder" -r "$encoder_study/receipts/ffmpeg-requirement.txt"
+export PYTHONPATH="$root:$work/encoder"
+export IMAGEIO_FFMPEG_EXE="$work/encoder/imageio_ffmpeg/binaries/ffmpeg-linux-x86_64-v7.0.2"
+bench=devtools.benchmarks.rendering_hed_cycles_movie
+python -B -m "$bench" transfer "$study/story" "$study/native" "$work/prepared"
+BLENDER_USER_RESOURCES="$work/blender-profile" "${MSV_BLENDER_EXE:?}" \
+    --background --factory-startup --disable-autoexec --offline-mode --threads 4 \
+    --python-exit-code 71 --python devtools/benchmarks/blender_hed_movie.py -- "$work/prepared"
+python -B -m "$bench" render "$study/story" "$work/prepared" "$MSV_BLENDER_EXE" \
+    "$work/resumed" --stop-after 3
+test ! -e "$work/resumed/HED-cycles.mp4"
+python -B -m "$bench" render "$study/story" "$work/prepared" "$MSV_BLENDER_EXE" "$work/resumed"
+```
+
+To repeat the browser draw, build the two probes and run the offline story.
+This exercises the six forward samples, then seeks through earlier states
+in the same browser. To repeat the byte comparison, render to a second empty
+directory from the same prepared projects and compare its MP4 and PNGs with
+the resumed run. Remove the task's scratch and generated probe bundles once
+the receipts have been collected.
+
+```bash
+(
+    cd molsysviewer/js
+    probe=tests/perf/hed-cycles
+    ./node_modules/.bin/esbuild "${probe}-native.ts" --bundle --platform=browser \
+        --format=iife --global-name=HedCycles --outfile="${probe}-native.js"
+    ./node_modules/.bin/esbuild "${probe}.probe.ts" --bundle --platform=node \
+        --format=esm --external:playwright '--external:chromium-bidi/*' --outfile="${probe}.probe.js"
+    node "${probe}.probe.js" "$study/story" "$work/native"
+)
+```

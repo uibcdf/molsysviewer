@@ -2,9 +2,9 @@
 
 ## Resume in one page
 
-**2026-12-20 — phase 5, the first short Movie finished through Cycles.**
+**2026-12-20 — phase 5, a Movie changes molecular structures through Cycles.**
 Start from Forgejo `main` in `MolI_dev@3.14`. The latest rendering
-producer is `da06feb6`. The current plan records dependencies and
+producer is `2e89bbc1`. The current plan records dependencies and
 acceptance checks for each phase. [Delivery order](pre_1_0_rendering_work_plan.md#delivery-order)
 
 - **Completed.** Phase 0a is implemented. Phase 0b and phase 1 have
@@ -43,6 +43,9 @@ acceptance checks for each phase. [Delivery order](pre_1_0_rendering_work_plan.m
 - **Cycles Movie.** The [three-second 181L benchmark](performance/181l_cycles_movie_20261220.md)
   samples a saved Movie, renders six camera poses, resumes after cancellation
   and corruption, and verifies the decoded timestamps, order and duration.
+  The [lysozyme and HED benchmark](performance/hed_cycles_movie_20261220.md)
+  additionally changes molecular structures and preserves the plot, legend,
+  measurement and contact coverage from each evaluated sample.
 - **Pending review.** Physical display, visible Qt and human print review
   are deferred. Public presets and composition controls await a design
   decision. Hosted CI remains due at the applicable validation checkpoints.
@@ -327,13 +330,14 @@ with its owner's reading packet. Record findings against the exact revision.
 
 ### Resume development
 
-**Next implementation.** Extend the [camera-only Cycles Movie proof](performance/181l_cycles_movie_20261220.md)
-to sampled structural changes and overlays. Use the [lysozyme and HED story](../tests/_movie_story.py)
-for the six expected samples, including evaluated absence and unevaluated
-states. Verify the frozen inputs per frame before offering Cycles in the
-Movie panel. The visible Qt and installed artifact routes retain their own
-receiving checks.
-[Phase 4 sequence](pre_1_0_rendering_work_plan.md#4-still-images-with-blender-cycles)
+**Next implementation.** Receive the prepared
+[lysozyme and HED sequence](performance/hed_cycles_movie_20261220.md)
+through the Movie panel in native Jupyter. Keep exact sample identity,
+opt-in Cycles selection, explicit scope checks, cancellation and recovery.
+Run the 24 fps comparison to assess motion, flicker and cost. Verify
+changing lighting and broader representation support as separate feature
+controls. Visible Qt and installed artifacts have their own receiving checks.
+[Phase 5 exit criteria](pre_1_0_rendering_work_plan.md#5-animations-and-video-through-movie)
 
 **Remaining phase 2 work.** Verify the [1TCD proofs](development_data.md#december-20-tctim-illustration)
 and read them alongside [181L](development_data.md#december-19-181l-illustration)
