@@ -6,7 +6,7 @@ turn a discovery into a figure or film without leaving MolSysViewer, and
 let a colleague reopen the exact scientific state behind it. Speed, visual
 quality, scientific accuracy and reproducibility each need their own evidence.
 
-**[Phase 5 has verified a 24 fps Cycles Movie in a source benchmark](#delivery-order).** New to the project?
+**[Phase 5 has delivered the prepared 2 and 24 fps Cycles Movie in Jupyter](#delivery-order).** New to the project?
 Follow the [first-day exercise and 181L replay](rendering_first_task.md).
 For the next sequence of contributions, [start here](#start-here).
 Keep the default renderer, dependency list, release gates and tag schedule
@@ -68,7 +68,7 @@ software and GPU measurements.
 | [2 · styles and panels](#2-reusable-publication-and-illustration-styles) | 1 | **Prototype verified.** [Studio replay](performance/181l_studio_style_20261218.md), [181L vector proofs](performance/181l_vector_20261218.md), [synthetic coverage](performance/tctim_persistence_20261218.md) and [181L illustration](performance/181l_illustration_20261219.md) have independent checks. The [quantitative 1TCD comparison](performance/tctim_illustration_20261220.md) preserves exact values and measures contour effects on two papers. Human review and public controls remain open. |
 | [3 · editable Blender scene](#3-editable-blender-scene) | 0 and frozen 181L | **181L exit verified.** The [editable project](performance/181l_blender_project_20261220.md) reopens in a separate Blender process with the original camera and 53 lining atoms. Its structural cut inverts while the two wall cuts stay fixed. A procedural assembly route remains exploratory. |
 | [4 · Cycles stills](#4-still-images-with-blender-cycles) | 2, 3 | **181L and 1TCD render on CPU and OptiX in Jupyter.** The [181L check](performance/181l_jupyter_cycles_20261220.md) and [measured TcTIM transfer](performance/tctim_blender_20261220.md) cover the camera, cancellation, an unavailable GPU and physical device receipt. Arbitrary scene transfer, visible Qt and installed artifacts remain open. |
-| [5 · Movie](#5-animations-and-video-through-movie) | 4 and Movie evaluator | **Prepared Studio route and 24 fps source benchmark verified.** [181L](performance/181l_cycles_movie_20261220.md) checks camera motion and recovery. [Native Jupyter](performance/hed_cycles_movie_20261220.md#studio-and-python) renders the 2 fps HED case through Studio and Python. The [72-sample control](performance/hed_cycles_motion_20261220.md) measures recovery, motion and denoising. Receiving 24 fps in Studio and transferring a wider range of scene content remain open. |
+| [5 · Movie](#5-animations-and-video-through-movie) | 4 and Movie evaluator | **Both prepared profiles verified in native Jupyter.** [181L](performance/181l_cycles_movie_20261220.md) checks camera motion and recovery. Studio and Python produce the [2 fps](performance/hed_cycles_movie_20261220.md#studio-and-python) and [24 fps](performance/hed_cycles_motion_20261220.md#studio-and-python-at-24-fps) HED movies. Animated lighting and wider scene coverage remain open. |
 | [6 · interactive preview](#6-interactive-blender-preview-in-jupyter-and-qt) | 4 and sample identity from 5 | **Planned.** Scrub, reconnect and close without stale images or orphan workers. |
 | [7 · GPU comparison](#7-webgpu-and-native-gpu-rendering) | 1, 2, 4 and timing from 5 | **Planned.** Compare matched renders, picks and device recovery. |
 
@@ -727,8 +727,9 @@ rig for this prepared scene. The [native Movie panel](performance/hed_cycles_mov
 selects the verified CPU sequence on demand and keeps render work resumable.
 The [24 fps source benchmark](performance/hed_cycles_motion_20261220.md)
 preserves the full sampled timeline and quantifies variation in a short
-denoising comparison. Its Movie panel route, lighting changes and broader
-scene support still require receiving controls.
+denoising comparison. The [Movie panel and Python](performance/hed_cycles_motion_20261220.md#studio-and-python-at-24-fps)
+receive the same films in native Jupyter. Lighting changes and broader scene
+support still require receiving controls.
 
 Separate frame production from [sampling](../molsysviewer/viewer/_movie_sampling.py),
 composition, encoding and [publication](../molsysviewer/viewer/_movie_export.py).

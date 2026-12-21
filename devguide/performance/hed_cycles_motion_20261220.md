@@ -67,8 +67,26 @@ the transparent and composed frames, worker receipts and MP4.
 The H.264 decoder received all 72 timestamps from 0 to 71/24 s and a
 duration of three seconds. Each decoded frame matched its expected visible
 number most closely. Full-image mean absolute RGB error across the frames
-was 0.37–0.86 on an 8-bit channel scale. This result covers the 24 fps source
-benchmark. The [Studio receiving control](hed_cycles_movie_20261220.md#studio-and-python)
-still selects the prepared 2 fps profile. Its notebook regression passed
-alongside the focused Movie and Cycles tests, with 114 passes and four other
-opt-in profiles outside that selection.
+was 0.37–0.86 on an 8-bit channel scale in the source benchmark.
+
+## Studio and Python at 24 fps
+
+Since `881209d9`, both prepared profiles can be registered against the same opened Movie.
+Mol* remains the initial selection. Choose the prepared rate in Movie → Export
+or pass it to `export_prepared_cycles_async`. Each profile has its own film
+cache. This receiver runs the 24 fps profile with two four-thread CPU workers.
+The output is 1024 × 576 MP4 with the frozen scientific overlays and fixed
+lighting from the source benchmark. [Setup and evidence](../development_data.md#december-20-native-jupyter-cycles-movie-at-24-fps)
+
+The Jupyter guard observes both Blender children before cancellation,
+checks that they exit and keeps the previous destination. It corrupts one
+of the two saved films, then confirms first-film reuse, replacement of the
+corrupt film and the exact 72 film digests. Studio and Python each encode
+72 samples. The three sets of per-frame decoder hashes and timestamps
+match across Studio, Python and the benchmark. Python reuses the completed
+cache. The live canvas keeps its original structure and a timeline edit
+invalidates both prepared profiles. The 24 fps receiving run took 225.85 s
+including startup, cancellation, recovery, both encodes, verification and
+teardown. The 2 fps regression confirmed the six exact decoded frame hashes
+and the Python default. The focused checks recorded 114 passes and one
+opt-in browser composition case outside the selected profile.

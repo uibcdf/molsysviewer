@@ -4166,7 +4166,7 @@ view.movie.configure_prepared_cycles(
 view
 ```
 
-Open Movie → Export and select **Blender Cycles · prepared Movie**. Set the
+Open Movie → Export and select **Blender Cycles · 2 fps**. Set the
 path to an MP4 on the Python host. The same configured Movie can run via
 `await view.movie.export_prepared_cycles_async(work / "HED.mp4")`.
 Remove the task's work directory when its films are no longer needed.
@@ -4225,3 +4225,45 @@ production. The denoising comparison runs two four-thread children and
 uses the qualified 24 fps output as its raw control. Remove regenerated
 Blender projects, scratch and ignored probe bundles when they are no longer
 needed. [Motion review and measured costs](performance/hed_cycles_motion_20261220.md)
+
+## December 20 native Jupyter Cycles Movie at 24 fps
+
+`qualification/pre-1.0/2026-12-20-hed-cycles-jupyter-24fps/` contains the
+Studio MP4, the kernel and browser observations for both rates, the
+render and decoder receipts, and the focused test verdict from `881209d9`. Reuse the
+[original MSV](#december-20-hed-cycles-movie), the [72-sample sequence](#december-20-hed-cycles-at-24-fps)
+and the same Blender and FFmpeg executables. Regenerate the `.blend`
+projects under a task-owned work directory.
+
+In the notebook, configure the 24 fps profile with `prepared24` pointing to
+the new projects. The previously configured 2 fps profile remains available.
+`workers=2` opts into two four-thread Blender processes. Omitting `workers`
+selects one process. The work directory uses a separate film cache for each
+prepared profile.
+
+```python
+view.movie.configure_prepared_cycles(
+    prepared24, session_path=source, blender_executable=blender,
+    work_dir=work / "films", fps=24, workers=2,
+)
+view
+```
+
+In Movie → Export, choose **Blender Cycles · 24 fps** and set an MP4 path
+on the Python host. The Python equivalent is
+`await view.movie.export_prepared_cycles_async(work / "HED24.mp4", fps=24)`.
+Editing the timeline retires both prepared options. Rebuild and reconfigure
+the projects for the edited Movie.
+
+From the repository root, the guard uses both prepared directories if
+both are supplied. Use the [2 fps test environment](#december-20-prepared-cycles-movie-in-jupyter)
+with the exact widget runtime built from source and the pinned encoder.
+
+```bash
+MOLSYSVIEWER_RENDERING_DATA="$data" \
+MOLSYSVIEWER_CYCLES_MOVIE_PREPARED="$work/prepared" \
+MOLSYSVIEWER_CYCLES_MOVIE_PREPARED_24="$work/prepared24" \
+MOLSYSVIEWER_181L_BLENDER="$MSV_BLENDER_EXE" \
+PW_CHROMIUM_BIN=/usr/bin/google-chrome \
+python -B -m pytest --receptor=llm tests/test_movie_studio.py::test_live_jupyter_prepared_cycles_movie
+```

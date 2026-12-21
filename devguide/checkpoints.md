@@ -2,9 +2,9 @@
 
 ## Resume in one page
 
-**2026-12-20 — phase 5, the HED Movie reaches 24 fps in a source benchmark.**
+**2026-12-20 — phase 5, native Jupyter delivers both prepared HED Movie rates.**
 Start from Forgejo `main` in `MolI_dev@3.14`. The latest rendering
-producer is `17e825b7`. The current plan records dependencies and
+producer is `881209d9`. The current plan records dependencies and
 acceptance checks for each phase. [Delivery order](pre_1_0_rendering_work_plan.md#delivery-order)
 
 - **Completed.** Phase 0a is implemented. Phase 0b and phase 1 have
@@ -51,6 +51,8 @@ acceptance checks for each phase. [Delivery order](pre_1_0_rendering_work_plan.m
   invalidation of the prepared option after editing the Movie.
   The [24 fps source benchmark](performance/hed_cycles_motion_20261220.md)
   follows all 72 samples and measures held frames and a denoised motion control.
+  [Native Jupyter at 24 fps](performance/hed_cycles_motion_20261220.md#studio-and-python-at-24-fps)
+  receives the same 72 films through Studio and Python.
 - **Pending review.** Physical display, visible Qt and human print review
   are deferred. Public presets and composition controls await a design
   decision. Hosted CI remains due at the applicable validation checkpoints.
@@ -335,13 +337,11 @@ with its owner's reading packet. Record findings against the exact revision.
 
 ### Resume development
 
-**Next implementation.** Receive the
-[72-sample sequence](performance/hed_cycles_motion_20261220.md)
-through the Movie panel and Python in native Jupyter. Keep the verified
-2 fps prepared profile and the existing Mol* export as available choices.
-Qualify time-varying lights and broader representation support before
-general scene export. Visible Qt and installed artifacts have their own
-receiving checks.
+**Next implementation.** Qualify time-varying lighting in the
+[prepared Movie sequence](performance/hed_cycles_motion_20261220.md),
+checking the applied light state, scientific overlays and camera at every
+affected sample. Extend representation support before general scene export.
+Visible Qt and installed artifacts have their own receiving checks.
 [Phase 5 exit criteria](pre_1_0_rendering_work_plan.md#5-animations-and-video-through-movie)
 
 **Remaining phase 2 work.** Verify the [1TCD proofs](development_data.md#december-20-tctim-illustration)
