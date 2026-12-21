@@ -81,8 +81,9 @@ def _project_render_anchors(frozen, render, inspection, center):
     eyes = [label["anchor_point"] for label in frozen.scene["labels"]]
     world = (np.asarray(eyes) - center) @ BASIS.T / inspection["angstrom_per_unit"]
     local = np.c_[world, np.ones(len(world))] @ inverse.T
-    width, height = SIZE
-    factor = height / (2 * math.tan(frozen.scene["camera"]["fov"] / 2))
+    width, height = render["size_px"]
+    camera_snapshot = render.get("live_camera", frozen.scene["camera"])
+    factor = height / (2 * math.tan(camera_snapshot["fov"] / 2))
     _require(np.all(local[:, 2] < 0), "An anchor is behind the rendered camera")
     return np.c_[width / 2 - factor * local[:, 0] / local[:, 2], height / 2 + factor * local[:, 1] / local[:, 2]]
 
@@ -114,7 +115,7 @@ def _binding(frozen, render, inspected, project_sha, render_sha):
     )
 
 
-def _overlay(historical):
+def _overlay(historical, size=SIZE):
     """Draw the native 181L callout placement as a separate alpha layer."""
     scale = 3
     image = Image.new("RGBA", tuple(n * scale for n in SIZE))
@@ -159,10 +160,10 @@ def _overlay(historical):
         )
         for position, caption, face in glyphs:
             draw.text(position, caption, font=face, anchor=anchor, fill=stroke)
-    overlay = image.resize(SIZE, Image.Resampling.LANCZOS)
+    overlay = image.resize(size, Image.Resampling.LANCZOS)
     bounds = overlay.getbbox()
     _require(
-        bounds is not None and all(v < n - 8 for v, n in zip(bounds[2:], SIZE, strict=True)), "Cropped callout layer"
+        bounds is not None and all(v < n - 8 for v, n in zip(bounds[2:], size, strict=True)), "Cropped callout layer"
     )
     return overlay
 

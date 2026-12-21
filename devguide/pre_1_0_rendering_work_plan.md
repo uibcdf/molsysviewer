@@ -67,10 +67,10 @@ software and GPU measurements.
 | [1 · progressive lighting](#1-progressive-lighting-for-still-images) | 0 | **Automated comparisons complete.** [Python](performance/181l_illumination_api_20261217.md) and [Studio](performance/studio_illumination_20261218.md) preserve ordinary defaults. The [181L print comparison](performance/181l_print_20261218.md) covers three backgrounds. [TcTIM](performance/tctim_scalar_20261218.md) covers measured scalar colours in `1e35f113`. Human print review remains open. |
 | [2 · styles and panels](#2-reusable-publication-and-illustration-styles) | 1 | **Prototype verified.** [Studio replay](performance/181l_studio_style_20261218.md), [181L vector proofs](performance/181l_vector_20261218.md), [synthetic coverage](performance/tctim_persistence_20261218.md) and [181L illustration](performance/181l_illustration_20261219.md) have independent checks. The [quantitative 1TCD comparison](performance/tctim_illustration_20261220.md) preserves exact values and measures contour effects on two papers. Human review and public controls remain open. |
 | [3 · editable Blender scene](#3-editable-blender-scene) | 0 and frozen 181L | **181L exit verified.** The [editable project](performance/181l_blender_project_20261220.md) reopens in a separate Blender process with the original camera and 53 lining atoms. Its structural cut inverts while the two wall cuts stay fixed. A procedural assembly route remains exploratory. |
-| [4 · Cycles stills](#4-still-images-with-blender-cycles) | 2, 3 | **181L and 1TCD render on CPU and OptiX in Jupyter.** The [181L check](performance/181l_jupyter_cycles_20261220.md) and [measured TcTIM transfer](performance/tctim_blender_20261220.md) cover the camera, cancellation, an unavailable GPU and physical device receipt. Arbitrary scene transfer, visible Qt and installed artifacts remain open. |
+| [4 · Cycles stills](#4-still-images-with-blender-cycles) | 2, 3 | **Three prepared scientific scenes.** The [181L check](performance/181l_jupyter_cycles_20261220.md) and [measured TcTIM transfer](performance/tctim_blender_20261220.md) cover CPU and OptiX in Jupyter. The [pentalanine comparison](performance/native_molstar_and_approved_figures_20261221.md#pentalanine-stills) verifies editable geometry, materials and signed measurements across three conformers. The [approved figure](performance/native_molstar_and_approved_figures_20261221.md#approved-181l-figure) reproduces the film and figure layer at 1600 × 1200. Arbitrary transfer and visible Qt remain open. |
 | [5 · Movie](#5-animations-and-video-through-movie) | 4 and Movie evaluator | **Both prepared profiles and animated lighting verified.** [181L](performance/181l_cycles_movie_20261220.md) checks camera motion and recovery. Native Jupyter receives the [2 fps](performance/hed_cycles_movie_20261220.md#studio-and-python) and [24 fps](performance/hed_cycles_motion_20261220.md#studio-and-python-at-24-fps) HED movies. The [animated light control](performance/hed_cycles_lighting_20261220.md) covers all 72 samples through prepared Python export. [Geometry and publication](performance/hed_cycles_preview_and_webgpu_20261220.md#movie-geometry-and-publication) add the molecular surface, opacity and encoder failure at `15def45b`. Wider scene coverage remains open. |
-| [6 · interactive preview](#6-interactive-blender-preview-in-jupyter-and-qt) | 4 and sample identity from 5 | **Prepared Movie and live still workflow verified in Jupyter.** The [Movie checks](performance/hed_cycles_preview_and_webgpu_20261220.md#linked-preview-in-jupyter) cover reopening and 30 closes. The [live checks](performance/181l_linked_cycles_and_offscreen_20261221.md#linked-stills-in-a-real-notebook) cover two panes, reconnection and CPU worker expiry. The [approved still](performance/181l_approved_cycles_and_publication_gpu_20261221.md#export-an-approved-preview) publishes after the live view moves. TcTIM and physical navigation have controls. Visible Qt remains open. |
-| [7 · GPU comparison](#7-webgpu-and-native-gpu-rendering) | 1, 2, 4 and timing from 5 | **Physical browser and publication-scale controls verified.** [Chrome WebGPU](performance/181l_linked_cycles_and_offscreen_20261221.md#webgpu-from-chrome-on-a-physical-device) covers HP35 buffers. The [181L scene replay](performance/181l_approved_cycles_and_publication_gpu_20261221.md#181l-scene-on-physical-webgpu-and-webgl2) compares all frozen native renderables and the label anchor. [Repeated stills](performance/181l_approved_cycles_and_publication_gpu_20261221.md#publication-scale-offscreen-comparison) cover three engines at 1600 × 1200. Mol* runtime parity remains open. |
+| [6 · interactive preview](#6-interactive-blender-preview-in-jupyter-and-qt) | 4 and sample identity from 5 | **The installed MolSysViewer wheel passed the linked still and site-pick controls in Jupyter.** The [Movie checks](performance/hed_cycles_preview_and_webgpu_20261220.md#linked-preview-in-jupyter) cover reopening and 30 closes. The [live checks](performance/181l_linked_cycles_and_offscreen_20261221.md#linked-stills-in-a-real-notebook) cover two panes, reconnection and CPU worker expiry. The [installed comparison](performance/native_molstar_and_approved_figures_20261221.md#installed-receiving-and-qt) covers navigation, preview, approval and recovery for 181L. Visible Qt remains open. |
+| [7 · GPU comparison](#7-webgpu-and-native-gpu-rendering) | 1, 2, 4 and timing from 5 | **Native Mol* 6 prototype and WebGL2 recovery verified.** The [181L native comparison](performance/native_molstar_and_approved_figures_20261221.md#native-181l-in-mol-6) covers live representations, visibility, opacity and clipping. Vulkan passed the pick and automatic fallback. An opaque-surface difference, a compatibility selection error and visible presentation remain open. Earlier [frozen scene and publication-scale controls](performance/181l_approved_cycles_and_publication_gpu_20261221.md) cover the full OpenCASTp wall and three still engines. |
 
 ### Decisions and experiments
 
@@ -817,8 +817,11 @@ preserves both HP35 scales with Dawn compatibility. The
 [neutral 181L comparison](performance/181l_linked_cycles_and_offscreen_20261221.md#common-offscreen-still)
 measures quality and cold timings across three engines. The
 [full native scene and publication-scale repeats](performance/181l_approved_cycles_and_publication_gpu_20261221.md)
-extend those controls. Continue with Mol* runtime parity, atom-level
-interaction and visible Qt.
+extend those controls. The [isolated Mol* 6 comparison](performance/native_molstar_and_approved_figures_20261221.md)
+exercises live molecular representations, atomic picking and automatic
+fallback. Reduce the opaque-surface and compatibility failures, extend
+native picking across model and frame changes, and verify visible
+presentation before assessing adoption.
 
 1. **Establish parity.** Reuse the [181L reader](../devtools/benchmarks/rendering_181l.py)
    and [wall picks](../molsysviewer/js/tests/e2e/surface-replay.probe.ts)
@@ -1010,10 +1013,10 @@ workers. Review remaining gaps before advertising support.
    and compare them with 181L when the human review resumes. Retain the
    [deferred 0b checks](#remaining-0b-work) and repeat the real kernel on
    installed artifacts at qualification.
-3. **Next independent implementation.** Exercise Mol* representation
-   state and atom-level interaction in the [browser WebGPU phase](#7-webgpu-and-native-gpu-rendering).
-   Use the [dependencies](#delivery-order) and [checkpoint](checkpoints.md#resume-development)
-   for the work that can continue in parallel.
+3. **Next independent implementation.** Isolate the two renderer
+   discrepancies from the [browser WebGPU phase](#7-webgpu-and-native-gpu-rendering).
+   Use the [checkpoint](checkpoints.md#resume-development) for the retained
+   test inputs, visible Qt work and model/frame extension.
 
 For each contribution, record the revision, scene, command, host and result.
 Link the evidence, state any unresolved decision and name the next test.

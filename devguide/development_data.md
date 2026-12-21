@@ -4454,3 +4454,43 @@ mkdir "$work/common1600"
 python -B -m devtools.benchmarks.rendering_181l_offscreen "$MSV_BLENDER_EXE" "$work/common1600" \
     "$work/ospray-181l" "$ospray/lib" "$gpu_uuid" "$work/offscreen1600" --samples 4 16 32 --repeats 3 --reference 64
 ```
+
+## December 21 native Mol* and approved figures
+
+`qualification/pre-1.0/2026-12-21-native-molstar-and-approved-figures/`
+contains 87 checksummed files. `native/` holds the independent Mol* 6
+source-build receipt and browser bundle, the derived 181L PDB and separate
+Vulkan and compatibility comparisons. `pentalanine/` holds the MSV,
+three editable projects, native inspections and render receipts.
+`figure/` holds the approved publication PNG, sibling MSV, overlay and
+reproduced Cycles film. `installed/` holds the exact local MolSysViewer
+wheel and the Jupyter receipts. The
+[results](performance/native_molstar_and_approved_figures_20261221.md)
+identify the experimental revisions and limitations.
+
+Use the checked native bundle, the recorded PDB and the installed Chrome
+from the receipt. The second browser route deliberately returns a failure
+status if its picking assertion fails. Its actual image and recovery
+evidence is written before this verdict.
+
+```bash
+qualified="$data/qualification/pre-1.0/2026-12-21-native-molstar-and-approved-figures"
+(cd "$qualified" && sha256sum -c SHA256SUMS)
+mkdir -p "$work/vulkan" "$work/compatibility"
+EGL_PLATFORM=surfaceless node molsysviewer/js/tests/perf/181l-molstar-backends.mjs \
+    "$qualified/native/provider" "$qualified/native/181L.pdb" "$work/vulkan" vulkan
+EGL_PLATFORM=surfaceless node molsysviewer/js/tests/perf/181l-molstar-backends.mjs \
+    "$qualified/native/provider" "$qualified/native/181L.pdb" "$work/compatibility" compatibility
+python -B -m devtools.benchmarks.rendering_pentalanine_cycles "$qualified/pentalanine"
+python -B -m devtools.benchmarks.rendering_181l_approved_figure receive "$qualified/figure"
+```
+
+With Blender, the pentalanine producer accepts `--blender "$MSV_BLENDER_EXE"`
+and a new destination. The 181L receiver accepts the following independent
+render from the recovered MSV. The sibling PNG and MSV must travel together.
+
+```bash
+project="$data/qualification/pre-1.0/2026-12-20-181l-editable-blender/181L.blend"
+python -B -m devtools.benchmarks.rendering_181l_approved_figure replay \
+    "$qualified/figure" "$project" "$MSV_BLENDER_EXE" "$work/181L-reproduced.png"
+```
