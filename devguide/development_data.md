@@ -4404,3 +4404,53 @@ g++ -std=c++17 -O2 -I"$ospray/include" -L"$ospray/lib" -Wl,-rpath,"$ospray/lib" 
 python -B -m devtools.benchmarks.rendering_181l_offscreen \
     "$MSV_BLENDER_EXE" "$study/common" "$work/ospray-181l" "$ospray/lib" "$gpu_uuid" "$work/offscreen"
 ```
+
+## December 21 approved Cycles and publication rendering
+
+`qualification/pre-1.0/2026-12-21-approved-cycles-publication/` contains
+the approved 181L PNG, the two physical Jupyter receipts, all 30
+publication-scale comparison images and their timings, and the full
+181L browser evidence. The producer is
+`02fb4475b2a9b883bbbe09a169c9e409105f8fc7`. Its manifest identifies the
+consumed project, native GLB, renderer binaries and frozen kernel imports.
+[Results](performance/181l_approved_cycles_and_publication_gpu_20261221.md)
+
+The linked receiver accepts the exact Blender binary and rendering data
+root described in the [live controls](#december-21-181l-linked-cycles-and-offscreen).
+Select `1TCD` for the two-section TcTIM case. The physical profile uses
+headless Chromium with ANGLE/EGL. Leave the desktop acceptance checks
+for a visible Qt host.
+
+```bash
+export MOLSYSVIEWER_RENDERING_DATA="$data" MOLSYSVIEWER_181L_BLENDER="$MSV_BLENDER_EXE"
+export PW_CHROMIUM_BIN=/usr/bin/google-chrome MOLSYSVIEWER_LINKED_PHYSICAL_GPU=1 EGL_PLATFORM=surfaceless
+python -B tests/_jupyter_live_capture.py --profile cycles-linked --output "$work/approved"
+MOLSYSVIEWER_LINKED_TEST_CASE=1TCD \
+    python -B tests/_jupyter_live_capture.py --profile cycles-linked --output "$work/tctim"
+```
+
+Regenerate the browser fixture from the [frozen native wall-transfer inputs](#december-20-181l-wall-transfer)
+and compare all native renderables. The CPU ray pass receives the two
+screen readbacks and checks source triangle identity independently.
+
+```bash
+base="$data/qualification/pre-1.0"
+wall="$base/2026-12-20-181l-wall-transfer-egl"
+python -B -m devtools.benchmarks.rendering_181l_scene_gpu "$wall" "$work/browser"
+EGL_PLATFORM=surfaceless node molsysviewer/js/tests/perf/181l-scene-gpu.mjs "$work/browser"
+python -B -m devtools.benchmarks.rendering_181l_scene_gpu "$wall" "$work/browser" --check
+```
+
+Use the [shared offscreen recipe](#december-21-181l-linked-cycles-and-offscreen)
+to prepare the original editable project for the 1600 × 1200 matrix.
+Add the dimensions to the Blender preparation command and pass the
+repeated counts to the Python receiver.
+
+```bash
+mkdir "$work/common1600"
+"$MSV_BLENDER_EXE" --background --factory-startup --disable-autoexec --offline-mode --threads 2 \
+    --python-exit-code 71 "$base/2026-12-20-181l-editable-blender/181L.blend" \
+    --python devtools/benchmarks/blender_181l_offscreen.py -- prepare "$work/common1600" 1600 1200
+python -B -m devtools.benchmarks.rendering_181l_offscreen "$MSV_BLENDER_EXE" "$work/common1600" \
+    "$work/ospray-181l" "$ospray/lib" "$gpu_uuid" "$work/offscreen1600" --samples 4 16 32 --repeats 3 --reference 64
+```

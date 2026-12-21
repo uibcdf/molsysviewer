@@ -2,7 +2,7 @@
 
 ## Resume in one page
 
-**2026-12-21 — live linked Cycles, physical browser WebGPU and matched offscreen renders.**
+**2026-12-21 — approved Cycles stills, complete 181L scene replay and publication-scale rendering.**
 Start from Forgejo `main` in `MolI_dev@3.14`. The latest rendering
 checkpoint records code, inputs and acceptance checks.
 [Delivery order](pre_1_0_rendering_work_plan.md#delivery-order)
@@ -68,6 +68,12 @@ checkpoint records code, inputs and acceptance checks.
   Chrome WebGPU matched 181L and transported both HP35 scales. The neutral
   offscreen control compares CPU and OptiX Cycles with OSPRay CPU.
   [December 21 evidence](performance/181l_linked_cycles_and_offscreen_20261221.md)
+- **Approved stills and publication-scale rendering.** The approved 181L
+  shot retains its camera and sections while live navigation continues.
+  TcTIM retains its measured scalar sites with two active cuts. The whole
+  frozen 181L scene has physical WebGPU and WebGL2 evidence, and the
+  offscreen comparison extends to 1600 × 1200 with repeated trials.
+  [Approved stills and browser parity](performance/181l_approved_cycles_and_publication_gpu_20261221.md)
 - **Pending review.** Physical display, visible Qt and human print review
   are deferred. Public presets and composition controls await a design
   decision. Hosted CI remains due at the applicable validation checkpoints.
@@ -352,13 +358,11 @@ with its owner's reading packet. Record findings against the exact revision.
 
 ### Resume development
 
-**Next implementation.** Extend live preview beyond the single prepared
-181L structural section and verify promotion of a settled preview to a
-full render. Compare preview-disabled and live navigation on the same
-physical canvas. For browser WebGPU, use the physical-adapter control to test
-overlapping representations, annotations and Mol* scene ownership.
-Repeat the offscreen comparison at publication resolution. Visible Qt
-and installed artifacts have their own receiving checks.
+**Next implementation.** Carry the physical scene comparison into Mol*
+representation state and atom-level interaction. Extend prepared stills
+to more scientific scenes and check full-resolution output with
+annotations and the figure layer. Continue visible Qt and installed
+artifact receiving on their qualified hosts.
 [Phase 6 exit criteria](pre_1_0_rendering_work_plan.md#6-interactive-blender-preview-in-jupyter-and-qt)
 
 **Remaining phase 2 work.** Verify the [1TCD proofs](development_data.md#december-20-tctim-illustration)
