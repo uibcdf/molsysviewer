@@ -25,8 +25,16 @@ export async function receiveJupyterCycles({ browser, page, kernel, config, repo
     });
 
     const card = page.locator("[data-molsysviewer-cycles-still]");
-    const phase = value => page.locator(`[data-molsysviewer-cycles-phase="${value}"]`)
-        .waitFor({ state: "visible", timeout: value === "complete" ? 90_000 : 18_000 });
+    const phase = async value => {
+        const expected = page.locator(`[data-molsysviewer-cycles-phase="${value}"]`);
+        const outcome = value === "complete"
+            ? expected.or(page.locator('[data-molsysviewer-cycles-phase="error"]'))
+            : expected;
+        await outcome.waitFor({ state: "visible", timeout: value === "complete" ? 90_000 : 18_000 });
+        if (value === "complete" && !await expected.isVisible()) {
+            throw new Error(await card.getByRole("status").innerText());
+        }
+    };
     const camera = () => page.evaluate(() => {
         const { position, target, up, mode, fov } = window.__cyclesController.getCameraSnapshot();
         return { position, target, up, mode, fov };
