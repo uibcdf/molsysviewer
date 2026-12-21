@@ -38,6 +38,29 @@ executable. The receiver used librsvg 2.62.4 and confirmed that the
 declared physical width survives PDF export.
 [Replay and shared evidence](../development_data.md#december-21-publication-api-and-matched-surface)
 
+## Installed Jupyter receiving
+
+JupyterLab and Chromium exercised the wheel built from `f7dd09cf` on
+Linux with Python 3.14.10. The receiver verified the installed Python
+modules and `viewer.js` against the wheel, and the actual kernel imports
+against the frozen receipt. MolSysMT was the development provider at
+`93532a1b`, with its Python and native files checked in the kernel.
+The wheel SHA-256 is
+`b0c53d5202c1878b892b0539495096bf3ce03f54a5e99c23c876e073dcd62ec6`.
+
+Installed Studio downloaded 181L PNG and TcTIM PNG, PDF and JSON
+through the live widget. Their bytes matched the earlier headless
+references and Studio replay. The same kernel reopened both MSVs,
+preserved the three 181L anchors, verified the 103 contacts and 68
+scalar sites of TcTIM, and rebuilt the PDF from the downloaded recipe.
+The complete receiver took 48.2 seconds and retired all of its processes.
+
+In a separate diagnostic, an additional widget created immediately
+after closing both originals appeared without a loaded structure within
+the browser deadline. Reattaching that third widget remains open. The
+scientific recovery above is checked directly in the installed kernel.
+[Installed wheel and receipts](../development_data.md#installed-notebook-replay)
+
 ## Mol* surface extraction
 
 The official Mol* default branch still pointed to `1e6fa68a` during this

@@ -31,6 +31,7 @@ _PROFILES = (
     "site-picks",
     "point-placement",
     "studio-review",
+    "publication",
     "cycles",
     "cycles-linked",
     "cycles-movie",
@@ -133,6 +134,10 @@ def _safe_browser_summary(path: Path) -> dict:
                 "studio picking",
                 "studio annotation",
                 "studio figure",
+                "publication launch",
+                "publication 181L",
+                "publication TcTIM",
+                "publication recovery",
             }
             | {
                 f"{api} {origin} {kind}"
@@ -242,6 +247,7 @@ def _safe_browser_summary(path: Path) -> dict:
         "strong_restore_cases",
         "frame_authority_cases",
         "studio_cases",
+        "publication_cases",
         "moving_capture_cases",
         "movie_authoring_cases",
         "movie_story_cases",
@@ -564,7 +570,10 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
                     runpy.run_path(str(Path(__file__).with_name("_jupyter_widget_lifecycle.py")))["notebook_cells"]()
                 )
             ]
-        elif profile in {"movie", "movie-story", "result-plots", "site-picks", "point-placement", "studio-review", "cycles", "cycles-linked", "cycles-movie"}:
+        elif profile in {
+            "movie", "movie-story", "result-plots", "site-picks", "point-placement", "studio-review",
+            "publication", "cycles", "cycles-linked", "cycles-movie",
+        }:
             import runpy
 
             modules = ("molsysviewer", "molsysmt", "pyunitwizard", "molsysmt._rust")
@@ -576,6 +585,11 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
                 modules += ("molsysviewer.viewer._cycles_linked", "molsysviewer._private.cycles_warm")
             elif profile == "cycles-movie":
                 modules += ("molsysviewer.viewer._movie_cycles", "molsysviewer._private.cycles_worker", "imageio_ffmpeg")
+            elif profile == "publication":
+                modules += (
+                    "molsysviewer.figures", "molsysviewer._private.publication",
+                    "molsysviewer.viewer.panel_actions.publication",
+                )
             expected = {}
             for name in modules:
                 spec = importlib.util.find_spec(name)
@@ -640,6 +654,7 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
                     "site-picks": "_jupyter_site_picks.mjs",
                     "point-placement": "_jupyter_point_placement.mjs",
                     "studio-review": "_jupyter_studio_review.mjs",
+                    "publication": "_jupyter_publication.mjs",
                     "cycles": "_jupyter_live_capture.mjs",
                     "cycles-linked": "_jupyter_live_capture.mjs",
                     "cycles-movie": "_jupyter_live_capture.mjs",

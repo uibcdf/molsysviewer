@@ -4654,3 +4654,55 @@ mkdir -p "$work/surface-cpu"
 EGL_PLATFORM=surfaceless node molsysviewer/js/tests/perf/181l-molstar-backends.mjs \
     "$molstar_source/apps/viewer/build" "$prior/native/181L.pdb" "$work/surface-cpu" compatibility surface-cpu
 ```
+
+## December 21 installed publication and animated section
+
+`qualification/pre-1.0/2026-12-21-installed-publication-and-movie-section/`
+holds the installed publication wheel and receipts, and one copy of the
+verified Movie sequence. The accompanying hashes bind the software,
+figures, three-second MP4 and six pairs of bare and composed PNGs.
+[Movie results](performance/181l_section_movie_20261221.md)
+
+### Installed notebook replay
+
+Run on Linux with Python 3.14 and the recorded MolSysMT provider. In a
+new scratch directory install the retained MolSysViewer wheel without
+altering the development prefix. `PATH` must expose `rsvg-convert` and the
+selected Python interpreter. The replay compares against the earlier
+publication archive for all generated downloads. It records the actual
+kernel imports and reconstructs TcTIM from the downloaded JSON recipe.
+
+```bash
+base="$MOLSYSVIEWER_RENDERING_DATA/qualification/pre-1.0"
+study="$base/2026-12-21-installed-publication-and-movie-section"
+wheel="$study/installed/molsysviewer-0.26.0+176.gf7dd09cf-py3-none-any.whl"
+(cd "$study" && sha256sum -c SHA256SUMS)
+python -B -m pip install --no-deps --target "$work/publication-installed" "$wheel"
+(
+    cd "$work"
+    PYTHONPATH="$work/publication-installed" python -B "$checkout/tests/_jupyter_publication.py" \
+        "$wheel" "$work/publication-installed" f7dd09cfe0d7fc4d6b1321d268187792f497416d "$work/wheel.json"
+    MOLSYSVIEWER_PUBLICATION_WHEEL_RECEIPT="$work/wheel.json" \
+        python -B -m pytest --receptor=llm -p no:cacheprovider \
+        "$checkout/tests/test_jupyter_live_capture.py::test_live_jupyter_publication_from_wheel"
+)
+```
+
+### Section Movie replay
+
+Use the recorded Blender 4.5.17 executable and `imageio-ffmpeg` 0.6.0.
+The third frame interruption returns exit 75. The original plan resumes
+in the same directory. The control without `--animate-section` is a
+different plan and must be refused there.
+
+```bash
+bench=devtools.benchmarks.rendering_181l_cycles_movie
+code=0
+python -B -m "$bench" "$MOLSYSVIEWER_RENDERING_DATA" "$MSV_BLENDER_EXE" "$work/resumed" \
+    --animate-section --interrupt-at 2 || code=$?
+test "$code" -eq 75 || exit 1
+python -B -m "$bench" "$MOLSYSVIEWER_RENDERING_DATA" "$MSV_BLENDER_EXE" "$work/resumed" --animate-section
+python -B -m "$bench" "$MOLSYSVIEWER_RENDERING_DATA" "$MSV_BLENDER_EXE" "$work/continuous" --animate-section
+diff -qr "$work/resumed/frames" "$work/continuous/frames"
+cmp "$work/resumed/181L-cycles.mp4" "$work/continuous/181L-cycles.mp4"
+```

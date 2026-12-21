@@ -1,0 +1,44 @@
+# Reproducible 181L Movie with an animated structural cut
+
+The prepared 181L benchmark evaluates the recovered Movie camera at six
+times from 0 to 2,500 ms. Its saved render plan adds a linear offset from
+−4 to +6 Å along the original structural section normal. It retains the
+original source frame and samples the cut at the same times as the camera.
+The plan carries the cut keys and annotation inputs alongside the Movie
+MSV. [Implementation](../../devtools/benchmarks/rendering_181l_cycles_movie.py)
+
+## Geometry and annotations
+
+A fresh Blender 4.5.17 process rebuilds the structural meshes from the
+prepared project for each sample. The retained number of structural faces
+increased from 142,622 to 289,922 through six distinct cuts. The cavity wall
+kept its 4,536 faces and both mouth cuts. The largest observed crossing
+into the discarded half-space was approximately 0.00000061 Å.
+
+The composer projects the frozen source-atom centroids using each
+evaluated perspective camera in Å. It checks the presence of the callout
+at each projected anchor and marks Asp10 O as projected. The renderer
+returns its actual camera matrix, cut and source identity. The verifier
+compares these against the plan and reconstructs the composited PNG from
+the transparent Cycles film. The standalone films and composed samples
+remain available in the shared archive.
+
+## Interruption and recovered video
+
+The interruption stopped Blender during sampling of the third frame.
+Two complete frames survived, with no partial third frame or MP4.
+Removing the section track from the requested plan was refused. The
+original restart reused the two complete frames and rendered the remaining
+four. The uninterrupted comparison reproduced the six films, their six
+composited PNGs, six renderer records, plan and MP4 byte for byte.
+
+An independent FFmpeg decoder matched every frame to its corresponding
+matted PNG. The MP4 lasts three seconds and carries presentation times
+of 0, 0.5, 1, 1.5, 2 and 2.5 seconds. The interrupted campaign, restart and
+continuous comparison took 101 seconds at a four-CPU limit. The CPU
+render used 640 × 480 pixels and 24 samples per frame. FFmpeg 7.0.2 was
+loaded from the isolated `imageio-ffmpeg` 0.6.0 install.
+
+This qualifies the prepared 181L workflow with a cut specified by the
+render plan. A general section track in Movie authoring is a separate
+product step. [Shared outputs and replay](../development_data.md#december-21-installed-publication-and-animated-section)

@@ -642,3 +642,28 @@ def test_studio_review_cells_compile_and_keep_failure_details_private(tmp_path):
         "phase": "studio annotation",
         "error_type": "AssertionError",
     }
+
+
+@pytest.mark.jupyter_runtime
+def test_live_jupyter_publication_from_wheel(tmp_path):
+    receipt_path = os.environ.get("MOLSYSVIEWER_PUBLICATION_WHEEL_RECEIPT")
+    if not receipt_path:
+        pytest.skip("Supply a verified installed wheel receipt for publication receiving.")
+    wheel = json.loads(Path(receipt_path).read_bytes())
+    prefix = Path(wheel["installed_package"]).parent
+    output = tmp_path / "publication"
+    launcher = Path(__file__).with_name("_jupyter_live_capture.py")
+    # The ordinary pytest controller imports the source checkout in conftest.
+    # Establish the wheel origin in a clean receiving interpreter before Jupyter starts.
+    environment = {**os.environ, "PYTHONPATH": os.pathsep.join(filter(None, (str(prefix), os.getenv("PYTHONPATH"))))}
+    run = subprocess.run(
+        [sys.executable, "-B", str(launcher), "--output", str(output), "--profile", "publication"],
+        cwd=tmp_path,
+        env=environment,
+        capture_output=True,
+        text=True,
+    )
+    assert run.returncode == 0, f"Publication receiving diagnostics in {output}\n{run.stdout}\n{run.stderr}"
+    result = json.loads((output / "command-result.json").read_text())
+    assert result["browser_summary"] == {"status": "available", "outcome": "passed", "publication_cases": 3}
+    assert result["process_cleanup"]["survivors"] == result["process_cleanup"]["errors"] == []

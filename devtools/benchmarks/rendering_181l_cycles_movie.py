@@ -1,4 +1,4 @@
-"""Run the prepared 181L camera track through Movie, Cycles and FFmpeg."""
+"""Run prepared 181L camera and optional section motion through Cycles and FFmpeg."""
 
 import argparse
 import asyncio
@@ -9,14 +9,15 @@ import math
 import os
 import re
 import time
+from copy import deepcopy
 from fractions import Fraction
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
 import numpy as np
 from devtools.benchmarks.rendering_181l import PUBLICATION, canonical, digest, verified_directory, write_json
-from devtools.benchmarks.rendering_181l_cycles_figure import PROJECT, WALL, _checked
-from devtools.benchmarks.rendering_181l_scene_package import REFERENCE
+from devtools.benchmarks.rendering_181l_cycles_figure import PACKAGE, PROJECT, WALL, _checked, _overlay
+from devtools.benchmarks.rendering_181l_scene_package import REFERENCE, verify_against_reference
 from molsysviewer._private.cycles_movie_frame import camera_world
 from molsysviewer._private.cycles_worker import WORKER, render_cpu_still
 from molsysviewer.viewer._movie_encoder import encoder, run_encoder_probe
@@ -32,6 +33,7 @@ LAST_KEY = 2500
 FPS = 2
 ORBIT_DEGREES = 24
 SCHEMA = "molsysviewer.benchmark.181l.cycles-movie@1"
+CUT_OFFSETS = (-4.0, 6.0)
 
 
 def require(ok, reason):
@@ -52,7 +54,23 @@ def orbit(pose, degrees):
     }
 
 
-def prepare(data, blender, work, samples):
+def project_anchors(labels, camera):
+    """Project the frozen atom centroids from the evaluated camera in source Å."""
+    forward = np.subtract(camera["target"], camera["position"], dtype=float)
+    forward /= np.linalg.norm(forward)
+    right = np.cross(forward, camera["up"])
+    right /= np.linalg.norm(right)
+    up = np.cross(right, forward)
+    displacement = np.array([label["anchor_point"] for label in labels]) - camera["position"]
+    depth = displacement @ forward
+    focal = SIZE[1] / (2 * math.tan(camera["fov"] / 2))
+    require(np.all(depth > 0), "A label behind the evaluated camera cannot be projected")
+    return np.c_[
+        SIZE[0] / 2 + focal * (displacement @ right) / depth, SIZE[1] / 2 - focal * (displacement @ up) / depth
+    ]
+
+
+def prepare(data, blender, work, samples, *, animate_section=False):
     """Verify the prepared assets, author a Movie and evaluate the recovered recipe."""
     require(type(samples) is int and 1 <= samples <= 4096, "Invalid Cycles Movie sample count")
     source = verified_directory(data, REFERENCE, publication=True) / f"{PUBLICATION}.msv"
@@ -64,7 +82,8 @@ def prepare(data, blender, work, samples):
     sampling = _MovieSampling(DURATION, FPS)
     session = work / "movie.msv"
     with load_session(source) as view:
-        pose = view.export_state()["view"]["camera"]
+        state = view.export_state()
+        pose = state["view"]["camera"]
         require(pose["mode"] == "perspective" and 0 < pose["fov"] < math.pi, "Expected the published perspective")
         view.movie.set_baseline(DURATION, camera=pose)
         view.movie.add_track(
@@ -78,6 +97,26 @@ def prepare(data, blender, work, samples):
         recipe = view.movie.to_dict()
         if not session.exists():
             view.save_session(session)
+    section_plan = None
+    if animate_section:
+        package = _checked(data, PACKAGE, "181L-scene.zip") / "181L-scene.zip"
+        frozen = verify_against_reference(data, package)
+        baseline = frozen.scene["structure"]["section"]
+        follow = _checked(data, "2026-12-21-rendering-followup", "181L-proof/refinement.json")
+        approved = json.loads((follow / "181L-proof/refinement.json").read_bytes())["final"]
+        section_plan = {
+            "section": baseline,
+            "keys": [
+                {"time_ms": 0, "offset_angstrom": CUT_OFFSETS[0]},
+                {"time_ms": LAST_KEY, "offset_angstrom": CUT_OFFSETS[1]},
+            ],
+            "wall": approved["section_geometry"]["wall"],
+            "labels": frozen.scene["labels"],
+            "composition": frozen.observation["composition"],
+            "legend": frozen.observation["scene"]["legend"],
+            "annotation": frozen.observation["scene"]["annotation"],
+            "portable_scene_sha256": digest(package),
+        }
     with load_session(session) as reopened:
         reopened.movie.validate()
         require(reopened.movie.to_dict() == recipe, "The authored Movie recipe changed")
@@ -103,12 +142,34 @@ def prepare(data, blender, work, samples):
                     "expected_camera_world": expected.tolist(),
                 }
             )
+            if section_plan is not None:
+                [first, last] = section_plan["keys"]
+                offset = first["offset_angstrom"] + at / last["time_ms"] * (
+                    last["offset_angstrom"] - first["offset_angstrom"]
+                )
+                section = section_plan["section"]
+                normal = np.asarray(section["normal"])
+                require(np.isclose(np.linalg.norm(normal), 1.0), "The stored plane normal must be a unit vector")
+                point = section["point"] + offset * normal
+                frames[-1].update(
+                    offset_angstrom=offset,
+                    live_sections=[
+                        {
+                            "tag": section["id"],
+                            "point_angstrom": point.tolist(),
+                            "normal": section["normal"],
+                            "hidden": False,
+                            "invert": section["retained_side"] == "nonnegative",
+                        }
+                    ],
+                    anchors_px=project_anchors(section_plan["labels"], frames[-1]["camera"]).tolist(),
+                )
     require(len({canonical(f["camera"]) for f in frames}) == sampling.count, "The sampled poses must be distinct")
     return (
         project,
         sampling,
         {
-            "schema": SCHEMA,
+            "schema": "molsysviewer.benchmark.181l.cycles-section-movie@1" if section_plan else SCHEMA,
             "source": {
                 "pdb_id": "181L",
                 "frame": 0,
@@ -129,6 +190,7 @@ def prepare(data, blender, work, samples):
             },
             "sampling": sampling.record(),
             "composition": {"background_srgb": [255, 255, 255], "dom_overlays": "explicitly-excluded"},
+            **({"section_sequence": section_plan} if section_plan else {}),
             "movie": recipe,
             "frames": frames,
         },
@@ -146,13 +208,49 @@ def check_frame(plan, frame, image, observation):
         and observation["film_transparent"] is True
         and matrix.shape == (4, 4)
         and np.allclose(matrix, frame["expected_camera_world"], atol=2e-6, rtol=0)
-        and digest(image) == observation["png_sha256"],
+        and digest(film_path(image) if "live_sections" in frame else image) == observation["png_sha256"],
         f"Changed Cycles frame, camera or producer input at sample {frame['index']}",
     )
     with Image.open(image) as layer:
         require(layer.format == "PNG" and layer.mode == "RGBA" and layer.size == SIZE, "Invalid Cycles PNG")
         layer.load()
         require(layer.getchannel("A").getextrema() == (0, 255), "Expected a transparent film with an opaque subject")
+    if "live_sections" in frame:
+        geometry = observation["section_geometry"]
+        require(
+            observation["live_sections"] == frame["live_sections"]
+            and geometry["wall"] == plan["section_sequence"]["wall"]
+            and len(geometry["structure"]) == 10
+            and all(len(margin) == 1 and margin[0] <= 2e-4 for _, _, margin in geometry["structure"])
+            and observation["composed_sha256"] == digest(image),
+            f"Section, fixed wall or composited PNG changed at sample {frame['index']}",
+        )
+        draw_labels(plan["section_sequence"], frame, film_path(image), image)
+
+
+def film_path(png):
+    return png.with_name(f"{png.stem}-film.png")
+
+
+def draw_labels(section, frame, raw, output, *, write=False):
+    composition = deepcopy(section["composition"])
+    for label, source, point in zip(composition["labels"], section["labels"], frame["anchors_px"], strict=True):
+        require(label["text"] == source["presentation"]["text"], "A callout has a different source anchor")
+        new = np.asarray(point) * 800 / SIZE[0]
+        label["end"] = (np.asarray(label["end"]) + new - label["anchor"]).tolist()
+        label["anchor"] = new.tolist()
+    history = {"composition": composition, "scene": {key: section[key] for key in ("legend", "annotation")}}
+    overlay = _overlay(history, size=SIZE)
+    for x, y in frame["anchors_px"]:
+        require(0 < x < SIZE[0] - 1 and 0 < y < SIZE[1] - 1, "A projected label left the film")
+        require(overlay.getpixel((round(x), round(y)))[3] >= 200, "The composited label missed its projected anchor")
+    with Image.open(raw) as film:
+        composed = Image.alpha_composite(film, overlay)
+    if write:
+        composed.save(output)
+    else:
+        with Image.open(output) as expected:
+            require(expected.tobytes() == composed.tobytes(), "A resumed frame has changed scientific annotations")
 
 
 class MovieInterrupted(Exception):
@@ -176,17 +274,19 @@ async def render_frame(plan, project, blender, frame, directory, interrupt):
     with TemporaryDirectory(dir=directory, prefix=".frame-") as staged:
         base = Path(staged)
         image = base / "frame.png"
+        section = frame.get("live_sections")
         try:
             observation = await render_cpu_still(
                 blender,
                 project,
-                image,
+                film_path(image) if section else image,
                 width=SIZE[0],
                 height=SIZE[1],
                 samples=settings["samples"],
                 seed=settings["seed"],
                 threads=settings["threads"],
                 live_camera=frame["camera"],
+                live_sections=section,
                 source_session_sha256=plan["source"]["session_sha256"],
                 project_sha256=settings["project_sha256"],
                 on_line=stop_when_sampling if interrupt else None,
@@ -200,10 +300,15 @@ async def render_frame(plan, project, blender, frame, directory, interrupt):
                 raise MovieInterrupted(position, interrupted_pid) from None
             raise RuntimeError("The cancelled Blender process is still alive.") from None
         require(not interrupt, "The interruption control did not observe a real Cycles sample")
+        if section:
+            draw_labels(plan["section_sequence"], frame, film_path(image), image, write=True)
+            observation["composed_sha256"] = digest(image)
         check_frame(plan, frame, image, observation)
         receipt = base / "frame.json"
         write_json(receipt, observation)
         stem = directory / f"{position:08d}"
+        if section:
+            os.replace(film_path(image), film_path(stem))
         os.replace(image, stem.with_suffix(".png"))
         os.replace(receipt, stem.with_suffix(".json"))
     return observation
@@ -283,7 +388,11 @@ async def encode(
     work, plan, sampling, images, observations, *, size=SIZE, filename="181L-cycles.mp4", identity_region=None
 ):
     executable, encoder_record = await encoder("mp4", 15, "h264")
-    manifest = {**plan, "encoder": encoder_record, "rgba_sha256": [item["png_sha256"] for item in observations]}
+    manifest = {
+        **plan,
+        "encoder": encoder_record,
+        "rgba_sha256": [item.get("composed_sha256", item["png_sha256"]) for item in observations],
+    }
     references = [np.asarray(matte(image), dtype=np.int16) for image in images]
     video = work / filename
     with TemporaryDirectory(dir=work, prefix=".encoder-") as directory:
@@ -309,19 +418,19 @@ async def encode(
     write_json(work / "video.json", {"manifest": manifest, "video_sha256": digest(video), **observed})
 
 
-async def run(data, blender, work, samples, interrupt_at):
+async def run(data, blender, work, samples, interrupt_at, *, animate_section=False):
     work.mkdir(exist_ok=True)
     owner = os.open(work, os.O_RDONLY | os.O_DIRECTORY)
     try:
         fcntl.flock(owner, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        await run_locked(data, blender, work, samples, interrupt_at)
+        await run_locked(data, blender, work, samples, interrupt_at, animate_section=animate_section)
     finally:
         os.close(owner)
 
 
-async def run_locked(data, blender, work, samples, interrupt_at):
+async def run_locked(data, blender, work, samples, interrupt_at, *, animate_section=False):
     start = time.monotonic()
-    project, sampling, plan = prepare(data, blender, work, samples)
+    project, sampling, plan = prepare(data, blender, work, samples, animate_section=animate_section)
     stored = work / "plan.json"
     if stored.exists():
         require(stored.read_bytes() == canonical(plan), "Movie render plan changed; use a new output directory.")
@@ -343,7 +452,9 @@ async def run_locked(data, blender, work, samples, interrupt_at):
             observation = json.loads(receipt.read_bytes())
             check_frame(plan, frame, image, observation)
         except (OSError, TypeError, KeyError, ValueError):
-            status = "replaced-invalid" if image.exists() or receipt.exists() else "rendered"
+            status = (
+                "replaced-invalid" if image.exists() or receipt.exists() or film_path(image).exists() else "rendered"
+            )
             try:
                 observation = await render_frame(plan, project, blender, frame, directory, index == interrupt_at)
             except MovieInterrupted as stop:
@@ -352,6 +463,11 @@ async def run_locked(data, blender, work, samples, interrupt_at):
         ledger.append({"frame": index, "status": status, "seconds": time.monotonic() - started})
         images.append(image)
         observations.append(observation)
+    if animate_section:
+        faces = [sum(row[1] for row in item["section_geometry"]["structure"]) for item in observations]
+        require(
+            all(left < right for left, right in zip(faces, faces[1:])), "The section did not reveal additional faces"
+        )
     encoding = time.monotonic()
     await encode(work, plan, sampling, images, observations)
     print(
@@ -372,8 +488,18 @@ if __name__ == "__main__":
         parser.add_argument(name, type=Path)
     parser.add_argument("--samples", type=int, default=24)
     parser.add_argument("--interrupt-at", type=int, choices=range(6))
+    parser.add_argument("--animate-section", action="store_true")
     args = parser.parse_args()
     try:
-        asyncio.run(run(args.data, args.blender.resolve(strict=True), args.output, args.samples, args.interrupt_at))
+        asyncio.run(
+            run(
+                args.data,
+                args.blender.resolve(strict=True),
+                args.output,
+                args.samples,
+                args.interrupt_at,
+                animate_section=args.animate_section,
+            )
+        )
     except MovieInterrupted:
         parser.exit(75)

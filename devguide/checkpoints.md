@@ -101,6 +101,14 @@ checkpoint records code, inputs and acceptance checks.
   SVG and selectable PDF text at 178 mm. A matched CPU mesh comparison
   adds physical evidence on the experimental Mol* compatibility adapter.
   [Results](performance/publication_api_20261221.md)
+- **Installed publication receiving.** The `f7dd09cf` wheel produced the
+  same Studio files through an actual Jupyter kernel and reproduced the
+  TcTIM PDF after reopening both scientific sessions in that kernel.
+  [Installed results](performance/publication_api_20261221.md#installed-jupyter-receiving)
+- **Animated 181L structural cut.** The prepared Movie preserves the
+  channel and source anchors across six positions of the structural plane.
+  Interruption and resumption reproduce the continuous sequence.
+  [Movie evidence](performance/181l_section_movie_20261221.md)
 - **Pending review.** A maintained Mol* compatibility provider, an active
   physical seat for visible Qt and Vulkan, and a human print review are
   still due. Hosted CI remains due at the applicable validation checkpoints.
@@ -386,18 +394,18 @@ with its owner's reading packet. Record findings against the exact revision.
 ### Resume development
 
 **Next implementation.** Use the standalone compatibility controls to
-evaluate a provider revision with compatible picking and depth passes.
-Exercise visible Vulkan presentation and the native Qt walkthrough with
-the retained MolSysViewer wheel. Use the refined 181L proof and the TcTIM
-size review to prototype separate annotation, layout and paper controls.
-The three pentalanine conformers remain the independent inputs for
-prepared-scene reuse. [Follow-up results](performance/rendering_followup_20261221.md)
+evaluate a maintained provider with compatible picking and depth passes.
+Exercise visible Vulkan and the native Qt walkthrough with the retained
+MolSysViewer wheel when a physical display is active. Use the
+[181L cut sweep](performance/181l_section_movie_20261221.md) when designing
+a reproducible Movie section track. The three pentalanine conformers
+remain independent inputs for prepared-scene reuse.
 
 **Remaining phase 2 work.** Verify the [1TCD proofs](development_data.md#december-20-tctim-illustration)
 and read them alongside [181L](development_data.md#december-19-181l-illustration)
 at publication size when human review resumes. Record the ability to
 identify and measure a site separately from style preference. Public
-presets and composition controls await that review. For a scientific
+presets await that review. For a scientific
 extension, select a measured ensemble with provider-owned observations
 and an appropriate sampling model before interpreting uncertainty. Motion
 with a larger sectioned scene also remains open.
