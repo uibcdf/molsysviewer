@@ -2,9 +2,9 @@
 
 ## Resume in one page
 
-**2026-12-20 — phase 4, native Jupyter rendered 181L through CPU and OptiX.**
+**2026-12-20 — phase 4, measured TcTIM became the second prepared Cycles scene.**
 Start from Forgejo `main` in `MolI_dev@3.14`. The latest rendering
-producer is `d3dc083c`. The current plan records dependencies and
+receiving revision is `a8551d5c`. The current plan records dependencies and
 acceptance checks for each phase. [Delivery order](pre_1_0_rendering_work_plan.md#delivery-order)
 
 - **Completed.** Phase 0a is implemented. Phase 0b and phase 1 have
@@ -37,6 +37,9 @@ acceptance checks for each phase. [Delivery order](pre_1_0_rendering_work_plan.m
   [Native Jupyter](performance/181l_jupyter_cycles_20261220.md) repeated the
   route on CPU and the selected RTX 2080 Ti. Cancellation and rejected GPU
   selection preserved the previous result and receipt.
+- **Editable TcTIM.** The [second Cycles scene](performance/tctim_blender_20261220.md)
+  reopens with 103 contacts, 68 editable scalar sites and the linked vector
+  plot. Native Jupyter produced CPU and OptiX stills from the prepared pair.
 - **Pending review.** Physical display, visible Qt and human print review
   are deferred. Public presets and composition controls await a design
   decision. Hosted CI remains due at the applicable validation checkpoints.
@@ -321,12 +324,13 @@ with its owner's reading packet. Record findings against the exact revision.
 
 ### Resume development
 
-**Next implementation.** Prepare [measured TcTIM as the second Cycles source](performance/181l_jupyter_cycles_20261220.md#transfer-to-tctim).
-Use the verified illustration fixture and carry its 103 contacts, 68
-Cα minima, source frame and 4–8 Å Viridis assignments into the portable
-project. Verify the measurements and linked plot separately from the
-Blender image. Then use the frozen camera contract for the first short
-Movie sequence. Qualify the visible Qt route separately.
+**Next implementation.** Use the frozen 181L camera contract for the
+[first short Cycles Movie sequence](pre_1_0_rendering_work_plan.md#5-animations-and-video-through-movie).
+Use the recovered scene and a short camera track. Compare the exact
+Movie times, resulting camera transforms and frame order before
+encoding the video. The [TcTIM project](performance/tctim_blender_20261220.md)
+is the second still control. Keep the visible Qt and installed artifact
+routes separate from this source experiment.
 [Phase 4 sequence](pre_1_0_rendering_work_plan.md#4-still-images-with-blender-cycles)
 
 **Remaining phase 2 work.** Verify the [1TCD proofs](development_data.md#december-20-tctim-illustration)

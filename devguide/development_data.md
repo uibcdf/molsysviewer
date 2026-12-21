@@ -3964,3 +3964,69 @@ python -B -m pytest --receptor=llm --basetemp "$work/test-results" \
 Retain the receipts, screenshots and render PNGs. The launcher retires
 the server, kernel, Chromium and Blender descendants. The Jupyter
 workspace and logs are disposable after extracting the checked record.
+
+## December 20 editable TcTIM and Studio Cycles
+
+The [measured 1TCD transfer](performance/tctim_blender_20261220.md) was
+prepared with MolSysViewer `5e2d7dcf` and received in native Jupyter at
+`a8551d5c`. Its shared directory is
+`qualification/pre-1.0/2026-12-20-tctim-blender/`. The `native/`
+subdirectory holds the Mol* cartoon GLB and the WebGL2 probe receipt.
+`packet/` has the measured scene, transferred buffers and linked
+plot SVG. `receiver/1TCD.blend` is the independently reopened
+project and `receiver/reopened.json` is its readback. The `jupyter/`
+subdirectory holds the downloaded CPU and OptiX stills, screenshots and
+native kernel receipts. `regression-181l/` holds the compatibility
+run on the same commit.
+
+From the repository root, verify the shared manifest and the measured
+TcTIM source and illustration manifests in the [quantitative comparison](#december-20-tctim-illustration).
+Use `MolI_dev@3.14`, the locked npm inputs, Chrome with WebGL2 and the
+same verified Blender 4.5.17 binary as the [181L notebook](#december-20-native-jupyter-cycles).
+
+```bash
+root="$PWD"
+data=/fast_data_2/MolI/molsysviewer/local_data
+base="$data/qualification/pre-1.0"
+study="$base/2026-12-20-tctim-blender"
+fixture="$base/2026-12-20-tctim-illustration-egl/scene.json"
+(cd "$data" && sha256sum --check --quiet "$root/devguide/development_data.sha256")
+(cd "$study" && sha256sum --check --quiet SHA256SUMS)
+work=$(mktemp -d "${TMPDIR:-/tmp}/msv-tctim-blender.XXXXXXXX")
+(
+    cd molsysviewer/js
+    npm run build:harness
+    ./node_modules/.bin/esbuild tests/perf/tctim-blender-native.ts --bundle --platform=browser \
+        --format=iife --global-name=TcTIMBlender --outfile=tests/perf/tctim-blender-native.js
+    ./node_modules/.bin/esbuild tests/perf/tctim-blender.probe.ts --bundle --platform=node \
+        --format=esm --external:playwright --external:chromium-bidi/'*' --outfile=tests/perf/tctim-blender.probe.js
+    node tests/perf/tctim-blender.probe.js "$fixture" "$work/native"
+)
+python -B -m devtools.benchmarks.rendering_tctim_blender prepare \
+    "$data" "$fixture" "$work/native" "$work/packet"
+blender="${MSV_BLENDER_EXE:?}"
+options=(--background --factory-startup --disable-autoexec --offline-mode --threads 4 --python-exit-code 71)
+"$blender" "${options[@]}" --python devtools/benchmarks/blender_tctim_project.py \
+    -- build "$work/packet/input.json" "$work/1TCD.blend"
+mkdir "$work/receiver"
+mv "$work/1TCD.blend" "$work/receiver/1TCD.blend"
+cp devtools/benchmarks/blender_tctim_project.py "$work/receiver/inspect.py"
+"$blender" "${options[@]}" "$work/receiver/1TCD.blend" \
+    --python "$work/receiver/inspect.py" -- inspect "$work/receiver/reopened.json"
+python -B -m devtools.benchmarks.rendering_tctim_blender verify \
+    "$work/packet/input.json" "$work/receiver/reopened.json"
+```
+
+For native Jupyter, use the [same notebook procedure](#december-20-native-jupyter-cycles)
+with these inputs for the verified archived project. For a newly built
+project, select its path and compute its digest after the independent
+inspection passes.
+
+```bash
+export MOLSYSVIEWER_JUPYTER_CYCLES_CASE=1TCD
+export MOLSYSVIEWER_JUPYTER_CYCLES_PROJECT="$study/receiver/1TCD.blend"
+export MOLSYSVIEWER_JUPYTER_CYCLES_PROJECT_SHA256="$(sha256sum "$MOLSYSVIEWER_JUPYTER_CYCLES_PROJECT" | cut -d' ' -f1)"
+```
+
+Retire the browser bundles, Blender download, launcher profiles and
+the task workspace after saving the checked evidence.

@@ -38,6 +38,9 @@ installed-package qualification and wider scene transfer remain open.
 
 ## Transfer to TcTIM
 
+The [TcTIM follow-up](tctim_blender_20261220.md) completed the second
+editable project and repeated both device routes in native Jupyter.
+
 Use the [measured 1TCD interface](tctim_plot_20261218.md) and the
 [independent illustration fixture](tctim_illustration_20261220.md)
 as the second scene. Preserve the saved frame, all 103 contact rows,
