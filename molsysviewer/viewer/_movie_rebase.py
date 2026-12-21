@@ -5,8 +5,9 @@ from copy import deepcopy
 from uuid import uuid4
 
 from ._movie_appearance import appearance_baseline
+from ._movie_import import _target_record
 from ._movie_scene import fingerprint, same_data, scene_changes
-from ._movie_timeline import _VISIBILITY_DOMAINS, _camera, _scene_visibility, _track, _vector
+from ._movie_timeline import _SCENE_COLLECTIONS, _camera, _scene_visibility, _track, _vector
 from .frontend_requests import FrontendRequestError
 
 _SCHEMA = "molsysviewer.movie_rebase_review@1"
@@ -35,7 +36,11 @@ def review_rebase(movie, camera, *, observation=None, capture_id=None):
         new_visibility = _scene_visibility(current)
         for track in original["tracks"]:
             domain, tag = track["target"]["domain"], track["target"].get("tag")
-            if domain not in {"camera", "structure", "scene", "whole"}:
+            if domain == "section":
+                if _target_record(current, domain, tag) is None:
+                    conflicts.append({"reason": "target_missing", "track": track["tag"], "domain": domain, "tag": tag})
+                    continue
+            elif domain not in {"camera", "structure", "scene", "whole"}:
                 old = old_visibility.get((domain, tag))
                 new = new_visibility.get((domain, tag))
                 if new is None or old[1] != new[1]:
@@ -63,7 +68,7 @@ def review_rebase(movie, camera, *, observation=None, capture_id=None):
                 )
             except (ValueError, TypeError, KeyError) as error:
                 conflicts.append({"reason": "invalid_scene", "track": None, "message": str(error)})
-    changes = scene_changes(before["scene"], current, _VISIBILITY_DOMAINS)
+    changes = scene_changes(before["scene"], current, _SCENE_COLLECTIONS)
     if before["camera"] != requested:
         changes.append(
             {

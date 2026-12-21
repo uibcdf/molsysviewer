@@ -173,7 +173,9 @@ with msv.load_session(tc / 'TcTIM-interface.msv') as restored:
     'restored_pdf_sha256': digest(out / 'TcTIM-reopened.pdf'),
     'evidence': {'181L': wall_bundle['session_sha256'], 'TcTIM': tc_bundle['session_sha256']},
 }, indent=2) + '\\n')
+restored = open_view(tc / 'TcTIM-interface.msv')
 print('PUBLICATION RECOVERED')
+restored
 """,
     ]
 

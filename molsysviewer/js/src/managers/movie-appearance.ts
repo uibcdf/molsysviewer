@@ -4,13 +4,15 @@ export const movieRepresentationTypes = [
     "gaussian-volume", "line", "molecular-surface", "point", "putty", "spacefill",
 ] as const;
 
-export type AppearanceValue = number | string | { ambient: number; diffuse: number };
+type SectionPoint = [number, number, number];
+export type AppearanceValue = number | string | { ambient: number; diffuse: number } | SectionPoint;
 export type Appearance = { domain: string; tag: string | null; property: string; value: AppearanceValue };
-export const continuousAppearance = new Set(["color", "alpha", "background", "lighting"]);
+export const continuousAppearance = new Set(["color", "alpha", "background", "lighting", "point"]);
 export const colorInterpolation = "linear-light-srgb-half-up@1";
 const properties: Record<string, readonly string[]> = {
     whole: ["representation", "color", "alpha"], region: ["representation", "color", "alpha"],
     shape: ["color", "alpha"], interaction: ["color", "alpha"], annotation: ["text"], scene: ["background", "lighting"],
+    section: ["point"],
 };
 
 function record(value: any): Record<string, any> {
@@ -79,6 +81,12 @@ export function appearanceValue(value: unknown, property: string): AppearanceVal
         return { ambient: appearanceValue(lighting.ambient, "alpha") as number,
             diffuse: appearanceValue(lighting.diffuse, "alpha") as number };
     }
+    if (property === "point") {
+        if (!Array.isArray(value) || value.length !== 3 || !Array.from(value).every(Number.isFinite)) {
+            throw new Error("Movie section points require three finite coordinates in nanometres.");
+        }
+        return [value[0], value[1], value[2]];
+    }
     if (property === "text" && typeof value === "string") return value;
     if (property === "representation" && movieRepresentationTypes.includes(value as any)) return value as string;
     throw new Error(`Unsupported Movie appearance value for ${property}.`);
@@ -94,7 +102,8 @@ export function appearanceBaseline(scene: Record<string, any>, domain: string, t
             || !("ambient" in value) || !("diffuse" in value))) value = undefined;
         return value == null ? undefined : appearanceValue(value, property);
     }
-    const collection: Record<string, string> = { region: "regions", shape: "shapes", interaction: "interactions", annotation: "annotations" };
+    const collection: Record<string, string> = { region: "regions", shape: "shapes", interaction: "interactions",
+        annotation: "annotations", section: "sections" };
     const target = record(domain === "whole" ? scene.whole : scene[collection[domain]]?.find((row: any) => row.tag === tag));
     let value: any;
     if (domain === "whole" || domain === "region") {
@@ -111,6 +120,7 @@ export function appearanceBaseline(scene: Record<string, any>, domain: string, t
         if (target.op !== "add_sphere") throw new Error("Movie shape colour/alpha currently requires a sphere.");
         value = target.options?.[property];
     } else if (domain === "interaction") value = target.style?.[property];
+    else if (domain === "section") return appearanceValue(target.point, property);
     else value = target.options?.text;
     return value == null ? undefined : appearanceValue(value, property);
 }
@@ -132,6 +142,10 @@ export function interpolateAppearance(a: AppearanceValue, b: AppearanceValue, fr
         const left = a as { ambient: number; diffuse: number }, right = b as typeof left;
         return { ambient: (1 - fraction) * left.ambient + fraction * right.ambient,
             diffuse: (1 - fraction) * left.diffuse + fraction * right.diffuse };
+    }
+    if (property === "point") {
+        const [x1, y1, z1] = a as SectionPoint, [x2, y2, z2] = b as SectionPoint;
+        return [(1 - fraction) * x1 + fraction * x2, (1 - fraction) * y1 + fraction * y2, (1 - fraction) * z1 + fraction * z2];
     }
     return (1 - fraction) * (a as number) + fraction * (b as number);
 }

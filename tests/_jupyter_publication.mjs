@@ -133,8 +133,15 @@ try {
     const recovered = await runCell(2);
     await recovered.getByText("PUBLICATION RECOVERED", { exact: true }).waitFor();
     assert.deepEqual(await readFile(join(out, "TcTIM-reopened.pdf")), await readFile(join(out, "TcTIM-stacked.pdf")));
+    await recovered.locator("[data-molsysviewer-canvas-output]").first().scrollIntoViewIfNeeded();
+    await page.waitForFunction(() => window.publicationControllers.some(c => c.canvasHost.isConnected
+        && window.jupyterapp.shell.currentWidget.content.widgets[2].node.contains(c.canvasHost)
+        && c.getStructureData()?.elementCount === 3983), undefined, { timeout: 20_000 });
+    const restoredPanel = await configure(recovered, settings);
+    await download(restoredPanel, "TcTIM-reattached.pdf", "pdf");
+    assert.deepEqual(await readFile(join(out, "TcTIM-reattached.pdf")), await readFile(join(out, "TcTIM-stacked.pdf")));
     await writeFile(join(out, "observations.json"), JSON.stringify({ outcome: "passed", chrome: browser.version(),
-        publication_cases: 3, wall: first, tctim: second, recoveredPdf: true }, null, 2) + "\n");
+        publication_cases: 3, wall: first, tctim: second, recoveredPdf: true, reattachedPdf: true, reattachedAtoms: 3983 }, null, 2) + "\n");
 } catch (error) {
     await writeFile(join(out, "observations.json"), JSON.stringify({ outcome: "failed", stage, error_type: error.name }, null, 2) + "\n");
     console.error(stage, error.message);

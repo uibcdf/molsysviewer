@@ -318,6 +318,7 @@ You can also change the scene's appearance without changing molecular data:
 | `shape` (spheres) | `color`, `alpha` |
 | `interaction` | `color`, `alpha` |
 | `annotation` | `text` (step) |
+| `section` | `point` (three coordinates in nm) |
 | `scene` | `background`, `lighting` |
 
 Use canonical representation names and RGB integers such as `0x34D399`.
@@ -356,6 +357,26 @@ They preserve region order and supplied interaction analyses. Editing an
 untracked material parameter on an animated structural target requires a
 reviewed new baseline. Applying a Movie now also checks its untracked
 serialized scene definition.
+
+### Moving a structural section
+
+Add a named section before capturing the Movie baseline. In Studio's
+Timeline, choose the `section` target, its name, and **Section anchor**.
+Each key stores X, Y and Z in nanometres. The anchor interpolates between
+keys with the chosen easing. The normal, retained side and visibility come
+from the recorded scene. Movie keeps the track when you save and reopen an
+MSV or export a standalone Movie HTML.
+
+```python
+view.scene.add_section([0, 0, -0.4], [0, 0, 1], tag="cut")
+view.movie.set_baseline(2000, camera=snap)
+view.movie.add_track({
+    "tag": "sweep",
+    "target": {"domain": "section", "tag": "cut"},
+    "property": "point",
+    "keys": [{"time_ms": 2000, "value": [0, 0, 0.6]}],
+})
+```
 
 ### Capturing and restoring the baseline
 

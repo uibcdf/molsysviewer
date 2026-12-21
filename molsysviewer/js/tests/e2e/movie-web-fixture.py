@@ -38,7 +38,7 @@ if os.environ.get("MOLSYSVIEWER_EXPECTED_NATIVE_SHA256"):
     )
 )
 factory = runpy.run_path(str(root / "tests/test_movie_appearance.py"))["make_appearance_view"]
-with factory() as view:
+with factory(section=True) as view:
     camera = view.movie.to_dict()["baseline"]["camera"]
     view.movie.add_track(
         {

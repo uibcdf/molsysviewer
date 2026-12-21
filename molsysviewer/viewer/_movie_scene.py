@@ -71,6 +71,11 @@ def scene_definition(scene, tracks, collections, *, for_review=False):
         if domain == "scene":
             result["environment"].pop(prop, None)
             continue
+        if domain == "section":
+            for row in result.get("sections", []):
+                if row["tag"] == tag:
+                    row.pop(prop, None)
+            continue
         target = result["whole"] if domain == "whole" else result[collections[domain]].get(tag)
         if target is None:
             continue  # Binding validation names missing/replaced targets first.

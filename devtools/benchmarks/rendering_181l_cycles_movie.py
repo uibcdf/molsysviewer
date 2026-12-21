@@ -81,22 +81,6 @@ def prepare(data, blender, work, samples, *, animate_section=False):
     project = project / "181L.blend"
     sampling = _MovieSampling(DURATION, FPS)
     session = work / "movie.msv"
-    with load_session(source) as view:
-        state = view.export_state()
-        pose = state["view"]["camera"]
-        require(pose["mode"] == "perspective" and 0 < pose["fov"] < math.pi, "Expected the published perspective")
-        view.movie.set_baseline(DURATION, camera=pose)
-        view.movie.add_track(
-            {
-                "tag": "orbit",
-                "target": {"domain": "camera"},
-                "property": "pose",
-                "keys": [{"time_ms": LAST_KEY, "value": orbit(pose, ORBIT_DEGREES)}],
-            }
-        )
-        recipe = view.movie.to_dict()
-        if not session.exists():
-            view.save_session(session)
     section_plan = None
     if animate_section:
         package = _checked(data, PACKAGE, "181L-scene.zip") / "181L-scene.zip"
@@ -117,6 +101,48 @@ def prepare(data, blender, work, samples, *, animate_section=False):
             "annotation": frozen.observation["scene"]["annotation"],
             "portable_scene_sha256": digest(package),
         }
+    with load_session(source) as view:
+        state = view.export_state()
+        pose = state["view"]["camera"]
+        require(pose["mode"] == "perspective" and 0 < pose["fov"] < math.pi, "Expected the published perspective")
+        view.movie.set_baseline(DURATION, camera=pose)
+        view.movie.add_track(
+            {
+                "tag": "orbit",
+                "target": {"domain": "camera"},
+                "property": "pose",
+                "keys": [{"time_ms": LAST_KEY, "value": orbit(pose, ORBIT_DEGREES)}],
+            }
+        )
+        if section_plan is not None:
+            section = section_plan["section"]
+            normal = np.asarray(section["normal"])
+            baseline = next(row for row in state["sections"] if row["tag"] == section["id"])
+            require(
+                np.isclose(np.linalg.norm(normal), 1)
+                and np.allclose(np.multiply(baseline["point"], 10), section["point"], atol=1e-12, rtol=0)
+                and np.allclose(baseline["normal"], normal, atol=1e-12, rtol=0)
+                and not baseline.get("hidden", False)
+                and baseline.get("invert", False) == (section["retained_side"] == "nonnegative"),
+                "The Movie section differs from the portable scene",
+            )
+            view.movie.add_track(
+                {
+                    "tag": "structural-cut",
+                    "target": {"domain": "section", "tag": baseline["tag"]},
+                    "property": "point",
+                    "keys": [
+                        {
+                            "time_ms": key["time_ms"],
+                            "value": ((section["point"] + key["offset_angstrom"] * normal) / 10).tolist(),
+                        }
+                        for key in section_plan["keys"]
+                    ],
+                }
+            )
+        recipe = view.movie.to_dict()
+        if not session.exists():
+            view.save_session(session)
     with load_session(session) as reopened:
         reopened.movie.validate()
         require(reopened.movie.to_dict() == recipe, "The authored Movie recipe changed")
@@ -130,7 +156,7 @@ def prepare(data, blender, work, samples, *, animate_section=False):
             require(
                 sample["time_ms"] == at == 500 * index
                 and sample["structure_index"] == 0
-                and not sample.get("appearance")
+                and len(sample.get("appearance", [])) == int(section_plan is not None)
                 and np.allclose(got, expected, atol=1e-12, rtol=0),
                 f"Movie sample {index} differs from the independent orbit or source frame",
             )
@@ -148,9 +174,16 @@ def prepare(data, blender, work, samples, *, animate_section=False):
                     last["offset_angstrom"] - first["offset_angstrom"]
                 )
                 section = section_plan["section"]
-                normal = np.asarray(section["normal"])
-                require(np.isclose(np.linalg.norm(normal), 1.0), "The stored plane normal must be a unit vector")
-                point = section["point"] + offset * normal
+                (point_track,) = sample["appearance"]
+                point = np.multiply(point_track["value"], 10)
+                require(
+                    (point_track["domain"], point_track["tag"], point_track["property"])
+                    == ("section", section["id"], "point")
+                    and np.allclose(
+                        point, section["point"] + offset * np.asarray(section["normal"]), atol=1e-12, rtol=0
+                    ),
+                    "The evaluated Movie section differs from the independent translated plane",
+                )
                 frames[-1].update(
                     offset_angstrom=offset,
                     live_sections=[

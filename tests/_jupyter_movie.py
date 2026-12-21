@@ -31,6 +31,7 @@ view.whole.set_representation('ball-and-stick', color='blue')
 view.regions.add(atom_indices=[0, 1], tag='site', representation='ball-and-stick', color='orange')
 view.measurements.add_distance([0], [5], tag='capture-distance')
 view.annotations.add('Movie control', atom_indices=[0], tag='capture-label')
+view.scene.add_section([0, 0, 90], [0, 0, 1], tag='cut').disable_drag()
 _source = view.molsys
 _coordinates = msv.pyunitwizard.get_value(view.get_coordinates(), to_unit='angstrom').copy()
 def movie_status():

@@ -21,7 +21,7 @@ def _track(tag, domain, prop, value, *, target=None, time=1000):
     }
 
 
-def make_appearance_view():
+def make_appearance_view(*, section=False):
     view = msv.new_view(msm.systems["pentalanine"]["traj_pentalanine.h5msm"], structure_indices=[4999, 0, 73])
     center = puw.get_value(view.molsys.structures.coordinates, to_unit="angstrom").mean(axis=(0, 1))
     view.whole.set_representation("ball-and-stick", color=0x000000)
@@ -34,6 +34,8 @@ def make_appearance_view():
     view.interactions.add("story-hbonds", tag="contacts")
     view.scene.set_background(0x000000)
     view.scene.set_lighting(ambient=0.2, diffuse=0.8)
+    if section:
+        view.scene.add_section([0, 0, -0.4], [0, 0, 1], invert=True, tag="cut")
     view.movie.set_baseline(
         1000, camera={"position": (center + [0, 0, 35]).tolist(), "target": center.tolist(), "up": [0, 1, 0]}
     )
@@ -52,6 +54,8 @@ def make_appearance_view():
         _track("hide-site", "region", "visible", False, target="site", time=750),
     ]:
         view.movie.add_track(track)
+    if section:
+        view.movie.add_track(_track("move-cut", "section", "point", [0.2, -0.1, 0.6], target="cut"))
     return view
 
 
@@ -63,6 +67,37 @@ def authored():
 
 def _values(sample):
     return {(row["domain"], row["tag"], row["property"]): row["value"] for row in sample["appearance"]}
+
+
+def test_section_point_rewinds_reopens_and_preserves_untracked_geometry(tmp_path):
+    path = tmp_path / "cut.msv"
+    with make_appearance_view(section=True) as view:
+        point = ("section", "cut", "point")
+        assert _values(view.movie.evaluate(0))[point] == [0, 0, -0.4]
+        for bad in ([True, 0, 0], [1, 2], [0, 0, float("inf")]):
+            with pytest.raises(ValueError, match="three finite"):
+                view.movie.update_track("move-cut", keys=[{"time_ms": 1000, "value": bad}])
+        view.save_session(path)
+        recipe = view.movie.to_dict()
+    with msv.load_session(path) as reopened:
+        assert reopened.movie.to_dict() == recipe
+        timeline = reopened.movie._timeline
+        owners = _visibility_owners(reopened, timeline.visibility_targets())
+        for at in [1000, 0, 250, 1000]:
+            state = reopened.export_state()
+            timeline.check_scene(state)
+            sample = timeline.evaluate(at, tracked_visibility=True)
+            _apply_sample(reopened.movie, timeline, sample, _visibility_commands(owners, sample["visibility"]))
+            record = reopened.export_state()["sections"][0]
+            fraction = at / 1000
+            assert record["point"] == pytest.approx([0.2 * fraction, -0.1 * fraction, -0.4 + fraction])
+            assert record["normal"] == [0, 0, 1] and record["invert"] and not record.get("hidden", False)
+        reopened.scene.sections()[0].set_normal([1, 0, 0])
+        with pytest.raises(ValueError, match="untracked changes"):
+            timeline.check_scene(reopened.export_state())
+        review = reopened.movie.review_rebase()
+        assert review["can_apply"]
+        assert "move-cut" in review["affected_tracks"]
 
 
 def test_independent_appearance_evaluation_and_detached_values(authored):

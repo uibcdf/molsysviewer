@@ -11,7 +11,7 @@ const key = (domain: string, tag: string | null) => JSON.stringify([domain, tag]
 export function movieWebVisibility(scene: any, sample: Sample) {
     const desired = new Map(sample.visibility.map(row => [key(row.domain, row.tag), { ...row }]));
     for (const { domain, tag } of sample.appearance ?? []) {
-        if (domain === "scene" || desired.has(key(domain, tag))) continue;
+        if (domain === "scene" || domain === "section" || desired.has(key(domain, tag))) continue;
         const row = domain === "whole" ? scene.whole : scene[collection[domain]].find((row: any) => row.tag === tag);
         desired.set(key(domain, tag), { domain: domain as any, tag, visible: domain === "whole" ? row.visible : !row.hidden });
     }
@@ -172,9 +172,19 @@ export class MovieWebPlayer {
                 }
             }
         }
+        const sectionPoints = new Map<string | null, unknown>();
         for (const row of appearance) {
+            if (row.domain === "section") {
+                sectionPoints.set(row.tag, row.value);
+                continue;
+            }
             const id = key(row.domain, row.tag);
             grouped.set(id, [...(grouped.get(id) ?? []), row]);
+        }
+        if (sectionPoints.size) {
+            const sections = this.scene.sections.map((row: any) => sectionPoints.has(row.tag)
+                ? { ...row, point: sectionPoints.get(row.tag) } : row);
+            await this.changed("sections", sections, () => this.send({ op: "set_sections", sections }));
         }
         for (const [id, rows] of grouped) await this.changed(id, rows, async () => {
             const { domain, tag } = rows[0];

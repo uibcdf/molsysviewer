@@ -667,3 +667,5 @@ def test_live_jupyter_publication_from_wheel(tmp_path):
     result = json.loads((output / "command-result.json").read_text())
     assert result["browser_summary"] == {"status": "available", "outcome": "passed", "publication_cases": 3}
     assert result["process_cleanup"]["survivors"] == result["process_cleanup"]["errors"] == []
+    observed = json.loads((output / "observations.json").read_text())
+    assert observed["reattachedPdf"] and observed["reattachedAtoms"] == 3983

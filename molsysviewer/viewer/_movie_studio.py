@@ -146,9 +146,10 @@ class MovieStudio:
             ),
         }
         state["request_id"] = content.get("request_id")
-        targets = (
-            list(_scene_visibility(self.movie._timeline._data["baseline"]["scene"])) if self.movie._timeline else []
-        )
+        targets = []
+        if self.movie._timeline:
+            scene = self.movie._timeline._data["baseline"]["scene"]
+            targets = [*_scene_visibility(scene), *(("section", row["tag"]) for row in scene.get("sections", []))]
         state["editor"]["representations"] = sorted(ALLOWED_REPRESENTATIONS)
         state["editor"]["targets"] = [
             {"domain": domain, **({"tag": tag} if tag is not None else {})} for domain, tag in targets[:100]
@@ -267,8 +268,10 @@ class MovieStudio:
             renderer = content.get("renderer", "molstar")
             if renderer == "prepared_cycles":
                 return await movie.export_prepared_cycles_async(
-                    content.get("path"), fps=content.get("fps", 2),
-                    overwrite=content.get("overwrite", False), on_progress=progress,
+                    content.get("path"),
+                    fps=content.get("fps", 2),
+                    overwrite=content.get("overwrite", False),
+                    on_progress=progress,
                 )
             if renderer != "molstar":
                 raise ValueError("Choose an available Movie render engine.")

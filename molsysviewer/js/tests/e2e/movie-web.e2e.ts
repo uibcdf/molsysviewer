@@ -26,6 +26,7 @@ async function native(page: Page | Frame) {
         const interaction = c.interactions.summaries.find((row: any) => row.tag === "contacts");
         const ref = c.interactions.refs.get("contacts");
         const linkRepr = ref ? c.plugin.state.data.cells.get(ref)?.obj?.data?.repr : null;
+        const clips = c.plugin.managers.structure.component.state.options.clipObjects.objects;
         return { frame: c.trajectory.getTrajectoryState().currentFrame, representation: params.type.name,
             alpha: params.type.params.alpha, sphereColor: shape.getColor(0), sphereAlpha: repr.state.alphaFactor,
             regionHidden: c.plugin.state.data.cells.get(entry.representations[0]).state.isHidden === true,
@@ -34,6 +35,7 @@ async function native(page: Page | Frame) {
                 colour: linkRepr?.getAllLoci().find((loci: any) => loci.shape)?.shape.getColor(0) ?? null,
                 alpha: linkRepr?.state.alphaFactor ?? null },
             background: renderer.backgroundColor, ambient: renderer.ambientIntensity, diffuse: renderer.light[0].intensity,
+            clipping: clips.map((clip: any) => ({ point: Array.from(clip.position), type: clip.type, invert: clip.invert })),
             spin: c.isSpinActive };
     });
 }
@@ -51,6 +53,12 @@ function check(actual: any, expected: any) {
     assert.ok(Math.abs(actual.ambient - light.ambient) < 1e-7);
     assert.ok(Math.abs(actual.diffuse - light.diffuse) < 1e-7);
     assert.equal(actual.spin, false);
+    assert.equal(actual.clipping.length, 1);
+    assert.equal(actual.clipping[0].type, "plane");
+    assert.equal(actual.clipping[0].invert, true);
+    (value("section", "cut", "point") as number[]).forEach((coordinate, i) => {
+        assert.ok(Math.abs(actual.clipping[0].point[i] - coordinate * 10) < 1e-7);
+    });
     assert.equal(actual.regionHidden, !expected.visibility.find((row: any) => row.domain === "region" && row.tag === "site").visible);
     assert.equal(actual.interaction.frame, expected.structure_index);
     assert.ok(!["pending", "unavailable", "render-error"].includes(actual.interaction.status));

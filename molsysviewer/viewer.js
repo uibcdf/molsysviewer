@@ -171976,7 +171976,7 @@ var movieRepresentationTypes = [
   "putty",
   "spacefill"
 ];
-var continuousAppearance = /* @__PURE__ */ new Set(["color", "alpha", "background", "lighting"]);
+var continuousAppearance = /* @__PURE__ */ new Set(["color", "alpha", "background", "lighting", "point"]);
 var colorInterpolation = "linear-light-srgb-half-up@1";
 var properties4 = {
   whole: ["representation", "color", "alpha"],
@@ -171984,7 +171984,8 @@ var properties4 = {
   shape: ["color", "alpha"],
   interaction: ["color", "alpha"],
   annotation: ["text"],
-  scene: ["background", "lighting"]
+  scene: ["background", "lighting"],
+  section: ["point"]
 };
 function record2(value) {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("Invalid Movie appearance record.");
@@ -172049,6 +172050,12 @@ function appearanceValue(value, property2) {
       diffuse: appearanceValue(lighting.diffuse, "alpha")
     };
   }
+  if (property2 === "point") {
+    if (!Array.isArray(value) || value.length !== 3 || !Array.from(value).every(Number.isFinite)) {
+      throw new Error("Movie section points require three finite coordinates in nanometres.");
+    }
+    return [value[0], value[1], value[2]];
+  }
   if (property2 === "text" && typeof value === "string") return value;
   if (property2 === "representation" && movieRepresentationTypes.includes(value)) return value;
   throw new Error(`Unsupported Movie appearance value for ${property2}.`);
@@ -172061,7 +172068,13 @@ function appearanceBaseline(scene, domain, tag2, property2) {
     if (property2 === "lighting" && (!value2 || Object.keys(value2).length !== 2 || !("ambient" in value2) || !("diffuse" in value2))) value2 = void 0;
     return value2 == null ? void 0 : appearanceValue(value2, property2);
   }
-  const collection2 = { region: "regions", shape: "shapes", interaction: "interactions", annotation: "annotations" };
+  const collection2 = {
+    region: "regions",
+    shape: "shapes",
+    interaction: "interactions",
+    annotation: "annotations",
+    section: "sections"
+  };
   const target = record2(domain === "whole" ? scene.whole : scene[collection2[domain]]?.find((row3) => row3.tag === tag2));
   let value;
   if (domain === "whole" || domain === "region") {
@@ -172077,6 +172090,7 @@ function appearanceBaseline(scene, domain, tag2, property2) {
     if (target.op !== "add_sphere") throw new Error("Movie shape colour/alpha currently requires a sphere.");
     value = target.options?.[property2];
   } else if (domain === "interaction") value = target.style?.[property2];
+  else if (domain === "section") return appearanceValue(target.point, property2);
   else value = target.options?.text;
   return value == null ? void 0 : appearanceValue(value, property2);
 }
@@ -172101,6 +172115,10 @@ function interpolateAppearance(a8, b16, fraction, property2) {
       ambient: (1 - fraction) * left.ambient + fraction * right.ambient,
       diffuse: (1 - fraction) * left.diffuse + fraction * right.diffuse
     };
+  }
+  if (property2 === "point") {
+    const [x1, y1, z1] = a8, [x2, y2, z2] = b16;
+    return [(1 - fraction) * x1 + fraction * x2, (1 - fraction) * y1 + fraction * y2, (1 - fraction) * z1 + fraction * z2];
   }
   return (1 - fraction) * a8 + fraction * b16;
 }
@@ -178359,7 +178377,8 @@ var properties5 = {
   measurement: ["visible"],
   interaction: ["visible", "color", "alpha"],
   layer: ["visible"],
-  scene: ["background", "lighting"]
+  scene: ["background", "lighting"],
+  section: ["point"]
 };
 var labels = {
   pose: "Camera pose",
@@ -178370,7 +178389,8 @@ var labels = {
   representation: "Representation",
   text: "Text",
   background: "Background",
-  lighting: "Lighting"
+  lighting: "Lighting",
+  point: "Section anchor"
 };
 var workflowTabs = [["timeline", "Timeline"], ["preview", "Preview"], ["export", "Export"]];
 function note(text2) {
@@ -178425,6 +178445,7 @@ var MoviePanel = class extends BasePanel {
     this.easing = "linear";
     this.value = "0";
     this.secondValue = "0.6";
+    this.thirdValue = "0";
     this.shown = true;
     this.replace = false;
     this.confirmation = "";
@@ -178803,7 +178824,7 @@ var MoviePanel = class extends BasePanel {
     form.appendChild(this.field("Key time (seconds)", "key-time", this.at, (value) => {
       this.at = value;
     }, "number"));
-    if (["pose", "color", "alpha", "background", "lighting"].includes(this.property)) {
+    if (["pose", "color", "alpha", "background", "lighting", "point"].includes(this.property)) {
       form.appendChild(this.select("Transition to next key", ["linear", "ease-in", "ease-out", "ease-in-out"], this.easing, (value) => {
         this.easing = value;
       }));
@@ -178814,7 +178835,19 @@ var MoviePanel = class extends BasePanel {
     else if (this.property === "representation") form.appendChild(this.select("Representation", this.representations, this.value, (value) => {
       this.value = value;
     }));
-    else if (this.property !== "pose") {
+    else if (this.property === "point") {
+      form.append(
+        this.field("Anchor X (nm)", "value", this.value, (value) => {
+          this.value = value;
+        }, "number"),
+        this.field("Anchor Y (nm)", "anchor-y", this.secondValue, (value) => {
+          this.secondValue = value;
+        }, "number"),
+        this.field("Anchor Z (nm)", "anchor-z", this.thirdValue, (value) => {
+          this.thirdValue = value;
+        }, "number")
+      );
+    } else if (this.property !== "pose") {
       form.appendChild(this.field(
         this.property === "lighting" ? "Ambient intensity (0\u20131)" : labels[this.property],
         "value",
@@ -178834,7 +178867,7 @@ var MoviePanel = class extends BasePanel {
     }));
     form.appendChild(this.button(this.property === "pose" ? "Capture this camera as key" : "Save key", () => {
       const target = { domain: this.domain, ...!["camera", "structure", "whole", "scene"].includes(this.domain) ? { tag: this.target } : {} };
-      const value = this.property === "visible" ? this.shown : ["index", "alpha"].includes(this.property) ? Number(this.value) : ["color", "background"].includes(this.property) ? Number.parseInt(this.value.slice(1), 16) : this.property === "lighting" ? { ambient: Number(this.value), diffuse: Number(this.secondValue) } : this.value;
+      const value = this.property === "visible" ? this.shown : ["index", "alpha"].includes(this.property) ? Number(this.value) : ["color", "background"].includes(this.property) ? Number.parseInt(this.value.slice(1), 16) : this.property === "lighting" ? { ambient: Number(this.value), diffuse: Number(this.secondValue) } : this.property === "point" ? [this.value, this.secondValue, this.thirdValue].map((field2) => field2.trim() === "" ? null : Number(field2)) : this.value;
       this.submit(this.property === "pose" ? "movie_capture_key" : "movie_set_key", {
         tag: this.tag,
         target,
@@ -178856,8 +178889,12 @@ var MoviePanel = class extends BasePanel {
           this.easing = key3.easing ?? "linear";
           this.replace = true;
           this.shown = !!key3.value;
-          this.value = ["color", "background"].includes(this.property) ? `#${Number(key3.value).toString(16).padStart(6, "0")}` : this.property === "lighting" ? String(key3.value.ambient) : String(key3.value);
+          this.value = ["color", "background"].includes(this.property) ? `#${Number(key3.value).toString(16).padStart(6, "0")}` : this.property === "lighting" ? String(key3.value.ambient) : this.property === "point" ? String(key3.value[0]) : String(key3.value);
           if (this.property === "lighting") this.secondValue = String(key3.value.diffuse);
+          if (this.property === "point") {
+            this.secondValue = String(key3.value[1]);
+            this.thirdValue = String(key3.value[2]);
+          }
           this.scheduleRender();
         });
         edit.setAttribute("data-molsysviewer-movie-edit-key", String(key3.time_ms));
@@ -179024,9 +179061,10 @@ var MoviePanel = class extends BasePanel {
     };
   }
   defaultValue() {
-    if (!["pose", "color", "alpha", "background", "lighting"].includes(this.property)) this.easing = "linear";
+    if (!["pose", "color", "alpha", "background", "lighting", "point"].includes(this.property)) this.easing = "linear";
     this.value = this.property === "representation" ? "ball-and-stick" : ["color", "background"].includes(this.property) ? "#34d399" : this.property === "text" ? "" : this.property === "alpha" ? "1" : this.property === "lighting" ? "0.4" : "0";
-    this.secondValue = "0.6";
+    this.secondValue = this.property === "lighting" ? "0.6" : "0";
+    this.thirdValue = "0";
   }
 };
 
@@ -200086,7 +200124,7 @@ var key2 = (domain, tag2) => JSON.stringify([domain, tag2]);
 function movieWebVisibility(scene, sample) {
   const desired = new Map(sample.visibility.map((row3) => [key2(row3.domain, row3.tag), { ...row3 }]));
   for (const { domain, tag: tag2 } of sample.appearance ?? []) {
-    if (domain === "scene" || desired.has(key2(domain, tag2))) continue;
+    if (domain === "scene" || domain === "section" || desired.has(key2(domain, tag2))) continue;
     const row3 = domain === "whole" ? scene.whole : scene[collection[domain]].find((row4) => row4.tag === tag2);
     desired.set(key2(domain, tag2), { domain, tag: tag2, visible: domain === "whole" ? row3.visible : !row3.hidden });
   }
@@ -200276,9 +200314,18 @@ var MovieWebPlayer = class {
         }
       }
     }
+    const sectionPoints = /* @__PURE__ */ new Map();
     for (const row3 of appearance) {
+      if (row3.domain === "section") {
+        sectionPoints.set(row3.tag, row3.value);
+        continue;
+      }
       const id = key2(row3.domain, row3.tag);
       grouped.set(id, [...grouped.get(id) ?? [], row3]);
+    }
+    if (sectionPoints.size) {
+      const sections = this.scene.sections.map((row3) => sectionPoints.has(row3.tag) ? { ...row3, point: sectionPoints.get(row3.tag) } : row3);
+      await this.changed("sections", sections, () => this.send({ op: "set_sections", sections }));
     }
     for (const [id, rows] of grouped) await this.changed(id, rows, async () => {
       const { domain, tag: tag2 } = rows[0];
@@ -202765,7 +202812,7 @@ function makeMissingAuthorityReporter(el) {
   };
 }
 function reportSceneRuntimeMismatch(el, canvasTarget, sceneVersion) {
-  const runtimeVersion = true ? "0.26.0+173.gb9f6a1de" : "";
+  const runtimeVersion = true ? "0.26.0+176.gf7dd09cf" : "";
   if (typeof sceneVersion !== "string" || !sceneVersion || !runtimeVersion) return;
   const release = (version) => version.split("+")[0].split(".dev")[0];
   if (release(sceneVersion) === release(runtimeVersion)) return;

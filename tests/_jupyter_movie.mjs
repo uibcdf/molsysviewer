@@ -19,7 +19,8 @@ export async function receiveJupyterMovie({page,kernel,config,report,openCanvas,
     if(replay)return;
     const frame=c.trajectory.getTrajectoryState().currentFrame,region=c.state.regionIndex.get('site');
     const observations={frame,trajectory:c.trajectory.isCaptureFrameReady(frame),annotations:c.annotations.isGeometryCurrent(),
-     region_hidden:region?.hidden,representations:region?.representations.map(ref=>c.plugin.state.data.cells.get(ref)?.state.isHidden),camera:c.getCameraSnapshot()};
+     region_hidden:region?.hidden,representations:region?.representations.map(ref=>c.plugin.state.data.cells.get(ref)?.state.isHidden),
+     camera:c.getCameraSnapshot(),clips:c.plugin.managers.structure.component.state.options.clipObjects?.objects.map(clip=>Array.from(clip.position))};
     clearTimeout(timer);sub.unsubscribe();resolve(observations);
    });replay=false;
    const timer=setTimeout(()=>{sub.unsubscribe();reject(new Error('Movie needs a fresh native draw'));},5000);
@@ -51,7 +52,23 @@ export async function receiveJupyterMovie({page,kernel,config,report,openCanvas,
   await page.getByLabel('Key time (seconds)',{exact:true}).fill('0.25');
   await page.getByLabel('Visible',{exact:true}).uncheck();
   await page.getByRole('button',{name:'Save key',exact:true}).click();await idle(page);
-  assert.equal((await status()).recipe.tracks.length,3);report.movie_authoring_cases++;
+  await nextTrack(page,'move-cut','section','point');
+  await page.getByLabel('Object name in the initial scene',{exact:true}).fill('cut');
+  await page.getByLabel('Key time (seconds)',{exact:true}).fill('0.4');
+  await page.getByLabel('Anchor X (nm)',{exact:true}).fill('0.25');
+  await page.getByLabel('Anchor Y (nm)',{exact:true}).fill('-0.5');
+  await page.getByLabel('Anchor Z (nm)',{exact:true}).fill('93');
+  await page.getByRole('button',{name:'Save key',exact:true}).click();await idle(page);
+  await page.getByRole('button',{name:/^move-cut · Section anchor ·/}).click();await idle(page);
+  await page.getByRole('button',{name:'Edit move-cut key at 0.4 seconds (400 ms)',exact:true}).click();
+  assert.equal(await page.getByLabel('Anchor Y (nm)',{exact:true}).inputValue(),'-0.5');
+  await page.getByLabel('Anchor Z (nm)',{exact:true}).fill('95');
+  await page.getByRole('button',{name:'Save key',exact:true}).click();await idle(page);
+  const tracks=(await status()).recipe.tracks;
+  assert.equal(tracks.length,4);
+  assert.deepEqual(tracks.find(track=>track.tag==='move-cut').keys,[{time_ms:400,value:[0.25,-0.5,95],easing:'linear'}]);
+  report.movie_authoring_cases++;
+  await nextTrack(page,'','region','visible');
 
   // Repeated Python edits must not strand later comms in this same kernel (#396).
   for(let cycle=0;cycle<10;cycle++){
@@ -71,6 +88,8 @@ export async function receiveJupyterMovie({page,kernel,config,report,openCanvas,
   await page.getByRole('button',{name:'Go to time',exact:true}).click();await idle(page);
   observed=await fresh(page);assert.equal(observed.frame,2);assert.equal(observed.trajectory,true);assert.equal(observed.annotations,true);
   assert.equal(observed.region_hidden,true);assert.ok(observed.representations.length>0&&observed.representations.every(Boolean));
+  assert.deepEqual(observed.clips,[[2.5,-5,950]]);
+  report.movie_section_track=true;
   assert.equal((await status()).frame,2);if(cycle===9)report.movie_authoring_cases++;
 
   report.movie_seek_cycles=(report.movie_seek_cycles??0)+1;

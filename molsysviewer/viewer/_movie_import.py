@@ -10,7 +10,7 @@ from ._movie_baseline import check_idle
 from ._movie_scene import fingerprint, same_data, scene_changes
 from ._movie_timeline import (
     _MAX_SAFE_INTEGER,
-    _VISIBILITY_DOMAINS,
+    _SCENE_COLLECTIONS,
     _binding,
     _camera,
     _MovieTimeline,
@@ -28,7 +28,7 @@ def _reference(value, *, legacy=False):
     if not isinstance(value, dict) or set(value) != {"domain", "tag"}:
         raise ValueError("A Movie target-map reference requires domain and tag.")
     domain = value["domain"]
-    valid = isinstance(domain, str) and (domain == "legacy" if legacy else domain in _VISIBILITY_DOMAINS)
+    valid = isinstance(domain, str) and (domain == "legacy" if legacy else domain in _SCENE_COLLECTIONS)
     if not valid:
         raise ValueError("Target maps require a legacy source or an existing tagged scene domain, as applicable.")
     return {"domain": domain, "tag": _tag(value["tag"])}
@@ -130,7 +130,7 @@ def validate_provenance(value, *, destination_count):
 
 
 def _target_record(scene, domain, tag):
-    return next((row for row in scene.get(_VISIBILITY_DOMAINS[domain], []) if row["tag"] == tag), None)
+    return next((row for row in scene.get(_SCENE_COLLECTIONS[domain], []) if row["tag"] == tag), None)
 
 
 def _identity(scene, domain, record):
@@ -161,6 +161,8 @@ def _identity(scene, domain, record):
                 else:
                     definitions[dependency] = {"missing": True}
         return {"uid": record["uid"], "definition_sha256": fingerprint(definitions)}
+    if domain == "section":
+        return {"definition_sha256": fingerprint({key: record.get(key) for key in ("normal", "invert", "hidden")})}
     fields = ("analysis_name", "analysis_revision") if domain == "interaction" else ("op",)
     return {field: record.get(field) for field in fields}
 
@@ -307,7 +309,7 @@ def _propose(movie, source, options, review_id):
                 value(new_track, scene, candidate["baseline"]["camera"], new_vis),
             ):
                 affected.append(old_track["tag"])
-    changes = scene_changes(before["scene"], scene, _VISIBILITY_DOMAINS)
+    changes = scene_changes(before["scene"], scene, _SCENE_COLLECTIONS)
     for domain, field, a, b in (
         ("camera", "pose", before["camera"], selected_camera),
         ("structure", "index", before["scene"]["view"]["structure_index"], scene["view"]["structure_index"]),

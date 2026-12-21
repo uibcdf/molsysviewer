@@ -33,6 +33,7 @@ _VISIBILITY_DOMAINS = {
     "region": "regions",
     "shape": "shapes",
 }
+_SCENE_COLLECTIONS = {**_VISIBILITY_DOMAINS, "section": "sections"}
 
 
 def _record(value, fields, label):
@@ -462,6 +463,10 @@ class _MovieTimeline:
             domain, tag, prop = _channel(track)
             if prop in {"pose", "index", "visible"} or domain == "scene":
                 continue
+            if domain == "section":
+                source = next(row for row in original["sections"] if row["tag"] == tag)
+                scene.setdefault("sections", []).append({"tag": tag, "point": source["point"]})
+                continue
             if domain == "whole":
                 scene["whole"].update(
                     {key: original["whole"].get(key) for key in ("representation", "preset", "params")}
@@ -556,6 +561,9 @@ class _MovieTimeline:
         current = _scene_visibility(scene)
         for track in self._data["tracks"]:
             domain, tag, prop = _channel(track)
+            if domain == "section":
+                appearance_baseline(scene, domain, tag, prop)
+                continue
             if prop == "visible" or prop not in {"pose", "index"} and domain != "scene":
                 key = (domain, tag)
                 if key not in current or current[key][1] != self._visibility[key][1]:

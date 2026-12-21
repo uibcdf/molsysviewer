@@ -19,10 +19,11 @@ const properties: Record<string, string[]> = {
     camera: ["pose"], structure: ["index"], whole: ["visible", "representation", "color", "alpha"],
     region: ["visible", "representation", "color", "alpha"], shape: ["visible", "color", "alpha"],
     annotation: ["visible", "text"], measurement: ["visible"], interaction: ["visible", "color", "alpha"],
-    layer: ["visible"], scene: ["background", "lighting"],
+    layer: ["visible"], scene: ["background", "lighting"], section: ["point"],
 };
 const labels: Record<string, string> = { pose: "Camera pose", index: "Structure", visible: "Visibility",
-    color: "Color", alpha: "Opacity", representation: "Representation", text: "Text", background: "Background", lighting: "Lighting" };
+    color: "Color", alpha: "Opacity", representation: "Representation", text: "Text", background: "Background", lighting: "Lighting",
+    point: "Section anchor" };
 const workflowTabs = [["timeline", "Timeline"], ["preview", "Preview"], ["export", "Export"]] as const;
 type MovieTab = typeof workflowTabs[number][0];
 
@@ -68,6 +69,7 @@ export class MoviePanel extends BasePanel {
     private easing = "linear";
     private value = "0";
     private secondValue = "0.6";
+    private thirdValue = "0";
     private shown = true;
     private replace = false;
     private confirmation = "";
@@ -320,12 +322,18 @@ export class MoviePanel extends BasePanel {
         form.appendChild(this.select("Property", properties[this.domain].map(value => ({ value, label: labels[value] })), this.property,
             value => { this.property = value; this.defaultValue(); this.scheduleRender(); }, !!this.selected));
         form.appendChild(this.field("Key time (seconds)", "key-time", this.at, value => { this.at = value; }, "number"));
-        if (["pose", "color", "alpha", "background", "lighting"].includes(this.property)) {
+        if (["pose", "color", "alpha", "background", "lighting", "point"].includes(this.property)) {
             form.appendChild(this.select("Transition to next key", ["linear", "ease-in", "ease-out", "ease-in-out"], this.easing, value => { this.easing = value; }));
         } else form.appendChild(note("This property changes at the saved key time; it is held between keys."));
         if (this.property === "visible") form.appendChild(this.check("Visible", this.shown, value => { this.shown = value; }));
         else if (this.property === "representation") form.appendChild(this.select("Representation", this.representations, this.value, value => { this.value = value; }));
-        else if (this.property !== "pose") {
+        else if (this.property === "point") {
+            form.append(
+                this.field("Anchor X (nm)", "value", this.value, value => { this.value = value; }, "number"),
+                this.field("Anchor Y (nm)", "anchor-y", this.secondValue, value => { this.secondValue = value; }, "number"),
+                this.field("Anchor Z (nm)", "anchor-z", this.thirdValue, value => { this.thirdValue = value; }, "number"),
+            );
+        } else if (this.property !== "pose") {
             form.appendChild(this.field(this.property === "lighting" ? "Ambient intensity (0–1)" : labels[this.property], "value", this.value,
                 value => { this.value = value; }, ["index", "alpha", "lighting"].includes(this.property) ? "number" : ["color", "background"].includes(this.property) ? "color" : "text"));
             if (this.property === "lighting") form.appendChild(this.field("Diffuse intensity (0–1)", "diffuse", this.secondValue, value => { this.secondValue = value; }, "number"));
@@ -336,7 +344,9 @@ export class MoviePanel extends BasePanel {
             const target = { domain: this.domain, ...(!["camera", "structure", "whole", "scene"].includes(this.domain) ? { tag: this.target } : {}) };
             const value = this.property === "visible" ? this.shown : ["index", "alpha"].includes(this.property) ? Number(this.value)
                 : ["color", "background"].includes(this.property) ? Number.parseInt(this.value.slice(1), 16)
-                : this.property === "lighting" ? { ambient: Number(this.value), diffuse: Number(this.secondValue) } : this.value;
+                : this.property === "lighting" ? { ambient: Number(this.value), diffuse: Number(this.secondValue) }
+                : this.property === "point" ? [this.value, this.secondValue, this.thirdValue].map(field => field.trim() === "" ? null : Number(field))
+                : this.value;
             this.submit(this.property === "pose" ? "movie_capture_key" : "movie_set_key", { tag: this.tag, target,
                 property: this.property, time_ms: Number(this.at) * 1000, easing: this.easing, value, replace: this.replace });
         }, this.editable && (this.property !== "pose" || !!this.state?.live_available)));
@@ -350,8 +360,11 @@ export class MoviePanel extends BasePanel {
                     this.at = String(key.time_ms / 1000); this.easing = key.easing ?? "linear"; this.replace = true;
                     this.shown = !!key.value;
                     this.value = ["color", "background"].includes(this.property) ? `#${Number(key.value).toString(16).padStart(6, "0")}`
-                        : this.property === "lighting" ? String(key.value.ambient) : String(key.value);
+                        : this.property === "lighting" ? String(key.value.ambient) : this.property === "point" ? String(key.value[0]) : String(key.value);
                     if (this.property === "lighting") this.secondValue = String(key.value.diffuse);
+                    if (this.property === "point") {
+                        this.secondValue = String(key.value[1]); this.thirdValue = String(key.value[2]);
+                    }
                     this.scheduleRender();
                 });
                 edit.setAttribute("data-molsysviewer-movie-edit-key", String(key.time_ms));
@@ -463,9 +476,10 @@ export class MoviePanel extends BasePanel {
             ...(this.state?.codec_selection === 1 ? { codec: this.codec } : {}) };
     }
     private defaultValue(): void {
-        if (!["pose", "color", "alpha", "background", "lighting"].includes(this.property)) this.easing = "linear";
+        if (!["pose", "color", "alpha", "background", "lighting", "point"].includes(this.property)) this.easing = "linear";
         this.value = this.property === "representation" ? "ball-and-stick" : ["color", "background"].includes(this.property)
             ? "#34d399" : this.property === "text" ? "" : this.property === "alpha" ? "1" : this.property === "lighting" ? "0.4" : "0";
-        this.secondValue = "0.6";
+        this.secondValue = this.property === "lighting" ? "0.6" : "0";
+        this.thirdValue = "0";
     }
 }

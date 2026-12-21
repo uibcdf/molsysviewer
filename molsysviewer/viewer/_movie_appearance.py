@@ -13,9 +13,10 @@ _PROPERTIES = {
     "shape": {"color", "alpha"},
     "interaction": {"color", "alpha"},
     "annotation": {"text"},
+    "section": {"point"},
     "scene": {"background", "lighting"},
 }
-_CONTINUOUS = {"color", "alpha", "background", "lighting"}
+_CONTINUOUS = {"color", "alpha", "background", "lighting", "point"}
 COLOR_INTERPOLATION = "linear-light-srgb-half-up@1"
 
 
@@ -32,6 +33,14 @@ def appearance_value(value, prop):
         if not isinstance(value, dict) or set(value) != {"ambient", "diffuse"}:
             raise ValueError("Movie lighting requires explicit ambient and diffuse intensities.")
         return {key: appearance_value(value[key], "alpha") for key in ("ambient", "diffuse")}
+    if prop == "point":
+        if (
+            not isinstance(value, (list, tuple))
+            or len(value) != 3
+            or any(isinstance(item, bool) or not isinstance(item, Real) or not math.isfinite(item) for item in value)
+        ):
+            raise ValueError("Movie section points require three finite coordinates in nanometres.")
+        return [float(item) for item in value]
     if prop == "representation":
         if not isinstance(value, str) or value not in ALLOWED_REPRESENTATIONS:
             raise ValueError("Movie representation must be a canonical public molecular representation type.")
@@ -50,7 +59,13 @@ def appearance_baseline(scene, domain, tag, prop):
         if prop == "lighting" and (not isinstance(value, dict) or set(value) != {"ambient", "diffuse"}):
             return None
         return None if value is None else appearance_value(value, prop)
-    collection = {"region": "regions", "shape": "shapes", "interaction": "interactions", "annotation": "annotations"}
+    collection = {
+        "region": "regions",
+        "shape": "shapes",
+        "interaction": "interactions",
+        "annotation": "annotations",
+        "section": "sections",
+    }
     record = (
         scene.get("whole")
         if domain == "whole"
@@ -83,6 +98,8 @@ def appearance_baseline(scene, domain, tag, prop):
         value = record.get("options", {}).get(prop)
     elif domain == "interaction":
         value = record.get("style", {}).get(prop)
+    elif domain == "section":
+        return appearance_value(record.get("point"), prop)
     else:
         value = record.get("options", {}).get("text")
     return None if value is None else appearance_value(value, prop)
@@ -134,6 +151,8 @@ def interpolate_appearance(left, right, fraction, prop):
         return result
     if prop == "lighting":
         return {key: (1 - fraction) * left[key] + fraction * right[key] for key in ("ambient", "diffuse")}
+    if prop == "point":
+        return [(1 - fraction) * a + fraction * b for a, b in zip(left, right, strict=True)]
     return (1 - fraction) * left + fraction * right
 
 
@@ -159,16 +178,20 @@ def appearance_commands(view, timeline, sample):
     targets = {}
     for row in rows:
         domain, tag = row["domain"], row["tag"]
-        if domain not in {"whole", "scene"}:
+        if domain == "section":
+            target = next((item for item in view.scene.sections(skip_digestion=True) if item.tag == tag), None)
+        elif domain not in {"whole", "scene"}:
             target = getattr(
                 view,
                 {"region": "regions", "shape": "shapes", "interaction": "interactions", "annotation": "annotations"}[
                     domain
                 ],
             ).get(tag)
-            if target is None:
-                raise ValueError(f"Movie scene target {(domain, tag)!r} is missing.")
-            targets[domain, tag] = target
+        else:
+            continue
+        if target is None:
+            raise ValueError(f"Movie scene target {(domain, tag)!r} is missing.")
+        targets[domain, tag] = target
     commands = []
     groups = {}
     for row in rows:
@@ -187,6 +210,10 @@ def appearance_commands(view, timeline, sample):
                 commands.append(lambda value=value: view.scene.set_lighting(**value, skip_digestion=True))
             continue
         target = targets[domain, tag]
+        if domain == "section":
+            if target._require_record()["point"] != value:
+                commands.append(lambda target=target, value=value: target.set_point(value, skip_digestion=True))
+            continue
         if domain == "shape":
             current = target._require_shape_message()["options"].get(prop)
         elif domain == "interaction":
