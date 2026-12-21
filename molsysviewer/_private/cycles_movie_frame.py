@@ -5,6 +5,7 @@ import textwrap
 
 import numpy as np
 
+from .blender_cycles_still import AMBIENT_COLOR, LIGHTS, MOVIE_LIGHTING_PROFILE, movie_lighting
 from .cycles_worker import WORKER
 from .cycles_worker import _sha256 as digest
 
@@ -57,6 +58,29 @@ def checked_render(
         and observation["film_transparent"]
         and digest(image) == observation["png_sha256"],
         f"Changed Cycles input, camera or image at {packet['movie_sample']['time_ms']} ms.",
+    )
+    _check_lighting(packet["movie_sample"], observation["lighting"])
+
+
+def _check_lighting(sample, observed):
+    if "lighting" not in sample:
+        require("mapping" not in observed, "The fixed Cycles rig received a Movie lighting mapping.")
+        return
+    ambient, direct = movie_lighting(sample["lighting"])
+    actual = observed["sun_rig_camera_space"]
+    require(
+        observed.get("mapping") == MOVIE_LIGHTING_PROFILE
+        and observed.get("sample") == sample["lighting"]
+        and np.allclose(observed["ambient_linear"], AMBIENT_COLOR, atol=1e-6, rtol=0)
+        and np.isclose(observed["ambient_strength"], ambient, atol=1e-6, rtol=0)
+        and len(actual) == len(LIGHTS)
+        and all(
+            row[0] == expected[0]
+            and tuple(row[1]) == expected[1]
+            and np.allclose(row[2:], (energy, expected[3]), atol=1e-6, rtol=0)
+            for row, expected, energy in zip(actual, LIGHTS, direct, strict=True)
+        ),
+        f"Blender applied different Movie lighting at {sample['time_ms']} ms.",
     )
 
 

@@ -9,7 +9,37 @@ from pathlib import Path
 
 import pytest
 from devtools.benchmarks.cycles_cpu_worker import _read_result, render_cpu_still
+from molsysviewer._private.blender_cycles_still import movie_lighting
 from PIL import Image, ImageChops
+
+
+@pytest.mark.parametrize(
+    ("ambient", "diffuse", "world", "suns"),
+    [
+        (0.6, 0.6, 0.35, (2.0, 0.75, 1.3)),
+        (0.3, 0.6, 0.175, (2.0, 0.75, 1.3)),
+        (0.6, 0.9, 0.35, (3.0, 1.125, 1.95)),
+        (0.0, 0.0, 0.0, (0.0, 0.0, 0.0)),
+    ],
+)
+def test_movie_lighting_scales_the_ambient_and_directional_rig_independently(ambient, diffuse, world, suns):
+    strength, energies = movie_lighting({"ambient": ambient, "diffuse": diffuse})
+    assert strength == pytest.approx(world)
+    assert energies == pytest.approx(suns)
+
+
+@pytest.mark.parametrize(
+    "lighting",
+    [
+        {"ambient": 0.6},
+        {"ambient": True, "diffuse": 0.6},
+        {"ambient": 0.6, "diffuse": float("nan")},
+        {"ambient": 0.6, "diffuse": 1.1},
+    ],
+)
+def test_movie_lighting_rejects_incomplete_and_invalid_inputs(lighting):
+    with pytest.raises(ValueError, match="ambient and diffuse intensities"):
+        movie_lighting(lighting)
 
 
 def test_missing_selected_blender_preserves_an_existing_output(tmp_path):

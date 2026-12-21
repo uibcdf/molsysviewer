@@ -15,6 +15,7 @@ from uuid import uuid4
 
 import numpy as np
 
+from .._private.blender_cycles_still import MOVIE_LIGHTING_PROFILE, movie_lighting
 from .._private.cycles_movie_frame import BASIS, MOVIE_SIZE, RENDER_SIZE, SAMPLES, checked_render, compose
 from .._private.cycles_worker import WORKER, _sha256, render_cpu_still
 from .._pyunitwizard import puw
@@ -57,6 +58,8 @@ def _frame(folder, view, index, at, session_hash, sequence_frames):
     camera = packet["scene"]["camera"]
     overlay = folder / "overlay.png"
     project = folder / "scene.blend"
+    if "lighting" in sample:
+        movie_lighting(sample["lighting"])
     if (
         packet["format"] != _FORMAT
         or packet["world_from_source"] != BASIS.tolist()
@@ -73,6 +76,7 @@ def _frame(folder, view, index, at, session_hash, sequence_frames):
         != (contacts["status"], contacts["n_observations"], contacts["links"])
         or sample["phase"] != appearance.get(("annotation", "phase", "text"))
         or sample["ligand_representation"] != appearance.get(("region", "ligand", "representation"))
+        or ("lighting" in sample and sample["lighting"] != appearance.get(("scene", None, "lighting")))
         or sample["show_contacts"] != (visibility["interaction", "contacts"] and bool(contacts["links"]))
         or (anchor is not None) != visibility["annotation", "ligand-label"]
         or (
@@ -134,6 +138,9 @@ class PreparedCyclesMovie:
             )
             for index in range(self.sampling.count)
         ]
+        lighting_modes = {"lighting" in packet["movie_sample"] for packet, _, _, _ in self.frames}
+        if len(lighting_modes) != 1:
+            raise ValueError("All prepared Cycles samples must use the same lighting mapping.")
         self.manifest = {
             "schema": "molsysviewer.movie_export@1",
             "status": "completed",
@@ -145,7 +152,7 @@ class PreparedCyclesMovie:
                 "samples": SAMPLES,
                 "blender_sha256": self.executable_hash,
                 "worker_sha256": self.worker_hash,
-                "light_rig": "fixed",
+                "light_rig": MOVIE_LIGHTING_PROFILE if True in lighting_modes else "fixed",
                 "film_px": list(RENDER_SIZE),
             },
             "composition": {"source": "prepared-hed", "layers": ["trajectory plot", "legend", "annotations"]},

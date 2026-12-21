@@ -20,6 +20,7 @@ from devtools.benchmarks.rendering_181l_blender import _mesh
 from devtools.benchmarks.rendering_181l_cycles_movie import encode
 from devtools.benchmarks.rendering_181l_wall_transfer import read_glb
 from devtools.benchmarks.rendering_tctim_blender import _opaque_faces
+from molsysviewer._private.blender_cycles_still import MOVIE_LIGHTING_PROFILE, movie_lighting
 from molsysviewer._private.cycles_movie_frame import (
     BASIS,
     MOVIE_SIZE,
@@ -187,6 +188,12 @@ def _read_draw(story, directory, index, expected, coords):
     return draw, scene, overlay
 
 
+def _sample_lighting(sample):
+    return next(
+        row["value"] for row in sample["appearance"] if (row["domain"], row["property"]) == ("scene", "lighting")
+    )
+
+
 def _meshes(draw, scene, atoms):
     model, buffer = read_glb(scene)
     require(len(model["nodes"]) == draw["nodeCount"], "The native GLB geometry inventory changed.")
@@ -228,7 +235,7 @@ def _meshes(draw, scene, atoms):
     return rows, arrays, bounds
 
 
-def transfer(source, native, output):
+def transfer(source, native, output, *, follow_movie_lighting=False):
     """Freeze checked native draws before creating any Blender job."""
     story = json.loads((source / "story.json").read_bytes())
     require(digest(source / "coordinates.npy") == story["coordinates_sha256"], "Changed scientific coordinates.")
@@ -303,6 +310,16 @@ def transfer(source, native, output):
             "overlay_sha256": draw["overlay_sha256"],
             "layers": draw["overlay"]["layers"],
         }
+        if follow_movie_lighting:
+            light = _sample_lighting(info["sample"])
+            received = draw["received"]["lighting"]
+            movie_lighting(light)
+            require(
+                set(received) == set(light)
+                and all(math.isclose(received[key], value, abs_tol=1e-7, rel_tol=0) for key, value in light.items()),
+                f"The native lighting differs from the Movie at {at:g} ms.",
+            )
+            packet["movie_sample"]["lighting"] = light
         (dst / "packet.json").write_bytes(canonical(packet))
     require(
         np.allclose(bounds_by_time[1500] - bounds_by_time[1000], [100, 0, 0], atol=2e-5, rtol=0)
@@ -371,6 +388,7 @@ async def render_locked(prepared, blender, output, start, story, sampling, stop_
     executable_hash = digest(blender)
     records = sample_records(story)
     require(len(records) == sampling.count, "The sample plan has a different frame count.")
+    animated = "lighting" in json.loads((prepared / "00/packet.json").read_bytes())["movie_sample"]
 
     async def compose_frame(index):
         folder = prepared / f"{index:02d}"
@@ -381,6 +399,8 @@ async def render_locked(prepared, blender, output, start, story, sampling, stop_
             and packet["movie_sample"]["index"] == index
             and packet["movie_sample"]["time_ms"] == expected["time_ms"] == sampling.time_ms(index)
             and packet["movie_sample"]["structure"] == expected["structure_index"]
+            and ("lighting" in packet["movie_sample"]) == animated
+            and (not animated or packet["movie_sample"]["lighting"] == _sample_lighting(expected))
             and packet["scene"]["source"]["session_sha256"] == story["session_sha256"],
             "Prepared sample differs from the authoritative Movie plan.",
         )
@@ -424,7 +444,7 @@ async def render_locked(prepared, blender, output, start, story, sampling, stop_
             "resolution": list(MOVIE_SIZE),
             "native_overlay": "trajectory plot and legend",
             "annotations": "scientific text and projected HED anchor",
-            "cycles_lighting": "fixed preview rig",
+            "cycles_lighting": MOVIE_LIGHTING_PROFILE if animated else "fixed preview rig",
         },
         "analyses": story["origin"]["analysis_signatures"],
         "frames": frame_records,
@@ -457,6 +477,7 @@ if __name__ == "__main__":
     meshes = commands.add_parser("transfer")
     for name in ("source", "native", "output"):
         meshes.add_argument(name, type=Path)
+    meshes.add_argument("--follow-movie-lighting", action="store_true")
     cinema = commands.add_parser("render")
     for name in ("source", "prepared", "blender", "output"):
         cinema.add_argument(name, type=Path)
@@ -468,7 +489,7 @@ if __name__ == "__main__":
     elif args.action == "resample":
         resample(args.source, args.output)
     elif args.action == "transfer":
-        transfer(args.source, args.native, args.output)
+        transfer(args.source, args.native, args.output, follow_movie_lighting=args.follow_movie_lighting)
     else:
         asyncio.run(
             render(

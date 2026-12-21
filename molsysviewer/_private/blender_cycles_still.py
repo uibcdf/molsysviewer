@@ -8,20 +8,34 @@ import sys
 from hashlib import sha256
 from pathlib import Path
 
-import bpy
-from mathutils import Matrix, Vector
-
 # Directions from the subject toward each light in camera coordinates.
 LIGHTS = (
     ("Key", (-0.7, 0.9, 1.0), 2.0, 0.22),
     ("Fill", (0.85, 0.35, 0.9), 0.75, 0.34),
     ("Rim", (0.2, 0.65, -1.0), 1.3, 0.28),
 )
+AMBIENT_STRENGTH = 0.35
+AMBIENT_COLOR = (0.18, 0.18, 0.18)
+MOVIE_LIGHTING_PROFILE = "molstar-relative-rig@1"
+_REFERENCE_INTENSITY = 0.6
 SOURCE_TEXTS = {
     "MolSysViewer 181L source": "molsysviewer.181l-blender@1",
     "MolSysViewer 1TCD source": "molsysviewer.tctim-blender@1",
     "MolSysViewer Movie sample": "molsysviewer.hed-blender-movie@1",
 }
+
+
+def movie_lighting(sample):
+    """Scale the calibrated Cycles rig from explicit Movie intensities."""
+    if (
+        not isinstance(sample, dict)
+        or set(sample) != {"ambient", "diffuse"}
+        or any(type(value) not in (int, float) or not 0 <= value <= 1 for value in sample.values())
+    ):
+        raise ValueError("Prepared Movie lighting requires ambient and diffuse intensities in [0, 1].")
+    ambient = AMBIENT_STRENGTH * (sample["ambient"] / _REFERENCE_INTENSITY)
+    direct = tuple(energy * (sample["diffuse"] / _REFERENCE_INTENSITY) for _, _, energy, _ in LIGHTS)
+    return ambient, direct
 
 
 def _enable_optix(scene, requested):
@@ -92,8 +106,9 @@ def render(work):
     camera = scene.camera
     if camera is None:
         raise ValueError("The Blender project has no active camera")
-    embedded = [(bpy.data.texts[name], format_name) for name, format_name in SOURCE_TEXTS.items()
-                if name in bpy.data.texts]
+    embedded = [
+        (bpy.data.texts[name], format_name) for name, format_name in SOURCE_TEXTS.items() if name in bpy.data.texts
+    ]
     if len(embedded) > 1:
         raise ValueError("The prepared project has ambiguous source scenes")
     stored = packet = None
@@ -107,6 +122,15 @@ def render(work):
         if packet is None:
             raise ValueError("The Blender project does not carry its source scene")
         apply_live_camera(camera, scene, packet, request)
+    sampled = (
+        packet["movie_sample"]
+        if packet is not None and packet["format"] == SOURCE_TEXTS["MolSysViewer Movie sample"]
+        else {}
+    )
+    animated = "lighting" in sampled
+    ambient, energies = (
+        movie_lighting(sampled["lighting"]) if animated else (AMBIENT_STRENGTH, tuple(row[2] for row in LIGHTS))
+    )
     # Light a detached copy of the saved scene from the actual camera pose.
     bpy.context.view_layer.update()
     camera_rotation = camera.matrix_world.to_quaternion()
@@ -115,18 +139,20 @@ def render(work):
             obj.hide_render = True
     rig = bpy.data.collections.new("MolSysViewer CPU still lights")
     scene.collection.children.link(rig)
-    for name, direction, energy, angle in LIGHTS:
+    applied_lights = []
+    for (name, direction, _, angle), energy in zip(LIGHTS, energies, strict=True):
         light = bpy.data.lights.new(name, "SUN")
         light.energy = energy
         light.angle = angle
         obj = bpy.data.objects.new(name, light)
         rig.objects.link(obj)
         obj.rotation_euler = (camera_rotation @ -Vector(direction)).to_track_quat("-Z", "Y").to_euler()
+        applied_lights.append((name, direction, light.energy, light.angle))
     scene.world = bpy.data.worlds.new("MolSysViewer neutral environment")
     scene.world.use_nodes = True
     background = scene.world.node_tree.nodes.get("Background")
-    background.inputs["Color"].default_value = (0.18, 0.18, 0.18, 1.0)
-    background.inputs["Strength"].default_value = 0.35
+    background.inputs["Color"].default_value = (*AMBIENT_COLOR, 1.0)
+    background.inputs["Strength"].default_value = ambient
 
     scene.render.engine = "CYCLES"
     scene.cycles.device = "CPU"
@@ -198,8 +224,20 @@ def render(work):
             "exposure": scene.view_settings.exposure,
             "gamma": scene.view_settings.gamma,
         },
-        "lighting": {"sun_rig_camera_space": LIGHTS, "ambient_linear": [0.18, 0.18, 0.18], "ambient_strength": 0.35},
+        "lighting": {
+            "sun_rig_camera_space": LIGHTS,
+            "ambient_linear": AMBIENT_COLOR,
+            "ambient_strength": AMBIENT_STRENGTH,
+        },
     }
+    if animated:
+        receipt["lighting"] = {
+            "mapping": MOVIE_LIGHTING_PROFILE,
+            "sample": sampled["lighting"],
+            "sun_rig_camera_space": applied_lights,
+            "ambient_linear": list(background.inputs["Color"].default_value)[:3],
+            "ambient_strength": background.inputs["Strength"].default_value,
+        }
     if gpu is not None:
         receipt["gpu"] = gpu
     if scene.cycles.use_denoising:
@@ -210,4 +248,7 @@ def render(work):
 
 
 if __name__ == "__main__":
+    import bpy
+    from mathutils import Matrix, Vector
+
     render(Path(sys.argv[sys.argv.index("--") + 1]))
