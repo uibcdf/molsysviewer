@@ -18,11 +18,13 @@ correlated images to MP4/H.264, WebM/VP9 or a PNG/manifest ZIP. The
 [receiving record](movie_export_receiving_20261110.json) separates source
 encoder, browser and API scopes. Uniform colours/alpha, simple molecular
 representations, annotation text, RGB background and ambient/diffuse lighting
-have their first implementation. Tagged structural section anchors can be
-animated in nm. The section owner applies the sampled anchor, with the normal,
-retained side and visibility held in the recorded scene. Offline playback uses
-the same values. The [prepared 181L Cycles workflow](performance/181l_section_movie_20261221.md)
-also reads the saved track. Acknowledged baseline capture and explicit
+have their first implementation. Tagged structural sections have independent
+anchor and normal tracks. Anchors interpolate in nm. Signed unit normals use
+the shortest spherical arc and consecutive opposite directions require an
+intermediate key. The section owner applies both geometry values together.
+The recorded visibility and inversion stay fixed. Offline playback and the
+[prepared 181L Cycles workflow](performance/181l_section_movie_20261221.md)
+consume the same tracks. Acknowledged baseline capture and explicit
 recorded-scene reset, serialized static-scene checks and reviewed headless
 rebasing are implemented. Supported live environment capture and asynchronous
 rebase reviews extend that route. Reviewed version-2 target/frame imports have

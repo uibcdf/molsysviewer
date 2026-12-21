@@ -4782,3 +4782,32 @@ python -B -m devtools.benchmarks.rendering_tctim_section_movie \
 EGL_PLATFORM=surfaceless PW_CHROMIUM_BIN=/usr/bin/google-chrome \
     node molsysviewer/js/tests/perf/tctim-movie-sections.mjs "$work/tctim"
 ```
+
+## December 21 Movie section orientation
+
+`qualification/pre-1.0/2026-12-21-movie-section-orientation/` keeps
+the rotating 181L and TcTIM Movie MSVs, frame inputs, Cycles receipts,
+Mol* observations and the Jupyter editor receipt. The 181L MP4 is retained.
+`origins.json` binds the runtime and lists unchanged images that can
+be read from the [181L translation](#december-21-installed-publication-and-animated-section)
+and [TcTIM translation](#december-21-official-mol-provider-and-two-tctim-cuts)
+archives. Verify each manifest before using its files.
+
+For 181L, repeat the [section Movie replay](#section-movie-replay) with
+`--rotate-section` in place of `--animate-section`. The interrupted run
+must return exit 75. The same plan reuses two finished frames and
+reproduces the uninterrupted PNG sequence and MP4. Export the recovered
+MSV and run the [offline comparison](#december-21-saved-movie-section-and-third-widget)
+against the new `plan.json`. For TcTIM, repeat the
+[two-cut replay](#december-21-official-mol-provider-and-two-tctim-cuts)
+with `--rotate-sections`. The browser compares the two signed normals,
+anchors and retained sides with the Cycles receipts.
+
+In `MolI_dev@3.14`, run the current source Jupyter guard with the matching
+runtime bundle. It verifies the creation and editing of the signed normal
+in Studio, ten native previews, popup playback, export and MSV recovery.
+
+```bash
+MOLSYSVIEWER_JUPYTER_TEST=1 python -B -m pytest --receptor=llm \
+    tests/test_movie_studio.py::test_live_jupyter_movie_authoring
+```

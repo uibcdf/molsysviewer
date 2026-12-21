@@ -105,3 +105,15 @@ scientific analysis in the MSV. A Movie that uses an unsupported series
 still refuses the export. The render comparison covers this prepared
 single molecular frame and the six Cycles PNGs.
 [Shared evidence and replay](../development_data.md#december-21-official-mol-provider-and-two-tctim-cuts)
+
+## Independent rotation of both sections
+
+The `--rotate-sections` replay adds separate normal tracks to the saved
+anchor tracks. X turns 15° and Y turns 12° in the opposite signed
+direction, during their respective intervals. Independent analytic
+directions agree with the six Movie samples. Physical WebGL2 matched the
+two planes and the prepared camera in ten draws, including reverse seeks
+and reopening the offline Movie. Cycles kept all 68 scalar sites and
+both retained-side limits. The structural face count ranges from
+29,579 to 58,042.
+[Inputs, receipts and replay](../development_data.md#december-21-movie-section-orientation)

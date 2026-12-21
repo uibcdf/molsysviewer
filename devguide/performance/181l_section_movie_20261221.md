@@ -51,3 +51,20 @@ and MSV recovery. Cycles
 reused the first two renders after interruption and reproduced the
 continuous output byte for byte. This receiving covers the prepared
 181L assets. [Shared outputs and replay](../development_data.md#december-21-saved-movie-section-and-third-widget)
+
+## Rotation and translation in the same Movie
+
+The `--rotate-section` recipe retains the original anchor motion and
+adds an 18° normal track. An analytical great-circle calculation checks
+all six evaluated directions. Cycles keeps the 4,536-face channel wall
+and both mouth planes fixed. The structural face count grows from
+142,622 to 301,940. The largest discarded-side crossing is
+approximately 1.1 × 10⁻⁶ Å. The annotation composer checks the three projected
+source anchors at each sample.
+
+The interrupted pass reused two finished frames. The resumed PNGs,
+renderer records and MP4 matched the uninterrupted output byte for byte.
+The offline Chromium replay compared both the anchor and normal with
+the Cycles input in nine completed draws, including reverse seeks and
+two draws after reopening.
+[Inputs, receipts and replay](../development_data.md#december-21-movie-section-orientation)
