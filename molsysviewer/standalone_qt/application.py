@@ -387,13 +387,12 @@ def create_standalone_qt0_window(
         # nested event loop or rebind an existing notebook View's transport.
         if not app.thread().isCurrentThread():
             raise RuntimeError("Independent desktop Views must be created on the Qt GUI thread.")
-        child_runtime = create_standalone_qt0_window(
+        return create_standalone_qt0_window(
             None,
             title=result_title,
             include_popout=include_popout,
             debug_js=debug_js,
         )
-        return {**child_runtime, "view": child_runtime["webview"]._molsysviewer_view}
 
     view._independent_view_factory = independent_view_factory
 
@@ -499,6 +498,7 @@ def create_standalone_qt0_window(
         "window": window,
         "webview": webview,
         "html_path": html_path,
+        "view": view,
         "title": title,
     }
 

@@ -162,7 +162,7 @@ def receive(bundle):
     return obs["drift_px"]
 
 
-async def replay(bundle, project, blender, destination):
+async def replay(bundle, project, blender, destination, *, samples=None, denoise=None):
     """Repeat the detached Cycles render from the recovered MSV pose and section."""
     from molsysviewer._private.cycles_worker import render_cpu_still
 
@@ -171,6 +171,8 @@ async def replay(bundle, project, blender, destination):
     receipt = read_figure_evidence(png)
     obs = receipt["observation"]
     render = obs["render"]
+    samples = render["samples"] if samples is None else samples
+    denoise = render["denoise"] if denoise is None else denoise
     with load_session(bundle / receipt["session"]) as view:
         state = view.export_state()
         camera = state["view"]["camera"]
@@ -190,10 +192,10 @@ async def replay(bundle, project, blender, destination):
         destination,
         width=SIZE[0],
         height=SIZE[1],
-        samples=render["samples"],
+        samples=samples,
         seed=render["seed"],
         threads=render["threads"],
-        denoise=render["denoise"],
+        denoise=denoise,
         live_camera=camera,
         live_sections=sections,
         source_session_sha256=obs["source_session_sha256"],
@@ -202,9 +204,11 @@ async def replay(bundle, project, blender, destination):
         worker_sha256=render["script_sha256"],
         timeout=180,
     )
-    if any(repeated[key] != render[key] for key in ("png_sha256", "camera_world", "source", "section_geometry")):
-        raise ValueError("Rendering from the reopened scientific session changed pixels or scene geometry")
-    return repeated
+    if any(repeated[key] != render[key] for key in ("camera_world", "source", "section_geometry")):
+        raise ValueError("Rendering from the reopened scientific session changed its scene geometry")
+    if (samples, denoise) == (render["samples"], render["denoise"]) and repeated["png_sha256"] != render["png_sha256"]:
+        raise ValueError("An exact replay changed the pixels")
+    return repeated | {"approved_preview": render["approved_preview"]}
 
 
 if __name__ == "__main__":
@@ -217,6 +221,8 @@ if __name__ == "__main__":
     rerender = command.add_parser("replay")
     for name in ("bundle", "project", "blender", "destination"):
         rerender.add_argument(name, type=Path)
+    rerender.add_argument("--samples", type=int)
+    rerender.add_argument("--denoise", action=argparse.BooleanOptionalAction, default=None)
     args = vars(parser.parse_args())
     action = args.pop("command")
     if action == "build":

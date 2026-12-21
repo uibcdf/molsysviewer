@@ -6,8 +6,9 @@ import { createServer } from "node:http";
 import { join } from "node:path";
 import { chromium } from "playwright";
 
-const [bundle, structure, output, lane = "core"] = process.argv.slice(2);
+const [bundle, structure, output, lane = "core", study = "live"] = process.argv.slice(2);
 assert.ok(bundle && structure && output && ["core", "compatibility", "vulkan"].includes(lane));
+assert.ok(["live", "surface"].includes(study));
 const featureLevel = lane === "vulkan" ? "core" : lane;
 const files = {
     "/molstar.js": [await readFile(join(bundle, "molstar.js")), "text/javascript"],
@@ -31,7 +32,7 @@ await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
 let browser;
 const diagnostics = [];
 const receipt = {
-    lane, featureLevel, inputs: Object.fromEntries(Object.entries(files).map(([url, [bytes]]) => [url, hash(bytes)])),
+    lane, study, featureLevel, inputs: Object.fromEntries(Object.entries(files).map(([url, [bytes]]) => [url, hash(bytes)])),
     attempts: {}, diagnostics,
 };
 try {
@@ -179,20 +180,24 @@ try {
             const frame = async stage => {
                 const displayed = await page.locator("#app canvas").first().screenshot();
                 await writeFile(join(output, `${backend}-${stage}-display.png`), displayed);
-                const reads = await page.evaluate(async () => {
-                    const screenshot = window.probe.plugin.helpers.viewportScreenshot;
+                const { reads, cameras } = await page.evaluate(async () => {
+                    const { plugin, canvas } = window.probe;
+                    const screenshot = plugin.helpers.viewportScreenshot;
                     const captured = [];
+                    const poses = [];
                     for (let i = 0; i < 3; i++) {
+                        poses.push(canvas.camera.getSnapshot());
                         const uri = await screenshot.getImageDataUri();
                         captured.push(uri);
                         if (i > 0 && uri === captured[i - 1]) break;
                     }
-                    return captured;
+                    return { reads: captured, cameras: poses };
                 });
                 const prefix = "data:image/png;base64,";
                 assert.ok(reads.every(uri => uri.startsWith(prefix)));
                 const readbacks = reads.map(uri => Buffer.from(uri.slice(prefix.length), "base64"));
                 (record.readbacks ??= {})[stage] = readbacks.map(hash);
+                if (study === "surface") (record.cameras ??= {})[stage] = cameras;
                 const png = readbacks.at(-1);
                 await writeFile(join(output, `${backend}-${stage}.png`), png);
                 if (!png.equals(readbacks.at(-2))) {
@@ -202,6 +207,48 @@ try {
                 }
                 return hash(png);
             };
+            if (study === "surface") {
+                record.surface = {};
+                for (const variant of ["reference", "surface-with-context", "surface-with-context-pinned",
+                    "surface-only", "surface-uniform",
+                    "surface-uniform-mesh", "surface-element-again"]) {
+                    const state = await page.evaluate(async variant => {
+                        const { canvas, add, graph, rep, witnessRep, draw } = window.probe;
+                        const p = window.probe;
+                        if (variant === "surface-with-context") {
+                            p.extra = await add("molecular-surface", { alpha: 1, resolution: 1.2 });
+                        } else if (variant === "surface-with-context-pinned") {
+                            const target = [34.67, 12.32, 10];
+                            const position = [34.67, 12.32, 94];
+                            canvas.camera.setState({ ...canvas.camera.getSnapshot(), target, position, up: [0, 1, 0],
+                                radius: 32, radiusMax: 45 }, 0);
+                        } else if (variant === "surface-only") {
+                            graph.updateCellState(rep.ref, { isHidden: true });
+                            graph.updateCellState(witnessRep.ref, { isHidden: true });
+                        } else if (variant !== "reference") {
+                            await graph.build().to(p.extra).update(old => ({
+                                ...old,
+                                type: { ...old.type, params: { ...old.type.params,
+                                    smoothColors: { name: variant === "surface-uniform-mesh" ? "off" : "auto", params: {} },
+                                } },
+                                colorTheme: variant === "surface-element-again" ? {
+                                    name: "element-symbol", params: {},
+                                } : { name: "uniform", params: { value: 0x8f9aab, saturation: 0, lightness: 0 } },
+                            })).commit();
+                        }
+                        await draw();
+                        await canvas.graphics.device?.queue.onSubmittedWorkDone();
+                        const values = p.extra?.cell.obj.data.repr.renderObjects.map(({ values }) => ({
+                            groups: values.uGroupCount?.ref.value, draws: values.drawCount?.ref.value,
+                            vertices: values.uVertexCount?.ref.value,
+                            color: values.dColorType?.ref.value, alpha: values.alpha?.ref.value,
+                        }));
+                        return { camera: canvas.camera.getSnapshot(), values };
+                    }, variant);
+                    record.surface[variant] = { ...state, png: await frame(variant) };
+                }
+                continue;
+            }
             record.frames = { baseline: await frame("baseline") };
             const attemptPick = await page.evaluate(async () => {
                 const { pick, xyz, rep, graph, draw } = window.probe;
@@ -298,6 +345,18 @@ try {
     }
     if (receipt.attempts.webgl2.pick && receipt.attempts.webgpu.pick) {
         assert.deepEqual(receipt.attempts.webgl2.pick, receipt.attempts.webgpu.pick);
+    }
+    if (study === "surface") {
+        const stage = "surface-with-context-pinned";
+        const gl = receipt.attempts.webgl2, gpu = receipt.attempts.webgpu;
+        assert.deepEqual(gl.surface[stage].values, gpu.surface[stage].values);
+        const camera = gl.cameras[stage][0];
+        for (const trial of [gl, gpu]) {
+            for (const pose of trial.cameras[stage]) {
+                for (const key of ["position", "target", "up", "fov", "mode"]) assert.deepEqual(pose[key], camera[key]);
+            }
+            assert.equal(new Set(trial.readbacks[stage]).size, 1, "Pinned camera did not produce repeatable images");
+        }
     }
 } finally {
     await browser?.close();

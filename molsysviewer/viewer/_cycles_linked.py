@@ -1,9 +1,10 @@
-"""Follow a trusted prepared still from an interactive notebook canvas."""
+"""Follow a trusted prepared still from an interactive canvas."""
 
 import asyncio
 import json
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from functools import partial
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from time import monotonic
@@ -33,6 +34,10 @@ def _same_recipe(left, right):
     )
 
 
+async def _render_direct(operation):
+    return await operation()
+
+
 @dataclass(frozen=True)
 class ApprovedCyclesPreview:
     """A preview's verified inputs, detached from its live canvas."""
@@ -48,6 +53,7 @@ class ApprovedCyclesPreview:
     revision: int
     quality: str
     preview_sha256: str
+    _run_render: object = field(default=_render_direct, repr=False, compare=False)
 
     @property
     def recipe(self):
@@ -61,7 +67,8 @@ class ApprovedCyclesPreview:
         if type(overwrite) is not bool:
             raise ValueError("Choose output replacement with a boolean.")
         recipe = self.recipe
-        receipt = await render_still(
+        render = partial(
+            render_still,
             self._executable,
             self._project,
             path,
@@ -78,30 +85,16 @@ class ApprovedCyclesPreview:
             executable_sha256=self._executable_hash,
             worker_sha256=self._worker_hash,
         )
+        receipt = await self._run_render(render)
         return receipt | {
             "approved_preview": {"revision": self.revision, "quality": self.quality, "png_sha256": self.preview_sha256}
         }
 
 
-class LinkedCyclesPreview:
-    """A notebook comparison pane owned by one view and one preparation."""
-
-    def __init__(self, studio, *, reuse_worker=False):
+class NotebookCyclesPreview:
+    def __init__(self, preview):
         from ipywidgets import Button, HBox, Image, Label, VBox
 
-        self.closed = False
-        self.receipt = None
-        self._displayed = self._approved = None
-        self._studio = studio
-        if reuse_worker:
-            from .._private.cycles_warm import WarmCyclesWorker
-
-            self._worker = WarmCyclesWorker(studio)
-        else:
-            self._worker = None
-        self._revision = 0
-        self._seen = self._requested = self._job = None
-        self._loop = asyncio.get_running_loop()
         self.image = Image(format="png", alt="Linked Cycles image")
         self.pinned = Image(format="png", alt="Pinned Cycles image")
         self.status = Label("Waiting for the Mol* canvas.")
@@ -112,17 +105,70 @@ class LinkedCyclesPreview:
         self.widget = VBox((self.status, actions, pictures))
         self.widget.add_class("molsysviewer-linked-cycles-preview")
         self._widgets = (self.widget, actions, pictures, self.status, self.image, self.pinned, self._pin, self._close)
-        self._pin.on_click(self._pin_clicked)
-        self._close.on_click(self._close_clicked)
+        self._approve = lambda _: preview.approve()
+        self._retire = lambda _: preview.close()
+        self._pin.on_click(self._approve)
+        self._close.on_click(self._retire)
+
+    def show(self, blob, status):
+        self.image.value = blob
+        self.status.value = status
+        self._pin.disabled = not blob
+
+    def pin(self, blob, status):
+        self.pinned.value = blob
+        self.pinned.alt = status
+
+    def set_status(self, message):
+        self.status.value = message
+
+    def close(self):
+        self._pin.on_click(self._approve, remove=True)
+        self._close.on_click(self._retire, remove=True)
+        self.pinned.value = b""
+        for widget in self._widgets:
+            widget.close()
+            for name in ("layout", "style"):
+                if widget.has_trait(name) and name in widget._trait_values:
+                    getattr(widget, name).close()
+
+
+class LinkedCyclesPreview:
+    """A comparison pane owned by one view and one prepared scene."""
+
+    def __init__(self, studio, *, reuse_worker=False, present=NotebookCyclesPreview, run_render=_render_direct):
+        self.closed = False
+        self.receipt = None
+        self._displayed = self._approved = None
+        self._blob = b""
+        self._studio = studio
+        if reuse_worker:
+            from .._private.cycles_warm import WarmCyclesWorker
+
+            self._worker = WarmCyclesWorker(studio)
+        else:
+            self._worker = None
+        self._revision = 0
+        self._seen = self._requested = self._job = None
+        self._loop = asyncio.get_running_loop()
+        self._run_render = run_render
+        self._presentation = present(self)
+        self.widget = self._presentation.widget
+        if isinstance(self._presentation, NotebookCyclesPreview):
+            self.image, self.pinned, self.status = (
+                self._presentation.image,
+                self._presentation.pinned,
+                self._presentation.status,
+            )
+            self._widgets = self._presentation._widgets
         self._watcher = self._loop.create_task(self._watch())
 
     def _invalidate(self, status, *, cancel_job=True):
         self._revision += 1
         self._requested = self.receipt = None
         self._displayed = None
-        self.image.value = b""
-        self._pin.disabled = True
-        self.status.value = status
+        self._blob = b""
+        self._presentation.show(b"", status)
         if cancel_job and self._job is not None and not self._job.done() and not self._job.cancelling():
             self._job.cancel()
 
@@ -179,7 +225,8 @@ class LinkedCyclesPreview:
                             nonlocal pid
                             pid = child
 
-                        result = await render_cpu_still(
+                        render = partial(
+                            render_cpu_still,
                             studio.executable,
                             studio.project,
                             image,
@@ -193,6 +240,7 @@ class LinkedCyclesPreview:
                             live_sections=recipe["sections"],
                             on_line=running,
                         )
+                        result = await self._run_render(render)
                         blob = image.read_bytes()
                     else:
                         blob, result, pid = await self._worker.render(recipe, (width, height), samples)
@@ -217,6 +265,7 @@ class LinkedCyclesPreview:
                         revision,
                         label,
                         result["png_sha256"],
+                        self._run_render,
                     )
                     self.receipt = {
                         "quality": label,
@@ -227,9 +276,8 @@ class LinkedCyclesPreview:
                         "queue_seconds": queue_seconds,
                         "seconds_since_observed_change": monotonic() - seen_at,
                     }
-                    self.image.value = blob
-                    self._pin.disabled = False
-                    self.status.value = f"{label} · linked Cycles"
+                    self._blob = blob
+                    self._presentation.show(blob, f"{label} · linked Cycles")
         except asyncio.CancelledError:
             raise
         except (FrontendRequestError, TimeoutError):
@@ -241,7 +289,9 @@ class LinkedCyclesPreview:
         except Exception as error:
             emit_suppressed_exception("molsysviewer.viewer.LinkedCyclesPreview", error)
             if not self.closed and self._revision == revision:
-                self.status.value = "Cycles could not verify the preview. Move the camera or section to retry."
+                self._presentation.set_status(
+                    "Cycles could not verify the preview. Move the camera or section to retry."
+                )
 
     @property
     def approved(self):
@@ -253,20 +303,15 @@ class LinkedCyclesPreview:
         if self.closed or self._displayed is None:
             raise ValueError("Wait for a verified preview before approving a final render.")
         self._approved = self._displayed
-        self.pinned.value = bytes(self.image.value)
-        self.pinned.alt = self.status.value
+        self._presentation.pin(self._blob, f"{self._approved.quality} · linked Cycles")
         return self._approved
-
-    def _pin_clicked(self, _):
-        if self._displayed is not None:
-            self.approve()
-
-    def _close_clicked(self, _):
-        self.close()
 
     async def wait_closed(self):
         """Wait for the pane's ongoing capture and renderer to retire."""
         await asyncio.shield(asyncio.gather(self._watcher, return_exceptions=True))
+        wait = getattr(self._presentation, "wait_closed", None)
+        if wait is not None:
+            await wait()
 
     def close(self):
         """Retire the pane while leaving the interactive canvas open."""
@@ -275,11 +320,4 @@ class LinkedCyclesPreview:
         self.closed = True
         self._invalidate("Linked preview closed.")
         self._watcher.cancel()
-        self._pin.on_click(self._pin_clicked, remove=True)
-        self._close.on_click(self._close_clicked, remove=True)
-        self.pinned.value = b""
-        for widget in self._widgets:
-            widget.close()
-            for name in ("layout", "style"):
-                if widget.has_trait(name) and name in widget._trait_values:
-                    getattr(widget, name).close()
+        self._presentation.close()

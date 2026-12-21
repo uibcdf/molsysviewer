@@ -287,6 +287,14 @@ class QtViewChannel(HasTraits):
             self._bridge.event_sink = None
         self._channel_closed = True
 
+    def _open_linked_cycles_preview(self, studio, *, reuse_worker):
+        from .cycles_preview import open_qt_cycles_preview
+
+        self._require_async_capture_host()
+        if reuse_worker:
+            raise ValueError("This Qt pane uses detached Cycles draft processes.")
+        return open_qt_cycles_preview(self._bridge.webview.window(), studio)
+
     def _dispatch_event(self, event: Any) -> bool:
         validation_error = _frontend_event_validation_error(event)
         if validation_error is not None:

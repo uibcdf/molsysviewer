@@ -259,14 +259,15 @@ class ExportManager:
         self._cycles_studio.publish()
 
     def open_linked_cycles_preview(self, *, reuse_worker: bool = False):
-        """Return an opt-in notebook pane for a prepared 181L or 1TCD still.
+        """Return an opt-in linked pane for a prepared 181L or 1TCD still.
 
         Configure the trusted still project first and display the returned
-        object's `widget` alongside the view. The pane renders on CPU and
+        object's `widget` alongside a notebook view. An application-owned
+        QtAsyncio host opens a native dock. The pane renders on CPU and
         follows the settled Mol* camera and structural sections. Pin a verified
         preview and call its approved recipe's `render()` to publish a PNG.
-        A reused CPU process requires explicit opt-in and retires after
-        five idle seconds.
+        Notebooks can opt into a reused CPU process that retires after five
+        idle seconds. Qt runs detached CPU drafts.
         """
         from .viewer._cycles_linked import LinkedCyclesPreview
 
@@ -278,7 +279,11 @@ class ExportManager:
         pane = self._linked_cycles_preview
         if pane is not None and (not pane.closed or not pane._watcher.done()):
             raise ValueError("Close the current preview and wait for its render process to stop.")
-        self._linked_cycles_preview = LinkedCyclesPreview(studio, reuse_worker=reuse_worker)
+        open_native = getattr(self._view.widget, "_open_linked_cycles_preview", None)
+        self._linked_cycles_preview = (
+            LinkedCyclesPreview(studio, reuse_worker=reuse_worker)
+            if open_native is None else open_native(studio, reuse_worker=reuse_worker)
+        )
         return self._linked_cycles_preview
 
     @property
