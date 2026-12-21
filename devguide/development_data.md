@@ -4494,3 +4494,54 @@ project="$data/qualification/pre-1.0/2026-12-20-181l-editable-blender/181L.blend
 python -B -m devtools.benchmarks.rendering_181l_approved_figure replay \
     "$qualified/figure" "$project" "$MSV_BLENDER_EXE" "$work/181L-reproduced.png"
 ```
+
+## December 21 rendering follow-up
+
+`qualification/pre-1.0/2026-12-21-rendering-followup/` contains 80
+checksummed files. The native directories hold the before-and-after
+camera and image receipts for both WebGPU routes. The archive also
+retains the reduced WGSL compilation results, the nonconsecutive
+pentalanine picks and fallback, the 96-sample 181L figure and the
+installed Qt and Jupyter receipts. It reuses the independent Mol* 6
+bundle and science inputs from the
+[earlier native comparison](#december-21-native-molstar-and-approved-figures).
+[Results and review](performance/rendering_followup_20261221.md)
+
+Verify the two manifests before running the probes on the recorded GPU
+and browser. The compatibility shader cases use a browser and the
+physical adapter with no Mol* inputs.
+
+```bash
+base="$data/qualification/pre-1.0"
+prior="$base/2026-12-21-native-molstar-and-approved-figures"
+follow="$base/2026-12-21-rendering-followup"
+(cd "$prior" && sha256sum -c SHA256SUMS)
+(cd "$follow" && sha256sum -c SHA256SUMS)
+mkdir -p "$work/vulkan-surface" "$work/compatibility-surface"
+for lane in vulkan compatibility; do
+    EGL_PLATFORM=surfaceless node molsysviewer/js/tests/perf/181l-molstar-backends.mjs \
+        "$prior/native/provider" "$prior/native/181L.pdb" "$work/$lane-surface" "$lane" surface
+done
+EGL_PLATFORM=surfaceless node molsysviewer/js/tests/perf/molstar-compatibility-shaders.mjs \
+    "$work/compatibility-shaders.json"
+EGL_PLATFORM=surfaceless node molsysviewer/js/tests/perf/molstar-trajectory-fallback.mjs \
+    "$prior/native/provider" "$prior/pentalanine/source.json" "$work/trajectory.json"
+python -B -m devtools.benchmarks.rendering_181l_approved_figure receive "$follow/181L-proof"
+```
+
+To reproduce the refined molecular film from the original approval, use
+the same Blender executable and prepared scene. Supply the recorded
+approval and new film to the same figure composition control.
+
+```bash
+project="$base/2026-12-20-181l-editable-blender/181L.blend"
+python -B -m devtools.benchmarks.rendering_181l_approved_figure replay \
+    "$prior/figure" "$project" "$MSV_BLENDER_EXE" "$work/181L-96.png" --samples 96 --denoise
+python -B -m devtools.benchmarks.rendering_181l_approved_figure build \
+    "$data" "$follow/181L-proof/refinement.json" "$work/181L-96.png" "$work/181L-proof"
+```
+
+The [native Qt instructions](standalone_supported_environment.md#linked-cycles-preview-in-native-qt)
+select the same installed wheel for visible-window receiving. Its
+offscreen receipt preserves the native drag, atom click, cancelled
+worker and reopened prepared scene.

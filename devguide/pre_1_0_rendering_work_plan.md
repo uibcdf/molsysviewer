@@ -69,8 +69,8 @@ software and GPU measurements.
 | [3 · editable Blender scene](#3-editable-blender-scene) | 0 and frozen 181L | **181L exit verified.** The [editable project](performance/181l_blender_project_20261220.md) reopens in a separate Blender process with the original camera and 53 lining atoms. Its structural cut inverts while the two wall cuts stay fixed. A procedural assembly route remains exploratory. |
 | [4 · Cycles stills](#4-still-images-with-blender-cycles) | 2, 3 | **Three prepared scientific scenes.** The [181L check](performance/181l_jupyter_cycles_20261220.md) and [measured TcTIM transfer](performance/tctim_blender_20261220.md) cover CPU and OptiX in Jupyter. The [pentalanine comparison](performance/native_molstar_and_approved_figures_20261221.md#pentalanine-stills) verifies editable geometry, materials and signed measurements across three conformers. The [approved figure](performance/native_molstar_and_approved_figures_20261221.md#approved-181l-figure) reproduces the film and figure layer at 1600 × 1200. Arbitrary transfer and visible Qt remain open. |
 | [5 · Movie](#5-animations-and-video-through-movie) | 4 and Movie evaluator | **Both prepared profiles and animated lighting verified.** [181L](performance/181l_cycles_movie_20261220.md) checks camera motion and recovery. Native Jupyter receives the [2 fps](performance/hed_cycles_movie_20261220.md#studio-and-python) and [24 fps](performance/hed_cycles_motion_20261220.md#studio-and-python-at-24-fps) HED movies. The [animated light control](performance/hed_cycles_lighting_20261220.md) covers all 72 samples through prepared Python export. [Geometry and publication](performance/hed_cycles_preview_and_webgpu_20261220.md#movie-geometry-and-publication) add the molecular surface, opacity and encoder failure at `15def45b`. Wider scene coverage remains open. |
-| [6 · interactive preview](#6-interactive-blender-preview-in-jupyter-and-qt) | 4 and sample identity from 5 | **The installed MolSysViewer wheel passed the linked still and site-pick controls in Jupyter.** The [Movie checks](performance/hed_cycles_preview_and_webgpu_20261220.md#linked-preview-in-jupyter) cover reopening and 30 closes. The [live checks](performance/181l_linked_cycles_and_offscreen_20261221.md#linked-stills-in-a-real-notebook) cover two panes, reconnection and CPU worker expiry. The [installed comparison](performance/native_molstar_and_approved_figures_20261221.md#installed-receiving-and-qt) covers navigation, preview, approval and recovery for 181L. Visible Qt remains open. |
-| [7 · GPU comparison](#7-webgpu-and-native-gpu-rendering) | 1, 2, 4 and timing from 5 | **Native Mol* 6 prototype and WebGL2 recovery verified.** The [181L native comparison](performance/native_molstar_and_approved_figures_20261221.md#native-181l-in-mol-6) covers live representations, visibility, opacity and clipping. Vulkan passed the pick and automatic fallback. An opaque-surface difference, a compatibility selection error and visible presentation remain open. Earlier [frozen scene and publication-scale controls](performance/181l_approved_cycles_and_publication_gpu_20261221.md) cover the full OpenCASTp wall and three still engines. |
+| [6 · interactive preview](#6-interactive-blender-preview-in-jupyter-and-qt) | 4 and sample identity from 5 | **Linked stills verified in Jupyter and in the installed offscreen Qt dock.** The [Movie checks](performance/hed_cycles_preview_and_webgpu_20261220.md#linked-preview-in-jupyter) cover reopening and 30 closes. The [Qt comparison](performance/rendering_followup_20261221.md#installed-native-qt-dock) checks physical WebGL2, a native pick, approval under movement and worker cancellation. Visible Qt remains open. |
+| [7 · GPU comparison](#7-webgpu-and-native-gpu-rendering) | 1, 2, 4 and timing from 5 | **Opaque surface agreement at a matched pose and WebGL2 recovery across native models.** The [follow-up](performance/rendering_followup_20261221.md#match-the-camera-through-the-surface-edit) resolves the framing discrepancy and reproduces the compatibility shader restrictions. The compatibility provider variants and visible Vulkan presentation remain open. Earlier [frozen scene and publication-scale controls](performance/181l_approved_cycles_and_publication_gpu_20261221.md) cover the full OpenCASTp wall and three still engines. |
 
 ### Decisions and experiments
 
@@ -819,9 +819,10 @@ measures quality and cold timings across three engines. The
 [full native scene and publication-scale repeats](performance/181l_approved_cycles_and_publication_gpu_20261221.md)
 extend those controls. The [isolated Mol* 6 comparison](performance/native_molstar_and_approved_figures_20261221.md)
 exercises live molecular representations, atomic picking and automatic
-fallback. Reduce the opaque-surface and compatibility failures, extend
-native picking across model and frame changes, and verify visible
-presentation before assessing adoption.
+fallback. The [follow-up](performance/rendering_followup_20261221.md)
+isolates opaque-surface framing, checks native model and frame changes,
+and reproduces the compatibility shader failures. Evaluate compatible
+provider passes and visible presentation before assessing adoption.
 
 1. **Establish parity.** Reuse the [181L reader](../devtools/benchmarks/rendering_181l.py)
    and [wall picks](../molsysviewer/js/tests/e2e/surface-replay.probe.ts)
@@ -1013,10 +1014,10 @@ workers. Review remaining gaps before advertising support.
    and compare them with 181L when the human review resumes. Retain the
    [deferred 0b checks](#remaining-0b-work) and repeat the real kernel on
    installed artifacts at qualification.
-3. **Next independent implementation.** Isolate the two renderer
-   discrepancies from the [browser WebGPU phase](#7-webgpu-and-native-gpu-rendering).
+3. **Next independent implementation.** Evaluate a compatibility provider
+   with both shader controls from the [browser WebGPU phase](#7-webgpu-and-native-gpu-rendering).
    Use the [checkpoint](checkpoints.md#resume-development) for the retained
-   test inputs, visible Qt work and model/frame extension.
+   test inputs, visible Qt work and figure controls.
 
 For each contribution, record the revision, scene, command, host and result.
 Link the evidence, state any unresolved decision and name the next test.

@@ -2,7 +2,7 @@
 
 ## Resume in one page
 
-**2026-12-21 — native Mol* 6 controls, a third Cycles scene and a recovered publication figure.**
+**2026-12-21 — matched Mol* framing, trajectory recovery, a native Qt dock and publication proofs.**
 Start from Forgejo `main` in `MolI_dev@3.14`. The latest rendering
 checkpoint records code, inputs and acceptance checks.
 [Delivery order](pre_1_0_rendering_work_plan.md#delivery-order)
@@ -82,6 +82,14 @@ checkpoint records code, inputs and acceptance checks.
   signed dihedral observation and three editable conformers. The
   approved 181L figure reproduced its film and overlay from the MSV.
   [Results](performance/native_molstar_and_approved_figures_20261221.md)
+- **Rendering follow-up.** A fixed camera brings the opaque 181L surface
+  into agreement in the isolated native comparison. Standalone WGSL
+  controls reproduce the two compatibility restrictions. Vulkan
+  recovers a nonzero pentalanine frame, model and residue in WebGL2.
+  The exact MolSysViewer wheel exercises the native Cycles dock in Qt
+  WebEngine with physical offscreen WebGL2. The refined 181L proof keeps
+  its figure layer, and the TcTIM review records the limits of scaling
+  the dense plot. [Follow-up results](performance/rendering_followup_20261221.md)
 - **Pending review.** Physical display, visible Qt and human print review
   are deferred. Public presets and composition controls await a design
   decision. Hosted CI remains due at the applicable validation checkpoints.
@@ -366,14 +374,13 @@ with its owner's reading packet. Record findings against the exact revision.
 
 ### Resume development
 
-**Next implementation.** Isolate the native opaque-surface variation and
-compatibility selection failure with the pinned upstream bundle. Extend
-the native pick to a changed model and nonzero frame. Qualify the
-Vulkan compositor and the linked-preview workflow on a visible GPU
-desktop using the retained MolSysViewer wheel. The recovered 181L figure
-and the three pentalanine conformers provide the next inputs for figure
-controls and prepared-scene reuse.
-[Results](performance/native_molstar_and_approved_figures_20261221.md)
+**Next implementation.** Use the standalone compatibility controls to
+evaluate a provider revision with compatible picking and depth passes.
+Exercise visible Vulkan presentation and the native Qt walkthrough with
+the retained MolSysViewer wheel. Use the refined 181L proof and the TcTIM
+size review to prototype separate annotation, layout and paper controls.
+The three pentalanine conformers remain the independent inputs for
+prepared-scene reuse. [Follow-up results](performance/rendering_followup_20261221.md)
 
 **Remaining phase 2 work.** Verify the [1TCD proofs](development_data.md#december-20-tctim-illustration)
 and read them alongside [181L](development_data.md#december-19-181l-illustration)

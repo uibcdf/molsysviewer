@@ -283,3 +283,38 @@ procedure and Qt panel lifecycle. Each add-on team owns its representative
 workflow and supported hosts. Native GPU, installed packages and the remaining
 Qt migration checks retain their own evidence under
 [Forgejo #23](https://git.uibcdf.org/MolI/molsysviewer/issues/23).
+
+## Linked Cycles preview in native Qt
+
+Use a prepared 181L or TcTIM Blender project and its exact matching MSV.
+The local window exposes its MolSysView as `runtime["view"]`. Load the
+session into that view, configure the still producer with
+`view.export.configure_cycles_still(project, session_path=session, blender_executable=blender)`,
+and call `view.export.open_linked_cycles_preview()` from the Qt application's
+running `QtAsyncio.QAsyncioEventLoop`. The host owns that loop for its
+whole window lifetime. Load and validate the inputs before offering the
+command. The native dock shows live and approved images in separate tabs.
+Approve the current verified image and use **Render approved PNG…** to
+choose a new output path. The approved object also exposes the async
+`render()` method. The Qt pane uses detached CPU drafts.
+
+Closing the dock cancels its current work. Await `preview.wait_closed()`
+in applications that close the event loop immediately after closing the
+dock. The Qt canvas and its view remain available after the dock closes.
+
+With the recorded prepared inputs and Blender version, run the exact
+wheel directly on a visible physical GPU host. Use a separate working
+directory, and choose the wheel target before additional development
+dependencies on `PYTHONPATH`. The script checks the in-process import
+paths against `MSV_QT_CYCLES_EXPECT_ORIGIN`.
+
+```bash
+PYTHONPATH="$installed:$provider" MSV_QT_CYCLES_EXPECT_ORIGIN="$installed" \
+    MOLSYSVIEWER_RENDERING_DATA="$data" MOLSYSVIEWER_181L_BLENDER="$MSV_BLENDER_EXE" \
+    "$python" -B "$checkout/tests/_qt_linked_cycles.py" "$work/qt-visible"
+```
+
+The receipt records the window-system platform, renderer, atom pick,
+camera change, approved PNG, cancellation and reopened scene. The
+Ixtlilton offscreen receiver has separate physical GPU evidence.
+[Follow-up results](performance/rendering_followup_20261221.md#installed-native-qt-dock)

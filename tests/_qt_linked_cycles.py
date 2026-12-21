@@ -154,6 +154,16 @@ async def exercise(runtime, qt, out, source, project, blender):
         assert pending.cancelled() and not cancelled.exists() and not child_pids()
         assert pane.closed and window.isVisible() and not view.closed
         await wait(lambda: not bridge.queue and bridge.inflight is None, "navigation after dock close")
+        load_session(source, view=view)
+        await wait(lambda: view._ready and not bridge.queue and bridge.inflight is None, "reopened Qt scene")
+        restored = pane = view.export.open_linked_cycles_preview()
+        await wait(lambda: restored.receipt is not None, "draft after reopening", 45)
+        restored_pose = restored.approve().recipe
+        assert restored_pose["sections"] == approval.recipe["sections"]
+        assert len(restored_pose["camera"]["position"]) == 3
+        restored.close()
+        await restored.wait_closed()
+        assert not child_pids()
         return {
             "platform": app.platformName(),
             "details": details,
@@ -163,6 +173,7 @@ async def exercise(runtime, qt, out, source, project, blender):
             "native_drag_changed_camera": gesture_changed_camera,
             "closed_worker_pids": sorted(children),
             "dock_only_closed": True,
+            "reopened": restored_pose,
             "qt": qt["QtCore"].qVersion(),
         }
     finally:
