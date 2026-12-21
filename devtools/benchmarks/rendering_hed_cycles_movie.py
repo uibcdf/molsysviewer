@@ -314,7 +314,7 @@ def compose(folder, packet, raw, observation, output):
     text.text((661, 96), status, font=ImageFont.load_default(18), fill=quiet)
     measurement = sample["measurement_angstrom"]
     if measurement is not None:
-        text.text((661, 374), f"H–A distance   {measurement:.2f} Å", font=ImageFont.load_default(19), fill=ink)
+        text.text((661, 374), f"H-A distance   {measurement / 10:.3f} nm", font=ImageFont.load_default(19), fill=ink)
     anchor = sample["ligand_label_xyz"]
     at = project_label(anchor, observation["camera_world"], packet) if anchor is not None else None
     if at is not None:
