@@ -73,3 +73,11 @@ fault, obtain the UPS event log for 16:28–16:30 and identify the PSU and
 what shares the same outlet or UPS. The follow-up used no stress test
 and changed no power settings.
 [NVIDIA power reading definitions](https://docs.nvidia.com/deploy/nvidia-smi/index.html#gpu-power-readings)
+
+Diego reports that Nauta consistently restarts even under light load on
+the GTX 1080. A replacement power supply is on order and expected in
+January 2027. This narrows the trigger to workloads using that GPU.
+The cause remains open until the hardware change can be assessed.
+Defer GTX 1080 runs on Nauta until the replacement has been installed
+and the host owner has checked stability. Run the headless capture
+diagnostics and installed Jupyter controls on Ixtlilton in the meantime.

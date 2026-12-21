@@ -423,7 +423,10 @@ receive the first maintained fix that changes picking or depth on the
 compatibility adapter. The [current provider result](performance/publication_api_20261221.md#maintained-provider-check)
 keeps the experimental comparison available. Isolate the transparent
 viewport readback from the [Nauta Vulkan trial](performance/181l_nauta_desktop_20261221.md#visible-mol-vulkan-presentation)
-before evaluating another provider build. The [181L cut sweep](performance/181l_section_movie_20261221.md)
+before evaluating another provider build. Use Ixtlilton for headless
+diagnostics and installed Jupyter while
+[Nauta's GTX 1080 runs wait for the power supply replacement](performance/181l_nauta_desktop_20261221.md#nauta-restart-investigation).
+The [181L cut sweep](performance/181l_section_movie_20261221.md)
 and [TcTIM two-plane Movie](performance/tctim_blender_20261220.md#independent-rotation-of-both-sections)
 qualify both anchor and normal animation. The
 [pentalanine Movie](performance/publication_pilot_20261221.md#a-saved-movie-of-the-three-conformers)
