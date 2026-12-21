@@ -322,10 +322,15 @@ try{
  stage='plain-kernel baseline';await kernel("import json; print('MSV_CAPTURE_JSON '+json.dumps(True))");
  report.plain_kernel_page_errors=report.page_errors.length;
  if(config.profile==='movie-story')stage='Movie story launch';
+ if(config.profile==='cycles')stage='Cycles launch';
  await cell.locator('.cm-content').click();await page.getByRole('button',{name:/Run this cell and advance/}).click();
  if(config.profile==='movie-story'){
   await cell.locator('[data-molsysviewer-canvas-output] canvas').waitFor();
   await receiveJupyterMovieStory({browser,page,kernel,config,report,setStage:value=>{stage=value;}});
+ }else if(config.profile==='cycles'){
+  await cell.locator('[data-molsysviewer-canvas-output] canvas').waitFor();
+  const {receiveJupyterCycles}=await import('./_jupyter_cycles.mjs');
+  await receiveJupyterCycles({browser,page,kernel,config,report,setStage:value=>{stage=value;}});
  }else{
  await page.waitForFunction(()=>window.__captureControllers?.[0]?.getStructureData()?.elementCount===62);
  await observeDraws(page);

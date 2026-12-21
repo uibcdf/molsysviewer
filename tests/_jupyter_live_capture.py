@@ -31,6 +31,7 @@ _PROFILES = (
     "site-picks",
     "point-placement",
     "studio-review",
+    "cycles",
 )
 
 
@@ -102,6 +103,11 @@ def _safe_browser_summary(path: Path) -> dict:
                 "Movie story save",
                 "Movie story restore",
                 "Movie story offline",
+                "Cycles launch",
+                "Cycles CPU render",
+                "Cycles CPU cancellation",
+                "Cycles unavailable GPU",
+                "Cycles OptiX render",
                 "result plot launch",
                 "result plot pointer",
                 "result plot keyboard",
@@ -237,6 +243,7 @@ def _safe_browser_summary(path: Path) -> dict:
         "moving_capture_cases",
         "movie_authoring_cases",
         "movie_story_cases",
+        "cycles_cases",
     ):
         value = report.get(key)
         if type(value) is int and 0 <= value <= 100:
@@ -553,12 +560,14 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
                     runpy.run_path(str(Path(__file__).with_name("_jupyter_widget_lifecycle.py")))["notebook_cells"]()
                 )
             ]
-        elif profile in {"movie", "movie-story", "result-plots", "site-picks", "point-placement", "studio-review"}:
+        elif profile in {"movie", "movie-story", "result-plots", "site-picks", "point-placement", "studio-review", "cycles"}:
             import runpy
 
             modules = ("molsysviewer", "molsysmt", "pyunitwizard", "molsysmt._rust")
             if profile == "movie-story":
                 modules += ("imageio", "imageio_ffmpeg")
+            elif profile == "cycles":
+                modules += ("molsysviewer.viewer._cycles_studio", "molsysviewer._private.cycles_worker")
             expected = {}
             for name in modules:
                 spec = importlib.util.find_spec(name)
@@ -623,6 +632,7 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
                     "site-picks": "_jupyter_site_picks.mjs",
                     "point-placement": "_jupyter_point_placement.mjs",
                     "studio-review": "_jupyter_studio_review.mjs",
+                    "cycles": "_jupyter_live_capture.mjs",
                 }[profile]
             )
             browser = subprocess.Popen([str(node), str(entry)], env=env, stdout=log, stderr=log)

@@ -604,6 +604,19 @@ def test_live_jupyter_work_files(tmp_path):
     assert not (output / "config/jupyter_server_config.py").exists()
 
 
+def test_live_jupyter_cycles(tmp_path):
+    if os.environ.get("MOLSYSVIEWER_JUPYTER_TEST") != "1" or not os.environ.get("MOLSYSVIEWER_181L_BLENDER"):
+        pytest.skip("Select native Jupyter receiving and the verified Blender binary.")
+    output = tmp_path / "jupyter-cycles"
+    run = runpy.run_path(str(Path(__file__).with_name("_jupyter_live_capture.py")))["run"]
+    assert run(output, profile="cycles") == 0, f"Cycles receiving diagnostics in {output}"
+    receipt = json.loads((output / "command-result.json").read_text())
+    expected_cases = 4 if os.environ.get("MOLSYSVIEWER_181L_OPTIX_UUID") else 3
+    assert receipt["browser_summary"]["outcome"] == "passed"
+    assert receipt["browser_summary"]["cycles_cases"] == expected_cases
+    assert receipt["process_cleanup"]["survivors"] == receipt["process_cleanup"]["errors"] == []
+
+
 def test_studio_review_cells_compile_and_keep_failure_details_private(tmp_path):
     launcher = runpy.run_path(str(Path(__file__).with_name("_jupyter_live_capture.py")))
     assert "studio-review" in launcher["_PROFILES"]

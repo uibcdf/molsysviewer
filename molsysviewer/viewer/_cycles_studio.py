@@ -6,14 +6,13 @@ import math
 import shutil
 import tempfile
 import time
-from copy import deepcopy
 from hashlib import sha256
 from pathlib import Path
 
 from depdigest import dep_digest
 
 from .._private.cycles_still import studio_cycles_still
-from .._private.cycles_worker import _UUID, _sha256, render_still
+from .._private.cycles_worker import _UUID, OptixDeviceUnavailable, _sha256, render_still
 from .._private.smonitor_emit import emit_suppressed_exception
 from ..loaders._source_records import _source_binding
 from ..session import load_session
@@ -72,7 +71,7 @@ class CyclesStudio:
             raise ValueError("The source session changed during configuration.")
         self.samples, self.gpu_uuid = samples, gpu_uuid
         self.phase, self.error = "idle", None
-        self.job_id = self.task = self.handle = self.last_observation = None
+        self.job_id = self.task = self.handle = None
 
     def publish(self):
         if self.view._ready and not self.view.closed:
@@ -169,6 +168,8 @@ class CyclesStudio:
                 return
             if self.phase == "capturing":
                 self.error = str(error)
+            elif isinstance(error, OptixDeviceUnavailable):
+                self.error = "The selected OptiX GPU is unavailable. Select an available GPU in Python."
             elif isinstance(error, TimeoutError):
                 self.error = "Blender reached the Cycles render time limit."
             else:
@@ -177,7 +178,7 @@ class CyclesStudio:
         else:
             if not self.view.closed and self.phase != "cancelling":
                 self.view._send_runtime_only({"op": "show_studio_cycles_still", "still": still})
-                self.last_observation = observation
+                self.view.export._last_cycles_still_observation = observation
                 self.phase = "complete"
             else:
                 self.phase = "cancelled"
@@ -197,9 +198,6 @@ class CyclesStudio:
         if self.task is not None and self.phase != "cancelling":
             self.phase = "cancelling"
             self.task.get_loop().call_soon_threadsafe(self.task.cancel)
-
-    def observation(self):
-        return deepcopy(self.last_observation)
 
 
 def cycles_studio_action(view, content):

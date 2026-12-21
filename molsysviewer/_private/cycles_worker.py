@@ -24,6 +24,10 @@ _UUID = re.compile(r"GPU-[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}", re.IGNORE
 _PCI = re.compile(r"(?P<domain>[0-9a-f]{4,8}):(?P<slot>[0-9a-f]{2}:[0-9a-f]{2})\.(?P<function>[0-7])", re.IGNORECASE)
 
 
+class OptixDeviceUnavailable(RuntimeError):
+    """The selected physical device could not be resolved before starting Blender."""
+
+
 def _nvidia_device(uuid):
     """Resolve an explicit physical UUID through the host NVIDIA inventory."""
     if not isinstance(uuid, str) or not _UUID.fullmatch(uuid):
@@ -37,10 +41,10 @@ def _nvidia_device(uuid):
             timeout=5,
         )
     except (OSError, subprocess.SubprocessError) as error:
-        raise RuntimeError(f"OptiX GPU unavailable in the NVIDIA inventory: {uuid}") from error
+        raise OptixDeviceUnavailable(f"OptiX GPU unavailable in the NVIDIA inventory: {uuid}") from error
     rows = list(csv.reader(inventory.stdout.splitlines(), skipinitialspace=True))
     if len(rows) != 1 or len(rows[0]) != 4 or rows[0][0].lower() != uuid.lower():
-        raise RuntimeError(f"The NVIDIA inventory did not resolve one physical GPU: {uuid}")
+        raise OptixDeviceUnavailable(f"The NVIDIA inventory did not resolve one physical GPU: {uuid}")
     physical, address, name, driver = rows[0]
     match = _PCI.fullmatch(address)
     if not match:

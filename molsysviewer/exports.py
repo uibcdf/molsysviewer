@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from copy import deepcopy
 from pathlib import Path
 from typing import Any
 
@@ -107,6 +108,7 @@ class ExportManager:
     def __init__(self, view: Any) -> None:
         self._view = view
         self._cycles_studio = None
+        self._last_cycles_still_observation = None
 
     @signal(tags=["export", "html"], extra_factory=_export_html_signal_extra)
     @digest()
@@ -256,7 +258,7 @@ class ExportManager:
     @property
     def last_cycles_still_observation(self) -> dict | None:
         """Return a detached receipt for the most recent completed Studio render."""
-        return None if self._cycles_studio is None else self._cycles_studio.observation()
+        return deepcopy(self._last_cycles_still_observation)
 
     @signal(tags=["export", "image"])
     @digest()

@@ -1,0 +1,148 @@
+/** Drive the prepared 181L Cycles controls through the native Jupyter comm. */
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { setTimeout as pause } from "node:timers/promises";
+
+export async function receiveJupyterCycles({ browser, page, kernel, config, report, setStage }) {
+    const call = intent => kernel(`print('MSV_CAPTURE_JSON ' + json.dumps(await cycles(${JSON.stringify(intent)})))`);
+    const identity = await call("identity");
+    await page.waitForFunction(id => {
+        const c = window.__captureControllers.find(candidate => !candidate.disposed
+            && candidate.model?.get("runtime_viewer_id") === id);
+        const canvas = c?.plugin.canvas3dContext?.canvas;
+        if (c?.getStructureData()?.elementCount !== 1441
+            || !canvas?.isConnected || !canvas.closest("[data-molsysviewer-canvas-output]")) return false;
+        window.__cyclesController = c;
+        return true;
+    }, identity.viewer);
+    await page.evaluate(() => {
+        const c = window.__cyclesController;
+        c.setPanelMode("navigate", true);
+        c.groupPanel.setExpanded(true);
+        c.groupPanel.openSection("export");
+    });
+
+    const card = page.locator("[data-molsysviewer-cycles-still]");
+    const phase = value => page.locator(`[data-molsysviewer-cycles-phase="${value}"]`)
+        .waitFor({ state: "visible", timeout: value === "complete" ? 90_000 : 18_000 });
+    const camera = () => page.evaluate(() => {
+        const { position, target, up, mode, fov } = window.__cyclesController.getCameraSnapshot();
+        return { position, target, up, mode, fov };
+    });
+    const setCamera = async snapshot => {
+        await page.evaluate(pose => window.__cyclesController.setCameraSnapshot(pose, 0), snapshot);
+        await page.waitForFunction(expected => {
+            const c = window.__cyclesController;
+            const actual = c.getCameraSnapshot();
+            return !c.plugin.canvas3d.camera.transition.inTransition
+                && actual.mode === expected.mode && actual.fov === expected.fov
+                && ["position", "target", "up"].every(key =>
+                    actual[key].every((value, index) => value === expected[key][index]));
+        }, snapshot);
+        return camera();
+    };
+    const start = device => card.getByRole("button", { name: `Render with Cycles (${device})`, exact: true }).click();
+    const waitForBlender = async () => {
+        const deadline = performance.now() + 9000;
+        do {
+            const state = await call("state");
+            if (state.children.length) return state.children;
+            await pause(65);
+        } while (performance.now() < deadline);
+        throw new Error("The real Blender child did not appear in the Jupyter kernel.");
+    };
+    const expectImage = async (receipt, filename, device) => {
+        await page.locator(`[data-molsysviewer-cycles-sha256="${receipt.png_sha256}"] img`).waitFor();
+        assert.match(await card.locator("[data-molsysviewer-cycles-device]").innerText(), device);
+        const download = page.waitForEvent("download");
+        await card.getByRole("link", { name: "Download Cycles PNG" }).click();
+        const path = join(config.output, filename);
+        await (await download).saveAs(path);
+        assert.equal(createHash("sha256").update(await readFile(path)).digest("hex"), receipt.png_sha256);
+    };
+    await phase("idle");
+    setStage("Cycles CPU render");
+    const frozen = await setCamera({ ...await camera(), position: [37, -2, 60], up: [0, 1, 0] });
+    await start("CPU");
+    await phase("rendering");
+    const cpuChild = await waitForBlender();
+    const moved = await setCamera({ ...frozen, position: [57, 19, 53] });
+    assert.ok((await call("state")).children.some(pid => cpuChild.includes(pid)));
+    await phase("complete");
+    const result = await call("state");
+    const cpu = result.receipt;
+    assert.equal(cpu.device, "CPU");
+    assert.deepEqual(cpu.live_camera, frozen);
+    assert.equal(cpu.source_session_sha256, identity.inputs.session);
+    assert.equal(cpu.project_sha256, identity.inputs.project);
+    assert.deepEqual(await camera(), moved);
+    assert.deepEqual(result.children, []);
+    assert.equal(result.pending_requests, 0);
+    await expectImage(cpu, "181L-jupyter-cpu.png", /CPU/);
+    await page.screenshot({ path: join(config.output, "jupyter-cpu.png") });
+    report.cycles_cases = 1;
+
+    setStage("Cycles CPU cancellation");
+    await start("CPU");
+    await phase("rendering");
+    const cancelled = await waitForBlender();
+    await card.getByRole("button", { name: "Cancel Cycles render", exact: true }).click();
+    await phase("cancelled");
+    const afterCancel = await call("state");
+    assert.deepEqual(afterCancel, { children: [], receipt: cpu, pending_requests: 0, active_job: null });
+    assert.equal(await card.getAttribute("data-molsysviewer-cycles-sha256"), cpu.png_sha256);
+    assert.deepEqual(await camera(), moved);
+    report.cycles_cases++;
+
+    setStage("Cycles unavailable GPU");
+    await call("unavailable");
+    await phase("idle");
+    await call("watch-unavailable");
+    await start("OptiX");
+    await phase("error");
+    const unavailable = await card.getByRole("status").innerText();
+    assert.match(unavailable, /selected OptiX GPU is unavailable/);
+    const unavailableWitness = await call("finish-watch");
+    assert.deepEqual(unavailableWitness, { blender_pids: [], compute: [] });
+    assert.deepEqual(await call("state"), afterCancel);
+    assert.equal(await card.getAttribute("data-molsysviewer-cycles-sha256"), cpu.png_sha256);
+    report.cycles_cases++;
+
+    let optix = { status: "device not selected" };
+    if (identity.gpu) {
+        setStage("Cycles OptiX render");
+        await call("optix");
+        await phase("idle");
+        const gpuCamera = await setCamera(frozen);
+        assert.deepEqual(gpuCamera, frozen);
+        await call("watch-optix");
+        await start("OptiX");
+        await phase("complete");
+        const witness = await call("finish-watch");
+        const state = await call("state");
+        assert.deepEqual(state.children, []);
+        assert.equal(state.pending_requests, 0);
+        const receipt = state.receipt;
+        assert.equal(receipt.device, "GPU");
+        assert.equal(receipt.gpu.backend, "OPTIX");
+        assert.equal(receipt.gpu.physical.uuid, identity.gpu);
+        assert.deepEqual(receipt.live_camera, gpuCamera);
+        assert.deepEqual(receipt.camera_world, cpu.camera_world);
+        assert.ok(witness.compute.some(([pid, uuid, mib]) =>
+            witness.blender_pids.includes(pid) && uuid === identity.gpu && mib > 0));
+        assert.ok(witness.compute.every(([, uuid]) => uuid === identity.gpu));
+        await expectImage(receipt, "181L-jupyter-optix.png", /OptiX/);
+        await page.screenshot({ path: join(config.output, "jupyter-optix.png") });
+        optix = { status: "passed", receipt, witness };
+        report.cycles_cases++;
+    }
+    assert.equal(await call("close"), true);
+    await page.waitForFunction(() => window.__cyclesController.disposed);
+    await writeFile(join(config.output, "cycles-notebook.json"), JSON.stringify({
+        identity, chrome: browser.version(), frozen, moved, cpu,
+        cancelled, childrenAfterCancel: afterCancel.children,
+        unavailable, unavailableWitness, optix, closed: true,
+    }, null, 2) + "\n");
+}
