@@ -68,6 +68,12 @@ function check(actual, expected) {
     });
 }
 
+export async function checkedMovieStorySample(page, expected) {
+    const received = await native(page);
+    check(received, expected);
+    return received;
+}
+
 async function capture(page) {
     return page.evaluate(async () => {
         const c = window.__movieStoryController ?? window.__mirrorController;

@@ -224,10 +224,10 @@ async def render_frame(plan, project, blender, frame, directory, interrupt):
 
 def matte(path):
     with Image.open(path) as layer:
-        return Image.alpha_composite(Image.new("RGBA", SIZE, (255, 255, 255, 255)), layer).convert("RGB")
+        return Image.alpha_composite(Image.new("RGBA", layer.size, (255, 255, 255, 255)), layer.convert("RGBA")).convert("RGB")
 
 
-async def inspect_video(executable, path, sampling, references, manifest):
+async def inspect_video(executable, path, sampling, references, manifest, *, size=SIZE):
     import imageio_ffmpeg
 
     meta = await run_encoder_probe(executable, ["-v", "error", "-i", str(path), "-f", "ffmetadata", "-"], 15)
@@ -266,12 +266,12 @@ async def inspect_video(executable, path, sampling, references, manifest):
         metadata = next(with_frames)
         scores = []
         for blob in with_frames:
-            decoded = np.frombuffer(blob, dtype=np.uint8).reshape(SIZE[1], SIZE[0], 3).astype(np.int16)
+            decoded = np.frombuffer(blob, dtype=np.uint8).reshape(size[1], size[0], 3).astype(np.int16)
             scores.append([float(np.abs(decoded - ref).mean()) for ref in references])
     finally:
         with_frames.close()
     require(
-        metadata["size"] == SIZE
+        metadata["size"] == size
         and metadata["fps"] == float(sampling.rate)
         and abs(metadata["duration"] - float(Fraction(sampling.count, 1) / sampling.rate)) <= 0.01
         and len(scores) == sampling.count
@@ -281,13 +281,13 @@ async def inspect_video(executable, path, sampling, references, manifest):
     return {"metadata": metadata, "pts_seconds": [str(x) for x in pts], "rgb_mae_by_reference": scores}
 
 
-async def encode(work, plan, sampling, images, observations):
+async def encode(work, plan, sampling, images, observations, *, size=SIZE, filename="181L-cycles.mp4"):
     executable, encoder_record = await encoder("mp4", 15, "h264")
     manifest = {**plan, "encoder": encoder_record, "rgba_sha256": [item["png_sha256"] for item in observations]}
     references = [np.asarray(matte(image), dtype=np.int16) for image in images]
-    video = work / "181L-cycles.mp4"
+    video = work / filename
     with TemporaryDirectory(dir=work, prefix=".encoder-") as directory:
-        sink = _FrameSink(Path(directory), "mp4", *SIZE, sampling, manifest, executable)
+        sink = _FrameSink(Path(directory), "mp4", *size, sampling, manifest, executable)
         try:
             await sink.open(15)
             if not video.exists():
@@ -296,10 +296,10 @@ async def encode(work, plan, sampling, images, observations):
                     matte(image).save(rgb_png, format="PNG")
                     await sink.append(rgb_png.getvalue(), index, 15)
                 await sink.finish(15)
-                observed = await inspect_video(executable, sink.path, sampling, references, manifest)
+                observed = await inspect_video(executable, sink.path, sampling, references, manifest, size=size)
                 os.link(sink.path, video)
             else:
-                observed = await inspect_video(executable, video, sampling, references, manifest)
+                observed = await inspect_video(executable, video, sampling, references, manifest, size=size)
         finally:
             await sink.close()
     write_json(work / "video.json", {"manifest": manifest, "video_sha256": digest(video), **observed})

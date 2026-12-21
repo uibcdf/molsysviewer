@@ -1,0 +1,443 @@
+"""Prepare and check the six measured and synthetic samples of the HED Movie."""
+
+import argparse
+import asyncio
+import fcntl
+import importlib
+import json
+import math
+import os
+import textwrap
+import time
+from hashlib import sha256
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+import numpy as np
+from devtools.benchmarks.rendering_181l import canonical, digest, write_json
+from devtools.benchmarks.rendering_181l_blender import BASIS, _mesh
+from devtools.benchmarks.rendering_181l_cycles_movie import camera_world, encode
+from devtools.benchmarks.rendering_181l_wall_transfer import read_glb
+from devtools.benchmarks.rendering_tctim_blender import _opaque_faces
+from molsysviewer._private.cycles_worker import WORKER, render_cpu_still
+from molsysviewer._pyunitwizard import puw
+from molsysviewer.viewer._movie_sampling import _MovieSampling
+from PIL import Image, ImageDraw, ImageFont
+from tests._movie_story import TIMES, make_story_view, receive_movie_story
+
+from molsysviewer import load_session
+
+STRUCTURES = (0, 0, 0, 1, 2, 0)
+MOVIE_SIZE = (1024, 576)
+RENDER_SIZE = (640, 480)
+ORIGIN_PX = (8, 48)
+SAMPLES = 24
+
+
+def require(ok, reason):
+    if not ok:
+        raise ValueError(reason)
+
+
+def prepare(output):
+    output.mkdir()
+    view, context = make_story_view()
+    with view:
+        recipe = view.movie.to_dict()
+        view.save_session(output / "story.msv")
+    with load_session(output / "story.msv") as reopened:
+        reopened.movie.validate()
+        require(reopened.movie.to_dict() == recipe, "The timeline changed on recovery.")
+        origins = {}
+        for name in ("molsysviewer", "molsysmt", "molsysmt._rust", "pyunitwizard"):
+            source = Path(importlib.import_module(name).__file__).resolve()
+            origins[name] = {"path": str(source), "sha256": digest(source)}
+        sampling = _MovieSampling(reopened.movie.duration_ms, 2)
+        require([sampling.time_ms(i) for i in range(sampling.count)] == TIMES, "Unexpected Movie sampling")
+        with receive_movie_story(reopened, context, output, {"restored": True, "modules": origins}) as operation:
+            report = asyncio.run(operation({"action": "metadata"}))
+            exported = asyncio.run(reopened.movie.export_async(output / "story.html", width_px=960, height_px=680))
+            require(exported["manifest"]["recipe"] == recipe, "The portable Movie changed the timeline.")
+        coords = np.asarray(puw.get_value(reopened.get_coordinates(), to_unit="angstrom"), dtype="<f8")
+        require(coords.shape == (3, reopened.molsys.get_n_atoms(), 3), "Unexpected coordinate inventory")
+    np.save(output / "coordinates.npy", coords, allow_pickle=False)
+    metadata = {
+        **report,
+        "sampling": sampling.record(),
+        "session_sha256": digest(output / "story.msv"),
+        "html_sha256": digest(output / "story.html"),
+        "coordinates_sha256": digest(output / "coordinates.npy"),
+        "structure_sha256": [sha256(frame.tobytes()).hexdigest() for frame in coords],
+    }
+    require(
+        tuple(report["expected"][str(at)]["sample"]["structure_index"] for at in TIMES) == STRUCTURES,
+        "The structure changes no longer match the six expected samples.",
+    )
+    for at, status, observed in [
+        (1000, "evaluated", True),
+        (1500, "evaluated", False),
+        (2000, "unevaluated", False),
+        (2500, "evaluated", True),
+    ]:
+        evidence = report["expected"][str(at)]["interaction"]
+        require(
+            evidence["status"] == status
+            and bool(evidence["links"]) == observed
+            and bool(evidence["n_observations"]) == observed,
+            f"Unexpected scientific coverage or contact geometry at {at} ms.",
+        )
+    write_json(output / "story.json", metadata)
+
+
+def _read_draw(story, directory, index, coords):
+    at, frame = TIMES[index], STRUCTURES[index]
+    draw = json.loads((directory / "draw.json").read_bytes())
+    expected = story["expected"][str(at)]
+    received = draw["received"]
+    require(
+        draw["index"] == index
+        and draw["time_ms"] == at
+        and received["frame"] == frame
+        and np.allclose(draw["coordinates"], coords[frame], atol=1e-5, rtol=0)
+        and received["plotIndex"] == str(frame)
+        and received["interaction"]["status"] == expected["interaction"]["status"]
+        and received["interaction"]["count"] == expected["interaction"]["n_observations"],
+        f"Unbound native draw at {at} ms.",
+    )
+    visibility = {(item["domain"], item["tag"]): item["visible"] for item in expected["sample"]["visibility"]}
+    phase = next(row["value"] for row in expected["sample"]["appearance"] if row["tag"] == "phase")
+    require(
+        received["phase"] == phase
+        and received["labelVisible"] == visibility["annotation", "ligand-label"]
+        and received["measurementVisible"] == visibility["measurement", "candidate-distance"],
+        f"A native annotation changed at {at} ms.",
+    )
+    scene, overlay = directory / "scene.glb", directory / "overlay.png"
+    require(
+        digest(scene) == draw["geometry_sha256"] and digest(overlay) == draw["overlay_sha256"], "Changed draw data."
+    )
+    require(
+        {row["tag"] for row in draw["overlay"]["layers"]} == {"colour-legend", "candidate-distance"},
+        "The legend or trajectory plot was not captured.",
+    )
+    context = story["context"]
+    hydrogen, acceptor = coords[frame, [context["hydrogen"], context["acceptor"]]]
+    require(
+        abs(np.linalg.norm(hydrogen - acceptor) / 10 - expected["measurement_nm"]) < 1e-7,
+        "The stored measurement differs from the bound coordinates.",
+    )
+    owners = {"protein"}
+    owners.update(tag for tag in ("pocket", "ligand") if visibility["region", tag])
+    if visibility["interaction", "contacts"] and expected["interaction"]["links"]:
+        owners.add("contacts")
+    require({record["owner"] for record in draw["owners"]} == owners, f"Unexpected geometry at {at} ms.")
+    return draw, scene, overlay
+
+
+def _meshes(draw, scene, atoms):
+    model, buffer = read_glb(scene)
+    require(len(model["nodes"]) == draw["nodeCount"], "The native GLB geometry inventory changed.")
+    rows, arrays, ligand = [], {}, []
+    for group in draw["owners"]:
+        owner = group["owner"]
+        for index in range(group["first"], group["first"] + group["count"]):
+            positions, normals, faces, colors = _mesh(model, buffer, index, draw["center"])
+            require(
+                len(rows) == index
+                and len(positions) == len(normals) == len(colors)
+                and np.isfinite(positions).all()
+                and np.isfinite(normals).all()
+                and faces.max() < len(positions),
+                "Invalid ordered native mesh.",
+            )
+            alpha = 1.0
+            # The contact mesh is uniformly translucent. Molecular ownership
+            # uses the same binary face mask as the prepared TcTIM cartoon.
+            if owner == "contacts":
+                require((colors[:, 3] == colors[0, 3]).all() and colors[0, 3] > 0, "Unexpected contact alpha.")
+                alpha = int(colors[0, 3]) / 255
+            else:
+                positions, normals, faces, colors = _opaque_faces(positions, normals, faces, colors)
+            if owner == "ligand":
+                ligand.append(positions)
+            for key, value in zip(
+                ("positions", "normals", "faces", "colors"), (positions, normals, faces, colors), strict=True
+            ):
+                arrays[f"{index}_{key}"] = value
+            rows.append({"index": index, "owner": owner, "alpha": alpha, "triangles": len(faces)})
+    require(len(rows) == len(model["nodes"]), "Some native meshes have no scene owner.")
+    if not ligand:
+        return rows, arrays, None
+    sites = np.concatenate(ligand)
+    bounds = np.stack([sites.min(axis=0), sites.max(axis=0)])
+    expected = np.stack([atoms.min(axis=0), atoms.max(axis=0)])
+    require(np.max(np.abs(bounds - expected)) < 3, "The native HED mesh does not follow the bound atoms.")
+    return rows, arrays, bounds
+
+
+def transfer(source, native, output):
+    """Freeze six checked native draws before creating any Blender job."""
+    story = json.loads((source / "story.json").read_bytes())
+    require(digest(source / "coordinates.npy") == story["coordinates_sha256"], "Changed scientific coordinates.")
+    require(digest(source / "story.msv") == story["session_sha256"], "Changed source Movie.")
+    coords = np.load(source / "coordinates.npy", allow_pickle=False)
+    output.mkdir()
+    bounds_by_index = {}
+    for index, at in enumerate(TIMES):
+        key = f"{index:02d}"
+        draw, geometry, overlay = _read_draw(story, native / key, index, coords)
+        frame = STRUCTURES[index]
+        info = story["expected"][str(at)]
+        ligand_atoms = story["context"]["ligand"]
+        rows, arrays, bounds = _meshes(draw, geometry, coords[frame, ligand_atoms])
+        if bounds is not None:
+            bounds_by_index[index] = bounds
+        dst = output / key
+        dst.mkdir()
+        buffers = dst / "geometry.npz"
+        np.savez(buffers, **arrays)
+        (dst / "overlay.png").write_bytes(overlay.read_bytes())
+        camera = {key: draw["received"]["camera"][key] for key in ("position", "target", "up", "mode", "fov")}
+        require(camera["mode"] == "perspective" and 0 < camera["fov"] < math.pi, "Unsupported Movie camera.")
+        coverage = info["interaction"]
+        packet = {
+            "format": "molsysviewer.hed-blender-movie@1",
+            "scene": {
+                "camera": camera,
+                "size_px": list(RENDER_SIZE),
+                "source": {
+                    "pdb_id": "181L",
+                    "frame": frame,
+                    "source_frame": 0,
+                    "session_sha256": story["session_sha256"],
+                },
+            },
+            "movie_sample": {
+                "index": index,
+                "time_ms": at,
+                "structure": frame,
+                "coordinates_sha256": story["structure_sha256"][frame],
+                "coverage": coverage["status"],
+                "count": coverage["n_observations"],
+                "links": coverage["links"],
+                "phase": draw["received"]["phase"],
+                "show_contacts": draw["received"]["interaction"]["visible"],
+                "plot_cursor": int(draw["received"]["plotIndex"]),
+                "measurement_angstrom": draw["received"]["measurementAngstrom"]
+                if draw["received"]["measurementVisible"]
+                else None,
+                "ligand_label_xyz": coords[frame, ligand_atoms[0]].tolist()
+                if draw["received"]["labelVisible"]
+                else None,
+                "ligand_representation": draw["received"]["ligand"]["representation"],
+            },
+            "origin_angstrom": draw["center"],
+            "angstrom_per_unit": 10.0,
+            "world_from_source": BASIS.tolist(),
+            "geometry_sha256": digest(buffers),
+            "native_sha256": draw["geometry_sha256"],
+            "meshes": rows,
+            "overlay_sha256": draw["overlay_sha256"],
+            "layers": draw["overlay"]["layers"],
+        }
+        (dst / "packet.json").write_bytes(canonical(packet))
+    require(
+        np.allclose(bounds_by_index[3] - bounds_by_index[2], [100, 0, 0], atol=2e-5, rtol=0)
+        and np.array_equal(bounds_by_index[2], bounds_by_index[4]),
+        "HED did not move by 100 Å and return to the identical supplied geometry.",
+    )
+
+
+def checked_render(folder, packet, image, observation, *, executable_hash):
+    source = packet["scene"]["source"]
+    expected = {key: source[key] for key in ("pdb_id", "frame", "source_frame")}
+    expected["embedded_input_sha256"] = digest(folder / "packet.json")
+    camera = camera_world(packet["scene"]["camera"], packet["origin_angstrom"], packet["angstrom_per_unit"])
+    require(
+        observation["source"] == expected
+        and observation["device"] == "CPU"
+        and observation["engine"] == "CYCLES"
+        and observation["executable_sha256"] == executable_hash
+        and observation["script_sha256"] == digest(WORKER)
+        and observation["blender_frame"] == 1 + packet["movie_sample"]["index"]
+        and np.allclose(observation["camera_world"], camera, atol=2e-6, rtol=0)
+        and observation["project_sha256"] == digest(folder / "scene.blend")
+        and observation["size_px"] == list(RENDER_SIZE)
+        and observation["samples"] == SAMPLES
+        and observation["film_transparent"]
+        and digest(image) == observation["png_sha256"],
+        f"Changed Cycles input, camera or image at {packet['movie_sample']['time_ms']} ms.",
+    )
+
+
+def project_label(xyz, matrix, packet):
+    world = BASIS @ ((np.asarray(xyz) - packet["origin_angstrom"]) / packet["angstrom_per_unit"])
+    point = np.linalg.solve(matrix, [*world, 1])
+    if point[2] >= 0:
+        return None
+    width, height = RENDER_SIZE
+    scale = height / (2 * math.tan(packet["scene"]["camera"]["fov"] / 2))
+    x, y = width / 2 - scale * point[0] / point[2], height / 2 + scale * point[1] / point[2]
+    return (round(x) + ORIGIN_PX[0], round(y) + ORIGIN_PX[1]) if 0 <= x < width and 0 <= y < height else None
+
+
+def compose(folder, packet, raw, observation, output):
+    sample = packet["movie_sample"]
+    ink, quiet, orange = "#19324a", "#4a6072", "#c66918"
+    with Image.open(raw) as source, Image.open(folder / "overlay.png") as layer:
+        require(
+            source.size == RENDER_SIZE
+            and source.mode == "RGBA"
+            and layer.size == MOVIE_SIZE
+            and layer.mode == "RGBA"
+            and digest(folder / "overlay.png") == packet["overlay_sha256"],
+            "Invalid molecular or overlay image.",
+        )
+        frame = Image.new("RGBA", MOVIE_SIZE, "white")
+        frame.alpha_composite(source, ORIGIN_PX)
+        frame.alpha_composite(layer)
+    text = ImageDraw.Draw(frame)
+    text.text((22, 22), "181L · Lysozyme and HED", font=ImageFont.load_default(28), fill=ink, anchor="lt")
+    text.line((650, 46, 650, 524), fill="#d6e0e6", width=1)
+    title = textwrap.fill(sample["phase"], width=33)
+    text.multiline_text((661, 27), title, font=ImageFont.load_default(21), fill=ink, spacing=5)
+    visible = sample["show_contacts"]
+    status = (
+        "Not evaluated"
+        if sample["coverage"] == "unevaluated"
+        else (
+            "Evaluated · no candidates"
+            if not sample["count"]
+            else (f"Evaluated · {sample['count']} candidate" if visible else "Candidate display off")
+        )
+    )
+    text.text((661, 96), status, font=ImageFont.load_default(18), fill=quiet)
+    measurement = sample["measurement_angstrom"]
+    if measurement is not None:
+        text.text((661, 374), f"H–A distance   {measurement:.2f} Å", font=ImageFont.load_default(19), fill=ink)
+    anchor = sample["ligand_label_xyz"]
+    at = project_label(anchor, observation["camera_world"], packet) if anchor is not None else None
+    if at is not None:
+        x, y = at
+        tx, ty = min(x + 16, ORIGIN_PX[0] + RENDER_SIZE[0] - 106), max(y - 16, ORIGIN_PX[1] + 10)
+        text.line((x, y, tx, ty), fill=orange, width=2)
+        text.ellipse((x - 3, y - 3, x + 3, y + 3), fill=orange, outline="white")
+        text.text(
+            (tx, ty), "HED ligand", font=ImageFont.load_default(17), fill=ink, stroke_fill="white", stroke_width=1
+        )
+    text.line((22, 538, 1003, 538), fill="#d6e0e6", width=1)
+    text.text(
+        (22, 551),
+        f"Movie time {sample['time_ms']} ms   ·   control structure {sample['structure']}",
+        font=ImageFont.load_default(16),
+        fill=quiet,
+    )
+    frame.save(output, format="PNG")
+    return {"phase": title, "coverage": status, "measurement_angstrom": measurement, "ligand_anchor_px": at}
+
+
+async def render(source, prepared, blender, output, stop_after):
+    start = time.monotonic()
+    story = json.loads((source / "story.json").read_bytes())
+    sampling = _MovieSampling(story["sampling"]["duration_ms"], 2)
+    require(sampling.record() == story["sampling"], "Changed Movie sampling.")
+    output.mkdir(exist_ok=True)
+    directory = os.open(output, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        fcntl.flock(directory, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        await render_locked(prepared, blender, output, start, story, sampling, stop_after)
+    finally:
+        os.close(directory)
+
+
+async def render_locked(prepared, blender, output, start, story, sampling, stop_after):
+    images, ledger, frame_records = [], [], []
+    executable_hash = digest(blender)
+    for index in range(sampling.count):
+        folder = prepared / f"{index:02d}"
+        packet = json.loads((folder / "packet.json").read_bytes())
+        require(
+            packet["format"] == "molsysviewer.hed-blender-movie@1"
+            and packet["movie_sample"]["index"] == index
+            and packet["movie_sample"]["time_ms"] == TIMES[index]
+            and packet["movie_sample"]["structure"] == STRUCTURES[index]
+            and packet["scene"]["source"]["session_sha256"] == story["session_sha256"],
+            "Prepared sample differs from the authoritative Movie plan.",
+        )
+        raw, receipt, image = (output / f"{index:02d}{suffix}" for suffix in (".rgba.png", ".render.json", ".png"))
+        started = time.monotonic()
+        if raw.exists() and receipt.exists():
+            observation = json.loads(receipt.read_bytes())
+            checked_render(folder, packet, raw, observation, executable_hash=executable_hash)
+            status = "reused"
+        else:
+            with TemporaryDirectory(dir=output, prefix=".frame-") as scratch:
+                stage = Path(scratch) / "frame.png"
+                observation = await render_cpu_still(
+                    blender,
+                    folder / "scene.blend",
+                    stage,
+                    width=RENDER_SIZE[0],
+                    height=RENDER_SIZE[1],
+                    samples=SAMPLES,
+                    threads=4,
+                )
+                checked_render(folder, packet, stage, observation, executable_hash=executable_hash)
+                staged_receipt = Path(scratch) / "frame.json"
+                write_json(staged_receipt, observation)
+                os.replace(stage, raw)
+                os.replace(staged_receipt, receipt)
+            status = "rendered"
+        controls = compose(folder, packet, raw, observation, image)
+        ledger.append({"index": index, "status": status, "seconds": time.monotonic() - started})
+        frame_records.append(
+            {
+                "sample": packet["movie_sample"],
+                "labels": controls,
+                "film_sha256": digest(raw),
+                "png_sha256": digest(image),
+                "overlay_sha256": packet["overlay_sha256"],
+            }
+        )
+        images.append(image)
+        if stop_after == len(images):
+            print(json.dumps({"outcome": "paused", "frames": ledger, "seconds": time.monotonic() - start}))
+            return
+    plan = {
+        "schema": "molsysviewer.benchmark.hed.cycles-movie@1",
+        "sampling": story["sampling"],
+        "source": story["context"]["source"],
+        "source_session_sha256": story["session_sha256"],
+        "movie": story["recipe"],
+        "composition": {
+            "resolution": list(MOVIE_SIZE),
+            "native_overlay": "trajectory plot and legend",
+            "annotations": "scientific text and projected HED anchor",
+            "cycles_lighting": "fixed preview rig",
+        },
+        "analyses": story["origin"]["analysis_signatures"],
+        "frames": frame_records,
+    }
+    await encode(output, plan, sampling, images, frame_records, size=MOVIE_SIZE, filename="HED-cycles.mp4")
+    print(json.dumps({"outcome": "passed", "frames": ledger, "seconds": time.monotonic() - start}))
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest="action", required=True)
+    author = commands.add_parser("prepare")
+    author.add_argument("output", type=Path)
+    meshes = commands.add_parser("transfer")
+    for name in ("source", "native", "output"):
+        meshes.add_argument(name, type=Path)
+    cinema = commands.add_parser("render")
+    for name in ("source", "prepared", "blender", "output"):
+        cinema.add_argument(name, type=Path)
+    cinema.add_argument("--stop-after", type=int, choices=range(1, 6))
+    args = parser.parse_args()
+    if args.action == "prepare":
+        prepare(args.output)
+    elif args.action == "transfer":
+        transfer(args.source, args.native, args.output)
+    else:
+        asyncio.run(render(args.source, args.prepared, args.blender.resolve(strict=True), args.output, args.stop_after))

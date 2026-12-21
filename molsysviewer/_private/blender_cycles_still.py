@@ -20,6 +20,7 @@ LIGHTS = (
 SOURCE_TEXTS = {
     "MolSysViewer 181L source": "molsysviewer.181l-blender@1",
     "MolSysViewer 1TCD source": "molsysviewer.tctim-blender@1",
+    "MolSysViewer Movie sample": "molsysviewer.hed-blender-movie@1",
 }
 
 
