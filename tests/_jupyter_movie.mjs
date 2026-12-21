@@ -18,9 +18,14 @@ export async function receiveJupyterMovie({page,kernel,config,report,openCanvas,
    const sub=canvas.didDraw.subscribe(()=>{
     if(replay)return;
     const frame=c.trajectory.getTrajectoryState().currentFrame,region=c.state.regionIndex.get('site');
+    const clips=c.plugin.managers.structure.component.state.options.clipObjects?.objects??[];
+    const normals=clips.map(({rotation:{axis:[x,y,z],angle}})=>{
+     const radians=angle*Math.PI/180,sine=Math.sin(radians),cosine=Math.cos(radians),correction=y*(1-cosine);
+     return [-z*sine+x*correction,cosine+y*correction,x*sine+z*correction];
+    });
     const observations={frame,trajectory:c.trajectory.isCaptureFrameReady(frame),annotations:c.annotations.isGeometryCurrent(),
      region_hidden:region?.hidden,representations:region?.representations.map(ref=>c.plugin.state.data.cells.get(ref)?.state.isHidden),
-     camera:c.getCameraSnapshot(),clips:c.plugin.managers.structure.component.state.options.clipObjects?.objects.map(clip=>Array.from(clip.position))};
+     camera:c.getCameraSnapshot(),clips:clips.map(clip=>Array.from(clip.position)),normals};
     clearTimeout(timer);sub.unsubscribe();resolve(observations);
    });replay=false;
    const timer=setTimeout(()=>{sub.unsubscribe();reject(new Error('Movie needs a fresh native draw'));},5000);
@@ -64,9 +69,21 @@ export async function receiveJupyterMovie({page,kernel,config,report,openCanvas,
   assert.equal(await page.getByLabel('Anchor Y (nm)',{exact:true}).inputValue(),'-0.5');
   await page.getByLabel('Anchor Z (nm)',{exact:true}).fill('95');
   await page.getByRole('button',{name:'Save key',exact:true}).click();await idle(page);
+  await nextTrack(page,'rotate-cut','section','normal');
+  await page.getByLabel('Object name in the initial scene',{exact:true}).fill('cut');
+  await page.getByLabel('Key time (seconds)',{exact:true}).fill('0.4');
+  await page.getByLabel('Normal Y',{exact:true}).fill('3');
+  await page.getByLabel('Normal Z',{exact:true}).fill('2');
+  await page.getByRole('button',{name:'Save key',exact:true}).click();await idle(page);
+  await page.getByRole('button',{name:/^rotate-cut · Section normal ·/}).click();await idle(page);
+  await page.getByRole('button',{name:'Edit rotate-cut key at 0.4 seconds (400 ms)',exact:true}).click();
+  await page.getByLabel('Normal Y',{exact:true}).fill('3');
+  await page.getByLabel('Normal Z',{exact:true}).fill('4');
+  await page.getByRole('button',{name:'Save key',exact:true}).click();await idle(page);
   const tracks=(await status()).recipe.tracks;
-  assert.equal(tracks.length,4);
+  assert.equal(tracks.length,5);
   assert.deepEqual(tracks.find(track=>track.tag==='move-cut').keys,[{time_ms:400,value:[0.25,-0.5,95],easing:'linear'}]);
+  assert.deepEqual(tracks.find(track=>track.tag==='rotate-cut').keys,[{time_ms:400,value:[0,0.6,0.8],easing:'linear'}]);
   report.movie_authoring_cases++;
   await nextTrack(page,'','region','visible');
 
@@ -89,7 +106,10 @@ export async function receiveJupyterMovie({page,kernel,config,report,openCanvas,
   observed=await fresh(page);assert.equal(observed.frame,2);assert.equal(observed.trajectory,true);assert.equal(observed.annotations,true);
   assert.equal(observed.region_hidden,true);assert.ok(observed.representations.length>0&&observed.representations.every(Boolean));
   assert.deepEqual(observed.clips,[[2.5,-5,950]]);
+  assert.equal(observed.normals.length,1);
+  assert.ok(observed.normals[0].every((coordinate,index)=>Math.abs(coordinate-[0,0.6,0.8][index])<1e-12));
   report.movie_section_track=true;
+  report.movie_section_normal=true;
   assert.equal((await status()).frame,2);if(cycle===9)report.movie_authoring_cases++;
 
   report.movie_seek_cycles=(report.movie_seek_cycles??0)+1;

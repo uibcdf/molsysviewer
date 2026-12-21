@@ -8,6 +8,7 @@ from pathlib import Path
 import numpy as np
 from devtools.benchmarks.rendering_181l import digest, write_json
 from devtools.benchmarks.rendering_181l_cycles_figure import _checked
+from devtools.benchmarks.rendering_181l_cycles_movie import rotate_normal
 from molsysviewer._private.cycles_movie_frame import camera_world
 from molsysviewer._private.cycles_worker import WORKER, render_cpu_still
 
@@ -19,6 +20,7 @@ PLANES = (
     ("interface-x", 0, -4, 4, 0, 800, False),
     ("interface-y", 1, 4, -4, 800, 2000, True),
 )
+ROTATIONS = (15.0, -12.0)
 
 
 def point_nm(center, axis, offset):
@@ -27,7 +29,7 @@ def point_nm(center, axis, offset):
     return [coordinate / 10 for coordinate in point]
 
 
-def author_movie(source, work, center, camera):
+def author_movie(source, work, center, camera, *, rotate_sections=False):
     with load_session(source) as view:
         state = view.export_state()
         assert not state["sections"]
@@ -44,12 +46,25 @@ def author_movie(source, work, center, camera):
                 {"tag": tag, "target": {"domain": "section", "tag": tag}, "property": "point", "keys": keys}
             )
             view.movie.update_track(tag, keys=[*keys, {"time_ms": end, "value": point_nm(center, axis, stop)}])
+            if rotate_sections:
+                normal = [int(i == axis) for i in range(3)]
+                view.movie.add_track(
+                    {
+                        "tag": f"{tag}-normal",
+                        "target": {"domain": "section", "tag": tag},
+                        "property": "normal",
+                        "keys": [
+                            {"time_ms": begin, "value": normal},
+                            {"time_ms": end, "value": rotate_normal(normal, ROTATIONS[axis])},
+                        ],
+                    }
+                )
         recipe = view.movie.to_dict()
         view.save_session(work / "movie.msv")
     return recipe
 
 
-def movie_samples(view, center):
+def movie_samples(view, center, *, rotate_sections=False):
     assert view.molsys.get_n_atoms() == 3983
     frames = []
     baseline = view.movie.to_dict()["baseline"]["scene"]["sections"]
@@ -57,24 +72,27 @@ def movie_samples(view, center):
         sample = view.movie.evaluate(at)
         assert sample["time_ms"] == at and sample["structure_index"] == 0
         appearance = {
-            row["tag"]: row["value"]
-            for row in sample["appearance"]
-            if row["domain"] == "section" and row["property"] == "point"
+            (row["tag"], row["property"]): row["value"] for row in sample["appearance"] if row["domain"] == "section"
         }
-        assert tuple(appearance) == tuple(row[0] for row in PLANES)
+        assert len(appearance) == len(PLANES) * (1 + int(rotate_sections))
         sections = []
         for record, (tag, axis, start, stop, begin, end, invert) in zip(baseline, PLANES, strict=True):
             assert record["tag"] == tag and record.get("invert", False) == invert
             assert record["normal"] == [int(i == axis) for i in range(3)] and not record.get("hidden", False)
-            position = np.multiply(appearance[tag], 10)
+            position = np.multiply(appearance[tag, "point"], 10)
             expected = center.copy()
             expected[axis] += np.interp(at, [begin, end], [start, stop])
             np.testing.assert_allclose(position, expected, rtol=0, atol=1e-12)
+            normal = record["normal"]
+            if rotate_sections:
+                degree = np.interp(at, [begin, end], [0, ROTATIONS[axis]])
+                normal = appearance[tag, "normal"]
+                np.testing.assert_allclose(normal, rotate_normal(record["normal"], degree), rtol=0, atol=1e-12)
             sections.append(
                 {
                     "tag": tag,
                     "point_angstrom": position.tolist(),
-                    "normal": record["normal"],
+                    "normal": normal,
                     "invert": invert,
                     "hidden": False,
                 }
@@ -83,7 +101,7 @@ def movie_samples(view, center):
     return frames
 
 
-async def run(data, blender, work):
+async def run(data, blender, work, *, rotate_sections=False):
     study = _checked(data, "2026-12-20-tctim-blender", "./receiver/1TCD.blend", "./packet/input.json")
     source = _checked(data, "2026-12-18-tctim-scalar-egl", "distances.msv") / "distances.msv"
     project = study / "receiver/1TCD.blend"
@@ -93,11 +111,11 @@ async def run(data, blender, work):
     sites = sorted([row["atom"], row["color"]] for row in packet["science"]["sites"])
     assert len(sites) == 68 and len(packet["science"]["contacts"]) == 103
     work.mkdir()
-    recipe = author_movie(source, work, center, camera)
+    recipe = author_movie(source, work, center, camera, rotate_sections=rotate_sections)
     with load_session(work / "movie.msv") as view:
         view.movie.validate()
         assert view.movie.to_dict() == recipe
-        frames = movie_samples(view, center)
+        frames = movie_samples(view, center, rotate_sections=rotate_sections)
         await view.movie.export_async(work / "movie.html", width_px=960, height_px=680)
     inputs = {"project_sha256": digest(project), "source_session_sha256": digest(source)}
     provenance = {
@@ -139,5 +157,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("data", "blender", "output"):
         parser.add_argument(name, type=Path)
+    parser.add_argument("--rotate-sections", action="store_true", help="Translate and rotate both saved sections.")
     args = parser.parse_args()
-    asyncio.run(run(args.data, args.blender.resolve(strict=True), args.output))
+    asyncio.run(run(args.data, args.blender.resolve(strict=True), args.output, rotate_sections=args.rotate_sections))

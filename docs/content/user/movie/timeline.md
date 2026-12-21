@@ -318,7 +318,7 @@ You can also change the scene's appearance without changing molecular data:
 | `shape` (spheres) | `color`, `alpha` |
 | `interaction` | `color`, `alpha` |
 | `annotation` | `text` (step) |
-| `section` | `point` (three coordinates in nm) |
+| `section` | `point` (three coordinates in nm), `normal` (unit direction) |
 | `scene` | `background`, `lighting` |
 
 Use canonical representation names and RGB integers such as `0x34D399`.
@@ -361,11 +361,13 @@ serialized scene definition.
 ### Moving a structural section
 
 Add a named section before capturing the Movie baseline. In Studio's
-Timeline, choose the `section` target, its name, and **Section anchor**.
-Each key stores X, Y and Z in nanometres. The anchor interpolates between
-keys with the chosen easing. The normal, retained side and visibility come
-from the recorded scene. Movie keeps the track when you save and reopen an
-MSV or export a standalone Movie HTML.
+Timeline, choose the `section` target and its name. Use **Section anchor**
+to translate the plane with X, Y and Z in nanometres. Use **Section normal**
+to turn it with a direction vector. The normal is normalized and follows
+the shortest arc with the chosen easing. Add an intermediate key if two
+consecutive directions are opposite or nearly opposite. The recorded
+visibility and retained side relative to the normal apply at every key.
+Both tracks survive MSV recovery and standalone Movie HTML export.
 
 ```python
 view.scene.add_section([0, 0, -0.4], [0, 0, 1], tag="cut")
@@ -375,6 +377,12 @@ view.movie.add_track({
     "target": {"domain": "section", "tag": "cut"},
     "property": "point",
     "keys": [{"time_ms": 2000, "value": [0, 0, 0.6]}],
+})
+view.movie.add_track({
+    "tag": "turn",
+    "target": {"domain": "section", "tag": "cut"},
+    "property": "normal",
+    "keys": [{"time_ms": 2000, "value": [1, 0, 1]}],
 })
 ```
 

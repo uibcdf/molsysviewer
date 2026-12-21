@@ -103,6 +103,34 @@ test("compiled Movie owns its inputs and returns detached samples", () => {
     assert.deepEqual(timeline.evaluate(550), before);
 });
 
+test("Movie section normals rotate along the signed arc and reject indeterminate segments", () => {
+    const base = structuredClone(oracle.recipe);
+    const track = { tag: "rotate", target: { domain: "section", tag: "cut" }, property: "normal",
+        keys: [{ time_ms: 1000, value: [2, 0, 0] }] };
+    const recipe = { ...base, tracks: [track], baseline: { ...base.baseline,
+        scene: { ...base.baseline.scene, sections: [{ tag: "cut", normal: [0, 0, 1] }] } } };
+    const timeline = compileMovieTimeline(recipe);
+    for (const time of [1000, 0, 250, 750, 500]) {
+        const angle = time / 1000 * Math.PI / 2;
+        const vector = timeline.evaluate(time).appearance![0].value as number[];
+        [Math.sin(angle), 0, Math.cos(angle)].forEach((expected, i) => {
+            assert.ok(Math.abs(expected - vector[i]) < 1e-12);
+        });
+    }
+    const reference = { domain: "section", tag: "cut" };
+    assert.doesNotThrow(() => compileMovieTimeline({ ...recipe, provenance: {
+        schema: "molsysviewer.movie_import@1", source_sha256: "sha256:" + "0".repeat(64), source_version: 2,
+        source_binding: recipe.baseline.binding, target_map: [], structure_index_map: null, warnings: [],
+        targets: [{ track: "rotate", source: reference, target: reference, source_identity: {}, target_identity: {} }],
+    } }));
+    track.keys[0].value = [1e-8, 0, -1];
+    assert.throws(() => compileMovieTimeline(recipe), /intermediate key/);
+    track.keys[0].time_ms = 0;
+    assert.doesNotThrow(() => compileMovieTimeline(recipe));
+    track.keys[0].value = [0, 0, 0];
+    assert.throws(() => compileMovieTimeline(recipe), /nonzero/);
+});
+
 test("Movie import provenance is checked, detached and has no effect on evaluation", () => {
     const recipe = structuredClone(oracle.recipe);
     const reference = { domain: "region", tag: "site" };

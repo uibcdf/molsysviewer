@@ -172,18 +172,19 @@ export class MovieWebPlayer {
                 }
             }
         }
-        const sectionPoints = new Map<string | null, unknown>();
+        const sectionGeometry = new Map<string | null, Record<string, unknown>>();
         for (const row of appearance) {
             if (row.domain === "section") {
-                sectionPoints.set(row.tag, row.value);
+                const geometry = sectionGeometry.get(row.tag) ?? {};
+                geometry[row.property] = row.value;
+                sectionGeometry.set(row.tag, geometry);
                 continue;
             }
             const id = key(row.domain, row.tag);
             grouped.set(id, [...(grouped.get(id) ?? []), row]);
         }
-        if (sectionPoints.size) {
-            const sections = this.scene.sections.map((row: any) => sectionPoints.has(row.tag)
-                ? { ...row, point: sectionPoints.get(row.tag) } : row);
+        if (sectionGeometry.size) {
+            const sections = this.scene.sections.map((row: any) => ({ ...row, ...sectionGeometry.get(row.tag) }));
             await this.changed("sections", sections, () => this.send({ op: "set_sections", sections }));
         }
         for (const [id, rows] of grouped) await this.changed(id, rows, async () => {

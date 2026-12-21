@@ -13,11 +13,35 @@ _PROPERTIES = {
     "shape": {"color", "alpha"},
     "interaction": {"color", "alpha"},
     "annotation": {"text"},
-    "section": {"point"},
+    "section": {"point", "normal"},
     "scene": {"background", "lighting"},
 }
-_CONTINUOUS = {"color", "alpha", "background", "lighting", "point"}
+_CONTINUOUS = {"color", "alpha", "background", "lighting", "point", "normal"}
+_NORMAL_ARC_TOLERANCE = 1e-12
 COLOR_INTERPOLATION = "linear-light-srgb-half-up@1"
+
+
+def _unit_normal(values):
+    scale = max(map(abs, values))
+    if scale == 0:
+        raise ValueError("Movie section normals must be nonzero.")
+    scaled = [value / scale for value in values]
+    length = math.hypot(*scaled)
+    if abs(scale * length - 1) <= 2e-15:
+        return values
+    return [value / length for value in scaled]
+
+
+def _normal_dot(left, right):
+    return sum(a * b for a, b in zip(left, right, strict=True))
+
+
+def check_normal_path(initial, keys):
+    normals = [key["value"] for key in keys]
+    if keys[0]["time_ms"] > 0:
+        normals.insert(0, initial)
+    if any(_normal_dot(left, right) <= -1 + _NORMAL_ARC_TOLERANCE for left, right in zip(normals, normals[1:])):
+        raise ValueError("Movie section normals are opposite or nearly opposite. Add an intermediate key.")
 
 
 def appearance_value(value, prop):
@@ -33,14 +57,22 @@ def appearance_value(value, prop):
         if not isinstance(value, dict) or set(value) != {"ambient", "diffuse"}:
             raise ValueError("Movie lighting requires explicit ambient and diffuse intensities.")
         return {key: appearance_value(value[key], "alpha") for key in ("ambient", "diffuse")}
-    if prop == "point":
+    if prop in {"point", "normal"}:
+        label = "points in nanometres" if prop == "point" else "normals"
+        message = f"Movie section {label} require three finite coordinates."
         if (
             not isinstance(value, (list, tuple))
             or len(value) != 3
-            or any(isinstance(item, bool) or not isinstance(item, Real) or not math.isfinite(item) for item in value)
+            or any(isinstance(item, bool) or not isinstance(item, Real) for item in value)
         ):
-            raise ValueError("Movie section points require three finite coordinates in nanometres.")
-        return [float(item) for item in value]
+            raise ValueError(message)
+        try:
+            values = [float(item) for item in value]
+        except OverflowError as exc:
+            raise ValueError(message) from exc
+        if not all(map(math.isfinite, values)):
+            raise ValueError(message)
+        return _unit_normal(values) if prop == "normal" else values
     if prop == "representation":
         if not isinstance(value, str) or value not in ALLOWED_REPRESENTATIONS:
             raise ValueError("Movie representation must be a canonical public molecular representation type.")
@@ -99,7 +131,7 @@ def appearance_baseline(scene, domain, tag, prop):
     elif domain == "interaction":
         value = record.get("style", {}).get(prop)
     elif domain == "section":
-        return appearance_value(record.get("point"), prop)
+        return appearance_value(record.get(prop), prop)
     else:
         value = record.get("options", {}).get("text")
     return None if value is None else appearance_value(value, prop)
@@ -153,6 +185,16 @@ def interpolate_appearance(left, right, fraction, prop):
         return {key: (1 - fraction) * left[key] + fraction * right[key] for key in ("ambient", "diffuse")}
     if prop == "point":
         return [(1 - fraction) * a + fraction * b for a, b in zip(left, right, strict=True)]
+    if prop == "normal":
+        cosine = min(1, max(-1, _normal_dot(left, right)))
+        if cosine >= 1 - _NORMAL_ARC_TOLERANCE:
+            from_weight, to_weight = 1 - fraction, fraction
+        else:
+            angle = math.acos(cosine)
+            sine = math.sin(angle)
+            from_weight = math.sin((1 - fraction) * angle) / sine
+            to_weight = math.sin(fraction * angle) / sine
+        return _unit_normal([from_weight * a + to_weight * b for a, b in zip(left, right, strict=True)])
     return (1 - fraction) * left + fraction * right
 
 
@@ -196,7 +238,7 @@ def appearance_commands(view, timeline, sample):
     groups = {}
     for row in rows:
         domain, tag, prop, value = row["domain"], row["tag"], row["property"], row["value"]
-        if domain in {"whole", "region"}:
+        if domain in {"whole", "region", "section"}:
             groups.setdefault((domain, tag), {})[prop] = value
             continue
         if domain == "scene":
@@ -210,10 +252,6 @@ def appearance_commands(view, timeline, sample):
                 commands.append(lambda value=value: view.scene.set_lighting(**value, skip_digestion=True))
             continue
         target = targets[domain, tag]
-        if domain == "section":
-            if target._require_record()["point"] != value:
-                commands.append(lambda target=target, value=value: target.set_point(value, skip_digestion=True))
-            continue
         if domain == "shape":
             current = target._require_shape_message()["options"].get(prop)
         elif domain == "interaction":
@@ -225,6 +263,22 @@ def appearance_commands(view, timeline, sample):
             commands.append(lambda setter=setter, value=value: setter(value, skip_digestion=True))
     for (domain, tag), values in groups.items():
         target = view.whole if domain == "whole" else targets[domain, tag]
+        if domain == "section":
+            record = target._require_record()
+            changed = {
+                prop: value
+                for prop, value in values.items()
+                if (
+                    record[prop] != value
+                    if prop == "point"
+                    else any(abs(a - b) > 2e-15 for a, b in zip(record[prop], value, strict=True))
+                )
+            }
+            if changed:
+                commands.append(
+                    lambda target=target, changed=changed: target.set_geometry(**changed, skip_digestion=True)
+                )
+            continue
         baseline = timeline._data["baseline"]["scene"]
         record = (
             baseline["whole"] if domain == "whole" else next(row for row in baseline["regions"] if row["tag"] == tag)

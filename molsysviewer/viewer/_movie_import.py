@@ -133,7 +133,7 @@ def _target_record(scene, domain, tag):
     return next((row for row in scene.get(_SCENE_COLLECTIONS[domain], []) if row["tag"] == tag), None)
 
 
-def _identity(scene, domain, record):
+def _identity(scene, domain, record, *, animated_normal=False):
     if domain == "region":
         from ..regions import Region
 
@@ -162,7 +162,8 @@ def _identity(scene, domain, record):
                     definitions[dependency] = {"missing": True}
         return {"uid": record["uid"], "definition_sha256": fingerprint(definitions)}
     if domain == "section":
-        return {"definition_sha256": fingerprint({key: record.get(key) for key in ("normal", "invert", "hidden")})}
+        fields = ("invert", "hidden") if animated_normal else ("normal", "invert", "hidden")
+        return {"definition_sha256": fingerprint({key: record.get(key) for key in fields})}
     fields = ("analysis_name", "analysis_revision") if domain == "interaction" else ("op",)
     return {field: record.get(field) for field in fields}
 
@@ -216,6 +217,11 @@ def _propose(movie, source, options, review_id):
 
     if initial is not None:
         scene["view"]["structure_index"] = remap_frame(initial)
+    animated_normals = {
+        track["target"]["tag"]
+        for track in tracks
+        if track["target"]["domain"] == "section" and track["property"] == "normal"
+    }
     used = set()
     for track in tracks:
         domain, tag = track["target"]["domain"], track["target"].get("tag")
@@ -236,8 +242,9 @@ def _propose(movie, source, options, review_id):
             conflicts.append({"reason": "target_missing", "source": track["target"], "target": destination})
             continue
         old_record = _target_record(before["scene"], domain, tag)
-        source_identity = _identity(before["scene"], domain, old_record)
-        target_identity = _identity(scene, new_domain, current)
+        animated_normal = domain == "section" and tag in animated_normals
+        source_identity = _identity(before["scene"], domain, old_record, animated_normal=animated_normal)
+        target_identity = _identity(scene, new_domain, current, animated_normal=animated_normal)
         changed = source_identity != target_identity
         if changed and identity not in explicit:
             conflicts.append({"reason": "target_replaced", "source": track["target"], "track": track["tag"]})

@@ -17,6 +17,7 @@ from ._movie_appearance import (
     appearance_baseline,
     appearance_value,
     check_appearance_binding,
+    check_normal_path,
     interpolate_appearance,
 )
 
@@ -313,6 +314,8 @@ def _track(track, visibility, count, duration, scene):
         keys.append({"time_ms": time, "value": _value(key["value"], prop, count), "easing": easing})
     if prop not in {"pose", "index", "visible"} and initial is None and keys[0]["time_ms"] != 0:
         raise ValueError("This Movie appearance has no explicit baseline value; provide a key at time zero.")
+    if prop == "normal":
+        check_normal_path(initial, keys)
     return {
         "tag": tag,
         "target": {"domain": domain, **({"tag": target_tag} if target_tag is not None else {})},
@@ -459,13 +462,13 @@ class _MovieTimeline:
         original = self._data["baseline"]["scene"]
         if "environment" in original:
             scene["environment"] = original["environment"]
+        section_fields = {}
         for track in self._data["tracks"]:
             domain, tag, prop = _channel(track)
             if prop in {"pose", "index", "visible"} or domain == "scene":
                 continue
             if domain == "section":
-                source = next(row for row in original["sections"] if row["tag"] == tag)
-                scene.setdefault("sections", []).append({"tag": tag, "point": source["point"]})
+                section_fields.setdefault(tag, set()).add(prop)
                 continue
             if domain == "whole":
                 scene["whole"].update(
@@ -489,6 +492,12 @@ class _MovieTimeline:
                         key: value for key, value in source["options"].items() if key in {"color", "alpha", "text"}
                     },
                 )
+        if section_fields:
+            scene["sections"] = [
+                {key: value for key, value in row.items() if key == "tag" or key in section_fields[row["tag"]]}
+                for row in original["sections"]
+                if row["tag"] in section_fields
+            ]
         baseline = {**self._data["baseline"], "scene": scene}
         preview = {**self._data, "baseline": baseline}
         preview.pop("provenance", None)  # The renderer needs no source/import history.

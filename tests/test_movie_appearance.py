@@ -2,6 +2,7 @@
 
 from copy import deepcopy
 from decimal import ROUND_HALF_UP, Decimal, localcontext
+from math import cos, pi, sin
 
 import molsysmt as msm
 import pytest
@@ -98,6 +99,43 @@ def test_section_point_rewinds_reopens_and_preserves_untracked_geometry(tmp_path
         review = reopened.movie.review_rebase()
         assert review["can_apply"]
         assert "move-cut" in review["affected_tracks"]
+
+
+def test_section_normal_uses_signed_shortest_arc_and_survives_recovery(tmp_path):
+    path = tmp_path / "rotating-cut.msv"
+    with make_appearance_view(section=True) as view:
+        normal = ("section", "cut", "normal")
+        view.movie.add_track(_track("rotate-cut", "section", "normal", [1e308, 0, 0], target="cut"))
+        recipe = view.movie.to_dict()
+        assert recipe["tracks"][-1]["keys"][0]["value"] == [1, 0, 0]
+        for bad in ([0, 0, 0], [False, 0, 1], [0, 0, float("inf")], [10**400, 0, 0]):
+            with pytest.raises(ValueError, match="finite|nonzero"):
+                view.movie.update_track("rotate-cut", keys=[{"time_ms": 1000, "value": bad}])
+        for opposite in ([0, 0, -1], [1e-8, 0, -1]):
+            with pytest.raises(ValueError, match="intermediate key"):
+                view.movie.update_track("rotate-cut", keys=[{"time_ms": 1000, "value": opposite}])
+        assert view.movie.to_dict() == recipe
+        view.save_session(path)
+    with msv.load_session(path) as reopened:
+        assert reopened.movie.to_dict() == recipe
+        timeline = reopened.movie._timeline
+        assert timeline.preview_recipe()["baseline"]["scene"]["sections"] == [
+            {"tag": "cut", "point": [0, 0, -0.4], "normal": [0, 0, 1]}
+        ]
+        owners = _visibility_owners(reopened, timeline.visibility_targets())
+        for at in [1000, 250, 750, 0, 500]:
+            reopened.movie.validate()
+            sample = timeline.evaluate(at, tracked_visibility=True)
+            angle = at / 1000 * pi / 2
+            expected = [sin(angle), 0, cos(angle)]
+            assert _values(sample)[normal] == pytest.approx(expected, abs=1e-12)
+            _apply_sample(reopened.movie, timeline, sample, _visibility_commands(owners, sample["visibility"]))
+            record = reopened.export_state()["sections"][0]
+            assert record["normal"] == pytest.approx(expected, abs=1e-12)
+            assert record["invert"] and not record.get("hidden", False)
+        review = reopened.movie.review_import(recipe)
+        assert review["can_apply"]
+        assert "rotate-cut" in review["affected_tracks"]
 
 
 def test_independent_appearance_evaluation_and_detached_values(authored):

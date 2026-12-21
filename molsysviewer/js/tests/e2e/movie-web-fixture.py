@@ -39,6 +39,14 @@ if os.environ.get("MOLSYSVIEWER_EXPECTED_NATIVE_SHA256"):
 )
 factory = runpy.run_path(str(root / "tests/test_movie_appearance.py"))["make_appearance_view"]
 with factory(section=True) as view:
+    view.movie.add_track(
+        {
+            "tag": "rotate-cut",
+            "target": {"domain": "section", "tag": "cut"},
+            "property": "normal",
+            "keys": [{"time_ms": 1000, "value": [1, 0, 0]}],
+        }
+    )
     camera = view.movie.to_dict()["baseline"]["camera"]
     view.movie.add_track(
         {

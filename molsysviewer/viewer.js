@@ -171976,8 +171976,9 @@ var movieRepresentationTypes = [
   "putty",
   "spacefill"
 ];
-var continuousAppearance = /* @__PURE__ */ new Set(["color", "alpha", "background", "lighting", "point"]);
+var continuousAppearance = /* @__PURE__ */ new Set(["color", "alpha", "background", "lighting", "point", "normal"]);
 var colorInterpolation = "linear-light-srgb-half-up@1";
+var normalArcTolerance = 1e-12;
 var properties4 = {
   whole: ["representation", "color", "alpha"],
   region: ["representation", "color", "alpha"],
@@ -171985,8 +171986,25 @@ var properties4 = {
   interaction: ["color", "alpha"],
   annotation: ["text"],
   scene: ["background", "lighting"],
-  section: ["point"]
+  section: ["point", "normal"]
 };
+function unitNormal(values2) {
+  const scale = Math.max(...values2.map(Math.abs));
+  if (scale === 0) throw new Error("Movie section normals must be nonzero.");
+  const [x, y, z] = values2.map((value) => value / scale);
+  const length2 = Math.hypot(x, y, z);
+  return Math.abs(scale * length2 - 1) <= 2e-15 ? values2 : [x / length2, y / length2, z / length2];
+}
+function normalDot([x, y, z], [a8, b16, c8]) {
+  return x * a8 + y * b16 + z * c8;
+}
+function checkNormalPath(initial, keys3) {
+  const normals = keys3.map((key3) => key3.value);
+  if (keys3[0].time > 0) normals.unshift(initial);
+  if (normals.slice(1).some((right, i) => normalDot(normals[i], right) <= -1 + normalArcTolerance)) {
+    throw new Error("Movie section normals are opposite or nearly opposite. Add an intermediate key.");
+  }
+}
 function record2(value) {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("Invalid Movie appearance record.");
   return value;
@@ -172050,11 +172068,13 @@ function appearanceValue(value, property2) {
       diffuse: appearanceValue(lighting.diffuse, "alpha")
     };
   }
-  if (property2 === "point") {
+  if (property2 === "point" || property2 === "normal") {
     if (!Array.isArray(value) || value.length !== 3 || !Array.from(value).every(Number.isFinite)) {
-      throw new Error("Movie section points require three finite coordinates in nanometres.");
+      const label2 = property2 === "point" ? "points in nanometres" : "normals";
+      throw new Error(`Movie section ${label2} require three finite coordinates.`);
     }
-    return [value[0], value[1], value[2]];
+    const vector2 = [value[0], value[1], value[2]];
+    return property2 === "normal" ? unitNormal(vector2) : vector2;
   }
   if (property2 === "text" && typeof value === "string") return value;
   if (property2 === "representation" && movieRepresentationTypes.includes(value)) return value;
@@ -172090,7 +172110,7 @@ function appearanceBaseline(scene, domain, tag2, property2) {
     if (target.op !== "add_sphere") throw new Error("Movie shape colour/alpha currently requires a sphere.");
     value = target.options?.[property2];
   } else if (domain === "interaction") value = target.style?.[property2];
-  else if (domain === "section") return appearanceValue(target.point, property2);
+  else if (domain === "section") return appearanceValue(target[property2], property2);
   else value = target.options?.text;
   return value == null ? void 0 : appearanceValue(value, property2);
 }
@@ -172116,15 +172136,25 @@ function interpolateAppearance(a8, b16, fraction, property2) {
       diffuse: (1 - fraction) * left.diffuse + fraction * right.diffuse
     };
   }
-  if (property2 === "point") {
-    const [x1, y1, z1] = a8, [x2, y2, z2] = b16;
-    return [(1 - fraction) * x1 + fraction * x2, (1 - fraction) * y1 + fraction * y2, (1 - fraction) * z1 + fraction * z2];
+  if (property2 === "point" || property2 === "normal") {
+    const left = a8, right = b16;
+    let fromWeight = 1 - fraction, toWeight = fraction;
+    if (property2 === "normal") {
+      const cosine = Math.max(-1, Math.min(1, normalDot(left, right)));
+      if (cosine < 1 - normalArcTolerance) {
+        const angle2 = Math.acos(cosine), sine = Math.sin(angle2);
+        fromWeight = Math.sin((1 - fraction) * angle2) / sine;
+        toWeight = Math.sin(fraction * angle2) / sine;
+      }
+    }
+    const vector2 = left.map((value, i) => fromWeight * value + toWeight * right[i]);
+    return property2 === "normal" ? unitNormal(vector2) : vector2;
   }
   return (1 - fraction) * a8 + fraction * b16;
 }
 
 // src/managers/movie-import-provenance.ts
-var domains = /* @__PURE__ */ new Set(["annotation", "interaction", "layer", "measurement", "region", "shape"]);
+var domains = /* @__PURE__ */ new Set(["annotation", "interaction", "layer", "measurement", "region", "section", "shape"]);
 function record3(value, fields) {
   if (!value || typeof value !== "object" || Array.isArray(value) || Object.keys(value).length !== fields.length || fields.some((key3) => !Object.hasOwn(value, key3))) {
     throw new Error("Invalid Movie import provenance record.");
@@ -172507,6 +172537,7 @@ function compileMovieTimeline(value, { trackedVisibility = false } = {}) {
       if (initial === void 0 && values2[0].time !== 0) {
         throw new Error("Movie appearance has no explicit baseline; provide a key at zero.");
       }
+      if (property2 === "normal") checkNormalPath(initial, values2);
       appearanceTracks.push({ domain, tag: targetTag, property: property2, baseline: initial, keys: values2 });
     }
   }
@@ -178378,7 +178409,7 @@ var properties5 = {
   interaction: ["visible", "color", "alpha"],
   layer: ["visible"],
   scene: ["background", "lighting"],
-  section: ["point"]
+  section: ["point", "normal"]
 };
 var labels = {
   pose: "Camera pose",
@@ -178390,7 +178421,8 @@ var labels = {
   text: "Text",
   background: "Background",
   lighting: "Lighting",
-  point: "Section anchor"
+  point: "Section anchor",
+  normal: "Section normal"
 };
 var workflowTabs = [["timeline", "Timeline"], ["preview", "Preview"], ["export", "Export"]];
 function note(text2) {
@@ -178824,7 +178856,9 @@ var MoviePanel = class extends BasePanel {
     form.appendChild(this.field("Key time (seconds)", "key-time", this.at, (value) => {
       this.at = value;
     }, "number"));
-    if (["pose", "color", "alpha", "background", "lighting", "point"].includes(this.property)) {
+    const anchor = this.property === "point";
+    const sectionVector = anchor || this.property === "normal";
+    if (this.property === "pose" || continuousAppearance.has(this.property)) {
       form.appendChild(this.select("Transition to next key", ["linear", "ease-in", "ease-out", "ease-in-out"], this.easing, (value) => {
         this.easing = value;
       }));
@@ -178835,17 +178869,29 @@ var MoviePanel = class extends BasePanel {
     else if (this.property === "representation") form.appendChild(this.select("Representation", this.representations, this.value, (value) => {
       this.value = value;
     }));
-    else if (this.property === "point") {
+    else if (sectionVector) {
       form.append(
-        this.field("Anchor X (nm)", "value", this.value, (value) => {
+        this.field(anchor ? "Anchor X (nm)" : "Normal X", "value", this.value, (value) => {
           this.value = value;
         }, "number"),
-        this.field("Anchor Y (nm)", "anchor-y", this.secondValue, (value) => {
-          this.secondValue = value;
-        }, "number"),
-        this.field("Anchor Z (nm)", "anchor-z", this.thirdValue, (value) => {
-          this.thirdValue = value;
-        }, "number")
+        this.field(
+          anchor ? "Anchor Y (nm)" : "Normal Y",
+          anchor ? "anchor-y" : "normal-y",
+          this.secondValue,
+          (value) => {
+            this.secondValue = value;
+          },
+          "number"
+        ),
+        this.field(
+          anchor ? "Anchor Z (nm)" : "Normal Z",
+          anchor ? "anchor-z" : "normal-z",
+          this.thirdValue,
+          (value) => {
+            this.thirdValue = value;
+          },
+          "number"
+        )
       );
     } else if (this.property !== "pose") {
       form.appendChild(this.field(
@@ -178867,7 +178913,7 @@ var MoviePanel = class extends BasePanel {
     }));
     form.appendChild(this.button(this.property === "pose" ? "Capture this camera as key" : "Save key", () => {
       const target = { domain: this.domain, ...!["camera", "structure", "whole", "scene"].includes(this.domain) ? { tag: this.target } : {} };
-      const value = this.property === "visible" ? this.shown : ["index", "alpha"].includes(this.property) ? Number(this.value) : ["color", "background"].includes(this.property) ? Number.parseInt(this.value.slice(1), 16) : this.property === "lighting" ? { ambient: Number(this.value), diffuse: Number(this.secondValue) } : this.property === "point" ? [this.value, this.secondValue, this.thirdValue].map((field2) => field2.trim() === "" ? null : Number(field2)) : this.value;
+      const value = this.property === "visible" ? this.shown : ["index", "alpha"].includes(this.property) ? Number(this.value) : ["color", "background"].includes(this.property) ? Number.parseInt(this.value.slice(1), 16) : this.property === "lighting" ? { ambient: Number(this.value), diffuse: Number(this.secondValue) } : sectionVector ? [this.value, this.secondValue, this.thirdValue].map((field2) => field2.trim() === "" ? null : Number(field2)) : this.value;
       this.submit(this.property === "pose" ? "movie_capture_key" : "movie_set_key", {
         tag: this.tag,
         target,
@@ -178889,9 +178935,9 @@ var MoviePanel = class extends BasePanel {
           this.easing = key3.easing ?? "linear";
           this.replace = true;
           this.shown = !!key3.value;
-          this.value = ["color", "background"].includes(this.property) ? `#${Number(key3.value).toString(16).padStart(6, "0")}` : this.property === "lighting" ? String(key3.value.ambient) : this.property === "point" ? String(key3.value[0]) : String(key3.value);
+          this.value = ["color", "background"].includes(this.property) ? `#${Number(key3.value).toString(16).padStart(6, "0")}` : this.property === "lighting" ? String(key3.value.ambient) : sectionVector ? String(key3.value[0]) : String(key3.value);
           if (this.property === "lighting") this.secondValue = String(key3.value.diffuse);
-          if (this.property === "point") {
+          if (sectionVector) {
             this.secondValue = String(key3.value[1]);
             this.thirdValue = String(key3.value[2]);
           }
@@ -179061,10 +179107,10 @@ var MoviePanel = class extends BasePanel {
     };
   }
   defaultValue() {
-    if (!["pose", "color", "alpha", "background", "lighting", "point"].includes(this.property)) this.easing = "linear";
+    if (this.property !== "pose" && !continuousAppearance.has(this.property)) this.easing = "linear";
     this.value = this.property === "representation" ? "ball-and-stick" : ["color", "background"].includes(this.property) ? "#34d399" : this.property === "text" ? "" : this.property === "alpha" ? "1" : this.property === "lighting" ? "0.4" : "0";
     this.secondValue = this.property === "lighting" ? "0.6" : "0";
-    this.thirdValue = "0";
+    this.thirdValue = this.property === "normal" ? "1" : "0";
   }
 };
 
@@ -200314,17 +200360,19 @@ var MovieWebPlayer = class {
         }
       }
     }
-    const sectionPoints = /* @__PURE__ */ new Map();
+    const sectionGeometry = /* @__PURE__ */ new Map();
     for (const row3 of appearance) {
       if (row3.domain === "section") {
-        sectionPoints.set(row3.tag, row3.value);
+        const geometry = sectionGeometry.get(row3.tag) ?? {};
+        geometry[row3.property] = row3.value;
+        sectionGeometry.set(row3.tag, geometry);
         continue;
       }
       const id = key2(row3.domain, row3.tag);
       grouped.set(id, [...grouped.get(id) ?? [], row3]);
     }
-    if (sectionPoints.size) {
-      const sections = this.scene.sections.map((row3) => sectionPoints.has(row3.tag) ? { ...row3, point: sectionPoints.get(row3.tag) } : row3);
+    if (sectionGeometry.size) {
+      const sections = this.scene.sections.map((row3) => ({ ...row3, ...sectionGeometry.get(row3.tag) }));
       await this.changed("sections", sections, () => this.send({ op: "set_sections", sections }));
     }
     for (const [id, rows] of grouped) await this.changed(id, rows, async () => {

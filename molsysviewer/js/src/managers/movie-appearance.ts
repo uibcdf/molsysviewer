@@ -4,16 +4,37 @@ export const movieRepresentationTypes = [
     "gaussian-volume", "line", "molecular-surface", "point", "putty", "spacefill",
 ] as const;
 
-type SectionPoint = [number, number, number];
-export type AppearanceValue = number | string | { ambient: number; diffuse: number } | SectionPoint;
+type SectionVector = [number, number, number];
+export type AppearanceValue = number | string | { ambient: number; diffuse: number } | SectionVector;
 export type Appearance = { domain: string; tag: string | null; property: string; value: AppearanceValue };
-export const continuousAppearance = new Set(["color", "alpha", "background", "lighting", "point"]);
+export const continuousAppearance = new Set(["color", "alpha", "background", "lighting", "point", "normal"]);
 export const colorInterpolation = "linear-light-srgb-half-up@1";
+const normalArcTolerance = 1e-12;
 const properties: Record<string, readonly string[]> = {
     whole: ["representation", "color", "alpha"], region: ["representation", "color", "alpha"],
     shape: ["color", "alpha"], interaction: ["color", "alpha"], annotation: ["text"], scene: ["background", "lighting"],
-    section: ["point"],
+    section: ["point", "normal"],
 };
+
+function unitNormal(values: SectionVector): SectionVector {
+    const scale = Math.max(...values.map(Math.abs));
+    if (scale === 0) throw new Error("Movie section normals must be nonzero.");
+    const [x, y, z] = values.map(value => value / scale);
+    const length = Math.hypot(x, y, z);
+    return Math.abs(scale * length - 1) <= 2e-15 ? values : [x / length, y / length, z / length];
+}
+
+function normalDot([x, y, z]: SectionVector, [a, b, c]: SectionVector): number {
+    return x * a + y * b + z * c;
+}
+
+export function checkNormalPath(initial: AppearanceValue | undefined, keys: readonly { time: number; value: AppearanceValue }[]) {
+    const normals = keys.map(key => key.value as SectionVector);
+    if (keys[0].time > 0) normals.unshift(initial as SectionVector);
+    if (normals.slice(1).some((right, i) => normalDot(normals[i], right) <= -1 + normalArcTolerance)) {
+        throw new Error("Movie section normals are opposite or nearly opposite. Add an intermediate key.");
+    }
+}
 
 function record(value: any): Record<string, any> {
     if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("Invalid Movie appearance record.");
@@ -81,11 +102,13 @@ export function appearanceValue(value: unknown, property: string): AppearanceVal
         return { ambient: appearanceValue(lighting.ambient, "alpha") as number,
             diffuse: appearanceValue(lighting.diffuse, "alpha") as number };
     }
-    if (property === "point") {
+    if (property === "point" || property === "normal") {
         if (!Array.isArray(value) || value.length !== 3 || !Array.from(value).every(Number.isFinite)) {
-            throw new Error("Movie section points require three finite coordinates in nanometres.");
+            const label = property === "point" ? "points in nanometres" : "normals";
+            throw new Error(`Movie section ${label} require three finite coordinates.`);
         }
-        return [value[0], value[1], value[2]];
+        const vector: SectionVector = [value[0], value[1], value[2]];
+        return property === "normal" ? unitNormal(vector) : vector;
     }
     if (property === "text" && typeof value === "string") return value;
     if (property === "representation" && movieRepresentationTypes.includes(value as any)) return value as string;
@@ -120,7 +143,7 @@ export function appearanceBaseline(scene: Record<string, any>, domain: string, t
         if (target.op !== "add_sphere") throw new Error("Movie shape colour/alpha currently requires a sphere.");
         value = target.options?.[property];
     } else if (domain === "interaction") value = target.style?.[property];
-    else if (domain === "section") return appearanceValue(target.point, property);
+    else if (domain === "section") return appearanceValue(target[property], property);
     else value = target.options?.text;
     return value == null ? undefined : appearanceValue(value, property);
 }
@@ -143,9 +166,19 @@ export function interpolateAppearance(a: AppearanceValue, b: AppearanceValue, fr
         return { ambient: (1 - fraction) * left.ambient + fraction * right.ambient,
             diffuse: (1 - fraction) * left.diffuse + fraction * right.diffuse };
     }
-    if (property === "point") {
-        const [x1, y1, z1] = a as SectionPoint, [x2, y2, z2] = b as SectionPoint;
-        return [(1 - fraction) * x1 + fraction * x2, (1 - fraction) * y1 + fraction * y2, (1 - fraction) * z1 + fraction * z2];
+    if (property === "point" || property === "normal") {
+        const left = a as SectionVector, right = b as SectionVector;
+        let fromWeight = 1 - fraction, toWeight = fraction;
+        if (property === "normal") {
+            const cosine = Math.max(-1, Math.min(1, normalDot(left, right)));
+            if (cosine < 1 - normalArcTolerance) {
+                const angle = Math.acos(cosine), sine = Math.sin(angle);
+                fromWeight = Math.sin((1 - fraction) * angle) / sine;
+                toWeight = Math.sin(fraction * angle) / sine;
+            }
+        }
+        const vector = left.map((value, i) => fromWeight * value + toWeight * right[i]) as SectionVector;
+        return property === "normal" ? unitNormal(vector) : vector;
     }
     return (1 - fraction) * (a as number) + fraction * (b as number);
 }

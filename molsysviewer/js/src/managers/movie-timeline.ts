@@ -1,5 +1,5 @@
 import { Mat3, Quat, Vec3 } from "molstar/lib/mol-math/linear-algebra";
-import { appearanceBaseline, appearanceValue, colorInterpolation, continuousAppearance, interpolateAppearance, validateMovieEnvironment,
+import { appearanceBaseline, appearanceValue, checkNormalPath, colorInterpolation, continuousAppearance, interpolateAppearance, validateMovieEnvironment,
     validateMovieEnvironmentCapture,
     type Appearance, type AppearanceValue } from "./movie-appearance";
 
@@ -331,6 +331,7 @@ export function compileMovieTimeline(value: unknown, { trackedVisibility = false
             if (initial === undefined && values[0].time !== 0) {
                 throw new Error("Movie appearance has no explicit baseline; provide a key at zero.");
             }
+            if (property === "normal") checkNormalPath(initial, values);
             appearanceTracks.push({ domain, tag: targetTag, property, baseline: initial, keys: values });
         }
     }

@@ -34,6 +34,7 @@ FPS = 2
 ORBIT_DEGREES = 24
 SCHEMA = "molsysviewer.benchmark.181l.cycles-movie@1"
 CUT_OFFSETS = (-4.0, 6.0)
+CUT_ROTATION = 18.0
 
 
 def require(ok, reason):
@@ -54,6 +55,16 @@ def orbit(pose, degrees):
     }
 
 
+def rotate_normal(normal, degrees):
+    """Analytical great-circle reference in a fixed plane through the baseline normal."""
+    normal = np.asarray(normal)
+    axis = np.eye(3)[np.argmin(np.abs(normal))]
+    tangent = axis - np.dot(axis, normal) * normal
+    tangent /= np.linalg.norm(tangent)
+    angle = math.radians(degrees)
+    return (math.cos(angle) * normal + math.sin(angle) * tangent).tolist()
+
+
 def project_anchors(labels, camera):
     """Project the frozen atom centroids from the evaluated camera in source Å."""
     forward = np.subtract(camera["target"], camera["position"], dtype=float)
@@ -70,7 +81,7 @@ def project_anchors(labels, camera):
     ]
 
 
-def prepare(data, blender, work, samples, *, animate_section=False):
+def prepare(data, blender, work, samples, *, animate_section=False, rotate_section=False):
     """Verify the prepared assets, author a Movie and evaluate the recovered recipe."""
     require(type(samples) is int and 1 <= samples <= 4096, "Invalid Cycles Movie sample count")
     source = verified_directory(data, REFERENCE, publication=True) / f"{PUBLICATION}.msv"
@@ -82,7 +93,7 @@ def prepare(data, blender, work, samples, *, animate_section=False):
     sampling = _MovieSampling(DURATION, FPS)
     session = work / "movie.msv"
     section_plan = None
-    if animate_section:
+    if animate_section or rotate_section:
         package = _checked(data, PACKAGE, "181L-scene.zip") / "181L-scene.zip"
         frozen = verify_against_reference(data, package)
         baseline = frozen.scene["structure"]["section"]
@@ -101,6 +112,8 @@ def prepare(data, blender, work, samples, *, animate_section=False):
             "annotation": frozen.observation["scene"]["annotation"],
             "portable_scene_sha256": digest(package),
         }
+        if rotate_section:
+            section_plan["normal_rotation_degrees"] = CUT_ROTATION
     with load_session(source) as view:
         state = view.export_state()
         pose = state["view"]["camera"]
@@ -140,6 +153,15 @@ def prepare(data, blender, work, samples, *, animate_section=False):
                     ],
                 }
             )
+            if rotate_section:
+                view.movie.add_track(
+                    {
+                        "tag": "structural-normal",
+                        "target": {"domain": "section", "tag": baseline["tag"]},
+                        "property": "normal",
+                        "keys": [{"time_ms": LAST_KEY, "value": rotate_normal(normal, CUT_ROTATION)}],
+                    }
+                )
         recipe = view.movie.to_dict()
         if not session.exists():
             view.save_session(session)
@@ -156,7 +178,7 @@ def prepare(data, blender, work, samples, *, animate_section=False):
             require(
                 sample["time_ms"] == at == 500 * index
                 and sample["structure_index"] == 0
-                and len(sample.get("appearance", [])) == int(section_plan is not None)
+                and len(sample.get("appearance", [])) == int(section_plan is not None) + int(rotate_section)
                 and np.allclose(got, expected, atol=1e-12, rtol=0),
                 f"Movie sample {index} differs from the independent orbit or source frame",
             )
@@ -174,23 +196,28 @@ def prepare(data, blender, work, samples, *, animate_section=False):
                     last["offset_angstrom"] - first["offset_angstrom"]
                 )
                 section = section_plan["section"]
-                (point_track,) = sample["appearance"]
-                point = np.multiply(point_track["value"], 10)
+                tracks = {(row["domain"], row["tag"], row["property"]): row["value"] for row in sample["appearance"]}
+                point = np.multiply(tracks["section", section["id"], "point"], 10)
                 require(
-                    (point_track["domain"], point_track["tag"], point_track["property"])
-                    == ("section", section["id"], "point")
-                    and np.allclose(
-                        point, section["point"] + offset * np.asarray(section["normal"]), atol=1e-12, rtol=0
-                    ),
+                    np.allclose(point, section["point"] + offset * np.asarray(section["normal"]), atol=1e-12, rtol=0),
                     "The evaluated Movie section differs from the independent translated plane",
                 )
+                normal = section["normal"]
+                if rotate_section:
+                    normal = tracks["section", section["id"], "normal"]
+                    np.testing.assert_allclose(
+                        normal,
+                        rotate_normal(section["normal"], CUT_ROTATION * at / LAST_KEY),
+                        atol=1e-12,
+                        rtol=0,
+                    )
                 frames[-1].update(
                     offset_angstrom=offset,
                     live_sections=[
                         {
                             "tag": section["id"],
                             "point_angstrom": point.tolist(),
-                            "normal": section["normal"],
+                            "normal": normal,
                             "hidden": False,
                             "invert": section["retained_side"] == "nonnegative",
                         }
@@ -451,19 +478,23 @@ async def encode(
     write_json(work / "video.json", {"manifest": manifest, "video_sha256": digest(video), **observed})
 
 
-async def run(data, blender, work, samples, interrupt_at, *, animate_section=False):
+async def run(data, blender, work, samples, interrupt_at, *, animate_section=False, rotate_section=False):
     work.mkdir(exist_ok=True)
     owner = os.open(work, os.O_RDONLY | os.O_DIRECTORY)
     try:
         fcntl.flock(owner, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        await run_locked(data, blender, work, samples, interrupt_at, animate_section=animate_section)
+        await run_locked(
+            data, blender, work, samples, interrupt_at, animate_section=animate_section, rotate_section=rotate_section
+        )
     finally:
         os.close(owner)
 
 
-async def run_locked(data, blender, work, samples, interrupt_at, *, animate_section=False):
+async def run_locked(data, blender, work, samples, interrupt_at, *, animate_section=False, rotate_section=False):
     start = time.monotonic()
-    project, sampling, plan = prepare(data, blender, work, samples, animate_section=animate_section)
+    project, sampling, plan = prepare(
+        data, blender, work, samples, animate_section=animate_section, rotate_section=rotate_section
+    )
     stored = work / "plan.json"
     if stored.exists():
         require(stored.read_bytes() == canonical(plan), "Movie render plan changed; use a new output directory.")
@@ -496,7 +527,7 @@ async def run_locked(data, blender, work, samples, interrupt_at, *, animate_sect
         ledger.append({"frame": index, "status": status, "seconds": time.monotonic() - started})
         images.append(image)
         observations.append(observation)
-    if animate_section:
+    if animate_section or rotate_section:
         faces = [sum(row[1] for row in item["section_geometry"]["structure"]) for item in observations]
         require(
             all(left < right for left, right in zip(faces, faces[1:])), "The section did not reveal additional faces"
@@ -522,6 +553,7 @@ if __name__ == "__main__":
     parser.add_argument("--samples", type=int, default=24)
     parser.add_argument("--interrupt-at", type=int, choices=range(6))
     parser.add_argument("--animate-section", action="store_true")
+    parser.add_argument("--rotate-section", action="store_true", help="Translate and rotate the saved section.")
     args = parser.parse_args()
     try:
         asyncio.run(
@@ -532,6 +564,7 @@ if __name__ == "__main__":
                 args.samples,
                 args.interrupt_at,
                 animate_section=args.animate_section,
+                rotate_section=args.rotate_section,
             )
         )
     except MovieInterrupted:

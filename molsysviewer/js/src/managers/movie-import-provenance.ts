@@ -1,5 +1,5 @@
 /** Import history is descriptive, never authentication or an instruction. */
-const domains = new Set(["annotation", "interaction", "layer", "measurement", "region", "shape"]);
+const domains = new Set(["annotation", "interaction", "layer", "measurement", "region", "section", "shape"]);
 
 function record(value: unknown, fields: readonly string[]): Record<string, unknown> {
     if (!value || typeof value !== "object" || Array.isArray(value)

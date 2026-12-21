@@ -35,7 +35,10 @@ async function native(page: Page | Frame) {
                 colour: linkRepr?.getAllLoci().find((loci: any) => loci.shape)?.shape.getColor(0) ?? null,
                 alpha: linkRepr?.state.alphaFactor ?? null },
             background: renderer.backgroundColor, ambient: renderer.ambientIntensity, diffuse: renderer.light[0].intensity,
-            clipping: clips.map((clip: any) => ({ point: Array.from(clip.position), type: clip.type, invert: clip.invert })),
+            clipping: clips.map((clip: any) => ({
+                point: Array.from(clip.position), type: clip.type, invert: clip.invert,
+                axis: Array.from(clip.rotation.axis), angle: clip.rotation.angle,
+            })),
             spin: c.isSpinActive };
     });
 }
@@ -58,6 +61,13 @@ function check(actual: any, expected: any) {
     assert.equal(actual.clipping[0].invert, true);
     (value("section", "cut", "point") as number[]).forEach((coordinate, i) => {
         assert.ok(Math.abs(actual.clipping[0].point[i] - coordinate * 10) < 1e-7);
+    });
+    const { axis: [x, y, z], angle } = actual.clipping[0];
+    const radians = angle * Math.PI / 180;
+    const sine = Math.sin(radians), cosine = Math.cos(radians), correction = y * (1 - cosine);
+    const normal = [-z * sine + x * correction, cosine + y * correction, x * sine + z * correction];
+    (value("section", "cut", "normal") as number[]).forEach((coordinate, i) => {
+        assert.ok(Math.abs(normal[i] - coordinate) < 1e-7);
     });
     assert.equal(actual.regionHidden, !expected.visibility.find((row: any) => row.domain === "region" && row.tag === "site").visible);
     assert.equal(actual.interaction.frame, expected.structure_index);

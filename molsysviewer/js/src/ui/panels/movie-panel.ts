@@ -2,6 +2,7 @@ import { BasePanel } from "./base-panel";
 import type { PanelAction, PanelContext } from "./types";
 import type { StudioActionResult } from "./saved-list-tools";
 import { makeButton, makeSectionHeader, makeStyledSelect, studioRequestId, workflowHelp } from "./ui-helpers";
+import { continuousAppearance } from "../../managers/movie-appearance";
 
 type Key = { time_ms: number; value: any; easing?: string };
 type Track = { tag: string; target: { domain: string; tag?: string }; property: string; n_keys: number };
@@ -19,11 +20,11 @@ const properties: Record<string, string[]> = {
     camera: ["pose"], structure: ["index"], whole: ["visible", "representation", "color", "alpha"],
     region: ["visible", "representation", "color", "alpha"], shape: ["visible", "color", "alpha"],
     annotation: ["visible", "text"], measurement: ["visible"], interaction: ["visible", "color", "alpha"],
-    layer: ["visible"], scene: ["background", "lighting"], section: ["point"],
+    layer: ["visible"], scene: ["background", "lighting"], section: ["point", "normal"],
 };
 const labels: Record<string, string> = { pose: "Camera pose", index: "Structure", visible: "Visibility",
     color: "Color", alpha: "Opacity", representation: "Representation", text: "Text", background: "Background", lighting: "Lighting",
-    point: "Section anchor" };
+    point: "Section anchor", normal: "Section normal" };
 const workflowTabs = [["timeline", "Timeline"], ["preview", "Preview"], ["export", "Export"]] as const;
 type MovieTab = typeof workflowTabs[number][0];
 
@@ -322,16 +323,20 @@ export class MoviePanel extends BasePanel {
         form.appendChild(this.select("Property", properties[this.domain].map(value => ({ value, label: labels[value] })), this.property,
             value => { this.property = value; this.defaultValue(); this.scheduleRender(); }, !!this.selected));
         form.appendChild(this.field("Key time (seconds)", "key-time", this.at, value => { this.at = value; }, "number"));
-        if (["pose", "color", "alpha", "background", "lighting", "point"].includes(this.property)) {
+        const anchor = this.property === "point";
+        const sectionVector = anchor || this.property === "normal";
+        if (this.property === "pose" || continuousAppearance.has(this.property)) {
             form.appendChild(this.select("Transition to next key", ["linear", "ease-in", "ease-out", "ease-in-out"], this.easing, value => { this.easing = value; }));
         } else form.appendChild(note("This property changes at the saved key time; it is held between keys."));
         if (this.property === "visible") form.appendChild(this.check("Visible", this.shown, value => { this.shown = value; }));
         else if (this.property === "representation") form.appendChild(this.select("Representation", this.representations, this.value, value => { this.value = value; }));
-        else if (this.property === "point") {
+        else if (sectionVector) {
             form.append(
-                this.field("Anchor X (nm)", "value", this.value, value => { this.value = value; }, "number"),
-                this.field("Anchor Y (nm)", "anchor-y", this.secondValue, value => { this.secondValue = value; }, "number"),
-                this.field("Anchor Z (nm)", "anchor-z", this.thirdValue, value => { this.thirdValue = value; }, "number"),
+                this.field(anchor ? "Anchor X (nm)" : "Normal X", "value", this.value, value => { this.value = value; }, "number"),
+                this.field(anchor ? "Anchor Y (nm)" : "Normal Y", anchor ? "anchor-y" : "normal-y",
+                    this.secondValue, value => { this.secondValue = value; }, "number"),
+                this.field(anchor ? "Anchor Z (nm)" : "Normal Z", anchor ? "anchor-z" : "normal-z",
+                    this.thirdValue, value => { this.thirdValue = value; }, "number"),
             );
         } else if (this.property !== "pose") {
             form.appendChild(this.field(this.property === "lighting" ? "Ambient intensity (0–1)" : labels[this.property], "value", this.value,
@@ -345,7 +350,7 @@ export class MoviePanel extends BasePanel {
             const value = this.property === "visible" ? this.shown : ["index", "alpha"].includes(this.property) ? Number(this.value)
                 : ["color", "background"].includes(this.property) ? Number.parseInt(this.value.slice(1), 16)
                 : this.property === "lighting" ? { ambient: Number(this.value), diffuse: Number(this.secondValue) }
-                : this.property === "point" ? [this.value, this.secondValue, this.thirdValue].map(field => field.trim() === "" ? null : Number(field))
+                : sectionVector ? [this.value, this.secondValue, this.thirdValue].map(field => field.trim() === "" ? null : Number(field))
                 : this.value;
             this.submit(this.property === "pose" ? "movie_capture_key" : "movie_set_key", { tag: this.tag, target,
                 property: this.property, time_ms: Number(this.at) * 1000, easing: this.easing, value, replace: this.replace });
@@ -360,9 +365,9 @@ export class MoviePanel extends BasePanel {
                     this.at = String(key.time_ms / 1000); this.easing = key.easing ?? "linear"; this.replace = true;
                     this.shown = !!key.value;
                     this.value = ["color", "background"].includes(this.property) ? `#${Number(key.value).toString(16).padStart(6, "0")}`
-                        : this.property === "lighting" ? String(key.value.ambient) : this.property === "point" ? String(key.value[0]) : String(key.value);
+                        : this.property === "lighting" ? String(key.value.ambient) : sectionVector ? String(key.value[0]) : String(key.value);
                     if (this.property === "lighting") this.secondValue = String(key.value.diffuse);
-                    if (this.property === "point") {
+                    if (sectionVector) {
                         this.secondValue = String(key.value[1]); this.thirdValue = String(key.value[2]);
                     }
                     this.scheduleRender();
@@ -476,10 +481,10 @@ export class MoviePanel extends BasePanel {
             ...(this.state?.codec_selection === 1 ? { codec: this.codec } : {}) };
     }
     private defaultValue(): void {
-        if (!["pose", "color", "alpha", "background", "lighting", "point"].includes(this.property)) this.easing = "linear";
+        if (this.property !== "pose" && !continuousAppearance.has(this.property)) this.easing = "linear";
         this.value = this.property === "representation" ? "ball-and-stick" : ["color", "background"].includes(this.property)
             ? "#34d399" : this.property === "text" ? "" : this.property === "alpha" ? "1" : this.property === "lighting" ? "0.4" : "0";
         this.secondValue = this.property === "lighting" ? "0.6" : "0";
-        this.thirdValue = "0";
+        this.thirdValue = this.property === "normal" ? "1" : "0";
     }
 }
