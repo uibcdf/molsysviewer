@@ -155,6 +155,7 @@ export type PanelAction =
     | "set_section_invert"
     | "remove_section"
     | "set_figure_spec"
+    | "compose_publication"
     | "reset_view"
     | "download_image"
     | "cancel_image_download"

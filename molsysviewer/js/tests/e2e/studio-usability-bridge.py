@@ -19,6 +19,15 @@ def replay(events, family=None):
     import molsysviewer as msv
     from molsysviewer import FigureSpec
 
+    if family == "publication-proof":
+        with msv.new_view() as view:
+            sent = []
+            view.widget.send = sent.append
+            view._ready = True
+            for event in events:
+                view._handle_frontend_event(event)
+            return {"messages": sent}
+
     if family == "hierarchy-picking":
         import tempfile
 

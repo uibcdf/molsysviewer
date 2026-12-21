@@ -1036,7 +1036,7 @@ export type KnownViewerMessage =
     SystemFileBrowseResult |
     { op: "studio_action_result"; action: string; request_id: string; domain: string; ok: boolean; error_message?: string;
         image_data_uri?: string; image_progress?: number; illumination?: import("../plugin/image-illumination").IlluminationRecord;
-        python_code?: string } |
+        python_code?: string; publication?: import("../ui/panels/publication-proof").PublicationResult } |
     InteractionFrame | InteractionSeries | InteractionSummariesMessage |
     { op: "interaction_inspection"; request_id: number; result: InteractionInspection } |
     { op: "interaction_interface_report"; request_id: string; result: InteractionInterfaceReport } |

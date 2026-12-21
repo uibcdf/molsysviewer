@@ -253,6 +253,41 @@ view.export.figure(
 This is useful when one figure should stay the canonical baseline and the
 others are just controlled deviations from it.
 
+## Compose the prepared publication panels
+
+In **Studio → Export → Compose publication proof**, choose a display-ready
+sRGB molecular PNG with up to 8 bits per channel. Add an aligned annotation
+layer and, for a two-panel layout, a separate plot. Set the paper, width and
+resolution. Preview the composition and download PNG, SVG, PDF or the JSON
+recipe. Keep that recipe with the original inputs to reproduce the figure.
+
+An annotation PNG uses the same pixel dimensions as the molecular image.
+An annotation SVG uses the same aspect ratio and coordinates relative to
+its own `viewBox`. Plots can use either format. SVG layers support static
+shapes, paths, text and simple presentation attributes. Use a standalone
+layer with a `viewBox`. The Studio inputs share a 16 MiB transfer budget.
+SVG and PDF retain supported vector layers. A PNG plot stays raster in any
+download format. PDF and PNG rendering with SVG layers use `rsvg-convert`
+from `librsvg`, available on conda-forge. PNG composition from PNG inputs
+and SVG export use only the optional `figures` extra for Pillow.
+
+From Python, preserve the physical layout and input hashes alongside the
+output. Keep the original molecular session and any scientific figure
+bundle to recover the scene and measurements.
+
+```python
+import json
+from pathlib import Path
+
+from molsysviewer import PublicationSpec
+
+proof = PublicationSpec(layout="stacked", width_mm=178, ppi=300).compose(
+    "molecule.png", annotations="annotations.svg", plot="plot.svg"
+)
+Path("publication.pdf").write_bytes(proof.render("pdf"))
+Path("publication.json").write_text(json.dumps(proof.info(), indent=2) + "\n")
+```
+
 ## Why this workflow is worth using
 
 This pattern is better than taking ad hoc screenshots because:

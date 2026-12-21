@@ -4556,6 +4556,10 @@ native image pairs. The `studio/image-check.json` record identifies the
 original 181L and TcTIM sources, the plot crop and its print-size math.
 [Results](performance/publication_pilot_20261221.md)
 
+Use `ad22dd61` for the original browser-only composition replay. Use
+the [Python-backed replay below](#december-21-publication-api-and-matched-surface)
+from the current checkout.
+
 ```bash
 base="$data/qualification/pre-1.0"
 pilot="$base/2026-12-21-publication-pilot"
@@ -4608,4 +4612,45 @@ on the same graphical seat.
 mkdir -p "$work/vulkan-visible"
 MSV_MOLSTAR_VISIBLE=1 node molsysviewer/js/tests/perf/181l-molstar-backends.mjs \
     "$prior/native/provider" "$prior/native/181L.pdb" "$work/vulkan-visible" vulkan
+```
+
+## December 21 publication API and matched surface
+
+`qualification/pre-1.0/2026-12-21-publication-api/` retains the Python-backed
+Studio outputs, the extracted PDF text witnesses and physical size, the
+isolated Mol* surface comparisons and both visible preflights. The
+payloads reuse earlier shared films and the verified editable TcTIM plot.
+[Results](performance/publication_api_20261221.md)
+
+```bash
+base="$data/qualification/pre-1.0"
+api="$base/2026-12-21-publication-api"
+pilot="$base/2026-12-21-publication-pilot"
+follow="$base/2026-12-21-rendering-followup"
+tctim="$base/2026-12-20-tctim-illustration-egl"
+vector="$base/2026-12-20-tctim-blender"
+for entry in "$api" "$pilot" "$follow" "$tctim" "$vector"; do
+    (cd "$entry" && sha256sum -c SHA256SUMS) || exit
+done
+mkdir -p "$work/proof-input" "$work/studio"
+cp "$pilot/studio/inputs/messages.json" "$work/proof-input/"
+cp "$follow/181L-proof/cycles.png" "$work/proof-input/181L-film.png"
+cp "$follow/181L-proof/overlay.png" "$work/proof-input/181L-overlay.png"
+cp "$tctim/primary/images/baseline.png" "$work/proof-input/TcTIM-film.png"
+cp "$vector/packet/plot.svg" "$work/proof-input/TcTIM-plot.svg"
+(cd molsysviewer/js && npm run build:harness)
+node molsysviewer/js/tests/perf/studio-publication-proof.mjs "$work/proof-input" "$work/studio" "$(command -v python)"
+```
+
+Rebuild the [isolated compatibility provider](#december-21-studio-publication-and-mol-compatibility)
+and run the matched mesh control with that bundle. Use the ordinary
+`surface` scenario to inspect the default automatic extraction route.
+It reports unequal object lists in the retained run. Keep the matched
+and default receipts together.
+
+```bash
+prior="$base/2026-12-21-native-molstar-and-approved-figures"
+mkdir -p "$work/surface-cpu"
+EGL_PLATFORM=surfaceless node molsysviewer/js/tests/perf/181l-molstar-backends.mjs \
+    "$molstar_source/apps/viewer/build" "$prior/native/181L.pdb" "$work/surface-cpu" compatibility surface-cpu
 ```

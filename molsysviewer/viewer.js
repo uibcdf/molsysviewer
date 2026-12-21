@@ -158331,9 +158331,9 @@ var ViewportScreenshotHelper = class extends PluginComponent {
     return Task.create("Copy Image", async (ctx) => {
       await this.draw(ctx);
       await ctx.update("Converting image...");
-      const mime = this.mimeType;
-      const blob = await canvasToBlob(this.canvas, mime, this.quality);
-      const item2 = new ClipboardItem({ [mime]: blob });
+      const mime2 = this.mimeType;
+      const blob = await canvasToBlob(this.canvas, mime2, this.quality);
+      const item2 = new ClipboardItem({ [mime2]: blob });
       await cb2.write([item2]);
       this.plugin.log.message("Image copied to clipboard.");
     });
@@ -177750,6 +177750,184 @@ var StudioPythonCopy = class {
   }
 };
 
+// src/ui/panels/publication-proof.ts
+var maxInputBytes = 16 * 1024 * 1024;
+var maxEncoded = 4 * Math.ceil(maxInputBytes / 3);
+var mime = { png: "image/png", svg: "image/svg+xml", pdf: "application/pdf", json: "application/json" };
+async function readBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const encoded = typeof reader.result === "string" ? reader.result.split(",", 2)[1] : void 0;
+      if (encoded) resolve(encoded);
+      else reject(Error("A publication input could not be read."));
+    };
+    reader.onerror = () => reject(Error("A publication input could not be read."));
+    reader.readAsDataURL(file);
+  });
+}
+function publicationProofControls(context2) {
+  const element = document.createElement("details");
+  element.setAttribute("data-molsysviewer-publication-proof", "");
+  const summary = document.createElement("summary");
+  summary.textContent = "Compose publication proof";
+  const form = document.createElement("div");
+  Object.assign(form.style, { display: "grid", gap: "6px", marginTop: "6px" });
+  element.append(summary, form);
+  const status = document.createElement("span");
+  status.setAttribute("role", "status");
+  const image = document.createElement("img");
+  image.setAttribute("alt", "Publication proof preview");
+  Object.assign(image.style, { maxWidth: "100%", height: "auto" });
+  image.hidden = true;
+  let revision2 = 0;
+  let pending;
+  function invalidate() {
+    revision2++;
+    image.hidden = true;
+    image.removeAttribute("src");
+    status.textContent = pending ? "Waiting for the previous proof\u2026" : "";
+  }
+  function control(name, input) {
+    const row3 = document.createElement("label");
+    row3.textContent = name;
+    row3.style.display = "grid";
+    input.setAttribute("aria-label", name);
+    row3.append(input);
+    form.append(row3);
+  }
+  function file(name, vector2 = false) {
+    const input = document.createElement("input");
+    input.type = "file";
+    input.accept = vector2 ? ".png,.svg,image/png,image/svg+xml" : ".png,image/png";
+    input.addEventListener("change", invalidate);
+    control(name, input);
+    return input;
+  }
+  const molecular = file("Molecular PNG");
+  const annotations = file("Annotations (PNG or SVG)", true);
+  const plot = file("Plot (PNG or SVG)", true);
+  const includeAnnotations = document.createElement("input");
+  includeAnnotations.type = "checkbox";
+  includeAnnotations.checked = true;
+  includeAnnotations.addEventListener("change", invalidate);
+  control("Include annotations", includeAnnotations);
+  const layout = makeStyledSelect([
+    { value: "scene", label: "Molecular image" },
+    { value: "side-by-side", label: "Image beside plot" },
+    { value: "stacked", label: "Image above plot" }
+  ], "scene", invalidate);
+  const paper = makeStyledSelect(["white", "dark", "transparent"], "white", invalidate);
+  const width = document.createElement("input");
+  Object.assign(width, { type: "number", min: "30", max: "500", step: "0.5", value: "178" });
+  width.addEventListener("input", invalidate);
+  const ppi = makeStyledSelect(["150", "300", "600"], "300", invalidate);
+  const format = makeStyledSelect([
+    { value: "png", label: "PNG" },
+    { value: "svg", label: "SVG" },
+    { value: "pdf", label: "PDF" },
+    { value: "json", label: "Recipe (JSON)" }
+  ], "png", () => {
+  });
+  control("Layout", layout);
+  control("Paper", paper);
+  control("Width (mm)", width);
+  control("Resolution (ppi)", ppi);
+  control("Download format", format);
+  function release(message) {
+    if (!pending) return;
+    clearTimeout(pending.timer);
+    pending = void 0;
+    previewButton.disabled = downloadButton.disabled = false;
+    if (message !== void 0) status.textContent = message;
+  }
+  async function submit(preview) {
+    if (pending) return;
+    const inputs = {
+      molecular: molecular.files?.[0],
+      annotations: includeAnnotations.checked ? annotations.files?.[0] : void 0,
+      plot: layout.value === "scene" ? void 0 : plot.files?.[0]
+    };
+    if (!inputs.molecular) {
+      status.textContent = "Choose the molecular PNG.";
+      return;
+    }
+    const files = Object.entries(inputs).filter((pair2) => !!pair2[1]);
+    if (files.reduce((sum, [, item2]) => sum + 4 * Math.ceil(item2.size / 3), 0) > maxEncoded) {
+      status.textContent = "Choose up to 16 MiB of publication inputs.";
+      return;
+    }
+    const recipe = { layout: layout.value, paper: paper.value, width_mm: width.valueAsNumber, ppi: Number(ppi.value) };
+    if (!Number.isFinite(recipe.width_mm)) {
+      status.textContent = "Enter a paper width.";
+      return;
+    }
+    const id = studioRequestId("publication-proof");
+    const requestedFormat = preview ? "png" : format.value;
+    pending = {
+      id,
+      revision: revision2,
+      format: requestedFormat,
+      preview,
+      timer: window.setTimeout(() => release("The publication proof took too long. Try again."), 45e3)
+    };
+    status.textContent = "Composing\u2026";
+    previewButton.disabled = downloadButton.disabled = true;
+    try {
+      const encoded = await Promise.all(files.map(async ([name, item2]) => [name, await readBase64(item2)]));
+      if (pending?.id !== id) return;
+      if (pending.revision !== revision2) {
+        release("");
+        return;
+      }
+      context2.onAction("compose_publication", {
+        request_id: id,
+        recipe,
+        format: requestedFormat,
+        preview,
+        files: Object.fromEntries(encoded)
+      });
+    } catch (error2) {
+      if (pending?.id === id) release(error2 instanceof Error ? error2.message : String(error2));
+    }
+  }
+  const previewButton = makeButton2("Preview publication", () => void submit(true));
+  const downloadButton = makeButton2("Download proof", () => void submit(false));
+  form.append(previewButton, downloadButton, status, image);
+  element.addEventListener("toggle", () => {
+    if (!element.open) invalidate();
+  });
+  return {
+    element,
+    receive(result2) {
+      if (result2.action !== "compose_publication" || pending?.id !== result2.request_id) return false;
+      const request = pending;
+      release("");
+      if (request.revision !== revision2) return true;
+      const proof = result2.publication;
+      if (!result2.ok || !proof || proof.format !== request.format || proof.preview !== request.preview || proof.mime !== mime[request.format] || typeof proof.base64 !== "string" || proof.base64.length > maxEncoded || !Array.isArray(proof.size_px) || proof.size_px.length !== 2 || !proof.size_px.every(Number.isInteger)) {
+        status.textContent = result2.error_message || "The publication result could not be read.";
+        return true;
+      }
+      const uri = `data:${proof.mime};base64,${proof.base64}`;
+      if (request.preview) {
+        image.src = uri;
+        image.hidden = false;
+      } else {
+        const link = document.createElement("a");
+        link.href = uri;
+        link.download = `molsysviewer-publication.${proof.format}`;
+        document.body.append(link);
+        link.click();
+        link.remove();
+      }
+      const plotWidth = typeof proof.plot_width_mm === "number" ? ` \xB7 plot ${proof.plot_width_mm.toFixed(1)} mm` : "";
+      status.textContent = `${proof.size_px.join(" \xD7 ")} px \xB7 ${width.value} mm at ${ppi.value} ppi${plotWidth}`;
+      return true;
+    }
+  };
+}
+
 // src/ui/panels/export-panel.ts
 function card2() {
   const element = document.createElement("div");
@@ -177787,6 +177965,7 @@ var ExportPanel = class extends BasePanel {
     this.workFiles.setSessionSizeWarning(message);
   }
   updateStudioAction(result2) {
+    if (this.publication?.receive(result2)) return;
     if (result2.request_id === this.cyclesRequest && this.cyclesRequest) {
       this.cyclesRequest = void 0;
       this.cyclesActionError = result2.ok ? "" : result2.error_message || "Cycles request failed.";
@@ -177900,6 +178079,10 @@ var ExportPanel = class extends BasePanel {
     if (this.cyclesState || this.cyclesStill || this.cyclesError) this.host.appendChild(this.renderCyclesCard());
     this.host.appendChild(makeSectionHeader("Publication Figures & Images"));
     this.host.appendChild(this.renderFigureCard());
+    if (this.hasAuthority) {
+      this.publication ??= publicationProofControls(this.ctx);
+      this.host.appendChild(this.publication.element);
+    }
     this.host.appendChild(makeSectionHeader("HTML view"));
     this.host.appendChild(this.renderDataCard());
     this.host.appendChild(makeSectionHeader("Save and restore work"));
@@ -202582,7 +202765,7 @@ function makeMissingAuthorityReporter(el) {
   };
 }
 function reportSceneRuntimeMismatch(el, canvasTarget, sceneVersion) {
-  const runtimeVersion = true ? "0.26.0+35.gf33f9701" : "";
+  const runtimeVersion = true ? "0.26.0+173.gb9f6a1de" : "";
   if (typeof sceneVersion !== "string" || !sceneVersion || !runtimeVersion) return;
   const release = (version) => version.split("+")[0].split(".dev")[0];
   if (release(sceneVersion) === release(runtimeVersion)) return;

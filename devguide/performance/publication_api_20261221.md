@@ -1,0 +1,69 @@
+# Prepared publication proofs in Python and Studio
+
+`PublicationSpec` defines the physical width, resolution, paper and panel
+layout. It freezes the prepared raster film, the aligned annotations and an
+optional scientific plot. `PublicationProof.info()` records the input SHA-256
+values and resolved rectangles. Studio's **Compose publication proof** uses
+the same Python implementation. The existing saved figure and MSV own
+the scientific observation and the live scene. [User workflow](../../docs/content/user/cookbook/figure_export_workbench.md)
+
+## 181L anchors and TcTIM at 178 mm
+
+The browser exercised production Studio controls and the real Python
+dispatch, including an annotation with the wrong dimensions. It held
+the 1,441-atom 181L view at the same frame and camera. Toggling the annotation
+layer retained its original placement over the molecular image. The dark
+PNG downloaded from Studio matched the headless Python output byte for byte.
+
+The existing Studio PNG receiving checks also passed on both the prior
+revision and this change. The receiver compared decoded native pixels,
+after-cancel retry, the associated popup canvas, and requester isolation
+after the canvas closed. An initial 130-second unit limit stopped the
+last check. The paired rerun completed in 143–144 seconds on SwiftShader.
+
+TcTIM used the validated vector plot from the editable Blender package.
+At 178 mm, the two-panel layout left 77.6 mm for the plot beside the
+molecule and 167.3 mm below it. The stacked PDF measured 178 × 278.01 mm.
+An independent PDF reader found one embedded image, the molecular panel,
+and extracted `Thr76`, `4.433`, `7.040` and `Beyond 8 Å` from the plot text.
+Studio and Python generated identical stacked PNG, SVG and PDF files.
+Studio can also download the JSON recipe with both input hashes. Human
+review at actual print size remains due.
+
+SVG layers are a static subset that preserves vector geometry and text.
+The constructor refuses misaligned annotations, oversized images and
+external vector resources. Pillow handles the display-ready raster path.
+PDF and SVG-to-PNG conversion select the existing optional `rsvg-convert`
+executable. The receiver used librsvg 2.62.4 and confirmed that the
+declared physical width survives PDF export.
+[Replay and shared evidence](../development_data.md#december-21-publication-api-and-matched-surface)
+
+## Mol* surface extraction
+
+The official Mol* default branch still pointed to `1e6fa68a` during this
+run. The isolated compatibility patch from the previous checkpoint was
+rebuilt and tested on the physical NVIDIA compatibility adapter. At the
+same camera, the default molecular surface produced three WebGPU render
+objects and one WebGL2 object. Mol* was using its WebGPU compute surface
+extraction on the compatibility route. The object-level equality check
+reported the difference. The mean absolute image difference for the
+grid-coloured surface was 0.359 per 8-bit RGB channel, with stable consecutive
+reads from each backend.
+
+The [matched mesh control](../../molsysviewer/js/tests/perf/181l-molstar-backends.mjs)
+explicitly disables GPU surface extraction on both backends. It passed
+the same-camera geometry and consecutive-image checks. The grid-coloured
+surface difference fell to 0.050 and the uniform colour passed at 0.021.
+The visual result and extraction equivalence have separate measurements.
+Both runs extend the isolated experiment. A maintained upstream
+compatibility revision remains due.
+[Upstream revision](https://github.com/molstar/molstar/commit/1e6fa68aaaf1c21d86a60fe18ef029024cadf560)
+
+## Physical display
+
+Ixtlilton has no graphical session on `seat0`, and its three GPUs report
+disabled displays. Qt and Vulkan visible preflights both rejected the
+display state. Run the [installed Qt control](../standalone_supported_environment.md#linked-cycles-preview-in-native-qt)
+and the [visible Vulkan comparison](../development_data.md#december-21-studio-publication-and-mol-compatibility)
+in the same physical session. The earlier offscreen results continue to
+cover scientific selection and automatic WebGL2 recovery.

@@ -8,7 +8,8 @@ import { chromium } from "playwright";
 
 const [bundle, structure, output, lane = "core", study = "live"] = process.argv.slice(2);
 assert.ok(bundle && structure && output && ["core", "compatibility", "vulkan"].includes(lane));
-assert.ok(["live", "surface"].includes(study));
+assert.ok(["live", "surface", "surface-cpu"].includes(study));
+const comparesSurface = study !== "live";
 const visible = process.env.MSV_MOLSTAR_VISIBLE === "1";
 if (visible) {
     assert.equal(lane, "vulkan", "Select the Vulkan presentation route.");
@@ -213,7 +214,7 @@ try {
                 assert.ok(reads.every(uri => uri.startsWith(prefix)));
                 const readbacks = reads.map(uri => Buffer.from(uri.slice(prefix.length), "base64"));
                 (record.readbacks ??= {})[stage] = readbacks.map(hash);
-                if (study === "surface") (record.cameras ??= {})[stage] = cameras;
+                if (comparesSurface) (record.cameras ??= {})[stage] = cameras;
                 const png = readbacks.at(-1);
                 await writeFile(join(output, `${backend}-${stage}.png`), png);
                 if (!png.equals(readbacks.at(-2))) {
@@ -257,16 +258,17 @@ try {
                 }
                 return hash(png);
             };
-            if (study === "surface") {
+            if (comparesSurface) {
                 record.surface = {};
                 for (const variant of ["reference", "surface-with-context", "surface-with-context-pinned",
                     "surface-only", "surface-uniform",
                     "surface-uniform-mesh", "surface-element-again"]) {
-                    const state = await page.evaluate(async variant => {
+                    const state = await page.evaluate(async ({ variant, useGpu }) => {
                         const { canvas, add, graph, rep, witnessRep, draw } = window.probe;
                         const p = window.probe;
                         if (variant === "surface-with-context") {
-                            p.extra = await add("molecular-surface", { alpha: 1, resolution: 1.2 });
+                            p.extra = await add("molecular-surface", { alpha: 1, resolution: 1.2,
+                                ...(useGpu ? {} : { tryUseGpu: false }) });
                         } else if (variant === "surface-with-context-pinned") {
                             const target = [34.67, 12.32, 10];
                             const position = [34.67, 12.32, 94];
@@ -294,7 +296,7 @@ try {
                             color: values.dColorType?.ref.value, alpha: values.alpha?.ref.value,
                         }));
                         return { camera: canvas.camera.getSnapshot(), values };
-                    }, variant);
+                    }, { variant, useGpu: study !== "surface-cpu" });
                     record.surface[variant] = { ...state, png: await frame(variant) };
                 }
                 continue;
@@ -412,7 +414,7 @@ try {
         assert.ok(gpu.fallback?.automatic && gpu.fallback.changes.some(
             ({ reason, dropped }) => reason === "fallback" && dropped === 0));
     }
-    if (study === "surface") {
+    if (comparesSurface) {
         const stage = "surface-with-context-pinned";
         const gl = receipt.attempts.webgl2, gpu = receipt.attempts.webgpu;
         assert.deepEqual(gl.surface[stage].values, gpu.surface[stage].values);

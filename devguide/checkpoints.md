@@ -96,6 +96,11 @@ checkpoint records code, inputs and acceptance checks.
   bytes per source frame. A local Mol* provider experiment restored the
   181L pick, clip and fallback on compatibility WebGPU.
   [Results and replay](performance/publication_pilot_20261221.md)
+- **Python and Studio publication.** The prepared figure now has a shared
+  Python composition recipe and a Studio control. TcTIM retains editable
+  SVG and selectable PDF text at 178 mm. A matched CPU mesh comparison
+  adds physical evidence on the experimental Mol* compatibility adapter.
+  [Results](performance/publication_api_20261221.md)
 - **Pending review.** A maintained Mol* compatibility provider, an active
   physical seat for visible Qt and Vulkan, and a human print review are
   still due. Hosted CI remains due at the applicable validation checkpoints.

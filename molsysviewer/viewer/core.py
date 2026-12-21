@@ -2047,7 +2047,8 @@ class MolSysView(
             return
         elif event == "interaction_context_action":
             try:
-                self._last_context_action_event = dict(content)
+                if content.get("action") != "compose_publication":
+                    self._last_context_action_event = dict(content)
                 dispatch_panel_action(self, content)
             except Exception as exc:
                 self._send_backend_error_ack(content, exc)

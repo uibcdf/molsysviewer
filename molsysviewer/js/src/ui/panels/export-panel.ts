@@ -6,6 +6,7 @@ import { BasePanel } from "./base-panel";
 import { PanelContext } from "./types";
 import { WorkFileControls } from "./work-file-controls";
 import { StudioPythonCopy } from "./python-copy";
+import { publicationProofControls } from "./publication-proof";
 import type { StudioActionResult } from "./saved-list-tools";
 import { makeButton, makeCheckboxRow, makeSectionHeader, makeStyledSelect, studioRequestId } from "./ui-helpers";
 
@@ -37,10 +38,12 @@ export class ExportPanel extends BasePanel {
     private cyclesActionError = "";
     private workFiles: WorkFileControls;
     private readonly pythonCopy: StudioPythonCopy;
+    private publication?: ReturnType<typeof publicationProofControls>;
 
     setSystemLoaded(loaded: boolean): void { this.workFiles.setSystemLoaded(loaded); }
     setSessionSizeWarning(message: string): void { this.workFiles.setSessionSizeWarning(message); }
     override updateStudioAction(result: StudioActionResult): void {
+        if (this.publication?.receive(result)) return;
         if (result.request_id === this.cyclesRequest && this.cyclesRequest) {
             this.cyclesRequest = undefined;
             this.cyclesActionError = result.ok ? "" : result.error_message || "Cycles request failed.";
@@ -179,6 +182,10 @@ export class ExportPanel extends BasePanel {
         // 2. Publication Figures & Images Section
         this.host.appendChild(makeSectionHeader("Publication Figures & Images"));
         this.host.appendChild(this.renderFigureCard());
+        if (this.hasAuthority) {
+            this.publication ??= publicationProofControls(this.ctx);
+            this.host.appendChild(this.publication.element);
+        }
 
         // 3. Data & Standalone Views Section
         this.host.appendChild(makeSectionHeader("HTML view"));

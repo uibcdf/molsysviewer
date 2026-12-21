@@ -10,6 +10,8 @@ from smonitor import signal
 
 from ._private.argdigest import digest
 from ._private.image_illumination import normalize_illumination
+from ._private.publication import PublicationProof
+from ._private.publication import compose as _compose_publication
 
 
 def _workbench_figure_spec(view, *, camera_snapshot=None):
@@ -32,6 +34,46 @@ def read_figure_evidence(filename, *, skip_digestion=False) -> dict:
     from ._private.figure_bundle import read
 
     return read(Path(filename))
+
+
+@dataclass(frozen=True)
+class PublicationSpec:
+    """Physical layout of a prepared molecular PNG and optional figure layers.
+
+    Use `scene`, `side-by-side` or `stacked` for layout and `white`, `dark`
+    or `transparent` for paper. A two-panel layout requires a plot.
+    """
+
+    layout: str = "scene"
+    paper: str = "white"
+    width_mm: float = 178.0
+    ppi: int = 300
+
+    def __post_init__(self):
+        if self.layout not in ("scene", "side-by-side", "stacked"):
+            raise ValueError("Choose a molecular image, side-by-side or stacked layout.")
+        if self.paper not in ("white", "dark", "transparent"):
+            raise ValueError("Choose white, dark or transparent paper.")
+        if type(self.width_mm) not in (int, float) or not 30 <= self.width_mm <= 500:
+            raise ValueError("Choose a paper width from 30 to 500 mm.")
+        if type(self.ppi) is not int or self.ppi not in (150, 300, 600):
+            raise ValueError("Choose 150, 300 or 600 ppi.")
+
+    @signal(tags=["export", "figure"])
+    def compose(
+        self,
+        molecular_png: str | Path | bytes,
+        *,
+        annotations: str | Path | bytes | None = None,
+        plot: str | Path | bytes | None = None,
+    ) -> PublicationProof:
+        """Validate and freeze paths or bytes as one reproducible proof.
+
+        Annotation PNGs must have the same dimensions as the molecular PNG.
+        Static SVG annotations must have the same aspect ratio. A plot can be
+        either a PNG or a static SVG. The result does not depend on a live view.
+        """
+        return _compose_publication(self, molecular_png, annotations, plot)
 
 
 @dataclass(frozen=True)

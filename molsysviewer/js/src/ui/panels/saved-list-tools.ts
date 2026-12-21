@@ -1,8 +1,10 @@
 import { studioRequestId, makeButton } from "./ui-helpers";
 import type { PanelContext } from "./types";
 import { ListSearch } from "../list-search";
+import type { PublicationResult } from "./publication-proof";
 
-export type StudioActionResult = { action: string; request_id: string; domain: string; ok: boolean; error_message?: string; python_code?: string };
+export type StudioActionResult = { action: string; request_id: string; domain: string; ok: boolean; error_message?: string;
+    python_code?: string; publication?: PublicationResult };
 const attributes: Record<string, string> = {
     regions: "region-card", selections: "saved-selection-card", annotations: "annotation-tag",
     measurements: "measurement-tag", shapes: "shape-tag", layers: "layer-card", interactions: "interaction-set",

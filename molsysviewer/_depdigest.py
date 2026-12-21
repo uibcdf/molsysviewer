@@ -4,6 +4,15 @@ from ._private.exceptions import LibraryNotFoundError
 
 LIBRARIES = {
     "blender": {"type": "soft", "kind": "executable", "executable": "blender", "pypi": None, "conda": None},
+    "rsvg-convert": {
+        "type": "soft",
+        "kind": "executable",
+        "executable": "rsvg-convert",
+        "pypi": None,
+        "conda": "librsvg",
+        "channel": "conda-forge",
+    },
+    "PIL": {"type": "soft", "pypi": "Pillow", "conda": "pillow", "channel": "conda-forge"},
     "imageio": {"type": "soft", "pypi": "imageio"},
     "imageio_ffmpeg": {"type": "soft", "pypi": "imageio-ffmpeg", "conda": "imageio-ffmpeg", "channel": "conda-forge"},
     "numpy": {"type": "hard", "pypi": "numpy"},

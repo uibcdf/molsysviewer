@@ -35,6 +35,7 @@ _LAZY_ATTRIBUTES = {
     "shape_adapters": ".shape_adapters",
     "Style": (".styles", "Style"),
     "FigureSpec": (".figures", "FigureSpec"),
+    "PublicationSpec": (".figures", "PublicationSpec"),
     "read_figure_evidence": (".figures", "read_figure_evidence"),
     "MolSysView": (".viewer", "MolSysView"),
 }

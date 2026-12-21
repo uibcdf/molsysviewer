@@ -12,6 +12,7 @@ from .batch import batch_scene_objects
 from .interactions import HANDLERS as INTERACTION_HANDLERS
 from .loading import clear_view, load_systems
 from .persistence import HANDLERS as PERSISTENCE_HANDLERS
+from .publication import compose_publication
 from .regions import HANDLERS as REGION_HANDLERS
 from .scene_objects import HANDLERS as SCENE_OBJECT_HANDLERS
 from .selections import HANDLERS as SELECTION_HANDLERS
@@ -48,6 +49,7 @@ STUDIO_RESULT_DOMAINS = {
     "save_work_file": "export",
     "cancel_work_file": "export",
     "restore_work_file": "export",
+    "compose_publication": "export",
     "create_region_from_selection": "regions",
     "create_region_from_saved_selection": "regions",
     "save_selection": "selections",
@@ -99,6 +101,7 @@ def _build_handlers() -> dict[str, PanelActionHandler]:
             "clear_view": clear_view,
             "batch_scene_objects": batch_scene_objects,
             "sync_system_edits": _sync_system_edits,
+            "compose_publication": compose_publication,
         },
         SELECTION_HANDLERS,
         REGION_HANDLERS,
@@ -157,7 +160,7 @@ CONTEXT_ONLY_ACTIONS = frozenset(
 )
 
 
-def _studio_result(view, content, domain, error=None, *, python_code=None):
+def _studio_result(view, content, domain, error=None, *, result=None):
     message = {
         "op": "studio_action_result",
         "action": content["action"],
@@ -169,8 +172,10 @@ def _studio_result(view, content, domain, error=None, *, python_code=None):
         message["error_message"] = str(error)
         if isinstance(error, (WorkFileSaveCancelled, MovieStudioCancelled)):
             message["cancelled"] = True
-    elif python_code is not None:
-        message["python_code"] = python_code
+    elif content["action"] in PYTHON_COPY_ACTIONS and result is not None:
+        message["python_code"] = result
+    elif content["action"] == "compose_publication" and result is not None:
+        message["publication"] = result
     owner = content.get("_studio_owner_endpoint_id", content.get("_work_file_owner_endpoint_id"))
     if isinstance(owner, str) and owner:
         message["target_endpoint_id"] = f"widget-host:{view._binary_session_id}" if owner == "primary" else owner
@@ -212,13 +217,11 @@ def dispatch_panel_action(view: Any, content: Mapping[str, Any]):
                         ):
                             view._send_backend_error_ack(intent, error)
                     else:
-                        _studio_result(
-                            view, intent, domain, python_code=result if action in PYTHON_COPY_ACTIONS else None
-                        )
+                        _studio_result(view, intent, domain, result=result)
 
                 pending.add_done_callback(completed)
                 return pending
-            _studio_result(view, content, domain, python_code=pending if action in PYTHON_COPY_ACTIONS else None)
+            _studio_result(view, content, domain, result=pending)
     else:
         handler(view, content)
 
