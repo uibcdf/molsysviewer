@@ -134,6 +134,10 @@ checkpoint records code, inputs and acceptance checks.
   The GTX 1080 kept the Asp10 selection through automatic WebGL2 recovery,
   while the visible Mol* check returned transparent viewport readbacks.
   [Desktop evidence](performance/181l_nauta_desktop_20261221.md)
+- **Installed Jupyter with the same wheels.** Ixtlilton completed 30
+  recoveries in one kernel, the PNG and moving work-file profiles, and
+  the full Movie story with decoded PNG, MP4 and WebM outputs and
+  offline playback. [Receipts and replay](development_data.md#december-21-installed-jupyter-recovery-and-movie)
 - **Pending review.** A maintained Mol* compatibility provider, matching
   visible Vulkan readbacks and a human print review are still due.
   Hosted CI remains due at the applicable validation checkpoints.

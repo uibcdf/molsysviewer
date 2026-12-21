@@ -4882,3 +4882,90 @@ MESA_VK_DEVICE_SELECT='10de:1b80!' MSV_MOLSTAR_VISIBLE=1 \
     node molsysviewer/js/tests/perf/181l-molstar-backends.mjs \
     "$prior/native/provider" "$prior/native/181L.pdb" "$work/vulkan-pascal" vulkan
 ```
+
+## December 21 installed Jupyter recovery and Movie
+
+`qualification/pre-1.0/2026-12-21-installed-jupyter-recovery-movie/`
+contains the verified imports, cycle ledger, capture and decoder
+receipts, plus the saved Movie and its media. Verify `SHA256SUMS`
+before using the evidence. `pair.json` points to the original wheels
+in shared data.
+
+The Ixtlilton replay uses the [two Nauta desktop wheels](#december-21-visible-181l-on-nauta).
+The MolSysViewer test tree is `076fb2e0`. The MolSysMT observer and
+scientific launcher are from the
+[reviewed receiver revision](https://git.uibcdf.org/MolI/molsysmt/src/commit/8f4fab9830828da93b0d611d2a4684c9b7e18dbb).
+The isolated reader and Jupyter kernels import the two installed wheels.
+The browser profiles used JupyterLab 4.6.6, Python 3.14.10, Chrome
+159.0.8154.58 with SwiftShader and Node 24.22.3.
+
+The isolated reader verified all eight archived 181L figures and their
+scientific witnesses. The four reader fingerprints differed from the
+original producers. The live scientific receiver completed all 30
+cycles on one kernel in 31.4 minutes. Each reopened pentalanine session
+preserved 5,000 structures, the measured distances, the hydrogen-bond
+observations and the selected structure. After each cycle the 1TCD
+witness remained unchanged. The retired browser objects became
+collectible in the two explicit collection passes, and Python retained
+zero closed views. Kernel RSS ranged from 512.5 to 519.4 MiB. The
+installed observer verified 1,143 modules at startup and 1,982 after
+the last recovery. Offline verification matched 2,009 distinct files
+across all 37 archived import snapshots to the two wheel archives.
+
+The PNG profile completed 30 cancellation/retry pairs with 60 replies.
+The independent canvas stayed usable during the held readback. The
+detached Studio panel recovered after the competing Movie export and
+downloaded its PNG on retry. Both control PNGs and both Movie samples
+at 0 and 250 ms had the same decoded RGBA digests as the
+[December 16 run](#december-16-installed-rendering).
+
+The work-file profile independently reopened six stationary captures
+and eight captures during playback. Four stationary cases used Studio.
+The saved files preserved the source identity and coordinates. Timeout
+and cancellation left no late writes. The receiver kept the original
+capture deadlines and observed fresh draws on the retries.
+
+The lysozyme/HED Movie passed authoring, session recovery and offline
+HTML playback. The live receiver checked nine rendered scenes and
+closed both original and restored views. The PNG archive, MP4 and WebM
+each contained six verified samples at 1280 × 720 and 2 fps. Their
+decoded images agreed with the reference and playback made no new
+scientific calculations. The encoder and per-frame comparisons are in
+`movie-story-media.json`.
+
+Use a disposable Python 3.14 environment with the two verified wheels
+and the recorded support packages, including `mmcif` 1.1.1. Expose the
+`anywidget` and
+`@jupyter-widgets/jupyterlab-manager` extensions as in the
+[earlier installed notebook replay](#december-11-installed-jupyter-and-documentation-checks).
+Use the JupyterLab application directory from `MolI_dev@3.14`.
+Make the locked JS dependencies available to the copied MolSysViewer tree
+and run `npm run build:harness` in its `molsysviewer/js` directory.
+Set `MOLSYSVIEWER_ROOT` to that tree
+and `MOLSYSVIEWER_INSTALLED_PAIR_RECEIPT` to the verified `pair.json`. The
+scientific launcher checks both wheel records in the actual kernel on
+startup and on every recovery.
+
+```bash
+guard="$receiver/tests/molsysviewer_molsysmt/jupyter_receiving_guard.py"
+"$python" -I -B -m pytest --import-mode=prepend --receptor=llm \
+    -p no:cacheprovider --basetemp "$work/recovery" \
+    "$guard::test_actual_jupyter_prolonged_memory_campaign"
+```
+
+For the short native browser profiles, apply the retained
+`observer-overlay.patch` to the disposable test tree. It installs the
+passive observer using `work`, `G` (the directory containing
+`installed_jupyter_inputs.py`) and `PAIR` (the path to `pair.json`).
+Copy `host-observe.py.txt` to `$work/host-observe.py`.
+Set `PW_CHROMIUM_BIN` and `MOLSYSVIEWER_NODE` to the recorded executables.
+Make the pinned
+[FFmpeg package](#december-20-181l-cycles-movie) visible to the isolated
+interpreter for the `movie-story` profile.
+
+```bash
+for profile in png full movie-story; do
+    "$python" -I -B "$MOLSYSVIEWER_ROOT/tests/_jupyter_live_capture.py" \
+        --profile "$profile" --node "$MOLSYSVIEWER_NODE" --output "$work/$profile"
+done
+```
