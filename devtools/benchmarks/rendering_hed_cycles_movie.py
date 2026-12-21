@@ -20,7 +20,15 @@ from devtools.benchmarks.rendering_181l_blender import _mesh
 from devtools.benchmarks.rendering_181l_cycles_movie import encode
 from devtools.benchmarks.rendering_181l_wall_transfer import read_glb
 from devtools.benchmarks.rendering_tctim_blender import _opaque_faces
-from molsysviewer._private.cycles_movie_frame import BASIS, MOVIE_SIZE, RENDER_SIZE, SAMPLES, checked_render, compose
+from molsysviewer._private.cycles_movie_frame import (
+    BASIS,
+    MOVIE_SIZE,
+    RENDER_SIZE,
+    SAMPLES,
+    SEQUENCE_IDENTITY_REGION,
+    checked_render,
+    compose,
+)
 from molsysviewer._private.cycles_worker import render_cpu_still
 from molsysviewer._pyunitwizard import puw
 from molsysviewer.viewer._movie_sampling import _MovieSampling
@@ -424,7 +432,7 @@ async def render_locked(prepared, blender, output, start, story, sampling, stop_
     identity = None
     if "samples" in story:
         plan["rendering"] = {"device": "CPU", "samples": SAMPLES, "denoise": False, "motion_blur": False}
-        identity = (slice(546, 575), slice(20, 130))
+        identity = SEQUENCE_IDENTITY_REGION
     await encode(
         output,
         plan,

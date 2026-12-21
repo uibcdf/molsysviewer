@@ -52,7 +52,7 @@ class MovieStudio:
         self.pause_job = None
         self.progress = None
         self.last_output = None
-        self.cycles = None
+        self.cycles = {}
 
     @property
     def view(self):
@@ -79,6 +79,7 @@ class MovieStudio:
                     asyncio.get_running_loop()
                 except RuntimeError:
                     available = False
+        cycles_rates = sorted(fps for fps, profile in self.cycles.items() if profile.available(movie))
         return {
             "op": "set_movie_state",
             "revision": movie._studio_revision,
@@ -88,7 +89,8 @@ class MovieStudio:
             "system_loaded": view.molsys is not None,
             "live_available": available,
             "codec_selection": 1,
-            "prepared_cycles": self.cycles is not None and self.cycles.available(movie),
+            "prepared_cycles": 2 in cycles_rates,
+            "prepared_cycles_rates": cycles_rates,
             "busy": (
                 self.job.action
                 if self.job
@@ -264,7 +266,8 @@ class MovieStudio:
             renderer = content.get("renderer", "molstar")
             if renderer == "prepared_cycles":
                 return await movie.export_prepared_cycles_async(
-                    content.get("path"), overwrite=content.get("overwrite", False), on_progress=progress,
+                    content.get("path"), fps=content.get("fps", 2),
+                    overwrite=content.get("overwrite", False), on_progress=progress,
                 )
             if renderer != "molstar":
                 raise ValueError("Choose an available Movie render engine.")
@@ -294,6 +297,7 @@ class MovieStudio:
                             self.last_output["codec"] = codec
                         if value.get("manifest", {}).get("rendering", {}).get("engine") == "Blender Cycles":
                             self.last_output["renderer"] = "Blender Cycles"
+                            self.last_output["fps"] = value["manifest"]["sampling"]["fps"]["numerator"]
                     job.result.set_result(None)
             except asyncio.CancelledError:
                 if not job.result.done():

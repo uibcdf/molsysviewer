@@ -23,21 +23,26 @@ export async function receiveJupyterCyclesMovie({ page, kernel, config, report, 
     await page.getByRole("tab", { name: "Export", exact: true }).click();
     const engine = page.getByLabel("Render engine", { exact: true });
     assert.equal(await engine.inputValue(), "molstar");
-    await engine.selectOption("prepared_cycles");
+    assert.deepEqual(await engine.locator("option").evaluateAll(options => options.map(option => option.value)),
+        ["molstar", ...identity.rates.map(String)]);
+    await engine.selectOption(String(identity.fps));
+    assert.equal(await engine.locator("option:checked").textContent(), `Blender Cycles · ${identity.fps} fps`);
     await page.getByLabel("Cycles MP4 path in Python session", { exact: true }).fill(identity.path);
     await page.getByLabel("Allow replacing an existing output file", { exact: true }).check();
     const render = page.getByRole("button", { name: "Render Cycles Movie", exact: true });
     const progress = page.locator("[data-molsysviewer-movie-progress]");
-    const idle = () => page.waitForFunction(() => {
+    const idle = (timeout = 30_000) => page.waitForFunction(() => {
         const p = window.__cyclesMovieController.groupPanel.moviePanel;
         return p.state && !p.state.busy && p.pending === null;
-    });
+    }, undefined, { timeout });
+    const frame = () => page.evaluate(() => window.__cyclesMovieController.trajectory.getTrajectoryState().currentFrame);
+    const initialFrame = await frame();
 
     setStage("Cycles Movie cancel after two verified films");
     await render.click();
-    await progress.filter({ hasText: /^Exporting frame 2 of 6$/ }).waitFor({ timeout: 40_000 });
+    await progress.filter({ hasText: `Exporting frame 2 of ${identity.count}` }).waitFor({ timeout: 40_000 });
     const active = await call("running");
-    assert.ok(active.length, "A real Blender process must be running at cancellation.");
+    assert.equal(active.length, identity.workers, "The configured Blender workers must be running at cancellation.");
     await page.getByRole("button", { name: "Cancel operation", exact: true }).click();
     await idle();
     const cancelled = await call("cancelled");
@@ -49,20 +54,23 @@ export async function receiveJupyterCyclesMovie({ page, kernel, config, report, 
         const row = window.__cyclesMovieController.groupPanel.moviePanel.state.progress;
         return row?.frame_index === 0 && row.frame_reused === true;
     });
-    await idle();
+    await idle(identity.fps === 24 ? 330_000 : 90_000);
     await page.getByText(/^Saved .*Blender Cycles$/).waitFor();
+    assert.match(await page.getByText(/^Saved .*Blender Cycles$/).textContent(), new RegExp(` · ${identity.fps} fps · `));
     const completed = await call("complete");
     assert.equal(completed.cache["00"], cancelled.saved["00"]);
     assert.equal(completed.cache["01"], cancelled.saved["01"]);
-    assert.deepEqual(completed.decoded.pts_seconds, ["0", "1/2", "1", "3/2", "2", "5/2"]);
+    assert.deepEqual(completed.decoded.pts_seconds, identity.pts_seconds);
+    assert.equal(await frame(), initialFrame);
 
-    setStage("Python Movie export reuses all six verified films");
+    setStage("Python Movie export reuses all verified films");
     const python = await call("python");
-    assert.equal(python.progress.filter(row => row.frame_reused).length, 6);
+    assert.equal(python.progress.filter(row => row.frame_reused).length, identity.count);
+    assert.deepEqual(python.decoded, completed.decoded);
     await idle();
 
     setStage("Changed timeline retires prepared render selection");
-    assert.equal(await call("edit"), false);
+    assert.deepEqual(await call("edit"), []);
     await page.getByRole("button", { name: "Export Movie", exact: true }).waitFor();
     assert.equal(await engine.count(), 0);
     report.cycles_movie_cases = 4;

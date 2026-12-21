@@ -178209,6 +178209,9 @@ function card3() {
   });
   return el;
 }
+function cyclesRates(state) {
+  return state?.prepared_cycles_rates ?? (state?.prepared_cycles ? [2] : []);
+}
 var MoviePanel = class extends BasePanel {
   constructor(ctx, hasAuthority = true) {
     super();
@@ -178251,7 +178254,7 @@ var MoviePanel = class extends BasePanel {
     this.overwrite = false;
     this.includeOverlays = true;
     this.codec = "auto";
-    this.renderer = "molstar";
+    this.cyclesFps = null;
     this.settingsOpen = false;
     this.representations = [];
     this.targets = [];
@@ -178280,8 +178283,9 @@ var MoviePanel = class extends BasePanel {
     if (this.state && state.revision < this.state.revision) return;
     if (state.editor && state.request_id !== this.request) return;
     const changed = !this.state || state.revision !== this.state.revision;
-    const controlsChanged = !this.state || state.busy !== this.state.busy || state.codec_selection !== this.state.codec_selection || state.prepared_cycles !== this.state.prepared_cycles;
-    if (!state.prepared_cycles && this.renderer === "prepared_cycles") this.renderer = "molstar";
+    const rates = cyclesRates(state);
+    const controlsChanged = !this.state || state.busy !== this.state.busy || state.codec_selection !== this.state.codec_selection || rates.join() !== cyclesRates(this.state).join();
+    if (this.cyclesFps !== null && !rates.includes(this.cyclesFps)) this.cyclesFps = null;
     this.state = state;
     this.ctx.setBadge(state.version === 2 ? `${state.n_tracks} tracks` : state.version === 1 ? "Legacy" : "Empty");
     if (!this.durationTouched && state.duration_ms) this.duration = String(state.duration_ms / 1e3);
@@ -178743,25 +178747,28 @@ var MoviePanel = class extends BasePanel {
   }
   export(parent) {
     const root = card3();
-    if (this.state?.prepared_cycles) {
+    const rates = cyclesRates(this.state);
+    const fps = this.cyclesFps;
+    if (rates.length) {
       root.appendChild(this.select("Render engine", [
         { value: "molstar", label: "Mol*" },
-        { value: "prepared_cycles", label: "Blender Cycles \xB7 prepared Movie" }
-      ], this.renderer, (value) => {
-        this.renderer = value;
+        ...rates.map((rate) => ({ value: String(rate), label: `Blender Cycles \xB7 ${rate} fps` }))
+      ], fps === null ? "molstar" : String(fps), (value) => {
+        this.cyclesFps = value === "molstar" ? null : Number(value);
         this.scheduleRender();
-      }));
+      }, !this.editable));
     }
-    if (this.renderer === "prepared_cycles") {
+    if (fps !== null) {
       root.appendChild(this.field("Cycles MP4 path in Python session", "path", this.path, (value) => {
         this.path = value;
       }));
-      root.appendChild(note("Prepared sequence \xB7 2 fps \xB7 1024 \xD7 576 \xB7 CPU. Includes the saved scientific overlays."));
+      root.appendChild(note("1024 \xD7 576 \xB7 CPU. Includes the saved scientific overlays."));
       root.appendChild(this.check("Allow replacing an existing output file", this.overwrite, (value) => {
         this.overwrite = value;
       }));
       root.appendChild(this.button("Render Cycles Movie", () => this.submit("movie_export", {
-        renderer: this.renderer,
+        renderer: "prepared_cycles",
+        fps,
         path: this.path,
         overwrite: this.overwrite
       }), this.editable));
@@ -178813,7 +178820,13 @@ var MoviePanel = class extends BasePanel {
       const result2 = this.state.last_output;
       const names = { h264: "H.264", vp9: "VP9", av1: "AV1" };
       const codec = names[result2.codec ?? ""];
-      root.appendChild(note([`Saved ${result2.path}`, `${result2.bytes} bytes`, codec, result2.renderer].filter(Boolean).join(" \xB7 ")));
+      root.appendChild(note([
+        `Saved ${result2.path}`,
+        `${result2.bytes} bytes`,
+        codec,
+        result2.fps === void 0 ? void 0 : `${result2.fps} fps`,
+        result2.renderer
+      ].filter(Boolean).join(" \xB7 ")));
     }
   }
   exportOptions() {

@@ -33,12 +33,17 @@ display(view)
 def open_prepared(output, expected):
     import imageio_ffmpeg
     from devtools.benchmarks.rendering_181l_cycles_movie import inspect_video, matte
+    from molsysviewer._private.cycles_movie_frame import MOVIE_SIZE, SEQUENCE_IDENTITY_REGION
+    from molsysviewer.viewer._movie_sampling import _MovieSampling
 
     import molsysviewer as msv
 
-    study = Path(os.environ["MOLSYSVIEWER_RENDERING_DATA"]) / "qualification/pre-1.0/2026-12-20-hed-cycles-movie"
-    prepared = Path(os.environ["MOLSYSVIEWER_CYCLES_MOVIE_PREPARED"])
-    source = study / "story/story.msv"
+    base = Path(os.environ["MOLSYSVIEWER_RENDERING_DATA"]) / "qualification/pre-1.0"
+    fps = int(os.environ.get("MOLSYSVIEWER_CYCLES_MOVIE_TEST_FPS", "2"))
+    selected = {2: "2026-12-20-hed-cycles-movie", 24: "2026-12-20-hed-cycles-24fps"}
+    directories = {2: "MOLSYSVIEWER_CYCLES_MOVIE_PREPARED", 24: "MOLSYSVIEWER_CYCLES_MOVIE_PREPARED_24"}
+    study = base / selected[fps]
+    source = base / selected[2] / "story/story.msv"
     blender = Path(os.environ["MOLSYSVIEWER_181L_BLENDER"]).resolve(strict=True)
     ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
     original = json.loads((study / "video/video.json").read_bytes())
@@ -46,8 +51,6 @@ def open_prepared(output, expected):
     assert _sha(source) == original["manifest"]["source_session_sha256"]
     assert _sha(blender) == provenance["blender_executable_sha256"]
     assert _sha(ffmpeg) == provenance["ffmpeg_executable_sha256"]
-    for index in range(6):
-        assert _sha(prepared / f"{index:02d}/packet.json") == _sha(study / f"packets/{index:02d}.json")
     for name, (origin, digest) in expected.items():
         path = Path(importlib.import_module(name).__file__).resolve()
         assert str(path) == origin and _sha(path) == digest, name
@@ -59,13 +62,29 @@ def open_prepared(output, expected):
     view = msv.load_session(source)
     view.set_dimensions(width="100%", height="720px")
     view.set_controls_visible(True, autohide=False, position=["top", "left"])
-    view.movie.configure_prepared_cycles(
-        prepared,
-        session_path=source,
-        work_dir=output / "films",
-        blender_executable=blender,
-    )
+    rates = []
+    for configured_rate, name in directories.items():
+        if name not in os.environ:
+            continue
+        prepared = Path(os.environ[name])
+        packets = base / selected[configured_rate] / "packets"
+        for index in range(_MovieSampling(view.movie.duration_ms, configured_rate).count):
+            assert _sha(prepared / f"{index:02d}/packet.json") == _sha(packets / f"{index:02d}.json")
+        view.movie.configure_prepared_cycles(
+            prepared,
+            session_path=source,
+            work_dir=output / "films",
+            blender_executable=blender,
+            fps=configured_rate,
+            workers=2 if configured_rate == 24 else 1,
+        )
+        rates.append(configured_rate)
     owner = view.movie._studio_owner()
+    assert owner.state()["prepared_cycles_rates"] == rates
+    profile = owner.cycles[fps]
+    count = profile.sampling.count
+    original_frames = original["manifest"]["frames"]
+    expected_cache = {f"{index:02d}": row["film_sha256"] for index, row in enumerate(original_frames)}
     original_scene = view.movie.to_dict()
     monitor = psutil.Process()
     watched = set()
@@ -81,6 +100,24 @@ def open_prepared(output, expected):
         watched.update(children)
         return children
 
+    async def decode(path, manifest):
+        references = [np.asarray(matte(study / f"video/{index:02d}.png"), dtype=np.int16) for index in range(count)]
+        decoded = await inspect_video(
+            ffmpeg,
+            path,
+            profile.sampling,
+            references,
+            manifest,
+            size=MOVIE_SIZE,
+            identity_region=SEQUENCE_IDENTITY_REGION if fps == 24 else None,
+        )
+        # Keep the delivery receipt compact, while the independent inspector
+        # checks the reference matrix and all decoded presentation timestamps.
+        errors = decoded.get("rgb_mae_by_index")
+        if errors is None:
+            errors = [row[index] for index, row in enumerate(decoded["rgb_mae_by_reference"])]
+        return {"metadata": decoded["metadata"], "pts_seconds": decoded["pts_seconds"], "rgb_mae_by_index": errors}
+
     async def probe(intent):
         if intent == "identity":
             return {
@@ -92,15 +129,21 @@ def open_prepared(output, expected):
                 "runtime_sha256": _sha(Path(msv.__file__).with_name("viewer.js")),
                 "session_sha256": _sha(source),
                 "previous_sha256": previous_hash,
+                "fps": fps,
+                "rates": rates,
+                "count": count,
+                "workers": profile.workers,
+                "pts_seconds": original["pts_seconds"],
             }
         if intent == "running":
             for _ in range(120):
-                if blender_children():
-                    break
+                children = blender_children()
+                if len(children) == profile.workers:
+                    return children
                 await asyncio.sleep(0.05)
-            return blender_children()
+            return []
         if intent == "cancelled":
-            cache = sorted(owner.cycles.work.glob("*.png"))
+            cache = sorted(profile.work.glob("*.png"))
             assert [path.stem for path in cache] == ["00", "01"], cache
             assert not blender_children() and owner.job is None
             assert not list(output.glob(f".{movie_path.name}.movie-*"))
@@ -130,34 +173,42 @@ def open_prepared(output, expected):
                 line.split("=", 1)[1] for line in stdout.decode().splitlines() if line.startswith("comment=")
             )
             manifest = json.loads(re.sub(r"\\(.)", r"\1", comment))
-            references = [np.asarray(matte(study / f"video/{index:02d}.png"), dtype=np.int16) for index in range(6)]
-            decoded = await inspect_video(
-                ffmpeg, movie_path, owner.cycles.sampling, references, manifest, size=(1024, 576)
-            )
             frames = manifest["frames"]
-            assert [row["structure"] for row in frames] == [0, 0, 0, 1, 2, 0]
-            assert [(row["coverage"], row["count"]) for row in frames[3:5]] == [("evaluated", 0), ("unevaluated", 0)]
+            assert len(frames) == count
+            for actual, reference in zip(frames, original_frames, strict=True):
+                assert all(actual[key] == value for key, value in reference["sample"].items())
             assert manifest["rendering"]["engine"] == "Blender Cycles"
-            cache = {path.stem: _sha(path) for path in sorted(owner.cycles.work.glob("*.png"))}
-            return {"manifest": manifest, "decoded": decoded, "cache": cache, "sha256": _sha(movie_path)}
+            assert manifest["rendering"]["workers"] == profile.workers
+            cache = {path.stem: _sha(path) for path in sorted(profile.work.glob("*.png"))}
+            assert cache == expected_cache
+            decoded = await decode(movie_path, manifest)
+            return {"frames": frames, "decoded": decoded, "cache": cache, "sha256": _sha(movie_path)}
         if intent == "python":
             progress = []
             other = output / "hed-python.mp4"
-            result = await view.movie.export_prepared_cycles_async(other, on_progress=progress.append)
-            assert [row["frame_index"] for row in progress] == list(range(6))
+            # Omit the profile on the legacy route to check its API default.
+            kwargs = {} if fps == 2 else {"fps": fps}
+            result = await view.movie.export_prepared_cycles_async(other, on_progress=progress.append, **kwargs)
+            assert [row["frame_index"] for row in progress] == list(range(count))
             assert all(row["frame_reused"] for row in progress) and not blender_children()
             assert result["path"] == str(other) and other.is_file()
             assert view.movie.to_dict() == original_scene and view.player.index == 0
-            return {"path": str(other), "sha256": _sha(other), "progress": progress}
+            return {
+                "path": str(other),
+                "sha256": _sha(other),
+                "progress": progress,
+                "decoded": await decode(other, result["manifest"]),
+            }
         if intent == "edit":
             view.movie.set_duration(3100)
-            try:
-                await view.movie.export_prepared_cycles_async(output / "hed-stale.mp4")
-            except ValueError as error:
-                assert "matching prepared" in str(error)
-            else:
-                raise AssertionError("Python accepted the prepared projects for a changed timeline.")
-            return owner.state()["prepared_cycles"]
+            for rate in rates:
+                try:
+                    await view.movie.export_prepared_cycles_async(output / "hed-stale.mp4", fps=rate)
+                except ValueError as error:
+                    assert "matching prepared" in str(error)
+                else:
+                    raise AssertionError("Python accepted the prepared projects for a changed timeline.")
+            return owner.state()["prepared_cycles_rates"]
         raise ValueError(intent)
 
     return view, probe

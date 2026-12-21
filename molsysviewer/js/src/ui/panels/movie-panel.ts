@@ -8,9 +8,9 @@ type Track = { tag: string; target: { domain: string; tag?: string }; property: 
 export type MoviePanelState = {
     op: "set_movie_state"; revision: number; version: number | null; duration_ms: number; n_tracks: number;
     system_loaded: boolean; live_available: boolean; busy: string | null; job_id: string | null;
-    codec_selection?: number; prepared_cycles?: boolean;
+    codec_selection?: number; prepared_cycles?: boolean; prepared_cycles_rates?: number[];
     progress?: { frames_written?: number; total_frames?: number; time_ms?: number; format?: string; phase?: string } | null;
-    last_output?: { path: string; bytes: number; codec?: string; renderer?: string } | null; request_id?: string;
+    last_output?: { path: string; bytes: number; codec?: string; renderer?: string; fps?: number } | null; request_id?: string;
     editor?: { offset: number; tracks: Track[]; track: (Track & { keys: Key[]; key_offset: number }) | null;
         representations?: string[]; targets?: Array<{ domain: string; tag?: string }>; target_count?: number };
 };
@@ -34,6 +34,10 @@ function card(): HTMLDivElement {
     const el = document.createElement("div");
     Object.assign(el.style, { display: "flex", flexDirection: "column", gap: "8px", padding: "10px",
         border: "1px solid rgba(255,255,255,0.12)", borderRadius: "8px", marginBottom: "10px" }); return el;
+}
+
+function cyclesRates(state?: MoviePanelState): number[] {
+    return state?.prepared_cycles_rates ?? (state?.prepared_cycles ? [2] : []);
 }
 
 /** Local forms are drafts; every accepted edit and live operation belongs to Python's Movie manager. */
@@ -76,7 +80,7 @@ export class MoviePanel extends BasePanel {
     private overwrite = false;
     private includeOverlays = true;
     private codec = "auto";
-    private renderer = "molstar";
+    private cyclesFps: number | null = null;
     private settingsOpen = false;
     private representations: string[] = [];
     private targets: Array<{ domain: string; tag?: string }> = [];
@@ -101,9 +105,10 @@ export class MoviePanel extends BasePanel {
         if (this.state && state.revision < this.state.revision) return;
         if (state.editor && state.request_id !== this.request) return;
         const changed = !this.state || state.revision !== this.state.revision;
+        const rates = cyclesRates(state);
         const controlsChanged = !this.state || state.busy !== this.state.busy
-            || state.codec_selection !== this.state.codec_selection || state.prepared_cycles !== this.state.prepared_cycles;
-        if (!state.prepared_cycles && this.renderer === "prepared_cycles") this.renderer = "molstar";
+            || state.codec_selection !== this.state.codec_selection || rates.join() !== cyclesRates(this.state).join();
+        if (this.cyclesFps !== null && !rates.includes(this.cyclesFps)) this.cyclesFps = null;
         this.state = state;
         this.ctx.setBadge(state.version === 2 ? `${state.n_tracks} tracks` : state.version === 1 ? "Legacy" : "Empty");
         if (!this.durationTouched && state.duration_ms) this.duration = String(state.duration_ms / 1000);
@@ -396,18 +401,23 @@ export class MoviePanel extends BasePanel {
     }
     private export(parent: HTMLElement): void {
         const root = card();
-        if (this.state?.prepared_cycles) {
+        const rates = cyclesRates(this.state);
+        const fps = this.cyclesFps;
+        if (rates.length) {
             root.appendChild(this.select("Render engine", [
                 { value: "molstar", label: "Mol*" },
-                { value: "prepared_cycles", label: "Blender Cycles · prepared Movie" },
-            ], this.renderer, value => { this.renderer = value; this.scheduleRender(); }));
+                ...rates.map(rate => ({ value: String(rate), label: `Blender Cycles · ${rate} fps` })),
+            ], fps === null ? "molstar" : String(fps), value => {
+                this.cyclesFps = value === "molstar" ? null : Number(value);
+                this.scheduleRender();
+            }, !this.editable));
         }
-        if (this.renderer === "prepared_cycles") {
+        if (fps !== null) {
             root.appendChild(this.field("Cycles MP4 path in Python session", "path", this.path, value => { this.path = value; }));
-            root.appendChild(note("Prepared sequence · 2 fps · 1024 × 576 · CPU. Includes the saved scientific overlays."));
+            root.appendChild(note("1024 × 576 · CPU. Includes the saved scientific overlays."));
             root.appendChild(this.check("Allow replacing an existing output file", this.overwrite, value => { this.overwrite = value; }));
             root.appendChild(this.button("Render Cycles Movie", () => this.submit("movie_export", {
-                renderer: this.renderer, path: this.path, overwrite: this.overwrite,
+                renderer: "prepared_cycles", fps, path: this.path, overwrite: this.overwrite,
             }), this.editable));
             this.showExportResult(root);
             parent.appendChild(root);
@@ -443,7 +453,8 @@ export class MoviePanel extends BasePanel {
             const result = this.state.last_output;
             const names: Record<string, string> = { h264: "H.264", vp9: "VP9", av1: "AV1" };
             const codec = names[result.codec ?? ""];
-            root.appendChild(note([`Saved ${result.path}`, `${result.bytes} bytes`, codec, result.renderer].filter(Boolean).join(" · ")));
+            root.appendChild(note([`Saved ${result.path}`, `${result.bytes} bytes`, codec,
+                result.fps === undefined ? undefined : `${result.fps} fps`, result.renderer].filter(Boolean).join(" · ")));
         }
     }
     private exportOptions(): Record<string, unknown> {

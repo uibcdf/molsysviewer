@@ -652,6 +652,10 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
             # The PNG profile now includes 30 real cancellation/retry pairs
             # and Movie contention before a full native Studio download.
             result["browser_timeout_seconds"] = {"full": 420, "movie-story": 360, "png": 360}.get(profile, 240)
+            if profile == "cycles-movie" and env.get("MOLSYSVIEWER_CYCLES_MOVIE_TEST_FPS") == "24":
+                # This profile starts from 72 uncached projects and replays the
+                # verified films through the API after a real Studio cancellation.
+                result["browser_timeout_seconds"] = 420
             deadline = time.monotonic() + result["browser_timeout_seconds"]
             while browser.poll() is None:
                 if _track_owned_processes(owned):

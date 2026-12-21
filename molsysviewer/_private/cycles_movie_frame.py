@@ -12,6 +12,7 @@ BASIS = np.array([[1, 0, 0], [0, 0, -1], [0, 1, 0]])
 MOVIE_SIZE = (1024, 576)
 RENDER_SIZE = (640, 480)
 ORIGIN_PX = (8, 48)
+SEQUENCE_IDENTITY_REGION = (slice(546, 575), slice(20, 130))
 SAMPLES = 24
 
 

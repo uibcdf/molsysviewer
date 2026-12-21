@@ -1,5 +1,6 @@
 """Render a frozen, explicitly selected HED Movie through the optional Cycles worker."""
 
+import asyncio
 import fcntl
 import inspect
 import json
@@ -31,13 +32,14 @@ from .visual_capture import _capture_owned_call
 
 _FORMAT = "molsysviewer.hed-blender-movie@1"
 _TIMEOUT = 30
+_PROFILE_COUNTS = {2: 6, 24: 72}
 
 
 def _json(record):
     return json.dumps(record, sort_keys=True, allow_nan=False).encode()
 
 
-def _frame(folder, view, index, at, session_hash):
+def _frame(folder, view, index, at, session_hash, sequence_frames):
     raw = (folder / "packet.json").read_bytes()
     packet = json.loads(raw)
     source = packet["scene"]["source"]
@@ -46,7 +48,7 @@ def _frame(folder, view, index, at, session_hash):
     frame = evaluated["structure_index"]
     coords = puw.get_value(view.get_coordinates(structure_indices=[frame]), to_unit="angstrom")[0]
     visibility = {(row["domain"], row["tag"]): row["visible"] for row in evaluated["visibility"]}
-    phase = next((row["value"] for row in evaluated["appearance"] if row["tag"] == "phase"), None)
+    appearance = {(row["domain"], row["tag"], row["property"]): row["value"] for row in evaluated["appearance"]}
     contacts = view.interactions._frame(view.interactions["contacts"], frame)
     anchor = sample["ligand_label_xyz"]
     label_atoms = view.annotations.info("ligand-label")["atom_indices"]
@@ -65,10 +67,12 @@ def _frame(folder, view, index, at, session_hash):
         or not 0 < camera["fov"] < np.pi
         or not _matching_pose(camera, evaluated["camera"])
         or (sample["index"], sample["time_ms"], sample["structure"], sample["plot_cursor"]) != (index, at, frame, frame)
+        or sample.get("sequence_frames") != sequence_frames
         or sample["coordinates_sha256"] != sha256(np.asarray(coords, dtype="<f8").tobytes()).hexdigest()
         or (sample["coverage"], sample["count"], sample["links"])
         != (contacts["status"], contacts["n_observations"], contacts["links"])
-        or sample["phase"] != phase
+        or sample["phase"] != appearance.get(("annotation", "phase", "text"))
+        or sample["ligand_representation"] != appearance.get(("region", "ligand", "representation"))
         or sample["show_contacts"] != (visibility["interaction", "contacts"] and bool(contacts["links"]))
         or (anchor is not None) != visibility["annotation", "ligand-label"]
         or (
@@ -84,14 +88,19 @@ def _frame(folder, view, index, at, session_hash):
 
 
 class PreparedCyclesMovie:
-    def __init__(self, movie, directory, session_path, work_dir, blender_executable):
+    def __init__(self, movie, directory, session_path, work_dir, blender_executable, *, fps, workers):
+        if type(fps) is not int or fps not in _PROFILE_COUNTS:
+            raise ValueError("Choose a prepared Cycles Movie profile at 2 or 24 fps.")
+        if type(workers) is not int or workers not in (1, 2):
+            raise ValueError("Choose one or two prepared Cycles render workers.")
         view = movie._view
         check_idle(movie)
         movie.validate()
         self.timeline = movie._require_timeline()
-        self.sampling = _MovieSampling(movie.duration_ms, 2)
-        if self.sampling.count != 6:
-            raise ValueError("The prepared HED profile requires six samples at 2 fps.")
+        self.workers = workers
+        self.sampling = _MovieSampling(movie.duration_ms, fps)
+        if self.sampling.count != _PROFILE_COUNTS[fps]:
+            raise ValueError(f"The prepared HED profile requires {_PROFILE_COUNTS[fps]} samples at {fps} fps.")
         self.executable = (
             _default_executable() if blender_executable is None else Path(blender_executable).expanduser().resolve()
         )
@@ -113,8 +122,16 @@ class PreparedCyclesMovie:
         if _sha256(source) != self.session_hash:
             raise ValueError("The source session changed during configuration.")
         directory = Path(directory).expanduser().resolve(strict=True)
+        sequence_frames = self.sampling.count if fps == 24 else None
         self.frames = [
-            _frame(directory / f"{index:02d}", view, index, self.sampling.time_ms(index), self.session_hash)
+            _frame(
+                directory / f"{index:02d}",
+                view,
+                index,
+                self.sampling.time_ms(index),
+                self.session_hash,
+                sequence_frames,
+            )
             for index in range(self.sampling.count)
         ]
         self.manifest = {
@@ -206,20 +223,22 @@ class PreparedCyclesMovie:
                 with TemporaryDirectory(prefix=f".{path.name}.movie-", dir=path.parent) as stage:
                     directory = Path(stage)
                     manifest = deepcopy(self.manifest) | {"job_id": job_id, "encoder": encoded}
+                    manifest["rendering"]["workers"] = self.workers
                     sink = _FrameSink(directory, "mp4", *MOVIE_SIZE, self.sampling, manifest, executable)
                     try:
                         await sink.open(_TIMEOUT)
                         composed = directory / "frame.png"
-                        for index, (packet, project, overlay, hashes) in enumerate(self.frames):
+                        for start in range(0, len(self.frames), self.workers):
                             await _capture_owned_call(view, check, deadline=time.monotonic() + _TIMEOUT)
-                            raw, observation, reused = await self._film(index, packet, project, hashes)
-                            compose(overlay, packet, raw, observation, composed)
-                            await sink.append(composed.read_bytes(), index, _TIMEOUT)
-                            await _capture_owned_call(
-                                view,
-                                lambda index=index, reused=reused: progress(index, reused),
-                                deadline=time.monotonic() + _TIMEOUT,
-                            )
+                            for index, (raw, observation, reused) in enumerate(await self._batch(start), start):
+                                packet, _, overlay, _ = self.frames[index]
+                                compose(overlay, packet, raw, observation, composed)
+                                await sink.append(composed.read_bytes(), index, _TIMEOUT)
+                                await _capture_owned_call(
+                                    view,
+                                    lambda index=index, reused=reused: progress(index, reused),
+                                    deadline=time.monotonic() + _TIMEOUT,
+                                )
                         await sink.finish(_TIMEOUT)
 
                         def publish():
@@ -240,7 +259,23 @@ class PreparedCyclesMovie:
                 movie._export_job = None
                 movie._studio_runtime_changed()
 
-    async def _film(self, index, packet, project, hashes):
+    async def _batch(self, start):
+        if self.workers == 1:
+            return [await self._film(start)]
+        try:
+            async with asyncio.TaskGroup() as group:
+                tasks = [
+                    group.create_task(self._film(index))
+                    for index in range(start, min(start + self.workers, len(self.frames)))
+                ]
+        except ExceptionGroup as error:
+            if len(error.exceptions) == 1:
+                raise error.exceptions[0] from None
+            raise
+        return [task.result() for task in tasks]
+
+    async def _film(self, index):
+        packet, project, _, hashes = self.frames[index]
         raw, receipt = self.work / f"{index:02d}.png", self.work / f"{index:02d}.json"
         expected = hashes | {"executable_hash": self.executable_hash}
         try:

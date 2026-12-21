@@ -941,29 +941,34 @@ class MovieManager:
     def configure_prepared_cycles(
         self, directory: str | Path, *, session_path: str | Path, work_dir: str | Path,
         blender_executable: str | Path | None = None,
+        fps: int = 2, workers: int = 1,
     ) -> None:
         """Enable the prepared HED Cycles profile in the embedded Movie panel.
 
         Supply trusted local Blender projects, the matching saved Movie and an
-        explicit work directory for resumable films. The profile is CPU at 2 fps
-        with fixed lighting and embedded scientific overlays. Output is MP4.
+        explicit work directory for resumable films. Configure the 2 and 24 fps
+        profiles separately. The output is MP4, with fixed lighting and embedded
+        scientific overlays. Each of the one or two CPU workers uses four threads.
         """
         from ._movie_cycles import PreparedCyclesMovie
 
         owner = self._studio_owner()
         if owner.job is not None:
             raise ValueError("Finish the current Movie operation before configuring Cycles.")
-        owner.cycles = PreparedCyclesMovie(self, directory, session_path, work_dir, blender_executable)
+        profile = PreparedCyclesMovie(self, directory, session_path, work_dir, blender_executable, fps=fps, workers=workers)
+        owner.cycles[fps] = profile
         owner.publish()
 
-    async def export_prepared_cycles_async(self, path: str | Path, *, overwrite: bool = False, on_progress=None) -> dict:
-        """Render the configured prepared Cycles sequence to MP4 without seeking the live canvas.
+    async def export_prepared_cycles_async(
+        self, path: str | Path, *, fps: int = 2, overwrite: bool = False, on_progress=None,
+    ) -> dict:
+        """Render the selected prepared Cycles profile to MP4 without seeking the live canvas.
 
         The output is published after encoding. Cancelling the task preserves
         verified films in the configured work directory for the next attempt.
         An optional synchronous callback receives each frame's progress.
         """
-        cycles = self._studio_owner().cycles
+        cycles = self._studio_owner().cycles.get(fps) if type(fps) is int else None
         if cycles is None or not cycles.available(self):
             raise ValueError("Configure the matching prepared Cycles Movie in Python first.")
         return await cycles.render(self, path, overwrite=overwrite, on_progress=on_progress)

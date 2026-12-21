@@ -277,9 +277,12 @@ def test_live_jupyter_movie_authoring(tmp_path):
 
 
 @pytest.mark.jupyter_runtime
-def test_live_jupyter_prepared_cycles_movie(tmp_path):
-    if os.environ.get("MOLSYSVIEWER_CYCLES_MOVIE_PREPARED") is None:
+@pytest.mark.parametrize("fps", [2, 24])
+def test_live_jupyter_prepared_cycles_movie(tmp_path, monkeypatch, fps):
+    profile_env = "MOLSYSVIEWER_CYCLES_MOVIE_PREPARED_24" if fps == 24 else "MOLSYSVIEWER_CYCLES_MOVIE_PREPARED"
+    if os.environ.get(profile_env) is None:
         pytest.skip("Select the exact prepared HED assets for actual Jupyter Cycles Movie receiving.")
+    monkeypatch.setenv("MOLSYSVIEWER_CYCLES_MOVIE_TEST_FPS", str(fps))
     output = tmp_path / "jupyter-cycles-movie"
     owner = runpy.run_path(str(Path(__file__).with_name("_jupyter_live_capture.py")))
     assert owner["run"](output, profile="cycles-movie") == 0, f"Private Cycles Movie diagnostics: {output}"
@@ -289,3 +292,4 @@ def test_live_jupyter_prepared_cycles_movie(tmp_path):
     observed = json.loads((output / "cycles-movie-observations.json").read_text())
     assert observed["cancelled"]["output_unchanged"] and observed["prepared_selection_retired"]
     assert observed["completed"]["decoded"]["metadata"]["duration"] == 3
+    assert observed["completed"]["decoded"]["metadata"]["fps"] == fps
