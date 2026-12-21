@@ -4671,6 +4671,8 @@ altering the development prefix. `PATH` must expose `rsvg-convert` and the
 selected Python interpreter. The replay compares against the earlier
 publication archive for all generated downloads. It records the actual
 kernel imports and reconstructs TcTIM from the downloaded JSON recipe.
+The current guard also checks that the third widget draws all 3,983
+atoms and downloads the same PDF from Studio.
 
 ```bash
 base="$MOLSYSVIEWER_RENDERING_DATA/qualification/pre-1.0"
@@ -4706,3 +4708,44 @@ python -B -m "$bench" "$MOLSYSVIEWER_RENDERING_DATA" "$MSV_BLENDER_EXE" "$work/c
 diff -qr "$work/resumed/frames" "$work/continuous/frames"
 cmp "$work/resumed/181L-cycles.mp4" "$work/continuous/181L-cycles.mp4"
 ```
+
+## December 21 saved Movie section and third widget
+
+`qualification/pre-1.0/2026-12-21-saved-movie-section-and-third-widget/`
+records the source-qualified Movie and the installed publication regression.
+The retained Movie MSV carries a `section.point` track. The native receipt
+compares the plane's position, normal and inversion from nine Chromium
+draws with the six Cycles inputs. The separate Studio receipt covers
+key creation, editing, ten native seeks, export and session recovery in
+Jupyter with the source checkout. The producer logs record the
+interrupted, resumed, continuous and changed-plan runs. The new MP4 is retained.
+`origins.json` binds the generating runtime and references the original
+archive for the twelve identical PNGs and the identical TcTIM PDF.
+
+Verify `SHA256SUMS` before using the evidence. For Cycles use the
+[same verified executable and encoder](#section-movie-replay) and
+repeat those commands with the current code and a fresh work directory.
+The offline comparison can be regenerated from the retained MSV without
+Blender. Use the exact source runtime recorded in `origins.json`.
+
+```bash
+base="$MOLSYSVIEWER_RENDERING_DATA/qualification/pre-1.0"
+study="$base/2026-12-21-saved-movie-section-and-third-widget"
+(cd "$study" && sha256sum -c SHA256SUMS)
+mkdir "$work/cycles-resumed"
+cp "$study/movie/plan.json" "$work/cycles-resumed/"
+python -B - "$study/movie/movie.msv" "$work/181L-section.html" <<'PY'
+import asyncio
+import sys
+import molsysviewer as msv
+
+with msv.load_session(sys.argv[1]) as view:
+    asyncio.run(view.movie.export_async(sys.argv[2], width_px=960, height_px=680))
+PY
+PW_CHROMIUM_BIN=/usr/bin/google-chrome \
+    node "$study/movie/receive_sections.mjs" "$checkout" "$work"
+```
+
+Repeat the [installed notebook replay](#installed-notebook-replay)
+with the verified archived wheel. The test compares three PDFs in memory
+and leaves only one retained copy in the existing publication archive.

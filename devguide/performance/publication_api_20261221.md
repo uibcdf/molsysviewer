@@ -55,10 +55,14 @@ preserved the three 181L anchors, verified the 103 contacts and 68
 scalar sites of TcTIM, and rebuilt the PDF from the downloaded recipe.
 The complete receiver took 48.2 seconds and retired all of its processes.
 
-In a separate diagnostic, an additional widget created immediately
-after closing both originals appeared without a loaded structure within
-the browser deadline. Reattaching that third widget remains open. The
-scientific recovery above is checked directly in the installed kernel.
+An earlier diagnostic stopped before the third widget drew. The extended
+receiver kept the same wheel and Jupyter kernel, closed the two original
+widgets, reopened the sessions, and attached a fresh TcTIM widget to the
+third cell. It waited for Mol* to draw all 3,983 atoms before downloading
+the PDF through the reopened Studio. The original download, reconstructed
+PDF and reopened Studio download were byte-identical. The instrumented
+and ordinary runs both passed, in 53.3 and 52.6 seconds respectively.
+This adds a receiving control without changing the installed runtime.
 [Installed wheel and receipts](../development_data.md#installed-notebook-replay)
 
 ## Mol* surface extraction

@@ -1,11 +1,12 @@
 # Reproducible 181L Movie with an animated structural cut
 
-The prepared 181L benchmark evaluates the recovered Movie camera at six
-times from 0 to 2,500 ms. Its saved render plan adds a linear offset from
-−4 to +6 Å along the original structural section normal. It retains the
-original source frame and samples the cut at the same times as the camera.
-The plan carries the cut keys and annotation inputs alongside the Movie
-MSV. [Implementation](../../devtools/benchmarks/rendering_181l_cycles_movie.py)
+The prepared 181L benchmark evaluates the recovered Movie at six times
+from 0 to 2,500 ms. The first experiment kept the cut alongside the Movie
+in its render plan. The follow-up saves the section anchor as a Movie
+`section.point` track in the MSV. It encodes a linear sweep from −4 to +6 Å
+along the original normal and retains the source frame. Cycles receives
+the evaluated point converted from nm to Å. An independent translation
+check verifies the sampled points. [Implementation](../../devtools/benchmarks/rendering_181l_cycles_movie.py)
 
 ## Geometry and annotations
 
@@ -40,5 +41,13 @@ render used 640 × 480 pixels and 24 samples per frame. FFmpeg 7.0.2 was
 loaded from the isolated `imageio-ffmpeg` 0.6.0 install.
 
 This qualifies the prepared 181L workflow with a cut specified by the
-render plan. A general section track in Movie authoring is a separate
-product step. [Shared outputs and replay](../development_data.md#december-21-installed-publication-and-animated-section)
+saved Movie and its original section geometry. Chromium replayed the
+same MSV as an offline HTML, observed six native clip positions out of
+order, and checked three repeated draws including two after reopening.
+All positions, normals and retained sides matched the Cycles input.
+A separate Jupyter control used the Movie editor to create and edit a
+section key. Ten seeks read the edited anchor from Mol* before export
+and MSV recovery. Cycles
+reused the first two renders after interruption and reproduced the
+continuous output byte for byte. This receiving covers the prepared
+181L assets. [Shared outputs and replay](../development_data.md#december-21-saved-movie-section-and-third-widget)

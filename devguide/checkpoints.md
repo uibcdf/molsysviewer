@@ -103,10 +103,14 @@ checkpoint records code, inputs and acceptance checks.
   [Results](performance/publication_api_20261221.md)
 - **Installed publication receiving.** The `f7dd09cf` wheel produced the
   same Studio files through an actual Jupyter kernel and reproduced the
-  TcTIM PDF after reopening both scientific sessions in that kernel.
+  TcTIM PDF after reopening both scientific sessions in that kernel. A
+  freshly attached third widget drew all 3,983 atoms and downloaded the
+  same PDF through Studio.
   [Installed results](performance/publication_api_20261221.md#installed-jupyter-receiving)
 - **Animated 181L structural cut.** The prepared Movie preserves the
   channel and source anchors across six positions of the structural plane.
+  The MSV now carries the editable plane-anchor track. Mol* and prepared
+  Cycles received matching points after reopen and out-of-order seeks.
   Interruption and resumption reproduce the continuous sequence.
   [Movie evidence](performance/181l_section_movie_20261221.md)
 - **Pending review.** A maintained Mol* compatibility provider, an active
