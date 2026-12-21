@@ -5,7 +5,9 @@ import importlib
 import json
 import os
 import re
-from hashlib import file_digest
+import time
+import weakref
+from hashlib import file_digest, sha256
 from pathlib import Path
 
 import numpy as np
@@ -19,15 +21,28 @@ def _sha(path):
 
 def notebook_cells(output, expected):
     files = {name: (str(Path(path).resolve()), _sha(path)) for name, path in expected.items()}
-    return [
-        f"""import json, runpy
+    cells = [
+        f"""import json, os, runpy
 from IPython.display import display
 
 fixture = runpy.run_path({str(Path(__file__).resolve())!r})
 view, cycles_movie = fixture['open_prepared']({str(output)!r}, {files!r})
 display(view)
+if os.environ.get("MOLSYSVIEWER_CYCLES_MOVIE_EXTENDED") == "1":
+    display(await cycles_movie("preview_open"))
 """
     ]
+    if os.environ.get("MOLSYSVIEWER_CYCLES_MOVIE_EXTENDED") == "1":
+        cells.append(f"""from pathlib import Path
+
+preview_retirement = await cycles_movie("preview_retire")
+recovery_output = Path({str(output)!r}) / "recovery"
+recovery_output.mkdir()
+view, cycles_movie = fixture["open_prepared"](recovery_output, {files!r})
+display(view)
+display(await cycles_movie("preview_open"))
+""")
+    return cells
 
 
 def open_prepared(output, expected):
@@ -44,6 +59,9 @@ def open_prepared(output, expected):
     directories = {2: "MOLSYSVIEWER_CYCLES_MOVIE_PREPARED", 24: "MOLSYSVIEWER_CYCLES_MOVIE_PREPARED_24"}
     study = base / selected[fps]
     source = base / selected[2] / "story/story.msv"
+    if fps == 2 and "MOLSYSVIEWER_CYCLES_MOVIE_STUDY" in os.environ:
+        study = Path(os.environ["MOLSYSVIEWER_CYCLES_MOVIE_STUDY"])
+        source = study / "story/story.msv"
     blender = Path(os.environ["MOLSYSVIEWER_181L_BLENDER"]).resolve(strict=True)
     ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
     original = json.loads((study / "video/video.json").read_bytes())
@@ -67,7 +85,7 @@ def open_prepared(output, expected):
         if name not in os.environ:
             continue
         prepared = Path(os.environ[name])
-        packets = base / selected[configured_rate] / "packets"
+        packets = (study if configured_rate == fps else base / selected[configured_rate]) / "packets"
         for index in range(_MovieSampling(view.movie.duration_ms, configured_rate).count):
             assert _sha(prepared / f"{index:02d}/packet.json") == _sha(packets / f"{index:02d}.json")
         view.movie.configure_prepared_cycles(
@@ -88,6 +106,18 @@ def open_prepared(output, expected):
     original_scene = view.movie.to_dict()
     monitor = psutil.Process()
     watched = set()
+    pane = None
+    observed = []
+    started = 0
+
+    def observe_image(change):
+        if change["new"] and pane.receipt is not None:
+            row = pane.receipt
+            observed.append({
+                "sample": row["sample"], "time_ms": row["time_ms"], "quality": row["quality"],
+                "size_px": row["observation"]["size_px"], "seconds": time.monotonic() - started,
+                "native_frame": view.player.index, "sha256": sha256(change["new"]).hexdigest(),
+            })
 
     def blender_children():
         children = []
@@ -134,6 +164,7 @@ def open_prepared(output, expected):
                 "count": count,
                 "workers": profile.workers,
                 "pts_seconds": original["pts_seconds"],
+                "extended": os.environ.get("MOLSYSVIEWER_CYCLES_MOVIE_EXTENDED") == "1",
             }
         if intent == "running":
             for _ in range(120):
@@ -199,6 +230,100 @@ def open_prepared(output, expected):
                 "progress": progress,
                 "decoded": await decode(other, result["manifest"]),
             }
+        if intent == "encoder_failure":
+            previous = _sha(movie_path)
+            failed = []
+
+            def interrupt(row):
+                if row["frame_index"] == 1:
+                    process, = [child for child in monitor.children() if child.exe() == ffmpeg]
+                    failed.append(process.pid)
+                    process.kill()
+
+            try:
+                await view.movie.export_prepared_cycles_async(movie_path, fps=fps, overwrite=True, on_progress=interrupt)
+            except RuntimeError as error:
+                assert "Movie encoder" in str(error), str(error)
+            else:
+                raise AssertionError("An interrupted encoder published an MP4.")
+            assert len(failed) == 1 and not psutil.pid_exists(failed[0])
+            assert _sha(movie_path) == previous and not list(output.glob(f".{movie_path.name}.movie-*"))
+            project = profile.frames[0][1]
+            original_project = project.read_bytes()
+            project.write_bytes(original_project + b"changed-project")
+            try:
+                try:
+                    await view.movie.export_prepared_cycles_async(movie_path, fps=fps, overwrite=True)
+                except ValueError as error:
+                    assert "A prepared Cycles input changed" in str(error), str(error)
+                else:
+                    raise AssertionError("A changed Blender project reused verified films.")
+                assert _sha(movie_path) == previous
+            finally:
+                project.write_bytes(original_project)
+            progress = []
+            retry = await view.movie.export_prepared_cycles_async(
+                movie_path, fps=fps, overwrite=True, on_progress=progress.append,
+            )
+            assert len(progress) == count and all(row["frame_reused"] for row in progress)
+            return {"encoder_reaped": True, "changed_project_rejected": True, "frames_reused": count,
+                    "decoded": await decode(movie_path, retry["manifest"])}
+        if intent == "preview_open":
+            nonlocal pane, started
+            pane = view.movie.open_prepared_cycles_preview(fps=fps)
+            pane.image.observe(observe_image, names="value")
+            return pane.widget
+        if intent == "preview_start":
+            started = time.monotonic()
+            return True
+        if intent == "preview_scrub":
+            # Start a real Blender process, then submit two newer samples.
+            old = blender_children()
+            if not old:
+                for _ in range(200):
+                    await asyncio.sleep(0.015)
+                    if old := blender_children():
+                        break
+            assert old
+            pane.slider.value = 3
+            pane.slider.value = 4
+            await pane.wait_idle()
+            assert not blender_children() and all(not psutil.pid_exists(pid) for pid in old)
+            assert [row["sample"] for row in observed] == [4, 4], observed
+            assert [row["quality"] for row in observed] == ["Draft", "Refined"]
+            assert all(row["native_frame"] == 2 for row in observed)
+            return list(observed)
+        if intent == "preview_lifecycle":
+            import gc
+
+            assert pane.closed
+            await pane.wait_idle()
+            initial = monitor.memory_info().rss
+            refs = [weakref.ref(pane)]
+            for _ in range(30):
+                pane = view.movie.open_prepared_cycles_preview(fps=fps)
+                refs.append(weakref.ref(pane))
+                pane.close()
+                await pane.wait_idle()
+                assert all(widget.comm is None for widget in pane._widgets)
+            owner.cycles_preview = None
+            pane = None
+            gc.collect()
+            assert all(ref() is None for ref in refs) and not blender_children()
+            return {"closed": 30, "retained_panes": 0, "rss_before": initial, "rss_after": monitor.memory_info().rss}
+        if intent == "preview_retire":
+            pane = view.movie.open_prepared_cycles_preview(fps=fps)
+            pane.slider.value = 2
+            for _ in range(200):
+                await asyncio.sleep(0.015)
+                if old := blender_children():
+                    break
+            assert old
+            view.close()
+            await pane.wait_idle()
+            assert pane.closed and not pane.image.value and pane.receipt is None and not blender_children()
+            assert all(not psutil.pid_exists(pid) for pid in old)
+            return {"viewer": view.widget.runtime_viewer_id, "retired_children": old}
         if intent == "edit":
             view.movie.set_duration(3100)
             for rate in rates:
@@ -209,6 +334,11 @@ def open_prepared(output, expected):
                 else:
                     raise AssertionError("Python accepted the prepared projects for a changed timeline.")
             return owner.state()["prepared_cycles_rates"]
+        if intent == "preview_recovered":
+            await pane.wait_idle()
+            assert pane.receipt["quality"] == "Refined" and pane.receipt["sample"] == 0
+            assert view.player.index == 0 and not blender_children()
+            return pane.receipt["observation"]["png_sha256"]
         raise ValueError(intent)
 
     return view, probe

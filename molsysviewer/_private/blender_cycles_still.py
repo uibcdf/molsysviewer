@@ -238,6 +238,19 @@ def render(work):
             "ambient_linear": list(background.inputs["Color"].default_value)[:3],
             "ambient_strength": background.inputs["Strength"].default_value,
         }
+    if "ligand_alpha" in sampled:
+        ligand = bpy.data.collections.get("ligand")
+        receipt["ligand_geometry"] = sorted(
+            (
+                [
+                    obj["native_node_index"],
+                    len(obj.data.polygons),
+                    obj.data.materials[0].node_tree.nodes.get("Principled BSDF").inputs["Alpha"].default_value,
+                ]
+                for obj in (() if ligand is None else ligand.objects)
+            ),
+            key=lambda row: row[0],
+        )
     if gpu is not None:
         receipt["gpu"] = gpu
     if scene.cycles.use_denoising:

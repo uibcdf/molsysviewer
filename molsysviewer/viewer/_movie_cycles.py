@@ -76,6 +76,7 @@ def _frame(folder, view, index, at, session_hash, sequence_frames):
         != (contacts["status"], contacts["n_observations"], contacts["links"])
         or sample["phase"] != appearance.get(("annotation", "phase", "text"))
         or sample["ligand_representation"] != appearance.get(("region", "ligand", "representation"))
+        or sample.get("ligand_alpha") != appearance.get(("region", "ligand", "alpha"))
         or ("lighting" in sample and sample["lighting"] != appearance.get(("scene", None, "lighting")))
         or sample["show_contacts"] != (visibility["interaction", "contacts"] and bool(contacts["links"]))
         or (anchor is not None) != visibility["annotation", "ligand-label"]
@@ -179,8 +180,7 @@ class PreparedCyclesMovie:
             raise FileNotFoundError(path.parent)
         require_movie_images()
         executable, encoded = await encoder("mp4", _TIMEOUT, "h264")
-        if _sha256(self.executable) != self.executable_hash or _sha256(WORKER) != self.worker_hash:
-            raise ValueError("Blender or its worker changed. Configure the prepared Movie again.")
+        await asyncio.to_thread(self._check_inputs)
         view, job, job_id = movie._view, object(), uuid4().hex
         revisions = None
 
@@ -265,6 +265,29 @@ class PreparedCyclesMovie:
             if movie._export_job is job:
                 movie._export_job = None
                 movie._studio_runtime_changed()
+
+    def _check_inputs(self, index=None):
+        if _sha256(self.executable) != self.executable_hash or _sha256(WORKER) != self.worker_hash:
+            raise ValueError("Blender or its worker changed. Configure the prepared Movie again.")
+        frames = self.frames if index is None else (self.frames[index],)
+        for packet, project, overlay, hashes in frames:
+            if (
+                _sha256(project) != hashes["project_hash"]
+                or _sha256(project.with_name("packet.json")) != hashes["packet_hash"]
+                or _sha256(overlay) != packet["overlay_sha256"]
+            ):
+                raise ValueError("A prepared Cycles input changed. Configure the prepared Movie again.")
+
+    async def preview_image(self, index, path, *, size, samples):
+        await asyncio.to_thread(self._check_inputs, index)
+        packet, project, _, hashes = self.frames[index]
+        observation = await render_cpu_still(
+            self.executable, project, path, width=size[0], height=size[1], samples=samples,
+            threads=4, timeout=_TIMEOUT, project_sha256=hashes["project_hash"],
+        )
+        checked_render(packet, path, observation, **hashes, executable_hash=self.executable_hash,
+                       samples=samples, size=size)
+        return path.read_bytes(), observation
 
     async def _batch(self, start):
         if self.workers == 1:

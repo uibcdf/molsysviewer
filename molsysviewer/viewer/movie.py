@@ -947,8 +947,8 @@ class MovieManager:
 
         Supply trusted local Blender projects, the matching saved Movie and an
         explicit work directory for resumable films. Configure the 2 and 24 fps
-        profiles separately. The output is MP4, with fixed lighting and embedded
-        scientific overlays. Each of the one or two CPU workers uses four threads.
+        profiles separately. MP4 includes verified lighting and scientific
+        overlays. Each of the one or two CPU workers uses four threads.
         """
         from ._movie_cycles import PreparedCyclesMovie
 
@@ -956,8 +956,32 @@ class MovieManager:
         if owner.job is not None:
             raise ValueError("Finish the current Movie operation before configuring Cycles.")
         profile = PreparedCyclesMovie(self, directory, session_path, work_dir, blender_executable, fps=fps, workers=workers)
+        pane = owner.cycles_preview
+        if pane is not None and not pane.closed and pane._profile is owner.cycles.get(fps):
+            pane.close()
         owner.cycles[fps] = profile
         owner.publish()
+
+    def open_prepared_cycles_preview(self, *, fps: int = 2):
+        """Open an optional Jupyter pane for a configured Cycles Movie.
+
+        Display the returned object's `widget` next to the live view. The slider
+        seeks the native canvas at exact prepared times and queues draft and
+        refined images. Close the pane with its Close button or `close()`.
+        """
+        from ._movie_baseline import check_idle
+        from ._movie_cycles_preview import MovieCyclesPreview
+
+        owner = self._studio_owner()
+        profile = owner.cycles.get(fps) if type(fps) is int else None
+        if owner.closed or profile is None or not profile.available(self):
+            raise ValueError("Configure the matching prepared Cycles Movie in Python first.")
+        check_idle(self)
+        pane = owner.cycles_preview
+        if pane is not None and (not pane.closed or pane.rendering):
+            raise ValueError("Close the existing Cycles preview and let its worker stop first.")
+        owner.cycles_preview = MovieCyclesPreview(self, profile)
+        return owner.cycles_preview
 
     async def export_prepared_cycles_async(
         self, path: str | Path, *, fps: int = 2, overwrite: bool = False, on_progress=None,
@@ -1001,6 +1025,8 @@ class MovieManager:
         self._import_review = None
         self._studio_revision += 1
         if self._studio is not None:
+            if self._studio.cycles_preview is not None:
+                self._studio.cycles_preview.cancel()
             self._studio.publish()
 
     def _studio_owner(self):

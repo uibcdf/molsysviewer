@@ -45,10 +45,36 @@ def require(ok, reason):
         raise ValueError(reason)
 
 
-def prepare(output):
+def prepare(output, *, surface=False):
     output.mkdir()
     view, context = make_story_view()
     with view:
+        if surface:
+            view.movie.update_track(
+                "ligand-style",
+                keys=[
+                    {"time_ms": 1000, "value": "molecular-surface"},
+                    {"time_ms": 2500, "value": "spacefill"},
+                ],
+            )
+            view.movie.update_track(
+                "pocket",
+                keys=[
+                    {"time_ms": 500, "value": True},
+                    {"time_ms": 1500, "value": False},
+                    {"time_ms": 2000, "value": True},
+                ],
+            )
+            view.movie.add_track(
+                {
+                    "tag": "ligand-opacity",
+                    "target": {"domain": "region", "tag": "ligand"},
+                    "property": "alpha",
+                    "keys": [
+                        {"time_ms": at, "value": alpha} for at, alpha in ((1000, 0.58), (2000, 0.58), (2500, 1.0))
+                    ],
+                }
+            )
         recipe = view.movie.to_dict()
         view.save_session(output / "story.msv")
     with load_session(output / "story.msv") as reopened:
@@ -194,7 +220,7 @@ def _sample_lighting(sample):
     )
 
 
-def _meshes(draw, scene, atoms):
+def _meshes(draw, scene, atoms, ligand_alpha):
     model, buffer = read_glb(scene)
     require(len(model["nodes"]) == draw["nodeCount"], "The native GLB geometry inventory changed.")
     rows, arrays, ligand = [], {}, []
@@ -217,6 +243,15 @@ def _meshes(draw, scene, atoms):
                 require((colors[:, 3] == colors[0, 3]).all() and colors[0, 3] > 0, "Unexpected contact alpha.")
                 alpha = int(colors[0, 3]) / 255
             else:
+                if owner == "ligand" and ligand_alpha is not None:
+                    alpha = ligand_alpha
+                    native_alpha = math.floor(alpha * 255 + 0.5)
+                    require(
+                        native_alpha > 0 and np.isin(colors[:, 3], (0, native_alpha)).all(),
+                        "Unexpected native ligand opacity or ownership mask.",
+                    )
+                    colors = colors.copy()
+                    colors[:, 3] = np.where(colors[:, 3] > 0, 255, 0)
                 positions, normals, faces, colors = _opaque_faces(positions, normals, faces, colors)
             if owner == "ligand":
                 ligand.append(positions)
@@ -247,6 +282,19 @@ def transfer(source, native, output, *, follow_movie_lighting=False):
         key = f"{index:02d}"
         draw, geometry, overlay = _read_draw(story, native / key, index, info, coords)
         at, frame = (info["sample"][key] for key in ("time_ms", "structure_index"))
+        ligand_alpha = next(
+            (
+                row["value"]
+                for row in info["sample"]["appearance"]
+                if (row["domain"], row["tag"], row["property"]) == ("region", "ligand", "alpha")
+            ),
+            None,
+        )
+        if ligand_alpha is not None:
+            require(
+                math.isclose(draw["received"]["ligand"]["alpha"], ligand_alpha, abs_tol=1e-7, rel_tol=0),
+                f"The native ligand opacity differs from Movie at {at:g} ms.",
+            )
         ligand_atoms = story["context"]["ligand"]
         dst = output / key
         dst.mkdir()
@@ -254,13 +302,14 @@ def transfer(source, native, output, *, follow_movie_lighting=False):
         signature = (
             draw["geometry_sha256"],
             frame,
+            ligand_alpha,
             canonical([draw[key] for key in ("center", "owners", "nodeCount")]),
         )
         if signature in mesh_cache:
             rows, reference, bounds = mesh_cache[signature]
             os.link(reference, buffers)
         else:
-            rows, arrays, bounds = _meshes(draw, geometry, coords[frame, ligand_atoms])
+            rows, arrays, bounds = _meshes(draw, geometry, coords[frame, ligand_atoms], ligand_alpha)
             np.savez(buffers, **arrays)
             mesh_cache[signature] = rows, buffers, bounds
         if bounds is not None:
@@ -320,6 +369,8 @@ def transfer(source, native, output, *, follow_movie_lighting=False):
                 f"The native lighting differs from the Movie at {at:g} ms.",
             )
             packet["movie_sample"]["lighting"] = light
+        if ligand_alpha is not None:
+            packet["movie_sample"]["ligand_alpha"] = ligand_alpha
         (dst / "packet.json").write_bytes(canonical(packet))
     require(
         np.allclose(bounds_by_time[1500] - bounds_by_time[1000], [100, 0, 0], atol=2e-5, rtol=0)
@@ -471,6 +522,7 @@ if __name__ == "__main__":
     commands = parser.add_subparsers(dest="action", required=True)
     author = commands.add_parser("prepare")
     author.add_argument("output", type=Path)
+    author.add_argument("--surface", action="store_true")
     resampling = commands.add_parser("resample")
     resampling.add_argument("source", type=Path)
     resampling.add_argument("output", type=Path)
@@ -485,7 +537,7 @@ if __name__ == "__main__":
     cinema.add_argument("--jobs", type=int, choices=(1, 2), default=1)
     args = parser.parse_args()
     if args.action == "prepare":
-        prepare(args.output)
+        prepare(args.output, surface=args.surface)
     elif args.action == "resample":
         resample(args.source, args.output)
     elif args.action == "transfer":

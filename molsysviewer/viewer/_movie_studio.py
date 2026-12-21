@@ -53,6 +53,7 @@ class MovieStudio:
         self.progress = None
         self.last_output = None
         self.cycles = {}
+        self.cycles_preview = None
 
     @property
     def view(self):
@@ -378,6 +379,8 @@ class MovieStudio:
 
     def close(self):
         self.closed = True
+        if self.cycles_preview is not None:
+            self.cycles_preview.close()
         for job in (self.job, self.pause_job):
             if job is not None:
                 self._cancel(job)

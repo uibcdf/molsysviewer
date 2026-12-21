@@ -36,7 +36,8 @@ def camera_world(pose, origin, scale):
 
 
 def checked_render(
-    packet, image, observation, *, packet_hash, project_hash, executable_hash, samples=SAMPLES, denoise=False
+    packet, image, observation, *, packet_hash, project_hash, executable_hash, samples=SAMPLES, denoise=False,
+    size=RENDER_SIZE,
 ):
     source = packet["scene"]["source"]
     expected = {key: source[key] for key in ("pdb_id", "frame", "source_frame")}
@@ -51,7 +52,7 @@ def checked_render(
         and observation["blender_frame"] == 1 + packet["movie_sample"]["index"]
         and np.allclose(observation["camera_world"], camera, atol=2e-6, rtol=0)
         and observation["project_sha256"] == project_hash
-        and observation["size_px"] == list(RENDER_SIZE)
+        and observation["size_px"] == list(size)
         and observation["samples"] == samples
         and observation["denoise"] is denoise
         and (not denoise or observation["denoiser"] == "OPENIMAGEDENOISE")
@@ -60,6 +61,18 @@ def checked_render(
         f"Changed Cycles input, camera or image at {packet['movie_sample']['time_ms']} ms.",
     )
     _check_lighting(packet["movie_sample"], observation["lighting"])
+    if "ligand_alpha" in packet["movie_sample"]:
+        actual = observation.get("ligand_geometry", [])
+        expected = [row for row in packet["meshes"] if row["owner"] == "ligand"]
+        require(
+            "ligand_geometry" in observation
+            and len(actual) == len(expected)
+            and all(
+                got[:2] == [row["index"], row["triangles"]] and np.isclose(got[2], row["alpha"], atol=1e-6, rtol=0)
+                for got, row in zip(actual, expected, strict=True)
+            ),
+            f"Blender changed the ligand geometry or opacity at {packet['movie_sample']['time_ms']} ms.",
+        )
 
 
 def _check_lighting(sample, observed):

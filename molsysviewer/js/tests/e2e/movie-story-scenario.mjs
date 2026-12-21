@@ -13,7 +13,7 @@ async function native(page) {
         const region = (tag) => { const entry = c.state.regionIndex.get(tag);
             const cells = entry.representations.map((ref) => c.plugin.state.data.cells.get(ref));
             return { visible: cells.some((cell) => cell.obj.data.repr.renderObjects.some((obj) => obj.state.visible)),
-                representation: cells[0].params.values.type.name }; };
+                representation: cells[0].params.values.type.name, alpha: cells[0].obj.data.repr.props.alpha }; };
         const phase = representations("annotation", "phase").flatMap((cell) => [cell.obj.data.repr.props.customText,
             ...cell.obj.data.repr.getAllLoci().map((loci) => loci.shape?.sourceData?.text)]).find((v) => typeof v === "string");
         const interaction = c.interactions.summaries.find((row) => row.tag === "contacts");
@@ -48,6 +48,8 @@ function check(actual, expected) {
     assert.equal(actual.measurementVisible, visible("measurement", "candidate-distance"));
     assert.ok(Math.abs(actual.measurementAngstrom - expected.measurement_nm * 10) < 1e-4, "native measurement uses current coordinates and angstroms");
     assert.equal(actual.ligand.representation, appearance("region", "ligand", "representation"));
+    const alpha = sample.appearance.find(row => row.domain === "region" && row.tag === "ligand" && row.property === "alpha");
+    if (alpha) assert.ok(Math.abs(actual.ligand.alpha - alpha.value) < 1e-7, "native ligand opacity");
     assert.equal(actual.phase, appearance("annotation", "phase", "text"));
     assert.equal(actual.plotIndex, String(sample.structure_index));
     const light = appearance("scene", null, "lighting");
