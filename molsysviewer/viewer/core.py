@@ -186,6 +186,9 @@ class MolSysView(
         cycles = self.export._cycles_studio
         if cycles is not None:
             actions.insert(0, ("pending Studio Cycles render", cycles.close))
+        linked = self.export._linked_cycles_preview
+        if linked is not None:
+            actions.insert(0, ("linked Cycles preview", linked.close))
         movie = getattr(self, "movie", None)
         if movie is not None:
             actions.insert(0, ("pending Movie review", movie._invalidate_observation))

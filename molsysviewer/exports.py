@@ -108,6 +108,7 @@ class ExportManager:
     def __init__(self, view: Any) -> None:
         self._view = view
         self._cycles_studio = None
+        self._linked_cycles_preview = None
         self._last_cycles_still_observation = None
 
     @signal(tags=["export", "html"], extra_factory=_export_html_signal_extra)
@@ -253,7 +254,31 @@ class ExportManager:
         if self._cycles_studio is not None and self._cycles_studio.job_id is not None:
             raise RuntimeError("Cancel the current Cycles job before reconfiguring it.")
         self._cycles_studio = CyclesStudio(self._view, filename, session_path, blender_executable, samples, gpu_uuid)
+        if self._linked_cycles_preview is not None:
+            self._linked_cycles_preview.close()
         self._cycles_studio.publish()
+
+    def open_linked_cycles_preview(self, *, reuse_worker: bool = False):
+        """Return an opt-in notebook pane for the prepared 181L camera and section.
+
+        Configure the trusted still project first and display the returned
+        object's `widget` alongside the view. The pane renders on CPU and
+        follows the settled Mol* camera and original structural section.
+        A reused CPU process requires explicit opt-in and retires after
+        five idle seconds.
+        """
+        from .viewer._cycles_linked import LinkedCyclesPreview
+
+        studio = self._cycles_studio
+        if type(reuse_worker) is not bool:
+            raise ValueError("Choose process reuse with a boolean.")
+        if self._view.closed or studio is None or studio.linked_scene is None:
+            raise ValueError("Configure the prepared 181L Cycles still before linking a preview.")
+        pane = self._linked_cycles_preview
+        if pane is not None and (not pane.closed or not pane._watcher.done()):
+            raise ValueError("Close the current preview and wait for its render process to stop.")
+        self._linked_cycles_preview = LinkedCyclesPreview(studio, reuse_worker=reuse_worker)
+        return self._linked_cycles_preview
 
     @property
     def last_cycles_still_observation(self) -> dict | None:

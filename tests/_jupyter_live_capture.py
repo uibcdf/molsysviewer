@@ -32,6 +32,7 @@ _PROFILES = (
     "point-placement",
     "studio-review",
     "cycles",
+    "cycles-linked",
     "cycles-movie",
 )
 
@@ -245,6 +246,7 @@ def _safe_browser_summary(path: Path) -> dict:
         "movie_authoring_cases",
         "movie_story_cases",
         "cycles_cases",
+        "cycles_linked_cases",
         "cycles_movie_cases",
     ):
         value = report.get(key)
@@ -562,7 +564,7 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
                     runpy.run_path(str(Path(__file__).with_name("_jupyter_widget_lifecycle.py")))["notebook_cells"]()
                 )
             ]
-        elif profile in {"movie", "movie-story", "result-plots", "site-picks", "point-placement", "studio-review", "cycles", "cycles-movie"}:
+        elif profile in {"movie", "movie-story", "result-plots", "site-picks", "point-placement", "studio-review", "cycles", "cycles-linked", "cycles-movie"}:
             import runpy
 
             modules = ("molsysviewer", "molsysmt", "pyunitwizard", "molsysmt._rust")
@@ -570,6 +572,8 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
                 modules += ("imageio", "imageio_ffmpeg")
             elif profile == "cycles":
                 modules += ("molsysviewer.viewer._cycles_studio", "molsysviewer._private.cycles_worker")
+            elif profile == "cycles-linked":
+                modules += ("molsysviewer.viewer._cycles_linked", "molsysviewer._private.cycles_warm")
             elif profile == "cycles-movie":
                 modules += ("molsysviewer.viewer._movie_cycles", "molsysviewer._private.cycles_worker", "imageio_ffmpeg")
             expected = {}
@@ -637,6 +641,7 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
                     "point-placement": "_jupyter_point_placement.mjs",
                     "studio-review": "_jupyter_studio_review.mjs",
                     "cycles": "_jupyter_live_capture.mjs",
+                    "cycles-linked": "_jupyter_live_capture.mjs",
                     "cycles-movie": "_jupyter_live_capture.mjs",
                 }[profile]
             )

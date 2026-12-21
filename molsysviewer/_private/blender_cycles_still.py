@@ -94,6 +94,61 @@ def apply_live_camera(camera, scene, packet, request):
         raise ValueError("Blender could not represent the captured field of view")
 
 
+def apply_live_section(packet, section):
+    import bmesh
+    import numpy as np
+
+    if packet["format"] != SOURCE_TEXTS["MolSysViewer 181L source"]:
+        raise ValueError("Live section edits require the prepared 181L project.")
+    basis = Matrix(packet["world_from_source"])
+    scale = packet["angstrom_per_unit"]
+    point = basis @ ((Vector(section["point_angstrom"]) - Vector(packet["origin_angstrom"])) / scale)
+    normal = (basis @ Vector(section["normal"])).normalized()
+    if not normal.length:
+        raise ValueError("The live section has no normal.")
+    sources = bpy.data.collections["Original geometry · uncropped"]
+    kept = bpy.data.collections["Structure · original side"]
+    inverted = bpy.data.collections["Structure · inverted side"]
+    wall = bpy.data.collections["Channel wall · both mouths"]
+    by_node = {obj["index"]: obj.data for obj in sources.objects if obj.get("scope") == "structure"}
+    if not by_node or {obj["source_node"] for obj in kept.objects} != set(by_node) or not wall.objects:
+        raise ValueError("The prepared 181L project lacks its original geometry or fixed wall.")
+    inverted.hide_render = True
+    summary = []
+    for obj in sorted(kept.objects, key=lambda item: item["source_node"]):
+        node = obj["source_node"]
+        copy = by_node[node].copy()
+        bm = bmesh.new()
+        try:
+            bm.from_mesh(copy)
+            if not section["hidden"]:
+                bmesh.ops.bisect_plane(
+                    bm, geom=[*bm.verts, *bm.edges, *bm.faces], dist=1e-7, plane_co=point, plane_no=normal,
+                    clear_outer=not section["invert"], clear_inner=section["invert"],
+                )
+            bm.to_mesh(copy)
+        finally:
+            bm.free()
+        copy.update()
+        if copy.polygons:
+            normals = np.empty((3, len(copy.vertices)), dtype=np.float32)
+            for axis, values in zip("XYZ", normals, strict=True):
+                copy.attributes[f"MolSysViewer normal {axis}"].data.foreach_get("value", values)
+            lengths = np.linalg.norm(normals, axis=0)
+            np.divide(normals, lengths, out=normals, where=lengths > 0)
+            copy.polygons.foreach_set("use_smooth", np.ones(len(copy.polygons), dtype=np.bool_))
+            copy.normals_split_custom_set_from_vertices(normals.T.tolist())
+        obj.driver_remove("hide_render")
+        obj.hide_render = False
+        obj.data = copy
+        side = -1 if section["invert"] else 1
+        furthest = max((side * (v.co - point).dot(normal) * scale for v in copy.vertices), default=0)
+        if not section["hidden"] and furthest > 2e-4:
+            raise ValueError("The rebuilt geometry crosses the discarded side of the plane.")
+        summary.append([node, len(copy.polygons), furthest])
+    return {"structure": summary, "wall": [[obj["source_node"], len(obj.data.polygons)] for obj in wall.objects]}
+
+
 def render(work):
     if bpy.app.version[:2] != (4, 5):
         raise RuntimeError(f"The Cycles experiment requires Blender 4.5 LTS; received {bpy.app.version_string}")
@@ -122,6 +177,9 @@ def render(work):
         if packet is None:
             raise ValueError("The Blender project does not carry its source scene")
         apply_live_camera(camera, scene, packet, request)
+    section_geometry = None
+    if "live_section" in request:
+        section_geometry = apply_live_section(packet, request["live_section"])
     sampled = (
         packet["movie_sample"]
         if packet is not None and packet["format"] == SOURCE_TEXTS["MolSysViewer Movie sample"]
@@ -257,11 +315,29 @@ def render(work):
         receipt["denoiser"] = scene.cycles.denoiser
     if "live_camera" in request:
         receipt.update(live_camera=request["live_camera"], source_session_sha256=request["source_session_sha256"])
+    if section_geometry is not None:
+        receipt.update(live_section=request["live_section"], section_geometry=section_geometry)
     (work / "render.json").write_text(json.dumps(receipt, allow_nan=False, sort_keys=True))
+
+
+def serve(work):
+    """Reopen the pinned project for each private CPU preview job."""
+    for line in sys.stdin:
+        job = line.strip()
+        if not job.isascii() or not job.isdecimal():
+            raise ValueError("Invalid private Blender preview job.")
+        folder = work / job
+        bpy.ops.wm.open_mainfile(filepath=str(work / "input.blend"), load_ui=False, use_scripts=False)
+        render(folder)
+        print(f"MSV_CYCLES done {job}", flush=True)
 
 
 if __name__ == "__main__":
     import bpy
     from mathutils import Matrix, Vector
 
-    render(Path(sys.argv[sys.argv.index("--") + 1]))
+    args = sys.argv[sys.argv.index("--") + 1:]
+    if len(args) == 2 and args[1] == "--serve":
+        serve(Path(args[0]))
+    else:
+        render(Path(args[0]))

@@ -27,6 +27,14 @@ from .visual_capture import (
 _CHANGED = "The view differs from the prepared Cycles scene. Reopen the matching session and pause playback."
 
 
+def _linked_scene(state, section_tag):
+    sections = state.get("sections", [])
+    if len(sections) != 1 or sections[0].get("tag") != section_tag:
+        raise ValueError("The linked preview requires the original 181L structural section.")
+    fixed = {key: value for key, value in sections[0].items() if key not in ("point", "normal", "invert", "hidden")}
+    return _scene_key({**state, "sections": [fixed]}, version=2)
+
+
 @dep_digest("blender")
 def _default_executable():
     return Path(shutil.which("blender")).resolve(strict=True)
@@ -57,6 +65,7 @@ class CyclesStudio:
         if self.project.suffix.lower() != ".blend" or source.suffix.lower() != ".msv":
             raise ValueError("Select a trusted .blend project and its matching .msv session.")
         self.project_sha256 = _sha256(self.project)
+        self.executable_sha256 = _sha256(self.executable)
         self.source_sha256 = _sha256(source)
         reference = load_session(source)
         try:
@@ -65,6 +74,8 @@ class CyclesStudio:
                 raise ValueError("This Cycles route requires a prepared scene with one structure.")
             self.scene = _scene_key(state, version=2)
             self.binding = _binding(reference, state)
+            self.section_tag = "open-channel" if [row["tag"] for row in state["sections"]] == ["open-channel"] else None
+            self.linked_scene = _linked_scene(state, self.section_tag) if self.section_tag else None
         finally:
             reference.close()
         if _sha256(source) != self.source_sha256:
@@ -108,15 +119,18 @@ class CyclesStudio:
             raise
         self.publish()
 
-    async def render(self):
+    async def capture(self, *, linked=False, timeout=12):
         view = self.view
-        deadline = time.monotonic() + 12
+        deadline = time.monotonic() + timeout
         request = None
 
         def begin_capture():
             nonlocal request
             captured, request = prepare_live_capture(view, timeout=max(1e-9, deadline - time.monotonic()))
-            if captured.protocol_version != 2 or _scene_key(captured.state, version=2) != self.scene:
+            check_key = (
+                _linked_scene(captured.state, self.section_tag) if linked else _scene_key(captured.state, version=2)
+            )
+            if captured.protocol_version != 2 or check_key != (self.linked_scene if linked else self.scene):
                 raise ValueError(_CHANGED)
             send_live_capture(view, request, protocol_version=captured.protocol_version)
             return captured
@@ -136,13 +150,27 @@ class CyclesStudio:
                 fov = camera.get("fov")
                 if camera.get("mode") != "perspective" or type(fov) not in (int, float) or not 0 < fov < math.pi:
                     raise ValueError("Use a perspective camera for this prepared Cycles project.")
-                return {key: camera[key] for key in ("position", "target", "up", "mode", "fov")}
+                pose = {key: camera[key] for key in ("position", "target", "up", "mode", "fov")}
+                if not linked:
+                    return pose
+                section, = state["sections"]
+                return {
+                    "camera": pose,
+                    "section": {
+                        "point_angstrom": [10 * value for value in section["point"]],
+                        "normal": section["normal"],
+                        "invert": section.get("invert", False),
+                        "hidden": section.get("hidden", False),
+                    },
+                }
 
-            camera = await _capture_owned_call(view, freeze_camera, deadline=deadline)
+            return await _capture_owned_call(view, freeze_camera, deadline=deadline)
         finally:
             if request is not None:
                 view._frontend_requests.cancel(request)
 
+    async def render(self):
+        camera = await self.capture()
         self.phase = "rendering"
         self.publish()
         with tempfile.TemporaryDirectory(prefix="msv-studio-cycles-") as scratch:

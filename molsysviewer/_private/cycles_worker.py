@@ -179,6 +179,7 @@ async def render_still(
     on_line=None,
     gpu_uuid=None,
     live_camera=None,
+    live_section=None,
     source_session_sha256=None,
     project_sha256=None,
 ):
@@ -214,6 +215,10 @@ async def render_still(
     request = {"size_px": [width, height], "samples": samples, "seed": seed, "threads": threads, "denoise": denoise}
     if live_camera is not None:
         request.update(live_camera=live_camera, source_session_sha256=source_session_sha256)
+    if live_section is not None:
+        if live_camera is None:
+            raise ValueError("A live section requires an identified live camera and source session.")
+        request["live_section"] = live_section
     gpu = _nvidia_device(gpu_uuid) if gpu_uuid is not None else None
     with tempfile.TemporaryDirectory(prefix=".msv-cycles-", dir=destination.parent) as scratch:
         work = Path(scratch)

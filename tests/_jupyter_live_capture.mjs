@@ -303,6 +303,12 @@ try{
  if(process.env.PW_CHROMIUM_BIN)options.executablePath=process.env.PW_CHROMIUM_BIN;
  browser=await chromium.launch(options);
  page=await browser.newPage({viewport:{width:1440,height:1100}});page.setDefaultTimeout(30000);
+ let linked;
+ let kernelTransport;
+ if(config.profile==='cycles-linked'){
+  linked=await import('./_jupyter_cycles_linked.mjs');
+  kernelTransport=await linked.trackKernelTransport(page);
+ }
  report.websocket_frames=[];
  page.on('websocket',socket=>{
   if(!new URL(socket.url()).pathname.endsWith('/channels'))return;
@@ -331,6 +337,9 @@ try{
   await cell.locator('[data-molsysviewer-canvas-output] canvas').waitFor();
   const {receiveJupyterCycles}=await import('./_jupyter_cycles.mjs');
   await receiveJupyterCycles({browser,page,kernel,config,report,setStage:value=>{stage=value;}});
+ }else if(config.profile==='cycles-linked'){
+  await cell.locator('[data-molsysviewer-canvas-output] canvas').first().waitFor();
+  await linked.receiveLinkedCycles({page,kernel,config,report,transport:kernelTransport,setStage:value=>{stage=value;}});
  }else if(config.profile==='cycles-movie'){
   await cell.locator('[data-molsysviewer-canvas-output] canvas').waitFor();
   const {receiveJupyterCyclesMovie}=await import('./_jupyter_cycles_movie.mjs');
