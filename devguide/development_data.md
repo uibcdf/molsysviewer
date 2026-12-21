@@ -4348,3 +4348,59 @@ python -B -m devtools.benchmarks.rendering_181l_webgpu \
 EGL_PLATFORM=surfaceless VK_DRIVER_FILES=/usr/share/vulkan/icd.d/nvidia_icd.json \
 node molsysviewer/js/tests/perf/181l-webgpu.mjs "$work/gpu"
 ```
+
+## December 21 181L linked Cycles and offscreen
+
+`qualification/pre-1.0/2026-12-21-181l-linked-cycles-offscreen/` contains the
+common offscreen geometry and Blender project, the four-sample-count
+comparison matrix and PNGs, and the live Jupyter and physical Chrome
+receipts from `2ef6f788d5d6f2a74dc1e8485ce288c2cc7e14ed`. Verify its
+`SHA256SUMS` before using any artifact. The producer
+receipt identifies the source revision, test environment, renderer
+binaries and frozen inputs.
+[Results](performance/181l_linked_cycles_and_offscreen_20261221.md)
+
+In a notebook, configure the [prepared still](#december-20-native-jupyter-cycles),
+display the view and then display the comparison widget.
+
+```python
+from IPython.display import display
+
+display(view)
+preview = view.export.open_linked_cycles_preview(reuse_worker=True)
+display(preview.widget)
+```
+
+The receiver uses two independently displayed views and deliberately
+closes their kernel WebSocket with Blender in flight.
+
+```bash
+MOLSYSVIEWER_RENDERING_DATA="$data" MOLSYSVIEWER_181L_BLENDER="$MSV_BLENDER_EXE" \
+PW_CHROMIUM_BIN=/usr/bin/google-chrome \
+python -B tests/_jupyter_live_capture.py --profile cycles-linked --output "$work/linked"
+```
+
+For the GPU route, use the [native comparison recipe](#december-20-linked-cycles-movie-and-gpu)
+to produce the GPU input and native reference. Pass the HP35 fixture
+directory as the third CLI argument to exercise browser-side trajectory
+transport too.
+
+```bash
+base="$data/qualification/pre-1.0"
+EGL_PLATFORM=surfaceless VK_DRIVER_FILES=/usr/share/vulkan/icd.d/nvidia_icd.json \
+node molsysviewer/js/tests/perf/181l-webgpu.mjs "$work/gpu" "$base/2026-12-11-scale/fixtures"
+```
+
+For the matched still, use the saved `common` directory or reproduce it
+with Blender in background mode using the original editable project and
+`devtools/benchmarks/blender_181l_offscreen.py -- prepare <output>`.
+Set `ospray` to the verified OSPRay 3.2.0 x86_64 distribution and
+`gpu_uuid` to a free physical OptiX device.
+
+```bash
+study="$base/2026-12-21-181l-linked-cycles-offscreen"
+g++ -std=c++17 -O2 -I"$ospray/include" -L"$ospray/lib" -Wl,-rpath,"$ospray/lib" \
+    devtools/benchmarks/rendering_181l_ospray.cpp -lospray -o "$work/ospray-181l"
+python -B -m devtools.benchmarks.rendering_181l_offscreen \
+    "$MSV_BLENDER_EXE" "$study/common" "$work/ospray-181l" "$ospray/lib" "$gpu_uuid" "$work/offscreen"
+```

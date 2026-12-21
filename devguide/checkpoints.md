@@ -2,10 +2,10 @@
 
 ## Resume in one page
 
-**2026-12-20 — linked Cycles Movie preview in Jupyter and physical GPU controls.**
+**2026-12-21 — live linked Cycles, physical browser WebGPU and matched offscreen renders.**
 Start from Forgejo `main` in `MolI_dev@3.14`. The latest rendering
-producer is `15def45b`. The current plan records dependencies and
-acceptance checks for each phase. [Delivery order](pre_1_0_rendering_work_plan.md#delivery-order)
+checkpoint records code, inputs and acceptance checks.
+[Delivery order](pre_1_0_rendering_work_plan.md#delivery-order)
 
 - **Completed.** Phase 0a is implemented. Phase 0b and phase 1 have
   automated evidence on the measured hosts. Phase 2 has independently
@@ -62,6 +62,12 @@ acceptance checks for each phase. [Delivery order](pre_1_0_rendering_work_plan.m
   The 181L comparison reproduces picks in native Vulkan and physical
   WebGL2. Both HP35 scales preserve coordinate order through reused GPU
   buffers. [Shared evidence](development_data.md#december-20-linked-cycles-movie-and-gpu)
+- **Live linked 181L and offscreen comparison.** Two notebook panes receive
+  live camera and cut revisions, recover across kernel WebSocket
+  reconnection and compare isolated and reused Blender children. Physical
+  Chrome WebGPU matched 181L and transported both HP35 scales. The neutral
+  offscreen control compares CPU and OptiX Cycles with OSPRay CPU.
+  [December 21 evidence](performance/181l_linked_cycles_and_offscreen_20261221.md)
 - **Pending review.** Physical display, visible Qt and human print review
   are deferred. Public presets and composition controls await a design
   decision. Hosted CI remains due at the applicable validation checkpoints.
@@ -346,12 +352,13 @@ with its owner's reading packet. Record findings against the exact revision.
 
 ### Resume development
 
-**Next implementation.** Follow camera and cut changes from the live
-181L canvas. Exercise two independently owned comparison panes and a
-transport reconnect with an older refinement in flight. Measure a reused
-worker with an idle expiry. The browser WebGPU path needs a host with a
-usable adapter. Visible Qt and installed artifacts have their own
-receiving checks.
+**Next implementation.** Extend live preview beyond the single prepared
+181L structural section and verify promotion of a settled preview to a
+full render. Compare preview-disabled and live navigation on the same
+physical canvas. For browser WebGPU, use the physical-adapter control to test
+overlapping representations, annotations and Mol* scene ownership.
+Repeat the offscreen comparison at publication resolution. Visible Qt
+and installed artifacts have their own receiving checks.
 [Phase 6 exit criteria](pre_1_0_rendering_work_plan.md#6-interactive-blender-preview-in-jupyter-and-qt)
 
 **Remaining phase 2 work.** Verify the [1TCD proofs](development_data.md#december-20-tctim-illustration)
