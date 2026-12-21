@@ -78,3 +78,30 @@ editable. **TcTIM linked distances.svg** is available in the Text
 Editor and as a separate vector file. The browser control qualifies
 one measured frame and a perspective camera. Visible Qt, installed
 artifacts and the interim human print review remain separate checks.
+
+## Two independent sections in a saved Movie
+
+The [TcTIM benchmark](../../devtools/benchmarks/rendering_tctim_section_movie.py)
+authors two named section tracks and edits their final keys before saving
+and reopening the measured 1TCD session. X moves first and retains the
+side opposite its normal. Y moves later and retains the side along its
+normal. Six Movie samples from 0 to 2,000 ms match an independent
+piecewise-linear calculation. Both backends use the camera and field of
+view measured in the prepared scene.
+
+Cycles rebuilt both cartoon meshes at all six samples. The retained
+count increased from 29,579 to 65,010 faces. The geometric verifier
+checked the retained half-space for both planes and all 68 scalar sites
+kept their source atom identity and colour. The source packet records
+103 measured contacts. Offline Movie playback in Chromium on physical
+WebGL2 matched the anchor, normal and retained side for both tagged planes
+at ten native draws, including reverse seeks and three draws after
+reloading the presentation.
+
+The first HTML export encountered an unsupported interaction series in
+the saved scene. That series is hidden throughout this Movie. The
+exporter now records the visual omission in the manifest and keeps the
+scientific analysis in the MSV. A Movie that uses an unsupported series
+still refuses the export. The render comparison covers this prepared
+single molecular frame and the six Cycles PNGs.
+[Shared evidence and replay](../development_data.md#december-21-official-mol-provider-and-two-tctim-cuts)

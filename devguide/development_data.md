@@ -4749,3 +4749,36 @@ PW_CHROMIUM_BIN=/usr/bin/google-chrome \
 Repeat the [installed notebook replay](#installed-notebook-replay)
 with the verified archived wheel. The test compares three PDFs in memory
 and leaves only one retained copy in the existing publication archive.
+
+## December 21 official Mol* provider and two TcTIM cuts
+
+`qualification/pre-1.0/2026-12-21-molstar-provider-and-tctim-movie/`
+holds the stock and experimental Mol* receipts, selected native captures,
+the TcTIM Movie MSV, six Cycles renders, and the native clip and camera
+observations. Verify `SHA256SUMS`. The package, source and consumed
+runtime digests are in `origins.json`.
+
+For Mol*, follow the [isolated provider replay](#december-21-studio-publication-and-mol-compatibility)
+with official commit `51e60324c52c8fddf0c14c9478e968078e8dfe81`. Verify
+the original 181L input and archived patch in their respective manifests.
+Run the stock `compatibility` probe, then apply the archived patch and
+run the `compatibility` and `compatibility surface-cpu` probes. The stock
+run retains its expected native pick failure. The released packages
+were inspected from the npm tarballs recorded in `origins.json`.
+[Provider check](performance/publication_api_20261221.md#maintained-provider-check)
+
+For TcTIM, use the [verified Blender 4.5.17 executable](#december-20-editable-tctim-and-studio-cycles)
+and Linux with Python 3.14. The benchmark verifies the original project
+and MSV through their existing inventories, then creates a fresh output
+directory. Chromium receives the HTML from the reopened Movie and
+compares its native planes with the acknowledged Cycles inputs.
+
+```bash
+base="$MOLSYSVIEWER_RENDERING_DATA/qualification/pre-1.0"
+study="$base/2026-12-21-molstar-provider-and-tctim-movie"
+(cd "$study" && sha256sum -c SHA256SUMS)
+python -B -m devtools.benchmarks.rendering_tctim_section_movie \
+    "$MOLSYSVIEWER_RENDERING_DATA" "$MSV_BLENDER_EXE" "$work/tctim"
+EGL_PLATFORM=surfaceless PW_CHROMIUM_BIN=/usr/bin/google-chrome \
+    node molsysviewer/js/tests/perf/tctim-movie-sections.mjs "$work/tctim"
+```

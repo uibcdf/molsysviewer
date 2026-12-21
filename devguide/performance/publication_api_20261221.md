@@ -86,6 +86,28 @@ Both runs extend the isolated experiment. A maintained upstream
 compatibility revision remains due.
 [Upstream revision](https://github.com/molstar/molstar/commit/1e6fa68aaaf1c21d86a60fe18ef029024cadf560)
 
+### Maintained provider check
+
+The published Mol* 5.14.0 browser canvas still uses WebGL. The official
+`master` snapshot `51e60324` is two commits ahead of `1e6fa68a`. Both
+changes leave the graphics package untouched. The physical NVIDIA
+compatibility replay still rejected the colour and picking pipelines
+with implicit `first` interpolation. Only two of six native images
+were distinct and the Asp10 O pick timed out. The reduced depth control
+rejected the stored-depth read and passed the nearest comparison sampler.
+[5.14.0 release](https://github.com/molstar/molstar/releases/tag/v5.14.0)
+[Official source comparison](https://github.com/molstar/molstar/compare/1e6fa68aaaf1c21d86a60fe18ef029024cadf560...51e60324c52c8fddf0c14c9478e968078e8dfe81)
+
+The same snapshot with the archived experimental patch produced six
+distinct native images and the same pick in WebGL2, WebGPU and automatic
+WebGL2 recovery. Recovery retained eight residue atoms with zero
+renderables dropped. The mean absolute clipped image difference was
+14.755 before the patch and 0.097 after it, in 8-bit RGB units. The
+matched CPU surface mesh measured 0.050. This result qualifies the
+tested experimental build on offscreen Chromium. The WebGPU adoption
+gate still needs a maintained fix and visible Vulkan presentation.
+[Inputs and replay](../development_data.md#december-21-official-mol-provider-and-two-tctim-cuts)
+
 ## Physical display
 
 Ixtlilton has no graphical session on `seat0`, and its three GPUs report

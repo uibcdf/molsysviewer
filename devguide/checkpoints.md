@@ -113,6 +113,14 @@ checkpoint records code, inputs and acceptance checks.
   Cycles received matching points after reopen and out-of-order seeks.
   Interruption and resumption reproduce the continuous sequence.
   [Movie evidence](performance/181l_section_movie_20261221.md)
+- **Two independent TcTIM cuts.** The saved Movie and the six prepared
+  Cycles renders preserve both planes and all 68 scalar sites. Physical
+  WebGL2 reproduced both planes in ten draws, including reverse seeks
+  and reopening. [Movie evidence](performance/tctim_blender_20261220.md#two-independent-sections-in-a-saved-movie)
+- **Mol* provider check.** The official `51e60324` snapshot still fails
+  the physical compatibility pick. The archived experimental patch
+  still restores the draw, pick and recovery on the same snapshot.
+  [Provider evidence](performance/publication_api_20261221.md#maintained-provider-check)
 - **Pending review.** A maintained Mol* compatibility provider, an active
   physical seat for visible Qt and Vulkan, and a human print review are
   still due. Hosted CI remains due at the applicable validation checkpoints.
@@ -398,12 +406,14 @@ with its owner's reading packet. Record findings against the exact revision.
 ### Resume development
 
 **Next implementation.** Use the standalone compatibility controls to
-evaluate a maintained provider with compatible picking and depth passes.
-Exercise visible Vulkan and the native Qt walkthrough with the retained
-MolSysViewer wheel when a physical display is active. Use the
-[181L cut sweep](performance/181l_section_movie_20261221.md) when designing
-a reproducible Movie section track. The three pentalanine conformers
-remain independent inputs for prepared-scene reuse.
+receive the first maintained fix that changes picking or depth on the
+compatibility adapter. The [current provider result](performance/publication_api_20261221.md#maintained-provider-check)
+keeps the experimental comparison available. Exercise visible Vulkan and the
+native Qt walkthrough with the retained MolSysViewer wheel when a physical
+display is active. The [181L cut sweep](performance/181l_section_movie_20261221.md)
+and [TcTIM two-plane Movie](performance/tctim_blender_20261220.md#two-independent-sections-in-a-saved-movie)
+qualify anchor animation with fixed normals. Plane orientation and prepared
+rendering across multiple molecular frames remain open.
 
 **Remaining phase 2 work.** Verify the [1TCD proofs](development_data.md#december-20-tctim-illustration)
 and read them alongside [181L](development_data.md#december-19-181l-illustration)
