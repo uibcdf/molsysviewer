@@ -381,9 +381,25 @@ def matte(path):
         ).convert("RGB")
 
 
-async def inspect_video(executable, path, sampling, references, manifest, *, size=SIZE, identity_region=None):
+async def inspect_video(
+    executable,
+    path,
+    sampling,
+    references,
+    manifest,
+    *,
+    size=SIZE,
+    identity_region=None,
+    reference_indices=None,
+    caption_region=None,
+):
     import imageio_ffmpeg
 
+    indices = tuple(range(len(references))) if reference_indices is None else tuple(reference_indices)
+    require(
+        len(indices) == sampling.count and all(0 <= index < len(references) for index in indices),
+        "Every decoded sample needs an expected reference image.",
+    )
     meta = await run_encoder_probe(executable, ["-v", "error", "-i", str(path), "-f", "ffmetadata", "-"], 15)
     value = next(line.split("=", 1)[1] for line in meta.decode().splitlines() if line.startswith("comment="))
     require(json.loads(re.sub(r"\\(.)", r"\1", value)) == manifest, "Encoded video has a different Movie manifest")
@@ -418,15 +434,26 @@ async def inspect_video(executable, path, sampling, references, manifest, *, siz
     with_frames = imageio_ffmpeg.read_frames(str(path), input_params=["-threads", "1"], output_params=["-threads", "1"])
     try:
         metadata = next(with_frames)
-        scores, full = [], []
+        scores, full, captions = [], [], []
         candidates = references if identity_region is None else [ref[identity_region] for ref in references]
+        caption_candidates = [] if caption_region is None else [ref[caption_region] for ref in references]
         for index, blob in enumerate(with_frames):
-            require(index < len(references), "Unexpected additional decoded Movie frame.")
+            require(index < len(indices), "Unexpected additional decoded Movie frame.")
             decoded = np.frombuffer(blob, dtype=np.uint8).reshape(size[1], size[0], 3).astype(np.int16)
             sample = decoded if identity_region is None else decoded[identity_region]
             scores.append([float(np.abs(sample - ref).mean()) for ref in candidates])
+            expected = indices[index]
+            if caption_region is not None:
+                caption = [float(np.abs(decoded[caption_region] - ref).mean()) for ref in caption_candidates]
+                require(
+                    np.argmin(caption) == expected and caption[expected] <= 4,
+                    f"Decoded caption differs from the expected sample at frame {index}.",
+                )
+                captions.append(caption)
             full.append(
-                scores[-1][index] if identity_region is None else float(np.abs(decoded - references[index]).mean())
+                scores[-1][expected]
+                if identity_region is None
+                else float(np.abs(decoded - references[expected]).mean())
             )
     finally:
         with_frames.close()
@@ -435,17 +462,28 @@ async def inspect_video(executable, path, sampling, references, manifest, *, siz
         and metadata["fps"] == float(sampling.rate)
         and abs(metadata["duration"] - float(Fraction(sampling.count, 1) / sampling.rate)) <= 0.01
         and len(scores) == sampling.count
-        and all(np.argmin(row) == index and full[index] <= 4 for index, row in enumerate(scores)),
+        and all(np.argmin(row) == indices[index] and full[index] <= 4 for index, row in enumerate(scores)),
         "Decoded frames differ in dimensions, order, duration or image content",
     )
     result = {"metadata": metadata, "pts_seconds": [str(x) for x in pts]}
+    if captions:
+        result["caption_rgb_mae_by_reference"] = captions
     if identity_region is None:
         return result | {"rgb_mae_by_reference": scores}
     return result | {"identity_rgb_mae_by_reference": scores, "rgb_mae_by_index": full}
 
 
 async def encode(
-    work, plan, sampling, images, observations, *, size=SIZE, filename="181L-cycles.mp4", identity_region=None
+    work,
+    plan,
+    sampling,
+    images,
+    observations,
+    *,
+    size=SIZE,
+    filename="181L-cycles.mp4",
+    identity_region=None,
+    caption_region=None,
 ):
     executable, encoder_record = await encoder("mp4", 15, "h264")
     manifest = {
@@ -453,7 +491,9 @@ async def encode(
         "encoder": encoder_record,
         "rgba_sha256": [item.get("composed_sha256", item["png_sha256"]) for item in observations],
     }
-    references = [np.asarray(matte(image), dtype=np.int16) for image in images]
+    by_image = {image: index for index, image in enumerate(dict.fromkeys(images))}
+    references = [np.asarray(matte(image), dtype=np.int16) for image in by_image]
+    indices = [by_image[image] for image in images]
     video = work / filename
     with TemporaryDirectory(dir=work, prefix=".encoder-") as directory:
         sink = _FrameSink(Path(directory), "mp4", *size, sampling, manifest, executable)
@@ -466,12 +506,28 @@ async def encode(
                     await sink.append(rgb_png.getvalue(), index, 15)
                 await sink.finish(15)
                 observed = await inspect_video(
-                    executable, sink.path, sampling, references, manifest, size=size, identity_region=identity_region
+                    executable,
+                    sink.path,
+                    sampling,
+                    references,
+                    manifest,
+                    size=size,
+                    identity_region=identity_region,
+                    reference_indices=indices,
+                    caption_region=caption_region,
                 )
                 os.link(sink.path, video)
             else:
                 observed = await inspect_video(
-                    executable, video, sampling, references, manifest, size=size, identity_region=identity_region
+                    executable,
+                    video,
+                    sampling,
+                    references,
+                    manifest,
+                    size=size,
+                    identity_region=identity_region,
+                    reference_indices=indices,
+                    caption_region=caption_region,
                 )
         finally:
             await sink.close()

@@ -39,6 +39,20 @@ def _observation(angles, frames=FRAMES):
     }
 
 
+def signed_phi(points):
+    import numpy as np
+
+    a, b, c = np.moveaxis(np.diff(points, axis=-2), -2, 0)
+    first = np.cross(a, b)
+    second = np.cross(b, c)
+    return np.rad2deg(
+        np.arctan2(
+            np.sum(np.cross(first, second) * b, axis=-1) / np.linalg.norm(b, axis=-1),
+            np.sum(first * second, axis=-1),
+        )
+    )
+
+
 def source(session, *, verify_plot=True):
     import molsysmt as msm
     import numpy as np
@@ -59,16 +73,7 @@ def source(session, *, verify_plot=True):
         if not all(sorted(pair) in bonds for pair in zip(QUARTET, QUARTET[1:])):
             raise ValueError("The ordered phi does not follow the saved covalent topology")
         angles = msm.structure.get_dihedral_angles(mol, dihedral_quartets=[list(QUARTET)])
-        points = xyz[:, QUARTET, :]
-        a, b, c = np.diff(points, axis=1).transpose((1, 0, 2))
-        first = np.cross(a, b)
-        second = np.cross(b, c)
-        angle = np.rad2deg(
-            np.arctan2(
-                np.sum(np.cross(first, second) * b, axis=1) / np.linalg.norm(b, axis=1),
-                np.sum(first * second, axis=1),
-            )
-        )
+        angle = signed_phi(xyz[:, QUARTET, :])
         native = puw.get_value(angles, to_unit="degrees")[:, 0]
         if not np.allclose(angle, native, atol=1e-9, rtol=0):
             raise ValueError(f"Independent signed angles differ: {angle} versus {native}")
@@ -242,8 +247,44 @@ def inspect_project(output):
     )
 
 
-def receive(folder):
+def verify_conformer(native, source, index, packet_sha256):
+    """Check the active Blender scene and recompute its own signed dihedral."""
     import numpy as np
+
+    source_frame = source["source_structures"][index]
+    xyz = source["coordinates_angstrom"][index]
+    angle = source["phi_degrees"][index]
+    if native["source_structure"] != source_frame or native["packet_sha256"] != packet_sha256:
+        raise ValueError("The reopened blend is registered against another frame or MSV")
+    if not math.isclose(angle, native["phi_degrees"], abs_tol=1e-10) or angle != native["packet_phi"]:
+        raise ValueError("The retained signed angle differs")
+    for atom, (row, identity, coordinates) in enumerate(zip(native["atoms"], source["atoms"], xyz, strict=True)):
+        name = "phi" if atom in QUARTET else identity[1]
+        radius = 0.16 if identity[1] == "H" else 0.30
+        if (
+            not np.allclose(row["xyz"], coordinates, rtol=0, atol=2e-6)
+            or row["material"] != name
+            or not np.allclose(row["color"], HIGHLIGHT if name == "phi" else COLORS[name], atol=1e-7, rtol=0)
+            or not np.allclose(row["radii"], radius, atol=2e-7, rtol=0)
+            or row["facets"] != 384
+        ):
+            raise ValueError(f"Changed atom geometry/material in source frame {source_frame}, atom {atom}")
+    for pair, (native_pair, outcome) in zip(source["bonds"], native["bonds"], strict=True):
+        if (
+            pair != native_pair
+            or not np.allclose(outcome["endpoints"], [xyz[atom] for atom in pair], rtol=0, atol=3e-6)
+            or not np.allclose(outcome["color"], BOND_COLOR, rtol=0, atol=1e-7)
+            or outcome["material"] != "bond"
+            or outcome["facets"] != 18
+        ):
+            raise ValueError(f"Changed covalent geometry/material in source frame {source_frame}, pair {pair}")
+    measured = float(signed_phi([native["atoms"][atom]["xyz"] for atom in QUARTET]))
+    if not math.isclose(measured, angle, abs_tol=5e-5, rel_tol=0):
+        raise ValueError(f"Reopened Blender geometry changed the signed angle in source frame {source_frame}")
+    return measured
+
+
+def receive(folder):
     from PIL import Image
 
     packet_path = folder / "source.json"
@@ -252,34 +293,10 @@ def receive(folder):
     if selected != json.loads(json.dumps(expected)):
         raise ValueError("Reopened MSV changed the signed observation, atom order or bond topology")
     observed = []
-    for frame, (source_frame, xyz, angle) in enumerate(
-        zip(expected["source_structures"], expected["coordinates_angstrom"], expected["phi_degrees"], strict=True)
-    ):
+    for index, source_frame in enumerate(expected["source_structures"]):
         stem = f"source-{source_frame}"
         native = json.loads((folder / f"{stem}-inspect.json").read_bytes())
-        if native["source_structure"] != source_frame or native["packet_sha256"] != digest(packet_path):
-            raise ValueError("The reopened blend is registered against another frame or MSV")
-        if not math.isclose(angle, native["phi_degrees"], abs_tol=1e-10) or angle != native["packet_phi"]:
-            raise ValueError("The retained signed angle differs")
-        for index, (row, identity, coordinates) in enumerate(zip(native["atoms"], expected["atoms"], xyz, strict=True)):
-            name = "phi" if index in QUARTET else identity[1]
-            radius = 0.16 if identity[1] == "H" else 0.30
-            if (
-                not np.allclose(row["xyz"], coordinates, rtol=0, atol=2e-6)
-                or row["material"] != name
-                or not np.allclose(row["color"], HIGHLIGHT if name == "phi" else COLORS[name], atol=1e-7, rtol=0)
-                or not np.allclose(row["radii"], radius, atol=2e-7, rtol=0)
-                or row["facets"] != 384
-            ):
-                raise ValueError(f"Changed atom geometry/material in frame {frame}, atom {index}")
-        for pair, outcome in native["bonds"]:
-            if (
-                not np.allclose(outcome["endpoints"], [xyz[index] for index in pair], rtol=0, atol=3e-6)
-                or not np.allclose(outcome["color"], BOND_COLOR, rtol=0, atol=1e-7)
-                or outcome["material"] != "bond"
-                or outcome["facets"] != 18
-            ):
-                raise ValueError(f"Changed covalent geometry/material in frame {frame}, pair {pair}")
+        verify_conformer(native, expected, index, digest(packet_path))
         render = json.loads((folder / f"{stem}-render.json").read_bytes())
         png = folder / f"{stem}.png"
         if (

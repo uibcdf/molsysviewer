@@ -137,6 +137,69 @@ def test_native_executable_selection_matches_actual_video_encoders():
     assert asyncio.run(receive())["codec_family"] in {"vp9", "av1"}
 
 
+def test_prepared_movie_decode_checks_held_frames_and_their_captions(tmp_path):
+    pytest.importorskip("imageio_ffmpeg")
+    import numpy as np
+    from devtools.benchmarks.rendering_181l import digest
+    from devtools.benchmarks.rendering_181l_cycles_movie import encode, inspect_video, matte
+    from molsysviewer.viewer._movie_sampling import _MovieSampling
+    from PIL import Image
+
+    size = (64, 64)
+    sampling = _MovieSampling(1000, 4)
+    film, caption = np.s_[:32, :], np.s_[32:, :]
+    paths = [tmp_path / "first.png", tmp_path / "second.png"]
+    for path, (molecule, label) in zip(paths, [(28, 110), (192, 224)], strict=True):
+        image = Image.new("RGBA", size, (molecule, molecule, molecule, 255))
+        image.paste((label, label, label, 255), (0, 32, 64, 64))
+        image.save(path)
+    images = [paths[0], paths[0], paths[1], paths[1]]
+    observations = [{"png_sha256": digest(path)} for path in images]
+
+    async def receive():
+        await encode(
+            tmp_path,
+            {},
+            sampling,
+            images,
+            observations,
+            size=size,
+            filename="held.mp4",
+            identity_region=film,
+            caption_region=caption,
+        )
+        video = json.loads((tmp_path / "video.json").read_bytes())
+        assert [int(np.argmin(row)) for row in video["caption_rgb_mae_by_reference"]] == [0, 0, 1, 1]
+        executable, _ = await encoder("mp4", 15, "h264")
+        references = [np.asarray(matte(path), dtype=np.int16) for path in paths]
+        with pytest.raises(ValueError, match="Decoded frames differ"):
+            await inspect_video(
+                executable,
+                tmp_path / "held.mp4",
+                sampling,
+                references,
+                video["manifest"],
+                size=size,
+                identity_region=film,
+                reference_indices=[1, 1, 0, 0],
+            )
+        wrong_caption = [np.concatenate((a[film], b[caption])) for a, b in zip(references, reversed(references))]
+        with pytest.raises(ValueError, match="Decoded caption differs"):
+            await inspect_video(
+                executable,
+                tmp_path / "held.mp4",
+                sampling,
+                wrong_caption,
+                video["manifest"],
+                size=size,
+                identity_region=film,
+                caption_region=caption,
+                reference_indices=[0, 0, 1, 1],
+            )
+
+    asyncio.run(receive())
+
+
 def test_probe_keeps_native_failure_distinct_from_missing_codec():
     with pytest.raises(_MovieEncoderProbeFailed) as failure:
         asyncio.run(
