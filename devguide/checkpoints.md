@@ -130,9 +130,13 @@ checkpoint records code, inputs and acceptance checks.
   the physical compatibility pick. The archived experimental patch
   still restores the draw, pick and recovery on the same snapshot.
   [Provider evidence](performance/publication_api_20261221.md#maintained-provider-check)
-- **Pending review.** A maintained Mol* compatibility provider, an active
-  physical seat for visible Qt and Vulkan, and a human print review are
-  still due. Hosted CI remains due at the applicable validation checkpoints.
+- **Visible 181L on Nauta.** Installed Qt passed on the Quadro M2000.
+  The GTX 1080 kept the Asp10 selection through automatic WebGL2 recovery,
+  while the visible Mol* check returned transparent viewport readbacks.
+  [Desktop evidence](performance/181l_nauta_desktop_20261221.md)
+- **Pending review.** A maintained Mol* compatibility provider, matching
+  visible Vulkan readbacks and a human print review are still due.
+  Hosted CI remains due at the applicable validation checkpoints.
   [Candidate checklist](#candidate-acceptance-checklist)
 
 ## Rendering and performance evidence
@@ -417,9 +421,9 @@ with its owner's reading packet. Record findings against the exact revision.
 **Next implementation.** Use the standalone compatibility controls to
 receive the first maintained fix that changes picking or depth on the
 compatibility adapter. The [current provider result](performance/publication_api_20261221.md#maintained-provider-check)
-keeps the experimental comparison available. Exercise visible Vulkan and the
-native Qt walkthrough with the retained MolSysViewer wheel when a physical
-display is active. The [181L cut sweep](performance/181l_section_movie_20261221.md)
+keeps the experimental comparison available. Isolate the transparent
+viewport readback from the [Nauta Vulkan trial](performance/181l_nauta_desktop_20261221.md#visible-mol-vulkan-presentation)
+before evaluating another provider build. The [181L cut sweep](performance/181l_section_movie_20261221.md)
 and [TcTIM two-plane Movie](performance/tctim_blender_20261220.md#independent-rotation-of-both-sections)
 qualify both anchor and normal animation. The
 [pentalanine Movie](performance/publication_pilot_20261221.md#a-saved-movie-of-the-three-conformers)

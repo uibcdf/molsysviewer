@@ -4847,3 +4847,38 @@ EGL_PLATFORM=surfaceless PW_CHROMIUM_BIN=/usr/bin/google-chrome \
 Use the same saved MSV for both passes. A fresh save has a different archive
 digest even when its Movie recipe and coordinates are equal. The digest is
 part of the MP4 manifest.
+
+## December 21 visible 181L on Nauta
+
+`qualification/pre-1.0/2026-12-21-nauta-181l-desktop/` holds the installed
+wheel pair, the Qt provenance and images, and the Chrome screenshots and
+viewport readbacks from both visible adapter trials. The live Playwright
+probe and the exact Mol* build are the ones used for the
+[earlier Vulkan comparison](#december-21-studio-publication-and-mol-compatibility).
+[Results](performance/181l_nauta_desktop_20261221.md)
+
+Verify `SHA256SUMS` before staging the files. For Qt, install the two
+wheels with `pip install --no-index --no-deps --target "$installed"` in a
+disposable workspace with the recorded dependencies. Use the prepared
+181L session and project with Blender 4.5.17 as in the
+[installed Qt recipe](standalone_supported_environment.md#linked-cycles-preview-in-native-qt).
+Use the active graphical seat's display variables. The first run used
+`QT_QPA_PLATFORM=xcb`. The retained `qt/receive-qt.py` also verifies the
+members of the two wheels in the same process as the Qt probe. Stage
+the script alongside `_qt_linked_cycles.py` from `076fb2e0`, and run it
+from the directory containing `wheels/` and `installed/` with
+`PYTHONPATH="$installed"`.
+
+For the second Chrome trial, set `PW_CHROMIUM_BIN` to a wrapper that
+executes the same Chrome with `--ozone-platform=wayland` before passing
+through the probe's arguments. Use the real display environment and
+the GPU's PCI vendor and device ID. Verify the adapter in the JSON
+receipt after the run.
+
+```bash
+prior="$data/qualification/pre-1.0/2026-12-21-native-molstar-and-approved-figures"
+mkdir "$work/vulkan-pascal"
+MESA_VK_DEVICE_SELECT='10de:1b80!' MSV_MOLSTAR_VISIBLE=1 \
+    node molsysviewer/js/tests/perf/181l-molstar-backends.mjs \
+    "$prior/native/provider" "$prior/native/181L.pdb" "$work/vulkan-pascal" vulkan
+```

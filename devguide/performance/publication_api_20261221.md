@@ -110,9 +110,8 @@ gate still needs a maintained fix and visible Vulkan presentation.
 
 ## Physical display
 
-Ixtlilton has no graphical session on `seat0`, and its three GPUs report
-disabled displays. Qt and Vulkan visible preflights both rejected the
-display state. Run the [installed Qt control](../standalone_supported_environment.md#linked-cycles-preview-in-native-qt)
-and the [visible Vulkan comparison](../development_data.md#december-21-studio-publication-and-mol-compatibility)
-in the same physical session. The earlier offscreen results continue to
-cover scientific selection and automatic WebGL2 recovery.
+Ixtlilton had no graphical session on `seat0`, and its three GPUs reported
+disabled displays. The follow-up used Nauta's active desktop. The installed
+Qt control passed, and the GTX 1080 recovered the selected residue after
+device loss. Visible Vulkan presentation still needs a matching readback.
+[Nauta results](181l_nauta_desktop_20261221.md)

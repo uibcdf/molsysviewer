@@ -319,3 +319,9 @@ The receipt records the window-system platform, renderer, atom pick,
 camera change, approved PNG, cancellation and reopened scene. The
 Ixtlilton offscreen receiver has separate physical GPU evidence.
 [Follow-up results](performance/rendering_followup_20261221.md#installed-native-qt-dock)
+
+On Nauta the installed 181L exercise passed with Qt 6.11.2 under
+XWayland (`QT_QPA_PLATFORM=xcb`) and hardware WebGL2 on a Quadro M2000.
+It verified native input, approval under movement, worker cancellation
+and reopening in the same window.
+[Nauta results](performance/181l_nauta_desktop_20261221.md#linked-cycles-in-installed-qt)
