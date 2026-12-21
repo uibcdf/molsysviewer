@@ -276,6 +276,7 @@ def receive_movie_story(view, context, work, identity, *, evidence=None):
                 "ok": True,
                 "context": context,
                 "expected": {str(at): expected(at) for at in [*TIMES, 3000]},
+                **({"samples": [expected(at) for at in event["sample_times"]]} if "sample_times" in event else {}),
                 "recipe": view.movie.to_dict(),
                 "frame": view.player.index,
                 "origin": identity,

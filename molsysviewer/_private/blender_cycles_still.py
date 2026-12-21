@@ -135,7 +135,10 @@ def render(work):
     scene.cycles.seed = request["seed"]
     scene.cycles.use_animated_seed = False
     scene.cycles.use_adaptive_sampling = False
-    scene.cycles.use_denoising = False
+    scene.cycles.use_denoising = request.get("denoise", False)
+    if scene.cycles.use_denoising:
+        scene.cycles.denoiser = "OPENIMAGEDENOISE"
+        scene.cycles.denoising_use_gpu = False
     scene.cycles.time_limit = 0
     scene.cycles.max_bounces = 8
     scene.cycles.transparent_max_bounces = 8
@@ -144,6 +147,7 @@ def render(work):
     scene.render.resolution_x, scene.render.resolution_y = request["size_px"]
     scene.render.resolution_percentage = 100
     scene.render.use_border = False
+    scene.render.use_motion_blur = False
     scene.render.film_transparent = True
     scene.render.use_compositing = False
     scene.render.use_sequencer = False
@@ -198,6 +202,8 @@ def render(work):
     }
     if gpu is not None:
         receipt["gpu"] = gpu
+    if scene.cycles.use_denoising:
+        receipt["denoiser"] = scene.cycles.denoiser
     if "live_camera" in request:
         receipt.update(live_camera=request["live_camera"], source_session_sha256=request["source_session_sha256"])
     (work / "render.json").write_text(json.dumps(receipt, allow_nan=False, sort_keys=True))

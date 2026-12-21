@@ -211,10 +211,12 @@ async def render_frame(plan, project, blender, frame, directory, interrupt):
 
 def matte(path):
     with Image.open(path) as layer:
-        return Image.alpha_composite(Image.new("RGBA", layer.size, (255, 255, 255, 255)), layer.convert("RGBA")).convert("RGB")
+        return Image.alpha_composite(
+            Image.new("RGBA", layer.size, (255, 255, 255, 255)), layer.convert("RGBA")
+        ).convert("RGB")
 
 
-async def inspect_video(executable, path, sampling, references, manifest, *, size=SIZE):
+async def inspect_video(executable, path, sampling, references, manifest, *, size=SIZE, identity_region=None):
     import imageio_ffmpeg
 
     meta = await run_encoder_probe(executable, ["-v", "error", "-i", str(path), "-f", "ffmetadata", "-"], 15)
@@ -251,10 +253,16 @@ async def inspect_video(executable, path, sampling, references, manifest, *, siz
     with_frames = imageio_ffmpeg.read_frames(str(path), input_params=["-threads", "1"], output_params=["-threads", "1"])
     try:
         metadata = next(with_frames)
-        scores = []
-        for blob in with_frames:
+        scores, full = [], []
+        candidates = references if identity_region is None else [ref[identity_region] for ref in references]
+        for index, blob in enumerate(with_frames):
+            require(index < len(references), "Unexpected additional decoded Movie frame.")
             decoded = np.frombuffer(blob, dtype=np.uint8).reshape(size[1], size[0], 3).astype(np.int16)
-            scores.append([float(np.abs(decoded - ref).mean()) for ref in references])
+            sample = decoded if identity_region is None else decoded[identity_region]
+            scores.append([float(np.abs(sample - ref).mean()) for ref in candidates])
+            full.append(
+                scores[-1][index] if identity_region is None else float(np.abs(decoded - references[index]).mean())
+            )
     finally:
         with_frames.close()
     require(
@@ -262,13 +270,18 @@ async def inspect_video(executable, path, sampling, references, manifest, *, siz
         and metadata["fps"] == float(sampling.rate)
         and abs(metadata["duration"] - float(Fraction(sampling.count, 1) / sampling.rate)) <= 0.01
         and len(scores) == sampling.count
-        and all(np.argmin(row) == index and row[index] <= 4 for index, row in enumerate(scores)),
+        and all(np.argmin(row) == index and full[index] <= 4 for index, row in enumerate(scores)),
         "Decoded frames differ in dimensions, order, duration or image content",
     )
-    return {"metadata": metadata, "pts_seconds": [str(x) for x in pts], "rgb_mae_by_reference": scores}
+    result = {"metadata": metadata, "pts_seconds": [str(x) for x in pts]}
+    if identity_region is None:
+        return result | {"rgb_mae_by_reference": scores}
+    return result | {"identity_rgb_mae_by_reference": scores, "rgb_mae_by_index": full}
 
 
-async def encode(work, plan, sampling, images, observations, *, size=SIZE, filename="181L-cycles.mp4"):
+async def encode(
+    work, plan, sampling, images, observations, *, size=SIZE, filename="181L-cycles.mp4", identity_region=None
+):
     executable, encoder_record = await encoder("mp4", 15, "h264")
     manifest = {**plan, "encoder": encoder_record, "rgba_sha256": [item["png_sha256"] for item in observations]}
     references = [np.asarray(matte(image), dtype=np.int16) for image in images]
@@ -283,10 +296,14 @@ async def encode(work, plan, sampling, images, observations, *, size=SIZE, filen
                     matte(image).save(rgb_png, format="PNG")
                     await sink.append(rgb_png.getvalue(), index, 15)
                 await sink.finish(15)
-                observed = await inspect_video(executable, sink.path, sampling, references, manifest, size=size)
+                observed = await inspect_video(
+                    executable, sink.path, sampling, references, manifest, size=size, identity_region=identity_region
+                )
                 os.link(sink.path, video)
             else:
-                observed = await inspect_video(executable, video, sampling, references, manifest, size=size)
+                observed = await inspect_video(
+                    executable, video, sampling, references, manifest, size=size, identity_region=identity_region
+                )
         finally:
             await sink.close()
     write_json(work / "video.json", {"manifest": manifest, "video_sha256": digest(video), **observed})

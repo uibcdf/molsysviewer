@@ -1,4 +1,4 @@
-"""Prepare and check the six measured and synthetic samples of the HED Movie."""
+"""Prepare, render and verify exact samples of the HED Movie."""
 
 import argparse
 import asyncio
@@ -7,7 +7,9 @@ import importlib
 import json
 import math
 import os
+import sys
 import time
+from fractions import Fraction
 from hashlib import sha256
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -84,10 +86,58 @@ def prepare(output):
     write_json(output / "story.json", metadata)
 
 
-def _read_draw(story, directory, index, coords):
-    at, frame = TIMES[index], STRUCTURES[index]
+def sample_records(story):
+    if "samples" in story:
+        return story["samples"]
+    records = []
+    for at in TIMES:
+        row = story["expected"][str(at)]
+        records.append(row | {"sample": row["sample"] | {"time_ms": at}})
+    return records
+
+
+def resample(source, output):
+    """Keep the frozen Movie and add a 24 fps plan with independently checked boundaries."""
+    story = json.loads((source / "story.json").read_bytes())
+    files = {"story.msv": "session_sha256", "story.html": "html_sha256", "coordinates.npy": "coordinates_sha256"}
+    for name, key in files.items():
+        require(digest(source / name) == story[key], f"Changed source input {name}.")
+    sampling = _MovieSampling(story["sampling"]["duration_ms"], 24)
+    require(sampling.count == 72, "The frozen HED Movie must be exactly three seconds.")
+    times = [sampling.time_ms(i) for i in range(sampling.count)]
+    with load_session(source / "story.msv") as view:
+        view.movie.validate()
+        require(view.movie.to_dict() == story["recipe"], "The frozen HED Movie changed on recovery.")
+        with receive_movie_story(view, story["context"], output, {"restored": True}) as operation:
+            report = asyncio.run(operation({"action": "metadata", "sample_times": times}))
+    require(
+        report["origin"]["analysis_signatures"] == story["origin"]["analysis_signatures"], "The saved analysis changed."
+    )
+    for index, row in enumerate(report["samples"]):
+        structure, status, count = (
+            (1, "evaluated", 0)
+            if 36 <= index < 48
+            else (2, "unevaluated", 0)
+            if 48 <= index < 60
+            else (0, "evaluated", 1)
+        )
+        sample, science = row["sample"], row["interaction"]
+        require(
+            (sample["time_ms"], sample["structure_index"], science["status"], science["n_observations"])
+            == (times[index], structure, status, count),
+            f"Unexpected scientific state at 24 fps sample {index}.",
+        )
+        if index % 12 == 0:
+            require(row == story["expected"][str(TIMES[index // 12])], "The 24 fps plan differs at an original sample.")
+    output.mkdir()
+    for name in files:
+        (output / name).symlink_to((source / name).resolve(strict=True))
+    write_json(output / "story.json", story | {"sampling": sampling.record(), "samples": report["samples"]})
+
+
+def _read_draw(story, directory, index, expected, coords):
+    at, frame = (expected["sample"][key] for key in ("time_ms", "structure_index"))
     draw = json.loads((directory / "draw.json").read_bytes())
-    expected = story["expected"][str(at)]
     received = draw["received"]
     require(
         draw["index"] == index
@@ -171,26 +221,35 @@ def _meshes(draw, scene, atoms):
 
 
 def transfer(source, native, output):
-    """Freeze six checked native draws before creating any Blender job."""
+    """Freeze checked native draws before creating any Blender job."""
     story = json.loads((source / "story.json").read_bytes())
     require(digest(source / "coordinates.npy") == story["coordinates_sha256"], "Changed scientific coordinates.")
     require(digest(source / "story.msv") == story["session_sha256"], "Changed source Movie.")
     coords = np.load(source / "coordinates.npy", allow_pickle=False)
     output.mkdir()
-    bounds_by_index = {}
-    for index, at in enumerate(TIMES):
+    bounds_by_time, mesh_cache = {}, {}
+    for index, info in enumerate(sample_records(story)):
         key = f"{index:02d}"
-        draw, geometry, overlay = _read_draw(story, native / key, index, coords)
-        frame = STRUCTURES[index]
-        info = story["expected"][str(at)]
+        draw, geometry, overlay = _read_draw(story, native / key, index, info, coords)
+        at, frame = (info["sample"][key] for key in ("time_ms", "structure_index"))
         ligand_atoms = story["context"]["ligand"]
-        rows, arrays, bounds = _meshes(draw, geometry, coords[frame, ligand_atoms])
-        if bounds is not None:
-            bounds_by_index[index] = bounds
         dst = output / key
         dst.mkdir()
         buffers = dst / "geometry.npz"
-        np.savez(buffers, **arrays)
+        signature = (
+            draw["geometry_sha256"],
+            frame,
+            canonical([draw[key] for key in ("center", "owners", "nodeCount")]),
+        )
+        if signature in mesh_cache:
+            rows, reference, bounds = mesh_cache[signature]
+            os.link(reference, buffers)
+        else:
+            rows, arrays, bounds = _meshes(draw, geometry, coords[frame, ligand_atoms])
+            np.savez(buffers, **arrays)
+            mesh_cache[signature] = rows, buffers, bounds
+        if bounds is not None:
+            bounds_by_time[at] = bounds
         (dst / "overlay.png").write_bytes(overlay.read_bytes())
         camera = {key: draw["received"]["camera"][key] for key in ("position", "target", "up", "mode", "fov")}
         require(camera["mode"] == "perspective" and 0 < camera["fov"] < math.pi, "Unsupported Movie camera.")
@@ -225,7 +284,8 @@ def transfer(source, native, output):
                 if draw["received"]["labelVisible"]
                 else None,
                 "ligand_representation": draw["received"]["ligand"]["representation"],
-            },
+            }
+            | ({"sequence_frames": len(story["samples"])} if "samples" in story else {}),
             "origin_angstrom": draw["center"],
             "angstrom_per_unit": 10.0,
             "world_from_source": BASIS.tolist(),
@@ -237,84 +297,115 @@ def transfer(source, native, output):
         }
         (dst / "packet.json").write_bytes(canonical(packet))
     require(
-        np.allclose(bounds_by_index[3] - bounds_by_index[2], [100, 0, 0], atol=2e-5, rtol=0)
-        and np.array_equal(bounds_by_index[2], bounds_by_index[4]),
+        np.allclose(bounds_by_time[1500] - bounds_by_time[1000], [100, 0, 0], atol=2e-5, rtol=0)
+        and np.array_equal(bounds_by_time[1000], bounds_by_time[2000]),
         "HED did not move by 100 Å and return to the identical supplied geometry.",
     )
 
 
-async def render(source, prepared, blender, output, stop_after):
+async def render(source, prepared, blender, output, stop_after, jobs):
     start = time.monotonic()
     story = json.loads((source / "story.json").read_bytes())
-    sampling = _MovieSampling(story["sampling"]["duration_ms"], 2)
+    rate = story["sampling"]["fps"]
+    sampling = _MovieSampling(story["sampling"]["duration_ms"], Fraction(rate["numerator"], rate["denominator"]))
     require(sampling.record() == story["sampling"], "Changed Movie sampling.")
+    require(stop_after is None or 0 < stop_after < sampling.count, "Choose a stop before the final sample.")
     output.mkdir(exist_ok=True)
     directory = os.open(output, os.O_RDONLY | os.O_DIRECTORY)
     try:
         fcntl.flock(directory, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        await render_locked(prepared, blender, output, start, story, sampling, stop_after)
+        await render_locked(prepared, blender, output, start, story, sampling, stop_after, jobs)
     finally:
         os.close(directory)
 
 
-async def render_locked(prepared, blender, output, start, story, sampling, stop_after):
+async def verified_film(folder, blender, executable_hash, index, output, *, samples=SAMPLES, denoise=False):
+    packet_path, project = folder / "packet.json", folder / "scene.blend"
+    packet = json.loads(packet_path.read_bytes())
+    producer = {
+        "packet_hash": digest(packet_path),
+        "project_hash": digest(project),
+        "executable_hash": executable_hash,
+        "samples": samples,
+        "denoise": denoise,
+    }
+    raw, receipt = (output / f"{index:02d}{suffix}" for suffix in (".rgba.png", ".render.json"))
+    started = time.monotonic()
+    if raw.exists() and receipt.exists():
+        observation = json.loads(receipt.read_bytes())
+        checked_render(packet, raw, observation, **producer)
+        status = "reused"
+    else:
+        with TemporaryDirectory(dir=output, prefix=".frame-") as scratch:
+            stage = Path(scratch) / "frame.png"
+            observation = await render_cpu_still(
+                blender,
+                project,
+                stage,
+                width=RENDER_SIZE[0],
+                height=RENDER_SIZE[1],
+                samples=samples,
+                denoise=denoise,
+                threads=4,
+                project_sha256=producer["project_hash"],
+            )
+            checked_render(packet, stage, observation, **producer)
+            staged_receipt = Path(scratch) / "frame.json"
+            write_json(staged_receipt, observation)
+            os.replace(stage, raw)
+            os.replace(staged_receipt, receipt)
+        status = "rendered"
+    return packet, raw, observation, {"index": index, "status": status, "seconds": time.monotonic() - started}
+
+
+async def render_locked(prepared, blender, output, start, story, sampling, stop_after, jobs):
     images, ledger, frame_records = [], [], []
     executable_hash = digest(blender)
-    for index in range(sampling.count):
+    records = sample_records(story)
+    require(len(records) == sampling.count, "The sample plan has a different frame count.")
+
+    async def compose_frame(index):
         folder = prepared / f"{index:02d}"
         packet = json.loads((folder / "packet.json").read_bytes())
+        expected = records[index]["sample"]
         require(
             packet["format"] == "molsysviewer.hed-blender-movie@1"
             and packet["movie_sample"]["index"] == index
-            and packet["movie_sample"]["time_ms"] == TIMES[index]
-            and packet["movie_sample"]["structure"] == STRUCTURES[index]
+            and packet["movie_sample"]["time_ms"] == expected["time_ms"] == sampling.time_ms(index)
+            and packet["movie_sample"]["structure"] == expected["structure_index"]
             and packet["scene"]["source"]["session_sha256"] == story["session_sha256"],
             "Prepared sample differs from the authoritative Movie plan.",
         )
-        producer = {
-            "packet_hash": digest(folder / "packet.json"),
-            "project_hash": digest(folder / "scene.blend"),
-            "executable_hash": executable_hash,
-        }
-        raw, receipt, image = (output / f"{index:02d}{suffix}" for suffix in (".rgba.png", ".render.json", ".png"))
-        started = time.monotonic()
-        if raw.exists() and receipt.exists():
-            observation = json.loads(receipt.read_bytes())
-            checked_render(packet, raw, observation, **producer)
-            status = "reused"
-        else:
-            with TemporaryDirectory(dir=output, prefix=".frame-") as scratch:
-                stage = Path(scratch) / "frame.png"
-                observation = await render_cpu_still(
-                    blender,
-                    folder / "scene.blend",
-                    stage,
-                    width=RENDER_SIZE[0],
-                    height=RENDER_SIZE[1],
-                    samples=SAMPLES,
-                    threads=4,
-                )
-                checked_render(packet, stage, observation, **producer)
-                staged_receipt = Path(scratch) / "frame.json"
-                write_json(staged_receipt, observation)
-                os.replace(stage, raw)
-                os.replace(staged_receipt, receipt)
-            status = "rendered"
+        verified, raw, observation, event = await verified_film(folder, blender, executable_hash, index, output)
+        require(verified == packet, "The prepared sample changed during rendering.")
+        image = output / f"{index:02d}.png"
         controls = compose(folder / "overlay.png", packet, raw, observation, image)
-        ledger.append({"index": index, "status": status, "seconds": time.monotonic() - started})
-        frame_records.append(
+        return (
+            image,
+            event,
             {
                 "sample": packet["movie_sample"],
                 "labels": controls,
-                "film_sha256": digest(raw),
+                "film_sha256": observation["png_sha256"],
                 "png_sha256": digest(image),
                 "overlay_sha256": packet["overlay_sha256"],
-            }
+            },
         )
-        images.append(image)
-        if stop_after == len(images):
-            print(json.dumps({"outcome": "paused", "frames": ledger, "seconds": time.monotonic() - start}))
-            return
+
+    limit = stop_after or sampling.count
+    for first in range(0, limit, jobs):
+        async with asyncio.TaskGroup() as group:
+            batch = [group.create_task(compose_frame(i)) for i in range(first, min(first + jobs, limit))]
+        for task in batch:
+            image, event, record = task.result()
+            images.append(image)
+            ledger.append(event)
+            frame_records.append(record)
+        if sampling.count == 72 and len(images) % 12 == 0:
+            print(f"Verified {len(images)}/{sampling.count} Cycles films", file=sys.stderr, flush=True)
+    if stop_after is not None:
+        print(json.dumps({"outcome": "paused", "frames": ledger, "seconds": time.monotonic() - start}))
+        return
     plan = {
         "schema": "molsysviewer.benchmark.hed.cycles-movie@1",
         "sampling": story["sampling"],
@@ -330,7 +421,20 @@ async def render_locked(prepared, blender, output, start, story, sampling, stop_
         "analyses": story["origin"]["analysis_signatures"],
         "frames": frame_records,
     }
-    await encode(output, plan, sampling, images, frame_records, size=MOVIE_SIZE, filename="HED-cycles.mp4")
+    identity = None
+    if "samples" in story:
+        plan["rendering"] = {"device": "CPU", "samples": SAMPLES, "denoise": False, "motion_blur": False}
+        identity = (slice(546, 575), slice(20, 130))
+    await encode(
+        output,
+        plan,
+        sampling,
+        images,
+        frame_records,
+        size=MOVIE_SIZE,
+        filename="HED-cycles.mp4",
+        identity_region=identity,
+    )
     print(json.dumps({"outcome": "passed", "frames": ledger, "seconds": time.monotonic() - start}))
 
 
@@ -339,17 +443,27 @@ if __name__ == "__main__":
     commands = parser.add_subparsers(dest="action", required=True)
     author = commands.add_parser("prepare")
     author.add_argument("output", type=Path)
+    resampling = commands.add_parser("resample")
+    resampling.add_argument("source", type=Path)
+    resampling.add_argument("output", type=Path)
     meshes = commands.add_parser("transfer")
     for name in ("source", "native", "output"):
         meshes.add_argument(name, type=Path)
     cinema = commands.add_parser("render")
     for name in ("source", "prepared", "blender", "output"):
         cinema.add_argument(name, type=Path)
-    cinema.add_argument("--stop-after", type=int, choices=range(1, 6))
+    cinema.add_argument("--stop-after", type=int)
+    cinema.add_argument("--jobs", type=int, choices=(1, 2), default=1)
     args = parser.parse_args()
     if args.action == "prepare":
         prepare(args.output)
+    elif args.action == "resample":
+        resample(args.source, args.output)
     elif args.action == "transfer":
         transfer(args.source, args.native, args.output)
     else:
-        asyncio.run(render(args.source, args.prepared, args.blender.resolve(strict=True), args.output, args.stop_after))
+        asyncio.run(
+            render(
+                args.source, args.prepared, args.blender.resolve(strict=True), args.output, args.stop_after, args.jobs
+            )
+        )

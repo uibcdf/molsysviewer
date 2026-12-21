@@ -33,7 +33,9 @@ def camera_world(pose, origin, scale):
     return matrix
 
 
-def checked_render(packet, image, observation, *, packet_hash, project_hash, executable_hash):
+def checked_render(
+    packet, image, observation, *, packet_hash, project_hash, executable_hash, samples=SAMPLES, denoise=False
+):
     source = packet["scene"]["source"]
     expected = {key: source[key] for key in ("pdb_id", "frame", "source_frame")}
     expected["embedded_input_sha256"] = packet_hash
@@ -48,7 +50,9 @@ def checked_render(packet, image, observation, *, packet_hash, project_hash, exe
         and np.allclose(observation["camera_world"], camera, atol=2e-6, rtol=0)
         and observation["project_sha256"] == project_hash
         and observation["size_px"] == list(RENDER_SIZE)
-        and observation["samples"] == SAMPLES
+        and observation["samples"] == samples
+        and observation["denoise"] is denoise
+        and (not denoise or observation["denoiser"] == "OPENIMAGEDENOISE")
         and observation["film_transparent"]
         and digest(image) == observation["png_sha256"],
         f"Changed Cycles input, camera or image at {packet['movie_sample']['time_ms']} ms.",
@@ -113,9 +117,13 @@ def compose(overlay, packet, raw, observation, output):
             (tx, ty), "HED ligand", font=ImageFont.load_default(17), fill=ink, stroke_fill="white", stroke_width=1
         )
     text.line((22, 538, 1003, 538), fill="#d6e0e6", width=1)
+    if "sequence_frames" in sample:
+        timing = f"Frame {sample['index'] + 1:02d}/{sample['sequence_frames']}   ·   {sample['time_ms']:08.3f} ms"
+    else:
+        timing = f"Movie time {sample['time_ms']} ms"
     text.text(
         (22, 551),
-        f"Movie time {sample['time_ms']} ms   ·   control structure {sample['structure']}",
+        f"{timing}   ·   control structure {sample['structure']}",
         font=ImageFont.load_default(16),
         fill=quiet,
     )

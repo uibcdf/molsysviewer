@@ -172,6 +172,7 @@ async def render_still(
     height=600,
     samples=16,
     seed=181,
+    denoise=False,
     threads=4,
     timeout=120,
     overwrite=False,
@@ -193,6 +194,7 @@ async def render_still(
             )
         )
         or type(seed) is not int
+        or type(denoise) is not bool
         or not 0 <= seed <= 2**31 - 1
         or not math.isfinite(timeout)
         or timeout <= 0
@@ -209,7 +211,7 @@ async def render_still(
         raise ValueError("Select a .blend project and a .png destination")
     if not overwrite and os.path.lexists(destination):
         raise FileExistsError(destination)
-    request = {"size_px": [width, height], "samples": samples, "seed": seed, "threads": threads}
+    request = {"size_px": [width, height], "samples": samples, "seed": seed, "threads": threads, "denoise": denoise}
     if live_camera is not None:
         request.update(live_camera=live_camera, source_session_sha256=source_session_sha256)
     gpu = _nvidia_device(gpu_uuid) if gpu_uuid is not None else None
