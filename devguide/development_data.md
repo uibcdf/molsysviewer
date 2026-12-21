@@ -4184,6 +4184,43 @@ PW_CHROMIUM_BIN=/usr/bin/google-chrome \
 python -B -m pytest --receptor=llm tests/test_movie_studio.py::test_live_jupyter_prepared_cycles_movie
 ```
 
+## December 20 animated lighting in the HED Movie
+
+`qualification/pre-1.0/2026-12-20-hed-cycles-lighting/` keeps the rendered MP4,
+both isolated lighting films, their comparison sheet, the per-frame worker
+and decoder receipts and the exact lighting packets from `4de46b94`. Reuse the saved MSV
+from the [2 fps dataset](#december-20-hed-cycles-movie) and the native draws
+and fixed-rig reference images from the [24 fps dataset](#december-20-hed-cycles-at-24-fps).
+Rebuild Blender projects in a task-owned directory.
+
+Follow the FFmpeg and Blender setup in the 24 fps recipe. The transfer
+flag below freezes the observed lighting from the existing Movie track.
+Use the same executable for the paired control and full prepared export.
+
+```bash
+base="$data/qualification/pre-1.0"
+frozen="$base/2026-12-20-hed-cycles-movie/story"
+fixed="$base/2026-12-20-hed-cycles-24fps"
+bench=devtools.benchmarks.rendering_hed_cycles_movie
+probe=devtools.benchmarks.motion_hed_lighting
+python -B -m "$bench" resample "$frozen" "$work/story24"
+python -B -m "$bench" transfer "$work/story24" "$fixed/native" "$work/prepared" --follow-movie-lighting
+python -B -m "$probe" prepare-pair "$work/prepared" "$work/light-pair"
+for projects in "$work/light-pair" "$work/prepared"; do
+    BLENDER_USER_RESOURCES="$work/blender-profile" "${MSV_BLENDER_EXE:?}" \
+        --background --factory-startup --disable-autoexec --offline-mode --threads 4 \
+        --python-exit-code 71 --python devtools/benchmarks/blender_hed_movie.py -- "$projects"
+done
+python -B -m "$probe" control "$work/light-pair" "$MSV_BLENDER_EXE" "$fixed" "$work/control"
+python -B -m "$probe" qualify "$frozen/story.msv" "$work/prepared" "$MSV_BLENDER_EXE" "$fixed" "$work/movie"
+```
+
+The full receiver uses two four-thread Blender processes. It keeps validated
+films in its scratch directory and encodes them in presentation order.
+Use the [shared-data checks](#verify-inputs-from-a-clone) before replaying
+the frozen inputs. Retire the disposable projects and render caches after
+collecting the verified outputs.
+
 ## December 20 HED Cycles at 24 fps
 
 `qualification/pre-1.0/2026-12-20-hed-cycles-24fps/` keeps the encoded

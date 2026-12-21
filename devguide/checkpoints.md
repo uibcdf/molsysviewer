@@ -2,9 +2,9 @@
 
 ## Resume in one page
 
-**2026-12-20 — phase 5, native Jupyter delivers both prepared HED Movie rates.**
+**2026-12-20 — phase 5, the prepared HED Movie carries animated lighting.**
 Start from Forgejo `main` in `MolI_dev@3.14`. The latest rendering
-producer is `881209d9`. The current plan records dependencies and
+producer is `4de46b94`. The current plan records dependencies and
 acceptance checks for each phase. [Delivery order](pre_1_0_rendering_work_plan.md#delivery-order)
 
 - **Completed.** Phase 0a is implemented. Phase 0b and phase 1 have
@@ -53,6 +53,9 @@ acceptance checks for each phase. [Delivery order](pre_1_0_rendering_work_plan.m
   follows all 72 samples and measures held frames and a denoised motion control.
   [Native Jupyter at 24 fps](performance/hed_cycles_motion_20261220.md#studio-and-python-at-24-fps)
   receives the same 72 films through Studio and Python.
+  The [animated lighting control](performance/hed_cycles_lighting_20261220.md)
+  transfers the evaluated light values and verifies their effect across all
+  72 samples in the prepared Python export.
 - **Pending review.** Physical display, visible Qt and human print review
   are deferred. Public presets and composition controls await a design
   decision. Hosted CI remains due at the applicable validation checkpoints.
@@ -337,11 +340,11 @@ with its owner's reading packet. Record findings against the exact revision.
 
 ### Resume development
 
-**Next implementation.** Qualify time-varying lighting in the
-[prepared Movie sequence](performance/hed_cycles_motion_20261220.md),
-checking the applied light state, scientific overlays and camera at every
-affected sample. Extend representation support before general scene export.
-Visible Qt and installed artifacts have their own receiving checks.
+**Next implementation.** Extend prepared Movie transfer to more scene
+representations. Start with a scene whose native geometry, ownership,
+transparency and time-varying visibility can be compared independently.
+Then carry the same checks into the linked preview work. Visible Qt and
+installed artifacts have their own receiving checks.
 [Phase 5 exit criteria](pre_1_0_rendering_work_plan.md#5-animations-and-video-through-movie)
 
 **Remaining phase 2 work.** Verify the [1TCD proofs](development_data.md#december-20-tctim-illustration)
