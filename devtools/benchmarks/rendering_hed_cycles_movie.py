@@ -333,7 +333,12 @@ def compose(folder, packet, raw, observation, output):
         fill=quiet,
     )
     frame.save(output, format="PNG")
-    return {"phase": title, "coverage": status, "measurement_angstrom": measurement, "ligand_anchor_px": at}
+    return {
+        "phase": title,
+        "coverage": status,
+        "measurement_angstrom": measurement,
+        "ligand_anchor_px": None if at is None else list(at),
+    }
 
 
 async def render(source, prepared, blender, output, stop_after):
