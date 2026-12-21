@@ -4304,3 +4304,47 @@ MOLSYSVIEWER_181L_BLENDER="$MSV_BLENDER_EXE" \
 PW_CHROMIUM_BIN=/usr/bin/google-chrome \
 python -B -m pytest --receptor=llm tests/test_movie_studio.py::test_live_jupyter_prepared_cycles_movie
 ```
+
+## December 20 linked Cycles Movie and GPU
+
+`qualification/pre-1.0/2026-12-20-hed-cycles-linked-preview/` retains the
+surface variant of the six-frame Movie, the Mol* GLB draws, the prepared
+projects, the composed sequence and MP4, and the Jupyter and GPU receipts
+from `15def45bbc7500c6dcbc68a6da43717098763342`. The archive's
+`receipts/producer.json` identifies the Blender and encoder binaries,
+widget runtime, benchmark code and native wgpu library.
+[Measured scope](performance/hed_cycles_preview_and_webgpu_20261220.md)
+
+Use the [pinned encoder environment](#december-20-181l-cycles-movie) and
+verified Blender executable. Copy the prepared projects to task-owned
+scratch for the deliberate changed-project test below. Normal notebook
+use can read prepared projects directly from the shared directory.
+
+```bash
+study="$data/qualification/pre-1.0/2026-12-20-hed-cycles-linked-preview"
+(cd "$study" && sha256sum -c SHA256SUMS)
+cp -R --reflink=auto "$study/prepared" "$work/prepared"
+MOLSYSVIEWER_RENDERING_DATA="$data" \
+MOLSYSVIEWER_CYCLES_MOVIE_STUDY="$study" \
+MOLSYSVIEWER_CYCLES_MOVIE_PREPARED="$work/prepared" \
+MOLSYSVIEWER_CYCLES_MOVIE_EXTENDED=1 \
+MOLSYSVIEWER_181L_BLENDER="$MSV_BLENDER_EXE" \
+PW_CHROMIUM_BIN=/usr/bin/google-chrome \
+python -B tests/_jupyter_live_capture.py --profile cycles-movie --output "$work/jupyter"
+python -B -m devtools.benchmarks.rendering_hed_cycles_worker_lifetime \
+    "$MSV_BLENDER_EXE" "$study/prepared" "$work/lifetime"
+```
+
+For the physical 181L comparison, run from the checkout root in an isolated
+environment with wgpu 0.31.0. The windowless NVIDIA runner used its Vulkan
+ICD and Chrome's ANGLE/EGL path. Verify the wall and HP35 input manifests
+before running and retain the actual adapter and renderer from each receipt.
+
+```bash
+base="$data/qualification/pre-1.0"
+WGPU_BACKEND_TYPE=Vulkan VK_DRIVER_FILES=/usr/share/vulkan/icd.d/nvidia_icd.json \
+python -B -m devtools.benchmarks.rendering_181l_webgpu \
+    "$base/2026-12-20-181l-wall-transfer-egl" "$work/gpu" --scale "$base/2026-12-11-scale/fixtures"
+EGL_PLATFORM=surfaceless VK_DRIVER_FILES=/usr/share/vulkan/icd.d/nvidia_icd.json \
+node molsysviewer/js/tests/perf/181l-webgpu.mjs "$work/gpu"
+```

@@ -2,9 +2,9 @@
 
 ## Resume in one page
 
-**2026-12-20 — phase 5, the prepared HED Movie carries animated lighting.**
+**2026-12-20 — linked Cycles Movie preview in Jupyter and physical GPU controls.**
 Start from Forgejo `main` in `MolI_dev@3.14`. The latest rendering
-producer is `4de46b94`. The current plan records dependencies and
+producer is `15def45b`. The current plan records dependencies and
 acceptance checks for each phase. [Delivery order](pre_1_0_rendering_work_plan.md#delivery-order)
 
 - **Completed.** Phase 0a is implemented. Phase 0b and phase 1 have
@@ -56,6 +56,12 @@ acceptance checks for each phase. [Delivery order](pre_1_0_rendering_work_plan.m
   The [animated lighting control](performance/hed_cycles_lighting_20261220.md)
   transfers the evaluated light values and verifies their effect across all
   72 samples in the prepared Python export.
+- **Linked Movie and GPU.** The [new checkpoint](performance/hed_cycles_preview_and_webgpu_20261220.md)
+  verifies HED surface and opacity transfer, post-failure MP4 publication,
+  Jupyter preview retirement across 30 closes and saved-session reopening.
+  The 181L comparison reproduces picks in native Vulkan and physical
+  WebGL2. Both HP35 scales preserve coordinate order through reused GPU
+  buffers. [Shared evidence](development_data.md#december-20-linked-cycles-movie-and-gpu)
 - **Pending review.** Physical display, visible Qt and human print review
   are deferred. Public presets and composition controls await a design
   decision. Hosted CI remains due at the applicable validation checkpoints.
@@ -340,12 +346,13 @@ with its owner's reading packet. Record findings against the exact revision.
 
 ### Resume development
 
-**Next implementation.** Extend prepared Movie transfer to more scene
-representations. Start with a scene whose native geometry, ownership,
-transparency and time-varying visibility can be compared independently.
-Then carry the same checks into the linked preview work. Visible Qt and
-installed artifacts have their own receiving checks.
-[Phase 5 exit criteria](pre_1_0_rendering_work_plan.md#5-animations-and-video-through-movie)
+**Next implementation.** Follow camera and cut changes from the live
+181L canvas. Exercise two independently owned comparison panes and a
+transport reconnect with an older refinement in flight. Measure a reused
+worker with an idle expiry. The browser WebGPU path needs a host with a
+usable adapter. Visible Qt and installed artifacts have their own
+receiving checks.
+[Phase 6 exit criteria](pre_1_0_rendering_work_plan.md#6-interactive-blender-preview-in-jupyter-and-qt)
 
 **Remaining phase 2 work.** Verify the [1TCD proofs](development_data.md#december-20-tctim-illustration)
 and read them alongside [181L](development_data.md#december-19-181l-illustration)
