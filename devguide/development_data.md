@@ -3926,3 +3926,41 @@ base="$data/qualification/pre-1.0"
     done
 )
 ```
+
+## December 20 native Jupyter Cycles
+
+The [native notebook run](performance/181l_jupyter_cycles_20261220.md)
+lives in `qualification/pre-1.0/2026-12-20-181l-jupyter-cycles/`.
+`cycles-notebook.json` binds the tested input files and real kernel
+imports. It carries the CPU and OptiX receipts, the NVIDIA observation
+for the kernel's Blender child and the cancellation result. The
+`181L-jupyter-*.png` files are the downloaded render bytes. The
+`jupyter-*.png` files show the completed renders alongside Mol*.
+`command-result.json` records the test outcome and process cleanup.
+
+Verify this manifest and the original session and project manifests
+listed in the [dispatch check](#december-20-studio-cycles-dispatch).
+Use `d3dc083c`, the matching runtime, `MolI_dev@3.14` and the
+verified Blender 4.5.17 executable. Select an available NVIDIA UUID
+to exercise the physical route. The three CPU, cancellation and
+unavailable-device cases also run with the GPU selector unset.
+
+```bash
+data=/fast_data_2/MolI/molsysviewer/local_data
+study="$data/qualification/pre-1.0/2026-12-20-181l-jupyter-cycles"
+(cd "$study" && sha256sum --check --quiet SHA256SUMS)
+
+export MOLSYSVIEWER_RENDERING_DATA="$data"
+export MOLSYSVIEWER_181L_BLENDER="${MSV_BLENDER_EXE:?}"
+export MOLSYSVIEWER_181L_OPTIX_UUID="${MSV_OPTIX_UUID:-}"
+export MOLSYSVIEWER_JUPYTER_TEST=1 PW_CHROMIUM_BIN=/usr/bin/google-chrome
+export PYTHONPATH="$PWD"
+work=$(mktemp -d "${TMPDIR:-/tmp}/msv-jupyter-cycles.XXXXXXXX")
+python -B -m pytest --receptor=llm --basetemp "$work/test-results" \
+    tests/test_jupyter_live_capture.py::test_live_jupyter_cycles \
+    tests/test_cycles_cpu_worker.py tests/test_181l_cycles_gpu.py tests/test_studio_cycles_still.py
+```
+
+Retain the receipts, screenshots and render PNGs. The launcher retires
+the server, kernel, Chromium and Blender descendants. The Jupyter
+workspace and logs are disposable after extracting the checked record.

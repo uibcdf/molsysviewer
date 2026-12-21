@@ -67,7 +67,7 @@ software and GPU measurements.
 | [1 · progressive lighting](#1-progressive-lighting-for-still-images) | 0 | **Automated comparisons complete.** [Python](performance/181l_illumination_api_20261217.md) and [Studio](performance/studio_illumination_20261218.md) preserve ordinary defaults. The [181L print comparison](performance/181l_print_20261218.md) covers three backgrounds. [TcTIM](performance/tctim_scalar_20261218.md) covers measured scalar colours in `1e35f113`. Human print review remains open. |
 | [2 · styles and panels](#2-reusable-publication-and-illustration-styles) | 1 | **Prototype verified.** [Studio replay](performance/181l_studio_style_20261218.md), [181L vector proofs](performance/181l_vector_20261218.md), [synthetic coverage](performance/tctim_persistence_20261218.md) and [181L illustration](performance/181l_illustration_20261219.md) have independent checks. The [quantitative 1TCD comparison](performance/tctim_illustration_20261220.md) preserves exact values and measures contour effects on two papers. Human review and public controls remain open. |
 | [3 · editable Blender scene](#3-editable-blender-scene) | 0 and frozen 181L | **181L exit verified.** The [editable project](performance/181l_blender_project_20261220.md) reopens in a separate Blender process with the original camera and 53 lining atoms. Its structural cut inverts while the two wall cuts stay fixed. A procedural assembly route remains exploratory. |
-| [4 · Cycles stills](#4-still-images-with-blender-cycles) | 2, 3 | **Studio renders a prepared 181L scene.** The [portable figure](performance/181l_cycles_figure_20261220.md) and [hardware comparison](performance/181l_cycles_optix_20261220.md) provide reference images. The [Studio dispatch check](performance/181l_studio_cycles_dispatch_20261220.md) covers the live camera, cancellation and refusal of a changed recipe. Native host checks, live OptiX dispatch and TcTIM remain open. |
+| [4 · Cycles stills](#4-still-images-with-blender-cycles) | 2, 3 | **181L renders on CPU and OptiX in Jupyter.** The [native check](performance/181l_jupyter_cycles_20261220.md) covers the live camera, cancellation, an unavailable GPU and hardware receipt. The [Studio dispatch check](performance/181l_studio_cycles_dispatch_20261220.md) also rejects a changed recipe. Visible Qt, installed artifacts and a second prepared scene remain open. |
 | [5 · Movie](#5-animations-and-video-through-movie) | 4 and Movie evaluator | **Planned.** Interrupt, resume and decode a timed sequence. |
 | [6 · interactive preview](#6-interactive-blender-preview-in-jupyter-and-qt) | 4 and sample identity from 5 | **Planned.** Scrub, reconnect and close without stale images or orphan workers. |
 | [7 · GPU comparison](#7-webgpu-and-native-gpu-rendering) | 1, 2, 4 and timing from 5 | **Planned.** Compare matched renders, picks and device recovery. |
@@ -659,8 +659,12 @@ from the feasibility check as a negative control for relying on meshes alone.
    checks the session, geometry and project identity, then passes the
    frozen live perspective camera to Blender. It covers a real CPU render,
    cancellation that retains the prior result and refusal after a scene
-   edit. Test direct OptiX dispatch and the native notebook and visible Qt
-   routes before broadening the supported scenes.
+   edit.
+5. **Native Jupyter dispatch verified.** The [kernel check](performance/181l_jupyter_cycles_20261220.md)
+   used the same full camera for CPU and a selected RTX 2080 Ti. A
+   second CPU request was cancelled, and an unavailable OptiX UUID
+   preserved the prior PNG and receipt. Extend the prepared scene
+   to TcTIM and qualify visible Qt separately.
 
 Run [Cycles](https://www.cycles-renderer.org/features/) in an isolated
 local Blender process. Start with a CPU reference and add explicit GPU
@@ -957,8 +961,8 @@ workers. Review remaining gaps before advertising support.
    and compare them with 181L when the human review resumes. Retain the
    [deferred 0b checks](#remaining-0b-work) and repeat the real kernel on
    installed artifacts at qualification.
-3. **Next independent implementation.** Repeat the [Studio render request](development_data.md#december-20-studio-cycles-dispatch)
-   in a native Jupyter kernel, and prepare TcTIM as the second scene.
+3. **Next independent implementation.** Prepare [TcTIM as the second scene](performance/181l_jupyter_cycles_20261220.md#transfer-to-tctim)
+   and check the scientific binding in the editable Blender file.
    Use the [dependencies](#delivery-order) and [checkpoint](checkpoints.md#resume-development)
    for the work that can continue in parallel.
 

@@ -53,8 +53,8 @@ completed the check in 49.0 s. TypeScript, 539 JavaScript unit tests
 and 148 focused Python tests passed. The Python run skipped the
 unselected physical OptiX and real Jupyter Movie lanes.
 
-Repeat the action in a native Jupyter kernel and in visible Qt, and
-exercise a selected OptiX device and an unavailable device through
-the new control. The initial adapter binds the prepared single-structure
-181L project. Extend the portable project contract with a TcTIM
-control that carries the exact scientific values and colours.
+The [native Jupyter follow-up](181l_jupyter_cycles_20261220.md)
+verified direct OptiX dispatch and an unavailable device. Qualify
+visible Qt separately. The initial adapter binds the prepared
+single-structure 181L project. Extend the portable project contract
+with a TcTIM control that carries the exact scientific values and colours.

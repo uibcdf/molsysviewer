@@ -2,9 +2,9 @@
 
 ## Resume in one page
 
-**2026-12-20 — phase 4, Studio launched and cancelled a prepared 181L render.**
+**2026-12-20 — phase 4, native Jupyter rendered 181L through CPU and OptiX.**
 Start from Forgejo `main` in `MolI_dev@3.14`. The latest rendering
-producer is `c84bd42f`. The current plan records dependencies and
+producer is `d3dc083c`. The current plan records dependencies and
 acceptance checks for each phase. [Delivery order](pre_1_0_rendering_work_plan.md#delivery-order)
 
 - **Completed.** Phase 0a is implemented. Phase 0b and phase 1 have
@@ -34,8 +34,9 @@ acceptance checks for each phase. [Delivery order](pre_1_0_rendering_work_plan.m
   Its half-alpha silhouette matched the CPU frame pixel for pixel.
 - **Studio still.** The [dispatch check](performance/181l_studio_cycles_dispatch_20261220.md)
   launched Blender with the live 181L perspective camera from a prepared project.
-  Mol* stayed available during rendering. Cancellation reaped Blender and
-  retained the earlier image. A changed scene was refused.
+  [Native Jupyter](performance/181l_jupyter_cycles_20261220.md) repeated the
+  route on CPU and the selected RTX 2080 Ti. Cancellation and rejected GPU
+  selection preserved the previous result and receipt.
 - **Pending review.** Physical display, visible Qt and human print review
   are deferred. Public presets and composition controls await a design
   decision. Hosted CI remains due at the applicable validation checkpoints.
@@ -320,12 +321,12 @@ with its owner's reading packet. Record findings against the exact revision.
 
 ### Resume development
 
-**Next implementation.** Repeat the [181L dispatch](development_data.md#december-20-studio-cycles-dispatch)
-in a native Jupyter session. Exercise explicit OptiX selection and device
-failure from the same Studio control. Prepare TcTIM as a second source
-and check the contact-colour and measurement bindings before sharing the
-scene adapter. Qualify the visible Qt route separately. Use the same
-frozen camera contract when preparing the first short Movie sequence.
+**Next implementation.** Prepare [measured TcTIM as the second Cycles source](performance/181l_jupyter_cycles_20261220.md#transfer-to-tctim).
+Use the verified illustration fixture and carry its 103 contacts, 68
+Cα minima, source frame and 4–8 Å Viridis assignments into the portable
+project. Verify the measurements and linked plot separately from the
+Blender image. Then use the frozen camera contract for the first short
+Movie sequence. Qualify the visible Qt route separately.
 [Phase 4 sequence](pre_1_0_rendering_work_plan.md#4-still-images-with-blender-cycles)
 
 **Remaining phase 2 work.** Verify the [1TCD proofs](development_data.md#december-20-tctim-illustration)
