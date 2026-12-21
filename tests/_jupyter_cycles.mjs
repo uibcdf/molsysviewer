@@ -17,6 +17,14 @@ export async function receiveJupyterCycles({ browser, page, kernel, config, repo
         window.__cyclesController = c;
         return true;
     }, { id: identity.viewer, atoms: identity.atom_count });
+    // The structure can arrive before the saved camera in a real notebook.
+    await page.waitForFunction(saved => {
+        const c = window.__cyclesController;
+        const actual = c.getCameraSnapshot();
+        return !c.plugin.canvas3d.camera.transition.inTransition
+            && ["position", "target", "up"].every(key =>
+                actual[key].every((value, index) => value === saved[key][index]));
+    }, identity.camera);
     await page.evaluate(() => {
         const c = window.__cyclesController;
         c.setPanelMode("navigate", true);
