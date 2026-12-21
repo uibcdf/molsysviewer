@@ -4969,3 +4969,31 @@ for profile in png full movie-story; do
         --profile "$profile" --node "$MOLSYSVIEWER_NODE" --output "$work/$profile"
 done
 ```
+
+## December 21 isolated Mol* readback control
+
+`qualification/pre-1.0/2026-12-21-molstar-readback-control/` contains
+the instrumentation and its receipt. The frozen 181L scene and Mol*
+`3e4c9b42` bundle are the same as in the
+[Nauta comparison](#december-21-visible-181l-on-nauta).
+
+On Ixtlilton, Chrome 159.0.8154.58 in headless WebGL2 with SwiftShader
+produced 477,204 opaque pixels at each point from render-target
+readback to `ImageData` and decoded PNG. Foreground coverage was
+205,417 pixels with multisampling and 202,027 without it. Within
+each trial the counts stayed equal through the three capture steps.
+The archived Nauta readbacks were fully transparent in both WebGL2 and
+WebGPU. Retain the three measurements for the next trial on a stable
+physical desktop to identify the first stage that returns empty data.
+
+Verify the receipt and the frozen provider inputs before reuse.
+Patch only the disposable copy of the probe.
+
+```bash
+probe=molsysviewer/js/tests/perf/181l-molstar-backends.mjs
+git show "470da1e1:$probe" > "$work/readback.mjs"
+patch "$work/readback.mjs" < "$study/readback.patch"
+ln -s "$PWD/molsysviewer/js/node_modules" "$work/node_modules"
+MSV_MOLSTAR_VISIBLE=0 node "$work/readback.mjs" \
+    "$prior/native/provider" "$prior/native/181L.pdb" "$work" core
+```

@@ -427,8 +427,11 @@ receive the first maintained fix that changes picking or depth on the
 compatibility adapter. The [current provider result](performance/publication_api_20261221.md#maintained-provider-check)
 keeps the experimental comparison available. Isolate the transparent
 viewport readback from the [Nauta Vulkan trial](performance/181l_nauta_desktop_20261221.md#visible-mol-vulkan-presentation)
-before evaluating another provider build. Use Ixtlilton for headless
-diagnostics and installed Jupyter while
+before evaluating another provider build. The
+[headless WebGL2 control](development_data.md#december-21-isolated-mol-readback-control)
+now measures the render target, `ImageData` and decoded PNG separately.
+Replay those measurements on a stable physical desktop. Use Ixtlilton
+for headless diagnostics and installed Jupyter while
 [Nauta's GTX 1080 runs wait for the power supply replacement](performance/181l_nauta_desktop_20261221.md#nauta-restart-investigation).
 The [181L cut sweep](performance/181l_section_movie_20261221.md)
 and [TcTIM two-plane Movie](performance/tctim_blender_20261220.md#independent-rotation-of-both-sections)
