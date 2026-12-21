@@ -37,6 +37,7 @@ class MovieManager:
     stop()                               Stop browser playback.
     export(path, fps, ...)               Export to MP4 / GIF / WebM.
     await export_async(path, ...)       Stream a version-2 Movie to media.
+    await export_prepared_cycles_async(path, ...)    Render a prepared Cycles Movie to MP4.
 
     Serialization
     -------------
@@ -936,6 +937,36 @@ class MovieManager:
             timeout=timeout,
             on_progress=on_progress,
         )
+
+    def configure_prepared_cycles(
+        self, directory: str | Path, *, session_path: str | Path, work_dir: str | Path,
+        blender_executable: str | Path | None = None,
+    ) -> None:
+        """Enable the prepared HED Cycles profile in the embedded Movie panel.
+
+        Supply trusted local Blender projects, the matching saved Movie and an
+        explicit work directory for resumable films. The profile is CPU at 2 fps
+        with fixed lighting and embedded scientific overlays. Output is MP4.
+        """
+        from ._movie_cycles import PreparedCyclesMovie
+
+        owner = self._studio_owner()
+        if owner.job is not None:
+            raise ValueError("Finish the current Movie operation before configuring Cycles.")
+        owner.cycles = PreparedCyclesMovie(self, directory, session_path, work_dir, blender_executable)
+        owner.publish()
+
+    async def export_prepared_cycles_async(self, path: str | Path, *, overwrite: bool = False, on_progress=None) -> dict:
+        """Render the configured prepared Cycles sequence to MP4 without seeking the live canvas.
+
+        The output is published after encoding. Cancelling the task preserves
+        verified films in the configured work directory for the next attempt.
+        An optional synchronous callback receives each frame's progress.
+        """
+        cycles = self._studio_owner().cycles
+        if cycles is None or not cycles.available(self):
+            raise ValueError("Configure the matching prepared Cycles Movie in Python first.")
+        return await cycles.render(self, path, overwrite=overwrite, on_progress=on_progress)
 
     # ── Internal ──────────────────────────────────────────────────────────
 

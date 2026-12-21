@@ -274,3 +274,18 @@ def test_live_jupyter_movie_authoring(tmp_path):
     assert receipt["process_cleanup"]["survivors"] == [] and receipt["process_cleanup"]["errors"] == []
     assert not (output / "settings.json").exists()
     assert not (output / "config/jupyter_server_config.py").exists()
+
+
+@pytest.mark.jupyter_runtime
+def test_live_jupyter_prepared_cycles_movie(tmp_path):
+    if os.environ.get("MOLSYSVIEWER_CYCLES_MOVIE_PREPARED") is None:
+        pytest.skip("Select the exact prepared HED assets for actual Jupyter Cycles Movie receiving.")
+    output = tmp_path / "jupyter-cycles-movie"
+    owner = runpy.run_path(str(Path(__file__).with_name("_jupyter_live_capture.py")))
+    assert owner["run"](output, profile="cycles-movie") == 0, f"Private Cycles Movie diagnostics: {output}"
+    receipt = json.loads((output / "command-result.json").read_text())
+    assert receipt["browser_summary"]["cycles_movie_cases"] == 4
+    assert receipt["process_cleanup"]["survivors"] == [] and receipt["process_cleanup"]["errors"] == []
+    observed = json.loads((output / "cycles-movie-observations.json").read_text())
+    assert observed["cancelled"]["output_unchanged"] and observed["prepared_selection_retired"]
+    assert observed["completed"]["decoded"]["metadata"]["duration"] == 3

@@ -17,6 +17,8 @@ from numbers import Real
 from pathlib import Path
 from uuid import uuid4
 
+from depdigest import dep_digest
+
 from ._movie_composition import checked_composition, overlay_requirements, overlay_revisions, overlays_unchanged
 from ._movie_encoder import codec_candidates
 from ._movie_encoder import encoder as _encoder
@@ -32,6 +34,13 @@ def _dimensions(width, height):
     if any(type(value) is not int or not 16 <= value <= 8192 for value in (width, height)) or width * height > 2**24:
         raise ValueError("Movie dimensions must be integers from 16 to 8192, with at most 16 megapixels.")
     return width, height
+
+
+@dep_digest("imageio")
+def require_movie_images():
+    import imageio
+
+    return imageio.__version__
 
 
 def _png(data_uri, width, height):
@@ -338,15 +347,7 @@ async def export_movie(
             timeout=timeout,
             on_progress=on_progress,
         )
-    from depdigest import dep_digest
-
-    @dep_digest("imageio")
-    def require_images():
-        import imageio
-
-        return imageio.__version__
-
-    require_images()
+    require_movie_images()
     if (
         isinstance(timeout, bool)
         or not isinstance(timeout, Real)

@@ -52,6 +52,7 @@ class MovieStudio:
         self.pause_job = None
         self.progress = None
         self.last_output = None
+        self.cycles = None
 
     @property
     def view(self):
@@ -87,6 +88,7 @@ class MovieStudio:
             "system_loaded": view.molsys is not None,
             "live_available": available,
             "codec_selection": 1,
+            "prepared_cycles": self.cycles is not None and self.cycles.available(movie),
             "busy": (
                 self.job.action
                 if self.job
@@ -232,7 +234,9 @@ class MovieStudio:
             if content.get("confirmed") is not True:
                 raise ValueError("Confirm starting a new Movie before replacing the current plan.")
         job = _Job(request_id, owner, endpoint, content["action"], Future(), content["revision"])
-        self.job, self.progress, self.last_output = job, None, None
+        self.job, self.progress = job, None
+        if content.get("renderer") != "prepared_cycles":
+            self.last_output = None
         self._schedule(job, lambda: self._operation(content), primary=True)
         self.publish()
         return job.result
@@ -257,6 +261,13 @@ class MovieStudio:
                 self.progress = deepcopy(record)
                 self.publish()
 
+            renderer = content.get("renderer", "molstar")
+            if renderer == "prepared_cycles":
+                return await movie.export_prepared_cycles_async(
+                    content.get("path"), overwrite=content.get("overwrite", False), on_progress=progress,
+                )
+            if renderer != "molstar":
+                raise ValueError("Choose an available Movie render engine.")
             return await movie.export_async(
                 content.get("path"),
                 fps=content.get("fps", 25),
@@ -281,6 +292,8 @@ class MovieStudio:
                         codec = value.get("manifest", {}).get("encoder", {}).get("codec_family")
                         if codec is not None:
                             self.last_output["codec"] = codec
+                        if value.get("manifest", {}).get("rendering", {}).get("engine") == "Blender Cycles":
+                            self.last_output["renderer"] = "Blender Cycles"
                     job.result.set_result(None)
             except asyncio.CancelledError:
                 if not job.result.done():

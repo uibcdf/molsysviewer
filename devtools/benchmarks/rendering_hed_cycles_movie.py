@@ -7,7 +7,6 @@ import importlib
 import json
 import math
 import os
-import textwrap
 import time
 from hashlib import sha256
 from pathlib import Path
@@ -15,23 +14,19 @@ from tempfile import TemporaryDirectory
 
 import numpy as np
 from devtools.benchmarks.rendering_181l import canonical, digest, write_json
-from devtools.benchmarks.rendering_181l_blender import BASIS, _mesh
-from devtools.benchmarks.rendering_181l_cycles_movie import camera_world, encode
+from devtools.benchmarks.rendering_181l_blender import _mesh
+from devtools.benchmarks.rendering_181l_cycles_movie import encode
 from devtools.benchmarks.rendering_181l_wall_transfer import read_glb
 from devtools.benchmarks.rendering_tctim_blender import _opaque_faces
-from molsysviewer._private.cycles_worker import WORKER, render_cpu_still
+from molsysviewer._private.cycles_movie_frame import BASIS, MOVIE_SIZE, RENDER_SIZE, SAMPLES, checked_render, compose
+from molsysviewer._private.cycles_worker import render_cpu_still
 from molsysviewer._pyunitwizard import puw
 from molsysviewer.viewer._movie_sampling import _MovieSampling
-from PIL import Image, ImageDraw, ImageFont
 from tests._movie_story import TIMES, make_story_view, receive_movie_story
 
 from molsysviewer import load_session
 
 STRUCTURES = (0, 0, 0, 1, 2, 0)
-MOVIE_SIZE = (1024, 576)
-RENDER_SIZE = (640, 480)
-ORIGIN_PX = (8, 48)
-SAMPLES = 24
 
 
 def require(ok, reason):
@@ -248,99 +243,6 @@ def transfer(source, native, output):
     )
 
 
-def checked_render(folder, packet, image, observation, *, executable_hash):
-    source = packet["scene"]["source"]
-    expected = {key: source[key] for key in ("pdb_id", "frame", "source_frame")}
-    expected["embedded_input_sha256"] = digest(folder / "packet.json")
-    camera = camera_world(packet["scene"]["camera"], packet["origin_angstrom"], packet["angstrom_per_unit"])
-    require(
-        observation["source"] == expected
-        and observation["device"] == "CPU"
-        and observation["engine"] == "CYCLES"
-        and observation["executable_sha256"] == executable_hash
-        and observation["script_sha256"] == digest(WORKER)
-        and observation["blender_frame"] == 1 + packet["movie_sample"]["index"]
-        and np.allclose(observation["camera_world"], camera, atol=2e-6, rtol=0)
-        and observation["project_sha256"] == digest(folder / "scene.blend")
-        and observation["size_px"] == list(RENDER_SIZE)
-        and observation["samples"] == SAMPLES
-        and observation["film_transparent"]
-        and digest(image) == observation["png_sha256"],
-        f"Changed Cycles input, camera or image at {packet['movie_sample']['time_ms']} ms.",
-    )
-
-
-def project_label(xyz, matrix, packet):
-    world = BASIS @ ((np.asarray(xyz) - packet["origin_angstrom"]) / packet["angstrom_per_unit"])
-    point = np.linalg.solve(matrix, [*world, 1])
-    if point[2] >= 0:
-        return None
-    width, height = RENDER_SIZE
-    scale = height / (2 * math.tan(packet["scene"]["camera"]["fov"] / 2))
-    x, y = width / 2 - scale * point[0] / point[2], height / 2 + scale * point[1] / point[2]
-    return (round(x) + ORIGIN_PX[0], round(y) + ORIGIN_PX[1]) if 0 <= x < width and 0 <= y < height else None
-
-
-def compose(folder, packet, raw, observation, output):
-    sample = packet["movie_sample"]
-    ink, quiet, orange = "#19324a", "#4a6072", "#c66918"
-    with Image.open(raw) as source, Image.open(folder / "overlay.png") as layer:
-        require(
-            source.size == RENDER_SIZE
-            and source.mode == "RGBA"
-            and layer.size == MOVIE_SIZE
-            and layer.mode == "RGBA"
-            and digest(folder / "overlay.png") == packet["overlay_sha256"],
-            "Invalid molecular or overlay image.",
-        )
-        frame = Image.new("RGBA", MOVIE_SIZE, "white")
-        frame.alpha_composite(source, ORIGIN_PX)
-        frame.alpha_composite(layer)
-    text = ImageDraw.Draw(frame)
-    text.text((22, 22), "181L · Lysozyme and HED", font=ImageFont.load_default(28), fill=ink, anchor="lt")
-    text.line((650, 46, 650, 524), fill="#d6e0e6", width=1)
-    title = textwrap.fill(sample["phase"], width=33)
-    text.multiline_text((661, 27), title, font=ImageFont.load_default(21), fill=ink, spacing=5)
-    visible = sample["show_contacts"]
-    status = (
-        "Not evaluated"
-        if sample["coverage"] == "unevaluated"
-        else (
-            "Evaluated · no candidates"
-            if not sample["count"]
-            else (f"Evaluated · {sample['count']} candidate" if visible else "Candidate display off")
-        )
-    )
-    text.text((661, 96), status, font=ImageFont.load_default(18), fill=quiet)
-    measurement = sample["measurement_angstrom"]
-    if measurement is not None:
-        text.text((661, 374), f"H-A distance   {measurement / 10:.3f} nm", font=ImageFont.load_default(19), fill=ink)
-    anchor = sample["ligand_label_xyz"]
-    at = project_label(anchor, observation["camera_world"], packet) if anchor is not None else None
-    if at is not None:
-        x, y = at
-        tx, ty = min(x + 16, ORIGIN_PX[0] + RENDER_SIZE[0] - 106), max(y - 16, ORIGIN_PX[1] + 10)
-        text.line((x, y, tx, ty), fill=orange, width=2)
-        text.ellipse((x - 3, y - 3, x + 3, y + 3), fill=orange, outline="white")
-        text.text(
-            (tx, ty), "HED ligand", font=ImageFont.load_default(17), fill=ink, stroke_fill="white", stroke_width=1
-        )
-    text.line((22, 538, 1003, 538), fill="#d6e0e6", width=1)
-    text.text(
-        (22, 551),
-        f"Movie time {sample['time_ms']} ms   ·   control structure {sample['structure']}",
-        font=ImageFont.load_default(16),
-        fill=quiet,
-    )
-    frame.save(output, format="PNG")
-    return {
-        "phase": title,
-        "coverage": status,
-        "measurement_angstrom": measurement,
-        "ligand_anchor_px": None if at is None else list(at),
-    }
-
-
 async def render(source, prepared, blender, output, stop_after):
     start = time.monotonic()
     story = json.loads((source / "story.json").read_bytes())
@@ -369,11 +271,16 @@ async def render_locked(prepared, blender, output, start, story, sampling, stop_
             and packet["scene"]["source"]["session_sha256"] == story["session_sha256"],
             "Prepared sample differs from the authoritative Movie plan.",
         )
+        producer = {
+            "packet_hash": digest(folder / "packet.json"),
+            "project_hash": digest(folder / "scene.blend"),
+            "executable_hash": executable_hash,
+        }
         raw, receipt, image = (output / f"{index:02d}{suffix}" for suffix in (".rgba.png", ".render.json", ".png"))
         started = time.monotonic()
         if raw.exists() and receipt.exists():
             observation = json.loads(receipt.read_bytes())
-            checked_render(folder, packet, raw, observation, executable_hash=executable_hash)
+            checked_render(packet, raw, observation, **producer)
             status = "reused"
         else:
             with TemporaryDirectory(dir=output, prefix=".frame-") as scratch:
@@ -387,13 +294,13 @@ async def render_locked(prepared, blender, output, start, story, sampling, stop_
                     samples=SAMPLES,
                     threads=4,
                 )
-                checked_render(folder, packet, stage, observation, executable_hash=executable_hash)
+                checked_render(packet, stage, observation, **producer)
                 staged_receipt = Path(scratch) / "frame.json"
                 write_json(staged_receipt, observation)
                 os.replace(stage, raw)
                 os.replace(staged_receipt, receipt)
             status = "rendered"
-        controls = compose(folder, packet, raw, observation, image)
+        controls = compose(folder / "overlay.png", packet, raw, observation, image)
         ledger.append({"index": index, "status": status, "seconds": time.monotonic() - started})
         frame_records.append(
             {

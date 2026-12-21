@@ -15,9 +15,9 @@ from tempfile import TemporaryDirectory
 
 import numpy as np
 from devtools.benchmarks.rendering_181l import PUBLICATION, canonical, digest, verified_directory, write_json
-from devtools.benchmarks.rendering_181l_blender import BASIS
 from devtools.benchmarks.rendering_181l_cycles_figure import PROJECT, WALL, _checked
 from devtools.benchmarks.rendering_181l_scene_package import REFERENCE
+from molsysviewer._private.cycles_movie_frame import camera_world
 from molsysviewer._private.cycles_worker import WORKER, render_cpu_still
 from molsysviewer.viewer._movie_encoder import encoder, run_encoder_probe
 from molsysviewer.viewer._movie_export import _FrameSink
@@ -50,19 +50,6 @@ def orbit(pose, degrees):
         "target": target.tolist(),
         "up": (rotation @ pose["up"]).tolist(),
     }
-
-
-def camera_world(pose, origin, scale):
-    """Project camera vectors into the frozen project's Blender basis."""
-    position, target, up = (np.asarray(pose[key]) for key in ("position", "target", "up"))
-    backward = BASIS @ (position - target)
-    backward /= np.linalg.norm(backward)
-    right = np.cross(BASIS @ up, backward)
-    right /= np.linalg.norm(right)
-    matrix = np.eye(4)
-    matrix[:3, :3] = np.column_stack((right, np.cross(backward, right), backward))
-    matrix[:3, 3] = BASIS @ ((position - origin) / scale)
-    return matrix
 
 
 def prepare(data, blender, work, samples):

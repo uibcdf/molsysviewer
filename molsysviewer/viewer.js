@@ -178251,6 +178251,7 @@ var MoviePanel = class extends BasePanel {
     this.overwrite = false;
     this.includeOverlays = true;
     this.codec = "auto";
+    this.renderer = "molstar";
     this.settingsOpen = false;
     this.representations = [];
     this.targets = [];
@@ -178279,7 +178280,8 @@ var MoviePanel = class extends BasePanel {
     if (this.state && state.revision < this.state.revision) return;
     if (state.editor && state.request_id !== this.request) return;
     const changed = !this.state || state.revision !== this.state.revision;
-    const controlsChanged = !this.state || state.busy !== this.state.busy || state.codec_selection !== this.state.codec_selection;
+    const controlsChanged = !this.state || state.busy !== this.state.busy || state.codec_selection !== this.state.codec_selection || state.prepared_cycles !== this.state.prepared_cycles;
+    if (!state.prepared_cycles && this.renderer === "prepared_cycles") this.renderer = "molstar";
     this.state = state;
     this.ctx.setBadge(state.version === 2 ? `${state.n_tracks} tracks` : state.version === 1 ? "Legacy" : "Empty");
     if (!this.durationTouched && state.duration_ms) this.duration = String(state.duration_ms / 1e3);
@@ -178741,6 +178743,32 @@ var MoviePanel = class extends BasePanel {
   }
   export(parent) {
     const root = card3();
+    if (this.state?.prepared_cycles) {
+      root.appendChild(this.select("Render engine", [
+        { value: "molstar", label: "Mol*" },
+        { value: "prepared_cycles", label: "Blender Cycles \xB7 prepared Movie" }
+      ], this.renderer, (value) => {
+        this.renderer = value;
+        this.scheduleRender();
+      }));
+    }
+    if (this.renderer === "prepared_cycles") {
+      root.appendChild(this.field("Cycles MP4 path in Python session", "path", this.path, (value) => {
+        this.path = value;
+      }));
+      root.appendChild(note("Prepared sequence \xB7 2 fps \xB7 1024 \xD7 576 \xB7 CPU. Includes the saved scientific overlays."));
+      root.appendChild(this.check("Allow replacing an existing output file", this.overwrite, (value) => {
+        this.overwrite = value;
+      }));
+      root.appendChild(this.button("Render Cycles Movie", () => this.submit("movie_export", {
+        renderer: this.renderer,
+        path: this.path,
+        overwrite: this.overwrite
+      }), this.editable));
+      this.showExportResult(root);
+      parent.appendChild(root);
+      return;
+    }
     root.appendChild(this.field("Output path in Python session (.mp4, .webm, .zip or .html)", "path", this.path, (value) => {
       this.path = value;
     }));
@@ -178777,13 +178805,16 @@ var MoviePanel = class extends BasePanel {
     root.appendChild(note("Native labels are included. For media, expand plot cards inside the canvas and keep their layout and opacity fixed during export. Unavailable or changing overlays stop export without replacing the file. Output is written in the Python session, including when that session runs remotely."));
     root.appendChild(note("HTML is an offline interactive presentation with Play, Pause and Seek. It uses the same recipe without a Python session; frame rate and image sampling do not apply. Static regions are required."));
     root.appendChild(this.button("Export Movie", () => this.submit("movie_export", this.exportOptions()), this.editable && this.state?.version === 2 && !!this.state?.live_available));
+    this.showExportResult(root);
+    parent.appendChild(root);
+  }
+  showExportResult(root) {
     if (this.state?.last_output) {
       const result2 = this.state.last_output;
       const names = { h264: "H.264", vp9: "VP9", av1: "AV1" };
       const codec = names[result2.codec ?? ""];
-      root.appendChild(note(`Saved ${result2.path} \xB7 ${result2.bytes} bytes${codec ? ` \xB7 ${codec}` : ""}`));
+      root.appendChild(note([`Saved ${result2.path}`, `${result2.bytes} bytes`, codec, result2.renderer].filter(Boolean).join(" \xB7 ")));
     }
-    parent.appendChild(root);
   }
   exportOptions() {
     return {
