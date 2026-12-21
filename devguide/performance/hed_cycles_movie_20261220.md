@@ -88,7 +88,8 @@ prepared export option and invalidated its Python admission.
 The four checks took about one minute in the real Jupyter kernel, including
 startup, cancellation, resumed rendering, decoding and teardown.
 
-The [phase 5 exit criteria](../pre_1_0_rendering_work_plan.md#5-animations-and-video-through-movie)
-still require a 24 fps motion review and support checks for lighting changes
-and additional scene content. Visible Qt and installed artifacts have their
-own acceptance checks.
+The [24 fps source benchmark](hed_cycles_motion_20261220.md) measures motion
+and denoising on the same frozen Movie. The
+[phase 5 exit criteria](../pre_1_0_rendering_work_plan.md#5-animations-and-video-through-movie)
+still require broader scene and lighting support. Visible Qt and installed
+artifacts have their own acceptance checks.

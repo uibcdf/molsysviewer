@@ -4183,3 +4183,45 @@ MOLSYSVIEWER_181L_BLENDER="$MSV_BLENDER_EXE" \
 PW_CHROMIUM_BIN=/usr/bin/google-chrome \
 python -B -m pytest --receptor=llm tests/test_movie_studio.py::test_live_jupyter_prepared_cycles_movie
 ```
+
+## December 20 HED Cycles at 24 fps
+
+`qualification/pre-1.0/2026-12-20-hed-cycles-24fps/` keeps the encoded
+MP4 and its decoding receipt, the sampled state and native draw records,
+the frame and worker receipts, the presentation and denoising sheets,
+and the motion metrics. `native/` uses shared file bytes for repeated
+GLBs and overlay rasters. The original MSV, coordinates and HTML remain
+in the [2 fps dataset](#december-20-hed-cycles-movie). Regenerate the
+prepared Blender projects using the same verified executable and encoder.
+
+In `MolI_dev@3.14`, follow the 2 fps recipe for the shared manifest check,
+FFmpeg environment and two exact JavaScript probe builds. From the repo
+root, use those probes with the resampled story. The `transfer` step also
+accepts the archived `native/` directly, so a renderer-only replay can
+start with the verified geometry and overlay files.
+
+```bash
+bench=devtools.benchmarks.rendering_hed_cycles_movie
+base="$data/qualification/pre-1.0"
+study="$base/2026-12-20-hed-cycles-24fps"
+(cd "$study" && sha256sum --check --quiet SHA256SUMS)
+python -B -m "$bench" resample "$base/2026-12-20-hed-cycles-movie/story" "$work/story24"
+node molsysviewer/js/tests/perf/hed-cycles.probe.js "$work/story24" "$work/native24"
+python -B -m "$bench" transfer "$work/story24" "$work/native24" "$work/prepared24"
+BLENDER_USER_RESOURCES="$work/blender-profile" "${MSV_BLENDER_EXE:?}" \
+    --background --factory-startup --disable-autoexec --offline-mode --threads 4 \
+    --python-exit-code 71 --python devtools/benchmarks/blender_hed_movie.py -- "$work/prepared24"
+python -B -m "$bench" render "$work/story24" "$work/prepared24" "$MSV_BLENDER_EXE" \
+    "$work/movie24" --jobs 2 --stop-after 12
+test ! -e "$work/movie24/HED-cycles.mp4"
+python -B -m "$bench" render "$work/story24" "$work/prepared24" "$MSV_BLENDER_EXE" \
+    "$work/movie24" --jobs 2
+python -B -m devtools.benchmarks.review_hed_cycles_motion \
+    "$work/prepared24" "$MSV_BLENDER_EXE" "$work/movie24" "$work/review24"
+```
+
+Each render child uses four CPU threads. `--jobs 1` selects serial film
+production. The denoising comparison runs two four-thread children and
+uses the qualified 24 fps output as its raw control. Remove regenerated
+Blender projects, scratch and ignored probe bundles when they are no longer
+needed. [Motion review and measured costs](performance/hed_cycles_motion_20261220.md)

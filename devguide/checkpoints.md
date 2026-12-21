@@ -2,9 +2,9 @@
 
 ## Resume in one page
 
-**2026-12-20 — phase 5, Studio renders a prepared Cycles Movie in Jupyter.**
+**2026-12-20 — phase 5, the HED Movie reaches 24 fps in a source benchmark.**
 Start from Forgejo `main` in `MolI_dev@3.14`. The latest rendering
-producer is `78d70dec`. The current plan records dependencies and
+producer is `17e825b7`. The current plan records dependencies and
 acceptance checks for each phase. [Delivery order](pre_1_0_rendering_work_plan.md#delivery-order)
 
 - **Completed.** Phase 0a is implemented. Phase 0b and phase 1 have
@@ -49,6 +49,8 @@ acceptance checks for each phase. [Delivery order](pre_1_0_rendering_work_plan.m
   [Native Jupyter](performance/hed_cycles_movie_20261220.md#studio-and-python)
   verifies cancellation, corrupt-film replacement, resumption, decoding and
   invalidation of the prepared option after editing the Movie.
+  The [24 fps source benchmark](performance/hed_cycles_motion_20261220.md)
+  follows all 72 samples and measures held frames and a denoised motion control.
 - **Pending review.** Physical display, visible Qt and human print review
   are deferred. Public presets and composition controls await a design
   decision. Hosted CI remains due at the applicable validation checkpoints.
@@ -333,13 +335,13 @@ with its owner's reading packet. Record findings against the exact revision.
 
 ### Resume development
 
-**Next implementation.** Extend the
-[lysozyme and HED sequence](performance/hed_cycles_movie_20261220.md)
-to 72 exact samples at 24 fps. Use the native Movie evaluations to check
-motion, flicker and cost while preserving evaluated absence and unevaluated
-coverage. Verify changing lighting and broader representation support as
-separate feature controls. Visible Qt and installed artifacts have their
-own receiving checks.
+**Next implementation.** Receive the
+[72-sample sequence](performance/hed_cycles_motion_20261220.md)
+through the Movie panel and Python in native Jupyter. Keep the verified
+2 fps prepared profile and the existing Mol* export as available choices.
+Qualify time-varying lights and broader representation support before
+general scene export. Visible Qt and installed artifacts have their own
+receiving checks.
 [Phase 5 exit criteria](pre_1_0_rendering_work_plan.md#5-animations-and-video-through-movie)
 
 **Remaining phase 2 work.** Verify the [1TCD proofs](development_data.md#december-20-tctim-illustration)
