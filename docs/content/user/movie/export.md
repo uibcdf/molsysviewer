@@ -30,8 +30,11 @@ You can embed the exported file in an ordinary iframe:
 
 This first presentation profile supports static regions and the admitted
 camera, structure, visibility and appearance channels. Dynamic regions and
-incomplete or unsupported interaction projections are refused. Visible plots
-and legends are included, and plot indicators follow the movie's structure.
+incomplete or unsupported interaction projections are refused when the
+Movie needs them. An unsupported series that starts hidden and has no
+interaction or layer track is listed under `excluded_interaction_series`
+in the manifest. Visible plots and legends are included, and plot
+indicators follow the movie's structure.
 Pass `include_overlays=False` to exclude them explicitly; the manifest records
 exclusions. Canvas popups and authoring are unavailable
 in this profile. Keep the `.msv` session for later scientific inspection and

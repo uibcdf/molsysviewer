@@ -8,6 +8,7 @@ import subprocess
 from copy import deepcopy
 from pathlib import Path
 
+import molsysmt as msm
 import numpy as np
 import pytest
 from molsysviewer._pyunitwizard import puw
@@ -154,6 +155,44 @@ def test_dynamic_regions_are_not_silently_frozen(view, tmp_path):
     with pytest.raises(ValueError, match="static regions"):
         asyncio.run(view.movie.export_async(tmp_path / "dynamic.html"))
     assert not list(tmp_path.iterdir())
+
+
+def test_hidden_untracked_unsupported_interaction_is_omitted_from_html(view, tmp_path):
+    analysis = msm.Interactions.from_records(
+        [
+            {
+                "structure_index": 0,
+                "interaction_type": "pi_stacking",
+                "participants": [{"role": "ring", "atom_indices": [3, 4]}, {"role": "ring", "atom_indices": [5, 6]}],
+            }
+        ],
+        n_atoms=view.molsys.get_n_atoms(),
+        n_structures=3,
+        evaluated_structure_indices=[0],
+        method="unsupported_geometry_fixture",
+    )
+    view.interactions.attach(analysis, name="rings", assume_aligned=True)
+    interaction = view.interactions.add("rings", tag="rings")
+    interaction.hide()
+    view.movie.rebase(view.movie.review_rebase())
+    assert view.interactions._static_messages()[0]["frames"][0]["status"] == "unsupported"
+    before = view.export_state()
+    path = tmp_path / "without-rings.html"
+    result = asyncio.run(view.movie.export_async(path))
+    assert result["manifest"]["composition"]["excluded_interaction_series"] == ["rings"]
+    assert not any(row["op"] == "set_interaction_series" for row in embedded(path.read_text(), "molsysviewer-messages"))
+    assert view.export_state() == before
+    assert view.interactions.query("rings").n_interactions == 1
+    view.movie.add_track(
+        {
+            "tag": "show-rings",
+            "target": {"domain": "interaction", "tag": "rings"},
+            "property": "visible",
+            "keys": [{"time_ms": 500, "value": True}],
+        }
+    )
+    with pytest.raises(ValueError, match="complete supported interaction projections"):
+        asyncio.run(view.movie.export_async(tmp_path / "with-rings.html"))
 
 
 @pytest.mark.parametrize(

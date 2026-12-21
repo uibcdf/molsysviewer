@@ -51,14 +51,24 @@ def _presentation(movie, width, height, include_overlays):
                 candidate._scene_look[name] = deepcopy(view._scene_look[name])
             else:
                 candidate._scene_look.pop(name, None)
-        messages = candidate._build_static_export_snapshot()
-        for message in messages:
+        messages, omitted_interactions = [], []
+        track_targets = {(track["target"]["domain"], track["target"].get("tag")) for track in recipe["tracks"]}
+        for message in candidate._build_static_export_snapshot():
             if message.get("op") == "set_interaction_series" and any(
                 frame["status"] not in {"evaluated", "unevaluated", "excluded"} for frame in message["frames"]
             ):
+                tag = message["tag"]
+                if (
+                    message["hidden"]
+                    and ("interaction", tag) not in track_targets
+                    and ("layer", message.get("layer_tag")) not in track_targets
+                ):
+                    omitted_interactions.append(tag)
+                    continue
                 raise ValueError(
                     "Movie HTML requires complete supported interaction projections; narrow unsupported or over-limit visual filters."
                 )
+            messages.append(message)
         # Playback controls and all data are in this one file. No runtime CDN,
         # original path, server, optional codec or Python kernel is required.
         runtime = candidate.widget._viewer_js_source
@@ -80,6 +90,7 @@ def _presentation(movie, width, height, include_overlays):
                 "included_dom_overlays": required if include_overlays else [],
                 "excluded_dom_overlays": [] if include_overlays else excluded,
                 "source_context": context,
+                "excluded_interaction_series": omitted_interactions,
             },
             "controls": ["play", "pause", "seek", "restart"],
         }
