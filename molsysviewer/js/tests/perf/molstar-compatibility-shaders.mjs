@@ -47,8 +47,10 @@ try {
         const compare = `${base}
             @group(0) @binding(0) var depth: texture_depth_2d;
             @group(0) @binding(1) var samplerDepth: sampler_comparison;
-            @fragment fn fs() -> @location(0) vec4f {
-                return vec4f(textureSampleCompareLevel(depth, samplerDepth, vec2f(0.5), 0.25),0,0,1);
+            @fragment fn fs(@builtin(position) pos: vec4f) -> @location(0) vec4f {
+                let fragmentDepth = select(0.25, 0.75, pos.x > 1.0);
+                let keep = textureSampleCompareLevel(depth, samplerDepth, vec2f(0.5), fragmentDepth);
+                return vec4f(keep, 0, 0, 1);
             }`;
         async function compile(label, code) {
             const module = device.createShaderModule({ label, code });
@@ -66,32 +68,50 @@ try {
         const either = await compile("either", interpolation("@interpolate(flat, either)"));
         const depthLoad = await compile("depth-load", load);
         const depthCompare = await compile("depth-compare", compare);
-        let pixel = null;
-        if (either.pipeline) {
+        async function pixels(pipeline, width, configure) {
             const texture = device.createTexture({
-                size: [1, 1], format: "rgba8unorm", usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
+                size: [width, 1], format: "rgba8unorm", usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
             });
             const buffer = device.createBuffer({ size: 256, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
             const encoder = device.createCommandEncoder();
+            const bind = configure?.(encoder);
             const pass = encoder.beginRenderPass({
                 colorAttachments: [{ view: texture.createView(), loadOp: "clear", storeOp: "store",
                     clearValue: [0, 0, 0, 0] }],
             });
-            pass.setPipeline(either.pipeline);
+            pass.setPipeline(pipeline);
+            if (bind) pass.setBindGroup(0, bind.group);
             pass.draw(3);
             pass.end();
-            encoder.copyTextureToBuffer({ texture }, { buffer, bytesPerRow: 256 }, [1, 1]);
+            encoder.copyTextureToBuffer({ texture }, { buffer, bytesPerRow: 256 }, [width, 1]);
             device.queue.submit([encoder.finish()]);
             await buffer.mapAsync(GPUMapMode.READ);
-            pixel = Array.from(new Uint8Array(buffer.getMappedRange(), 0, 4));
+            const result = Array.from(new Uint8Array(buffer.getMappedRange(), 0, width * 4));
             buffer.unmap();
             buffer.destroy();
             texture.destroy();
+            bind?.depth.destroy();
+            return result;
         }
+        const pixel = either.pipeline ? await pixels(either.pipeline, 1) : null;
+        const depthPixels = depthCompare.pipeline ? await pixels(depthCompare.pipeline, 2, (encoder) => {
+            const depth = device.createTexture({ size: [1, 1], format: "depth32float",
+                usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING });
+            const view = depth.createView();
+            const clear = encoder.beginRenderPass({ colorAttachments: [], depthStencilAttachment: {
+                view, depthClearValue: 0.5, depthLoadOp: "clear", depthStoreOp: "store",
+            } });
+            clear.end();
+            const group = device.createBindGroup({ layout: depthCompare.pipeline.getBindGroupLayout(0), entries: [
+                { binding: 0, resource: view },
+                { binding: 1, resource: device.createSampler({ compare: "greater-equal" }) },
+            ] });
+            return { group, depth };
+        }) : null;
         device.destroy();
         return { vendor: adapter.info.vendor, architecture: adapter.info.architecture,
             flat: original.error, either: either.error, pixel,
-            depthLoad: depthLoad.error, depthCompare: depthCompare.error, shaders };
+            depthLoad: depthLoad.error, depthCompare: depthCompare.error, depthPixels, shaders };
     });
     const receipt = { chrome: browser.version(), ...result };
     await writeFile(output, JSON.stringify(receipt, null, 2) + "\n");
@@ -100,6 +120,7 @@ try {
     assert.deepEqual(result.pixel, [83, 0, 0, 255]);
     assert.match(result.depthLoad, /textureLoad.*depth textures.*compatibility mode/);
     assert.equal(result.depthCompare, null);
+    assert.deepEqual(result.depthPixels, [0, 0, 0, 255, 255, 0, 0, 255]);
 } finally {
     await browser?.close();
     await new Promise(resolve => server.close(resolve));

@@ -310,6 +310,7 @@ paths against `MSV_QT_CYCLES_EXPECT_ORIGIN`.
 
 ```bash
 PYTHONPATH="$installed:$provider" MSV_QT_CYCLES_EXPECT_ORIGIN="$installed" \
+    MSV_QT_CYCLES_REQUIRE_DESKTOP=1 \
     MOLSYSVIEWER_RENDERING_DATA="$data" MOLSYSVIEWER_181L_BLENDER="$MSV_BLENDER_EXE" \
     "$python" -B "$checkout/tests/_qt_linked_cycles.py" "$work/qt-visible"
 ```

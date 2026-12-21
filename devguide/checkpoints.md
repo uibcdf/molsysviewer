@@ -90,9 +90,15 @@ checkpoint records code, inputs and acceptance checks.
   WebEngine with physical offscreen WebGL2. The refined 181L proof keeps
   its figure layer, and the TcTIM review records the limits of scaling
   the dense plot. [Follow-up results](performance/rendering_followup_20261221.md)
-- **Pending review.** Physical display, visible Qt and human print review
-  are deferred. Public presets and composition controls await a design
-  decision. Hosted CI remains due at the applicable validation checkpoints.
+- **Publication and compatibility pilot.** Studio composes separate 181L
+  annotations and TcTIM plots at a chosen paper size. The pentalanine
+  recipe reopened and reordered three conformers with identical render
+  bytes per source frame. A local Mol* provider experiment restored the
+  181L pick, clip and fallback on compatibility WebGPU.
+  [Results and replay](performance/publication_pilot_20261221.md)
+- **Pending review.** A maintained Mol* compatibility provider, an active
+  physical seat for visible Qt and Vulkan, and a human print review are
+  still due. Hosted CI remains due at the applicable validation checkpoints.
   [Candidate checklist](#candidate-acceptance-checklist)
 
 ## Rendering and performance evidence

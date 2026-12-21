@@ -189,6 +189,13 @@ async def exercise(runtime, qt, out, source, project, blender):
 
 
 def main(out):
+    require_desktop = os.environ.get("MSV_QT_CYCLES_REQUIRE_DESKTOP") == "1"
+    if require_desktop:
+        platform = os.environ.get("QT_QPA_PLATFORM", "")
+        assert not platform.startswith(("offscreen", "minimal")), "An active Qt desktop is required."
+        if sys.platform.startswith("linux"):
+            assert os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"), "An active Qt desktop is required."
+
     import molsysmt
 
     import molsysviewer
@@ -209,6 +216,8 @@ def main(out):
         None, output_filename=str(out / "shell.html"), apply_project_config=False, width=1210, height=750
     )
     app = runtime["app"]
+    if require_desktop:
+        assert not app.platformName().startswith(("offscreen", "minimal")), "An active Qt desktop is required."
     app.setQuitOnLastWindowClosed(False)
     loop = importlib.import_module(f"{binding}.QtAsyncio").QAsyncioEventLoop(app)
     try:

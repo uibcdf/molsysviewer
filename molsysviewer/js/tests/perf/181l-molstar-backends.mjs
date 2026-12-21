@@ -9,6 +9,14 @@ import { chromium } from "playwright";
 const [bundle, structure, output, lane = "core", study = "live"] = process.argv.slice(2);
 assert.ok(bundle && structure && output && ["core", "compatibility", "vulkan"].includes(lane));
 assert.ok(["live", "surface"].includes(study));
+const visible = process.env.MSV_MOLSTAR_VISIBLE === "1";
+if (visible) {
+    assert.equal(lane, "vulkan", "Select the Vulkan presentation route.");
+    assert.equal(study, "live");
+    if (process.platform === "linux") {
+        assert.ok(process.env.DISPLAY || process.env.WAYLAND_DISPLAY, "A visible X11 or Wayland desktop is required.");
+    }
+}
 const featureLevel = lane === "vulkan" ? "core" : lane;
 const files = {
     "/molstar.js": [await readFile(join(bundle, "molstar.js")), "text/javascript"],
@@ -32,14 +40,16 @@ await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
 let browser;
 const diagnostics = [];
 const receipt = {
-    lane, study, featureLevel, inputs: Object.fromEntries(Object.entries(files).map(([url, [bytes]]) => [url, hash(bytes)])),
+    lane, study, visible, featureLevel, inputs: Object.fromEntries(Object.entries(files).map(([url, [bytes]]) => [url, hash(bytes)])),
     attempts: {}, diagnostics,
 };
 try {
     browser = await chromium.launch({
+        headless: !visible,
         executablePath: process.env.PW_CHROMIUM_BIN || "/usr/bin/google-chrome",
         args: ["--enable-unsafe-webgpu", "--enable-gpu", "--use-gl=angle", "--use-angle=gl-egl",
-            ...(lane === "vulkan" ? ["--enable-features=Vulkan", "--use-webgpu-adapter=vulkan", "--disable-vulkan-surface"]
+            ...(lane === "vulkan" ? ["--enable-features=Vulkan", "--use-webgpu-adapter=vulkan",
+                ...(visible ? [] : ["--disable-vulkan-surface"])]
                 : ["--use-webgpu-adapter=opengles", "--disable-features=Vulkan"]), "--disable-software-rasterizer"],
     });
     const cdp = await browser.newBrowserCDPSession();
@@ -146,7 +156,13 @@ try {
                     const x = projected[0] * surface.clientWidth / surface.width;
                     const y = (surface.height - projected[1]) * surface.clientHeight / surface.height;
                     for (const [dx, dy] of [[0, 0], [3, 0], [-3, 0], [0, 3], [0, -3]]) {
-                        const raw = await canvas.asyncIdentify([x + dx, y + dy])?.wait();
+                        const read = canvas.asyncIdentify([x + dx, y + dy]);
+                        if (!read) continue;
+                        let timer;
+                        const expiry = new Promise((_, reject) => {
+                            timer = setTimeout(() => reject(Error("Native pick readback timed out.")), 2500);
+                        });
+                        const raw = await Promise.race([read.wait(), expiry]).finally(() => clearTimeout(timer));
                         const loci = canvas.getLoci(raw?.id).loci;
                         if (loci.kind !== "element-loci") continue;
                         const atom = lociApi.getFirstLocation(loci);
@@ -204,6 +220,40 @@ try {
                     for (const [index, samples] of readbacks.slice(0, -1).entries()) {
                         await writeFile(join(output, `${backend}-${stage}-read-${index + 1}.png`), samples);
                     }
+                }
+                if (lane === "vulkan" && study === "live" && (stage === "baseline" || stage === "fallback")) {
+                    const comparison = await page.evaluate(async ([screen, native, requireVisible]) => {
+                        if (requireVisible && (document.visibilityState !== "visible" || !window.outerWidth || !window.outerHeight)) {
+                            throw Error("The Mol* viewport is not visible on a desktop.");
+                        }
+                        const sample = async (uri) => {
+                            const bitmap = await createImageBitmap(await (await fetch(uri)).blob());
+                            try {
+                                const canvas = document.createElement("canvas");
+                                canvas.width = 128;
+                                canvas.height = 96;
+                                const ctx = canvas.getContext("2d", { willReadFrequently: true });
+                                ctx.fillStyle = "white";
+                                ctx.fillRect(0, 0, 128, 96);
+                                ctx.drawImage(bitmap, 0, 0, 128, 96);
+                                return ctx.getImageData(0, 0, 128, 96).data;
+                            } finally { bitmap.close(); }
+                        };
+                        const [a, b] = await Promise.all([sample(screen), sample(native)]);
+                        const foreground = (image, index) => [0, 1, 2].some(c => Math.abs(image[index+c] - image[c]) >= 24);
+                        let diff = 0, intersection = 0, union = 0;
+                        for (let i = 0; i < a.length; i += 4) {
+                            for (let c = 0; c < 3; c++) diff += Math.abs(a[i+c] - b[i+c]);
+                            const first = foreground(a, i), second = foreground(b, i);
+                            intersection += Number(first && second);
+                            union += Number(first || second);
+                        }
+                        return { rgbMeanAbsoluteDifference: diff / (128 * 96 * 3),
+                            foregroundOverlap: union ? intersection / union : 0, foregroundPixels: union };
+                    }, [prefix + displayed.toString("base64"), prefix + png.toString("base64"), visible]);
+                    const matches = comparison.foregroundPixels >= 24 && comparison.foregroundOverlap >= 0.75
+                        && comparison.rgbMeanAbsoluteDifference <= 8;
+                    (record.presentation ??= {})[stage] = { ...comparison, matches };
                 }
                 return hash(png);
             };
@@ -333,6 +383,14 @@ try {
                 assert.equal(record.fallback.selectedAtomCount, 1);
                 assert.equal(record.fallback.selectedResidueCount, record.fallback.after.residueAtoms);
                 assert.equal(record.fallback.retainedSelection, record.fallback.selectedResidueCount);
+                if (lane === "vulkan") {
+                    // The single isolated oxygen used for exact picking is too small for a presentation check.
+                    await page.evaluate(async () => {
+                        const { graph, rep, draw } = window.probe;
+                        graph.updateCellState(rep.ref, { isHidden: false });
+                        await draw();
+                    });
+                }
                 record.frames.fallback = await frame("fallback");
             }
             assert.equal(new Set(Object.values(record.frames)).size, Object.keys(record.frames).length,
@@ -345,6 +403,14 @@ try {
     }
     if (receipt.attempts.webgl2.pick && receipt.attempts.webgpu.pick) {
         assert.deepEqual(receipt.attempts.webgl2.pick, receipt.attempts.webgpu.pick);
+    }
+    if (visible) {
+        const gl = receipt.attempts.webgl2, gpu = receipt.attempts.webgpu;
+        for (const image of [gl.presentation?.baseline, gpu.presentation?.baseline, gpu.presentation?.fallback]) {
+            assert.ok(image?.matches, `The presented image disagrees with native readback: ${JSON.stringify(image)}`);
+        }
+        assert.ok(gpu.fallback?.automatic && gpu.fallback.changes.some(
+            ({ reason, dropped }) => reason === "fallback" && dropped === 0));
     }
     if (study === "surface") {
         const stage = "surface-with-context-pinned";

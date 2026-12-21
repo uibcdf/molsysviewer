@@ -35,6 +35,7 @@ import { ModelSymmetry } from "molstar/lib/mol-model-formats/structure/property/
 import { createHoverSurface, probeNativeAnimationVariants, probeNativeClipCommit, probeNativeProgramOwnership, probeNativePickingReadiness } from "./native-picking-readiness-scenarios";
 
 export { captureWallPublication } from "../perf/wall-publication";
+export { publicationProofControls } from "../perf/studio-publication-proof-controls";
 export { OrderedSet, RemoteInputAdapter, createHoverSurface, probeNativeAnimationVariants, probeNativeClipCommit, probeNativeProgramOwnership, probeNativePickingReadiness, profileTrajectoryWindow, readCanvasDraw };
 
 /** Read the native contract independently of its property-storage strategy. */

@@ -4545,3 +4545,67 @@ The [native Qt instructions](standalone_supported_environment.md#linked-cycles-p
 select the same installed wheel for visible-window receiving. Its
 offscreen receipt preserves the native drag, atom click, cancelled
 worker and reopened prepared scene.
+
+## December 21 Studio publication and Mol* compatibility
+
+`qualification/pre-1.0/2026-12-21-publication-pilot/` retains the Studio
+proofs and replay inputs, the reordered pentalanine receipt and editable
+projects, the Mol* provider experiment and the two desktop preflights.
+`native/provider.json` identifies both Mol* builds and compares the
+native image pairs. The `studio/image-check.json` record identifies the
+original 181L and TcTIM sources, the plot crop and its print-size math.
+[Results](performance/publication_pilot_20261221.md)
+
+```bash
+base="$data/qualification/pre-1.0"
+pilot="$base/2026-12-21-publication-pilot"
+prior="$base/2026-12-21-native-molstar-and-approved-figures"
+follow="$base/2026-12-21-rendering-followup"
+tctim="$base/2026-12-20-tctim-illustration-egl"
+for entry in "$pilot" "$prior" "$follow" "$tctim"; do
+    (cd "$entry" && sha256sum -c SHA256SUMS) || exit
+done
+mkdir -p "$work/proof-input" "$work/studio"
+cp "$pilot/studio/inputs/"{messages.json,TcTIM-plot.png} "$work/proof-input/"
+cp "$follow/181L-proof/cycles.png" "$work/proof-input/181L-film.png"
+cp "$follow/181L-proof/overlay.png" "$work/proof-input/181L-overlay.png"
+cp "$tctim/primary/images/baseline.png" "$work/proof-input/TcTIM-film.png"
+(cd molsysviewer/js && npm run build:harness)
+node molsysviewer/js/tests/perf/studio-publication-proof.mjs "$work/proof-input" "$work/studio"
+python -B -m devtools.benchmarks.rendering_pentalanine_cycles "$work/pentalanine" \
+    --blender "$MSV_BLENDER_EXE" --session "$prior/pentalanine/pentalanine.msv" --frames 0 8 3
+```
+
+Use a fresh Mol* checkout in scratch, Node 24 and pnpm 12.15.0 for the two
+compatibility builds. Run the first build on `1e6fa68aaaf1c21d86a60fe18ef029024cadf560`
+and repeat the build after applying the isolated `provider.patch`. The
+first 181L probe is expected to fail and record diagnostics. The experiment
+records the retained Asp10 O pick, six distinct frames and automatic fallback.
+
+```bash
+mkdir -p "$work/upstream" "$work/experiment"
+(cd "$molstar_source" && corepack pnpm --filter @molstar/viewer-v5... \
+    --filter @molstar/workspace install --frozen-lockfile --ignore-scripts \
+    && node scripts/esbuild/app.mjs apps/viewer --prd)
+EGL_PLATFORM=surfaceless node molsysviewer/js/tests/perf/molstar-compatibility-shaders.mjs "$work/shaders.json"
+EGL_PLATFORM=surfaceless node molsysviewer/js/tests/perf/181l-molstar-backends.mjs \
+    "$molstar_source/apps/viewer/build" "$prior/native/181L.pdb" "$work/upstream" compatibility \
+    || test -s "$work/upstream/molstar-compatibility.json"
+git -C "$molstar_source" apply "$pilot/native/experiment/provider.patch"
+(cd "$molstar_source" && node scripts/esbuild/app.mjs apps/viewer --prd)
+EGL_PLATFORM=surfaceless node molsysviewer/js/tests/perf/181l-molstar-backends.mjs \
+    "$molstar_source/apps/viewer/build" "$prior/native/181L.pdb" "$work/experiment" compatibility
+```
+
+For the visible Vulkan control, return to the previously frozen provider
+used for the headless Vulkan comparison. Use a physical graphical seat
+with its display variables. Retain the screenshot pair, native pick,
+and device-change receipt. Run the
+[installed Qt exercise](standalone_supported_environment.md#linked-cycles-preview-in-native-qt)
+on the same graphical seat.
+
+```bash
+mkdir -p "$work/vulkan-visible"
+MSV_MOLSTAR_VISIBLE=1 node molsysviewer/js/tests/perf/181l-molstar-backends.mjs \
+    "$prior/native/provider" "$prior/native/181L.pdb" "$work/vulkan-visible" vulkan
+```

@@ -8,6 +8,8 @@ import subprocess
 import sys
 from hashlib import file_digest, sha256
 from pathlib import Path
+from shutil import copyfile
+from tempfile import TemporaryDirectory
 
 FRAMES = (8, 3, 0)
 QUARTET = (14, 16, 18, 24)  # Previous C, Ala N, Ala CA, Ala C (ordered phi).
@@ -27,10 +29,10 @@ def digest(path):
         return file_digest(stream, "sha256").hexdigest()
 
 
-def _observation(angles):
+def _observation(angles, frames=FRAMES):
     return {
         "schema": "molsysviewer.benchmark.pentalanine-phi@1",
-        "source_structures": list(FRAMES),
+        "source_structures": list(frames),
         "source_atom_indices": list(QUARTET),
         "unit": "degree",
         "values": angles,
@@ -70,16 +72,28 @@ def source(session, *, verify_plot=True):
         native = puw.get_value(angles, to_unit="degrees")[:, 0]
         if not np.allclose(angle, native, atol=1e-9, rtol=0):
             raise ValueError(f"Independent signed angles differ: {angle} versus {native}")
+        frames = FRAMES
         if verify_plot:
             (plot,) = view.trajectory_plot.records()
             (series,) = plot["series"]
             (measurement,) = view.export_state()["measurements"]
-            if series["observation"] != _observation(angle.tolist()) or measurement["tag"] != PLOT:
+            frames = tuple(series["observation"]["source_structures"])
+            options = measurement["options"]
+            if (
+                len(frames) != len(xyz)
+                or any(type(frame) is not int or frame < 0 for frame in frames)
+                or len(set(frames)) != len(frames)
+                or series["observation"] != _observation(angle.tolist(), frames)
+                or measurement["tag"] != PLOT
+                or measurement["op"] != "add_dihedral_measurement"
+                or options["endpoint_atom_indices"] != [[atom] for atom in QUARTET]
+                or not np.allclose(options["value_series"], angle, atol=1e-9, rtol=0)
+            ):
                 raise ValueError("The reopened MSV lost its scientific observation or measurement")
         return {
             "schema": "molsysviewer.benchmark.pentalanine-blender@1",
             "session_sha256": digest(session),
-            "source_structures": FRAMES,
+            "source_structures": frames,
             "atoms": atoms,
             "bonds": bonds,
             "coordinates_angstrom": xyz.tolist(),
@@ -87,6 +101,26 @@ def source(session, *, verify_plot=True):
             "phi_degrees": angle.tolist(),
             "origin": xyz.mean(axis=(0, 1)).tolist(),
         }
+
+
+def scene_recipe(session, frames=None):
+    """Reuse full scientific provenance and framing for a declared subsequence."""
+    complete = source(session)
+    positions = {frame: index for index, frame in enumerate(complete["source_structures"])}
+    if frames is None:
+        return complete
+    frames = tuple(frames)
+    if (
+        not frames
+        or any(type(frame) is not int or frame not in positions for frame in frames)
+        or len(set(frames)) != len(frames)
+    ):
+        raise ValueError("Choose distinct source conformers recorded in the prepared MSV.")
+    return complete | {
+        "source_structures": frames,
+        "coordinates_angstrom": [complete["coordinates_angstrom"][positions[frame]] for frame in frames],
+        "phi_degrees": [complete["phi_degrees"][positions[frame]] for frame in frames],
+    }
 
 
 def build_project(source, output):
@@ -213,12 +247,13 @@ def receive(folder):
     from PIL import Image
 
     packet_path = folder / "source.json"
-    expected = source(folder / "pentalanine.msv")
-    if json.loads(packet_path.read_bytes()) != json.loads(json.dumps(expected)):
+    selected = json.loads(packet_path.read_bytes())
+    expected = scene_recipe(folder / "pentalanine.msv", selected["source_structures"])
+    if selected != json.loads(json.dumps(expected)):
         raise ValueError("Reopened MSV changed the signed observation, atom order or bond topology")
     observed = []
     for frame, (source_frame, xyz, angle) in enumerate(
-        zip(FRAMES, expected["coordinates_angstrom"], expected["phi_degrees"], strict=True)
+        zip(expected["source_structures"], expected["coordinates_angstrom"], expected["phi_degrees"], strict=True)
     ):
         stem = f"source-{source_frame}"
         native = json.loads((folder / f"{stem}-inspect.json").read_bytes())
@@ -258,10 +293,10 @@ def receive(folder):
             if image.size != (640, 480) or image.mode != "RGBA" or image.getchannel("A").getbbox() is None:
                 raise ValueError("Missing molecular film")
             observed.append(sha256(image.tobytes()).hexdigest())
-    if len(set(observed)) != len(FRAMES):
+    if len(set(observed)) != len(expected["source_structures"]):
         raise ValueError("Two different saved conformers rendered identical pixels")
     return {
-        "frames": list(FRAMES),
+        "frames": list(expected["source_structures"]),
         "phi_degrees": expected["phi_degrees"],
         "atoms": len(expected["atoms"]),
         "bonds": len(expected["bonds"]),
@@ -269,25 +304,49 @@ def receive(folder):
     }
 
 
-async def run(blender, folder):
+async def run(blender, folder, *, input_session=None, frames=None):
+    if folder.exists():
+        raise FileExistsError(folder)
+    with TemporaryDirectory(dir=folder.parent, prefix=".pentalanine-cycles-") as staging:
+        prepared = Path(staging) / "scenes"
+        await _produce(blender, prepared, input_session, frames)
+        prepared.rename(folder)
+
+
+async def _produce(blender, folder, input_session, frames):
     from molsysviewer._private.cycles_worker import render_cpu_still
 
     from molsysviewer import demo, load_session
 
-    folder.mkdir()
     blender = blender.resolve(strict=True)
+    if input_session is not None:
+        input_session = input_session.resolve(strict=True)
+        expected = scene_recipe(input_session, frames)
+    else:
+        expected = None
+        if frames is not None and (
+            not frames or any(frame not in FRAMES for frame in frames) or len(set(frames)) != len(frames)
+        ):
+            raise ValueError("Choose distinct source conformers from the packaged pentalanine control.")
+    folder.mkdir()
     session = folder / "pentalanine.msv"
-    with demo["pentalanine"] as original, original.extract(structure_indices=list(FRAMES)) as narrowed:
-        narrowed.save_session(session)
-    observation = _observation(source(session, verify_plot=False)["phi_degrees"])
-    with load_session(session) as view:
-        view.trajectory_plot.show(
-            {"Backbone phi (degrees)": observation["values"]}, observations=[observation], tag=PLOT
-        )
-        view.measurements.add_dihedral(*([index] for index in QUARTET), tag=PLOT)
-        view.save_session(session)
+    if input_session is not None:
+        copyfile(input_session, session)
+        if digest(session) != expected["session_sha256"]:
+            raise ValueError("The prepared MSV changed while copying it.")
+    else:
+        with demo["pentalanine"] as original, original.extract(structure_indices=list(FRAMES)) as narrowed:
+            narrowed.save_session(session)
+        observation = _observation(source(session, verify_plot=False)["phi_degrees"])
+        with load_session(session) as view:
+            view.trajectory_plot.show(
+                {"Backbone phi (degrees)": observation["values"]}, observations=[observation], tag=PLOT
+            )
+            view.measurements.add_dihedral(*([index] for index in QUARTET), tag=PLOT)
+            view.save_session(session)
     packet = folder / "source.json"
-    dump(packet, source(session))
+    recipe = scene_recipe(session, frames)
+    dump(packet, recipe)
     script = Path(__file__).resolve()
     command = [
         blender,
@@ -301,7 +360,7 @@ async def run(blender, folder):
         "5",
     ]
     subprocess.run([*command, "--python", script, "--", "build", packet, folder], check=True)
-    for frame in FRAMES:
+    for frame in recipe["source_structures"]:
         stem = f"source-{frame}"
         blend = folder / f"{stem}.blend"
         subprocess.run(
@@ -313,10 +372,11 @@ async def run(blender, folder):
         dump(folder / f"{stem}-render.json", receipt)
     # Repeat in a fresh Blender process after all scenes have been independently reopened.
     path = folder / "recovered.png"
+    first = f"source-{recipe['source_structures'][0]}"
     repeated = await render_cpu_still(
-        blender, folder / "source-8.blend", path, width=640, height=480, samples=16, threads=2
+        blender, folder / f"{first}.blend", path, width=640, height=480, samples=16, threads=2
     )
-    if repeated["png_sha256"] != digest(folder / "source-8.png"):
+    if repeated["png_sha256"] != digest(folder / f"{first}.png"):
         raise ValueError("The fresh Cycles process did not reproduce the molecular pixels")
     dump(folder / "recovered-render.json", repeated)
     dump(folder / "verdict.json", receive(folder))
@@ -335,8 +395,12 @@ if __name__ == "__main__":
         parser = argparse.ArgumentParser(description=__doc__)
         parser.add_argument("folder", type=Path)
         parser.add_argument("--blender", type=Path)
+        parser.add_argument("--session", type=Path, help="Reuse a prepared MSV instead of the packaged demo.")
+        parser.add_argument("--frames", type=int, nargs="+", help="Render these source conformers in the stated order.")
         args = parser.parse_args()
         if args.blender is None:
+            if args.session is not None or args.frames is not None:
+                parser.error("--session and --frames are producer options and require --blender")
             print(receive(args.folder))
         else:
-            asyncio.run(run(args.blender, args.folder))
+            asyncio.run(run(args.blender, args.folder, input_session=args.session, frames=args.frames))
