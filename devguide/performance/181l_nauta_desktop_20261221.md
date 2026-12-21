@@ -44,7 +44,32 @@ offscreen control used a different Chrome version and GPU. An upstream
 reproduction should isolate the viewport capture before changing the
 provider or promoting WebGPU.
 
-A follow-up headless trial on Nauta was interrupted by a reboot before
-it returned a receipt. The subsequent journal check found no entries
-for the test unit or matching kernel GPU errors in the previous boot.
-The cause of the reboot and the headless comparison remain undetermined.
+## Nauta restart investigation
+
+The visible GTX 1080 trial finished at 16:28:10. A subsequent headless
+trial was interrupted before it returned a receipt. The last persisted
+entry from the previous boot was at 16:28:28. The next boot began at
+16:29:30 local time on December 21. Systemd recorded no orderly shutdown,
+EXT4 replayed its journal on `sda1`, and journald reported an unclean
+user journal. The December 2 boot at 08:58 also showed filesystem recovery
+and an unclean journal. The orderly reboot later that morning recorded
+the expected shutdown targets.
+
+The last `sar` and `atop` samples before the December 21 restart were at
+16:20, before the test sequence. The `sar` interval averaged 96.55% idle
+CPU and the sample had about 21.9 GiB of available RAM. The logs have no
+power or temperature sampling for the gap. The prior-boot kernel search
+found no matching NVIDIA Xid, thermal shutdown, kernel panic, machine
+check or system memory exhaustion near the event. No crash dump was
+found. A power interruption or protection trip is plausible, and the
+logs leave its cause undetermined.
+
+Read-only inspection after the restart showed enforced GPU limits of
+198 W for the GTX 1080 and 75 W for the Quadro M2000. The measured idle
+draws were approximately 8 W and 25 W. These readings cover the graphics
+boards after reboot. Nauta exposed neither UPS telemetry nor the PSU's
+rating. To distinguish an electrical supply interruption from a host
+fault, obtain the UPS event log for 16:28–16:30 and identify the PSU and
+what shares the same outlet or UPS. The follow-up used no stress test
+and changed no power settings.
+[NVIDIA power reading definitions](https://docs.nvidia.com/deploy/nvidia-smi/index.html#gpu-power-readings)
