@@ -2,9 +2,9 @@
 
 ## Resume in one page
 
-**2026-12-20 — phase 4, measured TcTIM became the second prepared Cycles scene.**
+**2026-12-20 — phase 5, the first short Movie finished through Cycles.**
 Start from Forgejo `main` in `MolI_dev@3.14`. The latest rendering
-receiving revision is `a8551d5c`. The current plan records dependencies and
+producer is `da06feb6`. The current plan records dependencies and
 acceptance checks for each phase. [Delivery order](pre_1_0_rendering_work_plan.md#delivery-order)
 
 - **Completed.** Phase 0a is implemented. Phase 0b and phase 1 have
@@ -40,6 +40,9 @@ acceptance checks for each phase. [Delivery order](pre_1_0_rendering_work_plan.m
 - **Editable TcTIM.** The [second Cycles scene](performance/tctim_blender_20261220.md)
   reopens with 103 contacts, 68 editable scalar sites and the linked vector
   plot. Native Jupyter produced CPU and OptiX stills from the prepared pair.
+- **Cycles Movie.** The [three-second 181L benchmark](performance/181l_cycles_movie_20261220.md)
+  samples a saved Movie, renders six camera poses, resumes after cancellation
+  and corruption, and verifies the decoded timestamps, order and duration.
 - **Pending review.** Physical display, visible Qt and human print review
   are deferred. Public presets and composition controls await a design
   decision. Hosted CI remains due at the applicable validation checkpoints.
@@ -324,13 +327,12 @@ with its owner's reading packet. Record findings against the exact revision.
 
 ### Resume development
 
-**Next implementation.** Use the frozen 181L camera contract for the
-[first short Cycles Movie sequence](pre_1_0_rendering_work_plan.md#5-animations-and-video-through-movie).
-Use the recovered scene and a short camera track. Compare the exact
-Movie times, resulting camera transforms and frame order before
-encoding the video. The [TcTIM project](performance/tctim_blender_20261220.md)
-is the second still control. Keep the visible Qt and installed artifact
-routes separate from this source experiment.
+**Next implementation.** Extend the [camera-only Cycles Movie proof](performance/181l_cycles_movie_20261220.md)
+to sampled structural changes and overlays. Use the [lysozyme and HED story](../tests/_movie_story.py)
+for the six expected samples, including evaluated absence and unevaluated
+states. Verify the frozen inputs per frame before offering Cycles in the
+Movie panel. The visible Qt and installed artifact routes retain their own
+receiving checks.
 [Phase 4 sequence](pre_1_0_rendering_work_plan.md#4-still-images-with-blender-cycles)
 
 **Remaining phase 2 work.** Verify the [1TCD proofs](development_data.md#december-20-tctim-illustration)

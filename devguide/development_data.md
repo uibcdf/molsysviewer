@@ -4030,3 +4030,49 @@ export MOLSYSVIEWER_JUPYTER_CYCLES_PROJECT_SHA256="$(sha256sum "$MOLSYSVIEWER_JU
 
 Retire the browser bundles, Blender download, launcher profiles and
 the task workspace after saving the checked evidence.
+
+## December 20 181L Cycles Movie
+
+The [camera-only Movie benchmark](performance/181l_cycles_movie_20261220.md)
+uses MolSysViewer `da06feb6`. Its shared directory is
+`qualification/pre-1.0/2026-12-20-181l-cycles-movie/`.
+`movie.msv` recovers the authored track. `plan.json` holds the six
+exact samples, evaluated poses and expected Blender transforms.
+`frames/` contains the transparent PNGs and native producer receipts.
+`181L-cycles.mp4` is the encoded video. `video.json` retains the
+decoded timestamps and comparisons. The receipts record the
+interruption, corrupt-frame replacement, uninterrupted reproduction
+and verification of the already published video. The source
+publication, prepared project and native coordinate reference remain
+in their existing shared directories.
+
+From the repository root in `MolI_dev@3.14`, verify the published
+manifests and select the verified Blender 4.5.17 executable. The
+reference run used imageio-ffmpeg 0.6.0 installed into disposable
+scratch. The pinned wheel receipt covers Linux x86-64. The Movie
+encoder records the FFmpeg binary hash separately.
+
+```bash
+root="$PWD"
+data=/fast_data_2/MolI/molsysviewer/local_data
+study="$data/qualification/pre-1.0/2026-12-20-181l-cycles-movie"
+(cd "$data" && sha256sum --check --quiet "$root/devguide/development_data.sha256")
+(cd "$study" && sha256sum --check --quiet SHA256SUMS)
+work=$(mktemp -d "${TMPDIR:-/tmp}/msv-181l-cycles-movie.XXXXXXXX")
+python -B -m pip install --no-deps --only-binary=:all: --require-hashes \
+    --target "$work/encoder" -r "$study/receipts/ffmpeg-requirement.txt"
+export PYTHONPATH="$root:$work/encoder"
+export IMAGEIO_FFMPEG_EXE="$work/encoder/imageio_ffmpeg/binaries/ffmpeg-linux-x86_64-v7.0.2"
+python -B -m devtools.benchmarks.rendering_181l_cycles_movie \
+    "$data" "${MSV_BLENDER_EXE:?}" "$work/uninterrupted"
+cmp "$work/uninterrupted/181L-cycles.mp4" "$study/181L-cycles.mp4"
+```
+
+For the recovery control, use a fresh directory with `--interrupt-at 2`.
+Exit 75 confirms that the selected Blender child exited after sampling
+began. Check that only the first two PNGs exist. A request with
+`--samples 25` must refuse that work directory. Replace the bytes of
+`frames/00000001.png` there with invalid data, then rerun at the original
+sample count. Compare the result with the clean sequence and verify the
+reuse ledger. Close the temporary engine, encoder and replay workspace
+after collecting the checked results.
