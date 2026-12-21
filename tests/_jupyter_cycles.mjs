@@ -1,4 +1,4 @@
-/** Drive the prepared 181L Cycles controls through the native Jupyter comm. */
+/** Drive the prepared Cycles controls through the native Jupyter comm. */
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
@@ -8,15 +8,15 @@ import { setTimeout as pause } from "node:timers/promises";
 export async function receiveJupyterCycles({ browser, page, kernel, config, report, setStage }) {
     const call = intent => kernel(`print('MSV_CAPTURE_JSON ' + json.dumps(await cycles(${JSON.stringify(intent)})))`);
     const identity = await call("identity");
-    await page.waitForFunction(id => {
+    await page.waitForFunction(({ id, atoms }) => {
         const c = window.__captureControllers.find(candidate => !candidate.disposed
             && candidate.model?.get("runtime_viewer_id") === id);
         const canvas = c?.plugin.canvas3dContext?.canvas;
-        if (c?.getStructureData()?.elementCount !== 1441
+        if (c?.getStructureData()?.elementCount !== atoms
             || !canvas?.isConnected || !canvas.closest("[data-molsysviewer-canvas-output]")) return false;
         window.__cyclesController = c;
         return true;
-    }, identity.viewer);
+    }, { id: identity.viewer, atoms: identity.atom_count });
     await page.evaluate(() => {
         const c = window.__cyclesController;
         c.setPanelMode("navigate", true);
@@ -64,23 +64,27 @@ export async function receiveJupyterCycles({ browser, page, kernel, config, repo
     };
     await phase("idle");
     setStage("Cycles CPU render");
-    const frozen = await setCamera({ ...await camera(), position: [37, -2, 60], up: [0, 1, 0] });
+    const posed = identity.case === "181L"
+        ? { position: [37, -2, 60], up: [0, 1, 0] }
+        : Object.fromEntries(["position", "target", "up", "mode"].map(key => [key, identity.camera[key]]));
+    const frozen = await setCamera({ ...await camera(), ...posed });
     await start("CPU");
     await phase("rendering");
     const cpuChild = await waitForBlender();
-    const moved = await setCamera({ ...frozen, position: [57, 19, 53] });
+    const moved = await setCamera({ ...frozen, position: frozen.position.map((value, i) => value + [20, 21, -7][i]) });
     assert.ok((await call("state")).children.some(pid => cpuChild.includes(pid)));
     await phase("complete");
     const result = await call("state");
     const cpu = result.receipt;
     assert.equal(cpu.device, "CPU");
+    assert.equal(cpu.source.pdb_id, identity.case);
     assert.deepEqual(cpu.live_camera, frozen);
     assert.equal(cpu.source_session_sha256, identity.inputs.session);
     assert.equal(cpu.project_sha256, identity.inputs.project);
     assert.deepEqual(await camera(), moved);
     assert.deepEqual(result.children, []);
     assert.equal(result.pending_requests, 0);
-    await expectImage(cpu, "181L-jupyter-cpu.png", /CPU/);
+    await expectImage(cpu, `${identity.case}-jupyter-cpu.png`, /CPU/);
     await page.screenshot({ path: join(config.output, "jupyter-cpu.png") });
     report.cycles_cases = 1;
 
@@ -133,7 +137,7 @@ export async function receiveJupyterCycles({ browser, page, kernel, config, repo
         assert.ok(witness.compute.some(([pid, uuid, mib]) =>
             witness.blender_pids.includes(pid) && uuid === identity.gpu && mib > 0));
         assert.ok(witness.compute.every(([, uuid]) => uuid === identity.gpu));
-        await expectImage(receipt, "181L-jupyter-optix.png", /OptiX/);
+        await expectImage(receipt, `${identity.case}-jupyter-optix.png`, /OptiX/);
         await page.screenshot({ path: join(config.output, "jupyter-optix.png") });
         optix = { status: "passed", receipt, witness };
         report.cycles_cases++;

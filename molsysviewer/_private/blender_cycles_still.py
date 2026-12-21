@@ -17,6 +17,10 @@ LIGHTS = (
     ("Fill", (0.85, 0.35, 0.9), 0.75, 0.34),
     ("Rim", (0.2, 0.65, -1.0), 1.3, 0.28),
 )
+SOURCE_TEXTS = {
+    "MolSysViewer 181L source": "molsysviewer.181l-blender@1",
+    "MolSysViewer 1TCD source": "molsysviewer.tctim-blender@1",
+}
 
 
 def _enable_optix(scene, requested):
@@ -49,8 +53,7 @@ def _enable_optix(scene, requested):
 def apply_live_camera(camera, scene, packet, request):
     snapshot = request["live_camera"]
     if (
-        packet["format"] != "molsysviewer.181l-blender@1"
-        or packet["scene"]["source"]["session_sha256"] != request["source_session_sha256"]
+        packet["scene"]["source"]["session_sha256"] != request["source_session_sha256"]
         or packet["scene"]["source"]["frame"] != 0
         or scene.frame_current != 1
         or packet["world_from_source"] != [[1, 0, 0], [0, 0, -1], [0, 1, 0]]
@@ -88,9 +91,17 @@ def render(work):
     camera = scene.camera
     if camera is None:
         raise ValueError("The Blender project has no active camera")
-    text = bpy.data.texts.get("MolSysViewer 181L source")
-    stored = text.as_string() if text is not None else None
-    packet = json.loads(stored) if stored is not None else None
+    embedded = [(bpy.data.texts[name], format_name) for name, format_name in SOURCE_TEXTS.items()
+                if name in bpy.data.texts]
+    if len(embedded) > 1:
+        raise ValueError("The prepared project has ambiguous source scenes")
+    stored = packet = None
+    if embedded:
+        text, format_name = embedded[0]
+        stored = text.as_string()
+        packet = json.loads(stored)
+        if packet["format"] != format_name:
+            raise ValueError("The embedded source does not match the prepared project format")
     if "live_camera" in request:
         if packet is None:
             raise ValueError("The Blender project does not carry its source scene")

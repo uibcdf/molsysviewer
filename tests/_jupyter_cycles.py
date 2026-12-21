@@ -1,4 +1,4 @@
-"""Use the prepared 181L files and observe real Blender children from the kernel."""
+"""Use a prepared scene and observe real Blender children from the kernel."""
 
 import asyncio
 import csv
@@ -25,22 +25,33 @@ def notebook_cells(output, expected):
 from IPython.display import display
 
 fixture = runpy.run_path({str(Path(__file__).resolve())!r})
-view, cycles = fixture['open_181l']({origins!r})
+view, cycles = fixture['open_prepared']({origins!r})
 display(view)
 """]
 
 
-def open_181l(expected):
+def open_prepared(expected):
     import molsysviewer as msv
 
     data = Path(os.environ["MOLSYSVIEWER_RENDERING_DATA"]) / "qualification/pre-1.0"
-    source = data / "2026-12-15-181l-publication/publication-egl/181L-publication.msv"
-    project = data / "2026-12-20-181l-editable-blender/181L.blend"
+    case = os.environ.get("MOLSYSVIEWER_JUPYTER_CYCLES_CASE", "181L")
+    if case == "181L":
+        source = data / "2026-12-15-181l-publication/publication-egl/181L-publication.msv"
+        project = data / "2026-12-20-181l-editable-blender/181L.blend"
+        session_sha = "a9d762649ccaf02713dbc59c835cd6fa7e99094cd7434a3e4a4a8a0fa1c82b76"
+        project_sha = "a22320442a1e979372684a9259e3ccbce2baba974b591e197dcf77b92179aab4"
+    elif case == "1TCD":
+        source = data / "2026-12-18-tctim-scalar-egl/distances.msv"
+        project = Path(os.environ["MOLSYSVIEWER_JUPYTER_CYCLES_PROJECT"])
+        session_sha = "e9342af639459a67fd9abbcdfe65fae574a80fe00e6d789694de71d42d8bad84"
+        project_sha = os.environ["MOLSYSVIEWER_JUPYTER_CYCLES_PROJECT_SHA256"]
+    else:
+        raise ValueError(f"Unknown prepared Cycles scene: {case}")
     blender = Path(os.environ["MOLSYSVIEWER_181L_BLENDER"]).resolve(strict=True)
     hashes = {"session": _sha(source), "project": _sha(project), "blender": _sha(blender)}
     assert hashes == {
-        "session": "a9d762649ccaf02713dbc59c835cd6fa7e99094cd7434a3e4a4a8a0fa1c82b76",
-        "project": "a22320442a1e979372684a9259e3ccbce2baba974b591e197dcf77b92179aab4",
+        "session": session_sha,
+        "project": project_sha,
         "blender": "ea081285213e5e608131885fb35d2c5dbf986e7b1ed51c463f466639045a1355",
     }
     uuid = os.environ.get("MOLSYSVIEWER_181L_OPTIX_UUID")
@@ -115,6 +126,8 @@ def open_181l(expected):
                 "python": sys.version, "executable": sys.executable, "inputs": hashes, "gpu": uuid,
                 "runtime_sha256": _sha(Path(msv.__file__).with_name("viewer.js")),
                 "jupyterlab": importlib.metadata.version("jupyterlab"),
+                "case": case, "atom_count": int(view.molsys.get_n_atoms()),
+                "camera": view.export_state()["view"]["camera"],
             }
         if intent == "state":
             return {

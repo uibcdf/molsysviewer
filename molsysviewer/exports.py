@@ -240,9 +240,9 @@ class ExportManager:
     ) -> None:
         """Enable the experimental Cycles still control in the embedded Studio.
 
-        Supply a trusted, self-contained 181L Blender project and its exact
-        source session. Studio uses the active perspective camera and checks
-        that the scientific scene still matches that session. Blender 4.5 LTS
+        Supply a trusted, self-contained 181L or measured TcTIM Blender
+        project and its exact source session. Studio uses the active perspective
+        camera and checks that the scientific scene still matches that session. Blender 4.5 LTS
         is found on PATH unless an executable is supplied. Rendering uses
         CPU by default. An NVIDIA UUID explicitly selects OptiX.
         """
