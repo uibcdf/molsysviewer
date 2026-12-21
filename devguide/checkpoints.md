@@ -122,6 +122,10 @@ checkpoint records code, inputs and acceptance checks.
   both Mol* and Cycles on 181L and TcTIM.
   [181L](performance/181l_section_movie_20261221.md#rotation-and-translation-in-the-same-movie)
   [TcTIM](performance/tctim_blender_20261220.md#independent-rotation-of-both-sections)
+- **Pentalanine Cycles Movie.** The saved structure track delivers conformers
+  0 → 8 → 3. Native Mol* confirms the same atoms, signed angle and plot
+  cursor. The decoder verifies the 72 molecular images and captions.
+  [Evidence](performance/publication_pilot_20261221.md#a-saved-movie-of-the-three-conformers)
 - **Mol* provider check.** The official `51e60324` snapshot still fails
   the physical compatibility pick. The archived experimental patch
   still restores the draw, pick and recovery on the same snapshot.
@@ -417,8 +421,9 @@ keeps the experimental comparison available. Exercise visible Vulkan and the
 native Qt walkthrough with the retained MolSysViewer wheel when a physical
 display is active. The [181L cut sweep](performance/181l_section_movie_20261221.md)
 and [TcTIM two-plane Movie](performance/tctim_blender_20261220.md#independent-rotation-of-both-sections)
-qualify both anchor and normal animation. The next prepared Movie expands
-to multiple measured conformers and verifies the decoded sample order.
+qualify both anchor and normal animation. The
+[pentalanine Movie](performance/publication_pilot_20261221.md#a-saved-movie-of-the-three-conformers)
+qualifies measured conformer changes, playback recovery and decoded output.
 
 **Remaining phase 2 work.** Verify the [1TCD proofs](development_data.md#december-20-tctim-illustration)
 and read them alongside [181L](development_data.md#december-19-181l-illustration)

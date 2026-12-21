@@ -52,6 +52,33 @@ for byte. The first shot also matched when reopened and rendered in a
 separate Blender process. The result applies to the checked prepared
 pentalanine format and its pinned renderer.
 
+### A saved Movie of the three conformers
+
+The [Movie receiver](../../devtools/benchmarks/rendering_pentalanine_movie.py)
+saves and reopens a version-2 structure track. It maps source conformers
+0 → 8 → 3 to local indices 2 → 0 → 1 in the prepared MSV. At 24 fps the
+Movie holds each measured conformer for 24 samples. Changes occur at
+1,000 and 2,000 ms. The fixed render camera and atom materials come from
+the verified Blender scenes.
+
+Blender reopens the exact project selected by the evaluated sample. The
+receiver checks all 62 atoms and 61 bonds against the measured coordinates
+and recomputes the signed dihedral from the four actual sphere centres.
+The three results agree within 0.00005° with the saved measurements.
+The same source atom quartet appears in the Movie caption and the native
+Mol* dihedral. Ten physical WebGL2 draws verify the coordinates, atom
+names, signed angle and plot cursor before and after frame boundaries,
+in reverse order and after reopening the offline HTML.
+
+An independent FFmpeg decode checks all 72 presentation timestamps and
+matches the molecular image and its scientific caption separately. The
+measured values for the three holds are −76.36949315°, −68.98104728° and
+−154.85713653°. The resumed run reuses the first complete Cycles film.
+With the same saved MSV as input, the resumed and continuous runs give
+identical films, composed images and MP4. Each distinct conformer is
+rendered once per run and its image supplies the 24 samples in that hold.
+[Inputs, artifacts and replay](../development_data.md#december-21-pentalanine-cycles-movie)
+
 ## Mol* WebGPU compatibility
 
 Chrome 159.0.8154.58 selected the physical NVIDIA compatibility adapter

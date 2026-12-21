@@ -4811,3 +4811,39 @@ in Studio, ten native previews, popup playback, export and MSV recovery.
 MOLSYSVIEWER_JUPYTER_TEST=1 python -B -m pytest --receptor=llm \
     tests/test_movie_studio.py::test_live_jupyter_movie_authoring
 ```
+
+## December 21 pentalanine Cycles Movie
+
+`qualification/pre-1.0/2026-12-21-pentalanine-cycles-movie/` holds the
+Movie MSV, H.264 video, the three annotated reference images and receipts
+for the Cycles, Mol* and FFmpeg runs. Check `SHA256SUMS` and
+`origins.json`. Byte-identical transparent Cycles films point to the
+original prepared archive. The original three conformer projects and
+source packet are read in place.
+
+Use Blender 4.5.17 and the [same pinned encoder](#december-20-181l-cycles-movie)
+in a disposable environment. The
+[receiver](../devtools/benchmarks/rendering_pentalanine_movie.py) binds
+the prepared projects to the reopened Movie samples. It checks the
+decoded molecule and caption before publishing the MP4. The order and
+scientific identity of every decoded sample are recorded in `video.json`.
+
+```bash
+base="$MOLSYSVIEWER_RENDERING_DATA/qualification/pre-1.0"
+study="$base/2026-12-21-pentalanine-cycles-movie"
+(cd "$study" && sha256sum -c SHA256SUMS)
+bench=devtools.benchmarks.rendering_pentalanine_movie
+python -B -m "$bench" "$MOLSYSVIEWER_RENDERING_DATA" "$MSV_BLENDER_EXE" "$work/resumed" --stop-after 1
+mkdir "$work/continuous"
+cp "$work/resumed/movie.msv" "$work/continuous/movie.msv"
+python -B -m "$bench" "$MOLSYSVIEWER_RENDERING_DATA" "$MSV_BLENDER_EXE" "$work/resumed"
+python -B -m "$bench" "$MOLSYSVIEWER_RENDERING_DATA" "$MSV_BLENDER_EXE" "$work/continuous"
+cmp "$work/resumed/pentalanine-cycles.mp4" "$work/continuous/pentalanine-cycles.mp4"
+packet="$base/2026-12-21-native-molstar-and-approved-figures/pentalanine/source.json"
+EGL_PLATFORM=surfaceless PW_CHROMIUM_BIN=/usr/bin/google-chrome \
+    node molsysviewer/js/tests/perf/pentalanine-movie.mjs "$work/resumed" "$packet"
+```
+
+Use the same saved MSV for both passes. A fresh save has a different archive
+digest even when its Movie recipe and coordinates are equal. The digest is
+part of the MP4 manifest.
