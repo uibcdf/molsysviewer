@@ -2,9 +2,9 @@
 
 ## Resume in one page
 
-**2026-12-20 — phase 5, a Movie changes molecular structures through Cycles.**
+**2026-12-20 — phase 5, Studio renders a prepared Cycles Movie in Jupyter.**
 Start from Forgejo `main` in `MolI_dev@3.14`. The latest rendering
-producer is `2e89bbc1`. The current plan records dependencies and
+producer is `78d70dec`. The current plan records dependencies and
 acceptance checks for each phase. [Delivery order](pre_1_0_rendering_work_plan.md#delivery-order)
 
 - **Completed.** Phase 0a is implemented. Phase 0b and phase 1 have
@@ -46,6 +46,9 @@ acceptance checks for each phase. [Delivery order](pre_1_0_rendering_work_plan.m
   The [lysozyme and HED benchmark](performance/hed_cycles_movie_20261220.md)
   additionally changes molecular structures and preserves the plot, legend,
   measurement and contact coverage from each evaluated sample.
+  [Native Jupyter](performance/hed_cycles_movie_20261220.md#studio-and-python)
+  verifies cancellation, corrupt-film replacement, resumption, decoding and
+  invalidation of the prepared option after editing the Movie.
 - **Pending review.** Physical display, visible Qt and human print review
   are deferred. Public presets and composition controls await a design
   decision. Hosted CI remains due at the applicable validation checkpoints.
@@ -330,13 +333,13 @@ with its owner's reading packet. Record findings against the exact revision.
 
 ### Resume development
 
-**Next implementation.** Receive the prepared
+**Next implementation.** Extend the
 [lysozyme and HED sequence](performance/hed_cycles_movie_20261220.md)
-through the Movie panel in native Jupyter. Keep exact sample identity,
-opt-in Cycles selection, explicit scope checks, cancellation and recovery.
-Run the 24 fps comparison to assess motion, flicker and cost. Verify
-changing lighting and broader representation support as separate feature
-controls. Visible Qt and installed artifacts have their own receiving checks.
+to 72 exact samples at 24 fps. Use the native Movie evaluations to check
+motion, flicker and cost while preserving evaluated absence and unevaluated
+coverage. Verify changing lighting and broader representation support as
+separate feature controls. Visible Qt and installed artifacts have their
+own receiving checks.
 [Phase 5 exit criteria](pre_1_0_rendering_work_plan.md#5-animations-and-video-through-movie)
 
 **Remaining phase 2 work.** Verify the [1TCD proofs](development_data.md#december-20-tctim-illustration)

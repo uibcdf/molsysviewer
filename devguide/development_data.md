@@ -4140,3 +4140,46 @@ the receipts have been collected.
     node "${probe}.probe.js" "$study/story" "$work/native"
 )
 ```
+
+## December 20 prepared Cycles Movie in Jupyter
+
+`qualification/pre-1.0/2026-12-20-hed-cycles-jupyter/` contains the verified
+MP4 from Studio, the sample and decoding observations, the kernel/module
+and process cleanup receipts, and test verdicts from `78d70dec`. Reuse the
+frozen source Movie and native draws from the
+[HED benchmark](#december-20-hed-cycles-movie) to build the six `.blend`
+projects. Use the same verified Blender 4.5.17 executable and FFmpeg
+provider on the notebook host.
+
+In a notebook in `MolI_dev@3.14`, set `source` to the frozen `story.msv`,
+`prepared` to the directory built by `blender_hed_movie.py`, `blender` to
+the selected executable, and `work` to a task-owned directory. The work
+directory holds verified films and is reusable after cancellation.
+
+```python
+import molsysviewer as msv
+
+view = msv.load_session(source)
+view.movie.configure_prepared_cycles(
+    prepared, session_path=source, blender_executable=blender, work_dir=work / "films"
+)
+view
+```
+
+Open Movie → Export and select **Blender Cycles · prepared Movie**. Set the
+path to an MP4 on the Python host. The same configured Movie can run via
+`await view.movie.export_prepared_cycles_async(work / "HED.mp4")`.
+Remove the task's work directory when its films are no longer needed.
+
+The actual-kernel guard accepts the same prepared directory and the binaries
+used by the benchmark. `PW_CHROMIUM_BIN` selects the local browser when the
+Playwright-managed Chromium is absent. Run from the checkout root with a
+runtime bundle built from this source and the [benchmark's FFmpeg environment](#december-20-181l-cycles-movie).
+
+```bash
+MOLSYSVIEWER_RENDERING_DATA="$data" \
+MOLSYSVIEWER_CYCLES_MOVIE_PREPARED="$work/prepared" \
+MOLSYSVIEWER_181L_BLENDER="$MSV_BLENDER_EXE" \
+PW_CHROMIUM_BIN=/usr/bin/google-chrome \
+python -B -m pytest --receptor=llm tests/test_movie_studio.py::test_live_jupyter_prepared_cycles_movie
+```

@@ -67,7 +67,28 @@ browser replay described above passed. Repeating the camera-only 181L
 benchmark with the shared encoder reproduced all six archived films and
 the full decoder comparison matrix.
 
+## Studio and Python
+
+MolSysViewer `78d70dec` exposes the prepared HED sequence in Movie → Export
+after explicit configuration from Python. Mol* remains the initial selection
+and the interactive canvas. The prepared option uses CPU Cycles at 2 fps and
+1024 × 576 with the saved overlays and fixed lighting. Blender and FFmpeg are
+optional. The configured Blender executable is the one that runs. The receiver
+checks the saved session, ordered coordinates, evaluated structures, camera
+poses, coverage, distance and label anchor before accepting the projects.
+[Setup and receiving command](../development_data.md#december-20-prepared-cycles-movie-in-jupyter)
+
+In native Jupyter, the UI cancelled a real Blender child after two validated
+films and retained the pre-existing destination. The control corrupted the
+second film before retrying. The resumed run reused the first film, rebuilt
+the second and completed an MP4 whose six decoded frames matched the original
+benchmark in order. The Python API reused all six verified films. The live
+Movie remained at the initial structure. Editing the timeline removed the
+prepared export option and invalidated its Python admission.
+The four checks took about one minute in the real Jupyter kernel, including
+startup, cancellation, resumed rendering, decoding and teardown.
+
 The [phase 5 exit criteria](../pre_1_0_rendering_work_plan.md#5-animations-and-video-through-movie)
-still require Movie panel delivery in native Jupyter, a 24 fps motion review
-and support checks for lighting changes and additional scene content. The
-visible Qt and installed routes have their own acceptance checks.
+still require a 24 fps motion review and support checks for lighting changes
+and additional scene content. Visible Qt and installed artifacts have their
+own acceptance checks.
