@@ -111,7 +111,7 @@ class WarmCyclesWorker:
                         "threads": 2,
                         "denoise": False,
                         "live_camera": recipe["camera"],
-                        "live_section": recipe["section"],
+                        "live_sections": recipe["sections"],
                         "source_session_sha256": self.studio.source_sha256,
                     }
                     (folder / "request.json").write_text(json.dumps(request, allow_nan=False))

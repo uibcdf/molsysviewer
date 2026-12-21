@@ -29,19 +29,49 @@ export async function trackKernelTransport(page) {
 export async function receiveLinkedCycles({ page, kernel, config, report, setStage, transport }) {
     const phase = name => { setStage(name); console.log(name); };
     const call = (intent, index = 0, delta = 0) =>
-        kernel(`print('MSV_CAPTURE_JSON '+json.dumps(await linked_call(${JSON.stringify(intent)},${index},${delta})))`);
+        kernel(`print('MSV_CAPTURE_JSON '+json.dumps(await linked_call(${JSON.stringify(intent)},${index},${JSON.stringify(delta)})))`);
     const identity = await call("identity");
     const panels = page.locator(".molsysviewer-linked-cycles-preview");
-    await page.waitForFunction(ids => {
-        const controllers = ids.map(id => window.__captureControllers.find(c => !c.disposed
-            && c.model?.get("runtime_viewer_id") === id && c.getStructureData()?.elementCount === 1441));
+    await page.waitForFunction(({ views, atoms }) => {
+        const controllers = views.map((id, index) => window.__captureControllers.find(c => !c.disposed
+            && c.model?.get("runtime_viewer_id") === id && c.getStructureData()?.elementCount === atoms[index]));
         if (!controllers.every(Boolean)) return false;
         window.__linkedControllers = controllers;
         return true;
-    }, identity.views);
+    }, identity);
+    const renderer = await page.evaluate(() => {
+        const gl = window.__linkedControllers[0].plugin.canvas3d.webgl.gl;
+        return gl.getParameter(gl.getExtension("WEBGL_debug_renderer_info").UNMASKED_RENDERER_WEBGL);
+    });
+    if (process.env.MOLSYSVIEWER_LINKED_PHYSICAL_GPU === "1") assert.match(renderer, /NVIDIA/);
     const labels = page.getByText("Refined · linked Cycles", { exact: true });
-    await labels.nth(1).waitFor({ timeout: 45_000 });
+    await labels.nth(identity.views.length - 1).waitFor({ timeout: 45_000 });
     const initial = await call("ledger");
+    if (identity.tctim) {
+        phase("Measured TcTIM linked still with two independent sections");
+        const sections = await call("two_sections");
+        let selected;
+        for (let i = 0; i < 70; i++) {
+            const [stream] = await call("ledger");
+            selected = stream.at(-1);
+            if (selected.quality === "Refined" && selected.observation.live_sections.length === 2) break;
+            await new Promise(resolve => setTimeout(resolve, 200));
+        }
+        assert.equal(selected.quality, "Refined");
+        assert.deepEqual(selected.observation.live_sections.map(row => row.tag), sections.map(row => row.tag));
+        const original = initial[0].at(-1).observation;
+        const geometry = selected.observation.section_geometry;
+        assert.equal(geometry.scalar_sites.length, 68);
+        assert.deepEqual(geometry.scalar_sites, original.section_geometry.scalar_sites);
+        assert.ok(geometry.structure.every(([, , margins]) => margins.length === 2 && margins.every(m => m < 2e-4)));
+        assert.notDeepEqual(geometry.structure.map(row => row[1]), original.section_geometry.structure.map(row => row[1]));
+        assert.notEqual(selected.observation.png_sha256, original.png_sha256);
+        assert.equal(await call("close"), true);
+        report.cycles_linked_cases = 1;
+        await writeFile(join(config.output, "tctim-observations.json"),
+            JSON.stringify({ identity, renderer, initial, sections, selected }, null, 2) + "\n");
+        return;
+    }
     assert.equal(initial[0].at(-1).observation.png_sha256, initial[1].at(-1).observation.png_sha256);
     assert.equal(initial[1][0].worker_pid, initial[1][1].worker_pid);
     assert.notEqual(initial[0][0].worker_pid, initial[0][1].worker_pid);
@@ -67,7 +97,7 @@ export async function receiveLinkedCycles({ page, kernel, config, report, setSta
     };
     const changed = await newSection();
     const fresh = changed[0].at(-1).observation;
-    assert.deepEqual(fresh.live_section.point_angstrom, pointAngstrom);
+    assert.deepEqual(fresh.live_sections[0].point_angstrom, pointAngstrom);
     assert.ok(Math.abs(fresh.live_camera.position[0] - camera.position[0]) < 1e-4);
     assert.notEqual(fresh.png_sha256, initial[0].at(-1).observation.png_sha256);
     assert.deepEqual(fresh.section_geometry.wall, initial[0].at(-1).observation.section_geometry.wall);
@@ -75,7 +105,7 @@ export async function receiveLinkedCycles({ page, kernel, config, report, setSta
     // Capture scheduling can produce additional validation receipts. The
     // second pane must keep the same camera, geometry, and visible image.
     for (const row of changed[1].slice(initial[1].length)) {
-        assert.deepEqual(row.observation.live_section, initial[1].at(-1).observation.live_section);
+        assert.deepEqual(row.observation.live_sections, initial[1].at(-1).observation.live_sections);
         assert.deepEqual(row.observation.live_camera, initial[1].at(-1).observation.live_camera);
     }
     await panels.nth(0).getByText("Refined · linked Cycles", { exact: true }).waitFor();
@@ -107,7 +137,7 @@ export async function receiveLinkedCycles({ page, kernel, config, report, setSta
     }
     assert.ok(recovered.every((rows, index) => rows.at(-1).revision >= changed[index].at(-1).revision + 2));
     const reopened = recovered[0].at(-1).observation;
-    assert.deepEqual(reopened.live_section, fresh.live_section);
+    assert.deepEqual(reopened.live_sections, fresh.live_sections);
     assert.deepEqual(reopened.section_geometry, fresh.section_geometry);
     for (const axis of ["position", "target", "up"]) {
         assert.ok(reopened.live_camera[axis].every((x, i) => Math.abs(x - fresh.live_camera[axis][i]) < 5e-4),
@@ -117,14 +147,28 @@ export async function receiveLinkedCycles({ page, kernel, config, report, setSta
     assert.equal(await call("retired", 1, inFlight), true);
     assert.equal((await call("identity")).pid, identity.pid);
 
-    phase("Measure Mol* navigation with fresh and reused preview processes");
+    phase("Publish the approved 181L shot while moving the canvas and section");
+    const approved = await call("approve");
+    const edited = await call("section", 0, -0.45);
+    await page.evaluate(() => {
+        const control = window.__linkedControllers[0];
+        const pose = control.getCameraSnapshot();
+        control.setCameraSnapshot({ ...pose, position: [pose.position[0] + 6, ...pose.position.slice(1)] }, 0);
+    });
+    const final = await call("final");
+    assert.deepEqual(final.live_camera, approved.recipe.camera);
+    assert.deepEqual(final.live_sections, approved.recipe.sections);
+    assert.notDeepEqual(final.live_sections[0].point_angstrom, edited.map(value => value * 10));
+    assert.equal(final.approved_preview.png_sha256, approved.sha256);
+
+    phase("Measure three preview modes on the same physical or software canvas");
+    await call("mode", 1, "off");
     const navigation = [];
-    for (const index of [0, 1]) {
-        await call("section", index, 0.1);
-        await panels.nth(index).getByText("Updating Cycles preview.", { exact: true }).waitFor();
-        await call("active", index);
-        const timings = await page.evaluate(async (index) => {
-            const control = window.__linkedControllers[index];
+    for (const mode of ["off", "fresh", "reused"]) {
+        await call("mode", 0, mode);
+        if (mode !== "off") await call("active", 0);
+        const timings = await page.evaluate(async () => {
+            const control = window.__linkedControllers[0];
             const canvas = control.plugin.canvas3d;
             const saved = control.getCameraSnapshot();
             const applied = async target => new Promise((resolve, reject) => {
@@ -138,6 +182,7 @@ export async function receiveLinkedCycles({ page, kernel, config, report, setSta
                     resolve(performance.now() - started);
                 });
                 control.setCameraSnapshot(target, 0);
+                canvas.requestDraw();
             });
             const timings = [];
             for (let step = 1; step <= 16; step++) {
@@ -147,14 +192,14 @@ export async function receiveLinkedCycles({ page, kernel, config, report, setSta
             }
             await applied(saved);
             return timings;
-        }, index);
+        });
         const p95 = [...timings].sort((a, b) => a - b)[Math.ceil(timings.length * 0.95) - 1];
-        navigation.push({ index, mode: index ? "reused" : "fresh", elapsedMs: timings, p95 });
-        await panels.nth(index).getByText("Refined · linked Cycles", { exact: true }).waitFor();
+        navigation.push({ mode, elapsedMs: timings, p95 });
     }
     assert.equal(await call("close"), true);
-    report.cycles_linked_cases = 5;
+    report.cycles_linked_cases = 6;
     await writeFile(join(config.output, "linked-observations.json"), JSON.stringify({
-        identity, initial, changed, idle, recovered, inFlight, navigation, channelAttempts: transport.count(),
+        identity, renderer, initial, changed, idle, recovered, inFlight, approved, final, navigation,
+        channelAttempts: transport.count(),
     }, null, 2) + "\n");
 }

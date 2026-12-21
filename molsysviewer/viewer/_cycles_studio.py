@@ -27,12 +27,20 @@ from .visual_capture import (
 _CHANGED = "The view differs from the prepared Cycles scene. Reopen the matching session and pause playback."
 
 
-def _linked_scene(state, section_tag):
-    sections = state.get("sections", [])
-    if len(sections) != 1 or sections[0].get("tag") != section_tag:
-        raise ValueError("The linked preview requires the original 181L structural section.")
-    fixed = {key: value for key, value in sections[0].items() if key not in ("point", "normal", "invert", "hidden")}
-    return _scene_key({**state, "sections": [fixed]}, version=2)
+def _linked_scene(state):
+    return _scene_key({**state, "sections": []}, version=2)
+
+
+def _tracked_sections(state):
+    result = []
+    for row in state["sections"]:
+        point = [10 * value for value in row["point"]]
+        normal = row["normal"]
+        if not all(math.isfinite(value) for value in (*point, *normal)) or math.hypot(*normal) < 1e-10:
+            raise ValueError("Select finite structural section coordinates and a nonzero normal.")
+        result.append({"tag": row["tag"], "point_angstrom": point, "normal": normal,
+                       "invert": row.get("invert", False), "hidden": row.get("hidden", False)})
+    return result
 
 
 @dep_digest("blender")
@@ -74,8 +82,7 @@ class CyclesStudio:
                 raise ValueError("This Cycles route requires a prepared scene with one structure.")
             self.scene = _scene_key(state, version=2)
             self.binding = _binding(reference, state)
-            self.section_tag = "open-channel" if [row["tag"] for row in state["sections"]] == ["open-channel"] else None
-            self.linked_scene = _linked_scene(state, self.section_tag) if self.section_tag else None
+            self.linked_scene = _linked_scene(state)
         finally:
             reference.close()
         if _sha256(source) != self.source_sha256:
@@ -127,9 +134,7 @@ class CyclesStudio:
         def begin_capture():
             nonlocal request
             captured, request = prepare_live_capture(view, timeout=max(1e-9, deadline - time.monotonic()))
-            check_key = (
-                _linked_scene(captured.state, self.section_tag) if linked else _scene_key(captured.state, version=2)
-            )
+            check_key = _linked_scene(captured.state) if linked else _scene_key(captured.state, version=2)
             if captured.protocol_version != 2 or check_key != (self.linked_scene if linked else self.scene):
                 raise ValueError(_CHANGED)
             send_live_capture(view, request, protocol_version=captured.protocol_version)
@@ -153,16 +158,7 @@ class CyclesStudio:
                 pose = {key: camera[key] for key in ("position", "target", "up", "mode", "fov")}
                 if not linked:
                     return pose
-                section, = state["sections"]
-                return {
-                    "camera": pose,
-                    "section": {
-                        "point_angstrom": [10 * value for value in section["point"]],
-                        "normal": section["normal"],
-                        "invert": section.get("invert", False),
-                        "hidden": section.get("hidden", False),
-                    },
-                }
+                return {"camera": pose, "sections": _tracked_sections(state)}
 
             return await _capture_owned_call(view, freeze_camera, deadline=deadline)
         finally:

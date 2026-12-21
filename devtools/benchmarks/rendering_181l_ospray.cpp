@@ -39,7 +39,7 @@ int main(int argc, char **argv) {
     read(input, camera_data.data(), camera_data.size());
     read(input, dimensions.data(), dimensions.size());
     const auto [width, height, meshes] = dimensions;
-    if (width != 320 || height != 240 || meshes != 2) return 2;
+    if (!width || !height || width > 4096 || height > 4096 || meshes != 2) return 2;
     auto camera = ospNewCamera("perspective");
     const char *vectors[] = {"position", "direction", "up"};
     for (size_t i = 0; i < 3; ++i)

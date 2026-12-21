@@ -180,8 +180,11 @@ async def render_still(
     gpu_uuid=None,
     live_camera=None,
     live_section=None,
+    live_sections=None,
     source_session_sha256=None,
     project_sha256=None,
+    executable_sha256=None,
+    worker_sha256=None,
 ):
     """Render to private staging, retaining any previous image up to publication."""
     if (
@@ -219,6 +222,10 @@ async def render_still(
         if live_camera is None:
             raise ValueError("A live section requires an identified live camera and source session.")
         request["live_section"] = live_section
+    if live_sections is not None:
+        if live_camera is None or live_section is not None:
+            raise ValueError("Live sections require one identified camera and one section list.")
+        request["live_sections"] = live_sections
     gpu = _nvidia_device(gpu_uuid) if gpu_uuid is not None else None
     with tempfile.TemporaryDirectory(prefix=".msv-cycles-", dir=destination.parent) as scratch:
         work = Path(scratch)
@@ -233,6 +240,10 @@ async def render_still(
         }
         if project_sha256 is not None and provenance["project_sha256"] != project_sha256:
             raise ValueError("The Blender project changed after configuration.")
+        if executable_sha256 is not None and provenance["executable_sha256"] != executable_sha256:
+            raise ValueError("The selected Blender executable changed after approval.")
+        if worker_sha256 is not None and provenance["script_sha256"] != worker_sha256:
+            raise ValueError("The Blender worker changed after approval.")
         (work / "request.json").write_text(json.dumps(request | {"gpu": gpu}, allow_nan=False))
         await _run(
             [

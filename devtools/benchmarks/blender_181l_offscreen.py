@@ -33,7 +33,7 @@ def paint(name, colour, opacity):
     return material
 
 
-def prepare(output):
+def prepare(output, size=(320, 240)):
     scene = bpy.context.scene
     graph = bpy.context.evaluated_depsgraph_get()
     camera = scene.camera
@@ -41,7 +41,8 @@ def prepare(output):
     rotation = camera.matrix_world.to_quaternion()
     direction, up = (tuple(rotation @ Vector(axis)) for axis in ((0, 0, -1), (0, 1, 0)))
     fov = math.degrees(2 * math.atan(camera.data.sensor_height / (2 * camera.data.lens)))
-    size = (320, 240)
+    if any(not 1 <= axis <= 4096 for axis in size):
+        raise ValueError("Use an offscreen size up to 4096 pixels per axis.")
     collections = [bpy.data.collections[name] for name in ("Structure · original side", "Channel wall · both mouths")]
     meshes = []
     with (output / "scene.bin").open("wb") as file:
@@ -158,7 +159,7 @@ def render(output, samples, runner, physical_path):
 if __name__ == "__main__":
     mode, destination, *extra = sys.argv[sys.argv.index("--") + 1 :]
     if mode == "prepare":
-        prepare(Path(destination))
+        prepare(Path(destination), tuple(map(int, extra)) if extra else (320, 240))
     elif mode == "render":
         samples, runner, *physical = extra
         render(Path(destination), samples, Path(runner), Path(physical[0]) if physical else None)

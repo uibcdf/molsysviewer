@@ -1,12 +1,14 @@
-"""Follow a trusted prepared 181L still from an interactive notebook canvas."""
+"""Follow a trusted prepared still from an interactive notebook canvas."""
 
 import asyncio
+import json
 import math
+from dataclasses import dataclass
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from time import monotonic
 
-from .._private.cycles_worker import render_cpu_still
+from .._private.cycles_worker import render_cpu_still, render_still
 from .._private.smonitor_emit import emit_suppressed_exception
 from .frontend_requests import FrontendRequestError
 
@@ -20,7 +22,7 @@ def _same_recipe(left, right):
         return left is right
     a, b = left["camera"], right["camera"]
     return (
-        left["section"] == right["section"]
+        left["sections"] == right["sections"]
         and a["mode"] == b["mode"]
         and math.isclose(a["fov"], b["fov"], abs_tol=1e-7)
         and all(
@@ -31,6 +33,56 @@ def _same_recipe(left, right):
     )
 
 
+@dataclass(frozen=True)
+class ApprovedCyclesPreview:
+    """A preview's verified inputs, detached from its live canvas."""
+
+    _recipe_json: bytes
+    _project: Path
+    _executable: Path
+    _source_hash: str
+    _project_hash: str
+    _executable_hash: str
+    _worker_hash: str
+    _gpu_uuid: str | None
+    revision: int
+    quality: str
+    preview_sha256: str
+
+    @property
+    def recipe(self):
+        """Return the approved camera and ordered structural sections."""
+        return json.loads(self._recipe_json)
+
+    async def render(self, path, *, width_px=1600, samples=96, overwrite=False, timeout=300):
+        """Render and publish a PNG using this approved recipe and the configured device."""
+        if type(width_px) is not int or not 4 <= width_px <= 4096 or width_px % 4:
+            raise ValueError("Use a pixel width divisible by four to preserve the approved framing.")
+        if type(overwrite) is not bool:
+            raise ValueError("Choose output replacement with a boolean.")
+        recipe = self.recipe
+        receipt = await render_still(
+            self._executable,
+            self._project,
+            path,
+            width=width_px,
+            height=width_px * 3 // 4,
+            samples=samples,
+            timeout=timeout,
+            overwrite=overwrite,
+            gpu_uuid=self._gpu_uuid,
+            live_camera=recipe["camera"],
+            live_sections=recipe["sections"],
+            source_session_sha256=self._source_hash,
+            project_sha256=self._project_hash,
+            executable_sha256=self._executable_hash,
+            worker_sha256=self._worker_hash,
+        )
+        return receipt | {
+            "approved_preview": {"revision": self.revision, "quality": self.quality, "png_sha256": self.preview_sha256}
+        }
+
+
 class LinkedCyclesPreview:
     """A notebook comparison pane owned by one view and one preparation."""
 
@@ -39,6 +91,7 @@ class LinkedCyclesPreview:
 
         self.closed = False
         self.receipt = None
+        self._displayed = self._approved = None
         self._studio = studio
         if reuse_worker:
             from .._private.cycles_warm import WarmCyclesWorker
@@ -66,6 +119,7 @@ class LinkedCyclesPreview:
     def _invalidate(self, status, *, cancel_job=True):
         self._revision += 1
         self._requested = self.receipt = None
+        self._displayed = None
         self.image.value = b""
         self._pin.disabled = True
         self.status.value = status
@@ -136,7 +190,7 @@ class LinkedCyclesPreview:
                             project_sha256=studio.project_sha256,
                             source_session_sha256=studio.source_sha256,
                             live_camera=recipe["camera"],
-                            live_section=recipe["section"],
+                            live_sections=recipe["sections"],
                             on_line=running,
                         )
                         blob = image.read_bytes()
@@ -151,6 +205,19 @@ class LinkedCyclesPreview:
                         return
                     if result["executable_sha256"] != studio.executable_sha256:
                         raise ValueError("The Blender executable changed after configuration.")
+                    self._displayed = ApprovedCyclesPreview(
+                        json.dumps(recipe, sort_keys=True, allow_nan=False).encode(),
+                        studio.project,
+                        studio.executable,
+                        studio.source_sha256,
+                        studio.project_sha256,
+                        studio.executable_sha256,
+                        result["script_sha256"],
+                        studio.gpu_uuid,
+                        revision,
+                        label,
+                        result["png_sha256"],
+                    )
                     self.receipt = {
                         "quality": label,
                         "revision": revision,
@@ -176,9 +243,23 @@ class LinkedCyclesPreview:
             if not self.closed and self._revision == revision:
                 self.status.value = "Cycles could not verify the preview. Move the camera or section to retry."
 
-    def _pin_clicked(self, _):
+    @property
+    def approved(self):
+        """Return the most recently approved preview, if one was pinned."""
+        return self._approved
+
+    def approve(self):
+        """Pin the visible image and return its detached render recipe."""
+        if self.closed or self._displayed is None:
+            raise ValueError("Wait for a verified preview before approving a final render.")
+        self._approved = self._displayed
         self.pinned.value = bytes(self.image.value)
         self.pinned.alt = self.status.value
+        return self._approved
+
+    def _pin_clicked(self, _):
+        if self._displayed is not None:
+            self.approve()
 
     def _close_clicked(self, _):
         self.close()

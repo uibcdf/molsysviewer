@@ -300,6 +300,9 @@ async function delayedReply(work,kind){
 
 try{
  const options={headless:true,args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']};
+ if(config.profile==='cycles-linked' && process.env.MOLSYSVIEWER_LINKED_PHYSICAL_GPU==='1'){
+  options.args=['--use-gl=angle','--use-angle=gl-egl','--disable-software-rasterizer'];
+ }
  if(process.env.PW_CHROMIUM_BIN)options.executablePath=process.env.PW_CHROMIUM_BIN;
  browser=await chromium.launch(options);
  page=await browser.newPage({viewport:{width:1440,height:1100}});page.setDefaultTimeout(30000);

@@ -259,11 +259,12 @@ class ExportManager:
         self._cycles_studio.publish()
 
     def open_linked_cycles_preview(self, *, reuse_worker: bool = False):
-        """Return an opt-in notebook pane for the prepared 181L camera and section.
+        """Return an opt-in notebook pane for a prepared 181L or 1TCD still.
 
         Configure the trusted still project first and display the returned
         object's `widget` alongside the view. The pane renders on CPU and
-        follows the settled Mol* camera and original structural section.
+        follows the settled Mol* camera and structural sections. Pin a verified
+        preview and call its approved recipe's `render()` to publish a PNG.
         A reused CPU process requires explicit opt-in and retires after
         five idle seconds.
         """
@@ -272,8 +273,8 @@ class ExportManager:
         studio = self._cycles_studio
         if type(reuse_worker) is not bool:
             raise ValueError("Choose process reuse with a boolean.")
-        if self._view.closed or studio is None or studio.linked_scene is None:
-            raise ValueError("Configure the prepared 181L Cycles still before linking a preview.")
+        if self._view.closed or studio is None:
+            raise ValueError("Configure a prepared 181L or 1TCD Cycles still before linking a preview.")
         pane = self._linked_cycles_preview
         if pane is not None and (not pane.closed or not pane._watcher.done()):
             raise ValueError("Close the current preview and wait for its render process to stop.")

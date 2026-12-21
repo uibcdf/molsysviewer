@@ -94,37 +94,63 @@ def apply_live_camera(camera, scene, packet, request):
         raise ValueError("Blender could not represent the captured field of view")
 
 
-def apply_live_section(packet, section):
+def apply_live_sections(packet, sections):
     import bmesh
     import numpy as np
 
-    if packet["format"] != SOURCE_TEXTS["MolSysViewer 181L source"]:
-        raise ValueError("Live section edits require the prepared 181L project.")
     basis = Matrix(packet["world_from_source"])
     scale = packet["angstrom_per_unit"]
-    point = basis @ ((Vector(section["point_angstrom"]) - Vector(packet["origin_angstrom"])) / scale)
-    normal = (basis @ Vector(section["normal"])).normalized()
-    if not normal.length:
-        raise ValueError("The live section has no normal.")
-    sources = bpy.data.collections["Original geometry · uncropped"]
-    kept = bpy.data.collections["Structure · original side"]
-    inverted = bpy.data.collections["Structure · inverted side"]
-    wall = bpy.data.collections["Channel wall · both mouths"]
-    by_node = {obj["index"]: obj.data for obj in sources.objects if obj.get("scope") == "structure"}
-    if not by_node or {obj["source_node"] for obj in kept.objects} != set(by_node) or not wall.objects:
-        raise ValueError("The prepared 181L project lacks its original geometry or fixed wall.")
-    inverted.hide_render = True
+    origin = Vector(packet["origin_angstrom"])
+    cuts = []
+    for section in sections:
+        point = basis @ ((Vector(section["point_angstrom"]) - origin) / scale)
+        normal = basis @ Vector(section["normal"])
+        if not normal.length or not all(math.isfinite(x) for x in (*point, *normal)):
+            raise ValueError("The live section must have a finite point and a nonzero normal.")
+        if not section["hidden"]:
+            cuts.append((point, normal.normalized() * (-1 if section["invert"] else 1)))
+
+    if packet["format"] == SOURCE_TEXTS["MolSysViewer 181L source"]:
+        sources = bpy.data.collections["Original geometry · uncropped"]
+        kept = bpy.data.collections["Structure · original side"]
+        wall = bpy.data.collections["Channel wall · both mouths"]
+        by_node = {obj["index"]: obj.data for obj in sources.objects if obj.get("scope") == "structure"}
+        objects = {obj["source_node"]: obj for obj in kept.objects}
+        if not by_node or set(objects) != set(by_node) or not wall.objects:
+            raise ValueError("The prepared 181L project lacks its original geometry or fixed wall.")
+        bpy.data.collections["Structure · inverted side"].hide_render = True
+        fixed = {"wall": sorted([obj["source_node"], len(obj.data.polygons)] for obj in wall.objects)}
+    elif packet["format"] == SOURCE_TEXTS["MolSysViewer 1TCD source"]:
+        objects = {obj["native_mesh_index"]: obj for obj in bpy.data.collections["Native Mol* cartoon"].objects}
+        if set(objects) != {row["index"] for row in packet["meshes"]}:
+            raise ValueError("The prepared 1TCD project lacks its native structural representations.")
+        by_node = {node: obj.data for node, obj in objects.items()}
+        sites = sorted([obj["atom"], obj["color"]] for obj in bpy.context.scene.objects if "atom" in obj)
+        if sites != sorted([row["atom"], row["color"]] for row in packet["science"]["sites"]):
+            raise ValueError("The prepared 1TCD project differs from the measured scalar sites.")
+        fixed = {"scalar_sites": sites}
+    else:
+        raise ValueError("Live section edits require a prepared 181L or 1TCD still.")
+
     summary = []
-    for obj in sorted(kept.objects, key=lambda item: item["source_node"]):
-        node = obj["source_node"]
+    for node, obj in sorted(objects.items()):
         copy = by_node[node].copy()
+        world = obj.matrix_world
+        local = [
+            (world.inverted() @ point, (world.to_3x3().transposed() @ normal).normalized()) for point, normal in cuts
+        ]
         bm = bmesh.new()
         try:
             bm.from_mesh(copy)
-            if not section["hidden"]:
+            for point, normal in local:
                 bmesh.ops.bisect_plane(
-                    bm, geom=[*bm.verts, *bm.edges, *bm.faces], dist=1e-7, plane_co=point, plane_no=normal,
-                    clear_outer=not section["invert"], clear_inner=section["invert"],
+                    bm,
+                    geom=[*bm.verts, *bm.edges, *bm.faces],
+                    dist=1e-7,
+                    plane_co=point,
+                    plane_no=normal,
+                    clear_outer=True,
+                    clear_inner=False,
                 )
             bm.to_mesh(copy)
         finally:
@@ -141,12 +167,18 @@ def apply_live_section(packet, section):
         obj.driver_remove("hide_render")
         obj.hide_render = False
         obj.data = copy
-        side = -1 if section["invert"] else 1
-        furthest = max((side * (v.co - point).dot(normal) * scale for v in copy.vertices), default=0)
-        if not section["hidden"] and furthest > 2e-4:
+        xyz = np.empty((len(copy.vertices), 3), dtype=np.float32)
+        copy.vertices.foreach_get("co", xyz.ravel())
+        matrix = np.asarray(world)
+        xyz = xyz @ matrix[:3, :3].T + matrix[:3, 3]
+        margins = [
+            float(np.max((xyz - np.asarray(point)) @ np.asarray(normal) * scale)) if len(xyz) else 0
+            for point, normal in cuts
+        ]
+        if any(margin > 2e-4 for margin in margins):
             raise ValueError("The rebuilt geometry crosses the discarded side of the plane.")
-        summary.append([node, len(copy.polygons), furthest])
-    return {"structure": summary, "wall": [[obj["source_node"], len(obj.data.polygons)] for obj in wall.objects]}
+        summary.append([node, len(copy.polygons), margins])
+    return {"structure": summary, **fixed}
 
 
 def render(work):
@@ -178,8 +210,13 @@ def render(work):
             raise ValueError("The Blender project does not carry its source scene")
         apply_live_camera(camera, scene, packet, request)
     section_geometry = None
-    if "live_section" in request:
-        section_geometry = apply_live_section(packet, request["live_section"])
+    if "live_sections" in request:
+        section_geometry = apply_live_sections(packet, request["live_sections"])
+    elif "live_section" in request:
+        section_geometry = apply_live_sections(packet, [request["live_section"]])
+        section_geometry["structure"] = [
+            [node, faces, margins[0] if margins else 0] for node, faces, margins in section_geometry["structure"]
+        ]
     sampled = (
         packet["movie_sample"]
         if packet is not None and packet["format"] == SOURCE_TEXTS["MolSysViewer Movie sample"]
@@ -316,7 +353,9 @@ def render(work):
     if "live_camera" in request:
         receipt.update(live_camera=request["live_camera"], source_session_sha256=request["source_session_sha256"])
     if section_geometry is not None:
-        receipt.update(live_section=request["live_section"], section_geometry=section_geometry)
+        receipt["section_geometry"] = section_geometry
+        key = "live_sections" if "live_sections" in request else "live_section"
+        receipt[key] = request[key]
     (work / "render.json").write_text(json.dumps(receipt, allow_nan=False, sort_keys=True))
 
 
@@ -336,7 +375,7 @@ if __name__ == "__main__":
     import bpy
     from mathutils import Matrix, Vector
 
-    args = sys.argv[sys.argv.index("--") + 1:]
+    args = sys.argv[sys.argv.index("--") + 1 :]
     if len(args) == 2 and args[1] == "--serve":
         serve(Path(args[0]))
     else:
