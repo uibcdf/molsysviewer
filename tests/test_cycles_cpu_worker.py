@@ -48,8 +48,9 @@ def installed_blender_project():
     return Path(selected).resolve(strict=True), project.resolve(strict=True)
 
 
-def test_real_cycles_cpu_cancels_after_sampling_and_retries(installed_blender_project, tmp_path):
+def test_real_cycles_cpu_cancels_after_sampling_and_retries(installed_blender_project, tmp_path, monkeypatch):
     executable, project = installed_blender_project
+    monkeypatch.setenv("PWD", str(tmp_path.parent))
     out = tmp_path / "still.png"
     config = {"width": 256, "height": 192, "threads": 2, "timeout": 45}
 

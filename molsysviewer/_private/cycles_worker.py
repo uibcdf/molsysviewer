@@ -215,12 +215,13 @@ async def render_still(
     gpu = _nvidia_device(gpu_uuid) if gpu_uuid is not None else None
     with tempfile.TemporaryDirectory(prefix=".msv-cycles-", dir=destination.parent) as scratch:
         work = Path(scratch)
-        shutil.copyfile(source, work / "input.blend")
+        staged_project = work / "input.blend"
+        shutil.copyfile(source, staged_project)
         script = work / "blender_cycles_still.py"
         shutil.copyfile(WORKER, script)
         provenance = {
             "executable_sha256": _sha256(executable),
-            "project_sha256": _sha256(work / "input.blend"),
+            "project_sha256": _sha256(staged_project),
             "script_sha256": _sha256(script),
         }
         if project_sha256 is not None and provenance["project_sha256"] != project_sha256:
@@ -237,7 +238,9 @@ async def render_still(
                 str(threads),
                 "--python-exit-code",
                 "71",
-                "input.blend",
+                # Blender can read the launcher's PWD when resolving a relative
+                # project name, even though the child has its own working directory.
+                str(staged_project),
                 "--python",
                 str(script),
                 "--",
