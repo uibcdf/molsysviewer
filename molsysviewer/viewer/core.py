@@ -497,6 +497,8 @@ class MolSysView(
             empty_event_name="interaction_context_menu",
         )
 
+        self.camera = CameraManager(self)
+
         # Register callback for JS->Python messages
         def _handle_msg(widget, content, buffers):  # type: ignore[override]
             self._handle_inbound_message(content)
@@ -526,7 +528,6 @@ class MolSysView(
         self.scene = SceneManager(self)
         self.player = PlayerManager(self)
         self.trajectory_plot = TrajectoryPlotManager(self)
-        self.camera = CameraManager(self)
         self.movie = MovieManager(self)
         try:
             self.widget.autohide_controls = bool(config.autohide_controls)
