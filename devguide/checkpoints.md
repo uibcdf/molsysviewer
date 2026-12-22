@@ -142,6 +142,10 @@ checkpoint records code, inputs and acceptance checks.
   recoveries in one kernel, the PNG and moving work-file profiles, and
   the full Movie story with decoded PNG, MP4 and WebM outputs and
   offline playback. [Receipts and replay](development_data.md#december-21-installed-jupyter-recovery-and-movie)
+- **HP35 System panel.** The first visit builds controls for the
+  visible chains. Native Jupyter checks both keyboard directions,
+  scrolling to the last chain, annotations and Movie recovery.
+  [Installed comparison](development_data.md#december-21-system-chains-mounted-on-demand)
 - **Pending review.** A maintained Mol* compatibility provider and a
   human print review are still due.
   Hosted CI remains due at the applicable validation checkpoints.
@@ -458,10 +462,10 @@ projected Asp10 oxygen in 181L. Record those observations before
 choosing a public preset. For a scientific
 extension, select a measured ensemble with provider-owned observations
 and an appropriate sampling model before interpreting uncertainty. The
-HP35 control uses synthetic motion. The [deferred System experiment](development_data.md#december-21-deferred-system-panel-in-jupyter)
-improves the first canvas draw and lengthens the first System visit.
-Reduce the DOM required by the first visible viewport and recheck
-keyboard navigation, selection and annotations before integration.
+HP35 control uses synthetic motion. Use the
+[installed System panel check](development_data.md#december-21-system-chains-mounted-on-demand)
+to cover first use, keyboard navigation and annotations on the
+candidate runtime.
 For HP35 Blender animation, the next check is a continuous export that
 preserves the saved sample order and animated cut through all 14 frames.
 [Scientific visualization across phases](pre_1_0_rendering_work_plan.md#scientific-visualization-across-phases)

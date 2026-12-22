@@ -1032,9 +1032,10 @@ workers. Review remaining gaps before advertising support.
    [tiled HP35 control](development_data.md#december-21-sectioned-movie-at-104856-atoms).
    The [installed Jupyter replay](development_data.md#december-21-installed-hp35-movie-in-jupyter)
    checks playback, recovery and PNG capture against the frozen coordinates.
-   The [System panel experiment](development_data.md#december-21-deferred-system-panel-in-jupyter)
-   advances the first canvas draw and moves the DOM construction to the
-   first panel visit. Reduce that work before integrating the candidate.
+   The [installed System comparison](development_data.md#december-21-system-chains-mounted-on-demand)
+   checks the first draw and the first visible chains independently.
+   The installed wheel also receives keyboard navigation, late annotations
+   and the full Movie replay.
    The [separate video and Blender runs](development_data.md#december-21-hp35-mp4-and-cycles)
    check 14 decoded frames and a three-sample transfer to Cycles.
    Extend the Blender test to the whole timeline, preserving sampling,

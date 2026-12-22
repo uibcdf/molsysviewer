@@ -5325,8 +5325,9 @@ The candidate leaves the collapsed panel with zero chain controls and
 constructs all 48 on first use. The synchronous System opening call took
 4.16 s on initial mount and 4.12 s after recovery. Deferral saves time
 for the canvas and transfers the DOM construction to System's first
-visit. The change stays on the experimental branch while work continues
-on reducing the amount of DOM needed for that first visit. The complete
+visit. The experimental branch retains this original comparison. The
+[viewport follow-up](#december-21-system-chains-mounted-on-demand)
+also reduces the DOM needed for first use. The complete
 installed Movie replay passed the nonconsecutive seeks, pause/resume,
 14 PNG captures and recovery. All 14 decoded images matched the earlier
 installed Movie receipt pixel for pixel.
@@ -5342,6 +5343,60 @@ with the candidate hash and without the System visit flag.
 
 ```bash
 study="$base/2026-12-21-hp35-deferred-system"
+(cd "$study" && sha256sum -c SHA256SUMS)
+python -B "$study/summarize.py.txt" "$study"
+```
+
+## December 21 System chains mounted on demand
+
+`qualification/pre-1.0/2026-12-21-hp35-system-viewport/` retains the
+development wheel, the three baseline and three candidate launches,
+the separate navigation and Movie runs, and the import and GPU receipts.
+The comparison used MolSysViewer `076fb2e0` and `f8ec69fe`, MolSysMT
+`93532a1b`, the same 104,856-atom MSV, and Ixtlilton's RTX 2080 Ti at
+PCI `03:00.0`. Each launch used a fresh Jupyter kernel and an independent
+second widget in that kernel.
+
+Medians in seconds across three launches per wheel.
+
+| Milestone | Baseline opening | Viewport opening | Baseline reopening | Viewport reopening |
+| --- | ---: | ---: | ---: | ---: |
+| First verified canvas draw | 20.03 | 16.68 | 11.35 | 7.62 |
+| First System visit through two animation callbacks | 5.56 | 0.47 | 5.83 | 0.33 |
+| Sum of the two measured intervals in each launch | 25.59 | 17.17 | 17.18 | 7.95 |
+
+All 48 chain headings are present on opening System. Only the five
+chains needed for the initial viewport have residue controls in these
+runs. The remaining chains keep their scroll offsets and mount when
+they enter view or receive keyboard focus. Once mounted, controls stay
+attached until the hierarchy changes or the widget is disposed. The
+separate navigation pass moved forward and backward through unloaded
+chains in both widgets and checked an annotation added before its
+chain was mounted. The first attempt displayed that annotation twice.
+The controller had delivered the same label through the annotation
+handler and through a second overlay callback. The annotation handler
+is now the sole sender for additions. The ordinary Studio browser test
+also checks the single badge and its text.
+
+The scoped TypeScript check, 50 Node cases, and the browser entries
+for GroupPanel interactions, detached Studio, range selection and
+hierarchy selection passed. The installed Movie replay passed nine
+seeks, pause/resume, all 14 native captures and recovery. Each capture
+matched the earlier PNG archive by SHA-256.
+
+For replay, use the [installed Jupyter recipe](#december-21-installed-hp35-movie-in-jupyter)
+and verify the hashes of the evidence and the two wheel pairs.
+Use the `scale-movie-mount` profile and a fresh output directory for
+each launch. Set `MOLSYSVIEWER_HP35_SYSTEM_VISIT=baseline` with
+`baseline-pair.json`, or `viewport` with `viewport-pair.json`. For
+the viewport wheel, use the runtime hash in `receipts/toolchain.json`.
+Set `MOLSYSVIEWER_HP35_SYSTEM_NAVIGATION=1` in a separate launch to
+exercise keyboard and annotation behavior outside the timed comparison.
+Then unset both System variables and run `scale-movie` to reproduce
+the full Movie check.
+
+```bash
+study="$base/2026-12-21-hp35-system-viewport"
 (cd "$study" && sha256sum -c SHA256SUMS)
 python -B "$study/summarize.py.txt" "$study"
 ```
