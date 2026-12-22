@@ -363,20 +363,16 @@ report(dict(python=_mount_traces, closed=view.closed and restored.closed, pid=os
         for (const time of [6800, 3400, 0]) await seek("restored", time);
         report.memory.reopened = await memory();
         report.close = await kernel(`confirm_source(restored)
-restored.close()
+closed = release_movie_views()
 end = observe('end', baseline=_baseline)
-import gc, weakref
-closed = view.closed and restored.closed
-closed_views = [weakref.ref(view), weakref.ref(restored)]
-del view, restored
-gc.collect()
-report(dict(closed=closed, retained_views=sum(ref() is not None for ref in closed_views),
+report(dict(closed=closed, retained_at_close=close_status(),
     pid=os.getpid(), loaded=len(end['loaded_modules'])))`);
         assert.equal(report.close.closed, true);
         await page.waitForFunction(ids => !window.hp35Controllers.some(c => c.canvasHost.isConnected
             && ids.includes(c.model.get("runtime_viewer_id"))), [viewerId, report.recovered.viewerId]);
         await pageMetrics.send("HeapProfiler.collectGarbage");
         report.memory.closed = await memory();
+        report.close.retained_after_idle = await kernel("report(close_status())");
         assert.deepEqual(report.page_errors, []);
         report.outcome = "passed";
         const media = reference ? "MP4 encoding from fourteen reference-matched PNG captures" : "fourteen PNG captures";

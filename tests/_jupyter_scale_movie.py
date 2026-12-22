@@ -17,6 +17,8 @@ from pathlib import Path
 from PIL import Image
 from IPython.display import display
 import asyncio, hashlib, json, os, runpy, zipfile
+import gc
+import weakref
 import numpy as np
 import molsysviewer as msv
 _imports_ready = dict(event='imports_ready', ms=perf_counter_ns()/1e6, epoch_ms=time_ns()/1e6)
@@ -58,6 +60,31 @@ def confirm_source(view):
     assert list(view.active_selection.atom_indices) == _plan['active_selection']
 def report(value):
     print('MSV_HP35 ' + json.dumps(value))
+
+def close_status():
+    gc.collect()
+    retained = {{}}
+    for label, reference in _closed_views.items():
+        widget_view = reference()
+        if widget_view is None:
+            continue
+        retained[label] = []
+        for owner in gc.get_referrers(widget_view):
+            kind = type(owner)
+            entry = dict(type=kind.__module__ + '.' + kind.__qualname__)
+            if kind is dict:
+                entry['keys'] = sorted(key for key, value in owner.items()
+                    if isinstance(key, str) and value is widget_view)
+            retained[label].append(entry)
+    return retained
+
+def release_movie_views():
+    global _closed_views, view, restored
+    restored.close()
+    closed = view.closed and restored.closed
+    _closed_views = dict(original=weakref.ref(view), recovered=weakref.ref(restored))
+    del view, restored
+    return closed
 
 def open_scale_movie(trace):
     if not _trace_mount:
