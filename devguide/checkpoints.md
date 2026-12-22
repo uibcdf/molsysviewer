@@ -443,7 +443,9 @@ qualify both anchor and normal animation. The
 qualifies measured conformer changes, playback recovery and decoded output.
 The [HP35 scale Movie](development_data.md#december-21-sectioned-movie-at-104856-atoms)
 adds saved-session recovery and offline playback with a moving cut and a
-persistent selection at 104,856 atoms.
+persistent selection at 104,856 atoms. The
+[installed Jupyter replay](development_data.md#december-21-installed-hp35-movie-in-jupyter)
+also passes pause/resume, recovery into a fresh widget and native PNG capture.
 
 **Remaining phase 2 work.** The
 [178 mm PDF proofs](development_data.md#december-21-publication-review-at-178-mm)
@@ -453,8 +455,9 @@ projected Asp10 oxygen in 181L. Record those observations before
 choosing a public preset. For a scientific
 extension, select a measured ensemble with provider-owned observations
 and an appropriate sampling model before interpreting uncertainty. The
-HP35 control uses synthetic motion. Measure installed Jupyter playback
-and capture separately before extending the scale result to that host.
+HP35 control uses synthetic motion. The first Jupyter mount took 21.25 s.
+Separate session loading, widget transport and first draw before choosing a
+scale optimization. The Blender scale control remains open.
 [Scientific visualization across phases](pre_1_0_rendering_work_plan.md#scientific-visualization-across-phases)
 
 The [first-day exercise](rendering_first_task.md#first-day) now leads to a

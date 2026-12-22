@@ -27,6 +27,7 @@ _PROFILES = (
     "png",
     "movie",
     "movie-story",
+    "scale-movie",
     "result-plots",
     "site-picks",
     "point-placement",
@@ -138,6 +139,11 @@ def _safe_browser_summary(path: Path) -> dict:
                 "publication 181L",
                 "publication TcTIM",
                 "publication recovery",
+                "scale Movie open",
+                "scale Movie seek",
+                "scale Movie preview",
+                "scale Movie export",
+                "scale Movie recovery",
             }
             | {
                 f"{api} {origin} {kind}"
@@ -431,8 +437,11 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
     owned = {}
     interrupted = None
     started = time.monotonic()
+    scope = f"Actual Jupyter/kernel/anywidget/Mol* {profile} receiving; no installed or visible Qt claim."
+    if profile == "scale-movie":
+        scope = "Actual Jupyter/kernel/anywidget/Mol* scale Movie receiving with verified Linux wheels."
     result = {
-        "scope": f"Actual Jupyter/kernel/anywidget/Mol* {profile} receiving; no installed or visible Qt claim.",
+        "scope": scope,
         "profile": profile,
         "node_runtime": node_runtime,
         "state": "starting",
@@ -572,7 +581,7 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
             ]
         elif profile in {
             "movie", "movie-story", "result-plots", "site-picks", "point-placement", "studio-review",
-            "publication", "cycles", "cycles-linked", "cycles-movie",
+            "publication", "cycles", "cycles-linked", "cycles-movie", "scale-movie",
         }:
             import runpy
 
@@ -650,6 +659,7 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
                     "png": "_jupyter_live_capture.mjs",
                     "movie": "_jupyter_live_capture.mjs",
                     "movie-story": "_jupyter_live_capture.mjs",
+                    "scale-movie": "_jupyter_scale_movie.mjs",
                     "result-plots": "_jupyter_result_plots.mjs",
                     "site-picks": "_jupyter_site_picks.mjs",
                     "point-placement": "_jupyter_point_placement.mjs",

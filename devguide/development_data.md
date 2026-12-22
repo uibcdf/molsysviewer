@@ -5128,3 +5128,53 @@ OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=4 python -B -m \
 DISPLAY=:42 XAUTHORITY=/run/moli-dev-xorg/Xauthority \
     node molsysviewer/js/tests/perf/hp35-section-movie.mjs "$work" "$fixture"
 ```
+
+## December 21 installed HP35 Movie in Jupyter
+
+`qualification/pre-1.0/2026-12-21-hp35-installed-jupyter/` retains the PNG
+archive, native per-sample observations, the hardware and cleanup receipts,
+and the same-kernel import snapshots. It reuses the original editable
+HP35 MSV. The installed wheels are MolSysViewer `076fb2e0` and MolSysMT
+`93532a1b`. The packaged frontend has the same SHA-256 as the offline
+control. The passive MolSysMT observer verified 1,926 loaded modules on
+opening and 1,934 after recovery, using their wheel records and bytes.
+
+Chromium rendered through ANGLE/EGL on Ixtlilton's HDMI RTX 2080 Ti at
+PCI `03:00.0`. Jupyter mounted the initial widget in 21.25 s and the new
+widget in the same kernel in 12.32 s. The nine completed native seeks took
+167 ms median and 834 ms maximum. Playback paused on structure 5 and
+resumed to the final sample on structure 2. The native canvas preserved
+the selected atoms, four coordinate witnesses and the clip position and
+normal on all 24 cartoon meshes at the checked times.
+
+The 640 × 480 PNG archive took 4.79 s at 2 fps. All 14 decoded images
+were distinct, and the SHA-256 of each archive member matched the actual
+Chromium readback at its independently verified pose. The reopened
+widget recovered the original recipe and all ten coordinate sets. The
+first probe paused while its observed frame still came from the previous
+seek. The verified replay seeks to zero before starting the preview.
+The receipt covers one headless Jupyter run. Encoded video and Blender
+remain separate scale controls.
+
+Use the Linux wheels and observer from the
+[earlier installed Jupyter replay](#december-21-installed-jupyter-recovery-and-movie).
+Keep both wheel packages local to a disposable Python 3.14 environment.
+Expose the base environment's JupyterLab app and both widget extensions
+to that environment. Start the Ixtlilton Xorg service for the GPU run and
+stop it at closeout. The launcher owns its loopback server and kernel.
+
+```bash
+base=/fast_data_2/MolI/molsysviewer/local_data/qualification/pre-1.0
+result="$base/2026-12-21-hp35-installed-jupyter"
+(cd "$result" && sha256sum -c SHA256SUMS)
+export MOLSYSVIEWER_INSTALLED_PAIR_RECEIPT="$result/pair.json"
+export MOLSYSVIEWER_INSTALLED_OBSERVER="$receiver/tests/molsysviewer_molsysmt/installed_jupyter_inputs.py"
+export MOLSYSVIEWER_HP35_STUDY="$base/2026-12-21-hp35-section-movie"
+export MOLSYSVIEWER_HP35_FIXTURE="$base/2026-12-15-hp35-state-egl/polymer/fixtures/large"
+(cd "$MOLSYSVIEWER_HP35_STUDY" && sha256sum -c SHA256SUMS)
+(cd "$MOLSYSVIEWER_HP35_FIXTURE" && sha256sum -c SHA256SUMS)
+DISPLAY=:42 XAUTHORITY=/run/moli-dev-xorg/Xauthority \
+    JUPYTERLAB_DIR="$dev_prefix/share/jupyter/lab" OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=4 \
+    "$python" -I -B tests/_jupyter_live_capture.py --profile scale-movie \
+    --node "$dev_prefix/bin/node" --output "$work/jupyter"
+```

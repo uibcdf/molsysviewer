@@ -1030,8 +1030,10 @@ workers. Review remaining gaps before advertising support.
 
 4. **Larger Movie scenes.** Start from the
    [tiled HP35 control](development_data.md#december-21-sectioned-movie-at-104856-atoms).
-   Reuse its frozen native coordinate oracle when checking the installed
-   Jupyter host. Record playback and frame capture separately.
+   The [installed Jupyter replay](development_data.md#december-21-installed-hp35-movie-in-jupyter)
+   checks playback, recovery and PNG capture against the frozen coordinates.
+   Profile the initial mount before changing scale behavior. Measure encoded
+   video and Blender on this fixture in separate runs.
 
 For each contribution, record the revision, scene, command, host and result.
 Link the evidence, state any unresolved decision and name the next test.
