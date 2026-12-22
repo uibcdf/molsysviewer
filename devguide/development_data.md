@@ -5552,3 +5552,63 @@ to repeat the build and browser check. `pair.json` selects the development
 wheels and `receiving.json` records the authored page hashes and import
 receipts. The release rehearsal still requires the coordinated 1.0 pair
 and freshly generated scenes on its exact runtime.
+
+## December 21 installed Qt workbench and capture
+
+`qualification/pre-1.0/2026-12-21-ixtlilton-installed-qt/` holds the
+workbench, capture and Echo add-on results. The review used development
+wheels MolSysViewer `cc4fccbd` and MolSysMT `93532a1b` on Linux x86_64
+with Python 3.14.10, Qt and Qt WebEngine 6.11.2, and embedded Chromium
+140.0.7339.225. The test revision `a548e509` reports the observed Qt window
+platform in the background-capture receipt. The MolSysViewer package
+and runtime are unchanged between the wheel producer and that revision.
+The installed Qt processes verified each loaded MolSysViewer and MolSysMT
+file against its wheel. The same process identifiers appear in NVIDIA's
+monitor on the HDMI RTX 2080 Ti at PCI `0000:03:00.0`. Qt reported WebGL2
+through ANGLE on that NVIDIA device. The three native tests and the
+headless collection guard passed in 133.84 s with Pytest Receptor 1.2.2.
+
+The file chooser cancelled once and opened the typed H5MSM file once.
+The workbench alternated 22- and 62-atom scenes through ten binary
+replacements, received a camera snapshot and a native image, produced
+three Movie frames, and closed the independent window while the original
+view continued to respond. The Echo add-on returned results during
+startup and after the first scene settled. Returning to its workspace
+created a new panel and received another result.
+
+The capture run recovered the correlated camera and frame in four
+stationary and four moving cases across Studio and Python. On minimize
+or hide, all four background requests reached the five-second deadline.
+Each preserved the existing destination, and drawing again left that
+file intact. A new request after remapping saved a file that reopened
+independently. The capture process left zero survivors.
+[Qt host tracking](https://git.uibcdf.org/MolI/molsysviewer/issues/23)
+
+The first capture attempt omitted the tracked moving-scene helper when
+copying the tests. The next Xorg setup stopped before pytest because
+the temporary window manager could not load its default fonts. The
+completed run built the harness with the helper present and used twm
+with the X server's `fixed` font. The failure logs, completed runs,
+GPU samples and test process cleanup are in the same evidence directory.
+
+Verify `SHA256SUMS` and use the [native recipe](standalone_supported_environment.md#ixtlilton-visible-window-review).
+The shared record includes the pinned wheel pair, test bundle hashes,
+the disposable setup and run scripts, and the window manager configuration.
+The replay starts and stops the deployed Xorg display. Run from the
+repository root with its locked Node dependencies available, a fresh
+writable `work` directory and the approved Ixtlilton display available.
+
+```bash
+study="$base/2026-12-21-ixtlilton-installed-qt"
+(cd "$study" && sha256sum -c SHA256SUMS)
+bash "$study/replay/prepare.sh.txt" "$work"
+MSV_TEST_WM=twm bash "$study/replay/run-visible.sh.txt" "$work" verified \
+    tests/test_qt_live_workbench.py::test_qt_live_workbench_full_render_gpu \
+    tests/test_qt_live_capture.py::test_qt_capture_child_collects_without_optional_dependencies \
+    tests/test_qt_live_capture.py::test_qt_live_capture_full_render_gpu \
+    tests/test_qt_live_workbench.py::test_qt_addon_panel_lifecycle_full_render_gpu
+```
+
+This evidence covers the automated development replay on the Ixtlilton
+display. Keep the human Qt workflow, hosted checks and receiving of the
+coordinated 1.0 pair open.

@@ -138,6 +138,11 @@ checkpoint records code, inputs and acceptance checks.
   presentation and device-loss check. The readback stages agreed in both
   visible and headless NVIDIA runs. Diego saw 181L on the monitor.
   [Hardware receipts](development_data.md#december-21-visible-vulkan-on-ixtlilton)
+- **Installed Qt on Ixtlilton.** The native file chooser, ten scene
+  replacements, captures during playback and add-on panel reopening passed
+  in Qt WebEngine on the HDMI RTX 2080 Ti. With the window minimized or
+  hidden, capture preserved the previous file and succeeded after the
+  window returned. [Results](development_data.md#december-21-installed-qt-workbench-and-capture)
 - **Installed Jupyter with the same wheels.** Ixtlilton completed 30
   recoveries in one kernel, the PNG and moving work-file profiles, and
   the full Movie story with decoded PNG, MP4 and WebM outputs and
@@ -716,14 +721,13 @@ a default. The proposed 16.7 ms motion target remains open.
    if it recurs. The December 14 restart followed successful video decoding.
    Preserve the [download diagnostics](pending_proposals/post_1.0/reproducible_browser_and_render_worker_e2e_evidence.md#download-diagnostics)
    on the next hosted run.
-2. Resume the visible Qt/GPU review when an active graphical session is
-   available and [Infrastructure #14](https://git.uibcdf.org/MolI/MolI-Infraestructura/issues/14)
-   has been checked. Use the current Qt recipe, record the installed pair and Qt,
-   WebEngine and GPU versions, and check molecular framing, rotation and
-   picking in a visible window. Exercise capture and reopening against a known
-   scene and record what the reviewer sees. On December 14 Ixtlilton had
-   matching NVIDIA driver versions and Qt 6.11.2, with no active graphical
-   session. [Preflight and visible-window checks](standalone_supported_environment.md#ixtlilton-visible-window-review)
+2. Retain the [automated installed Qt run](development_data.md#december-21-installed-qt-workbench-and-capture)
+   on Ixtlilton. During the manual review, use a known scene to check
+   molecular framing, rotation and the intended pick. Capture the scene
+   and reopen it to compare the camera and selection. Record the reviewer's
+   observations, installed pair, Qt, WebEngine and GPU. Repeat the applicable
+   automated checks on the selected release pair.
+   [Visible-window recipe](standalone_supported_environment.md#ixtlilton-visible-window-review)
 
 The installed Linux preflight covers Movie, eight captures during playback,
 30 recoveries in one kernel, Mol* 5.13.1 and all 17 documentation scene checks.

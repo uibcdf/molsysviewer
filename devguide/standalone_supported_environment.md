@@ -171,8 +171,8 @@ So the supported practice is:
 
 ## Ixtlilton visible-window review
 
-**Pending a visible desktop.** On December 14, 2026, the Linux kernel
-module and `nvidia-smi` both reported 580.196.07 on Ixtlilton. This checks
+On December 14, 2026, the Linux kernel module and `nvidia-smi` both
+reported 580.196.07 on Ixtlilton. This checks
 the mismatch reported in [Infrastructure #14](https://git.uibcdf.org/MolI/MolI-Infraestructura/issues/14)
 on that host at that time. Seat 0 had no active session. Neither display
 variable was set in the shell.
@@ -186,7 +186,11 @@ was launched.
 
 From the repository root on a visible desktop, record the selected
 MolSysViewer and MolSysMT sources or installed artifacts, Qt versions
-and driver. Run the native checks with the selected interpreter.
+and driver. Build the test harness in `molsysviewer/js` with
+`npm run build:harness`. Keep the tracked helper beside that bundle.
+The capture guard uses real minimize and hide transitions. Launch the
+desktop or a window manager for the Xorg session before running it.
+Run the native checks with the selected interpreter.
 
 ```bash
 MOLSYSVIEWER_QT_GPU_TEST=1 python -m pytest --receptor=llm -m qt_runtime \
@@ -200,6 +204,11 @@ observe whether the molecule opens in frame, rotates and picks the intended
 atom. Capture the view, reopen the saved scene and compare the camera and
 selection with the original. Keep the human observations separate from
 automated results and headless Chrome runs.
+
+The [December 21 installed Qt replay](development_data.md#december-21-installed-qt-workbench-and-capture)
+uses the HDMI RTX 2080 Ti with Xorg and a temporary window manager.
+The three automated native checks have current development-wheel evidence.
+The manual workflow and selected 1.0 pair still need their own observations.
 
 ## Linux Note
 

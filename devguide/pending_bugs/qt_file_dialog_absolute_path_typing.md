@@ -39,6 +39,11 @@ Original failures remain preserved. Exact-source hosted qualification is pending
 the consolidated CI checkpoint; local receiving does not close this reopened
 issue or replace the postponed human observation.
 
+The December 21 [installed Xorg replay](../development_data.md#december-21-installed-qt-workbench-and-capture)
+also passed. Both chooser actions made one click each. The Open action
+typed the absolute H5MSM path with the filename editor focused, observed
+the sole selected file, and received the accepted dialog result.
+
 The first full workbench attempt is interrupted by the resource monitor after
 55.3 MiB of global swap activity in five seconds; its child exit 0 is not a
 passing result and no terminal report exists. The lower-resource four-CPU/
