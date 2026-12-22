@@ -183205,12 +183205,16 @@ var SystemPanel = class {
     this.relayedItems = null;
     this.strips = /* @__PURE__ */ new Map();
     this.groups = [];
+    this.groupsByChain = /* @__PURE__ */ new Map();
+    this.visible = false;
     this.regions = [];
     this.measurements = [];
     this.activeColorScheme = "neutral";
     this.currentContextTarget = null;
     this.annotationMessages = [];
     this.collapseStateByChain = /* @__PURE__ */ new Map();
+    // A chrome refresh must not rebuild a residue hierarchy that has not changed.
+    // The rows remain O(residues), but their DOM is reconciled on structure changes only.
     this.structureNeedsReconcile = true;
     this.currentSelection = {
       event: "interaction_active_selection_changed",
@@ -183230,9 +183234,10 @@ var SystemPanel = class {
       count_annotations: 0
     };
   }
-  // System renders its strips on setStructure (not on visibility), so tab
-  // visibility does not gate its rendering.
-  setVisible(_visible) {
+  setVisible(visible) {
+    if (this.visible === visible) return;
+    this.visible = visible;
+    this.reconcileStrips();
   }
   setColorScheme(scheme) {
     if (this.activeColorScheme === scheme) return;
@@ -183279,9 +183284,8 @@ var SystemPanel = class {
     if (this.structure === structure) return;
     this.structure = structure;
     this.relayedItems = null;
-    this.structureNeedsReconcile = true;
     if (!structure) this.annotationMessages.length = 0;
-    this.rebuild();
+    this.refreshHierarchy();
   }
   /**
    * Render from a hierarchy derived elsewhere, for an endpoint that has no
@@ -183293,8 +183297,7 @@ var SystemPanel = class {
   setHierarchyItems(items) {
     if (this.structure) return;
     this.relayedItems = Array.isArray(items) ? items : [];
-    this.structureNeedsReconcile = true;
-    this.rebuild();
+    this.refreshHierarchy();
   }
   updateSelection(selection) {
     this.currentSelection = selection;
@@ -183319,6 +183322,7 @@ var SystemPanel = class {
     this.refreshMarks();
   }
   refreshMarks() {
+    if (this.strips.size === 0) return;
     const marks = projectGroupMarks(this.groups, this.regions, this.measurements);
     for (const strip of this.strips.values()) strip.setMarks(marks);
   }
@@ -183409,67 +183413,70 @@ var SystemPanel = class {
     for (const strip of this.strips.values()) strip.dispose();
     this.strips.clear();
     this.groups = [];
+    this.groupsByChain.clear();
     this.regions = [];
     this.measurements = [];
   }
   // ── Strip lifecycle ────────────────────────────────────────
-  /** Rebuild the strips for the current structure; reports natural visibility via onRebuilt. */
+  /** Refresh the visible strips and report whether System has a hierarchy. */
   rebuild() {
     if (!this.stripsRow) return;
     if (this.emptyState) this.emptyState.style.display = this.structure?.units.length || this.relayedItems?.length ? "none" : "";
-    if (!this.structureNeedsReconcile && this.renderedStructure === this.structure) {
-      this.callbacks.onRebuilt(this.strips.size > 0);
-      return;
-    }
-    this.captureCollapseState();
-    const grouped = /* @__PURE__ */ new Map();
-    const items = this.structure ? buildGroupItemsFromStructure(this.structure) : this.relayedItems ?? [];
-    for (const item2 of items) {
+    this.reconcileStrips();
+    this.callbacks.onRebuilt(this.groupsByChain.size > 0);
+  }
+  refreshHierarchy() {
+    this.groups = this.structure ? buildGroupItemsFromStructure(this.structure) : this.relayedItems ?? [];
+    this.groupsByChain.clear();
+    for (const item2 of this.groups) {
       const chain2 = item2.chain_name ?? "?";
-      if (!grouped.has(chain2)) grouped.set(chain2, []);
-      grouped.get(chain2).push(item2);
+      if (!this.groupsByChain.has(chain2)) this.groupsByChain.set(chain2, []);
+      this.groupsByChain.get(chain2).push(item2);
     }
-    const nextChains = new Set(grouped.keys());
+    if (!this.visible) {
+      this.captureCollapseState();
+      for (const strip of this.strips.values()) strip.dispose();
+      this.strips.clear();
+    }
+    this.structureNeedsReconcile = true;
+    const chains2 = this.groupsByChain.size;
+    this.ctx.setBadge(chains2 > 0 ? `${chains2} chain${chains2 === 1 ? "" : "s"}, ${this.groups.length} groups` : "Molecular Hierarchy & Sequence");
+    this.rebuild();
+  }
+  reconcileStrips() {
+    if (!this.visible || !this.stripsRow || !this.structureNeedsReconcile) return;
+    this.captureCollapseState();
     for (const [chain2, strip] of this.strips.entries()) {
-      if (nextChains.has(chain2)) continue;
-      this.collapseStateByChain.set(chain2, strip.getCollapseState());
-      strip.dispose();
-      this.strips.delete(chain2);
-    }
-    const naturalVisible = grouped.size > 0;
-    this.ctx.setBadge(
-      naturalVisible ? `${grouped.size} chain${grouped.size === 1 ? "" : "s"}, ${items.length} groups` : "Molecular Hierarchy & Sequence"
-    );
-    const marks = projectGroupMarks(items, this.regions, this.measurements);
-    if (grouped.size > 0) {
-      for (const [chain2, chainItems] of grouped.entries()) {
-        let strip = this.strips.get(chain2);
-        if (!strip) {
-          strip = new GroupStrip(
-            this.stripsRow,
-            chain2,
-            this.callbacks.onSelect,
-            this.callbacks.onInteraction,
-            this.callbacks.onFocus,
-            this.callbacks.onHover,
-            this.callbacks.onContext,
-            this.callbacks.onAnnotationContext
-          );
-          this.strips.set(chain2, strip);
-        }
-        strip.setData(chainItems, {
-          colorScheme: this.activeColorScheme,
-          collapse: this.collapseStateByChain.get(chain2),
-          selection: this.currentSelection,
-          contextTarget: this.currentContextTarget,
-          labels: this.annotationMessages,
-          marks
-        });
+      if (!this.groupsByChain.has(chain2)) {
+        strip.dispose();
+        this.strips.delete(chain2);
       }
     }
-    this.groups = items;
-    this.callbacks.onRebuilt(naturalVisible);
-    this.renderedStructure = this.structure;
+    const marks = projectGroupMarks(this.groups, this.regions, this.measurements);
+    for (const [chain2, chainItems] of this.groupsByChain.entries()) {
+      let strip = this.strips.get(chain2);
+      if (!strip) {
+        strip = new GroupStrip(
+          this.stripsRow,
+          chain2,
+          this.callbacks.onSelect,
+          this.callbacks.onInteraction,
+          this.callbacks.onFocus,
+          this.callbacks.onHover,
+          this.callbacks.onContext,
+          this.callbacks.onAnnotationContext
+        );
+        this.strips.set(chain2, strip);
+      }
+      strip.setData(chainItems, {
+        colorScheme: this.activeColorScheme,
+        collapse: this.collapseStateByChain.get(chain2),
+        selection: this.currentSelection,
+        contextTarget: this.currentContextTarget,
+        labels: this.annotationMessages,
+        marks
+      });
+    }
     this.structureNeedsReconcile = false;
   }
   // ── Header / color-scheme menu ─────────────────────────────
@@ -191228,7 +191235,7 @@ var GroupPanel = class {
     for (const [tabKey, entry] of this.panels.entries()) {
       const isActive = tabKey === key3;
       entry.section.style.display = isActive ? "flex" : "none";
-      entry.panel.setVisible(isActive);
+      entry.panel.setVisible(isActive && (tabKey !== "system" || this.expanded && this.visible));
     }
     this.settingsSection.style.display = key3 === "settings" ? "flex" : "none";
     if (key3 === "settings") {
@@ -191545,14 +191552,19 @@ var GroupPanel = class {
     } else {
       this.shell.setVisible(this.visible);
     }
+    this.syncSystemVisibility();
   }
   applyExpandedState() {
     if (this.sharedShell) {
       this.updateBodyDisplay();
     } else {
       this.shell.setExpanded(this.expanded);
+      this.syncSystemVisibility();
     }
     this.onExpandedChange?.(this.expanded);
+  }
+  syncSystemVisibility() {
+    this.systemPanel.setVisible(this.visible && this.expanded && this.activeTab === "system");
   }
   render() {
     this.systemPanel.rebuild();

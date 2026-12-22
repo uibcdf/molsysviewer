@@ -71,6 +71,8 @@ async function run() {
     console.log("[E2E] Waiting for GroupPanel to be visible...");
     const panel = page.locator('[data-molsysviewer-group-panel="true"]');
     await panel.waitFor({ state: "visible", timeout: 30000 });
+    assert.equal(await panel.locator("[data-molsysviewer-group-strip]").count(), 0,
+        "A collapsed Studio should have no mounted chain strips after load");
 
     // Observe the real Mol* link requests during expansion, without forcing
     // a draw, making a selection or relying on driver-specific timings.

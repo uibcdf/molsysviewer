@@ -10,6 +10,8 @@ const config = JSON.parse(await readFile(process.env.MOLSYSVIEWER_JUPYTER_CAPTUR
 const inputs = await readHp35Inputs(process.env.MOLSYSVIEWER_HP35_STUDY, process.env.MOLSYSVIEWER_HP35_FIXTURE);
 const { plan } = inputs;
 const mountOnly = config.profile === "scale-movie-mount";
+const systemVisit = process.env.MOLSYSVIEWER_HP35_SYSTEM_VISIT;
+assert.ok(!systemVisit || mountOnly && ["baseline", "candidate"].includes(systemVisit));
 const { chromium } = createRequire(join(config.viewer_root, "molsysviewer/js/package.json"))("playwright");
 const browser = await chromium.launch({
     executablePath: process.env.PW_CHROMIUM_BIN || "/usr/bin/google-chrome",
@@ -116,6 +118,37 @@ try {
         return JSON.parse(result.line.slice("MSV_HP35 ".length));
     }
 
+    async function visitSystem(viewerId) {
+        const visit = await page.evaluate(async viewerId => {
+            const controller = window.hp35Controllers.find(c => c.canvasHost.isConnected
+                && c.model.get("runtime_viewer_id") === viewerId);
+            const panel = controller.groupPanel;
+            const body = panel.body;
+            const strips = () => [...body.querySelectorAll("[data-molsysviewer-group-strip]")];
+            const collapsed = !panel.isExpanded();
+            const stripsBefore = strips().length;
+            const started = performance.now();
+            controller.setPanelMode("navigate", true);
+            panel.openSection("system");
+            const dom = performance.now() - started;
+            await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+            const painted = performance.now() - started;
+            const mounted = strips();
+            const pressed = [...body.querySelectorAll('[data-molsysviewer-group-item][aria-pressed="true"]')]
+                .map(node => node.getAttribute("aria-label") ?? node.textContent);
+            const visible = mounted.length > 0 && mounted[0].getBoundingClientRect().width > 0;
+            controller.setPanelMode("navigate", false);
+            return { collapsed, strips_before: stripsBefore, strips_after: mounted.length, pressed, visible,
+                dom_ms: dom, two_frames_ms: painted };
+        }, viewerId);
+        assert.equal(visit.collapsed, true);
+        assert.equal(visit.visible, true);
+        assert.ok(visit.pressed.length > 0, "System must show the restored selection on its first opening");
+        assert.equal(visit.strips_before, systemVisit === "candidate" ? 0 : visit.strips_after);
+        assertHp35Sample(inputs, await witness(viewerId), 0);
+        return visit;
+    }
+
     async function seek(owner, time) {
         const result = await kernel(`from time import monotonic
 started = monotonic()
@@ -132,9 +165,11 @@ report(dict(sample=sample, seconds=monotonic() - started))`);
 
     report.open = await mount(0);
     if (mountOnly) {
+        if (systemVisit) report.open.system_visit = await visitSystem(report.open.viewerId);
         report.stage = "scale Movie recovery";
         report.recovered = await mount(1);
         assert.notEqual(report.recovered.viewerId, report.open.viewerId);
+        if (systemVisit) report.recovered.system_visit = await visitSystem(report.recovered.viewerId);
         report.timing = await kernel(`confirm_source(restored)
 restored.close()
 end = observe('end', baseline=_baseline)

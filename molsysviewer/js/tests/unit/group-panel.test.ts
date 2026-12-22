@@ -14,10 +14,13 @@ class FakeElement {
     public type = "";
     public disabled = false;
     public value = "";
+    private parent: FakeElement | null = null;
     private attributes = new Map<string, string>();
     private listeners = new Map<string, Array<(event?: any) => void>>();
 
     appendChild(child: FakeElement) {
+        child.remove();
+        child.parent = this;
         this.children.push(child);
         return child;
     }
@@ -25,6 +28,10 @@ class FakeElement {
     append(...children: FakeElement[]) { for (const child of children) this.appendChild(child); }
 
     prepend(...children: FakeElement[]) {
+        for (const child of children) {
+            child.remove();
+            child.parent = this;
+        }
         this.children.unshift(...children);
     }
 
@@ -50,11 +57,16 @@ class FakeElement {
     }
 
     replaceChildren(...children: FakeElement[]) {
+        for (const child of this.children) child.parent = null;
         this.children.length = 0;
-        this.children.push(...children);
+        this.append(...children);
     }
 
-    remove() {}
+    remove() {
+        if (!this.parent) return;
+        this.parent.children.splice(this.parent.children.indexOf(this), 1);
+        this.parent = null;
+    }
     focus() {}
     setAttribute(name: string, value: string) { this.attributes.set(name, value); }
     getAttribute(name: string) { return this.attributes.get(name); }
@@ -217,7 +229,7 @@ function firstText(node: FakeElement | null | undefined): string {
     return "";
 }
 
-test("GroupPanel creates one GroupStrip per chain", () => {
+test("GroupPanel creates one GroupStrip per chain when System becomes visible", () => {
     const restore = installFakeDom();
     try {
         const host = new FakeElement() as any;
@@ -253,8 +265,7 @@ test("GroupPanel creates one GroupStrip per chain", () => {
         const navButton = findFirstByAttribute(root, "data-molsysviewer-panel-nav", "add-ons");
         const body = findFirstByAttribute(root, "data-molsysviewer-group-panel-body");
         const toggle = root.children[1];
-        const stripRoots = collectByAttribute(root, 'data-molsysviewer-group-strip', 'true');
-        assert.strictEqual(stripRoots.length, 2);
+        assert.strictEqual(collectByAttribute(root, "data-molsysviewer-group-strip", "true").length, 0);
         assert.ok(shell);
         assert.ok(title);
         assert.ok(navGroup);
@@ -265,6 +276,14 @@ test("GroupPanel creates one GroupStrip per chain", () => {
         assert.strictEqual(root.style.display, 'flex');
         assert.strictEqual(toggle.textContent, '>');
         assert.strictEqual(root.style.transform, 'translateX(-560px)');
+        panel.openSection("whole");
+        panel.setExpanded(true);
+        assert.strictEqual(collectByAttribute(root, "data-molsysviewer-group-strip", "true").length, 0);
+        panel.openSection("system");
+        assert.strictEqual(collectByAttribute(root, "data-molsysviewer-group-strip", "true").length, 2);
+        panel.setStructure({ units: [{ ...structure.units[0], elements: [0, 1] }] } as any);
+        assert.ok(findFirstByAttribute(root, "data-molsysviewer-group-strip-title", "A"));
+        assert.strictEqual(findFirstByAttribute(root, "data-molsysviewer-group-strip-title", "B"), null);
         panel.dispose();
     } finally {
         restore();
@@ -689,6 +708,7 @@ test("GroupPanel preserves collapse state when strips are recreated", () => {
         }}] } as any;
 
         panel.setStructure(structure);
+        panel.setExpanded(true);
         const root = host.children[0];
         const moleculeCaption = findFirstByAttribute(root, "data-molsysviewer-group-strip-molecule-caption");
         assert.ok(moleculeCaption);
@@ -696,10 +716,14 @@ test("GroupPanel preserves collapse state when strips are recreated", () => {
         row.dispatch("click", { target: moleculeCaption, preventDefault() {}, stopPropagation() {} });
         assert.strictEqual(findFirstGroupButton(root), null);
 
+        panel.setExpanded(false);
         panel.setStructure(undefined);
         panel.setStructure(structure);
 
         const remountedRoot = host.children[0];
+        assert.strictEqual(collectByAttribute(remountedRoot, "data-molsysviewer-group-strip", "true").length, 0);
+        panel.setExpanded(true);
+        assert.strictEqual(collectByAttribute(remountedRoot, "data-molsysviewer-group-strip", "true").length, 1);
         assert.strictEqual(findFirstGroupButton(remountedRoot), null);
 
         panel.dispose();

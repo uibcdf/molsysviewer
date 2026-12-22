@@ -711,7 +711,7 @@ export class GroupPanel {
         for (const [tabKey, entry] of this.panels.entries()) {
             const isActive = tabKey === key;
             entry.section.style.display = isActive ? "flex" : "none";
-            entry.panel.setVisible(isActive);
+            entry.panel.setVisible(isActive && (tabKey !== "system" || this.expanded && this.visible));
         }
         this.settingsSection.style.display = key === "settings" ? "flex" : "none";
 
@@ -1048,6 +1048,7 @@ export class GroupPanel {
         } else {
             this.shell.setVisible(this.visible);
         }
+        this.syncSystemVisibility();
     }
 
     private applyExpandedState(): void {
@@ -1055,8 +1056,13 @@ export class GroupPanel {
             this.updateBodyDisplay();
         } else {
             this.shell.setExpanded(this.expanded);
+            this.syncSystemVisibility();
         }
         this.onExpandedChange?.(this.expanded);
+    }
+
+    private syncSystemVisibility(): void {
+        this.systemPanel.setVisible(this.visible && this.expanded && this.activeTab === "system");
     }
 
     render(): void {
