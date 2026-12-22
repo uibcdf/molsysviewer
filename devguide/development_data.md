@@ -5041,3 +5041,11 @@ MSV_MOLSTAR_VISIBLE=1 node molsysviewer/js/tests/perf/181l-molstar-backends.mjs 
 For the instrumented readback, apply `readback.patch` to a scratch copy
 of the probe from `5098b17b`. Use `native-headless.patch` over that copy
 for the NVIDIA headless control.
+
+`qualification/pre-1.0/2026-12-21-ixtlilton-deployed-xorg/` records
+the rerun through the installed `moli-dev-xorg.service` from the
+[infrastructure PR](https://git.uibcdf.org/MolI/MolI-Infraestructura/pulls/18).
+`diego` started and stopped the unit with delegated permissions. The
+visible Vulkan probe passed again. Stopping restored VT 1 and removed
+the X11 socket and session cookie. Verify `SHA256SUMS` before reusing
+the deployment receipt.
