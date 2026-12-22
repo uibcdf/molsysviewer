@@ -86,6 +86,7 @@ async def prepare(fixture, work, *, reuse_session=False):
             }
         )
 
+    original_recipe = None
     if not reuse_session:
         molsys = build_representative_molsys(case, n_structures)
         np.testing.assert_allclose(coordinates(molsys), expected, atol=2e-5, rtol=0)
@@ -97,10 +98,13 @@ async def prepare(fixture, work, *, reuse_session=False):
             view.movie.set_baseline(DURATION, camera=camera)
             for track in tracks:
                 view.movie.add_track(track)
+            original_recipe = view.movie.to_dict()
             view.save_session(session)
 
     with load_session(session) as reopened:
         recipe = reopened.movie.to_dict()
+        if original_recipe is not None:
+            assert recipe == original_recipe
         assert recipe["duration_ms"] == DURATION
         assert len(recipe["tracks"]) == len(tracks)
         for expected_track, track in zip(tracks, recipe["tracks"], strict=True):
