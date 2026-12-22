@@ -5612,3 +5612,67 @@ MSV_TEST_WM=twm bash "$study/replay/run-visible.sh.txt" "$work" verified \
 This evidence covers the automated development replay on the Ixtlilton
 display. Keep the human Qt workflow, hosted checks and receiving of the
 coordinated 1.0 pair open.
+
+## December 22 installed HP35 Movie at 314,568 atoms
+
+`qualification/pre-1.0/2026-12-22-hp35-314568-movie/` holds the editable
+MSV, the large Movie PNG archive, the observations and the replay
+scripts. The ten [frozen HP35 structures](#december-15-physical-trajectory-measurements)
+use synthetic drift for a scale control. The original authoring process
+saved the MSV before reaching its seven-minute limit. The
+`--reuse-session` run verified that same archive, compared all coordinates
+and the Movie tracks to the frozen inputs and generated the offline HTML
+without rebuilding the system. The result holds one animated cut and the
+original two selected atoms.
+
+Both Jupyter launches used Python 3.14.10, JupyterLab 4.6.6, Chromium
+159.0.8154.58 and the HDMI RTX 2080 Ti at PCI `0000:03:00.0`. The kernel
+loaded the MolSysViewer `cc4fccbd` and MolSysMT `93532a1b` wheels.
+The passive observer verified 1,926 loaded modules at opening and 1,934
+after recovery in each kernel. Tests used the lifetime receiver from
+`862ba3f0`. The archived authoring and replay receipts identify the
+original producer and recovery separately.
+
+| Measurement, one Jupyter launch per size | 104,856 atoms | 314,568 atoms |
+| --- | ---: | ---: |
+| Opening to verified draw | 16.06 s | 30.58 s |
+| Reopening to verified draw in the same kernel | 7.69 s | 21.16 s |
+| Median of nine seeks | 176 ms | 257 ms |
+| Slowest seek | 807 ms | 1,994 ms |
+| 14 PNGs at 640 × 480 and 2 fps | 2.84 s | 3.04 s |
+| Kernel RSS after reopening / close | 693 / 685 MiB | 1,165 / 1,091 MiB |
+| Browser page JS heap after reopening / close and GC | 141 / 70 MiB | 237 / 71 MiB |
+
+Each launch passed pause and resume and verified the original selection,
+nonconsecutive frame order and native clip point and normal. All 14
+archive PNGs matched the corresponding browser readbacks by SHA-256.
+The 314,568-atom run observed 72 clipped cartoon meshes and exactly
+matched the four float32 coordinate witnesses at the checked times.
+The earlier 104,856-atom archive also matches the new 14 PNGs byte for
+byte, so the original remains the reference. In a separate offline
+Chromium launch the larger scene passed all 13 native checks across
+playback and reload, with a first verified draw at 11.29 s and reload
+at 9.78 s.
+
+The two notebook canvases closed in each run, and their process trees
+left zero survivors. The JS heap fell after both closes. In each kernel
+the reopened Python view still had references in the first idle sample
+after closure. The original Python view had cleared. In a separate
+104,856-atom launch, the retained inbound frame was in
+`sys.last_traceback`. It was handling a `camera_snapshot` event when
+`SystemEditPendingError` escaped from scene-lock acquisition. The
+[earlier frame-feedback finding](pending_bugs/recovered_canvas_initial_structure_observation.md#december-14-installed-frame-feedback-and-python-retention)
+reports the same traceback ownership for a different event. Camera
+telemetry still needs a contention guard that preserves explicit camera
+requests. Prolonged accumulation requires the
+[30-cycle protocol](#december-21-installed-jupyter-recovery-and-movie).
+
+Verify `SHA256SUMS`. Use the [installed Jupyter recipe](#december-21-installed-hp35-movie-in-jupyter)
+with `MOLSYSVIEWER_HP35_STUDY` set to the new directory's `author-xlarge`
+and `MOLSYSVIEWER_HP35_FIXTURE` set to
+`2026-12-15-hp35-state-egl/polymer/fixtures/xlarge` under the same
+pre-1.0 area. The HTML is regenerable. For an offline replay, copy
+`hp35-section.msv` to an empty disposable directory, run
+`devtools.benchmarks.rendering_hp35_section_movie` with the verified
+fixture and `--reuse-session`, then run `hp35-section-movie.mjs` on
+that directory with the same fixture and the physical NVIDIA display.

@@ -151,6 +151,12 @@ checkpoint records code, inputs and acceptance checks.
   visible chains. Native Jupyter checks both keyboard directions,
   scrolling to the last chain, annotations and Movie recovery.
   [Installed comparison](development_data.md#december-21-system-chains-mounted-on-demand)
+- **HP35 Movie at both scales.** The same installed pair exercises
+  the 104,856- and 314,568-atom sessions with nonconsecutive seeks,
+  animated cuts, PNG capture and reopening in one kernel per scale.
+  IPython retained a closed view through the traceback of a contended
+  `camera_snapshot` event. Guard that event and repeat both controls.
+  [December 22 replay](development_data.md#december-22-installed-hp35-movie-at-314568-atoms)
 - **Pending review.** A maintained Mol* compatibility provider and a
   human print review are still due.
   Hosted CI remains due at the applicable validation checkpoints.
