@@ -137,6 +137,9 @@ def test_qt_live_capture_full_render_gpu(tmp_path):
     assert {(case["native_mode"], case["kind"]) for case in observed["native_background_cases"]} == {
         (mode, kind) for mode in ("minimized", "hidden") for kind in ("state", "session")
     }
+    assert observed["native_background_scope"].startswith(f"Actual {observed['platform']} window exposure")
+    if env.get("QT_QPA_PLATFORM") == "xcb":
+        assert observed["platform"] == "xcb"
     for case in observed["native_background_cases"]:
         assert case["unavailable"]["hidden"] and case["after"]["hidden"]
         assert not case["native_after"]["exposed"]

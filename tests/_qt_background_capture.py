@@ -123,5 +123,7 @@ async def exercise_qt_background_capture(
             assert not web.page().isLoading()
             print("BACKGROUND", mode, kind, cases[-1]["outcome"], reason, flush=True)
     report["native_background_scope"] = (
-        "Actual native Wayland exposure and document visibility after a minimize request or explicit hide, followed by explicit hide/show remap. Wayland does not expose minimized-state queries or an unminimize request; isMinimized is observed rather than asserted. No simulated browser lifecycle or human claim."
+        f"Actual {report['platform']} window exposure and document visibility after a minimize request or explicit hide, "
+        "followed by explicit hide/show remap. isMinimized is observed. "
+        "Browser lifecycle transitions come from the native window."
     )
