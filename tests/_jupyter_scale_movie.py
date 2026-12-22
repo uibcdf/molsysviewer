@@ -150,6 +150,21 @@ async def capture():
     assert not view._frontend_requests._pending and not view._image_requests._pending
     confirm_source(view)
     return dict(frames=frames, progress=progress, seconds=seconds, archive_sha256=digest(archive))
+
+async def capture_mp4():
+    from time import monotonic
+    video = _output / 'hp35-section.mp4'
+    progress = []
+    started = monotonic()
+    result = await view.movie.export_async(video, fps=2, width_px=640, height_px=480,
+        codec='h264', sample_level=0, include_overlays=False, on_progress=progress.append)
+    seconds = monotonic() - started
+    assert result['manifest']['recipe'] == _recipe
+    assert len(progress) == 14 and result['bytes'] == video.stat().st_size
+    assert not view._frontend_requests._pending and not view._image_requests._pending
+    confirm_source(view)
+    return dict(manifest=result['manifest'], progress=progress, seconds=seconds,
+                bytes=result['bytes'], video_sha256=digest(video))
 """,
         """_recovery = [dict(event='cell_start', ms=perf_counter_ns()/1e6, epoch_ms=time_ns()/1e6)]
 view.close()

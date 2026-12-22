@@ -5153,8 +5153,9 @@ Chromium readback at its independently verified pose. The reopened
 widget recovered the original recipe and all ten coordinate sets. The
 first probe paused while its observed frame still came from the previous
 seek. The verified replay seeks to zero before starting the preview.
-The receipt covers one headless Jupyter run. Encoded video and Blender
-remain separate scale controls.
+The receipt covers one headless Jupyter run. The
+[video and Blender follow-up](#december-21-hp35-mp4-and-cycles) uses this
+PNG archive as its reference.
 
 Use the Linux wheels and observer from the
 [earlier installed Jupyter replay](#december-21-installed-jupyter-recovery-and-movie).
@@ -5178,6 +5179,61 @@ DISPLAY=:42 XAUTHORITY=/run/moli-dev-xorg/Xauthority \
     "$python" -I -B tests/_jupyter_live_capture.py --profile scale-movie \
     --node "$dev_prefix/bin/node" --output "$work/jupyter"
 ```
+
+## December 21 HP35 MP4 and Cycles
+
+`qualification/pre-1.0/2026-12-21-hp35-mp4-cycles/` retains the H.264
+MP4, decoder and kernel receipts, three native GLBs with their camera and
+section observations, three Cycles PNGs and the editable Blender project
+at 3.5 s. The original MSV, reference PNG archive and wheel pair stay in
+their existing shared records. HP35 uses 104,856 atoms and ten structures
+with synthetic translations for this scale check.
+
+Installed Jupyter used MolSysViewer `076fb2e0`, MolSysMT `93532a1b` and
+Ixtlilton's HDMI RTX 2080 Ti at PCI `03:00.0`. It completed nine seeks,
+pause/resume and opening an independent widget in the same kernel.
+All 14 Movie capture PNGs matched the original archived bytes before
+encoding with the pinned FFmpeg 7.0.2. Independent decoding recovered all
+14 images in order at 640 × 480, 2 fps, and presentation timestamps
+0–6.5 s in 0.5 s steps. Each decoded image was closest to its own PNG
+reference. The highest mean absolute RGB error was 1.027 on the 0–255
+scale. The 6.8 s recipe produces a 7.0 s stream under half-open sampling.
+
+At 0, 3.5 and 6.5 s, the native browser replay verified structures 0, 9
+and 2, both selected atoms, four Cartesian coordinate witnesses and
+clip uniforms, then transferred all 24 cartoon meshes at each sample.
+Blender 4.5.17 LTS received the perspective camera and the same cut,
+and each of the 72 cut mesh areas agreed with an independent triangle
+clipping calculation. Cycles rendered three transparent 640 × 480 PNGs
+on CPU with four threads and 16 samples. This qualification covers
+cartoon geometry, camera and clipping at the three samples. Blender
+timeline export and lighting review remain open at this scale.
+
+Run the [installed Jupyter command](#december-21-installed-hp35-movie-in-jupyter)
+in a fresh workspace with `MOLSYSVIEWER_HP35_MP4_REFERENCE` set to
+`$result`. Set `IMAGEIO_FFMPEG_EXE` to the FFmpeg 7.0.2 executable from
+the pinned `imageio-ffmpeg` 0.6.0 wheel listed in the
+[181L Cycles Movie receipt](#december-20-181l-cycles-movie). The retained
+receipts can also be checked directly and used to repeat the three CPU
+renders. Set `$blender` to the binary matching
+`toolchain.json` and use the relevant development Python environment.
+
+```bash
+study="$base/2026-12-21-hp35-mp4-cycles"
+(cd "$study" && sha256sum -c SHA256SUMS)
+"$python" -B -m devtools.benchmarks.verify_hp35_movie_mp4 \
+    "$result" "$study" "$IMAGEIO_FFMPEG_EXE" "$work/decoded.json"
+python -B -m devtools.benchmarks.rendering_hp35_cycles \
+    "$study/native" "$study" "$blender" "$work/cycles"
+```
+
+To repeat native transfer, export the frozen MSV offline using the
+installed Movie API at 640 × 480. Copy the original `authoring.json` to
+the output directory and set its `offline_html_sha256` to the hash of
+that `movie.html`. Build the explicit Mol* 5.13.1 probe using the
+`build-molstar-probe.mjs` entry and run
+`hp35-cycles-transfer.mjs` with the HTML directory, the frozen scale
+fixture and the probe path on the qualified browser/GPU.
 
 ## December 21 HP35 Jupyter mount breakdown
 

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFile, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { join } from "node:path";
-import { assertHp35Sample, readHp35Inputs, readHp35Native } from "../molsysviewer/js/tests/perf/hp35-section-oracle.mjs";
+import { assertHp35Sample, digest, readHp35Inputs, readHp35Native } from "../molsysviewer/js/tests/perf/hp35-section-oracle.mjs";
 import { traceHp35Mount } from "./_jupyter_hp35_mount.mjs";
 
 const config = JSON.parse(await readFile(process.env.MOLSYSVIEWER_JUPYTER_CAPTURE_SETTINGS, "utf8"));
@@ -12,6 +12,17 @@ const { plan } = inputs;
 const mountOnly = config.profile === "scale-movie-mount";
 const systemVisit = process.env.MOLSYSVIEWER_HP35_SYSTEM_VISIT;
 assert.ok(!systemVisit || mountOnly && ["baseline", "candidate"].includes(systemVisit));
+const referenceDirectory = process.env.MOLSYSVIEWER_HP35_MP4_REFERENCE;
+let reference;
+if (referenceDirectory) {
+    assert.ok(!mountOnly, "MP4 receiving requires the complete scale Movie profile");
+    const sums = (await readFile(join(referenceDirectory, "SHA256SUMS"), "utf8")).split("\n");
+    const observation = await readFile(join(referenceDirectory, "observations.json"));
+    assert.ok(sums.includes(`${digest(observation)}  observations.json`));
+    reference = JSON.parse(observation);
+    assert.equal(reference.outcome, "passed");
+    assert.equal(reference.archive.frames.length, 14);
+}
 const { chromium } = createRequire(join(config.viewer_root, "molsysviewer/js/package.json"))("playwright");
 const browser = await chromium.launch({
     executablePath: process.env.PW_CHROMIUM_BIN || "/usr/bin/google-chrome",
@@ -241,14 +252,17 @@ report(dict(python=_mount_traces, closed=view.closed and restored.closed, pid=os
                 return captures;
             };
         }, { viewerId, indices: plan.atom_indices });
-        report.archive = await kernel("report(await capture())");
+        const output = await kernel(reference ? "report(await capture_mp4())" : "report(await capture())");
+        if (reference) report.video = output;
+        else report.archive = output;
+        const pngFrames = reference ? reference.archive.frames : output.frames;
         report.captures = await page.evaluate(() => window.finishHp35Captures());
         assert.equal(report.captures.length, 14);
         for (const [index, capture] of report.captures.entries()) {
-            assert.equal(report.archive.progress[index].frame_index, index);
-            assert.equal(report.archive.progress[index].time_ms, 500 * index);
+            assert.equal(output.progress[index].frame_index, index);
+            assert.equal(output.progress[index].time_ms, 500 * index);
             assert.deepEqual([capture.width, capture.height], [640, 480]);
-            assert.equal(capture.png_sha256, report.archive.frames[index].png_sha256);
+            assert.equal(capture.png_sha256, pngFrames[index].png_sha256, `PNG capture at sample ${index}`);
             assertHp35Sample(inputs, capture.native, 500 * index);
         }
 
@@ -263,7 +277,8 @@ report(dict(closed=view.closed and restored.closed, pid=os.getpid(), loaded=len(
         assert.equal(report.close.closed, true);
         assert.deepEqual(report.page_errors, []);
         report.outcome = "passed";
-        console.log("HP35 Movie: nine seeks, pause/resume, fourteen PNG captures and independent recovery passed.");
+        const media = reference ? "MP4 encoding from fourteen reference-matched PNG captures" : "fourteen PNG captures";
+        console.log(`HP35 Movie: nine seeks, pause/resume, ${media} and independent recovery passed.`);
     }
 } catch (error) {
     report.error_type = error.name;

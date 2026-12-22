@@ -446,6 +446,9 @@ adds saved-session recovery and offline playback with a moving cut and a
 persistent selection at 104,856 atoms. The
 [installed Jupyter replay](development_data.md#december-21-installed-hp35-movie-in-jupyter)
 also passes pause/resume, recovery into a fresh widget and native PNG capture.
+The [encoded video and Cycles samples](development_data.md#december-21-hp35-mp4-and-cycles)
+verify all 14 decoded H.264 frames and transfer the native cartoons,
+camera and animated cut at three of those times.
 
 **Remaining phase 2 work.** The
 [178 mm PDF proofs](development_data.md#december-21-publication-review-at-178-mm)
@@ -459,7 +462,8 @@ HP35 control uses synthetic motion. The [deferred System experiment](development
 improves the first canvas draw and lengthens the first System visit.
 Reduce the DOM required by the first visible viewport and recheck
 keyboard navigation, selection and annotations before integration.
-The Blender scale control remains open.
+For HP35 Blender animation, the next check is a continuous export that
+preserves the saved sample order and animated cut through all 14 frames.
 [Scientific visualization across phases](pre_1_0_rendering_work_plan.md#scientific-visualization-across-phases)
 
 The [first-day exercise](rendering_first_task.md#first-day) now leads to a

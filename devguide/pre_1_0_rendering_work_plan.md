@@ -1035,7 +1035,10 @@ workers. Review remaining gaps before advertising support.
    The [System panel experiment](development_data.md#december-21-deferred-system-panel-in-jupyter)
    advances the first canvas draw and moves the DOM construction to the
    first panel visit. Reduce that work before integrating the candidate.
-   Measure encoded video and Blender on this fixture in separate runs.
+   The [separate video and Blender runs](development_data.md#december-21-hp35-mp4-and-cycles)
+   check 14 decoded frames and a three-sample transfer to Cycles.
+   Extend the Blender test to the whole timeline, preserving sampling,
+   section position and normal, and recovery of the source session.
 
 For each contribution, record the revision, scene, command, host and result.
 Link the evidence, state any unresolved decision and name the next test.
