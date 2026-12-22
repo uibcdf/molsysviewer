@@ -5663,9 +5663,7 @@ after closure. The original Python view had cleared. In a separate
 `SystemEditPendingError` escaped from scene-lock acquisition. The
 [earlier frame-feedback finding](pending_bugs/recovered_canvas_initial_structure_observation.md#december-14-installed-frame-feedback-and-python-retention)
 reports the same traceback ownership for a different event. Camera
-telemetry still needs a contention guard that preserves explicit camera
-requests. Prolonged accumulation requires the
-[30-cycle protocol](#december-21-installed-jupyter-recovery-and-movie).
+telemetry has a separate [correction and receiving record](#december-22-camera-feedback-and-kernel-recovery).
 
 Verify `SHA256SUMS`. Use the [installed Jupyter recipe](#december-21-installed-hp35-movie-in-jupyter)
 with `MOLSYSVIEWER_HP35_STUDY` set to the new directory's `author-xlarge`
@@ -5676,3 +5674,74 @@ pre-1.0 area. The HTML is regenerable. For an offline replay, copy
 `devtools.benchmarks.rendering_hp35_section_movie` with the verified
 fixture and `--reuse-session`, then run `hp35-section-movie.mjs` on
 that directory with the same fixture and the physical NVIDIA display.
+
+## December 22 camera feedback and kernel recovery
+
+`qualification/pre-1.0/2026-12-22-camera-feedback/` holds both
+development wheels, test receipts and replay commands. Verify its
+`SHA256SUMS` before selecting the pair in `pair.json`.
+
+The [camera correction](../molsysviewer/viewer/camera.py) lets a contended
+`camera_snapshot` wait for the scene to unlock. The pending observation
+owns a copy of its payload. A molecular replacement retires it, as does
+closure. An explicit camera intent and a newer applied primary observation
+can supersede the pending primary snapshot. Comparison camera updates use
+their own arrival order and continue to validate the comparison revision
+and structure. Correlated live capture uses its existing request broker.
+
+In the forced regression, a worker delivers the snapshot while a second
+thread holds the scene lock. The previous source raises
+`SystemEditPendingError` from that delivery. The
+[regression tests](../tests/test_frame_feedback_ownership.py) also exercise
+an explicit snapshot request with a waiting caller, a replacement, a close
+and independently ordered comparison feedback. A separate connector
+control delivers an observation as soon as it registers its callback.
+Camera feedback is initialized before registration. The focused selection
+passed 176 Python tests against the final installed wheel.
+
+The final installed replay uses MolSysViewer `4d646400` and MolSysMT
+`93532a1b`. Its bundled runtime hash remains
+`9eaec1a5bf41fe8f13cf480c61385ee7fbbc49f9113e45813951db8f736df69c`.
+Both HP35 sizes passed nine seeks, pause and resume, and recovery with
+zero coordinate error at the checked atoms. All 28 PNGs match the prior
+native images by SHA-256. No closed Python views were recorded at either
+close or at the next idle observation. Kernel RSS after close was 572.2
+MiB at 104,856 atoms and 734.6 MiB at 314,568. The preceding single
+launches measured 685.4 and 1,090.6 MiB after close, respectively.
+
+The intermediate wheel at `6ce584b3` also passed both HP35 controls.
+Its prolonged run was stopped after four cycles so the complete campaign
+could use the revision with initialization before callback registration.
+The four cycles retained zero closed Python views. Keep that interruption
+as evidence for the intermediate inputs.
+
+The long profile passed 30 of 30 cycles in one kernel in 30 minutes and
+30 seconds. All cycles preserved the 5,000 pentalanine structures,
+distance series, hydrogen-bond observations and independent 1TCD witness.
+The two collection passes after each cycle retired both native canvases.
+The Python ledger recorded one open witness and zero retained closed
+views in every cycle. Kernel RSS ranged from 504.8 to 516.5 MiB.
+Offline verification checked the SHA-256 of all 30 sessions and matched
+the 31 kernel import snapshots to the two wheel archives, covering
+1,983 distinct wheel members. The receiver was the
+[reviewed MolSysMT receiver](https://git.uibcdf.org/MolI/molsysmt/src/commit/8f4fab9830828da93b0d611d2a4684c9b7e18dbb)
+with the [existing 30-cycle protocol](#december-21-installed-jupyter-recovery-and-movie).
+
+From the checkout, use a fresh writable `work` on Ixtlilton and stage
+the verified inputs in an isolated environment.
+
+```bash
+base=/fast_data_2/MolI/molsysviewer/local_data/qualification/pre-1.0
+study="$base/2026-12-22-camera-feedback"
+prior="$base/2026-12-22-hp35-314568-movie"
+fixture="$base/2026-12-15-hp35-state-egl/polymer/fixtures"
+(cd "$study" && sha256sum -c SHA256SUMS)
+bash "$study/replay/replay.sh.txt" "$work"
+bash "$prior/replay/receive.sh.txt" "$work" camera-large scale-movie \
+    "$fixture/large" "$base/2026-12-21-hp35-section-movie"
+bash "$prior/replay/receive.sh.txt" "$work" camera-xlarge scale-movie \
+    "$fixture/xlarge" "$prior/author-xlarge"
+"$work/env/bin/python" -I -B "$study/replay/check-hp35.py.txt" "$work" "$prior"
+bash "$study/replay/long.sh.txt" "$work"
+"$work/env/bin/python" -I -B "$study/replay/check-recovery.py.txt" "$work"
+```
