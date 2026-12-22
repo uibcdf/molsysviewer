@@ -5745,3 +5745,59 @@ bash "$prior/replay/receive.sh.txt" "$work" camera-xlarge scale-movie \
 bash "$study/replay/long.sh.txt" "$work"
 "$work/env/bin/python" -I -B "$study/replay/check-recovery.py.txt" "$work"
 ```
+
+## December 22 contended camera replies in installed Qt
+
+`qualification/pre-1.0/2026-12-22-qt-camera-contention/` holds the native
+workbench, capture and add-on receipts for MolSysViewer `4d646400` with
+MolSysMT `93532a1b`. The earlier MolSysViewer `cc4fccbd` wheel is the
+negative control. Both use the same bundled runtime bytes. The test
+source is `1787bf99`. PySide6 and Qt WebEngine 6.11.2 ran under Xorg
+(`xcb`) on Ixtlilton's HDMI RTX 2080 Ti at PCI `0000:03:00.0`.
+
+The [native workbench guard](../tests/test_qt_live_workbench.py) requests
+a camera reading through the active Qt WebEngine canvas while a worker
+holds the scene lock. It observes the actual incoming event through the
+ordinary Qt bridge. While the worker holds the lock, Python still has
+its previous snapshot. After release the synchronous request completes
+and Python's camera equals the reply. The preceding wheel raises
+`SystemEditPendingError` in the same Qt callback and the request times
+out. The first negative run recorded the event and timeout. The final
+receipt also identifies the exception type caught by the bridge.
+
+The patched wheel also passed the normal synchronous camera request,
+PNG capture, ten molecular replacements, the three-frame Movie and the
+independent-window lifetime control. The full capture test verified
+four stationary and four moving work-file cases across Studio and
+Python. The four background attempts preserved their destinations
+through the deadline and recovered after showing the window again.
+The Echo add-on still opens, closes and reopens. All four selected tests
+passed with Pytest Receptor 1.2.2. NVIDIA sampled the actual Qt test
+processes and their loaded files matched the two wheels.
+
+Verify `SHA256SUMS` and use the stored replay scripts from a checkout on
+Ixtlilton. Supply a fresh writable `work` and an unused path `before`
+as the two temporary roots. The deployed [Xorg recipe](standalone_supported_environment.md#ixtlilton-visible-window-review)
+starts and stops the HDMI session and uses the pinned temporary window
+manager.
+
+```bash
+base=/fast_data_2/MolI/molsysviewer/local_data/qualification/pre-1.0
+study="$base/2026-12-22-qt-camera-contention"
+(cd "$study" && sha256sum -c SHA256SUMS)
+bash "$study/replay/prepare.sh" "$work"
+MSV_TEST_WM=twm bash "$study/replay/run-visible.sh.txt" "$work" camera-fixed \
+    tests/test_qt_live_workbench.py::test_qt_live_workbench_full_render_gpu \
+    tests/test_qt_live_capture.py::test_qt_capture_child_collects_without_optional_dependencies \
+    tests/test_qt_live_capture.py::test_qt_live_capture_full_render_gpu \
+    tests/test_qt_live_workbench.py::test_qt_addon_panel_lifecycle_full_render_gpu
+bash "$study/replay/prepare-before.sh" "$work" "$before"
+MSV_TEST_WM=twm bash "$study/replay/run-visible.sh.txt" "$before" camera-before \
+    tests/test_qt_live_workbench.py::test_qt_live_workbench_full_render_gpu
+```
+
+The last invocation is expected to exit 1. Run `replay/verify.py` with
+the prepared interpreter and arguments `work`, `before` and a fresh
+evidence directory to verify the exact failure and the four passes.
+Manual Qt review and the coordinated 1.0 installed pair keep their own
+acceptance.

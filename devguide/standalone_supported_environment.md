@@ -207,7 +207,8 @@ automated results and headless Chrome runs.
 
 The [December 21 installed Qt replay](development_data.md#december-21-installed-qt-workbench-and-capture)
 uses the HDMI RTX 2080 Ti with Xorg and a temporary window manager.
-The three automated native checks have current development-wheel evidence.
+The [December 22 installed replay](development_data.md#december-22-contended-camera-replies-in-installed-qt)
+also exercises a real camera reply while a worker owns the scene lock.
 The manual workflow and selected 1.0 pair still need their own observations.
 
 ## Linux Note

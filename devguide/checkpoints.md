@@ -142,7 +142,9 @@ checkpoint records code, inputs and acceptance checks.
   replacements, captures during playback and add-on panel reopening passed
   in Qt WebEngine on the HDMI RTX 2080 Ti. With the window minimized or
   hidden, capture preserved the previous file and succeeded after the
-  window returned. [Results](development_data.md#december-21-installed-qt-workbench-and-capture)
+  window returned. An [installed contention replay](development_data.md#december-22-contended-camera-replies-in-installed-qt)
+  confirms that the synchronous camera request receives the exact native
+  pose after scene unlock.
 - **Installed Jupyter with the same wheels.** Ixtlilton completed 30
   recoveries in one kernel, the PNG and moving work-file profiles, and
   the full Movie story with decoded PNG, MP4 and WebM outputs and
@@ -730,7 +732,7 @@ a default. The proposed 16.7 ms motion target remains open.
    if it recurs. The December 14 restart followed successful video decoding.
    Preserve the [download diagnostics](pending_proposals/post_1.0/reproducible_browser_and_render_worker_e2e_evidence.md#download-diagnostics)
    on the next hosted run.
-2. Retain the [automated installed Qt run](development_data.md#december-21-installed-qt-workbench-and-capture)
+2. Retain the [automated installed Qt run](development_data.md#december-22-contended-camera-replies-in-installed-qt)
    on Ixtlilton. During the manual review, use a known scene to check
    molecular framing, rotation and the intended pick. Capture the scene
    and reopen it to compare the camera and selection. Record the reviewer's
