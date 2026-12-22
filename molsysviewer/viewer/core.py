@@ -1781,6 +1781,9 @@ class MolSysView(
                     endpoint = "primary"
                 self._frontend_requests.receive(dict(content), endpoint_id=endpoint)
             return
+        if event == "camera_snapshot":
+            self.camera._receive_snapshot(content)
+            return
         # Lifecycle acknowledgements and frame queries carry no edit intent.
         # A real kernel can deliver them on another registered thread while an
         # edit owns the View. Preserve them until release, then re-enter through
@@ -1873,7 +1876,6 @@ class MolSysView(
                     "structure_data_chunk_ack",
                     "structure_data_complete",
                     "structure_data_error",
-                    "camera_snapshot",
                     "panel_unmount",
                     "result_plot_closed",
                     "point_placement_cancelled",
@@ -1976,12 +1978,6 @@ class MolSysView(
             entry = {"level": level, "message": message}
             self._js_logs.append(entry)
             print(f"[JS {level}] {message}")
-        elif event == "camera_snapshot":
-            snapshot = content.get("snapshot")
-            if isinstance(snapshot, dict):
-                self._last_camera_snapshot = snapshot
-            if content.get("_source_endpoint_id") in (None, "primary", f"widget-host:{self._binary_session_id}"):
-                self._receive_reference_camera(content.get("comparison_camera"))
         elif event == "image_export":
             self._last_image_export_event = dict(content)
             self._complete_remote_image_download(content)

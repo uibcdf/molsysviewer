@@ -615,19 +615,20 @@ class SceneMixin:
         except FrontendRequestError as error:
             raise ValueError("Invalid reference camera snapshot.") from error
 
-    def _receive_reference_camera(self, reading) -> None:
+    def _receive_reference_camera(self, reading) -> bool:
         from .frontend_requests import FrontendRequestError
         from .visual_capture import _comparison_camera
 
         if self._trajectory_comparison is None or self._trajectory_comparison["sync_cameras"] or reading is None:
-            return
+            return False
         try:
             self._last_reference_camera = _comparison_camera(
                 self._trajectory_comparison, self._trajectory_comparison_revision, reading
             )
         except FrontendRequestError:
             # Ignore stale or malformed telemetry.
-            return
+            return False
+        return True
 
     def _trajectory_comparison_message(self, *, restore_camera=False) -> dict:
         comparison = self._trajectory_comparison

@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import json
 from copy import deepcopy
-from typing import Any
+from functools import partial
+from itertools import count
+from typing import Any, NamedTuple
 
 # `zoom` resolves its selection through `msm.select` -- since uibcdf/molsysviewer#71 it
 # calls MolSysMT directly rather than through the viewer's own removed `select`.
@@ -17,6 +19,12 @@ from .._private.scene_references import require_current_in_view
 from ..regions import Region
 from .signals import camera_snapshot_extra, zoom_signal_extra
 from .utils import quantity_value_in_unit
+
+
+class _CameraReceipt(NamedTuple):
+    order: int
+    molecular_revision: int
+    camera_revision: int
 
 
 class CameraManager:
@@ -45,6 +53,43 @@ class CameraManager:
 
     def __init__(self, view: Any) -> None:
         self._view = view
+        self._feedback_order = count(1)
+        self._last_primary_feedback = 0
+        self._last_reference_feedback = 0
+
+    def _receive_snapshot(self, content, *, receipt: _CameraReceipt | None = None) -> None:
+        view = self._view
+        if view.closed:
+            return
+        incoming = receipt is None
+        if receipt is None:
+            receipt = _CameraReceipt(
+                next(self._feedback_order), view._molecular_projection_revision, view._camera_projection_revision
+            )
+            content = deepcopy(dict(content))
+        resume = partial(self._receive_snapshot, content, receipt=receipt)
+        # Camera observations only update Python caches. If the scene is busy,
+        # recheck ownership on unlock without sending messages from its thread.
+        with view._system_edits._locked(defer=resume) as acquired:
+            if not acquired or view.closed or receipt.molecular_revision != view._molecular_projection_revision:
+                return
+            if incoming:
+                view._check_binary_structure_ack_timeout()
+            snapshot = content.get("snapshot")
+            if (
+                isinstance(snapshot, dict)
+                and receipt.camera_revision == view._camera_projection_revision
+                and receipt.order > self._last_primary_feedback
+            ):
+                view._last_camera_snapshot = snapshot
+                self._last_primary_feedback = receipt.order
+            endpoint = content.get("_source_endpoint_id")
+            if (
+                endpoint in (None, "primary", f"widget-host:{view._binary_session_id}")
+                and receipt.order > self._last_reference_feedback
+                and view._receive_reference_camera(content.get("comparison_camera"))
+            ):
+                self._last_reference_feedback = receipt.order
 
     # ── Positioning ───────────────────────────────────────────────────────
 

@@ -1,10 +1,10 @@
-"""Frame feedback may arrive on a kernel comm thread during a scene operation."""
+"""Renderer feedback may arrive on a kernel comm thread during a scene operation."""
 
 import asyncio
 import gc
 import weakref
 from concurrent.futures import ThreadPoolExecutor
-from threading import get_ident
+from threading import Event, get_ident
 
 import pytest
 from molsysviewer.system_edits import SystemEditPendingError
@@ -135,3 +135,98 @@ def test_live_widget_dispatch_releases_the_recovered_view_after_contention(tmp_p
         assert retired() is None
 
     asyncio.run(receive())
+
+
+@pytest.mark.parametrize("later", ["none", "observation", "intent", "replacement", "close"])
+def test_contended_camera_feedback_preserves_the_current_view(tmp_path, later):
+    path = tmp_path / "camera.msv"
+    initial = {"position": [0, 0, 14], "target": [0, 0, 0], "up": [0, 1, 0]}
+    queued = {**initial, "position": [0, 0, 15]}
+    newest = {**initial, "position": [0, 0, 16]}
+    with msv.demo["pentalanine"] as seed:
+        seed.camera.set_snapshot(initial)
+        seed.save_session(path)
+
+    # A notebook can receive a comm while its other thread updates the scene.
+    # Test the same inbound dispatcher without requiring a running owner loop.
+    with msv.load_session(path) as view, ThreadPoolExecutor(max_workers=1) as worker:
+        retired = weakref.ref(view)
+        assert view.camera.get_snapshot() == initial
+
+        def deliver(target, snapshot):
+            target._handle_inbound_message({"event": "camera_snapshot", "snapshot": snapshot})
+
+        with view._system_edits._locked():
+            worker.submit(deliver, view, queued).result(timeout=5)
+            assert view.camera.get_snapshot() == initial
+            queued["position"][2] = 99
+            if later == "observation":
+                deliver(view, newest)
+            elif later == "intent":
+                view.camera.set_snapshot(newest)
+            elif later == "replacement":
+                with msv.demo["dialanine"] as replacement:
+                    view.load(replacement.molsys, mode="replace")
+            elif later == "close":
+                view.close()
+        expected = {
+            "none": {**initial, "position": [0, 0, 15]},
+            "observation": newest,
+            "intent": newest,
+            "replacement": initial,
+            "close": initial,
+        }[later]
+        assert view.camera.get_snapshot() == expected
+
+    del view
+    gc.collect()
+    assert retired() is None
+
+
+def test_explicit_camera_request_can_receive_its_reply_after_unlock():
+    snapshot = {"position": [0, 0, 14], "target": [0, 0, 0], "up": [0, 1, 0]}
+    with msv.demo["dialanine"] as view, ThreadPoolExecutor(max_workers=2) as worker:
+        view._ready = True
+        sent = Event()
+        original_send = view.widget.send
+
+        def observe(message, buffers=None):
+            result = original_send(message, buffers=buffers)
+            if message.get("op") == "request_camera_snapshot":
+                sent.set()
+            return result
+
+        view.widget.send = observe
+        with view._system_edits._locked():
+            request = worker.submit(view._request_camera_snapshot, 5)
+            assert sent.wait(timeout=5)
+            worker.submit(view._handle_inbound_message, {"event": "camera_snapshot", "snapshot": snapshot}).result(
+                timeout=5
+            )
+            assert view.camera.get_snapshot() is None
+        assert request.result(timeout=5)
+        assert view.camera.get_snapshot() == snapshot
+
+
+def test_camera_feedback_orders_primary_and_reference_observations_independently():
+    primary = {"position": [0, 0, 14], "target": [0, 0, 0], "up": [0, 1, 0]}
+    old_reference = {**primary, "position": [0, 0, 15]}
+    new_reference = {**primary, "position": [0, 0, 16]}
+    with msv.demo["pentalanine"] as view, ThreadPoolExecutor(max_workers=1) as worker:
+        view.set_trajectory_comparison(2, sync_cameras=False)
+
+        def comparison(snapshot):
+            return {
+                "snapshot": snapshot,
+                "comparison_revision": view._trajectory_comparison_revision,
+                "structure_index": 2,
+            }
+
+        with view._system_edits._locked():
+            worker.submit(
+                view._handle_inbound_message,
+                {"event": "camera_snapshot", "snapshot": primary, "comparison_camera": comparison(old_reference)},
+            ).result(timeout=5)
+            view._handle_inbound_message({"event": "camera_snapshot", "comparison_camera": comparison(new_reference)})
+        assert view.camera.get_snapshot() == primary
+        assert view._last_reference_camera == new_reference
