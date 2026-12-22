@@ -5049,3 +5049,36 @@ the rerun through the installed `moli-dev-xorg.service` from the
 visible Vulkan probe passed again. Stopping restored VT 1 and removed
 the X11 socket and session cookie. Verify `SHA256SUMS` before reusing
 the deployment receipt.
+
+## December 21 publication review at 178 mm
+
+`qualification/pre-1.0/2026-12-21-publication-print-review/` holds
+`TcTIM-side-by-side.pdf` and `181L-channel-178mm.pdf`, both at 178 mm,
+plus the PDF text measurements and the replay. The stacked TcTIM
+reference remains in
+`2026-12-21-publication-api/studio/TcTIM-stacked.pdf` in the same
+pre-1.0 area. The two TcTIM layouts share the exact molecular image and
+vector plot. The new side-by-side PNG replay matched the archived
+Studio output byte for byte. The 181L file scales the routed overview
+and detail to 178 mm, retaining their vector labels and leaders.
+
+The TcTIM plot is 77.6 mm wide next to the molecule and 167.3 mm wide
+below it. Qt PDF measured the selected site and distance text boxes
+at 2–3 pt high side by side and 5–7 pt high when stacked. The
+measurements describe the PDF text bounding boxes. In the
+white-paper 120 ppi preview, both 181L mouths and the Asp10 O callout
+were identifiable. The stacked TcTIM layout is the print candidate
+for reading measurements. Review both layouts on paper at 100% before
+selecting a public preset.
+
+Verify the manifest and run the replay from the MolSysViewer checkout
+in `MolI_dev@3.14` with Qt PDF and `rsvg-convert` available. The output
+directory must be a disposable workspace.
+
+```bash
+base="$data/qualification/pre-1.0"
+study="$base/2026-12-21-publication-print-review"
+(cd "$study" && sha256sum -c SHA256SUMS)
+QT_QPA_PLATFORM=offscreen PYTHONPATH="$PWD" \
+    python -B "$study/compare.py.txt" "$base" "$work"
+```

@@ -27,8 +27,9 @@ molecule and 167.3 mm below it. The stacked PDF measured 178 × 278.01 mm.
 An independent PDF reader found one embedded image, the molecular panel,
 and extracted `Thr76`, `4.433`, `7.040` and `Beyond 8 Å` from the plot text.
 Studio and Python generated identical stacked PNG, SVG and PDF files.
-Studio can also download the JSON recipe with both input hashes. Human
-review at actual print size remains due.
+Studio can also download the JSON recipe with both input hashes. Both
+layouts now have [comparable PDF proofs at 178 mm](../development_data.md#december-21-publication-review-at-178-mm)
+for the human print review.
 
 SVG layers are a static subset that preserves vector geometry and text.
 The constructor refuses misaligned annotations, oversized images and

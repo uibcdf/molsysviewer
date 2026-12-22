@@ -442,11 +442,12 @@ qualify both anchor and normal animation. The
 [pentalanine Movie](performance/publication_pilot_20261221.md#a-saved-movie-of-the-three-conformers)
 qualifies measured conformer changes, playback recovery and decoded output.
 
-**Remaining phase 2 work.** Verify the [1TCD proofs](development_data.md#december-20-tctim-illustration)
-and read them alongside [181L](development_data.md#december-19-181l-illustration)
-at publication size when human review resumes. Record the ability to
-identify and measure a site separately from style preference. Public
-presets await that review. For a scientific
+**Remaining phase 2 work.** The
+[178 mm PDF proofs](development_data.md#december-21-publication-review-at-178-mm)
+are ready for the human print review. Check site names, distances and
+nearest-partner labels in TcTIM, and the two mouths, channel wall and
+projected Asp10 oxygen in 181L. Record those observations before
+choosing a public preset. For a scientific
 extension, select a measured ensemble with provider-owned observations
 and an appropriate sampling model before interpreting uncertainty. Motion
 with a larger sectioned scene also remains open.
