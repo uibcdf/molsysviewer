@@ -1148,6 +1148,13 @@ the bound API. Installed package qualification remains separate.
 
 ## First-contact documentation
 
+The [December 21 development rehearsal](development_data.md#december-21-development-documentation-preflight)
+adds the prepared Cycles still and Movie workflows to the user guide and
+verifies their API names in the installed development wheel. It retains
+the strict Sphinx site, all scene and placement checks, and three executed
+first-contact notebooks for review. Repeat the scene qualification on
+the agreed 1.0 producer pair.
+
 The 25 November F2 pass reconciles the admitted Python range, the JupyterLab
 installation recipe and the source availability of the MolSysMT tools add-on.
 Conda metadata identifies 0.24.0 build 1 in the public channel and 0.24.1 in

@@ -5511,3 +5511,44 @@ study="$base/2026-12-21-hp35-system-viewport"
 (cd "$study" && sha256sum -c SHA256SUMS)
 python -B "$study/summarize.py.txt" "$study"
 ```
+
+## December 21 development documentation preflight
+
+`qualification/pre-1.0/2026-12-21-docs-development-preflight/` holds the
+reviewable Sphinx site, exact development wheel, site hashes and browser,
+Python and kernel receipts. This is the preliminary documentation pass
+for [Forgejo #353](https://git.uibcdf.org/MolI/molsysviewer/issues/353).
+
+The new user guide sections explain the prepared 181L/HED Movie and
+the prepared 181L and TcTIM stills. The Movie section covers available
+rates, cache reuse, the linked Jupyter preview and the two export paths.
+The Studio section covers captured perspective cameras, CPU and OptiX
+selection, and the optional linked still preview. The developer
+reference names all six corresponding methods. The installed API
+signature receipt records the methods in the wheel.
+
+The build used the local MolSysViewer `cc4fccbd` wheel and the verified
+MolSysMT `93532a1b` wheel on Python 3.14.10. The 12 generators created
+13 scenes from an empty directory. Sphinx 9.2.0 succeeded with warnings
+treated as errors. The shared runtime is identical to the installed
+`viewer.js` at SHA-256
+`9eaec1a5bf41fe8f13cf480c61385ee7fbbc49f9113e45813951db8f736df69c`.
+The workbench generator retained the documented protein box and reported
+discarding occupancy and B factors, as in the earlier rehearsal.
+
+Chromium 159 with SwiftShader verified all 13 scenes directly and all
+26 placements on 18 pages under `/release-preview/molsysviewer/`.
+Each case loaded the local runtime, drew the molecule on a transparent
+canvas and redrew after a
+camera drag. The documentation and export suite passed 96 tests. Three
+independent installed kernels executed all 28 code cells in the
+installation, molecular workbench and HTML export notebooks.
+The optional Beartype dependency was absent in this installation.
+
+Verify `SHA256SUMS` and unpack `docs-preview.tar.gz` into an empty
+directory to review the same site. `site.sha256` verifies the unpacked
+files. Use the [published-scenes recipe](../docs/content/developer/documentation/web/build_and_layout.md#qualifying-the-published-scenes)
+to repeat the build and browser check. `pair.json` selects the development
+wheels and `receiving.json` records the authored page hashes and import
+receipts. The release rehearsal still requires the coordinated 1.0 pair
+and freshly generated scenes on its exact runtime.

@@ -388,6 +388,7 @@ available and do not get stuck waiting for Python.
 This HTML view is distinct from the experimental standalone Qt host. Use the Python
 export API when you want to save to a path in the Python environment.
 
+(User_Studio_Cycles_Still)=
 ## Inspecting a completed Cycles still
 
 Use the Mol* canvas to explore and frame a scene. After rendering its
@@ -398,6 +399,23 @@ Open **Studio → Export → Cycles still** to see the recorded device,
 dimensions and captured camera. The still stays on that camera while
 you continue to navigate in Mol*. You can download the original PNG
 or dismiss the result.
+
+### Rendering a prepared still
+
+For a prepared 181L or TcTIM project in a development installation,
+open its matching `.msv` session and call
+`view.export.configure_cycles_still()` with the trusted Blender project
+and `session_path`. Pause playback at the prepared structure and use
+**Render with Cycles** under the same Export card to capture the current
+perspective camera and render in Blender 4.5 LTS. CPU is the default.
+Pass an NVIDIA device UUID as `gpu_uuid`
+to request OptiX. The render card supports cancellation and retains the
+previous completed PNG until a new render succeeds.
+
+In Jupyter, display the `widget` of the pane returned by
+`view.export.open_linked_cycles_preview()`. It follows the settled Mol*
+camera and structural sections on CPU. Pin a verified preview to keep
+that recipe while you continue to explore.
 
 ## Saving and restoring work
 

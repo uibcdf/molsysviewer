@@ -160,6 +160,34 @@ Python task to cancel export; an interrupted job preserves an existing file.
 The view stays at its last applied pose. Use `await view.movie.seek_async(0)`
 to return to the start.
 
+(User_Movie_Prepared_Cycles)=
+## Rendering a prepared Movie with Blender Cycles (experimental)
+
+Use this development workflow when you have the prepared 181L/HED Movie.
+You need the matching saved `.msv` and a directory with a trusted Blender
+project, source packet and overlay for each sample. Reopen that `.msv`,
+then call `view.movie.configure_prepared_cycles()` with the sample
+directory, `session_path` and a writable `work_dir`. Set
+`blender_executable` to Blender 4.5 LTS if it is absent from your path.
+Configure a separately prepared set for each rate you need.
+The 2 fps profile uses six samples and the 24 fps profile uses 72.
+
+Choose **Blender Cycles** and the configured rate under **Studio → Movie →
+Export → Render engine**, then enter a path in the Python session and click
+**Render Cycles Movie**. From Python, use
+`await view.movie.export_prepared_cycles_async()` with the MP4 path and the same
+`fps`. Both routes produce a 1024 × 576 H.264 film on CPU with the
+prepared scientific plot, legend and annotations. Blender performs the
+rendering separately while the live Mol* canvas keeps its current pose.
+
+Keep `work_dir` and the same prepared inputs to resume an interrupted
+render. A retry checks completed frames before reusing them. When you allow
+overwriting, the existing MP4 stays in place until encoding succeeds.
+If you edit the Movie, prepare the matching samples again and reconfigure
+the export. In Jupyter, display the `widget` of the pane returned by
+`view.movie.open_prepared_cycles_preview()`. It seeks the live canvas
+and renders a preview for the selected sample.
+
 ## Exporting legacy keyframes (version 1)
 
 `view.movie.export()` renders each frame in the browser tick-by-tick

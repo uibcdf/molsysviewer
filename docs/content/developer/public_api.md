@@ -533,6 +533,12 @@ the same tag; APIs resolve identity as `(domain, tag)`.
     The [export reference](../user/movie/export.md)
     documents resolution, rational rate, quality, composition, finite waits,
     progress, cancellation and atomic destination behavior.
+  - `view.movie.configure_prepared_cycles()` (method),
+    `view.movie.open_prepared_cycles_preview()` (method) and
+    `view.movie.export_prepared_cycles_async()` (method) serve the experimental
+    prepared 181L/HED Movie at 2 or 24 fps. The prepared Movie binds the
+    session, scene samples, overlays and renderer identity before export.
+    See {ref}`User_Movie_Prepared_Cycles`.
 - `view.on_hover(callback)` / `view.off_hover(callback)`
 - `view.on_click(callback)` / `view.off_click(callback)`
 - `view.on_context(callback)` / `view.off_context(callback)`
@@ -798,6 +804,12 @@ Preferred export surface:
 - `view.export.figure(...)`
 - `view.export.figure_variants(...)`
 - `view.export.figure_publication_set(...)`
+
+The experimental prepared-still workflow uses
+`view.export.configure_cycles_still()` (method) and
+`view.export.open_linked_cycles_preview()` (method).
+`view.export.show_cycles_still()` (method) presents a completed PNG and
+its receipt in the live Studio. See {ref}`User_Studio_Cycles_Still`.
 
 In a live Jupyter notebook use `await view.export.image_async(...)` on
 the primary widget. It accepts the image options below and a `timeout`
