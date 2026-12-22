@@ -6,7 +6,9 @@ def main():
     import json
     import sys
     import time
+    from concurrent.futures import ThreadPoolExecutor
     from pathlib import Path
+    from threading import Event
 
     import molsysviewer.standalone_qt as qt
     from molsysviewer.standalone_qt.utils import _show_status
@@ -49,6 +51,44 @@ def main():
         target.page().runJavaScript("JSON.stringify(" + script + ")", result.append)
         wait(lambda: bool(result))
         return json.loads(result[0]) if isinstance(result[0], str) and result[0] else result[0]
+
+    def request_camera_during_scene_ownership():
+        owned, release = Event(), Event()
+        previous = view._last_camera_snapshot
+        replies = []
+        receive = bridge.event_sink
+
+        def hold_scene():
+            with view._system_edits._locked():
+                owned.set()
+                assert release.wait(timeout=5), "The camera request did not reach the Qt channel"
+
+        def observe(event):
+            if event.get("event") != "camera_snapshot":
+                return receive(event)
+            try:
+                result = receive(event)
+                replies.append((event["snapshot"], view._last_camera_snapshot is previous))
+                return result
+            finally:
+                release.set()
+
+        with ThreadPoolExecutor(max_workers=1) as worker:
+            edit = worker.submit(hold_scene)
+            try:
+                assert owned.wait(timeout=5), "The worker did not acquire the scene lock"
+                bridge.event_sink = observe
+                received = view._request_camera_snapshot(timeout_s=3)
+            finally:
+                bridge.event_sink = receive
+                release.set()
+            edit.result(timeout=5)
+
+        assert received and len(replies) == 1, replies
+        snapshot, deferred = replies[0]
+        assert deferred, "The snapshot changed while the worker still owned the scene"
+        assert view.camera.get_snapshot() == snapshot
+        return {"deferred": deferred, "camera_matches_reply": True}
 
     try:
         print("initial-ready", flush=True)
@@ -248,6 +288,7 @@ def main():
         view.set_panel_mode(None, expanded=False)
         idle()
         report["camera_received"] = view._request_camera_snapshot(timeout_s=3)
+        report["camera_contention"] = request_camera_during_scene_ownership()
         image = view._request_image_export(width_px=320, height_px=240, timeout_s=10)
         assert image and image.get("data_uri", "").startswith("data:image/png;base64,"), image
         report["image_received"] = True

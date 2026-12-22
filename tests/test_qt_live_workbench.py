@@ -134,6 +134,7 @@ def test_qt_live_workbench_full_render_gpu(tmp_path):
         assert report["qt_platform"] == "xcb"
     assert report["region_atoms"] == [0, 1]
     assert report["camera_received"] is True
+    assert report["camera_contention"] == {"deferred": True, "camera_matches_reply": True}
     assert report["image_received"] is True
     assert report["native_download_and_cancel"] is True
     assert report["fullscreen_roundtrip"] is True
