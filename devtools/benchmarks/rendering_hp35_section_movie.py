@@ -34,7 +34,7 @@ def module_origin(module):
     return {"path": str(path), "sha256": digest(path)}
 
 
-async def prepare(fixture, work):
+async def prepare(fixture, work, *, reuse_session=False):
     work.mkdir(parents=True, exist_ok=True)
     manifest = fixture / "SHA256SUMS"
     fixture_digest = digest(manifest)
@@ -52,9 +52,6 @@ async def prepare(fixture, work):
     n_structures, _, n_atoms = descriptor["shape"]
     assert (n_structures, n_atoms) == (meta["n_structures"], meta["n_atoms"])
     expected = np.fromfile(fixture / "array-0.bin", dtype="<f4").reshape(descriptor["shape"]).transpose(0, 2, 1)
-    molsys = build_representative_molsys(case, n_structures)
-    np.testing.assert_allclose(coordinates(molsys), expected, atol=2e-5, rtol=0)
-
     spec = CASE_SPECS[case]
     atoms_per_copy = n_atoms // spec.copies
     camera_scale = max(size / reference for size, reference in zip(spec.grid, CASE_SPECS["large"].grid, strict=True))
@@ -62,42 +59,55 @@ async def prepare(fixture, work):
     start, stop = center - [9, 0, 0], center + [11, 0, 0]
     normals = [[1, 0, 0], [0.8, 0.6, 0]]
     session = work / "hp35-section.msv"
-    with MolSysView(background="light") as view:
-        view.load(molsys)
-        view.whole.set_representation("cartoon")
-        view.active_selection.set(SELECTION)
-        view.scene.add_section((start / 10).tolist(), normals[0], tag=SECTION).disable_drag()
-        view.movie.set_baseline(
-            DURATION,
-            camera={
-                "mode": "perspective",
-                "position": (center + camera_scale * np.array([-78, -130, 180])).tolist(),
-                "target": center.tolist(),
-                "up": [0, 0, 1],
-            },
-        )
-        view.movie.add_track(
+    camera = {
+        "mode": "perspective",
+        "position": (center + camera_scale * np.array([-78, -130, 180])).tolist(),
+        "target": center.tolist(),
+        "up": [0, 0, 1],
+    }
+    tracks = [
+        {
+            "tag": "structures",
+            "target": {"domain": "structure"},
+            "property": "index",
+            "keys": [{"time_ms": time, "value": index, "easing": "linear"} for time, index in KEYS],
+        }
+    ]
+    for property_name, values in [("point", [start / 10, stop / 10]), ("normal", normals)]:
+        tracks.append(
             {
-                "tag": "structures",
-                "target": {"domain": "structure"},
-                "property": "index",
-                "keys": [{"time_ms": time, "value": index} for time, index in KEYS],
+                "tag": f"{SECTION}-{property_name}",
+                "target": {"domain": "section", "tag": SECTION},
+                "property": property_name,
+                "keys": [
+                    {"time_ms": time, "value": list(value), "easing": "linear"}
+                    for time, value in zip((0, DURATION), values, strict=True)
+                ],
             }
         )
-        for property_name, values in [("point", [start / 10, stop / 10]), ("normal", normals)]:
-            view.movie.add_track(
-                {
-                    "tag": f"{SECTION}-{property_name}",
-                    "target": {"domain": "section", "tag": SECTION},
-                    "property": property_name,
-                    "keys": [{"time_ms": time, "value": list(value)} for time, value in zip((0, DURATION), values)],
-                }
-            )
-        recipe = view.movie.to_dict()
-        view.save_session(session)
+
+    if not reuse_session:
+        molsys = build_representative_molsys(case, n_structures)
+        np.testing.assert_allclose(coordinates(molsys), expected, atol=2e-5, rtol=0)
+        with MolSysView(background="light") as view:
+            view.load(molsys)
+            view.whole.set_representation("cartoon")
+            view.active_selection.set(SELECTION)
+            view.scene.add_section((start / 10).tolist(), normals[0], tag=SECTION).disable_drag()
+            view.movie.set_baseline(DURATION, camera=camera)
+            for track in tracks:
+                view.movie.add_track(track)
+            view.save_session(session)
 
     with load_session(session) as reopened:
-        assert reopened.movie.to_dict() == recipe
+        recipe = reopened.movie.to_dict()
+        assert recipe["duration_ms"] == DURATION
+        assert len(recipe["tracks"]) == len(tracks)
+        for expected_track, track in zip(tracks, recipe["tracks"], strict=True):
+            assert {key: track[key] for key in expected_track} == expected_track
+        for key in ("position", "target", "up"):
+            assert recipe["baseline"]["camera"][key] == camera[key]
+        assert recipe["baseline"]["scene"]["whole"]["representation"] == "cartoon"
         assert list(reopened.active_selection.atom_indices) == SELECTION
         np.testing.assert_allclose(coordinates(reopened.molsys), expected, atol=2e-5, rtol=0)
         for time, index in KEYS:
@@ -109,6 +119,7 @@ async def prepare(fixture, work):
         {
             "fixture_manifest_sha256": fixture_digest,
             "session_sha256": digest(session),
+            "reused_session": reuse_session,
             "offline_html_sha256": digest(work / "movie.html"),
             "runtime": export["manifest"]["assets"],
             "duration_ms": DURATION,
@@ -132,5 +143,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("fixture", type=Path)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--reuse-session", action="store_true", help="Validate the saved MSV and recreate its HTML.")
     arguments = parser.parse_args()
-    asyncio.run(prepare(arguments.fixture, arguments.output))
+    asyncio.run(prepare(arguments.fixture, arguments.output, reuse_session=arguments.reuse_session))
