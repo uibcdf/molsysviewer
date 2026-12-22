@@ -453,6 +453,10 @@ also passes pause/resume, recovery into a fresh widget and native PNG capture.
 The [encoded video and Cycles samples](development_data.md#december-21-hp35-mp4-and-cycles)
 verify all 14 decoded H.264 frames and transfer the native cartoons,
 camera and animated cut at three of those times.
+The [complete HP35 Cycles Movie](development_data.md#december-21-complete-hp35-cycles-movie)
+receives the moving plane and all 24 cartoons at each of the 14 times.
+It reproduces the same PNGs and MP4 after interruption and replaces a
+damaged frame independently.
 
 **Remaining phase 2 work.** The
 [178 mm PDF proofs](development_data.md#december-21-publication-review-at-178-mm)
@@ -466,8 +470,8 @@ HP35 control uses synthetic motion. Use the
 [installed System panel check](development_data.md#december-21-system-chains-mounted-on-demand)
 to cover first use, keyboard navigation and annotations on the
 candidate runtime.
-For HP35 Blender animation, the next check is a continuous export that
-preserves the saved sample order and animated cut through all 14 frames.
+The HP35 cartoon Movie has a CPU scale result. Review lighting before
+choosing a publication treatment for this scene.
 [Scientific visualization across phases](pre_1_0_rendering_work_plan.md#scientific-visualization-across-phases)
 
 The [first-day exercise](rendering_first_task.md#first-day) now leads to a

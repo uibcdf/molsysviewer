@@ -1,6 +1,7 @@
 """Receive one frozen HP35 cartoon and its world-space cut inside Blender."""
 
 import json
+import math
 import sys
 from hashlib import file_digest
 from pathlib import Path
@@ -12,7 +13,16 @@ from mathutils import Matrix, Vector
 
 def build(folder):
     sys.path.insert(0, str(Path(__file__).resolve().parent))
-    from blender_181l_project import bisect, camera_in, collection, import_mesh, material, object_in, vectors
+    from blender_181l_project import (
+        bisect,
+        camera_in,
+        collection,
+        import_mesh,
+        material,
+        object_in,
+        plane_info,
+        vectors,
+    )
 
     raw = (folder / "scene.json").read_text()
     packet = json.loads(raw)
@@ -46,6 +56,7 @@ def build(folder):
     marker.rotation_euler = (basis @ Vector(cut["normal"])).to_track_quat("Z", "Y").to_euler()
     marker["retained_side"] = "negative"
     bpy.context.view_layer.update()
+    applied_point, applied_normal = plane_info(marker)
     point = np.asarray(marker.location)
     normal = np.asarray(basis @ Vector(cut["normal"]))
     rows = []
@@ -80,6 +91,12 @@ def build(folder):
                 "structure_index": packet["structure_index"],
                 "geometry": rows,
                 "camera_world": [list(row) for row in scene.camera.matrix_world],
+                "camera_fov_y": 2 * math.atan(scene.camera.data.sensor_height / (2 * scene.camera.data.lens)),
+                "plane": {
+                    "point_angstrom": list(origin + scale * (basis.transposed() @ applied_point)),
+                    "normal": list(basis.transposed() @ applied_normal.normalized()),
+                    "retained_side": marker["retained_side"],
+                },
                 "blender": bpy.app.version_string,
             },
             indent=2,

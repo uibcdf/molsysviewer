@@ -5206,8 +5206,9 @@ Blender 4.5.17 LTS received the perspective camera and the same cut,
 and each of the 72 cut mesh areas agreed with an independent triangle
 clipping calculation. Cycles rendered three transparent 640 × 480 PNGs
 on CPU with four threads and 16 samples. This qualification covers
-cartoon geometry, camera and clipping at the three samples. Blender
-timeline export and lighting review remain open at this scale.
+cartoon geometry, camera and clipping at the three samples. The
+[complete timeline](#december-21-complete-hp35-cycles-movie) extends
+the check to all 14 samples.
 
 Run the [installed Jupyter command](#december-21-installed-hp35-movie-in-jupyter)
 in a fresh workspace with `MOLSYSVIEWER_HP35_MP4_REFERENCE` set to
@@ -5234,6 +5235,63 @@ that `movie.html`. Build the explicit Mol* 5.13.1 probe using the
 `build-molstar-probe.mjs` entry and run
 `hp35-cycles-transfer.mjs` with the HTML directory, the frozen scale
 fixture and the probe path on the qualified browser/GPU.
+
+## December 21 complete HP35 Cycles Movie
+
+`qualification/pre-1.0/2026-12-21-hp35-cycles-movie/` retains the Cycles
+MP4, all 14 transparent PNGs, the geometry transfer, the render plan and
+the continuity receipts. The editable MSV and native Jupyter reference
+remain in their existing shared records. The three GLBs from the earlier
+check match byte for byte and share the existing files.
+
+The exact installed pair, MolSysViewer `076fb2e0` and MolSysMT
+`93532a1b`, reopened HP35 with 104,856 atoms and the saved Movie recipe.
+Chromium on Ixtlilton's HDMI RTX 2080 Ti replayed the offline export at
+the exact 14 Jupyter sample times. All observed coordinates matched the
+frozen witnesses, and the original active selection was preserved.
+The 24 transferred cartoons per sample retained the saved structure
+index, camera, and signed section position and normal. Blender 4.5.17
+received the same perspective camera and verified the chosen side and
+independent clipped area for all 336 meshes. Every residual vertex
+distance on the discarded side was below 0.0000172 Å.
+
+Cycles used CPU, four threads and 16 samples. A continuous run took
+65.10 s, including geometry preparation and encoding. Rendering alone
+took a median of 2.65 s per frame. Cancelling during Cycles sampling of
+the eighth Movie frame retired Blender and left seven complete frames. The
+34.78 s restart reused those seven PNGs and their receipts unchanged.
+A separate restart replaced only a deliberately damaged PNG. Both
+resulting sequences and MP4s matched the continuous run byte for byte.
+A changed sample count was rejected for the existing render directory.
+
+Independent decoding verified 14 H.264 frames at 640 × 480 and 2 fps,
+with timestamps 0–6.5 s in 0.5 s steps and a 7.0 s duration. Each frame
+matched its own Cycles PNG most closely after compositing over white.
+The worst mean RGB error was 0.316 on the 0–255 scale. This is a
+prepared scale benchmark with synthetic translations and the fixed
+Cycles light rig. Publication lighting remains a separate review.
+
+Verify both manifests. Use Blender 4.5.17 LTS and the pinned FFmpeg from
+the [181L recipe](#december-20-181l-cycles-movie). The verified native
+transfer can be reused directly for CPU replay.
+
+```bash
+previous="$base/2026-12-21-hp35-mp4-cycles"
+study="$base/2026-12-21-hp35-cycles-movie"
+(cd "$previous" && sha256sum --quiet -c SHA256SUMS)
+(cd "$study" && sha256sum --quiet -c SHA256SUMS)
+python -B -m devtools.benchmarks.rendering_hp35_cycles_movie \
+    "$study/native" "$previous" "$blender" "$work/continuous"
+cmp "$work/continuous/hp35-cycles.mp4" "$study/hp35-cycles.mp4"
+```
+
+For the cancellation control, use a fresh directory and pass
+`--interrupt-at 7`. Expect exit 75 and seven frame directories. Rerun
+without the interruption flag and compare the film and the transparent
+frames with the continuous run. To regenerate the native inputs, follow
+the earlier [three-sample recipe](#december-21-hp35-mp4-and-cycles) and
+pass `"$previous"` as the fourth argument to `hp35-cycles-transfer.mjs`
+to select the full Jupyter sampling.
 
 ## December 21 HP35 Jupyter mount breakdown
 

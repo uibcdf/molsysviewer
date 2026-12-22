@@ -1038,8 +1038,10 @@ workers. Review remaining gaps before advertising support.
    and the full Movie replay.
    The [separate video and Blender runs](development_data.md#december-21-hp35-mp4-and-cycles)
    check 14 decoded frames and a three-sample transfer to Cycles.
-   Extend the Blender test to the whole timeline, preserving sampling,
-   section position and normal, and recovery of the source session.
+   The [complete Cycles replay](development_data.md#december-21-complete-hp35-cycles-movie)
+   receives the whole timeline from the recovered MSV, checks both the
+   section position and normal, and reproduces the 14 PNGs and MP4
+   after cancellation and single-frame repair.
 
 For each contribution, record the revision, scene, command, host and result.
 Link the evidence, state any unresolved decision and name the next test.
