@@ -5082,3 +5082,49 @@ study="$base/2026-12-21-publication-print-review"
 QT_QPA_PLATFORM=offscreen PYTHONPATH="$PWD" \
     python -B "$study/compare.py.txt" "$base" "$work"
 ```
+
+## December 21 sectioned Movie at 104,856 atoms
+
+`qualification/pre-1.0/2026-12-21-hp35-section-movie/` holds the editable
+`hp35-section.msv`, the beginning and ending screenshots, the native
+observations, and the source and device receipts. The source is the
+[tiled HP35 scale fixture](#december-15-physical-trajectory-measurements).
+It retains 104,856 atoms and ten coordinate sets, with a synthetic rigid
+drift. The cartoon represents the 24 protein copies. The benchmark
+uses the source checkout of MolSysViewer at `e0bc5048` and MolSysMT at
+`f2e0d988`. `authoring.json` records the imported module and runtime hashes.
+
+Python matched all coordinates against the frozen fixture before saving and
+after reopening. Reopening preserved the two selected atoms and the Movie
+recipe. The offline Chromium control drove the sequence `0 → 5 → 9 → 2`,
+including seeks across a step boundary, backward seeks, pause/resume, and
+reload. In all 13 observations, the four atom witnesses exactly matched
+the stored float32 coordinates. The controller retained atoms 5 and 15
+in the selection. The 24 visible cartoon meshes all had the requested
+native clip uniforms. The plane moved 20 Å and rotated 36.87°.
+
+The Chromium GPU process ran on the HDMI RTX 2080 Ti at PCI `03:00.0`
+with ANGLE/EGL. The opening and reload reached the first completed Movie
+draw in 10.13 s and 10.32 s. The 11 seeks took 69 ms median and 205 ms
+maximum, including the browser round trip and completed draw. These
+measurements describe a single headless browser launch with the attached
+GPU. The regenerable offline HTML was 78.6 MB. Keep installed Jupyter,
+media encoding and Blender scale measurements as separate controls.
+
+Activate `MolI_dev@3.14`, select the deployed
+[Ixtlilton GPU session](#december-21-visible-vulkan-on-ixtlilton) for the
+browser command, and run from the MolSysViewer checkout. `work` is a fresh
+temporary directory. The authoring command rebuilds the fixture and
+validates it against the existing coordinate bytes.
+
+```bash
+base=/fast_data_2/MolI/molsysviewer/local_data/qualification/pre-1.0
+study="$base/2026-12-21-hp35-section-movie"
+fixture="$base/2026-12-15-hp35-state-egl/polymer/fixtures/large"
+(cd "$study" && sha256sum -c SHA256SUMS)
+(cd "$fixture" && sha256sum -c SHA256SUMS)
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=4 python -B -m \
+    devtools.benchmarks.rendering_hp35_section_movie "$fixture" "$work"
+DISPLAY=:42 XAUTHORITY=/run/moli-dev-xorg/Xauthority \
+    node molsysviewer/js/tests/perf/hp35-section-movie.mjs "$work" "$fixture"
+```

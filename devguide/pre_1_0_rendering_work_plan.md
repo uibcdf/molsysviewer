@@ -1028,6 +1028,11 @@ workers. Review remaining gaps before advertising support.
    Repeat the real Jupyter kernel on the installed artifacts at
    qualification and keep the [deferred 0b checks](#remaining-0b-work).
 
+4. **Larger Movie scenes.** Start from the
+   [tiled HP35 control](development_data.md#december-21-sectioned-movie-at-104856-atoms).
+   Reuse its frozen native coordinate oracle when checking the installed
+   Jupyter host. Record playback and frame capture separately.
+
 For each contribution, record the revision, scene, command, host and result.
 Link the evidence, state any unresolved decision and name the next test.
 Update the [delivery table](#delivery-order) and [current checkpoint](checkpoints.md#resume-development)

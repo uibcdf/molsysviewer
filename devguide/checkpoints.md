@@ -441,6 +441,9 @@ and [TcTIM two-plane Movie](performance/tctim_blender_20261220.md#independent-ro
 qualify both anchor and normal animation. The
 [pentalanine Movie](performance/publication_pilot_20261221.md#a-saved-movie-of-the-three-conformers)
 qualifies measured conformer changes, playback recovery and decoded output.
+The [HP35 scale Movie](development_data.md#december-21-sectioned-movie-at-104856-atoms)
+adds saved-session recovery and offline playback with a moving cut and a
+persistent selection at 104,856 atoms.
 
 **Remaining phase 2 work.** The
 [178 mm PDF proofs](development_data.md#december-21-publication-review-at-178-mm)
@@ -449,8 +452,9 @@ nearest-partner labels in TcTIM, and the two mouths, channel wall and
 projected Asp10 oxygen in 181L. Record those observations before
 choosing a public preset. For a scientific
 extension, select a measured ensemble with provider-owned observations
-and an appropriate sampling model before interpreting uncertainty. Motion
-with a larger sectioned scene also remains open.
+and an appropriate sampling model before interpreting uncertainty. The
+HP35 control uses synthetic motion. Measure installed Jupyter playback
+and capture separately before extending the scale result to that host.
 [Scientific visualization across phases](pre_1_0_rendering_work_plan.md#scientific-visualization-across-phases)
 
 The [first-day exercise](rendering_first_task.md#first-day) now leads to a
