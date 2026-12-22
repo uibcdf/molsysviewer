@@ -11,7 +11,9 @@ const inputs = await readHp35Inputs(process.env.MOLSYSVIEWER_HP35_STUDY, process
 const { plan } = inputs;
 const mountOnly = config.profile === "scale-movie-mount";
 const systemVisit = process.env.MOLSYSVIEWER_HP35_SYSTEM_VISIT;
-assert.ok(!systemVisit || mountOnly && ["baseline", "candidate"].includes(systemVisit));
+assert.ok(!systemVisit || mountOnly && ["baseline", "candidate", "viewport"].includes(systemVisit));
+const systemNavigation = process.env.MOLSYSVIEWER_HP35_SYSTEM_NAVIGATION === "1";
+assert.ok(!systemNavigation || systemVisit === "viewport");
 const referenceDirectory = process.env.MOLSYSVIEWER_HP35_MP4_REFERENCE;
 let reference;
 if (referenceDirectory) {
@@ -148,16 +150,88 @@ try {
             const pressed = [...body.querySelectorAll('[data-molsysviewer-group-item][aria-pressed="true"]')]
                 .map(node => node.getAttribute("aria-label") ?? node.textContent);
             const visible = mounted.length > 0 && mounted[0].getBoundingClientRect().width > 0;
-            controller.setPanelMode("navigate", false);
-            return { collapsed, strips_before: stripsBefore, strips_after: mounted.length, pressed, visible,
+            const pending = mounted.filter(strip => strip.tabIndex === 0).length;
+            return { collapsed, strips_before: stripsBefore, strips_after: mounted.length, pending, pressed, visible,
                 dom_ms: dom, two_frames_ms: painted };
         }, viewerId);
         assert.equal(visit.collapsed, true);
         assert.equal(visit.visible, true);
         assert.ok(visit.pressed.length > 0, "System must show the restored selection on its first opening");
-        assert.equal(visit.strips_before, systemVisit === "candidate" ? 0 : visit.strips_after);
+        assert.equal(visit.strips_before, systemVisit === "baseline" ? visit.strips_after : 0);
+        assert.equal(visit.strips_after, 48);
+        if (systemVisit === "viewport") {
+            assert.ok(visit.pending > 0 && visit.pending < visit.strips_after, "Mount only chains needed at opening");
+        }
+        const owner = [report.open, report.recovered].find(sample => sample?.viewerId === viewerId);
+        owner.system_visit = visit;
+        if (systemNavigation) visit.navigation = await exerciseDeferredChains(viewerId);
+        await page.evaluate(id => window.hp35Controllers.find(c => c.canvasHost.isConnected
+            && c.model.get("runtime_viewer_id") === id).setPanelMode("navigate", false), viewerId);
         assertHp35Sample(inputs, await witness(viewerId), 0);
-        return visit;
+    }
+
+    async function exerciseDeferredChains(viewerId) {
+        const navigation = await page.evaluate(async viewerId => {
+            const controller = window.hp35Controllers.find(c => c.canvasHost.isConnected
+                && c.model.get("runtime_viewer_id") === viewerId);
+            const panel = controller.groupPanel;
+            const strips = [...panel.body.querySelectorAll("[data-molsysviewer-group-strip]")];
+            const chain = strip => strip.querySelector("[data-molsysviewer-group-strip-title]")
+                .getAttribute("data-molsysviewer-group-strip-title");
+            const next = strips.find(strip => strip.tabIndex === 0 && strip.previousElementSibling?.querySelector("button"));
+            const last = strips.at(-1);
+            if (!next || next === last || last.tabIndex !== 0) throw Error("Expected separate pending keyboard and scroll targets");
+            const target = panel.systemPanel.groupsByChain.get(chain(last))[0];
+            await controller.handleMessage({
+                op: "add_label", tag: "hp35-late-chain-label",
+                options: { text: "HP35 late chain", atom_indices: target.atom_indices, tag: "hp35-late-chain-label" },
+            });
+            if (last.querySelector("button")) throw Error("Adding a label must not build an offscreen chain");
+            [...next.previousElementSibling.querySelectorAll("button")].at(-1).focus({ preventScroll: true });
+            return { keyboard_chain: chain(next), scroll_chain: chain(last) };
+        }, viewerId);
+        const focusedChain = last => page.evaluate(({ viewerId, last }) => {
+            const panel = window.hp35Controllers.find(c => c.canvasHost.isConnected
+                && c.model.get("runtime_viewer_id") === viewerId).groupPanel;
+            const focus = panel.body.getRootNode().activeElement;
+            const strip = focus?.closest("[data-molsysviewer-group-strip]");
+            const buttons = strip?.querySelectorAll("button") ?? [];
+            return { chain: strip?.querySelector("[data-molsysviewer-group-strip-title]")
+                ?.getAttribute("data-molsysviewer-group-strip-title"), edge: focus === buttons[last ? buttons.length - 1 : 0] };
+        }, { viewerId, last });
+        await page.keyboard.press("Tab");
+        assert.deepEqual(await focusedChain(false), { chain: navigation.keyboard_chain, edge: true });
+        const last = page.locator("[data-molsysviewer-group-strip]")
+            .filter({ has: page.locator(`[data-molsysviewer-group-strip-title="${navigation.scroll_chain}"]`) }).last();
+        await last.evaluate(strip => { strip.parentElement.scrollLeft = strip.parentElement.scrollWidth; });
+        try {
+            await last.locator("[data-molsysviewer-group-item]").first().waitFor({ state: "attached", timeout: 10_000 });
+        } catch (error) {
+            const state = await last.evaluate(strip => ({
+                pending: strip.tabIndex === 0,
+                scrollLeft: strip.parentElement.scrollLeft,
+                scrollWidth: strip.parentElement.scrollWidth,
+                viewport: strip.parentElement.clientWidth,
+                bounds: strip.getBoundingClientRect().toJSON(),
+            }));
+            throw Error(`Scrolling to chain ${navigation.scroll_chain} did not mount its controls: ${JSON.stringify(state)}`, { cause: error });
+        }
+        const labels = await last.locator("[data-molsysviewer-group-label]").evaluateAll(badges => badges.map(badge => ({
+            title: badge.closest("button").title, badge: badge.textContent.trim(),
+        })));
+        assert.deepEqual(labels, [{ title: "HP35 late chain", badge: "L" }], "Late-mounted group annotation");
+        const previousChain = await last.evaluate(last => {
+            const previous = [...last.parentElement.children].find(strip => strip.tabIndex === 0
+                && strip.nextElementSibling?.querySelector("button"));
+            if (!previous) return null;
+            previous.nextElementSibling.querySelector("button").focus({ preventScroll: true });
+            return previous.querySelector("[data-molsysviewer-group-strip-title]")
+                .getAttribute("data-molsysviewer-group-strip-title");
+        });
+        assert.ok(previousChain, "There must still be an unmounted chain immediately before a mounted one");
+        await page.keyboard.press("Shift+Tab");
+        assert.deepEqual(await focusedChain(true), { chain: previousChain, edge: true });
+        return { ...navigation, reverse_keyboard_chain: previousChain };
     }
 
     async function seek(owner, time) {
@@ -176,11 +250,11 @@ report(dict(sample=sample, seconds=monotonic() - started))`);
 
     report.open = await mount(0);
     if (mountOnly) {
-        if (systemVisit) report.open.system_visit = await visitSystem(report.open.viewerId);
+        if (systemVisit) await visitSystem(report.open.viewerId);
         report.stage = "scale Movie recovery";
         report.recovered = await mount(1);
         assert.notEqual(report.recovered.viewerId, report.open.viewerId);
-        if (systemVisit) report.recovered.system_visit = await visitSystem(report.recovered.viewerId);
+        if (systemVisit) await visitSystem(report.recovered.viewerId);
         report.timing = await kernel(`confirm_source(restored)
 restored.close()
 end = observe('end', baseline=_baseline)

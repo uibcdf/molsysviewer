@@ -21181,7 +21181,7 @@ var Result;
 })(Result || (Result = {}));
 
 // node_modules/molstar/lib/mol-util/fibonacci-heap.js
-var Node = class {
+var Node2 = class {
   constructor(key3, value) {
     this.parent = null;
     this.child = null;
@@ -21329,7 +21329,7 @@ var FibonacciHeap = class {
   * @return node The inserted node.
   */
   insert(key3, value) {
-    const node = new Node(key3, value);
+    const node = new Node2(key3, value);
     this._minNode = this._mergeLists(this._minNode, node);
     this._nodeCount++;
     return node;
@@ -182689,6 +182689,26 @@ var GroupStrip = class {
     this.root.appendChild(this.section);
     this.host.appendChild(this.root);
   }
+  get element() {
+    return this.root;
+  }
+  setWidth(width) {
+    this.root.style.boxSizing = width === void 0 ? "" : "border-box";
+    this.root.style.width = width === void 0 ? "" : `${width}px`;
+  }
+  /** Keep an offscreen chain in the native tab order until it has controls. */
+  defer(load) {
+    this.root.tabIndex = 0;
+    this.root.setAttribute("role", "group");
+    this.root.setAttribute("aria-label", `Chain ${this.chainLabel}`);
+    this.root.onfocus = (event) => {
+      const previous = event.relatedTarget;
+      const backwards = previous instanceof Node && !!(previous.compareDocumentPosition(this.root) & Node.DOCUMENT_POSITION_PRECEDING);
+      load();
+      const buttons = this.row.querySelectorAll("button");
+      buttons[backwards ? buttons.length - 1 : 0]?.focus();
+    };
+  }
   setColorScheme(scheme) {
     if (this.activeColorScheme !== scheme) {
       this.activeColorScheme = scheme;
@@ -182696,7 +182716,11 @@ var GroupStrip = class {
     }
   }
   /** Apply the complete hierarchy snapshot before creating any buttons. */
-  setData(items, state) {
+  setData(items, state, revealSelection = true) {
+    if (this.root.onfocus) {
+      this.root.onfocus = null;
+      this.root.removeAttribute("tabindex");
+    }
     this.groupItems = items;
     this.activeColorScheme = state.colorScheme;
     this.storeContext(state.contextTarget);
@@ -182709,7 +182733,7 @@ var GroupStrip = class {
     for (const label2 of state.labels) this.recordLabel(label2);
     const scroll = this.storeSelection(state.selection);
     this.render();
-    if (scroll) this.scrollToSelection();
+    if (scroll && revealSelection) this.scrollToSelection();
   }
   setMarks(marks) {
     const previous = this.marks;
@@ -183191,6 +183215,8 @@ var GroupStrip = class {
 function sameAtoms(a8, b16) {
   return a8 === b16 || !!a8 && !!b16 && a8.length === b16.length && a8.every((atom2, i) => atom2 === b16[i]);
 }
+var CHAIN_STRIP_WIDTH = 144;
+var EAGER_CHAIN_LIMIT = 6;
 var SystemPanel = class {
   constructor(ctx, callbacks, hasAuthority = true) {
     this.ctx = ctx;
@@ -183204,13 +183230,19 @@ var SystemPanel = class {
     /** Hierarchy relayed from a host, used only when this endpoint has none. */
     this.relayedItems = null;
     this.strips = /* @__PURE__ */ new Map();
+    this.pendingStrips = /* @__PURE__ */ new Map();
+    this.marks = /* @__PURE__ */ new Map();
     this.groups = [];
+    this.groupsByChain = /* @__PURE__ */ new Map();
+    this.visible = false;
     this.regions = [];
     this.measurements = [];
     this.activeColorScheme = "neutral";
     this.currentContextTarget = null;
     this.annotationMessages = [];
     this.collapseStateByChain = /* @__PURE__ */ new Map();
+    // A chrome refresh must not rebuild a residue hierarchy that has not changed.
+    // The rows remain O(residues), but their DOM is reconciled on structure changes only.
     this.structureNeedsReconcile = true;
     this.currentSelection = {
       event: "interaction_active_selection_changed",
@@ -183230,9 +183262,15 @@ var SystemPanel = class {
       count_annotations: 0
     };
   }
-  // System renders its strips on setStructure (not on visibility), so tab
-  // visibility does not gate its rendering.
-  setVisible(_visible) {
+  setVisible(visible) {
+    if (this.visible === visible) return;
+    this.visible = visible;
+    if (!visible) {
+      this.stopObservingStrips();
+      return;
+    }
+    this.reconcileStrips();
+    this.showVisibleStrips();
   }
   setColorScheme(scheme) {
     if (this.activeColorScheme === scheme) return;
@@ -183240,7 +183278,6 @@ var SystemPanel = class {
     for (const strip of this.strips.values()) {
       strip.setColorScheme(scheme);
     }
-    this.structureNeedsReconcile = true;
   }
   mount(host) {
     this.host = host;
@@ -183279,9 +183316,8 @@ var SystemPanel = class {
     if (this.structure === structure) return;
     this.structure = structure;
     this.relayedItems = null;
-    this.structureNeedsReconcile = true;
     if (!structure) this.annotationMessages.length = 0;
-    this.rebuild();
+    this.refreshHierarchy();
   }
   /**
    * Render from a hierarchy derived elsewhere, for an endpoint that has no
@@ -183293,14 +183329,14 @@ var SystemPanel = class {
   setHierarchyItems(items) {
     if (this.structure) return;
     this.relayedItems = Array.isArray(items) ? items : [];
-    this.structureNeedsReconcile = true;
-    this.rebuild();
+    this.refreshHierarchy();
   }
   updateSelection(selection) {
     this.currentSelection = selection;
     for (const strip of this.strips.values()) {
       strip.updateSelection(selection);
     }
+    if (this.visible) this.revealSelectedChain();
   }
   setRegions(items) {
     if (items.length === this.regions.length && items.every((item2, i) => {
@@ -183319,8 +183355,9 @@ var SystemPanel = class {
     this.refreshMarks();
   }
   refreshMarks() {
-    const marks = projectGroupMarks(this.groups, this.regions, this.measurements);
-    for (const strip of this.strips.values()) strip.setMarks(marks);
+    if (this.strips.size === 0 && this.pendingStrips.size === 0) return;
+    this.marks = projectGroupMarks(this.groups, this.regions, this.measurements);
+    for (const strip of this.strips.values()) strip.setMarks(this.marks);
   }
   updateContextTarget(target) {
     this.currentContextTarget = target;
@@ -183406,71 +183443,138 @@ var SystemPanel = class {
   }
   dispose() {
     this.captureCollapseState();
+    this.clearPendingStrips();
     for (const strip of this.strips.values()) strip.dispose();
     this.strips.clear();
     this.groups = [];
+    this.groupsByChain.clear();
+    this.marks.clear();
     this.regions = [];
     this.measurements = [];
   }
   // ── Strip lifecycle ────────────────────────────────────────
-  /** Rebuild the strips for the current structure; reports natural visibility via onRebuilt. */
+  /** Refresh the visible strips and report whether System has a hierarchy. */
   rebuild() {
     if (!this.stripsRow) return;
     if (this.emptyState) this.emptyState.style.display = this.structure?.units.length || this.relayedItems?.length ? "none" : "";
-    if (!this.structureNeedsReconcile && this.renderedStructure === this.structure) {
-      this.callbacks.onRebuilt(this.strips.size > 0);
-      return;
-    }
-    this.captureCollapseState();
-    const grouped = /* @__PURE__ */ new Map();
-    const items = this.structure ? buildGroupItemsFromStructure(this.structure) : this.relayedItems ?? [];
-    for (const item2 of items) {
+    this.reconcileStrips();
+    this.callbacks.onRebuilt(this.groupsByChain.size > 0);
+  }
+  refreshHierarchy() {
+    this.groups = this.structure ? buildGroupItemsFromStructure(this.structure) : this.relayedItems ?? [];
+    this.groupsByChain.clear();
+    for (const item2 of this.groups) {
       const chain2 = item2.chain_name ?? "?";
-      if (!grouped.has(chain2)) grouped.set(chain2, []);
-      grouped.get(chain2).push(item2);
+      if (!this.groupsByChain.has(chain2)) this.groupsByChain.set(chain2, []);
+      this.groupsByChain.get(chain2).push(item2);
     }
-    const nextChains = new Set(grouped.keys());
+    this.clearPendingStrips();
+    if (!this.visible) {
+      this.captureCollapseState();
+      for (const strip of this.strips.values()) strip.dispose();
+      this.strips.clear();
+    }
+    this.structureNeedsReconcile = true;
+    const chains2 = this.groupsByChain.size;
+    this.ctx.setBadge(chains2 > 0 ? `${chains2} chain${chains2 === 1 ? "" : "s"}, ${this.groups.length} groups` : "Molecular Hierarchy & Sequence");
+    this.rebuild();
+  }
+  reconcileStrips() {
+    if (!this.visible || !this.stripsRow || !this.structureNeedsReconcile) return;
+    this.captureCollapseState();
     for (const [chain2, strip] of this.strips.entries()) {
-      if (nextChains.has(chain2)) continue;
-      this.collapseStateByChain.set(chain2, strip.getCollapseState());
-      strip.dispose();
-      this.strips.delete(chain2);
-    }
-    const naturalVisible = grouped.size > 0;
-    this.ctx.setBadge(
-      naturalVisible ? `${grouped.size} chain${grouped.size === 1 ? "" : "s"}, ${items.length} groups` : "Molecular Hierarchy & Sequence"
-    );
-    const marks = projectGroupMarks(items, this.regions, this.measurements);
-    if (grouped.size > 0) {
-      for (const [chain2, chainItems] of grouped.entries()) {
-        let strip = this.strips.get(chain2);
-        if (!strip) {
-          strip = new GroupStrip(
-            this.stripsRow,
-            chain2,
-            this.callbacks.onSelect,
-            this.callbacks.onInteraction,
-            this.callbacks.onFocus,
-            this.callbacks.onHover,
-            this.callbacks.onContext,
-            this.callbacks.onAnnotationContext
-          );
-          this.strips.set(chain2, strip);
-        }
-        strip.setData(chainItems, {
-          colorScheme: this.activeColorScheme,
-          collapse: this.collapseStateByChain.get(chain2),
-          selection: this.currentSelection,
-          contextTarget: this.currentContextTarget,
-          labels: this.annotationMessages,
-          marks
-        });
+      if (!this.groupsByChain.has(chain2)) {
+        strip.dispose();
+        this.strips.delete(chain2);
       }
     }
-    this.groups = items;
-    this.callbacks.onRebuilt(naturalVisible);
-    this.renderedStructure = this.structure;
+    const lazy = this.groupsByChain.size > EAGER_CHAIN_LIMIT && typeof IntersectionObserver !== "undefined";
+    this.marks = projectGroupMarks(this.groups, this.regions, this.measurements);
+    let index = 0;
+    for (const [chain2, items] of this.groupsByChain) {
+      let strip = this.strips.get(chain2);
+      if (!strip) {
+        strip = new GroupStrip(
+          this.stripsRow,
+          chain2,
+          this.callbacks.onSelect,
+          this.callbacks.onInteraction,
+          this.callbacks.onFocus,
+          this.callbacks.onHover,
+          this.callbacks.onContext,
+          this.callbacks.onAnnotationContext
+        );
+      }
+      const element = strip.element;
+      const current2 = this.stripsRow.children[index++];
+      if (current2 !== element) this.stripsRow.insertBefore(element, current2 ?? null);
+      strip.setWidth(lazy ? CHAIN_STRIP_WIDTH : void 0);
+      if (lazy && !this.strips.has(chain2)) {
+        strip.defer(() => this.mountPendingStrip(element));
+        this.pendingStrips.set(element, { chain: chain2, strip });
+      } else {
+        this.strips.set(chain2, strip);
+        this.setStripData(strip, chain2, items, !lazy);
+      }
+    }
     this.structureNeedsReconcile = false;
+    this.revealSelectedChain();
+    this.showVisibleStrips();
+  }
+  setStripData(strip, chain2, items, revealSelection) {
+    strip.setData(items, {
+      colorScheme: this.activeColorScheme,
+      collapse: this.collapseStateByChain.get(chain2),
+      selection: this.currentSelection,
+      contextTarget: this.currentContextTarget,
+      labels: this.annotationMessages,
+      marks: this.marks
+    }, revealSelection);
+  }
+  revealSelectedChain() {
+    if (this.pendingStrips.size === 0) return;
+    const selected = this.currentSelection.items.find((item2) => item2.source_kind === "element" && (item2.element_level === "group" || item2.element_level === "chain"));
+    if (!selected || selected.source_kind !== "element") return;
+    for (const [element, { chain: chain2 }] of this.pendingStrips) {
+      if (chain2 !== (selected.chain_name ?? "?")) continue;
+      this.mountPendingStrip(element, true);
+      break;
+    }
+  }
+  mountPendingStrip(element, revealSelection = false) {
+    const pending = this.pendingStrips.get(element);
+    if (!pending || !this.visible) return;
+    const { chain: chain2, strip } = pending;
+    this.pendingStrips.delete(element);
+    this.stripObserver?.unobserve(element);
+    this.strips.set(chain2, strip);
+    this.setStripData(strip, chain2, this.groupsByChain.get(chain2), revealSelection);
+  }
+  showVisibleStrips() {
+    if (!this.stripsRow || this.pendingStrips.size === 0 || this.stripObserver) return;
+    const row3 = this.stripsRow;
+    const bounds = row3.getBoundingClientRect();
+    const visible = [...this.pendingStrips.keys()].filter((element) => {
+      const { left, right } = element.getBoundingClientRect();
+      return left < bounds.right && right > bounds.left;
+    });
+    for (const element of visible) this.mountPendingStrip(element);
+    if (this.pendingStrips.size === 0) return;
+    const observer = new IntersectionObserver((entries3) => {
+      if (this.stripObserver !== observer) return;
+      for (const entry of entries3) if (entry.isIntersecting) this.mountPendingStrip(entry.target);
+    }, { root: row3 });
+    this.stripObserver = observer;
+    for (const element of this.pendingStrips.keys()) observer.observe(element);
+  }
+  stopObservingStrips() {
+    this.stripObserver?.disconnect();
+    this.stripObserver = void 0;
+  }
+  clearPendingStrips() {
+    this.stopObservingStrips();
+    for (const { strip } of this.pendingStrips.values()) strip.dispose();
+    this.pendingStrips.clear();
   }
   // ── Header / color-scheme menu ─────────────────────────────
   makeSystemHeader() {
@@ -191228,7 +191332,7 @@ var GroupPanel = class {
     for (const [tabKey, entry] of this.panels.entries()) {
       const isActive = tabKey === key3;
       entry.section.style.display = isActive ? "flex" : "none";
-      entry.panel.setVisible(isActive);
+      entry.panel.setVisible(isActive && (tabKey !== "system" || this.expanded && this.visible));
     }
     this.settingsSection.style.display = key3 === "settings" ? "flex" : "none";
     if (key3 === "settings") {
@@ -191545,14 +191649,19 @@ var GroupPanel = class {
     } else {
       this.shell.setVisible(this.visible);
     }
+    this.syncSystemVisibility();
   }
   applyExpandedState() {
     if (this.sharedShell) {
       this.updateBodyDisplay();
     } else {
       this.shell.setExpanded(this.expanded);
+      this.syncSystemVisibility();
     }
     this.onExpandedChange?.(this.expanded);
+  }
+  syncSystemVisibility() {
+    this.systemPanel.setVisible(this.visible && this.expanded && this.activeTab === "system");
   }
   render() {
     this.systemPanel.rebuild();
@@ -197494,9 +197603,6 @@ var MolSysViewerController = class _MolSysViewerController {
   }
   syncStripOverlaysForMessage(msg) {
     switch (msg.op) {
-      case "add_label":
-        this.groupPanel.addLabelOverlay(msg);
-        break;
       case "clear_scene":
         if (msg.options?.labels) this.groupPanel.clearAnnotationOverlays();
         break;
@@ -202860,7 +202966,7 @@ function makeMissingAuthorityReporter(el) {
   };
 }
 function reportSceneRuntimeMismatch(el, canvasTarget, sceneVersion) {
-  const runtimeVersion = true ? "0.26.0+176.gf7dd09cf" : "";
+  const runtimeVersion = true ? "0.26.0" : "";
   if (typeof sceneVersion !== "string" || !sceneVersion || !runtimeVersion) return;
   const release = (version) => version.split("+")[0].split(".dev")[0];
   if (release(sceneVersion) === release(runtimeVersion)) return;

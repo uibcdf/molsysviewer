@@ -7,7 +7,7 @@ import {
 import { AddLabelMessage } from "../../messages/viewer-messages";
 import { ContextMenuTarget } from "../context-menu";
 import { GroupStrip } from "../group-strip";
-import { projectGroupMarks } from "../group-strip-marks";
+import { projectGroupMarks, type GroupMarks } from "../group-strip-marks";
 import type { MeasurementSummary } from "../../messages/measurement-projection";
 import type {
     OnAnnotationContext,
@@ -25,6 +25,10 @@ function sameAtoms(a?: number[], b?: number[]): boolean {
     return a === b || (!!a && !!b && a.length === b.length && a.every((atom, i) => atom === b[i]));
 }
 
+const CHAIN_STRIP_WIDTH = 144;
+// Keep ordinary small systems synchronous, with their original strip widths.
+const EAGER_CHAIN_LIMIT = 6;
+
 /** Interaction callbacks the System strips need, threaded from the controller. */
 export interface SystemPanelCallbacks {
     onSelect: OnSelect;
@@ -34,8 +38,8 @@ export interface SystemPanelCallbacks {
     onContext: OnContext;
     onAnnotationContext: OnAnnotationContext;
     /**
-     * Called after every strip rebuild with whether the structure yields a
-     * naturally-visible System tab. The host owns panel-level visibility.
+     * Reports hierarchy availability even when the strips are still hidden.
+     * The host owns panel-level visibility.
      */
     onRebuilt: (naturalVisible: boolean) => void;
     onLoad?: () => void;
@@ -60,7 +64,12 @@ export class SystemPanel implements StudioPanel {
     private relayedItems: GroupSelectionItem[] | null = null;
 
     private readonly strips = new Map<string, GroupStrip>();
+    private readonly pendingStrips = new Map<Element, { chain: string; strip: GroupStrip }>();
+    private stripObserver?: IntersectionObserver;
+    private marks = new Map<GroupSelectionItem, GroupMarks>();
     private groups: GroupSelectionItem[] = [];
+    private readonly groupsByChain = new Map<string, GroupSelectionItem[]>();
+    private visible = false;
     private regions: RegionSummary[] = [];
     private measurements: MeasurementSummary[] = [];
     private structure?: Structure;
@@ -70,7 +79,6 @@ export class SystemPanel implements StudioPanel {
     private readonly collapseStateByChain = new Map<string, { molecules: number[]; components: string[] }>();
     // A chrome refresh must not rebuild a residue hierarchy that has not changed.
     // The rows remain O(residues), but their DOM is reconciled on structure changes only.
-    private renderedStructure?: Structure;
     private structureNeedsReconcile = true;
     private currentSelection: ActiveSelectionPayload = {
         event: "interaction_active_selection_changed",
@@ -96,9 +104,16 @@ export class SystemPanel implements StudioPanel {
         private readonly hasAuthority = true,
     ) {}
 
-    // System renders its strips on setStructure (not on visibility), so tab
-    // visibility does not gate its rendering.
-    setVisible(_visible: boolean): void {}
+    setVisible(visible: boolean): void {
+        if (this.visible === visible) return;
+        this.visible = visible;
+        if (!visible) {
+            this.stopObservingStrips();
+            return;
+        }
+        this.reconcileStrips();
+        this.showVisibleStrips();
+    }
 
     setColorScheme(scheme: "neutral" | "physicochemical"): void {
         if (this.activeColorScheme === scheme) return;
@@ -106,7 +121,6 @@ export class SystemPanel implements StudioPanel {
         for (const strip of this.strips.values()) {
             strip.setColorScheme(scheme);
         }
-        this.structureNeedsReconcile = true;
     }
 
     mount(host: HTMLElement): void {
@@ -148,9 +162,8 @@ export class SystemPanel implements StudioPanel {
         if (this.structure === structure) return;
         this.structure = structure;
         this.relayedItems = null;
-        this.structureNeedsReconcile = true;
         if (!structure) this.annotationMessages.length = 0;
-        this.rebuild();
+        this.refreshHierarchy();
     }
 
     /**
@@ -163,8 +176,7 @@ export class SystemPanel implements StudioPanel {
     setHierarchyItems(items: GroupSelectionItem[]): void {
         if (this.structure) return; // a real structure always wins over a relay
         this.relayedItems = Array.isArray(items) ? items : [];
-        this.structureNeedsReconcile = true;
-        this.rebuild();
+        this.refreshHierarchy();
     }
 
     updateSelection(selection: ActiveSelectionPayload): void {
@@ -172,6 +184,7 @@ export class SystemPanel implements StudioPanel {
         for (const strip of this.strips.values()) {
             strip.updateSelection(selection);
         }
+        if (this.visible) this.revealSelectedChain();
     }
 
     setRegions(items: RegionSummary[]): void {
@@ -195,8 +208,9 @@ export class SystemPanel implements StudioPanel {
     }
 
     private refreshMarks(): void {
-        const marks = projectGroupMarks(this.groups, this.regions, this.measurements);
-        for (const strip of this.strips.values()) strip.setMarks(marks);
+        if (this.strips.size === 0 && this.pendingStrips.size === 0) return;
+        this.marks = projectGroupMarks(this.groups, this.regions, this.measurements);
+        for (const strip of this.strips.values()) strip.setMarks(this.marks);
     }
 
     updateContextTarget(target: ContextMenuTarget | null): void {
@@ -278,87 +292,157 @@ export class SystemPanel implements StudioPanel {
 
     dispose(): void {
         this.captureCollapseState();
+        this.clearPendingStrips();
         for (const strip of this.strips.values()) strip.dispose();
         this.strips.clear();
         this.groups = [];
+        this.groupsByChain.clear();
+        this.marks.clear();
         this.regions = [];
         this.measurements = [];
     }
 
     // ── Strip lifecycle ────────────────────────────────────────
 
-    /** Rebuild the strips for the current structure; reports natural visibility via onRebuilt. */
+    /** Refresh the visible strips and report whether System has a hierarchy. */
     rebuild(): void {
         if (!this.stripsRow) return;
         if (this.emptyState) this.emptyState.style.display = this.structure?.units.length || this.relayedItems?.length ? "none" : "";
-        if (!this.structureNeedsReconcile && this.renderedStructure === this.structure) {
-            this.callbacks.onRebuilt(this.strips.size > 0);
-            return;
-        }
-        this.captureCollapseState();
+        this.reconcileStrips();
+        this.callbacks.onRebuilt(this.groupsByChain.size > 0);
+    }
 
-        const grouped = new Map<string, GroupSelectionItem[]>();
+    private refreshHierarchy(): void {
         // Derive locally when there is a structure; otherwise use what the host
         // relayed. Never both, so there is only ever one producer of this shape.
-        const items = this.structure
+        this.groups = this.structure
             ? buildGroupItemsFromStructure(this.structure)
             : (this.relayedItems ?? []);
-        for (const item of items) {
+        this.groupsByChain.clear();
+        for (const item of this.groups) {
             const chain = item.chain_name ?? "?";
-            if (!grouped.has(chain)) grouped.set(chain, []);
-            grouped.get(chain)!.push(item);
+            if (!this.groupsByChain.has(chain)) this.groupsByChain.set(chain, []);
+            this.groupsByChain.get(chain)!.push(item);
         }
 
-        const nextChains = new Set(grouped.keys());
+        this.clearPendingStrips();
+        if (!this.visible) {
+            this.captureCollapseState();
+            for (const strip of this.strips.values()) strip.dispose();
+            this.strips.clear();
+        }
+        this.structureNeedsReconcile = true;
+        const chains = this.groupsByChain.size;
+        this.ctx.setBadge(chains > 0 ? `${chains} chain${chains === 1 ? "" : "s"}, ${this.groups.length} groups`
+            : "Molecular Hierarchy & Sequence");
+        this.rebuild();
+    }
+
+    private reconcileStrips(): void {
+        if (!this.visible || !this.stripsRow || !this.structureNeedsReconcile) return;
+        this.captureCollapseState();
         for (const [chain, strip] of this.strips.entries()) {
-            if (nextChains.has(chain)) continue;
-            this.collapseStateByChain.set(chain, strip.getCollapseState());
-            strip.dispose();
-            this.strips.delete(chain);
-        }
-
-        // Keyed on having a hierarchy to show, not on owning a structure: the
-        // panel-only window has the former and never the latter.
-        const naturalVisible = grouped.size > 0;
-
-        this.ctx.setBadge(
-            naturalVisible
-                ? `${grouped.size} chain${grouped.size === 1 ? "" : "s"}, ${items.length} groups`
-                : "Molecular Hierarchy & Sequence",
-        );
-
-        const marks = projectGroupMarks(items, this.regions, this.measurements);
-        if (grouped.size > 0) {
-            for (const [chain, chainItems] of grouped.entries()) {
-                let strip = this.strips.get(chain);
-                if (!strip) {
-                    strip = new GroupStrip(
-                        this.stripsRow,
-                        chain,
-                        this.callbacks.onSelect,
-                        this.callbacks.onInteraction,
-                        this.callbacks.onFocus,
-                        this.callbacks.onHover,
-                        this.callbacks.onContext,
-                        this.callbacks.onAnnotationContext,
-                    );
-                    this.strips.set(chain, strip);
-                }
-                strip.setData(chainItems, {
-                    colorScheme: this.activeColorScheme,
-                    collapse: this.collapseStateByChain.get(chain),
-                    selection: this.currentSelection,
-                    contextTarget: this.currentContextTarget,
-                    labels: this.annotationMessages,
-                    marks,
-                });
+            if (!this.groupsByChain.has(chain)) {
+                strip.dispose();
+                this.strips.delete(chain);
             }
         }
 
-        this.groups = items;
-        this.callbacks.onRebuilt(naturalVisible);
-        this.renderedStructure = this.structure;
+        const lazy = this.groupsByChain.size > EAGER_CHAIN_LIMIT && typeof IntersectionObserver !== "undefined";
+        this.marks = projectGroupMarks(this.groups, this.regions, this.measurements);
+        let index = 0;
+        for (const [chain, items] of this.groupsByChain) {
+            let strip = this.strips.get(chain);
+            if (!strip) {
+                strip = new GroupStrip(
+                    this.stripsRow,
+                    chain,
+                    this.callbacks.onSelect,
+                    this.callbacks.onInteraction,
+                    this.callbacks.onFocus,
+                    this.callbacks.onHover,
+                    this.callbacks.onContext,
+                    this.callbacks.onAnnotationContext,
+                );
+            }
+            const element = strip.element;
+            const current = this.stripsRow.children[index++];
+            if (current !== element) this.stripsRow.insertBefore(element, current ?? null);
+            strip.setWidth(lazy ? CHAIN_STRIP_WIDTH : undefined);
+            if (lazy && !this.strips.has(chain)) {
+                strip.defer(() => this.mountPendingStrip(element));
+                this.pendingStrips.set(element, { chain, strip });
+            } else {
+                this.strips.set(chain, strip);
+                this.setStripData(strip, chain, items, !lazy);
+            }
+        }
         this.structureNeedsReconcile = false;
+        this.revealSelectedChain();
+        this.showVisibleStrips();
+    }
+
+    private setStripData(strip: GroupStrip, chain: string, items: GroupSelectionItem[], revealSelection: boolean): void {
+        strip.setData(items, {
+            colorScheme: this.activeColorScheme,
+            collapse: this.collapseStateByChain.get(chain),
+            selection: this.currentSelection,
+            contextTarget: this.currentContextTarget,
+            labels: this.annotationMessages,
+            marks: this.marks,
+        }, revealSelection);
+    }
+
+    private revealSelectedChain(): void {
+        if (this.pendingStrips.size === 0) return;
+        const selected = this.currentSelection.items.find(item => item.source_kind === "element"
+            && (item.element_level === "group" || item.element_level === "chain"));
+        if (!selected || selected.source_kind !== "element") return;
+        for (const [element, { chain }] of this.pendingStrips) {
+            if (chain !== (selected.chain_name ?? "?")) continue;
+            this.mountPendingStrip(element, true);
+            break;
+        }
+    }
+
+    private mountPendingStrip(element: Element, revealSelection = false): void {
+        const pending = this.pendingStrips.get(element);
+        if (!pending || !this.visible) return;
+        const { chain, strip } = pending;
+        this.pendingStrips.delete(element);
+        this.stripObserver?.unobserve(element);
+        this.strips.set(chain, strip);
+        this.setStripData(strip, chain, this.groupsByChain.get(chain)!, revealSelection);
+    }
+
+    private showVisibleStrips(): void {
+        if (!this.stripsRow || this.pendingStrips.size === 0 || this.stripObserver) return;
+        const row = this.stripsRow;
+        const bounds = row.getBoundingClientRect();
+        // Read all bounds together before mounting any residue controls.
+        const visible = [...this.pendingStrips.keys()].filter(element => {
+            const { left, right } = element.getBoundingClientRect();
+            return left < bounds.right && right > bounds.left;
+        });
+        for (const element of visible) this.mountPendingStrip(element);
+        if (this.pendingStrips.size === 0) return;
+        const observer = new IntersectionObserver(entries => {
+            if (this.stripObserver !== observer) return;
+            for (const entry of entries) if (entry.isIntersecting) this.mountPendingStrip(entry.target);
+        }, { root: row });
+        this.stripObserver = observer;
+        for (const element of this.pendingStrips.keys()) observer.observe(element);
+    }
+
+    private stopObservingStrips(): void {
+        this.stripObserver?.disconnect();
+        this.stripObserver = undefined;
+    }
+
+    private clearPendingStrips(): void {
+        this.stopObservingStrips();
+        for (const { strip } of this.pendingStrips.values()) strip.dispose();
+        this.pendingStrips.clear();
     }
 
     // ── Header / color-scheme menu ─────────────────────────────

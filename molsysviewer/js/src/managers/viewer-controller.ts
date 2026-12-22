@@ -5217,9 +5217,6 @@ export class MolSysViewerController {
 
     private syncStripOverlaysForMessage(msg: ViewerMessage) {
         switch ((msg as any).op) {
-            case "add_label":
-                this.groupPanel.addLabelOverlay(msg as any);
-                break;
             case "clear_scene":
                 if ((msg as any).options?.labels) this.groupPanel.clearAnnotationOverlays();
                 break;

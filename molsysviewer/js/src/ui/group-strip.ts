@@ -71,6 +71,28 @@ export class GroupStrip {
     private readonly badges = new Map<HTMLSpanElement, { key: string; tag: string }>();
     private activeColorScheme: "neutral" | "physicochemical" = "neutral";
 
+    get element(): HTMLDivElement { return this.root; }
+
+    setWidth(width?: number): void {
+        this.root.style.boxSizing = width === undefined ? "" : "border-box";
+        this.root.style.width = width === undefined ? "" : `${width}px`;
+    }
+
+    /** Keep an offscreen chain in the native tab order until it has controls. */
+    defer(load: () => void): void {
+        this.root.tabIndex = 0;
+        this.root.setAttribute("role", "group");
+        this.root.setAttribute("aria-label", `Chain ${this.chainLabel}`);
+        this.root.onfocus = event => {
+            const previous = event.relatedTarget;
+            const backwards = previous instanceof Node
+                && !!(previous.compareDocumentPosition(this.root) & Node.DOCUMENT_POSITION_PRECEDING);
+            load();
+            const buttons = this.row.querySelectorAll("button");
+            (buttons[backwards ? buttons.length - 1 : 0])?.focus();
+        };
+    }
+
     setColorScheme(scheme: "neutral" | "physicochemical"): void {
         if (this.activeColorScheme !== scheme) {
             this.activeColorScheme = scheme;
@@ -151,7 +173,11 @@ export class GroupStrip {
     }
 
     /** Apply the complete hierarchy snapshot before creating any buttons. */
-    setData(items: GroupSelectionItem[], state: StripState): void {
+    setData(items: GroupSelectionItem[], state: StripState, revealSelection = true): void {
+        if (this.root.onfocus) {
+            this.root.onfocus = null;
+            this.root.removeAttribute("tabindex");
+        }
         this.groupItems = items;
         this.activeColorScheme = state.colorScheme;
         this.storeContext(state.contextTarget);
@@ -164,7 +190,7 @@ export class GroupStrip {
         for (const label of state.labels) this.recordLabel(label);
         const scroll = this.storeSelection(state.selection);
         this.render();
-        if (scroll) this.scrollToSelection();
+        if (scroll && revealSelection) this.scrollToSelection();
     }
 
     setMarks(marks: Map<GroupSelectionItem, GroupMarks>): void {
