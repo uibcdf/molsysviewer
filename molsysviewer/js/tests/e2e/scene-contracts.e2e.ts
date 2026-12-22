@@ -348,18 +348,30 @@ async function run() {
     // =========================================================================
     console.log("[E2E scene-contracts] Scenario: a dynamic region tracks the trajectory");
     {
-        const frames = await page.evaluate(async fixture => {
+        await page.evaluate(async messages => {
+            const controller = (window as BrowserWindow).__controller;
+            await controller.handleMessage({ op: "clear_all" });
+            for (const message of messages) await controller.handleMessage(message);
+        }, sectionFixture.dynamic.messages);
+
+        // System mounts the chain strips when opened. Inspect the visible strip
+        // of the same controller whose native Mol* region is checked below.
+        const studio = page.locator("#root [data-molsysviewer-group-panel]");
+        await studio.locator("[data-molsysviewer-group-panel-toggle]").click();
+        await studio.locator('[data-molsysviewer-group-panel-tab="system"]').click();
+        const system = studio.locator('[data-molsysviewer-group-panel-section="system"]');
+        await system.locator("[data-molsysviewer-group-item]").first().waitFor({ state: "visible" });
+
+        const frames = await system.evaluate(async (section, memberships) => {
             const w = window as BrowserWindow;
             const controller = w.__controller;
-            await controller.handleMessage({ op: "clear_all" });
-            for (const message of fixture.messages) await controller.handleMessage(message);
             const observe = () => {
                 const region = controller.state.regionIndex.get("dyn");
                 const ref = typeof region.component === "string" ? region.component : region.component?.ref;
                 return {
                     ...w.Harness!.inspectScene(controller).regions.dyn,
                     atoms: [...region.atomIndices],
-                    marks: Array.from(document.querySelectorAll("[data-molsysviewer-group-item]"))
+                    marks: Array.from(section.querySelectorAll("[data-molsysviewer-group-item]"))
                         .flatMap((button, i) => button.querySelector("[data-molsysviewer-group-regions]") ? [i] : []),
                     renderedAtoms: controller.plugin.state.data.cells.get(ref)?.obj?.data?.elementCount,
                 };
@@ -374,18 +386,18 @@ async function run() {
                 const stale = observe();
                 if (String(stale.marks) !== String(before.marks)) throw Error("Late frame changed the strip");
                 await controller.handleMessage({ op: "set_dynamic_region_atoms", frame,
-                    regions: [{ tag: "dyn", atom_indices: fixture.memberships[frame] }] });
+                    regions: [{ tag: "dyn", atom_indices: memberships[frame] }] });
                 result.push({ ...observe(), stale: stale.atoms, before: before.atoms });
             }
             return result;
-        }, sectionFixture.dynamic);
+        }, sectionFixture.dynamic.memberships);
         for (const [frame, actual] of frames.entries()) {
-            assert.deepStrictEqual(actual.marks, sectionFixture.dynamic.marks[frame], "strip must track the rendered frame");
             assert.deepStrictEqual(actual.atoms, sectionFixture.dynamic.memberships[frame]);
             assert.strictEqual(actual.atomCount, sectionFixture.dynamic.memberships[frame].length);
             assert.strictEqual(actual.renderedAtoms, actual.atomCount, "native component lost its exact population");
             assert.ok(actual.reprs.length > 0, "the dynamic region lost its representation");
             assert.strictEqual(actual.reprs[0].name, "ball-and-stick");
+            assert.deepStrictEqual(actual.marks, sectionFixture.dynamic.marks[frame], `strip must track rendered frame ${frame}`);
             if (frame > 0) assert.deepStrictEqual(actual.stale, actual.before, "old-frame atoms overwrote the displayed structure");
         }
         console.log(`[E2E scene-contracts]   native three-structure memberships ${frames.map(f => f.atomCount).join(" -> ")}, style retained and stale packets refused`);
