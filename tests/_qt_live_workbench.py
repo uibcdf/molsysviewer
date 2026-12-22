@@ -56,6 +56,7 @@ def main():
         owned, release = Event(), Event()
         previous = view._last_camera_snapshot
         replies = []
+        errors = []
         receive = bridge.event_sink
 
         def hold_scene():
@@ -70,6 +71,9 @@ def main():
                 result = receive(event)
                 replies.append((event["snapshot"], view._last_camera_snapshot is previous))
                 return result
+            except Exception as error:
+                errors.append(type(error).__name__)
+                raise
             finally:
                 release.set()
 
@@ -84,7 +88,9 @@ def main():
                 release.set()
             edit.result(timeout=5)
 
-        assert received and len(replies) == 1, replies
+        diagnostic = {"received": received, "reply_count": len(replies), "errors": errors}
+        (out / "camera-contention.json").write_text(json.dumps(diagnostic, indent=2))
+        assert received and len(replies) == 1 and not errors, diagnostic
         snapshot, deferred = replies[0]
         assert deferred, "The snapshot changed while the worker still owned the scene"
         assert view.camera.get_snapshot() == snapshot
