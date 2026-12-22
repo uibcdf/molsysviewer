@@ -31,6 +31,7 @@ from release_evidence import (  # noqa: E402
     validate_plan,
 )
 from release_gate import STEPS, _run, _summarize  # noqa: E402
+from verify_hosted_core_provider import installed_record, staged_spec  # noqa: E402
 
 
 @pytest.fixture
@@ -188,11 +189,17 @@ def installed_pair_snapshot(plan, run, platform, python, source):
 
 
 def archive_snapshot(text, run, platform, python, receipt=None):
+    files = {f"conda-{platform}-py{python}.txt": text}
+    if receipt is not None:
+        files["installed-pair.json"] = json.dumps(receipt)
+    return run_archive_snapshot(files, run)
+
+
+def run_archive_snapshot(files, run):
     buffer = io.BytesIO()
     with ZipFile(buffer, "w") as archive:
-        archive.writestr(f"conda-{platform}-py{python}.txt", text)
-        if receipt is not None:
-            archive.writestr("installed-pair.json", json.dumps(receipt))
+        for name, text in files.items():
+            archive.writestr(name, text)
     payload = buffer.getvalue()
     artifact = {
         "id": 1000,
@@ -570,6 +577,32 @@ def test_invalid_or_ambiguous_candidate_plan_is_rejected_before_acquisition(cand
         validate_plan(plan)
 
 
+def record_hosted_provider(reader, base, plan, run, change=None):
+    receipt = installed_pair_snapshot(plan, run, "linux-64", "3.14", "staging")
+    provider = receipt.pop("packages")["molsysmt"]
+    receipt["schema"] = "molsysviewer.hosted-core-provider@1"
+    provider.update(name="molsysmt", subdir="linux-64", version=plan["molsysmt"]["version"])
+    receipt["package"] = provider
+    if change == "python":
+        receipt["python"] = "3.13"
+    elif change == "attempt":
+        receipt["run_attempt"] += 1
+    elif change == "digest":
+        provider["sha256"] = "a" * 64
+    elif change == "build":
+        provider["fn"] = provider["fn"].replace("_3.conda", "_0.conda")
+        provider["url"] = provider["url"].replace("_3.conda", "_0.conda")
+    payload, artifact = run_archive_snapshot({"hosted-core-provider.json": json.dumps(receipt)}, run)
+    artifact["name"] = f"hosted-core-provider-attempt-{run['run_attempt']}"
+    if change == "expired":
+        artifact["expired"] = True
+    artifacts = [] if change == "missing" else [artifact]
+    reader.cache[base + "/artifacts?per_page=100"] = json.dumps(
+        {"total_count": len(artifacts), "artifacts": artifacts}
+    ).encode()
+    reader.cache[f"repos/uibcdf/molsysviewer/actions/artifacts/{artifact['id']}/zip"] = payload
+
+
 def test_hosted_core_is_independent_of_a_successful_remote_job(candidate):
     checkout, plan, path = candidate
     path.write_text(json.dumps(plan))
@@ -584,6 +617,7 @@ def test_hosted_core_is_independent_of_a_successful_remote_job(candidate):
         "path": ".github/workflows/CI_e2e.yaml",
         "status": "completed",
         "conclusion": "success",
+        "run_started_at": "2026-10-01T10:00:00Z",
     }
     jobs = {
         "total_count": 1,
@@ -601,6 +635,7 @@ def test_hosted_core_is_independent_of_a_successful_remote_job(candidate):
     reader.cache[base] = json.dumps(run).encode()
     job_path = base + "/attempts/1/jobs?per_page=100"
     reader.cache[job_path] = json.dumps(jobs).encode()
+    record_hosted_provider(reader, base, plan, run)
     context = CandidateEvidence(path, checkout, reader=reader)
     assert context.evaluate("hosted_e2e")[0] == "PASS"
     jobs["jobs"][0]["steps"][0]["conclusion"] = "skipped"
@@ -624,6 +659,12 @@ def test_hosted_core_is_independent_of_a_successful_remote_job(candidate):
         ("duplicate-control", "FAIL"),
         ("other-attempt", "FAIL"),
         ("incomplete", "FAIL"),
+        ("provider-missing", "BLOCKED"),
+        ("provider-expired", "BLOCKED"),
+        ("provider-attempt", "FAIL"),
+        ("provider-python", "FAIL"),
+        ("provider-build", "FAIL"),
+        ("provider-digest", "FAIL"),
     ],
 )
 def test_hosted_core_allows_only_inactive_backlog_control(candidate, change, expected):
@@ -668,7 +709,35 @@ def test_hosted_core_allows_only_inactive_backlog_control(candidate, change, exp
     base = f"repos/uibcdf/molsysviewer/actions/runs/{identity['id']}"
     reader.cache[base] = json.dumps(run).encode()
     reader.cache[base + f"/attempts/{identity['attempt']}/jobs?per_page=100"] = json.dumps(jobs).encode()
+    provider_change = change.removeprefix("provider-") if change.startswith("provider-") else None
+    record_hosted_provider(reader, base, plan, run, provider_change)
     assert CandidateEvidence(path, checkout, reader=reader).evaluate("hosted_e2e")[0] == expected
+
+
+def test_hosted_provider_spec_rejects_wrong_version_or_unpinned_archive():
+    filename = "molsysmt-1.0.0-pyabi3habcdef_3.conda"
+    digest = "f" * 64
+    assert staged_spec("1.0.0", filename, digest) == "molsysmt=1.0.0=pyabi3habcdef_3"
+    for version, archive, checksum in (
+        ("0.25.0", filename, digest),
+        ("1.0.0", filename.replace("pyabi3", "py314"), digest),
+        ("1.0.0", filename, ""),
+        ("1.0.0", "https://example.org/" + filename, digest),
+    ):
+        with pytest.raises(InvalidEvidence):
+            staged_spec(version, archive, checksum)
+
+
+def test_hosted_provider_record_requires_one_conda_installation(tmp_path):
+    metadata = tmp_path / "conda-meta"
+    metadata.mkdir()
+    with pytest.raises(InvalidEvidence, match="one installed"):
+        installed_record(tmp_path)
+    (metadata / "molsysmt-1.0.0-first.json").write_text(json.dumps({"name": "molsysmt", "fn": "archive.conda"}))
+    assert installed_record(tmp_path)["fn"] == "archive.conda"
+    (metadata / "molsysmt-1.0.0-second.json").write_text(json.dumps({"name": "molsysmt"}))
+    with pytest.raises(InvalidEvidence, match="one installed"):
+        installed_record(tmp_path)
 
 
 @pytest.mark.parametrize("selection", ["does-not-exist", "conda,", "conda,conda"])

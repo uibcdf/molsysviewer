@@ -29,7 +29,7 @@ Ordinary unfiltered pytest still runs both scopes.
 | --- | --- | --- |
 | `conda` | Exact staging pair run, explicit environments and installed SHA-256 receipts | The declared archives install from staging on four platforms and Python 3.11–3.14. |
 | `public_conda` | A separate public pair run, its environments and SHA-256 receipts, public label and repodata | Those exact files are public, solver-visible and installed together. |
-| `hosted_e2e` | Successful hosted core E2E at the Viewer candidate commit | The hosted core browser lane ran successfully for that commit. |
+| `hosted_e2e` | Successful hosted core E2E at the MolSysViewer candidate commit and the attempt's staged MolSysMT archive receipt | The hosted core browser lane ran on the declared source and Linux provider archive. |
 
 The gate retains the local Python, JS, TypeScript, runtime, performance,
 core-browser, citation, version and devguide steps. Staging success satisfies
@@ -94,6 +94,19 @@ The hosted core profile permits the completed/skipped state only for the exact
 conditional `Check skipped-commit backlog` control job. A duplicate control,
 failed control, unknown skipped job or omitted core-test step fails. This rule
 does not relax the installed scientific matrices.
+
+Dispatch the staged core lane of `CI_e2e.yaml` on the agreed MolSysViewer
+producer ref with `use_staging=true`, `e2e_lane=core`, the two versions,
+`molsysmt_filename` and `molsysmt_sha256` from the declared `linux-64`
+artifact. The runner selects the version and build encoded in that filename.
+Before core E2E it verifies the installed Conda record and records the Python
+and Rust import paths and file hashes. The artifact named
+`hosted-core-provider-attempt-<attempt>` binds the archive, Python 3.14 and
+producer commit to that run and attempt. The release gate checks the ZIP
+digest, association and receipt against the candidate declaration. Require
+this evidence for 1.0. Existing hosted
+evidence without a provider receipt remains available in the explicit 0.x
+assessment mode.
 
 For `uibcdf/molsysmt#775`, the producer emits one
 `conda-<source>-<platform>-py<python>-attempt-<attempt>` artifact per cell.

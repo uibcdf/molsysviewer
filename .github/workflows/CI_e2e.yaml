@@ -20,6 +20,14 @@ on:
         required: true
         default: 0.23.0
         type: string
+      molsysmt_filename:
+        description: Exact linux-64 MolSysMT archive for the staged core lane
+        required: false
+        type: string
+      molsysmt_sha256:
+        description: SHA-256 of the staged MolSysMT archive for the core lane
+        required: false
+        type: string
       viewer_version:
         description: Intended Viewer release version when use_staging is true
         required: true
@@ -69,10 +77,23 @@ jobs:
       !cancelled() && inputs.probe_backlog != true
       && (needs.nightly-decision.result != 'success' || needs.nightly-decision.outputs.run_full == 'true')
       && !(github.event_name == 'push' && contains(github.event.head_commit.message, '[skip ci]'))
+    env:
+      MOLSYSMT_VERSION: ${{ inputs.molsysmt_version }}
+      MOLSYSMT_FILENAME: ${{ inputs.molsysmt_filename }}
+      MOLSYSMT_SHA256: ${{ inputs.molsysmt_sha256 }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+
+      - name: Select exact staged MolSysMT archive
+        id: staged-provider
+        if: github.event_name == 'workflow_dispatch' && inputs.use_staging && inputs.e2e_lane == 'core'
+        shell: bash
+        run: |
+          set -euo pipefail
+          spec=$(python3 devtools/verify_hosted_core_provider.py spec)
+          printf 'spec=%s\n' "$spec" >> "$GITHUB_OUTPUT"
 
       # The suite needs the Python package, not only Node: `npm run build` reads
       # `molsysviewer/_version.py`, which exists only once the package is installed, and
@@ -93,7 +114,7 @@ jobs:
           create-args: >-
             python=3.14
             ${{ inputs.use_staging && '--override-channels --channel uibcdf/label/staging --channel uibcdf --channel conda-forge --channel ambermd' || '' }}
-            ${{ inputs.use_staging && format('molsysmt={0}', inputs.molsysmt_version) || '' }}
+            ${{ inputs.use_staging && (steps.staged-provider.outputs.spec || format('molsysmt={0}', inputs.molsysmt_version)) || '' }}
 
       - name: Validate and locally tag the exact Viewer source candidate
         id: viewer-candidate-tag
@@ -154,6 +175,12 @@ jobs:
           test -x /usr/bin/google-chrome
           /usr/bin/google-chrome --version
 
+      - name: Verify exact staged MolSysMT archive
+        id: verify-staged-provider
+        if: github.event_name == 'workflow_dispatch' && inputs.use_staging && inputs.e2e_lane == 'core'
+        shell: bash -l {0}
+        run: python devtools/verify_hosted_core_provider.py record > "$RUNNER_TEMP/hosted-core-provider.json"
+
       # The 1.0 gate covers the local/core browser product. The three remote
       # preview suites remain runnable in the portable and server-gpu lanes,
       # but their certification belongs to post-1.0 (#100). Core still fails
@@ -165,6 +192,14 @@ jobs:
         env:
           PW_CHROMIUM_BIN: /usr/bin/google-chrome
         run: npm run test:e2e:core
+
+      - name: Preserve hosted core provider receipt
+        if: ${{ !cancelled() && steps.verify-staged-provider.outcome == 'success' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: hosted-core-provider-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/hosted-core-provider.json
+          if-no-files-found: error
 
       - name: Run remote preview E2E diagnostics
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.e2e_lane == 'remote-portable' }}

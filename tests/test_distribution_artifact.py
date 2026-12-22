@@ -601,7 +601,10 @@ def test_hosted_gates_can_select_the_exact_coordinated_staging_candidate():
             assert "\n  - uibcdf\n" in condarc
             assert "inputs.use_staging && '--override-channels" in create_args
             assert "--channel uibcdf/label/staging --channel uibcdf --channel conda-forge" in create_args
-            assert "inputs.use_staging && format('molsysmt={0}', inputs.molsysmt_version)" in create_args
+            if workflow_name == "CI_e2e.yaml":
+                assert "inputs.use_staging && (steps.staged-provider.outputs.spec" in create_args
+            else:
+                assert "inputs.use_staging && format('molsysmt={0}', inputs.molsysmt_version)" in create_args
 
 
 def test_e2e_uses_the_hosted_browser_it_checks():
@@ -622,6 +625,27 @@ def test_e2e_uses_the_hosted_browser_it_checks():
     assert len(remote_steps) == 1
     assert "workflow_dispatch" in remote_steps[0]["if"]
     assert not any("playwright install" in step.get("run", "") for step in steps)
+
+
+def test_staged_core_selects_and_records_the_exact_molsysmt_archive():
+    workflow = yaml.safe_load((ROOT / ".github/workflows/CI_e2e.yaml").read_text(encoding="utf-8"))
+    inputs = workflow.get("on", workflow.get(True))["workflow_dispatch"]["inputs"]
+    assert {"molsysmt_filename", "molsysmt_sha256"} <= inputs.keys()
+    steps = {step["name"]: index for index, step in enumerate(workflow["jobs"]["e2e"]["steps"]) if "name" in step}
+    assert (
+        steps["Select exact staged MolSysMT archive"]
+        < steps["Setup conda env"]
+        < steps["Verify exact staged MolSysMT archive"]
+        < steps["Run core E2E tests"]
+        < steps["Preserve hosted core provider receipt"]
+    )
+    ordered = workflow["jobs"]["e2e"]["steps"]
+    verify = ordered[steps["Verify exact staged MolSysMT archive"]]
+    assert "inputs.use_staging && inputs.e2e_lane == 'core'" in verify["if"]
+    receipt = ordered[steps["Preserve hosted core provider receipt"]]
+    assert f"steps.{verify['id']}.outcome == 'success'" in receipt["if"]
+    assert receipt["with"]["name"] == "hosted-core-provider-attempt-${{ github.run_attempt }}"
+    assert receipt["with"]["if-no-files-found"] == "error"
 
 
 def test_hosted_python_suite_installs_its_build_and_example_requirements():

@@ -282,25 +282,48 @@ def check_installed_pair(receipt, plan, run, platform, python, label):
     require(
         isinstance(packages, dict) and packages.keys() == files.keys(), "installed-pair receipt lacks the exact pair"
     )
+    for name, file in files.items():
+        check_installed_archive(packages[name], name, file, label)
+
+
+def check_installed_archive(record, name, file, label):
     channel = "uibcdf/label/staging" if label == "staging" else "uibcdf"
     channel_url = f"https://conda.anaconda.org/{channel}"
-    for name, file in files.items():
-        record = packages[name]
-        subdir = file["subdir"]
-        require(
-            record.get("channel") in (channel, channel_url, f"{channel}/{subdir}", f"{channel_url}/{subdir}")
-            and record.get("url") == f"{channel_url}/{subdir}/{file['filename']}"
-            and record.get("fn") == file["filename"],
-            f"installed-pair {name} coordinate/channel differs",
-        )
-        require(record.get("sha256") == file["sha256"], f"installed-pair {name} SHA-256 differs")
+    subdir = file["subdir"]
+    require(
+        record.get("channel") in (channel, channel_url, f"{channel}/{subdir}", f"{channel_url}/{subdir}")
+        and record.get("url") == f"{channel_url}/{subdir}/{file['filename']}"
+        and record.get("fn") == file["filename"],
+        f"installed {name} coordinate/channel differs",
+    )
+    require(record.get("sha256") == file["sha256"], f"installed {name} SHA-256 differs")
 
 
-def read_environment_archive(payload, artifact, run, platform, python, *, legacy=False):
-    require(len(payload) <= LIMIT, "environment artifact exceeds size limit")
+def check_hosted_provider(receipt, run, version, file):
+    """Bind the provider used by core E2E to the exact Linux staging archive."""
+    require(receipt.get("schema") == "molsysviewer.hosted-core-provider@1", "unknown hosted provider receipt schema")
+    require(
+        type(receipt.get("run_id")) is int
+        and receipt["run_id"] == run["id"]
+        and type(receipt.get("run_attempt")) is int
+        and receipt["run_attempt"] == run["run_attempt"]
+        and receipt.get("candidate_sha") == run["head_sha"]
+        and receipt.get("python") == "3.14",
+        "hosted provider receipt belongs to another run, attempt, commit or Python",
+    )
+    record = receipt["package"]
+    require(
+        record.get("name") == "molsysmt" and record.get("version") == version and record.get("subdir") == "linux-64",
+        "hosted provider name, version or platform differs",
+    )
+    check_installed_archive(record, "molsysmt", file, "staging")
+
+
+def read_run_archive(payload, artifact, run, expected):
+    require(len(payload) <= LIMIT, "run artifact exceeds size limit")
     require(
         artifact.get("digest") == "sha256:" + hashlib.sha256(payload).hexdigest(),
-        "GitHub environment artifact digest differs",
+        "GitHub run artifact digest differs",
     )
     require(
         artifact.get("workflow_run", {}).get("id") == run["id"]
@@ -312,16 +335,20 @@ def read_environment_archive(payload, artifact, run, platform, python, *, legacy
         "artifact predates the selected run attempt",
     )
     with ZipFile(io.BytesIO(payload)) as archive:
-        environment = f"conda-{platform}-py{python}.txt"
-        expected = [environment] if legacy else [environment, "installed-pair.json"]
-        require(sorted(archive.namelist()) == sorted(expected), "environment artifact contains unexpected files")
+        require(sorted(archive.namelist()) == sorted(expected), "run artifact contains unexpected files")
         require(
             sum(archive.getinfo(name).file_size for name in expected) <= LIMIT,
-            "expanded environment artifact exceeds size limit",
+            "expanded run artifact exceeds size limit",
         )
-        text = archive.read(environment).decode("utf-8")
-        receipt = None if legacy else json.loads(archive.read("installed-pair.json"))
-        return text, receipt
+        return {name: archive.read(name) for name in expected}
+
+
+def read_environment_archive(payload, artifact, run, platform, python, *, legacy=False):
+    environment = f"conda-{platform}-py{python}.txt"
+    expected = [environment] if legacy else [environment, "installed-pair.json"]
+    files = read_run_archive(payload, artifact, run, expected)
+    receipt = None if legacy else json.loads(files["installed-pair.json"])
+    return files[environment].decode("utf-8"), receipt
 
 
 class LiveEvidence:
@@ -398,17 +425,38 @@ class CandidateEvidence:
         )
 
     def _hosted(self, plan):
-        run, document, _ = self._run("uibcdf/molsysviewer", plan["hosted_e2e"])
+        repository = "uibcdf/molsysviewer"
+        run, document, base = self._run(repository, plan["hosted_e2e"])
         check_run(
             run,
             plan["hosted_e2e"],
-            "uibcdf/molsysviewer",
+            repository,
             ".github/workflows/CI_e2e.yaml",
             plan["molsysviewer"]["commit"],
         )
         jobs = check_jobs(document, run["id"], run["run_attempt"], allowed_skipped=("Check skipped-commit backlog",))
         core = [item for job in jobs for item in job.get("steps", []) if item.get("name") == "Run core E2E tests"]
         require(len(core) == 1 and core[0].get("conclusion") == "success", "hosted core E2E was absent or skipped")
+        inventory = self.reader.github(base + "/artifacts?per_page=100")
+        artifacts = inventory.get("artifacts", [])
+        require(inventory.get("total_count") == len(artifacts), "incomplete artifact inventory")
+        name = f"hosted-core-provider-attempt-{run['run_attempt']}"
+        matches = [item for item in artifacts if item.get("name") == name]
+        if not matches:
+            if self.pre_release:
+                return
+            raise MissingEvidence(f"missing hosted provider artifact {name}")
+        require(len(matches) == 1, f"ambiguous hosted provider artifact {name}")
+        artifact = matches[0]
+        if artifact.get("expired") is not False:
+            raise MissingEvidence(f"expired hosted provider artifact {name}; repeat the exact core job")
+        require(type(artifact.get("id")) is int and artifact["id"] > 0, "invalid artifact ID")
+        payload = self.reader.github(f"repos/{repository}/actions/artifacts/{artifact['id']}/zip", binary=True)
+        filename = "hosted-core-provider.json"
+        files = read_run_archive(payload, artifact, run, [filename])
+        check_hosted_provider(
+            json.loads(files[filename]), run, plan["molsysmt"]["version"], pair_files(plan, "linux-64")["molsysmt"]
+        )
 
     def _pair(self, plan, source):
         step = "conda" if source == "staging" else "public_conda"

@@ -110,7 +110,7 @@ STEPS = (
     ),
     Step("conda", "the exact installed Conda pair from staging", None, evidence=True),
     Step("public_conda", "the exact installed pair and solver-visible public files", None, evidence=True),
-    Step("hosted_e2e", "hosted core E2E at the exact Viewer candidate commit", None, evidence=True),
+    Step("hosted_e2e", "hosted core E2E with the exact MolSysViewer commit and MolSysMT archive", None, evidence=True),
 )
 
 
