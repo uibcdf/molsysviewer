@@ -4,19 +4,24 @@ import os
 from pathlib import Path
 
 
-def notebook_cells(output, expected):
+def notebook_cells(output, expected, *, trace_mount=False):
     study = Path(os.environ["MOLSYSVIEWER_HP35_STUDY"]).resolve(strict=True)
     fixture = Path(os.environ["MOLSYSVIEWER_HP35_FIXTURE"]).resolve(strict=True)
     observer = Path(os.environ["MOLSYSVIEWER_INSTALLED_OBSERVER"]).resolve(strict=True)
     receipt = Path(os.environ["MOLSYSVIEWER_INSTALLED_PAIR_RECEIPT"]).resolve(strict=True)
     return [
-        f"""from io import BytesIO
+        f"""from time import perf_counter_ns, time_ns
+_cell_start = dict(event='cell_start', ms=perf_counter_ns()/1e6, epoch_ms=time_ns()/1e6)
+from io import BytesIO
 from pathlib import Path
 from PIL import Image
 from IPython.display import display
 import asyncio, hashlib, json, os, runpy, zipfile
 import numpy as np
 import molsysviewer as msv
+_imports_ready = dict(event='imports_ready', ms=perf_counter_ns()/1e6, epoch_ms=time_ns()/1e6)
+_trace_mount = {trace_mount!r}
+_mount_traces = {{}}
 
 _output = Path({str(output)!r})
 _study = Path({str(study)!r})
@@ -50,11 +55,74 @@ def confirm_source(view):
 def report(value):
     print('MSV_HP35 ' + json.dumps(value))
 
-view = msv.load_session(_session)
+def open_scale_movie(trace):
+    if not _trace_mount:
+        return msv.load_session(_session)
+    import shutil
+    from unittest.mock import patch
+    import molsysmt as msm
+    from molsysviewer.viewer import core
+
+    def note(event, **fields):
+        trace.append(dict(event=event, ms=perf_counter_ns()/1e6, epoch_ms=time_ns()/1e6, **fields))
+
+    copy = shutil.copyfileobj
+    convert = msm.convert
+    def copy_structure(source, target, *args, **kwargs):
+        if getattr(source, 'name', None) != 'structure.h5msm':
+            return copy(source, target, *args, **kwargs)
+        note('structure_extract_start')
+        try:
+            return copy(source, target, *args, **kwargs)
+        finally:
+            note('structure_extract_end')
+    def convert_structure(source, *args, **kwargs):
+        if not isinstance(source, str) or Path(source).name != 'structure.h5msm':
+            return convert(source, *args, **kwargs)
+        note('h5msm_start')
+        try:
+            return convert(source, *args, **kwargs)
+        finally:
+            note('h5msm_end')
+
+    note('session_load_start')
+    with patch.object(shutil, 'copyfileobj', copy_structure), patch.object(msm, 'convert', convert_structure):
+        opened = msv.load_session(_session)
+    note('session_load_end')
+    _mount_traces[opened.widget.runtime_viewer_id] = trace
+    send = opened.widget.send
+    def track_send(content, buffers=None):
+        op = content.get('op') if isinstance(content, dict) else None
+        if op not in {{'structure_data_begin', 'structure_data_chunk'}}:
+            return send(content, buffers=buffers)
+        note(op + '_send', bytes=sum(memoryview(item).nbytes for item in (buffers or ())))
+        return send(content, buffers=buffers)
+    opened.widget.send = track_send
+
+    # The real ready callback serializes the current projection before sending
+    # it. Restore the serializer immediately after that one observed call.
+    serialize = core.serialize_array_native_molsys
+    def serialize_structure(*args, **kwargs):
+        note('serialize_start')
+        try:
+            return serialize(*args, **kwargs)
+        finally:
+            core.serialize_array_native_molsys = serialize
+            note('serialize_end')
+    core.serialize_array_native_molsys = serialize_structure
+    return opened
+
+def before_display(opened):
+    if _trace_mount:
+        _mount_traces[opened.widget.runtime_viewer_id].append(
+            dict(event='display', ms=perf_counter_ns()/1e6, epoch_ms=time_ns()/1e6))
+
+view = open_scale_movie([_cell_start, _imports_ready])
 _recipe = view.movie.to_dict()
 confirm_source(view)
 _baseline = observe('start')
 print('MSV_OPEN ' + view.widget.runtime_viewer_id)
+before_display(view)
 display(view)
 
 async def capture():
@@ -82,12 +150,14 @@ async def capture():
     confirm_source(view)
     return dict(frames=frames, progress=progress, seconds=seconds, archive_sha256=digest(archive))
 """,
-        """view.close()
+        """_recovery = [dict(event='cell_start', ms=perf_counter_ns()/1e6, epoch_ms=time_ns()/1e6)]
+view.close()
 assert view.closed
-restored = msv.load_session(_session)
+restored = open_scale_movie(_recovery)
 assert restored.molsys is not view.molsys and restored.movie.to_dict() == _recipe
 confirm_source(restored)
 print('MSV_OPEN ' + restored.widget.runtime_viewer_id)
+before_display(restored)
 display(restored)
 """,
     ]

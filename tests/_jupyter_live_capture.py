@@ -28,6 +28,7 @@ _PROFILES = (
     "movie",
     "movie-story",
     "scale-movie",
+    "scale-movie-mount",
     "result-plots",
     "site-picks",
     "point-placement",
@@ -438,7 +439,7 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
     interrupted = None
     started = time.monotonic()
     scope = f"Actual Jupyter/kernel/anywidget/Mol* {profile} receiving; no installed or visible Qt claim."
-    if profile == "scale-movie":
+    if profile in {"scale-movie", "scale-movie-mount"}:
         scope = "Actual Jupyter/kernel/anywidget/Mol* scale Movie receiving with verified Linux wheels."
     result = {
         "scope": scope,
@@ -581,7 +582,7 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
             ]
         elif profile in {
             "movie", "movie-story", "result-plots", "site-picks", "point-placement", "studio-review",
-            "publication", "cycles", "cycles-linked", "cycles-movie", "scale-movie",
+            "publication", "cycles", "cycles-linked", "cycles-movie", "scale-movie", "scale-movie-mount",
         }:
             import runpy
 
@@ -605,11 +606,13 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
                 if spec is None or spec.origin is None:
                     raise RuntimeError(f"The {profile} receiving profile requires {name}.")
                 expected[name] = spec.origin
-            fixture = "_jupyter_" + profile.replace("-", "_") + ".py"
+            fixture_profile = "scale-movie" if profile == "scale-movie-mount" else profile
+            fixture = "_jupyter_" + fixture_profile.replace("-", "_") + ".py"
             helpers = runpy.run_path(str(Path(__file__).with_name(fixture)))
             if profile == "studio-review":
                 helpers["prepare_figure"](output)
-            cells = helpers["notebook_cells"](output, expected)
+            options = {"trace_mount": True} if profile == "scale-movie-mount" else {}
+            cells = helpers["notebook_cells"](output, expected, **options)
             notebook["cells"] = [
                 {
                     "id": f"{profile}-{index}",
@@ -660,6 +663,7 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
                     "movie": "_jupyter_live_capture.mjs",
                     "movie-story": "_jupyter_live_capture.mjs",
                     "scale-movie": "_jupyter_scale_movie.mjs",
+                    "scale-movie-mount": "_jupyter_scale_movie.mjs",
                     "result-plots": "_jupyter_result_plots.mjs",
                     "site-picks": "_jupyter_site_picks.mjs",
                     "point-placement": "_jupyter_point_placement.mjs",

@@ -4,10 +4,12 @@ import { readFile, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { assertHp35Sample, readHp35Inputs, readHp35Native } from "../molsysviewer/js/tests/perf/hp35-section-oracle.mjs";
+import { traceHp35Mount } from "./_jupyter_hp35_mount.mjs";
 
 const config = JSON.parse(await readFile(process.env.MOLSYSVIEWER_JUPYTER_CAPTURE_SETTINGS, "utf8"));
 const inputs = await readHp35Inputs(process.env.MOLSYSVIEWER_HP35_STUDY, process.env.MOLSYSVIEWER_HP35_FIXTURE);
 const { plan } = inputs;
+const mountOnly = config.profile === "scale-movie-mount";
 const { chromium } = createRequire(join(config.viewer_root, "molsysviewer/js/package.json"))("playwright");
 const browser = await chromium.launch({
     executablePath: process.env.PW_CHROMIUM_BIN || "/usr/bin/google-chrome",
@@ -29,7 +31,9 @@ try {
                 if (!Controller) return;
                 const create = Controller.create;
                 Controller.create = async function (...args) {
+                    const settle = window.traceHp35Mount?.(args[3]?.model);
                     const controller = await create.apply(this, args);
+                    settle?.(controller);
                     window.hp35Controllers.push(controller);
                     return controller;
                 };
@@ -37,6 +41,12 @@ try {
         });
     });
     await page.addInitScript({ content: `window.readHp35Native = ${readHp35Native.toString()}` });
+    if (mountOnly) {
+        const traceInputs = { atomCount: inputs.atomCount, plan, detail: process.env.MOLSYSVIEWER_HP35_MOUNT_DETAIL === "1" };
+        await page.addInitScript({ content: `window.hp35MountTraces = new Map();
+            window.hp35MountInputs = ${JSON.stringify(traceInputs)};
+            window.traceHp35Mount = ${traceHp35Mount.toString()};` });
+    }
     const cdp = await browser.newBrowserCDPSession();
     report.gpu_pid = (await cdp.send("SystemInfo.getProcessInfo")).processInfo.find(row => row.type === "GPU")?.id;
     console.log(`Chromium GPU PID ${report.gpu_pid}`);
@@ -54,10 +64,12 @@ try {
 
     async function mount(index) {
         const started = performance.now();
-        await page.evaluate(async index => {
+        const command = await page.evaluate(async index => {
             const app = window.jupyterapp;
             app.shell.currentWidget.content.activeCellIndex = index;
+            const stamp = { event: "cell_dispatch", ms: performance.now(), epoch_ms: Date.now() };
             await app.commands.execute("notebook:run-cell");
+            return stamp;
         }, index);
         const result = await page.evaluate(index => {
             const output = window.jupyterapp.shell.currentWidget.content.widgets[index].model.outputs.toJSON();
@@ -77,7 +89,14 @@ try {
         }, { index, viewerId, atoms: inputs.atomCount }, { timeout: 60_000 });
         const native = await witness(viewerId);
         assertHp35Sample(inputs, native, 0);
-        return { viewerId, ms: performance.now() - started, native };
+        const opened = { viewerId, ms: performance.now() - started, native };
+        if (mountOnly) {
+            await page.waitForFunction(viewerId => window.hp35MountTraces.get(viewerId)?.draw, viewerId);
+            const trace = await page.evaluate(id => window.hp35MountTraces.get(id), viewerId);
+            assertHp35Sample(inputs, trace.draw, 0);
+            opened.trace = { events: [command, ...trace.events], draw: trace.draw };
+        }
+        return opened;
     }
 
     async function kernel(code) {
@@ -112,69 +131,105 @@ report(dict(sample=sample, seconds=monotonic() - started))`);
     }
 
     report.open = await mount(0);
-    const { viewerId } = report.open;
-    report.stage = "scale Movie seek";
-    for (const time of [0, 1699, 1700, 3400, 5100, 2990]) await seek("view", time);
-
-    report.stage = "scale Movie preview";
-    await kernel("await view.movie.seek_async(0)\npreview = asyncio.create_task(view.movie.play_async())\nreport(True)");
-    await page.waitForFunction(viewerId => window.hp35Controllers.some(c => c.model.get("runtime_viewer_id") === viewerId
-        && c.trajectory.getTrajectoryState().currentFrame === 5), viewerId);
-    const paused = await kernel("paused = await view.movie.pause_async()\nawait preview\nreport(paused)");
-    const pausedNative = await witness(viewerId);
-    report.preview = { paused, pausedNative };
-    assert.ok(paused.time_ms >= 1700 && paused.time_ms < 5100);
-    assertHp35Sample(inputs, pausedNative, paused.time_ms);
-    const played = await kernel("started = monotonic()\nplayed = await view.movie.play_async(start_time_ms=paused['time_ms'])\nreport(dict(sample=played, seconds=monotonic()-started))");
-    const endNative = await witness(viewerId);
-    assert.equal(played.sample.time_ms, plan.duration_ms);
-    assertHp35Sample(inputs, endNative, played.sample.time_ms);
-    Object.assign(report.preview, { played, endNative });
-
-    report.stage = "scale Movie export";
-    await page.evaluate(({ viewerId, indices }) => {
-        const c = window.hp35Controllers.find(c => c.model.get("runtime_viewer_id") === viewerId);
-        const render = c.getImageDataUri;
-        const captures = [];
-        c.getImageDataUri = async function (options) {
-            const native = window.readHp35Native({ indices, viewerId });
-            const started = performance.now();
-            const png = await render.call(this, options);
-            const pngBytes = Uint8Array.from(atob(png.split(",")[1]), letter => letter.charCodeAt(0));
-            const hash = await crypto.subtle.digest("SHA-256", pngBytes);
-            const checksum = Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, "0")).join("");
-            captures.push({ native, png_sha256: checksum, capture_ms: performance.now() - started,
-                width: options.width, height: options.height });
-            return png;
-        };
-        window.finishHp35Captures = () => {
-            c.getImageDataUri = render;
-            return captures;
-        };
-    }, { viewerId, indices: plan.atom_indices });
-    report.archive = await kernel("report(await capture())");
-    report.captures = await page.evaluate(() => window.finishHp35Captures());
-    assert.equal(report.captures.length, 14);
-    for (const [index, capture] of report.captures.entries()) {
-        assert.equal(report.archive.progress[index].frame_index, index);
-        assert.equal(report.archive.progress[index].time_ms, 500 * index);
-        assert.deepEqual([capture.width, capture.height], [640, 480]);
-        assert.equal(capture.png_sha256, report.archive.frames[index].png_sha256);
-        assertHp35Sample(inputs, capture.native, 500 * index);
+    if (mountOnly) {
+        report.stage = "scale Movie recovery";
+        report.recovered = await mount(1);
+        assert.notEqual(report.recovered.viewerId, report.open.viewerId);
+        report.timing = await kernel(`confirm_source(restored)
+restored.close()
+end = observe('end', baseline=_baseline)
+report(dict(python=_mount_traces, closed=view.closed and restored.closed, pid=os.getpid(),
+    loaded=len(end['loaded_modules'])))`);
+        assert.equal(report.timing.closed, true);
+        for (const mount of [report.open, report.recovered]) {
+            const py = report.timing.python[mount.viewerId];
+            const browser = mount.trace.events;
+            for (const event of ["session_load_start", "session_load_end", "structure_extract_start",
+                "structure_extract_end", "h5msm_start", "h5msm_end", "display", "serialize_start",
+                "serialize_end", "structure_data_begin_send"]) {
+                assert.equal(py.filter(row => row.event === event).length, 1, event);
+            }
+            for (const event of ["ready", "controller_start", "controller_ready", "structure_data_begin_received",
+                "native_load_start", "native_load_end", "first_confirmed_draw"]) {
+                assert.equal(browser.filter(row => row.event === event).length, 1, event);
+            }
+            const sent = py.filter(row => row.event === "structure_data_chunk_send").map(row => row.bytes);
+            const received = browser.filter(row => row.event === "structure_data_chunk_received").map(row => row.bytes);
+            assert.equal(received.reduce((sum, bytes) => sum + bytes, 0), 12583080);
+            assert.deepEqual(sent, received);
+        }
+        assert.deepEqual(report.page_errors, []);
+        report.outcome = "passed";
+        console.log("HP35 Movie: both mounts reached the verified native first draw with matched transfer buffers.");
+    } else {
+        await receiveMovie();
     }
 
-    report.stage = "scale Movie recovery";
-    report.recovered = await mount(1);
-    assert.notEqual(report.recovered.viewerId, viewerId);
-    for (const time of [6800, 3400, 0]) await seek("restored", time);
-    report.close = await kernel(`confirm_source(restored)
+    async function receiveMovie() {
+        const { viewerId } = report.open;
+        report.stage = "scale Movie seek";
+        for (const time of [0, 1699, 1700, 3400, 5100, 2990]) await seek("view", time);
+
+        report.stage = "scale Movie preview";
+        await kernel("await view.movie.seek_async(0)\npreview = asyncio.create_task(view.movie.play_async())\nreport(True)");
+        await page.waitForFunction(viewerId => window.hp35Controllers.some(c => c.model.get("runtime_viewer_id") === viewerId
+            && c.trajectory.getTrajectoryState().currentFrame === 5), viewerId);
+        const paused = await kernel("paused = await view.movie.pause_async()\nawait preview\nreport(paused)");
+        const pausedNative = await witness(viewerId);
+        report.preview = { paused, pausedNative };
+        assert.ok(paused.time_ms >= 1700 && paused.time_ms < 5100);
+        assertHp35Sample(inputs, pausedNative, paused.time_ms);
+        const played = await kernel("started = monotonic()\nplayed = await view.movie.play_async(start_time_ms=paused['time_ms'])\nreport(dict(sample=played, seconds=monotonic()-started))");
+        const endNative = await witness(viewerId);
+        assert.equal(played.sample.time_ms, plan.duration_ms);
+        assertHp35Sample(inputs, endNative, played.sample.time_ms);
+        Object.assign(report.preview, { played, endNative });
+
+        report.stage = "scale Movie export";
+        await page.evaluate(({ viewerId, indices }) => {
+            const c = window.hp35Controllers.find(c => c.model.get("runtime_viewer_id") === viewerId);
+            const render = c.getImageDataUri;
+            const captures = [];
+            c.getImageDataUri = async function (options) {
+                const native = window.readHp35Native({ indices, viewerId });
+                const started = performance.now();
+                const png = await render.call(this, options);
+                const pngBytes = Uint8Array.from(atob(png.split(",")[1]), letter => letter.charCodeAt(0));
+                const hash = await crypto.subtle.digest("SHA-256", pngBytes);
+                const checksum = Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, "0")).join("");
+                captures.push({ native, png_sha256: checksum, capture_ms: performance.now() - started,
+                    width: options.width, height: options.height });
+                return png;
+            };
+            window.finishHp35Captures = () => {
+                c.getImageDataUri = render;
+                return captures;
+            };
+        }, { viewerId, indices: plan.atom_indices });
+        report.archive = await kernel("report(await capture())");
+        report.captures = await page.evaluate(() => window.finishHp35Captures());
+        assert.equal(report.captures.length, 14);
+        for (const [index, capture] of report.captures.entries()) {
+            assert.equal(report.archive.progress[index].frame_index, index);
+            assert.equal(report.archive.progress[index].time_ms, 500 * index);
+            assert.deepEqual([capture.width, capture.height], [640, 480]);
+            assert.equal(capture.png_sha256, report.archive.frames[index].png_sha256);
+            assertHp35Sample(inputs, capture.native, 500 * index);
+        }
+
+        report.stage = "scale Movie recovery";
+        report.recovered = await mount(1);
+        assert.notEqual(report.recovered.viewerId, viewerId);
+        for (const time of [6800, 3400, 0]) await seek("restored", time);
+        report.close = await kernel(`confirm_source(restored)
 restored.close()
 end = observe('end', baseline=_baseline)
 report(dict(closed=view.closed and restored.closed, pid=os.getpid(), loaded=len(end['loaded_modules'])))`);
-    assert.equal(report.close.closed, true);
-    assert.deepEqual(report.page_errors, []);
-    report.outcome = "passed";
-    console.log("HP35 Movie: nine seeks, pause/resume, fourteen PNG captures and independent recovery passed.");
+        assert.equal(report.close.closed, true);
+        assert.deepEqual(report.page_errors, []);
+        report.outcome = "passed";
+        console.log("HP35 Movie: nine seeks, pause/resume, fourteen PNG captures and independent recovery passed.");
+    }
 } catch (error) {
     report.error_type = error.name;
     console.error(report.stage, error.message);

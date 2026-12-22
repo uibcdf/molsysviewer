@@ -5178,3 +5178,66 @@ DISPLAY=:42 XAUTHORITY=/run/moli-dev-xorg/Xauthority \
     "$python" -I -B tests/_jupyter_live_capture.py --profile scale-movie \
     --node "$dev_prefix/bin/node" --output "$work/jupyter"
 ```
+
+## December 21 HP35 Jupyter mount breakdown
+
+`qualification/pre-1.0/2026-12-21-hp35-jupyter-mount/` retains the three
+mount pairs, the separate browser diagnostics, the timing summary and
+the wheel, GPU and cleanup receipts. The profile uses the same editable
+MSV, installed wheels and Ixtlilton HDMI RTX 2080 Ti as the
+[installed Movie receiving](#december-21-installed-hp35-movie-in-jupyter).
+Each launch creates a fresh Jupyter kernel and a new browser. In that
+kernel it mounts HP35 once, closes the widget and opens an independent
+copy. The completed draw must have frame 0, matching coordinate witnesses,
+the same two selected atoms and all 24 clipped cartoon meshes with a
+settled native commit queue.
+
+Times below are seconds. The three launches shared the installed files
+and OS caches. Opening includes notebook setup and receipt verification.
+Reopening retains the Python imports and widget runtime in the same kernel.
+
+| Milestone | Opening median | Reopening median |
+| --- | ---: | ---: |
+| Cell dispatch to first confirmed draw | 19.40 | 10.66 |
+| Python imports and preparation before `load_session` | 3.40 | 0.003 |
+| `load_session` | 5.77 | 3.16 |
+| ZIP extraction within `load_session` | 0.15 | 0.20 |
+| H5MSM conversion within `load_session` | 1.63 | 0.77 |
+| Widget display request to frontend ready | 1.58 | 0.03 |
+| Frontend ready to receipt of final array buffer | 2.29 | 2.22 |
+| Python array serialization within that interval | 1.52 | 1.50 |
+| Final array buffer to first confirmed draw | 5.51 | 5.03 |
+| Native load within that last interval | 4.71 | 4.40 |
+
+The opening range was 19.21–20.32 s and the reopening range was
+10.47–10.70 s. Each widget sent and received 12,583,080 bytes of typed
+arrays. The last buffer reached the browser in about 0.26 s on opening
+and 0.23 s on reopening. These handoff measurements include Jupyter
+dispatch. The cross-process intervals use wall-clock timestamps on the
+same host. In-process durations use monotonic clocks. The summary checks
+clock consistency against the raw timestamps.
+
+The separate browser breakdown spent 4.00 s on opening and 3.86 s on
+reopening in [`GroupPanel.setStructure`](../molsysviewer/js/src/ui/group-panel.ts).
+That method synchronously sets the System panel structure and updates its
+availability. The default
+Mol* hierarchy preset took 0.43 s and 0.40 s, respectively. It built
+cartoon, line and ball-and-stick representations before the saved cartoon
+was restored. The measured priority is the System panel's eager strip
+construction. Test deferring its DOM work while the panel is hidden and
+measure the first visit to System as well as the first canvas draw.
+Keep the saved selection, current structure, clipped representations
+and the behavior of an already visible System panel in the comparison.
+
+Use the same environment and data variables as the installed Movie
+replay above. Run `--profile scale-movie-mount` with a fresh `--output`
+directory for each launch. Set `MOLSYSVIEWER_HP35_MOUNT_DETAIL=1` for a
+separate diagnostic. The observer records actual comms and passive draw
+events. The separate `movie-replay` run also passed the nine interactive
+seeks, pause/resume, 14 PNG captures and independent recovery.
+
+```bash
+study="$base/2026-12-21-hp35-jupyter-mount"
+(cd "$study" && sha256sum -c SHA256SUMS)
+python -B "$study/summarize.py.txt" "$study"/launch-{1,2,3}/observations.json
+```
