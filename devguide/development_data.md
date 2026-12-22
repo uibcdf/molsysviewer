@@ -5293,6 +5293,59 @@ the earlier [three-sample recipe](#december-21-hp35-mp4-and-cycles) and
 pass `"$previous"` as the fourth argument to `hp35-cycles-transfer.mjs`
 to select the full Jupyter sampling.
 
+## December 21 HP35 Cycles lighting comparison
+
+`qualification/pre-1.0/2026-12-21-hp35-cycles-lighting/` retains six
+transparent variant PNGs, three comparison sheets and the applied light
+settings and pixel measurements. The reference images are the original
+Cycles Movie frames at 0, 3.5 and 6.5 s.
+[Reference frames](#december-21-complete-hp35-cycles-movie)
+
+The comparison uses the same 24 cartoons, structural cut,
+camera, material colours, 640 × 480 film, AgX transform and 16-sample
+CPU render at each time. Both variants preserve the reference alpha
+channel exactly. Every panel in the sheets uses a common crop.
+Two separate runs reproduced all six variant PNGs and three sheets
+byte for byte. The scoped tests passed all 458 cases.
+
+The brighter rig uses the existing Movie mapping with ambient 0.75 and
+diffuse 0.90. Soft fill uses world strength 0.70 and key, fill and rim
+energies 1.45, 1.35 and 1.10, with wider angular sizes of 0.55, 0.58 and
+0.42 radians. The worker records the actual light energies, angles and
+camera-relative directions that Blender applied.
+
+| Rig | Foreground median luminance | Edge contrast on white | Edge contrast on navy |
+| --- | ---: | ---: | ---: |
+| Reference | 0.125 | 3.65 | 1.39 |
+| Brighter | 0.184 | 2.82 | 1.72 |
+| Soft fill | 0.139 | 3.50 | 1.72 |
+
+The table shows medians across three times. Foreground luminance uses
+opaque pixels. Edge contrast is the tenth percentile of the relative
+sRGB luminance ratio at opaque pixels within one pixel of the alpha
+boundary. The sheets use white and navy `#132239`. The third shows the
+comparison on white in greyscale. The reference keeps the strongest contours
+on white. Soft fill improves the navy result and retains most of the
+reference contrast on white. The brighter variant gives a higher median
+foreground luminance with a larger contrast loss on white. Use the sheets
+to judge the treatment at its intended display or print size.
+
+Verify both source manifests and use Blender 4.5.17 LTS with the binary
+hash recorded in `toolchain.json`. The comparison runs against the current
+benchmark in the development environment.
+
+```bash
+prototype="$base/2026-12-21-hp35-mp4-cycles"
+movie="$base/2026-12-21-hp35-cycles-movie"
+study="$base/2026-12-21-hp35-cycles-lighting"
+(cd "$prototype" && sha256sum --quiet -c SHA256SUMS)
+(cd "$movie" && sha256sum --quiet -c SHA256SUMS)
+(cd "$study" && sha256sum --quiet -c SHA256SUMS)
+python -B -m devtools.benchmarks.rendering_hp35_lighting \
+    "$prototype" "$movie" "$blender" "$work/lighting"
+cmp "$work/lighting/navy.png" "$study/navy.png"
+```
+
 ## December 21 HP35 Jupyter mount breakdown
 
 `qualification/pre-1.0/2026-12-21-hp35-jupyter-mount/` retains the three

@@ -470,8 +470,10 @@ HP35 control uses synthetic motion. Use the
 [installed System panel check](development_data.md#december-21-system-chains-mounted-on-demand)
 to cover first use, keyboard navigation and annotations on the
 candidate runtime.
-The HP35 cartoon Movie has a CPU scale result. Review lighting before
-choosing a publication treatment for this scene.
+The [HP35 lighting comparison](development_data.md#december-21-hp35-cycles-lighting-comparison)
+favors the reference rig on white and soft fill when the same image needs
+to work on light and dark backgrounds. Use the comparison sheets for the
+publication review.
 [Scientific visualization across phases](pre_1_0_rendering_work_plan.md#scientific-visualization-across-phases)
 
 The [first-day exercise](rendering_first_task.md#first-day) now leads to a
