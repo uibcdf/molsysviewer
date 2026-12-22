@@ -5801,3 +5801,46 @@ the prepared interpreter and arguments `work`, `before` and a fresh
 evidence directory to verify the exact failure and the four passes.
 Manual Qt review and the coordinated 1.0 installed pair keep their own
 acceptance.
+
+## December 22 core browser source preflight
+
+`qualification/pre-1.0/2026-12-22-core-browser/` records two local
+Linux source runs in Chrome 159.0.8154.58 with WebGL2 through ANGLE
+SwiftShader, Python 3.14.10 and Mol* 5.13.1. The Python environment used
+the MolSysMT `93532a1b` wheel and the previously pinned FFmpeg package.
+The MolSysMT Python, Rust and add-on entry files matched their wheel
+members. The running Studio capture bridge also mapped the verified
+Rust extension. Each run used a single shared browser with isolated
+suite contexts and the registered per-suite deadlines.
+[MolSysMT wheel](#december-21-visible-181l-on-nauta) ·
+[FFmpeg input](#december-20-181l-cycles-movie)
+
+The ordinary `npm run test:e2e:core` run at `48ee8d1b` passed its first
+52 suites, then stopped at `scene-contracts`. The test expected a strip
+mark in a collapsed System panel. Since `f8ec69fe`, the chain strip
+mounts when the panel opens. `eb3f373a` opens System in the tested canvas
+before reading its rows. The correction keeps the native region checks
+and still requires the marks for each frame. The corrected test observed
+the expected native populations `1 → 2 → 1`, retained their representation
+and rejected stale frame updates.
+
+All 14 suites in the selected follow-up passed in 16 minutes. The only
+source difference was the corrected test. `browser-suites.json` matches
+all 66 required suites to their passing invocation and revision. The
+follow-up includes the Movie story with independent session recovery,
+reference pixels in PNG, MP4 and WebM, and offline playback. The
+[1.0 candidate checklist](checkpoints.md#candidate-acceptance-checklist)
+still requires the covering run with the frozen producer pair.
+
+Verify `SHA256SUMS` before reading the original failure, the selected
+follow-up, and the exact tool and import provenance. The scripts in
+`replay/` accept a disposable Ixtlilton workspace. Run `prepare.sh` with
+the workspace, checkout, `MolI_dev@3.14` prefix and shared
+`qualification/pre-1.0` directory as absolute paths. It prepares the
+original revision and the fixed MolSysMT and FFmpeg inputs. Use `run.sh`
+with the workspace, MolSysMT wheel and Conda prefix. Save `e2e.log` and
+the first run's receipts before switching the prepared worktree to
+`eb3f373a` for `run-followup.sh`, which takes the same arguments. Run
+each in a bounded local unit with eight CPUs and a 12 GiB memory cap.
+Remove the temporary worktree and its environment after retaining the
+useful receipts.

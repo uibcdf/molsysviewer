@@ -162,6 +162,9 @@ checkpoint records code, inputs and acceptance checks.
   final installed pair completed 30 scientific recoveries in one
   kernel with zero closed views retained.
   [December 22 replay](development_data.md#december-22-installed-hp35-movie-at-314568-atoms)
+- **Core browser preflight.** All 66 suites passed across two runs. The
+  follow-up covered the corrected System check and the remaining suites.
+  [Results and replay](development_data.md#december-22-core-browser-source-preflight)
 - **Pending review.** A maintained Mol* compatibility provider and a
   human print review are still due.
   Hosted CI remains due at the applicable validation checkpoints.
