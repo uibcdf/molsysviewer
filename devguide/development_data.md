@@ -5844,3 +5844,34 @@ the first run's receipts before switching the prepared worktree to
 each in a bounded local unit with eight CPUs and a 12 GiB memory cap.
 Remove the temporary worktree and its environment after retaining the
 useful receipts.
+
+## December 22 complete core browser run with MolSysMT 0.25
+
+`qualification/pre-1.0/2026-12-22-core-molsysmt025/` receives all 66
+suites in one `npm run test:e2e:core` invocation. It took 68 minutes and
+30 seconds on Ixtlilton with Python 3.14.10, Chrome 159.0.8154.58,
+WebGL2 through ANGLE SwiftShader and Mol* 5.13.1. The clean MolSysViewer
+source is `a102f7fe41174105d9311e326b1a30a9e9184924`. The MolSysMT wheel
+is `0.25.0+16.g3cf36e507`, built from `3cf36e50708daccca259695228a323f1c5ecfa9c`.
+[MolSysMT producer](https://git.uibcdf.org/MolI/molsysmt/src/commit/3cf36e50708daccca259695228a323f1c5ecfa9c)
+
+Verify `SHA256SUMS` and the MolSysMT wheel hash in `provenance.json`.
+`bridge-processes.json` records the matching Rust bytes mapped in the
+live Studio capture bridge. `result.json` lists all passing suites and
+the four Studio lighting hashes that match the [earlier run](#december-22-core-browser-source-preflight).
+The corrected `scene-contracts` case passed in the covering run with
+dynamic populations `1 → 2 → 1`. The Movie story recovered into a fresh
+authority and passed playback offline and the decoded PNG, MP4 and
+WebM pixel comparisons.
+
+For a replay, run `replay/prepare.sh` with a fresh workspace, repository
+path, `MolI_dev@3.14` prefix, the recorded MolSysMT wheel path and the
+FFmpeg requirement from the [181L Cycles Movie](#december-20-181l-cycles-movie).
+Use `replay/run.sh` with the workspace, wheel and Conda prefix in an
+Ixtlilton unit with an eight-CPU quota, a 12 GiB memory cap and a bounded
+wall time. Keep the receipt and remove the temporary worktree and environment.
+
+This development pair advances source receiving. The 1.0 producer pair
+and its hosted execution are still due. The staged core workflow now
+selects the precise Linux MolSysMT build and requires an attempt-scoped
+archive receipt. [Hosted evidence contract](release_gate_evidence.md#acquisition-and-integrity)
