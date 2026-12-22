@@ -70,7 +70,7 @@ software and GPU measurements.
 | [4 · Cycles stills](#4-still-images-with-blender-cycles) | 2, 3 | **Three prepared scientific scenes.** The [181L check](performance/181l_jupyter_cycles_20261220.md) and [measured TcTIM transfer](performance/tctim_blender_20261220.md) cover CPU and OptiX in Jupyter. The [pentalanine comparison](performance/native_molstar_and_approved_figures_20261221.md#pentalanine-stills) verifies editable geometry, materials and signed measurements across three conformers. The [approved figure](performance/native_molstar_and_approved_figures_20261221.md#approved-181l-figure) reproduces the film and figure layer at 1600 × 1200. The [Nauta Qt check](performance/181l_nauta_desktop_20261221.md#linked-cycles-in-installed-qt) passed with the prepared 181L project. Arbitrary transfer remains open. |
 | [5 · Movie](#5-animations-and-video-through-movie) | 4 and Movie evaluator | **Camera, lighting and saved section tracks verified.** [181L](performance/181l_section_movie_20261221.md) follows the same saved cut in Mol* and prepared Cycles, with atom-anchored callouts and byte-identical resumption. [TcTIM](performance/tctim_blender_20261220.md#two-independent-sections-in-a-saved-movie) verifies independent cuts with opposing retained sides and preserves 68 scalar sites. Native Jupyter receives the [2 fps](performance/hed_cycles_movie_20261220.md#studio-and-python) and [24 fps](performance/hed_cycles_motion_20261220.md#studio-and-python-at-24-fps) HED movies. The [animated light control](performance/hed_cycles_lighting_20261220.md) covers all 72 samples. [Section orientation](performance/181l_section_movie_20261221.md#rotation-and-translation-in-the-same-movie) now agrees across Mol* and Cycles in 181L and TcTIM. [The saved pentalanine Movie](performance/publication_pilot_20261221.md#a-saved-movie-of-the-three-conformers) verifies three measured conformers across 72 decoded samples, including the scientific captions. |
 | [6 · interactive preview](#6-interactive-blender-preview-in-jupyter-and-qt) | 4 and sample identity from 5 | **Linked stills verified in Jupyter and in the installed visible Qt dock.** The [Movie checks](performance/hed_cycles_preview_and_webgpu_20261220.md#linked-preview-in-jupyter) cover reopening and 30 closes. The [Qt comparison](performance/rendering_followup_20261221.md#installed-native-qt-dock) checks physical WebGL2, a native pick, approval under movement and worker cancellation. The [visible Qt check](performance/181l_nauta_desktop_20261221.md#linked-cycles-in-installed-qt) passed on Nauta. |
-| [7 · GPU comparison](#7-webgpu-and-native-gpu-rendering) | 1, 2, 4 and timing from 5 | **Local 181L compatibility and offscreen recovery verified.** The [provider experiment](performance/publication_pilot_20261221.md#mol-webgpu-compatibility) restores the clipped image and scientific pick. The [surface study](performance/publication_api_20261221.md#mol-surface-extraction) compares both default extraction and a matched CPU mesh. The [official snapshot](performance/publication_api_20261221.md#maintained-provider-check) still fails the compatibility pick. The [Nauta browser trials](performance/181l_nauta_desktop_20261221.md#visible-mol-vulkan-presentation) verified automatic recovery on the GTX 1080 and exposed transparent viewport readbacks. A maintained compatibility fix and matching visible readbacks remain open. |
+| [7 · GPU comparison](#7-webgpu-and-native-gpu-rendering) | 1, 2, 4 and timing from 5 | **Local 181L compatibility and offscreen recovery verified.** The [provider experiment](performance/publication_pilot_20261221.md#mol-webgpu-compatibility) restores the clipped image and scientific pick. The [surface study](performance/publication_api_20261221.md#mol-surface-extraction) compares both default extraction and a matched CPU mesh. The [official snapshot](performance/publication_api_20261221.md#maintained-provider-check) still fails the compatibility pick. The [Nauta browser trials](performance/181l_nauta_desktop_20261221.md#visible-mol-vulkan-presentation) verified automatic recovery on the GTX 1080 and exposed transparent viewport readbacks. The [Ixtlilton Vulkan trial](development_data.md#december-21-visible-vulkan-on-ixtlilton) passed physical presentation and automatic recovery. A maintained compatibility fix remains open. |
 
 ### Decisions and experiments
 
@@ -824,8 +824,10 @@ isolates opaque-surface framing, checks native model and frame changes,
 and reproduces the compatibility shader failures. The
 [provider experiment](performance/publication_pilot_20261221.md#mol-webgpu-compatibility)
 restores the 181L pick, clipped image and automatic fallback using the
-physical compatibility adapter. Require a maintained provider and a
-visible presentation result before assessing adoption.
+physical compatibility adapter. The [Ixtlilton trial](development_data.md#december-21-visible-vulkan-on-ixtlilton)
+qualifies visible presentation on a core Vulkan adapter. Require the
+maintained provider to pass both compatibility and visible checks before
+assessing adoption.
 
 1. **Establish parity.** Reuse the [181L reader](../devtools/benchmarks/rendering_181l.py)
    and [wall picks](../molsysviewer/js/tests/e2e/surface-replay.probe.ts)
@@ -1020,9 +1022,9 @@ workers. Review remaining gaps before advertising support.
    when adding a new editable conformer case.
 3. **Compatibility and visible presentation.** Reuse the isolated Mol*
    experiment to evaluate a maintained candidate with both shader controls
-   and wider primitive, representation and clipping coverage. Isolate the
-   transparent viewport readback from the
-   [Nauta Vulkan trial](performance/181l_nauta_desktop_20261221.md#visible-mol-vulkan-presentation).
+   and wider primitive, representation and clipping coverage. Repeat the
+   [Ixtlilton physical GPU control](development_data.md#december-21-visible-vulkan-on-ixtlilton)
+   on that maintained candidate.
    Repeat the real Jupyter kernel on the installed artifacts at
    qualification and keep the [deferred 0b checks](#remaining-0b-work).
 

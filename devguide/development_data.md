@@ -4997,3 +4997,47 @@ ln -s "$PWD/molsysviewer/js/node_modules" "$work/node_modules"
 MSV_MOLSTAR_VISIBLE=0 node "$work/readback.mjs" \
     "$prior/native/provider" "$prior/native/181L.pdb" "$work" core
 ```
+
+## December 21 visible Vulkan on Ixtlilton
+
+`qualification/pre-1.0/2026-12-21-ixtlilton-visible-vulkan/` holds
+the Xorg configuration, PCI selection, browser captures, PNG readbacks
+and instrumented results. Verify `SHA256SUMS` before replay. The monitor
+ran at 1920 × 1080 and 60 Hz on the RTX 2080 Ti at `0000:03:00.0`.
+Diego confirmed that 181L appeared on the monitor.
+
+With the frozen Mol* `3e4c9b42` and Chrome `159.0.8154.58`, the
+visible Vulkan probe passed on the physical Xorg display. The 181L
+baseline had 98.2% foreground overlap between display and readback
+in WebGL2 and 97.9% in WebGPU. After explicit device loss, automatic
+WebGL2 recovery retained all eight Asp10 residue atoms and dropped zero
+renderables. The fallback image met the comparison threshold with
+91.9% foreground overlap.
+
+The instrumented runs observed the Chromium GPU process on the HDMI RTX.
+With NVIDIA verified at the WebGPU adapter boundary, the render target,
+`ImageData` and decoded PNG had equal alpha and foreground counts across
+visible and headless modes, with and without multisampling. The headless
+native run used `--disable-vulkan-surface`. The first headless trial
+without that flag selected SwiftShader for WebGPU even though Chromium
+used the RTX elsewhere. The result qualifies the tested Ixtlilton
+configuration. The cause of the earlier Nauta result remains open.
+
+The [Ixtlilton infrastructure proposal](https://git.uibcdf.org/MolI/MolI-Infraestructura/pulls/18)
+records the on-demand Xorg session. Use the frozen provider and 181L PDB from the
+[native comparison](#december-21-studio-publication-and-mol-compatibility).
+Verify the exposed Vulkan PCI device with `adapters.py.txt`, then run
+the original MolSysViewer probe in the visible configuration.
+
+```bash
+export DRI_PRIME='pci-0000_03_00_0!'
+export VK_DRIVER_FILES=/usr/share/vulkan/icd.d/nvidia_icd.json
+python -B "$study/adapters.py.txt"
+mkdir "$work/visible"
+MSV_MOLSTAR_VISIBLE=1 node molsysviewer/js/tests/perf/181l-molstar-backends.mjs \
+    "$prior/native/provider" "$prior/native/181L.pdb" "$work/visible" vulkan
+```
+
+For the instrumented readback, apply `readback.patch` to a scratch copy
+of the probe from `5098b17b`. Use `native-headless.patch` over that copy
+for the NVIDIA headless control.

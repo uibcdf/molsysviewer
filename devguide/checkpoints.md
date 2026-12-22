@@ -134,12 +134,16 @@ checkpoint records code, inputs and acceptance checks.
   The GTX 1080 kept the Asp10 selection through automatic WebGL2 recovery,
   while the visible Mol* check returned transparent viewport readbacks.
   [Desktop evidence](performance/181l_nauta_desktop_20261221.md)
+- **Visible 181L on Ixtlilton.** The HDMI RTX 2080 Ti passed the Vulkan
+  presentation and device-loss check. The readback stages agreed in both
+  visible and headless NVIDIA runs. Diego saw 181L on the monitor.
+  [Hardware receipts](development_data.md#december-21-visible-vulkan-on-ixtlilton)
 - **Installed Jupyter with the same wheels.** Ixtlilton completed 30
   recoveries in one kernel, the PNG and moving work-file profiles, and
   the full Movie story with decoded PNG, MP4 and WebM outputs and
   offline playback. [Receipts and replay](development_data.md#december-21-installed-jupyter-recovery-and-movie)
-- **Pending review.** A maintained Mol* compatibility provider, matching
-  visible Vulkan readbacks and a human print review are still due.
+- **Pending review.** A maintained Mol* compatibility provider and a
+  human print review are still due.
   Hosted CI remains due at the applicable validation checkpoints.
   [Candidate checklist](#candidate-acceptance-checklist)
 
@@ -154,7 +158,8 @@ covered [late PNG replies](https://git.uibcdf.org/MolI/molsysviewer/issues/398)
 and [producer precision](https://git.uibcdf.org/MolI/molsysviewer/issues/399) in `db3f0f02`.
 The [seven feature phases](pre_1_0_rendering_work_plan.md) remain in scope.
 The [automated phase 0 review](pre_1_0_rendering_work_plan.md#remaining-0b-work)
-is complete on the measured hosts. Physical display work is deferred.
+is complete on the measured hosts. The 181L visible Vulkan check also
+passed on Ixtlilton.
 The [lighting experiment](performance/181l_lighting_20261217.md),
 [Python image and figure exports](performance/181l_illumination_api_20261217.md)
 and [Studio downloads](performance/studio_illumination_20261218.md) complete
@@ -425,13 +430,11 @@ with its owner's reading packet. Record findings against the exact revision.
 **Next implementation.** Use the standalone compatibility controls to
 receive the first maintained fix that changes picking or depth on the
 compatibility adapter. The [current provider result](performance/publication_api_20261221.md#maintained-provider-check)
-keeps the experimental comparison available. Isolate the transparent
-viewport readback from the [Nauta Vulkan trial](performance/181l_nauta_desktop_20261221.md#visible-mol-vulkan-presentation)
-before evaluating another provider build. The
-[headless WebGL2 control](development_data.md#december-21-isolated-mol-readback-control)
-now measures the render target, `ImageData` and decoded PNG separately.
-Replay those measurements on a stable physical desktop. Use Ixtlilton
-for headless diagnostics and installed Jupyter while
+keeps the experimental comparison available. Use the
+[Ixtlilton physical and headless replay](development_data.md#december-21-visible-vulkan-on-ixtlilton)
+to compare new provider builds. The transparent viewport readback
+from the Nauta trial remains host-specific evidence. Use Ixtlilton
+for graphics and installed Jupyter while
 [Nauta's GTX 1080 runs wait for the power supply replacement](performance/181l_nauta_desktop_20261221.md#nauta-restart-investigation).
 The [181L cut sweep](performance/181l_section_movie_20261221.md)
 and [TcTIM two-plane Movie](performance/tctim_blender_20261220.md#independent-rotation-of-both-sections)

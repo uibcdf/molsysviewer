@@ -104,8 +104,9 @@ WebGL2 recovery. Recovery retained eight residue atoms with zero
 renderables dropped. The mean absolute clipped image difference was
 14.755 before the patch and 0.097 after it, in 8-bit RGB units. The
 matched CPU surface mesh measured 0.050. This result qualifies the
-tested experimental build on offscreen Chromium. The WebGPU adoption
-gate still needs a maintained fix and visible Vulkan presentation.
+tested experimental build on offscreen Chromium. WebGPU adoption still
+needs a maintained compatibility fix. The visible Ixtlilton control
+covers the tested core Vulkan adapter.
 [Inputs and replay](../development_data.md#december-21-official-mol-provider-and-two-tctim-cuts)
 
 ## Physical display
@@ -113,5 +114,8 @@ gate still needs a maintained fix and visible Vulkan presentation.
 Ixtlilton had no graphical session on `seat0`, and its three GPUs reported
 disabled displays. The follow-up used Nauta's active desktop. The installed
 Qt control passed, and the GTX 1080 recovered the selected residue after
-device loss. Visible Vulkan presentation still needs a matching readback.
+device loss. Ixtlilton later used its RTX 2080 Ti and an attached monitor.
+The visible Vulkan probe passed there, with matching capture and
+display and automatic WebGL2 recovery.
 [Nauta results](181l_nauta_desktop_20261221.md)
+[Ixtlilton results](../development_data.md#december-21-visible-vulkan-on-ixtlilton)

@@ -325,3 +325,10 @@ XWayland (`QT_QPA_PLATFORM=xcb`) and hardware WebGL2 on a Quadro M2000.
 It verified native input, approval under movement, worker cancellation
 and reopening in the same window.
 [Nauta results](performance/181l_nauta_desktop_20261221.md#linked-cycles-in-installed-qt)
+
+Ixtlilton also has a verified physical Xorg display on the RTX 2080 Ti
+at PCI `0000:03:00.0`. Use the
+[hardware replay](development_data.md#december-21-visible-vulkan-on-ixtlilton)
+for visible Chromium on that machine. The
+[MolI-Infraestructura proposal](https://git.uibcdf.org/MolI/MolI-Infraestructura/pulls/18)
+documents the on-demand session and its administrator setup.
