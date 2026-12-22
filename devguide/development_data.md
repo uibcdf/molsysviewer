@@ -5241,3 +5241,51 @@ study="$base/2026-12-21-hp35-jupyter-mount"
 (cd "$study" && sha256sum -c SHA256SUMS)
 python -B "$study/summarize.py.txt" "$study"/launch-{1,2,3}/observations.json
 ```
+
+## December 21 deferred System panel in Jupyter
+
+`qualification/pre-1.0/2026-12-21-hp35-deferred-system/` holds the wheel,
+the browser traces, the installed import receipts and the comparison script.
+Both runs use the same HP35 MSV and MolSysMT `93532a1b`. The baseline
+MolSysViewer wheel comes from `076fb2e0` and the candidate from `a67cc372`.
+Each lane uses three fresh kernels and browsers with a second widget in the
+same kernel. Both lanes open System after the first verified canvas draw.
+The browser checks all 48 chain strips and the two selected residues, then
+closes Studio and verifies the same native frame and clip again.
+
+The [experimental branch](https://git.uibcdf.org/MolI/molsysviewer/src/branch/experiments/hp35-deferred-system)
+defers strip creation until Studio is expanded and System is selected.
+Hierarchy availability, badge counts, selection, marks and labels follow
+scene state while the controls are absent. A hidden structure replacement
+retires the previous controls and preserves their chain collapse settings.
+
+| Median in seconds | Baseline opening | Deferred opening | Baseline reopening | Deferred reopening |
+| --- | ---: | ---: | ---: | ---: |
+| First verified canvas draw | 20.80 | 17.54 | 11.36 | 7.55 |
+| First System visit through two animation callbacks | 6.29 | 9.78 | 5.87 | 10.88 |
+| Sum of the two measured intervals in each launch | 27.09 | 27.32 | 17.35 | 18.43 |
+
+The candidate leaves the collapsed panel with zero chain controls and
+constructs all 48 on first use. The synchronous System opening call took
+4.16 s on initial mount and 4.12 s after recovery. Deferral saves time
+for the canvas and transfers the DOM construction to System's first
+visit. The change stays on the experimental branch while work continues
+on reducing the amount of DOM needed for that first visit. The complete
+installed Movie replay passed the nonconsecutive seeks, pause/resume,
+14 PNG captures and recovery. All 14 decoded images matched the earlier
+installed Movie receipt pixel for pixel.
+
+Use the installed Jupyter environment and fixture variables from the
+[mount profile](#december-21-hp35-jupyter-mount-breakdown). Install one
+wheel pair per run and point `MOLSYSVIEWER_INSTALLED_PAIR_RECEIPT` at its
+matching receipt. Set `MOLSYSVIEWER_HP35_SYSTEM_VISIT=baseline` for the
+original wheel. Use `candidate` and the recorded
+`MOLSYSVIEWER_HP35_RUNTIME_SHA256` for the candidate. Run `scale-movie-mount`
+in a fresh output directory. For the full Movie replay run `scale-movie`
+with the candidate hash and without the System visit flag.
+
+```bash
+study="$base/2026-12-21-hp35-deferred-system"
+(cd "$study" && sha256sum -c SHA256SUMS)
+python -B "$study/summarize.py.txt" "$study"
+```

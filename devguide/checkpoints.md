@@ -455,10 +455,11 @@ projected Asp10 oxygen in 181L. Record those observations before
 choosing a public preset. For a scientific
 extension, select a measured ensemble with provider-owned observations
 and an appropriate sampling model before interpreting uncertainty. The
-HP35 control uses synthetic motion. The [Jupyter mount profile](development_data.md#december-21-hp35-jupyter-mount-breakdown)
-isolates the System panel update inside the native load. Test deferring
-the hidden panel's strip construction and measure both the initial canvas
-draw and the first visit to System. The Blender scale control remains open.
+HP35 control uses synthetic motion. The [deferred System experiment](development_data.md#december-21-deferred-system-panel-in-jupyter)
+improves the first canvas draw and lengthens the first System visit.
+Reduce the DOM required by the first visible viewport and recheck
+keyboard navigation, selection and annotations before integration.
+The Blender scale control remains open.
 [Scientific visualization across phases](pre_1_0_rendering_work_plan.md#scientific-visualization-across-phases)
 
 The [first-day exercise](rendering_first_task.md#first-day) now leads to a

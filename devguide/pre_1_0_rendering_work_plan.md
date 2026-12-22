@@ -1032,10 +1032,10 @@ workers. Review remaining gaps before advertising support.
    [tiled HP35 control](development_data.md#december-21-sectioned-movie-at-104856-atoms).
    The [installed Jupyter replay](development_data.md#december-21-installed-hp35-movie-in-jupyter)
    checks playback, recovery and PNG capture against the frozen coordinates.
-   The [mount profile](development_data.md#december-21-hp35-jupyter-mount-breakdown)
-   identifies System panel construction as the first browser optimization.
-   Measure first canvas draw and first panel visit together. Measure encoded
-   video and Blender on this fixture in separate runs.
+   The [System panel experiment](development_data.md#december-21-deferred-system-panel-in-jupyter)
+   advances the first canvas draw and moves the DOM construction to the
+   first panel visit. Reduce that work before integrating the candidate.
+   Measure encoded video and Blender on this fixture in separate runs.
 
 For each contribution, record the revision, scene, command, host and result.
 Link the evidence, state any unresolved decision and name the next test.

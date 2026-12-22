@@ -46,7 +46,8 @@ _required = ('molsysmt', 'molsysmt._rust', 'molsysviewer', 'molsysviewer.widget'
 def observe(phase, *, baseline=None):
     result = checker.record_loaded(_output / ('host-' + phase + '.json'),
                                      baseline=baseline, required_modules=_required)
-    assert result['runtime']['sha256'] == _plan['runtime']['runtime_sha256']
+    expected_runtime = os.environ.get('MOLSYSVIEWER_HP35_RUNTIME_SHA256', _plan['runtime']['runtime_sha256'])
+    assert result['runtime']['sha256'] == expected_runtime
     return result
 def confirm_source(view):
     coordinates = msv.pyunitwizard.get_value(view.molsys.structures.coordinates, to_unit='angstrom')
