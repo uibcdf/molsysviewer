@@ -10,12 +10,22 @@ export async function readHp35Inputs(study, fixture) {
     const plan = JSON.parse(await readFile(resolve(study, "authoring.json"), "utf8"));
     const manifest = await readFile(resolve(fixture, "SHA256SUMS"), "utf8");
     assert.equal(digest(manifest), plan.fixture_manifest_sha256);
+    const sums = manifest.trimEnd().split("\n");
+    const metadataBytes = await readFile(resolve(fixture, "metadata.json"));
+    assert.ok(sums.includes(`${digest(metadataBytes)}  metadata.json`));
+    const metadata = JSON.parse(metadataBytes);
     const source = await readFile(resolve(fixture, "array-0.bin"));
-    assert.equal(digest(source), manifest.split("\n").find(line => line.endsWith("  array-0.bin")).split(" ")[0]);
-    const atomCount = 104856;
+    assert.ok(sums.includes(`${digest(source)}  array-0.bin`));
+    const [coordinateArray] = metadata.structural_arrays;
+    const atomCount = metadata.n_atoms;
+    assert.deepEqual(coordinateArray.shape, [metadata.n_structures, 3, atomCount]);
+    assert.equal(source.byteLength, metadata.n_structures * 3 * atomCount * 4);
+    // Earlier retained 104,856-atom recipes predate the explicit mesh count.
+    const meshCount = plan.cartoon_mesh_count ?? 24;
+    const transferBytes = metadata.structural_arrays.reduce((total, array) => total + array.byte_length, 0);
     const expectedCoordinates = index => plan.atom_indices.map(atom => [0, 1, 2].map(axis =>
         source.readFloatLE(4 * ((index * 3 + axis) * atomCount + atom))));
-    return { plan, atomCount, expectedCoordinates };
+    return { plan, atomCount, meshCount, transferBytes, expectedCoordinates };
 }
 
 function within(actual, expected, tolerance, label) {
@@ -61,7 +71,7 @@ export function readHp35Native({ indices, viewerId }) {
     };
 }
 
-export function assertHp35Sample({ plan, atomCount, expectedCoordinates }, native, time) {
+export function assertHp35Sample({ plan, atomCount, meshCount, expectedCoordinates }, native, time) {
     const [, expectedFrame] = plan.structure_keys.findLast(([at]) => at <= time);
     assert.match(native.renderer, /NVIDIA/);
     assert.equal(native.frame, expectedFrame);
@@ -70,7 +80,7 @@ export function assertHp35Sample({ plan, atomCount, expectedCoordinates }, nativ
     const maximumError = Math.max(...expectedCoordinates(expectedFrame).map((position, i) =>
         within(native.coordinates[i], position, 2e-5, `atom ${plan.atom_indices[i]}`)));
     assert.deepEqual(native.sections, [plan.section_tag]);
-    assert.equal(native.planes.length, 24, "Expected one visible native cartoon mesh per HP35 copy");
+    assert.equal(native.planes.length, meshCount, "Expected one visible native cartoon mesh per HP35 copy");
     const fraction = time / plan.duration_ms;
     const [start, stop] = plan.section_endpoints_angstrom;
     const point = start.map((value, axis) => value + fraction * (stop[axis] - value));

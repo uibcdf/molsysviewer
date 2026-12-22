@@ -39,7 +39,10 @@ _source = _fixture / 'array-0.bin'
 _inputs = dict((name, checksum) for checksum, name in
     (line.split(maxsplit=1) for line in (_fixture / 'SHA256SUMS').read_text().splitlines()))
 assert digest(_source) == _inputs[_source.name]
-_coordinates = np.fromfile(_source, dtype='<f4').reshape(10, 3, 104856).transpose(0, 2, 1)
+_metadata = _fixture / 'metadata.json'
+assert digest(_metadata) == _inputs[_metadata.name]
+_descriptor = json.loads(_metadata.read_text())['structural_arrays'][0]
+_coordinates = np.fromfile(_source, dtype='<f4').reshape(_descriptor['shape']).transpose(0, 2, 1)
 guard = runpy.run_path({str(observer)!r})
 checker = guard['InstalledPair'](guard['read_pair_receipt'](Path({str(receipt)!r})))
 _required = ('molsysmt', 'molsysmt._rust', 'molsysviewer', 'molsysviewer.widget')

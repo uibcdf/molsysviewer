@@ -38,7 +38,10 @@ try {
     page.on("pageerror", error => report.page_errors.push(error.message));
     await page.addInitScript(() => {
         let runtime;
-        window.hp35Controllers = [];
+        const controllers = [];
+        Object.defineProperty(window, "hp35Controllers", {
+            get: () => controllers.map(reference => reference.deref()).filter(Boolean),
+        });
         Object.defineProperty(window, "__molsysviewer_anywidget_runtime__", {
             configurable: true, get: () => runtime, set(value) {
                 runtime = value;
@@ -49,7 +52,7 @@ try {
                     const settle = window.traceHp35Mount?.(args[3]?.model);
                     const controller = await create.apply(this, args);
                     settle?.(controller);
-                    window.hp35Controllers.push(controller);
+                    controllers.push(new WeakRef(controller));
                     return controller;
                 };
             },
@@ -57,7 +60,8 @@ try {
     });
     await page.addInitScript({ content: `window.readHp35Native = ${readHp35Native.toString()}` });
     if (mountOnly) {
-        const traceInputs = { atomCount: inputs.atomCount, plan, detail: process.env.MOLSYSVIEWER_HP35_MOUNT_DETAIL === "1" };
+        const traceInputs = { atomCount: inputs.atomCount, meshCount: inputs.meshCount, plan,
+            detail: process.env.MOLSYSVIEWER_HP35_MOUNT_DETAIL === "1" };
         await page.addInitScript({ content: `window.hp35MountTraces = new Map();
             window.hp35MountInputs = ${JSON.stringify(traceInputs)};
             window.traceHp35Mount = ${traceHp35Mount.toString()};` });
@@ -72,6 +76,8 @@ try {
     const no = page.getByRole("button", { name: "No", exact: true });
     if (await no.isVisible()) await no.click();
     await page.waitForFunction(() => window.jupyterapp?.shell.currentWidget?.sessionContext.session?.kernel);
+    const pageMetrics = await page.context().newCDPSession(page);
+    await pageMetrics.send("Performance.enable");
 
     function witness(viewerId) {
         return page.evaluate(readHp35Native, { indices: plan.atom_indices, viewerId });
@@ -131,6 +137,14 @@ try {
         return JSON.parse(result.line.slice("MSV_HP35 ".length));
     }
 
+    async function memory() {
+        const { metrics } = await pageMetrics.send("Performance.getMetrics");
+        const { nodes, jsEventListeners } = await pageMetrics.send("Memory.getDOMCounters");
+        const { rss_bytes } = await kernel("import psutil\nreport(dict(rss_bytes=psutil.Process().memory_info().rss))");
+        return { kernel_rss_bytes: rss_bytes, page_heap_used_bytes: metrics.find(row => row.name === "JSHeapUsedSize").value,
+            nodes, js_event_listeners: jsEventListeners };
+    }
+
     async function visitSystem(viewerId) {
         const visit = await page.evaluate(async viewerId => {
             const controller = window.hp35Controllers.find(c => c.canvasHost.isConnected
@@ -158,7 +172,7 @@ try {
         assert.equal(visit.visible, true);
         assert.ok(visit.pressed.length > 0, "System must show the restored selection on its first opening");
         assert.equal(visit.strips_before, systemVisit === "baseline" ? visit.strips_after : 0);
-        assert.equal(visit.strips_after, 48);
+        assert.equal(visit.strips_after, 2 * inputs.meshCount);
         if (systemVisit === "viewport") {
             assert.ok(visit.pending > 0 && visit.pending < visit.strips_after, "Mount only chains needed at opening");
         }
@@ -275,7 +289,7 @@ report(dict(python=_mount_traces, closed=view.closed and restored.closed, pid=os
             }
             const sent = py.filter(row => row.event === "structure_data_chunk_send").map(row => row.bytes);
             const received = browser.filter(row => row.event === "structure_data_chunk_received").map(row => row.bytes);
-            assert.equal(received.reduce((sum, bytes) => sum + bytes, 0), 12583080);
+            assert.equal(received.reduce((sum, bytes) => sum + bytes, 0), inputs.transferBytes);
             assert.deepEqual(sent, received);
         }
         assert.deepEqual(report.page_errors, []);
@@ -287,6 +301,7 @@ report(dict(python=_mount_traces, closed=view.closed and restored.closed, pid=os
 
     async function receiveMovie() {
         const { viewerId } = report.open;
+        report.memory = { opened: await memory() };
         report.stage = "scale Movie seek";
         for (const time of [0, 1699, 1700, 3400, 5100, 2990]) await seek("view", time);
 
@@ -323,6 +338,7 @@ report(dict(python=_mount_traces, closed=view.closed and restored.closed, pid=os
             };
             window.finishHp35Captures = () => {
                 c.getImageDataUri = render;
+                delete window.finishHp35Captures;
                 return captures;
             };
         }, { viewerId, indices: plan.atom_indices });
@@ -339,16 +355,28 @@ report(dict(python=_mount_traces, closed=view.closed and restored.closed, pid=os
             assert.equal(capture.png_sha256, pngFrames[index].png_sha256, `PNG capture at sample ${index}`);
             assertHp35Sample(inputs, capture.native, 500 * index);
         }
+        report.memory.exported = await memory();
 
         report.stage = "scale Movie recovery";
         report.recovered = await mount(1);
         assert.notEqual(report.recovered.viewerId, viewerId);
         for (const time of [6800, 3400, 0]) await seek("restored", time);
+        report.memory.reopened = await memory();
         report.close = await kernel(`confirm_source(restored)
 restored.close()
 end = observe('end', baseline=_baseline)
-report(dict(closed=view.closed and restored.closed, pid=os.getpid(), loaded=len(end['loaded_modules'])))`);
+import gc, weakref
+closed = view.closed and restored.closed
+closed_views = [weakref.ref(view), weakref.ref(restored)]
+del view, restored
+gc.collect()
+report(dict(closed=closed, retained_views=sum(ref() is not None for ref in closed_views),
+    pid=os.getpid(), loaded=len(end['loaded_modules'])))`);
         assert.equal(report.close.closed, true);
+        await page.waitForFunction(ids => !window.hp35Controllers.some(c => c.canvasHost.isConnected
+            && ids.includes(c.model.get("runtime_viewer_id"))), [viewerId, report.recovered.viewerId]);
+        await pageMetrics.send("HeapProfiler.collectGarbage");
+        report.memory.closed = await memory();
         assert.deepEqual(report.page_errors, []);
         report.outcome = "passed";
         const media = reference ? "MP4 encoding from fourteen reference-matched PNG captures" : "fourteen PNG captures";

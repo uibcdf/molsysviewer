@@ -2,7 +2,7 @@
 export function traceHp35Mount(model) {
     if (!model) return;
     const viewerId = model.get("runtime_viewer_id");
-    const { atomCount, plan, detail } = window.hp35MountInputs;
+    const { atomCount, meshCount, plan, detail } = window.hp35MountInputs;
     const trace = { events: [], draw: null };
     window.hp35MountTraces.set(viewerId, trace);
     const note = (event, fields = {}) => trace.events.push({
@@ -96,7 +96,7 @@ export function traceHp35Mount(model) {
                 || controller.readMovingVisualState()?.structure_index !== 0) return;
             const stamp = { event: "first_confirmed_draw", ms: performance.now(), epoch_ms: Date.now() };
             const sample = window.readHp35Native({ indices: plan.atom_indices, viewerId });
-            if (sample.selection.join(",") !== plan.active_selection.join(",") || sample.planes.length !== 24
+            if (sample.selection.join(",") !== plan.active_selection.join(",") || sample.planes.length !== meshCount
                 || sample.planes.some(plane => plane.count !== 1 || plane.position.some((value, axis) =>
                     Math.abs(value - plan.section_endpoints_angstrom[0][axis]) > 2e-5))) return;
             trace.events.push(stamp);

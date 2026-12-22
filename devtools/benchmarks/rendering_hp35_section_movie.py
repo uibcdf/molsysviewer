@@ -9,7 +9,7 @@ import molsysmt as msm
 import molsysmt._rust as rust
 import numpy as np
 from devtools.benchmarks.rendering_181l import digest, write_json
-from devtools.benchmarks.representative_scale_gate import build_representative_molsys
+from devtools.benchmarks.representative_scale_gate import CASE_SPECS, build_representative_molsys
 
 import molsysviewer
 from molsysviewer import MolSysView, load_session
@@ -17,10 +17,12 @@ from molsysviewer import pyunitwizard as puw
 
 KEYS = ((0, 0), (1700, 5), (3400, 9), (5100, 2))
 DURATION = 6800
-ATOMS = (5, 15, 4374, 104855)
 SELECTION = [5, 15]
 SECTION = "hp35-sweep"
-FIXTURE_MANIFEST = "519cac39c379f9eb2039c4e6d2886782fb3f2072e03d9205fe12974be98402aa"
+FIXTURE_CASES = {
+    "519cac39c379f9eb2039c4e6d2886782fb3f2072e03d9205fe12974be98402aa": "large",
+    "1358607303b999ffed57c60c21947becf4210549a9a6e2842a2dd63c95ace347": "xlarge",
+}
 
 
 def coordinates(molsys):
@@ -35,7 +37,8 @@ def module_origin(module):
 async def prepare(fixture, work):
     work.mkdir(parents=True, exist_ok=True)
     manifest = fixture / "SHA256SUMS"
-    assert digest(manifest) == FIXTURE_MANIFEST
+    fixture_digest = digest(manifest)
+    case = FIXTURE_CASES[fixture_digest]
     for line in manifest.read_text().splitlines():
         checksum, name = line.split(maxsplit=1)
         assert digest(fixture / name) == checksum, name
@@ -46,10 +49,15 @@ async def prepare(fixture, work):
         "angstrom",
         "structure-planar-c",
     )
-    expected = np.fromfile(fixture / "array-0.bin", dtype="<f4").reshape(10, 3, 104856).transpose(0, 2, 1)
-    molsys = build_representative_molsys("large", 10)
+    n_structures, _, n_atoms = descriptor["shape"]
+    assert (n_structures, n_atoms) == (meta["n_structures"], meta["n_atoms"])
+    expected = np.fromfile(fixture / "array-0.bin", dtype="<f4").reshape(descriptor["shape"]).transpose(0, 2, 1)
+    molsys = build_representative_molsys(case, n_structures)
     np.testing.assert_allclose(coordinates(molsys), expected, atol=2e-5, rtol=0)
 
+    spec = CASE_SPECS[case]
+    atoms_per_copy = n_atoms // spec.copies
+    camera_scale = max(size / reference for size, reference in zip(spec.grid, CASE_SPECS["large"].grid, strict=True))
     center = (expected[0].min(axis=0).astype(float) + expected[0].max(axis=0)) / 2
     start, stop = center - [9, 0, 0], center + [11, 0, 0]
     normals = [[1, 0, 0], [0.8, 0.6, 0]]
@@ -63,7 +71,7 @@ async def prepare(fixture, work):
             DURATION,
             camera={
                 "mode": "perspective",
-                "position": (center + [-78, -130, 180]).tolist(),
+                "position": (center + camera_scale * np.array([-78, -130, 180])).tolist(),
                 "target": center.tolist(),
                 "up": [0, 0, 1],
             },
@@ -99,13 +107,14 @@ async def prepare(fixture, work):
     write_json(
         work / "authoring.json",
         {
-            "fixture_manifest_sha256": digest(fixture / "SHA256SUMS"),
+            "fixture_manifest_sha256": fixture_digest,
             "session_sha256": digest(session),
             "offline_html_sha256": digest(work / "movie.html"),
             "runtime": export["manifest"]["assets"],
             "duration_ms": DURATION,
             "structure_keys": KEYS,
-            "atom_indices": ATOMS,
+            "atom_indices": (*SELECTION, atoms_per_copy + 5, n_atoms - 1),
+            "cartoon_mesh_count": spec.copies,
             "active_selection": SELECTION,
             "section_tag": SECTION,
             "section_endpoints_angstrom": [start.tolist(), stop.tolist()],
