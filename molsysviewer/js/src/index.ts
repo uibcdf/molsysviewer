@@ -1308,7 +1308,7 @@ export function render({ model, el, runtimeSource }: { model: any; el: HTMLEleme
         controllerPromise.then(c => {
             releasePointPlacement = () => c.cancelPointPlacement();
             if (disposed) { c.dispose(); return; }
-            c.presentResult = (id, destination) => presentResult(model.get("presentation_host_id"), id, destination);
+            c.presentResult = (id, destination) => presentResult(el, id, destination);
             // Auto-expand Jupyter/VS Code cell output area to prevent scrolling of molsysviewer.
             // This is a strictly local change traversing up only our widget's parent chain.
             const removeOutputLimits = () => {

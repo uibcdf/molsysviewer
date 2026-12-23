@@ -1,4 +1,4 @@
-# View and Viewer implementation plan (approved direction, implementation pending)
+# View and Viewer implementation plan
 
 Use the [design](view_and_viewer_work_plan.md) for behaviour and this
 page for task order, tests and progress. The current API is still
@@ -7,22 +7,21 @@ contract linked from the selected phase before changing that boundary.
 
 ## Current handoff
 
-**Next · 0.1.** Run the [first phase 0 command](#phase-0), then extend
-[the controller tests](../tests/test_view_presentations.py).
-Prepare one dialanine child, show it in A, move it to B, then deliver A's
-delayed close. Assert that B still owns the same open child. The existing
-[Python reproduction](view_and_viewer_work_plan.md#closing-a-result-after-it-moves)
-describes the events. Keep the present API for this fix.
+**Next · 1.1.** Start with connector creation and teardown in
+[`viewer/core.py`](../molsysviewer/viewer/core.py). Establish a regression
+for load, style, extraction and MSV save of 181L without allocating a
+notebook widget. Use the [phase 1 controls](#phase-1) and preserve the
+existing Qt and remote connector paths.
 
-**Evidence · 2026-12-23.** On `a6cf95da` in `MolI_dev@3.14`, the first
-[focused command](#phase-0) passed 14 tests with one live test deselected.
-The earlier [placement failure](view_and_viewer_work_plan.md#two-outputs-in-one-kernel)
-was observed in a real kernel. The stale close was observed in Python.
-Both fixes, their regression tests and the browser close check are pending.
+**Evidence · 2026-12-23.** [Phase 0](#phase-0) verified placement and
+delayed closure with the current API in a real JupyterLab kernel.
+The browser also verified that a delayed close from an external result
+window leaves the same result open after moving it back.
 
-**Work in progress.** No implementation patch or running experiment to
-recover. The next implementer owns 0.1. The [current human walkthrough](pre_1_0_human_review.md#studio-in-jupyterlab)
-can continue independently.
+**Work in progress.** The class rename needs owner confirmation of the
+[client inputs and form key](#client-migration-inventory).
+The [human walkthrough](pre_1_0_human_review.md#studio-in-jupyterlab)
+can continue on the current API.
 
 ## How to resume
 
@@ -124,11 +123,11 @@ python -B -m pytest --receptor=llm -p no:cacheprovider -m "not jupyter_runtime" 
 
 | Task | After | State | Change and evidence |
 | --- | --- | --- | --- |
-| 0.1 | Start | pending | Extend `tests/test_view_presentations.py`. Follow `_PresentationSurface._route`, `ViewPresentations._show`, `_ack` and `_release` in `presentations.py`. Observe A's late close removing B's record. Include reuse of a request number and a valid B close. |
-| 0.2 | Start | pending | Add a separate `jupyter_runtime` two-cell case in `tests/test_result_plots.py` using the [real notebook inputs](../tests/_jupyter_result_plots.py), [driver](../tests/_jupyter_result_plots.mjs) and [runner](../tests/_jupyter_live_capture.py). Preserve the existing three-key control. Observe B in the wrong cell and the failed retry after clearing that cell. |
-| 0.3 | 0.2 | pending | Trace `presentResult` from `managers/viewer-controller.ts` through `index.ts` to `ui/presentation-surface.ts`. Bind the opener per rendered output. Prove B counts change from `[0, 1]` to `[1, 0]`, the retry draws in cell 1 and the kernel acknowledges it. Reverse display and removal orders. |
-| 0.4 | 0.1, 0.3 | pending | Carry current ownership on both button and window close in `ui/presentation-surface.ts`. Check it in `presentations.py`. Delay A's close until B is live. Assert B still draws the same result and valid closure releases it once. Check remount, duplicate close, explicit Python close and close during opening. |
-| 0.5 | Start | pending | Freeze an unmodified reference revision for the [181L measurement](performance/rendering_181l_20261215.md#reproduce-the-measurement). Follow the [reference commands](#phase-3), record the renderer, viewport and single-view timing. Add separate observations for memory and controller lifetime. Inventory client revisions and owners. |
+| 0.1 | Start | verified | The [Python guard](../tests/test_view_presentations.py) reproduced an old output closing the child after transfer, even when the next mount reused its request number. |
+| 0.2 | Start | verified | The [real notebook guard](../tests/test_result_plots.py) reproduced B in the second cell after a click in the first. The original three-key case remains independent. |
+| 0.3 | 0.2 | verified | The [routing run](#routing-and-closure-evidence) verified placement, repeat display, clearing each output in turn and kernel acknowledgement. The unit guard verifies distinct command IDs across mounts. |
+| 0.4 | 0.1, 0.3 | verified | The [closure run](#routing-and-closure-evidence) held both a button close and a browser window close until the result had moved. The Python guard also checks close during opening and repeated closure. |
+| 0.5 | Start | verified | The [single-view references](#single-view-references) and [client inventory](#client-migration-inventory) fix the inputs and owners for subsequent comparisons. |
 
 For 0.2–0.4 run the live module selection after building. Capture cell,
 card key, request, output, child identity, visible canvas, kernel record
@@ -140,6 +139,52 @@ MOLSYSVIEWER_JUPYTER_TEST=1 python -B -m pytest --receptor=llm -m jupyter_runtim
 npm --prefix molsysviewer/js run test:e2e:widget-seam
 npm --prefix molsysviewer/js run test:perf
 ```
+
+### Routing and closure evidence
+
+The initial guards failed on source base `142373cf` as expected. The
+Python case lost the same dialanine child after a stale close. The
+browser placed B in the second cell after a click in the first. A
+separate [envelope test](../molsysviewer/js/tests/unit/widget-envelope.test.ts)
+reproduced a duplicate command ID across mounts of the same widget.
+
+The correction ran on Linux in `MolI_dev@3.14`, Python 3.14.10,
+JupyterLab 4.6.6, AnyWidget 0.11.0, Node 24.22.3 and Chrome
+159.0.8154.58 with SwiftShader. The kernel checked the import paths
+and hashes for MolSysViewer, MolSysMT, its Rust extension and PyUnitWizard.
+The two live tests passed with five headless cases deselected. The
+six results appeared in zero-based cells `[0, 0, 0, 2, 2, 2]` across repeat
+display, transfer, output removal and return from a browser window.
+An old close was held at the browser send boundary in each transfer.
+The kernel verified the molecular result survived with the same handle.
+Its current Close view then retired it.
+
+TypeScript type checking, 541 JS units and the real-browser widget seam
+passed. The tested runtime SHA-256 was
+`db5d8873c759baf8695d5c17ded78f5631643f731dc0708629bc0ae7a72ee0ec`.
+The Python selection
+covering presentations, plots, routing and add-on endpoints reported
+82 passed and four deselected. This evidence is from the development
+sources and rebuilt runtime. Installed-pair and visible Qt checks
+remain part of their respective phases.
+
+### Single-view references
+
+The [shared inventory](development_data.md#december-15-rendering-baseline)
+identifies the unmodified measurements. Both 181L manifests and the
+[controller lifetime manifest](development_data.md#december-14-frame-feedback-and-closed-notebook-views)
+matched the recorded hashes on 2026-12-23, including the files they cover.
+
+| Reference | Viewport | First mount | Mol* memory before and after capture |
+| --- | --- | --- | --- |
+| SwiftShader on `2a8aa867` | 800 × 600 | 7.80 s | 206.58 → 364.39 MiB |
+| RTX 2080 Ti on `8269af69` | 1920 × 1080 | 13.35 s | 735.72 → 893.53 MiB |
+
+The lifetime receipt for MolSysViewer `36765dd9` and MolSysMT `600e76ad4`
+records no retired callbacks and collection of the old structure, model,
+axis and buffer. It used a separate Jupyter fixture. In 3.1 repeat the
+single-view control and lifetime observations on the same versions,
+renderer, scene and viewport as the competing strategies.
 
 ## Phase 1
 
@@ -170,7 +215,7 @@ A local prototype can exercise membership before the paired switch.
 | --- | --- | --- | --- |
 | 2.1 | 1.4 | pending | Add the collection model alongside the scene in `viewer/`. Cover empty construction, ordered snapshots, duplicate titles, invalid members and ownership. A failed constructor or move leaves both collections unchanged. |
 | 2.2 | 2.1 | pending | Implement the [display rules](view_and_viewer_work_plan.md#jupyter-and-desktop), including implicit ownership on first `view.show()` and explicit `viewer.show()`. Add activation, removal, transfer and closure through Python. Test headless activation, async rejection without a renderer, last-tab replacement, retained references and garbage collection. Keep separate scientific history per view. |
-| 2.3 | Start | pending | Inspect `__init__.py`, `viewer/__init__.py`, `_private/argdigest/argument/view.py` and the public API inventories. Refresh the nine [client checks](view_and_viewer_work_plan.md#integration-matrix). Record the working pair, proposed class path, form key, dependency floors and owner dispositions. |
+| 2.3 | Start | active | The [client migration inventory](#client-migration-inventory) records the local inputs and form contract. Confirm the class path, form key, compatibility floors and receiving revisions with each owner before 2.4. |
 | 2.4 | 2.2, 2.3 | pending | Exercise the rename on compatible revisions before integrating it. Check both import orders, conversion, `msm.view`, existing-view input, 181L extraction, session recovery and add-on discovery. Prove `Viewer` cannot pass as a molecular form. Review intentional inventory changes and update migration notes. |
 
 ```bash
@@ -181,6 +226,33 @@ python -B -m pytest --receptor=llm tests/test_argdigest_public_api.py tests/test
 Keep new membership and transfer tests discoverable under `tests/`.
 Add their exact selectors here as soon as they exist. A pending owner
 decision on 2.4 need not delay renderer experiments on the working pair.
+
+### Client migration inventory
+
+The source baseline on 2026-12-23 uses MolSysViewer `142373cf` and
+MolSysMT `eb3afa8784`. The shared development interpreter imported both
+checkouts. Dialanine had 22 atoms, class `molsysviewer.viewer.MolSysView`
+and form key `molsysviewer.MolSysView`. The lazy top-level export,
+`viewer/__init__.py`, the ArgDigest view validator, the public inventory
+and the MolSysMT detector all participate. The proposed class path and
+form key are `molsysviewer.viewer.View` and `molsysviewer.View`,
+respectively. The owner still needs to approve and exercise the pair.
+
+| Consumer owner | Local source reference | Disposition |
+| --- | --- | --- |
+| MolSysMT | `eb3afa8784` | Coordinate form registration, converters and tools add-on in a MolSysMT PR. |
+| OpenCASTp | `848f37c141` | Check add-on discovery and cavity jobs against the pinned view. |
+| BindingMT | `de20049f73` | Check subscriptions, active pose and result retirement. |
+| ElastNetMT | `e9be148756` | Local source is ahead of cached upstream `fe78fcf995`. Ask the owner which sampling revision to receive. |
+| TopoMT | `a70d7c71d6` | The checkout is behind cached upstream `eb9c4be712`. Use an owner-approved revision for the interaction and export checks. |
+| PharmacophoreMT | `1afc18c5a0` | Check direct class imports and point placement. |
+| Sabueso | `e6487b9158` | Local changes are present. Use a clean owner-selected revision for embedding. |
+| MolSysSketcher | `743ac4d63c` | Exercise the linked HTML adapter with the same permutation. |
+| gromacs-integration | `e2d4c4cf6a` | Repeat the molecular and frame assertions using the 187L receipt. |
+
+The inventory is an offline snapshot. The [integration matrix](view_and_viewer_work_plan.md#integration-matrix)
+defines receiving checks. Record a dependency floor when a tested pair
+establishes it.
 
 ## Phase 3
 

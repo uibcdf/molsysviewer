@@ -58,7 +58,7 @@ class _PresentationSurface(anywidget.AnyWidget):
         elif content.get("type") == "shown":
             self._owner._ack(content)
         elif content.get("type") == "close":
-            self._owner.close(content.get("id"))
+            self._owner._close_from_surface(content)
 
 
 class ViewPresentations:
@@ -235,6 +235,21 @@ class ViewPresentations:
                 "notice": str(content.get("notice") or "")[:200],
             }
         )
+
+    def _close_from_surface(self, content):
+        handle = content.get("id")
+        client = content.get("client_id")
+        request = content.get("request_id")
+        if not isinstance(handle, str) or not isinstance(client, str) or not client or type(request) is not int:
+            return
+        record = self._records.get(handle)
+        if (
+            record is not None
+            and record["destination"] is not None
+            and client == record.get("client_id")
+            and request == record["request"]
+        ):
+            self.close(handle)
 
     def _release(self, handle):
         record = self._records.pop(handle, None)

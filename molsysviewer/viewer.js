@@ -201126,11 +201126,13 @@ var PopupSceneSnapshots = class {
 };
 
 // src/ui/presentation-surface.ts
-var surfaces = /* @__PURE__ */ new Map();
-function presentResult(hostId, id, destination) {
-  const open = surfaces.get(hostId);
-  if (!open) return Promise.reject(new Error("The notebook output is unavailable. Display the source View again."));
-  return open(id, destination);
+var surfaces = /* @__PURE__ */ new WeakMap();
+function presentResult(source, id, destination) {
+  for (let host = source; host; host = host.parentElement) {
+    const open = surfaces.get(host);
+    if (open) return open(id, destination);
+  }
+  return Promise.reject(new Error("The notebook output is unavailable. Display the source View again."));
 }
 var presentationSurface = {
   async render({ model, el }) {
@@ -201144,7 +201146,6 @@ var presentationSurface = {
     const sourceView = await manager.create_view(sourceModel);
     sourceHost.appendChild(sourceView.el);
     sourceView.trigger?.("displayed");
-    const id = model.model_id || sourceModel.get("presentation_host_id");
     const clientId = createSecureRuntimeId("presentation");
     let disposed = false, sequence = 0, queue = Promise.resolve();
     const entries3 = /* @__PURE__ */ new Map();
@@ -201195,7 +201196,10 @@ var presentationSurface = {
         model.send({ type: "show", id: resultId, destination, request_id: request, client_id: clientId });
       });
     };
-    surfaces.set(id, open);
+    surfaces.set(sourceHost, open);
+    function closeResult(resultId, request) {
+      if (!disposed) model.send({ type: "close", id: resultId, request_id: request, client_id: clientId });
+    }
     function releaseReservation(resultId) {
       const win = reservations.get(resultId);
       reservations.delete(resultId);
@@ -201211,19 +201215,22 @@ var presentationSurface = {
       entry.element.remove();
       entries3.delete(resultId);
     }
+    function bindingIsCurrent(item2) {
+      return !disposed && (model.get("items") || []).some((value) => value.id === item2.id && value.client_id === clientId && value.request_id === item2.request_id);
+    }
     async function synchronize() {
       if (disposed) return;
       const items = (model.get("items") || []).filter((item2) => item2.client_id === clientId);
       const live = new Set(items.map((item2) => item2.id));
       for (const key3 of entries3.keys()) if (!live.has(key3)) retireResult(key3);
       for (const item2 of items) {
-        if (disposed) return;
+        if (!bindingIsCurrent(item2)) continue;
         let entry = entries3.get(item2.id);
         try {
           if (!entry) {
             const widget = await manager.get_model(item2.model_id);
             const view2 = await manager.create_view(widget);
-            if (disposed || !(model.get("items") || []).some((value) => value.id === item2.id)) {
+            if (!bindingIsCurrent(item2)) {
               view2.remove();
               continue;
             }
@@ -201236,40 +201243,42 @@ var presentationSurface = {
             const close = document.createElement("button");
             close.textContent = "Close view";
             close.style.cssText = "font:inherit;padding:5px 10px;border:1px solid #87909b;border-radius:6px;background:transparent;color:inherit;cursor:pointer";
-            close.onclick = () => model.send({ type: "close", id: item2.id });
             header2.append(title, close);
             element.append(header2, view2.el);
             resultsHost.appendChild(element);
             view2.trigger?.("displayed");
-            entry = { view: view2, element, destination: item2.destination, win: null, request: Symbol() };
+            entry = { view: view2, element, close, win: null, request: null, retired: false };
             entries3.set(item2.id, entry);
             await popupApi(view2.el, "[data-molsysviewer-presentation-surface]");
           }
+          if (!bindingIsCurrent(item2)) continue;
           if (entry.request === item2.request_id) continue;
           entry.request = item2.request_id;
-          entry.destination = item2.destination;
+          entry.close.onclick = () => closeResult(item2.id, item2.request_id);
           if (item2.destination === "window") {
             const win = reservations.get(item2.id);
             if (!win || win.closed) throw new Error("Click Open in new window to grant browser permission.");
             if (!entry.win || entry.win.closed) {
               entry.element.style.cssText = "position:fixed;left:-100000px;top:0;width:960px;height:520px";
-              const child = await popupApi(entry.view.el, "[data-molsysviewer-presentation-surface]");
-              if (entry.retired) continue;
-              const opened = await child.molsysviewerOpenPopup(win);
+              const child2 = await popupApi(entry.view.el, "[data-molsysviewer-presentation-surface]");
+              if (!bindingIsCurrent(item2)) continue;
+              const opened = await child2.molsysviewerOpenPopup(win);
               if (entry.retired) {
                 (opened || win).close();
                 continue;
               }
-              child.molsysviewerOnPopupClosed = () => {
-                if (!disposed && !entry.retired && entry.destination === "window") model.send({ type: "close", id: item2.id });
-              };
               entry.win = opened || win;
               entry.win.document.title = item2.title;
             } else entry.win.focus();
+            const child = await popupApi(entry.view.el, "[data-molsysviewer-presentation-surface]");
+            child.molsysviewerOnPopupClosed = () => {
+              if (!entry.retired && entry.request === item2.request_id) closeResult(item2.id, item2.request_id);
+            };
             reservations.delete(item2.id);
           } else {
             if (entry.win) {
               const child = await popupApi(entry.view.el, "[data-molsysviewer-presentation-surface]");
+              delete child.molsysviewerOnPopupClosed;
               await child.molsysviewerClosePopup();
             }
             entry.win?.close();
@@ -201313,7 +201322,7 @@ var presentationSurface = {
     await synchronize();
     return () => {
       disposed = true;
-      if (surfaces.get(id) === open) surfaces.delete(id);
+      surfaces.delete(sourceHost);
       model.off("change:items", changed);
       model.off("change:source_closed", changed);
       model.off("msg:custom", response);
@@ -201525,6 +201534,9 @@ var WidgetEnvelopeAdapter = class {
     this.viewerId = viewerId;
     this.sessionId = sessionId;
     this.identity = identity3;
+    // Repeated displays share the widget endpoint and Python's deduplication
+    // state. Every render and remount needs its own message ID prefix.
+    this.messagePrefix = createSecureRuntimeId("wh");
     this.sequence = 0;
     this.pythonEndpoint = `python:${viewerId}`;
     this.widgetHostEndpoint = identity3?.endpointId || `widget-host:${sessionId}`;
@@ -201552,7 +201564,7 @@ var WidgetEnvelopeAdapter = class {
       sessionId: this.sessionId,
       endpointId: this.widgetHostEndpoint,
       targetEndpointId: this.pythonEndpoint,
-      messageId: `wh-${this.sessionId}-${++this.sequence}`,
+      messageId: `${this.messagePrefix}-${++this.sequence}`,
       direction: category,
       action,
       payload: message,
@@ -205201,7 +205213,7 @@ function render({ model, el, runtimeSource }) {
       c8.dispose();
       return;
     }
-    c8.presentResult = (id, destination) => presentResult(model.get("presentation_host_id"), id, destination);
+    c8.presentResult = (id, destination) => presentResult(el, id, destination);
     const removeOutputLimits = () => {
       let parent = target.parentElement;
       while (parent) {

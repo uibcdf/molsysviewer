@@ -7,12 +7,11 @@ The 181L copy and independent translation appeared below the original in
 JupyterLab. The maintainer verified that the independent translation left
 the original coordinates unchanged. The [design](view_and_viewer_work_plan.md#popup-targets)
 includes independent **Pin to view** and **Follow active view** controls
-for canvas and Studio/Add-ons popups. The [implementation handoff](view_and_viewer_implementation.md#current-handoff)
-starts on the current `MolSysView` API with
-[result placement across two outputs](view_and_viewer_work_plan.md#two-outputs-in-one-kernel)
-and [delayed closure after a result moves](view_and_viewer_work_plan.md#closing-a-result-after-it-moves).
-The first case reproduced in JupyterLab. The second still needs a browser
-check after reproduction in Python. New tabs and modes remain planned.
+for canvas and Studio/Add-ons popups. Phase 0 fixed result placement
+across notebook outputs and delayed closure after transfer on the current
+`MolSysView` API. Both passed in JupyterLab, including a delayed close
+from an external result window. The [implementation handoff](view_and_viewer_implementation.md#current-handoff)
+continues with scene and display lifetimes. New tabs and modes remain planned.
 The next human observation is **Jupyter save and reopen** in the
 [Studio walkthrough](pre_1_0_human_review.md#studio-in-jupyterlab), followed
 by Movie authoring, keyboard navigation and reopening.

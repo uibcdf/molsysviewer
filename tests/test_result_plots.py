@@ -149,3 +149,20 @@ def test_live_independent_result_plot(tmp_path):
         "result_plot_activations": 3,
         "unexpected_page_errors": 0,
     }
+
+
+@pytest.mark.jupyter_runtime
+def test_live_result_plot_follows_initiating_notebook_output(tmp_path):
+    if os.environ.get("MOLSYSVIEWER_JUPYTER_TEST") != "1":
+        pytest.skip("Select MOLSYSVIEWER_JUPYTER_TEST=1 for live result plot receiving.")
+    runner = runpy.run_path(str(Path(__file__).with_name("_jupyter_live_capture.py")))["run"]
+    output = tmp_path / "jupyter-result-routing"
+    assert runner(output, profile="result-plot-routing") == 0, f"Private result routing diagnostics: {output}"
+    observed = json.loads((output / "observations.json").read_text())
+    assert observed == {
+        "outcome": "passed",
+        "result_cells": [0, 0, 0, 2, 2, 2],
+        "stale_close_ignored": True,
+        "stale_window_close_ignored": True,
+        "unexpected_page_errors": 0,
+    }

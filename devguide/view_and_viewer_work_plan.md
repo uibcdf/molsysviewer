@@ -82,7 +82,7 @@ with msv.new_view(source) as original:
 
 ### Two outputs in one kernel
 
-**Reproduced on 2026-12-23, fix pending.** A focused variant of the
+**Original reproduction on 2026-12-23.** A focused variant of the
 [result plot notebook](../tests/_jupyter_result_plots.py) and
 [browser driver](../tests/_jupyter_result_plots.mjs) ran on MolSysViewer
 `07993cb2` in `MolI_dev@3.14`, Python 3.14.10, JupyterLab 4.6.6 and
@@ -104,40 +104,36 @@ visible GPU qualification.
    `presentations.records()` reported `shown`, `shown`, `prepared`.
    Expect a second A canvas in cell 1 and a successful acknowledgement.
 
-The [surface registry](../molsysviewer/js/src/ui/presentation-surface.ts)
-stores one opener per model ID. The second mount replaces the first
-and its cleanup removes the entry. The [caller](../molsysviewer/js/src/index.ts)
-looks up the shared host before the per-client acknowledgement can help.
-Bind the opener to the initiating output at mount. Route its popup actions
-through that same output. Extend the [live guard](../tests/test_result_plots.py)
-with both display orders, both removal orders and a delayed reply after
-remount. Inspect the actual cell, result key, canvas and kernel state.
+The registry formerly stored one opener per model ID. The second mount
+replaced the first and its cleanup removed the shared entry. Each
+[presentation surface](../molsysviewer/js/src/ui/presentation-surface.ts)
+now registers its opener on the host element of the canvas it mounts.
+Popup actions use the opener inherited from their source canvas. A fresh
+mount also gets a distinct [command ID prefix](../molsysviewer/js/src/messages/widget-envelope.ts)
+so Python accepts commands from two displays of the same widget.
+The [live guard](../tests/test_result_plots.py) checks the cell, result
+key, canvas and kernel state after showing and removing outputs.
 The [earlier independent result work](https://git.uibcdf.org/MolI/molsysviewer/issues/259)
 covered the choice of destination.
 
 ### Closing a result after it moves
 
-**Reproduced in Python on 2026-12-23, browser check pending.** On
+**Original Python reproduction on 2026-12-23.** On
 MolSysViewer `07d42154` in `MolI_dev@3.14`, the
 [presentation controller](../molsysviewer/presentations.py) checked
 the client and request on `shown` but accepted `close` by result ID
-alone. The [notebook surface](../molsysviewer/js/src/ui/presentation-surface.ts)
-sends that ID from both **Close view** and the external window callback.
+alone. Both **Close view** and the external window callback sent only that ID.
 
-Extend [the controller tests](../tests/test_view_presentations.py) with
-one dialanine result. Prepare it once, then route `show` and `shown` for
-the same handle through A (request 1) and B (request 2) in succession.
-Deliver A's delayed `close` after B's acknowledgement. The child closed
-and the record disappeared. Expect the same child to remain open in B.
+The [controller guard](../tests/test_view_presentations.py) prepares one
+dialanine result, shows the same handle through A and B with a reused
+request number and delivers A's delayed `close` after B's acknowledgement.
+The same child must remain open in B.
 
-Require a close from the current result binding. Verify the initiating
-output and request or generation against host-owned state. Ignore stale,
-unscoped and duplicate UI closes. Preserve explicit Python closure.
-In a real notebook, delay delivery from A until B owns the result and
-verify B's canvas, Python object and record survive. Only B's valid close
-should release them, exactly once. Repeat with a reused request number,
-a remounted output and an external window closing. Record separately
-which sequences a user can trigger and which require controlled delays.
+Both browser callbacks now submit the output ID and request that opened
+the current result. Python checks them against the presentation record.
+A close from that binding releases the result once. Explicit Python
+closure uses the existing handle API. The receiving fixture can hold a
+close briefly to exercise the order in which a close and a transfer arrive.
 
 ## Object model
 

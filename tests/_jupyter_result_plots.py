@@ -1,9 +1,9 @@
 """Real notebook cells for the independent result card contract."""
 
 
-def notebook_cells(output, expected):
-    return [
-        f"""
+def notebook_cells(output, expected, *, two_outputs=False):
+    source = f"""
+import hashlib
 import importlib.util
 import json
 from pathlib import Path
@@ -11,8 +11,10 @@ from pathlib import Path
 import molsysviewer as msv
 import molsysmt as msm
 
-for name, origin in {expected!r}.items():
-    assert Path(importlib.util.find_spec(name).origin).resolve() == Path(origin).resolve()
+for name, (origin, digest) in {expected!r}.items():
+    observed = Path(importlib.util.find_spec(name).origin).resolve()
+    assert observed == Path(origin).resolve()
+    assert hashlib.sha256(observed.read_bytes()).hexdigest() == digest
 
 view = msv.demo['pentalanine']
 view.player.go_to_structure(2)
@@ -34,13 +36,36 @@ def inspect(event):
     receipt.append((event['card_id'], key))
     if key not in destinations:
         return {{'message': 'Score 0.0 is verified. No evaluated coordinates are available.'}}
-    with msv.demo[destinations[key]] as seed:
-        handle = presentations.prepare(lambda child: msv.new_view(seed.molsys, view=child), title=key)
-    return {{'presentation_id': handle}}
+    if not {two_outputs!r} or key not in handles:
+        with msv.demo[destinations[key]] as seed:
+            handles[key] = presentations.prepare(lambda child: msv.new_view(seed.molsys, view=child), title=key)
+    return {{'presentation_id': handles[key], 'message': f'Opened {{key}}'}}
 
+handles = {{}}
 first = plots.show('result-plot-receiving', points, inspect, title='Saved result scores')
 view
+"""
+    if two_outputs:
+        return [
+            source,
+            "from IPython.display import display\ndisplay(view)",
+            "display(view)",
+            """
+assert receipt == [(first, 'saved-q/' + key) for key in ['a', 'b', 'a', 'a', 'b', 'a']], receipt
+assert presentations.get(handles['saved-q/a']).molsys.get_n_atoms() == 22
+assert [row['state'] for row in presentations.records()] == ['shown', 'shown']
+print('MOVED_RESULT_STILL_OPEN')
 """,
+            """
+presented = presentations.records()
+assert [row['id'] for row in presented] == [handles['saved-q/b']]
+assert presented[0]['state'] == 'shown'
+assert presentations.get(handles['saved-q/b']).molsys.get_n_atoms() == 62
+print('RESULT_PLOT_DONE')
+""",
+        ]
+    return [
+        source,
         """
 second = plots.show('result-plot-receiving', points[::-1], inspect, title='Refreshed result scores')
 assert second != first

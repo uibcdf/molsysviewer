@@ -106,6 +106,43 @@ def test_close_while_opening_retires_the_window_reservation():
         assert messages == [{"type": "response", "request_id": 1, "client_id": "notebook", "closed": handle}]
 
 
+def test_only_current_browser_binding_can_close_a_moved_result():
+    with msv.demo["dialanine"] as source:
+        service = source.addons.manager.presentations
+        handle = service.prepare(lambda child: msv.new_view(source.molsys, view=child))
+        result = service.get(handle)
+        closed = []
+        result._close_callbacks.append(lambda: closed.append(handle))
+        surface = service._surface()
+
+        def route(kind, client, request, **payload):
+            surface._route(
+                surface, {"type": kind, "id": handle, "client_id": client, "request_id": request, **payload}, []
+            )
+
+        try:
+            route("show", "A", 1, destination="notebook")
+            route("shown", "A", 1)
+            route("show", "B", 1, destination="notebook")
+            route("shown", "B", 1)
+            route("close", "A", 1)
+            assert not result.closed
+            assert service.get(handle) is result
+
+            surface._route(surface, {"type": "close", "id": handle}, [])
+            assert not result.closed
+            route("show", "B", 2, destination="window")
+            route("close", "B", 1)
+            assert service.records()[0]["state"] == "opening"
+            route("close", "B", 2)
+            route("shown", "B", 2)
+            route("close", "B", 2)
+            assert closed == [handle]
+            assert service.records() == []
+        finally:
+            service.close(handle)
+
+
 def test_source_closure_discards_unpresented_result_and_refuses_new_work():
     with msv.demo["dialanine"] as source:
         service = source.addons.manager.presentations

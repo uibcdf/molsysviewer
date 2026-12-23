@@ -30,6 +30,7 @@ _PROFILES = (
     "scale-movie",
     "scale-movie-mount",
     "result-plots",
+    "result-plot-routing",
     "site-picks",
     "point-placement",
     "studio-review",
@@ -582,8 +583,19 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
                 )
             ]
         elif profile in {
-            "movie", "movie-story", "result-plots", "site-picks", "point-placement", "studio-review",
-            "publication", "cycles", "cycles-linked", "cycles-movie", "scale-movie", "scale-movie-mount",
+            "movie",
+            "movie-story",
+            "result-plots",
+            "result-plot-routing",
+            "site-picks",
+            "point-placement",
+            "studio-review",
+            "publication",
+            "cycles",
+            "cycles-linked",
+            "cycles-movie",
+            "scale-movie",
+            "scale-movie-mount",
         }:
             import runpy
 
@@ -595,10 +607,15 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
             elif profile == "cycles-linked":
                 modules += ("molsysviewer.viewer._cycles_linked", "molsysviewer._private.cycles_warm")
             elif profile == "cycles-movie":
-                modules += ("molsysviewer.viewer._movie_cycles", "molsysviewer._private.cycles_worker", "imageio_ffmpeg")
+                modules += (
+                    "molsysviewer.viewer._movie_cycles",
+                    "molsysviewer._private.cycles_worker",
+                    "imageio_ffmpeg",
+                )
             elif profile == "publication":
                 modules += (
-                    "molsysviewer.figures", "molsysviewer._private.publication",
+                    "molsysviewer.figures",
+                    "molsysviewer._private.publication",
                     "molsysviewer.viewer.panel_actions.publication",
                 )
             expected = {}
@@ -607,12 +624,20 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
                 if spec is None or spec.origin is None:
                     raise RuntimeError(f"The {profile} receiving profile requires {name}.")
                 expected[name] = spec.origin
-            fixture_profile = "scale-movie" if profile == "scale-movie-mount" else profile
+            fixture_profile = {"scale-movie-mount": "scale-movie", "result-plot-routing": "result-plots"}.get(
+                profile, profile
+            )
             fixture = "_jupyter_" + fixture_profile.replace("-", "_") + ".py"
             helpers = runpy.run_path(str(Path(__file__).with_name(fixture)))
             if profile == "studio-review":
                 helpers["prepare_figure"](output)
             options = {"trace_mount": True} if profile == "scale-movie-mount" else {}
+            if fixture_profile == "result-plots":
+                expected = {
+                    name: (origin, hashlib.sha256(Path(origin).read_bytes()).hexdigest())
+                    for name, origin in expected.items()
+                }
+                options["two_outputs"] = profile == "result-plot-routing"
             cells = helpers["notebook_cells"](output, expected, **options)
             notebook["cells"] = [
                 {
@@ -666,6 +691,7 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
                     "scale-movie": "_jupyter_scale_movie.mjs",
                     "scale-movie-mount": "_jupyter_scale_movie.mjs",
                     "result-plots": "_jupyter_result_plots.mjs",
+                    "result-plot-routing": "_jupyter_result_plots.mjs",
                     "site-picks": "_jupyter_site_picks.mjs",
                     "point-placement": "_jupyter_point_placement.mjs",
                     "studio-review": "_jupyter_studio_review.mjs",

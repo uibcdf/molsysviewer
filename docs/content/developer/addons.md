@@ -398,10 +398,13 @@ preserves the scientific data. Its ordinary canvas popup is also available.
 An optional resolved string explains delivery hidden by fullscreen; a panel
 should display that notice instead of claiming that the result is visible.
 
-Jupyter displays results below the source output or uses an independent View's
-own popup transport with a sized offscreen authority. Both depend on the same
-kernel. Qt creates another native window using the same QApplication, on its
-GUI thread, without starting another event loop.
+Jupyter displays results below the output that initiated the action or uses an
+independent View's popup transport. Repeated displays of the same source each
+have their own presenter. A result moved between outputs keeps its Python
+identity. Its **Close view** button and browser window close act on the current
+presentation, so a delayed close from its former output leaves the new
+presentation open. Both presentations depend on the same kernel. Qt creates
+another native window on the existing QApplication's GUI thread.
 
 `records()` lists handles and presentation state; `get(handle)` recovers the
 View and `close(handle)` releases it. Providers must close unpresented handles

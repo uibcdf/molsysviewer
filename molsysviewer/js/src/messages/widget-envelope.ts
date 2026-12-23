@@ -4,6 +4,7 @@
 // NOT a second router — the popup topology keeps the browser-side router.
 
 import type { RuntimeEnvelope } from "./runtime-router";
+import { createSecureRuntimeId } from "./popup-channel";
 import {
     DATA_PLANE_ACTIONS,
     RAW_ACTIONS,
@@ -59,6 +60,9 @@ function looksLikeEnvelope(value: unknown): value is Record<string, unknown> {
 export class WidgetEnvelopeAdapter {
     readonly pythonEndpoint: string;
     readonly widgetHostEndpoint: string;
+    // Repeated displays share the widget endpoint and Python's deduplication
+    // state. Every render and remount needs its own message ID prefix.
+    private readonly messagePrefix = createSecureRuntimeId("wh");
     private sequence = 0;
 
     constructor(
@@ -99,7 +103,7 @@ export class WidgetEnvelopeAdapter {
             sessionId: this.sessionId,
             endpointId: this.widgetHostEndpoint,
             targetEndpointId: this.pythonEndpoint,
-            messageId: `wh-${this.sessionId}-${++this.sequence}`,
+            messageId: `${this.messagePrefix}-${++this.sequence}`,
             direction: category,
             action,
             payload: message,

@@ -2,12 +2,14 @@
 import { createSecureRuntimeId } from "../messages/popup-channel";
 type Destination = "notebook" | "window";
 type OpenResult = (id: string, destination: Destination) => Promise<string | void>;
-const surfaces = new Map<string, OpenResult>();
+const surfaces = new WeakMap<HTMLElement, OpenResult>();
 
-export function presentResult(hostId: string, id: string, destination: Destination): Promise<string | void> {
-    const open = surfaces.get(hostId);
-    if (!open) return Promise.reject(new Error("The notebook output is unavailable. Display the source View again."));
-    return open(id, destination);
+export function presentResult(source: HTMLElement, id: string, destination: Destination): Promise<string | void> {
+    for (let host: HTMLElement | null = source; host; host = host.parentElement) {
+        const open = surfaces.get(host);
+        if (open) return open(id, destination);
+    }
+    return Promise.reject(new Error("The notebook output is unavailable. Display the source View again."));
 }
 
 export const presentationSurface = {
@@ -22,7 +24,6 @@ export const presentationSurface = {
         const sourceView = await manager.create_view(sourceModel);
         sourceHost.appendChild(sourceView.el);
         sourceView.trigger?.("displayed");
-        const id = model.model_id || sourceModel.get("presentation_host_id");
         const clientId = createSecureRuntimeId("presentation");
         let disposed = false, sequence = 0, queue = Promise.resolve();
         const entries = new Map<string, any>();
@@ -75,7 +76,11 @@ export const presentationSurface = {
                 model.send({ type: "show", id: resultId, destination, request_id: request, client_id: clientId });
             });
         };
-        surfaces.set(id, open);
+        surfaces.set(sourceHost, open);
+
+        function closeResult(resultId: string, request: number) {
+            if (!disposed) model.send({ type: "close", id: resultId, request_id: request, client_id: clientId });
+        }
 
         function releaseReservation(resultId: string) {
             const win = reservations.get(resultId);
@@ -94,19 +99,24 @@ export const presentationSurface = {
             entries.delete(resultId);
         }
 
+        function bindingIsCurrent(item: any): boolean {
+            return !disposed && (model.get("items") || []).some((value: any) =>
+                value.id === item.id && value.client_id === clientId && value.request_id === item.request_id);
+        }
+
         async function synchronize() {
             if (disposed) return;
             const items = (model.get("items") || []).filter((item: any) => item.client_id === clientId);
             const live = new Set(items.map((item: any) => item.id));
             for (const key of entries.keys()) if (!live.has(key)) retireResult(key);
             for (const item of items) {
-                if (disposed) return;
+                if (!bindingIsCurrent(item)) continue;
                 let entry = entries.get(item.id);
                 try {
                     if (!entry) {
                         const widget = await manager.get_model(item.model_id);
                         const view = await manager.create_view(widget);
-                        if (disposed || !(model.get("items") || []).some((value: any) => value.id === item.id)) {
+                        if (!bindingIsCurrent(item)) {
                             view.remove(); continue;
                         }
                         const element = document.createElement("section");
@@ -116,16 +126,16 @@ export const presentationSurface = {
                         const title = document.createElement("strong"); title.textContent = item.title;
                         const close = document.createElement("button"); close.textContent = "Close view";
                         close.style.cssText = "font:inherit;padding:5px 10px;border:1px solid #87909b;border-radius:6px;background:transparent;color:inherit;cursor:pointer";
-                        close.onclick = () => model.send({ type: "close", id: item.id });
                         header.append(title, close); element.append(header, view.el); resultsHost.appendChild(element);
                         view.trigger?.("displayed");
-                        entry = { view, element, destination: item.destination, win: null, request: Symbol() };
+                        entry = { view, element, close, win: null, request: null, retired: false };
                         entries.set(item.id, entry);
                         await popupApi(view.el, "[data-molsysviewer-presentation-surface]");
                     }
+                    if (!bindingIsCurrent(item)) continue;
                     if (entry.request === item.request_id) continue;
                     entry.request = item.request_id;
-                    entry.destination = item.destination;
+                    entry.close.onclick = () => closeResult(item.id, item.request_id);
                     if (item.destination === "window") {
                         const win = reservations.get(item.id);
                         if (!win || win.closed) throw new Error("Click Open in new window to grant browser permission.");
@@ -134,21 +144,23 @@ export const presentationSurface = {
                             // canvas uses the same qualified popup transport as other Views.
                             entry.element.style.cssText = "position:fixed;left:-100000px;top:0;width:960px;height:520px";
                             const child = await popupApi(entry.view.el, "[data-molsysviewer-presentation-surface]");
-                            if (entry.retired) continue;
+                            if (!bindingIsCurrent(item)) continue;
                             const opened = await child.molsysviewerOpenPopup(win);
                             if (entry.retired) { (opened || win).close(); continue; }
-                            child.molsysviewerOnPopupClosed = () => {
-                                if (!disposed && !entry.retired && entry.destination === "window") model.send({ type: "close", id: item.id });
-                            };
                             entry.win = opened || win;
                             entry.win.document.title = item.title;
                         } else entry.win.focus();
+                        const child = await popupApi(entry.view.el, "[data-molsysviewer-presentation-surface]");
+                        child.molsysviewerOnPopupClosed = () => {
+                            if (!entry.retired && entry.request === item.request_id) closeResult(item.id, item.request_id);
+                        };
                         reservations.delete(item.id);
                     } else {
                         // Moving the same authority back keeps its data/controls;
                         // closing its external mirror must not close the View.
                         if (entry.win) {
                             const child = await popupApi(entry.view.el, "[data-molsysviewer-presentation-surface]");
+                            delete child.molsysviewerOnPopupClosed;
                             await child.molsysviewerClosePopup();
                         }
                         entry.win?.close(); entry.win = null;
@@ -182,7 +194,7 @@ export const presentationSurface = {
         await synchronize();
         return () => {
             disposed = true;
-            if (surfaces.get(id) === open) surfaces.delete(id);
+            surfaces.delete(sourceHost);
             model.off("change:items", changed); model.off("change:source_closed", changed); model.off("msg:custom", response);
             for (const pending of requests.values()) { clearTimeout(pending.timer); pending.reject(new Error("The notebook output was removed.")); }
             for (const win of reservations.values()) win.close();

@@ -98,6 +98,18 @@ test("message ids are unique per wrapped message", () => {
     assert.notStrictEqual((first as any).message.messageId, (second as any).message.messageId);
 });
 
+test("two mounts of one widget keep distinct command ids", () => {
+    const select = { event: "result_plot_selected", key: "saved-pose" };
+    const first = adapter().wrapOutbound(select);
+    const second = adapter().wrapOutbound(select);
+    assert.equal(first.kind, "send");
+    assert.equal(second.kind, "send");
+    if (first.kind !== "send" || second.kind !== "send") return;
+    assert.equal(first.message.endpointId, second.message.endpointId);
+    assert.equal(first.message.direction, "command");
+    assert.notEqual(first.message.messageId, second.message.messageId);
+});
+
 // -- inbound unwrapping (Python -> browser) ----------------------------------
 
 function projection(overrides: Record<string, unknown> = {}) {
