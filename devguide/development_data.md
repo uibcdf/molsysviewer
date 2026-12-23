@@ -5875,3 +5875,47 @@ This development pair advances source receiving. The 1.0 producer pair
 and its hosted execution are still due. The staged core workflow now
 selects the precise Linux MolSysMT build and requires an attempt-scoped
 archive receipt. [Hosted evidence contract](release_gate_evidence.md#acquisition-and-integrity)
+
+## December 22 installed Jupyter with MolSysMT 0.25
+
+`qualification/pre-1.0/2026-12-22-jupyter-molsysmt025/` holds the
+MolSysViewer wheel built from `6ac025e2` and the receipts for the pair
+with MolSysMT `3cf36e507`. Verify `SHA256SUMS` and use
+`receipts/pair-shared.json` to locate both wheels. The tests used Linux,
+Python 3.14.10, JupyterLab 4.6.6, anywidget 0.11.0 and Chrome
+159.0.8154.58 in Ixtlilton. The detached MolSysViewer test tree had one
+observer overlay to record imports in the real notebook kernel.
+
+The six Jupyter profiles in `CI_e2e.yaml` passed. The work-file profile
+reopened six stationary captures and eight captures during playback.
+The result-plot, site-pick and work-plane profiles checked three
+activations, four native picks and five placements. Movie authoring
+passed eight controls. The complete story recovered into a fresh view
+and played offline. Its PNG archive, MP4 and WebM each delivered six
+1280 × 720 frames at 2 fps. Their measured decoder errors matched the
+[previous trial](#december-21-installed-jupyter-recovery-and-movie).
+The additional PNG profile completed 30 cancel and retry pairs, with
+60 replies and a successful Studio download after Movie contention.
+
+The prolonged receiver passed 30 cycles in one kernel in 30 minutes
+and 20 seconds. Every recovery preserved the 5,000 pentalanine structures,
+distance and hydrogen-bond observations and the independent 1TCD witness.
+The kernel retained zero closed views in every cycle. Its resident
+memory ranged from 449.0 to 508.1 MiB. Offline verification checked all
+30 session digests and 31 import snapshots against the two wheels.
+The seven shorter profiles also passed their startup and shutdown
+checks, with 1,972 distinct wheel members verified by SHA-256.
+
+For a replay, pass a fresh workspace, the MolSysViewer checkout and the
+retained MolSysViewer wheel as absolute paths to `replay/prepare.sh`.
+Run `replay/run.sh` in a bounded Ixtlilton unit with the workspace as
+its argument. This run used a quota of eight CPUs, a 12 GiB memory cap
+and a wall limit of 85 minutes. The three `check-*.py` scripts verify
+the short profiles, the native work-file and media observations and
+the same-kernel recovery. Run them with the prepared interpreter in
+isolated mode. `check-native-outputs.py` also takes the shared December 21
+receipt directory. Use the [reviewed MolSysMT observer](https://git.uibcdf.org/MolI/molsysmt/src/commit/8f4fab9830828da93b0d611d2a4684c9b7e18dbb)
+identified by `receipts/receiver-sha.txt`.
+
+The [1.0 candidate checklist](checkpoints.md#candidate-acceptance-checklist)
+still governs the final producer pair and its hosted qualification.

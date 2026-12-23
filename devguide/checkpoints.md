@@ -145,10 +145,10 @@ checkpoint records code, inputs and acceptance checks.
   window returned. An [installed contention replay](development_data.md#december-22-contended-camera-replies-in-installed-qt)
   confirms that the synchronous camera request receives the exact native
   pose after scene unlock.
-- **Installed Jupyter with the same wheels.** Ixtlilton completed 30
-  recoveries in one kernel, the PNG and moving work-file profiles, and
-  the full Movie story with decoded PNG, MP4 and WebM outputs and
-  offline playback. [Receipts and replay](development_data.md#december-21-installed-jupyter-recovery-and-movie)
+- **Installed Jupyter preflight.** MolSysViewer `6ac025e2` and MolSysMT
+  `3cf36e507` passed all six Jupyter CI profiles, 30 PNG retries and 30
+  recoveries in one kernel with zero closed views retained.
+  [Receipts and replay](development_data.md#december-22-installed-jupyter-with-molsysmt-025)
 - **HP35 System panel.** The first visit builds controls for the
   visible chains. Native Jupyter checks both keyboard directions,
   scrolling to the last chain, annotations and Movie recovery.
