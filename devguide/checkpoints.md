@@ -2,16 +2,23 @@
 
 ## Resume in one page
 
-**2026-12-22 — structural Blender preparation from Jupyter.**
-Studio now builds and renders the supported live molecular scene with an
-external Blender 4.5 LTS installation. The resulting ZIP contains the
-editable project, source MSV, still and receipt. A saved Movie recipe can
-produce individually editable projects through
-`view.movie.prepare_cycles_async()`. The receiving check independently
-reopens the still and two Movie samples in Blender. Its pentalanine scene
-changes frame and camera while retaining an inverted structural section.
-General video encoding and scientific overlay composition remain outside
-this structural workflow. [Evidence and replay](development_data.md#december-22-live-structural-blender-preparation)
+**2026-12-23 — 1.0 scope reviewed and human walkthrough prepared.**
+Resume with the [human review](pre_1_0_human_review.md), including Movie
+authoring, keyboard navigation and reopening. The [public contract review](pre_1_0_expansion_work_plan.md#public-contract-before-documentation)
+records the scope to document while MolSysMT completes its documentation.
+Studio prepares editable structural stills with external Blender 4.5 LTS.
+Python and Studio can render structural Movies to MP4 using Cycles CPU,
+including single-atom callouts. The Linux Jupyter profile is a target for
+stable support after exact-pair qualification. General scientific overlay
+composition is outside that profile.
+[Evidence and replay](development_data.md#december-22-structural-cpu-cycles-admission)
+
+The scoped API, reporting and Movie checks in `MolI_dev@3.14` passed
+777 tests, with three live Jupyter cases skipped. The regenerated
+[capability audit](capability_audit.md) records 37 Movie methods and the
+public API snapshot has no drift. A headless pentalanine check verified the
+walkthrough's key times and the MSV round trip. Human observations, hosted
+CI and exact installed qualification are pending.
 
 **2026-12-21 — matched Mol* framing, trajectory recovery, a native Qt dock and publication proofs.**
 Start from Forgejo `main` in `MolI_dev@3.14`. The latest rendering
@@ -186,9 +193,9 @@ checkpoint records code, inputs and acceptance checks.
   cut. Selection identities travel with the project. Four Jupyter
   profiles and both native Qt tests passed with MolSysMT `6b3d4bc76`.
   [Receipts and replay](development_data.md#december-22-frozen-structural-still-and-installed-hosts)
-- **Pending review.** A maintained Mol* compatibility provider and a
-  human print review are still due.
-  Hosted CI remains due at the applicable validation checkpoints.
+- **Pending review.** The human walkthrough and print review are ready.
+  Qualify the locked Mol* 5.13.1/WebGL build at the candidate checkpoint.
+  A maintained WebGPU provider is a separate follow-up.
   [Candidate checklist](#candidate-acceptance-checklist)
 
 ## Rendering and performance evidence
@@ -478,7 +485,9 @@ routes and the installed Jupyter receiver reached MolSysMT main.
 The documentation scope includes comparison within one trajectory.
 Optional DataCard styling and scientific cost preflight move past 1.0.
 MolSysMT documents first. Resume the [MolSysViewer human review](pre_1_0_human_review.md)
-on the development sources while the exact installed pair remains deferred. Studio
+on the development sources while the exact installed pair remains deferred.
+Follow the [reviewed public contract scope](pre_1_0_expansion_work_plan.md#public-contract-before-documentation)
+when settling the examples. Studio
 prepares editable stills from a live structural scene. Python and the
 Movie panel render the trusted structural project ZIP to MP4. The
 pentalanine check follows structure, camera and section changes through

@@ -34,14 +34,20 @@ adopted pre-1.0 findings. This requirement does not by itself upgrade Mol*.
 
 ### Closure route
 
+The [candidate scope review](pre_1_0_expansion_work_plan.md#candidate-scope-and-qualification)
+is the current inventory of source delivery, support scope and pending
+checks. Use the development sources for the human walkthrough while MolSysMT
+documents its release. The exact installed checks in steps 1–3 run after the
+producer decision in step 5.
+
 | Order | Existing work | Required exit |
 | --- | --- | --- |
 | Architectural review, alongside implementation | #369; related #115/#363/#344/#44 | Compare exact installed, latest-published and development baselines; deliver a capability/ownership matrix and evidence-based decisions. Close adopted pre-1.0 corrections/improvements before architecture/candidate freeze and the documentary handoff; record the dependency decision separately. |
 | 1. Finish Movie | #320, M2/M4/M5, retaining the received model/evaluator/export foundations | Author the agreed pocket/ligand/interactions/labels story through Python and Studio; preview, seek, save/reopen, video and portable web playback agree. Complete the accepted renderer/overlay scope and document its limits. Future natural-language planning remains post-1.0. |
 | 2. Close scientific integration | #264; C4, D5.4 and D6.7 in #315; linked provider issues | Receive remaining contact-family/panel work and the current addon/provider pair. Give initialization and popup failures a causal correction or an explicitly accepted, bounded evidenced disposition. Preserve scientific ownership and the Python-first API. |
 | 3. Receive integrated and prolonged use | E2, #354/#356/#364 and MolSysMT #723 | Complete the adopted scale and same-kernel protocol with qualified host-only/settled memory measurements, actual kernel provenance and save/recover/continue assertions. Keep original failures and diagnostic host ablations distinct from default-host acceptance. |
-| 4. Complete documentation and qualify the agreed pair | F1/F2/F3, G1 and G2 preparation, #294 and MolSysMT #524 | Finish and internally review documentation/examples against settled functionality; consolidate applicable source/browser/scientific CI and, when separately authorized, exact installed-candidate checks. Record actual versions, producer commits, builds, files, channels and hashes. |
-| 5. Complete earlier human acceptance | E4 and the already agreed manual scenarios | Prepare one short, concrete review round and resume it when the maintainer chooses. Receive required observations before the documentation handoff, or obtain an explicit scoped disposition. Postponed observations are not passes. |
+| 4. Complete human acceptance on development sources | E4 and the [human review](pre_1_0_human_review.md) | Record the observations and resolve defects or agree a scoped disposition before settling the public examples and contract. |
+| 5. Complete documentation and qualify the agreed pair | F1/F2/F3, G1 and G2 preparation, #294 and MolSysMT #524 | Finish and internally review the documentation and examples against the settled scope. Agree the exact producers, run the remaining source, browser, scientific and installed checks, and verify the documentation scenes with the selected runtime. Record versions, commits, builds, files, channels and hashes. |
 | 6. Deliver the documentation for final review | This milestone, under #315 | All technical exits below are evidenced; provide a bounded reading route and the prepared publication procedure. Only the maintainer's documentary review, paper and subsequent publication decision remain. |
 
 The [Mol* technical assessment](molstar_integration_review_20261112.md) now

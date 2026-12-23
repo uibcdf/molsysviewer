@@ -499,7 +499,7 @@ meantime. Choosing the exact installed pair remains deferred.
 | MolSysMT add-on | Retain the accepted families and the three experimental Build routes accepted by the provider. | MolSysMT #695 is closed and PR #696 is merged. Run the exact Conda pair through the integrated receiver, including both popups, atom-map cases and provenance after recovery. [#27](https://git.uibcdf.org/MolI/molsysviewer/issues/27) · [#356](https://git.uibcdf.org/MolI/molsysviewer/issues/356) · [MolSysMT #694](https://git.uibcdf.org/MolI/molsysmt/issues/694) |
 | Consumer integration | Keep the scene-handle/player check and the observed experimental Sabueso Qt workflow. General public embedding retains its own scope decision. | Sabueso #154 and MolSysViewer #390 are closed for the observed H5BDM panel route. Coordinate the distribution check with DockingMT and retain the broader embedding proposal in its own record. [#357](https://git.uibcdf.org/MolI/molsysviewer/issues/357) · [#358](https://git.uibcdf.org/MolI/molsysviewer/issues/358) · [Sabueso #154](https://git.uibcdf.org/MolI/sabueso/issues/154) |
 | Other scope decisions | Defer optional DataCard styling (B3.6) and scientific cost preflight (E3) until after 1.0. Remote-only E2E remains post-1.0. | The [robustness plan](pending_proposals/pre_1_0_robustness_audit_and_action_plan_20261106.md#executable-queue-at-the-recording-checkpoint) retains their design context. |
-| Documentation, human review and distribution | Complete the agreed human System, results, Geometry and Jupyter observations and publication proofs. Retain Qt as an experimental host. | Strict Sphinx and the 26-embed inventory passed for the current source. Rebuild the scenes with the selected runtime and receive their deployed paths and human observations before final handoff. [#353](https://git.uibcdf.org/MolI/molsysviewer/issues/353) · [Release plan](path_to_1_0.md#definition-of-done) |
+| Documentation, human review and distribution | Complete the human review of System, results, Geometry, Movie authoring and keyboard use, Jupyter recovery and the publication proofs. Retain Qt as an experimental host. | Strict Sphinx and the 26-embed inventory passed at `c42d64bd`. Rebuild the scenes with the selected runtime and verify their deployed paths before final handoff. [#353](https://git.uibcdf.org/MolI/molsysviewer/issues/353) · [Release plan](path_to_1_0.md#definition-of-done) |
 
 MolSysMT closed #695 on December 22 after delivering the three Build paths
 in [`136ed965`](https://git.uibcdf.org/MolI/molsysmt/commit/136ed96522f104405f546a91b6bbf05d4925a2a0)
@@ -557,6 +557,47 @@ browser acceptance under the deployed prefix remain part of #353.
 
 Use the [178 mm print review](pre_1_0_human_review.md#print-proofs) to
 choose the public figure examples and record the preset decision.
+
+### Public contract before documentation
+
+Use the [reviewed API classifications](../devtools/public_api_stability.json)
+as the baseline for compatibility claims. The established factories, loading
+convenience, configuration, user tools and styles retain their stable
+classification. The object API retains its growing baseline and its
+explicitly experimental entries. Include Movie v2, live capture, generic MSV
+recovery and the accepted scientific workflows with their current experimental
+contracts and documented limits. Show two frames of one trajectory in the
+comparison tutorial. Use the owning add-on's documentation for producer
+methods and the three experimental Build routes.
+
+The structural CPU Cycles profile described above is the target for stable
+support. Keep its current experimental classification until the exact
+installed pair verifies the still and MP4 workflows. At that point, review
+the specific API entries, the archive compatibility promise and the
+documented host and tool requirements together. Keep the broader Blender
+routes and the local Qt host experimental. Keep Mol* 6, WebGPU, remote
+sessions, optional DataCard styling and scientific cost preflight outside
+the admitted 1.0 scope.
+
+Use the human review to find corrections before settling the examples and
+freezing the contract. Record any change to a signature, default, persistence
+rule or support claim before refreshing the API snapshot. Complete the
+technical checks on the qualified pair before the final documentation handoff.
+
+### Historical Jupyter failures
+
+Keep the observed failures and their recorded inputs under #35 and #36.
+For #35, repeat both popup startup and moving capture with pending scientific
+work and reopen the saved files independently. For #36, check frame
+authority before saving and the recovered structure after the first draw,
+then examine resource retirement over 30 cycles in the same kernel. Compare
+the lifetime observations with the matched toolbar control and track the
+upstream memory report separately under
+[MolSysViewer #396](https://git.uibcdf.org/MolI/molsysviewer/issues/396).
+If a failure recurs, keep the first failed assertion and fix the supported
+path before closing it. If the candidate passes and the original cause
+remains unknown, record the affected scope, passing evidence and an explicit
+maintainer disposition in #33 before closing the related issue.
 
 ### Selectors for the agreed installed pair
 

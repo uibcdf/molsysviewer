@@ -588,7 +588,13 @@ maintainer. The coordination issue is #315; it does not replace scoped defects.
 
 ## Current dashboard
 
-**Current checkpoint — 2026-11-18:** the [source and candidate handoff](../checkpoints.md#resume-in-one-page)
+**Current checkpoint — 2026-12-23.** The [admission review](../pre_1_0_expansion_work_plan.md#candidate-scope-and-qualification)
+records the accepted scope for the documentation, the closed MolSysMT #695
+Build work and the merged #696 receiver. The [human walkthrough](../pre_1_0_human_review.md)
+is ready for the maintainer, including Movie. The installed candidate and
+final documentation acceptance remain pending.
+
+**Earlier source checkpoint — 2026-11-18:** the [source and candidate handoff](../checkpoints.md#resume-in-one-page)
 receives the full Linux source run and records the agreed bases for the
 coordinated 1.0.0 pair. Follow its next actions for F2, candidate preparation
 and final acceptance. Each work item below retains its own evidence.
@@ -1012,27 +1018,26 @@ plan plus #705 evidence.
    when reviewing the exact installed pair's default-host observations before
    closing E2.
    Movie #320 has integrated source receiving in the complete Linux run.
-   Complete its applicable host and release qualification. B3.6/E3 remain
-   separate recommendations and E4 human workflow checks remain postponed.
-5. Finish and internally review F2 documentation alongside the concrete,
-   separately authorized artifact/platform/installed/manual gates. All required
-   technical acceptance precedes the maintainer's final documentary handoff;
-   final review corrections retain their applicable release checks.
-   Candidate/publication remain paused.
+   Complete its applicable host and release qualification. B3.6/E3 move
+   past 1.0 and the E4 walkthrough is ready for human observations.
+5. Complete E4 and address findings before settling the public contract and
+   completing F2. MolSysMT documents first. Verify the final documentation
+   and technical acceptance against the subsequently agreed installed pair
+   before handoff. Final review corrections retain their applicable release
+   checks.
 
-Viewer incremental commits use `[skip ci]`; source campaigns follow the agreed
+MolSysViewer incremental commits use `[skip ci]` and source campaigns follow the agreed
 checkpoints. MolSysMT contributions retain its owner PR/checkpoint rules.
-Preliminary reading can proceed. E4 human workflow checks, candidates, tags,
-packages, promotions and both 1.0 publications remain paused until their
-agreed resumption.
+Candidate selection, packages, promotions and both 1.0 publications remain
+pending the coordinated release decision.
 
 | Block | Current status | Owner and tracking | Exit evidence |
 | --- | --- | --- | --- |
 | A — integrity, restoration and cleanup | A1–A6 retain their delivered source scopes; #319 closes the negotiated capture implementation and #344 receives the consolidated Jupyter recurrence; final platform/installed/human acceptance remains separate | Viewer; #316/#317/#318/#319/#344 and private handling under #315 | Rejection preserves work; ownership/deadline cleanup and complete current API/render/file receiving, with original failed entries retained |
-| B — plots and DataCards | B1/#314, B2/#321 with #322 and B3.1–B3.5/#345 are source-delivered; numerical/state/popup and DataCard receiving pass. Retain the unexplained earlier zero-reference-bounds guard failure; consolidated acceptance remains. B4 is source-delivered through core and producer PR #702; B3.6 needs a scope decision | Viewer and scientific producer; #314, #321, #322, #264, #315 | Python/render agreement, interpretable retained observations, safe literal titles and complete card lifecycle |
+| B — plots and DataCards | B1/#314, B2/#321 with #322 and B3.1–B3.5/#345 are source-delivered; numerical/state/popup and DataCard receiving pass. Retain the unexplained earlier zero-reference-bounds guard failure; consolidated acceptance remains. B4 is source-delivered through core and producer PR #702. B3.6 is post-1.0. | Viewer and scientific producer; #314, #321, #322, #264, #315 | Python/render agreement, interpretable retained observations, safe literal titles and complete card lifecycle |
 | C — contribution and host integration | C1/C2 source-delivered: owner-merged PR #668 and adopted controlled Viewer pin, received on the reconciled source pair. PR #678’s full matrix retains its exact execution/head scope; #678/#681/#682/#683 are owner-merged. Owner main contains #687/#691/#696/#699 by verified ancestry; #702/#706 are owner-merged; #707 instrumentation is owner-incorporated. Changed combined-head gates remain. Preserve #668's seven original test failures and #671 provisioning failure; #670 is owner-resolved. C3/C4 source-delivered; #305/#325 have complete hosted controls/scientific mirror receiving; final acceptance remains separate | Viewer #264/#301/#304/#305/#306; uibcdf/molsysmt#421 and PR #702 | Exact source delivery/adoption is received; covering hosted/installed and remaining host exits are separate |
-| D — scientific prerequisites and approved GUI families | Partial implementation; provider corrections and several task families remain | MolSysMT owns science; addon owns tasks; #264/#315 and uibcdf/molsysmt#421 | Received native fixes plus every required family/effect, without hidden preparation or copied algorithms |
-| E — integrated use, scale and human acceptance | E0 custody received; E1 continuous actual-Jupyter workflow source-delivered with separate native Qt evidence; E2 bounded-scale acceptance pending and E4 human review postponed | Viewer/addon; maintainer owns human observations | TcTIM/ensemble save–recover–continue, independent lifetimes and representative measured limits |
+| D — scientific prerequisites and approved GUI families | Accepted source families received, including the three experimental Build routes. Final acceptance remains pending. | MolSysMT owns science and its add-on owns the tasks. #264/#315, uibcdf/molsysmt#421 and [Forgejo #27](https://git.uibcdf.org/MolI/molsysviewer/issues/27) | Verify the approved native and GUI effects on the installed pair. |
+| E — integrated use, scale and human acceptance | E0 custody and E1 continuous source workflow received. E2 candidate scale and lifetime checks remain pending. E4 is ready for human review. | MolSysViewer and add-on. The maintainer owns human observations. | TcTIM and ensemble save/recover/continue, independent lifetimes and representative measured limits. |
 | F — public contract and documentation | F3 current handoff source-delivered; F2 broad documentation remains pending; the additional F1 compatibility snapshot is source-received | Viewer; #315 | Named stable/experimental contracts, verified references and one usable current handoff |
 | G — covering artifact and installed qualification | Pending; candidate/publication actions paused | Viewer #294; coordinated provider/downstream receiving | Authorized exact producer/files, clean installed checks and required distribution evidence |
 
@@ -1304,7 +1309,7 @@ values to the reporting protocol.
 | D1–D5 | P1 for claimed scientific modes; owner handoffs now | MolSysMT owns fixes/definitions; Viewer receives them through uibcdf/molsysmt#421 | Supported owner correction/contract followed by exact consumer evidence; unavailable modes remain explicitly unqualified |
 | D6.1–D6.10 | P2 previously accepted 1.0 families | Owning addon through uibcdf/molsysmt#421; Viewer #264 | Applicable native prerequisites and operation/effect matrix below; source exposure alone is insufficient |
 | E1–E2 | P2 integrated/scale qualification | Viewer/addon receiving; #315 | Required operations ready, agreed test protocol and comparable identified sources |
-| E4 | Human acceptance postponed | Principal maintainer chooses resumption | Relevant automated preparation plus actual human observation when resumed; postponement is not a pass |
+| E4 | [Walkthrough prepared](../pre_1_0_human_review.md) | Principal maintainer | Record the actual human observations or explicit scoped dispositions before the final handoff. |
 | F2–F3 | P2 documentation and current handoff | Viewer; #315 | Selected functionality settled; verified references and one current ledger |
 | G1–G2 | Covering artifact and final release have separate gates | Viewer #294 and coordinated provider/downstream owners | Candidate-specific source/docs/installed evidence and separate authorization; full D6 is not automatically a dependency of a scoped core artifact |
 
@@ -1472,17 +1477,14 @@ signatures to the fields needed by one form.
 | **D2 — source received; final acceptance pending** | Receive owner #605–#608 / `3eb7204` through independent lattice/physical-cell/atomicity controls and five current actual-Jupyter periodic scenarios. General rows, changing transition cells and explicit small origins across units pass; preserve the owner profile and its 2026-11-13-or-earlier full-family/human/installed review checkpoint. |
 | **D3 — source received; final acceptance pending** | Owner #613 / `f60e25b` passes competing/nested/exception context controls and numerical reads on two real independent Views. Configuration remains process-global with serialized writers; per-View locks do not imply isolation and GPU numerics are not qualified. |
 | **D4 — source received; final acceptance pending** | Owner #616 / `19d6d55` and [Viewer #346](../archive/append_structures_interaction_coverage.md) / `346c3319` receive canonical recovery followed by append with retained inventory, occurrence identities, old coverage and visual/source bindings. Added structures are unevaluated; arbitrary edits still invalidate. |
-| **D5 — dispositions still required** | Keep D5.1–D5.6 separate, with the qualified provider references below. Preserve scientific limitations or receive the owning definition before presenting provisional properties as verified physical areas/charges; interpretation questions are not demonstrated numerical errors. Test/CI/tool follow-ups retain their own issues. |
+| **D5 — source dispositions recorded** | Use the provider references and limits in D5.1–D5.6 below. Claims about physical areas or charges require the corresponding scientific definitions and validation. Test, CI and tool follow-ups retain their own issues. |
 
-**D6 — partial, all previously approved families remain required:** use the
-owner GUI task-family ledger under uibcdf/molsysmt#421 as the detailed scientific
-acceptance specification. D6.1–D6.3's Geometry profiles have current native,
-expert, Jupyter/popup and representative native-Qt source receiving; their final
-candidate/installed/human acceptance remains separate. Continue Chemistry qualified
-repairs, typing/charge assignments, construction/assemblies, solvent/ions and
-coordinate refinement; Analysis further geometric observables, angles/torsions,
-PCA, properties, sequence/connectivity, interactions and mechanical quantities.
-Adopt compatible results through core scene/plot/color owners explicitly.
+**D6 — accepted families received in source.** Use the owner GUI task-family
+ledger under uibcdf/molsysmt#421 for the approved operations and effects.
+MolSysMT #695 closed the remaining Build scope with three experimental
+routes. The merged #696 receiver provides the provenance route for retesting
+the accepted families and effects on the exact installed pair.
+[Source delivery and installed checks](../pre_1_0_expansion_work_plan.md#candidate-scope-and-qualification)
 
 The scope baseline is the
 [accepted 2026-11-06 product milestone](../molsysmt_tools_addon_plan.md#accepted-product-milestone--2026-11-06)
@@ -1495,7 +1497,7 @@ do not silently omit an existing accepted family.
 | D5 child / owner record | Current class and next receiving condition |
 | --- | --- |
 | **D5.1 — source received, uibcdf/molsysmt#549** | Scheme-aware group labels, legacy/Amber/CCD distinctions and native builder/sequence/file consequences pass; no implicit chemical renaming |
-| **D5.2 — consumer source received, final acceptance separate** | Owner #582 delivers experimental `get_model_recipe`, its expert facade and compiled-physics/refusal guards. Draft #696 adds explicit physical inspection and labelled compiled observations in mechanical reports, retaining cheap request review, native origins, units, unsupported controls and no competing parameterization |
+| **D5.2 — consumer source received, final acceptance separate** | Owner #582 delivers experimental `get_model_recipe`, its expert facade and compiled-physics/refusal guards. The source received through #696 adds explicit physical inspection and labelled compiled observations in mechanical reports, with bounded request review, native origins, units and unsupported-control refusals. |
 | **D5.3 — source received, uibcdf/molsysmt#612** | Stable-ID alternate-site admission, whole-request atomic refusal and explicit observation/PDB-fidelity controls pass |
 | **D5.4 — technical source resolution received, uibcdf/molsysviewer#384 / uibcdf/molsysmt#615** | The [archived lead audit](../archive/initial_jupyter_canvas_timeout_audit.md) receives the >=7.4.0 notebook baseline, controlled kernel/browser counterexamples and one normal TcTIM startup with a new draw in 10.7884 s. Diego accepts the technical resolution; MolSysMT #615 is closed. Original historical causality remains unproven; final candidate/installed/human evidence and shared-prefix adoption remain separate. |
 | **D5.5 — bounded source disposition received, uibcdf/molsysmt#473** | Provisional ISA area units and unverified original normalization remain explicit under ordinary/nondefault policies; owner #473 stays open |
@@ -1507,11 +1509,11 @@ do not silently omit an existing accepted family.
 | **D6.2 — orientation and references, source received** | Native principal-axis/matching/degeneracy/effect controls plus actual Jupyter principal axes, superposition, external reference and nm/pm sequence alignment pass; representative native Qt receives axes/fitting and independent windows; final acceptance remains |
 | **D6.3 — periodic coordinates and cells, source received** | D2 science, complete selected edit/cell-effect controls, five real-Jupyter scenarios and native Qt wrapping/cell/result-window receiving pass for the declared profile; final acceptance and bounded temporal/conditioning limits remain |
 | **D6.4 — chemical repair and assignments, source received** | Independent explicit inference/bond repair, terminal completion/caps, reference H removal, AutoDock typing and named charges are delivered through owner-merged PR #681; native/unit/source/effect, actual Jupyter/popup and Qt/result-window receiving pass. The owner has delivered #679/#686 terminal-context repairs, received in their directed native cohorts; older GUI receipts retain their exact source scope and final acceptance remains separate |
-| **D6.5 — construction and solvent, source received** | Draft PR #699 supplies five native tasks with explicit sequence/cell/model/charge/seed/structure inputs, independent results and reviewed adoption. Native/unit/axis/source/refusal, actual Jupyter/both-popup and native Qt receiving pass. Owner integration and covering installed/hosted/human acceptance remain separate |
+| **D6.5 — construction and solvent, source received** | The owner-integrated #699 work supplies five native tasks with explicit sequence, cell, model, charge, seed and structure inputs and independent results. Native checks, actual Jupyter with both popups and native Qt passed on the recorded sources. Covering installed, hosted and human acceptance remain pending. |
 | **D6.6 — coordinate refinement** | Source-delivered in PR #678: explicit reviewed model, native CPU/Reference single-structure minimization, current or independent effect; native/analytical, Jupyter and Qt receiving pass. Graphical adoption of native #582’s compiled recipe and final acceptance retain their own scope |
 | **D6.7 — structural observables** | Source-delivered on 2026-11-14: all 361 expert/panel cases and six actual-Jupyter cutoff decisions pass with verified sources, native units/axes/budgets and preserved system/scene. Earlier received observables retain their scopes. See [the receipt](../structural_observables_receiving_20261114.json); full installed/hosted/manual acceptance remains separate |
 | **D6.8 — properties and molecular reports, source received** | Nine native property/sequence/connectivity tasks in owner-merged PR #682; source maps, definitions, explicit units/scope, missing-chemistry refusal and complete participant actions pass native, actual Jupyter/both-popup and representative Qt receiving. Changed combined-head and final acceptance remain separate |
-| **D6.9 — interactions and mechanics, source received** | Draft PR #687 delivers nine sparse native detector tasks and four explicitly reviewed mechanical reports; native/unit/axis, actual Jupyter/both-popup and native Qt guards pass. Storage and visual adoption remain separate; graphical adoption of native #582’s compiled recipe and final acceptance remain |
+| **D6.9 — interactions and mechanics, source received** | The owner-integrated #687 work delivers nine sparse native detector tasks and four reviewed mechanical reports. Native, unit and axis guards, actual Jupyter with both popups and native Qt passed on the recorded sources. Storage, visual adoption and compiled-recipe claims retain their own support scope and acceptance checks. |
 | **D6.10 — qualified visual adoption, source received** | Existing Measures/conformation plots plus explicit scalar-property/RMSF colors and compatible pair/extreme/vector-component/tuple/SASA structure series in owner-merged PR #683. Native/unit/axis/refusal/history/state and actual Jupyter/both-popup/native Qt receiving pass. No new renderer or B3.6/B4 metadata contract; changed combined-head and final acceptance remain separate |
 
 Implementation and evidence are tracked independently per child in its owning
@@ -1519,11 +1521,10 @@ record. A received native function does not establish GUI availability, and a
 missing approved GUI cannot be marked not applicable. Each child retains the
 activation-card ownership, dependency, next-gate and evidence fields.
 
-Existing System, transforms/fitting, bounded periodic tasks, Chemistry inspection
-and heavy/H preparation, distance/neighborhood analysis and local conformation
-tables are receiving slices. They do not complete D6. Do not register placeholder
-buttons, silently prepare chemistry, invent correspondences or promote native
-experimental science to unconditional stability. This plan adds no detector.
+The early System, Geometry, Chemistry and Analysis slices retain their
+original evidence. Use the D6 rows above and the installed add-on receiver
+for consolidated acceptance. Preserve the supported effects and explicit
+scientific parameters in the [add-on plan](../molsysmt_tools_addon_plan.md).
 
 ### Operation and effect receiving matrix
 
@@ -1739,8 +1740,9 @@ Keep errors actionable and avoid silently changing the requested science.
 
 **E4 — prepared for human review:** the
 [current walkthrough](../pre_1_0_human_review.md) uses the agreed human
-System, results, Geometry and Jupyter observations. The development
-preflight passed and the human observations are pending. Qt remains an
+System, results, Geometry, Movie authoring and keyboard use, Jupyter
+recovery and print observations. The development preflight passed in its
+declared scope. The human observations are pending. Qt remains an
 experimental host with its own visible review and qualification.
 
 ## F — stable public contract and usable documentation

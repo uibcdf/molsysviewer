@@ -71,6 +71,54 @@ plots = view.addons.manager.result_plots
 card = plots.show("studio-review", points, inspect_point, title="181L distances", y_label="Distance (Å)")
 ```
 
+## Movie authoring and keyboard use
+
+Use a separate JupyterLab view with three pentalanine structures. The
+local indices 0, 1 and 2 correspond to source structures 0, 8 and 3.
+
+```python
+with msv.demo["pentalanine"] as trajectory:
+    movie_view = trajectory.extract(structure_indices=[0, 8, 3])
+display(movie_view)
+```
+
+1. Open **Studio → Movie** once the molecule is visible. In **Timeline**,
+   enter 4 in **Duration (seconds)** and choose **Capture initial scene**.
+   Create a track named `review-frames`, choose `structure` as the target,
+   enter 2 in **Key time (seconds)** and 2 in **Structure**. Focus
+   **Save key** and press **Enter**. Select the saved track, focus **Edit 2 s**
+   and press **Enter**. Check that the fields show time 2 and structure 2.
+2. Focus **Timeline** and press **Right Arrow**. Check that **Preview**
+   becomes active and visibly focused. Press **Tab** to reach
+   **Movie time (seconds)** and **Shift+Tab** to return to **Preview**.
+   Check that **End** reaches **Export** and **Home** returns to **Timeline**.
+   Repeat the tab navigation in detached Studio and record any focus loss or
+   unexpected change to the main canvas.
+3. In **Preview**, enter 1 then 3 in **Movie time (seconds)**, using
+   **Go to time** each time. Check that the shown structures are 0 and 2,
+   respectively. Return to time 0, then use **Play** and **Pause**. Check
+   that the canvas stops while paused and that the saved key is still present.
+4. Save and reopen from the same notebook, using the cell below. Open the
+   recovered **Movie** panel and seek to 1 and 3 seconds again. Check the
+   track name, selected structures and canvas, then close the recovered view.
+
+```python
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+with TemporaryDirectory(prefix="msv-movie-review-") as scratch:
+    movie_path = Path(scratch) / "movie-review.msv"
+    await movie_view.save_session_async(movie_path)
+    recovered_movie = msv.load_session(movie_path)
+
+assert recovered_movie.movie.to_dict() == movie_view.movie.to_dict()
+display(recovered_movie)
+```
+
+Record these observations under [MolSysViewer #34](https://git.uibcdf.org/MolI/molsysviewer/issues/34).
+The [candidate checklist](checkpoints.md#candidate-acceptance-checklist) covers
+the complete scientific story, encoder checks and recovered offline playback.
+
 ## Scientific examples
 
 Use a disposable notebook for any edits. The shared data root on Ixtlilton
