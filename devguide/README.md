@@ -65,9 +65,9 @@ the 181L Studio review. It covers [design decisions](view_and_viewer_work_plan.m
 [canvas and Studio/Add-ons popup targets](view_and_viewer_work_plan.md#popup-targets),
 [draw completion](view_and_viewer_work_plan.md#activation-and-draw-completion),
 client migration and [project saves](view_and_viewer_work_plan.md#saving-a-consistent-project).
-Start with [result placement](view_and_viewer_work_plan.md#two-outputs-in-one-kernel)
-and [delayed closure](view_and_viewer_work_plan.md#closing-a-result-after-it-moves)
-before implementing tabs.
+The [implementation guide](view_and_viewer_implementation.md#current-handoff)
+tracks the next task, dependencies, evidence and
+[decisions requiring review](view_and_viewer_implementation.md#decisions-and-ownership).
 
 The [rendering plan](pre_1_0_rendering_work_plan.md) covers reliable capture,
 measured performance, publication figures and the optional Blender workflow.

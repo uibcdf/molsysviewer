@@ -8,10 +8,10 @@ API sketches and file format are design choices to test. The application
 still uses `MolSysView`. The [current candidate scope](pre_1_0_expansion_work_plan.md#public-contract-before-documentation)
 governs release claims until the coordinated migration passes review.
 
-**First engineering step.** Protect [result placement](#two-outputs-in-one-kernel)
-and [result closure](#closing-a-result-after-it-moves) on the current API
-before introducing tabs. The first failure was reproduced in JupyterLab
-and the second at the Python controller. Follow the [delivery sequence](#delivery-sequence).
+**Resume implementation.** Read the [current task, evidence and next action](view_and_viewer_implementation.md#current-handoff).
+The [delivery sequence](#delivery-sequence) starts by protecting
+[result placement](#two-outputs-in-one-kernel) and
+[result closure](#closing-a-result-after-it-moves) on the current API.
 The [human review](pre_1_0_human_review.md) can continue on current sources.
 
 ## Why change the model
@@ -712,16 +712,20 @@ alone cannot repair class-name detection.
 
 ## Delivery sequence
 
+Each phase links to its tasks, source files and checks. Use the
+[task dependencies](view_and_viewer_implementation.md#how-to-resume)
+to identify work that can proceed while a host or client is unavailable.
+
 | Phase | Work and evidence needed to exit |
 | --- | --- |
-| 0 · Current regressions and baseline | Repair [two-output routing](#two-outputs-in-one-kernel) and [stale closure](#closing-a-result-after-it-moves) before the rename. Record controller and real notebook results separately, plus 181L performance, client revisions and work owners. |
-| 1 · Separate scene and display | Move add-on state and result ownership off the widget. Unify `view.show()` and the notebook display hook. Demonstrate headless use, suspend/resume, explicit rendering and cleanup. Audit `view.widget`, `post_to_owner` and `set_dimensions()`. |
-| 2 · Public objects and migration | Implement `viewer.show()`, membership, naming, both activation methods, removal and transfer through Python. Verify headless behaviour. Exercise the [coordinated rename](#coordinated-rename) with clients before integration. |
-| 3 · Renderer experiment | Compare the three strategies on real Mol*. Set resource budgets, prove [draw completion](#activation-and-draw-completion) and recover from eviction, context loss and hidden edits. |
-| 4 · Jupyter and Studio | Implement the destination chooser, tabs and both popup modes. Pass [notebook redisplay](#jupyter-and-desktop) and the [mixed-window exercise](#mixed-window-exercise) in a real kernel, including keyboard use, late replies and blocked popups. Use in-memory views and single-view MSV. |
-| 5 · Standalone and embedding | Repeat supported actions in visible Qt. Confirm native disposal, transport isolation, capability gating and a client embedding. Record unsupported popup cases separately. |
-| 6 · Portable work | Verify old MSV files, view titles and provenance. Implement both project saves and pass the [project recovery exercise](#project-recovery-exercise) with and without providers. |
-| 7 · Review and handoff | Repeat affected human and installed checks. Update the owning contracts, public reference, tutorials, migration notes and [candidate checklist](checkpoints.md#candidate-acceptance-checklist) for the approved scope. |
+| 0 · [Current regressions and baseline](view_and_viewer_implementation.md#phase-0) | Repair [two-output routing](#two-outputs-in-one-kernel) and [stale closure](#closing-a-result-after-it-moves) before the rename. Record controller and real notebook results separately, plus 181L performance, client revisions and work owners. |
+| 1 · [Separate scene and display](view_and_viewer_implementation.md#phase-1) | Move add-on state and result ownership off the widget. Unify `view.show()` and the notebook display hook. Demonstrate headless use, suspend/resume, explicit rendering and cleanup. Audit `view.widget`, `post_to_owner` and `set_dimensions()`. |
+| 2 · [Public objects and migration](view_and_viewer_implementation.md#phase-2) | Implement `viewer.show()`, membership, naming, both activation methods, removal and transfer through Python. Verify headless behaviour. Exercise the [coordinated rename](#coordinated-rename) with clients before integration. |
+| 3 · [Renderer experiment](view_and_viewer_implementation.md#phase-3) | Compare the three strategies on real Mol*. Set resource budgets, prove [draw completion](#activation-and-draw-completion) and recover from eviction, context loss and hidden edits. |
+| 4 · [Jupyter and Studio](view_and_viewer_implementation.md#phase-4) | Implement the destination chooser, tabs and both popup modes. Pass [notebook redisplay](#jupyter-and-desktop) and the [mixed-window exercise](#mixed-window-exercise) in a real kernel, including keyboard use, late replies and blocked popups. Use in-memory views and single-view MSV. |
+| 5 · [Standalone and embedding](view_and_viewer_implementation.md#phase-5) | Repeat supported actions in visible Qt. Confirm native disposal, transport isolation, capability gating and a client embedding. Record unsupported popup cases separately. |
+| 6 · [Portable work](view_and_viewer_implementation.md#phase-6) | Verify old MSV files, view titles and provenance. Implement both project saves and pass the [project recovery exercise](#project-recovery-exercise) with and without providers. |
+| 7 · [Review and handoff](view_and_viewer_implementation.md#phase-7) | Repeat affected human and installed checks. Update the owning contracts, public reference, tutorials, migration notes and [candidate checklist](checkpoints.md#candidate-acceptance-checklist) for the approved scope. |
 
 ### Integration matrix
 

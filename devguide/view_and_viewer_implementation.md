@@ -1,0 +1,318 @@
+# View and Viewer implementation plan (approved direction, implementation pending)
+
+Use the [design](view_and_viewer_work_plan.md) for behaviour and this
+page for task order, tests and progress. The current API is still
+`MolSysView`. Read the [engineering rules](engineering_rules.md) and the
+contract linked from the selected phase before changing that boundary.
+
+## Current handoff
+
+**Next · 0.1.** Run the [first phase 0 command](#phase-0), then extend
+[the controller tests](../tests/test_view_presentations.py).
+Prepare one dialanine child, show it in A, move it to B, then deliver A's
+delayed close. Assert that B still owns the same open child. The existing
+[Python reproduction](view_and_viewer_work_plan.md#closing-a-result-after-it-moves)
+describes the events. Keep the present API for this fix.
+
+**Evidence · 2026-12-23.** On `a6cf95da` in `MolI_dev@3.14`, the first
+[focused command](#phase-0) passed 14 tests with one live test deselected.
+The earlier [placement failure](view_and_viewer_work_plan.md#two-outputs-in-one-kernel)
+was observed in a real kernel. The stale close was observed in Python.
+Both fixes, their regression tests and the browser close check are pending.
+
+**Work in progress.** No implementation patch or running experiment to
+recover. The next implementer owns 0.1. The [current human walkthrough](pre_1_0_human_review.md#studio-in-jupyterlab)
+can continue independently.
+
+## How to resume
+
+1. From the checkout root, confirm the branch, local changes and actual
+   input revision. Use the [development setup](../docs/content/developer/dev_setup.md)
+   and the package versions selected for the run.
+
+   ```bash
+   conda activate MolI_dev@3.14
+   git status --short --branch
+   git rev-parse HEAD
+   python -V
+   node --version
+   npm --version
+   ```
+
+2. Find the first unfinished task with satisfied dependencies. **After**
+   lists the tasks that must be verified first. `Start` means no prerequisites.
+   When a task is blocked, record why and pick another ready task. Follow
+   the linked design and inspect the named sources at the current revision.
+   Run the smallest applicable control before editing. When a defect is
+   involved, make the guard fail for the recorded reason first.
+3. Work in small reviewable changes. Follow the [local delivery route](../AGENTS.md)
+   and [receiving rules](engineering_rules.md#receiving-provenance-and-diagnostic-attribution).
+   Apply [resource policy](../MOLSYSSUITE_GUIDE.md#resource-aware-execution)
+   before builds, browser runs and benchmarks. The commands below are
+   separate selections. Use the appropriate host and constraints for each.
+4. Update the **State** column and replace the [current handoff](#current-handoff)
+   in place when work changes hands. Keep one current entry. Use
+   `pending`, `active`, `blocked` or `verified`. A verified row links to
+   its evidence. For a reproduction task the expected failure is evidence
+   for the reproduction alone. Keep failing development tests with their
+   repair for integration.
+
+Use these three fields when replacing the entry.
+
+| Field | What the next developer needs |
+| --- | --- |
+| Next | Task ID, owner, first file and command, expected observation. |
+| Evidence | Tested revision or base and patch, affected files, environment, exact selector, counts including skips, link to the result. Identify browser, installed, human or hosted checks still outstanding. |
+| Work in progress | First failing assertion or remaining dependency, who can resolve it, location of unfinished changes and any resources retained for a specific next use. |
+
+Keep reusable runs in the [shared inventory](development_data.md) with hashes.
+Follow [temporary resource closeout](temporary_resource_lifecycle.md#task-closeout-record).
+No raw notebook credentials or private logs belong in the record.
+
+## Decisions and ownership
+
+| Situation | How to proceed |
+| --- | --- |
+| Implementation within the design | Choose private module boundaries, test fixtures, local names and scheduling details. Extend existing services. Write the Python operation before the UI that uses it. Update affected contracts with the behaviour change. |
+| Design option with a measurable trade-off | Prototype the alternatives under the same inputs. Choose within the stated constraints when one passes the agreed criteria. Record the measurements and the discarded alternative. |
+| Product choice outside the agreed behaviour | Bring the maintainer a concrete example, options and recommendation before changing public semantics, destructive defaults, support scope or a persisted format incompatible with existing files. Continue independent tasks. |
+| Change owned by another package | Use the [client matrix](view_and_viewer_work_plan.md#integration-matrix) and [component handoff rules](../MOLSYSSUITE_GUIDE.md#shared-stewardship-across-components). MolSysMT owns its form key and tools add-on. Deliver changes there through its PR route. Record the owner, issue or PR and required revision. |
+| Failed or unavailable check | Diagnose the first failure. Keep the last working revisions and isolate incomplete changes. Record what can be shown locally and what remains blocked. Reopen a task if its evidence becomes inapplicable. |
+
+## Source and test conventions
+
+In the tables Python paths start at [`molsysviewer/`](../molsysviewer/)
+and TypeScript paths at [`molsysviewer/js/src/`](../molsysviewer/js/src/).
+The named files are starting points. A new collection service, project
+reader and multi-tab tests are deliverables. Record their actual paths
+when added. Run commands from the checkout root with the environment
+above active. Use the [JS workflow](../docs/content/developer/js_workflow.md)
+for locked installation and the [Mol* guide](molstar_compatibility.md)
+for native dependencies.
+
+After TypeScript edits, check types and units, then rebuild the runtime
+before a fresh kernel, browser or Qt check. Register unit tests in
+[`index.test.ts`](../molsysviewer/js/tests/unit/index.test.ts). Register
+new browser scenarios in the [runner](../molsysviewer/js/tests/e2e/e2e-runner.ts)
+and [build entries](../molsysviewer/js/package.json) as applicable.
+
+```bash
+(
+  set -e
+  cd molsysviewer/js
+  npx --no-install tsc --noEmit
+  npm run test:js
+  npm run build:runtime
+)
+```
+
+The commands below select existing controls. Extend them or add focused
+tests beside them and record the new selectors. Passing a baseline alone
+cannot verify a new behaviour. Keep rendered assertions on the actual
+canvas and apply the [mutation guidance](engineering_rules.md#5-the-audit-method-mutation)
+to protections against regression.
+
+## Phase 0
+
+Repair [the two current failures](view_and_viewer_work_plan.md#two-outputs-in-one-kernel)
+before changing the class name. Keep result identity separate from the
+output and the request that currently present it.
+
+```bash
+python -B -m pytest --receptor=llm -p no:cacheprovider -m "not jupyter_runtime" tests/test_view_presentations.py tests/test_result_plots.py
+```
+
+| Task | After | State | Change and evidence |
+| --- | --- | --- | --- |
+| 0.1 | Start | pending | Extend `tests/test_view_presentations.py`. Follow `_PresentationSurface._route`, `ViewPresentations._show`, `_ack` and `_release` in `presentations.py`. Observe A's late close removing B's record. Include reuse of a request number and a valid B close. |
+| 0.2 | Start | pending | Add a separate `jupyter_runtime` two-cell case in `tests/test_result_plots.py` using the [real notebook inputs](../tests/_jupyter_result_plots.py), [driver](../tests/_jupyter_result_plots.mjs) and [runner](../tests/_jupyter_live_capture.py). Preserve the existing three-key control. Observe B in the wrong cell and the failed retry after clearing that cell. |
+| 0.3 | 0.2 | pending | Trace `presentResult` from `managers/viewer-controller.ts` through `index.ts` to `ui/presentation-surface.ts`. Bind the opener per rendered output. Prove B counts change from `[0, 1]` to `[1, 0]`, the retry draws in cell 1 and the kernel acknowledges it. Reverse display and removal orders. |
+| 0.4 | 0.1, 0.3 | pending | Carry current ownership on both button and window close in `ui/presentation-surface.ts`. Check it in `presentations.py`. Delay A's close until B is live. Assert B still draws the same result and valid closure releases it once. Check remount, duplicate close, explicit Python close and close during opening. |
+| 0.5 | Start | pending | Freeze an unmodified reference revision for the [181L measurement](performance/rendering_181l_20261215.md#reproduce-the-measurement). Follow the [reference commands](#phase-3), record the renderer, viewport and single-view timing. Add separate observations for memory and controller lifetime. Inventory client revisions and owners. |
+
+For 0.2–0.4 run the live module selection after building. Capture cell,
+card key, request, output, child identity, visible canvas, kernel record
+and cleanup. Distinguish controlled message delays from ordinary clicks.
+Repeat the first command and check the message path after the repairs.
+
+```bash
+MOLSYSVIEWER_JUPYTER_TEST=1 python -B -m pytest --receptor=llm -m jupyter_runtime tests/test_result_plots.py
+npm --prefix molsysviewer/js run test:e2e:widget-seam
+npm --prefix molsysviewer/js run test:perf
+```
+
+## Phase 1
+
+Separate [scene and display lifetimes](view_and_viewer_work_plan.md#lifetime-and-work-in-progress)
+under the current name. Keep [panel ownership](addon_panel_widget_contract.md#independent-window-ownership)
+and the [scientific boundary](core_and_addon_boundary.md) explicit.
+
+| Task | After | State | Change and evidence |
+| --- | --- | --- | --- |
+| 1.1 | 0.4 | pending | Inventory creation, transport access and teardown in `viewer/core.py`, `widget.py`, `new_view.py` and `viewer/visibility.py`. Separate Python state from attachment. Load, style, extract and save 181L headlessly with no new widget or renderer. Close twice and test failed attachment and cleanup. |
+| 1.2 | 1.1 | pending | Unify `.show()` and the display hook for a single scene through `presentations.py`. Test exactly one output, suppressed repeats, forced redisplay, retry after failed mount and release on output deletion. Retain hidden regions and explicit dimensions. Rerun both phase 0 cases. |
+| 1.3 | 1.1 | pending | In `addons.py`, `presentations.py` and `viewer/panel_mode.py`, move add-on state, pending handles and callback dispatch off the widget. Test two views and two windows. A hidden calculation completes once on the correct revision or reports stale input. |
+| 1.4 | 1.2, 1.3 | pending | Implement suspension and terminal cleanup across `ui/addons-panel.ts`, `managers/viewer-controller.ts` and Python. Revoke the old mount. Restore local drafts and subscriptions once, reject old reviews and keep the original result handle. Check deliberate discard and the legacy panel fallback. |
+
+```bash
+python -B -m pytest --receptor=llm tests/test_view_lifecycle.py tests/test_view_close_failure.py tests/test_visibility_semantics.py tests/test_view_mode_configuration.py
+python -B -m pytest --receptor=llm tests/test_addon_panel_endpoints.py tests/test_addon_panel_pending_state.py tests/test_addon_owner_callbacks.py tests/test_managed_system_edits.py
+MOLSYSVIEWER_JUPYTER_TEST=1 python -B -m pytest --receptor=llm tests/test_jupyter_live_capture.py::test_live_jupyter_controller_release
+```
+
+## Phase 2
+
+Implement the [Python API](view_and_viewer_work_plan.md#proposed-python-experience)
+and prepare the [coordinated rename](view_and_viewer_work_plan.md#coordinated-rename).
+A local prototype can exercise membership before the paired switch.
+
+| Task | After | State | Change and evidence |
+| --- | --- | --- | --- |
+| 2.1 | 1.4 | pending | Add the collection model alongside the scene in `viewer/`. Cover empty construction, ordered snapshots, duplicate titles, invalid members and ownership. A failed constructor or move leaves both collections unchanged. |
+| 2.2 | 2.1 | pending | Implement the [display rules](view_and_viewer_work_plan.md#jupyter-and-desktop), including implicit ownership on first `view.show()` and explicit `viewer.show()`. Add activation, removal, transfer and closure through Python. Test headless activation, async rejection without a renderer, last-tab replacement, retained references and garbage collection. Keep separate scientific history per view. |
+| 2.3 | Start | pending | Inspect `__init__.py`, `viewer/__init__.py`, `_private/argdigest/argument/view.py` and the public API inventories. Refresh the nine [client checks](view_and_viewer_work_plan.md#integration-matrix). Record the working pair, proposed class path, form key, dependency floors and owner dispositions. |
+| 2.4 | 2.2, 2.3 | pending | Exercise the rename on compatible revisions before integrating it. Check both import orders, conversion, `msm.view`, existing-view input, 181L extraction, session recovery and add-on discovery. Prove `Viewer` cannot pass as a molecular form. Review intentional inventory changes and update migration notes. |
+
+```bash
+python -B -m pytest --receptor=llm tests/test_new_view.py tests/test_source_records.py tests/integration/test_molsysmt_integration.py tests/test_addon_entrypoint_import_order.py
+python -B -m pytest --receptor=llm tests/test_argdigest_public_api.py tests/test_public_api_inventory.py tests/test_public_api_contract.py tests/test_public_entrypoint_contract.py
+```
+
+Keep new membership and transfer tests discoverable under `tests/`.
+Add their exact selectors here as soon as they exist. A pending owner
+decision on 2.4 need not delay renderer experiments on the working pair.
+
+## Phase 3
+
+Compare the [three rendering strategies](view_and_viewer_work_plan.md#rendering-and-molecular-storage)
+under the [transport contract](transport_state_ownership.md). Keep molecular
+copies independent for this comparison.
+
+| Task | After | State | Change and evidence |
+| --- | --- | --- | --- |
+| 3.1 | 0.5, 2.2 | pending | Extend the benchmark around `devtools/benchmarks/rendering_181l.py` and `molsysviewer/js/tests/perf/`. Record a matched single-view control, then define switch-time and memory budgets before selecting a strategy. Keep inputs, renderer, screen size and sampling procedure fixed. |
+| 3.2 | 3.1 | pending | Connect `viewer/frontend_requests.py` to the actual draw in `managers/canvas-draw.ts` and `managers/viewer-controller.ts`. Check the initiating output, request, committed frame and controls together. Cancel during a slow draw, then capture immediately after a successful await. |
+| 3.3 | 3.2 | pending | Compare keeping every view mounted, restoring on demand and using a bounded cache. Exercise `viewer/popup_snapshot.py`, `transport/endpoints.py`, `managers/camera-sync.ts` and `managers/trajectory-sync.ts`. Confirm one clock per view, correct picks and camera after eviction, hidden edits and context loss. Inject a failed restore and keep the previous view usable. |
+| 3.4 | 3.3 | pending | Script switches through real controllers before building the tab strip. Run [acceptance step 6](view_and_viewer_work_plan.md#acceptance-exercise) with 1, 2 and 10 views and 30 cycles. Report median and p95, peak and settled memory, retained objects and contexts. Reject wrong draws and unbounded retention before comparing speed. Record the choice, limits and fallback. |
+
+```bash
+python -B -m pytest --receptor=llm tests/test_camera_intent_revision.py tests/test_image_export_request.py tests/test_movie_async_ownership.py tests/test_canvas_popup_mirror.py
+npm --prefix molsysviewer/js run test:e2e:endpoint-lifecycle
+```
+
+For 0.5 and 3.1 use the [reference procedure](performance/rendering_181l_20261215.md#reproduce-the-measurement)
+and [physical GPU controls](performance/181l_interaction_20261215.md#reproduce-on-a-physical-gpu).
+The existing driver measures the reference scene. Set `MSV_DATA` to
+the verified shared data root, `MSV_RUN` to a fresh destination and
+`MSV_GPU` to the allocated renderer's expected model substring.
+
+```bash
+python -B devtools/benchmarks/rendering_181l.py run "${MSV_DATA:?}" "${MSV_RUN:?}" --gpu "${MSV_GPU:?}"
+python -B devtools/benchmarks/rendering_181l.py verify "${MSV_RUN:?}" --same-inputs
+```
+
+## Phase 4
+
+Use the [popup targets](view_and_viewer_work_plan.md#popup-targets),
+[router](runtime_message_router.md#session-lifecycle-and-reconnection),
+[canvas contract](canvas_popup_contract.md) and [Studio contract](studio_interaction_contract.md).
+Keep a collection ID separate from the existing view identity on the wire.
+
+| Task | After | State | Change and evidence |
+| --- | --- | --- | --- |
+| 4.1 | 3.4 | pending | Connect collection activation to `viewer/runtime_router.py`, `messages/runtime-router.ts`, `index.ts` and the tab strip in `ui/`. Test two collections, duplicate names, hidden edits, keyboard focus and repeated `.show()` calls. Clear all outputs, recover via `view.viewer.show()` and retain object identity. |
+| 4.2 | 4.1 | pending | Route panel and plot results through `presentations.py`, `result_plots.py`, `ui/presentation-surface.ts` and `managers/viewer-controller.ts`. Offer only supported destinations. Retry a blocked window using the same handle and check that a late result never steals focus. |
+| 4.3 | 4.1 | pending | Add independent mode controls in `ui/controls.ts` and `ui/panel-shell.ts`. Coordinate `managers/popup-host.ts`, `messages/popup-channel.ts`, `popup/popup-logic.ts` and `viewer/popup_snapshot.py`. Test both modes, fresh authenticated bindings, failed mounting and a disabled provider. A panel without a canvas cannot supply a pick or capture. |
+| 4.4 | 4.2, 4.3 | pending | Transfer and rejoin through the collection API. Reject stale generations after A → B → A. Test a failed destination draw, an absent former owner, closing the source canvas first and blocked reattachment. Check membership, pinned windows, followers and local Studio drafts. |
+| 4.5 | 4.4 | pending | Add a real notebook case for the [four mode combinations](view_and_viewer_work_plan.md#mixed-window-exercise) to the Jupyter harness. Check the pending translation, OpenCASTp completion, changed input and all 30 cycles. Record provider revisions and verify the measured budgets again on the integrated tab strip. |
+
+```bash
+python -B -m pytest --receptor=llm tests/test_runtime_router.py tests/test_runtime_seam_integration.py tests/test_popup_snapshot.py tests/test_studio_live_capture.py
+npm --prefix molsysviewer/js run test:e2e:popup-channel
+npm --prefix molsysviewer/js run test:e2e:panel-popup-welcome
+MOLSYSVIEWER_JUPYTER_TEST=1 python -B -m pytest --receptor=llm tests/test_jupyter_live_capture.py::test_live_popup_step_before_session_save tests/test_movie_studio.py::test_live_jupyter_movie_authoring
+```
+
+These cases protect existing behaviour. Register the new mixed-window
+selector and include it in the handoff. Run the interactive exercise
+without requiring the future project reader.
+
+## Phase 5
+
+Use [core and Qt qualification](core_qt_qualification.md) and the
+[embedded panel contract](addon_panel_widget_contract.md#client-rendered-remote-sessions).
+Keep native results, visible human observations and remote checks separate.
+
+| Task | After | State | Change and evidence |
+| --- | --- | --- | --- |
+| 5.1 | 4.2 | pending | Adapt `standalone_qt/application.py` and `standalone_qt/view_channel.py` to the collection. Keep one GUI loop. Open, move and close result windows. Verify page, view, profile and bridge disposal after success and failure. |
+| 5.2 | 4.4, 5.1 | pending | On a qualified visible host, repeat supported 181L actions, resizing, focus, transfer and closure. Check unavailable controls explicitly. Keep [Qt popup parity](pending_proposals/post_1.0/qt_popout_parity.md) separate until the native handoff is implemented and observed. |
+| 5.3 | 4.3 | pending | Inspect `remote/session_service.py` and `remote/view_channel.py`. Verify current same-origin module delivery. With Sabueso and BindingMT, reopen 3PTB after retiring the iframe and check the [five-pose fixture](view_and_viewer_work_plan.md#integration-matrix). No change to client security policy. |
+
+```bash
+python -B -m pytest --receptor=llm tests/test_qt_transport_contract.py tests/test_standalone_view_ownership.py tests/test_remote_session_router.py
+python -B -m pytest --receptor=llm tests/test_qt_presentations.py::test_native_independent_result_window_ownership
+MOLSYSVIEWER_QT_GPU_TEST=1 python -B -m pytest --receptor=llm tests/test_qt_presentations.py::test_rendered_independent_result_window_disposal
+```
+
+The first native window test runs offscreen. Select the last command
+only on a real display with the intended GPU. The Sabueso exercise needs
+its own client evidence. An unavailable host leaves that observation open.
+
+## Phase 6
+
+Start the [project work](view_and_viewer_work_plan.md#sessions-and-projects)
+independently of visible Qt. Preserve [MSV recovery](session_reproducibility.md#the-session-file)
+and distinguish the last saved view revision from the project revision.
+
+| Task | After | State | Change and evidence |
+| --- | --- | --- | --- |
+| 6.1 | 2.2 | pending | Specify the versioned manifest and member fixtures beside `session.py` and `viewer/state.py`. Round-trip old MSV, title, provenance, chemical state, empty and shape-only scenes. Open twice and compare fresh live identities. |
+| 6.2 | 6.1 | pending | Implement Python project save and load using the session writer. Save order, active member and portable provider data. Reject corrupt archives and broken references before replacing live state. Verify offline reopen, missing providers, newer optional schemas and preservation on resave. |
+| 6.3 | 4.4, 6.2 | pending | Extend `viewer/visual_capture.py` and `viewer/work_file_saves.py` for live saves. Bind visible renderers once, preserve hidden state, distinguish delayed telemetry from a confirmed camera and check member revisions before publication. Saving one MSV leaves unrelated project changes visible. |
+| 6.4 | 4.5, 6.3 | pending | Recreate the mixed windows and run the [project recovery exercise](view_and_viewer_work_plan.md#project-recovery-exercise) in a fresh kernel. During writes change another member, close an endpoint, time out, cancel and inject a failed write. Verify original bytes, pending changes, temporary cleanup and a successful retry. |
+
+```bash
+python -B -m pytest --receptor=llm tests/test_session_bundle.py tests/test_session_h5msm_migration.py tests/test_session_member_integrity.py tests/test_session_rejection.py
+MOLSYSVIEWER_JUPYTER_TEST=1 python -B -m pytest --receptor=llm tests/test_jupyter_live_capture.py::test_live_jupyter_work_files
+```
+
+Add dedicated project selectors for 6.1–6.4. The current commands cover
+single-view sessions and live work files.
+
+## Phase 7
+
+Use the [candidate checklist](checkpoints.md#candidate-acceptance-checklist)
+for release evidence. This plan authorizes no tag, package publication or
+change in a host's support level.
+
+| Task | After | State | Change and evidence |
+| --- | --- | --- | --- |
+| 7.1 | 2.4, 4.5, 6.4 | pending | Reconcile public classifications, inventory, migration notes and user examples with the implemented scope. Run the [documentation workflow](../docs/content/developer/docs_workflow.md). A clean notebook uses `.show()` without an IPython import. |
+| 7.2 | 7.1 | pending | Verify the integrated revision with applicable source checks and the nine client dispositions. Repeat the [human walkthrough](pre_1_0_human_review.md) where behaviour changed. Record phase 5 results or outstanding host limits separately. |
+| 7.3 | 7.2 | pending | Once the paired producers are agreed, follow [candidate evidence](release_gate_evidence.md#candidate-declaration). Record precise SHAs, artifacts, digests, installed and hosted results, omissions and owners. Keep unqualified claims open in the candidate checklist. |
+
+Run the applicable broader checks at the integration checkpoint.
+The source selections do not exercise every opt-in notebook case.
+
+```bash
+ruff check .
+ruff format --check .
+python -B -m pytest --receptor=llm tests/test_public_api_docs.py tests/test_public_api_inventory.py tests/test_public_api_contract.py
+python -B -m pytest --receptor=llm tests/ -m "not qt_runtime"
+npm --prefix molsysviewer/js run test:e2e:core
+make -C docs html
+```
+
+## Checking a documentation handoff
+
+After staging any new guide pages, verify the record and links from
+the checkout root. Compare the pending task, dependencies and evidence
+with the [checkpoint](checkpoints.md#resume-development).
+
+```bash
+python -B devtools/devguide_index.py --check
+python -B -m pytest --receptor=llm tests/test_devguide_links.py tests/test_devguide_architecture_status.py tests/test_reporting_protocol.py tests/test_devguide_issue.py
+git diff --check
+git diff --cached --check
+```

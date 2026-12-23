@@ -7,8 +7,9 @@ The 181L copy and independent translation appeared below the original in
 JupyterLab. The maintainer verified that the independent translation left
 the original coordinates unchanged. The [design](view_and_viewer_work_plan.md#popup-targets)
 includes independent **Pin to view** and **Follow active view** controls
-for canvas and Studio/Add-ons popups. Start on the current `MolSysView`
-API with [result placement across two outputs](view_and_viewer_work_plan.md#two-outputs-in-one-kernel)
+for canvas and Studio/Add-ons popups. The [implementation handoff](view_and_viewer_implementation.md#current-handoff)
+starts on the current `MolSysView` API with
+[result placement across two outputs](view_and_viewer_work_plan.md#two-outputs-in-one-kernel)
 and [delayed closure after a result moves](view_and_viewer_work_plan.md#closing-a-result-after-it-moves).
 The first case reproduced in JupyterLab. The second still needs a browser
 check after reproduction in Python. New tabs and modes remain planned.
@@ -489,8 +490,9 @@ with its owner's reading packet. Record findings against the exact revision.
 
 ### Resume development
 
-For the architecture work, follow the
-[delivery sequence](view_and_viewer_work_plan.md#delivery-sequence) and
+For the architecture work, resume from the
+[current task and evidence](view_and_viewer_implementation.md#current-handoff).
+Follow the [delivery sequence](view_and_viewer_work_plan.md#delivery-sequence) and
 [integration matrix](view_and_viewer_work_plan.md#integration-matrix).
 Phase 4 tests [mixed windows](view_and_viewer_work_plan.md#mixed-window-exercise)
 in one kernel. Phase 6 tests [project recovery](view_and_viewer_work_plan.md#project-recovery-exercise)
