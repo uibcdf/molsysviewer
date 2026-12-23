@@ -6180,3 +6180,43 @@ MP4. Scientific plots and scene lighting tracks retain their existing
 support scopes. Exact-candidate installed receiving is separate.
 Both native structural Movie cases passed, along with 622 focused
 regression tests. The TypeScript type check and JS unit bundle passed.
+
+## December 22 structural CPU Cycles admission
+
+`qualification/pre-1.0/2026-12-22-structural-cycles-admission/` retains
+the 181L still ZIP, project ZIP, Studio MP4, browser capture and receipts
+for 181L and pentalanine. The recorded Linux development pair uses
+MolSysViewer source `7aa3fa669b0be887cfd7026c18dc4bb71fd3938f` with the
+installed MolSysMT wheel from `6b3d4bc76`, Python 3.14.10, Blender 4.5.17
+and the `imageio-ffmpeg` wheel with FFmpeg 7.0.2. Verify `SHA256SUMS`
+against the [component inventory](development_data.sha256). The artifact
+and executable identities are in `summary.json`.
+
+The 181L structural scene keeps the publication camera and `open-channel`
+cut on an opaque cartoon. The original overlapping OpenCASTp region
+uses a Mol* transparency mask on the cartoon. The structural exporter
+rejects that mask to keep the archived native geometry faithful. The
+structural test also excludes publication shapes, annotations and the legend.
+Studio prepared one still and three Movie projects at 0, 500 and 1000 ms.
+Blender reopened all four editable projects and verified their cameras,
+baked cut and self-contained geometry. The MP4 at 480 × 360 contains three
+distinct frames with the corresponding presentation timestamps. Reopening
+`source.msv` in Python reused all three films and reproduced those decoded
+frames. A rejected Blender executable left the canvas and the destinations
+untouched. A rejected FFmpeg executable left both the cache and MP4 absent.
+
+The pentalanine controls passed live still cancellation, six-sample video
+recovery and single-frame cache repair, and the in-Studio atom callout.
+The independent `replay-historical.py` check reopened the earlier
+[pentalanine project ZIP](#december-22-structural-cycles-movie-to-mp4)
+and verified six cached films and six decoded frame hashes on the new source.
+It takes the same `MOLSYSVIEWER_RENDERING_DATA` and `MOLSYSVIEWER_181L_BLENDER`
+settings as the notebook recipe. Set `MSV_CYCLES_RECEIVING_ROOT` to an
+existing disposable directory without a `historical-replay` child, then
+run the script with the receiving interpreter and the recorded FFmpeg.
+
+The six scoped checks and strict Sphinx build passed. The focused regression
+passed 875 tests with 14 skips. For the installed candidate, follow the
+[Cycles selectors and acceptance scope](pre_1_0_expansion_work_plan.md#selectors-for-the-agreed-installed-pair).
+Receive the same cases against the agreed artifacts before updating the
+public stability record.

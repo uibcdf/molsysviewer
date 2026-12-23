@@ -486,6 +486,7 @@ at the sample authored as hidden. Target stable support for the structural
 CPU profile on Linux in 1.0. Receive still preparation and Movie export on
 the selected installed pair before updating the public stability record.
 [Studio Movie and callout evidence](development_data.md#december-22-studio-structural-cycles-movie-and-atom-callouts)
+[Linux structural receiving with 181L and pentalanine](development_data.md#december-22-structural-cpu-cycles-admission)
 
 **Mol\* provider follow-up.** Use the standalone compatibility controls to
 receive the first maintained fix that changes picking or depth on the
