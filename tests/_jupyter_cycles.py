@@ -91,7 +91,7 @@ def open_prepared(expected, output):
         project = Path(os.environ["MOLSYSVIEWER_JUPYTER_CYCLES_PROJECT"])
         session_sha = "e9342af639459a67fd9abbcdfe65fae574a80fe00e6d789694de71d42d8bad84"
         project_sha = os.environ["MOLSYSVIEWER_JUPYTER_CYCLES_PROJECT_SHA256"]
-    elif case in {"frozen", "live"}:
+    elif case in {"frozen", "live", "structural-video"}:
         frozen = data / "2026-12-22-frozen-still-and-installed-hosts/blender/inverted"
         source, project = frozen / "source.msv", frozen / "scene.blend"
         session_sha = "b23d8bc0acb83aa0e4e301b8de000836b94d5a2dfa2042b4c113ea90b78db3fd"
@@ -104,7 +104,7 @@ def open_prepared(expected, output):
         "session": session_sha,
         "blender": "ea081285213e5e608131885fb35d2c5dbf986e7b1ed51c463f466639045a1355",
     }
-    if case != "live":
+    if case in {"181L", "1TCD", "frozen"}:
         assert _sha(project) == project_sha
         hashes["project"] = project_sha
     uuid = os.environ.get("MOLSYSVIEWER_181L_OPTIX_UUID")
@@ -117,7 +117,8 @@ def open_prepared(expected, output):
         assert smi and uuid in inventory, "The supplied physical OptiX device must be visible."
 
     view = msv.load_session(source)
-    view.set_dimensions(width="100%", height="720px")
+    width, height = ("641px", "481px") if case == "structural-video" else ("100%", "720px")
+    view.set_dimensions(width=width, height=height)
     view.set_controls_visible(True, autohide=False, position=["top", "left"])
 
     output = Path(output)
@@ -139,7 +140,8 @@ def open_prepared(expected, output):
             )
         return True
 
-    configure()
+    if case != "structural-video":
+        configure()
     modules = {}
     for name, (origin, digest) in expected.items():
         path = Path(importlib.import_module(name).__file__).resolve()
@@ -222,18 +224,27 @@ def open_prepared(expected, output):
             return configure(destination=cancelled_bundle)
         if intent == "check-live-cancel" and case == "live":
             return not cancelled_bundle.exists() and not list(output.glob(".msv-live-cycles-*"))
-        if intent == "prepare-live-movie" and case == "live":
-            baseline = await view.movie.capture_baseline_async(1000)
+        if intent == "prepare-live-movie" and case in {"live", "structural-video"}:
+            sequence = [3, 4, 5, 3, 4, 5] if case == "structural-video" else [3, 4]
+            baseline = await view.movie.capture_baseline_async(500 * len(sequence))
             camera = baseline["baseline"]["camera"]
-            pose = {**camera, "position": [camera["position"][0] + 4, *camera["position"][1:]]}
             view.movie.add_track({
                 "tag": "structure", "target": {"domain": "structure"}, "property": "index",
-                "keys": [{"time_ms": 0, "value": 3}, {"time_ms": 500, "value": 4}],
+                "keys": [{"time_ms": 500 * i, "value": frame} for i, frame in enumerate(sequence)],
             })
+            position = camera["position"]
+            pose = {**camera, "position": [position[0] + 4, *position[1:]]}
             view.movie.add_track({
                 "tag": "camera", "target": {"domain": "camera"}, "property": "pose",
-                "keys": [{"time_ms": 0, "value": camera}, {"time_ms": 500, "value": pose}],
+                "keys": [{"time_ms": 0, "value": camera}, {"time_ms": 500 * (len(sequence) - 1), "value": pose}],
             })
+            if case == "structural-video":
+                section = baseline["baseline"]["scene"]["sections"][0]
+                x, y, z = section["point"]
+                view.movie.add_track({
+                    "tag": "swept-cut", "target": {"domain": "section", "tag": section["tag"]}, "property": "point",
+                    "keys": [{"time_ms": 0, "value": [x, y, z]}, {"time_ms": 2500, "value": [x + 0.12, y, z]}],
+                })
             result = await view.movie.prepare_cycles_async(output / "prepared-movie.zip", fps="2/1", blender_executable=blender)
             manifest = result["manifest"]
             with ZipFile(result["path"]) as bundle:
@@ -248,7 +259,7 @@ def open_prepared(expected, output):
                     assert reopened.movie.to_dict() == view.movie.to_dict()
                 finally:
                     reopened.close()
-            assert view.player.index == 4 and view.movie._export_job is None
+            assert view.player.index == sequence[-1] and view.movie._export_job is None
             return manifest
         if intent in {"cpu", "optix", "unavailable"}:
             return configure(intent)

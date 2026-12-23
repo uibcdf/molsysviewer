@@ -21173,6 +21173,80 @@
       "reason": "Experimental bounded version-2 Movie export; movie_timeline_design.md and #320",
       "stability": "experimental"
     },
+    "view.movie.export_cycles_async": {
+      "async": true,
+      "kind": "callable",
+      "parameters": [
+        {
+          "default": {
+            "kind": "required"
+          },
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "path"
+        },
+        {
+          "default": {
+            "kind": "required"
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "projects_path"
+        },
+        {
+          "default": {
+            "kind": "required"
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "work_dir"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "NoneType",
+            "value": null
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "blender_executable"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "int",
+            "value": 32
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "samples"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "bool",
+            "value": false
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "overwrite"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "NoneType",
+            "value": null
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "on_progress"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "bool",
+            "value": false
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "skip_digestion"
+        }
+      ],
+      "reason": "Experimental structural Cycles Movie export; public_api.md",
+      "stability": "experimental"
+    },
     "view.movie.export_prepared_cycles_async": {
       "async": true,
       "kind": "callable",

@@ -176,6 +176,23 @@ Use static structural regions without overlays or scene lighting and
 background tracks. The command leaves the canvas at the last applied
 sample. Cancel the Python task to stop preparation before publishing.
 
+### Rendering the prepared structural Movie
+
+Render the trusted project ZIP with the same authored Movie using
+`await view.movie.export_cycles_async("movie.mp4", projects_path="samples.zip", work_dir="cycles-films")`.
+You can reopen the extracted `source.msv` and run the same command without
+displaying the canvas. The exporter uses Blender 4.5 LTS on CPU and the
+same optional `imageio-ffmpeg` dependency as ordinary Movie video export.
+It keeps the sample rate from the
+ZIP and encodes H.264 on white. Odd image dimensions gain one white pixel
+at the right or bottom edge so the molecular image keeps its original size.
+
+Cancel the task to stop rendering and keep completed films. Retry with the
+same ZIP, render settings and work directory to reuse verified films. A
+missing or damaged film is regenerated. Set `overwrite=True` to replace an
+existing MP4 once the new film is complete. The work directory can be
+removed once you have finished rendering and reviewing the Movie.
+
 (User_Movie_Prepared_Cycles)=
 ## Rendering a prepared Movie with Blender Cycles (experimental)
 

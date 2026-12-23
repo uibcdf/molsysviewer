@@ -10,7 +10,11 @@ from molsysviewer._private.exceptions import ArgumentError
 
 
 def digest_samples(samples, caller=None):
-    cycles = caller in {"molsysviewer.exports.configure_cycles_still", "molsysviewer.exports.configure_live_cycles_still"}
+    cycles = caller in {
+        "molsysviewer.exports.configure_cycles_still",
+        "molsysviewer.exports.configure_live_cycles_still",
+        "molsysviewer.viewer.movie.export_cycles_async",
+    }
     purpose = "Cycles samples" if cycles else "palette samples"
     if isinstance(samples, bool) or not isinstance(samples, int):
         raise ArgumentError(

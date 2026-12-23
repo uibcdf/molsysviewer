@@ -213,6 +213,12 @@
       "reason": "Experimental structural Blender Movie samples; public_api.md"
     },
     {
+      "route": "view.movie.export_cycles_async",
+      "priority": 100,
+      "stability": "experimental",
+      "reason": "Experimental structural Cycles Movie export; public_api.md"
+    },
+    {
       "route": "view.movie.add_track",
       "priority": 100,
       "stability": "experimental",

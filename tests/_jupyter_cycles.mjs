@@ -25,6 +25,22 @@ export async function receiveJupyterCycles({ browser, page, kernel, config, repo
             && ["position", "target", "up"].every(key =>
                 actual[key].every((value, index) => value === saved[key][index]));
     }, identity.camera);
+    if (identity.case === "structural-video") {
+        setStage("Prepare six structural Movie projects");
+        const movie = await call("prepare-live-movie");
+        assert.deepEqual(movie.frames.map(frame => [frame.time_ms, frame.capture.structure_index]),
+            [[0, 3], [500, 4], [1000, 5], [1500, 3], [2000, 4], [2500, 5]]);
+        assert.equal(new Set(movie.frames.map(frame => frame.capture.camera.position[0])).size, 6);
+        assert.equal(new Set(movie.frames.map(frame => frame.capture.sections[0].point_angstrom[0])).size, 6);
+        assert.ok(movie.frames.every(frame => frame.capture.sections[0].invert));
+        assert.equal(await call("close"), true);
+        await page.waitForFunction(() => window.__cyclesController.disposed);
+        report.cycles_cases = 1;
+        await writeFile(join(config.output, "cycles-notebook.json"), JSON.stringify({
+            identity, chrome: browser.version(), movie, projectsReopened: 6, closed: true,
+        }, null, 2) + "\n");
+        return;
+    }
     await page.evaluate(() => {
         const c = window.__cyclesController;
         c.setPanelMode("navigate", true);

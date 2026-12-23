@@ -955,6 +955,27 @@ class MovieManager:
         return await prepare_cycles_movie(self, Path(path), fps=fps, blender_executable=blender_executable, timeout=timeout)
 
     @digest()
+    async def export_cycles_async(
+        self, path: str | Path, *, projects_path: str | Path, work_dir: str | Path,
+        blender_executable: str | Path | None = None, samples: int = 32, overwrite: bool = False,
+        on_progress=None, skip_digestion: bool = False,
+    ) -> dict:
+        """Render prepared structural projects from this Movie to an H.264 MP4.
+
+        Use a trusted archive from `prepare_cycles_async()`. Blender renders
+        on CPU and the video uses a white background. Keep the same project
+        archive and work directory to resume verified frames after cancellation.
+        An optional synchronous on_progress callback reports each verified frame.
+        The canvas is not sought during rendering.
+        """
+        from ._movie_cycles_video import export_cycles_video
+
+        return await export_cycles_video(
+            self, Path(path), Path(projects_path), Path(work_dir), blender_executable=blender_executable,
+            samples=samples, overwrite=overwrite, on_progress=on_progress,
+        )
+
+    @digest()
     def configure_prepared_cycles(
         self, directory: str | Path, *, session_path: str | Path, work_dir: str | Path,
         blender_executable: str | Path | None = None,

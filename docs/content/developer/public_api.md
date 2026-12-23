@@ -824,6 +824,10 @@ the PNG and a receipt. `view.movie.prepare_cycles_async()` uses the Movie
 evaluator and renderer barrier to bake an editable project per sample.
 Both require an unused destination, a supported structural scene and
 external Blender 4.5 LTS.
+`view.movie.export_cycles_async()` renders that trusted project ZIP to MP4
+using Blender CPU and the existing H.264 encoder. You can reopen the ZIP's
+source MSV and render without a live canvas. The explicit work directory
+holds verified films keyed by the projects and rendering settings.
 
 The prepared Cycles Movie controls in `view.movie` also remain experimental.
 Their 2 and 24 fps profiles require separately prepared samples.

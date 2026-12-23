@@ -265,7 +265,11 @@ class _FrameSink:
             self._rgb(blob)
             self.archive.writestr(f"frames/{index:08d}.png", blob)
             return
-        rgb = self._rgb(blob)
+        await self.append_rgb(self._rgb(blob), timeout)
+
+    async def append_rgb(self, rgb, timeout):
+        if len(rgb) != self.width * self.height * 3:
+            raise ValueError("Movie requires one complete 8-bit RGB frame.")
         deadline = asyncio.get_running_loop().time() + timeout
         try:
             for begin in range(0, len(rgb), 65536):
