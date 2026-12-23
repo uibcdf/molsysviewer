@@ -6119,3 +6119,36 @@ still needs exact-candidate installed receiving if it enters that scope.
 The final focused suite passed 532 checks and skipped six optional
 ImageIO FFmpeg checks. The wider run also passed eight native Movie
 authoring cases. Both Cycles notebook profiles retired all owned processes.
+
+## December 22 structural Cycles Movie to MP4
+
+`qualification/pre-1.0/2026-12-22-structural-cycles-video/` retains
+the pentalanine project ZIP, the rendered MP4, encoding and notebook
+receipts, and the test result. Verify `SHA256SUMS` against the
+[component inventory](development_data.sha256). `summary.json` records
+MolSysViewer source `1b87cf90`, the MolSysMT wheel from `6b3d4bc76`,
+the Blender executable and the FFmpeg wheel.
+
+The notebook authored six samples across 0 to 2500 ms at 2 fps.
+The extracted Blender projects reopen with structures 3, 4, 5, 3,
+4 and 5, different camera positions and an inverted structural cut
+translated at each sample. The Movie exporter runs on the recovered
+source MSV without a live canvas. It pads the 641 × 481 molecular
+film to 642 × 482 on white for H.264. The decoded frame timestamps,
+duration, identity and MP4 metadata bind the result to the samples.
+
+Cancellation while Blender renders the third project preserves the
+destination and the first two films. A retry reuses those two and
+renders the remaining four. A separate uninterrupted export produces
+the same decoded frames. Damaging one cached PNG causes only that
+sample to be rendered again. An edited Movie rejects the old project
+ZIP and preserves the MP4. Studio video controls and scientific
+overlays are outside this received structural scope.
+The focused regression passed 576 checks. The six-sample test was
+repeated on the final source and verified the MP4 after repair.
+
+To repeat, use the [native Cycles recipe](#december-20-native-jupyter-cycles)
+with the identities in `summary.json`. Enable
+`MOLSYSVIEWER_JUPYTER_TEST=1` and run
+`tests/test_structural_cycles_video.py::test_author_structural_movie_then_render_decode_and_resume`
+with Blender 4.5.17 and the recorded `imageio-ffmpeg` wheel.
