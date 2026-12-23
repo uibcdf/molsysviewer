@@ -6051,3 +6051,41 @@ names the two pytest selectors used with `replay/run-visible.sh.txt`.
 Keep the exact 1.0 pair, the human Qt observations and the
 [178 mm print review](#december-21-publication-review-at-178-mm) in the
 candidate checklist.
+
+## December 22 Cycles Studio admission
+
+`qualification/pre-1.0/2026-12-22-cycles-studio-admission/` retains the
+checks for MolSysViewer source `59231e80`, the installed MolSysMT wheel
+from `6b3d4bc76` and Blender 4.5.17. Verify `SHA256SUMS`.
+`summary.json` records the exact source and wheel identities. The
+kernel receipts match the checked-out MolSysViewer modules, the installed
+MolSysMT wheel and the shared widget runtime.
+
+The frozen pentalanine test used the saved structure 3, selection and
+inverted cut from the [editable still](#december-22-frozen-structural-still-and-installed-hosts).
+It configured Studio with `frozen_geometry=True` and rendered from a new
+perspective camera. A second camera move during rendering stayed in the live
+canvas. Cancellation and a missing GPU preserved the previous still. A
+request after changing to structure 4 was rejected before starting Blender.
+The legacy 181L profile passed its three existing checks.
+
+To repeat either notebook, use the [native Cycles recipe](#december-20-native-jupyter-cycles)
+with this source and the provider in `summary.json`. Set
+`MOLSYSVIEWER_JUPYTER_CYCLES_CASE=frozen` for the pentalanine scenario or
+`181L` for the legacy control. The frozen scenario uses the retained MSV
+and project in `blender/inverted/` from the earlier still study.
+
+The prepared HED Movie rejected a fractional rate before configuration.
+Its valid 2 fps export produced six frames at 0 to 2.5 seconds, and a retry
+reused all six films. The decoded frame hashes and timestamps match the
+earlier Studio export. The MP4 container retains the current job, renderer
+and frame receipts. `movie/check-movie.py` uses the verified encoder and
+the six projects from the [HED preparation recipe](#december-20-hed-cycles-movie).
+Pass the work directory, the shared HED study, Blender and the previously
+qualified `HED-cycles-studio.mp4`.
+
+The focused suite passed 485 checks. Reviewing the API snapshot accounted
+for seven experimental Cycles declarations and six compatible extensions
+to figure and image signatures. The reviewed inventory has no undigested
+public callables. The [admission review](pre_1_0_expansion_work_plan.md#candidate-scope-and-qualification)
+records what still has to happen before the final documentation pass.

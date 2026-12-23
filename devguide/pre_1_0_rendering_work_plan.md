@@ -626,8 +626,11 @@ provider cases separately from verified rendering.
    camera and bakes active structural section planes. The project carries
    the original atom selection as metadata. The supported subset is
    structural meshes, spheres and cylinders on one paused canvas.
-   Live Studio dispatch, selection highlighting, scientific overlays and
-   preparing Movie samples from the user's timeline remain open.
+   Studio dispatch now accepts the generated project and its matching MSV.
+   It verifies the source structure, applies the current perspective camera
+   and rejects a changed structure or section. Preparing the project directly
+   from Studio, selection highlighting, scientific overlays and generating
+   Movie samples from the user's timeline remain open.
 
 Write a portable, versioned package and a reviewed importer for one frozen
 frame. Separate typed object metadata from hashed geometry and assets.

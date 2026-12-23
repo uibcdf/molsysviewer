@@ -460,6 +460,14 @@ with its owner's reading packet. Record findings against the exact revision.
 
 ### Resume development
 
+The [#33 admission review](pre_1_0_expansion_work_plan.md#candidate-scope-and-qualification)
+keeps feature decisions ahead of the final documentation pass. A frozen
+project from a user MSV now reaches the existing Cycles control in Studio.
+The [native proof](development_data.md#december-22-cycles-studio-admission)
+covers pentalanine structure 3 and the prepared 181L route. The next rendering
+step is to prepare the project directly from Studio, then prepare a bounded
+set of samples from the user's Movie.
+
 **Next implementation.** Use the standalone compatibility controls to
 receive the first maintained fix that changes picking or depth on the
 compatibility adapter. The [current provider result](performance/publication_api_20261221.md#maintained-provider-check)
