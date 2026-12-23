@@ -134,6 +134,7 @@ def _safe_browser_summary(path: Path) -> dict:
                 "studio measurements",
                 "studio plot",
                 "studio picking",
+                "studio cartoon atom preview",
                 "studio annotation",
                 "studio figure",
                 "publication launch",

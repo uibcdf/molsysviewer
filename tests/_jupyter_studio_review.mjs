@@ -28,28 +28,36 @@ function observeController() {
     });
 }
 
-// Search from the center. Only accept a native atomic hit on an unobscured pixel.
-function visibleAtom() {
+// Search from the center, or outward from the cartoon hit into its preview.
+function nativeHit({ kind, around }) {
     const { plugin } = window.studioReview;
     const canvas = plugin.canvas3dContext.canvas;
     const rect = canvas.getBoundingClientRect();
     const { OrderedSet } = window.Harness;
-    for (let r = 0; r <= 6; r++) {
+    const observed = new Set();
+    for (let r = 0; r <= (around ? 14 : 6); r++) {
         for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j++) {
             if (Math.max(Math.abs(i), Math.abs(j)) !== r) continue;
-            const x = Math.round(rect.left + rect.width * (0.5 + i / 16));
-            const y = Math.round(rect.top + rect.height * (0.5 + j / 16));
+            const x = Math.round(around ? around.x + 2 * i : rect.left + rect.width * (0.5 + i / 16));
+            const y = Math.round(around ? around.y + 2 * j : rect.top + rect.height * (0.5 + j / 16));
             if (document.elementFromPoint(x, y) !== canvas) continue;
             const hit = plugin.canvas3d.identify([x - rect.left, y - rect.top]);
             if (!hit) continue;
-            const loci = plugin.canvas3d.getLoci(hit.id).loci;
+            const { loci, repr } = plugin.canvas3d.getLoci(hit.id);
+            observed.add(`${repr?.label ?? 'none'}:${loci.kind}`);
             if (loci.kind !== 'element-loci' || loci.elements.length !== 1) continue;
             const [{ unit, indices }] = loci.elements;
+            if (kind === 'cartoon' && repr?.label === 'Cartoon' && OrderedSet.size(indices) > 1) {
+                return { x, y, atoms: Array.from({ length: OrderedSet.size(indices) }, (_, n) =>
+                    unit.model.atomicHierarchy.atomSourceIndex.value(unit.elements[OrderedSet.getAt(indices, n)])) };
+            }
+            if (kind === 'cartoon' || (kind === 'detail' && repr !== window.studioReview.canvasHover.preview?.repr)) continue;
             if (OrderedSet.size(indices) !== 1) continue;
             const index = unit.elements[OrderedSet.getAt(indices, 0)];
             return { x, y, atom: unit.model.atomicHierarchy.atomSourceIndex.value(index) };
         }
     }
+    window.studioReviewHitKinds = [...observed];
 }
 
 function labelAtoms() {
@@ -112,17 +120,29 @@ try {
         const c = window.studioReview;
         const rect = c.plugin.canvas3dContext.canvas.getBoundingClientRect();
         const dock = c.sharedShell.panel.getBoundingClientRect();
-        const parent = c.sharedShell.root.parentElement.getBoundingClientRect();
+        const host = c.sharedShell.root.parentElement;
+        const parent = host.getBoundingClientRect();
         const native = c.plugin.canvas3d;
         if (Math.abs(dock.right - rect.left) > 1 || Math.abs(parent.right - rect.right) > 1 ||
             native.camera.viewport.width !== native.webgl.gl.drawingBufferWidth) return false;
         return { right: dock.right, width: dock.width, left: rect.left, canvas: rect.width,
             dark: c.isDarkMode, background: c.plugin.canvas3d.props.renderer.backgroundColor,
+            surround: getComputedStyle(host).backgroundColor,
             atoms: c.getStructureData().elementCount };
     });
     const layout = await docked.jsonValue();
     assert.ok(layout.width > 0 && layout.canvas > 0 && layout.right <= layout.left + 1, JSON.stringify(layout));
     assert.ok(layout.dark && layout.background === 0x101010, JSON.stringify(layout));
+    assert.equal(layout.surround, 'rgb(16, 16, 16)');
+    const recolored = await page.evaluate(async () => {
+        const c = window.studioReview;
+        const parent = c.sharedShell.root.parentElement;
+        await c.handleMessage({ op: 'set_background_color', color: 0x382946 });
+        const color = getComputedStyle(parent).backgroundColor;
+        await c.handleMessage({ op: 'set_background_color', color: 0x101010 });
+        return color;
+    });
+    assert.equal(recolored, 'rgb(56, 41, 70)');
 
     stage = 'studio measurements';
     await host.locator('[data-molsysviewer-panel-stack-option="addons"]').click();
@@ -155,20 +175,63 @@ try {
         if (!root.contains(canvas)) throw new Error('The Studio canvas changed owners');
         canvas.scrollIntoView({ block: 'center' });
     });
-    const pixel = await page.waitForFunction(visibleAtom);
-    const hit = await pixel.jsonValue();
+    await page.evaluate(() => {
+        const c = window.studioReview;
+        c.plugin.managers.interactivity.lociHighlights.addProvider(({ loci, repr }, action) => {
+            if (action !== 1 || !repr || loci.kind !== 'element-loci') return;
+            const { OrderedSet } = window.Harness;
+            window.hoveredReviewAtoms = loci.elements.flatMap(({ unit, indices }) =>
+                Array.from({ length: OrderedSet.size(indices) }, (_, i) => unit.model.atomicHierarchy.atomSourceIndex
+                    .value(unit.elements[OrderedSet.getAt(indices, i)])));
+        });
+    });
+    const sphere = await (await page.waitForFunction(nativeHit, { kind: 'atom' })).jsonValue();
+    await page.mouse.move(sphere.x, sphere.y);
+    await page.waitForFunction(atom => window.hoveredReviewAtoms?.length === 1
+        && window.hoveredReviewAtoms[0] === atom, sphere.atom);
+    await page.mouse.click(sphere.x, sphere.y);
+    await page.waitForFunction(atom => window.studioReview.currentActiveSelection?.atom_indices[0] === atom, sphere.atom);
+
+    stage = 'studio cartoon atom preview';
+    await execute(4, 'STUDIO_CARTOON');
+    await host.evaluate(root => root.querySelector('canvas').scrollIntoView({ block: 'center' }));
+    const pixel = await page.waitForFunction(nativeHit, { kind: 'cartoon' });
+    const residue = await pixel.jsonValue();
+    const cameraBefore = await page.evaluate(() => window.studioReview.getCameraSnapshot());
+    await page.mouse.move(residue.x, residue.y);
+    await page.waitForFunction(() => !!window.studioReview.canvasHover.preview);
+    const detail = await page.waitForFunction(nativeHit, { kind: 'detail', around: residue });
+    const hit = await detail.jsonValue();
+    assert.ok(residue.atoms.includes(hit.atom), 'Detail must pick an atom from the indicated residue.');
+    assert.deepEqual(await page.evaluate(() => window.studioReview.getCameraSnapshot()), cameraBefore);
+    await page.evaluate(() => { window.hoveredReviewAtoms = undefined; });
+    await page.mouse.move(hit.x + 1, hit.y);
+    await page.mouse.move(hit.x, hit.y);
+    await page.waitForFunction(atom => window.hoveredReviewAtoms?.length === 1
+        && window.hoveredReviewAtoms[0] === atom, hit.atom);
     await page.mouse.click(hit.x, hit.y);
     await page.waitForFunction(() => window.studioReview.currentActiveSelection?.atom_indices?.length === 1);
     assert.deepEqual(await page.evaluate(() => window.studioReview.currentActiveSelection.atom_indices), [hit.atom]);
+    const image = await page.evaluate(async () => {
+        const c = window.studioReview;
+        const count = c.plugin.canvas3d.reprCount.value;
+        if (!c.canvasHover.preview) throw new Error('PNG control requires an active residue preview.');
+        const png = await c.getImageDataUri({ width: 640, height: 480, sampleLevel: 0 });
+        return { png: typeof png === 'string' && png.startsWith('data:image/png;base64,'),
+            retired: !c.canvasHover.preview && c.plugin.canvas3d.reprCount.value === count - 1 };
+    });
+    assert.deepEqual(image, { png: true, retired: true }, 'A viewport export must retire the transient representation.');
+    await host.locator('[data-molsysviewer-group-panel-tab="selection"]').hover();
+    await page.waitForFunction(() => !window.studioReview.canvasHover.preview);
 
     stage = 'studio annotation';
-    await execute(4, 'STUDIO_LABEL');
+    await execute(5, 'STUDIO_LABEL');
     await page.waitForFunction(() => window.studioReview.state.tagIndex.get('annotation\u0000picked')?.size);
     const labels = await page.evaluate(labelAtoms);
     assert.deepEqual(labels, [hit.atom]);
 
     stage = 'studio figure';
-    await execute(5, 'STUDIO_DONE');
+    await execute(6, 'STUDIO_DONE');
     const kernel = JSON.parse(await readFile(output + '/studio-kernel.json', 'utf8'));
     assert.equal(kernel.atom, hit.atom);
     assert.equal(kernel.atoms, layout.atoms);
@@ -178,8 +241,9 @@ try {
     }));
 } catch (error) {
     const kernel = await page?.locator('.jp-OutputArea-error').allTextContents().catch(() => []);
+    const hitKinds = await page?.evaluate(() => window.studioReviewHitKinds).catch(() => []);
     await writeFile(output + '/observations.json', JSON.stringify({ outcome: 'failed', stage,
-        error_type: error.name, error: String(error), stack: error.stack, kernel, errors }));
+        error_type: error.name, error: String(error), stack: error.stack, kernel, errors, hitKinds }));
     process.exitCode = 1;
 } finally {
     await browser?.close();

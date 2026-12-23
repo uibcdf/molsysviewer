@@ -54,7 +54,7 @@ its choice in the MSV file.
 | Level | What a click on a molecular representation selects |
 | --- | --- |
 | Group (default) | One molecular group, such as an amino acid or a water molecule. |
-| Atom | One resolved atom. Try spacefill if the representation hides individual atoms. |
+| Atom | One resolved atom. The pointed atom is highlighted before you click. Hover over a cartoon residue to reveal its atoms temporarily in ball-and-stick. |
 | Chain | All atoms assigned to the same chain in the loaded system. |
 | Entity | All atoms assigned to the same entity, which can span several chains. |
 

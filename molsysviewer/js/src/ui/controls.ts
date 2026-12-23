@@ -911,8 +911,7 @@ export const buildControls = (
         resizeObserver.observe(container);
         release.push(() => resizeObserver.disconnect());
         listen(document, "fullscreenchange", () => {
-            container.style.backgroundColor = document.fullscreenElement
-                ? (c.isDarkMode ? "#101010" : "#ffffff") : "";
+            c.updateViewportBackground();
             updateFullscreenButtonState();
             refreshVisibility();
         });

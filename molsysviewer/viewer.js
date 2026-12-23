@@ -37011,12 +37011,12 @@ function getAtomicResidueCount(structure) {
   }
   return atomicResidueCount;
 }
-(function(Structure6) {
-  Structure6.Empty = create3([]);
+(function(Structure7) {
+  Structure7.Empty = create3([]);
   function Loci4(structure) {
     return { kind: "structure-loci", structure };
   }
-  Structure6.Loci = Loci4;
+  Structure7.Loci = Loci4;
   function toStructureElementLoci(structure) {
     const elements = [];
     for (const unit2 of structure.units) {
@@ -37024,29 +37024,29 @@ function getAtomicResidueCount(structure) {
     }
     return element_exports.Loci(structure, elements);
   }
-  Structure6.toStructureElementLoci = toStructureElementLoci;
+  Structure7.toStructureElementLoci = toStructureElementLoci;
   function toSubStructureElementLoci(parent, structure) {
     return StructureSelection.toLociWithSourceUnits(StructureSelection.Singletons(parent, structure));
   }
-  Structure6.toSubStructureElementLoci = toSubStructureElementLoci;
+  Structure7.toSubStructureElementLoci = toSubStructureElementLoci;
   function isLoci(x) {
     return !!x && x.kind === "structure-loci";
   }
-  Structure6.isLoci = isLoci;
+  Structure7.isLoci = isLoci;
   function areLociEqual(a8, b16) {
     return a8.structure === b16.structure;
   }
-  Structure6.areLociEqual = areLociEqual;
+  Structure7.areLociEqual = areLociEqual;
   function isLociEmpty(loci) {
     return loci.structure.isEmpty;
   }
-  Structure6.isLociEmpty = isLociEmpty;
+  Structure7.isLociEmpty = isLociEmpty;
   function remapLoci(loci, structure) {
     if (structure === loci.structure)
       return loci;
     return Loci4(structure);
   }
-  Structure6.remapLoci = remapLoci;
+  Structure7.remapLoci = remapLoci;
   function create3(units, props = {}) {
     const unitMap = IntMap.Mutable();
     const unitIndexMap = IntMap.Mutable();
@@ -37112,12 +37112,12 @@ function getAtomicResidueCount(structure) {
       state.representativeModel = props.representativeModel;
     else if (props.parent)
       state.representativeModel = props.parent.representativeModel;
-    return new Structure6(units, unitMap, unitIndexMap, state);
+    return new Structure7(units, unitMap, unitIndexMap, state);
   }
-  Structure6.create = create3;
+  Structure7.create = create3;
   async function ofTrajectory(trajectory, ctx) {
     if (trajectory.frameCount === 0)
-      return Structure6.Empty;
+      return Structure7.Empty;
     const units = [];
     let first4 = void 0;
     let count4 = 0;
@@ -37137,7 +37137,7 @@ function getAtomicResidueCount(structure) {
     }
     return create3(units, { representativeModel: first4, label: first4.label });
   }
-  Structure6.ofTrajectory = ofTrajectory;
+  Structure7.ofTrajectory = ofTrajectory;
   function ofModel(model, props = {}) {
     const chains2 = model.atomicHierarchy.chainAtomSegments;
     const { index } = model.atomicHierarchy;
@@ -37198,7 +37198,7 @@ function getAtomicResidueCount(structure) {
     }
     return builder.getStructure();
   }
-  Structure6.ofModel = ofModel;
+  Structure7.ofModel = ofModel;
   function isWaterChain(model, chainIndex2) {
     const e = model.atomicHierarchy.index.getEntityFromChain(chainIndex2);
     return model.entities.data.type.value(e) === "water";
@@ -37225,7 +37225,7 @@ function getAtomicResidueCount(structure) {
     const newCS = SymmetryOperator.compose(SymmetryOperator.create(cs.name, transform4, cs), cs);
     return create3(units, { parent: s, coordinateSystem: newCS });
   }
-  Structure6.transform = transform3;
+  Structure7.transform = transform3;
   function instances(s, transforms) {
     for (const t5 of transforms) {
       if (!Mat4.isRotationAndTranslation(t5, SymmetryOperator.RotationTranslationEpsilon)) {
@@ -37247,7 +37247,7 @@ function getAtomicResidueCount(structure) {
     }
     return create3(units, { parent: s });
   }
-  Structure6.instances = instances;
+  Structure7.instances = instances;
   function mergeUnitsByOperator(s) {
     const groups = /* @__PURE__ */ new Map();
     for (const u2 of s.units) {
@@ -37282,7 +37282,7 @@ function getAtomicResidueCount(structure) {
       representativeModel: s.representativeModel
     });
   }
-  Structure6.mergeUnitsByOperator = mergeUnitsByOperator;
+  Structure7.mergeUnitsByOperator = mergeUnitsByOperator;
   class StructureBuilder2 {
     beginChainGroup() {
       this.chainGroupId++;
@@ -37338,19 +37338,19 @@ function getAtomicResidueCount(structure) {
       this.singleElementUnits = /* @__PURE__ */ new Map();
     }
   }
-  Structure6.StructureBuilder = StructureBuilder2;
+  Structure7.StructureBuilder = StructureBuilder2;
   function Builder(props = {}) {
     return new StructureBuilder2(props);
   }
-  Structure6.Builder = Builder;
+  Structure7.Builder = Builder;
   function hashCode6(s) {
     return s.hashCode;
   }
-  Structure6.hashCode = hashCode6;
+  Structure7.hashCode = hashCode6;
   function conformationHash(s) {
     return hashString(s.units.map((u2) => Unit.conformationId(u2)).join("|"));
   }
-  Structure6.conformationHash = conformationHash;
+  Structure7.conformationHash = conformationHash;
   function areUnitIdsEqual(a8, b16) {
     if (a8 === b16)
       return true;
@@ -37365,7 +37365,7 @@ function getAtomicResidueCount(structure) {
     }
     return true;
   }
-  Structure6.areUnitIdsEqual = areUnitIdsEqual;
+  Structure7.areUnitIdsEqual = areUnitIdsEqual;
   function areUnitIdsAndIndicesEqual(a8, b16) {
     if (a8 === b16)
       return true;
@@ -37377,7 +37377,7 @@ function getAtomicResidueCount(structure) {
     }
     return true;
   }
-  Structure6.areUnitIdsAndIndicesEqual = areUnitIdsAndIndicesEqual;
+  Structure7.areUnitIdsAndIndicesEqual = areUnitIdsAndIndicesEqual;
   function areHierarchiesEqual(a8, b16) {
     if (a8.hashCode !== b16.hashCode)
       return false;
@@ -37390,19 +37390,19 @@ function getAtomicResidueCount(structure) {
     }
     return true;
   }
-  Structure6.areHierarchiesEqual = areHierarchiesEqual;
+  Structure7.areHierarchiesEqual = areHierarchiesEqual;
   function areEquivalent(a8, b16) {
     return a8 === b16 || a8.hashCode === b16.hashCode && StructureSymmetry.areTransformGroupsEquivalent(a8.unitSymmetryGroups, b16.unitSymmetryGroups);
   }
-  Structure6.areEquivalent = areEquivalent;
+  Structure7.areEquivalent = areEquivalent;
   function areRootsEquivalent(a8, b16) {
     return areEquivalent(a8.root, b16.root);
   }
-  Structure6.areRootsEquivalent = areRootsEquivalent;
+  Structure7.areRootsEquivalent = areRootsEquivalent;
   function areRootsEqual(a8, b16) {
     return a8.root === b16.root;
   }
-  Structure6.areRootsEqual = areRootsEqual;
+  Structure7.areRootsEqual = areRootsEqual;
   class ElementLocationIterator {
     move() {
       this.advance();
@@ -37443,7 +37443,7 @@ function getAtomicResidueCount(structure) {
       }
     }
   }
-  Structure6.ElementLocationIterator = ElementLocationIterator;
+  Structure7.ElementLocationIterator = ElementLocationIterator;
   const distVec = Vec3();
   function unitElementMinDistance(unit2, p6, eRadius) {
     const { elements, conformation: c8 } = unit2, dV = distVec;
@@ -37467,7 +37467,7 @@ function getAtomicResidueCount(structure) {
     }
     return minD;
   }
-  Structure6.minDistanceToPoint = minDistanceToPoint;
+  Structure7.minDistanceToPoint = minDistanceToPoint;
   const distPivot = Vec3();
   function distance2(a8, b16) {
     if (a8.elementCount === 0 || b16.elementCount === 0)
@@ -37486,15 +37486,15 @@ function getAtomicResidueCount(structure) {
     }
     return minD;
   }
-  Structure6.distance = distance2;
+  Structure7.distance = distance2;
   function elementDescription(s) {
     return s.elementCount === 1 ? "1 element" : `${s.elementCount} elements`;
   }
-  Structure6.elementDescription = elementDescription;
+  Structure7.elementDescription = elementDescription;
   function validUnitPair(s, a8, b16) {
     return s.masterModel ? a8.model === b16.model || a8.model === s.masterModel || b16.model === s.masterModel : a8.model === b16.model;
   }
-  Structure6.validUnitPair = validUnitPair;
+  Structure7.validUnitPair = validUnitPair;
   function eachUnitPair(structure, callback, props) {
     const { maxRadius, validUnit, validUnitPair: validUnitPair2 } = props;
     if (!structure.units.some((u2) => validUnit(u2)))
@@ -37520,7 +37520,7 @@ function getAtomicResidueCount(structure) {
       }
     }
   }
-  Structure6.eachUnitPair = eachUnitPair;
+  Structure7.eachUnitPair = eachUnitPair;
   ;
   function eachAtomicHierarchyElement(structure, { chain: chain2, residue: residue2, atom: atom2 }) {
     const l = element_exports.Location.create(structure);
@@ -37556,8 +37556,8 @@ function getAtomicResidueCount(structure) {
       }
     }
   }
-  Structure6.eachAtomicHierarchyElement = eachAtomicHierarchyElement;
-  Structure6.DefaultSizeThresholds = {
+  Structure7.eachAtomicHierarchyElement = eachAtomicHierarchyElement;
+  Structure7.DefaultSizeThresholds = {
     /** Must be lower to be small */
     smallResidueCount: 10,
     /** Must be lower to be medium */
@@ -37590,9 +37590,9 @@ function getAtomicResidueCount(structure) {
     Size2[Size2["Large"] = 2] = "Large";
     Size2[Size2["Huge"] = 3] = "Huge";
     Size2[Size2["Gigantic"] = 4] = "Gigantic";
-  })(Size = Structure6.Size || (Structure6.Size = {}));
+  })(Size = Structure7.Size || (Structure7.Size = {}));
   function getSize(structure, thresholds = {}, residueCountFactor = 1) {
-    const t5 = { ...Structure6.DefaultSizeThresholds, ...thresholds };
+    const t5 = { ...Structure7.DefaultSizeThresholds, ...thresholds };
     if (structure.polymerResidueCount >= t5.largeResidueCount * residueCountFactor) {
       if (hasHighSymmetry(structure, t5)) {
         return Size.Huge;
@@ -37609,18 +37609,18 @@ function getAtomicResidueCount(structure) {
       return Size.Large;
     }
   }
-  Structure6.getSize = getSize;
-  Structure6.Index = CustomStructureProperty.createSimple("index", "root");
-  Structure6.MaxIndex = CustomStructureProperty.createSimple("max_index", "root");
+  Structure7.getSize = getSize;
+  Structure7.Index = CustomStructureProperty.createSimple("index", "root");
+  Structure7.MaxIndex = CustomStructureProperty.createSimple("max_index", "root");
   const PrincipalAxesProp = "__PrincipalAxes__";
   function getPrincipalAxes2(structure) {
     if (structure.currentPropertyData[PrincipalAxesProp])
       return structure.currentPropertyData[PrincipalAxesProp];
-    const principalAxes = element_exports.Loci.getPrincipalAxes(Structure6.toStructureElementLoci(structure));
+    const principalAxes = element_exports.Loci.getPrincipalAxes(Structure7.toStructureElementLoci(structure));
     structure.currentPropertyData[PrincipalAxesProp] = principalAxes;
     return principalAxes;
   }
-  Structure6.getPrincipalAxes = getPrincipalAxes2;
+  Structure7.getPrincipalAxes = getPrincipalAxes2;
 })(Structure || (Structure = {}));
 
 // node_modules/molstar/lib/mol-script/runtime/query/base.js
@@ -77397,20 +77397,20 @@ var PluginStateObject;
     class Trajectory extends PluginStateObject2.Create({ name: "Trajectory", typeClass: "Object" }) {
     }
     Molecule2.Trajectory = Trajectory;
-    class Structure6 extends PluginStateObject2.Create({ name: "Structure", typeClass: "Object" }) {
+    class Structure7 extends PluginStateObject2.Create({ name: "Structure", typeClass: "Object" }) {
     }
-    Molecule2.Structure = Structure6;
-    (function(Structure7) {
+    Molecule2.Structure = Structure7;
+    (function(Structure8) {
       class Representation3D extends CreateRepresentation3D({ name: "Structure 3D" }) {
       }
-      Structure7.Representation3D = Representation3D;
+      Structure8.Representation3D = Representation3D;
       class Representation3DState extends PluginStateObject2.Create({ name: "Structure 3D State", typeClass: "Object" }) {
       }
-      Structure7.Representation3DState = Representation3DState;
+      Structure8.Representation3DState = Representation3DState;
       class Selections extends PluginStateObject2.Create({ name: "Selections", typeClass: "Object" }) {
       }
-      Structure7.Selections = Selections;
-    })(Structure6 = Molecule2.Structure || (Molecule2.Structure = {}));
+      Structure8.Selections = Selections;
+    })(Structure7 = Molecule2.Structure || (Molecule2.Structure = {}));
   })(Molecule = PluginStateObject2.Molecule || (PluginStateObject2.Molecule = {}));
   let Volume2;
   (function(Volume3) {
@@ -162780,7 +162780,7 @@ var buildControls = (c8, model, sendSync, container, onPopClick, opts, onPanelPo
     resizeObserver.observe(container);
     release.push(() => resizeObserver.disconnect());
     listen(document, "fullscreenchange", () => {
-      container.style.backgroundColor = document.fullscreenElement ? c8.isDarkMode ? "#101010" : "#ffffff" : "";
+      c8.updateViewportBackground();
       updateFullscreenButtonState();
       refreshVisibility();
     });
@@ -168733,6 +168733,11 @@ var SceneHandlers = class {
     this._sectionHandles = /* @__PURE__ */ new Map();
     this._sectionRimHandles = /* @__PURE__ */ new Map();
     this._dragDisabledTags = /* @__PURE__ */ new Set();
+    this.syncHostBackground();
+  }
+  syncHostBackground() {
+    const color = this.plugin.canvas3d?.props.renderer.backgroundColor;
+    if (color !== void 0) this.host.style.setProperty("--msv-canvas-background", Color.toHexStyle(color));
   }
   get isSpinActive() {
     return this.spinActive;
@@ -168819,6 +168824,7 @@ var SceneHandlers = class {
       });
       this.darkMode = false;
     }
+    this.syncHostBackground();
   }
   async toggleSwing(msg) {
     const enable = typeof msg === "boolean" ? msg : msg.enable;
@@ -169270,6 +169276,7 @@ var SceneHandlers = class {
     canvas3d.setProps({
       renderer: { ...canvas3d.props?.renderer ?? {}, backgroundColor: msg.color }
     });
+    this.syncHostBackground();
   }
   async setLighting(msg) {
     const canvas3d = this.plugin.canvas3d;
@@ -172974,6 +172981,10 @@ function normalizeToElementLoci(rawLoci) {
     return rawLoci;
   }
 }
+function resolveAtomPick(rawLoci) {
+  const loci = normalizeToElementLoci(rawLoci);
+  if (element_exports.Loci.is(loci) && element_exports.Loci.size(loci) === 1 && loci.elements.every((element) => Unit.isAtomic(element.unit))) return loci;
+}
 function lociToGroupItems(rawLoci, restrictToAtomIndices, level = "group") {
   const loci = normalizeToElementLoci(rawLoci);
   if (!element_exports.Loci.is(loci)) return [];
@@ -173219,8 +173230,9 @@ var ActiveSelectionController = class {
   handlePrimaryClick(ev, shapeTarget) {
     const shift2 = !!ev?.modifiers?.shift;
     const alt = !!ev?.modifiers?.alt;
-    const loci = normalizeToElementLoci(ev?.current?.loci);
-    if (this.pickingLevel === "atom" && element_exports.Loci.is(loci) && element_exports.Loci.size(loci) > 1) return;
+    const rawLoci = ev?.current?.loci;
+    const loci = normalizeToElementLoci(rawLoci);
+    if (this.pickingLevel === "atom" && element_exports.Loci.is(loci) && element_exports.Loci.size(loci) > 0 && !resolveAtomPick(loci)) return;
     const pickedItems = lociToShapeItems(ev?.current?.loci);
     if (this.pickingLevel === "chain" || this.pickingLevel === "entity") {
       if (element_exports.Loci.is(loci) && element_exports.Loci.size(loci)) {
@@ -173354,6 +173366,163 @@ var ActiveSelectionController = class {
   applyItems(next) {
     this.items = [...next];
     this.emit();
+  }
+};
+
+// src/managers/canvas-hover.ts
+var OpenDelayMs = 100;
+var LeaveDelayMs = 220;
+function cartoonResidue(current2) {
+  const { loci, repr } = current2;
+  if (repr?.label !== "Cartoon" || !element_exports.Loci.is(loci) || loci.elements.length !== 1) return;
+  const { unit: unit2, indices: indices2 } = loci.elements[0];
+  if (!Unit.isAtomic(unit2) || OrderedSet.size(indices2) < 2) return;
+  const residueIndices = unit2.model.atomicHierarchy.residueAtomSegments.index;
+  const residue2 = residueIndices[unit2.elements[OrderedSet.start(indices2)]];
+  for (let i = 1; i < OrderedSet.size(indices2); i++) {
+    if (residueIndices[unit2.elements[OrderedSet.getAt(indices2, i)]] !== residue2) return;
+  }
+  return loci;
+}
+var CanvasHover = class {
+  constructor(plugin, currentStructure) {
+    this.plugin = plugin;
+    this.currentStructure = currentStructure;
+    this.preparing = false;
+    this.suspended = 0;
+    this.disposed = false;
+    this.mark = (loci, action) => this.plugin.canvas3d?.mark(loci, action);
+    plugin.managers.interactivity.lociHighlights.addProvider(this.mark);
+    this.clipChanges = plugin.managers.structure.component.events.optionsUpdated.subscribe(() => this.clear());
+  }
+  update({ current: current2, buttons, modifiers: modifiers3 }, level, allowPreview) {
+    if (this.disposed || this.suspended || this.plugin.isBusy) return;
+    const highlights = this.plugin.managers.interactivity.lociHighlights;
+    const idle = buttons === ButtonsType.Flag.None;
+    if (level !== "atom") {
+      if (idle && ModifiersKeys.areNone(modifiers3)) highlights.highlightOnly({ loci: current2.loci });
+      else if (idle && modifiers3.shift && ModifiersKeys.size(modifiers3) === 1) {
+        highlights.highlightOnlyExtend({ loci: current2.loci });
+      } else highlights.clearHighlights();
+      return;
+    }
+    const atom2 = idle && resolveAtomPick(current2.loci);
+    if (atom2) highlights.highlightOnly({ loci: atom2, repr: current2.repr }, false);
+    else if (idle && !element_exports.Loci.is(current2.loci) && !Loci2.isEmpty(current2.loci)) {
+      if (Structure.isLoci(current2.loci) || current2.loci.kind === "bond-loci") highlights.clearHighlights();
+      else highlights.highlightOnly({ loci: current2.loci });
+    } else highlights.clearHighlights();
+    if (!allowPreview || !idle) {
+      this.clear();
+      return;
+    }
+    if (this.preview && current2.repr === this.preview.repr) {
+      this.cancelTimer();
+      this.target = this.preview.loci;
+      return;
+    }
+    const target = cartoonResidue(current2);
+    if (!target) {
+      if (this.target) {
+        this.cancelTimer();
+        this.target = void 0;
+        if (this.preview) this.timer = setTimeout(() => this.clear(), LeaveDelayMs);
+      }
+      return;
+    }
+    if (this.target && element_exports.Loci.areEqual(this.target, target)) return;
+    this.cancelTimer();
+    this.target = target;
+    if (this.preview && element_exports.Loci.areEqual(this.preview.loci, target)) return;
+    this.timer = setTimeout(() => {
+      this.timer = void 0;
+      void this.show(target);
+    }, OpenDelayMs);
+  }
+  async show(target) {
+    if (this.target !== target || this.preparing || this.preview?.loci === target) return;
+    const canvas = this.plugin.canvas3d;
+    if (!canvas || canvas.webgl.isContextLost || !this.isCurrent(target)) {
+      this.target = void 0;
+      return;
+    }
+    this.preparing = true;
+    const provider = BallAndStickRepresentationProvider;
+    const themes = this.plugin.representation.structure.themes;
+    const repr = provider.factory({ webgl: canvas.webgl, ...themes }, provider.getParams);
+    try {
+      const structure = element_exports.Loci.toStructure(target);
+      const clip = this.plugin.managers.structure.component.state.options.clipObjects;
+      const params = createStructureRepresentationParams(this.plugin, structure, {
+        type: provider,
+        typeParams: { sizeFactor: 0.28, sizeAspectRatio: 0.36, visuals: ["element-sphere", "intra-bond"], clip }
+      });
+      repr.setTheme(Theme.create(themes, { structure }, params));
+      await repr.createOrUpdate(params.type.params, structure).run();
+      if (this.target !== target) return;
+      if (canvas.webgl.isContextLost || !this.isCurrent(target)) {
+        this.target = void 0;
+        return;
+      }
+      const previous = this.preview;
+      this.commit(canvas, () => {
+        if (previous) canvas.remove(previous.repr);
+        canvas.add(repr);
+      });
+      previous?.repr.destroy();
+      this.preview = { loci: target, repr };
+    } catch (error2) {
+      console.warn("[MolSysViewer] Residue preview failed", error2);
+    } finally {
+      if (this.preview?.repr !== repr) repr.destroy();
+      this.preparing = false;
+      if (this.target && this.target !== target && this.timer === void 0) void this.show(this.target);
+    }
+  }
+  isCurrent(target) {
+    return !this.disposed && !this.suspended && !this.plugin.isBusy && target.structure.root === this.currentStructure()?.root;
+  }
+  commit(canvas, change) {
+    if (canvas.webgl.isContextLost) {
+      change();
+      return;
+    }
+    const manualReset = canvas.props.camera.manualReset;
+    try {
+      if (!manualReset) canvas.setProps({ camera: { manualReset: true } });
+      change();
+      canvas.commit(true);
+    } finally {
+      if (!manualReset) canvas.setProps({ camera: { manualReset } });
+    }
+  }
+  cancelTimer() {
+    clearTimeout(this.timer);
+    this.timer = void 0;
+  }
+  clear() {
+    this.cancelTimer();
+    this.target = void 0;
+    const preview = this.preview;
+    this.preview = void 0;
+    if (!preview) return;
+    const canvas = this.plugin.canvas3d;
+    if (canvas) this.commit(canvas, () => canvas.remove(preview.repr));
+    preview.repr.destroy();
+  }
+  suspend() {
+    this.suspended++;
+    this.clear();
+    this.plugin.managers.interactivity.lociHighlights.clearHighlights();
+    return () => {
+      this.suspended--;
+    };
+  }
+  dispose() {
+    this.disposed = true;
+    this.clear();
+    this.clipChanges.unsubscribe();
+    this.plugin.managers.interactivity.lociHighlights.removeProvider(this.mark);
   }
 };
 
@@ -193393,7 +193562,7 @@ function registerInteractionObservers(plugin, notify, openContextMenu, onPrimary
 function createMolSysViewerPluginSpec() {
   const spec = DefaultPluginSpec();
   const behaviors = (spec.behaviors ?? []).filter(
-    (behavior) => behavior.transformer !== PluginBehaviors.Camera.FocusLoci && behavior.transformer !== PluginBehaviors.Representation.FocusLoci
+    (behavior) => behavior.transformer !== PluginBehaviors.Camera.FocusLoci && behavior.transformer !== PluginBehaviors.Representation.FocusLoci && behavior.transformer !== PluginBehaviors.Representation.HighlightLoci
   );
   return {
     ...spec,
@@ -193481,6 +193650,7 @@ var MolSysViewerController = class _MolSysViewerController {
     this.localPanelModeStyle = "drawer";
     this.savedHostPanelState = null;
     this.panelOpenState = false;
+    this.clearCanvasHover = () => this.canvasHover.clear();
     /** Serialises framing so a newer load cannot be overtaken by an older one. */
     this.frameRequestToken = 0;
     if (plugin.canvas3d) this.releaseFontAtlasUploads = installFontAtlasUploads(plugin.canvas3d.webgl);
@@ -193507,6 +193677,8 @@ var MolSysViewerController = class _MolSysViewerController {
       host.appendChild(d6);
       return d6;
     })();
+    this.canvasHover = new CanvasHover(plugin, () => this.getStructureData());
+    this.canvasHost.addEventListener("pointerleave", this.clearCanvasHover);
     this.pointPlacement = new PointPlacementOverlay(
       this.canvasHost,
       (event) => this.notify?.(event),
@@ -194122,6 +194294,11 @@ var MolSysViewerController = class _MolSysViewerController {
       }
       this.measurementTools.handlePrimaryClick(ev?.current?.loci);
     }, void 0, (ev) => {
+      this.canvasHover.update(
+        ev,
+        this.activeSelection.pickingLevel,
+        !this.pointPlacement.active && !this.measurementTools.isActive() && !this.isPanelOnly && this.initOptions?.hasAuthority !== false
+      );
       this.lastHoverLoci = ev?.current?.loci ?? null;
       const tooltipTag = ev?.current?.repr?.props?.tooltip?.trim();
       if (tooltipTag && this.annotations.hasTag(tooltipTag)) {
@@ -194224,7 +194401,10 @@ var MolSysViewerController = class _MolSysViewerController {
       clearGlobalRepresentations: () => this.state.clearGlobalRepresentations(),
       captureCurrentStructure: () => this.captureCurrentStructure(),
       setLoadedStructure: (ls) => {
-        if (this.loadedStructure !== ls) this.comparison.close();
+        if (this.loadedStructure !== ls) {
+          this.canvasHover.clear();
+          this.comparison.close();
+        }
         this.loadedStructure = ls;
         this.resetDynamicRegionEvaluation();
         if (ls && this.comparisonSettings) void this.applyComparison().catch((error2) => this.showToast(String(error2)));
@@ -194235,6 +194415,7 @@ var MolSysViewerController = class _MolSysViewerController {
     this.trajectory = new TrajectoryHandlers(plugin, {
       afterFrameApplied: () => this.annotations.refresh(),
       onFrameModelApplied: (frame2) => {
+        this.canvasHover.clear();
         this.pointPlacement.cancel();
         this.prepareFrameDependentQueries(frame2);
       },
@@ -194660,6 +194841,7 @@ var MolSysViewerController = class _MolSysViewerController {
   setCanvasVisibility(visible) {
     if (this.canvasHost) {
       if (!visible) this.pointPlacement?.cancel();
+      if (!visible) this.canvasHover?.clear();
       this.canvasHost.style.display = visible ? "block" : "none";
       this.sharedShell?.setCanvasHidden(!visible);
       this.updateCanvasInsets();
@@ -194698,6 +194880,7 @@ var MolSysViewerController = class _MolSysViewerController {
     this.notify?.({ event: "shape_render_status", ...status });
   }
   handleWebGLContextLost() {
+    this.canvasHover.clear();
     if (this.webglContextLost) return;
     this.webglContextLost = true;
     this.pointPlacement.cancel();
@@ -194713,6 +194896,8 @@ var MolSysViewerController = class _MolSysViewerController {
   }
   dispose() {
     this.disposed = true;
+    this.canvasHost.removeEventListener("pointerleave", this.clearCanvasHover);
+    this.canvasHover.dispose();
     this.hideWelcomeCard();
     this.imageRenderer?.dispose();
     this.imageDownloads.dispose();
@@ -194864,9 +195049,10 @@ var MolSysViewerController = class _MolSysViewerController {
     }
     const fromLeft = parseFloat(this.canvasHost.style.left) || 0;
     const fromRight = parseFloat(this.canvasHost.style.right) || 0;
+    this.canvasInsetTo = { left: toLeft, right: toRight };
+    this.updateViewportBackground();
     if (fromLeft === toLeft && fromRight === toRight) return;
     this.canvasInsetFrom = { left: fromLeft, right: fromRight };
-    this.canvasInsetTo = { left: toLeft, right: toRight };
     this.canvasInsetStart = performance.now();
     const ease2 = (t5) => t5 * (2 - t5);
     const tick = (now2) => {
@@ -194886,12 +195072,18 @@ var MolSysViewerController = class _MolSysViewerController {
         this.canvasInsetAnimFrame = requestAnimationFrame(tick);
       } else {
         this.canvasInsetAnimFrame = null;
+        this.updateViewportBackground();
         if (toLeft > fromLeft && this.groupPanel.isExpanded() && this.getStructureData()) {
           prepareMarking(this.plugin);
         }
       }
     };
     this.canvasInsetAnimFrame = requestAnimationFrame(tick);
+  }
+  updateViewportBackground() {
+    const fullscreen = this.host.ownerDocument.fullscreenElement;
+    const docked = this.canvasInsetTo.left > 0 || this.canvasInsetTo.right > 0 || parseFloat(this.canvasHost.style.left) > 0 || parseFloat(this.canvasHost.style.right) > 0;
+    this.host.style.backgroundColor = docked || fullscreen && fullscreen.contains(this.host) ? "var(--msv-canvas-background)" : "";
   }
   handlePanelExpansionChanged(source, expanded) {
     if (this.syncingPanelExpansion) return;
@@ -195931,6 +196123,10 @@ var MolSysViewerController = class _MolSysViewerController {
           this.activeSelection.clear();
           break;
         case "set_picking_level":
+          if (this.activeSelection.pickingLevel !== msg.level) {
+            this.canvasHover.clear();
+            this.plugin.managers.interactivity.lociHighlights.clearHighlights();
+          }
           this.activeSelection.pickingLevel = msg.level;
           this.groupPanel.setPickingLevel(msg.level);
           break;
@@ -196526,6 +196722,7 @@ var MolSysViewerController = class _MolSysViewerController {
   }
   async removeLoadedStructure() {
     if (!this.loadedStructure) return;
+    this.canvasHover.clear();
     await this.state.clearState();
     const refs = [
       this.loadedStructure.structure,
@@ -197496,7 +197693,12 @@ var MolSysViewerController = class _MolSysViewerController {
   }
   async getImageDataUri(options) {
     this.imageRenderer ??= new ViewportImageRenderer();
-    return this.imageRenderer.render(this, this.isPanelOnly || this.disposed, options);
+    const resumeHover = this.canvasHover.suspend();
+    try {
+      return await this.imageRenderer.render(this, this.isPanelOnly || this.disposed, options);
+    } finally {
+      resumeHover();
+    }
   }
   async downloadViewportImage() {
     const figure = this.addonsScene;

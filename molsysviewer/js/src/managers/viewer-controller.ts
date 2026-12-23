@@ -45,6 +45,7 @@ import { MoviePreviewClock } from "./movie-preview-clock";
 import { overlaySnapshot, MovieOverlayError, type MovieOverlaySnapshot, type OverlayId } from "../ui/movie-overlay-composition";
 import { waitForCanvasDraw } from "./canvas-draw";
 import { CapturePresentationFence } from "./capture-presentation";
+import { CanvasHover } from "./canvas-hover";
 import type { MovingVisualSnapshot } from "../messages/visual-state-snapshot";
 import type { CameraIntentApplication } from "./camera-sync";
 import { ContextMenuTarget, LastMeasurementSummary, RegionSummary, SavedSelectionSummary, ViewerContextMenu } from "../ui/context-menu";
@@ -601,6 +602,7 @@ export function createMolSysViewerPluginSpec() {
     const behaviors = (spec.behaviors ?? []).filter((behavior: any) =>
         behavior.transformer !== PluginBehaviors.Camera.FocusLoci
         && behavior.transformer !== PluginBehaviors.Representation.FocusLoci
+        && behavior.transformer !== PluginBehaviors.Representation.HighlightLoci
     );
     return {
         ...spec,
@@ -620,6 +622,7 @@ export class MolSysViewerController {
     private readonly contextMenu: ViewerContextMenu;
     private readonly measurementTools: MeasurementToolController;
     private readonly activeSelection: ActiveSelectionController;
+    private readonly canvasHover: CanvasHover;
     private applyingSelectionProjection = false;
     private readonly toolStatusOverlay: ToolStatusOverlay;
     private readonly hoverTooltip: HoverTooltip;
@@ -1085,6 +1088,7 @@ export class MolSysViewerController {
     setCanvasVisibility(visible: boolean) {
         if (this.canvasHost) {
             if (!visible) this.pointPlacement?.cancel();
+            if (!visible) this.canvasHover?.clear();
             this.canvasHost.style.display = visible ? "block" : "none";
             this.sharedShell?.setCanvasHidden(!visible);
             this.updateCanvasInsets();
@@ -1129,6 +1133,8 @@ export class MolSysViewerController {
             this.localPanelModeStyle = initOptions.panelModeStyle;
         }
         this.canvasHost = canvasHost ?? (() => { const d = document.createElement("div"); host.appendChild(d); return d; })();
+        this.canvasHover = new CanvasHover(plugin, () => this.getStructureData());
+        this.canvasHost.addEventListener("pointerleave", this.clearCanvasHover);
         this.pointPlacement = new PointPlacementOverlay(this.canvasHost, event => this.notify?.(event),
             () => { if (!this.disposed) this.updateWelcomeState(); });
         if (this.isPanelOnly) {
@@ -1764,6 +1770,9 @@ export class MolSysViewerController {
             }
             this.measurementTools.handlePrimaryClick(ev?.current?.loci);
         }, undefined, (ev) => {
+            this.canvasHover.update(ev, this.activeSelection.pickingLevel,
+                !this.pointPlacement.active && !this.measurementTools.isActive() && !this.isPanelOnly
+                && this.initOptions?.hasAuthority !== false);
             this.lastHoverLoci = ev?.current?.loci ?? null;
             const tooltipTag = (ev?.current?.repr as any)?.props?.tooltip?.trim();
             if (tooltipTag && this.annotations.hasTag(tooltipTag)) {
@@ -1874,7 +1883,10 @@ export class MolSysViewerController {
             clearGlobalRepresentations: () => this.state.clearGlobalRepresentations(),
             captureCurrentStructure: () => this.captureCurrentStructure(),
             setLoadedStructure: (ls) => {
-                if (this.loadedStructure !== ls) this.comparison.close();
+                if (this.loadedStructure !== ls) {
+                    this.canvasHover.clear();
+                    this.comparison.close();
+                }
                 this.loadedStructure = ls;
                 this.resetDynamicRegionEvaluation();
                 if (ls && this.comparisonSettings) void this.applyComparison().catch(error => this.showToast(String(error)));
@@ -1886,6 +1898,7 @@ export class MolSysViewerController {
         this.trajectory = new TrajectoryHandlers(plugin, {
             afterFrameApplied: () => this.annotations.refresh(),
             onFrameModelApplied: frame => {
+                this.canvasHover.clear();
                 this.pointPlacement.cancel();
                 this.prepareFrameDependentQueries(frame);
             },
@@ -2005,6 +2018,7 @@ export class MolSysViewerController {
     }
 
     private handleWebGLContextLost(): void {
+        this.canvasHover.clear();
         if (this.webglContextLost) return;
         this.webglContextLost = true;
         this.pointPlacement.cancel();
@@ -2023,6 +2037,8 @@ export class MolSysViewerController {
 
     dispose(): void {
         this.disposed = true;
+        this.canvasHost.removeEventListener("pointerleave", this.clearCanvasHover);
+        this.canvasHover.dispose();
         this.hideWelcomeCard();
         this.imageRenderer?.dispose();
         this.imageDownloads.dispose();
@@ -2191,10 +2207,11 @@ export class MolSysViewerController {
         }
         const fromLeft = parseFloat(this.canvasHost.style.left) || 0;
         const fromRight = parseFloat(this.canvasHost.style.right) || 0;
+        this.canvasInsetTo = { left: toLeft, right: toRight };
+        this.updateViewportBackground();
         if (fromLeft === toLeft && fromRight === toRight) return;
 
         this.canvasInsetFrom = { left: fromLeft, right: fromRight };
-        this.canvasInsetTo = { left: toLeft, right: toRight };
         this.canvasInsetStart = performance.now();
 
         // CSS `ease` ≈ easeOutQuad: starts fast, decelerates — matches the
@@ -2220,6 +2237,7 @@ export class MolSysViewerController {
                 this.canvasInsetAnimFrame = requestAnimationFrame(tick);
             } else {
                 this.canvasInsetAnimFrame = null;
+                this.updateViewportBackground();
                 // Linking at the start can stall the slide.
                 if (toLeft > fromLeft && this.groupPanel.isExpanded() && this.getStructureData()) {
                     prepareMarking(this.plugin);
@@ -2229,6 +2247,16 @@ export class MolSysViewerController {
 
         this.canvasInsetAnimFrame = requestAnimationFrame(tick);
     }
+
+    updateViewportBackground(): void {
+        const fullscreen = this.host.ownerDocument.fullscreenElement;
+        const docked = this.canvasInsetTo.left > 0 || this.canvasInsetTo.right > 0
+            || parseFloat(this.canvasHost.style.left) > 0 || parseFloat(this.canvasHost.style.right) > 0;
+        this.host.style.backgroundColor = docked || (fullscreen && fullscreen.contains(this.host))
+            ? "var(--msv-canvas-background)" : "";
+    }
+
+    private readonly clearCanvasHover = () => this.canvasHover.clear();
 
     private handlePanelExpansionChanged(source: "navigate" | "addons", expanded: boolean): void {
         if (this.syncingPanelExpansion) return;
@@ -3229,6 +3257,10 @@ export class MolSysViewerController {
                     this.activeSelection.clear();
                     break;
                 case "set_picking_level":
+                    if (this.activeSelection.pickingLevel !== msg.level) {
+                        this.canvasHover.clear();
+                        this.plugin.managers.interactivity.lociHighlights.clearHighlights();
+                    }
                     this.activeSelection.pickingLevel = msg.level;
                     this.groupPanel.setPickingLevel(msg.level);
                     break;
@@ -3874,6 +3906,7 @@ export class MolSysViewerController {
 
     private async removeLoadedStructure() {
         if (!this.loadedStructure) return;
+        this.canvasHover.clear();
         await this.state.clearState(); // Clear regions/layers first
         const refs: Array<StateObjectRef | undefined> = [
             this.loadedStructure.structure,
@@ -4987,7 +5020,12 @@ export class MolSysViewerController {
 
     async getImageDataUri(options?: ViewportImageOptions): Promise<ViewportImageResult> {
         this.imageRenderer ??= new ViewportImageRenderer();
-        return this.imageRenderer.render(this, this.isPanelOnly || this.disposed, options);
+        const resumeHover = this.canvasHover.suspend();
+        try {
+            return await this.imageRenderer.render(this, this.isPanelOnly || this.disposed, options);
+        } finally {
+            resumeHover();
+        }
     }
 
     async downloadViewportImage() {

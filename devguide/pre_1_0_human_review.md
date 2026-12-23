@@ -10,11 +10,20 @@ goes first with its documentation and the exact installed pair remains
 deferred. The automated Studio run and example input checks passed on the
 [development preflight](development_data.md#december-22-human-review-preflight).
 
+On December 23 the human review found a mismatch between atom picking and
+hover highlighting, and a grey surround in the docked dark view. The
+[live Jupyter regression](../tests/_jupyter_studio_review.mjs) on Ixtlilton
+confirmed matching hover and click on 181L, atom picking in the temporary
+cartoon detail, retirement of that detail before PNG capture, and matching
+dark and custom dock backgrounds. The retest on Nauta remains pending.
+
 ## Studio in JupyterLab
 
-In a fresh notebook, run this first cell. Use the path it displays in
-Studio's **Load** field and press **Enter**. Dock the panel beside the
-canvas. The dark 181L scene should rotate without the panel obscuring it.
+In a fresh notebook, run this first cell. Open **Studio → Load**, paste the
+path into **File path or PDB ID** under **Source 1**, and press **Enter**.
+Choose **Dock panel (Split)**. Rotate 181L beside the docked panel. The
+space around the card should match the dark scene both in the notebook and
+in fullscreen.
 
 ```python
 from pathlib import Path
@@ -31,19 +40,24 @@ print(source)
 display(view)
 ```
 
-1. **System.** Open the MolSysMT add-on's **System** panel and use
-   **Copy system**. Confirm that you can distinguish the independent result
+1. **System.** Open **Add-ons → MolSysMT → Basic**. Under **System task**,
+   choose **Copy system**, then **Create result** and **Show in notebook**.
+   Confirm that you can distinguish the independent result
    from the original, that the 1,441 atoms remain present and that dismissing
    the result leaves the original scene usable.
 2. **Results.** Run the next cell on the original scene. On the **181L
    distances** card, focus a plot point, press **End** and then **Enter**.
    The card should show `Received atom-256`. Close the card. In
-   **Navigate → Selection**, choose **Atom** picking and pick one visible
-   atom. Verify that `view.active_selection.atom_indices` contains that
-   atom. Use `view.annotations.add("Picked atom", atom_indices=view.active_selection.atom_indices, tag="review-picked")`
+   **Studio → Selections**, set **Canvas picking level** to **Atom**.
+   Hover over a visible ligand atom. Check that the highlighted atom is the
+   one selected when you click. Hover over a residue in the protein cartoon
+   and repeat the check on the temporary ball-and-stick detail. Verify the
+   selected index in `view.active_selection.atom_indices`. Use
+   `view.annotations.add("Picked atom", atom_indices=view.active_selection.atom_indices, tag="review-picked")`
    and check that the label appears at the selected atom.
-3. **Geometry.** Open **Structures → Geometry → Translate** on the
-   original scene. Use `(1, 0, 0)` Å and the independent-result option.
+3. **Geometry.** Open **Add-ons → MolSysMT → Structures**, choose
+   **Transformations** in **Tools** and then **Translate**. Use
+   `(1, 0, 0)` Å and the independent-result option.
    Check that the task describes the effect before confirmation, that the
    result can be inspected separately and that the source remains unchanged.
 4. **Jupyter save and reopen.** Save an MSV to a new scratch path and

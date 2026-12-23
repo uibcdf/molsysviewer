@@ -61,6 +61,10 @@ view.whole.set_representation("spacefill")
 print("STUDIO_PICK")
 """,
         """
+view.whole.set_representation("cartoon")
+print("STUDIO_CARTOON")
+""",
+        """
 selection = view.active_selection
 assert selection.picking_level == "atom"
 [picked] = selection.atom_indices

@@ -8,6 +8,7 @@ import { Vec3 } from "molstar/lib/mol-math/linear-algebra/3d/vec3";
 import { Vec4 } from "molstar/lib/mol-math/linear-algebra/3d/vec4";
 import { Mat4 } from "molstar/lib/mol-math/linear-algebra/3d/mat4";
 import { Clip } from "molstar/lib/mol-util/clip";
+import { Color } from "molstar/lib/mol-util/color";
 import { ParamDefinition as PD } from "molstar/lib/mol-util/param-definition";
 import { TrackballControlsParams } from "molstar/lib/mol-canvas3d/controls/trackball";
 import { clipPlaneRotation } from "../../plugin/clip-plane";
@@ -72,7 +73,14 @@ export class SceneHandlers {
         private plugin: PluginContext,
         private host: HTMLElement,
         private callbacks: SceneCallbacks
-    ) {}
+    ) {
+        this.syncHostBackground();
+    }
+
+    private syncHostBackground(): void {
+        const color = this.plugin.canvas3d?.props.renderer.backgroundColor;
+        if (color !== undefined) this.host.style.setProperty("--msv-canvas-background", Color.toHexStyle(color));
+    }
 
     get isSpinActive() { return this.spinActive; }
     get isSwingActive() { return this.swingActive; }
@@ -176,6 +184,7 @@ export class SceneHandlers {
             });
             this.darkMode = false;
         }
+        this.syncHostBackground();
     }
 
     async toggleSwing(msg: ToggleSwingMessage | boolean) {
@@ -703,6 +712,7 @@ export class SceneHandlers {
         canvas3d.setProps({
             renderer: { ...(canvas3d.props?.renderer ?? {}), backgroundColor: msg.color },
         } as any);
+        this.syncHostBackground();
     }
 
     async setLighting(msg: SetLightingMessage) {

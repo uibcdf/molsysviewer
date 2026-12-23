@@ -2,8 +2,7 @@ import { sourceAtomIndex, sourceGroupIndex, sourceChainIndex } from "../plugin/a
 import type { MolSysSourceData } from "../plugin/structure";
 import type { Model } from "molstar/lib/mol-model/structure/model";
 import type { ChainIndex } from "molstar/lib/mol-model/structure/model/indexing";
-import { Structure } from "molstar/lib/mol-model/structure";
-import { StructureElement } from "molstar/lib/mol-model/structure";
+import { Structure, StructureElement, Unit } from "molstar/lib/mol-model/structure";
 import { Loci } from "molstar/lib/mol-model/loci";
 import { OrderedSet } from "molstar/lib/mol-data/int/ordered-set";
 import { SortedArray } from "molstar/lib/mol-data/int/sorted-array";
@@ -307,6 +306,13 @@ function normalizeToElementLoci(rawLoci: any): any {
     }
 }
 
+/** A molecular hit resolves to one atom only when its geometry identifies one. */
+export function resolveAtomPick(rawLoci: Loci): StructureElement.Loci | undefined {
+    const loci = normalizeToElementLoci(rawLoci);
+    if (StructureElement.Loci.is(loci) && StructureElement.Loci.size(loci) === 1
+        && loci.elements.every(element => Unit.isAtomic(element.unit))) return loci;
+}
+
 export function lociToGroupItems(rawLoci: any, restrictToAtomIndices?: Set<number>, level: "atom" | "group" = "group"): GroupSelectionItem[] {
     const loci = normalizeToElementLoci(rawLoci);
     if (!StructureElement.Loci.is(loci)) return [];
@@ -598,8 +604,10 @@ export class ActiveSelectionController {
     handlePrimaryClick(ev: any, shapeTarget?: { kind?: string; tag?: string; atom_indices: number[]; entity_ref?: unknown }): void {
         const shift = !!ev?.modifiers?.shift;
         const alt = !!ev?.modifiers?.alt;
-        const loci = normalizeToElementLoci(ev?.current?.loci);
-        if (this.pickingLevel === "atom" && StructureElement.Loci.is(loci) && StructureElement.Loci.size(loci) > 1) return;
+        const rawLoci = ev?.current?.loci;
+        const loci = normalizeToElementLoci(rawLoci);
+        if (this.pickingLevel === "atom" && StructureElement.Loci.is(loci)
+            && StructureElement.Loci.size(loci) > 0 && !resolveAtomPick(loci)) return;
         const pickedItems: ActiveSelectionItem[] = lociToShapeItems(ev?.current?.loci);
         if (this.pickingLevel === "chain" || this.pickingLevel === "entity") {
             if (StructureElement.Loci.is(loci) && StructureElement.Loci.size(loci)) {
