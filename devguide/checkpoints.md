@@ -2,13 +2,15 @@
 
 ## Resume in one page
 
-**2026-12-23 — Human review in progress. View and Viewer design proposed.**
+**2026-12-23 — Human review in progress. View and Viewer direction agreed.**
 The 181L copy and independent translation appeared below the original in
 JupyterLab. The maintainer verified that the independent translation left
-the original coordinates unchanged. Resume the
-[design discussion](view_and_viewer_work_plan.md#decisions-for-review)
-on tabbed views and the coordinated Python rename. The next observation
-on the current code is **Jupyter save and reopen** in the
+the original coordinates unchanged. The [design](view_and_viewer_work_plan.md#popup-targets)
+includes independent **Pin to view** and **Follow active view** controls
+for canvas and Studio/Add-ons popups. Start engineering with the
+[reproduced two-output routing defect](view_and_viewer_work_plan.md#two-outputs-in-one-kernel)
+on the current `MolSysView` API. New tabs and modes remain planned.
+The next human observation is **Jupyter save and reopen** in the
 [Studio walkthrough](pre_1_0_human_review.md#studio-in-jupyterlab), followed
 by Movie authoring, keyboard navigation and reopening.
 The [public contract review](pre_1_0_expansion_work_plan.md#public-contract-before-documentation)
@@ -485,10 +487,11 @@ with its owner's reading packet. Record findings against the exact revision.
 
 ### Resume development
 
-For the architecture discussion, start with the proposed
-[View and Viewer plan](view_and_viewer_work_plan.md) and its
-[181L acceptance exercise](view_and_viewer_work_plan.md#acceptance-exercise).
-The examples there describe a possible API. Use the
+For the architecture work, follow the
+[delivery sequence](view_and_viewer_work_plan.md#delivery-sequence),
+[integration matrix](view_and_viewer_work_plan.md#integration-matrix)
+and [mixed-window exercise](view_and_viewer_work_plan.md#mixed-window-exercise).
+The new API examples are design targets. Use the
 [human review notebook steps](pre_1_0_human_review.md#studio-in-jupyterlab)
 for the current API.
 

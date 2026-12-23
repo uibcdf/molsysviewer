@@ -59,11 +59,12 @@ documents, and historical audits.
 
 ## Current status and planning
 
-The proposed [View and Viewer work plan](view_and_viewer_work_plan.md)
-follows the 181L Studio review. Start with the
-[design decisions](view_and_viewer_work_plan.md#decisions-for-review) for
-independent scenes, notebook and desktop tabs, project recovery and the
-coordinated class rename.
+The [View and Viewer work plan](view_and_viewer_work_plan.md) follows
+the 181L Studio review. It covers [design decisions](view_and_viewer_work_plan.md#design-decisions),
+[canvas and Studio/Add-ons popup targets](view_and_viewer_work_plan.md#popup-targets),
+client migration and project recovery. Start with the
+[current Jupyter regression](view_and_viewer_work_plan.md#two-outputs-in-one-kernel)
+before implementing tabs.
 
 The [rendering plan](pre_1_0_rendering_work_plan.md) covers reliable capture,
 measured performance, publication figures and the optional Blender workflow.

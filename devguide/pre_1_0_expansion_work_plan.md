@@ -560,10 +560,13 @@ choose the public figure examples and record the preset decision.
 
 ### Public contract before documentation
 
-The 181L walkthrough prompted a [proposed View and Viewer architecture](view_and_viewer_work_plan.md).
-Review the [scope decisions](view_and_viewer_work_plan.md#decisions-for-review)
-before freezing the examples. Continue using the current `MolSysView`
-contract until a coordinated migration is accepted and verified.
+The 181L walkthrough led to the [View and Viewer design](view_and_viewer_work_plan.md#design-decisions).
+Resolve the [two-output Jupyter defect](view_and_viewer_work_plan.md#two-outputs-in-one-kernel)
+on the current `MolSysView` API. Before freezing examples, check the
+[delivery sequence](view_and_viewer_work_plan.md#delivery-sequence) and
+record which tab, popup and project workflows passed with the client
+libraries. Keep the current contract until the coordinated migration is
+accepted and verified.
 
 Use the [reviewed API classifications](../devtools/public_api_stability.json)
 as the baseline for compatibility claims. The established factories, loading
