@@ -6,6 +6,7 @@ from copy import deepcopy
 from numbers import Real
 from uuid import uuid4
 
+from ._cycles_geometry import structural_receipt, structural_request
 from ._movie_appearance import appearance_commands
 from ._movie_endpoint import check_movie_revision, movie_endpoint
 from ._movie_timeline import _VISIBILITY_DOMAINS, _scene_visibility
@@ -114,7 +115,9 @@ def _confirm_sample(sample, *, camera, structure_index, playing):
         raise FrontendRequestError(reason="movie_camera_not_applied")
 
 
-async def seek_movie(movie, time_ms, *, timeout, export_job=None, movie_frame=None, reset_baseline=False):
+async def seek_movie(
+    movie, time_ms, *, timeout, export_job=None, movie_frame=None, capture_geometry=False, reset_baseline=False,
+):
     if isinstance(timeout, bool) or not isinstance(timeout, Real) or not math.isfinite(timeout) or timeout <= 0:
         raise ValueError("Movie seek timeout must be finite and positive.")
     view = movie._view
@@ -185,11 +188,14 @@ async def seek_movie(movie, time_ms, *, timeout, export_job=None, movie_frame=No
             _apply_sample(movie, timeline, sample, commands)
         captured = freeze_live_capture(view, version=version)
         revisions = (view._camera_projection_revision, view.player._intent_revision)
-        send_live_capture(view, request, protocol_version=version, movie_frame=movie_frame)
-        return timeline, sample, captured, revisions
+        requirements = structural_request(view, captured.state) if capture_geometry else None
+        send_live_capture(
+            view, request, protocol_version=version, movie_frame=movie_frame, structural_geometry=requirements,
+        )
+        return timeline, sample, captured, revisions, requirements
 
     try:
-        timeline, sample, captured, revisions = await _capture_owned_call(view, begin, deadline=deadline)
+        timeline, sample, captured, revisions, requirements = await _capture_owned_call(view, begin, deadline=deadline)
         reply = await view._frontend_requests.wait(request)
 
         def confirm():
@@ -206,6 +212,12 @@ async def seek_movie(movie, time_ms, *, timeout, export_job=None, movie_frame=No
                 structure_index=drawn["structure_index"],
                 playing=drawn["playback"]["playing"],
             )
+            if requirements is not None:
+                from ._movie_playback import _revisions
+
+                packet, mesh = structural_receipt(captured, reply, requirements)
+                export_job.revisions = _revisions(view)
+                return sample, captured, packet, mesh
             if movie_frame is not None:
                 frame = reply.get("movie_frame")
                 if not isinstance(frame, dict) or any(

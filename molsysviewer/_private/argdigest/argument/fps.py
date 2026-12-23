@@ -12,7 +12,10 @@ def digest_fps(fps, caller=None):
         if type(fps) is int and fps in (2, 24):
             return fps
         raise ArgumentError("fps", value=fps, caller=caller, message="choose a prepared profile at 2 or 24 fps")
-    if caller_matches(caller, "molsysviewer.viewer.movie.export_async"):
+    if any(
+        caller_matches(caller, route)
+        for route in ("molsysviewer.viewer.movie.export_async", "molsysviewer.viewer.movie.prepare_cycles_async")
+    ):
         from molsysviewer.viewer._movie_sampling import frame_rate
 
         return frame_rate(fps)

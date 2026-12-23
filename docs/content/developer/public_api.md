@@ -817,6 +817,14 @@ paused view. Linked previews use the prepared projects with editable cuts.
 The last successful render is available as
 `view.export.last_cycles_still_observation`. See {ref}`User_Studio_Cycles_Still`.
 
+The experimental `view.export.configure_live_cycles_still()` enables the
+same Studio control on a live notebook canvas and prepares the project on
+demand. The ZIP contains the captured MSV, the editable Blender project,
+the PNG and a receipt. `view.movie.prepare_cycles_async()` uses the Movie
+evaluator and renderer barrier to bake an editable project per sample.
+Both require an unused destination, a supported structural scene and
+external Blender 4.5 LTS.
+
 The prepared Cycles Movie controls in `view.movie` also remain experimental.
 Their 2 and 24 fps profiles require separately prepared samples.
 

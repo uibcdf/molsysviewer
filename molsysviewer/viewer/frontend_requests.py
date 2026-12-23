@@ -52,6 +52,16 @@ def _renderer_failure(content):
         "MovieOverlayLimit": _MovieOverlayLimit,
     }
     error_type = content.get("error_type")
+    if error_type == "StructuralGeometryUnsupported":
+        return FrontendRequestError(
+            "Use a perspective camera, supported visible structural geometry and no local transparency.",
+            reason="structural_geometry_unsupported",
+        )
+    if error_type == "StructuralGeometryLimit":
+        return FrontendRequestError(
+            "The scene exceeds the Blender mesh budget. Simplify the visible structural representations.",
+            reason="structural_geometry_limit",
+        )
     selected = known.get(error_type) if isinstance(error_type, str) else None
     return selected(reason=selected.catalog_key) if selected else FrontendRequestError(reason="renderer_refused")
 

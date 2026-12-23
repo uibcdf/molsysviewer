@@ -160,6 +160,22 @@ Python task to cancel export; an interrupted job preserves an existing file.
 The view stays at its last applied pose. Use `await view.movie.seek_async(0)`
 to return to the start.
 
+## Preparing structural samples for Blender in Jupyter (experimental)
+
+Use an authored Movie on the primary notebook canvas to bake projects
+for editing and rendering in Blender 4.5 LTS. Call
+`await view.movie.prepare_cycles_async("samples.zip", fps=2)` and pass
+`blender_executable` if Blender is absent from your path. Choose an
+unused ZIP path and keep the perspective canvas size fixed. Select a
+rate that yields at most 120 samples.
+
+The ZIP contains one editable `.blend` per sample, the source MSV with
+the Movie recipe, and a manifest with the exact times, structures,
+cameras and project hashes. Each project uses the Cycles lighting rig.
+Use static structural regions without overlays or scene lighting and
+background tracks. The command leaves the canvas at the last applied
+sample. Cancel the Python task to stop preparation before publishing.
+
 (User_Movie_Prepared_Cycles)=
 ## Rendering a prepared Movie with Blender Cycles (experimental)
 

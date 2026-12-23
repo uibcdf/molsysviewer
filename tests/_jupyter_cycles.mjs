@@ -79,6 +79,49 @@ export async function receiveJupyterCycles({ browser, page, kernel, config, repo
         assert.equal(createHash("sha256").update(await readFile(path)).digest("hex"), receipt.png_sha256);
     };
     await phase("idle");
+    if (identity.case === "live") {
+        setStage("Studio prepares its live Cycles project");
+        const frozen = await camera();
+        await start("CPU");
+        await phase("complete");
+        const { receipt, children, pending_requests } = await call("state");
+        assert.deepEqual(children, []);
+        assert.equal(pending_requests, 0);
+        const still = await call("inspect-live-still");
+        const { position, target, up, mode, fov } = still.capture.camera;
+        assert.deepEqual({ position, target, up, mode, fov }, frozen);
+        assert.equal(still.capture.structure_index, 3);
+        assert.equal(still.capture.sections.length, 1);
+        assert.equal(still.capture.sections[0].invert, true);
+        await expectImage(receipt, "live-cpu.png", /CPU/);
+        await page.screenshot({ path: join(config.output, "jupyter-live-still.png") });
+        report.cycles_cases = 1;
+
+        setStage("Cancelled live Cycles bundle");
+        await call("configure-live-cancel");
+        await phase("idle");
+        await start("CPU");
+        await phase("rendering");
+        await card.getByRole("button", { name: "Cancel Cycles render", exact: true }).click();
+        await phase("cancelled");
+        assert.equal(await call("check-live-cancel"), true);
+        assert.deepEqual(await call("state"), { children: [], receipt, pending_requests: 0, active_job: null });
+        report.cycles_cases++;
+
+        setStage("Live structural Movie samples");
+        const movie = await call("prepare-live-movie");
+        assert.deepEqual(movie.frames.map(frame => [frame.time_ms, frame.capture.structure_index]), [[0, 3], [500, 4]]);
+        assert.notDeepEqual(movie.frames[0].capture.camera.position, movie.frames[1].capture.camera.position);
+        assert.notEqual(movie.frames[0].capture.geometry_sha256, movie.frames[1].capture.geometry_sha256);
+        assert.ok(movie.frames.every(frame => frame.capture.sections[0].invert));
+        assert.equal(await call("close"), true);
+        await page.waitForFunction(() => window.__cyclesController.disposed);
+        report.cycles_cases++;
+        await writeFile(join(config.output, "cycles-notebook.json"), JSON.stringify({
+            identity, chrome: browser.version(), still, movie, cancelled: true, closed: true,
+        }, null, 2) + "\n");
+        return;
+    }
     setStage("Cycles CPU render");
     const posed = identity.case === "181L"
         ? { position: [37, -2, 60], up: [0, 1, 0] }

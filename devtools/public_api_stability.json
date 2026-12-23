@@ -165,6 +165,12 @@
       "reason": "Experimental prepared Blender stills; public_api.md"
     },
     {
+      "route": "view.export.configure_live_cycles_still",
+      "priority": 100,
+      "stability": "experimental",
+      "reason": "Experimental live structural Blender stills; public_api.md"
+    },
+    {
       "route": "view.export.last_cycles_still_observation",
       "priority": 100,
       "stability": "experimental",
@@ -199,6 +205,12 @@
       "priority": 100,
       "stability": "experimental",
       "reason": "Experimental prepared Blender Movies; public_api.md"
+    },
+    {
+      "route": "view.movie.prepare_cycles_async",
+      "priority": 100,
+      "stability": "experimental",
+      "reason": "Experimental structural Blender Movie samples; public_api.md"
     },
     {
       "route": "view.movie.add_track",

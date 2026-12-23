@@ -1,15 +1,17 @@
-"""Use a prepared scene and observe real Blender children from the kernel."""
+"""Receive prepared projects and live Studio builds with real Blender children."""
 
 import asyncio
 import csv
 import importlib
 import importlib.metadata
+import json
 import os
 import shutil
 import subprocess
 import sys
 from hashlib import file_digest
 from pathlib import Path
+from zipfile import ZipFile
 
 import psutil
 
@@ -19,18 +21,62 @@ def _sha(path):
         return file_digest(stream, "sha256").hexdigest()
 
 
+def _reopen_project(blender, project, capture):
+    command = f"""
+import bpy
+import json
+from mathutils import Vector
+
+def basis(values):
+    x, y, z = values
+    return Vector((x, -z, y))
+
+scene = bpy.context.scene
+packet = json.loads(bpy.data.texts["MolSysViewer source"].as_string())
+assert packet == {capture!r}
+assert scene.render.engine == "CYCLES" and scene.cycles.device == "CPU"
+assert (scene.render.resolution_x, scene.render.resolution_y) == tuple(packet["size_px"])
+assert scene["MolSysViewer structure index"] == packet["structure_index"]
+assert (scene.camera.location - basis(packet["camera"]["position"])).length < 1e-5
+assert abs(scene.camera.data.angle_y - packet["camera"]["fov"]) < 1e-6
+assert sum(obj.type == "LIGHT" for obj in scene.objects) == 3
+assert all(path in {{"", "//"}} for path in bpy.utils.blend_paths(packed=False))
+vertices = [
+    obj.matrix_world @ vertex.co for obj in scene.objects
+    if obj.type == "MESH" and obj.data.polygons for vertex in obj.data.vertices
+]
+for plane in packet["sections"]:
+    normal = basis(plane["normal"]).normalized() * (-1 if plane["invert"] else 1)
+    point = basis(plane["point_angstrom"])
+    distances = [(vertex - point).dot(normal) for vertex in vertices]
+    assert max(distances) < 1e-4 and min(distances) < -0.1
+"""
+    subprocess.run(
+        [
+            str(blender), "--background", "--disable-autoexec", "--offline-mode", "--threads", "2",
+            "--python-exit-code", "1", str(project), "--python-expr", command,
+        ],
+        check=True, capture_output=True, text=True, timeout=20,
+    )
+
+
+def _zip_hash(bundle, name):
+    with bundle.open(name) as stream:
+        return file_digest(stream, "sha256").hexdigest()
+
+
 def notebook_cells(output, expected):
     origins = {name: (str(Path(path).resolve()), _sha(path)) for name, path in expected.items()}
     return [f"""import json, runpy
 from IPython.display import display
 
 fixture = runpy.run_path({str(Path(__file__).resolve())!r})
-view, cycles = fixture['open_prepared']({origins!r})
+view, cycles = fixture['open_prepared']({origins!r}, {str(output)!r})
 display(view)
 """]
 
 
-def open_prepared(expected):
+def open_prepared(expected, output):
     import molsysviewer as msv
 
     data = Path(os.environ["MOLSYSVIEWER_RENDERING_DATA"]) / "qualification/pre-1.0"
@@ -45,7 +91,7 @@ def open_prepared(expected):
         project = Path(os.environ["MOLSYSVIEWER_JUPYTER_CYCLES_PROJECT"])
         session_sha = "e9342af639459a67fd9abbcdfe65fae574a80fe00e6d789694de71d42d8bad84"
         project_sha = os.environ["MOLSYSVIEWER_JUPYTER_CYCLES_PROJECT_SHA256"]
-    elif case == "frozen":
+    elif case in {"frozen", "live"}:
         frozen = data / "2026-12-22-frozen-still-and-installed-hosts/blender/inverted"
         source, project = frozen / "source.msv", frozen / "scene.blend"
         session_sha = "b23d8bc0acb83aa0e4e301b8de000836b94d5a2dfa2042b4c113ea90b78db3fd"
@@ -53,12 +99,14 @@ def open_prepared(expected):
     else:
         raise ValueError(f"Unknown prepared Cycles scene: {case}")
     blender = Path(os.environ["MOLSYSVIEWER_181L_BLENDER"]).resolve(strict=True)
-    hashes = {"session": _sha(source), "project": _sha(project), "blender": _sha(blender)}
+    hashes = {"session": _sha(source), "blender": _sha(blender)}
     assert hashes == {
         "session": session_sha,
-        "project": project_sha,
         "blender": "ea081285213e5e608131885fb35d2c5dbf986e7b1ed51c463f466639045a1355",
     }
+    if case != "live":
+        assert _sha(project) == project_sha
+        hashes["project"] = project_sha
     uuid = os.environ.get("MOLSYSVIEWER_181L_OPTIX_UUID")
     missing = "GPU-00000000-0000-0000-0000-000000000000"
     smi = shutil.which("nvidia-smi")
@@ -72,14 +120,23 @@ def open_prepared(expected):
     view.set_dimensions(width="100%", height="720px")
     view.set_controls_visible(True, autohide=False, position=["top", "left"])
 
-    def configure(device="cpu"):
+    output = Path(output)
+    still_bundle = output / "prepared-still.zip"
+    cancelled_bundle = output / "cancelled-still.zip"
+
+    def configure(device="cpu", *, destination=still_bundle):
         requested = {"cpu": None, "optix": uuid, "unavailable": missing}
         if device == "optix" and not uuid:
             raise ValueError("Select a physical OptiX device for this receiving run.")
-        view.export.configure_cycles_still(
-            project, session_path=source, blender_executable=blender,
-            samples=48 if device == "optix" else 96, gpu_uuid=requested[device], frozen_geometry=case == "frozen",
-        )
+        if case == "live":
+            view.export.configure_live_cycles_still(
+                destination, blender_executable=blender, samples=16, gpu_uuid=requested[device],
+            )
+        else:
+            view.export.configure_cycles_still(
+                project, session_path=source, blender_executable=blender,
+                samples=48 if device == "optix" else 96, gpu_uuid=requested[device], frozen_geometry=case == "frozen",
+            )
         return True
 
     configure()
@@ -141,6 +198,58 @@ def open_prepared(expected):
                 "pending_requests": len(view._frontend_requests._pending),
                 "active_job": view.export._cycles_studio.job_id,
             }
+        if intent == "inspect-live-still" and case == "live":
+            with ZipFile(still_bundle) as bundle:
+                assert set(bundle.namelist()) == {"scene.blend", "scene.msv", "still.png", "render.json"}
+                assert bundle.testzip() is None
+                receipt = json.loads(bundle.read("render.json"))
+                bundle_hashes = {name: _zip_hash(bundle, name) for name in bundle.namelist()}
+                capture, render = receipt["capture"], receipt["render"]
+                assert bundle_hashes["scene.blend"] == render["project_sha256"]
+                assert bundle_hashes["still.png"] == render["png_sha256"]
+                assert bundle_hashes["scene.msv"] == capture["session_sha256"] == render["source"]["session_sha256"]
+                _reopen_project(blender, bundle.extract("scene.blend", output), capture)
+                reopened = msv.load_session(bundle.extract("scene.msv", output))
+                try:
+                    state = reopened.export_state()
+                    assert state["view"]["camera"] == capture["camera"]
+                    assert reopened.player.index == capture["structure_index"] == 3
+                    assert state["active_selection"] == capture["selection"]
+                finally:
+                    reopened.close()
+            return receipt
+        if intent == "configure-live-cancel" and case == "live":
+            return configure(destination=cancelled_bundle)
+        if intent == "check-live-cancel" and case == "live":
+            return not cancelled_bundle.exists() and not list(output.glob(".msv-live-cycles-*"))
+        if intent == "prepare-live-movie" and case == "live":
+            baseline = await view.movie.capture_baseline_async(1000)
+            camera = baseline["baseline"]["camera"]
+            pose = {**camera, "position": [camera["position"][0] + 4, *camera["position"][1:]]}
+            view.movie.add_track({
+                "tag": "structure", "target": {"domain": "structure"}, "property": "index",
+                "keys": [{"time_ms": 0, "value": 3}, {"time_ms": 500, "value": 4}],
+            })
+            view.movie.add_track({
+                "tag": "camera", "target": {"domain": "camera"}, "property": "pose",
+                "keys": [{"time_ms": 0, "value": camera}, {"time_ms": 500, "value": pose}],
+            })
+            result = await view.movie.prepare_cycles_async(output / "prepared-movie.zip", fps="2/1", blender_executable=blender)
+            manifest = result["manifest"]
+            with ZipFile(result["path"]) as bundle:
+                assert bundle.testzip() is None
+                assert json.loads(bundle.read("manifest.json")) == manifest
+                assert _zip_hash(bundle, "source.msv") == manifest["session_sha256"]
+                for frame in manifest["frames"]:
+                    assert _zip_hash(bundle, frame["path"]) == frame["project_sha256"]
+                    _reopen_project(blender, bundle.extract(frame["path"], output), frame["capture"])
+                reopened = msv.load_session(bundle.extract("source.msv", output))
+                try:
+                    assert reopened.movie.to_dict() == view.movie.to_dict()
+                finally:
+                    reopened.close()
+            assert view.player.index == 4 and view.movie._export_job is None
+            return manifest
         if intent in {"cpu", "optix", "unavailable"}:
             return configure(intent)
         if intent == "advance-frozen-structure" and case == "frozen":

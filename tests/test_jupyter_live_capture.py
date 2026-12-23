@@ -614,6 +614,8 @@ def test_live_jupyter_cycles(tmp_path):
     expected_cases = 4 if os.environ.get("MOLSYSVIEWER_181L_OPTIX_UUID") else 3
     if os.environ.get("MOLSYSVIEWER_JUPYTER_CYCLES_CASE") == "frozen":
         expected_cases += 1
+    if os.environ.get("MOLSYSVIEWER_JUPYTER_CYCLES_CASE") == "live":
+        expected_cases = 3
     assert receipt["browser_summary"]["outcome"] == "passed"
     assert receipt["browser_summary"]["cycles_cases"] == expected_cases
     assert receipt["process_cleanup"]["survivors"] == receipt["process_cleanup"]["errors"] == []

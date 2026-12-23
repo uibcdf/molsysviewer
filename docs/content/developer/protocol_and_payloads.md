@@ -252,6 +252,13 @@ The primary/canvas-popup/detached-Studio requester and result owner remain
 authenticated separately. Hidden/unavailable/disposed endpoints must provide a
 real new draw or refuse; an expired/cancelled request cannot revive a file write.
 
+The primary notebook widget offers `structural_geometry_capture: [1]` for
+Blender preparation. The version-2 request adds the expected atom count and
+active structural planes in Å. The reply attests the same perspective
+camera and paused structure, the drawing size and a self-contained GLB
+within the mesh budget. Python checks the reply and passes the mesh to the
+external Blender worker. The capability uses the widget comm.
+
 Movie additionally negotiates `movie_environment_capture: [1]`. A version-2
 `request_visual_state` may explicitly request `movie_environment_capture: 1`.
 The same completed-draw reader returns that version and `movie_environment`,

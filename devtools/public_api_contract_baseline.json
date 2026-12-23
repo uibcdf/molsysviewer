@@ -14338,6 +14338,57 @@
       "reason": "Experimental prepared Blender stills; public_api.md",
       "stability": "experimental"
     },
+    "view.export.configure_live_cycles_still": {
+      "async": false,
+      "kind": "callable",
+      "parameters": [
+        {
+          "default": {
+            "kind": "required"
+          },
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "path"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "NoneType",
+            "value": null
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "blender_executable"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "int",
+            "value": 32
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "samples"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "NoneType",
+            "value": null
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "gpu_uuid"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "bool",
+            "value": false
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "skip_digestion"
+        }
+      ],
+      "reason": "Experimental live structural Blender stills; public_api.md",
+      "stability": "experimental"
+    },
     "view.export.figure": {
       "async": false,
       "kind": "callable",
@@ -21365,6 +21416,57 @@
         }
       ],
       "reason": "Experimental acknowledged Movie preview; public_api.md",
+      "stability": "experimental"
+    },
+    "view.movie.prepare_cycles_async": {
+      "async": true,
+      "kind": "callable",
+      "parameters": [
+        {
+          "default": {
+            "kind": "required"
+          },
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "path"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "int",
+            "value": 2
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "fps"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "NoneType",
+            "value": null
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "blender_executable"
+        },
+        {
+          "default": {
+            "binary64": "0x1.e000000000000p+4",
+            "kind": "float",
+            "value": 30.0
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "timeout"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "bool",
+            "value": false
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "skip_digestion"
+        }
+      ],
+      "reason": "Experimental structural Blender Movie samples; public_api.md",
       "stability": "experimental"
     },
     "view.movie.rebase": {

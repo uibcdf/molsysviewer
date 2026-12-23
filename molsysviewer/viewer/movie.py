@@ -939,6 +939,22 @@ class MovieManager:
         )
 
     @digest()
+    async def prepare_cycles_async(
+        self, path: str | Path, *, fps: int | float | str = 2,
+        blender_executable: str | Path | None = None, timeout: float = 30.0, skip_digestion: bool = False,
+    ) -> dict:
+        """Bake up to 120 structural samples of this notebook Movie to Blender projects.
+
+        Choose an unused ZIP path and a fixed perspective canvas. The archive
+        contains one source session and an editable project per sample, with
+        their exact times, cameras, structures, and digests in the manifest.
+        The canvas advances to the last sampled time. Timeout is per capture.
+        """
+        from ._movie_cycles_geometry import prepare_cycles_movie
+
+        return await prepare_cycles_movie(self, Path(path), fps=fps, blender_executable=blender_executable, timeout=timeout)
+
+    @digest()
     def configure_prepared_cycles(
         self, directory: str | Path, *, session_path: str | Path, work_dir: str | Path,
         blender_executable: str | Path | None = None,

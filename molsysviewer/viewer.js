@@ -12703,6 +12703,12 @@ function range(start4, end4) {
   }
   return result2;
 }
+function arrayCopyOffset(dst, src, dstOffset, srcOffset, length2) {
+  for (let i = 0; i < length2; i++) {
+    dst[dstOffset + i] = src[srcOffset + i];
+  }
+  return dst;
+}
 
 // node_modules/molstar/lib/mol-model/structure/model/util.js
 function calcModelCenter(atomicConformation, coarseConformation) {
@@ -70298,6 +70304,60 @@ function getSharedCopyRenderable(ctx, texture) {
   copy.update();
   return copy;
 }
+var ReadTextureName = "read-texture";
+var ReadAlphaTextureName = "read-alpha-texture";
+function readTexture(ctx, texture, array2) {
+  const { gl, resources } = ctx;
+  if (!array2 && texture.type !== gl.UNSIGNED_BYTE)
+    throw new Error("unsupported texture type");
+  if (!ctx.namedFramebuffers[ReadTextureName]) {
+    ctx.namedFramebuffers[ReadTextureName] = resources.framebuffer();
+  }
+  const framebuffer = ctx.namedFramebuffers[ReadTextureName];
+  const width = texture.getWidth();
+  const height = texture.getHeight();
+  if (!array2)
+    array2 = new Uint8Array(width * height * 4);
+  framebuffer.bind();
+  texture.attachFramebuffer(framebuffer, 0);
+  ctx.readPixels(0, 0, width, height, array2);
+  return { array: array2, width, height };
+}
+function readAlphaTexture(ctx, texture) {
+  const { gl, state, resources } = ctx;
+  if (texture.type !== gl.UNSIGNED_BYTE)
+    throw new Error("unsupported texture type");
+  const width = texture.getWidth();
+  const height = texture.getHeight();
+  const copy = getSharedCopyRenderable(ctx, texture);
+  state.currentRenderItemId = -1;
+  if (!ctx.namedFramebuffers[ReadAlphaTextureName]) {
+    ctx.namedFramebuffers[ReadAlphaTextureName] = resources.framebuffer();
+  }
+  const framebuffer = ctx.namedFramebuffers[ReadAlphaTextureName];
+  framebuffer.bind();
+  if (!ctx.namedTextures[ReadAlphaTextureName]) {
+    ctx.namedTextures[ReadAlphaTextureName] = resources.texture("image-uint8", "rgba", "ubyte", "linear");
+  }
+  const copyTex = ctx.namedTextures[ReadAlphaTextureName];
+  copyTex.define(width, height);
+  copyTex.attachFramebuffer(framebuffer, 0);
+  state.disable(gl.CULL_FACE);
+  state.enable(gl.BLEND);
+  state.disable(gl.DEPTH_TEST);
+  state.enable(gl.SCISSOR_TEST);
+  state.depthMask(false);
+  state.clearColor(0, 0, 0, 0);
+  state.blendFunc(gl.ONE, gl.ONE);
+  state.blendEquation(gl.FUNC_ADD);
+  state.viewport(0, 0, width, height);
+  state.scissor(0, 0, width, height);
+  gl.clear(gl.COLOR_BUFFER_BIT);
+  copy.render();
+  const array2 = new Uint8Array(width * height * 4);
+  ctx.readPixels(0, 0, width, height, array2);
+  return { array: array2, width, height };
+}
 
 // node_modules/molstar/lib/mol-geo/geometry/image/image.js
 var QuadIndices = new Uint32Array([
@@ -80170,6 +80230,11 @@ function parsePsf(data) {
 }
 
 // node_modules/molstar/lib/mol-io/common/ascii.js
+function asciiWrite(data, str13) {
+  for (let i = 0, il = str13.length; i < il; ++i) {
+    data[i] = str13.charCodeAt(i);
+  }
+}
 function asciiSlice(buf, start4, end4) {
   let s = "";
   for (let i = start4; i < end4; i++)
@@ -197828,6 +197893,1028 @@ var StudioImageExports = class {
   }
 };
 
+// node_modules/molstar/lib/extensions/geo-export/mesh-exporter.js
+var GeoExportName = "geo-export";
+var v3fromArray10 = Vec3.fromArray;
+var v3sub8 = Vec3.sub;
+var v3dot5 = Vec3.dot;
+var v3unitY2 = Vec3.unitY;
+var MeshExporter = class _MeshExporter {
+  constructor() {
+    this.options = {
+      includeHidden: false,
+      linesAsTriangles: false,
+      pointsAsTriangles: false,
+      primitivesQuality: "auto"
+    };
+  }
+  static getSizeFromTexture(tSize, i) {
+    const r = tSize.array[i * 3];
+    const g2 = tSize.array[i * 3 + 1];
+    const b16 = tSize.array[i * 3 + 2];
+    return unpackRGBToInt(r, g2, b16) / sizeDataFactor;
+  }
+  static getSize(values2, instanceIndex, group, vertexIndex) {
+    const tSize = values2.tSize.ref.value;
+    let size4 = 0;
+    switch (values2.dSizeType.ref.value) {
+      case "uniform":
+        size4 = values2.uSize.ref.value;
+        break;
+      case "instance":
+        size4 = _MeshExporter.getSizeFromTexture(tSize, instanceIndex);
+        break;
+      case "group":
+        size4 = _MeshExporter.getSizeFromTexture(tSize, group);
+        break;
+      case "groupInstance":
+        const groupCount = values2.uGroupCount.ref.value;
+        size4 = _MeshExporter.getSizeFromTexture(tSize, instanceIndex * groupCount + group);
+        break;
+      case "vertex":
+        size4 = _MeshExporter.getSizeFromTexture(tSize, vertexIndex);
+        break;
+      case "vertexInstance":
+        const vertexCount = values2.uVertexCount.ref.value;
+        size4 = _MeshExporter.getSizeFromTexture(tSize, instanceIndex * vertexCount + vertexIndex);
+        break;
+    }
+    return size4 * values2.uSizeFactor.ref.value;
+  }
+  static getGroup(groups, i) {
+    const i4 = i * 4;
+    const r = groups[i4];
+    const g2 = groups[i4 + 1];
+    const b16 = groups[i4 + 2];
+    if (groups instanceof Float32Array) {
+      return unpackRGBToInt(r * 255 + 0.5, g2 * 255 + 0.5, b16 * 255 + 0.5);
+    }
+    return unpackRGBToInt(r, g2, b16);
+  }
+  static getInterpolatedColors(webgl, input) {
+    const { values: values2, vertexCount, vertices, colorType, stride } = input;
+    const colorGridTransform = values2.uColorGridTransform.ref.value;
+    const colorGridDim = values2.uColorGridDim.ref.value;
+    const colorTexDim = values2.uColorTexDim.ref.value;
+    const aTransform = values2.aTransform.ref.value;
+    const instanceCount = values2.uInstanceCount.ref.value;
+    const colorGrid = readTexture(webgl, values2.tColorGrid.ref.value).array;
+    const interpolated = getTrilinearlyInterpolated({ vertexCount, instanceCount, transformBuffer: aTransform, positionBuffer: vertices, colorType, grid: colorGrid, gridDim: colorGridDim, gridTexDim: colorTexDim, gridTransform: colorGridTransform, vertexStride: stride, colorStride: 4, outputStride: 3 });
+    return interpolated.array;
+  }
+  static getInterpolatedOverpaint(webgl, input) {
+    const { values: values2, vertexCount, vertices, colorType, stride } = input;
+    const overpaintGridTransform = values2.uOverpaintGridTransform.ref.value;
+    const overpaintGridDim = values2.uOverpaintGridDim.ref.value;
+    const overpaintTexDim = values2.uOverpaintTexDim.ref.value;
+    const aTransform = values2.aTransform.ref.value;
+    const instanceCount = values2.uInstanceCount.ref.value;
+    const overpaintGrid = readTexture(webgl, values2.tOverpaintGrid.ref.value).array;
+    const interpolated = getTrilinearlyInterpolated({ vertexCount, instanceCount, transformBuffer: aTransform, positionBuffer: vertices, colorType, grid: overpaintGrid, gridDim: overpaintGridDim, gridTexDim: overpaintTexDim, gridTransform: overpaintGridTransform, vertexStride: stride, colorStride: 4, outputStride: 4 });
+    return interpolated.array;
+  }
+  static getInterpolatedTransparency(webgl, input) {
+    const { values: values2, vertexCount, vertices, colorType, stride } = input;
+    const transparencyGridTransform = values2.uTransparencyGridTransform.ref.value;
+    const transparencyGridDim = values2.uTransparencyGridDim.ref.value;
+    const transparencyTexDim = values2.uTransparencyTexDim.ref.value;
+    const aTransform = values2.aTransform.ref.value;
+    const instanceCount = values2.uInstanceCount.ref.value;
+    const transparencyGrid = readAlphaTexture(webgl, values2.tTransparencyGrid.ref.value).array;
+    const interpolated = getTrilinearlyInterpolated({ vertexCount, instanceCount, transformBuffer: aTransform, positionBuffer: vertices, colorType, grid: transparencyGrid, gridDim: transparencyGridDim, gridTexDim: transparencyTexDim, gridTransform: transparencyGridTransform, vertexStride: stride, colorStride: 4, outputStride: 1, itemOffset: 3 });
+    return interpolated.array;
+  }
+  static quantizeColors(colorArray, vertexCount) {
+    if (vertexCount <= 1024)
+      return;
+    const rgb = Vec3();
+    const min5 = Vec3();
+    const max5 = Vec3();
+    const sum = Vec3();
+    const colorMap = /* @__PURE__ */ new Map();
+    const colorComparers = [
+      (colors2, i, j) => Color.toVec3(rgb, colors2[i])[0] - Color.toVec3(rgb, colors2[j])[0],
+      (colors2, i, j) => Color.toVec3(rgb, colors2[i])[1] - Color.toVec3(rgb, colors2[j])[1],
+      (colors2, i, j) => Color.toVec3(rgb, colors2[i])[2] - Color.toVec3(rgb, colors2[j])[2]
+    ];
+    const medianCut = (colors2, l, r, depth) => {
+      if (l > r)
+        return;
+      if (l === r || depth >= 10) {
+        Vec3.set(sum, 0, 0, 0);
+        for (let i = l; i <= r; ++i) {
+          Color.toVec3(rgb, colors2[i]);
+          Vec3.add(sum, sum, rgb);
+        }
+        Vec3.round(rgb, Vec3.scale(rgb, sum, 1 / (r - l + 1)));
+        const averageColor = Color.fromArray(rgb, 0);
+        for (let i = l; i <= r; ++i)
+          colorMap.set(colors2[i], averageColor);
+        return;
+      }
+      Vec3.set(min5, 255, 255, 255);
+      Vec3.set(max5, 0, 0, 0);
+      for (let i = l; i <= r; ++i) {
+        Color.toVec3(rgb, colors2[i]);
+        for (let j = 0; j < 3; ++j) {
+          Vec3.min(min5, min5, rgb);
+          Vec3.max(max5, max5, rgb);
+        }
+      }
+      let k = 0;
+      if (max5[1] - min5[1] > max5[k] - min5[k])
+        k = 1;
+      if (max5[2] - min5[2] > max5[k] - min5[k])
+        k = 2;
+      sort(colors2, l, r + 1, colorComparers[k], arraySwap);
+      const m = l + r >> 1;
+      medianCut(colors2, l, m, depth + 1);
+      medianCut(colors2, m + 1, r, depth + 1);
+    };
+    const colorSet = /* @__PURE__ */ new Set();
+    for (let i = 0; i < vertexCount; ++i) {
+      colorSet.add(Color.fromArray(colorArray, i * 3));
+    }
+    const colors = Array.from(colorSet);
+    medianCut(colors, 0, colors.length - 1, 0);
+    for (let i = 0; i < vertexCount; ++i) {
+      const color = colorMap.get(Color.fromArray(colorArray, i * 3));
+      Color.toArray(color, colorArray, i * 3);
+    }
+  }
+  static getInstance(input, instanceIndex) {
+    const { mesh, meshes } = input;
+    if (mesh !== void 0) {
+      return mesh;
+    } else {
+      const mesh2 = meshes[instanceIndex];
+      return {
+        vertices: mesh2.vertexBuffer.ref.value,
+        normals: mesh2.normalBuffer.ref.value,
+        indices: mesh2.indexBuffer.ref.value,
+        groups: mesh2.groupBuffer.ref.value,
+        vertexCount: mesh2.vertexCount,
+        drawCount: mesh2.triangleCount * 3,
+        vertexMapping: input.vertexMapping
+      };
+    }
+  }
+  static getColor(vertexIndex, geoData, interpolatedColors, interpolatedOverpaint) {
+    const { values: values2, groups, instanceIndex, isGeoTexture, mode } = geoData;
+    const groupCount = values2.uGroupCount.ref.value;
+    const colorType = values2.dColorType.ref.value;
+    const uColor = values2.uColor.ref.value;
+    const tColor = values2.tColor.ref.value.array;
+    const overpaintType = values2.dOverpaintType.ref.value;
+    const dOverpaint = values2.dOverpaint.ref.value;
+    const tOverpaint = values2.tOverpaint.ref.value.array;
+    const usePalette = values2.dUsePalette.ref.value;
+    let vertexCount = geoData.vertexCount;
+    if (geoData.vertexMapping) {
+      vertexIndex = geoData.vertexMapping[vertexIndex];
+      vertexCount = values2.uVertexCount.ref.value;
+    } else if (mode === "lines") {
+      vertexIndex *= 2;
+      vertexCount *= 2;
+    }
+    const group = isGeoTexture ? _MeshExporter.getGroup(groups, vertexIndex) : values2.dGeometryType.ref.value === "spheres" ? values2.tPositionGroup.ref.value.array[vertexIndex * 4 + 3] : values2.aGroup.ref.value[vertexIndex];
+    let color;
+    switch (colorType) {
+      case "uniform":
+        color = Color.fromNormalizedArray(uColor, 0);
+        break;
+      case "instance":
+        color = Color.fromArray(tColor, instanceIndex * 3);
+        break;
+      case "group": {
+        color = Color.fromArray(tColor, group * 3);
+        break;
+      }
+      case "groupInstance": {
+        color = Color.fromArray(tColor, (instanceIndex * groupCount + group) * 3);
+        break;
+      }
+      case "vertex":
+        color = Color.fromArray(tColor, vertexIndex * 3);
+        break;
+      case "vertexInstance":
+        color = Color.fromArray(tColor, (instanceIndex * vertexCount + vertexIndex) * 3);
+        break;
+      case "volume":
+        color = Color.fromArray(interpolatedColors, vertexIndex * 3);
+        break;
+      case "volumeInstance":
+        color = Color.fromArray(interpolatedColors, (instanceIndex * vertexCount + vertexIndex) * 3);
+        break;
+      default:
+        throw new Error("Unsupported color type.");
+    }
+    if (usePalette) {
+      const palette2 = values2.tPalette.ref.value;
+      const paletteArray = palette2.array;
+      const paletteLength = paletteArray.length / 3;
+      const [r, g2, b16] = Color.toRgb(color);
+      const paletteValue = (r * 256 * 256 + g2 * 256 + b16 - 1) / ColorTheme.PaletteScale;
+      const fIndex = paletteValue * (paletteLength - 1);
+      if (palette2.filter === "nearest") {
+        const index = Math.round(fIndex);
+        color = Color.fromArray(paletteArray, index * 3);
+      } else {
+        const index0 = Math.floor(fIndex);
+        const index1 = index0 + 1;
+        const t5 = fIndex - index0;
+        const color0 = Color.fromArray(paletteArray, index0 * 3);
+        const color1 = Color.fromArray(paletteArray, index1 * 3);
+        color = Color.interpolate(color0, color1, t5);
+      }
+    }
+    if (dOverpaint) {
+      let overpaintColor;
+      let overpaintAlpha;
+      switch (overpaintType) {
+        case "groupInstance": {
+          const idx = (instanceIndex * groupCount + group) * 4;
+          overpaintColor = Color.fromArray(tOverpaint, idx);
+          overpaintAlpha = tOverpaint[idx + 3] / 255;
+          break;
+        }
+        case "vertexInstance": {
+          const idx = (instanceIndex * vertexCount + vertexIndex) * 4;
+          overpaintColor = Color.fromArray(tOverpaint, idx);
+          overpaintAlpha = tOverpaint[idx + 3] / 255;
+          break;
+        }
+        case "volumeInstance": {
+          const idx = (instanceIndex * vertexCount + vertexIndex) * 4;
+          overpaintColor = Color.fromArray(interpolatedOverpaint, idx);
+          overpaintAlpha = interpolatedOverpaint[idx + 3] / 255;
+          break;
+        }
+        default:
+          throw new Error("Unsupported overpaint type.");
+      }
+      overpaintColor = Color.interpolate(color, overpaintColor, overpaintAlpha);
+      color = Color.interpolate(color, overpaintColor, overpaintAlpha);
+    }
+    return color;
+  }
+  static getTransparency(vertexIndex, geoData, interpolatedTransparency) {
+    const { values: values2, instanceIndex, isGeoTexture, mode, groups } = geoData;
+    const groupCount = values2.uGroupCount.ref.value;
+    const dTransparency = values2.dTransparency.ref.value;
+    const tTransparency = values2.tTransparency.ref.value.array;
+    const transparencyType = values2.dTransparencyType.ref.value;
+    let vertexCount = geoData.vertexCount;
+    if (geoData.vertexMapping) {
+      vertexIndex = geoData.vertexMapping[vertexIndex];
+      vertexCount = values2.uVertexCount.ref.value;
+    } else if (mode === "lines") {
+      vertexIndex *= 2;
+      vertexCount *= 2;
+    }
+    const group = isGeoTexture ? _MeshExporter.getGroup(groups, vertexIndex) : values2.dGeometryType.ref.value === "spheres" ? values2.tPositionGroup.ref.value.array[vertexIndex * 4 + 3] : values2.aGroup.ref.value[vertexIndex];
+    let transparency = 0;
+    if (dTransparency) {
+      switch (transparencyType) {
+        case "groupInstance": {
+          const idx = instanceIndex * groupCount + group;
+          transparency = tTransparency[idx] / 255;
+          break;
+        }
+        case "vertexInstance": {
+          const idx = instanceIndex * vertexCount + vertexIndex;
+          transparency = tTransparency[idx] / 255;
+          break;
+        }
+        case "volumeInstance": {
+          const idx = instanceIndex * vertexCount + vertexIndex;
+          transparency = interpolatedTransparency[idx] / 255;
+          break;
+        }
+        default:
+          throw new Error("Unsupported transparency type.");
+      }
+    }
+    return transparency;
+  }
+  async addMesh(values2, webgl, ctx) {
+    const aPosition = values2.aPosition.ref.value;
+    const aNormal = values2.aNormal.ref.value;
+    const aGroup = values2.aGroup.ref.value;
+    const originalData = Mesh.getOriginalData(values2);
+    let indices2;
+    let vertexCount;
+    let drawCount;
+    if (originalData) {
+      indices2 = originalData.indexBuffer;
+      vertexCount = originalData.vertexCount;
+      drawCount = originalData.triangleCount * 3;
+    } else {
+      indices2 = values2.elements.ref.value;
+      vertexCount = values2.uVertexCount.ref.value;
+      drawCount = values2.drawCount.ref.value;
+    }
+    await this.addMeshWithColors({ mesh: { vertices: aPosition, normals: aNormal, indices: indices2, groups: aGroup, vertexCount, drawCount }, meshes: void 0, values: values2, isGeoTexture: false, mode: "triangles", webgl, ctx });
+  }
+  async addLineStrips(values2, webgl, ctx) {
+    const aStart = values2.aStart.ref.value;
+    const aEnd = values2.aEnd.ref.value;
+    const aGroup = values2.aGroup.ref.value;
+    const stripCount = values2.stripCount.ref.value;
+    const stripOffsets = values2.stripOffsets.ref.value;
+    const aMapping = values2.aMapping.ref.value;
+    if (this.options.linesAsTriangles) {
+      const instanceCount = values2.instanceCount.ref.value;
+      const meshes = [];
+      const radialSegments = 6;
+      const vertexMapping = [];
+      for (let instanceIndex = 0; instanceIndex < instanceCount; ++instanceIndex) {
+        const state = MeshBuilder.createState(512, 256);
+        for (let s = 0; s < stripCount; ++s) {
+          const stripStart = stripOffsets[s];
+          const stripEnd = stripOffsets[s + 1];
+          const segmentIndices = [];
+          for (let v5 = stripStart; v5 < stripEnd; v5 += 2) {
+            const mappingY = aMapping[v5 * 2 + 1];
+            if (mappingY < 0)
+              continue;
+            segmentIndices.push(v5);
+          }
+          if (segmentIndices.length === 0)
+            continue;
+          const nPoints = segmentIndices.length + 1;
+          const linearSegments = nPoints - 1;
+          const curvePoints = new Float32Array(nPoints * 3);
+          const curveOrigIndices = [];
+          const widthValues = new Float32Array(nPoints);
+          const heightValues = new Float32Array(nPoints);
+          const v0 = segmentIndices[0];
+          arrayCopyOffset(curvePoints, aStart, 0, v0 * 3, 3);
+          curveOrigIndices.push(v0);
+          const radius0 = _MeshExporter.getSize(values2, instanceIndex, aGroup[v0], v0) * 0.03;
+          widthValues[0] = radius0;
+          heightValues[0] = radius0;
+          for (let j = 0; j < segmentIndices.length; ++j) {
+            const v5 = segmentIndices[j];
+            arrayCopyOffset(curvePoints, aEnd, (j + 1) * 3, v5 * 3, 3);
+            curveOrigIndices.push(v5);
+            const radius = _MeshExporter.getSize(values2, instanceIndex, aGroup[v5], v5) * 0.03;
+            widthValues[j + 1] = radius;
+            heightValues[j + 1] = radius;
+          }
+          const normalVectors = new Float32Array(nPoints * 3);
+          const binormalVectors = new Float32Array(nPoints * 3);
+          computeFrenetFrames(curvePoints, normalVectors, binormalVectors, nPoints);
+          addTube(state, curvePoints, normalVectors, binormalVectors, linearSegments, radialSegments, widthValues, heightValues, true, true, "elliptical");
+          if (instanceIndex === 0) {
+            for (let i = 0; i <= linearSegments; ++i) {
+              for (let j = 0; j < radialSegments; ++j) {
+                vertexMapping.push(curveOrigIndices[i]);
+              }
+            }
+            for (let j = 0; j <= radialSegments; ++j) {
+              vertexMapping.push(curveOrigIndices[0]);
+            }
+            for (let j = 0; j <= radialSegments; ++j) {
+              vertexMapping.push(curveOrigIndices[linearSegments]);
+            }
+          }
+        }
+        meshes.push(MeshBuilder.getMesh(state));
+      }
+      await this.addMeshWithColors({ mesh: void 0, meshes, values: values2, isGeoTexture: false, mode: "triangles", webgl, ctx, vertexMapping });
+    } else {
+      let nLineSegments = 0;
+      for (let s = 0; s < stripCount; ++s) {
+        const stripStart = stripOffsets[s];
+        const stripEnd = stripOffsets[s + 1];
+        for (let v5 = stripStart; v5 < stripEnd; v5 += 2) {
+          const mappingY = aMapping[v5 * 2 + 1];
+          if (mappingY < 0)
+            continue;
+          nLineSegments++;
+        }
+      }
+      const vertexCount = nLineSegments * 2;
+      const drawCount = nLineSegments;
+      const vertices = new Float32Array(vertexCount * 3);
+      const vertexMapping = [];
+      let vertexIndex = 0;
+      for (let s = 0; s < stripCount; ++s) {
+        const stripStart = stripOffsets[s];
+        const stripEnd = stripOffsets[s + 1];
+        for (let v5 = stripStart; v5 < stripEnd; v5 += 2) {
+          const mappingY = aMapping[v5 * 2 + 1];
+          if (mappingY < 0)
+            continue;
+          arrayCopyOffset(vertices, aStart, vertexIndex * 3, v5 * 3, 3);
+          vertexMapping[vertexIndex] = v5;
+          vertexIndex++;
+          arrayCopyOffset(vertices, aEnd, vertexIndex * 3, v5 * 3, 3);
+          vertexMapping[vertexIndex] = v5;
+          vertexIndex++;
+        }
+      }
+      await this.addMeshWithColors({ mesh: { vertices, normals: void 0, indices: void 0, groups: aGroup, vertexCount, drawCount, vertexMapping }, meshes: void 0, values: values2, isGeoTexture: false, mode: "lines", webgl, ctx });
+    }
+  }
+  async addLineSegments(values2, webgl, ctx) {
+    const aStart = values2.aStart.ref.value;
+    const aEnd = values2.aEnd.ref.value;
+    const aGroup = values2.aGroup.ref.value;
+    const vertexCount = values2.uVertexCount.ref.value / 4 * 2;
+    const drawCount = values2.drawCount.ref.value / (2 * 3);
+    if (this.options.linesAsTriangles) {
+      const start4 = Vec3();
+      const end4 = Vec3();
+      const instanceCount = values2.instanceCount.ref.value;
+      const meshes = [];
+      const radialSegments = 6;
+      const topCap = true;
+      const bottomCap = true;
+      const vertexMapping = [];
+      for (let instanceIndex = 0; instanceIndex < instanceCount; ++instanceIndex) {
+        const state = MeshBuilder.createState(512, 256);
+        for (let i = 0, il = vertexCount * 2; i < il; i += 4) {
+          v3fromArray10(start4, aStart, i * 3);
+          v3fromArray10(end4, aEnd, i * 3);
+          const group = aGroup[i / 4];
+          const radius = _MeshExporter.getSize(values2, instanceIndex, group, i / 4) * 0.03;
+          const cylinderProps = { radiusTop: radius, radiusBottom: radius, topCap, bottomCap, radialSegments };
+          const vertexOffset = state.vertices.elementCount;
+          addCylinder(state, start4, end4, 1, cylinderProps);
+          if (instanceIndex === 0) {
+            for (let vi = vertexOffset; vi < state.vertices.elementCount; ++vi) {
+              vertexMapping.push(i);
+            }
+          }
+        }
+        meshes.push(MeshBuilder.getMesh(state));
+      }
+      await this.addMeshWithColors({ mesh: void 0, meshes, values: values2, isGeoTexture: false, mode: "triangles", webgl, ctx, vertexMapping });
+    } else {
+      const n = vertexCount / 2;
+      const vertices = new Float32Array(n * 2 * 3);
+      for (let i = 0; i < n; ++i) {
+        arrayCopyOffset(vertices, aStart, i * 6, i * 4 * 3, 3);
+        arrayCopyOffset(vertices, aEnd, i * 6 + 3, i * 4 * 3, 3);
+      }
+      await this.addMeshWithColors({ mesh: { vertices, normals: void 0, indices: void 0, groups: aGroup, vertexCount, drawCount }, meshes: void 0, values: values2, isGeoTexture: false, mode: "lines", webgl, ctx });
+    }
+  }
+  async addLines(values2, webgl, ctx) {
+    if (values2.stripCount.ref.value !== 0) {
+      await this.addLineStrips(values2, webgl, ctx);
+    } else {
+      await this.addLineSegments(values2, webgl, ctx);
+    }
+  }
+  async addPoints(values2, webgl, ctx) {
+    const aPosition = values2.aPosition.ref.value;
+    const aGroup = values2.aGroup.ref.value;
+    const vertexCount = values2.uVertexCount.ref.value;
+    const drawCount = values2.drawCount.ref.value;
+    if (this.options.pointsAsTriangles) {
+      const center2 = Vec3();
+      const instanceCount = values2.instanceCount.ref.value;
+      const meshes = [];
+      const detail = 0;
+      const vertexMapping = [];
+      for (let instanceIndex = 0; instanceIndex < instanceCount; ++instanceIndex) {
+        const state = MeshBuilder.createState(512, 256);
+        for (let i = 0; i < vertexCount; ++i) {
+          v3fromArray10(center2, aPosition, i * 3);
+          const group = aGroup[i];
+          const radius = _MeshExporter.getSize(values2, instanceIndex, group, i) * 0.03;
+          const vertexOffset = state.vertices.elementCount;
+          addSphere(state, center2, radius, detail);
+          if (instanceIndex === 0) {
+            for (let vi = vertexOffset; vi < state.vertices.elementCount; ++vi) {
+              vertexMapping.push(i);
+            }
+          }
+        }
+        meshes.push(MeshBuilder.getMesh(state));
+      }
+      await this.addMeshWithColors({ mesh: void 0, meshes, values: values2, isGeoTexture: false, mode: "triangles", webgl, ctx, vertexMapping });
+    } else {
+      await this.addMeshWithColors({ mesh: { vertices: aPosition, normals: void 0, indices: void 0, groups: aGroup, vertexCount, drawCount }, meshes: void 0, values: values2, isGeoTexture: false, mode: "points", webgl, ctx });
+    }
+  }
+  async addSpheres(values2, webgl, ctx) {
+    const center2 = Vec3();
+    const aPosition = values2.centerBuffer.ref.value;
+    const aGroup = values2.groupBuffer.ref.value;
+    const instanceCount = values2.instanceCount.ref.value;
+    const vertexCount = values2.uVertexCount.ref.value;
+    const meshes = [];
+    const sphereCount = vertexCount / 6 * instanceCount;
+    let detail;
+    switch (this.options.primitivesQuality) {
+      case "auto":
+        if (sphereCount < 2e3)
+          detail = 3;
+        else if (sphereCount < 2e4)
+          detail = 2;
+        else
+          detail = 1;
+        break;
+      case "high":
+        detail = 3;
+        break;
+      case "medium":
+        detail = 2;
+        break;
+      case "low":
+        detail = 1;
+        break;
+      default:
+        assertUnreachable(this.options.primitivesQuality);
+    }
+    const vertexMapping = [];
+    for (let instanceIndex = 0; instanceIndex < instanceCount; ++instanceIndex) {
+      const state = MeshBuilder.createState(512, 256);
+      for (let i = 0; i < sphereCount; ++i) {
+        v3fromArray10(center2, aPosition, i * 3);
+        const group = aGroup[i];
+        const radius = _MeshExporter.getSize(values2, instanceIndex, group, i);
+        const vertexOffset = state.vertices.elementCount;
+        addSphere(state, center2, radius, detail);
+        if (instanceIndex === 0) {
+          for (let vi = vertexOffset; vi < state.vertices.elementCount; ++vi) {
+            vertexMapping.push(i);
+          }
+        }
+      }
+      meshes.push(MeshBuilder.getMesh(state));
+    }
+    await this.addMeshWithColors({ mesh: void 0, meshes, values: values2, isGeoTexture: false, mode: "triangles", webgl, ctx, vertexMapping });
+  }
+  async addCylinders(values2, webgl, ctx) {
+    const start4 = Vec3();
+    const end4 = Vec3();
+    const dir = Vec3();
+    const aStart = values2.aStart.ref.value;
+    const aEnd = values2.aEnd.ref.value;
+    const aScale = values2.aScale.ref.value;
+    const aCap = values2.aCap.ref.value;
+    const aGroup = values2.aGroup.ref.value;
+    const instanceCount = values2.instanceCount.ref.value;
+    const vertexCount = values2.uVertexCount.ref.value;
+    const meshes = [];
+    const cylinderCount = vertexCount / 6 * instanceCount;
+    let radialSegments;
+    switch (this.options.primitivesQuality) {
+      case "auto":
+        if (cylinderCount < 2e3)
+          radialSegments = 36;
+        else if (cylinderCount < 2e4)
+          radialSegments = 24;
+        else
+          radialSegments = 12;
+        break;
+      case "high":
+        radialSegments = 36;
+        break;
+      case "medium":
+        radialSegments = 24;
+        break;
+      case "low":
+        radialSegments = 12;
+        break;
+      default:
+        assertUnreachable(this.options.primitivesQuality);
+    }
+    const vertexMapping = [];
+    for (let instanceIndex = 0; instanceIndex < instanceCount; ++instanceIndex) {
+      const state = MeshBuilder.createState(512, 256);
+      for (let i = 0; i < vertexCount; i += 6) {
+        v3fromArray10(start4, aStart, i * 3);
+        v3fromArray10(end4, aEnd, i * 3);
+        v3sub8(dir, end4, start4);
+        const group = aGroup[i];
+        const radius = _MeshExporter.getSize(values2, instanceIndex, group, i) * aScale[i];
+        const cap = aCap[i];
+        let topCap = cap === 1 || cap === 3;
+        let bottomCap = cap >= 2;
+        if (v3dot5(v3unitY2, dir) > 0) {
+          [bottomCap, topCap] = [topCap, bottomCap];
+        }
+        const cylinderProps = { radiusTop: radius, radiusBottom: radius, topCap, bottomCap, radialSegments };
+        const vertexOffset = state.vertices.elementCount;
+        addCylinder(state, start4, end4, 1, cylinderProps);
+        if (instanceIndex === 0) {
+          for (let vi = vertexOffset; vi < state.vertices.elementCount; ++vi) {
+            vertexMapping.push(i);
+          }
+        }
+      }
+      meshes.push(MeshBuilder.getMesh(state));
+    }
+    await this.addMeshWithColors({ mesh: void 0, meshes, values: values2, isGeoTexture: false, mode: "triangles", webgl, ctx, vertexMapping });
+  }
+  async addTextureMesh(values2, webgl, ctx) {
+    if (!webgl.namedFramebuffers[GeoExportName]) {
+      webgl.namedFramebuffers[GeoExportName] = webgl.resources.framebuffer();
+    }
+    const framebuffer = webgl.namedFramebuffers[GeoExportName];
+    const [width, height] = values2.uGeoTexDim.ref.value;
+    const vertices = new Float32Array(width * height * 4);
+    const normals = new Float32Array(width * height * 4);
+    const groups = webgl.isWebGL2 ? new Uint8Array(width * height * 4) : new Float32Array(width * height * 4);
+    framebuffer.bind();
+    values2.tPosition.ref.value.attachFramebuffer(framebuffer, 0);
+    webgl.readPixels(0, 0, width, height, vertices);
+    values2.tNormal.ref.value.attachFramebuffer(framebuffer, 0);
+    webgl.readPixels(0, 0, width, height, normals);
+    values2.tGroup.ref.value.attachFramebuffer(framebuffer, 0);
+    webgl.readPixels(0, 0, width, height, groups);
+    const vertexCount = values2.uVertexCount.ref.value;
+    const drawCount = values2.drawCount.ref.value;
+    await this.addMeshWithColors({ mesh: { vertices, normals, indices: void 0, groups, vertexCount, drawCount }, meshes: void 0, values: values2, isGeoTexture: true, mode: "triangles", webgl, ctx });
+  }
+  add(renderObject, webgl, ctx) {
+    if (!renderObject.state.visible && !this.options.includeHidden)
+      return;
+    if (renderObject.values.drawCount.ref.value === 0)
+      return;
+    if (renderObject.values.instanceCount.ref.value === 0)
+      return;
+    switch (renderObject.type) {
+      case "mesh":
+        return this.addMesh(renderObject.values, webgl, ctx);
+      case "lines":
+        return this.addLines(renderObject.values, webgl, ctx);
+      case "points":
+        return this.addPoints(renderObject.values, webgl, ctx);
+      case "spheres":
+        return this.addSpheres(renderObject.values, webgl, ctx);
+      case "cylinders":
+        return this.addCylinders(renderObject.values, webgl, ctx);
+      case "texture-mesh":
+        return this.addTextureMesh(renderObject.values, webgl, ctx);
+    }
+  }
+};
+
+// node_modules/molstar/lib/extensions/geo-export/glb-exporter.js
+var v3fromArray11 = Vec3.fromArray;
+var v3normalize5 = Vec3.normalize;
+var v3toArray6 = Vec3.toArray;
+var UNSIGNED_BYTE = 5121;
+var UNSIGNED_INT = 5125;
+var FLOAT = 5126;
+var ARRAY_BUFFER = 34962;
+var ELEMENT_ARRAY_BUFFER = 34963;
+var GLTF_MAGIC_BYTE = 1179937895;
+var JSON_CHUNK_TYPE = 1313821514;
+var BIN_CHUNK_TYPE = 5130562;
+var JSON_PAD_CHAR = 32;
+var BIN_PAD_CHAR = 0;
+function getPrimitiveMode(mode) {
+  switch (mode) {
+    case "points":
+      return 0;
+    case "lines":
+      return 1;
+    case "triangles":
+      return 4;
+    default:
+      assertUnreachable(mode);
+  }
+}
+var GlbExporter = class _GlbExporter extends MeshExporter {
+  static vec3MinMax(a8) {
+    const min5 = [Infinity, Infinity, Infinity];
+    const max5 = [-Infinity, -Infinity, -Infinity];
+    for (let i = 0, il = a8.length; i < il; i += 3) {
+      for (let j = 0; j < 3; ++j) {
+        min5[j] = Math.min(a8[i + j], min5[j]);
+        max5[j] = Math.max(a8[i + j], max5[j]);
+      }
+    }
+    return [min5, max5];
+  }
+  addBuffer(buffer, componentType, type3, count4, target, min5, max5, normalized2) {
+    this.binaryBuffer.push(buffer);
+    const bufferViewOffset = this.bufferViews.length;
+    this.bufferViews.push({
+      buffer: 0,
+      byteOffset: this.byteOffset,
+      byteLength: buffer.byteLength,
+      target
+    });
+    this.byteOffset += buffer.byteLength;
+    const accessorOffset = this.accessors.length;
+    this.accessors.push({
+      bufferView: bufferViewOffset,
+      byteOffset: 0,
+      componentType,
+      count: count4,
+      type: type3,
+      min: min5,
+      max: max5,
+      normalized: normalized2
+    });
+    return accessorOffset;
+  }
+  addGeometryBuffers(vertices, normals, indices2, vertexCount, drawCount, isGeoTexture) {
+    const tmpV7 = Vec3();
+    const stride = isGeoTexture ? 4 : 3;
+    const vertexArray = new Float32Array(vertexCount * 3);
+    let normalArray;
+    let indexArray;
+    for (let i = 0; i < vertexCount; ++i) {
+      v3fromArray11(tmpV7, vertices, i * stride);
+      v3toArray6(tmpV7, vertexArray, i * 3);
+    }
+    if (normals) {
+      normalArray = new Float32Array(vertexCount * 3);
+      for (let i = 0; i < vertexCount; ++i) {
+        v3fromArray11(tmpV7, normals, i * stride);
+        v3normalize5(tmpV7, tmpV7);
+        v3toArray6(tmpV7, normalArray, i * 3);
+      }
+    }
+    if (!isGeoTexture && indices2) {
+      indexArray = indices2.slice(0, drawCount);
+    }
+    const [vertexMin, vertexMax] = _GlbExporter.vec3MinMax(vertexArray);
+    let vertexBuffer = vertexArray.buffer;
+    let normalBuffer = normalArray === null || normalArray === void 0 ? void 0 : normalArray.buffer;
+    let indexBuffer = isGeoTexture || !indexArray ? void 0 : indexArray.buffer;
+    if (!IsNativeEndianLittle) {
+      vertexBuffer = flipByteOrder(new Uint8Array(vertexBuffer), 4);
+      if (normalBuffer)
+        normalBuffer = flipByteOrder(new Uint8Array(normalBuffer), 4);
+      if (!isGeoTexture)
+        indexBuffer = flipByteOrder(new Uint8Array(indexBuffer), 4);
+    }
+    return {
+      vertexAccessorIndex: this.addBuffer(vertexBuffer, FLOAT, "VEC3", vertexCount, ARRAY_BUFFER, vertexMin, vertexMax),
+      normalAccessorIndex: normalBuffer ? this.addBuffer(normalBuffer, FLOAT, "VEC3", vertexCount, ARRAY_BUFFER) : void 0,
+      indexAccessorIndex: isGeoTexture || !indexBuffer ? void 0 : this.addBuffer(indexBuffer, UNSIGNED_INT, "SCALAR", drawCount, ELEMENT_ARRAY_BUFFER)
+    };
+  }
+  addColorBuffer(geoData, interpolatedColors, interpolatedOverpaint, interpolatedTransparency) {
+    const { values: values2, vertexCount } = geoData;
+    const uAlpha = values2.uAlpha.ref.value;
+    const colorArray = new Uint8Array(vertexCount * 4);
+    for (let i = 0; i < vertexCount; ++i) {
+      let color = _GlbExporter.getColor(i, geoData, interpolatedColors, interpolatedOverpaint);
+      const transparency = _GlbExporter.getTransparency(i, geoData, interpolatedTransparency);
+      const alpha = uAlpha * (1 - transparency);
+      color = Color.sRGBToLinear(color);
+      Color.toArray(color, colorArray, i * 4);
+      colorArray[i * 4 + 3] = Math.round(alpha * 255);
+    }
+    let colorBuffer = colorArray.buffer;
+    if (!IsNativeEndianLittle) {
+      colorBuffer = flipByteOrder(new Uint8Array(colorBuffer), 4);
+    }
+    return this.addBuffer(colorBuffer, UNSIGNED_BYTE, "VEC4", vertexCount, ARRAY_BUFFER, void 0, void 0, true);
+  }
+  addMaterial(metalness, roughness, emissive, doubleSided, alpha) {
+    const hash5 = `${metalness}|${roughness}|${emissive}|${doubleSided}`;
+    if (!this.materialMap.has(hash5)) {
+      this.materialMap.set(hash5, this.materials.length);
+      this.materials.push({
+        pbrMetallicRoughness: {
+          baseColorFactor: [1, 1, 1, 1],
+          metallicFactor: metalness,
+          roughnessFactor: roughness
+        },
+        emissiveFactor: [emissive, emissive, emissive],
+        doubleSided,
+        alphaMode: alpha ? "BLEND" : "OPAQUE"
+      });
+    }
+    return this.materialMap.get(hash5);
+  }
+  async addMeshWithColors(input) {
+    var _a;
+    const { mesh, values: values2, isGeoTexture, mode, webgl, ctx } = input;
+    const t5 = Mat4();
+    const colorType = values2.dColorType.ref.value;
+    const overpaintType = values2.dOverpaintType.ref.value;
+    const transparencyType = values2.dTransparencyType.ref.value;
+    const dTransparency = values2.dTransparency.ref.value;
+    const aTransform = values2.aTransform.ref.value;
+    const instanceCount = values2.uInstanceCount.ref.value;
+    const metalness = values2.uMetalness.ref.value;
+    const roughness = values2.uRoughness.ref.value;
+    const emissive = values2.uEmissive.ref.value;
+    const doubleSided = ((_a = values2.uDoubleSided) === null || _a === void 0 ? void 0 : _a.ref.value) || values2.hasReflection.ref.value;
+    const alpha = values2.uAlpha.ref.value < 1;
+    const material = this.addMaterial(metalness, roughness, emissive, doubleSided, alpha);
+    let interpolatedColors;
+    if (webgl && mesh && (colorType === "volume" || colorType === "volumeInstance")) {
+      const stride = isGeoTexture ? 4 : 3;
+      interpolatedColors = _GlbExporter.getInterpolatedColors(webgl, { vertices: mesh.vertices, vertexCount: mesh.vertexCount, values: values2, stride, colorType });
+    }
+    let interpolatedOverpaint;
+    if (webgl && mesh && overpaintType === "volumeInstance") {
+      const stride = isGeoTexture ? 4 : 3;
+      interpolatedOverpaint = _GlbExporter.getInterpolatedOverpaint(webgl, { vertices: mesh.vertices, vertexCount: mesh.vertexCount, values: values2, stride, colorType: overpaintType });
+    }
+    let interpolatedTransparency;
+    if (webgl && mesh && transparencyType === "volumeInstance") {
+      const stride = isGeoTexture ? 4 : 3;
+      interpolatedTransparency = _GlbExporter.getInterpolatedTransparency(webgl, { vertices: mesh.vertices, vertexCount: mesh.vertexCount, values: values2, stride, colorType: transparencyType });
+    }
+    const sameGeometryBuffers = mesh !== void 0;
+    const sameColorBuffer = sameGeometryBuffers && colorType !== "instance" && !colorType.endsWith("Instance") && !dTransparency;
+    let vertexAccessorIndex;
+    let normalAccessorIndex;
+    let indexAccessorIndex;
+    let colorAccessorIndex;
+    let meshIndex;
+    await ctx.update({ isIndeterminate: false, current: 0, max: instanceCount });
+    for (let instanceIndex = 0; instanceIndex < instanceCount; ++instanceIndex) {
+      if (ctx.shouldUpdate)
+        await ctx.update({ current: instanceIndex + 1 });
+      if (instanceIndex === 0 || !sameGeometryBuffers || !sameColorBuffer) {
+        const { vertices, normals, indices: indices2, groups, vertexCount, drawCount, vertexMapping } = _GlbExporter.getInstance(input, instanceIndex);
+        if (instanceIndex === 0 || !sameGeometryBuffers) {
+          const accessorIndices = this.addGeometryBuffers(vertices, normals, indices2, vertexCount, drawCount, isGeoTexture);
+          vertexAccessorIndex = accessorIndices.vertexAccessorIndex;
+          normalAccessorIndex = accessorIndices.normalAccessorIndex;
+          indexAccessorIndex = accessorIndices.indexAccessorIndex;
+        }
+        if (instanceIndex === 0 || !sameColorBuffer) {
+          colorAccessorIndex = this.addColorBuffer({ values: values2, groups, vertexCount, instanceIndex, isGeoTexture, mode, vertexMapping }, interpolatedColors, interpolatedOverpaint, interpolatedTransparency);
+        }
+        meshIndex = this.meshes.length;
+        this.meshes.push({
+          primitives: [{
+            attributes: {
+              POSITION: vertexAccessorIndex,
+              NORMAL: normalAccessorIndex,
+              COLOR_0: colorAccessorIndex
+            },
+            indices: indexAccessorIndex,
+            material,
+            mode: getPrimitiveMode(mode)
+          }]
+        });
+      }
+      Mat4.fromArray(t5, aTransform, instanceIndex * 16);
+      Mat4.mul(t5, this.centerTransform, t5);
+      const node = {
+        mesh: meshIndex,
+        matrix: t5.slice()
+      };
+      this.nodes.push(node);
+    }
+  }
+  async getData() {
+    const binaryBufferLength = this.byteOffset;
+    const gltf = {
+      asset: {
+        version: "2.0",
+        generator: `Mol* ${PLUGIN_VERSION}`
+      },
+      scenes: [{
+        nodes: fillSerial(new Array(this.nodes.length))
+      }],
+      nodes: this.nodes,
+      meshes: this.meshes,
+      buffers: [{
+        byteLength: binaryBufferLength
+      }],
+      bufferViews: this.bufferViews,
+      accessors: this.accessors,
+      materials: this.materials
+    };
+    const createChunk = (chunkType, data, byteLength, padChar) => {
+      let padding2 = null;
+      if (byteLength % 4 !== 0) {
+        const pad2 = 4 - byteLength % 4;
+        byteLength += pad2;
+        padding2 = new Uint8Array(pad2);
+        padding2.fill(padChar);
+      }
+      const preamble = new ArrayBuffer(8);
+      const preambleDataView = new DataView(preamble);
+      preambleDataView.setUint32(0, byteLength, true);
+      preambleDataView.setUint32(4, chunkType, true);
+      const chunk = [preamble, ...data];
+      if (padding2) {
+        chunk.push(padding2.buffer);
+      }
+      return [chunk, 8 + byteLength];
+    };
+    const jsonString = JSON.stringify(gltf);
+    const jsonBuffer = new Uint8Array(jsonString.length);
+    asciiWrite(jsonBuffer, jsonString);
+    const [jsonChunk, jsonChunkLength] = createChunk(JSON_CHUNK_TYPE, [jsonBuffer.buffer], jsonBuffer.length, JSON_PAD_CHAR);
+    const [binaryChunk, binaryChunkLength] = createChunk(BIN_CHUNK_TYPE, this.binaryBuffer, binaryBufferLength, BIN_PAD_CHAR);
+    const glbBufferLength = 12 + jsonChunkLength + binaryChunkLength;
+    const header2 = new ArrayBuffer(12);
+    const headerDataView = new DataView(header2);
+    headerDataView.setUint32(0, GLTF_MAGIC_BYTE, true);
+    headerDataView.setUint32(4, 2, true);
+    headerDataView.setUint32(8, glbBufferLength, true);
+    const glbBuffer = [header2, ...jsonChunk, ...binaryChunk];
+    const glb = new Uint8Array(glbBufferLength);
+    let offset4 = 0;
+    for (const buffer of glbBuffer) {
+      glb.set(new Uint8Array(buffer), offset4);
+      offset4 += buffer.byteLength;
+    }
+    return { glb };
+  }
+  async getBlob(ctx) {
+    return new Blob([(await this.getData()).glb], { type: "model/gltf-binary" });
+  }
+  constructor(boundingBox) {
+    super();
+    this.fileExtension = "glb";
+    this.nodes = [];
+    this.meshes = [];
+    this.materials = [];
+    this.materialMap = /* @__PURE__ */ new Map();
+    this.accessors = [];
+    this.bufferViews = [];
+    this.binaryBuffer = [];
+    this.byteOffset = 0;
+    const tmpV7 = Vec3();
+    Vec3.add(tmpV7, boundingBox.min, boundingBox.max);
+    Vec3.scale(tmpV7, tmpV7, -0.5);
+    this.centerTransform = Mat4.fromTranslation(Mat4(), tmpV7);
+  }
+};
+
+// src/messages/structural-geometry.ts
+var StructuralGeometryUnsupported = class extends Error {
+  constructor() {
+    super(...arguments);
+    this.name = "StructuralGeometryUnsupported";
+  }
+};
+var StructuralGeometryLimit = class extends Error {
+  constructor() {
+    super(...arguments);
+    this.name = "StructuralGeometryLimit";
+  }
+};
+async function captureStructuralGeometry(controller, expected, timeout = 3e4, signal) {
+  const canvas = controller.plugin.canvas3d;
+  if (!canvas) throw new Error("The exported scene has no native canvas.");
+  const ready = () => {
+    const structure = controller.getStructureData();
+    return structure?.elementCount === expected.atoms && controller.trajectory.getTrajectoryState().currentFrame === expected.frame && !controller.plugin.state.data.behaviors.isUpdating.value && canvas.commitQueueSize.value === 0;
+  };
+  const camera2 = await readCanvasDraw(canvas, () => controller.getCameraSnapshot(), timeout, signal, ready);
+  if (!camera2 || camera2.mode !== "perspective") throw new StructuralGeometryUnsupported("Select a perspective camera.");
+  const clips = controller.plugin.managers.structure.component.state.options.clipObjects.objects;
+  if (clips.length !== expected.sections.length || clips.some((clip, index) => {
+    const section = expected.sections[index];
+    return clip.type !== "plane" || clip.invert !== section.invert || section.point_angstrom.some((value, axis) => Math.abs(value - clip.position[axis]) > 1e-8) || JSON.stringify(clip.rotation) !== JSON.stringify(clipPlaneRotation(section.normal));
+  })) throw new Error("The canvas did not receive the saved structural sections.");
+  const exporter = new GlbExporter(Box3D());
+  const geometry = [];
+  const rendered = new Set(canvas.getRenderObjects());
+  const tree = controller.plugin.state.data.tree;
+  const { width, height } = canvas.camera.viewport;
+  let drawBudget = 0;
+  for (const cell of controller.plugin.state.data.cells.values()) {
+    if (!cell.obj || cell.state.isHidden || cell.transform.transformer.id !== "ms-plugin.structure-representation-3d") {
+      continue;
+    }
+    const representation = cell.obj;
+    for (const object of representation.data.repr.renderObjects) {
+      const values2 = object.values;
+      if (!rendered.has(object) || !object.state.visible || !values2.drawCount.ref.value) continue;
+      if (!["mesh", "spheres", "cylinders"].includes(object.type) || values2.dClipObjectCount.ref.value !== expected.sections.length) {
+        throw new StructuralGeometryUnsupported(`Unsupported structural object or clipping state: ${object.type}`);
+      }
+      if (values2.dTransparency.ref.value && values2.uAlpha.ref.value >= 1) {
+        throw new StructuralGeometryUnsupported("Local transparency would become opaque in the Blender mesh.");
+      }
+      drawBudget += values2.drawCount.ref.value * values2.uInstanceCount.ref.value;
+      if (drawBudget > 15e5) {
+        throw new StructuralGeometryLimit("The native structure exceeds the Blender geometry export budget.");
+      }
+      signal?.throwIfAborted();
+      await exporter.add(object, canvas.webgl, SyncRuntimeContext);
+      geometry.push({ type: object.type, instances: values2.uInstanceCount.ref.value });
+    }
+  }
+  if (!geometry.length) throw new StructuralGeometryUnsupported("The canvas has no supported visible structural geometry.");
+  const bytes = (await exporter.getData()).glb;
+  signal?.throwIfAborted();
+  if (!ready() || tree !== controller.plugin.state.data.tree || width !== canvas.camera.viewport.width || height !== canvas.camera.viewport.height || JSON.stringify(camera2) !== JSON.stringify(controller.getCameraSnapshot())) {
+    throw new Error("The scene changed while reading its native geometry.");
+  }
+  if (bytes.length > 12 * 1024 * 1024) throw new StructuralGeometryLimit("The native Blender mesh exceeds 12 MiB.");
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += 8192) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
+  }
+  return { camera: camera2, geometry, size_px: [width, height], glb: btoa(binary) };
+}
+
 // src/messages/frontend-requests.ts
 function captureKey(message) {
   return typeof message?.request_id === "string" && message.request_id.length > 0 && typeof message?.capture_revision === "string" && message.capture_revision.length > 0 ? JSON.stringify([message.request_id, message.capture_revision]) : null;
@@ -197935,6 +199022,22 @@ async function handleFrontendRequest(controller, message, send, capture) {
           releasePresentation?.();
         }
         let frame2;
+        let structuralGeometry;
+        if (message.structural_geometry !== void 0) {
+          const options2 = message.structural_geometry;
+          const remaining = Math.min(timeout, 3e4) - (performance.now() - started);
+          if (message.movie_frame !== void 0 || message.movie_preview !== void 0 || captured.playback.playing || options2?.version !== 1 || !controller.getStructureData || !controller.trajectory || !(remaining > 0)) {
+            throw new Error("Structural capture requires a paused canvas and its own draw request.");
+          }
+          structuralGeometry = await captureStructuralGeometry(controller, {
+            atoms: options2.atoms,
+            frame: captured.structure_index,
+            sections: options2.sections
+          }, remaining, capture?.signal);
+          if (JSON.stringify(structuralGeometry.camera) !== JSON.stringify(captured.snapshot)) {
+            throw new Error("The camera moved before structural geometry was captured.");
+          }
+        }
         if (message.movie_frame !== void 0) {
           if (message.movie_preview !== void 0) throw new Error("Movie frame export cannot run a preview clock.");
           const remaining = Math.min(timeout, 3e5) - (performance.now() - started);
@@ -197955,7 +199058,8 @@ async function handleFrontendRequest(controller, message, send, capture) {
           ok: true,
           capture_version: 2,
           ...captured,
-          ...frame2 ? { movie_frame: frame2 } : {}
+          ...frame2 ? { movie_frame: frame2 } : {},
+          ...structuralGeometry ? { structural_geometry: structuralGeometry } : {}
         });
         return;
       }
@@ -202966,7 +204070,7 @@ function makeMissingAuthorityReporter(el) {
   };
 }
 function reportSceneRuntimeMismatch(el, canvasTarget, sceneVersion) {
-  const runtimeVersion = true ? "0.26.0" : "";
+  const runtimeVersion = true ? "0.26.0+176.gf7dd09cf" : "";
   if (typeof sceneVersion !== "string" || !sceneVersion || !runtimeVersion) return;
   const release = (version) => version.split("+")[0].split(".dev")[0];
   if (release(sceneVersion) === release(runtimeVersion)) return;
@@ -204180,6 +205284,7 @@ function render({ model, el, runtimeSource }) {
           max_buffer_bytes: 16 * 1024 * 1024,
           transferable_array_buffer: false,
           visual_state_capture: [1, 2],
+          structural_geometry_capture: [1],
           point_placement: [1],
           movie_preview: [1],
           movie_frame_capture: [1],

@@ -5,9 +5,11 @@ import type { MovingVisualSnapshot } from "./visual-state-snapshot";
 import { captureMovieFrame } from "./movie-frame-capture";
 import { readMovieEnvironment } from "../managers/movie-environment";
 import { isStudioImageRequest } from "../managers/studio-image-exports";
+import { captureStructuralGeometry, type StructuralGeometryController } from "./structural-geometry";
 
 type RequestController = Pick<MolSysViewerController, "getCameraSnapshot" | "getImageDataUri" | "onTrajectoryState" | "plugin">
     & Partial<Pick<MolSysViewerController, "moviePreviewClock" | "readMovieExportOverlays" | "snapshotMovieOverlays" | "getComparisonCamera">>
+    & Partial<Pick<StructuralGeometryController, "getStructureData" | "trajectory">>
     & { prepareMovingVisualCapture?(): void; readMovingVisualState?(): MovingVisualSnapshot | undefined;
         retainMovingCapturePresentation?(capture: Promise<unknown>): () => void };
 
@@ -134,6 +136,21 @@ export async function handleFrontendRequest(controller: RequestController, messa
                 try { captured = await pendingDraw; }
                 finally { releasePresentation?.(); }
                 let frame: Record<string, unknown> | undefined;
+                let structuralGeometry;
+                if (message.structural_geometry !== undefined) {
+                    const options = message.structural_geometry;
+                    const remaining = Math.min(timeout, 30000) - (performance.now() - started);
+                    if (message.movie_frame !== undefined || message.movie_preview !== undefined || captured.playback.playing
+                        || options?.version !== 1 || !controller.getStructureData || !controller.trajectory || !(remaining > 0)) {
+                        throw new Error("Structural capture requires a paused canvas and its own draw request.");
+                    }
+                    structuralGeometry = await captureStructuralGeometry(controller as StructuralGeometryController, {
+                        atoms: options.atoms, frame: captured.structure_index, sections: options.sections,
+                    }, remaining, capture?.signal);
+                    if (JSON.stringify(structuralGeometry.camera) !== JSON.stringify(captured.snapshot)) {
+                        throw new Error("The camera moved before structural geometry was captured.");
+                    }
+                }
                 if (message.movie_frame !== undefined) {
                     if (message.movie_preview !== undefined) throw new Error("Movie frame export cannot run a preview clock.");
                     const remaining = Math.min(timeout, 300000) - (performance.now() - started);
@@ -146,7 +163,8 @@ export async function handleFrontendRequest(controller: RequestController, messa
                     if (!current || pose(current) !== pose(captured)) throw new Error("Movie scene moved during screenshot.");
                 }
                 if (!capture?.signal.aborted) send({ ...correlation, ok: true, capture_version: 2, ...captured,
-                    ...(frame ? { movie_frame: frame } : {}) });
+                    ...(frame ? { movie_frame: frame } : {}),
+                    ...(structuralGeometry ? { structural_geometry: structuralGeometry } : {}) });
                 return;
             }
             // Read inside the didDraw callback. A Promise continuation can run

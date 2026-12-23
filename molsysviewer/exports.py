@@ -249,15 +249,38 @@ class ExportManager:
         is found on PATH unless an executable is supplied. Rendering uses
         CPU by default. An NVIDIA UUID explicitly selects OptiX.
         """
+        studio = self._new_cycles_studio(blender_executable, samples, gpu_uuid, frozen_geometry=frozen_geometry)
+        studio.bind_project(filename, session_path)
+        self._install_cycles_studio(studio)
+
+    @digest()
+    def configure_live_cycles_still(
+        self, path: str | Path, *, blender_executable: str | Path | None = None,
+        samples: int = 32, gpu_uuid: str | None = None, skip_digestion: bool = False,
+    ) -> None:
+        """Prepare and render the current notebook scene from Studio's Export panel.
+
+        Choose an unused ZIP path and an optional Blender 4.5 LTS executable.
+        Use a paused perspective canvas with structural representations, static
+        regions and structural sections. The ZIP contains an editable Blender
+        project, the source session, the Cycles PNG and its provenance.
+        """
+        from .viewer._cycles_geometry import bundle_destination
+
+        studio = self._new_cycles_studio(blender_executable, samples, gpu_uuid, output=bundle_destination(Path(path)))
+        self._install_cycles_studio(studio)
+
+    def _new_cycles_studio(self, blender_executable, samples, gpu_uuid, **options):
         from .viewer._cycles_studio import CyclesStudio
 
         if self._view.closed:
             raise RuntimeError("The MolSysViewer view is closed.")
         if self._cycles_studio is not None and self._cycles_studio.job_id is not None:
             raise RuntimeError("Cancel the current Cycles job before reconfiguring it.")
-        self._cycles_studio = CyclesStudio(
-            self._view, filename, session_path, blender_executable, samples, gpu_uuid, frozen_geometry=frozen_geometry
-        )
+        return CyclesStudio(self._view, blender_executable, samples, gpu_uuid, **options)
+
+    def _install_cycles_studio(self, studio):
+        self._cycles_studio = studio
         if self._linked_cycles_preview is not None:
             self._linked_cycles_preview.close()
         self._cycles_studio.publish()

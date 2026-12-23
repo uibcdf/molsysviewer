@@ -15,7 +15,7 @@ from molsysviewer import load_session
 
 ROOT = Path(__file__).resolve().parents[2]
 CAPTURE = ROOT / "molsysviewer/js/tests/perf/frozen-blender-scene.mjs"
-IMPORT = Path(__file__).with_name("blender_frozen_scene.py")
+IMPORT = ROOT / "molsysviewer/_private/blender_frozen_scene.py"
 
 
 def freeze(session, work):

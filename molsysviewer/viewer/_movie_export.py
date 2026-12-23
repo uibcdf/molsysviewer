@@ -77,12 +77,12 @@ def _escape_metadata(value):
     return value
 
 
-class _MovieExport:
-    def __init__(self, movie, sampling, width, height, include_overlays, sample_level):
+class _MovieCapture:
+    def __init__(self, movie, capability):
         view = movie._view
         check_movie_revision(movie)
         live_capture_version(view, required=2)
-        if 1 not in view._frontend_capabilities.get("movie_frame_capture", []):
+        if 1 not in view._frontend_capabilities.get(capability, []):
             raise FrontendRequestError(reason="movie_export_not_supported")
         if (
             movie._export_job is not None
@@ -94,9 +94,32 @@ class _MovieExport:
         self.timeline = movie._require_timeline()
         if self.timeline.has_appearance and 1 not in view._frontend_capabilities.get("movie_appearance", []):
             raise FrontendRequestError(reason="movie_appearance_not_supported")
+        self.overlay_revision = overlay_revisions(view)
+        self.id = uuid4().hex
+        self.revisions = _revisions(view)
+
+    def checked_scene(self, view):
         scene = view.export_state(skip_digestion=True)
         self.timeline.check_binding(view._source_state_binding(), scene)
         self.timeline.check_scene(scene)
+        return scene
+
+    def validate(self, movie):
+        live_capture_version(movie._view, required=2)
+        if (
+            movie._export_job is not self
+            or movie._timeline is not self.timeline
+            or self.revisions != _revisions(movie._view)
+            or not overlays_unchanged(movie._view, self.overlay_revision)
+        ):
+            raise FrontendRequestError(reason="movie_export_superseded")
+
+
+class _MovieExport(_MovieCapture):
+    def __init__(self, movie, sampling, width, height, include_overlays, sample_level):
+        super().__init__(movie, "movie_frame_capture")
+        view = movie._view
+        scene = self.checked_scene(view)
         excluded = _visible_overlays(view, scene)
         required, context = overlay_requirements(view, scene)
         self.required_overlays = required if include_overlays else []
@@ -105,9 +128,6 @@ class _MovieExport:
             for version in view._frontend_capabilities.get("movie_overlay_capture", [])
         ):
             raise FrontendRequestError(reason="movie_overlay_capture_not_supported")
-        self.overlay_revision = overlay_revisions(view)
-        self.id = uuid4().hex
-        self.revisions = _revisions(view)
         self.manifest = {
             "schema": "molsysviewer.movie_export@1",
             "job_id": self.id,
@@ -138,17 +158,6 @@ class _MovieExport:
             "movie_frame_capture_version": 1,
             "configured_bundle_sha256": view.widget.runtime_bundle_digest,
         }
-
-    def validate(self, movie):
-        live_capture_version(movie._view, required=2)
-        if (
-            movie._export_job is not self
-            or movie._timeline is not self.timeline
-            or self.revisions != _revisions(movie._view)
-            or not overlays_unchanged(movie._view, self.overlay_revision)
-        ):
-            raise FrontendRequestError(reason="movie_export_superseded")
-
 
 class _FrameSink:
     def __init__(self, directory, format, width, height, sampling, manifest, executable):

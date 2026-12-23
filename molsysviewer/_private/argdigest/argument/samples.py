@@ -10,7 +10,8 @@ from molsysviewer._private.exceptions import ArgumentError
 
 
 def digest_samples(samples, caller=None):
-    purpose = "Cycles samples" if caller == "molsysviewer.exports.configure_cycles_still" else "palette samples"
+    cycles = caller in {"molsysviewer.exports.configure_cycles_still", "molsysviewer.exports.configure_live_cycles_still"}
+    purpose = "Cycles samples" if cycles else "palette samples"
     if isinstance(samples, bool) or not isinstance(samples, int):
         raise ArgumentError(
             "samples", value=samples, caller=caller, message=f"expected a whole number of {purpose}"

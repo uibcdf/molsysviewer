@@ -3,6 +3,7 @@
 import asyncio
 import json
 import math
+import os
 import shutil
 import tempfile
 import time
@@ -16,12 +17,20 @@ from .._private.cycles_worker import _UUID, OptixDeviceUnavailable, _sha256, ren
 from .._private.smonitor_emit import emit_suppressed_exception
 from ..loaders._source_records import _source_binding
 from ..session import load_session
+from ._cycles_geometry import (
+    _tracked_sections,
+    build_structural_project,
+    bundle_destination,
+    capture_structural_scene,
+    stage_bundle,
+)
 from .visual_capture import (
     _capture_owned_call,
     _scene_key,
     finish_live_capture,
     prepare_live_capture,
     send_live_capture,
+    write_captured_state,
 )
 
 _CHANGED = "The view differs from the prepared Cycles scene. Reopen the matching session and pause playback."
@@ -31,21 +40,16 @@ def _linked_scene(state):
     return _scene_key({**state, "sections": []}, version=2)
 
 
-def _tracked_sections(state):
-    result = []
-    for row in state["sections"]:
-        point = [10 * value for value in row["point"]]
-        normal = row["normal"]
-        if not all(math.isfinite(value) for value in (*point, *normal)) or math.hypot(*normal) < 1e-10:
-            raise ValueError("Select finite structural section coordinates and a nonzero normal.")
-        result.append({"tag": row["tag"], "point_angstrom": point, "normal": normal,
-                       "invert": row.get("invert", False), "hidden": row.get("hidden", False)})
-    return result
-
-
 @dep_digest("blender")
 def _default_executable():
     return Path(shutil.which("blender")).resolve(strict=True)
+
+
+def cycles_executable(blender_executable):
+    executable = _default_executable() if blender_executable is None else Path(blender_executable).expanduser().resolve()
+    if not executable.is_file() or shutil.which(executable) is None:
+        raise ValueError("Select a runnable Blender 4.5 LTS executable.")
+    return executable
 
 
 def _binding(view, state):
@@ -57,7 +61,7 @@ def _binding(view, state):
 
 
 class CyclesStudio:
-    def __init__(self, view, filename, session_path, blender_executable, samples, gpu_uuid, *, frozen_geometry=False):
+    def __init__(self, view, blender_executable, samples, gpu_uuid, *, frozen_geometry=False, output=None):
         if type(frozen_geometry) is not bool:
             raise ValueError("Select whether the project contains frozen structural geometry.")
         if type(samples) is not int or not 1 <= samples <= 4096:
@@ -65,26 +69,28 @@ class CyclesStudio:
         if gpu_uuid is not None and (not isinstance(gpu_uuid, str) or not _UUID.fullmatch(gpu_uuid)):
             raise ValueError("Select OptiX with a complete NVIDIA GPU UUID.")
         self.view = view
-        self.executable = (
-            _default_executable() if blender_executable is None else Path(blender_executable).expanduser().absolute()
-        )
-        if not self.executable.is_file() or shutil.which(self.executable) is None:
-            raise ValueError("Select a runnable Blender 4.5 LTS executable.")
+        self.executable = cycles_executable(blender_executable)
+        self.executable_sha256 = _sha256(self.executable)
+        self.frozen_geometry = frozen_geometry or output is not None
+        self.output = output
+        self.samples, self.gpu_uuid = samples, gpu_uuid
+        self.phase, self.error = "idle", None
+        self.job_id = self.task = self.handle = None
+
+    def bind_project(self, filename, session_path):
         self.project = Path(filename).expanduser().resolve(strict=True)
         source = Path(session_path).expanduser().resolve(strict=True)
         if self.project.suffix.lower() != ".blend" or source.suffix.lower() != ".msv":
             raise ValueError("Select a trusted .blend project and its matching .msv session.")
         self.project_sha256 = _sha256(self.project)
-        self.executable_sha256 = _sha256(self.executable)
         self.source_sha256 = _sha256(source)
-        self.frozen_geometry = frozen_geometry
         reference = load_session(source)
         try:
             state = reference.export_state()
             reading = state.get("view", {})
             if reference.molsys is None or reading.get("trajectory_comparison"):
                 raise ValueError("This Cycles route requires a prepared molecular scene with one canvas.")
-            if not frozen_geometry and reference.molsys.structures.n_structures != 1:
+            if not self.frozen_geometry and reference.molsys.structures.n_structures != 1:
                 raise ValueError("This Cycles route requires a prepared scene with one structure.")
             self.structure_index = reading["structure_index"]
             self.scene = _scene_key(state, version=2)
@@ -94,9 +100,6 @@ class CyclesStudio:
             reference.close()
         if _sha256(source) != self.source_sha256:
             raise ValueError("The source session changed during configuration.")
-        self.samples, self.gpu_uuid = samples, gpu_uuid
-        self.phase, self.error = "idle", None
-        self.job_id = self.task = self.handle = None
 
     def publish(self):
         if self.view._ready and not self.view.closed:
@@ -175,6 +178,8 @@ class CyclesStudio:
                 view._frontend_requests.cancel(request)
 
     async def render(self):
+        if self.output is not None:
+            return await self._render_live()
         camera = await self.capture()
         self.phase = "rendering"
         self.publish()
@@ -187,6 +192,36 @@ class CyclesStudio:
                 executable_sha256=self.executable_sha256,
             )
             return studio_cycles_still(png, observation), observation
+
+    async def _render_live(self):
+        destination = bundle_destination(self.output)
+        captured, packet, mesh = await capture_structural_scene(self.view)
+        with tempfile.TemporaryDirectory(dir=destination.parent, prefix=".msv-live-cycles-") as scratch:
+            work = Path(scratch)
+            session = work / "scene.msv"
+            await _capture_owned_call(
+                self.view, lambda: write_captured_state(self.view, captured, session, kind="session"),
+                deadline=time.monotonic() + 12,
+            )
+            packet.update(session_sha256=_sha256(session), samples=self.samples)
+            self.phase = "rendering"
+            self.publish()
+            project = await build_structural_project(self.executable, self.executable_sha256, packet, mesh, work / "build")
+            png = work / "still.png"
+            observation = await render_still(
+                self.executable, project, png, width=packet["size_px"][0], height=packet["size_px"][1],
+                samples=self.samples, gpu_uuid=self.gpu_uuid, project_sha256=_sha256(project),
+                executable_sha256=self.executable_sha256,
+            )
+            still = studio_cycles_still(png, observation)
+            receipt = work / "render.json"
+            receipt.write_text(json.dumps({"capture": packet, "render": observation}, allow_nan=False), encoding="utf-8")
+            bundle = work / "result.zip"
+            await stage_bundle(bundle, [(path, path.name) for path in (project, session, png, receipt)])
+            if self.view.closed or self.phase == "cancelling":
+                raise asyncio.CancelledError
+            os.link(bundle, destination)
+            return still, {**observation, "project_bundle": str(destination)}
 
     def complete(self, task):
         self.task = None
@@ -241,7 +276,7 @@ def cycles_studio_action(view, content):
         raise ValueError("Start or cancel the Cycles render in the embedded Studio.")
     studio = view.export._cycles_studio
     if studio is None:
-        raise ValueError("Configure a prepared Cycles project in Python first.")
+        raise ValueError("Configure Cycles in Python first.")
     if content["action"] == "cycles_still_cancel":
         studio.cancel(content.get("job_id"))
     else:

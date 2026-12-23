@@ -400,6 +400,23 @@ dimensions and captured camera. The still stays on that camera while
 you continue to navigate in Mol*. You can download the original PNG
 or dismiss the result.
 
+### Preparing a structural still in Jupyter
+
+Use the current molecular canvas to prepare an editable Blender project
+and render its still in one step. Configure an unused ZIP path with
+`view.export.configure_live_cycles_still("structure.zip")`. Pass the path
+to Blender 4.5 LTS as `blender_executable` if needed. Pause playback, choose a
+perspective camera and use **Render with Cycles** under **Studio → Export**.
+
+The ZIP contains `scene.blend`, `scene.msv`, `still.png` and `render.json`.
+Open the extracted `scene.blend` to edit the geometry, camera and
+lighting. The project uses a Cycles lighting rig. Molecular geometry and
+structural sections come from the displayed frame. The active atom
+selection is recorded in the receipt and the session. Use a scene with
+static regions whose native meshes fit within 12 MiB. Use the other
+MolSysViewer export routes for measurements, overlays, shapes, local
+transparency or comparison canvases.
+
 ### Rendering a prepared still
 
 For a prepared 181L or TcTIM project in a development installation,

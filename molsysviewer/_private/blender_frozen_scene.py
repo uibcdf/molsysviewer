@@ -44,7 +44,7 @@ def build(packet_path, output):
         if file_digest(stream, "sha256").hexdigest() != packet["geometry_sha256"]:
             raise ValueError("The captured geometry changed before import.")
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    if bpy.app.version[:2] != (4, 5):
+    if bpy.app.version[:2] != (4, 5) or not bpy.app.build_options.cycles:
         raise ValueError("Use Blender 4.5 LTS for this development workflow.")
     if bpy.ops.import_scene.gltf(filepath=str(packet_path.with_name("structure.glb"))) != {"FINISHED"}:
         raise ValueError("Blender did not import the captured structural geometry.")
@@ -78,6 +78,16 @@ def build(packet_path, output):
     scene.render.resolution_x, scene.render.resolution_y = packet["size_px"]
     scene.render.resolution_percentage = 100
     scene.render.filepath = "//"
+    if "lighting_script_sha256" in packet:
+        # Load the packaged rig from the same directory as this worker.
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        from blender_cycles_still import light_scene
+
+        light_scene(scene, camera)
+        scene.render.engine = "CYCLES"
+        scene.cycles.device = "CPU"
+        scene.cycles.samples = packet.get("samples", 32)
+        scene.render.film_transparent = True
     scene["Å per Blender unit"] = packet["angstrom_per_blender_unit"]
     scene["MolSysViewer structure index"] = packet["structure_index"]
     bpy.data.texts.new("MolSysViewer source").write(packet_path.read_text(encoding="utf-8"))

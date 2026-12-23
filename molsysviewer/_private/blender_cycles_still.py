@@ -41,6 +41,36 @@ def movie_lighting(sample):
     return ambient, direct
 
 
+def light_scene(scene, camera, ambient=AMBIENT_STRENGTH, energies=None):
+    import bpy
+    from mathutils import Vector
+
+    if energies is None:
+        energies = tuple(row[2] for row in LIGHTS)
+    bpy.context.view_layer.update()
+    camera_rotation = camera.matrix_world.to_quaternion()
+    for obj in scene.objects:
+        if obj.type == "LIGHT":
+            obj.hide_render = True
+    rig = bpy.data.collections.new("MolSysViewer CPU still lights")
+    scene.collection.children.link(rig)
+    applied_lights = []
+    for (name, direction, _, angle), energy in zip(LIGHTS, energies, strict=True):
+        light = bpy.data.lights.new(name, "SUN")
+        light.energy = energy
+        light.angle = angle
+        obj = bpy.data.objects.new(name, light)
+        rig.objects.link(obj)
+        obj.rotation_euler = (camera_rotation @ -Vector(direction)).to_track_quat("-Z", "Y").to_euler()
+        applied_lights.append((name, direction, light.energy, light.angle))
+    scene.world = bpy.data.worlds.new("MolSysViewer neutral environment")
+    scene.world.use_nodes = True
+    background = scene.world.node_tree.nodes.get("Background")
+    background.inputs["Color"].default_value = (*AMBIENT_COLOR, 1.0)
+    background.inputs["Strength"].default_value = ambient
+    return applied_lights, background
+
+
 def _enable_optix(scene, requested):
     if os.environ.get("CUDA_VISIBLE_DEVICES") != requested["uuid"]:
         raise RuntimeError("The selected NVIDIA device is not isolated in this Blender process")
@@ -249,31 +279,9 @@ def render(work):
         else {}
     )
     animated = "lighting" in sampled
-    ambient, energies = (
-        movie_lighting(sampled["lighting"]) if animated else (AMBIENT_STRENGTH, tuple(row[2] for row in LIGHTS))
-    )
     # Light a detached copy of the saved scene from the actual camera pose.
-    bpy.context.view_layer.update()
-    camera_rotation = camera.matrix_world.to_quaternion()
-    for obj in scene.objects:
-        if obj.type == "LIGHT":
-            obj.hide_render = True
-    rig = bpy.data.collections.new("MolSysViewer CPU still lights")
-    scene.collection.children.link(rig)
-    applied_lights = []
-    for (name, direction, _, angle), energy in zip(LIGHTS, energies, strict=True):
-        light = bpy.data.lights.new(name, "SUN")
-        light.energy = energy
-        light.angle = angle
-        obj = bpy.data.objects.new(name, light)
-        rig.objects.link(obj)
-        obj.rotation_euler = (camera_rotation @ -Vector(direction)).to_track_quat("-Z", "Y").to_euler()
-        applied_lights.append((name, direction, light.energy, light.angle))
-    scene.world = bpy.data.worlds.new("MolSysViewer neutral environment")
-    scene.world.use_nodes = True
-    background = scene.world.node_tree.nodes.get("Background")
-    background.inputs["Color"].default_value = (*AMBIENT_COLOR, 1.0)
-    background.inputs["Strength"].default_value = ambient
+    lighting = movie_lighting(sampled["lighting"]) if animated else ()
+    applied_lights, background = light_scene(scene, camera, *lighting)
 
     scene.render.engine = "CYCLES"
     scene.cycles.device = "CPU"
