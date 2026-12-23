@@ -59,6 +59,12 @@ documents, and historical audits.
 
 ## Current status and planning
 
+The proposed [View and Viewer work plan](view_and_viewer_work_plan.md)
+follows the 181L Studio review. Start with the
+[design decisions](view_and_viewer_work_plan.md#decisions-for-review) for
+independent scenes, notebook and desktop tabs, project recovery and the
+coordinated class rename.
+
 The [rendering plan](pre_1_0_rendering_work_plan.md) covers reliable capture,
 measured performance, publication figures and the optional Blender workflow.
 The [0.26.0 work plan](next_tag_0_26.md) records scientific integrity,

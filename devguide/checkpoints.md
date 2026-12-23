@@ -2,9 +2,16 @@
 
 ## Resume in one page
 
-**2026-12-23 — 1.0 scope reviewed and human walkthrough prepared.**
-Resume with the [human review](pre_1_0_human_review.md), including Movie
-authoring, keyboard navigation and reopening. The [public contract review](pre_1_0_expansion_work_plan.md#public-contract-before-documentation)
+**2026-12-23 — Human review in progress. View and Viewer design proposed.**
+The 181L copy and independent translation appeared below the original in
+JupyterLab. The maintainer verified that the independent translation left
+the original coordinates unchanged. Resume the
+[design discussion](view_and_viewer_work_plan.md#decisions-for-review)
+on tabbed views and the coordinated Python rename. The next observation
+on the current code is **Jupyter save and reopen** in the
+[Studio walkthrough](pre_1_0_human_review.md#studio-in-jupyterlab), followed
+by Movie authoring, keyboard navigation and reopening.
+The [public contract review](pre_1_0_expansion_work_plan.md#public-contract-before-documentation)
 records the scope to document while MolSysMT completes its documentation.
 Studio prepares editable structural stills with external Blender 4.5 LTS.
 Python and Studio can render structural Movies to MP4 using Cycles CPU,
@@ -17,8 +24,8 @@ The scoped API, reporting and Movie checks in `MolI_dev@3.14` passed
 777 tests, with three live Jupyter cases skipped. The regenerated
 [capability audit](capability_audit.md) records 37 Movie methods and the
 public API snapshot has no drift. A headless pentalanine check verified the
-walkthrough's key times and the MSV round trip. Human observations, hosted
-CI and exact installed qualification are pending.
+walkthrough's key times and the MSV round trip. Remaining human observations,
+hosted CI and exact installed qualification are pending.
 
 **2026-12-21 — matched Mol* framing, trajectory recovery, a native Qt dock and publication proofs.**
 Start from Forgejo `main` in `MolI_dev@3.14`. The latest rendering
@@ -477,6 +484,13 @@ with its owner's reading packet. Record findings against the exact revision.
 ## What is next
 
 ### Resume development
+
+For the architecture discussion, start with the proposed
+[View and Viewer plan](view_and_viewer_work_plan.md) and its
+[181L acceptance exercise](view_and_viewer_work_plan.md#acceptance-exercise).
+The examples there describe a possible API. Use the
+[human review notebook steps](pre_1_0_human_review.md#studio-in-jupyterlab)
+for the current API.
 
 The [#33 admission review](pre_1_0_expansion_work_plan.md#candidate-scope-and-qualification)
 records the delivered controls, the proposed support scopes and the
