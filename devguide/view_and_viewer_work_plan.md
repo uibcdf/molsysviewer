@@ -1,6 +1,7 @@
 # MolSysViewer work plan for `View` and `Viewer` (approved direction)
 
-**Design checkpoint · 2026-12-23.** The maintainer supports tabbed views
+**Design checkpoint · 2026-12-23.** The maintainer supports tabbed views,
+[`.show()` as the primary presentation API](#proposed-python-experience)
 and both **Pin to view** and **Follow active view**. This plan specifies
 their behaviour for the canvas and for Studio/Add-ons. The defaults,
 API sketches and file format are design choices to test. The application
@@ -93,7 +94,8 @@ visible GPU qualification.
 1. Run only the first cell from the fixture in a fresh notebook. In
    **Saved result scores**, click **Saved pose A**. Wait for its result
    canvas in cell 1.
-2. Run `display(view)` in cell 2. Wait for both cards. Click **Saved pose B**
+2. Use the original IPython diagnostic call `display(view)` in cell 2
+   to repeat the same widget display. Wait for both cards. Click **Saved pose B**
    in **cell 1**. The new canvas appeared in cell 2. The counts for B in
    cells 1 and 2 were `[0, 1]`. Expect `[1, 0]`.
 3. Replace cell 2 with `print("cleared")` and run it. Wait for the card to
@@ -170,24 +172,29 @@ re-executed cell must target the object named by the code.
 
 ## Proposed Python experience
 
-These examples describe the intended API. Each workflow starts with the
-imports and `source` from the [baseline](#runnable-baseline), plus
-`from IPython.display import display`.
+Use **`view.show()`** for one scene and **`viewer.show()`** for a
+collection. Teach these calls in both Jupyter and standalone examples.
+Users need no IPython imports. MolSysViewer handles notebook integration
+inside the host adapter. The examples use the imports and `source`
+from the [baseline](#runnable-baseline) and describe the target API.
 
 ### One view in a notebook
 
 ```python
 view = msv.new_view(source)
 assert view.viewer is None
-display(view)
-viewer = view.viewer
-assert viewer.active_view is view
+view.show()
 ```
+
+Put the call on the last line of the cell. The first presentation of
+an unowned view creates its collection. In a later cell,
+`viewer = view.viewer` retrieves it and `viewer.active_view is view`
+holds until the user changes tabs. The bare expression `view` on the
+last line is also a notebook shortcut.
 
 Creating, loading, querying, styling, extracting and saving a scene should
 work without opening a window or allocating a widget or WebGL context.
-First display of an unowned view creates its visualizer. A final cell
-expression works like explicit display. A script can keep the view detached.
+A script can keep the view detached.
 Operations needing a live draw must identify or explicitly obtain a
 renderer. Report unavailable capabilities before starting dependent work.
 
@@ -196,7 +203,7 @@ renderer. Report unavailable capabilities before starting dependent work.
 ```python
 viewer = msv.Viewer(title="181L study")
 original = viewer.active_view
-display(viewer)
+viewer.show()
 ```
 
 An empty visualizer starts with one empty view and the welcome card.
@@ -218,8 +225,13 @@ viewer = msv.Viewer(original, ligand, title="181L study")
 viewer.activate_view(ligand)
 assert viewer.views[0] is original
 assert viewer.active_view is ligand
-display(viewer)
+viewer.show()
 ```
+
+In a separate cell, `original.show()` pins that output to 181L while
+the collection stays on Benzene. After clearing the collection output,
+`original.viewer.show()` brings back all its tabs. See the
+[redisplay rules](#jupyter-and-desktop) for repeated calls.
 
 Use `msv.View()` for an empty scene and `msv.new_view(source)` for
 molecular input. Reserve positional arguments to `msv.Viewer(*views)`
@@ -371,27 +383,37 @@ destination and keep the detached window intact.
 
 ### Jupyter and desktop
 
-In Jupyter the expression and current membership determine what appears.
+In Jupyter the object receiving `.show()` and its membership determine
+what appears. Check for repeat calls before choosing the destination.
 Never infer ownership from the cell number, execution count or title.
 
 | Notebook action | Expected behaviour |
 | --- | --- |
-| First `display(view)` with no owner | Create and display an implicit collection. Show the tab strip once a second view joins. The last expression in a cell follows the same rule. |
-| Repeat `display(view)` on the same owned object, even in the original cell | Pin the new output to that view. Leave the active tab unchanged. Re-executing the constructor instead creates a new object. |
-| Run or rerun `display(viewer)` or `display(view.viewer)` while owned | Show the whole collection at its last committed tab. Multiple displays share that selection. Separate collections keep independent selections. |
-| Clear the last output | Release its display resources. While Python retains the collection or an attached member, preserve tabs, order, names and state. Use `display(view.viewer)` to restore the area in the same kernel. Removing the view from the collection sets `view.viewer` to `None`. |
+| `view.show()` on an unowned view | Create and display an implicit collection. Show the tab strip once a second view joins. |
+| `view.show()` on an owned view | Request a pinned output for that view. Leave the collection's active tab unchanged. Displaying the collection alone does not count as showing each member separately. |
+| `viewer.show()` or `view.viewer.show()` while owned | Show the whole collection at its last committed tab. All outputs of that collection follow the same selection. |
+| Repeat `.show()` on the same object | Suppress duplicates while its requested output is opening or live. This includes repeating the initial `view.show()` that created the collection. Release suppression on failure or removal of the last such output. |
+| `view.show(force=True)` or `viewer.show(force=True)` | Bypass repeat suppression. Follow the same ownership rules. An owned view gives a pinned output. A collection gives another display of its tabs. Both reuse the same objects and molecular data. |
+| Clear the last output | Release display resources. While Python retains the collection or an attached member, preserve tabs, order, names and state. Use `view.viewer.show()` to restore the collection in the same kernel without forcing. Removing a member sets its `view.viewer` to `None`. |
 
-Keep `show()` suppression of repeated displays. Route both the first
-show and `show(force=True)` through the same presentation path as
-`display(view)`. Today [`show()`](../molsysviewer/viewer/visibility.py)
-returns the raw widget while [notebook display](../molsysviewer/viewer/core.py)
-uses a separate surface. Test result creation from both entry points.
+As a cell's last expression, `view` or `viewer` requests a fresh
+output for that object. Re-executing a constructor creates a new object.
+
+Today [`show()`](../molsysviewer/viewer/visibility.py) returns the raw
+widget while the [notebook display hook](../molsysviewer/viewer/core.py)
+uses a separate presentation surface. Unify both paths. The first
+or forced call returns a displayable presentation and a suppressed call
+returns `None`. Each rendered output gets its own route. Verify that a
+single call at the end of a cell produces exactly one output. Preserve
+the [visibility checks](../tests/test_visibility_semantics.py) for hidden
+regions and the whole system.
 Route actions and acknowledgements through the initiating output.
 A browser window remains connected to its kernel. Keep explicit widths
 on height changes. A view can supply initial dimensions to its implicit
 collection. Subsequent tab changes must leave the host's size alone.
 
-In standalone Qt, one window presents a visualizer. Reuse the application
+In standalone Qt, route `.show()` to the native host without importing
+IPython. One window presents a visualizer. Reuse the application
 and GUI thread for another window. Maintain the same Python operations
 and tab semantics across hosts. Verify native page, profile and bridge
 retirement when moving or closing a tab. Restrict moves to compatible live
@@ -693,8 +715,8 @@ alone cannot repair class-name detection.
 | Phase | Work and evidence needed to exit |
 | --- | --- |
 | 0 · Current regressions and baseline | Repair [two-output routing](#two-outputs-in-one-kernel) and [stale closure](#closing-a-result-after-it-moves) before the rename. Record controller and real notebook results separately, plus 181L performance, client revisions and work owners. |
-| 1 · Separate scene and display | Move add-on state and result ownership off the widget. Demonstrate headless use, suspend/resume, explicit rendering and cleanup. Audit `view.widget`, `show()`, `post_to_owner` and `set_dimensions()`. |
-| 2 · Public objects and migration | Implement membership, naming, both activation methods, removal and transfer through Python. Verify headless behaviour. Exercise the [coordinated rename](#coordinated-rename) with clients before integration. |
+| 1 · Separate scene and display | Move add-on state and result ownership off the widget. Unify `view.show()` and the notebook display hook. Demonstrate headless use, suspend/resume, explicit rendering and cleanup. Audit `view.widget`, `post_to_owner` and `set_dimensions()`. |
+| 2 · Public objects and migration | Implement `viewer.show()`, membership, naming, both activation methods, removal and transfer through Python. Verify headless behaviour. Exercise the [coordinated rename](#coordinated-rename) with clients before integration. |
 | 3 · Renderer experiment | Compare the three strategies on real Mol*. Set resource budgets, prove [draw completion](#activation-and-draw-completion) and recover from eviction, context loss and hidden edits. |
 | 4 · Jupyter and Studio | Implement the destination chooser, tabs and both popup modes. Pass [notebook redisplay](#jupyter-and-desktop) and the [mixed-window exercise](#mixed-window-exercise) in a real kernel, including keyboard use, late replies and blocked popups. Use in-memory views and single-view MSV. |
 | 5 · Standalone and embedding | Repeat supported actions in visible Qt. Confirm native disposal, transport isolation, capability gating and a client embedding. Record unsupported popup cases separately. |
@@ -734,25 +756,30 @@ in `MolI_dev@3.14`. Run the interactive checks in phase 4 and repeat
 supported visual actions in standalone Qt in phase 5. Only phase 6
 requires the new project format.
 
-1. Open 181L, dock Studio, pick and label a benzene atom. Record its
-   identity, the source coordinates, camera and 1,441-atom count.
+1. Create `original` from 181L and run `original.show()` in its own
+   cell without importing IPython. Check one output and no duplicate
+   from a second call in another cell. Dock Studio, pick and label a
+   benzene atom. Record its identity, source coordinates, camera and
+   1,441-atom count.
 2. Present the copy, extract benzene and translate the original by +1 Å
    along X as an independent result. Check the resulting displacement,
    unchanged original and mapped ligand identity. Rename and reorder the
    tabs. Verify the same Python references and independent selections.
-3. Await activation of the translation. Display the original in another
-   cell and confirm it stays pinned while the collection shows the
-   translation. Issue a capture from the original and switch tabs before
+3. Await activation of the translation. Run `original.show(force=True)`
+   in another cell and confirm it stays pinned while the collection shows
+   the translation. Issue a capture from the original and switch tabs before
    completion. Inspect the saved image and camera. Repeat with an
    interrupted request and a late reply. Check that no other view
    receives the result.
 4. Detach, rejoin, close a tab and reattach the retained Python object.
    Rerun the first display cell without reconstructing the original,
    then clear every output while retaining the original in Python.
-   Call `display(original.viewer)` and check tab order, active identity,
-   titles, cameras and the original Python references. Close the original
-   and exercise its surviving results. Retire the whole collection.
-   Repeat with a blocked popup.
+   Call `original.viewer.show()` and check tab order, active identity,
+   titles, cameras and the original Python references. Bind
+   `viewer = original.viewer` and compare `viewer.show(force=True)` with
+   the bare `viewer` and `original` shortcuts. Verify result placement
+   from every entry point. Close the original and exercise its surviving
+   results. Retire the collection. Repeat with a blocked popup.
 5. Use pentalanine structures `[0, 8, 3]` to catch wrong-frame recovery.
    Verify the actual draw, Movie keys, picks and camera after switching,
    editing a hidden view and reopening a single MSV in a fresh process.
