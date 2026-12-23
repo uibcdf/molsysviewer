@@ -109,6 +109,7 @@ test("scene toggles spin and swing with mutual exclusion", async () => {
         canvas3d: {
             props: {
                 trackball: { animate: { name: "off", params: {} } },
+                renderer: {},
             },
             setProps: (props: any) => {
                 setPropsCalls.push(props);
@@ -151,16 +152,20 @@ test("scene toggles spin and swing with mutual exclusion", async () => {
 
 test("scene toggleBackground flips dark mode and reuses cached renderer snapshots", async () => {
     const setPropsCalls: any[] = [];
+    const css = new Map<string, string>();
     const plugin: any = {
         canvas3d: {
             props: {
                 renderer: { backgroundColor: 0xffffff, lightIntensity: 0.8, ambientIntensity: 0.6 },
                 camera: { radius: 12 },
             },
-            setProps: (props: any) => setPropsCalls.push(props),
+            setProps: (props: any) => {
+                setPropsCalls.push(props);
+                Object.assign(plugin.canvas3d.props, props);
+            },
         },
     };
-    const handler = new SceneHandlers(plugin, {} as any, {
+    const handler = new SceneHandlers(plugin, { style: { setProperty: css.set.bind(css) } } as any, {
         clearShapes: async () => {},
         clearLabels: async () => {},
         getComponents: () => [],
@@ -170,15 +175,18 @@ test("scene toggleBackground flips dark mode and reuses cached renderer snapshot
         notify: (_msg: any) => {},
     });
 
+    assert.equal(css.get("--msv-canvas-background"), "#ffffff");
     await handler.toggleBackground("dark");
     assert.strictEqual(handler.isDarkMode, true);
     const darkRenderer = setPropsCalls[0]?.renderer ?? {};
     assert.strictEqual(darkRenderer.backgroundColor, 0x101010);
+    assert.equal(css.get("--msv-canvas-background"), "#101010");
 
     await handler.toggleBackground("light");
     assert.strictEqual(handler.isDarkMode, false);
     const lightRenderer = setPropsCalls[1]?.renderer ?? {};
     assert.strictEqual(lightRenderer.backgroundColor, 0xffffff);
+    assert.equal(css.get("--msv-canvas-background"), "#ffffff");
 });
 
 test("scene clipping excludes hidden sections while retaining visible sections", async () => {

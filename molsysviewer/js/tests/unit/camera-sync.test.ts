@@ -40,7 +40,7 @@ function fixture() {
     const camera = new Camera();
     const didDraw = new BehaviorSubject(0), commited = new Subject<number>(), drag = new Subject<any>();
     let request: any, requested = 0, requestedDraws = 0;
-    const canvas: any = { camera, didDraw, commited, input: { drag }, controls: { props: {} },
+    const canvas: any = { camera, didDraw, commited, input: { drag }, controls: { props: {} }, props: { renderer: {} },
         requestCameraReset(options: any) { request = options; requested++; }, requestDraw() { requestedDraws++; } };
     const controller = Object.create(MolSysViewerController.prototype) as any;
     controller.plugin = { canvas3d: canvas, commands: new PluginCommandManager(), managers: {} };

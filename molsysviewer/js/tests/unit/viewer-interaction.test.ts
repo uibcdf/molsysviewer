@@ -213,6 +213,7 @@ test("registerInteractionObservers forwards hover and click notifications", () =
 
 test("MolSysViewerController rejects image export above WebGL limits before screenshot allocation", async () => {
     let screenshotCalled = false;
+    let hoverResumed = false;
     const gl: any = {
         drawingBufferWidth: 800,
         drawingBufferHeight: 600,
@@ -225,6 +226,7 @@ test("MolSysViewerController rejects image export above WebGL limits before scre
         },
     };
     const controller: any = Object.create(MolSysViewerController.prototype);
+    controller.canvasHover = { suspend: () => () => { hoverResumed = true; } };
     controller.plugin = {
         canvas3d: { webgl: { gl } },
         helpers: {
@@ -239,6 +241,7 @@ test("MolSysViewerController rejects image export above WebGL limits before scre
     const result = await controller.getImageDataUri({ width: 3000, height: 2000, scale: 2, transparent: true });
 
     assert.strictEqual(screenshotCalled, false);
+    assert.strictEqual(hoverResumed, true);
     assert.deepStrictEqual(result, {
         success: false,
         error_type: "GPU_LIMIT_EXCEEDED",
