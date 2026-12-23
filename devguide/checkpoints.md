@@ -149,6 +149,9 @@ checkpoint records code, inputs and acceptance checks.
   `3cf36e507` passed all six Jupyter CI profiles, 30 PNG retries and 30
   recoveries in one kernel with zero closed views retained.
   [Receipts and replay](development_data.md#december-22-installed-jupyter-with-molsysmt-025)
+- **Installed MolSysMT add-on.** The 104 headless checks passed. The
+  continuous notebook reached both popups and stopped when the H5MSM
+  reader reordered bond columns. [Original failure and reproduction](development_data.md#december-22-installed-molsysmt-add-on-and-h5msm-column-order)
 - **HP35 System panel.** The first visit builds controls for the
   visible chains. Native Jupyter checks both keyboard directions,
   scrolling to the last chain, annotations and Movie recovery.

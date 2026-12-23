@@ -14,6 +14,11 @@ supersedes: []
 
 # Receiving the redesigned MolSysMT tools addon
 
+The [December 22 installed preflight](../development_data.md#december-22-installed-molsysmt-add-on-and-h5msm-column-order)
+passes the four maps, the native edit prefix and ten H5MSM migration
+tests. Continuous recovery at the composed-system H5MSM round trip
+is tracked with [MolSysMT #43](https://git.uibcdf.org/MolI/molsysmt/issues/43).
+
 ## Candidate test selection — 2026-11-29
 
 [MolSysViewer #27](https://git.uibcdf.org/MolI/molsysviewer/issues/27) uses the

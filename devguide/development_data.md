@@ -5919,3 +5919,37 @@ identified by `receipts/receiver-sha.txt`.
 
 The [1.0 candidate checklist](checkpoints.md#candidate-acceptance-checklist)
 still governs the final producer pair and its hosted qualification.
+
+## December 22 installed MolSysMT add-on and H5MSM column order
+
+`qualification/pre-1.0/2026-12-22-addon-molsysmt025/` retains the first
+attempt with [the installed development wheels](#december-22-installed-jupyter-with-molsysmt-025).
+The provider selection passed 19 cases, including the four atom-map
+cases and the native composition, edit and correspondence prefix.
+The MolSysViewer selection passed 85 cases, including ten H5MSM
+migration cases. Its legacy-entry-point check skipped because that
+entry point is absent. Five provenance snapshots matched 2,064 distinct
+files from the two wheels, including the Jupyter kernel at startup.
+
+The [continuous receiver](https://git.uibcdf.org/MolI/molsysmt/src/commit/8f4fab9830828da93b0d611d2a4684c9b7e18dbb)
+completed the first five browser steps, including composition, native
+editing, scientific measurements and both popups. The first Python
+failure occurred during the public H5MSM round trip for the composed
+system, before the MSV save and recovery. The reader put
+`bond_order_evidence` at the end of the bond table. The notebook had
+already raised `DataFrame.columns are different` when the browser timed
+out waiting for a recovered canvas.
+
+The separate caffeine check reproduced the reordering in H5MSM 1.0 on
+25 bond rows. All values, dtypes, null masks and row positions agreed
+when compared by column name. The receipt keeps the strict continuous
+failure, the composed H5MSM and the small caffeine reproducer. The
+provider receives the serialization issue in
+[MolSysMT #43](https://git.uibcdf.org/MolI/molsysmt/issues/43).
+
+Verify `SHA256SUMS` from the shared directory. Use `replay/prepare.sh`
+with a fresh workspace and the checkout path, then run `replay/run.sh`
+with that workspace in a bounded Ixtlilton unit. `replay/check-attempt.py`
+verifies the passing headless cases and the original failure. The
+continuous notebook's final recovery and continuation remain due on
+the corrected provider artifact.
