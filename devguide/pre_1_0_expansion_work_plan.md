@@ -561,7 +561,8 @@ choose the public figure examples and record the preset decision.
 ### Public contract before documentation
 
 The 181L walkthrough led to the [View and Viewer design](view_and_viewer_work_plan.md#design-decisions).
-Resolve the [two-output Jupyter defect](view_and_viewer_work_plan.md#two-outputs-in-one-kernel)
+Resolve [two-output routing](view_and_viewer_work_plan.md#two-outputs-in-one-kernel)
+and [stale result closure](view_and_viewer_work_plan.md#closing-a-result-after-it-moves)
 on the current `MolSysView` API. Before freezing examples, check the
 [delivery sequence](view_and_viewer_work_plan.md#delivery-sequence) and
 record which tab, popup and project workflows passed with the client

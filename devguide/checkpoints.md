@@ -7,9 +7,11 @@ The 181L copy and independent translation appeared below the original in
 JupyterLab. The maintainer verified that the independent translation left
 the original coordinates unchanged. The [design](view_and_viewer_work_plan.md#popup-targets)
 includes independent **Pin to view** and **Follow active view** controls
-for canvas and Studio/Add-ons popups. Start engineering with the
-[reproduced two-output routing defect](view_and_viewer_work_plan.md#two-outputs-in-one-kernel)
-on the current `MolSysView` API. New tabs and modes remain planned.
+for canvas and Studio/Add-ons popups. Start on the current `MolSysView`
+API with [result placement across two outputs](view_and_viewer_work_plan.md#two-outputs-in-one-kernel)
+and [delayed closure after a result moves](view_and_viewer_work_plan.md#closing-a-result-after-it-moves).
+The first case reproduced in JupyterLab. The second still needs a browser
+check after reproduction in Python. New tabs and modes remain planned.
 The next human observation is **Jupyter save and reopen** in the
 [Studio walkthrough](pre_1_0_human_review.md#studio-in-jupyterlab), followed
 by Movie authoring, keyboard navigation and reopening.
@@ -488,9 +490,11 @@ with its owner's reading packet. Record findings against the exact revision.
 ### Resume development
 
 For the architecture work, follow the
-[delivery sequence](view_and_viewer_work_plan.md#delivery-sequence),
-[integration matrix](view_and_viewer_work_plan.md#integration-matrix)
-and [mixed-window exercise](view_and_viewer_work_plan.md#mixed-window-exercise).
+[delivery sequence](view_and_viewer_work_plan.md#delivery-sequence) and
+[integration matrix](view_and_viewer_work_plan.md#integration-matrix).
+Phase 4 tests [mixed windows](view_and_viewer_work_plan.md#mixed-window-exercise)
+in one kernel. Phase 6 tests [project recovery](view_and_viewer_work_plan.md#project-recovery-exercise)
+in a clean kernel.
 The new API examples are design targets. Use the
 [human review notebook steps](pre_1_0_human_review.md#studio-in-jupyterlab)
 for the current API.

@@ -61,9 +61,12 @@ documents, and historical audits.
 
 The [View and Viewer work plan](view_and_viewer_work_plan.md) follows
 the 181L Studio review. It covers [design decisions](view_and_viewer_work_plan.md#design-decisions),
+[notebook redisplay](view_and_viewer_work_plan.md#jupyter-and-desktop),
 [canvas and Studio/Add-ons popup targets](view_and_viewer_work_plan.md#popup-targets),
-client migration and project recovery. Start with the
-[current Jupyter regression](view_and_viewer_work_plan.md#two-outputs-in-one-kernel)
+[draw completion](view_and_viewer_work_plan.md#activation-and-draw-completion),
+client migration and [project saves](view_and_viewer_work_plan.md#saving-a-consistent-project).
+Start with [result placement](view_and_viewer_work_plan.md#two-outputs-in-one-kernel)
+and [delayed closure](view_and_viewer_work_plan.md#closing-a-result-after-it-moves)
 before implementing tabs.
 
 The [rendering plan](pre_1_0_rendering_work_plan.md) covers reliable capture,

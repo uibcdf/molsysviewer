@@ -7,9 +7,10 @@ API sketches and file format are design choices to test. The application
 still uses `MolSysView`. The [current candidate scope](pre_1_0_expansion_work_plan.md#public-contract-before-documentation)
 governs release claims until the coordinated migration passes review.
 
-**First engineering step.** Turn the [reproduced Jupyter failure](#two-outputs-in-one-kernel)
-into a failing browser regression and fix routing on the current API before
-introducing tabs. Then follow the [delivery sequence](#delivery-sequence).
+**First engineering step.** Protect [result placement](#two-outputs-in-one-kernel)
+and [result closure](#closing-a-result-after-it-moves) on the current API
+before introducing tabs. The first failure was reproduced in JupyterLab
+and the second at the Python controller. Follow the [delivery sequence](#delivery-sequence).
 The [human review](pre_1_0_human_review.md) can continue on current sources.
 
 ## Why change the model
@@ -30,11 +31,11 @@ same scientific object after every one of those actions.
 | Question | Working decision | What must be demonstrated |
 | --- | --- | --- |
 | What owns the science? | A headless `View` has at most one `Viewer`. Keep the [add-on manager and state](#add-ons-and-studio) on that view. | A calculation and its result survive loss of a renderer without borrowing another view's widget. |
-| What owns a display? | A `Viewer` owns order and activation. Give every notebook output, window and panel mount its own [route](#identity-and-routing). | A request from the first output still reaches it after the second opens, changes or disappears. |
+| What owns a display? | A `Viewer` owns order and [activation](#activation-and-draw-completion). Give every notebook output, window and panel mount its own [route](#identity-and-routing). | A request from the first output still reaches it after the second opens, changes or disappears. A retired output cannot close a result in its new home. |
 | What happens on a switch? | Suspend each affected panel. Retain drafts and pending results with their source. Revalidate before editing. | A hidden view can finish work once. A stale confirmation cannot edit any view. |
 | What does a popup control? | Start a [canvas or Studio/Add-ons popup](#popup-targets) pinned. Allow each window to follow a named collection independently. | The visible target, input recipient and action acknowledgement always agree, including after a failed switch. |
 | What creates another view? | An explicit presentation normally adds a tab. A new result window owns its own collection. Detaching transfers an existing object. | A blocked window, failed transfer or retry never duplicates the calculation or loses the original. |
-| What survives a restart? | Keep single-view MSV. Target a versioned [project](#sessions-and-projects) for collections and opt-in provider data. | Offline recovery reports unsupported content and starts without live actions or windows. |
+| What survives a restart? | Keep single-view MSV. Target a versioned [project](#sessions-and-projects) with [Python and live saves](#saving-a-consistent-project) for collections and opt-in provider data. | Offline recovery reports unsupported content and starts without live actions or windows. |
 
 Target these workflows before freezing the 1.0 examples. Keep independent
 molecular storage for the first implementation. Renderer selection needs
@@ -111,6 +112,30 @@ with both display orders, both removal orders and a delayed reply after
 remount. Inspect the actual cell, result key, canvas and kernel state.
 The [earlier independent result work](https://git.uibcdf.org/MolI/molsysviewer/issues/259)
 covered the choice of destination.
+
+### Closing a result after it moves
+
+**Reproduced in Python on 2026-12-23, browser check pending.** On
+MolSysViewer `07d42154` in `MolI_dev@3.14`, the
+[presentation controller](../molsysviewer/presentations.py) checked
+the client and request on `shown` but accepted `close` by result ID
+alone. The [notebook surface](../molsysviewer/js/src/ui/presentation-surface.ts)
+sends that ID from both **Close view** and the external window callback.
+
+Extend [the controller tests](../tests/test_view_presentations.py) with
+one dialanine result. Prepare it once, then route `show` and `shown` for
+the same handle through A (request 1) and B (request 2) in succession.
+Deliver A's delayed `close` after B's acknowledgement. The child closed
+and the record disappeared. Expect the same child to remain open in B.
+
+Require a close from the current result binding. Verify the initiating
+output and request or generation against host-owned state. Ignore stale,
+unscoped and duplicate UI closes. Preserve explicit Python closure.
+In a real notebook, delay delivery from A until B owns the result and
+verify B's canvas, Python object and record survive. Only B's valid close
+should release them, exactly once. Repeat with a reused request number,
+a remounted output and an external window closing. Record separately
+which sequences a user can trigger and which require controlled delays.
 
 ## Object model
 
@@ -209,8 +234,37 @@ Reject closed, duplicate and already owned views. `viewer.add_view(view)`
 appends without changing focus. `viewer.activate_view(view)` selects
 explicitly. `viewer.remove_view(view)` returns the detached object.
 Use `viewer.move_view(view, destination)` for an atomic transfer between
-owners. A headless activation changes the logical choice immediately.
-A visible activation commits after the first correct draw.
+owners.
+
+### Activation and draw completion
+
+`viewer.activate_view(view)` makes the logical choice immediately when
+there is no live collection display. With a live display it requests a
+switch and returns without blocking the host loop. Until the switch
+commits, `viewer.active_view` remains the last successfully activated
+view. Once the collection is displayed, notebook code can wait for a
+rendered scene with the proposed asynchronous method.
+
+```python
+await viewer.activate_view_async(ligand)
+assert viewer.active_view is ligand
+```
+
+Both methods use the [same switch](#switching-a-target-safely). A tab
+click uses its own collection display. A Python request targets the
+first still-mounted collection display in registration order. Fix the
+target when the request starts. Pinned outputs, popup followers and
+panel-only windows cannot confirm it on another display's behalf.
+
+Complete the await only when the chosen canvas has drawn the requested
+view, revision and frame and its controls are ready. Check this even for
+an already selected tab. Other followers converge independently. With
+no eligible renderer, fail the async call before changing selection.
+Use the [frontend request lifecycle](../molsysviewer/viewer/frontend_requests.py)
+for a bounded `timeout`, cancellation and endpoint loss. A superseding
+activation retires the old request. A late draw cannot commit it or
+undo a newer selection. Test a slow first draw, A → B → A, two displays,
+loss of the chosen output and immediate capture after a successful await.
 
 ## Tabs and windows
 
@@ -317,17 +371,25 @@ destination and keep the detached window intact.
 
 ### Jupyter and desktop
 
-In Jupyter, the first display of an unowned view provides the area where
-Studio can add tabs. Displaying an already owned `view` in another cell
-pins that output to the named view. Displaying `viewer` follows the
-collection's active tab. Two displays of the same visualizer share its active choice.
-An independent visualizer in another cell has its own choice. Route actions
-and acknowledgements through the output that initiated them. A browser
-window remains connected to its kernel. Preserve `show()` suppression of
-repeat displays and give `show(force=True)` the same safe route as a fresh
-display. Keep explicit widths on height changes. A view can supply initial
-dimensions to its implicit collection. Subsequent tab changes must leave
-the host's size alone.
+In Jupyter the expression and current membership determine what appears.
+Never infer ownership from the cell number, execution count or title.
+
+| Notebook action | Expected behaviour |
+| --- | --- |
+| First `display(view)` with no owner | Create and display an implicit collection. Show the tab strip once a second view joins. The last expression in a cell follows the same rule. |
+| Repeat `display(view)` on the same owned object, even in the original cell | Pin the new output to that view. Leave the active tab unchanged. Re-executing the constructor instead creates a new object. |
+| Run or rerun `display(viewer)` or `display(view.viewer)` while owned | Show the whole collection at its last committed tab. Multiple displays share that selection. Separate collections keep independent selections. |
+| Clear the last output | Release its display resources. While Python retains the collection or an attached member, preserve tabs, order, names and state. Use `display(view.viewer)` to restore the area in the same kernel. Removing the view from the collection sets `view.viewer` to `None`. |
+
+Keep `show()` suppression of repeated displays. Route both the first
+show and `show(force=True)` through the same presentation path as
+`display(view)`. Today [`show()`](../molsysviewer/viewer/visibility.py)
+returns the raw widget while [notebook display](../molsysviewer/viewer/core.py)
+uses a separate surface. Test result creation from both entry points.
+Route actions and acknowledgements through the initiating output.
+A browser window remains connected to its kernel. Keep explicit widths
+on height changes. A view can supply initial dimensions to its implicit
+collection. Subsequent tab changes must leave the host's size alone.
 
 In standalone Qt, one window presents a visualizer. Reuse the application
 and GUI thread for another window. Maintain the same Python operations
@@ -392,7 +454,7 @@ Replace provider-specific two-button assumptions such as the
 
 | Host capability | Result placement |
 | --- | --- |
-| `tab` (preferred when available) | Add the prepared view once to the source's collection. Reveal it only if the initiating action still owns focus. Otherwise mark the new tab ready. |
+| `tab` (preferred when available) | Require a live collection display. Add the prepared view once to the source's collection. Reveal it only if the initiating action still owns focus. Otherwise mark the new tab ready. |
 | `notebook` | Show the independent result under the initiating notebook output, including requests from its popup. |
 | `window` | Open an independent collection with that result. Require a fresh gesture where the browser requires it. |
 
@@ -508,25 +570,64 @@ separate from the scientific source label. Accept missing metadata on
 older sessions.
 
 Propose a distinct, versioned project format. The names and extension are
-provisional.
+provisional. Choose the save method according to the observation needed.
 
 ```python
 viewer.save_project("181L_study.msvp")
 reopened = msv.load_project("181L_study.msvp")
 ```
 
+### Saving a consistent project
+
+| Proposed method | Guarantee |
+| --- | --- |
+| `viewer.save_project(path)` | Write a snapshot of the state held in Python. This works headlessly. Record the last known camera and frame without requesting a draw or claiming live confirmation. |
+| `await viewer.save_project_async(path)` | Obtain acknowledged camera, frame and playback state for each displayed view. For hidden views use the last applied state retained at suspension plus subsequent Python edits. Report the source of each snapshot. |
+
+For example, after changing the camera in a live notebook, use
+`await viewer.save_project_async("181L_study.msvp")`. Reuse the
+[live session capture checks](../molsysviewer/viewer/visual_capture.py)
+and the [atomic session writer](../molsysviewer/session.py).
+
+1. Freeze the project revision, member order, active ID, portable layout,
+   view titles, molecular and scene revisions, Movie and provider data.
+   A pending switch or unresolved molecular edit must settle or cause an
+   explicit failure before saving. Keep one consistent set of inputs.
+2. For a live save, bind one renderer per visible view at the start. Prefer
+   the initiating canvas for its own view, then the first collection
+   display showing that view, then its first live pinned canvas. Use
+   registration order to break ties. A panel cannot supply a camera.
+   Wait without holding molecular locks. Reject an
+   unavailable or stale reply from a required renderer. Never substitute
+   a cached camera after a timeout. A never-displayed view uses Python state.
+3. Write to a temporary destination. Recheck membership, revisions and
+   captured state before atomic publication. If A changes while B is
+   being written, fail with the affected member and keep the previous
+   project intact. Apply the same rule to cancellation, lost endpoints
+   and failed writes. A late callback cannot publish a cancelled save.
+
+Track unsaved changes against the last successful project save or load
+for each view and the collection. Managed molecular and scene edits, camera, frame,
+Movie and portable provider changes affect their view. Renaming, moving,
+reordering, activation and portable layout changes affect the project.
+Transient hover, focus and local panel drafts stay outside the file.
+Show affected views and project changes when closing unsaved work.
+Saving one MSV cannot mark the entire project saved. A project save
+clears only the revisions it actually wrote. Failed saves leave the
+indicators intact. A later renderer update can mark a view changed again.
+
+### Project members
+
 | Proposed member | Content |
 | --- | --- |
 | `manifest.json` | Format version, member IDs, kinds, relative archive paths and digests. |
-| `viewer.json` | Project title, ordered view IDs, titles, active ID, portable layout and provenance links. |
+| `viewer.json` | Project title, ordered view IDs, titles, active ID, portable layout, provenance links and per-view snapshot source. |
 | `views/<id>.msv` | A self-contained session per molecular view using the existing reader and writer. |
 | `views/<id>.json` | A versioned empty or shape-only scene with its kind, visual state and camera. |
 | `addons/<id>/<provider>.json` | Optional portable data for a view, declared by the provider and versioned separately. |
 
 Reject any unrepresentable view with its title and reason.
-Freeze the membership and participating revisions for the save. Refuse
-incoherent snapshots, write atomically and preserve the previous file on
-failure. Check relative paths, duplicate members, versions, integrity and
+Check relative paths, duplicate members, versions, integrity and
 references before publishing the recovered collection. Opening a project
 twice creates independent live identities. Exclude live handles, processes,
 credentials and executable actions. Recovery must work offline without
@@ -575,7 +676,8 @@ alone cannot repair class-name detection.
    [PharmacophoreMT](https://git.uibcdf.org/MolI/pharmacophoremt/src/commit/1afc18c5a08e0e78744c8a91280f2a1b1d623531/pharmacophoremt/_private/viewer.py)
    and [Sabueso](https://git.uibcdf.org/MolI/sabueso/src/commit/e6487b9158f082e4cb27f4c952acd7b0e721f072/sabueso/explorer/_molecular.py).
    Refresh the [consumer inventory](#integration-matrix), including
-   BindingMT and ElastNetMT, before the change.
+   BindingMT, ElastNetMT, TopoMT and the two auxiliary consumers, before
+   the change.
    Arrange owner checks for discovery, dimensions, result presentation and
    embedded transport. Preserve the ability to supply an existing view.
 4. **Switch on verified revisions.** Exercise imports in both orders,
@@ -590,13 +692,13 @@ alone cannot repair class-name detection.
 
 | Phase | Work and evidence needed to exit |
 | --- | --- |
-| 0 · Current regression and baseline | Repair [two-output routing](#two-outputs-in-one-kernel) before the rename. Record the failing and passing notebook case, 181L performance, client revisions and work owners. |
+| 0 · Current regressions and baseline | Repair [two-output routing](#two-outputs-in-one-kernel) and [stale closure](#closing-a-result-after-it-moves) before the rename. Record controller and real notebook results separately, plus 181L performance, client revisions and work owners. |
 | 1 · Separate scene and display | Move add-on state and result ownership off the widget. Demonstrate headless use, suspend/resume, explicit rendering and cleanup. Audit `view.widget`, `show()`, `post_to_owner` and `set_dimensions()`. |
-| 2 · Public objects and migration | Implement membership, naming, activation, removal and transfer through Python. Exercise the [coordinated rename](#coordinated-rename) with clients before integration. |
-| 3 · Renderer experiment | Compare the three strategies on real Mol*. Select a resource budget and demonstrate correct recovery after eviction, context loss and hidden edits. |
-| 4 · Jupyter and Studio | Implement the destination chooser, tabs and both popup modes. Pass the [mixed-window exercise](#mixed-window-exercise) in a real kernel, including late replies, keyboard use and fallback. |
+| 2 · Public objects and migration | Implement membership, naming, both activation methods, removal and transfer through Python. Verify headless behaviour. Exercise the [coordinated rename](#coordinated-rename) with clients before integration. |
+| 3 · Renderer experiment | Compare the three strategies on real Mol*. Set resource budgets, prove [draw completion](#activation-and-draw-completion) and recover from eviction, context loss and hidden edits. |
+| 4 · Jupyter and Studio | Implement the destination chooser, tabs and both popup modes. Pass [notebook redisplay](#jupyter-and-desktop) and the [mixed-window exercise](#mixed-window-exercise) in a real kernel, including keyboard use, late replies and blocked popups. Use in-memory views and single-view MSV. |
 | 5 · Standalone and embedding | Repeat supported actions in visible Qt. Confirm native disposal, transport isolation, capability gating and a client embedding. Record unsupported popup cases separately. |
-| 6 · Portable work | Verify old MSV files, view titles and provenance. Recover relocated projects with and without providers. Reject incomplete or corrupt saves without losing existing work. |
+| 6 · Portable work | Verify old MSV files, view titles and provenance. Implement both project saves and pass the [project recovery exercise](#project-recovery-exercise) with and without providers. |
 | 7 · Review and handoff | Repeat affected human and installed checks. Update the owning contracts, public reference, tutorials, migration notes and [candidate checklist](checkpoints.md#candidate-acceptance-checklist) for the approved scope. |
 
 ### Integration matrix
@@ -613,14 +715,24 @@ inputs before claiming published compatibility.
 | [OpenCASTp](https://git.uibcdf.org/MolI/opencastp/src/commit/848f37c141e01b41550063fe541a057923e21da2/src/molsysviewer_opencastp/_runtime.py) | Complete a cavity calculation while hidden or pinned. Check source revision, stale input rejection and restored cavity selection. |
 | [BindingMT](https://git.uibcdf.org/MolI/bindingmt/src/commit/de20049f73cdd905bb04e244480a4bed2febc125/molsysviewer_bindingmt/panels/_base.py) | Preserve pose identity and filters. Verify exactly one frame subscription per live panel after repeated suspension and none after teardown. |
 | [ElastNetMT](https://git.uibcdf.org/MolI/elastnetmt/src/commit/e9be14875650f6c6e58c9957fe442deaccc0db3f/molsysviewer_elastnetmt/panels/sampling.py) | Preserve prepared sampling and mode results across switches. Open once and release abandoned handles on discard. |
+| [TopoMT](https://git.uibcdf.org/MolI/topomt/src/commit/eb9c4be712bc7377ca781fffdd02186f70adca71/molsysviewer_topomt/integration.py) | Create and reuse a view with attached topography. Check geometry, picked feature identity and [panel registration](https://git.uibcdf.org/MolI/topomt/src/commit/eb9c4be712bc7377ca781fffdd02186f70adca71/molsysviewer_topomt/panels/_base.py) through suspension and teardown. Exercise [standalone export](https://git.uibcdf.org/MolI/topomt/src/commit/eb9c4be712bc7377ca781fffdd02186f70adca71/molsysviewer_topomt/standalone.py). |
 | PharmacophoreMT | Recheck construction and existing-view input. A point placement started in A cannot commit on B. |
 | Sabueso and Qt | Reopen the embedded 3PTB panel after retiring the old iframe. Verify five poses, `pose_1` at position 4 and frame 0, inspector and filter. Preserve [same-origin module delivery](addon_panel_widget_contract.md#client-rendered-remote-sessions) and the client's security policy. |
+
+Two auxiliary workflows also consume the public API. Record their exact
+inputs and results separately from interactive add-on qualification.
+
+| Consumer | Compatibility check |
+| --- | --- |
+| [MolSysSketcher](https://git.uibcdf.org/MolI/molsyssketcher/src/commit/743ac4d63c9700de8f3019737c095ebf0a835088/devtools/molsysmt_adapter/linked_view.py) | Exercise `msv.new_view` as a context manager. Preserve the explicit atom permutation and source correspondence through linked HTML and message sidecar export. |
+| [gromacs-integration](https://git.uibcdf.org/MolI/gromacs-integration/src/commit/e2d4c4cf6a11fff9cd293d398178d0335553827d/qualification/receive_187l_molsysviewer.py) | Open the 187L H5MSM with `msm.view`. Compare topology, bonds, structure IDs and coordinates with the reference, then check standalone HTML frame navigation. |
 
 ## Acceptance exercise
 
 Start with the [181L notebook and Movie inputs](pre_1_0_human_review.md#studio-in-jupyterlab)
-in `MolI_dev@3.14`. Run the equivalent visual actions in standalone Qt.
-The following are proposed checks for the new design.
+in `MolI_dev@3.14`. Run the interactive checks in phase 4 and repeat
+supported visual actions in standalone Qt in phase 5. Only phase 6
+requires the new project format.
 
 1. Open 181L, dock Studio, pick and label a benzene atom. Record its
    identity, the source coordinates, camera and 1,441-atom count.
@@ -628,20 +740,22 @@ The following are proposed checks for the new design.
    along X as an independent result. Check the resulting displacement,
    unchanged original and mapped ligand identity. Rename and reorder the
    tabs. Verify the same Python references and independent selections.
-3. Display the original in another cell while the translation is active.
-   Confirm the original stays pinned there and the collection still shows
-   the translation. Issue a capture from the original and switch tabs
-   before completion. Inspect the saved image and camera. Repeat with an
-   interrupted request and a late reply. Check that no other view receives
-   the result.
+3. Await activation of the translation. Display the original in another
+   cell and confirm it stays pinned while the collection shows the
+   translation. Issue a capture from the original and switch tabs before
+   completion. Inspect the saved image and camera. Repeat with an
+   interrupted request and a late reply. Check that no other view
+   receives the result.
 4. Detach, rejoin, close a tab and reattach the retained Python object.
-   Reopen a relocated project and verify
-   tab order, active identity, individual cameras, titles and provenance.
-   Close the original and exercise its surviving results. Clear an output,
-   redisplay and retire the whole collection. Repeat with a blocked popup.
+   Rerun the first display cell without reconstructing the original,
+   then clear every output while retaining the original in Python.
+   Call `display(original.viewer)` and check tab order, active identity,
+   titles, cameras and the original Python references. Close the original
+   and exercise its surviving results. Retire the whole collection.
+   Repeat with a blocked popup.
 5. Use pentalanine structures `[0, 8, 3]` to catch wrong-frame recovery.
    Verify the actual draw, Movie keys, picks and camera after switching,
-   editing a hidden view and reopening saved work in a fresh process.
+   editing a hidden view and reopening a single MSV in a fresh process.
 6. Compare one, two and ten tabs, then 30 open/switch/close cycles in
    one kernel against a matched single-view control. Report cold and warm
    time to a correct interactive draw, median and p95 switch time, settled
@@ -678,11 +792,35 @@ calculation until step 3 to make the ordering reproducible.
    and a failed mount. Try closing each popup first, then the source tab
    and the notebook output in separate runs. Verify the visible target,
    input lock, focus, local layout, playback clock and cleanup at each step.
-5. Save, relocate and reopen the project in a clean kernel. Compare the
-   original and translated coordinates, six mapped benzene atoms, titles,
-   cameras, active tab and recovery report. Confirm no job or popup starts
-   on load. Repeat the cycle measurement with weak references, pending
-   handles, listeners, subscriptions, popup channels and clocks counted.
+5. Repeat the cycle measurement with weak references, pending handles,
+   listeners, subscriptions, popup channels and clocks counted. Verify
+   cleanup after the last output is removed and all owners are released.
+
+### Project recovery exercise
+
+In phase 6, recreate the views from the mixed-window exercise through
+step 3, before any close tests. Add pentalanine with structures
+`[0, 8, 3]`, pin its canvas and reactivate 181L. Leave Benzene hidden
+and add an empty view without ever displaying it.
+
+1. Save a Python snapshot. Rotate the pinned pentalanine and change
+   its frame. Await a live project save to a second file. Check each
+   member's recorded snapshot source, camera and frame against the
+   corresponding Python or renderer observation. Repeat with delayed
+   camera telemetry to distinguish an acknowledged draw from a cached pose.
+2. Move both files and reopen in a clean kernel. Compare original and
+   translated coordinates, six mapped benzene atoms, ordered titles,
+   active view, provenance and recovery reports. Confirm independent
+   runtime identities. Repeat without one provider and with an
+   incompatible optional schema. No job or popup should start on load.
+3. Change A while B is being written. Repeat with a tab reorder,
+   renderer loss, cancellation, a timeout followed by a late reply and
+   a write failure. Check that the previous file is byte-identical,
+   temporary files are gone and unsaved changes remain visible. Retry,
+   then edit one view and verify that saving its MSV alone leaves the
+   project marked as changed.
+4. Reject corrupt members and broken references before replacing a live
+   collection. Verify that its views, pending work and selection survive.
 
 ### Evidence
 
