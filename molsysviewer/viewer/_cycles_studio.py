@@ -57,7 +57,9 @@ def _binding(view, state):
 
 
 class CyclesStudio:
-    def __init__(self, view, filename, session_path, blender_executable, samples, gpu_uuid):
+    def __init__(self, view, filename, session_path, blender_executable, samples, gpu_uuid, *, frozen_geometry=False):
+        if type(frozen_geometry) is not bool:
+            raise ValueError("Select whether the project contains frozen structural geometry.")
         if type(samples) is not int or not 1 <= samples <= 4096:
             raise ValueError("Select between 1 and 4096 Cycles samples.")
         if gpu_uuid is not None and (not isinstance(gpu_uuid, str) or not _UUID.fullmatch(gpu_uuid)):
@@ -75,11 +77,16 @@ class CyclesStudio:
         self.project_sha256 = _sha256(self.project)
         self.executable_sha256 = _sha256(self.executable)
         self.source_sha256 = _sha256(source)
+        self.frozen_geometry = frozen_geometry
         reference = load_session(source)
         try:
             state = reference.export_state()
-            if reference.molsys.structures.n_structures != 1 or state.get("view", {}).get("trajectory_comparison"):
+            reading = state.get("view", {})
+            if reference.molsys is None or reading.get("trajectory_comparison"):
+                raise ValueError("This Cycles route requires a prepared molecular scene with one canvas.")
+            if not frozen_geometry and reference.molsys.structures.n_structures != 1:
                 raise ValueError("This Cycles route requires a prepared scene with one structure.")
+            self.structure_index = reading["structure_index"]
             self.scene = _scene_key(state, version=2)
             self.binding = _binding(reference, state)
             self.linked_scene = _linked_scene(state)
@@ -127,6 +134,8 @@ class CyclesStudio:
         self.publish()
 
     async def capture(self, *, linked=False, timeout=12):
+        if linked and self.frozen_geometry:
+            raise ValueError("A linked preview requires a project with editable structural sections.")
         view = self.view
         deadline = time.monotonic() + timeout
         request = None
@@ -147,7 +156,7 @@ class CyclesStudio:
             def freeze_camera():
                 state = finish_live_capture(view, captured, reply).state
                 reading = state["view"]
-                if reading["structure_index"] != 0 or reading["playback"]["playing"] or (
+                if reading["structure_index"] != self.structure_index or reading["playback"]["playing"] or (
                     _binding(view, state) != self.binding
                 ):
                     raise ValueError(_CHANGED)
@@ -174,6 +183,8 @@ class CyclesStudio:
             observation = await render_still(
                 self.executable, self.project, png, samples=self.samples, gpu_uuid=self.gpu_uuid,
                 live_camera=camera, source_session_sha256=self.source_sha256, project_sha256=self.project_sha256,
+                frozen_structure_index=self.structure_index if self.frozen_geometry else None,
+                executable_sha256=self.executable_sha256,
             )
             return studio_cycles_still(png, observation), observation
 

@@ -809,7 +809,16 @@ The experimental prepared-still workflow uses
 `view.export.configure_cycles_still()` (method) and
 `view.export.open_linked_cycles_preview()` (method).
 `view.export.show_cycles_still()` (method) presents a completed PNG and
-its receipt in the live Studio. See {ref}`User_Studio_Cycles_Still`.
+its receipt in the live Studio. Use `frozen_geometry=True` when configuring
+a trusted structural Blender project from the frozen-scene development
+export. The exact source MSV binds the selected trajectory structure and
+its baked cuts. The render uses the current perspective camera of the
+paused view. Linked previews use the prepared projects with editable cuts.
+The last successful render is available as
+`view.export.last_cycles_still_observation`. See {ref}`User_Studio_Cycles_Still`.
+
+The prepared Cycles Movie controls in `view.movie` also remain experimental.
+Their 2 and 24 fps profiles require separately prepared samples.
 
 In a live Jupyter notebook use `await view.export.image_async(...)` on
 the primary widget. It accepts the image options below and a `timeout`

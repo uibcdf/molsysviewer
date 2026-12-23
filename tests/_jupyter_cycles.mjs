@@ -83,6 +83,7 @@ export async function receiveJupyterCycles({ browser, page, kernel, config, repo
     const posed = identity.case === "181L"
         ? { position: [37, -2, 60], up: [0, 1, 0] }
         : Object.fromEntries(["position", "target", "up", "mode"].map(key => [key, identity.camera[key]]));
+    if (identity.case === "frozen") posed.position = posed.position.map((value, index) => value + [3, -1, 0][index]);
     const frozen = await setCamera({ ...await camera(), ...posed });
     await start("CPU");
     await phase("rendering");
@@ -93,7 +94,13 @@ export async function receiveJupyterCycles({ browser, page, kernel, config, repo
     const result = await call("state");
     const cpu = result.receipt;
     assert.equal(cpu.device, "CPU");
-    assert.equal(cpu.source.pdb_id, identity.case);
+    if (identity.case === "frozen") {
+        assert.equal(identity.structure_index, 3);
+        assert.equal(cpu.source.source_frame, identity.structure_index);
+        assert.equal(cpu.frozen_structure_index, identity.structure_index);
+        assert.equal(cpu.source.session_sha256, identity.inputs.session);
+        assert.notDeepEqual(frozen.position, identity.camera.position);
+    } else assert.equal(cpu.source.pdb_id, identity.case);
     assert.deepEqual(cpu.live_camera, frozen);
     assert.equal(cpu.source_session_sha256, identity.inputs.session);
     assert.equal(cpu.project_sha256, identity.inputs.project);
@@ -158,11 +165,28 @@ export async function receiveJupyterCycles({ browser, page, kernel, config, repo
         optix = { status: "passed", receipt, witness };
         report.cycles_cases++;
     }
+    let changedStructure = null;
+    if (identity.case === "frozen") {
+        setStage("Cycles rejects a different frozen structure");
+        await call("cpu");
+        await phase("idle");
+        const index = await call("advance-frozen-structure");
+        await page.waitForFunction(frame => window.__cyclesController.trajectory.getTrajectoryState().currentFrame === frame, index);
+        await start("CPU");
+        await phase("error");
+        changedStructure = await card.getByRole("status").innerText();
+        assert.match(changedStructure, /view differs from the prepared Cycles scene/);
+        const state = await call("state");
+        assert.deepEqual(state.children, []);
+        assert.equal(state.pending_requests, 0);
+        assert.deepEqual(state.receipt, optix.receipt ?? cpu);
+        report.cycles_cases++;
+    }
     assert.equal(await call("close"), true);
     await page.waitForFunction(() => window.__cyclesController.disposed);
     await writeFile(join(config.output, "cycles-notebook.json"), JSON.stringify({
         identity, chrome: browser.version(), frozen, moved, cpu,
         cancelled, childrenAfterCancel: afterCancel.children,
-        unavailable, unavailableWitness, optix, closed: true,
+        unavailable, unavailableWitness, optix, changedStructure, closed: true,
     }, null, 2) + "\n");
 }

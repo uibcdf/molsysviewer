@@ -45,6 +45,11 @@ def open_prepared(expected):
         project = Path(os.environ["MOLSYSVIEWER_JUPYTER_CYCLES_PROJECT"])
         session_sha = "e9342af639459a67fd9abbcdfe65fae574a80fe00e6d789694de71d42d8bad84"
         project_sha = os.environ["MOLSYSVIEWER_JUPYTER_CYCLES_PROJECT_SHA256"]
+    elif case == "frozen":
+        frozen = data / "2026-12-22-frozen-still-and-installed-hosts/blender/inverted"
+        source, project = frozen / "source.msv", frozen / "scene.blend"
+        session_sha = "b23d8bc0acb83aa0e4e301b8de000836b94d5a2dfa2042b4c113ea90b78db3fd"
+        project_sha = "404fad413ffdb75aa69f0b91c6aa7c6b297851e3859d31efda45af9e67f447f0"
     else:
         raise ValueError(f"Unknown prepared Cycles scene: {case}")
     blender = Path(os.environ["MOLSYSVIEWER_181L_BLENDER"]).resolve(strict=True)
@@ -73,7 +78,7 @@ def open_prepared(expected):
             raise ValueError("Select a physical OptiX device for this receiving run.")
         view.export.configure_cycles_still(
             project, session_path=source, blender_executable=blender,
-            samples=48 if device == "optix" else 96, gpu_uuid=requested[device],
+            samples=48 if device == "optix" else 96, gpu_uuid=requested[device], frozen_geometry=case == "frozen",
         )
         return True
 
@@ -128,6 +133,7 @@ def open_prepared(expected):
                 "jupyterlab": importlib.metadata.version("jupyterlab"),
                 "case": case, "atom_count": int(view.molsys.get_n_atoms()),
                 "camera": view.export_state()["view"]["camera"],
+                "structure_index": view.player.index,
             }
         if intent == "state":
             return {
@@ -137,6 +143,9 @@ def open_prepared(expected):
             }
         if intent in {"cpu", "optix", "unavailable"}:
             return configure(intent)
+        if intent == "advance-frozen-structure" and case == "frozen":
+            view.set_structure(4)
+            return view.player.index
         if intent in {"watch-optix", "watch-unavailable"}:
             assert watch is None
             observing = True

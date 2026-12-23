@@ -612,6 +612,8 @@ def test_live_jupyter_cycles(tmp_path):
     assert run(output, profile="cycles") == 0, f"Cycles receiving diagnostics in {output}"
     receipt = json.loads((output / "command-result.json").read_text())
     expected_cases = 4 if os.environ.get("MOLSYSVIEWER_181L_OPTIX_UUID") else 3
+    if os.environ.get("MOLSYSVIEWER_JUPYTER_CYCLES_CASE") == "frozen":
+        expected_cases += 1
     assert receipt["browser_summary"]["outcome"] == "passed"
     assert receipt["browser_summary"]["cycles_cases"] == expected_cases
     assert receipt["process_cleanup"]["survivors"] == receipt["process_cleanup"]["errors"] == []

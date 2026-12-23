@@ -1920,6 +1920,15 @@
           },
           "kind": "POSITIONAL_OR_KEYWORD",
           "name": "camera_snapshot"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "NoneType",
+            "value": null
+          },
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "illumination"
         }
       ],
       "reason": "Pre-1.0 surface outside explicitly established or experimental boundaries; public_api.md",
@@ -2048,6 +2057,15 @@
         {
           "default": {
             "kind": "literal",
+            "type": "NoneType",
+            "value": null
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "illumination"
+        },
+        {
+          "default": {
+            "kind": "literal",
             "type": "bool",
             "value": true
           },
@@ -2155,6 +2173,15 @@
           },
           "kind": "KEYWORD_ONLY",
           "name": "camera_snapshot"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "NoneType",
+            "value": null
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "illumination"
         },
         {
           "default": {
@@ -14244,6 +14271,73 @@
       "stability": "growing",
       "writable": false
     },
+    "view.export.configure_cycles_still": {
+      "async": false,
+      "kind": "callable",
+      "parameters": [
+        {
+          "default": {
+            "kind": "required"
+          },
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "filename"
+        },
+        {
+          "default": {
+            "kind": "required"
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "session_path"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "NoneType",
+            "value": null
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "blender_executable"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "int",
+            "value": 32
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "samples"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "NoneType",
+            "value": null
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "gpu_uuid"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "bool",
+            "value": false
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "frozen_geometry"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "bool",
+            "value": false
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "skip_digestion"
+        }
+      ],
+      "reason": "Experimental prepared Blender stills; public_api.md",
+      "stability": "experimental"
+    },
     "view.export.figure": {
       "async": false,
       "kind": "callable",
@@ -14317,6 +14411,15 @@
           },
           "kind": "KEYWORD_ONLY",
           "name": "camera_snapshot"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "NoneType",
+            "value": null
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "illumination"
         },
         {
           "default": {
@@ -14635,6 +14738,15 @@
         {
           "default": {
             "kind": "literal",
+            "type": "NoneType",
+            "value": null
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "illumination"
+        },
+        {
+          "default": {
+            "kind": "literal",
             "type": "bool",
             "value": false
           },
@@ -14712,6 +14824,15 @@
         },
         {
           "default": {
+            "kind": "literal",
+            "type": "NoneType",
+            "value": null
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "illumination"
+        },
+        {
+          "default": {
             "binary64": "0x1.4000000000000p+2",
             "kind": "float",
             "value": 5.0
@@ -14730,6 +14851,70 @@
         }
       ],
       "reason": "Live PNG capture in Jupyter with cancellation and scene checks, MolI/molsysviewer#398",
+      "stability": "experimental"
+    },
+    "view.export.last_cycles_still_observation": {
+      "kind": "property",
+      "readable": true,
+      "reason": "Experimental prepared Blender stills; public_api.md",
+      "stability": "experimental",
+      "writable": false
+    },
+    "view.export.open_linked_cycles_preview": {
+      "async": false,
+      "kind": "callable",
+      "parameters": [
+        {
+          "default": {
+            "kind": "literal",
+            "type": "bool",
+            "value": false
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "reuse_worker"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "bool",
+            "value": false
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "skip_digestion"
+        }
+      ],
+      "reason": "Experimental prepared Blender stills; public_api.md",
+      "stability": "experimental"
+    },
+    "view.export.show_cycles_still": {
+      "async": false,
+      "kind": "callable",
+      "parameters": [
+        {
+          "default": {
+            "kind": "required"
+          },
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "filename"
+        },
+        {
+          "default": {
+            "kind": "required"
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "observation"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "bool",
+            "value": false
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "skip_digestion"
+        }
+      ],
+      "reason": "Experimental prepared Blender stills; public_api.md",
       "stability": "experimental"
     },
     "view.export_state": {
@@ -20658,6 +20843,71 @@
       "reason": "Explicitly growing object API; public_api.md",
       "stability": "growing"
     },
+    "view.movie.configure_prepared_cycles": {
+      "async": false,
+      "kind": "callable",
+      "parameters": [
+        {
+          "default": {
+            "kind": "required"
+          },
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "directory"
+        },
+        {
+          "default": {
+            "kind": "required"
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "session_path"
+        },
+        {
+          "default": {
+            "kind": "required"
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "work_dir"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "NoneType",
+            "value": null
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "blender_executable"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "int",
+            "value": 2
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "fps"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "int",
+            "value": 1
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "workers"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "bool",
+            "value": false
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "skip_digestion"
+        }
+      ],
+      "reason": "Experimental prepared Blender Movies; public_api.md",
+      "stability": "experimental"
+    },
     "view.movie.duration_ms": {
       "kind": "property",
       "readable": true,
@@ -20872,6 +21122,57 @@
       "reason": "Experimental bounded version-2 Movie export; movie_timeline_design.md and #320",
       "stability": "experimental"
     },
+    "view.movie.export_prepared_cycles_async": {
+      "async": true,
+      "kind": "callable",
+      "parameters": [
+        {
+          "default": {
+            "kind": "required"
+          },
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "path"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "int",
+            "value": 2
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "fps"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "bool",
+            "value": false
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "overwrite"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "NoneType",
+            "value": null
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "on_progress"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "bool",
+            "value": false
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "skip_digestion"
+        }
+      ],
+      "reason": "Experimental prepared Blender Movies; public_api.md",
+      "stability": "experimental"
+    },
     "view.movie.from_dict": {
       "async": false,
       "kind": "callable",
@@ -20943,6 +21244,32 @@
       ],
       "reason": "Explicitly growing object API; public_api.md",
       "stability": "growing"
+    },
+    "view.movie.open_prepared_cycles_preview": {
+      "async": false,
+      "kind": "callable",
+      "parameters": [
+        {
+          "default": {
+            "kind": "literal",
+            "type": "int",
+            "value": 2
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "fps"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "bool",
+            "value": false
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "skip_digestion"
+        }
+      ],
+      "reason": "Experimental prepared Blender Movies; public_api.md",
+      "stability": "experimental"
     },
     "view.movie.pause_async": {
       "async": true,

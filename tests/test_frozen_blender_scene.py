@@ -5,10 +5,12 @@ import json
 import os
 import shutil
 import subprocess
+from hashlib import sha256
 from pathlib import Path
 
 import pytest
 from devtools.benchmarks.rendering_frozen_blender import render
+from molsysviewer._private.cycles_worker import render_still
 
 from molsysviewer import demo
 
@@ -66,3 +68,12 @@ assert max(kept) > 10
          "--python-exit-code", "1", str(received), "--python-expr", check],
         check=True, capture_output=True, text=True, timeout=40,
     )
+
+    refused = tmp_path / "wrong-frame.png"
+    with pytest.raises(subprocess.CalledProcessError) as error:
+        asyncio.run(render_still(
+            blender, received, refused, live_camera=camera,
+            source_session_sha256=sha256(session.read_bytes()).hexdigest(), frozen_structure_index=4,
+        ))
+    assert "does not match the requested frozen structure" in error.value.stderr
+    assert not refused.exists()

@@ -64,6 +64,9 @@ def test_snapshot_is_deterministic_and_does_not_depend_on_object_addresses(curre
         "view.save_session_async",
         "molsysviewer.load_session",
         "view.addons.manager.presentations.prepare",
+        "view.export.configure_cycles_still",
+        "view.export.open_linked_cycles_preview",
+        "view.movie.export_prepared_cycles_async",
     ],
 )
 def test_experimental_boundaries_are_explicit(current, route):

@@ -938,10 +938,11 @@ class MovieManager:
             on_progress=on_progress,
         )
 
+    @digest()
     def configure_prepared_cycles(
         self, directory: str | Path, *, session_path: str | Path, work_dir: str | Path,
         blender_executable: str | Path | None = None,
-        fps: int = 2, workers: int = 1,
+        fps: int = 2, workers: int = 1, skip_digestion: bool = False,
     ) -> None:
         """Enable the prepared HED Cycles profile in the embedded Movie panel.
 
@@ -962,7 +963,8 @@ class MovieManager:
         owner.cycles[fps] = profile
         owner.publish()
 
-    def open_prepared_cycles_preview(self, *, fps: int = 2):
+    @digest()
+    def open_prepared_cycles_preview(self, *, fps: int = 2, skip_digestion: bool = False):
         """Open an optional Jupyter pane for a configured Cycles Movie.
 
         Display the returned object's `widget` next to the live view. The slider
@@ -983,8 +985,10 @@ class MovieManager:
         owner.cycles_preview = MovieCyclesPreview(self, profile)
         return owner.cycles_preview
 
+    @digest()
     async def export_prepared_cycles_async(
         self, path: str | Path, *, fps: int = 2, overwrite: bool = False, on_progress=None,
+        skip_digestion: bool = False,
     ) -> dict:
         """Render the selected prepared Cycles profile to MP4 without seeking the live canvas.
 

@@ -18,10 +18,13 @@ AMBIENT_STRENGTH = 0.35
 AMBIENT_COLOR = (0.18, 0.18, 0.18)
 MOVIE_LIGHTING_PROFILE = "molstar-relative-rig@1"
 _REFERENCE_INTENSITY = 0.6
+FROZEN_STRUCTURAL_STILL = "molsysviewer.frozen-structural-still@1"
+SOURCE_BASIS = [[1, 0, 0], [0, 0, -1], [0, 1, 0]]
 SOURCE_TEXTS = {
     "MolSysViewer 181L source": "molsysviewer.181l-blender@1",
     "MolSysViewer 1TCD source": "molsysviewer.tctim-blender@1",
     "MolSysViewer Movie sample": "molsysviewer.hed-blender-movie@1",
+    "MolSysViewer source": FROZEN_STRUCTURAL_STILL,
 }
 
 
@@ -67,24 +70,45 @@ def _enable_optix(scene, requested):
 
 def apply_live_camera(camera, scene, packet, request):
     snapshot = request["live_camera"]
+    if packet["format"] == FROZEN_STRUCTURAL_STILL:
+        binding = packet["session_sha256"]
+        structure = packet["structure_index"]
+        scale = packet["angstrom_per_blender_unit"]
+        origin = (0, 0, 0)
+        axes = SOURCE_BASIS
+        if (
+            "frozen_structure_index" not in request
+            or type(structure) is not int
+            or structure != request["frozen_structure_index"]
+            or scene.get("MolSysViewer structure index") != structure
+            or scale != 1
+        ):
+            raise ValueError("The Blender project does not match the requested frozen structure")
+    else:
+        source = packet["scene"]["source"]
+        binding = source["session_sha256"]
+        scale = packet["angstrom_per_unit"]
+        origin = packet["origin_angstrom"]
+        axes = packet["world_from_source"]
+        if source["frame"] != 0 or "frozen_structure_index" in request:
+            raise ValueError("The prepared Blender project does not match the requested structure")
     if (
-        packet["scene"]["source"]["session_sha256"] != request["source_session_sha256"]
-        or packet["scene"]["source"]["frame"] != 0
+        binding != request["source_session_sha256"]
         or scene.frame_current != 1
-        or packet["world_from_source"] != [[1, 0, 0], [0, 0, -1], [0, 1, 0]]
-        or not math.isfinite(packet["angstrom_per_unit"])
-        or packet["angstrom_per_unit"] <= 0
+        or axes != SOURCE_BASIS
+        or not math.isfinite(scale)
+        or scale <= 0
         or snapshot["mode"] != "perspective"
         or not 0 < snapshot["fov"] < math.pi
     ):
         raise ValueError("The prepared Blender project does not match the frozen perspective scene")
-    basis = Matrix(packet["world_from_source"])
+    basis = Matrix(axes)
     position, target, up = (Vector(snapshot[key]) for key in ("position", "target", "up"))
     forward = (basis @ (target - position)).normalized()
     right = forward.cross(basis @ up).normalized()
     if not right.length:
         raise ValueError("The captured camera has no independent viewing and up directions")
-    camera.location = basis @ ((position - Vector(packet["origin_angstrom"])) / packet["angstrom_per_unit"])
+    camera.location = basis @ ((position - Vector(origin)) / scale)
     camera.rotation_euler = Matrix((right, right.cross(forward), -forward)).transposed().to_euler()
     camera.data.type = "PERSP"
     camera.data.sensor_fit = "VERTICAL"
@@ -95,6 +119,8 @@ def apply_live_camera(camera, scene, packet, request):
 
 
 def apply_live_sections(packet, sections):
+    if packet["format"] == FROZEN_STRUCTURAL_STILL:
+        raise ValueError("Regenerate the frozen Blender project to change its structural sections.")
     import bmesh
     import numpy as np
 
@@ -286,13 +312,13 @@ def render(work):
         raise RuntimeError("Cycles did not finish the requested still")
     source = None
     if packet is not None:
-        frozen = packet["scene"]["source"]
-        source = {
-            "pdb_id": frozen["pdb_id"],
-            "frame": frozen["frame"],
-            "source_frame": frozen["source_frame"],
-            "embedded_input_sha256": sha256(stored.encode("ascii")).hexdigest(),
-        }
+        if packet["format"] == FROZEN_STRUCTURAL_STILL:
+            frame = packet["structure_index"]
+            source = {"frame": frame, "source_frame": frame, "session_sha256": packet["session_sha256"]}
+        else:
+            frozen = packet["scene"]["source"]
+            source = {key: frozen[key] for key in ("pdb_id", "frame", "source_frame")}
+        source["embedded_input_sha256"] = sha256(stored.encode("ascii")).hexdigest()
     receipt = {
         "schema": "molsysviewer.cycles-gpu-still@1" if gpu else "molsysviewer.cycles-cpu-still@1",
         "blender_version": bpy.app.version_string,
@@ -352,6 +378,8 @@ def render(work):
         receipt["denoiser"] = scene.cycles.denoiser
     if "live_camera" in request:
         receipt.update(live_camera=request["live_camera"], source_session_sha256=request["source_session_sha256"])
+    if "frozen_structure_index" in request:
+        receipt["frozen_structure_index"] = request["frozen_structure_index"]
     if section_geometry is not None:
         receipt["section_geometry"] = section_geometry
         key = "live_sections" if "live_sections" in request else "live_section"

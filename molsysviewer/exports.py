@@ -237,13 +237,15 @@ class ExportManager:
     @digest()
     def configure_cycles_still(
         self, filename: str | Path, *, session_path: str | Path, blender_executable: str | Path | None = None,
-        samples: int = 32, gpu_uuid: str | None = None, skip_digestion: bool = False,
+        samples: int = 32, gpu_uuid: str | None = None, frozen_geometry: bool = False, skip_digestion: bool = False,
     ) -> None:
         """Enable the experimental Cycles still control in the embedded Studio.
 
-        Supply a trusted, self-contained 181L or measured TcTIM Blender
-        project and its exact source session. Studio uses the active perspective
-        camera and checks that the scientific scene still matches that session. Blender 4.5 LTS
+        Supply a trusted, self-contained Blender project and its exact source
+        session. Use `frozen_geometry=True` for a project prepared from a paused
+        structural scene. Keep the matching structure and cuts while changing
+        the camera. The default route accepts the prepared 181L and TcTIM projects.
+        Studio checks that the scene still matches the source session. Blender 4.5 LTS
         is found on PATH unless an executable is supplied. Rendering uses
         CPU by default. An NVIDIA UUID explicitly selects OptiX.
         """
@@ -253,12 +255,15 @@ class ExportManager:
             raise RuntimeError("The MolSysViewer view is closed.")
         if self._cycles_studio is not None and self._cycles_studio.job_id is not None:
             raise RuntimeError("Cancel the current Cycles job before reconfiguring it.")
-        self._cycles_studio = CyclesStudio(self._view, filename, session_path, blender_executable, samples, gpu_uuid)
+        self._cycles_studio = CyclesStudio(
+            self._view, filename, session_path, blender_executable, samples, gpu_uuid, frozen_geometry=frozen_geometry
+        )
         if self._linked_cycles_preview is not None:
             self._linked_cycles_preview.close()
         self._cycles_studio.publish()
 
-    def open_linked_cycles_preview(self, *, reuse_worker: bool = False):
+    @digest()
+    def open_linked_cycles_preview(self, *, reuse_worker: bool = False, skip_digestion: bool = False):
         """Return an opt-in linked pane for a prepared 181L or 1TCD still.
 
         Configure the trusted still project first and display the returned
@@ -276,6 +281,8 @@ class ExportManager:
             raise ValueError("Choose process reuse with a boolean.")
         if self._view.closed or studio is None:
             raise ValueError("Configure a prepared 181L or 1TCD Cycles still before linking a preview.")
+        if studio.frozen_geometry:
+            raise ValueError("A linked preview requires a project with editable structural sections.")
         pane = self._linked_cycles_preview
         if pane is not None and (not pane.closed or not pane._watcher.done()):
             raise ValueError("Close the current preview and wait for its render process to stop.")

@@ -159,6 +159,48 @@
       "reason": "Experimental session container; public_api.md"
     },
     {
+      "route": "view.export.configure_cycles_still",
+      "priority": 100,
+      "stability": "experimental",
+      "reason": "Experimental prepared Blender stills; public_api.md"
+    },
+    {
+      "route": "view.export.last_cycles_still_observation",
+      "priority": 100,
+      "stability": "experimental",
+      "reason": "Experimental prepared Blender stills; public_api.md"
+    },
+    {
+      "route": "view.export.open_linked_cycles_preview",
+      "priority": 100,
+      "stability": "experimental",
+      "reason": "Experimental prepared Blender stills; public_api.md"
+    },
+    {
+      "route": "view.export.show_cycles_still",
+      "priority": 100,
+      "stability": "experimental",
+      "reason": "Experimental prepared Blender stills; public_api.md"
+    },
+    {
+      "route": "view.movie.configure_prepared_cycles",
+      "priority": 100,
+      "stability": "experimental",
+      "reason": "Experimental prepared Blender Movies; public_api.md"
+    },
+    {
+      "route": "view.movie.open_prepared_cycles_preview",
+      "priority": 100,
+      "stability": "experimental",
+      "reason": "Experimental prepared Blender Movies; public_api.md"
+    },
+    {
+      "route": "view.movie.export_prepared_cycles_async",
+      "priority": 100,
+      "stability": "experimental",
+      "reason": "Experimental prepared Blender Movies; public_api.md"
+    },
+    {
       "route": "view.movie.add_track",
       "priority": 100,
       "stability": "experimental",

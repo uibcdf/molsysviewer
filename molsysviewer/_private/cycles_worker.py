@@ -182,6 +182,7 @@ async def render_still(
     live_section=None,
     live_sections=None,
     source_session_sha256=None,
+    frozen_structure_index=None,
     project_sha256=None,
     executable_sha256=None,
     worker_sha256=None,
@@ -218,6 +219,16 @@ async def render_still(
     request = {"size_px": [width, height], "samples": samples, "seed": seed, "threads": threads, "denoise": denoise}
     if live_camera is not None:
         request.update(live_camera=live_camera, source_session_sha256=source_session_sha256)
+    if frozen_structure_index is not None:
+        if (
+            live_camera is None
+            or type(frozen_structure_index) is not int
+            or not 0 <= frozen_structure_index <= 2**53 - 1
+            or live_section is not None
+            or live_sections is not None
+        ):
+            raise ValueError("A frozen structure requires an identified live camera and fixed sections.")
+        request["frozen_structure_index"] = frozen_structure_index
     if live_section is not None:
         if live_camera is None:
             raise ValueError("A live section requires an identified live camera and source session.")
