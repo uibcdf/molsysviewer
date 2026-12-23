@@ -31,6 +31,8 @@ export async function checkShapeOnlyWorkspace(page: Page, dir: string) {
             && (c.state.resolveObjectLoci("shape", tag) !== null) === present;
     }, {tag, present});
     const geometryControl = (endpoint: Page, id: string) => endpoint.locator(`[data-workspace-geometry="${id}"]`);
+    const sharedState = (endpoint: Page, values: (number | null)[]) => endpoint
+        .locator(`[data-workspace-shared="${JSON.stringify(values)}"]`).waitFor({ state: "visible" });
     const visibleShape = async (endpoint: Page, tag: string, position: number[]) => {
         await endpoint.bringToFront();
         await endpoint.waitForFunction(({tag, position}) => {
@@ -103,6 +105,10 @@ export async function checkShapeOnlyWorkspace(page: Page, dir: string) {
         await page.locator('[data-molsysviewer-addon-workspace-tab="geometry-review"]').click();
         await geometryControl(page, "render").waitFor({state:"visible"});
         await page.locator('[data-workspace-ready="true"]').waitFor({state:"visible"});
+        await sharedState(page, [null, null]);
+        await geometryControl(page, "hostValue").click();
+        await drain();
+        await sharedState(page, [11, null]);
         const stateCount = await page.locator('[data-workspace-ready="true"]').getAttribute("data-workspace-state-count");
         await page.evaluate(async () => {
             await (window as any).__mirrorController.handleMessage({
@@ -136,6 +142,7 @@ export async function checkShapeOnlyWorkspace(page: Page, dir: string) {
         if (await addonsTab.isVisible()) await addonsTab.click();
         await page.locator('[data-molsysviewer-addon-workspace-tab="geometry-review"]').click();
         await geometryControl(page, "render").waitFor({state:"visible"});
+        await sharedState(page, [11, null]);
         await geometryControl(page, "render").click(); await drain();
         await hasShape(popup, "workspace-sphere", true);
         console.log("[E2E shape-only workspace] Render/Clear/remount and caller ownership received");
@@ -154,6 +161,10 @@ export async function checkShapeOnlyWorkspace(page: Page, dir: string) {
             await panel.locator('[data-molsysviewer-addon-workspace-tab="geometry-review"]').click();
         }
         await geometryControl(panel, "clear").waitFor({state:"visible"});
+        await sharedState(panel, [11, null]);
+        await geometryControl(panel, "peerValue").click();
+        await drain();
+        await sharedState(panel, [11, 23]);
         await geometryControl(panel, "clear").click(); await drain();
         await hasShape(popup, "workspace-sphere", false);
         await hasShape(page, "caller-sphere", true);
@@ -168,6 +179,7 @@ export async function checkShapeOnlyWorkspace(page: Page, dir: string) {
         }
         await geometryControl(popup, "render").waitFor({state:"visible"});
         await popup.locator('[data-workspace-ready="true"]').waitFor({state:"visible"});
+        await sharedState(popup, [11, 23]);
         // Host navigation must not unmount the canvas popup's widget.
         await page.locator('[data-molsysviewer-addon-workspace-tab="core"]').click();
         await drain();

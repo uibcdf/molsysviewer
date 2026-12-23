@@ -702,6 +702,8 @@ export class MolSysViewerController {
     private currentWorkspace = "core";
     private readonly currentWorkspacePanelByWorkspace = new Map<string, string>();
     private activePanelMsgListeners: Array<(msg: any) => void> = [];
+    private activePanelMountId?: string;
+    private activePanelStateReceiver?: (message: any) => void;
     private activePanelCleanup: (() => void) | null = null;
     private activePanelWidgetKey: string | null = null;
     private readonly addonListeners = new Map<string, Map<string, Array<(payload: any) => void>>>();
@@ -3410,7 +3412,9 @@ export class MolSysViewerController {
                         break;
                     }
                     const mKey = `${mAddon}:${mPanel}`;
-                    if (this.activePanelWidgetKey === mKey || !this.isSelectedAddonPanel(mAddon, mPanel)) break;
+                    const mountId = typeof (msg as any).mount_id === "string" ? (msg as any).mount_id as string : undefined;
+                    if ((this.activePanelWidgetKey === mKey && this.activePanelMountId === mountId)
+                        || !this.isSelectedAddonPanel(mAddon, mPanel)) break;
                     this.cleanupActivePanelWidget(true);
                     const container = document.createElement("div");
                     Object.assign(container.style, { display: "flex", flexDirection: "column", width: "100%", minWidth: "0" });
@@ -3427,10 +3431,30 @@ export class MolSysViewerController {
                     const pendingPresentations = new Set<() => void>();
                     this.activePanelMsgListeners = msgListeners;
 
-                    const addonStateLocal: Record<string, any> = this.model
-                        ? { ...((this.model.get("addon_states") || {})[mAddon] || {}) }
-                        : {};
-                    const changeListeners: Record<string, Array<(model: any, val: any) => void>> = {};
+                    const initialState = (msg as any).shared_state;
+                    let stateRevision = mountId ? Number(initialState?.revision ?? 0) : 0;
+                    const addonStateLocal: Record<string, any> = Object.assign(Object.create(null), mountId
+                        ? initialState?.values : this.model?.get("addon_states")?.[mAddon]);
+                    const changeListeners: Record<string, Array<(model: any, val: any) => void>> = Object.create(null);
+
+                    const setLocalState = (updates: Record<string, any>, send?: (changes: Record<string, any>) => void) => {
+                        const changed = Object.entries(updates).filter(([key, value]) => !Object.is(addonStateLocal[key], value));
+                        if (!changed.length) return;
+                        for (const [key, value] of changed) addonStateLocal[key] = value;
+                        send?.(Object.fromEntries(changed));
+                        for (const [key, value] of changed) {
+                            for (const cb of changeListeners[key] || []) {
+                                try { cb(panelModel, value); } catch (error) { console.error(error); }
+                            }
+                        }
+                    };
+                    if (mountId) this.activePanelStateReceiver = (content) => {
+                        if (content?.type !== "shared_state" || content.mount_id !== mountId
+                            || !Number.isSafeInteger(content.revision) || content.revision <= stateRevision
+                            || !content.values || typeof content.values !== "object" || Array.isArray(content.values)) return;
+                        stateRevision = content.revision;
+                        setLocalState(content.values);
+                    };
 
                     const panelModel = {
                         present_view: (id: string, destination: "notebook" | "window") => {
@@ -3501,67 +3525,29 @@ export class MolSysViewerController {
                                 }
                             }
                         },
-                        get: (key: string) => {
-                            if (this.model) {
-                                const states = this.model.get("addon_states") || {};
-                                const addonState = states[mAddon] || {};
-                                return addonState[key];
-                            }
-                            return addonStateLocal[key];
-                        },
+                        get: (key: string) => addonStateLocal[key],
                         set: (keyOrObj: any, val?: any) => {
-                            if ((this.systemSyncState ?? "synchronized") !== "synchronized") return;
-                            const updates: Record<string, any> = {};
-                            if (typeof keyOrObj === "string") {
-                                updates[keyOrObj] = val;
-                            } else if (keyOrObj && typeof keyOrObj === "object") {
-                                Object.assign(updates, keyOrObj);
-                            }
-
-                            let changed = false;
-                            for (const [k, v] of Object.entries(updates)) {
-                                if (addonStateLocal[k] !== v) {
-                                    addonStateLocal[k] = v;
-                                    changed = true;
-                                    if (changeListeners[k]) {
-                                        for (const cb of changeListeners[k]) {
-                                            try { cb(panelModel, v); } catch (e) { console.error(e); }
-                                        }
-                                    }
+                            if (this.activePanelMsgListeners !== msgListeners
+                                || (this.systemSyncState ?? "synchronized") !== "synchronized") return;
+                            const updates = typeof keyOrObj === "string" ? { [keyOrObj]: val } : keyOrObj;
+                            if (!updates || typeof updates !== "object" || Array.isArray(updates)) return;
+                            setLocalState(updates, (changes) => {
+                                if (mountId) {
+                                    this.notify?.({ event: "addon_panel_action", addon: mAddon, panel: mPanel,
+                                        content: { type: "set_shared_state", mount_id: mountId, updates: changes } });
+                                } else if (this.model) {
+                                    const states = { ...this.model.get("addon_states") || {} };
+                                    states[mAddon] = { ...states[mAddon], ...changes };
+                                    this.model.set("addon_states", states);
+                                    this.model.save_changes();
                                 }
-                            }
-
-                            if (this.model && changed) {
-                                const states = { ...this.model.get("addon_states") || {} };
-                                states[mAddon] = { ...states[mAddon] || {}, ...addonStateLocal };
-                                this.model.set("addon_states", states);
-                                this.model.save_changes();
-                            }
-
-                            this.notify?.({
-                                event: "addon_panel_state_changed",
-                                addon: mAddon,
-                                panel: mPanel,
-                                state: updates
                             });
                         }
                     };
 
                     let onModelChange: (() => void) | undefined = undefined;
-                    if (this.model) {
-                        onModelChange = () => {
-                            const states = this.model.get("addon_states") || {};
-                            const addonState = states[mAddon] || {};
-                            for (const key of Object.keys(changeListeners)) {
-                                const v = addonState[key];
-                                if (addonStateLocal[key] !== v) {
-                                    addonStateLocal[key] = v;
-                                    for (const cb of changeListeners[key]) {
-                                        try { cb(panelModel, v); } catch (e) { console.error(e); }
-                                    }
-                                }
-                            }
-                        };
+                    if (!mountId && this.model) {
+                        onModelChange = () => setLocalState(this.model.get("addon_states")?.[mAddon] ?? {});
                     }
 
                     let blobUrl: string | undefined;
@@ -3599,6 +3585,7 @@ export class MolSysViewerController {
                         break;
                     }
                     this.activePanelWidgetKey = mKey;
+                    this.activePanelMountId = mountId;
                     this.addonsPanel.mountAddonWidget(container);
                     this.systemSyncOverlay?.setReader?.(readOnlyActions.size ? container : null);
                     break;
@@ -3608,6 +3595,10 @@ export class MolSysViewerController {
                     const messageKey = `${(msg as any).addon}:${(msg as any).panel}`;
                     if (messageKey !== this.activePanelWidgetKey) break;
                     const content = (msg as any).content;
+                    if (content?.type === "shared_state") {
+                        this.activePanelStateReceiver?.(content);
+                        break;
+                    }
                     if (content) {
                         for (const cb of this.activePanelMsgListeners) {
                             try { cb(content); } catch { /* ignore */ }
@@ -4437,6 +4428,8 @@ export class MolSysViewerController {
         }
         this.activePanelMsgListeners = [];
         this.activePanelWidgetKey = null;
+        this.activePanelMountId = undefined;
+        this.activePanelStateReceiver = undefined;
         if (preserveWorkspaceChrome) {
             this.addonsPanel.unmountAddonWidgetOnly();
         } else {

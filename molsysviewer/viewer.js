@@ -196275,7 +196275,8 @@ var MolSysViewerController = class _MolSysViewerController {
             break;
           }
           const mKey = `${mAddon}:${mPanel}`;
-          if (this.activePanelWidgetKey === mKey || !this.isSelectedAddonPanel(mAddon, mPanel)) break;
+          const mountId = typeof msg.mount_id === "string" ? msg.mount_id : void 0;
+          if (this.activePanelWidgetKey === mKey && this.activePanelMountId === mountId || !this.isSelectedAddonPanel(mAddon, mPanel)) break;
           this.cleanupActivePanelWidget(true);
           const container = document.createElement("div");
           Object.assign(container.style, { display: "flex", flexDirection: "column", width: "100%", minWidth: "0" });
@@ -196291,8 +196292,30 @@ var MolSysViewerController = class _MolSysViewerController {
           const msgListeners = [];
           const pendingPresentations = /* @__PURE__ */ new Set();
           this.activePanelMsgListeners = msgListeners;
-          const addonStateLocal = this.model ? { ...(this.model.get("addon_states") || {})[mAddon] || {} } : {};
-          const changeListeners = {};
+          const initialState = msg.shared_state;
+          let stateRevision = mountId ? Number(initialState?.revision ?? 0) : 0;
+          const addonStateLocal = Object.assign(/* @__PURE__ */ Object.create(null), mountId ? initialState?.values : this.model?.get("addon_states")?.[mAddon]);
+          const changeListeners = /* @__PURE__ */ Object.create(null);
+          const setLocalState = (updates, send) => {
+            const changed = Object.entries(updates).filter(([key3, value]) => !Object.is(addonStateLocal[key3], value));
+            if (!changed.length) return;
+            for (const [key3, value] of changed) addonStateLocal[key3] = value;
+            send?.(Object.fromEntries(changed));
+            for (const [key3, value] of changed) {
+              for (const cb2 of changeListeners[key3] || []) {
+                try {
+                  cb2(panelModel, value);
+                } catch (error2) {
+                  console.error(error2);
+                }
+              }
+            }
+          };
+          if (mountId) this.activePanelStateReceiver = (content) => {
+            if (content?.type !== "shared_state" || content.mount_id !== mountId || !Number.isSafeInteger(content.revision) || content.revision <= stateRevision || !content.values || typeof content.values !== "object" || Array.isArray(content.values)) return;
+            stateRevision = content.revision;
+            setLocalState(content.values);
+          };
           const panelModel = {
             present_view: (id, destination) => {
               if ((this.systemSyncState ?? "synchronized") !== "synchronized") {
@@ -196368,71 +196391,31 @@ var MolSysViewerController = class _MolSysViewerController {
                 }
               }
             },
-            get: (key3) => {
-              if (this.model) {
-                const states = this.model.get("addon_states") || {};
-                const addonState = states[mAddon] || {};
-                return addonState[key3];
-              }
-              return addonStateLocal[key3];
-            },
+            get: (key3) => addonStateLocal[key3],
             set: (keyOrObj, val) => {
-              if ((this.systemSyncState ?? "synchronized") !== "synchronized") return;
-              const updates = {};
-              if (typeof keyOrObj === "string") {
-                updates[keyOrObj] = val;
-              } else if (keyOrObj && typeof keyOrObj === "object") {
-                Object.assign(updates, keyOrObj);
-              }
-              let changed = false;
-              for (const [k, v5] of Object.entries(updates)) {
-                if (addonStateLocal[k] !== v5) {
-                  addonStateLocal[k] = v5;
-                  changed = true;
-                  if (changeListeners[k]) {
-                    for (const cb2 of changeListeners[k]) {
-                      try {
-                        cb2(panelModel, v5);
-                      } catch (e) {
-                        console.error(e);
-                      }
-                    }
-                  }
+              if (this.activePanelMsgListeners !== msgListeners || (this.systemSyncState ?? "synchronized") !== "synchronized") return;
+              const updates = typeof keyOrObj === "string" ? { [keyOrObj]: val } : keyOrObj;
+              if (!updates || typeof updates !== "object" || Array.isArray(updates)) return;
+              setLocalState(updates, (changes) => {
+                if (mountId) {
+                  this.notify?.({
+                    event: "addon_panel_action",
+                    addon: mAddon,
+                    panel: mPanel,
+                    content: { type: "set_shared_state", mount_id: mountId, updates: changes }
+                  });
+                } else if (this.model) {
+                  const states = { ...this.model.get("addon_states") || {} };
+                  states[mAddon] = { ...states[mAddon], ...changes };
+                  this.model.set("addon_states", states);
+                  this.model.save_changes();
                 }
-              }
-              if (this.model && changed) {
-                const states = { ...this.model.get("addon_states") || {} };
-                states[mAddon] = { ...states[mAddon] || {}, ...addonStateLocal };
-                this.model.set("addon_states", states);
-                this.model.save_changes();
-              }
-              this.notify?.({
-                event: "addon_panel_state_changed",
-                addon: mAddon,
-                panel: mPanel,
-                state: updates
               });
             }
           };
           let onModelChange = void 0;
-          if (this.model) {
-            onModelChange = () => {
-              const states = this.model.get("addon_states") || {};
-              const addonState = states[mAddon] || {};
-              for (const key3 of Object.keys(changeListeners)) {
-                const v5 = addonState[key3];
-                if (addonStateLocal[key3] !== v5) {
-                  addonStateLocal[key3] = v5;
-                  for (const cb2 of changeListeners[key3]) {
-                    try {
-                      cb2(panelModel, v5);
-                    } catch (e) {
-                      console.error(e);
-                    }
-                  }
-                }
-              }
-            };
+          if (!mountId && this.model) {
+            onModelChange = () => setLocalState(this.model.get("addon_states")?.[mAddon] ?? {});
           }
           let blobUrl;
           const releaseModule = () => {
@@ -196477,6 +196460,7 @@ var MolSysViewerController = class _MolSysViewerController {
             break;
           }
           this.activePanelWidgetKey = mKey;
+          this.activePanelMountId = mountId;
           this.addonsPanel.mountAddonWidget(container);
           this.systemSyncOverlay?.setReader?.(readOnlyActions.size ? container : null);
           break;
@@ -196485,6 +196469,10 @@ var MolSysViewerController = class _MolSysViewerController {
           const messageKey = `${msg.addon}:${msg.panel}`;
           if (messageKey !== this.activePanelWidgetKey) break;
           const content = msg.content;
+          if (content?.type === "shared_state") {
+            this.activePanelStateReceiver?.(content);
+            break;
+          }
           if (content) {
             for (const cb2 of this.activePanelMsgListeners) {
               try {
@@ -197154,6 +197142,8 @@ var MolSysViewerController = class _MolSysViewerController {
     }
     this.activePanelMsgListeners = [];
     this.activePanelWidgetKey = null;
+    this.activePanelMountId = void 0;
+    this.activePanelStateReceiver = void 0;
     if (preserveWorkspaceChrome) {
       this.addonsPanel.unmountAddonWidgetOnly();
     } else {

@@ -58,12 +58,11 @@ both its endpoint and its addon/panel identifiers; late events from a closed
 popup cannot recreate it. Popup endpoint identity comes from the existing
 validated host channel, not a client-supplied owner identifier.
 
-ESM mount and panel-state messages are delivered only to the owning window,
-and are excluded from shared scene replay. ESM render completes before the
-initial `on_mount` state is consumed. Scientific mutations still use the shared
-Python view and its public API, so geometry is mirrored normally. Per-addon
-view state remains shared; this lifecycle isolation does not promise automatic
-broadcast of every provider's arbitrary panel-local message.
+Each ESM mount and panel-local message is addressed to its owning window
+and excluded from shared scene replay. ESM render completes before the
+initial `on_mount` message is consumed. Scientific mutations use the shared
+Python view and its public API. Shared add-on state is projected separately
+to every current mount of that add-on on the same view.
 
 `view.close()` releases all window-owned widgets and layouts. These rules are
 guarded by `tests/test_addon_panel_endpoints.py`, the popup replay unit test and
@@ -215,9 +214,18 @@ MolSysViewer supports two communication patterns between the Python backend and 
 This pattern provides a modern, reactive programming model similar to standard `anywidget` state synchronization, but with automatic namespace isolation and environment fallback.
 
 #### The State Synchronization Mechanism
-- **Backend Storage**: All active add-on states are stored in a single synchronized dictionary traitlet, `addon_states`, on the main viewer widget. This dictionary is keyed by the add-on name, e.g. `addon_states["my-addon"] = { ... }`.
-- **Namespace Isolation**: The `AddonPanelWidget` in Python and the state proxy in JavaScript automatically isolate state operations. The panel only reads and writes within its own add-on namespace, preventing collisions with other add-ons.
-- **Environment Fallback**: Where the Backbone widget connection is absent, the JavaScript proxy keeps a local state dictionary with the same namespace interface. A connected popup still routes scientific actions to Python. A browser-only export has no Python backend; local UI state does not provide scientific computation or certify a provider across all hosts. Standalone Qt qualification remains separate.
+
+Each view owns a dictionary per add-on. A panel reads a detached snapshot
+and merges changes by key. The first mount receives the current snapshot.
+Later updates are sent to the live mounts of that add-on with their
+mount identity and the current state revision. A retired panel's write
+cannot change the view, even after the same panel reopens in the same window.
+
+The widget's `addon_states` trait remains a read projection for existing
+consumers. Scientific results and persistent work files have their own
+contracts. A connected popup uses the same view-owned state as the primary
+panel. A browser-only export can keep local UI values for its own display.
+Standalone Qt qualification remains separate.
 
 #### Python API (Backend)
 The Python panel class can read, update, and react to state changes using the `state` property and `set_state` method:
@@ -467,8 +475,10 @@ The following work has been fully implemented in MolSysViewer to support this co
    - `workspaceAddonWidgetHost` div inside `WorkbenchPanel`.
    - Dynamic ESM import in `viewer-controller.ts`. Client-rendered remote sessions use a same-origin module URL. Local widget transports use a Blob URL.
    - Backbone-compatible model proxy simulating `model.get()`, `model.set()`, and `model.on("change:key")` listeners.
-   - Namespace-isolated state routing: maps local panel keys into `addon_states[addon_name]` and synchronizes them to Python using `model.save_changes()`.
-   - Environment independence: falls back automatically to a local state store when running in standalone, popup, or exported HTML pages where the Backbone widget connection is not present.
+   - State updates use the current mount and send changed keys through
+     the active panel route. View-owned snapshots drive the panel listeners.
+   - Browser-only exports retain a local state store. A mount without the
+     current shared-state fields uses the legacy state proxy.
    - Clean unmount on panel navigation or workspace switch.
 
 4. **Viewer context response** in `viewer/core.py`: ✓
@@ -477,8 +487,9 @@ The following work has been fully implemented in MolSysViewer to support this co
    - `addon_panel_action` event → routes to active widget.
    - Context pushed automatically on mount.
 
-5. **Main widget synchronization** in `molsysviewer/widget.py`: ✓
-   - `addon_states` synchronized traitlet dictionary containing state for all active panels, guaranteeing two-way Python-JS synchronizations.
+5. **View-owned panel state** in `molsysviewer/addons.py`: ✓
+   - Stores state by add-on and publishes a revisioned snapshot to each
+     current mount. The main widget receives a compatibility projection.
 
 ## Add-On Author Requirements
 
@@ -513,7 +524,9 @@ The host dispatches based on which field is present. anywidget panels and JS-bun
 ## Design Constraints
 
 - **Python owns the logic.** The panel sends intents (actions or state changes), never commands to the viewer directly. Python is the orchestrator.
-- **State is synchronized and namespace-isolated.** The widget leverages `addon_states` to maintain two-way state synchronization. To preserve scientific reproducibility across cell executions and environments, state changes are automatically synchronized between Python and the frontend.
+- **State is synchronized and namespace-isolated.** Connected panels share
+  state within the same add-on and view. Save scientific inputs and results
+  through their owning reproducibility APIs.
 - **The panel must not access MolSysViewer internals directly.** All viewer interaction goes through the public Python API (`view.shapes`, `view.regions`, etc.) or through the context bridge.
 - **Actions must be reproducible.** Any action a panel can trigger must also be callable from the Python API with the same effect.
 - **The panel body is the only add-on-owned UI area.** Add-ons do not get permanent canvas chrome, toolbar buttons, or new context menu families outside of what `AddonContextActionSpec` already supports.

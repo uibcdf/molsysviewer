@@ -89,6 +89,60 @@ def test_actions_require_the_endpoint_and_panel_owner(panel_view):
     assert view.shapes.contains("wrong-owner")
 
 
+def test_shared_state_merges_window_updates_and_rejects_a_retired_mount(panel_view):
+    view = panel_view
+    sent = []
+    view.widget.send = lambda message, buffers=None: sent.append(message)
+    view._ready = True
+    event(view, "panel_navigate")
+    event(view, "panel_navigate", "panel-peer")
+
+    def binding():
+        return [message["mount_id"] for message in sent if message["op"] == "mount_addon_panel"][-1]
+
+    def update(endpoint, mount, **values):
+        event(
+            view,
+            "addon_panel_action",
+            endpoint,
+            content={"type": "set_shared_state", "mount_id": mount, "updates": values},
+        )
+
+    first_peer = binding()
+    primary = view._active_panel_widgets[None][2]
+    peer = view._active_panel_widgets["panel-peer"][2]
+    primary.set_state({"selection": {"atom": 1}})
+    update("panel-peer", first_peer, score=3)
+    assert primary.state == peer.state == {"selection": {"atom": 1}, "score": 3}
+    assert [
+        message["target_endpoint_id"] for message in sent if message.get("content", {}).get("type") == "shared_state"
+    ][-2:] == [f"widget-host:{view._binary_session_id}", "panel-peer"]
+    assert view.widget.addon_states["endpoint-review"] == primary.state
+
+    event(view, "panel_unmount", "panel-peer")
+    event(view, "panel_navigate", "panel-peer")
+    current = binding()
+    assert current != first_peer
+    update("panel-peer", first_peer, score=-1)
+    update(None, current, score=-2)
+    assert primary.state["score"] == 3
+    update("panel-peer", current, score=4)
+    assert primary.state["score"] == 4
+    raw = primary.state
+    raw["selection"]["atom"] = 99
+    assert primary.state["selection"]["atom"] == 1
+
+    with MolSysView() as other:
+        other.addons.enable("endpoint-review")
+        event(other, "panel_navigate")
+        unrelated = other._active_panel_widgets[None][2]
+        assert unrelated.state == {}
+        unrelated.set_state({"score": 8})
+        assert other._widget is None
+        assert primary.state["score"] == 4
+        assert other.widget.addon_states["endpoint-review"] == {"score": 8}
+
+
 @pytest.mark.parametrize("endpoint", [None, "canvas-peer", "panel-peer"])
 def test_initial_state_follows_mount_and_is_addressed_to_its_owner(panel_view, endpoint):
     view = panel_view

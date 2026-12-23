@@ -7,16 +7,18 @@ contract linked from the selected phase before changing that boundary.
 
 ## Current handoff
 
-**Next · 1.3.** Move shared add-on panel state to the view. Start with
-`AddonPanelWidget.state` and `set_state()` in [`addons.py`](../molsysviewer/addons.py)
-and the browser writes in [`viewer-controller.ts`](../molsysviewer/js/src/managers/viewer-controller.ts).
-Use two views with the same add-on and two panel outputs on one view.
-Verify isolation, namespace updates and one callback per completed job.
+**Next · 1.4.** Distinguish panel suspension from deliberate abandonment.
+Shared-state writes already carry the identity of the mount. Extend mount
+retirement to panel actions, review tokens and subscriptions. Save local
+drafts per window and view, and preserve the source's pending result handle
+during a temporary switch.
 
 **Evidence · 2026-12-23.** [Phase 0](#phase-0) verified result routing
 and delayed closure. [Phase 1](#phase-1) has verified lazy notebook
 attachment, owner-loop dispatch before display and `view.show()`
-after deleting all outputs.
+after deleting all outputs. The [panel-state controls](#view-owned-add-on-state-evidence)
+also verified shared values across windows and scientific completion after
+the requesting panel closed.
 
 **Work in progress.** MolSysMT confirmed the class path and form key.
 Coordinate its receiving revision and the client dependency floors
@@ -196,7 +198,7 @@ and the [scientific boundary](core_and_addon_boundary.md) explicit.
 | --- | --- | --- | --- |
 | 1.1 | 0.4 | verified | The [attachment and teardown guards](../tests/test_view_lifecycle.py) load, style, extract, save and reopen 181L headlessly and retry failed attachment. Access to `view.widget` obtains the existing transport or creates its notebook widget once. |
 | 1.2 | 1.1 | verified | The [display guard](../tests/test_view_presentations.py) checks the common display surface, suppressed and forced calls and reset after a failed or retired mount. The [real Jupyter guard](../tests/test_result_plots.py) checks one output from `view.show()` and redisplay after clearing it. |
-| 1.3 | 1.1 | pending | In `addons.py`, `presentations.py` and `viewer/panel_mode.py`, move add-on state, pending handles and callback dispatch off the widget. Test two views and two windows. A hidden calculation completes once on the correct revision or reports stale input. |
+| 1.3 | 1.1 | verified | The [panel-state controls](#view-owned-add-on-state-evidence) cover two views, independent windows, callbacks before display, view-owned prepared results and one current scientific completion or an explicit stale-input report. |
 | 1.4 | 1.2, 1.3 | pending | Implement suspension and terminal cleanup across `ui/addons-panel.ts`, `managers/viewer-controller.ts` and Python. Revoke the old mount. Restore local drafts and subscriptions once, reject old reviews and keep the original result handle. Check deliberate discard and the legacy panel fallback. |
 
 ```bash
@@ -226,11 +228,39 @@ case also cleared its last source output and displayed the same view
 with another `view.show()` call. The rebuilt runtime SHA-256 was
 `b61b74a8188ae5ba6332c22dc90c88cbc7922424fc377fa6ccd138895ad9670f`.
 
-The remaining add-on state work must preserve the existing browser
-`model.get()` and `model.set()` behaviour. Today those writes submit a
-whole `addon_states` trait through AnyWidget or Qt. Coordinate writes
-through the mounted panel and project the resulting view state to its
-live panels. Keep unfinished UI drafts separate from shared values.
+### View-owned add-on state evidence
+
+MolSysViewer's browser proxy now sends changed keys through the mounted
+panel. The view stores each add-on's shared dictionary and sends a
+revisioned snapshot to the matching mounts. `view.widget.addon_states`
+continues to expose the existing read projection for clients.
+[Endpoint guards](../tests/test_addon_panel_endpoints.py) cover unrelated
+views, retired mounts, defensive snapshots and independent key updates
+from two windows.
+
+On Linux with `MolI_dev@3.14`, the real Chromium/Mol* panel popup test
+wrote one value in the primary panel and one in its dedicated window.
+It recovered both from a canvas popup and checked state after remount.
+TypeScript type checking and 541 JS units passed. The runtime SHA-256
+was `d26887ac462d08114c618bd479b756247e61eab0b7d66fe7b91ccf08f64b3090`.
+The Python contract, transport and documentation selection passed 608
+tests. It skipped the opt-in owner-kernel test and the unavailable legacy
+MolSysMT entry point.
+
+BindingMT `de20049f` passed its resolved-panel state test with
+MolSysViewer development sources. The
+[OpenCASTp control](../tests/integration/test_opencastp_panel_lifetime.py)
+ran both cases on OpenCASTp `848f37c`. It calculated 17 cavities for 181L
+after the source panel was retired and confirmed the other view's state
+and the prepared result handle remained intact. The unchanged source
+accepted the result once. A same-frame coordinate edit caused an
+explicit stale-input report on remount. Both cases passed in a bounded
+Ixtlilton service. Inside the development sandbox, a traced run showed
+the worker had finished while the asyncio loop still waited for its
+wakeup. The service run confirmed completion without diagnostic timers.
+
+In 1.4 keep drafts separate from this shared state. The mount ID used for
+shared state is available to the remaining panel routes.
 
 ## Phase 2
 

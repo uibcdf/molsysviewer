@@ -147,6 +147,11 @@ close briefly to exercise the order in which a close and a transfer arrive.
 | Presentation | A notebook output, native window or synchronized popup. A canvas is the drawing surface within a presentation. |
 | Project | A portable record of a visualizer and the views selected for recovery. |
 
+Define the concrete classes as `molsysviewer.viewer.View` and
+`molsysviewer.viewer.Viewer`. Export the same objects as
+`molsysviewer.View` and `molsysviewer.Viewer` for public imports.
+MolSysMT registers the form key `molsysviewer.View` for individual views.
+
 A visualizer retains its members. `view.viewer` exposes the owner or
 `None`. Keep an implicit collection reachable while its display or a
 member is retained in Python so clearing a cell cannot lose sibling tabs.
@@ -434,7 +439,7 @@ Providers keep receiving an explicit `View`. They must never look up
 | Owner | State and lifetime |
 | --- | --- |
 | Package registry | Discovered specifications and factories. Registration makes a provider available for independent activation. |
-| `View` | Enabled set, `state_factory` instances, shared add-on state, scientific results, jobs and prepared presentation handles. Move the authoritative values behind `AddonPanelWidget.state` and `set_state` out of [`view.widget.addon_states`](../molsysviewer/addons.py). Widgets project them. |
+| `View` | Enabled set, `state_factory` instances, [shared add-on state](addon_panel_widget_contract.md#the-state-synchronization-mechanism), scientific results, jobs and prepared presentation handles. Widgets receive view-owned state projections. |
 | `Viewer` | Tab membership and requests to present an existing result. Never share provider instances across members. A duplicate starts with fresh instances and only explicitly copyable data. |
 | Window and view | Local Studio position, navigation and bounded input drafts keyed by logical window, view, add-on and panel. Two windows editing A may hold different drafts. |
 | Current mount | Live Python panel instance, DOM, listeners, frame subscriptions, transient previews and review authority. No instance is rebound from A to B. |

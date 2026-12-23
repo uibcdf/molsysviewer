@@ -684,7 +684,16 @@ start new scientific or scene operations. A persistent provider failure remains
 pending rather than being bypassed or silently declared successful.
 
 ### 3. Panel State Isolation
-Use `model.get()`, `model.set()`, and `model.send()` to sync state. State properties are isolated and namespace-bound to the active add-on.
+
+Use `model.get()` and `model.set()` for values shared between the live
+panels of one add-on on one view. Use `model.send()` to send an action to
+the mounted Python panel. The view retains shared values when its panels
+close. A new mount receives those values even in a separate window.
+
+`AddonPanelWidget.state` returns a detached snapshot. Call `set_state()`
+to merge updates and notify the other live panels of the same add-on.
+Use `push_state()` for an individual panel's messages. Keep local drafts
+and scientific results in the owners appropriate to their lifetimes.
 
 The host owns the stylesheet declared by `AddonPanelWidget._css` outside the
 replaceable element passed to `render`. Using `el.innerHTML` or

@@ -3,10 +3,12 @@ from __future__ import annotations
 import traceback
 from collections.abc import Callable
 from contextvars import Context
+from copy import deepcopy
 from dataclasses import dataclass, field
 from importlib import import_module
 from importlib.metadata import entry_points as metadata_entry_points
 from importlib.util import find_spec
+from threading import RLock
 from types import ModuleType
 from typing import Any
 
@@ -42,6 +44,7 @@ class AddonPanelWidget(anywidget.AnyWidget):
         self.read_only_actions = read_only_actions
         self._view = view
         self._addon_name: str | None = None
+        self._mount_id: str | None = None
         self.on_msg(self._route_frontend_message)
 
     def _route_frontend_message(self, widget: Any, content: Any, buffers: Any) -> None:
@@ -66,6 +69,15 @@ class AddonPanelWidget(anywidget.AnyWidget):
                         self.handle_action(self._view, content.get("id", ""), content.get("payload") or {})
         elif msg_type == "query" and content.get("id") == "viewer.context":
             self.send({"type": "context", "context": self._build_viewer_context()})
+        elif msg_type == "set_shared_state":
+            updates = content.get("updates")
+            if (
+                self._mount_id is not None
+                and content.get("mount_id") == self._mount_id
+                and isinstance(updates, dict)
+                and all(isinstance(key, str) for key in updates)
+            ):
+                AddonPanelWidget.set_state(self, updates)
         elif msg_type == "present_view":
             try:
                 service = self._view.addons.manager.presentations
@@ -128,25 +140,19 @@ class AddonPanelWidget(anywidget.AnyWidget):
 
     @property
     def state(self) -> dict[str, Any]:
-        """Get this panel instance state dictionary."""
-        addon_name = self._addon_name
-        if addon_name is None or self._view is None or not hasattr(self._view.widget, "addon_states"):
+        """Return a detached snapshot of the add-on state on this view."""
+        view = self._view
+        if self._addon_name is None or view is None:
             return {}
-        states = self._view.widget.addon_states or {}
-        return dict(states.get(addon_name, {}))
+        return view.addons._panel_state_snapshot(self._addon_name)["values"]
 
     @signal()
     @digest()
     def set_state(self, updates: dict[str, Any], *, skip_digestion: bool = False) -> None:
-        """Update this panel instance state dictionary."""
-        addon_name = self._addon_name
-        if addon_name is None or self._view is None or not hasattr(self._view.widget, "addon_states"):
-            return
-        states = dict(self._view.widget.addon_states or {})
-        addon_state = dict(states.get(addon_name, {}))
-        addon_state.update(updates)
-        states[addon_name] = addon_state
-        self._view.widget.addon_states = states
+        """Merge shared values into this add-on's state on the view."""
+        view = self._view
+        if self._addon_name is not None and view is not None and not view.closed:
+            view.addons._update_panel_state(self._addon_name, updates)
 
     @signal()
     @digest()
@@ -1276,7 +1282,36 @@ class ViewAddonsManager(_AddonAggregationMixin):
         # the first time the namespace is accessed, falling back to an empty
         # ``types.SimpleNamespace`` when no factory is declared.
         self._states: dict[str, Any] = {}
+        self._panel_states: dict[str, dict[str, Any]] = {}
+        self._panel_revisions: dict[str, int] = {}
+        self._panel_state_lock = RLock()
         self._sync_runtime()
+
+    def _panel_state_snapshot(self, name: str) -> dict[str, Any]:
+        with self._panel_state_lock:
+            return {
+                "revision": self._panel_revisions.get(name, 0),
+                "values": deepcopy(self._panel_states.get(name, {})),
+            }
+
+    def _project_panel_states(self, widget) -> None:
+        if hasattr(widget, "addon_states"):
+            with self._panel_state_lock:
+                # Preserve the existing read path for consumers of the widget.
+                widget.addon_states = deepcopy(self._panel_states)
+
+    def _update_panel_state(self, name: str, updates: dict[str, Any]) -> None:
+        if not updates:
+            return
+        with self._panel_state_lock:
+            self._panel_states.setdefault(name, {}).update(deepcopy(updates))
+            self._panel_revisions[name] = self._panel_revisions.get(name, 0) + 1
+            snapshot = self._panel_state_snapshot(name)
+        view = self._view
+        self._project_panel_states(view._widget)
+        for addon, _, panel in tuple(view._active_panel_widgets.values()):
+            if addon == name:
+                panel.send({"type": "shared_state", "mount_id": panel._mount_id, **snapshot})
 
     def __getattr__(self, name: str) -> Any:
         # __getattr__ runs only when normal lookup fails -> safe for explicit

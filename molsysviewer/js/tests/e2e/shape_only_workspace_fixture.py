@@ -22,6 +22,22 @@ class WorkspacePanel(AddonPanelWidget):
             }
         };
         model.on('msg:custom', state);
+        const shared = () => {
+            el.dataset.workspaceShared = JSON.stringify([
+                model.get('hostValue') ?? null,
+                model.get('peerValue') ?? null,
+            ]);
+        };
+        model.on('change:hostValue', shared);
+        model.on('change:peerValue', shared);
+        shared();
+        for (const [key, value] of [['hostValue', 11], ['peerValue', 23]]) {
+            const button = document.createElement('button');
+            button.textContent = 'Set ' + key;
+            button.dataset.workspaceGeometry = key;
+            button.onclick = () => model.set(key, value);
+            el.appendChild(button);
+        }
         for (const id of ['render', 'clear']) {
             const button = document.createElement('button');
             button.textContent = id === 'render' ? 'Render geometry' : 'Clear geometry';
@@ -29,7 +45,12 @@ class WorkspacePanel(AddonPanelWidget):
             button.onclick = () => model.send({type:'action', id});
             el.appendChild(button);
         }
-        return () => { model.off('msg:custom', state); el.replaceChildren(); };
+        return () => {
+            model.off('msg:custom', state);
+            model.off('change:hostValue', shared);
+            model.off('change:peerValue', shared);
+            el.replaceChildren();
+        };
     }
     """
 

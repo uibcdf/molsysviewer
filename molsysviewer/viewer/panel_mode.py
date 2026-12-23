@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import inspect
 import json
+from secrets import token_urlsafe
 from typing import Any
 
 from smonitor import signal
@@ -440,6 +441,7 @@ class PanelModeMixin:
                 }
             )
 
+        widget._mount_id = token_urlsafe(18)
         widget.send = _routed_send
         active = (addon_name, panel_id, widget)
         self._active_panel_widgets[endpoint_id] = active
@@ -448,17 +450,20 @@ class PanelModeMixin:
 
         # The controller awaits ESM render before consuming subsequent state.
         # Initial on_mount messages therefore reach installed listeners.
-        self._send_runtime_only(
-            {
-                "op": "mount_addon_panel",
-                "addon": addon_name,
-                "panel": panel_id,
-                "esm": widget._esm,
-                "css": getattr(widget, "_css", "") or "",
-                "read_only_actions": list(widget.read_only_actions),
-                **destination,
-            }
-        )
+        with self.addons._panel_state_lock:
+            self._send_runtime_only(
+                {
+                    "op": "mount_addon_panel",
+                    "addon": addon_name,
+                    "panel": panel_id,
+                    "mount_id": widget._mount_id,
+                    "shared_state": self.addons._panel_state_snapshot(addon_name),
+                    "esm": widget._esm,
+                    "css": getattr(widget, "_css", "") or "",
+                    "read_only_actions": list(widget.read_only_actions),
+                    **destination,
+                }
+            )
         widget.on_mount(self)
         ctx = widget._build_viewer_context()
         _routed_send({"type": "context", "context": ctx})
@@ -471,6 +476,7 @@ class PanelModeMixin:
         if active is None:
             return
         _, _, widget = active
+        widget._mount_id = None
         try:
             widget.on_unmount(self)
         except Exception:

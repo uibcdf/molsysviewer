@@ -604,6 +604,7 @@ class MolSysView(
             self.scene.set_background(background, skip_digestion=True)
 
     def _connect_frontend(self, widget) -> None:
+        self.addons._project_panel_states(widget)
         widget.on_msg(self._widget_message_callback)
         on_runtime_request = getattr(widget, "on_runtime_request", None)
         if callable(on_runtime_request):

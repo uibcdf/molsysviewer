@@ -982,6 +982,7 @@ def test_widget_teardown_deactivates_the_view_addon_runtime():
     teardown = fixture()
     next(teardown)
     view = MolSysView()
+    assert view.widget.comm is not None
 
     with pytest.raises(StopIteration):
         next(teardown)
@@ -1551,7 +1552,7 @@ def test_resolve_panel_widget_returns_none_when_no_widget_class():
         addons.clear()
 
 
-def test_addon_panel_widget_state_is_bound_to_widget_addon_namespace():
+def test_addon_panel_widget_state_is_bound_to_view_and_addon_namespace():
     import types
 
     addons.clear()
@@ -1580,30 +1581,25 @@ def test_addon_panel_widget_state_is_bound_to_widget_addon_namespace():
                 panels=(AddonPanelSpec(id="main", title="B", widget_class="_test_state_panel_mod._PanelB"),),
             )
         )
-        view = types.SimpleNamespace(
-            widget=types.SimpleNamespace(addon_states={}),
-            _active_panel_widget=None,
-        )
-        from molsysviewer.addons import ViewAddonsManager
-
-        mgr = ViewAddonsManager(view, addons)
-        panel_a = mgr.resolve_panel_widget("addon-a", "main")
-        panel_b = mgr.resolve_panel_widget("addon-b", "main")
-
-        view._active_panel_widget = ("addon-b", "main", panel_b)
-        panel_a.set_state({"progress": 0.5})
-        assert view.widget.addon_states == {"addon-a": {"progress": 0.5}}
-        assert panel_a.state == {"progress": 0.5}
-        assert panel_b.state == {}
-
-        view._active_panel_widget = None
-        panel_b.set_state({"progress": 1.0})
-        assert view.widget.addon_states == {
-            "addon-a": {"progress": 0.5},
-            "addon-b": {"progress": 1.0},
-        }
-        assert panel_a._addon_name == "addon-a"
-        assert panel_b._addon_name == "addon-b"
+        with MolSysView() as view:
+            panel_a = view.addons.resolve_panel_widget("addon-a", "main")
+            panel_b = view.addons.resolve_panel_widget("addon-b", "main")
+            try:
+                panel_a.set_state({"progress": 0.5})
+                assert panel_a.state == {"progress": 0.5}
+                assert panel_b.state == {}
+                panel_b.set_state({"progress": 1.0})
+                assert view._widget is None
+                assert view.widget.addon_states == {
+                    "addon-a": {"progress": 0.5},
+                    "addon-b": {"progress": 1.0},
+                }
+                assert panel_a._addon_name == "addon-a"
+                assert panel_b._addon_name == "addon-b"
+            finally:
+                for panel in (panel_a, panel_b):
+                    panel.close()
+                    panel.layout.close()
     finally:
         addons.clear()
         sys.modules.pop(module.__name__, None)

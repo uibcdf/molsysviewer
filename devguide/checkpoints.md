@@ -12,7 +12,8 @@ across notebook outputs and delayed closure after transfer on the current
 `MolSysView` API. Both passed in JupyterLab, including a delayed close
 from an external result window. The [implementation handoff](view_and_viewer_implementation.md#current-handoff)
 records headless scene operations and single-view notebook redisplay.
-The remaining lifetime work is shared add-on state and panel suspension.
+Shared add-on state now lives on the view and survives panel remount.
+The remaining lifetime work is panel suspension and terminal cleanup.
 New tabs and modes remain planned.
 The next human observation is **Jupyter save and reopen** in the
 [Studio walkthrough](pre_1_0_human_review.md#studio-in-jupyterlab), followed
