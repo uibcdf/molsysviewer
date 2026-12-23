@@ -6089,3 +6089,33 @@ for seven experimental Cycles declarations and six compatible extensions
 to figure and image signatures. The reviewed inventory has no undigested
 public callables. The [admission review](pre_1_0_expansion_work_plan.md#candidate-scope-and-qualification)
 records what still has to happen before the final documentation pass.
+
+## December 22 live structural Blender preparation
+
+`qualification/pre-1.0/2026-12-22-live-structural-blender/` retains
+the two output ZIPs and the Jupyter receipts. Verify the directory's
+`SHA256SUMS` against the [component inventory](development_data.sha256).
+`summary.json` records MolSysViewer source `27f1b778`, the installed
+MolSysMT wheel from `6b3d4bc76` and the external Blender executable.
+
+This check starts with the saved inverted-section pentalanine MSV.
+Studio prepares and renders the current scene from the notebook. The
+checker opens the resulting session and independently reopens the
+extracted Blender project on CPU. It measures the camera projection
+and retained half-space and verifies the PNG and session bindings.
+Cancellation preserves the completed still and retires the new job
+before publication. The Movie samples at 0 and 500 ms reopen as
+different structures and cameras while retaining the same inverted
+section. The source MSV carries the authored Movie recipe.
+
+To repeat, use the [native Cycles recipe](#december-20-native-jupyter-cycles)
+with the input identities in `summary.json`. Set
+`MOLSYSVIEWER_JUPYTER_CYCLES_CASE=live` and run
+`tests/test_jupyter_live_capture.py::test_live_jupyter_cycles`.
+The `frozen` case continues to exercise the flow with a supplied
+`.blend`. These are Jupyter source checks with an installed MolSysMT
+wheel, using Blender 4.5.17 on CPU. The live project preparation path
+still needs exact-candidate installed receiving if it enters that scope.
+The final focused suite passed 532 checks and skipped six optional
+ImageIO FFmpeg checks. The wider run also passed eight native Movie
+authoring cases. Both Cycles notebook profiles retired all owned processes.

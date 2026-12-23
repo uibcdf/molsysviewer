@@ -2,6 +2,17 @@
 
 ## Resume in one page
 
+**2026-12-22 — structural Blender preparation from Jupyter.**
+Studio now builds and renders the supported live molecular scene with an
+external Blender 4.5 LTS installation. The resulting ZIP contains the
+editable project, source MSV, still and receipt. A saved Movie recipe can
+produce individually editable projects through
+`view.movie.prepare_cycles_async()`. The receiving check independently
+reopens the still and two Movie samples in Blender. Its pentalanine scene
+changes frame and camera while retaining an inverted structural section.
+General video encoding and scientific overlay composition remain outside
+this structural workflow. [Evidence and replay](development_data.md#december-22-live-structural-blender-preparation)
+
 **2026-12-21 — matched Mol* framing, trajectory recovery, a native Qt dock and publication proofs.**
 Start from Forgejo `main` in `MolI_dev@3.14`. The latest rendering
 checkpoint records code, inputs and acceptance checks.

@@ -53,6 +53,15 @@ An old preview must be visibly stale and cannot supply a new atom pick.
 
 ## Delivery order
 
+The [live structural Blender workflow](development_data.md#december-22-live-structural-blender-preparation)
+covers phases 3–5 in the primary Jupyter canvas. Studio builds an editable
+project, renders the still and saves it with the MSV and receipt. Python
+prepares editable Blender projects from acknowledged Movie samples with
+exact time, frame, camera and geometry. Video encoding for arbitrary
+authored Movies and transfer of scientific overlays and scene lighting
+tracks remain separate work. The prepared scientific Movie profile
+continues to carry its own overlays and lighting mapping.
+
 Update the relevant row in place with the tested
 revision, evidence and next open check. Both 181L views have separate
 software and GPU measurements.
