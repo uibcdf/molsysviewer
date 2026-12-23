@@ -132,7 +132,7 @@ def _copy_auxiliary(source, target, atom_index_map=None):
         "controls_position",
         "controls_position_fullscreen",
     ):
-        setattr(target.widget, name, deepcopy(getattr(source.widget, name)))
+        setattr(target._display_settings, name, deepcopy(getattr(source._display_settings, name)))
     target._last_label = source._last_label
     plot = deepcopy(target._scene_look.get("trajectory_plot"))
     target._scene_look = {}

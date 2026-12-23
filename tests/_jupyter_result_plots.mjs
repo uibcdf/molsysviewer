@@ -107,6 +107,8 @@ try {
 
         stage = 'first output';
         await execute(0);
+        await point(0, 'A').waitFor();
+        assert.equal(await cell(0).locator('[data-molsysviewer-presentation-surface]').count(), 1);
         await visit(0, 'A');
         stage = 'first output with a second mount of the same model';
         await execute(1);
@@ -168,10 +170,14 @@ try {
         await result(2, 'a').waitFor({ state: 'detached' });
         await execute(4);
         await marker('RESULT_PLOT_DONE');
+        stage = 'show after clearing the last source output';
+        await clear(2);
+        await execute(5);
+        await point(5, 'A').waitFor();
         assert.deepEqual(errors, []);
         await writeFile(`${output}/observations.json`, JSON.stringify({
             outcome: 'passed', result_cells: resultCells, stale_close_ignored: true,
-            stale_window_close_ignored: true, unexpected_page_errors: 0,
+            stale_window_close_ignored: true, redisplayed: true, unexpected_page_errors: 0,
         }));
     }
 

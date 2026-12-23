@@ -193,6 +193,7 @@ def test_source_close_attempts_other_unpresented_results_after_one_child_failure
     service = source.addons.manager.presentations
     first = service.get(service.prepare(lambda child: msv.new_view(source.molsys, view=child)))
     second = service.get(service.prepare(lambda child: msv.new_view(source.molsys, view=child)))
+    widgets = first.widget, second.widget
     fail = True
 
     def failing_child_callback():
@@ -204,8 +205,7 @@ def test_source_close_attempts_other_unpresented_results_after_one_child_failure
         with pytest.raises(OSError, match="controlled result close failure"):
             source.close()
         assert first.closed and second.closed
-        assert first.widget.comm is None
-        assert second.widget.comm is None
+        assert all(widget.comm is None for widget in widgets)
     finally:
         fail = False
         source.close()

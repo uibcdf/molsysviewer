@@ -1221,7 +1221,8 @@ class _AddonsManagerProxy:
         view = self._manager._view
         if view.closed:
             return False
-        post = getattr(view.widget, "_post_to_owner", None)
+        owner = view._notebook_callbacks if view._notebook_callbacks is not None else view._widget
+        post = getattr(owner, "_post_to_owner", None)
         if not callable(post):
             raise RuntimeError("This View's transport has no owner-loop callback support.")
 

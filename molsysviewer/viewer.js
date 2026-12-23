@@ -201135,213 +201135,230 @@ function presentResult(source, id, destination) {
   return Promise.reject(new Error("The notebook output is unavailable. Display the source View again."));
 }
 var presentationSurface = {
-  async render({ model, el }) {
-    el.dataset.molsysviewerPresentationSurface = "true";
-    const manager = model.widget_manager;
-    if (!manager?.get_model || !manager?.create_view) throw new Error("This notebook cannot present child widgets.");
-    const sourceHost = document.createElement("div");
-    const resultsHost = document.createElement("div");
-    el.append(sourceHost, resultsHost);
-    const sourceModel = await manager.get_model(model.get("source_id"));
-    const sourceView = await manager.create_view(sourceModel);
-    sourceHost.appendChild(sourceView.el);
-    sourceView.trigger?.("displayed");
+  async render(context2) {
     const clientId = createSecureRuntimeId("presentation");
-    let disposed = false, sequence = 0, queue = Promise.resolve();
-    const entries3 = /* @__PURE__ */ new Map();
-    const reservations = /* @__PURE__ */ new Map();
-    const requests = /* @__PURE__ */ new Map();
-    async function popupApi(element, selector) {
-      const deadline = Date.now() + 3e4;
-      while (!disposed && Date.now() < deadline) {
-        const api = element.matches(selector) ? element : element.querySelector(selector);
-        if (typeof api?.molsysviewerOpenPopup === "function") return api;
-        await new Promise((resolve) => setTimeout(resolve, 50));
-      }
-      throw new Error("The result canvas is not ready. Try opening it again.");
-    }
-    const openCanvasPopup = async (win) => {
-      const api = await popupApi(sourceView.el, "[data-molsysviewer-canvas-output]");
-      api.molsysviewerOnPopupClosed = () => el.molsysviewerOnPopupClosed?.();
-      return api.molsysviewerOpenPopup(win);
-    };
-    const closeCanvasPopup = async () => {
-      const api = await popupApi(sourceView.el, "[data-molsysviewer-canvas-output]");
-      api.molsysviewerClosePopup();
-    };
-    el.molsysviewerOpenPopup = openCanvasPopup;
-    el.molsysviewerClosePopup = closeCanvasPopup;
-    const open = (resultId, destination) => {
-      if (disposed) return Promise.reject(new Error("The notebook output has been removed."));
-      if (destination !== "notebook" && destination !== "window") return Promise.reject(new Error("Choose notebook or window."));
-      if (destination === "window") {
-        const existing = entries3.get(resultId)?.win;
-        const win = existing && !existing.closed ? existing : window.open("", "_blank", "width=960,height=720");
-        if (!win) return Promise.reject(new Error("The browser blocked the window. Allow popups and try again; the result is retained."));
-        if (!existing || existing.closed) {
-          win.document.title = "Molecular result";
-          win.document.body.textContent = "Opening molecular result\u2026";
-        }
-        win.focus();
-        reservations.set(resultId, win);
-      }
-      const request = ++sequence;
-      return new Promise((resolve, reject) => {
-        const timer2 = setTimeout(() => {
-          requests.delete(request);
-          releaseReservation(resultId);
-          reject(new Error("Presentation did not complete. The result can be recovered from Python."));
-        }, 6e4);
-        requests.set(request, { resultId, resolve, reject, timer: timer2 });
-        model.send({ type: "show", id: resultId, destination, request_id: request, client_id: clientId });
-      });
-    };
-    surfaces.set(sourceHost, open);
-    function closeResult(resultId, request) {
-      if (!disposed) model.send({ type: "close", id: resultId, request_id: request, client_id: clientId });
-    }
-    function releaseReservation(resultId) {
-      const win = reservations.get(resultId);
-      reservations.delete(resultId);
-      if (win && entries3.get(resultId)?.win !== win) win.close();
-    }
-    function retireResult(resultId) {
-      releaseReservation(resultId);
-      const entry = entries3.get(resultId);
-      if (!entry) return;
-      entry.retired = true;
-      entry.win?.close();
-      entry.view.remove();
-      entry.element.remove();
-      entries3.delete(resultId);
-    }
-    function bindingIsCurrent(item2) {
-      return !disposed && (model.get("items") || []).some((value) => value.id === item2.id && value.client_id === clientId && value.request_id === item2.request_id);
-    }
-    async function synchronize() {
-      if (disposed) return;
-      const items = (model.get("items") || []).filter((item2) => item2.client_id === clientId);
-      const live = new Set(items.map((item2) => item2.id));
-      for (const key3 of entries3.keys()) if (!live.has(key3)) retireResult(key3);
-      for (const item2 of items) {
-        if (!bindingIsCurrent(item2)) continue;
-        let entry = entries3.get(item2.id);
+    const lifecycle = (type3) => context2.model.send({ type: type3, client_id: clientId });
+    lifecycle("mounting");
+    try {
+      const cleanup = await mountPresentation(context2, clientId);
+      return () => {
         try {
-          if (!entry) {
-            const widget = await manager.get_model(item2.model_id);
-            const view2 = await manager.create_view(widget);
-            if (!bindingIsCurrent(item2)) {
-              view2.remove();
-              continue;
-            }
-            const element = document.createElement("section");
-            element.dataset.molsysviewerResult = item2.id;
-            const header2 = document.createElement("div");
-            header2.style.cssText = "display:flex;align-items:center;gap:12px;padding:12px 0;font:14px system-ui";
-            const title = document.createElement("strong");
-            title.textContent = item2.title;
-            const close = document.createElement("button");
-            close.textContent = "Close view";
-            close.style.cssText = "font:inherit;padding:5px 10px;border:1px solid #87909b;border-radius:6px;background:transparent;color:inherit;cursor:pointer";
-            header2.append(title, close);
-            element.append(header2, view2.el);
-            resultsHost.appendChild(element);
-            view2.trigger?.("displayed");
-            entry = { view: view2, element, close, win: null, request: null, retired: false };
-            entries3.set(item2.id, entry);
-            await popupApi(view2.el, "[data-molsysviewer-presentation-surface]");
-          }
-          if (!bindingIsCurrent(item2)) continue;
-          if (entry.request === item2.request_id) continue;
-          entry.request = item2.request_id;
-          entry.close.onclick = () => closeResult(item2.id, item2.request_id);
-          if (item2.destination === "window") {
-            const win = reservations.get(item2.id);
-            if (!win || win.closed) throw new Error("Click Open in new window to grant browser permission.");
-            if (!entry.win || entry.win.closed) {
-              entry.element.style.cssText = "position:fixed;left:-100000px;top:0;width:960px;height:520px";
-              const child2 = await popupApi(entry.view.el, "[data-molsysviewer-presentation-surface]");
-              if (!bindingIsCurrent(item2)) continue;
-              const opened = await child2.molsysviewerOpenPopup(win);
-              if (entry.retired) {
-                (opened || win).close();
-                continue;
-              }
-              entry.win = opened || win;
-              entry.win.document.title = item2.title;
-            } else entry.win.focus();
-            const child = await popupApi(entry.view.el, "[data-molsysviewer-presentation-surface]");
-            child.molsysviewerOnPopupClosed = () => {
-              if (!entry.retired && entry.request === item2.request_id) closeResult(item2.id, item2.request_id);
-            };
-            reservations.delete(item2.id);
-          } else {
-            if (entry.win) {
-              const child = await popupApi(entry.view.el, "[data-molsysviewer-presentation-surface]");
-              delete child.molsysviewerOnPopupClosed;
-              await child.molsysviewerClosePopup();
-            }
-            entry.win?.close();
-            entry.win = null;
-            entry.element.style.cssText = "";
-            entry.element.scrollIntoView({ block: "nearest" });
-          }
-          const hiddenByFullscreen = item2.destination === "notebook" && document.fullscreenElement && !document.fullscreenElement.contains(entry.element);
-          model.send({
-            type: "shown",
-            id: item2.id,
-            request_id: item2.request_id,
-            client_id: clientId,
-            notice: hiddenByFullscreen ? "Result added to the notebook. Leave fullscreen to see it." : ""
-          });
-        } catch (error2) {
-          releaseReservation(item2.id);
-          model.send({ type: "shown", id: item2.id, request_id: item2.request_id, client_id: clientId, error: String(error2) });
+          cleanup();
+        } finally {
+          lifecycle("unmounted");
         }
-      }
-      sourceHost.hidden = model.get("source_closed") === true;
+      };
+    } catch (error2) {
+      lifecycle("unmounted");
+      throw error2;
     }
-    const changed = () => {
-      queue = queue.then(synchronize).catch((error2) => console.error("Result presentation failed", error2));
-    };
-    const response = (message) => {
-      if (message?.type !== "response" || message.client_id !== clientId) return;
-      const pending = requests.get(message.request_id);
-      if (!pending) return;
-      clearTimeout(pending.timer);
-      requests.delete(message.request_id);
-      if (message.closed === pending.resultId) retireResult(pending.resultId);
-      if (message.error) {
-        releaseReservation(pending.resultId);
-        pending.reject(new Error(message.error));
-      } else pending.resolve(message.notice);
-    };
-    model.on("change:items", changed);
-    model.on("change:source_closed", changed);
-    model.on("msg:custom", response);
-    await synchronize();
-    return () => {
-      disposed = true;
-      surfaces.delete(sourceHost);
-      model.off("change:items", changed);
-      model.off("change:source_closed", changed);
-      model.off("msg:custom", response);
-      for (const pending of requests.values()) {
-        clearTimeout(pending.timer);
-        pending.reject(new Error("The notebook output was removed."));
-      }
-      for (const win of reservations.values()) win.close();
-      for (const entry of entries3.values()) {
-        entry.win?.close();
-        entry.view.remove();
-      }
-      if (el.molsysviewerOpenPopup === openCanvasPopup) delete el.molsysviewerOpenPopup;
-      if (el.molsysviewerClosePopup === closeCanvasPopup) delete el.molsysviewerClosePopup;
-      sourceView.remove();
-      el.replaceChildren();
-    };
   }
 };
+async function mountPresentation({ model, el }, clientId) {
+  el.dataset.molsysviewerPresentationSurface = "true";
+  const manager = model.widget_manager;
+  if (!manager?.get_model || !manager?.create_view) throw new Error("This notebook cannot present child widgets.");
+  const sourceHost = document.createElement("div");
+  const resultsHost = document.createElement("div");
+  el.append(sourceHost, resultsHost);
+  const sourceModel = await manager.get_model(model.get("source_id"));
+  const sourceView = await manager.create_view(sourceModel);
+  sourceHost.appendChild(sourceView.el);
+  sourceView.trigger?.("displayed");
+  let disposed = false, sequence = 0, queue = Promise.resolve();
+  const entries3 = /* @__PURE__ */ new Map();
+  const reservations = /* @__PURE__ */ new Map();
+  const requests = /* @__PURE__ */ new Map();
+  async function popupApi(element, selector) {
+    const deadline = Date.now() + 3e4;
+    while (!disposed && Date.now() < deadline) {
+      const api = element.matches(selector) ? element : element.querySelector(selector);
+      if (typeof api?.molsysviewerOpenPopup === "function") return api;
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    throw new Error("The result canvas is not ready. Try opening it again.");
+  }
+  const openCanvasPopup = async (win) => {
+    const api = await popupApi(sourceView.el, "[data-molsysviewer-canvas-output]");
+    api.molsysviewerOnPopupClosed = () => el.molsysviewerOnPopupClosed?.();
+    return api.molsysviewerOpenPopup(win);
+  };
+  const closeCanvasPopup = async () => {
+    const api = await popupApi(sourceView.el, "[data-molsysviewer-canvas-output]");
+    api.molsysviewerClosePopup();
+  };
+  el.molsysviewerOpenPopup = openCanvasPopup;
+  el.molsysviewerClosePopup = closeCanvasPopup;
+  const open = (resultId, destination) => {
+    if (disposed) return Promise.reject(new Error("The notebook output has been removed."));
+    if (destination !== "notebook" && destination !== "window") return Promise.reject(new Error("Choose notebook or window."));
+    if (destination === "window") {
+      const existing = entries3.get(resultId)?.win;
+      const win = existing && !existing.closed ? existing : window.open("", "_blank", "width=960,height=720");
+      if (!win) return Promise.reject(new Error("The browser blocked the window. Allow popups and try again; the result is retained."));
+      if (!existing || existing.closed) {
+        win.document.title = "Molecular result";
+        win.document.body.textContent = "Opening molecular result\u2026";
+      }
+      win.focus();
+      reservations.set(resultId, win);
+    }
+    const request = ++sequence;
+    return new Promise((resolve, reject) => {
+      const timer2 = setTimeout(() => {
+        requests.delete(request);
+        releaseReservation(resultId);
+        reject(new Error("Presentation did not complete. The result can be recovered from Python."));
+      }, 6e4);
+      requests.set(request, { resultId, resolve, reject, timer: timer2 });
+      model.send({ type: "show", id: resultId, destination, request_id: request, client_id: clientId });
+    });
+  };
+  surfaces.set(sourceHost, open);
+  function closeResult(resultId, request) {
+    if (!disposed) model.send({ type: "close", id: resultId, request_id: request, client_id: clientId });
+  }
+  function releaseReservation(resultId) {
+    const win = reservations.get(resultId);
+    reservations.delete(resultId);
+    if (win && entries3.get(resultId)?.win !== win) win.close();
+  }
+  function retireResult(resultId) {
+    releaseReservation(resultId);
+    const entry = entries3.get(resultId);
+    if (!entry) return;
+    entry.retired = true;
+    entry.win?.close();
+    entry.view.remove();
+    entry.element.remove();
+    entries3.delete(resultId);
+  }
+  function bindingIsCurrent(item2) {
+    return !disposed && (model.get("items") || []).some((value) => value.id === item2.id && value.client_id === clientId && value.request_id === item2.request_id);
+  }
+  async function synchronize() {
+    if (disposed) return;
+    const items = (model.get("items") || []).filter((item2) => item2.client_id === clientId);
+    const live = new Set(items.map((item2) => item2.id));
+    for (const key3 of entries3.keys()) if (!live.has(key3)) retireResult(key3);
+    for (const item2 of items) {
+      if (!bindingIsCurrent(item2)) continue;
+      let entry = entries3.get(item2.id);
+      try {
+        if (!entry) {
+          const widget = await manager.get_model(item2.model_id);
+          const view2 = await manager.create_view(widget);
+          if (!bindingIsCurrent(item2)) {
+            view2.remove();
+            continue;
+          }
+          const element = document.createElement("section");
+          element.dataset.molsysviewerResult = item2.id;
+          const header2 = document.createElement("div");
+          header2.style.cssText = "display:flex;align-items:center;gap:12px;padding:12px 0;font:14px system-ui";
+          const title = document.createElement("strong");
+          title.textContent = item2.title;
+          const close = document.createElement("button");
+          close.textContent = "Close view";
+          close.style.cssText = "font:inherit;padding:5px 10px;border:1px solid #87909b;border-radius:6px;background:transparent;color:inherit;cursor:pointer";
+          header2.append(title, close);
+          element.append(header2, view2.el);
+          resultsHost.appendChild(element);
+          view2.trigger?.("displayed");
+          entry = { view: view2, element, close, win: null, request: null, retired: false };
+          entries3.set(item2.id, entry);
+          await popupApi(view2.el, "[data-molsysviewer-presentation-surface]");
+        }
+        if (!bindingIsCurrent(item2)) continue;
+        if (entry.request === item2.request_id) continue;
+        entry.request = item2.request_id;
+        entry.close.onclick = () => closeResult(item2.id, item2.request_id);
+        if (item2.destination === "window") {
+          const win = reservations.get(item2.id);
+          if (!win || win.closed) throw new Error("Click Open in new window to grant browser permission.");
+          if (!entry.win || entry.win.closed) {
+            entry.element.style.cssText = "position:fixed;left:-100000px;top:0;width:960px;height:520px";
+            const child2 = await popupApi(entry.view.el, "[data-molsysviewer-presentation-surface]");
+            if (!bindingIsCurrent(item2)) continue;
+            const opened = await child2.molsysviewerOpenPopup(win);
+            if (entry.retired) {
+              (opened || win).close();
+              continue;
+            }
+            entry.win = opened || win;
+            entry.win.document.title = item2.title;
+          } else entry.win.focus();
+          const child = await popupApi(entry.view.el, "[data-molsysviewer-presentation-surface]");
+          child.molsysviewerOnPopupClosed = () => {
+            if (!entry.retired && entry.request === item2.request_id) closeResult(item2.id, item2.request_id);
+          };
+          reservations.delete(item2.id);
+        } else {
+          if (entry.win) {
+            const child = await popupApi(entry.view.el, "[data-molsysviewer-presentation-surface]");
+            delete child.molsysviewerOnPopupClosed;
+            await child.molsysviewerClosePopup();
+          }
+          entry.win?.close();
+          entry.win = null;
+          entry.element.style.cssText = "";
+          entry.element.scrollIntoView({ block: "nearest" });
+        }
+        const hiddenByFullscreen = item2.destination === "notebook" && document.fullscreenElement && !document.fullscreenElement.contains(entry.element);
+        model.send({
+          type: "shown",
+          id: item2.id,
+          request_id: item2.request_id,
+          client_id: clientId,
+          notice: hiddenByFullscreen ? "Result added to the notebook. Leave fullscreen to see it." : ""
+        });
+      } catch (error2) {
+        releaseReservation(item2.id);
+        model.send({ type: "shown", id: item2.id, request_id: item2.request_id, client_id: clientId, error: String(error2) });
+      }
+    }
+    sourceHost.hidden = model.get("source_closed") === true;
+  }
+  const changed = () => {
+    queue = queue.then(synchronize).catch((error2) => console.error("Result presentation failed", error2));
+  };
+  const response = (message) => {
+    if (message?.type !== "response" || message.client_id !== clientId) return;
+    const pending = requests.get(message.request_id);
+    if (!pending) return;
+    clearTimeout(pending.timer);
+    requests.delete(message.request_id);
+    if (message.closed === pending.resultId) retireResult(pending.resultId);
+    if (message.error) {
+      releaseReservation(pending.resultId);
+      pending.reject(new Error(message.error));
+    } else pending.resolve(message.notice);
+  };
+  model.on("change:items", changed);
+  model.on("change:source_closed", changed);
+  model.on("msg:custom", response);
+  await synchronize();
+  return () => {
+    disposed = true;
+    surfaces.delete(sourceHost);
+    model.off("change:items", changed);
+    model.off("change:source_closed", changed);
+    model.off("msg:custom", response);
+    for (const pending of requests.values()) {
+      clearTimeout(pending.timer);
+      pending.reject(new Error("The notebook output was removed."));
+    }
+    for (const win of reservations.values()) win.close();
+    for (const entry of entries3.values()) {
+      entry.win?.close();
+      entry.view.remove();
+    }
+    if (el.molsysviewerOpenPopup === openCanvasPopup) delete el.molsysviewerOpenPopup;
+    if (el.molsysviewerClosePopup === closeCanvasPopup) delete el.molsysviewerClosePopup;
+    sourceView.remove();
+    el.replaceChildren();
+  };
+}
 
 // src/managers/trajectory-sync.ts
 function syncTrajectoryFrames(controller, enabled, send) {

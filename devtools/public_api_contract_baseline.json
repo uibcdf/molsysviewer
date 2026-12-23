@@ -5395,6 +5395,13 @@
       "reason": "Pre-1.0 surface outside explicitly established or experimental boundaries; public_api.md",
       "stability": "growing"
     },
+    "molsysviewer.MolSysView.widget": {
+      "kind": "property",
+      "readable": true,
+      "reason": "Pre-1.0 surface outside explicitly established or experimental boundaries; public_api.md",
+      "stability": "growing",
+      "writable": false
+    },
     "molsysviewer.MolSysView.workspace_catalog": {
       "async": false,
       "kind": "callable",
@@ -33874,6 +33881,13 @@
       "stability": "growing"
     },
     "view.whole.visible": {
+      "kind": "property",
+      "readable": true,
+      "reason": "Explicitly growing object API; public_api.md",
+      "stability": "growing",
+      "writable": false
+    },
+    "view.widget": {
       "kind": "property",
       "readable": true,
       "reason": "Explicitly growing object API; public_api.md",

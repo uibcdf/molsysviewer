@@ -29,15 +29,17 @@ class VisibilityMixin:
         panel_mode_style: str | None = None,
         height: str | None = None,
     ):
-        """Display the widget, the way `pyplot.show()` displays a figure.
+        """Return this View's displayable notebook output.
 
         This is the notebook trigger and nothing else. It used to also take a `selection`
         and edit the atom-visibility mask, which is the half `uibcdf/molsysviewer#71`
         removed: what is drawn is decided by the whole and by regions, each of which has
         its own `show()` and `hide()`.
 
-        Returns the widget on the first call, or on any call with `force=True`; `None`
-        afterwards, so re-showing in a loop does not stack widgets.
+        Put `view.show()` at the end of a cell. A repeated request returns
+        `None` while that output is opening or displayed. Use `force=True`
+        to display the same View again. A failed mount or the removal of
+        its last presentation allows another call to display it.
         """
         if viewer_mode is not None or controls_mode is not None or panel_mode_style is not None:
             self._apply_view_modes(
@@ -46,13 +48,14 @@ class VisibilityMixin:
                 panel_mode_style=panel_mode_style,
             )
         if height is not None:
-            self.widget.layout.height = height
+            self._display_settings.layout.height = height
 
-        if force or not self._already_shown:
-            self._already_shown = True
-            return self.widget
+        if self.closed or (self._already_shown and not force):
+            return None
 
-        return None
+        output = self._display_output()
+        self._already_shown = True
+        return output
 
     @signal(tags=["visibility"])
     @digest()

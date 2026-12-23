@@ -31,6 +31,7 @@ class _PresentationSurface(anywidget.AnyWidget):
     def __init__(self, owner, **kwargs):
         super().__init__(**kwargs)
         self._owner = owner
+        self._clients = set()
         self.layout.width = "100%"
         self.layout.height = "auto"
         self.on_msg(self._route)
@@ -40,6 +41,8 @@ class _PresentationSurface(anywidget.AnyWidget):
             return
         if content.get("event") == "request_widget_runtime_source":
             self.send({"op": "widget_runtime_source", "source": MolSysViewerWidget._viewer_js_source})
+        elif content.get("type") in ("mounting", "unmounted"):
+            self._update_clients(content)
         elif content.get("type") == "show":
             request = content.get("request_id")
             try:
@@ -59,6 +62,18 @@ class _PresentationSurface(anywidget.AnyWidget):
             self._owner._ack(content)
         elif content.get("type") == "close":
             self._owner._close_from_surface(content)
+
+    def _update_clients(self, content):
+        client = content.get("client_id")
+        if not isinstance(client, str) or not client:
+            return
+        if content["type"] == "mounting":
+            self._clients.add(client)
+        elif client in self._clients:
+            self._clients.remove(client)
+            source = self._owner._source()
+            if not self._clients and source is not None and not source.closed:
+                source._already_shown = False
 
 
 class ViewPresentations:
@@ -82,7 +97,9 @@ class ViewPresentations:
             return ()
         if callable(getattr(source, "_independent_view_factory", None)):
             return ("window",)
-        return ("notebook", "window") if isinstance(source.widget, MolSysViewerWidget) else ()
+        return (
+            ("notebook", "window") if source._widget is None or isinstance(source._widget, MolSysViewerWidget) else ()
+        )
 
     def _surface(self):
         if self._output is None:
@@ -115,7 +132,7 @@ class ViewPresentations:
         if callable(factory):
             runtime = factory(title.strip())
             child = runtime["view"]
-        elif isinstance(source.widget, MolSysViewerWidget):
+        elif source._widget is None or isinstance(source._widget, MolSysViewerWidget):
             from .viewer.core import MolSysView
 
             child = MolSysView()

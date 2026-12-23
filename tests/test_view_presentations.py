@@ -55,6 +55,32 @@ def test_failed_initializer_releases_every_partial_widget():
         assert source.addons.manager.presentations.records() == []
 
 
+def test_show_reuses_notebook_output_and_can_retry_after_last_mount_retires():
+    with msv.demo["dialanine"] as view:
+        surface = view.show()
+        assert surface is view.addons.manager.presentations._output
+        assert view.show() is None
+        assert view.show(force=True) is surface
+        bundle = view._repr_mimebundle_()
+        if isinstance(bundle, tuple):
+            bundle = bundle[0]
+        assert bundle["application/vnd.jupyter.widget-view+json"]["model_id"] == surface.model_id
+
+        def notify(kind, client_id):
+            surface._route(surface, {"type": kind, "client_id": client_id}, [])
+
+        notify("mounting", "A")
+        notify("mounting", "B")
+        notify("unmounted", "A")
+        notify("unmounted", "A")
+        assert view.show() is None
+        notify("unmounted", "B")
+        assert view.show() is surface
+        notify("mounting", "failed")
+        notify("unmounted", "failed")
+        assert view.show() is surface
+
+
 def test_browser_ack_and_retry_reuse_result_and_source_close_preserves_it():
     baseline = set(_instances)
     source = msv.demo["dialanine"]

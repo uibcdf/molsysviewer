@@ -386,6 +386,9 @@ Native scientific wrappers keep their return types; `view.extract` continues
 returning a View with its scene-transfer policy.
 Initialize from an already calculated, independently owned result; this host
 service does not serialize arbitrary scientific inputs or observe external edits.
+Preparing a notebook result leaves its scene in Python until presentation.
+An add-on can post to the source View's owner loop before a notebook widget
+exists. That loop can deliver the callback and retire queued work on View close.
 
 After calculation, a panel may call
 `await model.present_view(handle, "notebook")` or

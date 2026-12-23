@@ -164,5 +164,6 @@ def test_live_result_plot_follows_initiating_notebook_output(tmp_path):
         "result_cells": [0, 0, 0, 2, 2, 2],
         "stale_close_ignored": True,
         "stale_window_close_ignored": True,
+        "redisplayed": True,
         "unexpected_page_errors": 0,
     }

@@ -175,33 +175,10 @@ def _callback_host_running(host):
     return loop is not None and loop.is_running() and not loop.is_closed()
 
 
-class MolSysViewerWidget(anywidget.AnyWidget):
-    supports_array_native_buffers = True
-    _viewer_js_source = _VIEWER_JS_PATH.read_text(encoding="utf-8")
-    _viewer_js_digest = sha256(_viewer_js_source.encode("utf-8")).hexdigest()
-    _esm = _WIDGET_BOOTSTRAP_ESM
+class _NotebookOwnerCallbacks:
+    """Dispatch work to a view's owner loop before or after display."""
 
-    initial_messages = T.List(default_value=[]).tag(sync=True)
-    # Initial molecular data may arrive only after the frontend's ready event.
-    # This small hint distinguishes that prepared load from an empty widget.
-    has_molecular_system = T.Bool(default_value=False).tag(sync=True)
-    show_controls = T.Bool(default_value=True).tag(sync=True)
-    enable_popout = T.Bool(default_value=True).tag(sync=True)
-    runtime_viewer_id = T.Unicode(default_value="").tag(sync=True)
-    runtime_session_id = T.Unicode(default_value="").tag(sync=True)
-    presentation_host_id = T.Unicode(default_value="").tag(sync=True)
-    runtime_bundle_digest = T.Unicode(default_value=_viewer_js_digest).tag(sync=True)
-    autohide_controls = T.Bool(default_value=True).tag(sync=True)
-    autohide_scope = T.Enum(["controls", "canvas"], default_value="controls").tag(sync=True)
-    debug_js = T.Bool(default_value=False).tag(sync=True)
-    controls_position = T.List(T.Unicode(), default_value=["top", "right"]).tag(sync=True)
-    controls_position_fullscreen = T.List(T.Unicode(), default_value=["top", "right"]).tag(sync=True)
-    controls_mode = T.Unicode(default_value="compact").tag(sync=True)
-    panel_mode_style = T.Unicode(default_value="drawer").tag(sync=True)
-    viewer_mode = T.Unicode(default_value="standard").tag(sync=True)
-    addon_states = T.Dict(default_value={}).tag(sync=True)
-
-    def __init__(self, *args, **kwargs):
+    def __init__(self):
         self._callbacks_lock = RLock()
         self._scheduled_callbacks = set()
         self._callbacks_closed = False
@@ -212,7 +189,6 @@ class MolSysViewerWidget(anywidget.AnyWidget):
                 self._callback_host = "asyncio", get_running_loop()
             except RuntimeError:
                 pass
-        super().__init__(*args, **kwargs)
 
     def _has_running_owner_loop(self) -> bool:
         """Whether a foreign comm can hand work to an already bound loop."""
@@ -279,6 +255,64 @@ class MolSysViewerWidget(anywidget.AnyWidget):
             raise
         return True
 
+    def _close_callbacks(self):
+        with self._callbacks_lock:
+            self._callbacks_closed = True
+            for handle in tuple(self._scheduled_callbacks):
+                handle.cancel()
+
+
+class MolSysViewerWidget(anywidget.AnyWidget):
+    supports_array_native_buffers = True
+    _viewer_js_source = _VIEWER_JS_PATH.read_text(encoding="utf-8")
+    _viewer_js_digest = sha256(_viewer_js_source.encode("utf-8")).hexdigest()
+    _esm = _WIDGET_BOOTSTRAP_ESM
+
+    initial_messages = T.List(default_value=[]).tag(sync=True)
+    # Initial molecular data may arrive only after the frontend's ready event.
+    # This small hint distinguishes that prepared load from an empty widget.
+    has_molecular_system = T.Bool(default_value=False).tag(sync=True)
+    show_controls = T.Bool(default_value=True).tag(sync=True)
+    enable_popout = T.Bool(default_value=True).tag(sync=True)
+    runtime_viewer_id = T.Unicode(default_value="").tag(sync=True)
+    runtime_session_id = T.Unicode(default_value="").tag(sync=True)
+    presentation_host_id = T.Unicode(default_value="").tag(sync=True)
+    runtime_bundle_digest = T.Unicode(default_value=_viewer_js_digest).tag(sync=True)
+    autohide_controls = T.Bool(default_value=True).tag(sync=True)
+    autohide_scope = T.Enum(["controls", "canvas"], default_value="controls").tag(sync=True)
+    debug_js = T.Bool(default_value=False).tag(sync=True)
+    controls_position = T.List(T.Unicode(), default_value=["top", "right"]).tag(sync=True)
+    controls_position_fullscreen = T.List(T.Unicode(), default_value=["top", "right"]).tag(sync=True)
+    controls_mode = T.Unicode(default_value="compact").tag(sync=True)
+    panel_mode_style = T.Unicode(default_value="drawer").tag(sync=True)
+    viewer_mode = T.Unicode(default_value="standard").tag(sync=True)
+    addon_states = T.Dict(default_value={}).tag(sync=True)
+
+    def __init__(self, *args, **kwargs):
+        self._owner_callbacks = _NotebookOwnerCallbacks()
+        super().__init__(*args, **kwargs)
+
+    @property
+    def _callback_host(self):
+        return self._owner_callbacks._callback_host
+
+    @property
+    def _scheduled_callbacks(self):
+        return self._owner_callbacks._scheduled_callbacks
+
+    @property
+    def _callbacks_closed(self):
+        return self._owner_callbacks._callbacks_closed
+
+    def _has_running_owner_loop(self):
+        return self._owner_callbacks._has_running_owner_loop()
+
+    def _schedule_callback(self, delay_seconds, callback):
+        return self._owner_callbacks._schedule_callback(delay_seconds, callback)
+
+    def _post_to_owner(self, callback):
+        return self._owner_callbacks._post_to_owner(callback)
+
     @signal()
     @digest()
     def close(self, *, skip_digestion: bool = False):
@@ -293,10 +327,7 @@ class MolSysViewerWidget(anywidget.AnyWidget):
         self._close_connector()
 
     def _close_connector(self):
-        with self._callbacks_lock:
-            self._callbacks_closed = True
-            for handle in tuple(self._scheduled_callbacks):
-                handle.cancel()
+        self._owner_callbacks._close_callbacks()
         super().close()
 
     def send(self, content, buffers=None):

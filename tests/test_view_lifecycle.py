@@ -12,6 +12,52 @@ from molsysviewer import MolSysView
 from tests import conftest
 
 
+def test_181l_load_edit_extract_and_save_without_notebook_widgets(tmp_path):
+    import molsysmt as msm
+
+    import molsysviewer as msv
+
+    baseline_ids = set(_instances)
+    source = msm.systems["T4 lysozyme L99A"]["181l.bcif.gz"]
+    with msv.new_view(source) as original:
+        original.set_dimensions(width="75%", height="640px")
+        original.scene.set_background("dark")
+        with original.extract(selection="group_name == 'BNZ'") as ligand:
+            assert original.molsys.get_n_atoms() == 1441
+            assert ligand.molsys.get_n_atoms() == 6
+            path = tmp_path / "benzene.msv"
+            ligand.save_session(path)
+            with msv.load_session(path) as restored:
+                assert restored.molsys.get_n_atoms() == 6
+                assert set(_instances) == baseline_ids
+        assert set(_instances) == baseline_ids
+        widget = original.widget
+        assert widget.has_molecular_system
+        assert widget.layout.width == "75%"
+        assert widget.layout.height == "640px"
+    original.close()
+    assert set(_instances) == baseline_ids
+
+
+def test_failed_notebook_attachment_releases_its_widgets_and_can_retry(monkeypatch):
+    baseline_ids = set(_instances)
+    with demo["dialanine"] as view:
+        original = view._connect_frontend
+
+        def fail(widget):
+            original(widget)
+            raise RuntimeError("notification registration failed")
+
+        with monkeypatch.context() as patch:
+            patch.setattr(view, "_connect_frontend", fail)
+            with pytest.raises(RuntimeError, match="notification registration failed"):
+                _ = view.widget
+            assert set(_instances) == baseline_ids
+        assert view.widget.has_molecular_system
+        assert len(set(_instances) - baseline_ids) == 2
+    assert set(_instances) == baseline_ids
+
+
 def test_close_releases_a_loaded_view_and_its_registered_widgets():
     baseline_ids = set(_instances)
     view = demo["dialanine"]
@@ -46,6 +92,8 @@ def test_context_manager_closes_the_view_when_the_block_exits():
 
     with MolSysView() as view:
         view_ref = weakref.ref(view)
+        assert set(_instances) == baseline_ids
+        assert view.widget is view.widget
         assert len(set(_instances) - baseline_ids) == 2
 
     del view
@@ -100,6 +148,7 @@ def test_autouse_teardown_releases_a_view_left_open_by_a_test():
 
     view = MolSysView()
     view_ref = weakref.ref(view)
+    assert view.widget.model_id in _instances
     del view
 
     with pytest.raises(StopIteration):

@@ -43,7 +43,7 @@ def inspect(event):
 
 handles = {{}}
 first = plots.show('result-plot-receiving', points, inspect, title='Saved result scores')
-view
+{"view.show()" if two_outputs else "view"}
 """
     if two_outputs:
         return [
@@ -62,6 +62,15 @@ assert [row['id'] for row in presented] == [handles['saved-q/b']]
 assert presented[0]['state'] == 'shown'
 assert presentations.get(handles['saved-q/b']).molsys.get_n_atoms() == 62
 print('RESULT_PLOT_DONE')
+""",
+            """
+import asyncio
+import time
+deadline = time.monotonic() + 10
+while view._already_shown and time.monotonic() < deadline:
+    await asyncio.sleep(0.05)
+assert not view._already_shown
+view.show()
 """,
         ]
     return [

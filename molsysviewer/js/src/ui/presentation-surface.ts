@@ -13,7 +13,27 @@ export function presentResult(source: HTMLElement, id: string, destination: Dest
 }
 
 export const presentationSurface = {
-    async render({ model, el }: { model: any; el: HTMLElement }) {
+    async render(context: { model: any; el: HTMLElement }) {
+        const clientId = createSecureRuntimeId("presentation");
+        const lifecycle = (type: "mounting" | "unmounted") => context.model.send({ type, client_id: clientId });
+        lifecycle("mounting");
+        try {
+            const cleanup = await mountPresentation(context, clientId);
+            return () => {
+                try {
+                    cleanup();
+                } finally {
+                    lifecycle("unmounted");
+                }
+            };
+        } catch (error) {
+            lifecycle("unmounted");
+            throw error;
+        }
+    },
+};
+
+async function mountPresentation({ model, el }: { model: any; el: HTMLElement }, clientId: string) {
         el.dataset.molsysviewerPresentationSurface = "true";
         const manager = model.widget_manager;
         if (!manager?.get_model || !manager?.create_view) throw new Error("This notebook cannot present child widgets.");
@@ -24,7 +44,6 @@ export const presentationSurface = {
         const sourceView = await manager.create_view(sourceModel);
         sourceHost.appendChild(sourceView.el);
         sourceView.trigger?.("displayed");
-        const clientId = createSecureRuntimeId("presentation");
         let disposed = false, sequence = 0, queue = Promise.resolve();
         const entries = new Map<string, any>();
         const reservations = new Map<string, Window>();
@@ -203,5 +222,4 @@ export const presentationSurface = {
             if ((el as any).molsysviewerClosePopup === closeCanvasPopup) delete (el as any).molsysviewerClosePopup;
             sourceView.remove(); el.replaceChildren();
         };
-    },
-};
+}

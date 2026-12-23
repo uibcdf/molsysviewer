@@ -11,7 +11,9 @@ for canvas and Studio/Add-ons popups. Phase 0 fixed result placement
 across notebook outputs and delayed closure after transfer on the current
 `MolSysView` API. Both passed in JupyterLab, including a delayed close
 from an external result window. The [implementation handoff](view_and_viewer_implementation.md#current-handoff)
-continues with scene and display lifetimes. New tabs and modes remain planned.
+records headless scene operations and single-view notebook redisplay.
+The remaining lifetime work is shared add-on state and panel suspension.
+New tabs and modes remain planned.
 The next human observation is **Jupyter save and reopen** in the
 [Studio walkthrough](pre_1_0_human_review.md#studio-in-jupyterlab), followed
 by Movie authoring, keyboard navigation and reopening.

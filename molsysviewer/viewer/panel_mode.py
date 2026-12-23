@@ -76,15 +76,16 @@ class PanelModeMixin:
         hides them regardless of hover. Positions apply in either reveal mode.
         """
         try:
-            self.widget.show_controls = bool(visible)
+            display = self._display_settings
+            display.show_controls = bool(visible)
             if autohide is not None:
-                self.widget.autohide_controls = bool(autohide)
+                display.autohide_controls = bool(autohide)
             if autohide_scope is not None:
-                self.widget.autohide_scope = autohide_scope
+                display.autohide_scope = autohide_scope
             if position is not None:
-                self.widget.controls_position = list(position)
+                display.controls_position = list(position)
             if position_fullscreen is not None:
-                self.widget.controls_position_fullscreen = list(position_fullscreen)
+                display.controls_position_fullscreen = list(position_fullscreen)
         except Exception:
             pass
 

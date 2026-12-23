@@ -26,7 +26,8 @@ async def _receive_on_async_host(kind):
     done = asyncio.Event()
     with MolSysView() as view, MolSysView() as witness:
         manager = view.addons.manager
-        assert view.widget._callback_host[0] == kind
+        assert view._widget is None
+        assert view._notebook_callbacks._callback_host[0] == kind
 
         class Deliver:
             _view = view  # A callable with a View must still enqueue during contention.
@@ -61,10 +62,12 @@ async def _receive_on_async_host(kind):
         await asyncio.wait_for(done.wait(), 5)
         assert records == [("completed", owner, "fresh"), ("failed", owner, "fresh")]
         assert view.shapes.tags() == ["completed"]
+        assert view._widget is None
 
         assert manager.post_to_owner(lambda: records.append("queued before close"))
         view.close()
-        assert not view.widget._scheduled_callbacks
+        assert not view._notebook_callbacks._scheduled_callbacks
+        assert view._widget is None
         late = Thread(target=lambda: submissions.append(manager.post_to_owner(lambda: records.append("late"))))
         late.start()
         late.join(timeout=5)
@@ -88,7 +91,8 @@ def test_owner_completion_refuses_an_open_view_without_an_owner_loop():
             manager.post_to_owner(None, skip_digestion=True)
         with pytest.raises(RuntimeError, match="has no running notebook or asyncio event loop"):
             manager.post_to_owner(lambda: pytest.fail("A headless View invoked the callback"))
-        assert not view.widget._scheduled_callbacks
+        assert view._widget is None
+        assert not view._notebook_callbacks._scheduled_callbacks
 
 
 @pytest.mark.skipif(

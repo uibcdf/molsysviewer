@@ -830,7 +830,7 @@ class SceneMixin:
         self._molecular_projection_revision += 1
         self.movie._invalidate_observation()
         self._current_molecular_projection = None
-        self.widget.has_molecular_system = False
+        self._display_settings.has_molecular_system = False
         self.molecular_system = None
         self.selection = None
         self.structure_indices = None

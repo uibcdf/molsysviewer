@@ -633,7 +633,13 @@ the same tag; APIs resolve identity as `(domain, tag)`.
 
 - If a `MolSysView` instance is the last expression in a notebook cell, it renders automatically.
 - `MolSysView.load(...)` does **not** return the viewer, so it does not trigger rendering on its own.
-- `MolSysView.show()` remains the explicit way to display the widget in scripts or when needed.
+- Put `view.show()` at the end of a notebook cell to present a View. A forced
+  call can display the same View again. Clearing its last output lets a later
+  call present it again.
+- Building, styling, extracting and saving a View can run before its first
+  notebook display. Reading `view.widget` explicitly creates or retrieves its
+  host channel. Use `view.set_dimensions()` to configure the canvas's width
+  and height before display.
 
 ## Managing scientific interactions (experimental)
 

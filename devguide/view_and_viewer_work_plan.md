@@ -46,11 +46,13 @@ Verify each host separately in the [integration matrix](#integration-matrix).
 
 ## Starting point
 
-The source inspection used MolSysViewer `c36a6642` and MolSysMT `eb3afa878`.
+The initial source inspection used MolSysViewer `c36a6642` and
+MolSysMT `eb3afa878`. The [implementation record](view_and_viewer_implementation.md#current-handoff)
+tracks how the migration changes this baseline.
 
 | Current behaviour | Where to start |
 | --- | --- |
-| `MolSysView` allocates a widget or accepts a transport at construction. Notebook display uses a presentation surface. `show()` returns the widget on its first call or when forced. | [Core](../molsysviewer/viewer/core.py), [visibility](../molsysviewer/viewer/visibility.py) |
+| A `MolSysView` can hold a scene in Python or accept a transport at construction. Notebook display allocates its presentation surface and widget on demand. `show()` returns the presentation on its first call or when forced. | [Core](../molsysviewer/viewer/core.py), [visibility](../molsysviewer/viewer/visibility.py) |
 | `new_view` can populate an existing view. `view.extract` returns a new view with remapped scene objects. Loading several sources into one scene already has distinct semantics. | [Factory](../molsysviewer/new_view.py), [extraction](../molsysviewer/tools/basic/extract.py), [loading](architecture.md#independent-source-loading) |
 | An add-on can prepare an independent result, recover it by handle and choose a destination. Presented results can outlive the source. A failed presentation can retry the same result. | [Presentation service](../molsysviewer/presentations.py), [add-on contract](../docs/content/developer/addons.md#presenting-an-independent-result-view), [ownership tests](../tests/test_view_presentations.py) |
 | Jupyter mounts results below the source or opens a browser window. Qt creates a separate native window and channel in the same application. | [Notebook surface](../molsysviewer/js/src/ui/presentation-surface.ts), [Qt application](../molsysviewer/standalone_qt/application.py) |
@@ -395,14 +397,12 @@ Never infer ownership from the cell number, execution count or title.
 As a cell's last expression, `view` or `viewer` requests a fresh
 output for that object. Re-executing a constructor creates a new object.
 
-Today [`show()`](../molsysviewer/viewer/visibility.py) returns the raw
-widget while the [notebook display hook](../molsysviewer/viewer/core.py)
-uses a separate presentation surface. Unify both paths. The first
-or forced call returns a displayable presentation and a suppressed call
-returns `None`. Each rendered output gets its own route. Verify that a
-single call at the end of a cell produces exactly one output. Preserve
-the [visibility checks](../tests/test_visibility_semantics.py) for hidden
-regions and the whole system.
+On the current single-view API, [`show()`](../molsysviewer/viewer/visibility.py)
+and the [notebook display hook](../molsysviewer/viewer/core.py) use the same
+presentation surface. A first or forced call returns a displayable
+presentation and a suppressed call returns `None`. Each rendered output
+gets its own route. Carry these rules into the collection API and preserve
+the [visibility checks](../tests/test_visibility_semantics.py).
 Route actions and acknowledgements through the initiating output.
 A browser window remains connected to its kernel. Keep explicit widths
 on height changes. A view can supply initial dimensions to its implicit

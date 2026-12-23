@@ -11,6 +11,8 @@ from collections import OrderedDict, deque
 from contextlib import contextmanager
 from contextvars import copy_context
 from copy import deepcopy
+from threading import RLock
+from types import SimpleNamespace
 from typing import Any, Dict, Mapping, Sequence
 
 import molsysmt as msm
@@ -72,7 +74,7 @@ from ..transport import (
     is_lazy_molecular_message,
 )
 from ..whole import Whole
-from ..widget import MolSysViewerWidget
+from ..widget import MolSysViewerWidget, _NotebookOwnerCallbacks
 from .camera import CameraManager
 from .export import ExportMixin
 from .frontend_requests import FrontendRequests
@@ -120,11 +122,54 @@ class MolSysView(
 
     def _repr_mimebundle_(self, include=None, exclude=None):
         """Display a notebook host that can present independent result Views."""
+        return self._display_output()._repr_mimebundle_(include=include, exclude=exclude)
+
+    def _display_output(self):
         if isinstance(self.widget, MolSysViewerWidget):
-            output = self.addons.manager.presentations._surface()
-        else:
-            output = self.widget
-        return output._repr_mimebundle_(include=include, exclude=exclude)
+            return self.addons.manager.presentations._surface()
+        return self.widget
+
+    @property
+    def widget(self):
+        """Return the host channel, creating the notebook widget on first access."""
+        with self._widget_lock:
+            if self._widget is not None:
+                return self._widget
+            if self.closed:
+                raise RuntimeError("Cannot attach a widget to a closed view.")
+            return self._attach_notebook_widget()
+
+    def _attach_notebook_widget(self):
+        widget = MolSysViewerWidget()
+        try:
+            with widget.hold_sync():
+                for name, value in vars(self._initial_display).items():
+                    if name != "layout":
+                        setattr(widget, name, value)
+                for name, value in vars(self._initial_display.layout).items():
+                    setattr(widget.layout, name, value)
+                widget.runtime_viewer_id = self._binary_viewer_id
+                widget.runtime_session_id = self._binary_session_id
+            widget._molsysviewer_view_ref = weakref.ref(self)
+            self._connect_frontend(widget)
+        except BaseException as error:
+            for resource in (widget, widget.layout):
+                try:
+                    resource.close()
+                except BaseException as cleanup_error:
+                    error.add_note(f"Notebook attachment cleanup failed: {cleanup_error!r}")
+            raise
+        self._runtime_router = WidgetRuntimeRouter(self._binary_viewer_id, self._binary_session_id)
+        widget._owner_callbacks = self._notebook_callbacks
+        self._widget = widget
+        self._initial_display = None
+        return widget
+
+    @property
+    def _display_settings(self):
+        """Read display preferences without creating a notebook widget."""
+        with self._widget_lock:
+            return self._widget if self._widget is not None else self._initial_display
 
     def __enter__(self):
         return self
@@ -148,17 +193,18 @@ class MolSysView(
         another close retries only failed actions. Successful cleanup is not
         repeated, including when a close callback calls close recursively.
         """
-        if self._close_in_progress:
-            return
-        if not self._closed:
-            self._closed = True
-            self._ready = False
-            self._close_actions = self._prepare_close_actions()
-        if not self._close_actions:
-            return
-        actions, self._close_actions = self._close_actions, []
+        with self._widget_lock:
+            if self._close_in_progress:
+                return
+            if not self._closed:
+                self._closed = True
+                self._ready = False
+                self._close_actions = self._prepare_close_actions()
+            if not self._close_actions:
+                return
+            actions, self._close_actions = self._close_actions, []
+            self._close_in_progress = True
         errors = []
-        self._close_in_progress = True
         try:
             for name, operation in actions:
                 try:
@@ -168,7 +214,8 @@ class MolSysView(
                     errors.append(error)
                     self._close_actions.append((name, operation))
         finally:
-            self._close_in_progress = False
+            with self._widget_lock:
+                self._close_in_progress = False
         if len(errors) == 1:
             raise errors[0]
         if errors:
@@ -183,6 +230,8 @@ class MolSysView(
             ("add-on result plots", self._result_plots._dispose),
             ("point placement draft", self._point_placement._retire),
         ]
+        if self._notebook_callbacks is not None:
+            actions.insert(0, ("notebook owner callbacks", self._notebook_callbacks._close_callbacks))
         cycles = self.export._cycles_studio
         if cycles is not None:
             actions.insert(0, ("pending Studio Cycles render", cycles.close))
@@ -239,7 +288,7 @@ class MolSysView(
             )
         actions.append(("endpoint transfers", self._endpoint_transfers.clear))
 
-        widget = self.widget
+        widget = self._widget
         layout = getattr(widget, "layout", None)
         actions.append(("widget callback", self._detach_widget_message_callback))
         if isinstance(widget, MolSysViewerWidget):
@@ -266,7 +315,7 @@ class MolSysView(
             panel._view = None
 
     def _detach_widget_message_callback(self):
-        widget = self.widget
+        widget = self._widget
         callback = getattr(self, "_widget_message_callback", None)
         on_msg = getattr(widget, "on_msg", None)
         if callback is not None and callable(on_msg):
@@ -312,21 +361,25 @@ class MolSysView(
         # its own widget-like channel (see standalone_qt.QtViewChannel). It must
         # implement the small surface the view uses: send/on_msg, config attrs and
         # a `layout`. Defaults to the AnyWidget for Jupyter.
-        self.widget = transport if transport is not None else MolSysViewerWidget()
-        if isinstance(self.widget, MolSysViewerWidget):
-            self.widget._molsysviewer_view_ref = weakref.ref(self)
+        self._widget_lock = RLock()
+        self._widget = transport
+        self._notebook_callbacks = _NotebookOwnerCallbacks() if transport is None else None
+        self._initial_display = (
+            SimpleNamespace(layout=SimpleNamespace(), has_molecular_system=False) if transport is None else None
+        )
+        display = self._display_settings
         self._debug_js = bool(debug_js) if debug_js is not None else False
-        self.widget.debug_js = self._debug_js
+        display.debug_js = self._debug_js
         self._js_logs: list[dict[str, str]] = []
         try:
-            self.widget.show_controls = bool(config.show_controls)
+            display.show_controls = bool(config.show_controls)
         except Exception:
             # If config is missing or misconfigured, fall back to defaults.
-            self.widget.show_controls = True
+            display.show_controls = True
 
-        self.widget.layout.width = "100%"
-        self.widget.layout.height = height
-        self.widget.layout.min_height = "300px"
+        display.layout.width = "100%"
+        display.layout.height = height
+        display.layout.min_height = "300px"
 
         self._already_shown = False
 
@@ -338,11 +391,12 @@ class MolSysView(
         # owns its session-level envelope router and hands this core the accepted
         # domain payload, while Qt keeps raw local messages.
         self._runtime_router: WidgetRuntimeRouter | None = None
-        if isinstance(self.widget, MolSysViewerWidget):
-            self.widget.runtime_viewer_id = self._binary_viewer_id
-            self.widget.runtime_session_id = self._binary_session_id
+        if isinstance(transport, MolSysViewerWidget):
+            transport._molsysviewer_view_ref = weakref.ref(self)
+            transport.runtime_viewer_id = self._binary_viewer_id
+            transport.runtime_session_id = self._binary_session_id
             self._runtime_router = WidgetRuntimeRouter(self._binary_viewer_id, self._binary_session_id)
-        bind_runtime_identity = getattr(self.widget, "bind_runtime_identity", None)
+        bind_runtime_identity = getattr(transport, "bind_runtime_identity", None)
         if callable(bind_runtime_identity):
             bind_runtime_identity(self._binary_viewer_id, self._binary_session_id)
         # D3 backpressure: a frontend that never acknowledges must not pin the
@@ -504,12 +558,8 @@ class MolSysView(
             self._handle_inbound_message(content)
 
         self._widget_message_callback = _handle_msg
-        self.widget.on_msg(self._widget_message_callback)
-        on_runtime_request = getattr(self.widget, "on_runtime_request", None)
-        if callable(on_runtime_request):
-            on_runtime_request(self._handle_connector_runtime_request)
-        if hasattr(self.widget, "upload_consumer"):
-            self.widget.upload_consumer = self._consume_remote_upload
+        if transport is not None:
+            self._connect_frontend(transport)
 
         self.molecular_system = None
         self.selection = None
@@ -530,28 +580,36 @@ class MolSysView(
         self.trajectory_plot = TrajectoryPlotManager(self)
         self.movie = MovieManager(self)
         try:
-            self.widget.autohide_controls = bool(config.autohide_controls)
+            display.autohide_controls = bool(config.autohide_controls)
         except Exception:
-            self.widget.autohide_controls = False
+            display.autohide_controls = False
         scope = getattr(config, "autohide_scope", "controls")
-        self.widget.autohide_scope = scope if scope in ("controls", "canvas") else "controls"
+        display.autohide_scope = scope if scope in ("controls", "canvas") else "controls"
 
         try:
             pos = list(config.controls_position)
-            self.widget.controls_position = pos
+            display.controls_position = pos
         except Exception:
-            self.widget.controls_position = ["top", "right"]
+            display.controls_position = ["top", "right"]
 
         try:
             pos_fs = list(config.controls_position_fullscreen)
-            self.widget.controls_position_fullscreen = pos_fs
+            display.controls_position_fullscreen = pos_fs
         except Exception:
-            self.widget.controls_position_fullscreen = ["bottom", "right"]
+            display.controls_position_fullscreen = ["bottom", "right"]
 
         # Apply viewer_mode, controls_mode, and panel_mode_style presets
         self._apply_view_modes(viewer_mode=viewer_mode, controls_mode=controls_mode, panel_mode_style=panel_mode_style)
         if background is not None:
             self.scene.set_background(background, skip_digestion=True)
+
+    def _connect_frontend(self, widget) -> None:
+        widget.on_msg(self._widget_message_callback)
+        on_runtime_request = getattr(widget, "on_runtime_request", None)
+        if callable(on_runtime_request):
+            on_runtime_request(self._handle_connector_runtime_request)
+        if hasattr(widget, "upload_consumer"):
+            widget.upload_consumer = self._consume_remote_upload
 
     @contextmanager
     @signal()
@@ -633,10 +691,10 @@ class MolSysView(
             else "drawer"
         )
 
-        # Set traits on widget
-        self.widget.viewer_mode = v_mode
-        self.widget.controls_mode = c_mode_valid
-        self.widget.panel_mode_style = p_style_valid
+        display = self._display_settings
+        display.viewer_mode = v_mode
+        display.controls_mode = c_mode_valid
+        display.panel_mode_style = p_style_valid
 
     @signal(tags=["viewer"])
     @digest()
@@ -652,10 +710,11 @@ class MolSysView(
         height : str, optional
             The CSS height of the widget (e.g., '600px', '80%').
         """
+        layout = self._display_settings.layout
         if width is not None:
-            self.widget.layout.width = width
+            layout.width = width
         if height is not None:
-            self.widget.layout.height = height
+            layout.height = height
 
     @signal(tags=["viewer", "visibility"])
     @digest()
@@ -1491,10 +1550,13 @@ class MolSysView(
         unwrapped. The ``initial_messages`` trait keeps domain messages because
         wrapping happens below this chokepoint, at the connector.
         """
+        widget = self._widget
+        if widget is None:
+            return
         if buffers is None:
-            self.widget.send(message)
+            widget.send(message)
         else:
-            self.widget.send(message, buffers=buffers)
+            widget.send(message, buffers=buffers)
 
     def _flush_deferred_widget_messages(
         self,
@@ -4306,19 +4368,18 @@ class MolSysView(
         # internal callers that pass neither source nor candidates of their own.
         runtime_cdn = self._shared_runtime_cdn_url()
 
+        display = self._display_settings
         ui_config = {
             "show_controls": bool(include_controls),
-            "autohide_controls": bool(getattr(self.widget, "autohide_controls", False)),
-            "autohide_scope": str(getattr(self.widget, "autohide_scope", "controls")),
-            "viewer_mode": str(getattr(self.widget, "viewer_mode", "standard")),
-            "controls_position": list(getattr(self.widget, "controls_position", ["top", "right"])),
-            "controls_position_fullscreen": list(
-                getattr(self.widget, "controls_position_fullscreen", ["bottom", "right"])
-            ),
-            "controls_mode": str(getattr(self.widget, "controls_mode", "compact")),
-            "panel_mode_style": str(getattr(self.widget, "panel_mode_style", "drawer")),
+            "autohide_controls": bool(getattr(display, "autohide_controls", False)),
+            "autohide_scope": str(getattr(display, "autohide_scope", "controls")),
+            "viewer_mode": str(getattr(display, "viewer_mode", "standard")),
+            "controls_position": list(getattr(display, "controls_position", ["top", "right"])),
+            "controls_position_fullscreen": list(getattr(display, "controls_position_fullscreen", ["bottom", "right"])),
+            "controls_mode": str(getattr(display, "controls_mode", "compact")),
+            "panel_mode_style": str(getattr(display, "panel_mode_style", "drawer")),
             "enable_popout": bool(include_popout),
-            "debug_js": bool(getattr(self.widget, "debug_js", False)),
+            "debug_js": bool(getattr(display, "debug_js", False)),
             "runtime_viewer_id": self._binary_viewer_id,
             "runtime_session_id": self._binary_session_id,
             # "auto": the canvas takes the reader's light/dark preference.

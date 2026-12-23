@@ -389,7 +389,7 @@ class HistoryMixin:
     def _send(self, msg: dict) -> None:
         if msg.get("op") in self._MOLECULAR_LOAD_OPS:
             self._current_molecular_projection = msg
-            self.widget.has_molecular_system = True
+            self._display_settings.has_molecular_system = True
         self._record_shape_message(msg)
         self._record_annotation_message(msg)
         self._record_measurement_message(msg)
@@ -410,7 +410,7 @@ class HistoryMixin:
     def _send_replay(self, msg: dict) -> None:
         if msg.get("op") in self._MOLECULAR_LOAD_OPS:
             self._current_molecular_projection = msg
-            self.widget.has_molecular_system = True
+            self._display_settings.has_molecular_system = True
         if msg.get("op") in self._CAMERA_INTENT_OPS:
             msg = self._prepare_camera_intent_message(msg)
         if self._ready:

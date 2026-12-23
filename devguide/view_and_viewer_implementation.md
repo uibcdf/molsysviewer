@@ -7,20 +7,20 @@ contract linked from the selected phase before changing that boundary.
 
 ## Current handoff
 
-**Next · 1.1.** Start with connector creation and teardown in
-[`viewer/core.py`](../molsysviewer/viewer/core.py). Establish a regression
-for load, style, extraction and MSV save of 181L without allocating a
-notebook widget. Use the [phase 1 controls](#phase-1) and preserve the
-existing Qt and remote connector paths.
+**Next · 1.3.** Move shared add-on panel state to the view. Start with
+`AddonPanelWidget.state` and `set_state()` in [`addons.py`](../molsysviewer/addons.py)
+and the browser writes in [`viewer-controller.ts`](../molsysviewer/js/src/managers/viewer-controller.ts).
+Use two views with the same add-on and two panel outputs on one view.
+Verify isolation, namespace updates and one callback per completed job.
 
-**Evidence · 2026-12-23.** [Phase 0](#phase-0) verified placement and
-delayed closure with the current API in a real JupyterLab kernel.
-The browser also verified that a delayed close from an external result
-window leaves the same result open after moving it back.
+**Evidence · 2026-12-23.** [Phase 0](#phase-0) verified result routing
+and delayed closure. [Phase 1](#phase-1) has verified lazy notebook
+attachment, owner-loop dispatch before display and `view.show()`
+after deleting all outputs.
 
-**Work in progress.** The class rename needs owner confirmation of the
-[client inputs and form key](#client-migration-inventory).
-The [human walkthrough](pre_1_0_human_review.md#studio-in-jupyterlab)
+**Work in progress.** MolSysMT confirmed the class path and form key.
+Coordinate its receiving revision and the client dependency floors
+before the rename. The [human walkthrough](pre_1_0_human_review.md#studio-in-jupyterlab)
 can continue on the current API.
 
 ## How to resume
@@ -194,8 +194,8 @@ and the [scientific boundary](core_and_addon_boundary.md) explicit.
 
 | Task | After | State | Change and evidence |
 | --- | --- | --- | --- |
-| 1.1 | 0.4 | pending | Inventory creation, transport access and teardown in `viewer/core.py`, `widget.py`, `new_view.py` and `viewer/visibility.py`. Separate Python state from attachment. Load, style, extract and save 181L headlessly with no new widget or renderer. Close twice and test failed attachment and cleanup. |
-| 1.2 | 1.1 | pending | Unify `.show()` and the display hook for a single scene through `presentations.py`. Test exactly one output, suppressed repeats, forced redisplay, retry after failed mount and release on output deletion. Retain hidden regions and explicit dimensions. Rerun both phase 0 cases. |
+| 1.1 | 0.4 | verified | The [attachment and teardown guards](../tests/test_view_lifecycle.py) load, style, extract, save and reopen 181L headlessly and retry failed attachment. Access to `view.widget` obtains the existing transport or creates its notebook widget once. |
+| 1.2 | 1.1 | verified | The [display guard](../tests/test_view_presentations.py) checks the common display surface, suppressed and forced calls and reset after a failed or retired mount. The [real Jupyter guard](../tests/test_result_plots.py) checks one output from `view.show()` and redisplay after clearing it. |
 | 1.3 | 1.1 | pending | In `addons.py`, `presentations.py` and `viewer/panel_mode.py`, move add-on state, pending handles and callback dispatch off the widget. Test two views and two windows. A hidden calculation completes once on the correct revision or reports stale input. |
 | 1.4 | 1.2, 1.3 | pending | Implement suspension and terminal cleanup across `ui/addons-panel.ts`, `managers/viewer-controller.ts` and Python. Revoke the old mount. Restore local drafts and subscriptions once, reject old reviews and keep the original result handle. Check deliberate discard and the legacy panel fallback. |
 
@@ -204,6 +204,33 @@ python -B -m pytest --receptor=llm tests/test_view_lifecycle.py tests/test_view_
 python -B -m pytest --receptor=llm tests/test_addon_panel_endpoints.py tests/test_addon_panel_pending_state.py tests/test_addon_owner_callbacks.py tests/test_managed_system_edits.py
 MOLSYSVIEWER_JUPYTER_TEST=1 python -B -m pytest --receptor=llm tests/test_jupyter_live_capture.py::test_live_jupyter_controller_release
 ```
+
+### First attachment and display evidence
+
+On base `db4db9ed` the new 181L test initially found six widgets during
+load, extraction and session round-trip. It now finds zero before
+explicit attachment. The attachment preserves the molecular hint and
+the 75% width and 640px height. A failed connector registration frees
+both the widget and its layout and allows a retry.
+[Standalone HTML guards](../tests/test_standalone_view_ownership.py)
+confirm that owned exports allocate no notebook widget and that a
+borrowed View keeps its channel.
+
+An [owner-loop guard](../tests/test_addon_owner_callbacks.py) posts from
+a worker before display on both asyncio and a real IPython kernel.
+It checks the callback thread, fresh context and cancellation on close.
+The actual Jupyter controller-release and result guards passed on the
+development checkout. With the unified display path, both live result
+cases passed again on Chrome with SwiftShader. The final routing
+case also cleared its last source output and displayed the same view
+with another `view.show()` call. The rebuilt runtime SHA-256 was
+`b61b74a8188ae5ba6332c22dc90c88cbc7922424fc377fa6ccd138895ad9670f`.
+
+The remaining add-on state work must preserve the existing browser
+`model.get()` and `model.set()` behaviour. Today those writes submit a
+whole `addon_states` trait through AnyWidget or Qt. Coordinate writes
+through the mounted panel and project the resulting view state to its
+live panels. Keep unfinished UI drafts separate from shared values.
 
 ## Phase 2
 
@@ -234,9 +261,12 @@ MolSysMT `eb3afa8784`. The shared development interpreter imported both
 checkouts. Dialanine had 22 atoms, class `molsysviewer.viewer.MolSysView`
 and form key `molsysviewer.MolSysView`. The lazy top-level export,
 `viewer/__init__.py`, the ArgDigest view validator, the public inventory
-and the MolSysMT detector all participate. The proposed class path and
-form key are `molsysviewer.viewer.View` and `molsysviewer.View`,
-respectively. The owner still needs to approve and exercise the pair.
+and the MolSysMT detector all participate.
+MolSysMT confirmed class path `molsysviewer.viewer.View` and form key
+`molsysviewer.View` on 2026-12-23. It identified `eb3afa8784` for
+preparing the diff and will fix the PR base after its documentation
+review. The receiving test must also preserve the HTML `IframeMarkup`
+form and keep `Viewer` outside the molecular form registry.
 
 | Consumer owner | Local source reference | Disposition |
 | --- | --- | --- |

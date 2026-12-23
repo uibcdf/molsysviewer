@@ -39,9 +39,7 @@ def assert_owned_resources_released(baseline, existing_views):
         if isinstance(view, msv.MolSysView) and id(view) not in existing_views:
             assert view.closed
             assert view._widget_message_callback is None
-            assert not view.widget._msg_callbacks.callbacks
-            assert view.widget.comm is None
-            assert view.widget.layout.comm is None
+            assert view._widget is None
 
 
 def coordinates(system):
