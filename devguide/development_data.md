@@ -5950,6 +5950,42 @@ provider receives the serialization issue in
 Verify `SHA256SUMS` from the shared directory. Use `replay/prepare.sh`
 with a fresh workspace and the checkout path, then run `replay/run.sh`
 with that workspace in a bounded Ixtlilton unit. `replay/check-attempt.py`
-verifies the passing headless cases and the original failure. The
-continuous notebook's final recovery and continuation remain due on
-the corrected provider artifact.
+verifies the passing headless cases and the original failure. See the
+[repeat with the corrected provider](#december-22-installed-add-on-after-the-h5msm-correction)
+for the completed recovery and continuation.
+
+## December 22 installed add-on after the H5MSM correction
+
+`qualification/pre-1.0/2026-12-22-addon-h5msm-6b3d4bc76/` retains the
+repeat on Linux and Python 3.14.10. The MolSysViewer wheel stays at
+`6ac025e2`. The corrected MolSysMT wheel comes from
+`6b3d4bc7613e207f33ad2bf2ce722864b8dca0dd` and preserves the complete
+bond column order. `receipts/pair.json` identifies both wheels and their
+SHA-256 digests. The isolated caffeine round trip now preserves the order,
+values, dtypes and null masks of all 25 bond rows.
+
+The provider selection passed 19 headless cases, including atom
+correspondence and native edits. MolSysViewer passed 85 cases, including
+ten H5MSM migrations, with one expected skip for the absent legacy entry
+point. The continuous notebook passed all seven browser checks and nine
+scientific phases with the original strict table comparison. It exercised
+both popups, saved and recovered the composed and ensemble scenes in one
+kernel, and resumed analysis with the original source IDs and selective
+invalidation after an append. The archive retains each scene's MSV and
+H5MSM 1.0 files, JUnit and the scientific ledger.
+
+The kernel provenance recorded 1,145 loaded modules at startup and
+2,128 after recovery. Six snapshots from the notebook and the headless
+selections matched 2,141 distinct wheel members. Verify the archive with
+its `SHA256SUMS` and use a fresh, empty workspace. The retained scripts
+use the Ixtlilton Chrome binary and the original `MolI_dev@3.14` prefix.
+The MolSysMT checkout must be adjacent to MolSysViewer and contain the
+two commits named in the receipts. Pass the absolute paths of the
+workspace, MolSysViewer checkout and retained `receipts/pair.json` to
+`replay/prepare.sh` using Bash. Run the generated `replay/run.sh` with
+the workspace in a bounded Ixtlilton unit. For a different Conda prefix,
+adjust the local copy of `prepare.sh` and the generated `run.sh`.
+This run used a quota of eight CPUs and a 12 GiB memory cap. Pass the
+workspace to `replay/check.py` with `env/bin/python -I -B` from the
+prepared workspace. The [candidate checklist](checkpoints.md#candidate-acceptance-checklist)
+still governs the definitive pair and its hosted qualification.

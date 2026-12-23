@@ -14,10 +14,12 @@ supersedes: []
 
 # Receiving the redesigned MolSysMT tools addon
 
-The [December 22 installed preflight](../development_data.md#december-22-installed-molsysmt-add-on-and-h5msm-column-order)
-passes the four maps, the native edit prefix and ten H5MSM migration
-tests. Continuous recovery at the composed-system H5MSM round trip
-is tracked with [MolSysMT #43](https://git.uibcdf.org/MolI/molsysmt/issues/43).
+The [December 22 installed preflight](../development_data.md#december-22-installed-add-on-after-the-h5msm-correction)
+passes the four atom-map cases, the native edit prefix, ten H5MSM
+migrations and the continuous Jupyter case with both popups. The strict
+comparison reproduced the original H5MSM failure before the correction
+from [MolSysMT #43](https://git.uibcdf.org/MolI/molsysmt/issues/43).
+The definitive installed pair still needs candidate receiving.
 
 ## Candidate test selection — 2026-11-29
 
