@@ -137,11 +137,16 @@ export async function checkShapeOnlyWorkspace(page: Page, dir: string) {
             assert.equal(await welcome(endpoint).count(), 0);
         }
 
-        // Navigation tears down and remounts the actual AnyWidget panel.
+        // The browser remounts while the source view retains the Python panel's draft.
+        await geometryControl(page, "draft").click();
+        await page.locator('[data-workspace-draft="0.8"]').waitFor({state:"visible"});
         await page.locator('[data-molsysviewer-addon-workspace-tab="core"]').click();
+        await page.locator('[data-workspace-draft="0.8"]').waitFor({state:"detached"});
         if (await addonsTab.isVisible()) await addonsTab.click();
         await page.locator('[data-molsysviewer-addon-workspace-tab="geometry-review"]').click();
         await geometryControl(page, "render").waitFor({state:"visible"});
+        await page.locator('[data-workspace-resumed="true"][data-workspace-draft="0.8"][data-workspace-state-count="1"]')
+            .waitFor({state:"visible"});
         await sharedState(page, [11, null]);
         await geometryControl(page, "render").click(); await drain();
         await hasShape(popup, "workspace-sphere", true);

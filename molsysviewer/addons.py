@@ -171,6 +171,22 @@ class AddonPanelWidget(anywidget.AnyWidget):
     def on_unmount(self, view: Any, *, skip_digestion: bool = False) -> None:
         """Called by MolSysViewer when the user navigates away from this panel."""
 
+    @signal()
+    @digest()
+    def on_suspend(self, view: Any, *, reason: str, skip_digestion: bool = False) -> dict[str, Any]:
+        """Stop panel-local work, revoke reviews and return its input draft."""
+        raise NotImplementedError("This panel does not support suspension.")
+
+    @signal()
+    @digest()
+    def on_resume(self, view: Any, state: dict[str, Any], *, reason: str, skip_digestion: bool = False) -> None:
+        """Restore a draft in the same view and review it against current inputs."""
+        raise NotImplementedError("This panel does not support resumption.")
+
+    def _supports_suspension(self) -> bool:
+        cls = type(self)
+        return cls.on_suspend is not AddonPanelWidget.on_suspend and cls.on_resume is not AddonPanelWidget.on_resume
+
 
 def _ensure_non_empty_text(value: str, field_name: str) -> str:
     if not isinstance(value, str) or value.strip() == "":
@@ -1429,6 +1445,9 @@ class ViewAddonsManager(_AddonAggregationMixin):
     def _deactivate_addon(self, name: str) -> None:
         if name not in self._active_runtime:
             return
+        close_panels = getattr(self._view, "_close_panels_for_addon", None)
+        if callable(close_panels):
+            close_panels(name)
         lifecycle = self._host.lifecycle_for(name, skip_digestion=True)
         if lifecycle is not None and lifecycle.on_disable is not None:
             try:

@@ -427,6 +427,89 @@
       "reason": "Pre-1.0 surface outside explicitly established or experimental boundaries; public_api.md",
       "stability": "growing"
     },
+    "molsysviewer.AddonPanelWidget.on_resume": {
+      "async": false,
+      "kind": "callable",
+      "parameters": [
+        {
+          "default": {
+            "kind": "required"
+          },
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "self"
+        },
+        {
+          "default": {
+            "kind": "required"
+          },
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "view"
+        },
+        {
+          "default": {
+            "kind": "required"
+          },
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "state"
+        },
+        {
+          "default": {
+            "kind": "required"
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "reason"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "bool",
+            "value": false
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "skip_digestion"
+        }
+      ],
+      "reason": "Pre-1.0 surface outside explicitly established or experimental boundaries; public_api.md",
+      "stability": "growing"
+    },
+    "molsysviewer.AddonPanelWidget.on_suspend": {
+      "async": false,
+      "kind": "callable",
+      "parameters": [
+        {
+          "default": {
+            "kind": "required"
+          },
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "self"
+        },
+        {
+          "default": {
+            "kind": "required"
+          },
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "view"
+        },
+        {
+          "default": {
+            "kind": "required"
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "reason"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "bool",
+            "value": false
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "skip_digestion"
+        }
+      ],
+      "reason": "Pre-1.0 surface outside explicitly established or experimental boundaries; public_api.md",
+      "stability": "growing"
+    },
     "molsysviewer.AddonPanelWidget.on_unmount": {
       "async": false,
       "kind": "callable",
@@ -3304,6 +3387,13 @@
       "stability": "growing",
       "writable": true
     },
+    "molsysviewer.MolSysView.id": {
+      "kind": "property",
+      "readable": true,
+      "reason": "Pre-1.0 surface outside explicitly established or experimental boundaries; public_api.md",
+      "stability": "growing",
+      "writable": false
+    },
     "molsysviewer.MolSysView.import_state": {
       "async": false,
       "kind": "callable",
@@ -5348,6 +5438,20 @@
       "reason": "Pre-1.0 surface outside explicitly established or experimental boundaries; public_api.md",
       "stability": "growing"
     },
+    "molsysviewer.MolSysView.title": {
+      "kind": "property",
+      "readable": true,
+      "reason": "Pre-1.0 surface outside explicitly established or experimental boundaries; public_api.md",
+      "stability": "growing",
+      "writable": true
+    },
+    "molsysviewer.MolSysView.viewer": {
+      "kind": "property",
+      "readable": true,
+      "reason": "Pre-1.0 surface outside explicitly established or experimental boundaries; public_api.md",
+      "stability": "growing",
+      "writable": false
+    },
     "molsysviewer.MolSysView.visible_structure_indices": {
       "kind": "property",
       "readable": true,
@@ -5850,6 +5954,222 @@
       ],
       "reason": "Pre-1.0 surface outside explicitly established or experimental boundaries; public_api.md",
       "stability": "growing"
+    },
+    "molsysviewer.Viewer": {
+      "async": false,
+      "kind": "class",
+      "parameters": [
+        {
+          "default": {
+            "kind": "required"
+          },
+          "kind": "VAR_POSITIONAL",
+          "name": "views"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "str",
+            "value": "MolSysViewer"
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "title"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "bool",
+            "value": false
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "skip_digestion"
+        }
+      ],
+      "reason": "Pre-1.0 surface outside explicitly established or experimental boundaries; public_api.md",
+      "stability": "growing"
+    },
+    "molsysviewer.Viewer.activate_view": {
+      "async": false,
+      "kind": "callable",
+      "parameters": [
+        {
+          "default": {
+            "kind": "required"
+          },
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "self"
+        },
+        {
+          "default": {
+            "kind": "required"
+          },
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "view"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "bool",
+            "value": false
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "skip_digestion"
+        }
+      ],
+      "reason": "Pre-1.0 surface outside explicitly established or experimental boundaries; public_api.md",
+      "stability": "growing"
+    },
+    "molsysviewer.Viewer.active_view": {
+      "kind": "property",
+      "readable": true,
+      "reason": "Pre-1.0 surface outside explicitly established or experimental boundaries; public_api.md",
+      "stability": "growing",
+      "writable": false
+    },
+    "molsysviewer.Viewer.add_view": {
+      "async": false,
+      "kind": "callable",
+      "parameters": [
+        {
+          "default": {
+            "kind": "required"
+          },
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "self"
+        },
+        {
+          "default": {
+            "kind": "required"
+          },
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "view"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "bool",
+            "value": false
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "skip_digestion"
+        }
+      ],
+      "reason": "Pre-1.0 surface outside explicitly established or experimental boundaries; public_api.md",
+      "stability": "growing"
+    },
+    "molsysviewer.Viewer.close": {
+      "async": false,
+      "kind": "callable",
+      "parameters": [
+        {
+          "default": {
+            "kind": "required"
+          },
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "self"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "bool",
+            "value": false
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "skip_digestion"
+        }
+      ],
+      "reason": "Pre-1.0 surface outside explicitly established or experimental boundaries; public_api.md",
+      "stability": "growing"
+    },
+    "molsysviewer.Viewer.closed": {
+      "kind": "property",
+      "readable": true,
+      "reason": "Pre-1.0 surface outside explicitly established or experimental boundaries; public_api.md",
+      "stability": "growing",
+      "writable": false
+    },
+    "molsysviewer.Viewer.move_view": {
+      "async": false,
+      "kind": "callable",
+      "parameters": [
+        {
+          "default": {
+            "kind": "required"
+          },
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "self"
+        },
+        {
+          "default": {
+            "kind": "required"
+          },
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "view"
+        },
+        {
+          "default": {
+            "kind": "required"
+          },
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "destination"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "bool",
+            "value": false
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "skip_digestion"
+        }
+      ],
+      "reason": "Pre-1.0 surface outside explicitly established or experimental boundaries; public_api.md",
+      "stability": "growing"
+    },
+    "molsysviewer.Viewer.remove_view": {
+      "async": false,
+      "kind": "callable",
+      "parameters": [
+        {
+          "default": {
+            "kind": "required"
+          },
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "self"
+        },
+        {
+          "default": {
+            "kind": "required"
+          },
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "view"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "bool",
+            "value": false
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "skip_digestion"
+        }
+      ],
+      "reason": "Pre-1.0 surface outside explicitly established or experimental boundaries; public_api.md",
+      "stability": "growing"
+    },
+    "molsysviewer.Viewer.title": {
+      "kind": "property",
+      "readable": true,
+      "reason": "Pre-1.0 surface outside explicitly established or experimental boundaries; public_api.md",
+      "stability": "growing",
+      "writable": true
+    },
+    "molsysviewer.Viewer.views": {
+      "kind": "property",
+      "readable": true,
+      "reason": "Pre-1.0 surface outside explicitly established or experimental boundaries; public_api.md",
+      "stability": "growing",
+      "writable": false
     },
     "molsysviewer.addon_templates.build_reference_demo_view": {
       "async": false,
@@ -15712,6 +16032,13 @@
       "reason": "Explicitly growing object API; public_api.md",
       "stability": "growing",
       "writable": true
+    },
+    "view.id": {
+      "kind": "property",
+      "readable": true,
+      "reason": "Explicitly growing object API; public_api.md",
+      "stability": "growing",
+      "writable": false
     },
     "view.import_state": {
       "async": false,
@@ -32849,6 +33176,13 @@
       "reason": "Explicitly growing object API; public_api.md",
       "stability": "growing"
     },
+    "view.title": {
+      "kind": "property",
+      "readable": true,
+      "reason": "Explicitly growing object API; public_api.md",
+      "stability": "growing",
+      "writable": true
+    },
     "view.trajectory_plot.clear": {
       "async": false,
       "kind": "callable",
@@ -33149,6 +33483,13 @@
       ],
       "reason": "Explicitly growing object API; public_api.md",
       "stability": "growing"
+    },
+    "view.viewer": {
+      "kind": "property",
+      "readable": true,
+      "reason": "Explicitly growing object API; public_api.md",
+      "stability": "growing",
+      "writable": false
     },
     "view.visible_structure_indices": {
       "kind": "property",

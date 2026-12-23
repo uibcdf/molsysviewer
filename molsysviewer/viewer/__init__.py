@@ -5,9 +5,10 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
+    from .collection import Viewer
     from .core import MolSysView
 
-__all__ = ["MolSysView"]
+__all__ = ["MolSysView", "Viewer"]
 
 
 def __getattr__(name):
@@ -16,4 +17,9 @@ def __getattr__(name):
 
         globals()[name] = MolSysView
         return MolSysView
+    if name == "Viewer":
+        from .collection import Viewer
+
+        globals()[name] = Viewer
+        return Viewer
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

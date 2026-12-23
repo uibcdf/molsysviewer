@@ -64,6 +64,20 @@ initial `on_mount` message is consumed. Scientific mutations use the shared
 Python view and its public API. Shared add-on state is projected separately
 to every current mount of that add-on on the same view.
 
+An add-on can opt into workspace suspension by implementing both
+`on_suspend(view, reason=...)` and `on_resume(view, state, reason=...)`.
+The first hook retires panel-local subscriptions and reviews and saves a
+JSON draft of up to 64 KiB. The host detaches its browser binding and keeps
+the Python widget on the original view. The second hook receives a copy
+of the draft and current view. Its messages go out after the new mount.
+
+Mounted browser controls carry the mount ID on panel actions and unmounts.
+The host checks it together with the endpoint and panel name. An earlier
+binding cannot deliver an action or replace the current panel state.
+Discarding a suspended panel, disabling the add-on, or closing its endpoint
+runs terminal cleanup. If suspension fails, the host holds the result and
+reports the failure. The panel can still be discarded explicitly.
+
 `view.close()` releases all window-owned widgets and layouts. These rules are
 guarded by `tests/test_addon_panel_endpoints.py`, the popup replay unit test and
 the real Render/Clear/navigation/closing browser scenario above.

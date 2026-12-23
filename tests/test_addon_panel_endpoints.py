@@ -18,13 +18,36 @@ class EndpointPanel(AddonPanelWidget):
             view.shapes.add_sphere(center="[0,0,0] nm", radius="0.3 nm", tag=payload["tag"])
 
 
+class SuspendablePanel(EndpointPanel):
+    def on_mount(self, view, *, skip_digestion=False):
+        self.draft = {"radius": 0.3, "unit": "nm"}
+        self.events = ["mount"]
+        self.handle = None
+        super().on_mount(view)
+
+    def on_suspend(self, view, *, reason, skip_digestion=False):
+        self.events.append(("suspend", reason))
+        return self.draft
+
+    def on_resume(self, view, state, *, reason, skip_digestion=False):
+        self.events.append(("resume", reason))
+        self.draft = state
+        self.push_state({"resumed": True})
+
+    def on_unmount(self, view, *, skip_digestion=False):
+        self.events.append("discard")
+        if self.handle is not None:
+            view.addons.manager.presentations.close(self.handle)
+
+
 @pytest.fixture
 def panel_view():
     addons.register(
         AddonSpec(
             name="endpoint-review",
-            panels=tuple(
-                AddonPanelSpec(id=key, title=key, widget_class=f"{__name__}.EndpointPanel") for key in ("one", "two")
+            panels=(
+                AddonPanelSpec(id="one", title="one", widget_class=f"{__name__}.EndpointPanel"),
+                AddonPanelSpec(id="two", title="two", widget_class=f"{__name__}.SuspendablePanel"),
             ),
         )
     )
@@ -87,6 +110,99 @@ def test_actions_require_the_endpoint_and_panel_owner(panel_view):
     assert not view.shapes.contains("wrong-owner")
     event(view, "addon_panel_action", "canvas-peer", content=action)
     assert view.shapes.contains("wrong-owner")
+
+
+def test_suspend_restores_the_draft_and_keeps_the_result_bound_to_its_source(panel_view):
+    view = panel_view
+    sent = []
+    view.widget.send = lambda message, buffers=None: sent.append(message)
+    view._ready = True
+    for endpoint in ("canvas-peer", "panel-peer"):
+        event(view, "panel_navigate", endpoint, panel="two")
+    widget = view._active_panel_widgets["canvas-peer"][2]
+    peer = view._active_panel_widgets["panel-peer"][2]
+    service = view.addons.manager.presentations
+    widget.handle = service.prepare(lambda child: None)
+    result = service.get(widget.handle)
+    old_mount = widget._mount_id
+    old_send = widget.send
+
+    event(view, "panel_suspend", "canvas-peer", panel="two", mount_id=old_mount, reason="workspace")
+    assert widget.events == ["mount", ("suspend", "workspace")]
+    assert "canvas-peer" not in view._active_panel_widgets
+    assert service.get(widget.handle) is result and not result.closed
+    assert view._active_panel_widgets["panel-peer"][2] is peer
+    widget.draft["radius"] = 99
+    before = len(sent)
+    widget.push_state({"late": True})
+    assert len(sent) == before
+    event(view, "panel_navigate", "canvas-peer", panel="two")
+    assert view._active_panel_widgets["canvas-peer"][2] is widget
+    assert widget._mount_id != old_mount
+    assert widget.draft == {"radius": 0.3, "unit": "nm"}
+    assert widget.events == ["mount", ("suspend", "workspace"), ("resume", "workspace")]
+    before = len(sent)
+    old_send({"type": "state", "state": {"late": True}})
+    assert len(sent) == before
+
+    action = {"type": "action", "id": "render", "payload": {"tag": "new-sphere"}}
+    event(view, "panel_unmount", "canvas-peer", panel="two", mount_id=old_mount)
+    event(view, "addon_panel_action", "canvas-peer", panel="two", mount_id=old_mount, content=action)
+    assert not view.shapes.contains("new-sphere")
+    event(view, "addon_panel_action", "canvas-peer", panel="two", mount_id=widget._mount_id, content=action)
+    assert view.shapes.contains("new-sphere")
+
+    event(view, "panel_suspend", "canvas-peer", panel="two", mount_id=widget._mount_id, reason="workspace")
+    view._handle_frontend_event({"event": "popup_endpoint_closed", "popup_endpoint_id": "canvas-peer"})
+    assert result.closed and widget.events.count("discard") == 1
+    assert view._active_panel_widgets["panel-peer"][2] is peer
+
+
+def test_legacy_panel_refuses_suspension_without_terminal_cleanup(panel_view):
+    view = panel_view
+    event(view, "panel_navigate", "canvas-peer")
+    widget = view._active_panel_widgets["canvas-peer"][2]
+    event(view, "panel_suspend", "canvas-peer", mount_id=widget._mount_id, reason="workspace")
+    assert view._active_panel_widgets["canvas-peer"][2] is widget
+    assert widget._view is view
+    event(view, "panel_unmount", "canvas-peer", mount_id=widget._mount_id)
+    assert widget._view is None
+
+
+def test_disable_retires_suspended_panel_and_unpresented_result_once(panel_view):
+    view = panel_view
+    event(view, "panel_navigate", "canvas-peer", panel="two")
+    widget = view._active_panel_widgets["canvas-peer"][2]
+    service = view.addons.manager.presentations
+    widget.handle = service.prepare(lambda child: None)
+    child = service.get(widget.handle)
+    event(view, "panel_suspend", "canvas-peer", panel="two", mount_id=widget._mount_id, reason="workspace")
+    assert not child.closed
+    view.addons.disable("endpoint-review")
+    view._handle_frontend_event({"event": "popup_endpoint_closed", "popup_endpoint_id": "canvas-peer"})
+    assert child.closed
+    assert widget.events.count("discard") == 1
+    assert not view._suspended_panel_widgets
+
+
+def test_invalid_draft_leaves_a_suspended_result_available_for_explicit_discard(panel_view):
+    view = panel_view
+    event(view, "panel_navigate", panel="two")
+    widget = view._active_panel_widget[2]
+    service = view.addons.manager.presentations
+    widget.handle = service.prepare(lambda child: None)
+    result = service.get(widget.handle)
+    mount_id = widget._mount_id
+    widget.draft = {"oversize": "a" * 65536}
+
+    event(view, "panel_suspend", panel="two", mount_id=mount_id, reason="workspace")
+    event(view, "panel_navigate", panel="two")
+    assert view._active_panel_widget is None
+    assert service.get(widget.handle) is result
+    assert not result.closed and "discard" not in widget.events
+
+    event(view, "panel_unmount", panel="two", mount_id=mount_id)
+    assert result.closed and widget.events.count("discard") == 1
 
 
 def test_shared_state_merges_window_updates_and_rejects_a_retired_mount(panel_view):
@@ -180,6 +296,7 @@ def test_primary_widget_emissions_remain_local_with_other_mounted_windows(panel_
             "op": "addon_panel_message",
             "addon": "endpoint-review",
             "panel": "one",
+            "mount_id": primary._mount_id,
             "target_endpoint_id": f"widget-host:{view._binary_session_id}",
             "content": {"type": "state", "state": {"primary": True}},
         }

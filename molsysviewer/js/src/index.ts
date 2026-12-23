@@ -1599,7 +1599,7 @@ export function render({ model, el, runtimeSource }: { model: any; el: HTMLEleme
                             // Correlate with the authenticated sending endpoint;
                             // a PNG payload cannot name another renderer/owner.
                             if (studioImages?.receive(popupMessage.channel.popupEndpointId, data)) break;
-                            const panelEvent = ["panel_navigate", "panel_unmount", "addon_panel_action"].includes(data.event);
+                            const panelEvent = ["panel_navigate", "panel_unmount", "panel_suspend", "addon_panel_action"].includes(data.event);
                             const endpointId = popupMessage.channel.popupEndpointId;
                             sendEndpointAction(panelEvent
                                 ? { ...data, _panel_endpoint_id: popupMessage.channel.popupEndpointId }

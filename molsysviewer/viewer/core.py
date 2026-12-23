@@ -76,6 +76,7 @@ from ..transport import (
 from ..whole import Whole
 from ..widget import MolSysViewerWidget, _NotebookOwnerCallbacks
 from .camera import CameraManager
+from .collection import _detach_closed_view, _display_title
 from .export import ExportMixin
 from .frontend_requests import FrontendRequests
 from .history import HistoryMixin
@@ -183,6 +184,25 @@ class MolSysView(
         """Whether this view is retired and no longer accepts new work."""
         return self._closed
 
+    @property
+    def viewer(self):
+        """The collection that currently owns this view, if any."""
+        return self._viewer
+
+    @property
+    def id(self) -> str:
+        """The stable runtime identity of this view."""
+        return self._binary_viewer_id
+
+    @property
+    def title(self) -> str:
+        """The editable title of this view."""
+        return self._title
+
+    @title.setter
+    def title(self, title: str) -> None:
+        self._title = _display_title(title)
+
     @signal(tags=["viewer"])
     @digest()
     def close(self, *, skip_digestion: bool = False) -> None:
@@ -224,6 +244,7 @@ class MolSysView(
     def _prepare_close_actions(self):
         """Detach ownership and retain independently retryable cleanup actions."""
         actions = [
+            ("viewer membership", lambda: _detach_closed_view(self)),
             ("pending work-file saves", self._work_file_saves.close),
             ("pending frontend requests", self._frontend_requests.close),
             ("pending PNG requests", self._image_requests.close),
@@ -264,7 +285,10 @@ class MolSysView(
             panels.append(self._active_panel_widget[2])
         self._active_panel_widgets.clear()
         self._active_panel_widget = None
+        panels.extend(entry.widget for entry in self._suspended_panel_widgets.values())
+        self._suspended_panel_widgets.clear()
         for panel in panels:
+            panel._mount_id = None
             actions.append(("addon panel unmount", lambda panel=panel: self._close_panel_phase(panel, unmount=True)))
             actions.append(("addon panel widget", lambda panel=panel: self._close_panel_phase(panel, unmount=False)))
             layout = getattr(panel, "layout", None)
@@ -382,6 +406,8 @@ class MolSysView(
         display.layout.min_height = "300px"
 
         self._already_shown = False
+        self._viewer = None
+        self._title = "Untitled"
 
         self._ready = False
         self._frontend_capabilities: dict[str, Any] = {}
@@ -533,6 +559,7 @@ class MolSysView(
         self._region_order_counter: int = 0
         self._active_panel_widget: tuple[str, str, AddonPanelWidget] | None = None
         self._active_panel_widgets: dict[str | None, tuple[str, str, AddonPanelWidget]] = {}
+        self._suspended_panel_widgets = {}
 
         self.whole = Whole(self)
         self.styles = StylesManager(self)
@@ -1800,6 +1827,7 @@ class MolSysView(
             active is not None
             and (content.get("addon"), content.get("panel")) == active[:2]
             and active[2]._view is self
+            and content.get("mount_id") in (None, active[2]._mount_id)
             and AddonPanelWidget._accepts_pending_action(active[2], content.get("content"))
         )
 
@@ -1889,6 +1917,7 @@ class MolSysView(
                 "result_plot_closed",
                 "point_placement_cancelled",
                 "point_placement_confirmed",
+                "panel_suspend",
             }
             or async_visual_intent
         ):
@@ -1941,6 +1970,7 @@ class MolSysView(
                     "structure_data_complete",
                     "structure_data_error",
                     "panel_unmount",
+                    "panel_suspend",
                     "result_plot_closed",
                     "point_placement_cancelled",
                     "js_log",
@@ -2000,7 +2030,7 @@ class MolSysView(
                 target_endpoint_id=endpoint_id,
                 notify_receiver=False,
             )
-            self._unmount_addon_panel(endpoint_id=endpoint_id)
+            self._close_panels_for_endpoint(endpoint_id)
             self._frontend_requests.cancel_endpoint(endpoint_id)
             self._endpoint_transfers.close(endpoint_id)
             self._result_plots._close_endpoint(endpoint_id)
@@ -2375,7 +2405,7 @@ class MolSysView(
                 self._send_backend_error_ack(content, exc)
         elif event == "panel_mode_state":
             self._last_panel_mode_state_event = dict(content)
-        elif event in {"panel_navigate", "panel_unmount", "addon_panel_action"}:
+        elif event in {"panel_navigate", "panel_unmount", "panel_suspend", "addon_panel_action"}:
             # PopupHostManager stamps this private field after authenticating the
             # source window. A late event cannot resurrect a closed endpoint.
             endpoint_id = content.get("_panel_endpoint_id")
@@ -2386,19 +2416,43 @@ class MolSysView(
             addon_name, panel_id = content.get("addon"), content.get("panel")
             if event == "panel_navigate":
                 if isinstance(addon_name, str) and isinstance(panel_id, str):
-                    self._mount_addon_panel(addon_name.strip(), panel_id.strip(), endpoint_id=endpoint_id)
+                    try:
+                        self._mount_addon_panel(addon_name.strip(), panel_id.strip(), endpoint_id=endpoint_id)
+                    except Exception as exc:
+                        self._send_backend_error_ack(content, exc)
                 else:
                     self._unmount_addon_panel(endpoint_id=endpoint_id)
                 return
             active = self._active_panel_widgets.get(endpoint_id)
-            if event == "panel_unmount":
-                if active is not None and (
-                    (addon_name is not None and addon_name != active[0])
-                    or (panel_id is not None and panel_id != active[1])
+            mount_id = content.get("mount_id")
+            if event == "panel_suspend":
+                reason = content.get("reason")
+                if (
+                    active is not None
+                    and (addon_name, panel_id) == active[:2]
+                    and mount_id == active[2]._mount_id
+                    and isinstance(reason, str)
                 ):
-                    return
-                self._unmount_addon_panel(endpoint_id=endpoint_id)
-            elif active is not None and (addon_name, panel_id) == active[:2]:
+                    try:
+                        self._suspend_addon_panel(endpoint_id, reason)
+                    except Exception as exc:
+                        self._send_backend_error_ack(content, exc)
+            elif event == "panel_unmount":
+                if (
+                    active is not None
+                    and addon_name in (None, active[0])
+                    and panel_id in (None, active[1])
+                    and mount_id in (None, active[2]._mount_id)
+                ):
+                    self._unmount_addon_panel(endpoint_id=endpoint_id)
+                elif isinstance(addon_name, str) and isinstance(panel_id, str):
+                    key = (endpoint_id, addon_name, panel_id)
+                    suspended = self._suspended_panel_widgets.get(key)
+                    if suspended is not None and mount_id in (None, suspended.mount_id):
+                        self._discard_suspended_panel(key)
+            elif (
+                active is not None and (addon_name, panel_id) == active[:2] and mount_id in (None, active[2]._mount_id)
+            ):
                 _, _, widget = active
                 msg_content = content.get("content")
                 if isinstance(msg_content, dict):

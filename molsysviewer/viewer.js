@@ -193629,6 +193629,7 @@ var MolSysViewerController = class _MolSysViewerController {
     this.currentWorkspace = "core";
     this.currentWorkspacePanelByWorkspace = /* @__PURE__ */ new Map();
     this.activePanelMsgListeners = [];
+    this.activePanelCanSuspend = false;
     this.activePanelCleanup = null;
     this.activePanelWidgetKey = null;
     this.addonListeners = /* @__PURE__ */ new Map();
@@ -196292,6 +196293,12 @@ var MolSysViewerController = class _MolSysViewerController {
           const msgListeners = [];
           const pendingPresentations = /* @__PURE__ */ new Set();
           this.activePanelMsgListeners = msgListeners;
+          const isCurrent = () => this.activePanelMsgListeners === msgListeners;
+          const sendPanelAction = (content) => {
+            if (isCurrent()) {
+              this.notify?.({ event: "addon_panel_action", addon: mAddon, panel: mPanel, mount_id: mountId, content });
+            }
+          };
           const initialState = msg.shared_state;
           let stateRevision = mountId ? Number(initialState?.revision ?? 0) : 0;
           const addonStateLocal = Object.assign(/* @__PURE__ */ Object.create(null), mountId ? initialState?.values : this.model?.get("addon_states")?.[mAddon]);
@@ -196318,6 +196325,7 @@ var MolSysViewerController = class _MolSysViewerController {
           };
           const panelModel = {
             present_view: (id, destination) => {
+              if (!isCurrent()) return Promise.reject(new Error("The panel is no longer active."));
               if ((this.systemSyncState ?? "synchronized") !== "synchronized") {
                 return Promise.reject(new Error("Update the view before presenting a result."));
               }
@@ -196347,19 +196355,15 @@ var MolSysViewerController = class _MolSysViewerController {
                 };
                 pendingPresentations.add(cancel);
                 msgListeners.push(receive);
-                this.notify?.({
-                  event: "addon_panel_action",
-                  addon: mAddon,
-                  panel: mPanel,
-                  content: { type: "present_view", id, destination, request_id: request }
-                });
+                sendPanelAction({ type: "present_view", id, destination, request_id: request });
               });
             },
             send: (content) => {
               if ((this.systemSyncState ?? "synchronized") !== "synchronized" && !(readOnlyActions.has(content?.id) && content?.type === "action" && content?.payload && typeof content.payload === "object" && !Array.isArray(content.payload) && ["pending", "sync_failed"].includes(this.systemSyncState))) return;
-              this.notify?.({ event: "addon_panel_action", addon: mAddon, panel: mPanel, content });
+              sendPanelAction(content);
             },
             on: (event, cb2) => {
+              if (!isCurrent()) return;
               if (event === "msg:custom") {
                 msgListeners.push(cb2);
               } else if (event.startsWith("change:")) {
@@ -196398,12 +196402,7 @@ var MolSysViewerController = class _MolSysViewerController {
               if (!updates || typeof updates !== "object" || Array.isArray(updates)) return;
               setLocalState(updates, (changes) => {
                 if (mountId) {
-                  this.notify?.({
-                    event: "addon_panel_action",
-                    addon: mAddon,
-                    panel: mPanel,
-                    content: { type: "set_shared_state", mount_id: mountId, updates: changes }
-                  });
+                  sendPanelAction({ type: "set_shared_state", mount_id: mountId, updates: changes });
                 } else if (this.model) {
                   const states = { ...this.model.get("addon_states") || {} };
                   states[mAddon] = { ...states[mAddon], ...changes };
@@ -196461,6 +196460,7 @@ var MolSysViewerController = class _MolSysViewerController {
           }
           this.activePanelWidgetKey = mKey;
           this.activePanelMountId = mountId;
+          this.activePanelCanSuspend = !!mountId && msg.suspendable === true;
           this.addonsPanel.mountAddonWidget(container);
           this.systemSyncOverlay?.setReader?.(readOnlyActions.size ? container : null);
           break;
@@ -196468,6 +196468,7 @@ var MolSysViewerController = class _MolSysViewerController {
         case "addon_panel_message": {
           const messageKey = `${msg.addon}:${msg.panel}`;
           if (messageKey !== this.activePanelWidgetKey) break;
+          if (msg.mount_id !== this.activePanelMountId) break;
           const content = msg.content;
           if (content?.type === "shared_state") {
             this.activePanelStateReceiver?.(content);
@@ -197143,6 +197144,7 @@ var MolSysViewerController = class _MolSysViewerController {
     this.activePanelMsgListeners = [];
     this.activePanelWidgetKey = null;
     this.activePanelMountId = void 0;
+    this.activePanelCanSuspend = false;
     this.activePanelStateReceiver = void 0;
     if (preserveWorkspaceChrome) {
       this.addonsPanel.unmountAddonWidgetOnly();
@@ -197157,7 +197159,12 @@ var MolSysViewerController = class _MolSysViewerController {
     if (prevPanelId && prevPanelId !== panelId) {
       const prevPanel = panels.find((item2) => item2.id === prevPanelId);
       if (prevPanel?.widget_class) {
-        this.notify?.({ event: "panel_unmount", addon: prevPanel.addon, panel: prevPanelId });
+        this.notify?.({
+          event: "panel_unmount",
+          addon: prevPanel.addon,
+          panel: prevPanelId,
+          mount_id: this.activePanelMountId
+        });
         this.cleanupActivePanelWidget(true);
       }
     }
@@ -197570,7 +197577,22 @@ var MolSysViewerController = class _MolSysViewerController {
       if (prevPanelId) {
         const prevPanel = this.getWorkspacePanels(prevWorkspace).find((item2) => item2.id === prevPanelId);
         if (prevPanel?.widget_class) {
-          this.notify?.({ event: "panel_unmount", addon: prevPanel.addon, panel: prevPanelId });
+          if (this.activePanelCanSuspend) {
+            this.notify?.({
+              event: "panel_suspend",
+              addon: prevPanel.addon,
+              panel: prevPanelId,
+              mount_id: this.activePanelMountId,
+              reason: "workspace"
+            });
+          } else {
+            this.notify?.({
+              event: "panel_unmount",
+              addon: prevPanel.addon,
+              panel: prevPanelId,
+              mount_id: this.activePanelMountId
+            });
+          }
           this.cleanupActivePanelWidget();
         }
       }
@@ -199508,6 +199530,7 @@ var runtime_actions_default = {
     panel_mode_state: "event",
     panel_navigate: "event",
     panel_unmount: "event",
+    panel_suspend: "event",
     addon_panel_state_changed: "event",
     movie_playback_done: "event",
     request_dynamic_region_evaluation: "request",
@@ -205468,7 +205491,7 @@ function render({ model, el, runtimeSource }) {
         case "molsysviewer-popup-interaction":
           if (data) {
             if (studioImages?.receive(popupMessage.channel.popupEndpointId, data)) break;
-            const panelEvent = ["panel_navigate", "panel_unmount", "addon_panel_action"].includes(data.event);
+            const panelEvent = ["panel_navigate", "panel_unmount", "panel_suspend", "addon_panel_action"].includes(data.event);
             const endpointId = popupMessage.channel.popupEndpointId;
             sendEndpointAction(
               panelEvent ? { ...data, _panel_endpoint_id: popupMessage.channel.popupEndpointId } : data.event === "visual_state_snapshot" || data.event === "image_export" ? { ...data, _capture_endpoint_id: popupMessage.channel.popupEndpointId } : data,

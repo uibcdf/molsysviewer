@@ -8,6 +8,7 @@ It also defines which contracts must remain stable.
 You treat these as public:
 
 - `molsysviewer.MolSysView`
+- `molsysviewer.Viewer`
 - `molsysviewer.new_view(...)`
 - `molsysviewer.load_session(...)`
 - `molsysviewer.tools.*`
@@ -21,6 +22,33 @@ You treat these as public:
 - `molsysviewer.tools.export_runtime_asset` / `molsysviewer.tools.embed_iframe` / `molsysviewer.tools.preview`
 
 If you rename, remove, or change behavior here, you update docs and add tests.
+
+### Composing views in Python
+
+`molsysviewer.Viewer` and `molsysviewer.viewer.Viewer` refer to the same
+collection class. You can compose and manipulate collections without
+starting a renderer. Interactive collection display is a later step.
+
+```python
+import molsysviewer as msv
+
+view_A = msv.demo["dialanine"]
+view_B = msv.demo["pentalanine"]
+with msv.Viewer(view_A, view_B, title="Two systems") as viewer:
+    viewer.activate_view(view_B)
+    assert viewer.active_view is view_B
+    assert viewer.views == (view_A, view_B)
+view_A.close()
+view_B.close()
+```
+
+Each view has an editable `title`, a stable runtime `id` and an owning
+`viewer` while attached. The ordered `viewer.views` tuple is a snapshot.
+Use `add_view()` to append a detached view and `move_view()` to transfer
+an existing member between collections. Removing the active view selects
+the next member, the previous member or a fresh welcome view when no
+members remain. Closing the collection detaches its
+members. Close each view explicitly when you are done with its scene.
 
 ### Uniform argument validation
 

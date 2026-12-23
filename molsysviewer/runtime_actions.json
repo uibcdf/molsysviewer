@@ -98,6 +98,7 @@
     "panel_mode_state": "event",
     "panel_navigate": "event",
     "panel_unmount": "event",
+    "panel_suspend": "event",
     "addon_panel_state_changed": "event",
     "movie_playback_done": "event",
     "request_dynamic_region_evaluation": "request",

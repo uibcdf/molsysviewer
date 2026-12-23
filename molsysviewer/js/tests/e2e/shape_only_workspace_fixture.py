@@ -19,6 +19,8 @@ class WorkspacePanel(AddonPanelWidget):
             if (message.type === 'state') {
                 el.dataset.workspaceStateCount = String(++stateCount);
                 if (message.state.initial) el.dataset.workspaceReady = 'true';
+                if (message.state.draft) el.dataset.workspaceDraft = String(message.state.draft.radius);
+                if (message.state.resumed) el.dataset.workspaceResumed = 'true';
             }
         };
         model.on('msg:custom', state);
@@ -38,9 +40,9 @@ class WorkspacePanel(AddonPanelWidget):
             button.onclick = () => model.set(key, value);
             el.appendChild(button);
         }
-        for (const id of ['render', 'clear']) {
+        for (const [id, label] of [['render', 'Render geometry'], ['clear', 'Clear geometry'], ['draft', 'Set draft']]) {
             const button = document.createElement('button');
-            button.textContent = id === 'render' ? 'Render geometry' : 'Clear geometry';
+            button.textContent = label;
             button.dataset.workspaceGeometry = id;
             button.onclick = () => model.send({type:'action', id});
             el.appendChild(button);
@@ -55,7 +57,15 @@ class WorkspacePanel(AddonPanelWidget):
     """
 
     def on_mount(self, view, *, skip_digestion=False):
-        self.push_state({"initial": True})
+        self._draft = {"radius": 0.3, "unit": "nm"}
+        self.push_state({"initial": True, "draft": self._draft})
+
+    def on_suspend(self, view, *, reason, skip_digestion=False):
+        return self._draft
+
+    def on_resume(self, view, state, *, reason, skip_digestion=False):
+        self._draft = state
+        self.push_state({"initial": True, "resumed": True, "draft": self._draft})
 
     def handle_action(self, view, action_id, payload, *, skip_digestion=False):
         if action_id == "render":
@@ -64,6 +74,9 @@ class WorkspacePanel(AddonPanelWidget):
             view.shapes.add_sphere(center="[1,0,0] nm", radius="0.3 nm", tag="workspace-sphere")
         elif action_id == "clear" and view.shapes.contains("workspace-sphere"):
             view.shapes.delete("workspace-sphere")
+        elif action_id == "draft":
+            self._draft["radius"] = 0.8
+            self.push_state({"draft": self._draft})
 
 
 def fixture_event(view, event):

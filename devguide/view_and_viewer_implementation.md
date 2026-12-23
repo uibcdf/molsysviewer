@@ -7,18 +7,21 @@ contract linked from the selected phase before changing that boundary.
 
 ## Current handoff
 
-**Next · 1.4.** Distinguish panel suspension from deliberate abandonment.
-Shared-state writes already carry the identity of the mount. Extend mount
-retirement to panel actions, review tokens and subscriptions. Save local
-drafts per window and view, and preserve the source's pending result handle
-during a temporary switch.
+**Next · 2.2.** Start with the [display rules](view_and_viewer_work_plan.md#jupyter-and-desktop)
+for an implicit collection created by the first `view.show()` and
+an explicit `viewer.show()`. Reuse the headless membership operations
+and the existing single-view presentation service. Verify the target
+display and renderer identity before implementing an awaited activation.
 
 **Evidence · 2026-12-23.** [Phase 0](#phase-0) verified result routing
 and delayed closure. [Phase 1](#phase-1) has verified lazy notebook
 attachment, owner-loop dispatch before display and `view.show()`
 after deleting all outputs. The [panel-state controls](#view-owned-add-on-state-evidence)
 also verified shared values across windows and scientific completion after
-the requesting panel closed.
+the requesting panel closed. The [suspension controls](#panel-suspension-evidence)
+now cover a workspace switch and restoration. The
+[collection controls](#python-collection-evidence) cover ownership,
+transfer and cleanup without a display.
 
 **Work in progress.** MolSysMT confirmed the class path and form key.
 Coordinate its receiving revision and the client dependency floors
@@ -199,7 +202,7 @@ and the [scientific boundary](core_and_addon_boundary.md) explicit.
 | 1.1 | 0.4 | verified | The [attachment and teardown guards](../tests/test_view_lifecycle.py) load, style, extract, save and reopen 181L headlessly and retry failed attachment. Access to `view.widget` obtains the existing transport or creates its notebook widget once. |
 | 1.2 | 1.1 | verified | The [display guard](../tests/test_view_presentations.py) checks the common display surface, suppressed and forced calls and reset after a failed or retired mount. The [real Jupyter guard](../tests/test_result_plots.py) checks one output from `view.show()` and redisplay after clearing it. |
 | 1.3 | 1.1 | verified | The [panel-state controls](#view-owned-add-on-state-evidence) cover two views, independent windows, callbacks before display, view-owned prepared results and one current scientific completion or an explicit stale-input report. |
-| 1.4 | 1.2, 1.3 | pending | Implement suspension and terminal cleanup across `ui/addons-panel.ts`, `managers/viewer-controller.ts` and Python. Revoke the old mount. Restore local drafts and subscriptions once, reject old reviews and keep the original result handle. Check deliberate discard and the legacy panel fallback. |
+| 1.4 | 1.2, 1.3 | verified | The [suspension controls](#panel-suspension-evidence) exercise saved drafts, retired mounts, pending results, terminal discard and the legacy fallback on the current workspace host. Tab switching and popup target changes can use the same lifecycle. |
 
 ```bash
 python -B -m pytest --receptor=llm tests/test_view_lifecycle.py tests/test_view_close_failure.py tests/test_visibility_semantics.py tests/test_view_mode_configuration.py
@@ -259,8 +262,23 @@ Ixtlilton service. Inside the development sandbox, a traced run showed
 the worker had finished while the asyncio loop still waited for its
 wakeup. The service run confirmed completion without diagnostic timers.
 
-In 1.4 keep drafts separate from this shared state. The mount ID used for
-shared state is available to the remaining panel routes.
+### Panel suspension evidence
+
+The [Chromium workspace check](../molsysviewer/js/tests/e2e/shape-only-workspace-scenarios.ts)
+uses a real Python panel. It edits an input, returns to the core workspace
+and reopens the panel. The draft returns in one resume delivery. Both
+ordinary panel navigation and opening a second window remain usable.
+TypeScript checking and 541 JavaScript unit tests passed. The rebuilt
+runtime SHA-256 was
+`3ad4b6c0489d555f1732db636bb2879b3aef388bfa933f9f8753efa7248be1cc`.
+
+The [endpoint guards](../tests/test_addon_panel_endpoints.py) reject old
+actions, retired sends and delayed unmounts after reopening the same
+panel. They keep a prepared result through suspension and release it on
+endpoint close or add-on disable. An oversized draft reports failure,
+preserves the result and permits explicit discard. Legacy panels keep
+their current navigation behaviour. The upcoming popup and collection
+targets must gate temporary switching on the panel's suspension support.
 
 ## Phase 2
 
@@ -270,8 +288,8 @@ A local prototype can exercise membership before the paired switch.
 
 | Task | After | State | Change and evidence |
 | --- | --- | --- | --- |
-| 2.1 | 1.4 | pending | Add the collection model alongside the scene in `viewer/`. Cover empty construction, ordered snapshots, duplicate titles, invalid members and ownership. A failed constructor or move leaves both collections unchanged. |
-| 2.2 | 2.1 | pending | Implement the [display rules](view_and_viewer_work_plan.md#jupyter-and-desktop), including implicit ownership on first `view.show()` and explicit `viewer.show()`. Add activation, removal, transfer and closure through Python. Test headless activation, async rejection without a renderer, last-tab replacement, retained references and garbage collection. Keep separate scientific history per view. |
+| 2.1 | 1.4 | verified | The [Python collection controls](#python-collection-evidence) cover empty construction, order, names, selection, removal, transfer, close and rollback without allocating widgets. |
+| 2.2 | 2.1 | pending | Implement the [display rules](view_and_viewer_work_plan.md#jupyter-and-desktop), including implicit ownership on first `view.show()` and explicit `viewer.show()`. Connect activation and transfer to live hosts. Test async rejection without a renderer and headless membership across redisplay. Keep separate scientific history per view. |
 | 2.3 | Start | active | The [client migration inventory](#client-migration-inventory) records the local inputs and form contract. Confirm the class path, form key, compatibility floors and receiving revisions with each owner before 2.4. |
 | 2.4 | 2.2, 2.3 | pending | Exercise the rename on compatible revisions before integrating it. Check both import orders, conversion, `msm.view`, existing-view input, 181L extraction, session recovery and add-on discovery. Prove `Viewer` cannot pass as a molecular form. Review intentional inventory changes and update migration notes. |
 
@@ -280,9 +298,24 @@ python -B -m pytest --receptor=llm tests/test_new_view.py tests/test_source_reco
 python -B -m pytest --receptor=llm tests/test_argdigest_public_api.py tests/test_public_api_inventory.py tests/test_public_api_contract.py tests/test_public_entrypoint_contract.py
 ```
 
-Keep new membership and transfer tests discoverable under `tests/`.
-Add their exact selectors here as soon as they exist. A pending owner
-decision on 2.4 need not delay renderer experiments on the working pair.
+### Python collection evidence
+
+`molsysviewer.Viewer` and `molsysviewer.viewer.Viewer` expose the same
+class. The [membership guards](../tests/test_viewer_collection.py)
+use dialanine and pentalanine to check independent scene identity and
+duplicate titles. They verify that a failed construction or transfer
+leaves the existing ownership intact, including a failure creating the
+welcome view during a last-member transfer. Closing the active member
+selects its right neighbour or its left neighbour, or adds an empty view.
+Closing the collection detaches its members. The group is collectible
+after Python drops its final reference. MolSysMT recognizes individual
+members as `molsysviewer.MolSysView`. It rejects the collection as a
+molecular form. The coordinated rename is still scheduled for 2.4.
+
+The combined Python check passed 774 tests with one skip for the older
+MolSysMT entry point. The live JupyterLab check and both OpenCASTp panel
+lifetime cases passed separately. All 541 TypeScript unit tests and the
+Chromium `test:e2e:panel-popup-welcome` suite passed.
 
 ### Client migration inventory
 

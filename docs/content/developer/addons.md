@@ -695,6 +695,23 @@ to merge updates and notify the other live panels of the same add-on.
 Use `push_state()` for an individual panel's messages. Keep local drafts
 and scientific results in the owners appropriate to their lifetimes.
 
+### Suspending a workspace panel
+
+Override both `on_suspend(view, reason=...)` and
+`on_resume(view, state, reason=...)` to keep a panel's work when its
+workspace temporarily goes out of view. On suspension, stop panel-local
+subscriptions and retire review tokens. Return an input draft as a JSON
+dictionary of at most 64 KiB, with units where applicable. The source view
+retains prepared results and accepted calculations.
+
+On resume, the host supplies the saved draft to the same Python panel
+and creates a fresh browser binding. Recheck current molecular inputs,
+units and edit status before restoring controls or offering a review.
+Reopen each subscription once. The terminal `on_unmount()` hook still
+releases abandoned results when a panel is discarded, its endpoint closes
+or its provider is disabled. Panels without both hooks continue using their
+existing workspace navigation lifecycle.
+
 The host owns the stylesheet declared by `AddonPanelWidget._css` outside the
 replaceable element passed to `render`. Using `el.innerHTML` or
 `el.replaceChildren()` does not remove that stylesheet. Scope selectors to the
