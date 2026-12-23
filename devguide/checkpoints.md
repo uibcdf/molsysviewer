@@ -473,12 +473,13 @@ with its owner's reading packet. Record findings against the exact revision.
 
 The [#33 admission review](pre_1_0_expansion_work_plan.md#candidate-scope-and-qualification)
 keeps feature decisions ahead of the final documentation pass. Studio
-prepares editable stills from a live structural scene, and Python renders
-the prepared structural Movie projects to MP4. The pentalanine check
-follows changes in structure, camera and a moving cut from Jupyter
-through decoded video. The next rendering step is to connect this route
-to the Movie panel and verify an atom-anchored annotation across a
-structure change. [Structural MP4 evidence](development_data.md#december-22-structural-cycles-movie-to-mp4)
+prepares editable stills from a live structural scene. Python and the
+Movie panel render the trusted structural project ZIP to MP4. The
+pentalanine check follows structure, camera and section changes through
+the decoded video. A single-atom callout follows ALA 2 HB1 and disappears
+at the sample authored as hidden. Keep the structural profile experimental
+in the admission review and receive it on the selected installed pair.
+[Studio Movie and callout evidence](development_data.md#december-22-studio-structural-cycles-movie-and-atom-callouts)
 
 **Next implementation.** Use the standalone compatibility controls to
 receive the first maintained fix that changes picking or depth on the

@@ -59,10 +59,12 @@ project, renders the still and saves it with the MSV and receipt. Python
 prepares editable Blender projects from acknowledged Movie samples with
 exact time, frame, camera and geometry. Python now renders those
 projects to H.264 on CPU and resumes by reusing verified films.
-The Movie panel, transfer of scientific overlays and scene lighting
-tracks remain separate work. The prepared scientific Movie profile
-carries its own overlays and lighting mapping.
-[Structural MP4 evidence](development_data.md#december-22-structural-cycles-movie-to-mp4)
+The Movie panel exposes the same prepared structural profile. The
+supported scientific overlay is a single-atom callout. Its anchor follows
+the current structure and its visibility follows the authored Movie.
+The prepared scientific Movie profile carries its own broader overlays
+and lighting mapping.
+[Studio Movie and callout evidence](development_data.md#december-22-studio-structural-cycles-movie-and-atom-callouts)
 
 Update the relevant row in place with the tested
 revision, evidence and next open check. Both 181L views have separate

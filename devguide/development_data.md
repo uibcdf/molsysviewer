@@ -6152,3 +6152,31 @@ with the identities in `summary.json`. Enable
 `MOLSYSVIEWER_JUPYTER_TEST=1` and run
 `tests/test_structural_cycles_video.py::test_author_structural_movie_then_render_decode_and_resume`
 with Blender 4.5.17 and the recorded `imageio-ffmpeg` wheel.
+
+## December 22 Studio structural Cycles Movie and atom callouts
+
+`qualification/pre-1.0/2026-12-22-studio-structural-callouts/` retains
+the annotated project ZIP, the MP4 produced by Studio, the notebook
+receipt and the decoded-video witness. Verify its `SHA256SUMS` against
+the [component inventory](development_data.sha256). The check runs
+MolSysViewer source `b53c6234`, MolSysMT wheel `6b3d4bc76`, and the
+recorded Blender 4.5.17 and FFmpeg binaries.
+
+The check authors the six-sample pentalanine Movie in Jupyter and adds
+a callout to ALA 2 HB1 (atom index 11). Each visible callout is checked
+against the independently received coordinates of structures 3, 4
+and 5. The decoded H.264 frames show the marker and label at the
+projected positions. Both disappear at 1500 ms, when the Movie hides
+the callout. Studio uses the same CPU export and leaves the live canvas
+at structure 5. An edit retires its configured render choice.
+
+To repeat, use the [native Cycles recipe](#december-20-native-jupyter-cycles)
+with the identities in `summary.json`. Enable
+`MOLSYSVIEWER_JUPYTER_TEST=1` and run
+`tests/test_structural_cycles_video.py::test_studio_structural_cycles_movie_tracks_one_atom_in_the_decoded_video`.
+The test launches the notebook, prepares the trusted ZIP, selects the
+structural renderer in Studio, and independently decodes the resulting
+MP4. Scientific plots and scene lighting tracks retain their existing
+support scopes. Exact-candidate installed receiving is separate.
+Both native structural Movie cases passed, along with 622 focused
+regression tests. The TypeScript type check and JS unit bundle passed.
