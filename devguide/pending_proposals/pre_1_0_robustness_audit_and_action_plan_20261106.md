@@ -1296,7 +1296,7 @@ values to the reporting protocol.
 | A5–A6 | P2; A5/#319 partial implementation, A6 source-verified | Viewer; #319/#318 | A5's coherent capture/save direction is approved and its first Python/Jupyter paths are exercised; retain later diagnostic failures and remaining GUI/native receiving. A6 is delivered in `1ea6b26e`; consolidated hosted acceptance remains |
 | B1–B2 | P1 scientific reading/navigation; affected covering artifact and 1.0 | Viewer; #314 and a scoped precision report | Correlated Python/render acceptance and numerical-label truth; retain original failed runs |
 | B3.1–B3.5 | P2 robustness; applicable candidate/1.0 scope | Viewer; #345 under #315 | Source correction and native guards delivered; retain later consolidated/installed/human scope |
-| B3.6, E3 | Scope/design decision; not an automatic release gate | Principal maintainer decides scope; relevant owner implements | Record accept/reject/defer and contract before implementation |
+| B3.6, E3 | Deferred until after 1.0 | Relevant owner revisits each design | [December documentation scope](../pre_1_0_expansion_work_plan.md#candidate-scope-and-qualification) |
 | B4, F1 | Adopted 2026-11-10; B4/F1 source-delivered | Viewer and scientific producer; #315 | Preserve figure provenance and review public-contract signatures; maintain explicit guards and separate completion outside the original denominator |
 | Mol* review | Required pre-1.0 architecture/readiness; adopted 2026-11-12 | Viewer; #369 and its dedicated review record | Compare installed/released/development baselines, native capabilities and version-sensitive assumptions; classify all findings and qualify adopted pre-1.0 changes. No automatic upgrade or change to the original denominator. |
 | C1–C3, C5 | P1 integration of selected source pair | Viewer host and MolSysMT owner; #264 and uibcdf/molsysmt#421 / PR #543 | B1 for the new host pin; publish reviewed sources, receive relevant full/hosted results and owner acceptance |
@@ -1730,17 +1730,18 @@ without an agreed basis remain explicit decisions, not invented universal
 RAM/FPS limits. Document admitted limits; do not introduce lazy residency or
 prewarming under this measurement task.
 
-**E3 — new recommendation; scope/design decision pending:** evaluate useful
+**E3 — deferred until after 1.0:** evaluate useful
 preflight size/cost information before disproportionate scientific jobs. Review
 progress/interruption with the native owner before promising cancellation; this
 recommendation does not add an approved cancellation API. Bounded browser pages do
 not bound query construction, coordinates, disk use or all native calculations.
 Keep errors actionable and avoid silently changing the requested science.
 
-**E4 — postponed by maintainer:** retain the agreed human System/results/
-Geometry/Jupyter/visible-Qt observations. Automation cannot mark them done.
-Resume only when the maintainer chooses. Qt remains an experimental host with
-its own qualification; this plan adds no universal desktop-platform release gate.
+**E4 — prepared for human review:** the
+[current walkthrough](../pre_1_0_human_review.md) uses the agreed human
+System, results, Geometry and Jupyter observations. The development
+preflight passed and the human observations are pending. Qt remains an
+experimental host with its own visible review and qualification.
 
 ## F — stable public contract and usable documentation
 

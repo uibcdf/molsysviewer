@@ -6220,3 +6220,24 @@ passed 875 tests with 14 skips. For the installed candidate, follow the
 [Cycles selectors and acceptance scope](pre_1_0_expansion_work_plan.md#selectors-for-the-agreed-installed-pair).
 Receive the same cases against the agreed artifacts before updating the
 public stability record.
+
+## December 22 human review preflight
+
+`qualification/pre-1.0/2026-12-22-human-review-preflight/` keeps the
+automated preflight for the [human review](pre_1_0_human_review.md).
+Verify `SHA256SUMS` against the [inventory](development_data.sha256).
+The checkout sources were MolSysViewer `ca4bfe861fa01697508bb2d513a541b5cf0d6113`
+and MolSysMT `eb3afa878471cc301a7fd75f856b8b6f81f68331` in
+`MolI_dev@3.14`. The actual JupyterLab and Chromium run passed 181L load,
+docking, keyboard activation of the last of 256 points, atom picking and
+annotation. It recovered the relocated TcTIM figure with 103 contacts
+and 68 residues. `tctim-interface.png` and its sibling MSV are the replayed
+figure bundle. The run retired its owned processes and recorded no
+unexpected page errors.
+
+The notebook preparation cells also passed from those sources. Headless
+controls opened all four shared 181L cavity files, reopened the same-trajectory
+pentalanine comparison with left frame 1 and right frame 2, and verified
+the four saved TcTIM contact states and both persistence fractions. The
+automated receipts and print proof hashes identify the inputs for the human
+walkthrough and its layout decisions.

@@ -449,11 +449,11 @@ incremental checkpoints. Deliver MolSysMT changes through owner-reviewed PRs.
 | Documentation and human review | The [initial internal reading](#first-contact-documentation) covers first contact, Studio, sessions, Movie, add-ons, the API reference and [27 course notebooks](#public-reference-and-course-examples). [#353](https://git.uibcdf.org/MolI/molsysviewer/issues/353) retains the 13-scene refresh and deployed-path browser check using the fixed runtime. Human receiving remains paused at the TIMs checkpoint below. |
 | Suite policy | [Forgejo #41](https://git.uibcdf.org/MolI/molsysviewer/issues/41) has local `policy-v1.6.0` evidence. Its [hosted verification](#molsyssuite-policy-receiving) follows synchronization to the public repository. |
 
-The TIMs Studio review is paused on Ixtlilton at MolSysViewer `86f450e0`
+The earlier TIMs Studio review paused on Ixtlilton at MolSysViewer `86f450e0`
 and MolSysMT `a8bf1f17a`. The verified control loaded 181L by pressing
 Enter, applied the dark background, kept the docked canvas on the right,
 and selected the last of 256 plot points under **Structures → Measurements**.
-Resume the human review there with a fresh kernel. The automated check
+Use the [current review](pre_1_0_human_review.md) with a fresh kernel. The automated check
 uses a separately specified 256-point series and verifies a pointer hit,
 its annotation and the moved TcTIM figure. The [PharmacophoreMT receiving](#pharmacophoremt-exact-source-receiving)
 retains the independent plot, logical shape reference, site key and placement
@@ -475,9 +475,10 @@ The [#33 admission review](pre_1_0_expansion_work_plan.md#candidate-scope-and-qu
 records the delivered controls, the proposed support scopes and the
 remaining candidate and human checks. The three experimental Build
 routes and the installed Jupyter receiver reached MolSysMT main.
-Confirm the proposed comparison, DataCard and scientific cost
-preflight dispositions before fixing the runtime. Prepare the exact-pair
-selection and the 181L/TcTIM review in parallel. Studio
+The documentation scope includes comparison within one trajectory.
+Optional DataCard styling and scientific cost preflight move past 1.0.
+MolSysMT documents first. Resume the [MolSysViewer human review](pre_1_0_human_review.md)
+on the development sources while the exact installed pair remains deferred. Studio
 prepares editable stills from a live structural scene. Python and the
 Movie panel render the trusted structural project ZIP to MP4. The
 pentalanine check follows structure, camera and section changes through

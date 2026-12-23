@@ -479,9 +479,11 @@ trajectory plot in use. [Scientific tutorials](path_to_1_0.md#post-10--optimizac
 The [MolSysViewer #33](https://git.uibcdf.org/MolI/molsysviewer/issues/33)
 admission review tracks the decisions below. The December 22 pass reviewed
 MolSysViewer through `c42d64bd`, the associated Forgejo issues and each
-receipt's recorded inputs. The proposed scope decisions still need the
-maintainer's disposition. The reviewed evidence is available now for
-preliminary documentation review and for preparing the qualification selectors.
+receipt's recorded inputs. The maintainer agreed to continue with the
+bounded documentation scope below. MolSysMT goes first with its documentation.
+MolSysViewer can settle its own examples and complete the human review in the
+meantime. Choosing the exact installed pair remains deferred.
+[Human review](pre_1_0_human_review.md)
 
 | Slice | Scope for the 1.0 review | Evidence and remaining action |
 | --- | --- | --- |
@@ -492,11 +494,11 @@ preliminary documentation review and for preparing the qualification selectors.
 | Cycles Movie | Target stable 1.0 support for structural preparation in Linux Jupyter and CPU MP4 rendering from Python and Studio, including single-atom callouts. | The six-sample run decoded the authored scene and verified the callout's identity, position and visibility. The separate structural run verified cancellation, reuse and single-frame repair. Repeat those and the 181L prepare, reopen and render route on the selected installation. [Studio evidence](development_data.md#december-22-studio-structural-cycles-movie-and-atom-callouts) |
 | Browser rendering | Retain locked Mol* 5.13.1 and WebGL as the 1.0 baseline. The v6 and WebGPU work retains its experimental or later scope. | The assessment and adopted source work cover [#38](https://git.uibcdf.org/MolI/molsysviewer/issues/38). The 66-suite covering run passed on `a102f7fe` / `3cf36e507`. Review the finding dispositions and repeat the covering exact-pair gates under [#39](https://git.uibcdf.org/MolI/molsysviewer/issues/39). [Mol* acceptance](pending_proposals/qualify_molstar_5_13_1_pre_1_0.md#candidate-acceptance) |
 | Cavity appearance | Retain generic shape styling with explicit OpenCASTp ownership for modes, geometry and scientific values. | The 181L source run received fixed wall and fill styles, undo/redo, cuts and recovery. Qualify the actual distribution pair for the provider-specific panel under [OpenCASTp #22](https://git.uibcdf.org/MolI/opencastp/issues/22). [Cavity evidence](#cavities-and-surfaces) |
-| Trajectory comparison | Propose admitting two frames of the same trajectory. Independent models retain their own scope decision under [#10](https://git.uibcdf.org/MolI/molsysviewer/issues/10). | The real browser source run received independent cameras, frame authority, picks, remapping and save/reopen. Carry the same-system controls into the candidate. [Comparison evidence](#comparison) |
+| Trajectory comparison | Include two frames of the same trajectory in the 1.0 documentation scope. Independent models retain their own scope decision under [#10](https://git.uibcdf.org/MolI/molsysviewer/issues/10). | The real browser source run received independent cameras, frame authority, picks, remapping and save/reopen. Review the same-trajectory walkthrough and carry its controls into the candidate. [Comparison evidence](#comparison) |
 | Persistence and interfaces | Retain the named-result chart and current-frame residue report with provider-owned reductions. | Receive evaluated-empty, unevaluated and excluded coverage, restored identities and navigation on the candidate. The development add-on recovery with the corrected H5MSM wheel passed all seven browser checks. [#9](https://git.uibcdf.org/MolI/molsysviewer/issues/9) · [#17](https://git.uibcdf.org/MolI/molsysviewer/issues/17) · [Installed development evidence](development_data.md#december-22-installed-add-on-after-the-h5msm-correction) |
 | MolSysMT add-on | Retain the accepted families and the three experimental Build routes accepted by the provider. | MolSysMT #695 is closed and PR #696 is merged. Run the exact Conda pair through the integrated receiver, including both popups, atom-map cases and provenance after recovery. [#27](https://git.uibcdf.org/MolI/molsysviewer/issues/27) · [#356](https://git.uibcdf.org/MolI/molsysviewer/issues/356) · [MolSysMT #694](https://git.uibcdf.org/MolI/molsysmt/issues/694) |
 | Consumer integration | Keep the scene-handle/player check and the observed experimental Sabueso Qt workflow. General public embedding retains its own scope decision. | Sabueso #154 and MolSysViewer #390 are closed for the observed H5BDM panel route. Coordinate the distribution check with DockingMT and retain the broader embedding proposal in its own record. [#357](https://git.uibcdf.org/MolI/molsysviewer/issues/357) · [#358](https://git.uibcdf.org/MolI/molsysviewer/issues/358) · [Sabueso #154](https://git.uibcdf.org/MolI/sabueso/issues/154) |
-| Other scope decisions | Propose deferring optional DataCard styling (B3.6) and scientific cost preflight (E3). Remote-only E2E remains post-1.0. | Record the maintainer's dispositions in the [robustness plan](pending_proposals/pre_1_0_robustness_audit_and_action_plan_20261106.md#executable-queue-at-the-recording-checkpoint). |
+| Other scope decisions | Defer optional DataCard styling (B3.6) and scientific cost preflight (E3) until after 1.0. Remote-only E2E remains post-1.0. | The [robustness plan](pending_proposals/pre_1_0_robustness_audit_and_action_plan_20261106.md#executable-queue-at-the-recording-checkpoint) retains their design context. |
 | Documentation, human review and distribution | Complete the agreed human System, results, Geometry and Jupyter observations and publication proofs. Retain Qt as an experimental host. | Strict Sphinx and the 26-embed inventory passed for the current source. Rebuild the scenes with the selected runtime and receive their deployed paths and human observations before final handoff. [#353](https://git.uibcdf.org/MolI/molsysviewer/issues/353) · [Release plan](path_to_1_0.md#definition-of-done) |
 
 MolSysMT closed #695 on December 22 after delivering the three Build paths
@@ -525,9 +527,9 @@ cause remains unproven. The installed initial draw and recovered-frame
 checks still apply to the chosen host profile.
 [Accepted initial-canvas resolution](archive/initial_jupyter_canvas_timeout_audit.md#resolution--2026-11-15)
 
-Complete the maintainer's scope decisions, prepare the short human review
-of the 181L and TcTIM proofs, and assemble the exact-pair test selection
-before committing to final producers. The first installed contract to verify
+Use the [human review](pre_1_0_human_review.md) for the 181L and TcTIM
+proofs, the Jupyter workbench and the same-trajectory comparison.
+The first installed contract to verify
 on the agreed pair is the integrated #694 receiver, alongside the ordinary
 Movie, moving captures and single-kernel recovery. Cover the full core
 browser lane once on that pair. Run the structural CPU Cycles cases for its
@@ -553,11 +555,8 @@ SHA-256 `5bf22ea99841f0977260142b3dca59fe5c0ad152760b15e89e18a1facb32978e`.
 The inventory checks references to the existing exports. Regeneration and
 browser acceptance under the deployed prefix remain part of #353.
 
-Use the verified 178 mm proofs for the preliminary visual review. Inspect
-the two mouths, channel wall and Asp10 O callout in 181L. Compare the
-side-by-side and stacked TcTIM layouts for readable site names, distances
-and nearest partners. Record the reviewed proof identity and the preset
-decision with the observations. [Print proofs](development_data.md#december-21-publication-review-at-178-mm)
+Use the [178 mm print review](pre_1_0_human_review.md#print-proofs) to
+choose the public figure examples and record the preset decision.
 
 ### Selectors for the agreed installed pair
 
