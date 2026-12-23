@@ -70,6 +70,7 @@ def test_snapshot_is_deterministic_and_does_not_depend_on_object_addresses(curre
         "view.movie.export_prepared_cycles_async",
         "view.movie.prepare_cycles_async",
         "view.movie.export_cycles_async",
+        "view.movie.configure_structural_cycles",
     ],
 )
 def test_experimental_boundaries_are_explicit(current, route):

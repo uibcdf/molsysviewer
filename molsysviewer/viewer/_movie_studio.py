@@ -53,6 +53,7 @@ class MovieStudio:
         self.progress = None
         self.last_output = None
         self.cycles = {}
+        self.structural_cycles = None
         self.cycles_preview = None
 
     @property
@@ -81,6 +82,7 @@ class MovieStudio:
                 except RuntimeError:
                     available = False
         cycles_rates = sorted(fps for fps, profile in self.cycles.items() if profile.available(movie))
+        structural = self.structural_cycles
         return {
             "op": "set_movie_state",
             "revision": movie._studio_revision,
@@ -92,6 +94,7 @@ class MovieStudio:
             "codec_selection": 1,
             "prepared_cycles": 2 in cycles_rates,
             "prepared_cycles_rates": cycles_rates,
+            "structural_cycles": structural.summary if structural is not None and structural.available(movie) else None,
             "busy": (
                 self.job.action
                 if self.job
@@ -239,7 +242,7 @@ class MovieStudio:
                 raise ValueError("Confirm starting a new Movie before replacing the current plan.")
         job = _Job(request_id, owner, endpoint, content["action"], Future(), content["revision"])
         self.job, self.progress = job, None
-        if content.get("renderer") != "prepared_cycles":
+        if content.get("renderer") not in ("prepared_cycles", "structural_cycles"):
             self.last_output = None
         self._schedule(job, lambda: self._operation(content), primary=True)
         self.publish()
@@ -273,6 +276,13 @@ class MovieStudio:
                     overwrite=content.get("overwrite", False),
                     on_progress=progress,
                 )
+            if renderer == "structural_cycles":
+                profile = self.structural_cycles
+                if profile is None or not profile.available(movie):
+                    raise ValueError("Configure the structural Cycles projects for the current Movie in Python.")
+                return await profile.render(
+                    movie, content.get("path"), overwrite=content.get("overwrite", False), on_progress=progress,
+                )
             if renderer != "molstar":
                 raise ValueError("Choose an available Movie render engine.")
             return await movie.export_async(
@@ -301,7 +311,10 @@ class MovieStudio:
                             self.last_output["codec"] = codec
                         if value.get("manifest", {}).get("rendering", {}).get("engine") == "Blender Cycles":
                             self.last_output["renderer"] = "Blender Cycles"
-                            self.last_output["fps"] = value["manifest"]["sampling"]["fps"]["numerator"]
+                            fps = value["manifest"]["sampling"]["fps"]
+                            self.last_output["fps"] = fps["numerator"] if fps["denominator"] == 1 else (
+                                f"{fps['numerator']}/{fps['denominator']}"
+                            )
                     job.result.set_result(None)
             except asyncio.CancelledError:
                 if not job.result.done():

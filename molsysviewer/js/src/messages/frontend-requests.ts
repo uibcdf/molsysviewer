@@ -146,6 +146,7 @@ export async function handleFrontendRequest(controller: RequestController, messa
                     }
                     structuralGeometry = await captureStructuralGeometry(controller as StructuralGeometryController, {
                         atoms: options.atoms, frame: captured.structure_index, sections: options.sections,
+                        annotations: options.annotations,
                     }, remaining, capture?.signal);
                     if (JSON.stringify(structuralGeometry.camera) !== JSON.stringify(captured.snapshot)) {
                         throw new Error("The camera moved before structural geometry was captured.");

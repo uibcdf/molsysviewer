@@ -14,6 +14,7 @@ def digest_samples(samples, caller=None):
         "molsysviewer.exports.configure_cycles_still",
         "molsysviewer.exports.configure_live_cycles_still",
         "molsysviewer.viewer.movie.export_cycles_async",
+        "molsysviewer.viewer.movie.configure_structural_cycles",
     }
     purpose = "Cycles samples" if cycles else "palette samples"
     if isinstance(samples, bool) or not isinstance(samples, int):

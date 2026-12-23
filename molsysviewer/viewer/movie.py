@@ -976,6 +976,25 @@ class MovieManager:
         )
 
     @digest()
+    def configure_structural_cycles(
+        self, projects_path: str | Path, *, work_dir: str | Path,
+        blender_executable: str | Path | None = None, samples: int = 32, skip_digestion: bool = False,
+    ) -> None:
+        """Offer the trusted structural project ZIP in Studio's Movie Export panel.
+
+        Use the ZIP from `prepare_cycles_async()` and an explicit directory for
+        resumable films. Studio uses the archive's frame rate, CPU Blender and
+        the same MP4 output as `export_cycles_async()`.
+        """
+        from ._movie_cycles_video import StructuralCyclesMovie
+
+        owner = self._studio_owner()
+        if owner.job is not None:
+            raise ValueError("Finish the current Movie operation before configuring Cycles.")
+        owner.structural_cycles = StructuralCyclesMovie(self, projects_path, work_dir, blender_executable, samples)
+        owner.publish()
+
+    @digest()
     def configure_prepared_cycles(
         self, directory: str | Path, *, session_path: str | Path, work_dir: str | Path,
         blender_executable: str | Path | None = None,

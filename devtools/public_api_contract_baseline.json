@@ -20959,6 +20959,55 @@
       "reason": "Experimental prepared Blender Movies; public_api.md",
       "stability": "experimental"
     },
+    "view.movie.configure_structural_cycles": {
+      "async": false,
+      "kind": "callable",
+      "parameters": [
+        {
+          "default": {
+            "kind": "required"
+          },
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "projects_path"
+        },
+        {
+          "default": {
+            "kind": "required"
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "work_dir"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "NoneType",
+            "value": null
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "blender_executable"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "int",
+            "value": 32
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "samples"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "bool",
+            "value": false
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "skip_digestion"
+        }
+      ],
+      "reason": "Experimental structural Cycles Movie controls in Studio; public_api.md",
+      "stability": "experimental"
+    },
     "view.movie.duration_ms": {
       "kind": "property",
       "readable": true,

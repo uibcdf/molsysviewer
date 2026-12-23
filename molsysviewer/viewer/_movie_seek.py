@@ -188,7 +188,7 @@ async def seek_movie(
             _apply_sample(movie, timeline, sample, commands)
         captured = freeze_live_capture(view, version=version)
         revisions = (view._camera_projection_revision, view.player._intent_revision)
-        requirements = structural_request(view, captured.state) if capture_geometry else None
+        requirements = structural_request(view, captured.state, movie=True) if capture_geometry else None
         send_live_capture(
             view, request, protocol_version=version, movie_frame=movie_frame, structural_geometry=requirements,
         )
@@ -215,7 +215,7 @@ async def seek_movie(
             if requirements is not None:
                 from ._movie_playback import _revisions
 
-                packet, mesh = structural_receipt(captured, reply, requirements)
+                packet, mesh = structural_receipt(view, captured, reply, requirements)
                 export_job.revisions = _revisions(view)
                 return sample, captured, packet, mesh
             if movie_frame is not None:

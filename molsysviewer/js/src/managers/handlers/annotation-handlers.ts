@@ -348,6 +348,25 @@ export class AnnotationHandlers {
         return spec ? { text: spec.text, atom_indices: spec.atom_indices } : undefined;
     }
 
+    captureAtomCallouts(expected: { tag: string; atom_index: number; text: string }[]) {
+        if (Array.from(this.refsByTag.values()).filter(refs => refs.size).length !== expected.length) {
+            throw new Error("The visible annotation inventory changed during Blender capture.");
+        }
+        return expected.map(({ tag, atom_index, text }) => {
+            const spec = this.specsByTag.get(tag);
+            const geometry = this.geometryFor(tag);
+            if (!this.callouts.has(tag) || this.hiddenTags.has(tag) || spec?.text !== text
+                || spec.position || spec.atom_indices.length !== 1 || spec.atom_indices[0] !== atom_index || !geometry) {
+                throw new Error("The drawn atom callout differs from the saved annotation.");
+            }
+            return {
+                tag, atom_index, text, anchor_angstrom: geometry.anchor, position_angstrom: geometry.position,
+                color: geometry.color, size: geometry.size, background: geometry.background,
+                background_opacity: geometry.backgroundOpacity, pattern: geometry.pattern,
+            };
+        });
+    }
+
     private geometryFor(tag: string): AnnotationGeometry | undefined {
         const spec = this.specsByTag.get(tag);
         if (!spec) return;

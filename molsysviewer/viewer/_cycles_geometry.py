@@ -29,10 +29,10 @@ _UNSUPPORTED = (
 )
 
 
-def structural_request(view, state):
+def structural_request(view, state, *, movie=False):
     if view.molsys is None or state.get("view", {}).get("trajectory_comparison"):
         raise ValueError("Choose a molecular scene with one canvas.")
-    unsupported = [key for key in _UNSUPPORTED if state.get(key)]
+    unsupported = [key for key in _UNSUPPORTED if state.get(key) and (key != "annotations" or not movie)]
     if unsupported:
         raise ValueError(f"This structural Blender export cannot transfer {', '.join(unsupported)}.")
     if any(region.get("mode") == "dynamic" for region in state["regions"]):
@@ -41,7 +41,12 @@ def structural_request(view, state):
     for row in _tracked_sections(state):
         if not row.pop("hidden"):
             sections.append(row)
-    return {"version": 1, "atoms": view.molsys.topology.n_atoms, "sections": sections}
+    request = {"version": 1, "atoms": view.molsys.topology.n_atoms, "sections": sections}
+    if movie and state.get("annotations"):
+        from ._cycles_annotations import annotation_requirements
+
+        request["annotations"] = annotation_requirements(view, state)
+    return request
 
 
 def _tracked_sections(state):
@@ -95,7 +100,7 @@ def _decode_glb(encoded):
     return blob
 
 
-def structural_receipt(captured, reply, requirements):
+def structural_receipt(view, captured, reply, requirements):
     result = reply.get("structural_geometry")
     if not isinstance(result, dict) or result.get("camera") != captured.state["view"]["camera"]:
         raise ValueError("The Blender geometry reply does not match the drawn camera.")
@@ -127,6 +132,10 @@ def structural_receipt(captured, reply, requirements):
         "size_px": size,
         "geometry": geometry,
     }
+    if "annotations" in requirements:
+        from ._cycles_annotations import checked_callouts
+
+        packet["annotations"] = checked_callouts(view, captured, requirements["annotations"], result.get("annotations"))
     return packet, _decode_glb(result.get("glb"))
 
 
@@ -148,7 +157,7 @@ async def capture_structural_scene(view, *, timeout=30):
 
         def finish():
             finish_live_capture(view, captured, reply)
-            return structural_receipt(captured, reply, requirements)
+            return structural_receipt(view, captured, reply, requirements)
 
         packet, mesh = await _capture_owned_call(view, finish, deadline=deadline)
         packet["runtime_sha256"] = view.widget.runtime_bundle_digest

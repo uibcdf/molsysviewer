@@ -258,6 +258,10 @@ active structural planes in Å. The reply attests the same perspective
 camera and paused structure, the drawing size and a self-contained GLB
 within the mesh budget. Python checks the reply and passes the mesh to the
 external Blender worker. The capability uses the widget comm.
+When the widget also advertises `structural_annotation_capture: [1]`,
+Movie can request its visible single-atom callouts by tag, index and text.
+The completed draw returns their applied anchors and label positions in Å.
+Python independently checks each anchor against the sampled structure.
 
 Movie additionally negotiates `movie_environment_capture: [1]`. A version-2
 `request_visual_state` may explicitly request `movie_environment_capture: 1`.

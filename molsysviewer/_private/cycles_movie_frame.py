@@ -1,15 +1,14 @@
 """Prepared HED Movie film verification and composition shared by both receivers."""
 
-import math
 import textwrap
 
 import numpy as np
 
 from .blender_cycles_still import AMBIENT_COLOR, LIGHTS, MOVIE_LIGHTING_PROFILE, movie_lighting
+from .cycles_projection import BASIS, perspective_position
 from .cycles_worker import WORKER
 from .cycles_worker import _sha256 as digest
 
-BASIS = np.array([[1, 0, 0], [0, 0, -1], [0, 1, 0]])
 MOVIE_SIZE = (1024, 576)
 RENDER_SIZE = (640, 480)
 ORIGIN_PX = (8, 48)
@@ -99,13 +98,8 @@ def _check_lighting(sample, observed):
 
 def project_label(xyz, matrix, packet):
     world = BASIS @ ((np.asarray(xyz) - packet["origin_angstrom"]) / packet["angstrom_per_unit"])
-    point = np.linalg.solve(matrix, [*world, 1])
-    if point[2] >= 0:
-        return None
-    width, height = RENDER_SIZE
-    scale = height / (2 * math.tan(packet["scene"]["camera"]["fov"] / 2))
-    x, y = width / 2 - scale * point[0] / point[2], height / 2 + scale * point[1] / point[2]
-    return (round(x) + ORIGIN_PX[0], round(y) + ORIGIN_PX[1]) if 0 <= x < width and 0 <= y < height else None
+    pixel = perspective_position(world, matrix, packet["scene"]["camera"]["fov"], RENDER_SIZE)
+    return tuple(round(value) + origin for value, origin in zip(pixel, ORIGIN_PX, strict=True)) if pixel else None
 
 
 def compose(overlay, packet, raw, observation, output):

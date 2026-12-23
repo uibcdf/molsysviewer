@@ -1694,6 +1694,7 @@ export function render({ model, el, runtimeSource }: { model: any; el: HTMLEleme
                         transferable_array_buffer: false,
                         visual_state_capture: [1, 2],
                         structural_geometry_capture: [1],
+                        structural_annotation_capture: [1],
                         point_placement: [1],
                         movie_preview: [1],
                         movie_frame_capture: [1],

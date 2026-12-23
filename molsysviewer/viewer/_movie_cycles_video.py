@@ -16,6 +16,7 @@ from uuid import uuid4
 from zipfile import ZIP_STORED, ZipFile
 
 from .._private.cycles_worker import WORKER, _sha256, render_cpu_still
+from ._cycles_annotations import paint_callouts, project_callouts
 from ._cycles_studio import cycles_executable
 from ._movie_baseline import check_idle
 from ._movie_encoder import encoder
@@ -121,6 +122,39 @@ def _expected_film(frame, rendering):
     }
 
 
+class StructuralCyclesMovie:
+    """Pin a trusted project archive and renderer for Studio's Movie action."""
+
+    def __init__(self, movie, projects_path, work_dir, blender_executable, samples):
+        check_idle(movie)
+        if type(samples) is not int or not 1 <= samples <= 4096:
+            raise ValueError("Select between 1 and 4096 Cycles samples.")
+        self.timeline = movie._require_timeline()
+        self.projects_path = Path(projects_path).expanduser().resolve(strict=True)
+        self.work_dir = Path(work_dir).expanduser().absolute()
+        self.executable = cycles_executable(blender_executable)
+        self.samples = samples
+        with ZipFile(self.projects_path) as archive:
+            projects, sampling = _projects(archive, self.timeline)
+        self.approved = sha256(_json(projects)).hexdigest(), _sha256(self.executable)
+        self.summary = {
+            "fps": str(sampling.rate),
+            "size_px": [n + n % 2 for n in projects["size_px"]],
+            "callouts": any(row["capture"].get("annotations") for row in projects["frames"]),
+        }
+
+    def available(self, movie):
+        return self.timeline is movie._timeline
+
+    async def render(self, movie, path, *, overwrite, on_progress):
+        if not self.available(movie):
+            raise ValueError("Configure the structural Cycles projects for the current Movie.")
+        return await export_cycles_video(
+            movie, Path(path), self.projects_path, self.work_dir, blender_executable=self.executable,
+            samples=self.samples, overwrite=overwrite, on_progress=on_progress, approved=self.approved,
+        )
+
+
 def _film_bytes(path, record, expected):
     if any(record.get(name) != value for name, value in expected.items()):
         raise ValueError("The Cycles film receipt does not match the requested Movie sample.")
@@ -169,7 +203,7 @@ async def _film(archive, work, executable, frame, rendering):
     return png, receipt, False
 
 
-def _opaque_rgb(blob, size, padded):
+def _opaque_rgb(blob, size, padded, callouts):
     from PIL import Image
 
     with Image.open(io.BytesIO(blob)) as film:
@@ -177,11 +211,15 @@ def _opaque_rgb(blob, size, padded):
             raise ValueError("Invalid transparent Cycles film.")
         frame = Image.new("RGBA", padded, "white")
         frame.alpha_composite(film)
+    if callouts:
+        content = frame.crop((0, 0, *size))
+        paint_callouts(content, callouts)
+        frame.paste(content)
     return frame.convert("RGB").tobytes()
 
 
 async def export_cycles_video(
-    movie, path, projects_path, work_dir, *, blender_executable, samples, overwrite, on_progress,
+    movie, path, projects_path, work_dir, *, blender_executable, samples, overwrite, on_progress, approved=None,
 ):
     if type(samples) is not int or not 1 <= samples <= 4096 or type(overwrite) is not bool:
         raise ValueError("Select 1–4096 Cycles samples and a boolean overwrite option.")
@@ -235,6 +273,8 @@ async def export_cycles_video(
         await _capture_owned_call(view, begin, deadline=time.monotonic() + _TIMEOUT)
         with ZipFile(projects_path.expanduser()) as archive:
             projects, sampling = _projects(archive, timeline)
+            if approved is not None and (sha256(_json(projects)).hexdigest(), rendering["blender_sha256"]) != approved:
+                raise ValueError("The Cycles input changed. Configure Studio again for this project archive and Blender.")
             plan = sha256(_json([projects, rendering], sort_keys=True)).hexdigest()
             work = work_dir.expanduser().absolute() / plan
             with _lock_films(work):
@@ -262,6 +302,10 @@ async def _encode(view, check, path, projects, sampling, rendering, films, ffmpe
         raise ValueError("FFmpeg changed after the encoder probe.")
     size = projects["size_px"]
     width, height = padded = tuple(n + n % 2 for n in size)
+    callouts = [
+        project_callouts(row["capture"], record["camera_world"])
+        for row, (_, record) in zip(projects["frames"], films, strict=True)
+    ]
     manifest = {
         "schema": "molsysviewer.movie_export@1", "job_id": job_id, "status": "completed",
         "rendering": rendering, "encoder": encoded, "sampling": sampling.record(),
@@ -279,13 +323,17 @@ async def _encode(view, check, path, projects, sampling, rendering, films, ffmpe
             for row, (_, receipt) in zip(projects["frames"], films, strict=True)
         ],
     }
+    if any(callouts):
+        manifest["composition"]["layers"].append("atom callouts")
+        for row, annotations in zip(manifest["frames"], callouts, strict=True):
+            row["annotations"] = annotations
     with TemporaryDirectory(prefix=f".{path.name}.movie-", dir=path.parent) as scratch:
         sink = _FrameSink(Path(scratch), "mp4", width, height, sampling, manifest, ffmpeg)
         try:
             await sink.open(_TIMEOUT)
-            for row, (png, record) in zip(projects["frames"], films, strict=True):
+            for row, (png, record), annotations in zip(projects["frames"], films, callouts, strict=True):
                 frame = _film_bytes(png, record, _expected_film(row, rendering))
-                await sink.append_rgb(_opaque_rgb(frame, size, padded), _TIMEOUT)
+                await sink.append_rgb(_opaque_rgb(frame, size, padded, annotations), _TIMEOUT)
             await sink.finish(_TIMEOUT)
             if _sha256(encoder_path) != encoded["executable_sha256"]:
                 raise ValueError("FFmpeg changed while encoding the Movie.")

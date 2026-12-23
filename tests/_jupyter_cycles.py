@@ -91,7 +91,7 @@ def open_prepared(expected, output):
         project = Path(os.environ["MOLSYSVIEWER_JUPYTER_CYCLES_PROJECT"])
         session_sha = "e9342af639459a67fd9abbcdfe65fae574a80fe00e6d789694de71d42d8bad84"
         project_sha = os.environ["MOLSYSVIEWER_JUPYTER_CYCLES_PROJECT_SHA256"]
-    elif case in {"frozen", "live", "structural-video"}:
+    elif case in {"frozen", "live", "structural-video", "studio-structural"}:
         frozen = data / "2026-12-22-frozen-still-and-installed-hosts/blender/inverted"
         source, project = frozen / "source.msv", frozen / "scene.blend"
         session_sha = "b23d8bc0acb83aa0e4e301b8de000836b94d5a2dfa2042b4c113ea90b78db3fd"
@@ -117,7 +117,7 @@ def open_prepared(expected, output):
         assert smi and uuid in inventory, "The supplied physical OptiX device must be visible."
 
     view = msv.load_session(source)
-    width, height = ("641px", "481px") if case == "structural-video" else ("100%", "720px")
+    width, height = ("641px", "481px") if case in {"structural-video", "studio-structural"} else ("100%", "720px")
     view.set_dimensions(width=width, height=height)
     view.set_controls_visible(True, autohide=False, position=["top", "left"])
 
@@ -140,7 +140,7 @@ def open_prepared(expected, output):
             )
         return True
 
-    if case != "structural-video":
+    if case not in {"structural-video", "studio-structural"}:
         configure()
     modules = {}
     for name, (origin, digest) in expected.items():
@@ -224,8 +224,14 @@ def open_prepared(expected, output):
             return configure(destination=cancelled_bundle)
         if intent == "check-live-cancel" and case == "live":
             return not cancelled_bundle.exists() and not list(output.glob(".msv-live-cycles-*"))
-        if intent == "prepare-live-movie" and case in {"live", "structural-video"}:
-            sequence = [3, 4, 5, 3, 4, 5] if case == "structural-video" else [3, 4]
+        if intent == "prepare-live-movie" and case in {"live", "structural-video", "studio-structural"}:
+            if case == "studio-structural":
+                view.annotations.add(
+                    "ALA 2 HB1", atom_indices=[11], offset_mode="world", offset="[0, 3, 0] angstrom",
+                    leader_line=True, leader_line_style="solid", tag="tracked-atom",
+                    label_style={"color": "#c800cc", "size_em": 0.75},
+                )
+            sequence = [3, 4, 5, 3, 4, 5] if case != "live" else [3, 4]
             baseline = await view.movie.capture_baseline_async(500 * len(sequence))
             camera = baseline["baseline"]["camera"]
             view.movie.add_track({
@@ -238,12 +244,20 @@ def open_prepared(expected, output):
                 "tag": "camera", "target": {"domain": "camera"}, "property": "pose",
                 "keys": [{"time_ms": 0, "value": camera}, {"time_ms": 500 * (len(sequence) - 1), "value": pose}],
             })
-            if case == "structural-video":
+            if case != "live":
                 section = baseline["baseline"]["scene"]["sections"][0]
                 x, y, z = section["point"]
                 view.movie.add_track({
                     "tag": "swept-cut", "target": {"domain": "section", "tag": section["tag"]}, "property": "point",
                     "keys": [{"time_ms": 0, "value": [x, y, z]}, {"time_ms": 2500, "value": [x + 0.12, y, z]}],
+                })
+            if case == "studio-structural":
+                view.movie.add_track({
+                    "tag": "callout-visible", "target": {"domain": "annotation", "tag": "tracked-atom"},
+                    "property": "visible", "keys": [
+                        {"time_ms": 0, "value": True}, {"time_ms": 1500, "value": False},
+                        {"time_ms": 2000, "value": True},
+                    ],
                 })
             result = await view.movie.prepare_cycles_async(output / "prepared-movie.zip", fps="2/1", blender_executable=blender)
             manifest = result["manifest"]
@@ -260,7 +274,19 @@ def open_prepared(expected, output):
                 finally:
                     reopened.close()
             assert view.player.index == sequence[-1] and view.movie._export_job is None
+            if case == "studio-structural":
+                view.movie.configure_structural_cycles(
+                    result["path"], work_dir=output / "studio-films", blender_executable=blender, samples=4,
+                )
             return manifest
+        if intent == "structural-movie-complete" and case == "studio-structural":
+            assert not blender_children() and view.movie._export_job is None
+            owner = view.movie._studio_owner()
+            assert owner.job is None and view.player.index == 5
+            return owner.last_output
+        if intent == "edit-structural-movie" and case == "studio-structural":
+            view.movie.set_duration(3500)
+            return view.movie._studio_owner().state()["structural_cycles"]
         if intent in {"cpu", "optix", "unavailable"}:
             return configure(intent)
         if intent == "advance-frozen-structure" and case == "frozen":

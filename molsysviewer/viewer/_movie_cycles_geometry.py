@@ -48,7 +48,7 @@ async def prepare_cycles_movie(movie, path, *, fps, blender_executable, timeout)
             raise FrontendRequestError(reason="movie_export_superseded")
         require_geometry(view)
         candidate = _MovieCapture(movie, "structural_geometry_capture")
-        structural_request(view, candidate.checked_scene(view))
+        structural_request(view, candidate.checked_scene(view), movie=True)
         job = candidate
         movie._export_job = job
         movie._studio_runtime_changed()

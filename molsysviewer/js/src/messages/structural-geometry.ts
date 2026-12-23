@@ -8,11 +8,13 @@ import type { MolSysViewerController } from "../managers/viewer-controller";
 import { clipPlaneRotation } from "../plugin/clip-plane";
 
 export type StructuralGeometryController = Pick<MolSysViewerController,
-    "plugin" | "getStructureData" | "getCameraSnapshot" | "trajectory">;
+    "plugin" | "getStructureData" | "getCameraSnapshot" | "trajectory">
+    & Partial<Pick<MolSysViewerController, "annotations">>;
 
 export type StructuralGeometryRequest = {
     atoms: number;
     frame: number;
+    annotations?: { tag: string; atom_index: number; text: string }[];
     sections: {
         point_angstrom: [number, number, number];
         normal: [number, number, number];
@@ -47,6 +49,11 @@ export async function captureStructuralGeometry(controller: StructuralGeometryCo
             || section.point_angstrom.some((value, axis) => Math.abs(value - clip.position[axis]) > 1e-8)
             || JSON.stringify(clip.rotation) !== JSON.stringify(clipPlaneRotation(section.normal));
     })) throw new Error("The canvas did not receive the saved structural sections.");
+    let annotations;
+    if (expected.annotations !== undefined) {
+        if (!controller.annotations?.isGeometryCurrent()) throw new Error("The atom callouts are not current.");
+        annotations = controller.annotations.captureAtomCallouts(expected.annotations);
+    }
 
     // Keep coordinates in Å in the original scene basis. Blender applies
     // glTF's Y-up to Z-up transform when it imports the self-contained mesh.
@@ -96,5 +103,6 @@ export async function captureStructuralGeometry(controller: StructuralGeometryCo
     for (let i = 0; i < bytes.length; i += 8192) {
         binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
     }
-    return { camera, geometry, size_px: [width, height], glb: btoa(binary) };
+    return { camera, geometry, size_px: [width, height], glb: btoa(binary),
+        ...(annotations === undefined ? {} : { annotations }) };
 }

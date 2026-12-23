@@ -828,6 +828,11 @@ external Blender 4.5 LTS.
 using Blender CPU and the existing H.264 encoder. You can reopen the ZIP's
 source MSV and render without a live canvas. The explicit work directory
 holds verified films keyed by the projects and rendering settings.
+`view.movie.configure_structural_cycles()` pins that archive and a Blender
+executable for the same action in Studio. The prepared projects can carry
+single-atom callouts. The sample receipt records their atom indices,
+identities and coordinates, and the encoded manifest adds their projection
+through the Blender camera.
 
 The prepared Cycles Movie controls in `view.movie` also remain experimental.
 Their 2 and 24 fps profiles require separately prepared samples.

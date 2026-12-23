@@ -219,6 +219,12 @@
       "reason": "Experimental structural Cycles Movie export; public_api.md"
     },
     {
+      "route": "view.movie.configure_structural_cycles",
+      "priority": 100,
+      "stability": "experimental",
+      "reason": "Experimental structural Cycles Movie controls in Studio; public_api.md"
+    },
+    {
       "route": "view.movie.add_track",
       "priority": 100,
       "stability": "experimental",

@@ -25,7 +25,7 @@ export async function receiveJupyterCycles({ browser, page, kernel, config, repo
             && ["position", "target", "up"].every(key =>
                 actual[key].every((value, index) => value === saved[key][index]));
     }, identity.camera);
-    if (identity.case === "structural-video") {
+    if (identity.case === "structural-video" || identity.case === "studio-structural") {
         setStage("Prepare six structural Movie projects");
         const movie = await call("prepare-live-movie");
         assert.deepEqual(movie.frames.map(frame => [frame.time_ms, frame.capture.structure_index]),
@@ -33,11 +33,40 @@ export async function receiveJupyterCycles({ browser, page, kernel, config, repo
         assert.equal(new Set(movie.frames.map(frame => frame.capture.camera.position[0])).size, 6);
         assert.equal(new Set(movie.frames.map(frame => frame.capture.sections[0].point_angstrom[0])).size, 6);
         assert.ok(movie.frames.every(frame => frame.capture.sections[0].invert));
+        let studio;
+        if (identity.case === "studio-structural") {
+            assert.deepEqual(movie.frames.map(frame => frame.capture.annotations.map(row => row.atom_index)),
+                [[11], [11], [11], [], [11], [11]]);
+            setStage("Render annotated structural Cycles Movie from Studio");
+            await page.evaluate(() => {
+                const c = window.__cyclesController;
+                c.setPanelMode("navigate", true);
+                c.groupPanel.setExpanded(true);
+                c.groupPanel.openSection("movie");
+            });
+            await page.getByRole("tab", { name: "Export", exact: true }).click();
+            const engine = page.getByLabel("Render engine", { exact: true });
+            assert.deepEqual(await engine.locator("option").evaluateAll(options => options.map(option => option.value)),
+                ["molstar", "structural_cycles"]);
+            await engine.selectOption("structural_cycles");
+            await page.getByText("642 × 482 · CPU · 2 fps · Atom callouts", { exact: true }).waitFor();
+            const path = join(config.output, "studio-structural.mp4");
+            await page.getByLabel("Cycles MP4 path in Python session", { exact: true }).fill(path);
+            await page.getByRole("button", { name: "Render Cycles Movie", exact: true }).click();
+            await page.getByText(/^Saved .*Blender Cycles$/).waitFor({ timeout: 90_000 });
+            studio = await call("structural-movie-complete");
+            assert.equal(studio.path, path);
+            assert.equal(studio.fps, 2);
+            assert.equal(studio.codec, "h264");
+            assert.equal(await call("edit-structural-movie"), null);
+            await page.getByRole("button", { name: "Export Movie", exact: true }).waitFor();
+            assert.equal(await engine.count(), 0);
+        }
         assert.equal(await call("close"), true);
         await page.waitForFunction(() => window.__cyclesController.disposed);
         report.cycles_cases = 1;
         await writeFile(join(config.output, "cycles-notebook.json"), JSON.stringify({
-            identity, chrome: browser.version(), movie, projectsReopened: 6, closed: true,
+            identity, chrome: browser.version(), movie, studio, projectsReopened: 6, closed: true,
         }, null, 2) + "\n");
         return;
     }

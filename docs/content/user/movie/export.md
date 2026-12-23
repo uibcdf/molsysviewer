@@ -172,11 +172,20 @@ rate that yields at most 120 samples.
 The ZIP contains one editable `.blend` per sample, the source MSV with
 the Movie recipe, and a manifest with the exact times, structures,
 cameras and project hashes. Each project uses the Cycles lighting rig.
-Use static structural regions without overlays or scene lighting and
-background tracks. The command leaves the canvas at the last applied
+Use static structural regions. The structural workflow supports up to 16
+visible callouts with a single atom anchor, a leader line and one line of
+text. Their coordinates follow the atom in each structure. Prepare scene
+lighting, background tracks, plots and other overlays with the applicable
+Movie export route. The command leaves the canvas at the last applied
 sample. Cancel the Python task to stop preparation before publishing.
 
 ### Rendering the prepared structural Movie
+
+In Jupyter, call `view.movie.configure_structural_cycles("samples.zip", work_dir="cycles-films")`.
+In **Studio → Movie → Export**, select **Blender Cycles · structural**,
+enter the MP4 path in the Python session and select **Render Cycles Movie**.
+The frame rate and dimensions come from the prepared archive. Use **Cancel
+operation** to stop a render while keeping any verified films.
 
 Render the trusted project ZIP with the same authored Movie using
 `await view.movie.export_cycles_async("movie.mp4", projects_path="samples.zip", work_dir="cycles-films")`.
@@ -186,6 +195,8 @@ same optional `imageio-ffmpeg` dependency as ordinary Movie video export.
 It keeps the sample rate from the
 ZIP and encodes H.264 on white. Odd image dimensions gain one white pixel
 at the right or bottom edge so the molecular image keeps its original size.
+The MP4 draws the visible atom callouts over the molecular film, using
+their projected positions in each sample.
 
 Cancel the task to stop rendering and keep completed films. Retry with the
 same ZIP, render settings and work directory to reuse verified films. A

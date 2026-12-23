@@ -2,7 +2,9 @@
 
 import asyncio
 import json
+import math
 import os
+import re
 import runpy
 import subprocess
 from hashlib import sha256
@@ -12,6 +14,7 @@ import numpy as np
 import psutil
 import pytest
 from devtools.benchmarks.rendering_181l_cycles_movie import inspect_video
+from molsysviewer._pyunitwizard import puw
 from molsysviewer.viewer._movie_sampling import _MovieSampling
 from PIL import Image
 
@@ -49,6 +52,89 @@ def _references(films, size):
             white.alpha_composite(rgba)
             images.append(np.asarray(white.convert("RGB"), dtype=np.int16))
     return images
+
+
+def _project_anchor(camera, xyz, size):
+    position, target, up = [np.array(camera[key], dtype=float) for key in ("position", "target", "up")]
+    forward = target - position
+    forward /= np.linalg.norm(forward)
+    right = np.cross(forward, up)
+    right /= np.linalg.norm(right)
+    vertical = np.cross(right, forward)
+    diff = xyz - position
+    focal = size[1] / (2 * math.tan(camera["fov"] / 2))
+    return np.asarray(size) / 2 + focal * np.array([right @ diff, -vertical @ diff]) / (forward @ diff)
+
+
+@pytest.mark.jupyter_runtime
+def test_studio_structural_cycles_movie_tracks_one_atom_in_the_decoded_video(tmp_path, monkeypatch):
+    if os.environ.get("MOLSYSVIEWER_JUPYTER_TEST") != "1" or not os.environ.get("MOLSYSVIEWER_181L_BLENDER"):
+        pytest.skip("Select native Jupyter receiving and the verified Blender binary.")
+    decoder = pytest.importorskip("imageio_ffmpeg")
+    ffmpeg = decoder.get_ffmpeg_exe()
+    assert _digest(Path(ffmpeg)) == "e7e7fb30477f717e6f55f9180a70386c62677ef8a4d4d1a5d948f4098aa3eb99"
+    monkeypatch.setenv("MOLSYSVIEWER_JUPYTER_CYCLES_CASE", "studio-structural")
+    jupyter = tmp_path / "jupyter"
+    run = runpy.run_path(str(Path(__file__).with_name("_jupyter_live_capture.py")))["run"]
+    assert run(jupyter, profile="cycles") == 0, f"Native Jupyter diagnostics in {jupyter}"
+    report = _verify_studio_callouts(jupyter, decoder, ffmpeg)
+    (tmp_path / "callout-receiving.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+
+
+def _verify_studio_callouts(jupyter, decoder, ffmpeg):
+    witness = json.loads((jupyter / "cycles-notebook.json").read_bytes())
+    assert witness["projectsReopened"] == 6
+    path = Path(witness["studio"]["path"])
+    meta = subprocess.check_output([ffmpeg, "-v", "error", "-i", str(path), "-f", "ffmetadata", "-"], timeout=15, text=True)
+    comment = next(line.split("=", 1)[1] for line in meta.splitlines() if line.startswith("comment="))
+    manifest = json.loads(re.sub(r"\\(.)", r"\1", comment))
+    assert manifest["composition"]["layers"] == ["atom callouts"]
+    assert manifest["source_session_sha256"] == witness["movie"]["session_sha256"]
+    size = manifest["composition"]["film_px"]
+    assert size == [641, 481] and manifest["resolution"] == {"width": 642, "height": 482}
+    assert [row["time_ms"] for row in manifest["frames"]] == list(range(0, 3000, 500))
+    assert [row["structure_index"] for row in manifest["frames"]] == [3, 4, 5, 3, 4, 5]
+    decoded = decoder.read_frames(str(path), input_params=["-threads", "1"], output_params=["-threads", "1"])
+    anchors, marks, native_coordinates = [], [], []
+    try:
+        metadata = next(decoded)
+        assert metadata["fps"] == 2 and metadata["duration"] == 3
+        with load_session(jupyter / "source.msv") as view:
+            assert view.annotations.info("tracked-atom")["atom_indices"] == [11]
+            identity, = view._identities_for([11])
+            for index, (row, blob) in enumerate(zip(manifest["frames"], decoded, strict=True)):
+                pixels = np.frombuffer(blob, dtype=np.uint8).reshape(482, 642, 3).astype(int)
+                red, green, blue = np.moveaxis(pixels, 2, 0)
+                magenta = (red > 145) & (blue > 115) & (green < 95) & (red - green > 80) & (blue - green > 70)
+                if index == 3:
+                    assert row["annotations"] == [] and not np.any(magenta)
+                    anchors.append(None)
+                    marks.append(0)
+                    native_coordinates.append(None)
+                    continue
+                label, = row["annotations"]
+                assert label["text"] == "ALA 2 HB1" and label["atom_index"] == 11 and label["atom_identity"] == identity
+                quantity = view.get_coordinates(selection=[11], structure_indices=[row["structure_index"]])
+                xyz = puw.get_value(quantity, to_unit="angstrom")[0, 0]
+                np.testing.assert_allclose(label["anchor_angstrom"], xyz, rtol=0, atol=3e-5)
+                np.testing.assert_allclose(label["anchor_px"], _project_anchor(row["camera"], xyz, size), rtol=0, atol=0.6)
+                x, y = label["anchor_px"]
+                count = int(magenta[y - 4:y + 5, x - 4:x + 5].sum())
+                assert count >= 8, (index, x, y, count)
+                tx, ty = label["position_px"]
+                assert magenta[ty - 9:ty + 10, tx - 22:tx + 23].sum() >= 12
+                anchors.append([x, y])
+                native_coordinates.append(xyz.tolist())
+                marks.append(count)
+    finally:
+        decoded.close()
+    assert len({tuple(anchor) for anchor in anchors if anchor is not None}) == 5
+    assert len({tuple(xyz) for xyz in native_coordinates if xyz is not None}) == 3
+    return {
+        "manifest": manifest, "video_sha256": _digest(path), "anchor_pixels": anchors,
+        "anchor_magenta_pixels": marks, "provider_coordinates_angstrom": native_coordinates,
+        "decoded_frame_sha256": _decoded_hashes(ffmpeg, path),
+    }
 
 
 @pytest.mark.jupyter_runtime

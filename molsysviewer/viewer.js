@@ -164012,6 +164012,30 @@ var AnnotationHandlers = class {
     const spec = this.specsByTag.get(tag2);
     return spec ? { text: spec.text, atom_indices: spec.atom_indices } : void 0;
   }
+  captureAtomCallouts(expected) {
+    if (Array.from(this.refsByTag.values()).filter((refs) => refs.size).length !== expected.length) {
+      throw new Error("The visible annotation inventory changed during Blender capture.");
+    }
+    return expected.map(({ tag: tag2, atom_index, text: text2 }) => {
+      const spec = this.specsByTag.get(tag2);
+      const geometry = this.geometryFor(tag2);
+      if (!this.callouts.has(tag2) || this.hiddenTags.has(tag2) || spec?.text !== text2 || spec.position || spec.atom_indices.length !== 1 || spec.atom_indices[0] !== atom_index || !geometry) {
+        throw new Error("The drawn atom callout differs from the saved annotation.");
+      }
+      return {
+        tag: tag2,
+        atom_index,
+        text: text2,
+        anchor_angstrom: geometry.anchor,
+        position_angstrom: geometry.position,
+        color: geometry.color,
+        size: geometry.size,
+        background: geometry.background,
+        background_opacity: geometry.backgroundOpacity,
+        pattern: geometry.pattern
+      };
+    });
+  }
   geometryFor(tag2) {
     const spec = this.specsByTag.get(tag2);
     if (!spec) return;
@@ -178555,7 +178579,7 @@ var MoviePanel = class extends BasePanel {
     this.overwrite = false;
     this.includeOverlays = true;
     this.codec = "auto";
-    this.cyclesFps = null;
+    this.renderEngine = "molstar";
     this.settingsOpen = false;
     this.representations = [];
     this.targets = [];
@@ -178585,8 +178609,8 @@ var MoviePanel = class extends BasePanel {
     if (state.editor && state.request_id !== this.request) return;
     const changed = !this.state || state.revision !== this.state.revision;
     const rates = cyclesRates(state);
-    const controlsChanged = !this.state || state.busy !== this.state.busy || state.codec_selection !== this.state.codec_selection || rates.join() !== cyclesRates(this.state).join();
-    if (this.cyclesFps !== null && !rates.includes(this.cyclesFps)) this.cyclesFps = null;
+    const controlsChanged = !this.state || state.busy !== this.state.busy || state.codec_selection !== this.state.codec_selection || rates.join() !== cyclesRates(this.state).join() || JSON.stringify(state.structural_cycles) !== JSON.stringify(this.state.structural_cycles);
+    if (this.renderEngine === "structural_cycles" ? !state.structural_cycles : this.renderEngine !== "molstar" && !rates.includes(Number(this.renderEngine))) this.renderEngine = "molstar";
     this.state = state;
     this.ctx.setBadge(state.version === 2 ? `${state.n_tracks} tracks` : state.version === 1 ? "Legacy" : "Empty");
     if (!this.durationTouched && state.duration_ms) this.duration = String(state.duration_ms / 1e3);
@@ -179079,27 +179103,28 @@ var MoviePanel = class extends BasePanel {
   export(parent) {
     const root = card3();
     const rates = cyclesRates(this.state);
-    const fps = this.cyclesFps;
-    if (rates.length) {
+    const configured = this.state?.structural_cycles;
+    const structural = this.renderEngine === "structural_cycles" ? configured : null;
+    if (rates.length || configured) {
       root.appendChild(this.select("Render engine", [
         { value: "molstar", label: "Mol*" },
+        ...configured ? [{ value: "structural_cycles", label: `Blender Cycles \xB7 structural \xB7 ${configured.fps} fps` }] : [],
         ...rates.map((rate) => ({ value: String(rate), label: `Blender Cycles \xB7 ${rate} fps` }))
-      ], fps === null ? "molstar" : String(fps), (value) => {
-        this.cyclesFps = value === "molstar" ? null : Number(value);
+      ], this.renderEngine, (value) => {
+        this.renderEngine = value;
         this.scheduleRender();
       }, !this.editable));
     }
-    if (fps !== null) {
+    if (this.renderEngine !== "molstar") {
       root.appendChild(this.field("Cycles MP4 path in Python session", "path", this.path, (value) => {
         this.path = value;
       }));
-      root.appendChild(note("1024 \xD7 576 \xB7 CPU. Includes the saved scientific overlays."));
+      root.appendChild(note(structural ? `${structural.size_px.join(" \xD7 ")} \xB7 CPU \xB7 ${structural.fps} fps${structural.callouts ? " \xB7 Atom callouts" : ""}` : "1024 \xD7 576 \xB7 CPU. Includes the saved scientific overlays."));
       root.appendChild(this.check("Allow replacing an existing output file", this.overwrite, (value) => {
         this.overwrite = value;
       }));
       root.appendChild(this.button("Render Cycles Movie", () => this.submit("movie_export", {
-        renderer: "prepared_cycles",
-        fps,
+        ...structural ? { renderer: "structural_cycles" } : { renderer: "prepared_cycles", fps: Number(this.renderEngine) },
         path: this.path,
         overwrite: this.overwrite
       }), this.editable));
@@ -198872,6 +198897,11 @@ async function captureStructuralGeometry(controller, expected, timeout = 3e4, si
     const section = expected.sections[index];
     return clip.type !== "plane" || clip.invert !== section.invert || section.point_angstrom.some((value, axis) => Math.abs(value - clip.position[axis]) > 1e-8) || JSON.stringify(clip.rotation) !== JSON.stringify(clipPlaneRotation(section.normal));
   })) throw new Error("The canvas did not receive the saved structural sections.");
+  let annotations;
+  if (expected.annotations !== void 0) {
+    if (!controller.annotations?.isGeometryCurrent()) throw new Error("The atom callouts are not current.");
+    annotations = controller.annotations.captureAtomCallouts(expected.annotations);
+  }
   const exporter = new GlbExporter(Box3D());
   const geometry = [];
   const rendered = new Set(canvas.getRenderObjects());
@@ -198912,7 +198942,13 @@ async function captureStructuralGeometry(controller, expected, timeout = 3e4, si
   for (let i = 0; i < bytes.length; i += 8192) {
     binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
   }
-  return { camera: camera2, geometry, size_px: [width, height], glb: btoa(binary) };
+  return {
+    camera: camera2,
+    geometry,
+    size_px: [width, height],
+    glb: btoa(binary),
+    ...annotations === void 0 ? {} : { annotations }
+  };
 }
 
 // src/messages/frontend-requests.ts
@@ -199032,7 +199068,8 @@ async function handleFrontendRequest(controller, message, send, capture) {
           structuralGeometry = await captureStructuralGeometry(controller, {
             atoms: options2.atoms,
             frame: captured.structure_index,
-            sections: options2.sections
+            sections: options2.sections,
+            annotations: options2.annotations
           }, remaining, capture?.signal);
           if (JSON.stringify(structuralGeometry.camera) !== JSON.stringify(captured.snapshot)) {
             throw new Error("The camera moved before structural geometry was captured.");
@@ -205285,6 +205322,7 @@ function render({ model, el, runtimeSource }) {
           transferable_array_buffer: false,
           visual_state_capture: [1, 2],
           structural_geometry_capture: [1],
+          structural_annotation_capture: [1],
           point_placement: [1],
           movie_preview: [1],
           movie_frame_capture: [1],
