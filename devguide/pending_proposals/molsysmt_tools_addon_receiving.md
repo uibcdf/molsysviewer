@@ -97,14 +97,16 @@ the installed host and same-kernel lifecycle scope shared with
 Run the applicable checks once on the exact installed pair and retain
 inner-kernel import and runtime evidence.
 
-The owner main launcher selects both scientific packages from source by
-explicit `PYTHONPATH` and kernel import assertions. [MolSysMT PR #696](https://git.uibcdf.org/MolI/molsysmt/pulls/696)
-adds the installed route for MolSysMT #694. Its 67 focused checks and the
-real JupyterLab continuous and single-cycle prolonged runs have passed with
-source and test-prefix evidence. The draft awaits owner review and the
-actual installed acceptance on the final pair. Run the two selected
-scenarios from the [candidate checklist](../checkpoints.md#candidate-acceptance-checklist)
-with the exact Conda matrix receipt once the owner integrates the route.
+The owner merged [MolSysMT PR #696](https://git.uibcdf.org/MolI/molsysmt/pulls/696)
+in `61c30c92`. The source launcher keeps its explicit checkout import
+assertions. For the installed route, pass the exact Conda matrix receipt
+via `--installed-pair-receipt` to `system_panel_jupyter.py`. Run
+`continuous-session` and `prolonged-session` with the selected installed
+prefix. Keep the kernel import evidence at startup and through recovery.
+The focused and full source evidence and earlier wheel receiving retain
+their original identities. Actual Jupyter acceptance of the exact Conda
+pair remains under MolSysMT #694.
+[Admission review](../pre_1_0_expansion_work_plan.md#candidate-scope-and-qualification)
 
 ### Installed Linux wheel preflight on 4 December 2026
 

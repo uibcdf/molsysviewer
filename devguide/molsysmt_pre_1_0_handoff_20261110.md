@@ -6,6 +6,12 @@ and #615. This review uses MolSysViewer source
 record at `af32a559cc6bac6d0e33ee249b3692319028add3`. Each receiving result
 below retains the exact pair on which it ran.
 
+The [December 22 admission review](pre_1_0_expansion_work_plan.md#candidate-scope-and-qualification)
+receives the MolSysMT #696 merge and current MolSysViewer development
+evidence. Use that review and [MolSysMT #49](https://git.uibcdf.org/MolI/molsysmt/issues/49)
+for the current scope and producer decision. [MolSysMT #694](https://git.uibcdf.org/MolI/molsysmt/issues/694)
+tracks actual Jupyter acceptance on the agreed Conda pair.
+
 ## Interactions and ChemicalStates
 
 We accept the current source contract for our consumer. Sparse relations and
