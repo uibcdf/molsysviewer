@@ -22,6 +22,12 @@ from .png import SIGNATURE, _validate_canvas, chunks
 WORKER = Path(__file__).with_name("blender_cycles_still.py")
 _UUID = re.compile(r"GPU-[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}", re.IGNORECASE)
 _PCI = re.compile(r"(?P<domain>[0-9a-f]{4,8}):(?P<slot>[0-9a-f]{2}:[0-9a-f]{2})\.(?P<function>[0-7])", re.IGNORECASE)
+_CAPABILITY_PREFIX = "MSVCYCLES_CAPABILITY "
+_CAPABILITY_SCRIPT = (
+    "import bpy, json; "
+    f"print({_CAPABILITY_PREFIX!r} + json.dumps("
+    "{'version': list(bpy.app.version), 'cycles': bpy.app.build_options.cycles}))"
+)
 
 
 class OptixDeviceUnavailable(RuntimeError):
@@ -125,6 +131,42 @@ async def _run(command, work, timeout, on_line, gpu):
             retirement.result()
             if interrupted:
                 raise asyncio.CancelledError
+
+
+async def require_cycles(executable, *, expected_sha256=None):
+    """Check the selected Blender build before acquiring the canvas or render storage."""
+    instruction = "Select a runnable Blender 4.5 LTS executable built with Cycles."
+    capability = []
+
+    def observe(_pid, line):
+        if line.startswith(_CAPABILITY_PREFIX):
+            if capability:
+                raise ValueError("Blender returned more than one capability report.")
+            capability.append(json.loads(line.removeprefix(_CAPABILITY_PREFIX)))
+
+    try:
+        digest = _sha256(executable)
+        if expected_sha256 is not None and digest != expected_sha256:
+            raise ValueError("The Blender executable changed. Select it again before rendering.")
+        with tempfile.TemporaryDirectory(prefix="msv-blender-probe-") as tmp:
+            await _run(
+                [str(executable), "--background", "--factory-startup", "--disable-autoexec",
+                 "--offline-mode", "--threads", "1", "--python-exit-code", "71",
+                 "--python-expr", _CAPABILITY_SCRIPT],
+                Path(tmp), 12, observe, None,
+            )
+        if _sha256(executable) != digest:
+            raise ValueError("The Blender executable changed during its capability check. Select it again.")
+    except (OSError, subprocess.CalledProcessError, json.JSONDecodeError) as error:
+        raise ValueError(f"Blender could not complete its capability check. {instruction}") from error
+    report = capability[0] if capability else None
+    version = report.get("version") if isinstance(report, dict) else None
+    if not isinstance(version, list) or len(version) != 3 or any(type(part) is not int for part in version):
+        raise ValueError(f"Blender did not report its version and Cycles capability. {instruction}")
+    if version[:2] != [4, 5] or report.get("cycles") is not True:
+        version_text = ".".join(map(str, version))
+        raise ValueError(f"Blender {version_text} does not satisfy the structural Cycles profile. {instruction}")
+    return digest
 
 
 def _read_result(work, requested, gpu=None):

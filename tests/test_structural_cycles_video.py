@@ -14,7 +14,9 @@ import numpy as np
 import psutil
 import pytest
 from devtools.benchmarks.rendering_181l_cycles_movie import inspect_video
+from molsysviewer._private.cycles_worker import require_cycles
 from molsysviewer._pyunitwizard import puw
+from molsysviewer.viewer._movie_encoder import _MovieEncoderProbeFailed
 from molsysviewer.viewer._movie_sampling import _MovieSampling
 from PIL import Image
 
@@ -64,6 +66,73 @@ def _project_anchor(camera, xyz, size):
     diff = xyz - position
     focal = size[1] / (2 * math.tan(camera["fov"] / 2))
     return np.asarray(size) / 2 + focal * np.array([right @ diff, -vertical @ diff]) / (forward @ diff)
+
+
+@pytest.mark.parametrize("version,cycles", [("4, 2, 0", "true"), ("4, 5, 17", "false")])
+def test_structural_cycles_requires_the_supported_blender_build(tmp_path, version, cycles):
+    executable = tmp_path / "blender"
+    executable.write_text(
+        "#!/bin/sh\n"
+        f"printf '%s\\n' 'MSVCYCLES_CAPABILITY {{\"version\": [{version}], \"cycles\": {cycles}}}'\n",
+        encoding="utf-8",
+    )
+    executable.chmod(0o700)
+    with pytest.raises(ValueError, match="does not satisfy the structural Cycles profile"):
+        asyncio.run(require_cycles(executable))
+
+
+@pytest.mark.jupyter_runtime
+def test_181l_structural_cycles_still_and_movie_reopen(tmp_path, monkeypatch):
+    blender = os.environ.get("MOLSYSVIEWER_181L_BLENDER")
+    if os.environ.get("MOLSYSVIEWER_JUPYTER_TEST") != "1" or not blender:
+        pytest.skip("Select native Jupyter receiving and the verified Blender binary.")
+    ffmpeg = pytest.importorskip("imageio_ffmpeg").get_ffmpeg_exe()
+    assert _digest(Path(ffmpeg)) == "e7e7fb30477f717e6f55f9180a70386c62677ef8a4d4d1a5d948f4098aa3eb99"
+    monkeypatch.setenv("MOLSYSVIEWER_JUPYTER_CYCLES_CASE", "structural-181l")
+    jupyter = tmp_path / "jupyter"
+    run = runpy.run_path(str(Path(__file__).with_name("_jupyter_live_capture.py")))["run"]
+    assert run(jupyter, profile="cycles") == 0, f"Native Jupyter diagnostics in {jupyter}"
+    witness = json.loads((jupyter / "cycles-notebook.json").read_bytes())
+    assert witness["projectsReopened"] == 4 and witness["closed"]
+    path = Path(witness["studio"]["path"])
+    films, = (jupyter / "studio-films").iterdir()
+    original_films = [_digest(frame) for frame in sorted(films.glob("*.png"))]
+    output = tmp_path / "reopened.mp4"
+
+    async def receive(view):
+        archive = jupyter / "prepared-movie.zip"
+        unused = tmp_path / "invalid-encoder"
+        original = view.export_state()
+        with monkeypatch.context() as config:
+            config.setenv("IMAGEIO_FFMPEG_EXE", "/usr/bin/true")
+            with pytest.raises(_MovieEncoderProbeFailed):
+                await view.movie.export_cycles_async(
+                    output, projects_path=archive, work_dir=unused, blender_executable=blender, samples=4,
+                )
+        assert not output.exists() and not unused.exists()
+        assert view.movie._export_job is None and view.export_state() == original
+        progress = []
+        result = await view.movie.export_cycles_async(
+            output, projects_path=archive, work_dir=films.parent, blender_executable=blender,
+            samples=4, on_progress=progress.append,
+        )
+        assert [frame["frame_reused"] for frame in progress] == [True, True, True]
+        assert [_digest(frame) for frame in sorted(films.glob("*.png"))] == original_films
+        assert view.export_state() == original
+        return result["manifest"]
+
+    with load_session(jupyter / "source.msv") as view:
+        manifest = asyncio.run(receive(view))
+    assert manifest["source_session_sha256"] == witness["movie"]["session_sha256"]
+    size = (480, 360)
+    assert manifest["resolution"] == {"width": size[0], "height": size[1]}
+    decoded = asyncio.run(inspect_video(ffmpeg, output, _MovieSampling(1500, 2), _references(films, size), manifest, size=size))
+    hashes = _decoded_hashes(ffmpeg, output)
+    assert hashes == _decoded_hashes(ffmpeg, path) and len(set(hashes)) == 3
+    (tmp_path / "181l-receiving.json").write_text(json.dumps({
+        "manifest": manifest, "video_sha256": _digest(output), "decoded": decoded,
+        "decoded_frame_sha256": hashes, "reused_films": original_films,
+    }, indent=2) + "\n", encoding="utf-8")
 
 
 @pytest.mark.jupyter_runtime

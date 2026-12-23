@@ -6,7 +6,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from .._private.cycles_worker import _sha256
+from .._private.cycles_worker import _sha256, require_cycles
 from ._cycles_geometry import (
     build_structural_project,
     bundle_destination,
@@ -39,7 +39,7 @@ async def prepare_cycles_movie(movie, path, *, fps, blender_executable, timeout)
     if callable(require_host):
         require_host()
     executable = cycles_executable(blender_executable)
-    digest = _sha256(executable)
+    digest = await require_cycles(executable)
     job = None
 
     def begin():

@@ -81,7 +81,7 @@ def open_prepared(expected, output):
 
     data = Path(os.environ["MOLSYSVIEWER_RENDERING_DATA"]) / "qualification/pre-1.0"
     case = os.environ.get("MOLSYSVIEWER_JUPYTER_CYCLES_CASE", "181L")
-    if case == "181L":
+    if case in {"181L", "structural-181l"}:
         source = data / "2026-12-15-181l-publication/publication-egl/181L-publication.msv"
         project = data / "2026-12-20-181l-editable-blender/181L.blend"
         session_sha = "a9d762649ccaf02713dbc59c835cd6fa7e99094cd7434a3e4a4a8a0fa1c82b76"
@@ -117,7 +117,17 @@ def open_prepared(expected, output):
         assert smi and uuid in inventory, "The supplied physical OptiX device must be visible."
 
     view = msv.load_session(source)
+    if case == "structural-181l":
+        # Preserve the publication camera and cut, with an explicit opaque cartoon.
+        # The overlapping OpenCASTp region masks the cartoon with local transparency.
+        state = view.export_state()
+        state.update(annotations=[], shapes=[], layers=[], regions=[])
+        state.pop("legend", None)
+        view.import_state(state)
+        view.whole.set_representation("cartoon", color="#346599")
     width, height = ("641px", "481px") if case in {"structural-video", "studio-structural"} else ("100%", "720px")
+    if case == "structural-181l":
+        width, height = "480px", "360px"
     view.set_dimensions(width=width, height=height)
     view.set_controls_visible(True, autohide=False, position=["top", "left"])
 
@@ -125,13 +135,13 @@ def open_prepared(expected, output):
     still_bundle = output / "prepared-still.zip"
     cancelled_bundle = output / "cancelled-still.zip"
 
-    def configure(device="cpu", *, destination=still_bundle):
+    def configure(device="cpu", *, destination=still_bundle, executable=blender):
         requested = {"cpu": None, "optix": uuid, "unavailable": missing}
         if device == "optix" and not uuid:
             raise ValueError("Select a physical OptiX device for this receiving run.")
-        if case == "live":
+        if case in {"live", "structural-181l"}:
             view.export.configure_live_cycles_still(
-                destination, blender_executable=blender, samples=16, gpu_uuid=requested[device],
+                destination, blender_executable=executable, samples=16, gpu_uuid=requested[device],
             )
         else:
             view.export.configure_cycles_still(
@@ -200,7 +210,7 @@ def open_prepared(expected, output):
                 "pending_requests": len(view._frontend_requests._pending),
                 "active_job": view.export._cycles_studio.job_id,
             }
-        if intent == "inspect-live-still" and case == "live":
+        if intent == "inspect-live-still" and case in {"live", "structural-181l"}:
             with ZipFile(still_bundle) as bundle:
                 assert set(bundle.namelist()) == {"scene.blend", "scene.msv", "still.png", "render.json"}
                 assert bundle.testzip() is None
@@ -215,7 +225,7 @@ def open_prepared(expected, output):
                 try:
                     state = reopened.export_state()
                     assert state["view"]["camera"] == capture["camera"]
-                    assert reopened.player.index == capture["structure_index"] == 3
+                    assert reopened.player.index == capture["structure_index"] == (0 if case == "structural-181l" else 3)
                     assert state["active_selection"] == capture["selection"]
                 finally:
                     reopened.close()
@@ -224,14 +234,21 @@ def open_prepared(expected, output):
             return configure(destination=cancelled_bundle)
         if intent == "check-live-cancel" and case == "live":
             return not cancelled_bundle.exists() and not list(output.glob(".msv-live-cycles-*"))
-        if intent == "prepare-live-movie" and case in {"live", "structural-video", "studio-structural"}:
+        if intent == "configure-invalid-live-still" and case == "structural-181l":
+            return configure(destination=cancelled_bundle, executable="/usr/bin/true")
+        if intent == "check-invalid-live-still" and case == "structural-181l":
+            return not cancelled_bundle.exists() and not list(output.glob(".msv-live-cycles-*"))
+        if intent == "prepare-live-movie" and case in {"live", "structural-video", "studio-structural", "structural-181l"}:
             if case == "studio-structural":
                 view.annotations.add(
                     "ALA 2 HB1", atom_indices=[11], offset_mode="world", offset="[0, 3, 0] angstrom",
                     leader_line=True, leader_line_style="solid", tag="tracked-atom",
                     label_style={"color": "#c800cc", "size_em": 0.75},
                 )
-            sequence = [3, 4, 5, 3, 4, 5] if case != "live" else [3, 4]
+            sequence = {
+                "live": [3, 4], "structural-video": [3, 4, 5, 3, 4, 5],
+                "studio-structural": [3, 4, 5, 3, 4, 5], "structural-181l": [0, 0, 0],
+            }[case]
             baseline = await view.movie.capture_baseline_async(500 * len(sequence))
             camera = baseline["baseline"]["camera"]
             view.movie.add_track({
@@ -244,7 +261,7 @@ def open_prepared(expected, output):
                 "tag": "camera", "target": {"domain": "camera"}, "property": "pose",
                 "keys": [{"time_ms": 0, "value": camera}, {"time_ms": 500 * (len(sequence) - 1), "value": pose}],
             })
-            if case != "live":
+            if case in {"structural-video", "studio-structural"}:
                 section = baseline["baseline"]["scene"]["sections"][0]
                 x, y, z = section["point"]
                 view.movie.add_track({
@@ -259,7 +276,19 @@ def open_prepared(expected, output):
                         {"time_ms": 2000, "value": True},
                     ],
                 })
-            result = await view.movie.prepare_cycles_async(output / "prepared-movie.zip", fps="2/1", blender_executable=blender)
+            destination = output / "prepared-movie.zip"
+            if case == "structural-181l":
+                original = view.export_state()
+                try:
+                    await view.movie.prepare_cycles_async(destination, fps=2, blender_executable="/usr/bin/true")
+                except ValueError as error:
+                    assert "Blender did not report its version and Cycles capability" in str(error)
+                else:
+                    raise AssertionError("Preparation accepted a program without a Cycles capability report.")
+                assert view.export_state() == original and view.movie._export_job is None
+                assert not destination.exists() and not list(output.glob(".msv-movie-cycles-*"))
+                assert not view._frontend_requests._pending
+            result = await view.movie.prepare_cycles_async(destination, fps="2/1", blender_executable=blender)
             manifest = result["manifest"]
             with ZipFile(result["path"]) as bundle:
                 assert bundle.testzip() is None
@@ -274,15 +303,15 @@ def open_prepared(expected, output):
                 finally:
                     reopened.close()
             assert view.player.index == sequence[-1] and view.movie._export_job is None
-            if case == "studio-structural":
+            if case in {"studio-structural", "structural-181l"}:
                 view.movie.configure_structural_cycles(
                     result["path"], work_dir=output / "studio-films", blender_executable=blender, samples=4,
                 )
             return manifest
-        if intent == "structural-movie-complete" and case == "studio-structural":
+        if intent == "structural-movie-complete" and case in {"studio-structural", "structural-181l"}:
             assert not blender_children() and view.movie._export_job is None
             owner = view.movie._studio_owner()
-            assert owner.job is None and view.player.index == 5
+            assert owner.job is None and view.player.index == (0 if case == "structural-181l" else 5)
             return owner.last_output
         if intent == "edit-structural-movie" and case == "studio-structural":
             view.movie.set_duration(3500)

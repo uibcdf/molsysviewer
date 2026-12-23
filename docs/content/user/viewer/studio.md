@@ -407,6 +407,8 @@ and render its still in one step. Configure an unused ZIP path with
 `view.export.configure_live_cycles_still("structure.zip")`. Pass the path
 to Blender 4.5 LTS as `blender_executable` if needed. Pause playback, choose a
 perspective camera and use **Render with Cycles** under **Studio → Export**.
+MolSysViewer checks the Blender version and Cycles availability before
+requesting the scene from the notebook canvas.
 
 The ZIP contains `scene.blend`, `scene.msv`, `still.png` and `render.json`.
 Open the extracted `scene.blend` to edit the geometry, camera and
@@ -415,7 +417,11 @@ structural sections come from the displayed frame. The active atom
 selection is recorded in the receipt and the session. Use a scene with
 static regions whose native meshes fit within 12 MiB. Use the other
 MolSysViewer export routes for measurements, overlays, shapes, local
-transparency or comparison canvases.
+transparency or comparison canvases. Local transparency includes the masks
+Mol* uses for some overlapping region representations.
+Reopen `scene.msv` to recover the captured MolSysViewer scene and
+`scene.blend` to work on the editable Blender project. Keep the original
+ZIP when you need the recorded hashes and the PNG from the same capture.
 
 ### Rendering a prepared still
 

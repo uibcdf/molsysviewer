@@ -15,7 +15,7 @@ from tempfile import TemporaryDirectory
 from uuid import uuid4
 from zipfile import ZIP_STORED, ZipFile
 
-from .._private.cycles_worker import WORKER, _sha256, render_cpu_still
+from .._private.cycles_worker import WORKER, _sha256, render_cpu_still, require_cycles
 from ._cycles_annotations import paint_callouts, project_callouts
 from ._cycles_studio import cycles_executable
 from ._movie_baseline import check_idle
@@ -235,13 +235,14 @@ async def export_cycles_video(
     view = movie._view
     timeline = movie._require_timeline()
     executable = cycles_executable(blender_executable)
+    require_movie_images()
+    ffmpeg, encoded = await encoder("mp4", _TIMEOUT, "h264")
+    blender_digest = await require_cycles(executable, expected_sha256=approved[1] if approved is not None else None)
     rendering = {
         "engine": "Blender Cycles", "device": "CPU", "samples": samples, "threads": 4,
         "seed": 181, "denoise": False,
-        "blender_sha256": _sha256(executable), "worker_sha256": _sha256(WORKER),
+        "blender_sha256": blender_digest, "worker_sha256": _sha256(WORKER),
     }
-    require_movie_images()
-    ffmpeg, encoded = await encoder("mp4", _TIMEOUT, "h264")
     job, job_id = object(), uuid4().hex
 
     def check():

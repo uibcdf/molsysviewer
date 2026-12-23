@@ -167,7 +167,8 @@ for editing and rendering in Blender 4.5 LTS. Call
 `await view.movie.prepare_cycles_async("samples.zip", fps=2)` and pass
 `blender_executable` if Blender is absent from your path. Choose an
 unused ZIP path and keep the perspective canvas size fixed. Select a
-rate that yields at most 120 samples.
+rate that yields at most 120 samples. MolSysViewer checks the Blender
+version and Cycles availability before it moves the Movie to its first sample.
 
 The ZIP contains one editable `.blend` per sample, the source MSV with
 the Movie recipe, and a manifest with the exact times, structures,
@@ -190,8 +191,13 @@ operation** to stop a render while keeping any verified films.
 Render the trusted project ZIP with the same authored Movie using
 `await view.movie.export_cycles_async("movie.mp4", projects_path="samples.zip", work_dir="cycles-films")`.
 You can reopen the extracted `source.msv` and run the same command without
-displaying the canvas. The exporter uses Blender 4.5 LTS on CPU and the
-same optional `imageio-ffmpeg` dependency as ordinary Movie video export.
+displaying the canvas. Keep that file with the original trusted ZIP.
+The exporter checks that the Movie recipe still matches the archive and
+verifies the hashes of the session and Blender projects. If you edit the
+Movie and want to render those changes, prepare a new ZIP.
+The exporter uses Blender 4.5 LTS on CPU and the same optional
+`imageio-ffmpeg` dependency as ordinary Movie video export. It checks
+Blender and the FFmpeg `libx264` encoder before creating the render cache.
 It keeps the sample rate from the
 ZIP and encodes H.264 on white. Odd image dimensions gain one white pixel
 at the right or bottom edge so the molecular image keeps its original size.
@@ -199,10 +205,14 @@ The MP4 draws the visible atom callouts over the molecular film, using
 their projected positions in each sample.
 
 Cancel the task to stop rendering and keep completed films. Retry with the
-same ZIP, render settings and work directory to reuse verified films. A
-missing or damaged film is regenerated. Set `overwrite=True` to replace an
-existing MP4 once the new film is complete. The work directory can be
-removed once you have finished rendering and reviewing the Movie.
+same ZIP, Blender executable, render settings and work directory to reuse
+verified films. MolSysViewer checks the cached PNG, its receipt and the
+corresponding project before reuse. A missing or damaged film is regenerated.
+A changed Blender executable, render worker, project manifest or render
+setting uses a separate set of films. Set `overwrite=True` to replace
+an existing MP4 once the new video is complete. Keep the ZIP to render
+again or edit the projects in Blender. The work directory can be removed
+once you have finished rendering and reviewing the Movie.
 
 (User_Movie_Prepared_Cycles)=
 ## Rendering a prepared Movie with Blender Cycles (experimental)

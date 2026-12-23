@@ -475,15 +475,16 @@ The [#33 admission review](pre_1_0_expansion_work_plan.md#candidate-scope-and-qu
 records the delivered controls, the proposed support scopes and the
 remaining candidate and human checks. The three experimental Build
 routes and the installed Jupyter receiver reached MolSysMT main.
-Confirm the proposed Cycles, comparison, DataCard and scientific cost
+Confirm the proposed comparison, DataCard and scientific cost
 preflight dispositions before fixing the runtime. Prepare the exact-pair
 selection and the 181L/TcTIM review in parallel. Studio
 prepares editable stills from a live structural scene. Python and the
 Movie panel render the trusted structural project ZIP to MP4. The
 pentalanine check follows structure, camera and section changes through
 the decoded video. A single-atom callout follows ALA 2 HB1 and disappears
-at the sample authored as hidden. Keep the structural profile experimental
-in the admission review and receive it on the selected installed pair.
+at the sample authored as hidden. Target stable support for the structural
+CPU profile on Linux in 1.0. Receive still preparation and Movie export on
+the selected installed pair before updating the public stability record.
 [Studio Movie and callout evidence](development_data.md#december-22-studio-structural-cycles-movie-and-atom-callouts)
 
 **Mol\* provider follow-up.** Use the standalone compatibility controls to

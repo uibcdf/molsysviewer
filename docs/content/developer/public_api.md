@@ -823,16 +823,26 @@ demand. The ZIP contains the captured MSV, the editable Blender project,
 the PNG and a receipt. `view.movie.prepare_cycles_async()` uses the Movie
 evaluator and renderer barrier to bake an editable project per sample.
 Both require an unused destination, a supported structural scene and
-external Blender 4.5 LTS.
+external Blender 4.5 LTS with Cycles available. The structural capture
+probes the selected executable before acquiring the canvas.
 `view.movie.export_cycles_async()` renders that trusted project ZIP to MP4
 using Blender CPU and the existing H.264 encoder. You can reopen the ZIP's
 source MSV and render without a live canvas. The explicit work directory
-holds verified films keyed by the projects and rendering settings.
+holds verified films keyed by the project manifest, Blender executable,
+render worker and rendering settings. Blender and FFmpeg's `libx264`
+encoder are checked before creating that cache.
 `view.movie.configure_structural_cycles()` pins that archive and a Blender
 executable for the same action in Studio. The prepared projects can carry
 single-atom callouts. The sample receipt records their atom indices,
 identities and coordinates, and the encoded manifest adds their projection
 through the Blender camera.
+
+The structural Movie producer and receiver share the
+`molsysviewer.cycles-movie-projects@1` archive contract. Keep the original
+unmodified ZIP and use its `source.msv` to reopen the matching recipe.
+An independently edited recipe requires a fresh preparation. The embedded
+MSV carries the captured structural scene and Movie for this workflow.
+General session persistence follows its own support contract.
 
 The prepared Cycles Movie controls in `view.movie` also remain experimental.
 Their 2 and 24 fps profiles require separately prepared samples.

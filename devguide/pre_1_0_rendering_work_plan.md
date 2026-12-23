@@ -641,9 +641,12 @@ provider cases separately from verified rendering.
    structural meshes, spheres and cylinders on one paused canvas.
    Studio dispatch now accepts the generated project and its matching MSV.
    It verifies the source structure, applies the current perspective camera
-   and rejects a changed structure or section. Preparing the project directly
-   from Studio, selection highlighting, scientific overlays and generating
-   Movie samples from the user's timeline remain open.
+   and rejects a changed structure or section. Studio can also prepare and
+   render the live scene on CPU. The corresponding Movie workflow prepares
+   projects from the authored timeline and renders the resulting ZIP from
+   Studio or Python. The [1.0 qualification scope](pre_1_0_expansion_work_plan.md#candidate-scope-and-qualification)
+   covers those structural routes. General scientific overlays and selection
+   highlighting in Blender have their own transfer requirements.
 
 Write a portable, versioned package and a reviewed importer for one frozen
 frame. Separate typed object metadata from hashed geometry and assets.

@@ -488,8 +488,8 @@ preliminary documentation review and for preparing the qualification selectors.
 | Ordinary Movie | Retain scientific authoring and playback in Python and Studio, save/reopen, PNG ZIP, MP4/WebM and offline HTML. | The complete scientific story passed in the covering browser run and on the development wheels. Repeat the real notebook story with decoder, coverage and source-identity checks on the candidate for [#34](https://git.uibcdf.org/MolI/molsysviewer/issues/34). [Development receiving](development_data.md#december-22-installed-jupyter-with-molsysmt-025) |
 | Live capture | Retain the correlated state/session save, sampled frame and deadline contracts. | Eight moving saves passed in an installed development kernel, and the 30 PNG cancel-and-retry pairs passed. Keep the historical texture-upload result and the intermittent popup deadline evidence. Repeat moving saves with real queries and independent restoration for [#35](https://git.uibcdf.org/MolI/molsysviewer/issues/35). [Popup deadline record](pending_bugs/jupyter_moving_popup_capture_deadline.md) |
 | Prolonged Jupyter recovery | Retain the agreed single-kernel recovery and retirement gate. | Thirty recoveries passed on `6ac025e2` / `3cf36e507` with restored structures and retained analyses. The original frame-zero cause remains undetermined. Repeat the guard on the selected installed pair and use its diagnostics if the divergence recurs for [#36](https://git.uibcdf.org/MolI/molsysviewer/issues/36). [Recovery record](pending_bugs/recovered_canvas_initial_structure_observation.md) |
-| Cycles stills | Propose experimental admission for live structural preparation and rendering on CPU in Jupyter. Keep OptiX and linked preview claims tied to their tested prepared-scene routes. | The native pentalanine control produced an editable project, retained the camera, cut and selected atom identity, and preserved the prior still on cancellation. Repeat this route from the selected installation if admitted. [Live Blender preparation](development_data.md#december-22-live-structural-blender-preparation) |
-| Cycles Movie | Propose experimental admission of the prepared structural CPU profile in Python and Studio, including visible single-atom callouts with a leader line. | The six-sample run decoded the authored scene and verified the callout's identity, position and visibility. The separate structural run verified cancellation, reuse and single-frame repair. Repeat on the selected installation if admitted. Scope prepared HED overlays and linked previews to their own evidence. [Studio evidence](development_data.md#december-22-studio-structural-cycles-movie-and-atom-callouts) |
+| Cycles stills | Target stable 1.0 support for structural still preparation and CPU rendering on the primary Linux Jupyter canvas, using optional Blender 4.5 LTS. | The native pentalanine control produced an editable project, retained the camera, cut and selected atom identity, and preserved the prior still on cancellation. Repeat on the selected installation with pentalanine and 181L. [Live Blender preparation](development_data.md#december-22-live-structural-blender-preparation) |
+| Cycles Movie | Target stable 1.0 support for structural preparation in Linux Jupyter and CPU MP4 rendering from Python and Studio, including single-atom callouts. | The six-sample run decoded the authored scene and verified the callout's identity, position and visibility. The separate structural run verified cancellation, reuse and single-frame repair. Repeat those and the 181L prepare, reopen and render route on the selected installation. [Studio evidence](development_data.md#december-22-studio-structural-cycles-movie-and-atom-callouts) |
 | Browser rendering | Retain locked Mol* 5.13.1 and WebGL as the 1.0 baseline. The v6 and WebGPU work retains its experimental or later scope. | The assessment and adopted source work cover [#38](https://git.uibcdf.org/MolI/molsysviewer/issues/38). The 66-suite covering run passed on `a102f7fe` / `3cf36e507`. Review the finding dispositions and repeat the covering exact-pair gates under [#39](https://git.uibcdf.org/MolI/molsysviewer/issues/39). [Mol* acceptance](pending_proposals/qualify_molstar_5_13_1_pre_1_0.md#candidate-acceptance) |
 | Cavity appearance | Retain generic shape styling with explicit OpenCASTp ownership for modes, geometry and scientific values. | The 181L source run received fixed wall and fill styles, undo/redo, cuts and recovery. Qualify the actual distribution pair for the provider-specific panel under [OpenCASTp #22](https://git.uibcdf.org/MolI/opencastp/issues/22). [Cavity evidence](#cavities-and-surfaces) |
 | Trajectory comparison | Propose admitting two frames of the same trajectory. Independent models retain their own scope decision under [#10](https://git.uibcdf.org/MolI/molsysviewer/issues/10). | The real browser source run received independent cameras, frame authority, picks, remapping and save/reopen. Carry the same-system controls into the candidate. [Comparison evidence](#comparison) |
@@ -530,8 +530,21 @@ of the 181L and TcTIM proofs, and assemble the exact-pair test selection
 before committing to final producers. The first installed contract to verify
 on the agreed pair is the integrated #694 receiver, alongside the ordinary
 Movie, moving captures and single-kernel recovery. Cover the full core
-browser lane once on that pair. Run the structural Cycles cases in addition
-if the experimental scope is admitted. [Candidate checklist](checkpoints.md#candidate-acceptance-checklist)
+browser lane once on that pair. Run the structural CPU Cycles cases for its
+proposed stable scope. [Candidate checklist](checkpoints.md#candidate-acceptance-checklist)
+
+For Cycles, record the executable hashes and actual artifact import
+origins. The Linux CPU profile requires Blender 4.5 LTS with Cycles and
+FFmpeg with `libx264` for MP4. Qualify refusal before capture or cache
+creation when a tool is incompatible. Check the editable project,
+source session and exact camera and clipping against the receipt. Check
+decoded video order and timing, reopened archive replay, cancellation and
+cache repair. The Movie compatibility promise covers the unmodified
+`molsysviewer.cycles-movie-projects@1` ZIP and its embedded structural
+source MSV. A changed recipe requires a new ZIP. Generic MSV persistence,
+OptiX, linked previews, other prepared-scene routes and standalone Qt
+retain their own support and qualification criteria. Update the public
+stability record together with the exact-candidate acceptance result.
 
 A temporary copy of the tracked documentation at `c42d64bd` passed strict Sphinx and
 the site inventory with 13 distinct scenes and 26 placements on 18 pages.
@@ -553,7 +566,7 @@ decision with the observations. [Print proofs](development_data.md#december-21-p
 | Installed MolSysMT tools and prolonged use | Follow the [installed add-on recipe](pending_proposals/molsysmt_tools_addon_receiving.md#actual-jupyter-and-popup-receiving). The merged provider runs `system_panel_jupyter.py` with `--installed-pair-receipt` for `continuous-session` and `prolonged-session`. The latter uses 30 cycles and also supplies #36's lifetime evidence. |
 | Movie and moving captures | Select `tests/test_movie_studio.py::test_live_jupyter_movie_authoring`, `tests/test_movie_story.py::test_live_jupyter_movie_story` and `tests/test_jupyter_live_capture.py::test_live_jupyter_work_files` with actual Jupyter enabled. |
 | Core browser | Run `npm run test:e2e:core` with the candidate scientific dependency and keep the source and archive identities with the result. [Staged acquisition contract](release_gate_evidence.md#acquisition-and-integrity) |
-| Experimental structural Cycles, if admitted | Use the live case in `tests/test_jupyter_live_capture.py::test_live_jupyter_cycles` and both cases in `tests/test_structural_cycles_video.py` with the verified Blender and encoder. [Jupyter recipe](development_data.md#december-22-studio-structural-cycles-movie-and-atom-callouts) |
+| Structural CPU Cycles | Use the live case in `tests/test_jupyter_live_capture.py::test_live_jupyter_cycles` and `tests/test_structural_cycles_video.py` with the verified Blender and encoder. The latter covers pentalanine and 181L. [Jupyter recipe](development_data.md#december-22-studio-structural-cycles-movie-and-atom-callouts) |
 | Documentation | Regenerate the tracked scene inventory with the agreed runtime and run the [nested-path browser recipe](../docs/content/developer/documentation/web/build_and_layout.md#qualifying-the-published-scenes) against the built site. |
 
 Freeze the accepted public names, arguments, defaults, persistence and host

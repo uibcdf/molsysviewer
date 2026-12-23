@@ -13,7 +13,7 @@ from pathlib import Path
 from depdigest import dep_digest
 
 from .._private.cycles_still import studio_cycles_still
-from .._private.cycles_worker import _UUID, OptixDeviceUnavailable, _sha256, render_still
+from .._private.cycles_worker import _UUID, OptixDeviceUnavailable, _sha256, render_still, require_cycles
 from .._private.smonitor_emit import emit_suppressed_exception
 from ..loaders._source_records import _source_binding
 from ..session import load_session
@@ -195,6 +195,7 @@ class CyclesStudio:
 
     async def _render_live(self):
         destination = bundle_destination(self.output)
+        await require_cycles(self.executable, expected_sha256=self.executable_sha256)
         captured, packet, mesh = await capture_structural_scene(self.view)
         with tempfile.TemporaryDirectory(dir=destination.parent, prefix=".msv-live-cycles-") as scratch:
             work = Path(scratch)
