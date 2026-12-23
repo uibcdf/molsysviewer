@@ -5989,3 +5989,65 @@ This run used a quota of eight CPUs and a 12 GiB memory cap. Pass the
 workspace to `replay/check.py` with `env/bin/python -I -B` from the
 prepared workspace. The [candidate checklist](checkpoints.md#candidate-acceptance-checklist)
 still governs the definitive pair and its hosted qualification.
+
+## December 22 frozen structural still and installed hosts
+
+`qualification/pre-1.0/2026-12-22-frozen-still-and-installed-hosts/`
+holds the structural Blender pilot and the installed Linux host checks
+with MolSysViewer `6ac025e2` and MolSysMT `6b3d4bc76`. Verify
+`SHA256SUMS` before replay and read the exact package and runtime hashes
+from the pair and process receipts.
+
+To try the still workflow, save a paused molecular scene in Studio as
+an MSV session. Use the perspective camera and supported structural
+representations. Run the following command from the repository root in
+the development environment with the JS dependencies already installed.
+Use the Blender 4.5 LTS executable and Node from your development host.
+
+```bash
+python -m devtools.benchmarks.rendering_frozen_blender \
+  "$SESSION" "$NEW_OUTPUT_DIR" --node "$NODE" --blender "$BLENDER"
+```
+
+The command reopens the MSV, waits for the replayed canvas to finish
+drawing, and reads the visible native structural meshes through Mol*.
+The new output directory holds the editable `scene.blend`, the
+Cycles CPU image `still.png` and `render.json`. The receipt binds the
+original session, active structure, perspective camera, selected atom
+identities, structural cuts, runtime and worker inputs. Selection is
+available as metadata. The pilot exports the structural geometry and
+applies cuts in Å. It rejects unsupported overlays, dynamic regions
+and comparison canvases. Use the normal Mol* capture for those scenes.
+
+The two scene examples use dialanine and pentalanine. The separate
+[regression](../tests/test_frozen_blender_scene.py) sets a perspective
+camera, selects three atoms on pentalanine structure 3 and inverts a
+structural plane. A new Blender process opens the relocated project and
+verifies the camera projection, selection and retained half-space.
+Set `MSV_BLENDER_EXE` to run that test. The pilot keeps Blender external
+and supplies no new runtime dependency.
+
+The four installed Jupyter profiles passed. They cover eight Movie
+authoring cases, the scientific Movie story with three decoded export
+formats, eight moving work-file captures, and 30 PNG cancel-and-retry
+pairs. They retain the previously evaluated analysis results after
+reopening. The eight kernel snapshots match 1,975 distinct wheel
+members. The native Qt window pass on the RTX 2080 Ti exercised the
+file chooser, scene replacement, camera reply during an owned edit
+and capture during playback. Its two process snapshots match 1,950
+distinct wheel members. The dedicated Xorg session was retired afterwards.
+
+For a notebook replay, pass a fresh workspace, this repository and the
+MolSysViewer wheel from `pair.json` to `replay/prepare-jupyter.sh`.
+Run `replay/run-jupyter.sh` and `replay/run-jupyter-full.sh` separately
+with that workspace in bounded Ixtlilton units. Both runs used a quota of
+eight CPUs and a 12 GiB memory cap. Append the `full` result from
+`full-status.tsv` to `run-status.tsv`, keeping a single header, before using the
+[verification scripts](#december-22-installed-jupyter-with-molsysmt-025)
+for the short profiles and native outputs. For Qt, pass a fresh workspace and
+`6ac025e2ce24107f56cc4724c929180683efd3a8` to `replay/prepare-qt.sh`
+from the checkout root. The [visible-window recipe](standalone_supported_environment.md#ixtlilton-visible-window-review)
+names the two pytest selectors used with `replay/run-visible.sh.txt`.
+Keep the exact 1.0 pair, the human Qt observations and the
+[178 mm print review](#december-21-publication-review-at-178-mm) in the
+candidate checklist.

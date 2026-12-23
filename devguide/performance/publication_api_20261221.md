@@ -110,6 +110,13 @@ needs a maintained compatibility fix. The visible Ixtlilton control
 covers the tested core Vulkan adapter.
 [Inputs and replay](../development_data.md#december-21-official-mol-provider-and-two-tctim-cuts)
 
+On December 22, the official `refs/heads/master` still resolved to
+`51e60324c52c8fddf0c14c9478e968078e8dfe81`. The official
+`refs/tags/v5.14.0` still resolved to
+`58043e50b1b8c75d68ea09de61ea40b7ee4bdd8e`. The tested development
+revision is unchanged. Repeat the physical compatibility control when a
+maintained revision changes the affected shader or depth path.
+
 ## Physical display
 
 Ixtlilton had no graphical session on `seat0`, and its three GPUs reported

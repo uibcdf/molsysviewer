@@ -619,6 +619,15 @@ provider cases separately from verified rendering.
    transfers the visible native cartoon, 68 individually editable
    scalar sites and the exact linked vector plot. Its embedded data
    carries all 103 contacts and the original scientific frame.
+5. **A newly saved structural scene reaches Cycles.** The
+   [development command](development_data.md#december-22-frozen-structural-still-and-installed-hosts)
+   accepts an MSV selected by the user. It builds its own editable
+   Blender project from the Mol* geometry, keeps the saved perspective
+   camera and bakes active structural section planes. The project carries
+   the original atom selection as metadata. The supported subset is
+   structural meshes, spheres and cylinders on one paused canvas.
+   Live Studio dispatch, selection highlighting, scientific overlays and
+   preparing Movie samples from the user's timeline remain open.
 
 Write a portable, versioned package and a reviewed importer for one frozen
 frame. Separate typed object metadata from hashed geometry and assets.

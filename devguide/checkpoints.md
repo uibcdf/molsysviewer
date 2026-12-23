@@ -170,6 +170,11 @@ checkpoint records code, inputs and acceptance checks.
   MolSysViewer `a102f7fe` and the MolSysMT `3cf36e507` development wheel.
   The staged core job now requires the exact MolSysMT archive receipt.
   [Results and replay](development_data.md#december-22-complete-core-browser-run-with-molsysmt-025)
+- **Frozen structural still and installed hosts.** A newly saved MSV
+  produces an editable Cycles still with the saved camera and active
+  cut. Selection identities travel with the project. Four Jupyter
+  profiles and both native Qt tests passed with MolSysMT `6b3d4bc76`.
+  [Receipts and replay](development_data.md#december-22-frozen-structural-still-and-installed-hosts)
 - **Pending review.** A maintained Mol* compatibility provider and a
   human print review are still due.
   Hosted CI remains due at the applicable validation checkpoints.
