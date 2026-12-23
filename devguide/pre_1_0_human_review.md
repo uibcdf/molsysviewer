@@ -15,7 +15,9 @@ hover highlighting, and a grey surround in the docked dark view. The
 [live Jupyter regression](../tests/_jupyter_studio_review.mjs) on Ixtlilton
 confirmed matching hover and click on 181L, atom picking in the temporary
 cartoon detail, retirement of that detail before PNG capture, and matching
-dark and custom dock backgrounds. The retest on Nauta remains pending.
+dark and custom dock backgrounds. The maintainer confirmed all three
+corrections in the browser on Nauta through JupyHop with the JupyterLab
+kernel on Ixtlilton after the MolSysViewer update `b33b3017`.
 
 ## Studio in JupyterLab
 
