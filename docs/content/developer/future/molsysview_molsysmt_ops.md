@@ -1,8 +1,8 @@
 (Dev_Future_MolSysView_MolSysMTOps)=
-# MolSysView ↔ MolSysMT operations
+# View ↔ MolSysMT operations
 
 This page captures the agreed design direction for exposing a subset of MolSysMT operations through MolSysViewer objects
-(`MolSysView`, `Whole`, and `Region`), and tracks what is already implemented vs what is still planned.
+(`View`, `Whole`, and `Region`), and tracks what is already implemented vs what is still planned.
 
 The core goal is to **avoid encouraging users to mutate `view.molsys` directly**. Instead, MolSysViewer should provide
 safe, user-facing methods that keep the viewer state (regions, layers, tags, shapes, UI controls) consistent.
@@ -10,8 +10,8 @@ safe, user-facing methods that keep the viewer state (regions, layers, tags, sha
 ## Current status (summary)
 
 Implemented (Level A)
-- `MolSysView.select/get/info` and scoped `Whole`/`Region` counterparts.
-- Live operations on `MolSysView`: `append_structures`, `set`, `add`, `remove`.
+- `View.select/get/info` and scoped `Whole`/`Region` counterparts.
+- Live operations on `View`: `append_structures`, `set`, `add`, `remove`.
   These use a “Level A” strategy: mutate the MolSysMT system, then reload the `load_molsys_payload` payload and replay
   scene state.
 
@@ -21,17 +21,17 @@ Planned
 
 Implemented (initial `tools`)
 - `molsysviewer.tools.basic.concatenate_structures(...)`.
-  This is the first pure composition helper and returns a fresh `MolSysView`.
+  This is the first pure composition helper and returns a fresh `View`.
 
 ## Scope and principles
 
 - **User-facing surface stays small**: we expose only what makes sense in a viewer-centric workflow.
-- **Keep `MolSysView` small; grow `molsysviewer.tools`**: advanced operations should live in a dedicated toolbox module
-  (planned as `molsysviewer.tools.*`) that operates on `MolSysView` objects. This keeps the viewer API predictable, while
+- **Keep `View` small; grow `molsysviewer.tools`**: advanced operations should live in a dedicated toolbox module
+  (planned as `molsysviewer.tools.*`) that operates on `View` objects. This keeps the viewer API predictable, while
   still enabling rich workflows (analysis, geometry edits, multi-view composition).
 - **Live vs “returns new view” is explicit**:
   - *Live operations* mutate the system behind an existing viewer and must refresh the frontend and all dependent state.
-  - *Pure operations* return a new `MolSysView` when the semantics imply creating a new combined system/view.
+  - *Pure operations* return a new `View` when the semantics imply creating a new combined system/view.
 - **Regions act as a scope**: `Region.select/get/info` operate *inside the region* by intersecting with the region atom
   set.
 - **Aggregation rule for region scope**: when `element != "atom"`, the region mask is applied by deriving indices at that
@@ -41,23 +41,23 @@ Implemented (initial `tools`)
 
 | Priority | Item | Where | Status | Behavior |
 |---|---|---|---|---|
-| Must | `select(...)` | `MolSysView`, `Whole`, `Region` | Implemented | Wrapper to MolSysMT selection; `Region` is scoped by intersection. |
-| Must | `get(...)` | `MolSysView`, `Whole`, `Region` | Implemented | Wrapper to MolSysMT get; `Region` is scoped by intersection. |
-| Must | `info(...)` | `MolSysView`, `Whole`, `Region` | Implemented | Wrapper to MolSysMT info; `Region` is scoped by intersection. |
-| Should | `append_structures(...)` | `MolSysView` | Implemented | Live: append frames; reload payload; replay state. |
-| Should | `set(...)` | `MolSysView` | Implemented | Live: mutate via MolSysMT; reload payload; replay state. |
-| Could | `remove(...)` | `MolSysView` | Implemented (experimental) | Live: remove atoms/structures; remap indices; reload payload; replay state. |
-| Could | `add(...)` | `MolSysView` | Implemented (experimental) | Live: add another system into current view; reload payload; replay state. |
+| Must | `select(...)` | `View`, `Whole`, `Region` | Implemented | Wrapper to MolSysMT selection; `Region` is scoped by intersection. |
+| Must | `get(...)` | `View`, `Whole`, `Region` | Implemented | Wrapper to MolSysMT get; `Region` is scoped by intersection. |
+| Must | `info(...)` | `View`, `Whole`, `Region` | Implemented | Wrapper to MolSysMT info; `Region` is scoped by intersection. |
+| Should | `append_structures(...)` | `View` | Implemented | Live: append frames; reload payload; replay state. |
+| Should | `set(...)` | `View` | Implemented | Live: mutate via MolSysMT; reload payload; replay state. |
+| Could | `remove(...)` | `View` | Implemented (experimental) | Live: remove atoms/structures; remap indices; reload payload; replay state. |
+| Could | `add(...)` | `View` | Implemented (experimental) | Live: add another system into current view; reload payload; replay state. |
 | Could | `concatenate_structures(...)` | `molsysviewer.tools.basic` | Implemented (initial) | Pure: return a new view built from multiple inputs/frames. |
 | Could | `merge(...)` | `molsysviewer.tools.basic` | Implemented (initial) | Pure: return a new view from multiple views (systems + imported scene state). |
 | Could | Geometry and analysis ops | `molsysviewer.tools` | Planned | Distances/angles/dihedrals, coordinate edits, etc. |
 
 ## Contracts (what users should be able to assume)
 
-### `MolSysView`, `Whole`
+### `View`, `Whole`
 
 - `Whole.select/get/info` behave as “the whole system”, i.e., they are equivalent to calling the corresponding method on
-  the parent `MolSysView`.
+  the parent `View`.
 - Defaults should match MolSysMT defaults (for example, `element="system"` where applicable).
 
 ### `Region.select/get/info` (scoped queries)
@@ -87,7 +87,7 @@ The `molsysviewer.tools` namespace is intended for operations that go beyond “
 - Analysis helpers (distances, angles, dihedrals, contact queries).
 - Geometry editing and structural manipulation that must coordinate “system mutation” with “viewer refresh”.
 
-These functions may be *pure* (return a new `MolSysView`) or *live* (mutate an existing view), but the behavior must be
+These functions may be *pure* (return a new `View`) or *live* (mutate an existing view), but the behavior must be
 explicit in their docstrings and user-facing documentation.
 
 Current direction:

@@ -52,6 +52,6 @@ The same collision rule applies to layers and shape tags.
 
 ## Notes
 
-- `merge(...)` accepts `MolSysView` objects, not raw molecular systems.
+- `merge(...)` accepts `View` objects, not raw molecular systems.
 - Under the hood it uses `molsysmt.merge(...)` for the molecular-system merge step.
 - Imported atom-index-based scene state is remapped onto the merged topology.

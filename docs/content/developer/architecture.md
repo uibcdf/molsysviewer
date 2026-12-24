@@ -1,6 +1,6 @@
 # Architecture
 
-- **Python layer**: `MolSysView`, loaders, and shape APIs send JSON-like messages to the frontend.
+- **Python layer**: `View`, loaders, and shape APIs send JSON-like messages to the frontend.
 - **Frontend**: AnyWidget entry `js/src/index.ts` initializes Mol*, routes messages in `managers/viewer-controller.ts`, and builds shapes in `shapes/`.
 - **Shapes & tags**: shape builders register Mol* state refs; tags allow selective clearing.
 - **Data flow**: Python → message → JS controller → Mol* state tree → renderer; visibility uses transparency over atom masks.
@@ -9,7 +9,7 @@
 - For a detailed architecture reference, see {doc}`architecture_full`.
 
 Developer-facing structure
-- `molsysviewer/viewer/`: `MolSysView` package with `core.py`, `history.py`, `export.py`, `scene_registry.py`, `representations.py`, and `presets.py`.
+- `molsysviewer/viewer/`: `View` package with `core.py`, `history.py`, `export.py`, `scene_registry.py`, `representations.py`, and `presets.py`.
 - `molsysviewer/shapes/`: Python APIs; normalize inputs and send ops.
 - `molsysviewer/js/src/`: Mol* plugin init, message routing, geometry builders (organized into managers/, shapes/, plugin/, messages/, index.ts).
 - `docs/`: Sphinx site (pydata theme, MyST, notebooks off), static views under `_static/views/`.

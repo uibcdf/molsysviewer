@@ -1,5 +1,6 @@
 """Real View ownership and the notebook half of the presentation handshake."""
 
+import asyncio
 import gc
 import weakref
 
@@ -188,6 +189,47 @@ def test_source_closure_discards_unpresented_result_and_refuses_new_work():
         assert service.records() == []
         with pytest.raises(RuntimeError, match="closed view"):
             service.prepare(lambda child: None)
+
+
+def test_tab_requires_the_live_source_collection_and_recovers_the_same_child_on_failed_draw():
+    async def exercise():
+        with msv.demo["dialanine"] as source, msv.Viewer(source) as owner:
+            service = source.addons.manager.presentations
+            handle = service.prepare(lambda child: msv.new_view(source.molsys, view=child), title="Copy")
+            child = service.get(handle)
+            try:
+                output = owner.show()
+                binding = {
+                    "collection_id": output.collection_id,
+                    "client_id": "cell",
+                    "generation": output.state["generation"],
+                    "mount_id": "source",
+                }
+                with pytest.raises(RuntimeError, match="live collection"):
+                    service._show(handle, "tab", tab=binding)
+                assert owner.views == (source,) and child.viewer is None
+                initial = {**binding, "view_id": source.id, "ticket": "initial"}
+                for kind in ("mounting", "bind", "mounted"):
+                    output._route(output, {"type": kind, **initial}, [])
+                assert service.destinations == ("tab", "notebook", "window")
+                with pytest.raises(RuntimeError, match="changed"):
+                    service._show(handle, "tab", tab={**binding, "collection_id": "unrelated"})
+                assert service.records()[0]["state"] == "prepared"
+                service._show(handle, "tab", tab=binding)
+                assert owner.views == (source, child) and owner.active_view is source
+                failed = {**binding, "ticket": output._pending.request.request_id, "view_id": child.id}
+                output._route(output, {"type": "failed", **failed}, [])
+                assert service.records()[0]["state"] == "ready"
+                assert service.get(handle) is child and owner.active_view is source
+                service._show(handle, "tab", tab=binding)
+                assert owner.views == (source, child)
+                assert output._pending.view is child
+                with pytest.raises(RuntimeError, match="already in a tab"):
+                    service._show(handle, "window")
+            finally:
+                service.close(handle)
+
+    asyncio.run(exercise())
 
 
 @pytest.mark.parametrize("destination", [None, "other", [], 42])

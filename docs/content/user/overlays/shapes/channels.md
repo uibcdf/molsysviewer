@@ -17,7 +17,7 @@ when your source identifiers are nonconsecutive.
 import molsysviewer as msv
 from molsysviewer import pyunitwizard as puw
 
-view = msv.MolSysView()
+view = msv.View()
 centers = puw.quantity([[0, 0, 0], [0.4, 0, 0], [0.8, 0, 0], [1.2, 0, 0]], "nm")
 radii = puw.quantity([2.0, 0.5, 2.0, 1.0], "angstrom")
 refs = [{"path": "A", "station": i} for i in [7, 4, 9, 1]]

@@ -8,7 +8,7 @@ narrow station with the ordered output of your analysis.
 import molsysviewer as msv
 from molsysviewer import pyunitwizard as puw
 
-view = msv.MolSysView()
+view = msv.View()
 centers = puw.quantity([[0, 0, 0], [2, 0.5, 0.2], [4, 1, 0.5], [6, 1.5, 1]], "angstrom")
 radii = puw.quantity([1.2, 1.0, 0.9, 1.1], "angstrom")
 tube = view.shapes.add_channel_tube(

@@ -9,7 +9,7 @@ Code sketch
 ```python
 import molsysviewer as msv
 
-v = msv.MolSysView()
+v = msv.View()
 v.show()
 v.shapes.add_interaction_sites(
     centers=[(0,0,0), (3,0,0), (6,0,0)],

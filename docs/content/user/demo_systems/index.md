@@ -2,7 +2,7 @@
 
 MolSysViewer ships with a small set of built-in molecular systems useful for
 examples, tests, and quick experiments.  They are available through the
-`molsysviewer.demo` dictionary — each access returns a fresh `MolSysView`
+`molsysviewer.demo` dictionary — each access returns a fresh `View`
 already loaded with the system.
 
 ```python

@@ -9,6 +9,7 @@ const config = JSON.parse(await readFile(settings, 'utf8'));
 const output = dirname(settings);
 const { chromium } = createRequire(`${config.viewer_root}/molsysviewer/js/package.json`)('playwright');
 const routing = config.profile === 'result-plot-routing';
+const destinations = config.profile === 'result-plot-destinations';
 let browser, stage = 'result plot launch';
 const errors = [];
 try {
@@ -17,7 +18,7 @@ try {
     const page = await browser.newPage({ viewport: { width: 1480, height: 1100 } });
     page.setDefaultTimeout(30000);
     page.on('pageerror', error => errors.push(String(error)));
-    if (routing) await page.addInitScript(() => {
+    if (routing || destinations) await page.addInitScript(() => {
         const wrapped = new WeakSet();
         const managers = new WeakSet();
         window.resultPlotControllers = new WeakMap();
@@ -44,6 +45,17 @@ try {
                     const controller = await create.apply(this, args);
                     const canvas = controller.canvasHost.closest('[data-molsysviewer-canvas-output]');
                     if (canvas) window.resultPlotControllers.set(canvas, controller);
+                    if (controller.model && !wrapped.has(controller.model)) {
+                        const model = controller.model;
+                        wrapped.add(model);
+                        const send = model.send.bind(model);
+                        model.send = (message, ...args) => {
+                            if (window.holdPlot && message.action === 'result_plot_selected') {
+                                window.holdPlot = false;
+                                window.releasePlot = () => send(message, ...args);
+                            } else send(message, ...args);
+                        };
+                    }
                     return controller;
                 };
                 const collection = value.module.collectionSurface;
@@ -91,6 +103,7 @@ try {
         const resultCells = [];
         const visit = async (index, pose) => {
             const key = pose.toLowerCase();
+            await cell(index).getByRole('combobox', { name: 'Result destination' }).selectOption('notebook');
             await point(index, pose).click();
             const expected = [0, 0, 0];
             expected[index] = 1;
@@ -201,6 +214,7 @@ try {
     await execute(0);
     const card = cell(0).getByRole('region', { name: 'Saved result scores' });
     const first = card.getByRole('button', { name: 'Saved pose A · Score 0.75' });
+    await card.getByRole('combobox', { name: 'Result destination' }).selectOption('notebook');
     await first.click();
     await page.locator('[data-molsysviewer-result]').filter({ hasText: 'saved-q/a' }).locator('canvas').waitFor();
 
@@ -246,7 +260,70 @@ try {
         outcome: 'passed', keys, result_plot_activations: keys.length, unexpected_page_errors: 0,
     }));
     }
-    await (routing ? exerciseRouting() : exerciseScores());
+    async function exerciseDestinations() {
+        await execute(0);
+        const card = cell(0).getByRole('region', { name: 'Saved result scores' });
+        const choice = card.getByRole('combobox', { name: 'Result destination' });
+        stage = 'preferred collection destination';
+        await choice.waitFor({ timeout: 8000 });
+        assert.deepEqual(await choice.locator('option').evaluateAll(options => options.map(o => o.value)),
+            ['tab', 'notebook', 'window']);
+        assert.equal(await choice.inputValue(), 'tab');
+        stage = 'block the first browser reservation';
+        await choice.selectOption('window');
+        await page.evaluate(() => {
+            const original = window.open;
+            window.open = () => { window.open = original; return null; };
+        });
+        await card.getByRole('button', { name: 'Saved pose A · Score 0.75' }).click();
+        const retry = card.getByRole('button', { name: 'Retry window' });
+        await retry.waitFor();
+        await execute(1);
+        await marker('BLOCKED_RETAINED');
+        stage = 'fresh gesture reuses the prepared handle';
+        const opened = page.waitForEvent('popup');
+        await retry.click();
+        const popup = await opened;
+        popup.on('pageerror', error => errors.push(String(error)));
+        await popup.locator('canvas').first().waitFor();
+        await popup.locator('#molsysviewer-loading').waitFor({ state: 'hidden' });
+        await execute(2);
+        await marker('WINDOW_RETRIED');
+        await popup.close();
+        stage = 'late result after a keyboard switch';
+        await choice.selectOption('tab');
+        await page.evaluate(() => { window.holdPlot = true; });
+        await card.getByRole('button', { name: 'Saved pose B · Score 0.75' }).click();
+        await page.waitForFunction(() => !!window.releasePlot);
+        const other = cell(0).getByRole('tab', { name: 'Other', exact: true });
+        await other.focus();
+        await page.keyboard.press('Enter');
+        await cell(0).getByRole('tab', { name: 'Other', selected: true }).waitFor();
+        await page.evaluate(() => window.releasePlot());
+        const result = cell(0).getByRole('tab', { name: 'saved-q/b', exact: true });
+        await result.waitFor();
+        assert.equal(await other.getAttribute('aria-selected'), 'true');
+        assert.ok(await other.evaluate(node => document.activeElement === node));
+        await execute(3);
+        await marker('LATE_RESULT_READY');
+        await result.click();
+        await cell(0).getByRole('tab', { name: 'saved-q/b', selected: true }).waitFor();
+        await execute(4);
+        await marker('SAME_RESULT');
+        stage = 'select an already adopted result from its source';
+        await cell(0).getByRole('tab', { name: 'Source', exact: true }).click();
+        await cell(0).getByRole('tab', { name: 'Source', selected: true }).waitFor();
+        await card.getByRole('button', { name: 'Saved pose B · Score 0.75' }).click();
+        await cell(0).getByRole('tab', { name: 'saved-q/b', selected: true }).waitFor();
+        assert.equal(await cell(0).getByRole('tab').count(), 3);
+        await execute(5);
+        await marker('REUSED_TAB');
+        assert.deepEqual(errors, []);
+        await writeFile(`${output}/observations.json`, JSON.stringify({
+            outcome: 'passed', blocked_retry: true, late_tab: true, same_handle: true, focus: true,
+        }));
+    }
+    await (destinations ? exerciseDestinations() : routing ? exerciseRouting() : exerciseScores());
 } catch (error) {
     await writeFile(`${output}/observations.json`, JSON.stringify({ outcome: 'failed', stage,
         error_type: error.name, error: String(error), stack: error.stack, errors }));

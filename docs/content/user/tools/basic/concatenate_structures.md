@@ -24,7 +24,7 @@ The resulting viewer contains the topology of the first input and the structures
 
 ## Notes
 
-- Inputs may be `MolSysView` objects or MolSysMT-compatible molecular systems.
+- Inputs may be `View` objects or MolSysMT-compatible molecular systems.
 - This is a pure operation: it returns a new viewer.
 - It delegates structural concatenation to `molsysmt.concatenate_structures(...)`.
 

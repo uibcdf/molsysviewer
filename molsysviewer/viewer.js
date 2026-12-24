@@ -158631,12 +158631,12 @@ var DragAndDropManager = class {
   }
 };
 function defaultDragAndDropHandler(plugin, files) {
-  const sessions = files.filter((f) => {
+  const sessions2 = files.filter((f) => {
     const fn = f.name.toLowerCase();
     return fn.endsWith(".molx") || fn.endsWith(".molj");
   });
-  if (sessions.length > 0) {
-    PluginCommands.State.Snapshots.OpenFile(plugin, { file: sessions[0] });
+  if (sessions2.length > 0) {
+    PluginCommands.State.Snapshots.OpenFile(plugin, { file: sessions2[0] });
   } else {
     plugin.runTask(plugin.state.data.applyAction(OpenFiles, {
       files: files.map((f) => Asset.File(f)),
@@ -176387,11 +176387,13 @@ var TrajectoryPlotOverlay = class {
 // src/ui/result-plot-overlay.ts
 var svgNamespace = "http://www.w3.org/2000/svg";
 var ResultPlotOverlay = class {
-  constructor(host, notify, canSelect, openResult) {
+  constructor(host, notify, canSelect, openResult, destinations, tab) {
     this.host = host;
     this.notify = notify;
     this.canSelect = canSelect;
     this.openResult = openResult;
+    this.destinations = destinations;
+    this.tab = tab;
     this.entries = /* @__PURE__ */ new Map();
     this.bottomInset = 0;
   }
@@ -176450,6 +176452,20 @@ var ResultPlotOverlay = class {
     status.setAttribute("role", "status");
     status.style.cssText = "min-height:1.4em;overflow:auto;max-height:3.8em;overflow-wrap:anywhere";
     const pointX = (index) => 5 + 90 * (index + 0.5) / spec.points.length;
+    const choices = this.destinations();
+    const chooser = doc.createElement("select");
+    chooser.setAttribute("aria-label", "Result destination");
+    chooser.style.cssText = "float:right;max-width:55%;font:inherit";
+    for (const destination of choices) {
+      const option = doc.createElement("option");
+      option.value = destination;
+      option.textContent = { tab: "New tab", notebook: "Notebook", window: "New window" }[destination];
+      chooser.append(option);
+    }
+    if (choices.length > 1) axis.append(chooser);
+    const retry = doc.createElement("button");
+    retry.type = "button";
+    retry.hidden = true;
     body.append(axis, viewport);
     if (tickPoints.length) {
       const ticks = doc.createElement("div");
@@ -176477,9 +176493,9 @@ var ResultPlotOverlay = class {
       xAxis.textContent = spec.x_label;
       body.append(xAxis);
     }
-    body.append(status);
+    body.append(status, retry);
     card9.body.append(body);
-    const entry = { card: card9, status };
+    const entry = { card: card9, status, retry };
     this.entries.set(spec.id, entry);
     const scale = Math.max(...spec.points.map((point) => Math.abs(point.value))) || 1;
     const scaled = spec.points.map((point) => point.value / scale);
@@ -176555,12 +176571,25 @@ var ResultPlotOverlay = class {
         }
         status.textContent = labels3[index];
         const request = createSecureRuntimeId("result-plot-request");
+        entry.retry.hidden = true;
+        entry.destination = chooser.value;
+        const tab = entry.destination === "tab" ? this.tab() : void 0;
+        if (entry.destination === "tab" && !tab) {
+          status.textContent = "The collection is not ready. Select the result again.";
+          return;
+        }
         entry.request = request;
         entry.replyTimer = setTimeout(() => {
           entry.request = void 0;
           status.textContent = "The add-on did not respond. Select the result again to retry.";
         }, 3e4);
-        this.notify({ event: "result_plot_selected", card_id: spec.id, key: point.key, request_id: request });
+        this.notify({
+          event: "result_plot_selected",
+          card_id: spec.id,
+          key: point.key,
+          request_id: request,
+          ...tab ? { tab } : {}
+        });
       });
     });
   }
@@ -176568,16 +176597,30 @@ var ResultPlotOverlay = class {
     const entry = this.entries.get(reply.card_id);
     if (!entry || entry.request !== reply.request_id) return;
     clearTimeout(entry.replyTimer);
-    let message = reply.message;
+    const handle = reply.presentation_id;
+    const destination = entry.destination;
+    if (!handle || !destination) {
+      entry.request = void 0;
+      if (reply.message) entry.status.textContent = reply.message;
+      return;
+    }
+    await this.present(entry, handle, destination, reply.message);
+  }
+  async present(entry, handle, destination, message) {
+    entry.retry.hidden = true;
     try {
-      if (reply.presentation_id) message = await this.openResult(reply.presentation_id) || message;
+      message = await this.openResult(handle, destination) || message;
     } catch (error2) {
       message = error2 instanceof Error ? error2.message : String(error2);
+      entry.retry.textContent = destination === "window" ? "Retry window" : "Retry presentation";
+      entry.retry.onclick = () => {
+        entry.request = handle;
+        void this.present(entry, handle, destination);
+      };
+      entry.retry.hidden = false;
     }
-    if (this.entries.get(reply.card_id) === entry) {
-      entry.request = void 0;
-      if (message) entry.status.textContent = message;
-    }
+    entry.request = void 0;
+    if (message) entry.status.textContent = message;
   }
   setBottomInset(pixels) {
     this.bottomInset = pixels;
@@ -193576,6 +193619,7 @@ var MolSysViewerController = class _MolSysViewerController {
     this.host = host;
     this.notify = notify;
     this.initOptions = initOptions;
+    this.collectionOutput = false;
     this.applyingSelectionProjection = false;
     this.systemSyncState = "synchronized";
     this.webglContextLost = false;
@@ -193734,10 +193778,12 @@ var MolSysViewerController = class _MolSysViewerController {
       host,
       (message) => this.notify?.(message),
       () => this.systemSyncState === "synchronized",
-      (id) => {
+      (id, destination) => {
         const open = this.presentResult || window.molsysviewer_present_result;
-        return open ? open(id, "notebook") : Promise.reject(new Error("Display the source View again to open its result."));
-      }
+        return open ? open(id, destination) : Promise.reject(new Error("Display the source View again to open its result."));
+      },
+      () => this.resultDestinations(),
+      () => (this.resultTab || window.molsysviewer_result_tab)?.()
     );
     this.webglStatusOverlay = new WebGLStatusOverlay(host);
     this.systemSyncOverlay = new SystemSyncOverlay(host, () => this.notify?.({
@@ -194514,6 +194560,12 @@ var MolSysViewerController = class _MolSysViewerController {
     this.refreshNavigatePanel();
     this.refreshAddonsPanel();
     this.updateWelcomeState();
+  }
+  resultDestinations() {
+    if (!(this.presentResult || window.molsysviewer_present_result))
+      return this.hasPythonAuthority() ? ["window"] : [];
+    const tab = this.resultTab || window.molsysviewer_result_tab;
+    return this.collectionOutput || tab?.() ? ["tab", "notebook", "window"] : ["notebook", "window"];
   }
   registerAddonListener(addonName, eventName, cb2) {
     if (!this.addonListeners.has(addonName)) {
@@ -196324,12 +196376,15 @@ var MolSysViewerController = class _MolSysViewerController {
             setLocalState(content.values);
           };
           const panelModel = {
-            present_view: (id, destination) => {
+            presentation_destinations: () => isCurrent() ? this.resultDestinations() : [],
+            present_view: (id, destination = this.resultDestinations()[0]) => {
               if (!isCurrent()) return Promise.reject(new Error("The panel is no longer active."));
               if ((this.systemSyncState ?? "synchronized") !== "synchronized") {
                 return Promise.reject(new Error("Update the view before presenting a result."));
               }
               const open = this.presentResult || window.molsysviewer_present_result;
+              if (!this.resultDestinations().includes(destination))
+                return Promise.reject(new Error("This output cannot present the result there."));
               if (open) return open(id, destination);
               return new Promise((resolve, reject) => {
                 const request = createSecureRuntimeId("presentation-request");
@@ -197897,6 +197952,17 @@ var MolSysViewerController = class _MolSysViewerController {
       ...comparison_camera ? { comparison_camera } : {},
       ...box4 === void 0 ? {} : { box_structure_index: box4 }
     };
+  }
+  /** An activation needs the applied molecular scene, including its frame-dependent overlays. */
+  async waitForCollectionDraw(frame2, atoms2, signal) {
+    const canvas = this.plugin.canvas3d;
+    if (!canvas || this.disposed) throw new Error("The collection canvas is unavailable.");
+    if (this.webglContextLost || canvas.webgl.gl.isContextLost()) throw new Error("The collection canvas was lost.");
+    const current2 = () => this.trajectory.getTrajectoryState().currentFrame;
+    return readCanvasDraw(canvas, current2, 29e3, signal, () => {
+      if (this.disposed || canvas.webgl.gl.isContextLost()) throw new Error("The collection canvas was lost.");
+      return !this.structureLoadPending && !canvas.commitQueueSize.value && !canvas.camera.transition.inTransition && !this.plugin.isBusy && current2() === frame2 && (this.getStructureData()?.elementCount ?? 0) === atoms2 && this.areFrameProjectionsCurrent(frame2);
+    });
   }
   areFrameProjectionsCurrent(frame2) {
     if (this.systemSyncState !== "synchronized" || this.plugin.state.data.behaviors.isUpdating.value || !this.trajectory.isCaptureFrameReady(frame2) || !this.boxDisplay.isFrameReady(frame2) || !this.shapes.isFrameReady(frame2) || !this.interactions.isFrameReady(frame2) || !this.annotations.isGeometryCurrent() || !this.movie.isCaptureSafe) return false;
@@ -199713,6 +199779,10 @@ function categoryOf(action) {
 
 // src/messages/runtime-router.ts
 var RUNTIME_PROTOCOL_VERSION = 1;
+function matchesCollectionDraw(envelope, request, mount) {
+  const payload = envelope.payload;
+  return envelope.direction === "projection" && envelope.action === "draw_collection_mount" && envelope.operationId === request.collectionId && envelope.generation === request.generation && envelope.correlationId === request.ticket && payload.ticket === request.ticket && payload.client_id === request.clientId && payload.mount_id === mount;
+}
 var DIRECTIONS = /* @__PURE__ */ new Set([
   "command",
   "projection",
@@ -200768,6 +200838,7 @@ var PopupHostManager = class {
     win.molsysviewer_popup_channel = channel;
     if (this.controller) {
       win.molsysviewer_present_result = this.controller.presentResult || window.molsysviewer_present_result;
+      win.molsysviewer_result_tab = this.controller.resultTab || window.molsysviewer_result_tab;
       win.molsysviewer_init_options = {
         viewerMode: this.controller.getViewerMode(),
         controlsMode: this.controller.getControlsMode(),
@@ -201141,12 +201212,11 @@ var PopupSceneSnapshots = class {
 
 // src/ui/presentation-surface.ts
 var surfaces = /* @__PURE__ */ new WeakMap();
-function presentResult(source, id, destination) {
+function resultSurface(source) {
   for (let host = source; host; host = host.parentElement) {
-    const open = surfaces.get(host);
-    if (open) return open(id, destination);
+    const surface = surfaces.get(host);
+    if (surface) return surface;
   }
-  return Promise.reject(new Error("The notebook output is unavailable. Display the source View again."));
 }
 var presentationSurface = {
   async render(context2) {
@@ -201168,7 +201238,7 @@ var presentationSurface = {
     }
   }
 };
-async function mountPresentation({ model, el }, clientId) {
+async function mountPresentation({ model, el }, clientId, tab) {
   el.dataset.molsysviewerPresentationSurface = "true";
   const manager = model.widget_manager;
   if (!manager?.get_model || !manager?.create_view) throw new Error("This notebook cannot present child widgets.");
@@ -201205,7 +201275,9 @@ async function mountPresentation({ model, el }, clientId) {
   el.molsysviewerClosePopup = closeCanvasPopup;
   const open = (resultId, destination) => {
     if (disposed) return Promise.reject(new Error("The notebook output has been removed."));
-    if (destination !== "notebook" && destination !== "window") return Promise.reject(new Error("Choose notebook or window."));
+    const target = destination === "tab" ? tab?.() : void 0;
+    if (!target && destination !== "notebook" && destination !== "window")
+      return Promise.reject(new Error("Choose a supported result destination."));
     if (destination === "window") {
       const existing = entries3.get(resultId)?.win;
       const win = existing && !existing.closed ? existing : window.open("", "_blank", "width=960,height=720");
@@ -201225,10 +201297,17 @@ async function mountPresentation({ model, el }, clientId) {
         reject(new Error("Presentation did not complete. The result can be recovered from Python."));
       }, 6e4);
       requests.set(request, { resultId, resolve, reject, timer: timer2 });
-      model.send({ type: "show", id: resultId, destination, request_id: request, client_id: clientId });
+      model.send({
+        type: "show",
+        id: resultId,
+        destination,
+        request_id: request,
+        client_id: clientId,
+        ...target ? { tab: target } : {}
+      });
     });
   };
-  surfaces.set(sourceHost, open);
+  surfaces.set(sourceHost, { open, tab: tab ?? (() => void 0), collection: !!tab });
   function closeResult(resultId, request) {
     if (!disposed) model.send({ type: "close", id: resultId, request_id: request, client_id: clientId });
   }
@@ -201316,7 +201395,7 @@ async function mountPresentation({ model, el }, clientId) {
           entry.win?.close();
           entry.win = null;
           entry.element.style.cssText = "";
-          entry.element.scrollIntoView({ block: "nearest" });
+          if (sourceHost.contains(document.activeElement)) entry.element.scrollIntoView({ block: "nearest" });
         }
         const hiddenByFullscreen = item2.destination === "notebook" && document.fullscreenElement && !document.fullscreenElement.contains(entry.element);
         model.send({
@@ -201390,14 +201469,16 @@ async function findCanvas(source, signal) {
 var collectionSurface = {
   render({ model, el }) {
     const clientId = createSecureRuntimeId("collection-output");
+    const collectionId = String(model.get("collection_id"));
     const manager = model.widget_manager;
     if (!manager?.get_model || !manager?.create_view) throw new Error("This notebook cannot present collection views.");
-    el.dataset.molsysviewerCollection = String(model.get("collection_id"));
+    el.dataset.molsysviewerCollection = collectionId;
     const navigation = document.createElement("div");
     navigation.setAttribute("role", "tablist");
-    navigation.style.cssText = "display:flex;flex-wrap:wrap;gap:4px;margin-bottom:4px";
+    navigation.style.cssText = "display:flex;overflow-x:auto;gap:4px;padding:3px;margin-bottom:4px";
     const viewport = document.createElement("div");
     viewport.style.position = "relative";
+    viewport.id = clientId + "-panel";
     const status = document.createElement("span");
     status.setAttribute("role", "status");
     const retry = document.createElement("button");
@@ -201406,7 +201487,7 @@ var collectionSurface = {
     el.append(navigation, viewport, status, retry);
     let current2, pending, disposed = false;
     const state = () => model.get("state");
-    const send = (type3, content = {}) => model.send({ type: type3, client_id: clientId, ...content });
+    const send = (type3, content = {}) => model.send({ type: type3, collection_id: collectionId, client_id: clientId, ...content });
     function retireSwitch() {
       if (!pending) return;
       const operation2 = pending;
@@ -201416,29 +201497,103 @@ var collectionSurface = {
       if (operation2.surface && operation2.surface !== current2) operation2.surface.dispose();
       else if (!operation2.surface) operation2.host?.remove();
     }
+    const buttons = /* @__PURE__ */ new Map();
+    function focusTab(button2) {
+      for (const item2 of buttons.values()) item2.tabIndex = item2 === button2 ? 0 : -1;
+      button2.focus({ preventScroll: true });
+      button2.scrollIntoView({ block: "nearest", inline: "nearest" });
+    }
+    navigation.onkeydown = (event) => {
+      if (event.altKey || event.ctrlKey || event.metaKey || !current2) return;
+      const tabs = Array.from(navigation.querySelectorAll("button"));
+      const index = tabs.findIndex((tab) => tab === event.target);
+      if (index < 0) return;
+      const last4 = tabs.length - 1;
+      let next;
+      switch (event.key) {
+        case "ArrowRight":
+          next = index === last4 ? 0 : index + 1;
+          break;
+        case "ArrowLeft":
+          next = index === 0 ? last4 : index - 1;
+          break;
+        case "Home":
+          next = 0;
+          break;
+        case "End":
+          next = last4;
+          break;
+        case "Enter":
+        case " ":
+          event.preventDefault();
+          event.stopPropagation();
+          if (!event.repeat) tabs[index].click();
+          return;
+        default:
+          return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      focusTab(tabs[next]);
+    };
+    navigation.addEventListener("focusout", (event) => {
+      if (event.relatedTarget instanceof Node && navigation.contains(event.relatedTarget)) return;
+      for (const [id, button2] of buttons) button2.tabIndex = id === current2?.target.id ? 0 : -1;
+    });
     function refreshTabs() {
       const { tabs, title } = state();
       navigation.setAttribute("aria-label", title);
-      const buttons = tabs.map((tab, index) => {
-        const button2 = document.createElement("button");
-        button2.type = "button";
-        button2.setAttribute("role", "tab");
-        button2.dataset.viewId = tab.id;
+      const focused = navigation.contains(document.activeElement) ? document.activeElement : null;
+      const present = new Set(tabs.map((tab) => tab.id));
+      for (const [id, button2] of buttons) {
+        if (present.has(id)) continue;
+        button2.remove();
+        buttons.delete(id);
+      }
+      for (const [index, tab] of tabs.entries()) {
+        let button2 = buttons.get(tab.id);
+        if (!button2) {
+          button2 = document.createElement("button");
+          buttons.set(tab.id, button2);
+          button2.type = "button";
+          button2.id = clientId + "-" + tab.id;
+          button2.setAttribute("role", "tab");
+          button2.setAttribute("aria-controls", viewport.id);
+          button2.dataset.viewId = tab.id;
+          button2.style.cssText = "flex:none;white-space:nowrap;cursor:pointer";
+          button2.onclick = () => {
+            if (!current2) return;
+            send("select", {
+              view_id: tab.id,
+              mount_id: current2.canvas.id,
+              generation: state().generation,
+              ticket: createSecureRuntimeId("tab")
+            });
+          };
+        }
+        if (navigation.children[index] !== button2) navigation.insertBefore(button2, navigation.children[index] ?? null);
         const duplicate = tabs.some((other) => other.id !== tab.id && other.title === tab.title);
-        button2.textContent = duplicate ? `${tab.title} (${index + 1})` : tab.title;
-        button2.setAttribute("aria-selected", String(current2?.target.id === tab.id));
+        const label2 = duplicate ? `${tab.title} (${index + 1})` : tab.title;
+        if (button2.textContent !== label2) button2.textContent = label2;
+        const active2 = current2?.target.id === tab.id;
+        button2.setAttribute("aria-selected", String(active2));
+        button2.style.borderBottom = active2 ? "3px solid currentColor" : "3px solid transparent";
         button2.disabled = !current2;
-        button2.onclick = () => {
-          if (!current2) return;
-          send("select", { view_id: tab.id, mount_id: current2.canvas.id, ticket: createSecureRuntimeId("tab") });
-        };
-        return button2;
-      });
-      navigation.replaceChildren(...buttons.length > 1 ? buttons : []);
-      navigation.style.display = buttons.length > 1 ? "flex" : "none";
+        button2.tabIndex = (focused?.isConnected ? focused === button2 : active2) ? 0 : -1;
+      }
+      navigation.style.display = buttons.size > 1 ? "flex" : "none";
+      const selected = current2 && buttons.get(current2.target.id);
+      if (tabs.length > 1 && selected) {
+        viewport.setAttribute("role", "tabpanel");
+        viewport.setAttribute("aria-labelledby", selected.id);
+        if (focused && !focused.isConnected) focusTab(selected);
+      } else {
+        viewport.removeAttribute("role");
+        viewport.removeAttribute("aria-labelledby");
+      }
     }
     function install(operation2, generation) {
-      if (pending !== operation2 || !operation2.surface || state().active.id !== operation2.target.id) return;
+      if (pending !== operation2 || !operation2.surface || state().active.id !== operation2.target.id || state().generation !== generation) return;
       const previous = current2;
       current2 = operation2.surface;
       current2.host.style.cssText = "";
@@ -201471,7 +201626,15 @@ var collectionSurface = {
           viewport.append(host);
           const sourceModel = await manager.get_model(target.model_id);
           abort2.signal.throwIfAborted();
-          const child = await mountPresentation({ model: sourceModel, el: host }, clientId + ":" + ticket);
+          const child = await mountPresentation({ model: sourceModel, el: host }, clientId + ":" + ticket, () => {
+            if (disposed || !host || current2?.host !== host || current2.target.id !== state().active.id) return;
+            return {
+              collection_id: collectionId,
+              client_id: clientId,
+              generation: state().generation,
+              mount_id: current2.canvas.id
+            };
+          });
           const dispose2 = () => {
             child.dispose();
             host.remove();
@@ -201491,7 +201654,11 @@ var collectionSurface = {
         const canvas = operation2.surface.canvas;
         const generation = state().generation;
         const identity3 = { view_id: target.id, mount_id: canvas.id, ticket, generation };
-        const frame2 = await canvas.draw(ticket, abort2.signal, () => send("bind", identity3));
+        const frame2 = await canvas.draw(
+          { collectionId, clientId, generation, ticket },
+          abort2.signal,
+          () => send("bind", identity3)
+        );
         if (pending !== operation2 || disposed) return;
         if (explicit) send("drawn", { ...identity3, structure_index: frame2 });
         else install(operation2, generation);
@@ -201502,7 +201669,7 @@ var collectionSurface = {
         host?.remove();
         status.textContent = "Could not display this view.";
         retry.hidden = explicit || !!current2 && current2.target.id === state().active.id;
-        if (explicit) send("failed", { view_id: target.id, mount_id: mountId, ticket });
+        if (explicit) send("failed", { view_id: target.id, mount_id: mountId, ticket, generation: state().generation });
         else if (!current2) send("unmounted");
         if (!explicit && current2) current2.host.inert = true;
       }
@@ -201517,7 +201684,7 @@ var collectionSurface = {
       }
     }
     function message(value) {
-      if (disposed || value?.client_id !== clientId) return;
+      if (disposed || value?.collection_id !== collectionId || value.client_id !== clientId) return;
       if (value.type === "prepare") void prepare({ id: value.id, model_id: value.model_id }, value.ticket, true);
       if (value.type === "abort" && pending?.ticket === value.ticket) {
         retireSwitch();
@@ -201563,6 +201730,71 @@ function syncTrajectoryFrames(controller, enabled, send) {
       ...box4 ? { box_display: box4 } : {},
       ...playback ? { playback_projection: playback } : {}
     });
+  });
+}
+
+// src/managers/notebook-motion.ts
+var sessions = /* @__PURE__ */ new Map();
+function attachNotebookMotion(session, mount) {
+  if (!session) return () => {
+  };
+  const peers = sessions.get(session) ?? /* @__PURE__ */ new Set();
+  sessions.set(session, peers);
+  const leader = () => peers.values().next().value;
+  const { controller } = mount;
+  const follower = peers.size > 0;
+  peers.add(mount);
+  if (follower) {
+    controller.setTrajectoryFollower(true);
+    controller.setCameraMotionFollower(true);
+  }
+  const following = () => peers.size > 1 && leader() === mount;
+  const relay = (message) => {
+    for (const peer of peers) if (peer !== mount) peer.enqueue(message);
+  };
+  const release = syncTrajectoryFrames(controller, following, relay);
+  const motion = controller.plugin.canvas3d?.camera.stateChanged.subscribe(() => {
+    if (!following() || !(controller.isSpinActive || controller.isSwingActive)) return;
+    const snapshot = controller.getCameraSnapshot();
+    if (snapshot) relay({ op: "set_camera_snapshot", snapshot, duration_ms: 0 });
+  });
+  if (follower) {
+    const source = leader().controller;
+    relayToNewFollower(source, mount);
+  }
+  return () => {
+    release();
+    motion?.unsubscribe();
+    const wasLeader = leader() === mount;
+    peers.delete(mount);
+    if (!peers.size) {
+      sessions.delete(session);
+      return;
+    }
+    if (!wasLeader) return;
+    const next = leader();
+    const playback = controller.trajectory.getPlaybackSnapshot();
+    next.controller.setTrajectoryFollower(false);
+    next.controller.setCameraMotionFollower(false);
+    relayToNewFollower(controller, next);
+    if (playback.playing) next.enqueue({
+      op: "set_trajectory_playback",
+      action: "play",
+      fps: playback.fps,
+      step: playback.step_size,
+      mode: playback.mode === "ping-pong" ? "palindrome" : playback.mode,
+      direction: playback.direction
+    });
+  };
+}
+function relayToNewFollower(source, target) {
+  const state = source.trajectory.getTrajectoryState();
+  if (!state.hasTrajectory) return;
+  target.enqueue({
+    op: "set_trajectory_frame",
+    index: state.currentFrame,
+    playback_projection: source.trajectory.getPlaybackSnapshot(),
+    ...source.boxDisplay.projection ? { box_display: source.boxDisplay.projection } : {}
   });
 }
 
@@ -205186,6 +205418,7 @@ function render({ model, el, runtimeSource }) {
   const sendEndpointAction = (message, owner, canvas) => {
     if (studioImages?.handle(owner, canvas, message)) return null;
     message = ownCanvasEvent(message, owner);
+    if (message.event === "result_plot_selected") message = { ...message, canvas_mount_id: collectionMountId };
     message = ownStudioCaptureIntent(message, owner, canvas);
     const correlated = message.event === "interaction_context_action" && typeof message.request_id === "string" && message.request_id.trim() !== "";
     const owned = correlated ? { ...message, _studio_owner_endpoint_id: owner } : message;
@@ -205419,7 +205652,12 @@ function render({ model, el, runtimeSource }) {
       c8.dispose();
       return;
     }
-    c8.presentResult = (id, destination) => presentResult(el, id, destination);
+    c8.presentResult = (id, destination) => {
+      const surface = resultSurface(el);
+      return surface ? surface.open(id, destination) : Promise.reject(new Error("Display the source view again to open its result."));
+    };
+    c8.resultTab = () => resultSurface(el)?.tab();
+    c8.collectionOutput = !!resultSurface(el)?.collection;
     const removeOutputLimits = () => {
       let parent = target.parentElement;
       while (parent) {
@@ -205463,6 +205701,10 @@ function render({ model, el, runtimeSource }) {
       }
     );
     popupMgr.setController(c8);
+    releaseRuntime.push(attachNotebookMotion(String(model.get("runtime_session_id") || ""), {
+      controller: c8,
+      enqueue: (message) => enqueueMessage(message)
+    }));
     releaseRuntime.push(syncTrajectoryFrames(
       c8,
       () => popupMgr.isReady,
@@ -205496,7 +205738,7 @@ function render({ model, el, runtimeSource }) {
         cameraSnapshotTimer = setTimeout(() => {
           const snapshot = c8.getCameraSnapshot();
           if (snapshot) {
-            sendToPython({ event: "camera_snapshot", snapshot });
+            sendToPython({ event: "camera_snapshot", snapshot, canvas_mount_id: collectionMountId });
           }
           cameraSnapshotTimer = null;
         }, 300);
@@ -205736,6 +205978,7 @@ function render({ model, el, runtimeSource }) {
       const binaryStructureData = [1];
       sendToPython({
         event: "ready",
+        canvas_mount_id: collectionMountId,
         capabilities: {
           binary_structure_data: binaryStructureData,
           max_buffer_bytes: 16 * 1024 * 1024,
@@ -205758,23 +206001,24 @@ function render({ model, el, runtimeSource }) {
   })();
   collectionCanvases.set(el, {
     id: collectionMountId,
-    async draw(ticket, signal, bind2) {
+    async draw(request, signal, bind2) {
       await initialReady;
       signal.throwIfAborted();
+      const { ticket } = request;
       return new Promise((resolve, reject) => {
         const cancel = () => {
           collectionDraws.delete(ticket);
           reject(signal.reason);
         };
         signal.addEventListener("abort", cancel, { once: true });
-        collectionDraws.set(ticket, (message) => {
+        collectionDraws.set(ticket, (envelope) => {
+          if (!matchesCollectionDraw(envelope, request, collectionMountId)) return;
+          const message = envelope.payload;
           collectionDraws.delete(ticket);
           const draw = messageQueue.then(async () => {
             const controller = await controllerPromise;
-            const canvas = controller.plugin.canvas3d;
-            if (!canvas || disposed) throw new Error("The collection canvas is unavailable.");
-            const frame2 = () => controller.trajectory.getTrajectoryState().currentFrame;
-            return readCanvasDraw(canvas, frame2, 29e3, signal, () => frame2() === message.structure_index);
+            if (message.camera) await controller.setCameraSnapshot(message.camera, 0);
+            return controller.waitForCollectionDraw(message.structure_index, message.n_atoms, signal);
           });
           draw.then(resolve, reject).finally(() => signal.removeEventListener("abort", cancel));
         });
@@ -205793,6 +206037,10 @@ function render({ model, el, runtimeSource }) {
     if (inbound.kind === "message") {
       const event = inbound.message.event;
       if (event === "command_duplicate_ack") return;
+      if (inbound.envelope.action === "draw_collection_mount") {
+        collectionDraws.get(inbound.envelope.correlationId ?? "")?.(inbound.envelope);
+        return;
+      }
       if (event === "popup_scene_snapshot") {
         const correlationId = inbound.envelope.correlationId;
         pendingSceneSnapshots.resolve(correlationId, inbound.message.messages);
@@ -205800,11 +206048,8 @@ function render({ model, el, runtimeSource }) {
       }
       msg = inbound.message;
     }
-    if (msg.op === "draw_collection_mount") {
-      const draw = msg;
-      if (draw.mount_id === collectionMountId) collectionDraws.get(draw.ticket)?.(draw);
-      return;
-    }
+    const captureMount = msg.canvas_mount_id;
+    if (captureMount !== void 0 && captureMount !== collectionMountId) return;
     if (msg.op === "studio_action_result") {
       const result2 = msg;
       if (result2.action === "save_work_file" || result2.action === "cancel_work_file" && result2.ok) {
@@ -205878,7 +206123,7 @@ function render({ model, el, runtimeSource }) {
       return;
     }
     if (isFrontendRequest(msg)) {
-      queueFrontendRequest(msg, sendFrontendReply);
+      queueFrontendRequest(msg, captureMount === void 0 ? sendFrontendReply : (event) => sendFrontendReply({ ...event, canvas_mount_id: collectionMountId }));
       return;
     }
     const panelLocal = msg.op === "mount_addon_panel" || msg.op === "addon_panel_message" || msg.op === "studio_action_result" || msg.op === "show_studio_cycles_still" || msg.op === "set_studio_cycles_state" || relayTarget === envelopeAdapter.widgetHostEndpoint;

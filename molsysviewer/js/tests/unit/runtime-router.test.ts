@@ -5,6 +5,7 @@ import {
     RUNTIME_PROTOCOL_VERSION,
     RuntimeEnvelope,
     RuntimeMessageRouter,
+    matchesCollectionDraw,
 } from "../../src/messages/runtime-router";
 import {
     ENDPOINT_CAPABILITIES,
@@ -20,6 +21,20 @@ function makeRouter(maxProcessedCommands = 1024) {
     router.registerEndpoint({ endpointId: "popup", role: "canvas-popup" });
     return router;
 }
+
+test("a collection draw belongs to exactly one output, generation, ticket and canvas", () => {
+    const request = { collectionId: "study", clientId: "cell-a", generation: 2, ticket: "draw" };
+    const projection = envelope({
+        direction: "projection", action: "draw_collection_mount", operationId: "study",
+        generation: 2, correlationId: "draw", payload: { ticket: "draw", client_id: "cell-a", mount_id: "mount-a" },
+    });
+    assert.ok(matchesCollectionDraw(projection, request, "mount-a"));
+    for (const change of [{ clientId: "cell-b" }, { collectionId: "other" }, { generation: 3 }, { ticket: "late" }]) {
+        assert.ok(!matchesCollectionDraw(projection, { ...request, ...change }, "mount-a"));
+    }
+    assert.ok(!matchesCollectionDraw(projection, request, "mount-b"));
+    assert.ok(!matchesCollectionDraw({ ...projection, correlationId: "old" }, request, "mount-a"));
+});
 
 function envelope(
     overrides: Partial<RuntimeEnvelope> = {},

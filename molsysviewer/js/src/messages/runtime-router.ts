@@ -48,6 +48,22 @@ export interface RuntimeEndpoint {
     role: RuntimeEndpointRole;
 }
 
+/** The widget adapter has already checked the member's view, session and endpoints. */
+export interface CollectionDraw {
+    collectionId: string;
+    clientId: string;
+    generation: number;
+    ticket: string;
+}
+
+export function matchesCollectionDraw(envelope: RuntimeEnvelope, request: CollectionDraw, mount: string): boolean {
+    const payload = envelope.payload as Record<string, unknown>;
+    return envelope.direction === "projection" && envelope.action === "draw_collection_mount"
+        && envelope.operationId === request.collectionId && envelope.generation === request.generation
+        && envelope.correlationId === request.ticket && payload.ticket === request.ticket
+        && payload.client_id === request.clientId && payload.mount_id === mount;
+}
+
 export type RuntimeRouteResult =
     | {
         status: "accepted";

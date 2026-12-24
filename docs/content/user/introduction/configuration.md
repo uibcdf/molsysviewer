@@ -8,7 +8,7 @@ This page focuses on the `molsysviewer.config` module: what you can customize, a
 
 ## A quick mental model
 
-- `molsysviewer.config` controls **defaults** (what happens when you create a new `MolSysView`).
+- `molsysviewer.config` controls **defaults** (what happens when you create a new `View`).
 - Many options can also be changed **per viewer instance** (for example, you can show/hide the on-canvas UI for a single
   viewer without changing your global defaults).
 

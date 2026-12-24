@@ -90,7 +90,7 @@ When referring to API objects, use the appropriate Sphinx roles through MyST.
 In most cases you will use `{func}` and `{class}`:
 
 ```markdown
-Use {class}`molsysviewer.viewer.MolSysView` as the main user-facing entrypoint.
+Use {class}`molsysviewer.viewer.View` as the main user-facing entrypoint.
 ```
 
 Guidelines:

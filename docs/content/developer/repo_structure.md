@@ -29,8 +29,8 @@ Use this page as the repo map when you need to find code quickly.
 Key modules
 
 - `molsysviewer/viewer/`
-  - `MolSysView` lives here as a modular package, inheriting from 8 specialized Mixins to keep the codebase elegant and highly maintainable:
-    - `__init__.py` preserves the public import path `molsysviewer.viewer.MolSysView`.
+  - `View` lives here as a modular package, inheriting from 8 specialized Mixins to keep the codebase elegant and highly maintainable:
+    - `__init__.py` preserves the public import path `molsysviewer.viewer.View`.
     - `core.py` keeps the high-level facade orchestration and central class definition.
     - `regions.py` (Mixin) handles spatial regions and atom selection logic.
     - `panel_mode.py` (Mixin) manages sidebar panel states and dynamic workspace controls.
@@ -48,7 +48,7 @@ Key modules
 
   - AnyWidget wrapper, exports `viewer.js` as `_esm` and synced traits.
 - `molsysviewer/new_view.py`
-  - Convenience `new_view(...)` that creates or reuses a `MolSysView`.
+  - Convenience `new_view(...)` that creates or reuses a `View`.
   - Includes `load_mode` to choose between subsetting the system or loading all
     and creating a `selection` region.
 - `molsysviewer/loaders/`

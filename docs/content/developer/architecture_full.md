@@ -11,11 +11,11 @@ devguide, see {doc}`architecture_snapshot_2026_01` (latest) or
 MolSysViewer is split into two runtime layers with a thin protocol between them.
 
 - Python layer (`molsysviewer/`)
-  - Public API (`MolSysView`), loaders, shapes APIs, regions/layers/whole.
+  - Public API (`View`), loaders, shapes APIs, regions/layers/whole.
   - Owns the MolSysMT system and visibility masks.
   - Sends JSON-like messages to the frontend and stores a message history.
   - Exports HTML by replaying stored messages (standalone and docs-lite).
-  - `MolSysView` now lives in the `molsysviewer/viewer/` package
+  - `View` now lives in the `molsysviewer/viewer/` package
     (`core.py`, `history.py`, `export.py`, `scene_registry.py`,
     `representations.py`, `presets.py`) rather than a single `viewer.py` file.
 - TypeScript/Mol* layer (`molsysviewer/js/src/`)
@@ -77,7 +77,7 @@ Current interaction contract
 
 ### MolSysMT native load
 
-1. You call `MolSysView.load(molecular_system, ...)`.
+1. You call `View.load(molecular_system, ...)`.
 2. MolSysMT converts to `molsysmt.MolSys`.
 3. Python records a generation-bound lazy molecular projection.
 4. The normal path serializes topology and structures directly from MolSys as

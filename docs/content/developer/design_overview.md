@@ -22,7 +22,7 @@ MolSysViewer is conceived as an **interactive molecular viewer** deeply integrat
 
 - **MolSysMT** is the *scientific engine* (selections, analysis, geometry, structural transformations).
 - **Mol\*** is the *visual engine* (rendering, shapes, overlays, camera).
-- **MolSysView** is the *integration layer*:
+- **View** is the *integration layer*:
   - maintains the loaded molecular system,
   - offers a clean, rich Python API,
   - organizes functionality into modules,
@@ -36,7 +36,7 @@ Distances, angles, PCA, RMSD, neighbors, hbonds, topology, selections.
 ## 1.2. Visual rendering → Mol\*
 Spheres, lines, arcs, labels, camera movements, hide/show.
 
-## 1.3. MolSysView = Modules + Facade
+## 1.3. View = Modules + Facade
 Exactly like MolSysMT:
 - internal modules (basic, structure, shapes, cam, hbonds, topology),
 - plus a public *facade* exposing high-level access:
@@ -75,7 +75,7 @@ travel with a saved scene.
 # 3. Module Architecture
 
 Each module is a Python file (e.g., `basic.py`, `shapes.py`) containing a class.
-Each module receives a reference to the parent MolSysView instance:
+Each module receives a reference to the parent View instance:
 
 ```python
 class BasicModule:
@@ -200,12 +200,12 @@ v.structure.get_distances(sel1, sel2, engine="molsysmt")
 
 ---
 
-# 6. MolSysView Facade
+# 6. View Facade
 
 Example public API mapping:
 
 ```python
-class MolSysView:
+class View:
     ...
 
     # basic

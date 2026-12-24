@@ -48,7 +48,11 @@ class _PresentationSurface(anywidget.AnyWidget):
             request = content.get("request_id")
             try:
                 self._owner._show(
-                    content.get("id"), content.get("destination"), request=request, client_id=content.get("client_id")
+                    content.get("id"),
+                    content.get("destination"),
+                    request=request,
+                    client_id=content.get("client_id"),
+                    tab=content.get("tab"),
                 )
             except Exception as exc:
                 self.send(
@@ -102,9 +106,12 @@ class ViewPresentations:
             return ()
         if callable(getattr(source, "_independent_view_factory", None)):
             return ("window",)
-        return (
-            ("notebook", "window") if source._widget is None or isinstance(source._widget, MolSysViewerWidget) else ()
-        )
+        if source._widget is not None and not isinstance(source._widget, MolSysViewerWidget):
+            return ()
+        owner = source.viewer
+        if owner is not None and owner._presentation is not None and owner._presentation.has_renderer:
+            return ("tab", "notebook", "window")
+        return ("notebook", "window")
 
     def _surface(self):
         if self._output is None:
@@ -200,10 +207,88 @@ class ViewPresentations:
             raise ValueError("This result view is no longer available.")
         return self._records[handle]
 
-    def _show(self, handle, destination, *, request=None, client_id=None):
+    def _show_tab(self, handle, tab):
+        """Adopt once, revealing the result only while the initiating selection still owns focus."""
+        from .viewer.collection import _MEMBERSHIP_LOCK
+
+        with _MEMBERSHIP_LOCK:
+            source = self._source()
+            owner = source.viewer if source is not None and not source.closed else None
+            surface = owner._presentation if owner is not None else None
+            if not isinstance(tab, dict) or surface is None or not surface.has_renderer:
+                raise RuntimeError("This result requires a live collection output.")
+            client = tab.get("client_id")
+            binding = surface._clients.get(client) if isinstance(client, str) else None
+            generation = tab.get("generation")
+            if (
+                tab.get("collection_id") != surface.collection_id
+                or binding is None
+                or type(generation) is not int
+                or not 0 < generation <= surface._generation
+                or not isinstance(tab.get("mount_id"), str)
+            ):
+                raise RuntimeError("The originating collection output has changed.")
+            record = self._record(handle)
+            child = record["view"]
+            if child.viewer is not None and (child.viewer is not owner or record["destination"] != "tab"):
+                raise RuntimeError("This result already belongs to another collection.")
+            if child.viewer is None:
+                if record["destination"] is not None:
+                    raise RuntimeError("Move the existing result explicitly before opening a tab.")
+                child.title = record["title"]
+                owner.add_view(child)
+            record.update(destination="tab", state="shown", error="", client_id=None, request=None)
+            _OPEN_PRESENTATIONS[handle] = self
+            if (
+                binding.visible == (generation, tab["mount_id"])
+                and generation == surface._generation
+                and owner.active_view is source
+                and surface._pending is None
+            ):
+                activation = surface.activate(child, client=client)
+
+                def finish(future):
+                    if self._records.get(handle) is record and record["destination"] == "tab":
+                        failed = future.cancelled() or future.exception() is not None
+                        record.update(state="ready" if failed else "shown")
+
+                record.update(state="opening")
+                activation.future.add_done_callback(finish)
+                return activation
+            record.update(state="ready")
+            return None
+
+    def _show(self, handle, destination, *, request=None, client_id=None, tab=None):
         record = self._record(handle)
+        if destination == "tab":
+            activation = self._show_tab(handle, tab)
+            if request is not None:
+
+                def respond(future=None):
+                    failed = future is not None and (future.cancelled() or future.exception() is not None)
+                    if self._output is None:
+                        return
+                    self._output.send(
+                        {
+                            "type": "response",
+                            "client_id": client_id,
+                            "request_id": request,
+                            "error": "The result tab is ready. Select it to retry." if failed else "",
+                            "notice": "Result added to the collection." if future is None else "",
+                        }
+                    )
+
+                if activation is None:
+                    respond()
+                else:
+                    activation.future.add_done_callback(respond)
+            return
         if destination not in {"notebook", "window"}:
-            raise ValueError("Choose notebook or window as the destination.")
+            raise ValueError("Choose a supported result destination.")
+        if record["destination"] == "tab":
+            raise RuntimeError("This result is already in a tab. Select it in its collection.")
+        if record["view"].viewer is not None and record["destination"] != "window":
+            raise RuntimeError("The result already belongs to a collection.")
         runtime = record["runtime"]
         if runtime is not None:
             if destination != "window":
@@ -231,18 +316,27 @@ class ViewPresentations:
                     "client_id": record.get("client_id"),
                 }
                 for key, record in self._records.items()
-                if record["destination"] is not None
+                if record["destination"] in {"notebook", "window"}
             ]
 
     def _ack(self, content):
         record = self._records.get(content.get("id"))
         if (
             record is None
+            or record["state"] != "opening"
             or content.get("request_id") != record["request"]
             or content.get("client_id") != record.get("client_id")
         ):
             return
         error = content.get("error")
+        child = record["view"]
+        if not error and record["destination"] == "window" and child.viewer is None:
+            from .viewer.collection import Viewer
+
+            child.title = record["title"]
+            Viewer(child, title=record["title"])
+        elif not error and record["destination"] == "notebook" and child.viewer is not None:
+            child.viewer.close()
         record.update(state="error" if error else "shown", error=str(error or "")[:1000])
         if error:
             record["destination"] = None

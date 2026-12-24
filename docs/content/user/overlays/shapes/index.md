@@ -22,7 +22,7 @@ Add basic shapes:
 
 ```python
 import molsysviewer as msv
-v = msv.MolSysView()
+v = msv.View()
 v.show()
 
 # Transparent sphere
@@ -62,7 +62,7 @@ v.shapes.add_pocket_blob(
 import molsysviewer as msv
 from molsysviewer import pyunitwizard as puw
 
-view = msv.MolSysView()
+view = msv.View()
 view.shapes.add_channel_tube(
     centers=puw.quantity([[0, 0, 0], [2, 0.5, 0.2], [4, 1, 0.5], [6, 1.5, 1]], "angstrom"),
     radii=puw.quantity([1.2, 1.0, 0.9, 1.1], "angstrom"),

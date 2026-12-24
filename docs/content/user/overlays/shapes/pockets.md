@@ -19,7 +19,7 @@ Use `radius_scale` to multiply all supplied radii by the same factor.
 import molsysviewer as msv
 from molsysviewer import pyunitwizard as puw
 
-view = msv.MolSysView()
+view = msv.View()
 centers = puw.quantity([[0, 0, 0], [3, 0, 0], [1.5, 2, 0]], "angstrom")
 radii = puw.quantity([2.0, 1.8, 1.5], "angstrom")
 geometry = dict(centers=centers, radii=radii, resolution=0.5, smoothing=0.6)

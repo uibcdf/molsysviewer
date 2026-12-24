@@ -136,6 +136,22 @@ def test_card_lifetime_does_not_require_a_molecular_system():
 
 
 @pytest.mark.jupyter_runtime
+def test_result_destinations_in_jupyterlab(tmp_path):
+    if os.environ.get("MOLSYSVIEWER_JUPYTER_TEST") != "1":
+        pytest.skip("Select MOLSYSVIEWER_JUPYTER_TEST=1 for live result plot receiving.")
+    runner = runpy.run_path(str(Path(__file__).with_name("_jupyter_live_capture.py")))["run"]
+    output = tmp_path / "destinations"
+    assert runner(output, profile="result-plot-destinations") == 0, f"Private result diagnostics: {output}"
+    assert json.loads((output / "observations.json").read_text()) == {
+        "outcome": "passed",
+        "blocked_retry": True,
+        "late_tab": True,
+        "same_handle": True,
+        "focus": True,
+    }
+
+
+@pytest.mark.jupyter_runtime
 def test_live_independent_result_plot(tmp_path):
     if os.environ.get("MOLSYSVIEWER_JUPYTER_TEST") != "1":
         pytest.skip("Select MOLSYSVIEWER_JUPYTER_TEST=1 for live result plot receiving.")

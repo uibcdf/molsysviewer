@@ -10,14 +10,16 @@ import { bootPopup } from "./popup/popup-logic";
 import { PopupHostManager } from "./managers/popup-host";
 import { StudioImageExports } from "./managers/studio-image-exports";
 import { PopupSceneSnapshots } from "./messages/popup-scene-snapshots";
-import { presentResult } from "./ui/presentation-surface";
+import { resultSurface } from "./ui/presentation-surface";
 export { presentationSurface } from "./ui/presentation-surface";
 import { collectionCanvases } from "./ui/collection-surface";
+import { matchesCollectionDraw, type RuntimeEnvelope } from "./messages/runtime-router";
 import { createSecureRuntimeId } from "./messages/popup-channel";
 export { collectionSurface } from "./ui/collection-surface";
-import { readCanvasDraw, waitForCanvasDraw } from "./managers/canvas-draw";
+import { waitForCanvasDraw } from "./managers/canvas-draw";
 import { CameraSync, CameraSyncState } from "./managers/camera-sync";
 import { syncTrajectoryFrames } from "./managers/trajectory-sync";
+import { attachNotebookMotion } from "./managers/notebook-motion";
 import { mountControls } from "./ui/controls";
 import { createLocalUiModel } from "./ui/local-ui-model";
 import { createLogger } from "./utils/logger";
@@ -972,7 +974,7 @@ function setupWidgetResizer(
 export function render({ model, el, runtimeSource }: { model: any; el: HTMLElement; runtimeSource?: string }) {
         el.dataset.molsysviewerCanvasOutput = "true";
         const collectionMountId = createSecureRuntimeId("view-mount");
-        const collectionDraws = new Map<string, (message: any) => void>();
+        const collectionDraws = new Map<string, (envelope: RuntimeEnvelope) => void>();
         const debug = !!model.get("debug_js");
         let disposed = false;
         const visualStateCaptures = new VisualStateCaptureRequests();
@@ -1027,6 +1029,7 @@ export function render({ model, el, runtimeSource }: { model: any; el: HTMLEleme
         const sendEndpointAction = (message: Record<string, unknown>, owner: string, canvas: string) => {
             if (studioImages?.handle(owner, canvas, message)) return null;
             message = ownCanvasEvent(message, owner);
+            if (message.event === "result_plot_selected") message = { ...message, canvas_mount_id: collectionMountId };
             message = ownStudioCaptureIntent(message, owner, canvas);
             const correlated = message.event === "interaction_context_action"
                 && typeof message.request_id === "string" && message.request_id.trim() !== "";
@@ -1314,7 +1317,13 @@ export function render({ model, el, runtimeSource }: { model: any; el: HTMLEleme
         controllerPromise.then(c => {
             releasePointPlacement = () => c.cancelPointPlacement();
             if (disposed) { c.dispose(); return; }
-            c.presentResult = (id, destination) => presentResult(el, id, destination);
+            c.presentResult = (id, destination) => {
+                const surface = resultSurface(el);
+                return surface ? surface.open(id, destination)
+                    : Promise.reject(new Error("Display the source view again to open its result."));
+            };
+            c.resultTab = () => resultSurface(el)?.tab();
+            c.collectionOutput = !!resultSurface(el)?.collection;
             // Auto-expand Jupyter/VS Code cell output area to prevent scrolling of molsysviewer.
             // This is a strictly local change traversing up only our widget's parent chain.
             const removeOutputLimits = () => {
@@ -1365,6 +1374,10 @@ export function render({ model, el, runtimeSource }: { model: any; el: HTMLEleme
             );
             popupMgr.setController(c);
 
+            releaseRuntime.push(attachNotebookMotion(String(model.get("runtime_session_id") || ""), {
+                controller: c,
+                enqueue: message => enqueueMessage(message),
+            }));
             releaseRuntime.push(syncTrajectoryFrames(c, () => popupMgr.isReady,
                 message => popupMgr.send("molsysviewer-sync-op", message)));
 
@@ -1401,7 +1414,7 @@ export function render({ model, el, runtimeSource }: { model: any; el: HTMLEleme
                     cameraSnapshotTimer = setTimeout(() => {
                         const snapshot = c.getCameraSnapshot();
                         if (snapshot) {
-                            sendToPython({ event: "camera_snapshot", snapshot });
+                            sendToPython({ event: "camera_snapshot", snapshot, canvas_mount_id: collectionMountId });
                         }
                         cameraSnapshotTimer = null;
                     }, 300);
@@ -1694,6 +1707,7 @@ export function render({ model, el, runtimeSource }: { model: any; el: HTMLEleme
                 const binaryStructureData = [1];
                 sendToPython({
                     event: "ready",
+                    canvas_mount_id: collectionMountId,
                     capabilities: {
                         binary_structure_data: binaryStructureData,
                         max_buffer_bytes: 16 * 1024 * 1024,
@@ -1717,24 +1731,25 @@ export function render({ model, el, runtimeSource }: { model: any; el: HTMLEleme
 
         collectionCanvases.set(el, {
             id: collectionMountId,
-            async draw(ticket, signal, bind) {
+            async draw(request, signal, bind) {
                 await initialReady;
                 signal.throwIfAborted();
+                const { ticket } = request;
                 return new Promise<number>((resolve, reject) => {
                     const cancel = () => {
                         collectionDraws.delete(ticket);
                         reject(signal.reason);
                     };
                     signal.addEventListener("abort", cancel, { once: true });
-                    collectionDraws.set(ticket, message => {
+                    collectionDraws.set(ticket, envelope => {
+                        if (!matchesCollectionDraw(envelope, request, collectionMountId)) return;
+                        const message = envelope.payload as any;
                         collectionDraws.delete(ticket);
                         // Freeze the queued scene prefix before awaiting the draw.
                         const draw = messageQueue.then(async () => {
                             const controller = await controllerPromise;
-                            const canvas = controller.plugin.canvas3d;
-                            if (!canvas || disposed) throw new Error("The collection canvas is unavailable.");
-                            const frame = () => controller.trajectory.getTrajectoryState().currentFrame;
-                            return readCanvasDraw(canvas, frame, 29000, signal, () => frame() === message.structure_index);
+                            if (message.camera) await controller.setCameraSnapshot(message.camera, 0);
+                            return controller.waitForCollectionDraw(message.structure_index, message.n_atoms, signal);
                         });
                         draw.then(resolve, reject).finally(() => signal.removeEventListener("abort", cancel));
                     });
@@ -1766,6 +1781,10 @@ export function render({ model, el, runtimeSource }: { model: any; el: HTMLEleme
             if (inbound.kind === "message") {
                 const event = (inbound.message as any).event;
                 if (event === "command_duplicate_ack") return;
+                if (inbound.envelope.action === "draw_collection_mount") {
+                    collectionDraws.get(inbound.envelope.correlationId ?? "")?.(inbound.envelope);
+                    return;
+                }
                 if (event === "popup_scene_snapshot") {
                     // Consumed at the seam: resolve the request that asked for it.
                     const correlationId = inbound.envelope.correlationId;
@@ -1774,11 +1793,8 @@ export function render({ model, el, runtimeSource }: { model: any; el: HTMLEleme
                 }
                 msg = inbound.message as typeof msg;
             }
-            if ((msg as any).op === "draw_collection_mount") {
-                const draw = msg as any;
-                if (draw.mount_id === collectionMountId) collectionDraws.get(draw.ticket)?.(draw);
-                return;
-            }
+            const captureMount = (msg as any).canvas_mount_id;
+            if (captureMount !== undefined && captureMount !== collectionMountId) return;
             if (msg.op === "studio_action_result") {
                 const result = msg as any;
                 if (result.action === "save_work_file" || (result.action === "cancel_work_file" && result.ok)) {
@@ -1870,7 +1886,8 @@ export function render({ model, el, runtimeSource }: { model: any; el: HTMLEleme
                 return;
             }
             if (isFrontendRequest(msg)) {
-                queueFrontendRequest(msg, sendFrontendReply);
+                queueFrontendRequest(msg, captureMount === undefined ? sendFrontendReply
+                    : event => sendFrontendReply({ ...event, canvas_mount_id: collectionMountId }));
                 return;
             }
             const panelLocal = msg.op === "mount_addon_panel" || msg.op === "addon_panel_message"

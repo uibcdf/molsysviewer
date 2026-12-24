@@ -90,7 +90,7 @@ and a later change reaches the popup as an ordinary live message.
 
 | Surface | Transport (Python → JS / JS → Python) | Runtime lifecycle |
 |---------|----------------------------------------|-------------------|
-| **AnyWidget / Jupyter** | `widget.send(...)` / `model.on("msg:custom")` + `model.send(...)` | Persistent widget; the `MolSysView` is the backend and receives all events via `_handle_frontend_event`. |
+| **AnyWidget / Jupyter** | `widget.send(...)` / `model.on("msg:custom")` + `model.send(...)` | Persistent widget; the `View` is the backend and receives all events via `_handle_frontend_event`. |
 | **Qt live shell** (`standalone_qt0`) | `page.runJavaScript(...)` via `QtMessageBridge` / `molsysviewer://` event scheme intercepted in `acceptNavigationRequest`; large payloads over `molsysviewer-payload://` | Persistent shell loaded **once**; scene updated by live messages. |
 | **Exported HTML** (`build_standalone0_html`) | Initial messages embedded in a self-contained document | A portable, reproducible artifact — **not** a live channel. |
 | **Docs / static views** | Same embedded-message document, generated for docs | Static snapshot. |

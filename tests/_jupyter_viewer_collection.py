@@ -62,4 +62,63 @@ assert destination.views == (reference, B) and destination.active_view is B
 assert B.viewer is destination and B.player.index == 2
 print('TRANSFER_DRAW_CONFIRMED')
 """,
+        "B.show()",
+        """
+change = asyncio.create_task(destination.activate_view_async(reference))
+print('REQUESTED')
+""",
+        """
+assert not change.done() and destination.active_view is B
+change.cancel()
+try:
+    await change
+except asyncio.CancelledError:
+    pass
+assert destination.active_view is B and destination._presentation._pending is None
+print('CANCELLED')
+""",
+        f"""
+await destination.activate_view_async(B)
+assert destination.active_view is B and B.player.index == 2
+path = Path({str(output / "selected.png")!r})
+await B.export.image_async(str(path), width_px=480, height_px=360, timeout=20)
+from PIL import Image
+with Image.open(path) as image:
+    assert image.size == (480, 360)
+    assert any(low != high for low, high in image.convert('RGB').getextrema())
+print('CAPTURE_CONFIRMED')
+""",
+        """
+from molsysviewer.viewer.frontend_requests import FrontendRequestError
+reference.player.go_to_structure(5)
+reference.camera.set_snapshot({'position': [0, 0, 45], 'target': [0, 0, 0], 'up': [0, 1, 0]})
+try:
+    await destination.activate_view_async(reference)
+except FrontendRequestError:
+    assert destination.active_view is B and B.player.index == 2
+else:
+    raise AssertionError('A lost canvas committed its switch')
+print('RESTORE_REJECTED')
+""",
+        """
+await destination.activate_view_async(reference)
+assert destination.active_view is reference and reference.player.index == 5
+assert B.player.index == 2
+print('RESTORE_CONFIRMED')
+""",
+        """
+await destination.activate_view_async(B)
+B.player.go_to_structure(0)
+B.player.play(fps=4, mode='loop')
+print('PLAYING')
+""",
+        """
+await destination.activate_view_async(reference)
+assert B.player.is_playing
+print('PINNED_PLAYBACK')
+""",
+        """
+B.player.pause()
+print('STOPPED')
+""",
     ]

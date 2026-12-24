@@ -22,7 +22,7 @@ regions remain visible while their own region visibility is on.
 ```python
 import molsysviewer as msv
 
-view = msv.MolSysView()
+view = msv.View()
 view.load("1CRN")
 view.show()
 

@@ -67,7 +67,7 @@ protein = view.extract(selection='molecule_type=="protein"')  # another view
 ```
 
 `convert` hands the system to MolSysMT in one of its forms, for analysis that has nothing
-to do with drawing. `extract` returns **a new `MolSysView`** holding just the selected part
+to do with drawing. `extract` returns **a new `View`** holding just the selected part
 — a second viewer, not a value. Reach for `convert` when you are leaving the viewer, and
 for `extract` when you want to keep looking.
 

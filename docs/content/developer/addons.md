@@ -264,7 +264,7 @@ import molsysviewer
 molsysviewer.addons.discover(include_known_modules=True)
 ```
 
-Importing public `AddonSpec`, panel/widget specs or `MolSysView` declares types
+Importing public `AddonSpec`, panel/widget specs or `View` declares types
 without discovering providers. Automatic discovery happens on first use of
 `molsysviewer.addons` or construction of a view. A provider still initializing
 is deferred and retried on subsequent registry/view use, preserving its exact
@@ -390,10 +390,16 @@ Preparing a notebook result leaves its scene in Python until presentation.
 An add-on can post to the source View's owner loop before a notebook widget
 exists. That loop can deliver the callback and retire queued work on View close.
 
-After calculation, a panel may call
+After calculation, a panel can read `model.presentation_destinations()`
+for the current output. Offer the returned choices in order. The first
+is the default. A collection offers `tab`, `notebook` and `window`.
+An independent notebook output offers `notebook` and `window`. A native
+desktop panel offers `window`. Recheck on each render. An empty list
+means there is no supported destination on that output.
+
+Use `await model.present_view(handle, "tab")`,
 `await model.present_view(handle, "notebook")` or
-`await model.present_view(handle, "window")`. Offer notebook only for a notebook
-host. A successful promise acknowledges presentation, not scientific
+`await model.present_view(handle, "window")`. A successful promise acknowledges presentation, not scientific
 qualification. A fresh browser click reserves the external window; failure
 retains the result and permits retry. Reopening or changing destination reuses
 the View. Moving back to the notebook closes its external presentation and
@@ -401,7 +407,11 @@ preserves the scientific data. Its ordinary canvas popup is also available.
 An optional resolved string explains delivery hidden by fullscreen; a panel
 should display that notice instead of claiming that the result is visible.
 
-Jupyter displays results below the output that initiated the action or uses an
+The tab destination adds the prepared view once to its source collection.
+The initiating selection must still be current to activate the result.
+If the user switched tabs meanwhile, the result is available for selection
+and the newer tab retains focus. Jupyter can also display results below
+the output that initiated the action or use an
 independent View's popup transport. Repeated displays of the same source each
 have their own presenter. A result moved between outputs keeps its Python
 identity. Its **Close view** button and browser window close act on the current
@@ -457,7 +467,7 @@ card = view.addons.manager.result_plots.show(
 Register and enable `addon_name` on the view first. The synchronous callback
 receives `card_id` and `key`. It can return `None`, a plain-text `message`,
 or a `presentation_id` created by this view's presentation service. The browser
-opens a returned presentation below the source notebook output. The desktop
+uses the plot's **Result destination** selector. The desktop
 route uses a new native window. The add-on owns saved-result lookup, status
 and scientific inputs. An observed score with unavailable geometry can still
 be selected; report its availability through `message`.

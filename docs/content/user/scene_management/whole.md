@@ -10,7 +10,7 @@ If you want different representations for different selections, use {doc}`region
 ```python
 import molsysviewer as msv
 
-view = msv.MolSysView()
+view = msv.View()
 view.load("1CRN")
 view.show()
 

@@ -1,6 +1,6 @@
 # `extract`
 
-`molsysviewer.tools.basic.extract(view, ...)` builds a **new** `MolSysView` from a subset of another view.
+`molsysviewer.tools.basic.extract(view, ...)` builds a **new** `View` from a subset of another view.
 
 ```python
 from molsysviewer import demo, tools

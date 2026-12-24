@@ -3,7 +3,7 @@
 `molsysviewer.tools.basic` contains broadly useful composition helpers.
 
 This module is limited to pure composition/subsetting helpers that return a new
-`MolSysView` without mutating the input viewer.
+`View` without mutating the input viewer.
 
 Use `molsysmt.*(view, ...)` for molecular-system reads. Compute molecular
 edits with MolSysMT and load the resulting system with `view.load(molsys,

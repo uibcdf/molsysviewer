@@ -1,33 +1,33 @@
 # View and Viewer implementation plan
 
 Use the [design](view_and_viewer_work_plan.md) for behaviour and this
-page for task order, tests and progress. The current API is still
-`MolSysView`. Read the [engineering rules](engineering_rules.md) and the
+page for task order, tests and progress. The current molecular class is
+`View`. Read the [engineering rules](engineering_rules.md) and the
 contract linked from the selected phase before changing that boundary.
 
 ## Current handoff
 
-**Next · 2.3 and 2.4 preparation.** Follow [TopoMT #202](https://git.uibcdf.org/MolI/topomt/issues/202)
-for its receiving revision. Prepare the actual class on the temporary
-`migration/view-class` branch for MolSysMT. After its documentation review,
-use the two exact candidate commits for the [paired control](#paired-form-control).
+**Next · 2.4.** Coordinate the class change with [MolSysMT #772](https://git.uibcdf.org/MolI/molsysmt/pulls/772).
+Verify the [paired control](#class-migration-preview) on the final source
+revisions and check both main branches after integration. Use targeted
+tests for each development change. Run the complete suite at the end of
+the plan, as agreed with the maintainer on 2026-12-24.
+The next independent task is 4.3, popup targeting in
+[the collection surface](../molsysviewer/js/src/ui/collection-surface.ts).
 
-**Evidence · 2026-12-23.** [Phase 0](#phase-0) verified result routing
-and delayed closure. [Phase 1](#phase-1) has verified lazy notebook
-attachment, owner-loop dispatch before display and `view.show()`
-after deleting all outputs. The [panel-state controls](#view-owned-add-on-state-evidence)
-also verified shared values across windows and scientific completion after
-the requesting panel closed. The [suspension controls](#panel-suspension-evidence)
-now cover a workspace switch and restoration. The
-[collection controls](#python-collection-evidence) cover ownership,
-transfer and cleanup without a display. The
-[notebook collection controls](#notebook-collection-evidence) cover implicit
-and explicit displays, pinned outputs, awaited selection and redisplay.
+**Evidence · 2026-12-24.** Seventeen of 32 tasks are verified.
+[Phases 0 and 1](#phase-0) cover routing, delayed closure, notebook
+attachment and add-on state. [Phase 2](#phase-2) covers Python ownership,
+transfer and notebook display. [Phase 3](#phase-3) records the matched
+GPU comparison, draw and capture ownership, and 30 cycles in one kernel.
+[Phase 4](#phase-4) verifies keyboard navigation, independent collections,
+redisplay and the [result destinations](#result-destinations).
 
-**Work in progress.** The [client migration inventory](#client-migration-inventory)
-records the owner decisions and conditional version floors. The
+**Work in progress.** Follow [TopoMT #202](https://git.uibcdf.org/MolI/topomt/issues/202)
+for its receiving revision. [MolSysMT #773](https://git.uibcdf.org/MolI/molsysmt/pulls/773)
+owns the panel controls for the new destination list. The
 [human walkthrough](pre_1_0_human_review.md#studio-in-jupyterlab)
-can continue on the current API.
+can continue independently of the integration.
 
 ## How to resume
 
@@ -291,7 +291,7 @@ A local prototype can exercise membership before the paired switch.
 | --- | --- | --- | --- |
 | 2.1 | 1.4 | verified | The [Python collection controls](#python-collection-evidence) cover empty construction, order, names, selection, removal, transfer, close and rollback without allocating widgets. |
 | 2.2 | 2.1 | verified | The [notebook collection controls](#notebook-collection-evidence) cover implicit ownership, explicit display, output-specific draw acknowledgement, live membership, pinning and redisplay. Each member retains its scene and history. |
-| 2.3 | Start | active | Six owners confirmed the [receiving bases](#client-migration-inventory). The current pair passed the [form control](#paired-form-control). TopoMT confirmation and the candidate revisions remain open. |
+| 2.3 | Start | active | Six owners confirmed the [receiving bases](#client-migration-inventory). The current pair passed the [form control](#paired-form-control). TopoMT confirmation and the final integration revisions remain open. |
 | 2.4 | 2.2, 2.3 | pending | Exercise the rename on compatible revisions before integrating it. Check both import orders, conversion, `msm.view`, existing-view input, 181L extraction, session recovery and add-on discovery. Prove `Viewer` cannot pass as a molecular form. Review intentional inventory changes and update migration notes. |
 
 ```bash
@@ -310,8 +310,8 @@ welcome view during a last-member transfer. Closing the active member
 selects its right neighbour or its left neighbour, or adds an empty view.
 Closing the collection detaches its members. The group is collectible
 after Python drops its final reference. MolSysMT recognizes individual
-members as `molsysviewer.MolSysView`. It rejects the collection as a
-molecular form. The coordinated rename is still scheduled for 2.4.
+members as `molsysviewer.View` with the coordinated detector. It rejects
+the collection as a molecular form.
 
 The combined Python check passed 774 tests with one skip for the older
 MolSysMT entry point. The live JupyterLab check and both OpenCASTp panel
@@ -426,6 +426,49 @@ The 181L input digest was
 python -B -m pytest --receptor=llm tests/integration/test_molsysmt_view_contract.py tests/integration/test_molsysmt_integration.py tests/test_view_lifecycle.py::test_181l_load_edit_extract_and_save_without_notebook_widgets tests/test_viewer_collection.py::test_molsysmt_recognizes_members_independently_of_their_collection tests/test_new_view.py
 ```
 
+### Class migration preview
+
+The initial [`migration/view-class` at `9e122d84`](https://git.uibcdf.org/MolI/molsysviewer/commit/9e122d84ddce7163a13e4767506ffb4690dcbbab)
+ran in a separate checkout with the coordinated MolSysMT PR. It descends
+from `38ded142`, which contains the working reference guard. The preview
+exports the real `molsysviewer.viewer.View` at both paths and tests the
+absence of the old alias. The public contract still has 1,035 declarations.
+Normalizing the class name gives identical contract, stability and
+inventory data. The native argument validator accepts the local class
+directly. Other forms still use MolSysMT detection.
+
+The 2026-12-24 paired preview used separate Git archives of MolSysViewer
+`9e122d84ddce7163a13e4767506ffb4690dcbbab` and [MolSysMT #772](https://git.uibcdf.org/MolI/molsysmt/pulls/772)
+at `5be0f67014474c80a4539145f5b9f07f62aa7594`. The native tree was
+unchanged from `eb3afa8784` and the Rust digest matched the paired
+control above. Both import orders, the 181L ligand, session and add-on
+checks, the public inventory and collection ownership passed.
+Linux, Python 3.14.10, 90 passed and one Jupyter test deselected.
+The two fresh processes verified the actual module origins and hashes.
+This is a branch preview. Keep 2.4 pending for integration on the
+agreed revisions, with the client dispositions, pins and migration notes.
+
+```bash
+python -B -m pytest --receptor=llm -m "not jupyter_runtime" tests/integration/test_molsysmt_view_contract.py tests/integration/test_molsysmt_integration.py tests/test_view_lifecycle.py::test_181l_load_edit_extract_and_save_without_notebook_widgets tests/test_viewer_collection.py tests/test_new_view.py tests/test_public_api_contract.py tests/test_public_api_inventory.py tests/test_public_entrypoint_contract.py
+```
+
+With the previous MolSysMT revision, 85 local tests passed and two were
+deselected. The old detector rejected the new class and the old MolSysMT
+and OpenCASTp entry points still imported `MolSysView`.
+The refreshed branch combines the migration with the 4.2 base
+`fc8ebd933bb99b425b361a3fbd128a2008b602e4`. It preserves the four-field
+draw stamp and updates the public autosummary, executable notebooks and
+developer examples. With the isolated MolSysMT candidate above, the
+focused controls passed except for the public reference, which still
+named the former class. The corrected reference passed all five import
+and link checks. The previous OpenCASTp entry point still imports the
+old class. Its owner has been notified. Retire the temporary branch
+after the coordinated change.
+
+```bash
+python -B -m pytest --receptor=llm tests/test_public_api_contract.py tests/test_public_api_inventory.py tests/test_public_entrypoint_contract.py tests/test_viewer_collection.py tests/test_new_view.py tests/test_view_lifecycle.py::test_181l_load_edit_extract_and_save_without_notebook_widgets -k 'not jupyter_runtime and not molsysmt_recognizes_members' -m 'not jupyter_runtime'
+```
+
 ## Phase 3
 
 Compare the [three rendering strategies](view_and_viewer_work_plan.md#rendering-and-molecular-storage)
@@ -434,10 +477,10 @@ copies independent for this comparison.
 
 | Task | After | State | Change and evidence |
 | --- | --- | --- | --- |
-| 3.1 | 0.5, 2.2 | pending | Extend the benchmark around `devtools/benchmarks/rendering_181l.py` and `molsysviewer/js/tests/perf/`. Record a matched single-view control, then define switch-time and memory budgets before selecting a strategy. Keep inputs, renderer, screen size and sampling procedure fixed. |
-| 3.2 | 3.1 | pending | Connect `viewer/frontend_requests.py` to the actual draw in `managers/canvas-draw.ts` and `managers/viewer-controller.ts`. Check the initiating output, request, committed frame and controls together. Cancel during a slow draw, then capture immediately after a successful await. |
-| 3.3 | 3.2 | pending | Compare keeping every view mounted, restoring on demand and using a bounded cache. Exercise `viewer/popup_snapshot.py`, `transport/endpoints.py`, `managers/camera-sync.ts` and `managers/trajectory-sync.ts`. Confirm one clock per view, correct picks and camera after eviction, hidden edits and context loss. Inject a failed restore and keep the previous view usable. |
-| 3.4 | 3.3 | pending | Script switches through real controllers before building the tab strip. Run [acceptance step 6](view_and_viewer_work_plan.md#acceptance-exercise) with 1, 2 and 10 views and 30 cycles. Report median and p95, peak and settled memory, retained objects and contexts. Reject wrong draws and unbounded retention before comparing speed. Record the choice, limits and fallback. |
+| 3.1 | 0.5, 2.2 | verified | The [matched control](#collection-baseline-and-budgets) fixes the scene, renderer, viewport and resource limits before the strategy comparison. |
+| 3.2 | 3.1 | verified | The [notebook receiver](#collection-draw-and-recovery) checks the initiating mount, applied scene, cancellation and immediate PNG capture with a second live output. |
+| 3.3 | 3.2 | verified | The [renderer comparison](#collection-renderer-decision) covers three strategies. The [recovery controls](#collection-draw-and-recovery) cover the shared trajectory clock, hidden edits, failed restoration, camera and cavity picking. |
+| 3.4 | 3.3 | verified | The [30-cycle results](#collection-renderer-decision) cover 1, 2 and 10 views, trajectory coordinates and cleanup in one Jupyter kernel. The decision includes limits and the fallback. |
 
 ```bash
 python -B -m pytest --receptor=llm tests/test_camera_intent_revision.py tests/test_image_export_request.py tests/test_movie_async_ownership.py tests/test_canvas_popup_mirror.py
@@ -455,6 +498,104 @@ python -B devtools/benchmarks/rendering_181l.py run "${MSV_DATA:?}" "${MSV_RUN:?
 python -B devtools/benchmarks/rendering_181l.py verify "${MSV_RUN:?}" --same-inputs
 ```
 
+### Collection baseline and budgets
+
+The [shared receipt](development_data.md#december-24-collection-renderer-comparison)
+records the base `82ca6f13946a3fd96adc29da810e8fd1701bdbc8`, source
+hashes and MolSysMT `eb3afa878471cc301a7fd75f856b8b6f81f68331`.
+Linux, `MolI_dev@3.14`, Python 3.14.10, Node 24.22.3, Chromium
+159.0.8154.58, ANGLE/EGL on RTX 2080 Ti device 0, 1920 × 1080, DPR 1.
+The GPU samples used the browser PID. The three independent reference
+launches used the recovered 181L cut with 1,441 atoms, 53 lining atoms,
+two mouths and the Asp10 O anchor. Median mount time was 5,086.45 ms.
+The highest orbit p95 was 16.90 ms. Mol* counted 771,455,805 bytes
+before capture and 936,933,997 bytes after it.
+
+[The driver](../devtools/benchmarks/rendering_181l.py) fixed the limits
+from those launches before measuring switches. Cold mount uses 1.5 times
+the slowest mount (7,732.12 ms). For an already resident scene, six times
+the highest orbit p95 gives 101.4 ms. The WebGL limit is 1.25 times peak
+post-capture allocation (1,171,167,496 bytes). The sampled browser RSS
+limit is twice the highest post-orbit reading (2,802,560 KiB). Stop when
+the WebGL limit is exceeded or the device reserve falls below 512 MiB.
+
+### Collection draw and recovery
+
+The [collection presenter](../molsysviewer/viewer/collection_presentation.py)
+binds a request to the output and mount. A new mount restores the last
+camera. The [controller](../molsysviewer/js/src/managers/viewer-controller.ts)
+waits for a fresh draw with the right atom count, frame, idle scene and
+current projections. [Capture requests](../molsysviewer/viewer/frontend_requests.py)
+reject a second mount's reply and retire when their own canvas leaves.
+[Notebook motion](../molsysviewer/js/src/managers/notebook-motion.ts)
+assigns one trajectory clock per live view and relays applied frames.
+
+JupyterLab with Chromium/SwiftShader ran the
+[collection receiver](../tests/_jupyter_viewer_collection.mjs).
+Cancellation during a paused draw left the old tab usable. The immediate
+PNG came only from the initiating collection output, cell 6. Losing
+WebGL during a hidden view's restoration rejected that switch. Retrying
+restored frame 5 and camera position `[0, 0, 45]` while the pinned view
+kept frame 2. The two live outputs had one playback timer. Playback
+continued on the pin after switching tabs and stopped on request.
+A separate physical GPU check after four switches picked the native
+OpenCASTp surface and matched the 53 source atom indices.
+The endpoint lifecycle test revoked the old popup and authenticated a
+fresh session. The mixed popup exercise remains in phase 4.
+
+```bash
+MOLSYSVIEWER_JUPYTER_TEST=1 python -B -m pytest --receptor=llm tests/test_viewer_collection.py -m jupyter_runtime
+```
+
+### Collection renderer decision
+
+[The browser driver](../molsysviewer/js/tests/perf/181l-collection.mjs)
+measured controller work from selection to the correct draw. Each view
+used independent molecular data and its own camera. The first column
+of timings includes controller creation. Reconstructed scenes pay the
+replay cost. The warm limit applies only to a resident hit. Values are
+milliseconds, browser RSS in KiB and sampled framebuffer in MiB.
+
+| Strategy and views | Switches | First | Median | p95 | Peak RSS | Settled RSS | Peak framebuffer | Contexts |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Resident, 1 | 30 | 2,271.1 | 13.75 | 15.3 | 1,335,216 | 1,080,768 | 611 | 1 |
+| Restore, 2 | 30 | 2,274.2 | 505.3 | 646.0 | 1,616,420 | 1,099,956 | 628 | 1 |
+| Restore, 10 | 30 | 2,611.5 | 551.15 | 678.3 | 1,632,160 | 1,110,264 | 629 | 1 |
+| Reopen, 10 available | 30 | 2,369.0 | 581.5 | 660.4 | 1,517,688 | 1,103,924 | 614 | 1 |
+| Restore, 2 pentalanine views | 30 | 1,569.4 | 212.05 | 302.6 | 1,435,484 | 1,067,872 | 574 | 1 |
+
+Both resident and two-entry cache strategies crossed the WebGL limit at
+the first switch (1,542,911,610 bytes). Their peak sampled framebuffers
+were 1,043 and 1,033 MiB. Neither produced a 30-switch percentile.
+Single-controller replay kept the 181L allocation at 771,455,805 bytes
+and met the cold and memory limits. Choose replay for further integration.
+The current notebook still stages the candidate alongside the committed
+canvas so a failed draw can leave the original usable. Before replacing
+that path, require a bounded recovery of the old scene and repeat the
+failure and pinned-output controls. The replay timings exclude notebook
+transport. Only the one-view control measured a warm hit.
+
+The reopen case created and disposed a controller for each cycle in one
+browser. All completed runs ended with zero live retired controllers and
+zero canvases after bounded collection. The trajectory case checked the
+actual coordinates of each native frame against pentalanine `[0, 8, 3]`.
+In one separate Jupyter kernel the [lifetime control](../tests/_jupyter_collection_lifetime.py)
+opened, switched and cleared 30 collections. Each cycle returned to the
+original widget registry and released its collection and two views.
+The first browser probe retained all 60 controllers through its DOM
+lookup. A single-cycle diagnostic removed the lookup on disposal. The
+repeated 30-cycle control used weak references alone and found zero
+retained controllers on the first collection. Both notebook processes
+retired their browser trees. Kernel peak RSS and continuous device memory
+are outside these sampled browser measurements.
+
+The development runtime SHA-256 was
+`12105677b4ecda79989c55fa9655646ca2cbf4d38ea166a3eb276fd2f0ebd7fa`.
+TypeScript, 541 JS units, endpoint lifecycle and both notebook checks
+passed. The focused Python selection reported 165 passed, 11 skipped
+for optional publication, picking or installed inputs and four deselected.
+The installed pair, hosted and visible Qt checks remain separate.
+
 ## Phase 4
 
 Use the [popup targets](view_and_viewer_work_plan.md#popup-targets),
@@ -464,8 +605,8 @@ Keep a collection ID separate from the existing view identity on the wire.
 
 | Task | After | State | Change and evidence |
 | --- | --- | --- | --- |
-| 4.1 | 3.4 | pending | Connect collection activation to `viewer/runtime_router.py`, `messages/runtime-router.ts`, `index.ts` and the tab strip in `ui/`. Test two collections, duplicate names, hidden edits, keyboard focus and repeated `.show()` calls. Clear all outputs, recover via `view.viewer.show()` and retain object identity. |
-| 4.2 | 4.1 | pending | Route panel and plot results through `presentations.py`, `result_plots.py`, `ui/presentation-surface.ts` and `managers/viewer-controller.ts`. Offer only supported destinations. Retry a blocked window using the same handle and check that a late result never steals focus. |
+| 4.1 | 3.4 | verified | The [two-collection receiver](#independent-collection-tabs) verified output-specific draws, hidden edits, duplicate titles, keyboard focus and recovery of the original objects. |
+| 4.2 | 4.1 | verified | The [result destinations](#result-destinations) cover panel and plot routing, retry by handle and focus after a late completion. |
 | 4.3 | 4.1 | pending | Add independent mode controls in `ui/controls.ts` and `ui/panel-shell.ts`. Coordinate `managers/popup-host.ts`, `messages/popup-channel.ts`, `popup/popup-logic.ts` and `viewer/popup_snapshot.py`. Test both modes, fresh authenticated bindings, failed mounting and a disabled provider. A panel without a canvas cannot supply a pick or capture. |
 | 4.4 | 4.2, 4.3 | pending | Transfer and rejoin through the collection API. Reject stale generations after A → B → A. Test a failed destination draw, an absent former owner, closing the source canvas first and blocked reattachment. Check membership, pinned windows, followers and local Studio drafts. |
 | 4.5 | 4.4 | pending | Add a real notebook case for the [four mode combinations](view_and_viewer_work_plan.md#mixed-window-exercise) to the Jupyter harness. Check the pending translation, OpenCASTp completion, changed input and all 30 cycles. Record provider revisions and verify the measured budgets again on the integrated tab strip. |
@@ -480,6 +621,90 @@ MOLSYSVIEWER_JUPYTER_TEST=1 python -B -m pytest --receptor=llm tests/test_jupyte
 These cases protect existing behaviour. Register the new mixed-window
 selector and include it in the handoff. Run the interactive exercise
 without requiring the future project reader.
+
+### Independent collection tabs
+
+The [tab strip](../molsysviewer/js/src/ui/collection-surface.ts) keeps
+buttons by member identity. Left and Right wrap within one collection.
+Home and End move focus to the first and last tabs. Enter and Space
+request activation. The selected tab changes on draw commitment.
+The [presentation](../molsysviewer/viewer/collection_presentation.py)
+checks the collection, client, current generation and visible mount.
+The [member router](../molsysviewer/viewer/runtime_router.py) sends the
+draw with the member session, collection operation ID, generation and
+ticket. The [browser router](../molsysviewer/js/src/messages/runtime-router.ts)
+checks the initiating output and canvas before resolving the request.
+
+In [the notebook case](../tests/_jupyter_collection_tabs.py), both
+collections were named Study and all four members were named Trial.
+On the original runtime, Right left focus on the first tab. After the
+keyboard fix, a second output reset the first camera by broadcasting
+a fresh structure load. Scoping the bootstrap to the new mount preserved
+the camera. The stationary follower then lacked playback metadata.
+The targeted frame projection now includes that state even while paused.
+
+The [browser receiver](../tests/_jupyter_viewer_collection.mjs) verified
+independent keyboard selection and a forced follower. After clearing
+every output, `view.viewer.show()` recovered both collections with their
+original Python members and order. The first retained pentalanine frame
+5 and camera position `[0, 0, 45]`. The second retained dialanine frame 0.
+The earlier receiver also passed cancellation, pinned playback, immediate
+capture and context-loss recovery.
+
+Tested on `ed2dc54e9c6159c810cc50d3d17e51b19cdbe3e6` plus this change,
+with an isolated archive of MolSysMT `eb3afa878471cc301a7fd75f856b8b6f81f68331`
+including its tools add-on and the Rust binary verified above.
+The live migration checkout had already changed its form detector.
+Linux, Python 3.14.10, JupyterLab 4.6.6, AnyWidget 0.11.0,
+Node 24.22.3 and Chromium with SwiftShader. The development runtime
+SHA-256 was `389df59430332b601a0951c546b8fc972d6816eff5a5fb7cc608f05142d06726`.
+TypeScript, 542 JS units, widget seam and both Jupyter tests passed.
+The focused Python checks reported 145 passed and three deselected.
+The hosted and installed checks remain separate.
+
+```bash
+python -B -m pytest --receptor=llm -m "not jupyter_runtime and not qt_runtime" tests/test_viewer_collection.py tests/test_runtime_router.py tests/test_runtime_seam_integration.py tests/test_popup_snapshot.py tests/test_studio_live_capture.py tests/test_view_presentations.py tests/test_camera_intent_revision.py
+npm --prefix molsysviewer/js run test:e2e:widget-seam
+MOLSYSVIEWER_JUPYTER_TEST=1 python -B -m pytest --receptor=llm tests/test_viewer_collection.py::test_independent_collection_tabs_in_jupyterlab tests/test_viewer_collection.py::test_collection_switch_and_redisplay_in_jupyterlab
+```
+
+### Result destinations
+
+The [notebook presenter](../molsysviewer/js/src/ui/presentation-surface.ts)
+supplies the live collection binding. The [panel proxy](../molsysviewer/js/src/managers/viewer-controller.ts)
+exposes `model.presentation_destinations()` and accepts `tab` in
+`model.present_view`. The [plot](../molsysviewer/js/src/ui/result-plot-overlay.ts)
+shows the same choices. A collection prefers a new tab, a pinned output
+prefers notebook placement and the desktop host offers its native window.
+The [provider PR](https://git.uibcdf.org/MolI/molsysmt/pulls/773) supplies
+MolSysMT's own panel buttons. Its host receiving is separate.
+
+The [presentation service](../molsysviewer/presentations.py) adopts a
+result once. Only the live initiating output can request a switch. A late
+result joins the collection ready for selection. Failed drawing retains
+the same handle. The [plot receiver](../tests/_jupyter_result_plots.mjs)
+blocked the first browser reservation, then opened the same 22-atom
+result on a fresh click with a single calculation. It held a second
+plot request across a keyboard switch. Its 62-atom result appeared as a
+third tab while Other kept focus. Selecting it again from the source
+reused the original object. The two earlier controls verified inline
+placement, repeated outputs, delayed close and redisplay.
+
+On `5f7dc727a3b8fd046a9275cc2609b35485082300` plus this change,
+MolSysMT `eb3afa878471cc301a7fd75f856b8b6f81f68331`, Python 3.14.10,
+JupyterLab 4.6.6 and Chromium/SwiftShader, all three notebook checks
+passed. The initial runtime lacked the selector. The rebuilt runtime
+SHA-256 was `ac7faf552e967c0dacec2655512800f7345efa4eb871b7ebc49832a7f3a40992`.
+TypeScript and 542 JavaScript tests passed. Python reported 127 passed,
+one legacy entry point skipped and six deselected. The failed-draw test
+passed separately after supplying an asyncio loop. Qt offscreen passed
+native window ownership. Visible Qt and installed evidence remain separate.
+
+```bash
+python -B -m pytest --receptor=llm -m "not jupyter_runtime and not qt_runtime" tests/test_view_presentations.py tests/test_result_plots.py tests/test_viewer_collection.py tests/test_view_close_failure.py tests/test_addons.py tests/test_addon_read_only_actions.py tests/test_runtime_seam_integration.py tests/test_repr_mimebundle.py
+MOLSYSVIEWER_JUPYTER_TEST=1 python -B -m pytest --receptor=llm -m jupyter_runtime tests/test_result_plots.py
+python -B -m pytest --receptor=llm tests/test_qt_presentations.py::test_native_independent_result_window_ownership
+```
 
 ## Phase 5
 

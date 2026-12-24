@@ -25,7 +25,7 @@ If you rename, remove, or change behavior here, you update docs and add tests.
 
 ### Migrating the view class
 
-This branch replaces `MolSysView` with `View` at both Python import paths.
+The class `View` replaces `MolSysView` at both Python import paths.
 Use `molsysviewer.View` or `molsysviewer.viewer.View` for a scene.
 Use `molsysviewer.Viewer` for a collection. The corresponding MolSysMT
 form key is `molsysviewer.View`. Use the coordinated MolSysMT revision

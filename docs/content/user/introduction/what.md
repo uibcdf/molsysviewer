@@ -31,7 +31,7 @@ In a nutshell:
 - **Mol\*** does the rendering and interactive graphics in the browser.
 
 You do not need to learn Mol\* internals to be productive. Most of the time you will
-work with a single object: {class}`molsysviewer.viewer.MolSysView`.
+work with a single object: {class}`molsysviewer.viewer.View`.
 
 ## A gentle mental model
 

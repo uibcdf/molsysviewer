@@ -9,6 +9,33 @@ import pytest
 from devtools.benchmarks.rendering_181l import run, summarize
 
 
+def test_collection_measurement_rejects_incomplete_or_retained_runs():
+    from devtools.benchmarks.rendering_181l import collection_summary
+
+    budget = {"cold_ms": 100, "warm_ms": 20, "webgl_bytes": 50, "rss_kib": 100}
+    draw = {"correct": True, "elapsed_ms": 10, "contexts": 1, "bytes": 30, "hit": False}
+    report = {
+        "strategy": "restore",
+        "count": 2,
+        "cycles": 2,
+        "draws": [{**draw, "index": index} for index in (0, 1, 0)],
+        "memory": [{"rssKiB": 60}],
+        "remaining_canvases": 0,
+        "retired_live": 0,
+    }
+    assert collection_summary(report, budget)["completed"]
+    with pytest.raises(ValueError, match="Incomplete"):
+        collection_summary({**report, "draws": report["draws"][:2]}, budget)
+    with pytest.raises(ValueError, match="retained"):
+        collection_summary({**report, "retired_live": 1}, budget)
+    with pytest.raises(ValueError, match="Invalid"):
+        collection_summary({**report, "draws": [{**draw, "correct": False}, *report["draws"]]}, budget)
+    report["draws"][1]["bytes"] = 60
+    report["draws"].pop()
+    rejected = collection_summary(report, budget)
+    assert not rejected["completed"] and not rejected["within_memory"]
+
+
 def test_publication_rejects_swapped_session_missing_key_and_wrong_anchor(tmp_path):
     from devtools.benchmarks.rendering_181l import PUBLICATION, REFERENCE, check_pixels, manifest, verify
     from PIL import Image

@@ -133,6 +133,26 @@ def test_pre_ready_explicit_intent_is_detached_delivered_once_and_primary_only(t
         assert poses(messages) == [], "ready/reconnect must not replay an already delivered pose"
 
 
+def test_second_canvas_bootstraps_only_its_own_scene_and_retired_ready_is_ignored():
+    with msv.demo["dialanine"] as view, msv.Viewer(view):
+        widget = view.widget
+        for mount in ("original", "follower"):
+            widget._receive_canvas_lifecycle(
+                view, {"event": "widget_canvas_lifecycle", "mounted": True, "mount_id": mount}
+            )
+        view._ready = True
+        view.camera.set_snapshot(POSE)
+        messages = observe(view)
+        view._handle_frontend_event({"event": "ready", "canvas_mount_id": "retired"})
+        assert not messages
+        view._handle_frontend_event({"event": "ready", "canvas_mount_id": "follower"})
+        assert any(message["op"] == "load_molsys_payload" for message in messages)
+        assert all(message["canvas_mount_id"] == "follower" for message in messages)
+        frame = next(message for message in messages if message["op"] == "set_trajectory_frame")
+        assert frame["playback_projection"] == view.export_state()["view"]["playback"]
+        assert view.camera.get_snapshot() == POSE
+
+
 def test_independent_static_export_starts_a_fresh_revision_domain_without_mutating_live_intent():
     with msv.demo["dialanine"] as view:
         view._ready = True

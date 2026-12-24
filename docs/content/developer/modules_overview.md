@@ -4,7 +4,7 @@ _Last updated: 2026-05-22_
 This page is a historical snapshot of how MolSysViewer was described during the initial architecture phase.
 It is still useful as a conceptual map, but the current source of truth is always the code.
 
-## 1. `MolSysView` (Python facade)
+## 1. `View` (Python facade)
 
 **Package:** `molsysviewer/viewer/`
 
@@ -23,7 +23,7 @@ Responsibilities
 Current package split
 
 - `core.py`
-  - High-level `MolSysView` facade orchestration and central class definition.
+  - High-level `View` facade orchestration and central class definition.
 - **Mixins** (modular core split):
   - `regions.py`: Manages spatial regions and atom selection logic.
   - `panel_mode.py`: Manages sidebar panel rendering and dynamic workspace contexts.
@@ -42,7 +42,7 @@ Current package split
 - `representations.py`, `presets.py`
   - Normalization tables and preset resolution.
 
-In practice, `MolSysView` plays multiple “logical module” roles:
+In practice, `View` plays multiple “logical module” roles:
 
 
 - **basic**: info, show/hide/isolate, visibility reset.

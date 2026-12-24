@@ -13,7 +13,7 @@
 ```python
 import molsysviewer as msv
 
-# Returns a fresh MolSysView with the system already loaded
+# Returns a fresh View with the system already loaded
 view = msv.demo["1TCD"]
 view.show()
 ```

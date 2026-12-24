@@ -10,67 +10,68 @@ Core entrypoints
    :toctree: autosummary
    :nosignatures:
 
-   molsysviewer.MolSysView
+   molsysviewer.View
+   molsysviewer.Viewer
    molsysviewer.new_view
    molsysviewer.demo
 
-MolSysView: core operations & loading
+View: core operations & loading
 -------------------------------------
 
 .. autosummary::
    :toctree: autosummary
    :nosignatures:
 
-   molsysviewer.MolSysView.load
-   molsysviewer.MolSysView.chemical_state_index
-   molsysviewer.MolSysView.apply_system_edit
-   molsysviewer.MolSysView.reset_viewer
-   molsysviewer.MolSysView.zoom
-   molsysviewer.MolSysView.focus_selection
-   molsysviewer.MolSysView.focus_region
-   molsysviewer.MolSysView.reset_camera
-   molsysviewer.MolSysView.get_camera_snapshot
-   molsysviewer.MolSysView.set_camera_snapshot
-   molsysviewer.MolSysView.clear_decorations
+   molsysviewer.View.load
+   molsysviewer.View.chemical_state_index
+   molsysviewer.View.apply_system_edit
+   molsysviewer.View.reset_viewer
+   molsysviewer.View.zoom
+   molsysviewer.View.focus_selection
+   molsysviewer.View.focus_region
+   molsysviewer.View.reset_camera
+   molsysviewer.View.get_camera_snapshot
+   molsysviewer.View.set_camera_snapshot
+   molsysviewer.View.clear_decorations
 
-MolSysView: trajectory navigation & playback
+View: trajectory navigation & playback
 --------------------------------------------
 
 .. autosummary::
    :toctree: autosummary
    :nosignatures:
 
-   molsysviewer.MolSysView.play
-   molsysviewer.MolSysView.pause
-   molsysviewer.MolSysView.set_play_speed
-   molsysviewer.MolSysView.current_structure_index
-   molsysviewer.MolSysView.get_coordinates
-   molsysviewer.MolSysView.set_coordinates
+   molsysviewer.View.play
+   molsysviewer.View.pause
+   molsysviewer.View.set_play_speed
+   molsysviewer.View.current_structure_index
+   molsysviewer.View.get_coordinates
+   molsysviewer.View.set_coordinates
 
-MolSysView: query operations
+View: query operations
 ----------------------------
 
 .. autosummary::
    :toctree: autosummary
    :nosignatures:
 
-   molsysviewer.MolSysView.info
+   molsysviewer.View.info
 
-MolSysView: state management & callbacks
+View: state management & callbacks
 ----------------------------------------
 
 .. autosummary::
    :toctree: autosummary
    :nosignatures:
 
-   molsysviewer.MolSysView.export_state
-   molsysviewer.MolSysView.import_state
-   molsysviewer.MolSysView.on_hover
-   molsysviewer.MolSysView.off_hover
-   molsysviewer.MolSysView.on_click
-   molsysviewer.MolSysView.off_click
-   molsysviewer.MolSysView.on_context
-   molsysviewer.MolSysView.off_context
+   molsysviewer.View.export_state
+   molsysviewer.View.import_state
+   molsysviewer.View.on_hover
+   molsysviewer.View.off_hover
+   molsysviewer.View.on_click
+   molsysviewer.View.off_click
+   molsysviewer.View.on_context
+   molsysviewer.View.off_context
 
 Version
 -------

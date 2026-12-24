@@ -1,5 +1,6 @@
 import { createSecureRuntimeId } from "../messages/popup-channel";
 import { FloatingDataCard } from "./floating-data-card";
+import type { Destination, TabTarget } from "./presentation-surface";
 
 export type ResultPlotSpec = {
     id: string;
@@ -24,6 +25,8 @@ type Entry = {
     status: HTMLElement;
     request?: string;
     replyTimer?: ReturnType<typeof setTimeout>;
+    destination?: Destination;
+    retry: HTMLButtonElement;
 };
 
 const svgNamespace = "http://www.w3.org/2000/svg";
@@ -36,7 +39,9 @@ export class ResultPlotOverlay {
         private readonly host: HTMLElement,
         private readonly notify: (message: Record<string, unknown>) => void,
         private readonly canSelect: () => boolean,
-        private readonly openResult: (id: string) => Promise<string | void>,
+        private readonly openResult: (id: string, destination: Destination) => Promise<string | void>,
+        private readonly destinations: () => Destination[],
+        private readonly tab: () => TabTarget | undefined,
     ) {}
 
     set(specs: ResultPlotSpec[]): void {
@@ -94,6 +99,20 @@ export class ResultPlotOverlay {
         status.setAttribute("role", "status");
         status.style.cssText = "min-height:1.4em;overflow:auto;max-height:3.8em;overflow-wrap:anywhere";
         const pointX = (index: number) => 5 + 90 * (index + 0.5) / spec.points.length;
+        const choices = this.destinations();
+        const chooser = doc.createElement("select");
+        chooser.setAttribute("aria-label", "Result destination");
+        chooser.style.cssText = "float:right;max-width:55%;font:inherit";
+        for (const destination of choices) {
+            const option = doc.createElement("option");
+            option.value = destination;
+            option.textContent = { tab: "New tab", notebook: "Notebook", window: "New window" }[destination];
+            chooser.append(option);
+        }
+        if (choices.length > 1) axis.append(chooser);
+        const retry = doc.createElement("button");
+        retry.type = "button";
+        retry.hidden = true;
         body.append(axis, viewport);
         if (tickPoints.length) {
             const ticks = doc.createElement("div");
@@ -121,9 +140,9 @@ export class ResultPlotOverlay {
             xAxis.textContent = spec.x_label;
             body.append(xAxis);
         }
-        body.append(status);
+        body.append(status, retry);
         card.body.append(body);
-        const entry: Entry = { card, status };
+        const entry: Entry = { card, status, retry };
         this.entries.set(spec.id, entry);
 
         const scale = Math.max(...spec.points.map(point => Math.abs(point.value))) || 1;
@@ -197,12 +216,20 @@ export class ResultPlotOverlay {
                 }
                 status.textContent = labels[index];
                 const request = createSecureRuntimeId("result-plot-request");
+                entry.retry.hidden = true;
+                entry.destination = chooser.value as Destination;
+                const tab = entry.destination === "tab" ? this.tab() : undefined;
+                if (entry.destination === "tab" && !tab) {
+                    status.textContent = "The collection is not ready. Select the result again.";
+                    return;
+                }
                 entry.request = request;
                 entry.replyTimer = setTimeout(() => {
                     entry.request = undefined;
                     status.textContent = "The add-on did not respond. Select the result again to retry.";
                 }, 30000);
-                this.notify({ event: "result_plot_selected", card_id: spec.id, key: point.key, request_id: request });
+                this.notify({ event: "result_plot_selected", card_id: spec.id, key: point.key, request_id: request,
+                    ...(tab ? { tab } : {}) });
             });
         });
     }
@@ -211,16 +238,31 @@ export class ResultPlotOverlay {
         const entry = this.entries.get(reply.card_id);
         if (!entry || entry.request !== reply.request_id) return;
         clearTimeout(entry.replyTimer);
-        let message = reply.message;
+        const handle = reply.presentation_id;
+        const destination = entry.destination;
+        if (!handle || !destination) {
+            entry.request = undefined;
+            if (reply.message) entry.status.textContent = reply.message;
+            return;
+        }
+        await this.present(entry, handle, destination, reply.message);
+    }
+
+    private async present(entry: Entry, handle: string, destination: Destination, message?: string) {
+        entry.retry.hidden = true;
         try {
-            if (reply.presentation_id) message = (await this.openResult(reply.presentation_id)) || message;
+            message = (await this.openResult(handle, destination)) || message;
         } catch (error) {
             message = error instanceof Error ? error.message : String(error);
+            entry.retry.textContent = destination === "window" ? "Retry window" : "Retry presentation";
+            entry.retry.onclick = () => {
+                entry.request = handle;
+                void this.present(entry, handle, destination);
+            };
+            entry.retry.hidden = false;
         }
-        if (this.entries.get(reply.card_id) === entry) {
-            entry.request = undefined;
-            if (message) entry.status.textContent = message;
-        }
+        entry.request = undefined;
+        if (message) entry.status.textContent = message;
     }
 
     setBottomInset(pixels: number): void {

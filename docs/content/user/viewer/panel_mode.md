@@ -168,7 +168,7 @@ from the current structure. If playback is paused, it stays paused.
 Two constructor arguments let you choose the controls and panel layout:
 
 ```python
-view = mv.MolSysView(
+view = mv.View(
     controls_mode="compact",
     panel_mode_style="floating",
 )

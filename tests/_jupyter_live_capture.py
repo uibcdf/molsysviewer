@@ -31,7 +31,10 @@ _PROFILES = (
     "scale-movie-mount",
     "result-plots",
     "result-plot-routing",
+    "result-plot-destinations",
     "viewer-collection",
+    "collection-lifetime",
+    "collection-tabs",
     "site-picks",
     "point-placement",
     "studio-review",
@@ -588,7 +591,10 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
             "movie-story",
             "result-plots",
             "result-plot-routing",
+            "result-plot-destinations",
             "viewer-collection",
+            "collection-lifetime",
+            "collection-tabs",
             "site-picks",
             "point-placement",
             "studio-review",
@@ -626,21 +632,24 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
                 if spec is None or spec.origin is None:
                     raise RuntimeError(f"The {profile} receiving profile requires {name}.")
                 expected[name] = spec.origin
-            fixture_profile = {"scale-movie-mount": "scale-movie", "result-plot-routing": "result-plots"}.get(
-                profile, profile
-            )
+            fixture_profile = {
+                "scale-movie-mount": "scale-movie",
+                "result-plot-routing": "result-plots",
+                "result-plot-destinations": "result-plots",
+            }.get(profile, profile)
             fixture = "_jupyter_" + fixture_profile.replace("-", "_") + ".py"
             helpers = runpy.run_path(str(Path(__file__).with_name(fixture)))
             if profile == "studio-review":
                 helpers["prepare_figure"](output)
             options = {"trace_mount": True} if profile == "scale-movie-mount" else {}
-            if fixture_profile in {"result-plots", "viewer-collection"}:
+            if fixture_profile in {"result-plots", "viewer-collection", "collection-lifetime", "collection-tabs"}:
                 expected = {
                     name: (origin, hashlib.sha256(Path(origin).read_bytes()).hexdigest())
                     for name, origin in expected.items()
                 }
                 if fixture_profile == "result-plots":
                     options["two_outputs"] = profile == "result-plot-routing"
+                    options["choose_destination"] = profile == "result-plot-destinations"
             cells = helpers["notebook_cells"](output, expected, **options)
             notebook["cells"] = [
                 {
@@ -695,7 +704,10 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
                     "scale-movie-mount": "_jupyter_scale_movie.mjs",
                     "result-plots": "_jupyter_result_plots.mjs",
                     "result-plot-routing": "_jupyter_result_plots.mjs",
+                    "result-plot-destinations": "_jupyter_result_plots.mjs",
                     "viewer-collection": "_jupyter_viewer_collection.mjs",
+                    "collection-lifetime": "_jupyter_viewer_collection.mjs",
+                    "collection-tabs": "_jupyter_viewer_collection.mjs",
                     "site-picks": "_jupyter_site_picks.mjs",
                     "point-placement": "_jupyter_point_placement.mjs",
                     "studio-review": "_jupyter_studio_review.mjs",
@@ -716,7 +728,12 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
             # five-second capture default and explicit ten-second delays.
             # The PNG profile now includes 30 real cancellation/retry pairs
             # and Movie contention before a full native Studio download.
-            result["browser_timeout_seconds"] = {"full": 420, "movie-story": 360, "png": 360}.get(profile, 240)
+            result["browser_timeout_seconds"] = {
+                "full": 420,
+                "movie-story": 360,
+                "png": 360,
+                "collection-lifetime": 420,
+            }.get(profile, 240)
             if profile == "cycles-movie" and env.get("MOLSYSVIEWER_CYCLES_MOVIE_TEST_FPS") == "24":
                 # This profile starts from 72 uncached projects and replays the
                 # verified films through the API after a real Studio cancellation.

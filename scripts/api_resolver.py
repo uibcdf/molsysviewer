@@ -89,14 +89,14 @@ def _files(roots: Iterable[Path]) -> Iterable[Path]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Resolve documented view.* calls against the live MolSysView API.")
+    parser = argparse.ArgumentParser(description="Resolve documented view.* calls against the live View API.")
     parser.add_argument("roots", nargs="+", type=Path)
     args = parser.parse_args(argv)
 
     import molsysviewer
-    from molsysviewer import MolSysView
+    from molsysviewer import View
 
-    live_view = MolSysView()
+    live_view = View()
     unresolved: list[tuple[Path, int, str]] = []
     for path in _files(args.roots):
         for source, location in _python_sources(path):

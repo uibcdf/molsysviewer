@@ -278,6 +278,23 @@ on the data plane. Validated: full Python suite `1009 passed / 3 skipped`
 popup-channel E2E without skips; dedup, session, action↔payload coherence, and
 the three outbound/inbound guards are mutation-verified.
 
+#### Collection draws in JupyterLab
+
+The collection owns the tab selection. A notebook output sends its
+collection ID, client ID, visible mount, generation, target member and
+ticket to the collection widget. Python checks the binding before it
+requests a draw through that member's widget session. The resulting
+`draw_collection_mount` projection uses `operationId` for the collection
+and `correlationId` for the ticket. The widget adapter validates the
+member, session and endpoints. The browser then checks the collection,
+generation, ticket, client and canvas against the pending draw.
+
+An additional canvas announces its mount with `ready`. The initial
+snapshot for that canvas targets it alone and includes playback metadata
+for the current frame. This preserves the existing camera and allows a
+paused follower to acknowledge the draw. See the
+[two-collection controls](view_and_viewer_implementation.md#independent-collection-tabs).
+
 ### R2. Popup migration
 
 - replace ad hoc `from` routing with endpoint handshake and dispatcher;

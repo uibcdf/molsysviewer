@@ -7,7 +7,7 @@ It captures current engineering direction toward `1.0`, not a frozen promise lis
 
 MolSysViewer already has a solid core:
 
-- Python facade centered on `MolSysView`
+- Python facade centered on `View`
 - TypeScript runtime split into handlers
 - native MolSys payload loading
 - regions / layers / whole abstractions
@@ -29,7 +29,7 @@ The main work is:
 
 Direction:
 
-- keep `MolSysView` relatively small;
+- keep `View` relatively small;
 - grow advanced operations in `molsysviewer.tools`.
 
 Current state:

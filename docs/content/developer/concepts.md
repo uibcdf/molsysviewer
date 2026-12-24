@@ -1,7 +1,7 @@
 # MolSysViewer Concepts (Python ↔ AnyWidget ↔ Mol* ↔ WebGL)
 
 ## Layers and roles
-- **Python layer (`MolSysView`)**: user-facing API, message queue, loaders, shape managers. It owns selections/masks and sends JSON-like messages to the frontend.
+- **Python layer (`View`)**: user-facing API, message queue, loaders, shape managers. It owns selections/masks and sends JSON-like messages to the frontend.
 - **AnyWidget/ipywidgets**: bridges Python to the browser. The generated bundle (`molsysviewer/viewer.js`) runs inside the notebook frontend; Python sends messages, JS responds.
 - **Mol\***: rendering engine inside the JS bundle. It builds meshes, manages state, and talks to WebGL. We reuse Mol\* internals (representations, mesh builders, themes) rather than reimplementing rendering.
 - **WebGL**: the GPU-backed rendering context Mol\* uses to draw. MolSysViewer itself does not touch WebGL directly; Mol\* does.
@@ -28,7 +28,7 @@
 - Mol\* handles the actual rendering pipeline; we focus on data prep, color/alpha mapping, and lifecycle (refs/tags).
 
 ## Key components
-- `MolSysView` (Python): owns widget, masks, loaders, shapes manager; exports static HTML via `view.export.html(...)`.
+- `View` (Python): owns widget, masks, loaders, shapes manager; exports static HTML via `view.export.html(...)`.
 - `MolSysViewerController` (JS): initializes Mol\*, routes messages, manages refs/tags, clears shapes/styles.
 - `js/src/shapes/`: geometry helpers (spheres, pockets, blobs, tubes, ellipsoids, pharmacophore, etc.).
 - `js/src/managers/` and `plugin/`: message handling and structure loading.

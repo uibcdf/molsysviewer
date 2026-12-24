@@ -203,6 +203,30 @@ def test_non_mapping_payload_is_rejected():
 # -- outbound wrapping -------------------------------------------------------
 
 
+def test_collection_draw_projects_to_the_member_session_with_a_correlated_ticket():
+    router = WidgetRuntimeRouter("member", "session")
+    draw = router.collection_draw(
+        collection_id="study",
+        client_id="cell",
+        generation=3,
+        ticket="request",
+        mount="canvas",
+        scene={"structure_index": 2, "n_atoms": 62},
+    )
+    assert draw["viewerId"] == "member" and draw["sessionId"] == "session"
+    assert draw["targetEndpointId"] == "widget-host:session"
+    assert draw["operationId"] == "study" and draw["correlationId"] == "request" and draw["generation"] == 3
+    assert draw["direction"] == "projection" and draw["action"] == "draw_collection_mount"
+    assert draw["payload"] == {
+        "op": "draw_collection_mount",
+        "client_id": "cell",
+        "mount_id": "canvas",
+        "ticket": "request",
+        "structure_index": 2,
+        "n_atoms": 62,
+    }
+
+
 def test_wrap_outbound_projection_keeps_payload_and_stamps_identity():
     router = make_router()
     op = {"op": "set_region_summaries", "summaries": []}

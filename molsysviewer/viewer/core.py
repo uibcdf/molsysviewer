@@ -1587,6 +1587,8 @@ class View(
             }
             if endpoint is not None:
                 message["target_endpoint_id"] = endpoint
+            if request.canvas_mount_id is not None:
+                message["canvas_mount_id"] = request.canvas_mount_id
             self._transmit_widget_message(message)
 
     def _transmit_widget_message(self, message: Mapping[str, Any], buffers: Any = None) -> None:
@@ -1895,6 +1897,18 @@ class View(
                 self._frontend_requests.receive(dict(content), endpoint_id=endpoint)
             return
         if event == "camera_snapshot":
+            mount = content.get("canvas_mount_id")
+            if mount and isinstance(self._widget, MolSysViewerWidget):
+                if mount not in self._widget._canvas_mount_ids:
+                    return
+                selected = self._widget._collection_mount_id
+                if selected is not None and selected != mount:
+                    return
+                if selected is None and self._viewer is not None and self._viewer._presentation is not None:
+                    # A provisional renderer can report its default camera
+                    # before replay. Keep the last committed camera until mounted.
+                    if self._viewer._presentation.has_clients and not self._already_shown:
+                        return
             self.camera._receive_snapshot(content)
             return
         # Lifecycle acknowledgements and frame queries carry no edit intent.
@@ -2013,6 +2027,20 @@ class View(
                 self.widget.layout.width = f"{width}px"
             return
         elif event == "ready":
+            mount = content.get("canvas_mount_id")
+            if mount is not None and isinstance(self._widget, MolSysViewerWidget):
+                if mount not in self._widget._canvas_mount_ids:
+                    return
+                if self._ready and len(self._widget._canvas_mount_ids) > 1:
+                    # An additional output needs its own bootstrap. Broadcasting a
+                    # second structure load would reset the already visible camera.
+                    for message in self._build_embedded_runtime_snapshot():
+                        if message["op"] == "set_trajectory_frame":
+                            # Without a reload on the leader, a stationary frame
+                            # produces no playback event for the newly joined mirror.
+                            message["playback_projection"] = self._export_view_state().get("playback")
+                        self._send_widget_message({**message, "canvas_mount_id": mount})
+                    return
             capabilities = content.get("capabilities")
             self._frontend_capabilities = dict(capabilities) if isinstance(capabilities, Mapping) else {}
             self._ready = True
@@ -3771,9 +3799,15 @@ class View(
         if illumination is not None:
             payload["illumination"] = normalize_illumination(illumination)
         request = self._image_requests.begin(
-            endpoint_id="primary", reply_event="image_export", revision=uuid.uuid4().hex, timeout=timeout_s
+            endpoint_id="primary",
+            reply_event="image_export",
+            revision=uuid.uuid4().hex,
+            timeout=timeout_s,
+            canvas_mount_id=getattr(self._widget, "_collection_mount_id", None),
         )
         payload.update(request_id=request.request_id, capture_revision=request.revision)
+        if request.canvas_mount_id is not None:
+            payload["canvas_mount_id"] = request.canvas_mount_id
         try:
             self._send_widget_message(payload)
         except BaseException:
