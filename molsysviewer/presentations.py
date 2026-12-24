@@ -32,6 +32,7 @@ class _PresentationSurface(anywidget.AnyWidget):
         super().__init__(**kwargs)
         self._owner = owner
         self._clients = set()
+        self._retained_source = None
         self.layout.width = "100%"
         self.layout.height = "auto"
         self.on_msg(self._route)
@@ -74,6 +75,7 @@ class _PresentationSurface(anywidget.AnyWidget):
             source = self._owner._source()
             if not self._clients and source is not None and not source.closed:
                 source._already_shown = False
+                self._retained_source = None
 
 
 class ViewPresentations:
@@ -85,9 +87,12 @@ class ViewPresentations:
     """
 
     def __init__(self, view):
-        self._source = ref(view)
+        self._source = ref(view, self._retire_collected_source)
         self._records = {}
         self._output = None
+
+    def _retire_collected_source(self, _reference):
+        self._source_closed()
 
     @property
     def destinations(self):
@@ -308,5 +313,6 @@ class ViewPresentations:
     def _close_surface(self):
         if self._output is not None:
             output, self._output = self._output, None
+            output._retained_source = None
             output.close()
             output.layout.close()

@@ -31,6 +31,7 @@ _PROFILES = (
     "scale-movie-mount",
     "result-plots",
     "result-plot-routing",
+    "viewer-collection",
     "site-picks",
     "point-placement",
     "studio-review",
@@ -587,6 +588,7 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
             "movie-story",
             "result-plots",
             "result-plot-routing",
+            "viewer-collection",
             "site-picks",
             "point-placement",
             "studio-review",
@@ -632,12 +634,13 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
             if profile == "studio-review":
                 helpers["prepare_figure"](output)
             options = {"trace_mount": True} if profile == "scale-movie-mount" else {}
-            if fixture_profile == "result-plots":
+            if fixture_profile in {"result-plots", "viewer-collection"}:
                 expected = {
                     name: (origin, hashlib.sha256(Path(origin).read_bytes()).hexdigest())
                     for name, origin in expected.items()
                 }
-                options["two_outputs"] = profile == "result-plot-routing"
+                if fixture_profile == "result-plots":
+                    options["two_outputs"] = profile == "result-plot-routing"
             cells = helpers["notebook_cells"](output, expected, **options)
             notebook["cells"] = [
                 {
@@ -692,6 +695,7 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
                     "scale-movie-mount": "_jupyter_scale_movie.mjs",
                     "result-plots": "_jupyter_result_plots.mjs",
                     "result-plot-routing": "_jupyter_result_plots.mjs",
+                    "viewer-collection": "_jupyter_viewer_collection.mjs",
                     "site-picks": "_jupyter_site_picks.mjs",
                     "point-placement": "_jupyter_point_placement.mjs",
                     "studio-review": "_jupyter_studio_review.mjs",

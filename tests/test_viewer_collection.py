@@ -1,7 +1,12 @@
 """The Python collection owns views without starting a display."""
 
+import asyncio
 import gc
+import json
+import os
+import runpy
 import weakref
+from pathlib import Path
 
 import pytest
 from ipywidgets.widgets.widget import _instances
@@ -139,3 +144,107 @@ def test_collection_and_members_are_collectible_after_last_python_reference():
     del view
     gc.collect()
     assert all(ref() is None for ref in refs)
+
+
+def test_display_membership_and_async_rejection_without_a_collection_renderer():
+    from molsysviewer.viewer.frontend_requests import FrontendRequestError
+
+    with msv.demo["dialanine"] as A, msv.demo["pentalanine"] as B:
+        with msv.Viewer(A, B) as viewer:
+            pin = B.show()
+            output = viewer.show()
+            assert viewer.show() is None
+            assert viewer.show(force=True) is output
+            assert pin is B.addons.manager.presentations._output
+            assert output.state["active"]["id"] == A.id
+            assert viewer.active_view is A
+            with pytest.raises(FrontendRequestError):
+                asyncio.run(viewer.activate_view_async(B))
+            assert viewer.active_view is A
+            assert viewer.views == (A, B)
+            B.title = "Second"
+            assert output.state["tabs"][1] == {"id": B.id, "title": "Second"}
+
+
+def test_retired_collection_output_releases_its_python_owner():
+    first = msv.MolSysView()
+    owner = msv.Viewer(first)
+    output = owner.show()
+    refs = weakref.ref(first), weakref.ref(owner)
+    del owner, first
+    gc.collect()
+    assert all(reference() is not None for reference in refs)
+    for event in ("mounting", "unmounted"):
+        output._route(output, {"type": event, "client_id": "notebook"}, [])
+    gc.collect()
+    assert all(reference() is None for reference in refs)
+    assert output.comm is None
+
+
+def test_late_draw_and_other_output_cannot_commit_the_selected_view():
+    async def exercise():
+        with msv.demo["dialanine"] as A, msv.demo["pentalanine"] as B, msv.Viewer(A, B) as viewer:
+            output = viewer.show()
+            generation = output.state["generation"]
+
+            def notify(kind, client, ticket="initial", view=A, mount="initial", **fields):
+                output._route(
+                    output,
+                    {
+                        "type": kind,
+                        "client_id": client,
+                        "view_id": view.id,
+                        "mount_id": mount,
+                        "ticket": ticket,
+                        "generation": generation,
+                        **fields,
+                    },
+                    [],
+                )
+
+            for client in ("first", "follower"):
+                notify("mounting", client)
+                notify("bind", client)
+                notify("mounted", client)
+            task = asyncio.create_task(viewer.activate_view_async(B))
+            await asyncio.sleep(0)
+            obsolete = output._pending.request.request_id
+            notify("bind", "first", obsolete, B, "old-mount")
+            viewer.activate_view(A)
+            with pytest.raises(asyncio.CancelledError):
+                await task
+            latest = output._pending.request.request_id
+            notify("drawn", "first", obsolete, B, "old-mount", structure_index=0)
+            assert viewer.active_view is A
+            notify("bind", "first", latest, A, "initial")
+            notify("drawn", "follower", latest, A, "initial", structure_index=0)
+            assert not output._pending.drawn
+            notify("drawn", "first", latest, A, "initial", structure_index=0)
+            assert output._pending.drawn
+            notify("mounted", "first", latest, A, "initial")
+            assert output._pending is None
+            task = asyncio.create_task(viewer.activate_view_async(B))
+            await asyncio.sleep(0)
+            notify("unmounted", "first")
+            with pytest.raises(RuntimeError):
+                await task
+            assert viewer.active_view is A
+
+    asyncio.run(exercise())
+
+
+@pytest.mark.jupyter_runtime
+def test_collection_switch_and_redisplay_in_jupyterlab(tmp_path):
+    if os.environ.get("MOLSYSVIEWER_JUPYTER_TEST") != "1":
+        pytest.skip("Select MOLSYSVIEWER_JUPYTER_TEST=1 for live collection receiving.")
+    runner = runpy.run_path(str(Path(__file__).with_name("_jupyter_live_capture.py")))["run"]
+    output = tmp_path / "jupyter-viewer-collection"
+    assert runner(output, profile="viewer-collection") == 0, f"Private collection diagnostics: {output}"
+    assert json.loads((output / "observations.json").read_text()) == {
+        "outcome": "passed",
+        "frames": [0, 2, 0],
+        "pinned": True,
+        "follower": True,
+        "redisplayed": True,
+        "transferred": True,
+    }

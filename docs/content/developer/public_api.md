@@ -26,8 +26,8 @@ If you rename, remove, or change behavior here, you update docs and add tests.
 ### Composing views in Python
 
 `molsysviewer.Viewer` and `molsysviewer.viewer.Viewer` refer to the same
-collection class. You can compose and manipulate collections without
-starting a renderer. Interactive collection display is a later step.
+collection class. You can compose and manipulate collections before
+starting a renderer.
 
 ```python
 import molsysviewer as msv
@@ -49,6 +49,14 @@ an existing member between collections. Removing the active view selects
 the next member, the previous member or a fresh welcome view when no
 members remain. Closing the collection detaches its
 members. Close each view explicitly when you are done with its scene.
+
+In Jupyter, put `viewer.show()` at the end of a cell to display the
+collection. The first `view.show()` for an unowned view creates an implicit
+collection, available as `view.viewer`. Call `view.show()` on an owned view
+to request a pinned output. Use `force=True` to request an additional output.
+With a live collection, `await viewer.activate_view_async(view)` completes
+after the initiating canvas draws and presents the requested scene and frame.
+After clearing the outputs, `viewer.show()` restores the same collection.
 
 ### Uniform argument validation
 

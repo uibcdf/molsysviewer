@@ -18,10 +18,10 @@ export const presentationSurface = {
         const lifecycle = (type: "mounting" | "unmounted") => context.model.send({ type, client_id: clientId });
         lifecycle("mounting");
         try {
-            const cleanup = await mountPresentation(context, clientId);
+            const mounted = await mountPresentation(context, clientId);
             return () => {
                 try {
-                    cleanup();
+                    mounted.dispose();
                 } finally {
                     lifecycle("unmounted");
                 }
@@ -33,7 +33,7 @@ export const presentationSurface = {
     },
 };
 
-async function mountPresentation({ model, el }: { model: any; el: HTMLElement }, clientId: string) {
+export async function mountPresentation({ model, el }: { model: any; el: HTMLElement }, clientId: string) {
         el.dataset.molsysviewerPresentationSurface = "true";
         const manager = model.widget_manager;
         if (!manager?.get_model || !manager?.create_view) throw new Error("This notebook cannot present child widgets.");
@@ -211,7 +211,7 @@ async function mountPresentation({ model, el }: { model: any; el: HTMLElement },
         };
         model.on("change:items", changed); model.on("change:source_closed", changed); model.on("msg:custom", response);
         await synchronize();
-        return () => {
+        const dispose = () => {
             disposed = true;
             surfaces.delete(sourceHost);
             model.off("change:items", changed); model.off("change:source_closed", changed); model.off("msg:custom", response);
@@ -222,4 +222,5 @@ async function mountPresentation({ model, el }: { model: any; el: HTMLElement },
             if ((el as any).molsysviewerClosePopup === closeCanvasPopup) delete (el as any).molsysviewerClosePopup;
             sourceView.remove(); el.replaceChildren();
         };
+        return { source: sourceView.el as HTMLElement, dispose };
 }

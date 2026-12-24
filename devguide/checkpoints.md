@@ -14,8 +14,9 @@ from an external result window. The [implementation handoff](view_and_viewer_imp
 records headless scene operations and single-view notebook redisplay.
 Shared add-on state now lives on the view and survives panel remount.
 Participating panels suspend during workspace navigation and resume
-with a fresh binding. The Python `Viewer` collection owns views without
-opening a display. Interactive tabs and popup targeting remain planned.
+with a fresh binding. The Python `Viewer` collection owns views before
+display. Jupyter outputs can follow the collection's tabs or pin a view.
+Independent popup targeting and native Qt collection windows remain planned.
 The next human observation is **Jupyter save and reopen** in the
 [Studio walkthrough](pre_1_0_human_review.md#studio-in-jupyterlab), followed
 by Movie authoring, keyboard navigation and reopening.

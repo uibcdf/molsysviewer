@@ -7,11 +7,10 @@ contract linked from the selected phase before changing that boundary.
 
 ## Current handoff
 
-**Next · 2.2.** Start with the [display rules](view_and_viewer_work_plan.md#jupyter-and-desktop)
-for an implicit collection created by the first `view.show()` and
-an explicit `viewer.show()`. Reuse the headless membership operations
-and the existing single-view presentation service. Verify the target
-display and renderer identity before implementing an awaited activation.
+**Next · 2.3.** Confirm receiving revisions and dependency floors with
+the owners in the [client migration inventory](#client-migration-inventory).
+Use the [coordinated rename](view_and_viewer_work_plan.md#coordinated-rename)
+matrix to record imports, MolSysMT form detection and conversion before 2.4.
 
 **Evidence · 2026-12-23.** [Phase 0](#phase-0) verified result routing
 and delayed closure. [Phase 1](#phase-1) has verified lazy notebook
@@ -21,7 +20,9 @@ also verified shared values across windows and scientific completion after
 the requesting panel closed. The [suspension controls](#panel-suspension-evidence)
 now cover a workspace switch and restoration. The
 [collection controls](#python-collection-evidence) cover ownership,
-transfer and cleanup without a display.
+transfer and cleanup without a display. The
+[notebook collection controls](#notebook-collection-evidence) cover implicit
+and explicit displays, pinned outputs, awaited selection and redisplay.
 
 **Work in progress.** MolSysMT confirmed the class path and form key.
 Coordinate its receiving revision and the client dependency floors
@@ -289,7 +290,7 @@ A local prototype can exercise membership before the paired switch.
 | Task | After | State | Change and evidence |
 | --- | --- | --- | --- |
 | 2.1 | 1.4 | verified | The [Python collection controls](#python-collection-evidence) cover empty construction, order, names, selection, removal, transfer, close and rollback without allocating widgets. |
-| 2.2 | 2.1 | pending | Implement the [display rules](view_and_viewer_work_plan.md#jupyter-and-desktop), including implicit ownership on first `view.show()` and explicit `viewer.show()`. Connect activation and transfer to live hosts. Test async rejection without a renderer and headless membership across redisplay. Keep separate scientific history per view. |
+| 2.2 | 2.1 | verified | The [notebook collection controls](#notebook-collection-evidence) cover implicit ownership, explicit display, output-specific draw acknowledgement, live membership, pinning and redisplay. Each member retains its scene and history. |
 | 2.3 | Start | active | The [client migration inventory](#client-migration-inventory) records the local inputs and form contract. Confirm the class path, form key, compatibility floors and receiving revisions with each owner before 2.4. |
 | 2.4 | 2.2, 2.3 | pending | Exercise the rename on compatible revisions before integrating it. Check both import orders, conversion, `msm.view`, existing-view input, 181L extraction, session recovery and add-on discovery. Prove `Viewer` cannot pass as a molecular form. Review intentional inventory changes and update migration notes. |
 
@@ -316,6 +317,40 @@ The combined Python check passed 774 tests with one skip for the older
 MolSysMT entry point. The live JupyterLab check and both OpenCASTp panel
 lifetime cases passed separately. All 541 TypeScript unit tests and the
 Chromium `test:e2e:panel-popup-welcome` suite passed.
+
+### Notebook collection evidence
+
+The first `view.show()` creates a collection. Explicit collection outputs
+follow its committed tab. Owned views can use a pinned notebook output.
+The [collection contract tests](../tests/test_viewer_collection.py) cover
+the absence of a renderer, a reply from a second output, a superseded
+mount, endpoint removal and owner collection after the final unmount.
+The notebook transport keeps the view alive while a canvas is mounted.
+The registration alone no longer holds a retired notebook view in Python.
+
+The collection waits for a fresh Mol* draw at the scene prefix of the selected
+view and checks the frame, current scene stamp, output, mount and request
+before committing. In JupyterLab the receiving case uses a 22-atom
+dialanine view and a 62-atom pentalanine view fixed at frame 2. It exercises
+two collection outputs, a pinned output, headless membership retained across
+redisplay and a move between live collections. The independent-result
+routing case checks that Close view still targets the initiating output.
+
+On source base `42a1d237` with this change in `MolI_dev@3.14`, the
+scoped Python run passed 657 tests with three live cases excluded by
+the marker selection. Both live cases selected below passed on Chromium,
+with frames 0 → 2 → 0 in the collection, a successful transfer and result
+cells 0, 0, 0, 2, 2, 2 across the routing exercise. TypeScript type checking
+and all 541 JavaScript unit tests passed. The runtime SHA-256 was
+`da325d8dee0aeb8854c97af2e34c3a220aab7db169ebfbba18174223222f6fd7`.
+
+```bash
+MOLSYSVIEWER_JUPYTER_TEST=1 python -B -m pytest --receptor=llm tests/test_viewer_collection.py::test_collection_switch_and_redisplay_in_jupyterlab tests/test_result_plots.py::test_live_result_plot_follows_initiating_notebook_output
+```
+
+Phase 3 qualifies renderer residency, failed restoration and capture after a
+switch. Phase 4 owns popup modes, preserving detached companions during a
+move and the mixed-window tests. Phase 5 adapts the native Qt host.
 
 ### Client migration inventory
 

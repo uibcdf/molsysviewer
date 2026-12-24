@@ -11,6 +11,7 @@ from unittest.mock import patch
 
 import anywidget
 import pytest
+from molsysviewer.widget import MolSysViewerWidget
 
 from molsysviewer import MolSysView
 
@@ -61,6 +62,7 @@ def test_a_duplicated_command_envelope_mutates_once_and_is_acked(monkeypatch):
 
 def test_the_widget_connector_envelopes_control_messages_on_the_wire():
     view = MolSysView()
+    assert isinstance(view.widget, MolSysViewerWidget)
     view._ready = True  # noqa: SLF001
     # Capture BELOW the widget's enveloping (the anywidget base send), so we see
     # exactly what reaches the wire after MolSysViewerWidget.send wraps it.
@@ -169,6 +171,7 @@ def test_frontend_transport_diagnostics_cross_the_envelope_and_reach_smonitor(
     import molsysviewer.viewer.core as core_module
 
     view = MolSysView()
+    assert isinstance(view.widget, MolSysViewerWidget)
     emitted: list[tuple[dict, dict]] = []
     monkeypatch.setattr(
         core_module,
@@ -196,6 +199,7 @@ def test_frontend_transport_diagnostics_cross_the_envelope_and_reach_smonitor(
 
 def test_raw_and_data_plane_messages_reach_the_wire_unwrapped():
     view = MolSysView()
+    assert isinstance(view.widget, MolSysViewerWidget)
     view._ready = True  # noqa: SLF001
     with patch.object(anywidget.AnyWidget, "send") as base_send:
         # data-plane op with buffers, and a raw bootstrap op

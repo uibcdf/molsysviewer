@@ -101,6 +101,13 @@ from .work_file_saves import WorkFileSaves
 _HEADLESS_RENDER_TIMEOUT_S = 45.0
 
 
+def _finalize_notebook_widget(reference):
+    widget = reference()
+    if widget is not None:
+        widget._close_connector()
+        widget.layout.close()
+
+
 class MolSysView(
     SceneRegistryMixin,
     HistoryMixin,
@@ -123,7 +130,8 @@ class MolSysView(
 
     def _repr_mimebundle_(self, include=None, exclude=None):
         """Display a notebook host that can present independent result Views."""
-        return self._display_output()._repr_mimebundle_(include=include, exclude=exclude)
+        output = self.show(force=True, skip_digestion=True)
+        return output._repr_mimebundle_(include=include, exclude=exclude) if output is not None else {}
 
     def _display_output(self):
         if isinstance(self.widget, MolSysViewerWidget):
@@ -164,6 +172,7 @@ class MolSysView(
         widget._owner_callbacks = self._notebook_callbacks
         self._widget = widget
         self._initial_display = None
+        weakref.finalize(self, _finalize_notebook_widget, weakref.ref(widget)).atexit = False
         return widget
 
     @property
@@ -201,7 +210,12 @@ class MolSysView(
 
     @title.setter
     def title(self, title: str) -> None:
-        self._title = _display_title(title)
+        from .collection import _MEMBERSHIP_LOCK
+
+        with _MEMBERSHIP_LOCK:
+            self._title = _display_title(title)
+            if self._viewer is not None:
+                self._viewer._publish_membership()
 
     @signal(tags=["viewer"])
     @digest()
@@ -581,8 +595,15 @@ class MolSysView(
         self.camera = CameraManager(self)
 
         # Register callback for JS->Python messages
+        reference = weakref.ref(self) if transport is None else lambda: self
+
         def _handle_msg(widget, content, buffers):  # type: ignore[override]
-            self._handle_inbound_message(content)
+            view = reference()
+            if view is None:
+                return
+            if isinstance(widget, MolSysViewerWidget) and widget._receive_canvas_lifecycle(view, content):
+                return
+            view._handle_inbound_message(content)
 
         self._widget_message_callback = _handle_msg
         if transport is not None:

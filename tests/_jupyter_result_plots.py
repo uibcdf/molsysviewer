@@ -67,10 +67,10 @@ print('RESULT_PLOT_DONE')
 import asyncio
 import time
 deadline = time.monotonic() + 10
-while view._already_shown and time.monotonic() < deadline:
+while (view._already_shown or view.viewer._presentation.requested) and time.monotonic() < deadline:
     await asyncio.sleep(0.05)
-assert not view._already_shown
-view.show()
+assert not view._already_shown and not view.viewer._presentation.requested
+view.viewer.show()
 """,
         ]
     return [

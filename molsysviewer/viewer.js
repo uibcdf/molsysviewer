@@ -199619,6 +199619,7 @@ var runtime_actions_default = {
     "qt_payload_probe"
   ],
   raw: [
+    "widget_canvas_lifecycle",
     "request_widget_runtime_source",
     "widget_runtime_source",
     "request_popup_source",
@@ -201153,10 +201154,10 @@ var presentationSurface = {
     const lifecycle = (type3) => context2.model.send({ type: type3, client_id: clientId });
     lifecycle("mounting");
     try {
-      const cleanup = await mountPresentation(context2, clientId);
+      const mounted = await mountPresentation(context2, clientId);
       return () => {
         try {
-          cleanup();
+          mounted.dispose();
         } finally {
           lifecycle("unmounted");
         }
@@ -201351,7 +201352,7 @@ async function mountPresentation({ model, el }, clientId) {
   model.on("change:source_closed", changed);
   model.on("msg:custom", response);
   await synchronize();
-  return () => {
+  const dispose2 = () => {
     disposed = true;
     surfaces.delete(sourceHost);
     model.off("change:items", changed);
@@ -201371,7 +201372,179 @@ async function mountPresentation({ model, el }, clientId) {
     sourceView.remove();
     el.replaceChildren();
   };
+  return { source: sourceView.el, dispose: dispose2 };
 }
+
+// src/ui/collection-surface.ts
+var collectionCanvases = /* @__PURE__ */ new WeakMap();
+async function findCanvas(source, signal) {
+  const selector = "[data-molsysviewer-canvas-output]";
+  while (!signal.aborted) {
+    const root = source.matches(selector) ? source : source.querySelector(selector);
+    const canvas = root && collectionCanvases.get(root);
+    if (canvas) return canvas;
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  }
+  throw signal.reason;
+}
+var collectionSurface = {
+  render({ model, el }) {
+    const clientId = createSecureRuntimeId("collection-output");
+    const manager = model.widget_manager;
+    if (!manager?.get_model || !manager?.create_view) throw new Error("This notebook cannot present collection views.");
+    el.dataset.molsysviewerCollection = String(model.get("collection_id"));
+    const navigation = document.createElement("div");
+    navigation.setAttribute("role", "tablist");
+    navigation.style.cssText = "display:flex;flex-wrap:wrap;gap:4px;margin-bottom:4px";
+    const viewport = document.createElement("div");
+    viewport.style.position = "relative";
+    const status = document.createElement("span");
+    status.setAttribute("role", "status");
+    const retry = document.createElement("button");
+    retry.textContent = "Retry";
+    retry.hidden = true;
+    el.append(navigation, viewport, status, retry);
+    let current2, pending, disposed = false;
+    const state = () => model.get("state");
+    const send = (type3, content = {}) => model.send({ type: type3, client_id: clientId, ...content });
+    function retireSwitch() {
+      if (!pending) return;
+      const operation2 = pending;
+      pending = void 0;
+      clearTimeout(operation2.timer);
+      operation2.abort.abort();
+      if (operation2.surface && operation2.surface !== current2) operation2.surface.dispose();
+      else if (!operation2.surface) operation2.host?.remove();
+    }
+    function refreshTabs() {
+      const { tabs, title } = state();
+      navigation.setAttribute("aria-label", title);
+      const buttons = tabs.map((tab, index) => {
+        const button2 = document.createElement("button");
+        button2.type = "button";
+        button2.setAttribute("role", "tab");
+        button2.dataset.viewId = tab.id;
+        const duplicate = tabs.some((other) => other.id !== tab.id && other.title === tab.title);
+        button2.textContent = duplicate ? `${tab.title} (${index + 1})` : tab.title;
+        button2.setAttribute("aria-selected", String(current2?.target.id === tab.id));
+        button2.disabled = !current2;
+        button2.onclick = () => {
+          if (!current2) return;
+          send("select", { view_id: tab.id, mount_id: current2.canvas.id, ticket: createSecureRuntimeId("tab") });
+        };
+        return button2;
+      });
+      navigation.replaceChildren(...buttons.length > 1 ? buttons : []);
+      navigation.style.display = buttons.length > 1 ? "flex" : "none";
+    }
+    function install(operation2, generation) {
+      if (pending !== operation2 || !operation2.surface || state().active.id !== operation2.target.id) return;
+      const previous = current2;
+      current2 = operation2.surface;
+      current2.host.style.cssText = "";
+      current2.host.inert = false;
+      current2.host.removeAttribute("aria-hidden");
+      viewport.dataset.activeViewId = current2.target.id;
+      if (previous && previous !== current2) previous.dispose();
+      retireSwitch();
+      status.textContent = "";
+      retry.hidden = true;
+      refreshTabs();
+      send("mounted", { view_id: current2.target.id, mount_id: current2.canvas.id, ticket: operation2.ticket, generation });
+    }
+    async function prepare(target, ticket, explicit) {
+      retireSwitch();
+      const abort2 = new AbortController();
+      const timer2 = setTimeout(() => abort2.abort(new Error("The view did not finish drawing.")), 3e4);
+      const operation2 = pending = { target, ticket, explicit, abort: abort2, timer: timer2 };
+      let host;
+      try {
+        if (current2?.target.id === target.id) {
+          operation2.surface = current2;
+        } else {
+          host = document.createElement("div");
+          operation2.host = host;
+          host.dataset.molsysviewerCollectionCanvas = target.id;
+          host.inert = true;
+          host.setAttribute("aria-hidden", "true");
+          host.style.cssText = "position:absolute;inset:0 auto auto 0;width:100%;opacity:0;pointer-events:none";
+          viewport.append(host);
+          const sourceModel = await manager.get_model(target.model_id);
+          abort2.signal.throwIfAborted();
+          const child = await mountPresentation({ model: sourceModel, el: host }, clientId + ":" + ticket);
+          const dispose2 = () => {
+            child.dispose();
+            host.remove();
+          };
+          try {
+            const canvas2 = await findCanvas(child.source, abort2.signal);
+            child.source.style.width = "100%";
+            const height = model.get("viewport_height");
+            if (height) child.source.style.height = height;
+            operation2.surface = { target, canvas: canvas2, dispose: dispose2, host };
+          } catch (error2) {
+            dispose2();
+            throw error2;
+          }
+        }
+        abort2.signal.throwIfAborted();
+        const canvas = operation2.surface.canvas;
+        const generation = state().generation;
+        const identity3 = { view_id: target.id, mount_id: canvas.id, ticket, generation };
+        const frame2 = await canvas.draw(ticket, abort2.signal, () => send("bind", identity3));
+        if (pending !== operation2 || disposed) return;
+        if (explicit) send("drawn", { ...identity3, structure_index: frame2 });
+        else install(operation2, generation);
+      } catch (error2) {
+        if (pending !== operation2 || disposed) return;
+        const mountId = operation2.surface?.canvas.id ?? "unbound";
+        retireSwitch();
+        host?.remove();
+        status.textContent = "Could not display this view.";
+        retry.hidden = explicit || !!current2 && current2.target.id === state().active.id;
+        if (explicit) send("failed", { view_id: target.id, mount_id: mountId, ticket });
+        else if (!current2) send("unmounted");
+        if (!explicit && current2) current2.host.inert = true;
+      }
+    }
+    function synchronize() {
+      if (disposed) return;
+      refreshTabs();
+      const active2 = state().active;
+      if (pending?.target.id === active2.id) return;
+      if (!current2 || current2.target.id !== active2.id) {
+        void prepare(active2, createSecureRuntimeId("follow"), false);
+      }
+    }
+    function message(value) {
+      if (disposed || value?.client_id !== clientId) return;
+      if (value.type === "prepare") void prepare({ id: value.id, model_id: value.model_id }, value.ticket, true);
+      if (value.type === "abort" && pending?.ticket === value.ticket) {
+        retireSwitch();
+        synchronize();
+      }
+      if (value.type === "commit" && pending && pending.ticket === value.ticket) install(pending, value.generation);
+      if (value.type === "failed") status.textContent = "Could not switch views.";
+    }
+    retry.onclick = () => {
+      send("mounting");
+      synchronize();
+    };
+    model.on("change:state", synchronize);
+    model.on("msg:custom", message);
+    send("mounting");
+    synchronize();
+    return () => {
+      disposed = true;
+      model.off("change:state", synchronize);
+      model.off("msg:custom", message);
+      retireSwitch();
+      current2?.dispose();
+      send("unmounted");
+      el.replaceChildren();
+    };
+  }
+};
 
 // src/managers/trajectory-sync.ts
 function syncTrajectoryFrames(controller, enabled, send) {
@@ -204967,6 +205140,8 @@ function setupWidgetResizer(host, target, onResize) {
 }
 function render({ model, el, runtimeSource }) {
   el.dataset.molsysviewerCanvasOutput = "true";
+  const collectionMountId = createSecureRuntimeId("view-mount");
+  const collectionDraws = /* @__PURE__ */ new Map();
   const debug = !!model.get("debug_js");
   let disposed = false;
   const visualStateCaptures = new VisualStateCaptureRequests();
@@ -205004,6 +205179,7 @@ function render({ model, el, runtimeSource }) {
     return null;
   };
   sendLog = createLogger(model, debug, sendToPython);
+  sendToPython({ event: "widget_canvas_lifecycle", mount_id: collectionMountId, mounted: true });
   const pendingWorkFileSaves = /* @__PURE__ */ new Map();
   let studioImages;
   const workFileKey = (owner, requestId) => JSON.stringify([owner, requestId]);
@@ -205546,7 +205722,7 @@ function render({ model, el, runtimeSource }) {
       sendLog("error", "[MolSysViewer] Error handling message:", msg, error2);
     });
   };
-  (async () => {
+  const initialReady = (async () => {
     try {
       const initialMessages2 = model.get("initial_messages");
       if (Array.isArray(initialMessages2) && initialMessages2.length) {
@@ -205580,6 +205756,32 @@ function render({ model, el, runtimeSource }) {
       sendLog("error", "[MolSysViewer] Init error:", err);
     }
   })();
+  collectionCanvases.set(el, {
+    id: collectionMountId,
+    async draw(ticket, signal, bind2) {
+      await initialReady;
+      signal.throwIfAborted();
+      return new Promise((resolve, reject) => {
+        const cancel = () => {
+          collectionDraws.delete(ticket);
+          reject(signal.reason);
+        };
+        signal.addEventListener("abort", cancel, { once: true });
+        collectionDraws.set(ticket, (message) => {
+          collectionDraws.delete(ticket);
+          const draw = messageQueue.then(async () => {
+            const controller = await controllerPromise;
+            const canvas = controller.plugin.canvas3d;
+            if (!canvas || disposed) throw new Error("The collection canvas is unavailable.");
+            const frame2 = () => controller.trajectory.getTrajectoryState().currentFrame;
+            return readCanvasDraw(canvas, frame2, 29e3, signal, () => frame2() === message.structure_index);
+          });
+          draw.then(resolve, reject).finally(() => signal.removeEventListener("abort", cancel));
+        });
+        bind2();
+      });
+    }
+  });
   console.log("[MolSysViewer] widget render init");
   sendLog("info", "[MolSysViewer] widget render init");
   const onCustomMsg = (msg, buffers) => {
@@ -205597,6 +205799,11 @@ function render({ model, el, runtimeSource }) {
         return;
       }
       msg = inbound.message;
+    }
+    if (msg.op === "draw_collection_mount") {
+      const draw = msg;
+      if (draw.mount_id === collectionMountId) collectionDraws.get(draw.ticket)?.(draw);
+      return;
     }
     if (msg.op === "studio_action_result") {
       const result2 = msg;
@@ -205704,6 +205911,9 @@ function render({ model, el, runtimeSource }) {
     visualStateCaptures.dispose();
     popupMgr.dispose();
     arrayNativeStream.dispose();
+    sendToPython({ event: "widget_canvas_lifecycle", mount_id: collectionMountId, mounted: false });
+    collectionCanvases.delete(el);
+    collectionDraws.clear();
     disposed = true;
     for (const release of releaseRuntime.splice(0)) release();
     if (wheelTimeout) window.clearTimeout(wheelTimeout);
@@ -205746,6 +205956,7 @@ export {
   bootRemoteBrowserClient,
   bootRemoteRenderedClient,
   bootRenderWorker,
+  collectionSurface,
   compileMovieTimeline,
   index_default as default,
   mountControls,

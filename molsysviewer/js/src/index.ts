@@ -12,7 +12,10 @@ import { StudioImageExports } from "./managers/studio-image-exports";
 import { PopupSceneSnapshots } from "./messages/popup-scene-snapshots";
 import { presentResult } from "./ui/presentation-surface";
 export { presentationSurface } from "./ui/presentation-surface";
-import { waitForCanvasDraw } from "./managers/canvas-draw";
+import { collectionCanvases } from "./ui/collection-surface";
+import { createSecureRuntimeId } from "./messages/popup-channel";
+export { collectionSurface } from "./ui/collection-surface";
+import { readCanvasDraw, waitForCanvasDraw } from "./managers/canvas-draw";
 import { CameraSync, CameraSyncState } from "./managers/camera-sync";
 import { syncTrajectoryFrames } from "./managers/trajectory-sync";
 import { mountControls } from "./ui/controls";
@@ -968,6 +971,8 @@ function setupWidgetResizer(
  */
 export function render({ model, el, runtimeSource }: { model: any; el: HTMLElement; runtimeSource?: string }) {
         el.dataset.molsysviewerCanvasOutput = "true";
+        const collectionMountId = createSecureRuntimeId("view-mount");
+        const collectionDraws = new Map<string, (message: any) => void>();
         const debug = !!model.get("debug_js");
         let disposed = false;
         const visualStateCaptures = new VisualStateCaptureRequests();
@@ -1012,6 +1017,7 @@ export function render({ model, el, runtimeSource }: { model: any; el: HTMLEleme
             return null;
         };
         sendLog = createLogger(model, debug, sendToPython);
+        sendToPython({ event: "widget_canvas_lifecycle", mount_id: collectionMountId, mounted: true });
 
         // The transport owns endpoint identity. Studio payloads cannot choose
         // another canvas or another window as the owner of a pending save.
@@ -1671,7 +1677,7 @@ export function render({ model, el, runtimeSource }: { model: any; el: HTMLEleme
         };
 
         // 7. Handle Python Messages
-        (async () => {
+        const initialReady = (async () => {
             try {
                 const initialMessages = model.get("initial_messages") as ViewerMessage[] | undefined;
                 if (Array.isArray(initialMessages) && initialMessages.length) {
@@ -1709,6 +1715,34 @@ export function render({ model, el, runtimeSource }: { model: any; el: HTMLEleme
             }
         })();
 
+        collectionCanvases.set(el, {
+            id: collectionMountId,
+            async draw(ticket, signal, bind) {
+                await initialReady;
+                signal.throwIfAborted();
+                return new Promise<number>((resolve, reject) => {
+                    const cancel = () => {
+                        collectionDraws.delete(ticket);
+                        reject(signal.reason);
+                    };
+                    signal.addEventListener("abort", cancel, { once: true });
+                    collectionDraws.set(ticket, message => {
+                        collectionDraws.delete(ticket);
+                        // Freeze the queued scene prefix before awaiting the draw.
+                        const draw = messageQueue.then(async () => {
+                            const controller = await controllerPromise;
+                            const canvas = controller.plugin.canvas3d;
+                            if (!canvas || disposed) throw new Error("The collection canvas is unavailable.");
+                            const frame = () => controller.trajectory.getTrajectoryState().currentFrame;
+                            return readCanvasDraw(canvas, frame, 29000, signal, () => frame() === message.structure_index);
+                        });
+                        draw.then(resolve, reject).finally(() => signal.removeEventListener("abort", cancel));
+                    });
+                    bind();
+                });
+            },
+        });
+
         console.log("[MolSysViewer] widget render init");
         sendLog("info", "[MolSysViewer] widget render init");
 
@@ -1739,6 +1773,11 @@ export function render({ model, el, runtimeSource }: { model: any; el: HTMLEleme
                     return;
                 }
                 msg = inbound.message as typeof msg;
+            }
+            if ((msg as any).op === "draw_collection_mount") {
+                const draw = msg as any;
+                if (draw.mount_id === collectionMountId) collectionDraws.get(draw.ticket)?.(draw);
+                return;
             }
             if (msg.op === "studio_action_result") {
                 const result = msg as any;
@@ -1869,6 +1908,9 @@ export function render({ model, el, runtimeSource }: { model: any; el: HTMLEleme
             visualStateCaptures.dispose();
             popupMgr.dispose();
             arrayNativeStream.dispose();
+            sendToPython({ event: "widget_canvas_lifecycle", mount_id: collectionMountId, mounted: false });
+            collectionCanvases.delete(el);
+            collectionDraws.clear();
             disposed = true;
             for (const release of releaseRuntime.splice(0)) release();
             if (wheelTimeout) window.clearTimeout(wheelTimeout);

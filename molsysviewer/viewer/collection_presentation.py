@@ -1,0 +1,272 @@
+"""Notebook collection bindings. Each member retains its own View transport."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import TYPE_CHECKING
+from uuid import uuid4
+from weakref import ref
+
+import anywidget
+import traitlets as T
+
+from ..widget import _WIDGET_BOOTSTRAP_ESM, MolSysViewerWidget
+from .collection import _MEMBERSHIP_LOCK
+from .frontend_requests import FrontendRequest, FrontendRequestError, FrontendRequests
+
+if TYPE_CHECKING:
+    from .core import MolSysView
+
+
+def _scene_stamp(view):
+    return view._molecular_projection_revision, view.history._edit_revision, view.player.index
+
+
+@dataclass
+class _Activation:
+    request: FrontendRequest
+    view: MolSysView
+    stamp: tuple[int, int, int]
+    mount: str | None = None
+    drawn: bool = False
+    timer: object = None
+
+
+@dataclass
+class _Client:
+    visible: tuple[int, str] | None = None
+    candidate: tuple[int, str, str] | None = None
+
+
+class CollectionPresentation(anywidget.AnyWidget):
+    _esm = _WIDGET_BOOTSTRAP_ESM
+    runtime_entrypoint = T.Unicode("collectionSurface").tag(sync=True)
+    runtime_bundle_digest = T.Unicode(MolSysViewerWidget._viewer_js_digest).tag(sync=True)
+    collection_id = T.Unicode().tag(sync=True)
+    viewport_height = T.Unicode().tag(sync=True)
+    state = T.Dict().tag(sync=True)
+
+    def __init__(self, owner, active_output):
+        super().__init__(collection_id=uuid4().hex)
+        self._collection = ref(owner, lambda _: self.close())
+        self._retained = None
+        self._clients = {}
+        self._pending = None
+        self._active_id = None
+        self._generation = 0
+        self.requested = False
+        self.requests = FrontendRequests(capacity=1, abandon=self._abandon)
+        layout = owner.active_view._display_settings.layout
+        self.layout.width = layout.width or "100%"
+        self.viewport_height = layout.height or ""
+        self._publish(active_output)
+        self.on_msg(self._route)
+
+    @property
+    def _owner(self):
+        collection = getattr(self, "_collection", None)
+        return collection() if collection is not None else None
+
+    @property
+    def has_renderer(self):
+        return any(client.visible is not None for client in self._clients.values())
+
+    @property
+    def has_clients(self):
+        return bool(self._clients)
+
+    def show(self, *, force):
+        if self.requested and not force:
+            return None
+        self._publish()
+        self._retained = self._owner
+        self.requested = True
+        return self
+
+    def _record(self, view, output=None):
+        if output is None:
+            output = self._owner._display_for(view)
+        return {"id": view.id, "model_id": output.model_id}
+
+    def _publish(self, active_output=None):
+        view = self._owner.active_view
+        if self._active_id != view.id:
+            self._generation += 1
+            self._active_id = view.id
+        self.state = {
+            "title": self._owner.title,
+            "tabs": [{"id": member.id, "title": member.title} for member in self._owner.views],
+            "active": self._record(view, active_output),
+            "generation": self._generation,
+        }
+
+    def publish_membership(self):
+        if self._pending and (
+            self._pending.view not in self._owner.views or self._owner.active_view.id != self._active_id
+        ):
+            self.requests.cancel(self._pending.request)
+        if self.requested or self.has_clients:
+            self._publish()
+
+    def activate(self, view, *, timeout=30.0, client=None):
+        if client is None:
+            client = next((key for key, value in self._clients.items() if value.visible is not None), None)
+        if client is None or client not in self._clients or self._clients[client].visible is None:
+            raise FrontendRequestError(reason="no_live_renderer")
+        record = self._record(view)
+        stamp = _scene_stamp(view)
+        if self._pending is not None:
+            self.requests.cancel(self._pending.request)
+        request = self.requests.begin(
+            endpoint_id=client, reply_event="collection_presented", revision=uuid4().hex, timeout=timeout
+        )
+        pending = self._pending = _Activation(request, view, stamp)
+        try:
+            pending.timer = view.widget._schedule_callback(timeout, self.requests.expire)
+            self.send({"type": "prepare", "client_id": client, "ticket": request.request_id, **record})
+        except BaseException:
+            self.requests.cancel(request)
+            raise
+        return request
+
+    def _abandon(self, request):
+        with _MEMBERSHIP_LOCK:
+            if self._pending is not None and self._pending.request is request:
+                self._finish_pending()
+                self.send({"type": "abort", "client_id": request.endpoint_id, "ticket": request.request_id})
+
+    def _finish_pending(self):
+        pending, self._pending = self._pending, None
+        if pending.timer is not None:
+            pending.timer.cancel()
+        return pending
+
+    def _reply(self, pending, *, ok):
+        request = pending.request
+        self.requests.receive(
+            {
+                "request_id": request.request_id,
+                "capture_revision": request.revision,
+                "event": request.reply_event,
+                "ok": ok,
+            },
+            endpoint_id=request.endpoint_id,
+        )
+
+    def _route(self, widget, content, buffers):
+        if not isinstance(content, dict):
+            return
+        with _MEMBERSHIP_LOCK:
+            if self._owner is None or self._owner.closed:
+                return
+            if content.get("event") == "request_widget_runtime_source":
+                self.send({"op": "widget_runtime_source", "source": MolSysViewerWidget._viewer_js_source})
+                return
+            client = content.get("client_id")
+            if not isinstance(client, str) or not client or len(client) > 120:
+                return
+            kind = content.get("type")
+            if kind == "mounting":
+                self._clients.setdefault(client, _Client())
+                self._retained = self._owner
+                self.requested = True
+                return
+            if client not in self._clients:
+                return
+            if kind == "unmounted":
+                del self._clients[client]
+                self.requests.cancel_endpoint(client)
+                self.requested = bool(self._clients)
+                if not self.requested:
+                    self._retained = None
+                return
+
+            pending = self._pending
+            binding = self._clients[client]
+            ticket = content.get("ticket")
+            if not isinstance(ticket, str) or not ticket or len(ticket) > 120:
+                return
+            target = content.get("view_id")
+            mount = content.get("mount_id")
+            if not isinstance(mount, str) or not mount or len(mount) > 120:
+                return
+            explicit = (
+                pending is not None
+                and pending.request.endpoint_id == client
+                and ticket == pending.request.request_id
+                and target == pending.view.id
+            )
+            if kind == "select":
+                if binding.visible != (self._generation, mount):
+                    return
+                view = next((member for member in self._owner.views if member.id == target), None)
+                if view is not None and not view.closed:
+                    try:
+                        self.activate(view, client=client)
+                    except RuntimeError:
+                        self.send({"type": "failed", "client_id": client})
+            elif kind == "bind":
+                if explicit and pending.mount is None:
+                    pending.mount = mount
+                    self._request_draw(pending.view, ticket, mount, pending.stamp[2])
+                elif target == self._active_id and content.get("generation") == self._generation:
+                    binding.candidate = self._generation, mount, ticket
+                    self._request_draw(self._owner.active_view, ticket, mount, _scene_stamp(self._owner.active_view)[2])
+            elif kind == "mounted":
+                if target != self._active_id or content.get("generation") != self._generation:
+                    return
+                if explicit and pending.drawn and pending.mount == mount:
+                    binding.visible = self._generation, mount
+                    binding.candidate = None
+                    self._reply(self._finish_pending(), ok=True)
+                elif binding.candidate == (self._generation, mount, ticket):
+                    binding.visible = self._generation, mount
+                    binding.candidate = None
+            elif explicit and (pending.mount == mount or (kind == "failed" and pending.mount is None)):
+                if kind == "drawn" and not pending.drawn:
+                    self._complete_draw(pending, content)
+                elif kind == "failed":
+                    self._reply(self._finish_pending(), ok=False)
+
+    @staticmethod
+    def _request_draw(view, ticket, mount, frame):
+        view._send_widget_message(
+            {"op": "draw_collection_mount", "ticket": ticket, "mount_id": mount, "structure_index": frame}
+        )
+
+    def _complete_draw(self, pending, content):
+        self.requests.expire()
+        if self._pending is not pending:
+            return
+        if (
+            pending.view.closed
+            or pending.view not in self._owner.views
+            or _scene_stamp(pending.view) != pending.stamp
+            or content.get("structure_index") != pending.stamp[2]
+        ):
+            self.requests.cancel(pending.request)
+            return
+        pending.drawn = True
+        self._owner._active_view = pending.view
+        self._publish()
+        self.send(
+            {
+                "type": "commit",
+                "client_id": pending.request.endpoint_id,
+                "ticket": pending.request.request_id,
+                "generation": self._generation,
+            }
+        )
+
+    def close(self):
+        if getattr(self, "_collection", None) is None:
+            return
+        try:
+            self.requests.close()
+            self._clients.clear()
+            self.requested = False
+            super().close()
+            self.layout.close()
+        finally:
+            self._collection = None
+            self._retained = None

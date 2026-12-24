@@ -187,6 +187,7 @@
     "qt_payload_probe"
   ],
   "raw": [
+    "widget_canvas_lifecycle",
     "request_widget_runtime_source",
     "widget_runtime_source",
     "request_popup_source",

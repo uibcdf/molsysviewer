@@ -8,6 +8,8 @@ from smonitor import signal
 from .._private.argdigest import digest
 from .._private.smonitor_emit import emit_suppressed_exception
 from .._private.variables import is_all
+from ..widget import MolSysViewerWidget
+from .collection import _MEMBERSHIP_LOCK, Viewer
 
 
 def _ensure_structure_visibility_supported(structure_indices: Any) -> None:
@@ -29,17 +31,11 @@ class VisibilityMixin:
         panel_mode_style: str | None = None,
         height: str | None = None,
     ):
-        """Return this View's displayable notebook output.
+        """Display the new collection of a detached view or pin an owned view.
 
-        This is the notebook trigger and nothing else. It used to also take a `selection`
-        and edit the atom-visibility mask, which is the half `uibcdf/molsysviewer#71`
-        removed: what is drawn is decided by the whole and by regions, each of which has
-        its own `show()` and `hide()`.
-
-        Put `view.show()` at the end of a cell. A repeated request returns
-        `None` while that output is opening or displayed. Use `force=True`
-        to display the same View again. A failed mount or the removal of
-        its last presentation allows another call to display it.
+        Put `view.show()` at the end of a notebook cell. Repeated requests
+        return `None` while that output is opening or displayed. Use
+        `force=True` to open a fresh output.
         """
         if viewer_mode is not None or controls_mode is not None or panel_mode_style is not None:
             self._apply_view_modes(
@@ -50,12 +46,32 @@ class VisibilityMixin:
         if height is not None:
             self._display_settings.layout.height = height
 
-        if self.closed or (self._already_shown and not force):
-            return None
-
-        output = self._display_output()
-        self._already_shown = True
-        return output
+        with _MEMBERSHIP_LOCK:
+            if self.closed or (self._already_shown and not force):
+                return None
+            if self._widget is None or isinstance(self._widget, MolSysViewerWidget):
+                owner = self._viewer
+                if owner is None:
+                    owner = Viewer(self, skip_digestion=True)
+                    try:
+                        output = owner.show(skip_digestion=True)
+                    except BaseException:
+                        owner.close(skip_digestion=True)
+                        raise
+                    owner._implicit_origin = self
+                    return output
+                if (
+                    not force
+                    and owner._implicit_origin is self
+                    and owner._presentation is not None
+                    and owner._presentation.requested
+                ):
+                    return None
+            output = self._display_output()
+            if isinstance(self._widget, MolSysViewerWidget):
+                output._retained_source = self
+            self._already_shown = True
+            return output
 
     @signal(tags=["visibility"])
     @digest()

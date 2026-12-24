@@ -28,6 +28,12 @@ def _detach_closed_view(view: MolSysView) -> None:
         owner = view._viewer
         if owner is not None:
             owner._commit_removal(view, *owner._prepare_removal(view))
+            output = owner._presentation
+            if output is not None and not output.has_clients and output.state["active"]["id"] == view.id:
+                output.close()
+                owner._presentation = None
+            else:
+                owner._publish_membership()
 
 
 class Viewer:
@@ -38,6 +44,8 @@ class Viewer:
     def __init__(self, *views: MolSysView, title: str = "MolSysViewer", skip_digestion: bool = False):
         self._title = _display_title(title)
         self._closed = False
+        self._presentation = None
+        self._implicit_origin = None
         with _MEMBERSHIP_LOCK:
             for view in views:
                 self._check_new_view(view)
@@ -84,6 +92,8 @@ class Viewer:
         active = self._active_view
         if active is view:
             active = remaining[min(index, len(remaining) - 1)]
+            if self._presentation is not None and self._presentation.has_clients:
+                self._display_for(active)
         return remaining, active
 
     def _commit_removal(self, view: MolSysView, remaining: list[MolSysView], active: MolSysView) -> None:
@@ -91,6 +101,35 @@ class Viewer:
         self._views = remaining
         self._active_view = active
         active._viewer = self
+        if self._implicit_origin is view:
+            self._implicit_origin = None
+
+    def _publish_membership(self) -> None:
+        if self._presentation is not None:
+            self._presentation.publish_membership()
+
+    def _display_for(self, view: MolSysView):
+        from ..widget import MolSysViewerWidget
+
+        if view._widget is not None and not isinstance(view._widget, MolSysViewerWidget):
+            raise RuntimeError("This renderer cannot join a notebook collection display.")
+        return view._display_output()
+
+    @signal(tags=["viewer", "collection"])
+    @digest()
+    def show(self, *, force: bool = False, skip_digestion: bool = False):
+        """Return a notebook output that follows this collection's active view."""
+        with _MEMBERSHIP_LOCK:
+            self._require_open()
+            if self._presentation is None:
+                from .collection_presentation import CollectionPresentation
+
+                active = self._display_for(self._active_view)
+                self._presentation = CollectionPresentation(self, active)
+            return self._presentation.show(force=force)
+
+    def _repr_mimebundle_(self, include=None, exclude=None):
+        return self.show(force=True, skip_digestion=True)._repr_mimebundle_(include=include, exclude=exclude)
 
     @property
     def title(self) -> str:
@@ -102,6 +141,7 @@ class Viewer:
         with _MEMBERSHIP_LOCK:
             self._require_open()
             self._title = _display_title(title)
+            self._publish_membership()
 
     @property
     def views(self) -> tuple[MolSysView, ...]:
@@ -129,16 +169,39 @@ class Viewer:
             self._check_new_view(view)
             self._views.append(view)
             view._viewer = self
+            self._publish_membership()
 
     @signal(tags=["viewer", "collection"])
     @digest()
     def activate_view(self, view: MolSysView, *, skip_digestion: bool = False) -> None:
-        """Select an existing member without opening a display."""
+        """Select a member, requesting a draw first when a collection output is live."""
         with _MEMBERSHIP_LOCK:
             self._member_index(view)
             if view.closed:
                 raise ValueError("A closed view cannot become active.")
+            if self._presentation is not None and self._presentation.has_renderer:
+                self._presentation.activate(view)
+                return
             self._active_view = view
+            self._publish_membership()
+
+    @signal(tags=["viewer", "collection"])
+    @digest()
+    async def activate_view_async(
+        self, view: MolSysView, *, timeout: float = 30.0, skip_digestion: bool = False
+    ) -> None:
+        """Wait until an eligible collection output draws and presents the member."""
+        from .frontend_requests import FrontendRequestError
+
+        with _MEMBERSHIP_LOCK:
+            self._member_index(view)
+            if view.closed:
+                raise ValueError("A closed view cannot become active.")
+            if self._presentation is None or not self._presentation.has_renderer:
+                raise FrontendRequestError(reason="no_live_renderer")
+            presentation = self._presentation
+            request = presentation.activate(view, timeout=timeout)
+        await presentation.requests.wait(request)
 
     @signal(tags=["viewer", "collection"])
     @digest()
@@ -146,6 +209,7 @@ class Viewer:
         """Detach a member and return the same open view."""
         with _MEMBERSHIP_LOCK:
             self._commit_removal(view, *self._prepare_removal(view))
+            self._publish_membership()
             return view
 
     @signal(tags=["viewer", "collection"])
@@ -165,6 +229,8 @@ class Viewer:
             self._commit_removal(view, remaining, active)
             destination._views = adopted
             view._viewer = destination
+            self._publish_membership()
+            destination._publish_membership()
 
     @signal(tags=["viewer", "collection"])
     @digest()
@@ -178,6 +244,10 @@ class Viewer:
                 view._viewer = None
             self._views.clear()
             self._active_view = None
+            self._implicit_origin = None
+            if self._presentation is not None:
+                self._presentation.close()
+                self._presentation = None
 
     def __enter__(self):
         return self

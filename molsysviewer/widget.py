@@ -290,7 +290,27 @@ class MolSysViewerWidget(anywidget.AnyWidget):
 
     def __init__(self, *args, **kwargs):
         self._owner_callbacks = _NotebookOwnerCallbacks()
+        self._canvas_mount_ids = set()
+        self._mounted_view = None
         super().__init__(*args, **kwargs)
+
+    def _receive_canvas_lifecycle(self, view, content):
+        if not isinstance(content, dict) or content.get("event") != "widget_canvas_lifecycle":
+            return False
+        mount = content.get("mount_id")
+        if not isinstance(mount, str) or not mount or len(mount) > 120:
+            return True
+        with self._owner_callbacks._callbacks_lock:
+            if view.closed:
+                return True
+            if content.get("mounted") is True:
+                self._canvas_mount_ids.add(mount)
+                self._mounted_view = view
+            elif content.get("mounted") is False:
+                self._canvas_mount_ids.discard(mount)
+                if not self._canvas_mount_ids:
+                    self._mounted_view = None
+        return True
 
     @property
     def _callback_host(self):
@@ -328,6 +348,8 @@ class MolSysViewerWidget(anywidget.AnyWidget):
 
     def _close_connector(self):
         self._owner_callbacks._close_callbacks()
+        self._canvas_mount_ids.clear()
+        self._mounted_view = None
         super().close()
 
     def send(self, content, buffers=None):

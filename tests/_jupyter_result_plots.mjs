@@ -19,8 +19,20 @@ try {
     page.on('pageerror', error => errors.push(String(error)));
     if (routing) await page.addInitScript(() => {
         const wrapped = new WeakSet();
+        const managers = new WeakSet();
         window.resultPlotControllers = new WeakMap();
         let runtime;
+        function interceptClose(model) {
+            if (wrapped.has(model)) return;
+            wrapped.add(model);
+            const send = model.send.bind(model);
+            model.send = (message, ...args) => {
+                if (message.type === 'close' && window.holdResultClose) {
+                    window.holdResultClose = false;
+                    window.releaseResultClose = () => send(message, ...args);
+                } else send(message, ...args);
+            };
+        }
         Object.defineProperty(window, '__molsysviewer_anywidget_runtime__', {
             configurable: true, get: () => runtime, set(value) {
                 runtime = value;
@@ -34,19 +46,22 @@ try {
                     if (canvas) window.resultPlotControllers.set(canvas, controller);
                     return controller;
                 };
+                const collection = value.module.collectionSurface;
                 value.module = { ...value.module, presentationSurface: { ...entry, render(context) {
-                    const { model } = context;
-                    if (!wrapped.has(model)) {
-                        wrapped.add(model);
-                        const send = model.send.bind(model);
-                        model.send = (message, ...args) => {
-                            if (message.type === 'close' && window.holdResultClose) {
-                                window.holdResultClose = false;
-                                window.releaseResultClose = () => send(message, ...args);
-                            } else send(message, ...args);
+                    interceptClose(context.model);
+                    return entry.render(context);
+                } }, collectionSurface: { ...collection, render(context) {
+                    const manager = context.model.widget_manager;
+                    if (!managers.has(manager)) {
+                        managers.add(manager);
+                        const load = manager.get_model.bind(manager);
+                        manager.get_model = async (...args) => {
+                            const model = await load(...args);
+                            if (model.get('runtime_entrypoint') === 'presentationSurface') interceptClose(model);
+                            return model;
                         };
                     }
-                    return entry.render(context);
+                    return collection.render(context);
                 } } };
             },
         });

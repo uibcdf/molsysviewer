@@ -57,28 +57,37 @@ def test_failed_initializer_releases_every_partial_widget():
 
 def test_show_reuses_notebook_output_and_can_retry_after_last_mount_retires():
     with msv.demo["dialanine"] as view:
-        surface = view.show()
-        assert surface is view.addons.manager.presentations._output
-        assert view.show() is None
-        assert view.show(force=True) is surface
-        bundle = view._repr_mimebundle_()
-        if isinstance(bundle, tuple):
-            bundle = bundle[0]
-        assert bundle["application/vnd.jupyter.widget-view+json"]["model_id"] == surface.model_id
+        with view.show()._owner as owner:
+            assert owner.active_view is view
+            assert view.show() is None
+        with msv.Viewer(view) as owner:
+            _assert_pinned_output_can_be_redisplayed(view, owner)
 
-        def notify(kind, client_id):
-            surface._route(surface, {"type": kind, "client_id": client_id}, [])
 
-        notify("mounting", "A")
-        notify("mounting", "B")
-        notify("unmounted", "A")
-        notify("unmounted", "A")
-        assert view.show() is None
-        notify("unmounted", "B")
-        assert view.show() is surface
-        notify("mounting", "failed")
-        notify("unmounted", "failed")
-        assert view.show() is surface
+def _assert_pinned_output_can_be_redisplayed(view, owner):
+    surface = view.show()
+    assert owner._presentation is None
+    assert surface is view.addons.manager.presentations._output
+    assert view.show() is None
+    assert view.show(force=True) is surface
+    bundle = view._repr_mimebundle_()
+    if isinstance(bundle, tuple):
+        bundle = bundle[0]
+    assert bundle["application/vnd.jupyter.widget-view+json"]["model_id"] == surface.model_id
+
+    def notify(kind, client_id):
+        surface._route(surface, {"type": kind, "client_id": client_id}, [])
+
+    notify("mounting", "A")
+    notify("mounting", "B")
+    notify("unmounted", "A")
+    notify("unmounted", "A")
+    assert view.show() is None
+    notify("unmounted", "B")
+    assert view.show() is surface
+    notify("mounting", "failed")
+    notify("unmounted", "failed")
+    assert view.show() is surface
 
 
 def test_browser_ack_and_retry_reuse_result_and_source_close_preserves_it():
@@ -88,7 +97,7 @@ def test_browser_ack_and_retry_reuse_result_and_source_close_preserves_it():
     service = source.addons.manager.presentations
     handle = service.prepare(lambda child, system=source.molsys: msv.new_view(system, view=child))
     result = service.get(handle)
-    source._repr_mimebundle_()
+    source._display_output()
     surface = service._output
     surface._route(surface, {"type": "show", "id": handle, "destination": "window", "request_id": 1}, [])
     assert service.records()[0]["state"] == "opening"
