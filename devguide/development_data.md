@@ -6272,3 +6272,23 @@ Use separate destinations for `resident` with one and two views,
 restore also checks the cavity pick after the last switch. Add
 `--trajectory` for pentalanine. The notebook checks run independently
 with the [collection receiver](view_and_viewer_implementation.md#collection-draw-and-recovery).
+
+## December 24 collection windows and projects
+
+`qualification/pre-1.0/2026-12-24-collection-windows/` contains the two
+MSVP files, the mixed window and lifetime results, 30 GPU switch samples,
+the physical Qt display record and the 3PTB client receipt. The
+[implementation record](view_and_viewer_implementation.md#current-handoff)
+identifies the source revisions and scope. `inputs.json` records the
+temporary Sabueso change. Verify the nine files against `SHA256SUMS`
+after checking its digest in the [inventory](development_data.sha256).
+
+From the checkout with `MolI_dev@3.14` active, the mixed notebook uses
+the development MolSysMT tools and OpenCASTp modules. The budget profile
+requires the RTX 2080 Ti and the verified 181L reference above. Choose
+a new scratch directory for each run.
+
+```bash
+MOLSYSVIEWER_JUPYTER_TEST=1 python -B -m pytest --receptor=llm tests/test_viewer_collection.py::test_collection_mixed_in_jupyterlab
+python -B tests/_jupyter_live_capture.py --profile collection-budget --output "$MSV_RUN"
+```

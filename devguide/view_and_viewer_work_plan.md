@@ -4,8 +4,8 @@
 [`.show()` as the primary presentation API](#proposed-python-experience)
 and both **Pin to view** and **Follow active view**. This plan specifies
 their behaviour for the canvas and for Studio/Add-ons. The defaults,
-API sketches and file format are design choices to test. The application
-still uses `MolSysView`. The [current candidate scope](pre_1_0_expansion_work_plan.md#public-contract-before-documentation)
+API sketches and file format are design choices to test. The integrated
+class is `molsysviewer.View`. The [current candidate scope](pre_1_0_expansion_work_plan.md#public-contract-before-documentation)
 governs release claims until the coordinated migration passes review.
 
 **Resume implementation.** Read the [current task, evidence and next action](view_and_viewer_implementation.md#current-handoff).
@@ -248,8 +248,12 @@ activates the first. Validate all arguments before changing membership.
 Reject closed, duplicate and already owned views. `viewer.add_view(view)`
 appends without changing focus. `viewer.activate_view(view)` selects
 explicitly. `viewer.remove_view(view)` returns the detached object.
-Use `viewer.move_view(view, destination)` for an atomic transfer between
-owners.
+Use `viewer.move_view(view, destination)` for headless transfer preserving
+the destination selection. Use `await viewer.move_view_async(view, destination)`
+to select the transferred member and wait for the first destination draw
+when displayed. Use `await destination.rejoin_view(view)` to return to
+the previous position. A retired origin leaves the view in its current
+collection. A pinned window that cannot be reattached must close first.
 
 ### Activation and draw completion
 
@@ -594,8 +598,8 @@ older files. Store the new title and provenance in versioned metadata
 separate from the scientific source label. Accept missing metadata on
 older sessions.
 
-Propose a distinct, versioned project format. The names and extension are
-provisional. Choose the save method according to the observation needed.
+The development format is MSVP version 1. Choose the save method according
+to the observation needed. See the [implementation and controls](view_and_viewer_implementation.md#project-recovery).
 
 ```python
 viewer.save_project("181L_study.msvp")
@@ -604,7 +608,7 @@ reopened = msv.load_project("181L_study.msvp")
 
 ### Saving a consistent project
 
-| Proposed method | Guarantee |
+| Method | Guarantee |
 | --- | --- |
 | `viewer.save_project(path)` | Write a snapshot of the state held in Python. This works headlessly. Record the last known camera and frame without requesting a draw or claiming live confirmation. |
 | `await viewer.save_project_async(path)` | Obtain acknowledged camera, frame and playback state for each displayed view. For hidden views use the last applied state retained at suspension plus subsequent Python edits. Report the source of each snapshot. |
@@ -643,10 +647,10 @@ indicators intact. A later renderer update can mark a view changed again.
 
 ### Project members
 
-| Proposed member | Content |
+| Member | Content |
 | --- | --- |
-| `manifest.json` | Format version, member IDs, kinds, relative archive paths and digests. |
-| `viewer.json` | Project title, ordered view IDs, titles, active ID, portable layout, provenance links and per-view snapshot source. |
+| `manifest.json` | Format `molsysviewer.project`, version 1, and an exact mapping of relative archive paths to SHA-256 digests. |
+| `viewer.json` | Title, active ID and ordered members. Each member has an archive-local ID, title, kind, optional providers and snapshot source (`python` or `renderer`). |
 | `views/<id>.msv` | A self-contained session per molecular view using the existing reader and writer. |
 | `views/<id>.json` | A versioned empty or shape-only scene with its kind, visual state and camera. |
 | `addons/<id>/<provider>.json` | Optional portable data for a view, declared by the provider and versioned separately. |

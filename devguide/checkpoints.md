@@ -2,15 +2,16 @@
 
 ## Resume in one page
 
-**2026-12-24 — Collection rendering.** The [implementation handoff](view_and_viewer_implementation.md#current-handoff)
-records 18 of 32 tasks verified. The [renderer comparison](view_and_viewer_implementation.md#collection-renderer-decision)
-selected one-controller replay for further work. The existing staged
-switch preserves the previous canvas on failure. [Keyboard navigation](view_and_viewer_implementation.md#independent-collection-tabs)
-passed with two collections in JupyterLab. [Result destinations](view_and_viewer_implementation.md#result-destinations)
-passed in the notebook. The next independent step is 4.3, popup targeting.
-The [paired migration](view_and_viewer_implementation.md#integrated-source-pair)
-landed in both main branches with MolSysMT #772. The current class is
-`View`. Client receiving and hosted pins remain open.
+**2026-12-24 — Collection windows and projects.** The [implementation handoff](view_and_viewer_implementation.md#current-handoff)
+records 28 of 32 tasks verified at source level. [Popup targeting and transfers](view_and_viewer_implementation.md#independent-popup-targets-and-transfers)
+passed in JupyterLab. The [mixed case](view_and_viewer_implementation.md#mixed-notebook-and-tab-budgets)
+checked OpenCASTp, a pending translation and 30 cold switches on the
+RTX 2080 Ti. A [fresh kernel](view_and_viewer_implementation.md#project-recovery)
+recovered five views from each MSVP. Qt passed on the connected display.
+Sabueso passed the 3PTB check with its proposed two-line migration in
+a temporary copy. Continue with 7.1 and finish client adoption under
+2.3. The [paired migration](view_and_viewer_implementation.md#integrated-source-pair)
+landed in both main branches with MolSysMT #772.
 
 **2026-12-23 — Human review in progress. View and Viewer direction agreed.**
 The 181L copy and independent translation appeared below the original in

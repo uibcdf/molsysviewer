@@ -7,26 +7,29 @@ contract linked from the selected phase before changing that boundary.
 
 ## Current handoff
 
-**Next · 4.3.** Implement independent popup targeting. Start with
-[the popup host](../molsysviewer/js/src/managers/popup-host.ts)
-and the [popup target contract](view_and_viewer_work_plan.md#popup-targets).
-Exercise a pinned canvas and a following panel while switching tabs,
-then reverse the modes. Use [the coordinated procedure](#coordinated-source-changes)
-for shared changes.
+**Next · 7.1.** Reconcile the public reference with the [project contract](#project-recovery)
+and [collection methods](#independent-popup-targets-and-transfers).
+Start with [the public API index](../docs/api/public/api_public.rst).
+Run the three public API guards under [Phase 7](#phase-7) and check the
+examples in a clean notebook with `.show()`.
 
-**Evidence · 2026-12-24.** Eighteen of 32 tasks are verified.
-[Phases 0 and 1](#phase-0) cover routing, delayed closure, notebook
-attachment and add-on state. [Phase 2](#phase-2) covers Python ownership,
-transfer, notebook display and the [integrated View class](#class-migration-preview).
-[Phase 3](#phase-3) records the GPU comparison, draw and capture ownership,
-and 30 cycles in one kernel. [Phase 4](#phase-4) verifies keyboard navigation,
-independent collections, redisplay and the [result destinations](#result-destinations).
+**Evidence · 2026-12-24.** Twenty-eight of 32 tasks are verified at source
+level. The development implementation is `b3b39b01e60b4186f8a75680fe09effae1d570e9`.
+The [shared record](development_data.md#december-24-collection-windows-and-projects)
+contains the mixed notebook, GPU, native Qt, client and recovery results.
+Linux, Python 3.14.10, `MolI_dev@3.14`, Node 24.22.3. The final Python
+selection passed 239 tests with one legacy MolSysMT entry point skipped
+and five notebook tests deselected. TypeScript and 542 JS units passed.
+The development runtime SHA-256 is
+`8c9ae5681e45056a9945e5d74326ca4296bdb9a73ed67fc98727ae64413e2b24`.
 
-**Work in progress.** The [client inventory](#client-migration-inventory)
-remains open for 2.3. Follow [TopoMT #202](https://git.uibcdf.org/MolI/topomt/issues/202)
-and OpenCASTp's receiving branch. The [human walkthrough](pre_1_0_human_review.md#studio-in-jupyterlab)
-can continue on the integrated class. Confirm the hosted source pins
-and installed version floors before candidate qualification.
+**Work in progress.** Keep [2.3](#client-migration-inventory) open for
+client adoption, including [TopoMT #202](https://git.uibcdf.org/MolI/topomt/issues/202)
+and the Sabueso migration. The 5.3 host test used a temporary copy of
+Sabueso with its owner's two substitutions. Repeat on the published
+client revision. The [human walkthrough](pre_1_0_human_review.md#studio-in-jupyterlab),
+hosted pins, installed version floors and candidate checks remain open.
+Run the full suite at the end of the plan.
 
 ## How to resume
 
@@ -400,6 +403,12 @@ above. Their adapters call `msv.new_view` and `msm.view` respectively.
 PeptideMT uses MolSysViewer for test tooling. Its Python tests have no
 direct class reference in this snapshot.
 
+OpenCASTp's [receiving branch](https://git.uibcdf.org/MolI/opencastp/src/commit/078140c192286741a81726db97151a5cad779c09/devguide/molsysviewer_addon_plan.md#view-migration-receiving--2026-12-24)
+records 37 add-on checks and four MolSysViewer checks with the wheel
+from `c27cb71e777076496c55d6d7869949066cb4b0b2` on the earlier
+`90eca467` / `a48beebab` pair. The mixed notebook here used the
+development source at `078140c192286741a81726db97151a5cad779c09`.
+
 ### Paired form control
 
 Run the [fresh-process guard](../tests/integration/test_molsysmt_view_contract.py)
@@ -493,6 +502,16 @@ python -B -m pytest --receptor=llm -m "not jupyter_runtime and not qt_runtime" t
 ```
 
 ### Coordinated source changes
+
+For paired source controls, run
+[MolSysMT's receiver](https://git.uibcdf.org/MolI/molsysmt/src/commit/4c120436103b1086668e751b2431c5b71cadd73a/devtools/scripts/check_viewer_pair.py)
+from its checkout. It archives both committed inputs and verifies the Rust
+wheel before testing. The integrated `80f95425a` / `90eca467` pair passed
+44 checks without skips. Use a fresh receipt directory for each pair.
+
+```bash
+python -B devtools/scripts/check_viewer_pair.py "$MSM_SHA" "$MSV_SHA" --receipt "$RECEIPT"
+```
 
 For a change shared with MolSysMT, agree the two candidate SHAs, the
 affected behaviour and one receiving command. Use the existing paired
@@ -646,9 +665,9 @@ Keep a collection ID separate from the existing view identity on the wire.
 | --- | --- | --- | --- |
 | 4.1 | 3.4 | verified | The [two-collection receiver](#independent-collection-tabs) verified output-specific draws, hidden edits, duplicate titles, keyboard focus and recovery of the original objects. |
 | 4.2 | 4.1 | verified | The [result destinations](#result-destinations) cover panel and plot routing, retry by handle and focus after a late completion. |
-| 4.3 | 4.1 | pending | Add independent mode controls in `ui/controls.ts` and `ui/panel-shell.ts`. Coordinate `managers/popup-host.ts`, `messages/popup-channel.ts`, `popup/popup-logic.ts` and `viewer/popup_snapshot.py`. Test both modes, fresh authenticated bindings, failed mounting and a disabled provider. A panel without a canvas cannot supply a pick or capture. |
-| 4.4 | 4.2, 4.3 | pending | Transfer and rejoin through the collection API. Reject stale generations after A → B → A. Test a failed destination draw, an absent former owner, closing the source canvas first and blocked reattachment. Check membership, pinned windows, followers and local Studio drafts. |
-| 4.5 | 4.4 | pending | Add a real notebook case for the [four mode combinations](view_and_viewer_work_plan.md#mixed-window-exercise) to the Jupyter harness. Check the pending translation, OpenCASTp completion, changed input and all 30 cycles. Record provider revisions and verify the measured budgets again on the integrated tab strip. |
+| 4.3 | 4.1 | verified | [Canvas and Studio](#independent-popup-targets-and-transfers) track independent policies and fresh channels. Disabled tools and retry passed. |
+| 4.4 | 4.2, 4.3 | verified | [Transfer and rejoin](#independent-popup-targets-and-transfers) preserve identity, reject stale draws and block unsupported pinned moves. |
+| 4.5 | 4.4 | verified | The [mixed notebook and budget controls](#mixed-notebook-and-tab-budgets) passed with OpenCASTp, independent translation, changed input and 30 cold switches. |
 
 ```bash
 python -B -m pytest --receptor=llm tests/test_runtime_router.py tests/test_runtime_seam_integration.py tests/test_popup_snapshot.py tests/test_studio_live_capture.py
@@ -745,6 +764,59 @@ MOLSYSVIEWER_JUPYTER_TEST=1 python -B -m pytest --receptor=llm -m jupyter_runtim
 python -B -m pytest --receptor=llm tests/test_qt_presentations.py::test_native_independent_result_window_ownership
 ```
 
+### Independent popup targets and transfers
+
+The [collection surface](../molsysviewer/js/src/ui/collection-surface.ts)
+keeps the initiating host while a pinned companion needs it. A follower
+retires its old channel and opens a fresh authenticated endpoint in the
+same native window. Studio carries the selected tool to the requested
+view. A disabled tool leaves the content inert until the user enables its
+provider and retries. A panel has no capture renderer of its own.
+
+The [notebook controls](../tests/_jupyter_viewer_collection.mjs) exercised
+all four policies, a rename, a disabled provider, retry, closing the canvas
+first and retiring the remaining panel with its output. The first empty
+scene test exposed a toolbar that waited for a trajectory notification.
+The browser fixture also bypassed the canvas lifecycle callback. Applying
+the initial state and routing through the widget callback restored both
+the empty popup and shape-only scene. Chromium's panel popup selection and
+542 JS tests passed. The live transfer initially cancelled its own ticket
+on publication. The prepared draw now publishes directly and commits once.
+The JupyterLab transfer passed with the same member and the failure guard
+kept the source and destination intact. The headless return guard verifies
+the former position and the absent-owner case. Notebook hosts require
+closing a pinned companion before transfer.
+
+```bash
+MOLSYSVIEWER_JUPYTER_TEST=1 python -B -m pytest --receptor=llm tests/test_viewer_collection.py::test_collection_popup_targets_in_jupyterlab tests/test_viewer_collection.py::test_collection_switch_and_redisplay_in_jupyterlab
+npm --prefix molsysviewer/js run test:e2e:panel-popup-welcome
+```
+
+### Mixed notebook and tab budgets
+
+The [mixed exercise](../tests/_jupyter_collection_mixed.py) kept the
+translation handle pending through a tab change. It opened the same
+object once, renamed it, moved it and returned it to its former position.
+OpenCASTp delivered 17 features to the original 181L while benzene held
+focus. A second calculation used the previous coordinates. The molecular
+change advanced the provider epoch, invalidated the old geometry and
+prevented attachment of the late result. An earlier assertion checked
+the coordinator revision, which remains unchanged for this partial edit.
+
+In the [lifetime control](../tests/_jupyter_collection_lifetime.py),
+30 open, switch and clear cycles retired 60 controllers with zero
+remaining canvases and zero retained controllers. A separate
+[physical GPU control](../tests/_jupyter_collection_budget.py) used
+the verified reference MSV twice in JupyterLab. The 30 cold switches
+had a median of 1,241.13 ms, p95 of 1,851.19 ms and maximum of
+2,209.35 ms. Mol* reported 603,656,490 bytes across the two staged
+controllers at draw completion. These are notebook measurements on
+the RTX 2080 Ti, including transport and tab selection. The browser
+viewport was 1920 × 1080. The cold draw and sampled WebGL counts met
+the [reference limits](#collection-baseline-and-budgets). The warm
+limit applies to resident hits. The unit memory peak was 672.6 MiB
+across the receiving processes.
+
 ## Phase 5
 
 Use [core and Qt qualification](core_qt_qualification.md) and the
@@ -753,9 +825,9 @@ Keep native results, visible human observations and remote checks separate.
 
 | Task | After | State | Change and evidence |
 | --- | --- | --- | --- |
-| 5.1 | 4.2 | pending | Adapt `standalone_qt/application.py` and `standalone_qt/view_channel.py` to the collection. Keep one GUI loop. Open, move and close result windows. Verify page, view, profile and bridge disposal after success and failure. |
-| 5.2 | 4.4, 5.1 | pending | On a qualified visible host, repeat supported 181L actions, resizing, focus, transfer and closure. Check unavailable controls explicitly. Keep [Qt popup parity](pending_proposals/post_1.0/qt_popout_parity.md) separate until the native handoff is implemented and observed. |
-| 5.3 | 4.3 | pending | Inspect `remote/session_service.py` and `remote/view_channel.py`. Verify current same-origin module delivery. With Sabueso and BindingMT, reopen 3PTB after retiring the iframe and check the [five-pose fixture](view_and_viewer_work_plan.md#integration-matrix). No change to client security policy. |
+| 5.1 | 4.2 | verified | [Native results](#native-results-and-client-receiving) use one Qt event loop and independent window owners. Failure and disposal passed. |
+| 5.2 | 4.4, 5.1 | verified | [Visible 181L](#native-results-and-client-receiving) passed on the physical RTX 2080 Ti. Unsupported transfer and popup controls remain gated. |
+| 5.3 | 4.3 | verified | [3PTB receiving](#native-results-and-client-receiving) passed with the proposed Sabueso substitution in a temporary archive. Track client publication under 2.3. |
 
 ```bash
 python -B -m pytest --receptor=llm tests/test_qt_transport_contract.py tests/test_standalone_view_ownership.py tests/test_remote_session_router.py
@@ -767,6 +839,31 @@ The first native window test runs offscreen. Select the last command
 only on a real display with the intended GPU. The Sabueso exercise needs
 its own client evidence. An unavailable host leaves that observation open.
 
+### Native results and client receiving
+
+The [Qt factory](../molsysviewer/standalone_qt/application.py) exposes
+`runtime["viewer"]` for its one native view. `show()` raises the existing
+window on the application loop. Its channel owns the native binding until
+closure and rejects transfer to a second Qt host. The offscreen selection
+passed 39 tests including movement and closure of an independent result.
+On the physical HDMI display at 1920 × 1080, Qt 6.11.2 on XCB reported
+ANGLE on the NVIDIA RTX 2080 Ti. The [rendered result control](../tests/_qt_presentations_rendered.py)
+checked all 1,441 source-indexed 181L coordinates before and after resizing,
+requested focus, checked unavailable popouts and verified disposal after
+success and failure. Six native owners retired. The development Xorg service
+stopped and its socket disappeared. Human observation remains separate.
+
+For 3PTB, Sabueso `a7f4d9fd590c4b3a817627d011855f0c4686dc24` still
+imports the former class. Its owner confirmed the two substitutions in
+`sabueso/explorer/_molecular.py`. The temporary archive with those changes
+passed the [BindingMT host exercise](https://git.uibcdf.org/MolI/bindingmt/src/branch/main/devguide/validation/e4_qt_final_walkthrough.md)
+on BindingMT `de20049f73cdd905bb04e244480a4bed2febc125` and MolSysMT
+`4c120436103b1086668e751b2431c5b71cadd73a`. The Qt client retired its
+iframe and reopened at the same origin. Both tables showed five rows,
+`pose_1` at position 4 and frame 0. The keyboard inspector, native
+filter and retained observations passed with zero CSP errors.
+Repeat against Sabueso's published migration once available.
+
 ## Phase 6
 
 Start the [project work](view_and_viewer_work_plan.md#sessions-and-projects)
@@ -775,18 +872,51 @@ and distinguish the last saved view revision from the project revision.
 
 | Task | After | State | Change and evidence |
 | --- | --- | --- | --- |
-| 6.1 | 2.2 | pending | Specify the versioned manifest and member fixtures beside `session.py` and `viewer/state.py`. Round-trip old MSV, title, provenance, chemical state, empty and shape-only scenes. Open twice and compare fresh live identities. |
-| 6.2 | 6.1 | pending | Implement Python project save and load using the session writer. Save order, active member and portable provider data. Reject corrupt archives and broken references before replacing live state. Verify offline reopen, missing providers, newer optional schemas and preservation on resave. |
-| 6.3 | 4.4, 6.2 | pending | Extend `viewer/visual_capture.py` and `viewer/work_file_saves.py` for live saves. Bind visible renderers once, preserve hidden state, distinguish delayed telemetry from a confirmed camera and check member revisions before publication. Saving one MSV leaves unrelated project changes visible. |
-| 6.4 | 4.5, 6.3 | pending | Recreate the mixed windows and run the [project recovery exercise](view_and_viewer_work_plan.md#project-recovery-exercise) in a fresh kernel. During writes change another member, close an endpoint, time out, cancel and inject a failed write. Verify original bytes, pending changes, temporary cleanup and a successful retry. |
+| 6.1 | 2.2 | verified | The [MSVP schema](#project-recovery) covers legacy sessions, chemical state, titles, provenance and standalone scenes. |
+| 6.2 | 6.1 | verified | [Offline recovery](#project-recovery) preserves order and opaque optional data and rejects broken references. |
+| 6.3 | 4.4, 6.2 | verified | [Live save](#project-recovery) confirms each displayed camera, detects changes and distinguishes passive telemetry. |
+| 6.4 | 4.5, 6.3 | verified | [Five-member recovery](#project-recovery) passed in a fresh kernel. Interrupted writes and late replies preserved the original bytes. |
 
 ```bash
 python -B -m pytest --receptor=llm tests/test_session_bundle.py tests/test_session_h5msm_migration.py tests/test_session_member_integrity.py tests/test_session_rejection.py
 MOLSYSVIEWER_JUPYTER_TEST=1 python -B -m pytest --receptor=llm tests/test_jupyter_live_capture.py::test_live_jupyter_work_files
 ```
 
-Add dedicated project selectors for 6.1–6.4. The current commands cover
-single-view sessions and live work files.
+### Project recovery
+
+The [project reader and writer](../molsysviewer/project.py) reuse MSV for
+molecular scenes. The [session manifest](../molsysviewer/session.py)
+now carries optional versioned title metadata. The state retains the
+scientific source maps. Members receive fresh identities on load.
+`AddonSpec.project_codec` opts into portable data through a positive
+integer `version`, `dump(view)` and `restore(view, data)`. Only enabled
+providers receive matching input and schema versions. Other payloads
+remain byte-identical on resave and appear in `viewer.project_warnings`.
+
+The Python writer snapshots membership and scene revisions. The async
+writer also requests one capture per displayed member and checks the
+endpoint again before replacing the file. `viewer.project_dirty` compares
+the current Python state with the last successful project save or load.
+The [project guards](../tests/test_viewer_project.py) check corruption,
+missing and incompatible providers, edits during writing, cancellation,
+renderer loss, timeout, late replies and retry. A single MSV save leaves
+the project dirty. The combined public API, remote, session, add-on and
+collection selection passed 239 tests with one legacy entry point skipped
+and five notebook tests deselected.
+
+The [mixed notebook](../tests/_jupyter_collection_mixed.py) saved 181L,
+its six-atom benzene, the independent translation, pentalanine `[0, 8, 3]`
+and an empty view. The live save recorded two renderer snapshots. A
+[fresh kernel](../tests/_jupyter_collection_recovery.py) read both files
+from a new directory and checked ten distinct view identities, order,
+coordinates, camera, frame and recorded provenance. The provenance
+comparison uses the saved records because a new load assigns a fresh
+source identity.
+
+```bash
+python -B -m pytest --receptor=llm tests/test_viewer_project.py tests/test_session_bundle.py tests/test_chemical_state_projection.py
+MOLSYSVIEWER_JUPYTER_TEST=1 python -B -m pytest --receptor=llm tests/test_viewer_collection.py::test_collection_mixed_in_jupyterlab
+```
 
 ## Phase 7
 
