@@ -8,9 +8,9 @@ contract linked from the selected phase before changing that boundary.
 ## Current handoff
 
 **Next · 2.3 and 2.4 preparation.** Follow [TopoMT #202](https://git.uibcdf.org/MolI/topomt/issues/202)
-for its receiving revision. Prepare the actual class on the temporary
-`migration/view-class` branch for MolSysMT. After its documentation review,
-use the two exact candidate commits for the [paired control](#paired-form-control).
+for its receiving revision. The [temporary class branch](#class-migration-preview)
+is ready for MolSysMT. After its documentation review, use the two exact
+candidate commits for the [paired control](#paired-form-control).
 
 **Evidence · 2026-12-23.** [Phase 0](#phase-0) verified result routing
 and delayed closure. [Phase 1](#phase-1) has verified lazy notebook
@@ -424,6 +424,28 @@ The 181L input digest was
 
 ```bash
 python -B -m pytest --receptor=llm tests/integration/test_molsysmt_view_contract.py tests/integration/test_molsysmt_integration.py tests/test_view_lifecycle.py::test_181l_load_edit_extract_and_save_without_notebook_widgets tests/test_viewer_collection.py::test_molsysmt_recognizes_members_independently_of_their_collection tests/test_new_view.py
+```
+
+### Class migration preview
+
+Use [`migration/view-class` at `9e122d84`](https://git.uibcdf.org/MolI/molsysviewer/commit/9e122d84ddce7163a13e4767506ffb4690dcbbab)
+in a separate checkout with the coordinated MolSysMT PR. It descends
+from `38ded142`, which contains the working reference guard. The preview
+exports the real `molsysviewer.viewer.View` at both paths and tests the
+absence of the old alias. The public contract still has 1,035 declarations.
+Normalizing the class name gives identical contract, stability and
+inventory data. The native argument validator accepts the local class
+directly. Other forms still use MolSysMT detection.
+
+With the previous MolSysMT revision, 85 local tests passed and two were
+deselected. The old detector rejected the new class and the old MolSysMT
+and OpenCASTp entry points still imported `MolSysView`. Run the full
+paired control with the new provider, including the omitted form test.
+Update the remaining API reference, examples and notebooks before
+integration. Retire the temporary branch after the coordinated change.
+
+```bash
+python -B -m pytest --receptor=llm tests/test_public_api_contract.py tests/test_public_api_inventory.py tests/test_public_entrypoint_contract.py tests/test_viewer_collection.py tests/test_new_view.py tests/test_view_lifecycle.py::test_181l_load_edit_extract_and_save_without_notebook_widgets -k 'not jupyter_runtime and not molsysmt_recognizes_members' -m 'not jupyter_runtime'
 ```
 
 ## Phase 3
