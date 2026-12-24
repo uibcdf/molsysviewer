@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 from uuid import uuid4
 from weakref import ref
@@ -35,12 +35,15 @@ class _Activation:
     mount: str | None = None
     drawn: bool = False
     timer: object = None
+    transfer: tuple | None = None
+    source_generation: int | None = None
 
 
 @dataclass
 class _Client:
     visible: tuple[int, str] | None = None
     candidate: tuple[int, str, str] | None = None
+    pinned: dict[str, str] = field(default_factory=dict)
 
 
 class CollectionPresentation(anywidget.AnyWidget):
@@ -107,13 +110,14 @@ class CollectionPresentation(anywidget.AnyWidget):
 
     def publish_membership(self):
         if self._pending and (
-            self._pending.view not in self._owner.views or self._owner.active_view.id != self._active_id
+            (self._pending.transfer is None and self._pending.view not in self._owner.views)
+            or self._owner.active_view.id != self._active_id
         ):
             self.requests.cancel(self._pending.request)
         if self.requested or self.has_clients:
             self._publish()
 
-    def activate(self, view, *, timeout=30.0, client=None):
+    def activate(self, view, *, timeout=30.0, client=None, transfer=None):
         if client is None:
             client = next((key for key, value in self._clients.items() if value.visible is not None), None)
         if client is None or client not in self._clients or self._clients[client].visible is None:
@@ -125,7 +129,9 @@ class CollectionPresentation(anywidget.AnyWidget):
         request = self.requests.begin(
             endpoint_id=client, reply_event="collection_presented", revision=uuid4().hex, timeout=timeout
         )
-        pending = self._pending = _Activation(request, view, stamp)
+        pending = self._pending = _Activation(request, view, stamp, transfer=transfer)
+        if transfer is not None and transfer[0]._presentation is not None:
+            pending.source_generation = transfer[0]._presentation._generation
         try:
             pending.timer = view.widget._schedule_callback(timeout, self.requests.expire)
             self._send_to_client(client, "prepare", ticket=request.request_id, **record)
@@ -193,6 +199,13 @@ class CollectionPresentation(anywidget.AnyWidget):
 
             pending = self._pending
             binding = self._clients[client]
+            if kind == "pinned":
+                pins = content.get("windows")
+                if isinstance(pins, dict) and all(
+                    mode in ("canvas", "panel") and isinstance(target, str) for mode, target in pins.items()
+                ):
+                    binding.pinned = pins.copy()
+                return
             ticket = content.get("ticket")
             if not isinstance(ticket, str) or not ticket or len(ticket) > 120:
                 return
@@ -272,15 +285,27 @@ class CollectionPresentation(anywidget.AnyWidget):
             return
         if (
             pending.view.closed
-            or pending.view not in self._owner.views
+            or (pending.transfer is None and pending.view not in self._owner.views)
             or _scene_stamp(pending.view) != pending.stamp
             or content.get("structure_index") != pending.stamp[2]
         ):
             self.requests.cancel(pending.request)
             return
+        if pending.transfer is not None:
+            source, position = pending.transfer
+            if pending.source_generation != getattr(source._presentation, "_generation", None):
+                self.requests.cancel(pending.request)
+                return
+            try:
+                source._transfer(pending.view, self._owner, position=position, select=True, prepared=self)
+            except (ValueError, RuntimeError):
+                self.requests.cancel(pending.request)
+                return
         pending.drawn = True
         self._owner._active_view = pending.view
-        self._publish()
+        if pending.transfer is None:
+            self._owner._membership_revision += 1
+            self._publish()
         self._send_to_client(
             pending.request.endpoint_id, "commit", ticket=pending.request.request_id, generation=self._generation
         )

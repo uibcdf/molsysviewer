@@ -118,6 +118,15 @@ def test_explicit_chemical_state_survives_extraction_and_session_roundtrip(two_s
         assert recovered.chemical_state_index == 0
 
 
+def test_project_keeps_explicit_chemical_state(two_state_system, tmp_path):
+    path = tmp_path / "chemistry.msvp"
+    with msv.new_view(two_state_system, chemical_state=1) as view, msv.Viewer(view) as owner:
+        owner.save_project(path)
+    with msv.load_project(path) as reopened, reopened.active_view as recovered:
+        assert recovered.chemical_state_index == 1
+        assert list(msm.get(recovered.molsys, structure_chemical_state_index=True)) == [0, 0, 1]
+
+
 def test_rejected_chemical_state_preserves_the_live_view(two_state_system, tmp_path):
     with msv.new_view(two_state_system, chemical_state=1) as view:
         molsys = view.molsys

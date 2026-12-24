@@ -116,6 +116,16 @@ def _read_manifest(archive: zipfile.ZipFile) -> dict:
             raise SessionFormatError("Session version 2 requires a nonnegative chemical_state_index.")
     elif "chemical_state_index" in manifest:
         raise SessionFormatError("An explicit chemical_state_index requires session version 2.")
+    if "view_metadata" in manifest:
+        metadata = manifest["view_metadata"]
+        if (
+            not isinstance(metadata, dict)
+            or type(metadata.get("version")) is not int
+            or metadata["version"] != 1
+            or not isinstance(metadata.get("title"), str)
+            or not metadata["title"].strip()
+        ):
+            raise SessionFormatError("Invalid session view metadata.")
     return manifest
 
 
@@ -188,6 +198,7 @@ def _write_session(view: Any, path: str | os.PathLike[str], *, state: dict) -> N
             "format": SESSION_FORMAT,
             "version": _REFERENCE_SESSION_VERSION if chemical_state is None else SESSION_VERSION,
             "molsysviewer": __version__,
+            "view_metadata": {"version": 1, "title": view.title},
             **({"chemical_state_index": chemical_state} if chemical_state is not None else {}),
             **({"interaction_analyses": {"version": 1, "signatures": signatures}} if signatures else {}),
             **({"movie": _MOVIE_MEMBER} if movie is not None else {}),
@@ -324,6 +335,8 @@ def load_session(
         if state.get("sources") is not None and restored._prepare_source_import(state["sources"]) is None:
             raise SessionFormatError("Session source maps refer to a different ordered molecular system.")
         restored.import_state(state)
+        if "view_metadata" in manifest:
+            restored.title = manifest["view_metadata"]["title"]
         if timeline is not None:
             restored.movie._install_timeline(timeline)
         else:

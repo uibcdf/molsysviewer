@@ -14,7 +14,8 @@ import {
 } from "../messages/runtime-router";
 import { ArrayNativeStreamReceiver } from "../messages/array-native-stream";
 import { popupActionAllows } from "../messages/runtime-actions";
-import { mountControls } from "../ui/controls";
+import { mountControls, mountPopupTarget } from "../ui/controls";
+import { popupPanelHeader } from "../ui/panel-shell";
 import { createLocalUiModel } from "../ui/local-ui-model";
 import { CameraSync, CameraSyncState } from "../managers/camera-sync";
 import { trajectorySyncToAuthority } from "../messages/trajectory-intent";
@@ -127,6 +128,12 @@ export const bootPopup = async (loadedModule?: any) => {
     };
 
     const container = document.getElementById("molsysviewer-pop");
+    const readTarget = (window as any).molsysviewer_popup_target;
+    if (container && readTarget) {
+        const update = mountPopupTarget(popupPanelHeader(container, initOptions.isPanelOnly), readTarget);
+        (window as any).molsysviewer_refresh_target = update;
+        update();
+    }
     if (container) {
         container.tabIndex = 0;
         Object.assign(container.style, { touchAction: "none", outline: "none", cursor: "default" });
@@ -166,8 +173,9 @@ export const bootPopup = async (loadedModule?: any) => {
         }
     };
 
-    const showBootstrapState = (failed: boolean) => {
+    const showBootstrapState = (failed: boolean, reason?: string) => {
         sceneReady = false;
+        if (container) container.inert = true;
         if (loadingRemoval !== undefined) window.clearTimeout(loadingRemoval);
         loadingRemoval = undefined;
         if (!loading) {
@@ -185,7 +193,7 @@ export const bootPopup = async (loadedModule?: any) => {
             loading.appendChild(spinner);
         }
         const text = document.createElement("div");
-        text.textContent = failed ? "Your scene could not be loaded. You can try again." : "Loading your scene…";
+        text.textContent = reason ?? (failed ? "Your scene could not be loaded. You can try again." : "Loading your scene…");
         loading.appendChild(text);
         if (failed) {
             const retry = document.createElement("button");
@@ -286,14 +294,22 @@ export const bootPopup = async (loadedModule?: any) => {
                     if (!reserved) return; // A blocked popup must leave Studio usable.
                     stopPanelReturnObserver();
                     detachedPanelWindow = reserved;
-                    ctrl.saveHostPanelState();
-                    ctrl.setCanvasVisibility(true);
-                    ctrl.sharedShell?.setVisible(false);
+                    (reserved as any).molsysviewer_requested_tool = ctrl.getPopupTool();
                     panelReturnTimer = window.setInterval(() => {
-                        if (!reserved.closed) return;
+                        if (!reserved.closed && (reserved as any).molsysviewer_panel_source === popupChannel.popupEndpointId) {
+                            if ((reserved as any).molsysviewer_panel_mounted && !hidden) {
+                                ctrl.saveHostPanelState();
+                                ctrl.setCanvasVisibility(true);
+                                ctrl.sharedShell?.setVisible(false);
+                                hidden = true;
+                            }
+                            return;
+                        }
                         stopPanelReturnObserver();
-                        ctrl.restoreHostPanelState();
+                        if (hidden) ctrl.restoreHostPanelState();
                     }, 1000);
+                    let hidden = false;
+                    (reserved as any).molsysviewer_panel_source = popupChannel.popupEndpointId;
                     (window as any).__molsysviewer_pending_panel_window = reserved;
                     sendToHost("molsysviewer-popup-panel", { panel: ctrl.getActivePanel() });
                 } : undefined,
@@ -431,6 +447,19 @@ export const bootPopup = async (loadedModule?: any) => {
 
                     // Sync autohide state
                     updateControlsUi(data);
+                    const tool = (window as any).molsysviewer_requested_tool;
+                    if (initOptions.isPanelOnly && tool && !ctrl.restorePopupTool(tool)) {
+                        showBootstrapState(true, "This tool is unavailable in the selected view. Check the add-on and try again.");
+                        break;
+                    }
+                    if (popupDisposed) return;
+                    if (container) container.inert = false;
+                    if (initOptions.isPanelOnly) {
+                        (window as any).molsysviewer_panel_mounted = true;
+                        (window as any).molsysviewer_on_panel_mounted?.();
+                        (window as any).molsysviewer_read_tool = () => ctrl.getPopupTool();
+                        delete (window as any).molsysviewer_requested_tool;
+                    }
                     revealViewer();
                     sceneReady = true;
                     break;
@@ -547,7 +576,8 @@ export const bootPopup = async (loadedModule?: any) => {
             }
         }, container!, () => window.close(),
         { popupButtonTitle: "Close popup" });
-    window.addEventListener("pagehide", () => {
+    const retire = () => {
+        if (popupDisposed) return;
         popupDisposed = true;
         visualStateCaptures.dispose();
         window.removeEventListener("message", onPopupMessage);
@@ -557,7 +587,15 @@ export const bootPopup = async (loadedModule?: any) => {
         if (wheelTimeout) clearTimeout(wheelTimeout);
         if (loadingRemoval !== undefined) window.clearTimeout(loadingRemoval);
         ctrl.dispose();
-    }, { once: true });
+        delete (window as any).molsysviewer_retire_popup;
+        delete (window as any).molsysviewer_refresh_target;
+        delete (window as any).molsysviewer_panel_source;
+        delete (window as any).molsysviewer_panel_mounted;
+        delete (window as any).molsysviewer_on_panel_mounted;
+        delete (window as any).molsysviewer_read_tool;
+    };
+    (window as any).molsysviewer_retire_popup = retire;
+    window.addEventListener("pagehide", retire, { once: true });
     // Notify host
     sendToHost(initOptions.isPanelOnly ? "molsysviewer-panel-ready" : "molsysviewer-pop-ready", null);
 };

@@ -1,9 +1,12 @@
 import { createSecureRuntimeId } from "../messages/popup-channel";
 import { mountPresentation } from "./presentation-surface";
 import type { CollectionDraw } from "../messages/runtime-router";
+import type { PopupHostManager } from "../managers/popup-host";
+import type { PopupMode, PopupPolicy, PopupTarget } from "../messages/popup-channel";
 
 type CanvasBinding = {
     id: string;
+    popups: PopupHostManager;
     draw(request: CollectionDraw, signal: AbortSignal, bind: () => void): Promise<number>;
 };
 export const collectionCanvases = new WeakMap<HTMLElement, CanvasBinding>();
@@ -58,9 +61,86 @@ export const collectionSurface = {
         el.append(navigation, viewport, status, retry);
 
         let current: Surface | undefined, pending: Switch | undefined, disposed = false;
+        const parked = new Map<string, Surface>();
+        const windows = new Map<PopupMode, { surface: Surface; policy: PopupPolicy; win: Window }>();
         const state = (): CollectionState => model.get("state");
         const send = (type: string, content = {}) =>
             model.send({ type, collection_id: collectionId, client_id: clientId, ...content });
+
+        function select(id: string) {
+            if (!current || disposed) return;
+            send("select", { view_id: id, mount_id: current.canvas.id,
+                generation: state().generation, ticket: createSecureRuntimeId("tab") });
+        }
+
+        function park(surface: Surface) {
+            if ([...windows.values()].some(slot => slot.surface === surface)) {
+                surface.host.inert = true;
+                surface.host.style.cssText = "position:absolute;inset:0 auto auto 0;width:100%;opacity:0;pointer-events:none";
+                surface.host.setAttribute("aria-hidden", "true");
+                parked.set(surface.target.id, surface);
+            } else {
+                parked.delete(surface.target.id);
+                surface.dispose();
+            }
+        }
+
+        function retarget(mode: PopupMode) {
+            const slot = windows.get(mode);
+            if (!slot || !current || slot.policy !== "follow" || slot.surface === current) return;
+            const previous = slot.surface;
+            const win = previous.canvas.popups.releaseWindow(mode);
+            if (!win) return;
+            slot.surface = current;
+            void current.canvas.popups.open(mode, win, { restoreHostPanel: false });
+            if (parked.has(previous.target.id)) park(previous);
+        }
+
+        function connectPopups(surface: Surface) {
+            const popups = surface.canvas.popups;
+            popups.collectionTarget = (mode, win) => {
+                const previous = windows.get(mode);
+                if (previous && previous.win !== win) previous.surface.canvas.popups.close(mode);
+                const slot = previous?.win === win ? previous : { surface, policy: "pin" as PopupPolicy, win };
+                windows.set(mode, slot);
+                reportPins();
+                const title = (id: string) => buttons.get(id)?.textContent ?? "";
+                const target = (): PopupTarget => ({
+                    collection: state().title, title: title(surface.target.id), active: title(state().active.id),
+                    policy: slot.policy, canFollow: !!current && !disposed,
+                    select(policy) {
+                        if (windows.get(mode) !== slot || slot.surface !== surface || disposed) return;
+                        slot.policy = policy;
+                        reportPins();
+                        retarget(mode);
+                        refreshPopups();
+                    },
+                    show: () => select(surface.target.id),
+                });
+                return target;
+            };
+            popups.collectionClosed = mode => {
+                if (windows.get(mode)?.surface !== surface) return;
+                windows.delete(mode);
+                reportPins();
+                if (!disposed && parked.has(surface.target.id)) park(surface);
+            };
+        }
+
+        function reportPins() {
+            if (disposed) return;
+            const pins: Partial<Record<PopupMode, string>> = {};
+            for (const [mode, slot] of windows) {
+                if (slot.policy === "pin") pins[mode] = slot.surface.target.id;
+            }
+            send("pinned", { windows: pins });
+        }
+
+        function refreshPopups() {
+            for (const { win } of windows.values()) {
+                if (!win.closed) (win as any).molsysviewer_refresh_target?.();
+            }
+        }
 
         function retireSwitch() {
             if (!pending) return;
@@ -68,7 +148,7 @@ export const collectionSurface = {
             pending = undefined;
             clearTimeout(operation.timer);
             operation.abort.abort();
-            if (operation.surface && operation.surface !== current) operation.surface.dispose();
+            if (operation.surface && operation.surface !== current) park(operation.surface);
             else if (!operation.surface) operation.host?.remove();
         }
 
@@ -129,11 +209,7 @@ export const collectionSurface = {
                     button.setAttribute("aria-controls", viewport.id);
                     button.dataset.viewId = tab.id;
                     button.style.cssText = "flex:none;white-space:nowrap;cursor:pointer";
-                    button.onclick = () => {
-                        if (!current) return;
-                        send("select", { view_id: tab.id, mount_id: current.canvas.id,
-                            generation: state().generation, ticket: createSecureRuntimeId("tab") });
-                    };
+                    button.onclick = () => select(tab.id);
                 }
                 if (navigation.children[index] !== button) navigation.insertBefore(button, navigation.children[index] ?? null);
                 const duplicate = tabs.some(other => other.id !== tab.id && other.title === tab.title);
@@ -166,11 +242,14 @@ export const collectionSurface = {
             current.host.inert = false;
             current.host.removeAttribute("aria-hidden");
             viewport.dataset.activeViewId = current.target.id;
-            if (previous && previous !== current) previous.dispose();
+            parked.delete(current.target.id);
+            if (previous && previous !== current) park(previous);
             retireSwitch();
             status.textContent = "";
             retry.hidden = true;
             refreshTabs();
+            for (const mode of windows.keys()) retarget(mode);
+            refreshPopups();
             send("mounted", { view_id: current.target.id, mount_id: current.canvas.id, ticket: operation.ticket, generation });
         }
 
@@ -181,8 +260,11 @@ export const collectionSurface = {
             const operation = pending = { target, ticket, explicit, abort, timer } as Switch;
             let host: HTMLElement | undefined;
             try {
+                const retained = parked.get(target.id);
                 if (current?.target.id === target.id) {
                     operation.surface = current;
+                } else if (retained) {
+                    operation.surface = retained;
                 } else {
                     host = document.createElement("div");
                     operation.host = host;
@@ -206,6 +288,7 @@ export const collectionSurface = {
                         const height = model.get("viewport_height");
                         if (height) child.source.style.height = height;
                         operation.surface = { target, canvas, dispose, host };
+                        connectPopups(operation.surface);
                     } catch (error) {
                         dispose();
                         throw error;
@@ -237,6 +320,7 @@ export const collectionSurface = {
         function synchronize() {
             if (disposed) return;
             refreshTabs();
+            refreshPopups();
             const active = state().active;
             if (pending?.target.id === active.id) return;
             if (!current || current.target.id !== active.id) {
@@ -265,6 +349,9 @@ export const collectionSurface = {
             model.off("msg:custom", message);
             retireSwitch();
             current?.dispose();
+            for (const surface of parked.values()) surface.dispose();
+            parked.clear();
+            windows.clear();
             send("unmounted");
             el.replaceChildren();
         };

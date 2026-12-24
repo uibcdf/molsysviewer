@@ -746,12 +746,10 @@ export const buildControls = (
         }
     }
 
-    let hasSeenState = false;
     let lastIsPlaying: boolean | null = null;
     let lastFps: number | undefined;
     let lastStep: number | undefined;
     const applyTrajectoryState = (state: ReturnType<typeof c.trajectory.getTrajectoryState>) => {
-        hasSeenState = true;
         if (state.fps !== undefined && state.fps !== lastFps) {
             lastFps = currentFps = state.fps;
         }
@@ -800,10 +798,8 @@ export const buildControls = (
     };
 
     release.push(c.onTrajectoryState(applyTrajectoryState, { immediate: false }));
-    const initialState = c.trajectory.getTrajectoryState();
-    if (initialState.hasTrajectory || initialState.expectedFrameCount !== undefined) {
-        applyTrajectoryState(initialState);
-    }
+    // An empty view can open a popup before it receives a trajectory event.
+    applyTrajectoryState(c.trajectory.getTrajectoryState());
 
     const hotspot = document.createElement("div");
     Object.assign(hotspot.style, {
@@ -887,7 +883,7 @@ export const buildControls = (
     if (revealArea) {
         const surface = overlay || traj;
         const visibility = new ControlsVisibility(container, surface, revealArea, () => ({
-            visible: hasSeenState && model.get("show_controls") !== false
+            visible: model.get("show_controls") !== false
                 && (!!overlay || c.trajectory.getTrajectoryState().frameCount > 1),
             autohide: model.get("autohide_controls") !== false,
             scope: model.get("autohide_scope") || "controls",
@@ -934,3 +930,36 @@ export const buildControls = (
 
     return overlay;
 };
+import type { PopupTarget } from "../messages/popup-channel";
+
+/** Local controls shared by the canvas and detached Studio headers. */
+export function mountPopupTarget(header: HTMLElement, read: () => PopupTarget | undefined) {
+    const label = document.createElement("span");
+    label.setAttribute("role", "status");
+    label.style.cssText = "flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap";
+    const select = document.createElement("select");
+    select.setAttribute("aria-label", "Window target");
+    for (const [key, text] of [["pin", "Pin to view"], ["follow", "Follow active view"]]) {
+        const option = document.createElement("option");
+        option.value = key;
+        option.textContent = text;
+        select.append(option);
+    }
+    const show = document.createElement("button");
+    show.type = "button";
+    show.textContent = "Show this view";
+    show.onclick = () => read()?.show();
+    select.onchange = () => read()?.select(select.value === "follow" ? "follow" : "pin");
+    header.append(label, select, show);
+    return () => {
+        const target = read();
+        if (!target) return;
+        const { collection, title, active, policy, canFollow } = target;
+        select.value = policy;
+        select.options[1].disabled = !canFollow;
+        show.hidden = title === active;
+        label.textContent = [collection, title, ...(show.hidden ? [] : ["Active tab " + active])].join(" · ");
+        header.setAttribute("aria-label", label.textContent + " · " + select.selectedOptions[0].text);
+        document.title = header.getAttribute("aria-label")!;
+    };
+}

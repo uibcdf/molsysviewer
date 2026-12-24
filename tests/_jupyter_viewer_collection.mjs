@@ -10,12 +10,14 @@ const { chromium } = createRequire(`${config.viewer_root}/molsysviewer/js/packag
 const errors = [];
 let browser, stage = 'launch';
 try {
+    const gpu = config.profile === 'collection-budget';
     browser = await chromium.launch({ headless: true, executablePath: process.env.PW_CHROMIUM_BIN || undefined,
-        args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-    const page = await browser.newPage({ viewport: { width: 1440, height: 1050 } });
+        args: gpu ? ['--use-gl=angle', '--use-angle=gl-egl', '--disable-software-rasterizer']
+            : ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+    const page = await browser.newPage({ viewport: gpu ? { width: 1920, height: 1080 } : { width: 1440, height: 1050 } });
     page.setDefaultTimeout(35000);
-    page.on('pageerror', error => errors.push(String(error)));
-    await page.addInitScript(lifetime => {
+    page.on('pageerror', error => errors.push([stage, String(error), String(error.cause ?? '')].join(' ')));
+    await page.addInitScript(({ lifetime, gpu }) => {
         let runtime;
         window.collectionControllers = new WeakMap();
         window.retiredControllers = [];
@@ -25,7 +27,7 @@ try {
                 const Controller = value?.module?.MolSysViewerController;
                 if (!Controller) return;
                 const draw = Controller.prototype.waitForCollectionDraw;
-                Controller.prototype.waitForCollectionDraw = function (frame, atoms, signal) {
+                Controller.prototype.waitForCollectionDraw = async function (frame, atoms, signal) {
                     if (window.loseNextCanvas) {
                         window.loseNextCanvas = false;
                         const gl = this.plugin.canvas3d.webgl.gl;
@@ -42,7 +44,14 @@ try {
                         }, { once: true });
                         window.drawing = true;
                     }
-                    return draw.call(this, frame, atoms, signal);
+                    const applied = await draw.call(this, frame, atoms, signal);
+                    if (gpu) {
+                        const nodes = [...document.querySelectorAll('[data-molsysviewer-canvas-output]')];
+                        const controllers = nodes.map(node => window.collectionControllers.get(node));
+                        window.stagedBytes = controllers.map(c => Object.values(c.plugin.canvas3d.webgl.resources.getByteCounts())
+                            .reduce((a, b) => a + b, 0));
+                    }
+                    return applied;
                 };
                 const capture = Controller.prototype.getImageDataUri;
                 Controller.prototype.getImageDataUri = function (...args) {
@@ -65,7 +74,7 @@ try {
                 };
             },
         });
-    }, config.profile === 'collection-lifetime');
+    }, { lifetime: config.profile === 'collection-lifetime', gpu });
     await page.goto(`http://127.0.0.1:${config.port}/lab/tree/capture.ipynb?token=${config.token}`,
         { waitUntil: 'domcontentloaded' });
     const cell = index => page.locator('.jp-NotebookPanel:visible .jp-Cell').nth(index);
@@ -105,7 +114,141 @@ try {
         await cell(index).getByText('cleared', { exact: true }).waitFor();
         await cell(index).locator('[data-molsysviewer-collection]').waitFor({ state: 'detached' });
     };
-    if (config.profile === 'collection-tabs') {
+    const mixed = config.profile === 'collection-mixed';
+    if (gpu) {
+        const limit = 1171167496;
+        const draws = [];
+        await execute(0);
+        await assertOutput(0, 'A', 0, 1441);
+        const renderer = await page.evaluate(() => {
+            const node = document.querySelector('[data-molsysviewer-canvas-output]');
+            const gl = window.collectionControllers.get(node).plugin.canvas3d.webgl.gl;
+            return gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL);
+        });
+        assert.match(renderer, /NVIDIA.*RTX 2080 Ti/);
+        for (let index = 0; index < 30; index++) {
+            const name = index % 2 ? 'A' : 'B';
+            const started = performance.now();
+            await cell(0).getByRole('tab', { name, exact: true }).click();
+            await assertOutput(0, name, 0, 1441);
+            const observed = await page.evaluate(() => window.stagedBytes);
+            assert.equal(observed.length, 2);
+            const bytes = observed.reduce((a, b) => a + b, 0);
+            draws.push({ name, bytes, ms: performance.now() - started });
+            if (bytes > limit) break;
+        }
+        await clear(0);
+        await writeFile(`${output}/observations.json`, JSON.stringify({renderer, limit, draws,
+            outcome: draws.length === 30 && draws.every(row => row.bytes <= limit && row.ms <= 7732.12)
+                ? 'passed' : 'budget_exceeded'}));
+    } else if (config.profile === 'collection-popups' || mixed) {
+        const confirm = async (index, marker) => {
+            await cell(index).getByText(marker, { exact: true }).waitFor().catch(async error => {
+                const failure = await cell(index).locator('.jp-OutputArea-output').innerText({ timeout: 1000 }).catch(() => '');
+                throw new Error(failure.slice(-600) || error.message);
+            });
+        };
+        const open = async (origin, title) => {
+            const button = origin.getByTitle(title, { exact: true });
+            await button.waitFor({ timeout: 10000 });
+            const [child] = await Promise.all([page.context().waitForEvent('page'), button.click()]);
+            child.on('pageerror', error => errors.push(String(error)));
+            await child.locator('[data-molsysviewer-popup-target]').waitFor();
+            await child.locator('#molsysviewer-loading').waitFor({ state: 'detached' });
+            return child;
+        };
+        const target = (win, title, policy) => win.locator('[data-molsysviewer-popup-target]')
+            .filter({ hasText: title }).getByRole('combobox', { name: 'Window target' })
+            .locator('option:checked').filter({ hasText: policy }).waitFor({ state: 'attached' });
+        const set = (win, policy) => win.getByRole('combobox', { name: 'Window target' }).selectOption(policy);
+        const endpoint = win => win.evaluate(() => window.molsysviewer_popup_channel.popupEndpointId);
+        stage = 'pin canvas and Studio';
+        await execute(0);
+        await assertOutput(0, 'A', 0, mixed ? 1441 : 22);
+        const source = cell(0).locator('[data-molsysviewer-canvas-output]');
+        await source.getByRole('button', { name: 'Show canvas controls' }).focus();
+        await page.keyboard.press('Enter');
+        const canvas = await open(source, 'Open popup');
+        await target(canvas, 'Study · A', 'Pin to view');
+        const popout = canvas.getByTitle('Popout panel to external window', { exact: true });
+        if (!await popout.isVisible()) {
+            await canvas.locator('#molsysviewer-pop').press('n');
+        }
+        await popout.waitFor();
+        await execute(1);
+        await confirm(1, 'TOOL');
+        const tool = '[data-molsysviewer-addon-workspace-tab="dummy"][aria-current="page"]';
+        await canvas.locator(tool).waitFor({ timeout: 6000 });
+        const panel = await open(canvas, 'Popout panel to external window');
+        await target(panel, 'Study · A', 'Pin to view');
+        await panel.locator(tool).waitFor({ timeout: 6000 });
+        const old = [await endpoint(canvas), await endpoint(panel)];
+        stage = 'switch while both are pinned';
+        await cell(0).getByRole('tab', { name: 'B', exact: true }).click();
+        await assertOutput(0, 'B', mixed ? 0 : 2, mixed ? 6 : 62);
+        await execute(2);
+        await confirm(2, 'PINNED');
+        await target(canvas, 'Renamed · Active tab B', 'Pin to view');
+        await target(panel, 'Renamed · Active tab B', 'Pin to view');
+        assert.deepEqual([await endpoint(canvas), await endpoint(panel)], old);
+        stage = 'follow canvas only';
+        await set(canvas, 'follow');
+        await target(canvas, 'Study · B', 'Follow active view');
+        await canvas.locator('#molsysviewer-loading').waitFor({ state: 'detached' });
+        assert.notEqual(await endpoint(canvas), old[0]);
+        assert.equal(await endpoint(panel), old[1]);
+        stage = 'follow both';
+        await set(panel, 'follow');
+        await target(panel, 'Study · B', 'Follow active view');
+        await panel.getByRole('alert').filter({ hasText: 'This tool is unavailable' }).waitFor();
+        assert.ok(await panel.locator('#molsysviewer-pop').evaluate(element => element.inert));
+        assert.notEqual(await endpoint(panel), old[1]);
+        await execute(3);
+        await confirm(3, 'FOLLOWED');
+        await panel.getByRole('button', { name: 'Try again' }).click();
+        await panel.locator('#molsysviewer-loading').waitFor({ state: 'detached' });
+        await panel.locator(tool).waitFor({ timeout: 6000 });
+        stage = 'pin canvas and follow Studio';
+        await set(canvas, 'pin');
+        await cell(0).getByRole('tab', { name: 'Renamed', exact: true }).click();
+        await assertOutput(0, 'Renamed', 0, mixed ? 1441 : 22);
+        await target(canvas, 'B · Active tab Renamed', 'Pin to view');
+        await target(panel, 'Study · Renamed', 'Follow active view');
+        await panel.locator('#molsysviewer-loading').waitFor({ state: 'detached' });
+        stage = 'save both visible cameras and reopen offline';
+        await execute(4);
+        await confirm(4, 'RETURNED');
+        if (mixed) {
+            stage = 'pin the trajectory and recover the five-member study';
+            await set(canvas, 'follow');
+            await execute(5);
+            await confirm(5, 'TRAJECTORY');
+            await assertOutput(0, 'Trajectory', 2, 62);
+            await target(canvas, 'Study · Trajectory', 'Follow active view');
+            await canvas.locator('#molsysviewer-loading').waitFor({ state: 'detached' });
+            await set(canvas, 'pin');
+            await cell(0).getByRole('tab', { name: 'Renamed', exact: true }).click();
+            await assertOutput(0, 'Renamed', 0, 1441);
+            await execute(6);
+            await confirm(6, 'SAVED');
+            stage = 'reject stale provider results';
+            await execute(7);
+            await confirm(7, 'STALE_REJECTED');
+        }
+        stage = 'close the external canvas first';
+        await canvas.close();
+        assert.ok(!panel.isClosed());
+        const closed = panel.waitForEvent('close');
+        stage = 'clear the notebook output and retire its panel';
+        await clear(0);
+        await page.waitForFunction(() => !document.querySelector('[data-molsysviewer-collection]'));
+        await closed;
+        assert.deepEqual(errors, []);
+        await writeFile(`${output}/observations.json`, JSON.stringify({ outcome: 'passed',
+            modes: ['pin/pin', 'follow/pin', 'follow/follow', 'pin/follow'], fresh_endpoints: true,
+            disabled_provider: true, retried: true, cameras: 2, closed: true,
+            ...(mixed ? { members: 5, features: 17, stale_rejected: true } : {}) }));
+    } else if (config.profile === 'collection-tabs') {
         const tab = (index, number) => cell(index).getByRole('tab', { name: `Trial (${number})`, exact: true });
         const focused = async (index, number) => {
             const button = tab(index, number);
@@ -228,7 +371,10 @@ try {
     await execute(6);
     await assertOutput(6, null, 1, 62);
     await execute(7);
-    await cell(7).getByText('TRANSFER_DRAW_CONFIRMED', { exact: true }).waitFor();
+    await cell(7).getByText('TRANSFER_DRAW_CONFIRMED', { exact: true }).waitFor().catch(async error => {
+        const failure = await cell(7).locator('.jp-OutputArea-output').innerText({ timeout: 1000 }).catch(() => '');
+        throw new Error(failure.slice(-600) || error.message);
+    });
     await assertOutput(6, 'Pentalanine', 2, 62);
     await assertOutput(5, null, 0, 22);
     assert.equal(await cell(5).getByRole('tab').count(), 0);

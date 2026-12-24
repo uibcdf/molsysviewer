@@ -162635,12 +162635,10 @@ var buildControls = (c8, model, sendSync, container, onPopClick, opts, onPanelPo
       mk("Panel", () => c8.togglePanelMode());
     }
   }
-  let hasSeenState = false;
   let lastIsPlaying = null;
   let lastFps;
   let lastStep;
   const applyTrajectoryState = (state) => {
-    hasSeenState = true;
     if (state.fps !== void 0 && state.fps !== lastFps) {
       lastFps = currentFps = state.fps;
     }
@@ -162687,10 +162685,7 @@ var buildControls = (c8, model, sendSync, container, onPopClick, opts, onPanelPo
     refreshVisibility();
   };
   release.push(c8.onTrajectoryState(applyTrajectoryState, { immediate: false }));
-  const initialState = c8.trajectory.getTrajectoryState();
-  if (initialState.hasTrajectory || initialState.expectedFrameCount !== void 0) {
-    applyTrajectoryState(initialState);
-  }
+  applyTrajectoryState(c8.trajectory.getTrajectoryState());
   const hotspot = document.createElement("div");
   Object.assign(hotspot.style, {
     position: "absolute",
@@ -162759,7 +162754,7 @@ var buildControls = (c8, model, sendSync, container, onPopClick, opts, onPanelPo
   if (revealArea) {
     const surface = overlay || traj;
     const visibility2 = new ControlsVisibility(container, surface, revealArea, () => ({
-      visible: hasSeenState && model.get("show_controls") !== false && (!!overlay || c8.trajectory.getTrajectoryState().frameCount > 1),
+      visible: model.get("show_controls") !== false && (!!overlay || c8.trajectory.getTrajectoryState().frameCount > 1),
       autohide: model.get("autohide_controls") !== false,
       scope: model.get("autohide_scope") || "controls",
       pinned: !settings.hidden,
@@ -162802,6 +162797,36 @@ var buildControls = (c8, model, sendSync, container, onPopClick, opts, onPanelPo
   });
   return overlay;
 };
+function mountPopupTarget(header2, read) {
+  const label2 = document.createElement("span");
+  label2.setAttribute("role", "status");
+  label2.style.cssText = "flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap";
+  const select2 = document.createElement("select");
+  select2.setAttribute("aria-label", "Window target");
+  for (const [key3, text2] of [["pin", "Pin to view"], ["follow", "Follow active view"]]) {
+    const option = document.createElement("option");
+    option.value = key3;
+    option.textContent = text2;
+    select2.append(option);
+  }
+  const show = document.createElement("button");
+  show.type = "button";
+  show.textContent = "Show this view";
+  show.onclick = () => read()?.show();
+  select2.onchange = () => read()?.select(select2.value === "follow" ? "follow" : "pin");
+  header2.append(label2, select2, show);
+  return () => {
+    const target = read();
+    if (!target) return;
+    const { collection: collection2, title, active: active2, policy, canFollow } = target;
+    select2.value = policy;
+    select2.options[1].disabled = !canFollow;
+    show.hidden = title === active2;
+    label2.textContent = [collection2, title, ...show.hidden ? [] : ["Active tab " + active2]].join(" \xB7 ");
+    header2.setAttribute("aria-label", label2.textContent + " \xB7 " + select2.selectedOptions[0].text);
+    document.title = header2.getAttribute("aria-label");
+  };
+}
 
 // src/plugin/font-atlas-uploads.ts
 var fontContent = /* @__PURE__ */ new WeakMap();
@@ -189649,6 +189674,17 @@ var ShapesPanel = class extends BasePanel {
 };
 
 // src/ui/panel-shell.ts
+function popupPanelHeader(container, panel) {
+  const header2 = document.createElement("header");
+  header2.dataset.molsysviewerPopupTarget = panel ? "studio" : "canvas";
+  header2.style.cssText = "display:flex;align-items:center;gap:8px;padding:6px 10px;color:#f3f5f7;background:#242831;font:14px system-ui;flex:none";
+  const body = container.ownerDocument.body;
+  body.style.display = "flex";
+  body.style.flexDirection = "column";
+  container.style.cssText += ";flex:1;min-height:0;height:auto";
+  container.before(header2);
+  return header2;
+}
 var PanelShell = class {
   constructor(host, options) {
     this.visible = false;
@@ -194773,6 +194809,23 @@ var MolSysViewerController = class _MolSysViewerController {
   }
   getPanelModeStyle() {
     return this.model ? this.model.get("panel_mode_style") || "drawer" : this.localPanelModeStyle;
+  }
+  getPopupTool() {
+    const workspace = this.currentWorkspace;
+    const panel = workspace === "core" ? this.getActivePanel() : this.currentWorkspacePanelByWorkspace.get(workspace);
+    return { workspace, panel };
+  }
+  restorePopupTool(tool) {
+    if (tool.workspace === "core") {
+      this.selectWorkspace("core");
+      this.setPanelMode(tool.panel === "addons" ? "addons" : "navigate", true);
+      return true;
+    }
+    if (!this.getWorkspaceOptions().some((item2) => item2.id === tool.workspace)) return false;
+    if (tool.panel && !this.getWorkspacePanels(tool.workspace).some((item2) => item2.id === tool.panel)) return false;
+    if (tool.panel) this.currentWorkspacePanelByWorkspace.set(tool.workspace, tool.panel);
+    this.selectWorkspace(tool.workspace);
+    return true;
   }
   getActivePanel() {
     if (this.groupPanel.isExpanded()) return "navigate";
@@ -200290,6 +200343,12 @@ var bootPopup = async (loadedModule) => {
     }
   };
   const container = document.getElementById("molsysviewer-pop");
+  const readTarget = window.molsysviewer_popup_target;
+  if (container && readTarget) {
+    const update10 = mountPopupTarget(popupPanelHeader(container, initOptions.isPanelOnly), readTarget);
+    window.molsysviewer_refresh_target = update10;
+    update10();
+  }
   if (container) {
     container.tabIndex = 0;
     Object.assign(container.style, { touchAction: "none", outline: "none", cursor: "default" });
@@ -200334,8 +200393,9 @@ var bootPopup = async (loadedModule) => {
       }, 300);
     }
   };
-  const showBootstrapState = (failed) => {
+  const showBootstrapState = (failed, reason) => {
     sceneReady = false;
+    if (container) container.inert = true;
     if (loadingRemoval !== void 0) window.clearTimeout(loadingRemoval);
     loadingRemoval = void 0;
     if (!loading) {
@@ -200353,7 +200413,7 @@ var bootPopup = async (loadedModule) => {
       loading.appendChild(spinner);
     }
     const text2 = document.createElement("div");
-    text2.textContent = failed ? "Your scene could not be loaded. You can try again." : "Loading your scene\u2026";
+    text2.textContent = reason ?? (failed ? "Your scene could not be loaded. You can try again." : "Loading your scene\u2026");
     loading.appendChild(text2);
     if (failed) {
       const retry = document.createElement("button");
@@ -200450,14 +200510,22 @@ var bootPopup = async (loadedModule) => {
         if (!reserved) return;
         stopPanelReturnObserver();
         detachedPanelWindow = reserved;
-        ctrl3.saveHostPanelState();
-        ctrl3.setCanvasVisibility(true);
-        ctrl3.sharedShell?.setVisible(false);
+        reserved.molsysviewer_requested_tool = ctrl3.getPopupTool();
         panelReturnTimer = window.setInterval(() => {
-          if (!reserved.closed) return;
+          if (!reserved.closed && reserved.molsysviewer_panel_source === popupChannel.popupEndpointId) {
+            if (reserved.molsysviewer_panel_mounted && !hidden) {
+              ctrl3.saveHostPanelState();
+              ctrl3.setCanvasVisibility(true);
+              ctrl3.sharedShell?.setVisible(false);
+              hidden = true;
+            }
+            return;
+          }
           stopPanelReturnObserver();
-          ctrl3.restoreHostPanelState();
+          if (hidden) ctrl3.restoreHostPanelState();
         }, 1e3);
+        let hidden = false;
+        reserved.molsysviewer_panel_source = popupChannel.popupEndpointId;
         window.__molsysviewer_pending_panel_window = reserved;
         sendToHost("molsysviewer-popup-panel", { panel: ctrl3.getActivePanel() });
       } : void 0
@@ -200575,6 +200643,19 @@ var bootPopup = async (loadedModule) => {
             else if (data.isSplit !== void 0) ctrl3.sharedShell.setSplit(data.isSplit);
           }
           updateControlsUi(data);
+          const tool = window.molsysviewer_requested_tool;
+          if (initOptions.isPanelOnly && tool && !ctrl3.restorePopupTool(tool)) {
+            showBootstrapState(true, "This tool is unavailable in the selected view. Check the add-on and try again.");
+            break;
+          }
+          if (popupDisposed) return;
+          if (container) container.inert = false;
+          if (initOptions.isPanelOnly) {
+            window.molsysviewer_panel_mounted = true;
+            window.molsysviewer_on_panel_mounted?.();
+            window.molsysviewer_read_tool = () => ctrl3.getPopupTool();
+            delete window.molsysviewer_requested_tool;
+          }
           revealViewer();
           sceneReady = true;
           break;
@@ -200689,7 +200770,8 @@ var bootPopup = async (loadedModule) => {
     () => window.close(),
     { popupButtonTitle: "Close popup" }
   );
-  window.addEventListener("pagehide", () => {
+  const retire = () => {
+    if (popupDisposed) return;
     popupDisposed = true;
     visualStateCaptures.dispose();
     window.removeEventListener("message", onPopupMessage);
@@ -200699,7 +200781,15 @@ var bootPopup = async (loadedModule) => {
     if (wheelTimeout) clearTimeout(wheelTimeout);
     if (loadingRemoval !== void 0) window.clearTimeout(loadingRemoval);
     ctrl2.dispose();
-  }, { once: true });
+    delete window.molsysviewer_retire_popup;
+    delete window.molsysviewer_refresh_target;
+    delete window.molsysviewer_panel_source;
+    delete window.molsysviewer_panel_mounted;
+    delete window.molsysviewer_on_panel_mounted;
+    delete window.molsysviewer_read_tool;
+  };
+  window.molsysviewer_retire_popup = retire;
+  window.addEventListener("pagehide", retire, { once: true });
   sendToHost(initOptions.isPanelOnly ? "molsysviewer-panel-ready" : "molsysviewer-pop-ready", null);
 };
 
@@ -200737,6 +200827,22 @@ var PopupHostManager = class {
     this.onContractRejection = viewer.onContractRejection;
     this.supportsStudioImages = viewer.supportsStudioImages === true;
     this.router = this.createRouter();
+  }
+  windowFor(mode) {
+    return mode === "canvas" ? this.popoutWin : this.panelWin;
+  }
+  /** Retire the authenticated route while keeping its native window for a fresh bootstrap. */
+  releaseWindow(mode) {
+    const win = this.windowFor(mode);
+    if (!win || win.closed) return null;
+    this.closureObservers.get(mode)?.();
+    if (mode === "panel") {
+      const popup = win;
+      popup.molsysviewer_requested_tool = popup.molsysviewer_read_tool?.() ?? popup.molsysviewer_requested_tool;
+    }
+    win.molsysviewer_retire_popup?.();
+    this.close(mode, true);
+    return win;
   }
   /** Endpoint id of the live popup for `mode`, or null when none is open. */
   popupEndpointId(mode) {
@@ -200836,6 +200942,18 @@ var PopupHostManager = class {
       role: mode === "canvas" ? "canvas-popup" : "panel-popup"
     });
     win.molsysviewer_popup_channel = channel;
+    const target = this.collectionTarget?.(mode, win);
+    if (mode === "panel" && panelOptions.tool) win.molsysviewer_requested_tool = panelOptions.tool;
+    const endpoint = channel.popupEndpointId;
+    if (mode === "panel" && panelOptions.restoreHostPanel !== false) {
+      win.molsysviewer_on_panel_mounted = () => {
+        if (this.popupEndpointId("panel") !== endpoint || !this.controller) return;
+        this.controller.saveHostPanelState();
+        this.controller.setCanvasVisibility(true);
+        this.controller.sharedShell?.setVisible(false);
+      };
+    }
+    win.molsysviewer_popup_target = target && (() => this.popupEndpointId(mode) === endpoint ? target() : void 0);
     if (this.controller) {
       win.molsysviewer_present_result = this.controller.presentResult || window.molsysviewer_present_result;
       win.molsysviewer_result_tab = this.controller.resultTab || window.molsysviewer_result_tab;
@@ -200959,6 +201077,7 @@ var PopupHostManager = class {
           this.bootstrapQueues.delete("canvas");
           if (current2?.popupEndpointId === channel.popupEndpointId) {
             this.onEndpointClosed?.("canvas", channel.popupEndpointId);
+            this.collectionClosed?.("canvas");
           }
         }
       } else {
@@ -200974,6 +201093,7 @@ var PopupHostManager = class {
           this.bootstrapQueues.delete("panel");
           if (current2?.popupEndpointId === channel.popupEndpointId) {
             this.onEndpointClosed?.("panel", channel.popupEndpointId);
+            this.collectionClosed?.("panel");
           }
           if (this.controller && restoreHostPanel) {
             this.controller.restoreHostPanelState();
@@ -200985,12 +201105,12 @@ var PopupHostManager = class {
     win.addEventListener("pagehide", onPageHide, { once: true });
     interval = window.setInterval(() => checkClosed(), 1e3);
   }
-  close(mode = "canvas") {
+  close(mode = "canvas", keepWindow = false) {
     this.closureObservers.get(mode)?.();
     if (mode === "canvas") {
       if (this.popoutWin) {
         const channel = this.channels.get("canvas");
-        this.popoutWin.close();
+        if (!keepWindow) this.popoutWin.close();
         this.popoutWin = null;
         this.isReady = false;
         this.channels.delete("canvas");
@@ -201003,7 +201123,10 @@ var PopupHostManager = class {
     } else {
       if (this.panelWin) {
         const channel = this.channels.get("panel");
-        this.panelWin.close();
+        if (this.panelWin.molsysviewer_on_panel_mounted && this.panelWin.molsysviewer_panel_mounted) {
+          this.controller?.restoreHostPanelState();
+        }
+        if (!keepWindow) this.panelWin.close();
         this.panelWin = null;
         this.isPanelReady = false;
         this.channels.delete("panel");
@@ -201014,6 +201137,7 @@ var PopupHostManager = class {
         if (channel) this.onEndpointClosed?.("panel", channel.popupEndpointId);
       }
     }
+    if (!keepWindow) this.collectionClosed?.(mode);
   }
   dispose() {
     this.close("canvas");
@@ -201486,15 +201610,93 @@ var collectionSurface = {
     retry.hidden = true;
     el.append(navigation, viewport, status, retry);
     let current2, pending, disposed = false;
+    const parked = /* @__PURE__ */ new Map();
+    const windows = /* @__PURE__ */ new Map();
     const state = () => model.get("state");
     const send = (type3, content = {}) => model.send({ type: type3, collection_id: collectionId, client_id: clientId, ...content });
+    function select2(id) {
+      if (!current2 || disposed) return;
+      send("select", {
+        view_id: id,
+        mount_id: current2.canvas.id,
+        generation: state().generation,
+        ticket: createSecureRuntimeId("tab")
+      });
+    }
+    function park(surface) {
+      if ([...windows.values()].some((slot2) => slot2.surface === surface)) {
+        surface.host.inert = true;
+        surface.host.style.cssText = "position:absolute;inset:0 auto auto 0;width:100%;opacity:0;pointer-events:none";
+        surface.host.setAttribute("aria-hidden", "true");
+        parked.set(surface.target.id, surface);
+      } else {
+        parked.delete(surface.target.id);
+        surface.dispose();
+      }
+    }
+    function retarget(mode) {
+      const slot2 = windows.get(mode);
+      if (!slot2 || !current2 || slot2.policy !== "follow" || slot2.surface === current2) return;
+      const previous = slot2.surface;
+      const win = previous.canvas.popups.releaseWindow(mode);
+      if (!win) return;
+      slot2.surface = current2;
+      void current2.canvas.popups.open(mode, win, { restoreHostPanel: false });
+      if (parked.has(previous.target.id)) park(previous);
+    }
+    function connectPopups(surface) {
+      const popups = surface.canvas.popups;
+      popups.collectionTarget = (mode, win) => {
+        const previous = windows.get(mode);
+        if (previous && previous.win !== win) previous.surface.canvas.popups.close(mode);
+        const slot2 = previous?.win === win ? previous : { surface, policy: "pin", win };
+        windows.set(mode, slot2);
+        reportPins();
+        const title = (id) => buttons.get(id)?.textContent ?? "";
+        const target = () => ({
+          collection: state().title,
+          title: title(surface.target.id),
+          active: title(state().active.id),
+          policy: slot2.policy,
+          canFollow: !!current2 && !disposed,
+          select(policy) {
+            if (windows.get(mode) !== slot2 || slot2.surface !== surface || disposed) return;
+            slot2.policy = policy;
+            reportPins();
+            retarget(mode);
+            refreshPopups();
+          },
+          show: () => select2(surface.target.id)
+        });
+        return target;
+      };
+      popups.collectionClosed = (mode) => {
+        if (windows.get(mode)?.surface !== surface) return;
+        windows.delete(mode);
+        reportPins();
+        if (!disposed && parked.has(surface.target.id)) park(surface);
+      };
+    }
+    function reportPins() {
+      if (disposed) return;
+      const pins = {};
+      for (const [mode, slot2] of windows) {
+        if (slot2.policy === "pin") pins[mode] = slot2.surface.target.id;
+      }
+      send("pinned", { windows: pins });
+    }
+    function refreshPopups() {
+      for (const { win } of windows.values()) {
+        if (!win.closed) win.molsysviewer_refresh_target?.();
+      }
+    }
     function retireSwitch() {
       if (!pending) return;
       const operation2 = pending;
       pending = void 0;
       clearTimeout(operation2.timer);
       operation2.abort.abort();
-      if (operation2.surface && operation2.surface !== current2) operation2.surface.dispose();
+      if (operation2.surface && operation2.surface !== current2) park(operation2.surface);
       else if (!operation2.surface) operation2.host?.remove();
     }
     const buttons = /* @__PURE__ */ new Map();
@@ -201561,15 +201763,7 @@ var collectionSurface = {
           button2.setAttribute("aria-controls", viewport.id);
           button2.dataset.viewId = tab.id;
           button2.style.cssText = "flex:none;white-space:nowrap;cursor:pointer";
-          button2.onclick = () => {
-            if (!current2) return;
-            send("select", {
-              view_id: tab.id,
-              mount_id: current2.canvas.id,
-              generation: state().generation,
-              ticket: createSecureRuntimeId("tab")
-            });
-          };
+          button2.onclick = () => select2(tab.id);
         }
         if (navigation.children[index] !== button2) navigation.insertBefore(button2, navigation.children[index] ?? null);
         const duplicate = tabs.some((other) => other.id !== tab.id && other.title === tab.title);
@@ -201600,11 +201794,14 @@ var collectionSurface = {
       current2.host.inert = false;
       current2.host.removeAttribute("aria-hidden");
       viewport.dataset.activeViewId = current2.target.id;
-      if (previous && previous !== current2) previous.dispose();
+      parked.delete(current2.target.id);
+      if (previous && previous !== current2) park(previous);
       retireSwitch();
       status.textContent = "";
       retry.hidden = true;
       refreshTabs();
+      for (const mode of windows.keys()) retarget(mode);
+      refreshPopups();
       send("mounted", { view_id: current2.target.id, mount_id: current2.canvas.id, ticket: operation2.ticket, generation });
     }
     async function prepare(target, ticket, explicit) {
@@ -201614,8 +201811,11 @@ var collectionSurface = {
       const operation2 = pending = { target, ticket, explicit, abort: abort2, timer: timer2 };
       let host;
       try {
+        const retained = parked.get(target.id);
         if (current2?.target.id === target.id) {
           operation2.surface = current2;
+        } else if (retained) {
+          operation2.surface = retained;
         } else {
           host = document.createElement("div");
           operation2.host = host;
@@ -201645,6 +201845,7 @@ var collectionSurface = {
             const height = model.get("viewport_height");
             if (height) child.source.style.height = height;
             operation2.surface = { target, canvas: canvas2, dispose: dispose2, host };
+            connectPopups(operation2.surface);
           } catch (error2) {
             dispose2();
             throw error2;
@@ -201677,6 +201878,7 @@ var collectionSurface = {
     function synchronize() {
       if (disposed) return;
       refreshTabs();
+      refreshPopups();
       const active2 = state().active;
       if (pending?.target.id === active2.id) return;
       if (!current2 || current2.target.id !== active2.id) {
@@ -201707,6 +201909,9 @@ var collectionSurface = {
       model.off("msg:custom", message);
       retireSwitch();
       current2?.dispose();
+      for (const surface of parked.values()) surface.dispose();
+      parked.clear();
+      windows.clear();
       send("unmounted");
       el.replaceChildren();
     };
@@ -205566,14 +205771,12 @@ function render({ model, el, runtimeSource }) {
   });
   const openPanelPopup = (preopenedWindow, panel, captureEndpointId = envelopeAdapter.widgetHostEndpoint) => {
     controllerPromise.then(async (c8) => {
-      if (!preopenedWindow) {
-        c8.saveHostPanelState();
-        if (panel) await c8.handleMessage({ op: "set_panel_mode", panel, expanded: true });
-        if (c8.canvasHost.style.display === "none") c8.setCanvasVisibility(true);
-        c8.sharedShell?.setVisible(false);
-      }
       const wasOpen = popupMgr.isPanelOpen;
-      const opening = popupMgr.open("panel", preopenedWindow, { panel, restoreHostPanel: !preopenedWindow });
+      const opening = popupMgr.open("panel", preopenedWindow, {
+        panel,
+        restoreHostPanel: !preopenedWindow,
+        tool: preopenedWindow ? void 0 : c8.getPopupTool()
+      });
       const endpointId = popupMgr.popupEndpointId("panel");
       if (!wasOpen && endpointId) panelCanvasEndpoints.set(endpointId, captureEndpointId);
       void opening;
@@ -205621,10 +205824,11 @@ function render({ model, el, runtimeSource }) {
   };
   studioImages = new StudioImageExports({
     ownerIsLive: (owner) => !disposed && !!popupMgr.isPanelOpen && popupMgr.popupEndpointId("panel") === owner,
-    rendererIsLive: (renderer) => !disposed && (renderer === envelopeAdapter.widgetHostEndpoint || renderer === popupMgr.popupEndpointId("canvas") && popupMgr.isEndpointReady(renderer)),
+    rendererIsLive: (renderer) => !disposed && (renderer === envelopeAdapter.widgetHostEndpoint && !el.closest("[data-molsysviewer-collection-canvas]")?.hasAttribute("inert") || renderer === popupMgr.popupEndpointId("canvas") && popupMgr.isEndpointReady(renderer)),
     dispatch: (renderer, request) => {
       if (disposed) return false;
       if (renderer === envelopeAdapter.widgetHostEndpoint) {
+        if (el.closest("[data-molsysviewer-collection-canvas]")?.hasAttribute("inert")) return false;
         if (isFrontendControl(request)) visualStateCaptures.cancel(request);
         else queueFrontendRequest(request, sendFrontendReply);
         return true;
@@ -206001,6 +206205,7 @@ function render({ model, el, runtimeSource }) {
   })();
   collectionCanvases.set(el, {
     id: collectionMountId,
+    popups: popupMgr,
     async draw(request, signal, bind2) {
       await initialReady;
       signal.throwIfAborted();

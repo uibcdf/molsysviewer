@@ -21,6 +21,7 @@ from copy import deepcopy
 from importlib import import_module
 from threading import RLock, get_ident
 from typing import Any, Callable
+from weakref import ref
 
 from smonitor import signal
 from smonitor.integrations import context_extra, emit_from_catalog
@@ -77,6 +78,7 @@ class QtViewChannel(HasTraits):
         self._scheduled_callbacks = set()
         self._callbacks_closed = False
         self._channel_closed = False
+        self._window = None
         self._callback_owner_signal = getattr(getattr(bridge, "webview", None), "destroyed", None)
         if self._callback_owner_signal is not None:
             self._callback_owner_signal.connect(self._retire_callback_owner)
@@ -97,6 +99,20 @@ class QtViewChannel(HasTraits):
         self._event_sink = self._dispatch_event
         bridge.event_sink = self._event_sink
         self.observe(self._send_ui_state, names=list(self._SYNC_TRAITS))
+
+    def _bind_window(self, window):
+        if self._window is not None or self._channel_closed:
+            raise RuntimeError("This Qt channel cannot be rebound.")
+        self._window = ref(window)
+
+    def _show_window(self):
+        window = self._window() if self._window is not None else None
+        if self._channel_closed or window is None:
+            raise RuntimeError("The Qt window has retired.")
+        window.show()
+        window.raise_()
+        window.activateWindow()
+        return window
 
     @signal()
     @digest()
@@ -286,6 +302,7 @@ class QtViewChannel(HasTraits):
         if getattr(self._bridge, "event_sink", None) is self._event_sink:
             self._bridge.event_sink = None
         self._channel_closed = True
+        self._window = None
 
     def _open_linked_cycles_preview(self, studio, *, reuse_worker):
         from .cycles_preview import open_qt_cycles_preview

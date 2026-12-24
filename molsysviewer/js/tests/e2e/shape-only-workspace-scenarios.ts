@@ -29,7 +29,14 @@ export async function checkShapeOnlyWorkspace(page: Page, dir: string) {
         const c = (window as any).__mirrorController;
         return c.shapeSummaries.some((item: any) => item.tag === tag) === present
             && (c.state.resolveObjectLoci("shape", tag) !== null) === present;
-    }, {tag, present});
+    }, {tag, present}, {timeout: 10000}).catch(async error => {
+        const observed = await endpoint.evaluate(tag => {
+            const c = (window as any).__mirrorController;
+            return { tags: c?.shapeSummaries?.map((item: any) => item.tag),
+                loci: !!c?.state.resolveObjectLoci("shape", tag) };
+        }, tag);
+        throw new Error(`Shape ${tag} on ${endpoint === page ? "host" : "popup"}: ${JSON.stringify(observed)}. ${error}`);
+    });
     const geometryControl = (endpoint: Page, id: string) => endpoint.locator(`[data-workspace-geometry="${id}"]`);
     const sharedState = (endpoint: Page, values: (number | null)[]) => endpoint
         .locator(`[data-workspace-shared="${JSON.stringify(values)}"]`).waitFor({ state: "visible" });
@@ -64,8 +71,12 @@ export async function checkShapeOnlyWorkspace(page: Page, dir: string) {
         // Empty scenes have no camera updates; observe the first actual control.
         await captureCanvasPopupControllers(page, false);
         assert.equal(await welcome(page).count(), 1, "genuinely empty canvas retains quick start");
+        const openCanvas = page.getByTitle("Open popup", {exact:true});
+        const reveal = page.getByRole("button", { name: "Show canvas controls", exact: true });
+        if (await reveal.isVisible()) await reveal.press("Enter");
+        await openCanvas.waitFor({ state: "visible" });
         const opened = page.waitForEvent("popup");
-        await page.getByTitle("Open popup", {exact:true}).click();
+        await openCanvas.click();
         popup = await opened;
         popup.on("pageerror", onError);
         popup.on("console", onConsole);

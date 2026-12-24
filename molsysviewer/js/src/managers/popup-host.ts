@@ -6,6 +6,7 @@ import {
     popupTargetOrigin,
     type PopupChannelIdentity,
     type PopupMode,
+    type PopupTarget,
     type PopupWireMessage,
 } from "../messages/popup-channel";
 import {
@@ -38,6 +39,24 @@ type PopupHostOptions = {
 };
 
 export class PopupHostManager {
+    collectionTarget?: (mode: PopupMode, win: Window) => () => PopupTarget;
+    collectionClosed?: (mode: PopupMode) => void;
+    windowFor(mode: PopupMode) { return mode === "canvas" ? this.popoutWin : this.panelWin; }
+
+    /** Retire the authenticated route while keeping its native window for a fresh bootstrap. */
+    releaseWindow(mode: PopupMode): Window | null {
+        const win = this.windowFor(mode);
+        if (!win || win.closed) return null;
+        this.closureObservers.get(mode)?.();
+        if (mode === "panel") {
+            const popup = win as any;
+            popup.molsysviewer_requested_tool = popup.molsysviewer_read_tool?.() ?? popup.molsysviewer_requested_tool;
+        }
+        (win as any).molsysviewer_retire_popup?.();
+        this.close(mode, true);
+        return win;
+    }
+
     private popoutWin: Window | null = null;
     public panelWin: Window | null = null;
     public isReady = false;
@@ -150,7 +169,7 @@ export class PopupHostManager {
     }
 
     async open(mode: "canvas" | "panel" = "canvas", preopenedWindow?: Window | null,
-        panelOptions: { panel?: "navigate" | "addons"; restoreHostPanel?: boolean } = {}) {
+        panelOptions: { panel?: "navigate" | "addons"; restoreHostPanel?: boolean; tool?: unknown } = {}) {
         const isOpen = mode === "canvas" ? this.isCanvasOpen : this.isPanelOpen;
         if (isOpen) {
             preopenedWindow?.close();
@@ -207,6 +226,19 @@ export class PopupHostManager {
         });
         (win as Window & { molsysviewer_popup_channel?: PopupChannelIdentity })
             .molsysviewer_popup_channel = channel;
+        const target = this.collectionTarget?.(mode, win);
+        if (mode === "panel" && panelOptions.tool) (win as any).molsysviewer_requested_tool = panelOptions.tool;
+        const endpoint = channel.popupEndpointId;
+        if (mode === "panel" && panelOptions.restoreHostPanel !== false) {
+            (win as any).molsysviewer_on_panel_mounted = () => {
+                if (this.popupEndpointId("panel") !== endpoint || !this.controller) return;
+                this.controller.saveHostPanelState();
+                this.controller.setCanvasVisibility(true);
+                this.controller.sharedShell?.setVisible(false);
+            };
+        }
+        (win as any).molsysviewer_popup_target = target && (() =>
+            this.popupEndpointId(mode) === endpoint ? target() : undefined);
 
         if (this.controller) {
             (win as any).molsysviewer_present_result = this.controller.presentResult
@@ -345,6 +377,7 @@ export class PopupHostManager {
                     this.bootstrapQueues.delete("canvas");
                     if (current?.popupEndpointId === channel.popupEndpointId) {
                         this.onEndpointClosed?.("canvas", channel.popupEndpointId);
+                        this.collectionClosed?.("canvas");
                     }
                 }
             } else {
@@ -360,6 +393,7 @@ export class PopupHostManager {
                     this.bootstrapQueues.delete("panel");
                     if (current?.popupEndpointId === channel.popupEndpointId) {
                         this.onEndpointClosed?.("panel", channel.popupEndpointId);
+                        this.collectionClosed?.("panel");
                     }
                     // A preopened panel can belong to a different canvas endpoint.
                     // That endpoint owns restoring its shell, not this notebook.
@@ -374,14 +408,14 @@ export class PopupHostManager {
         interval = window.setInterval(() => checkClosed(), 1000);
     }
 
-    close(mode: "canvas" | "panel" = "canvas") {
+    close(mode: "canvas" | "panel" = "canvas", keepWindow = false) {
         // Explicit host closure owns the verdict. Remove the native listener
         // first so a synchronous pagehide cannot report this endpoint twice.
         this.closureObservers.get(mode)?.();
         if (mode === "canvas") {
             if (this.popoutWin) {
                 const channel = this.channels.get("canvas");
-                this.popoutWin.close();
+                if (!keepWindow) this.popoutWin.close();
                 this.popoutWin = null;
                 this.isReady = false;
                 this.channels.delete("canvas");
@@ -394,7 +428,11 @@ export class PopupHostManager {
         } else {
             if (this.panelWin) {
                 const channel = this.channels.get("panel");
-                this.panelWin.close();
+                if ((this.panelWin as any).molsysviewer_on_panel_mounted
+                    && (this.panelWin as any).molsysviewer_panel_mounted) {
+                    this.controller?.restoreHostPanelState();
+                }
+                if (!keepWindow) this.panelWin.close();
                 this.panelWin = null;
                 this.isPanelReady = false;
                 this.channels.delete("panel");
@@ -405,6 +443,7 @@ export class PopupHostManager {
                 if (channel) this.onEndpointClosed?.("panel", channel.popupEndpointId);
             }
         }
+        if (!keepWindow) this.collectionClosed?.(mode);
     }
 
     dispose(): void {

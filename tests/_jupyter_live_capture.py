@@ -35,6 +35,9 @@ _PROFILES = (
     "viewer-collection",
     "collection-lifetime",
     "collection-tabs",
+    "collection-popups",
+    "collection-mixed",
+    "collection-budget",
     "site-picks",
     "point-placement",
     "studio-review",
@@ -595,6 +598,9 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
             "viewer-collection",
             "collection-lifetime",
             "collection-tabs",
+            "collection-popups",
+            "collection-mixed",
+            "collection-budget",
             "site-picks",
             "point-placement",
             "studio-review",
@@ -608,6 +614,8 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
             import runpy
 
             modules = ("molsysviewer", "molsysmt", "pyunitwizard", "molsysmt._rust")
+            if profile == "collection-mixed":
+                modules += ("molsysviewer_opencastp._runtime", "molsysviewer_molsysmt.tools")
             if profile == "movie-story":
                 modules += ("imageio", "imageio_ffmpeg")
             elif profile == "cycles":
@@ -642,7 +650,15 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
             if profile == "studio-review":
                 helpers["prepare_figure"](output)
             options = {"trace_mount": True} if profile == "scale-movie-mount" else {}
-            if fixture_profile in {"result-plots", "viewer-collection", "collection-lifetime", "collection-tabs"}:
+            if fixture_profile in {
+                "result-plots",
+                "viewer-collection",
+                "collection-lifetime",
+                "collection-tabs",
+                "collection-popups",
+                "collection-mixed",
+                "collection-budget",
+            }:
                 expected = {
                     name: (origin, hashlib.sha256(Path(origin).read_bytes()).hexdigest())
                     for name, origin in expected.items()
@@ -708,6 +724,9 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
                     "viewer-collection": "_jupyter_viewer_collection.mjs",
                     "collection-lifetime": "_jupyter_viewer_collection.mjs",
                     "collection-tabs": "_jupyter_viewer_collection.mjs",
+                    "collection-popups": "_jupyter_viewer_collection.mjs",
+                    "collection-mixed": "_jupyter_viewer_collection.mjs",
+                    "collection-budget": "_jupyter_viewer_collection.mjs",
                     "site-picks": "_jupyter_site_picks.mjs",
                     "point-placement": "_jupyter_point_placement.mjs",
                     "studio-review": "_jupyter_studio_review.mjs",

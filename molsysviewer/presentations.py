@@ -287,15 +287,13 @@ class ViewPresentations:
             raise ValueError("Choose a supported result destination.")
         if record["destination"] == "tab":
             raise RuntimeError("This result is already in a tab. Select it in its collection.")
-        if record["view"].viewer is not None and record["destination"] != "window":
-            raise RuntimeError("The result already belongs to a collection.")
         runtime = record["runtime"]
+        if runtime is None and record["view"].viewer is not None and record["destination"] != "window":
+            raise RuntimeError("The result already belongs to a collection.")
         if runtime is not None:
             if destination != "window":
                 raise ValueError("The desktop host presents results in a new window.")
-            runtime["window"].show()
-            runtime["window"].raise_()
-            runtime["window"].activateWindow()
+            runtime["viewer"].show()
             record.update(destination=destination, state="shown", error="")
             _OPEN_PRESENTATIONS[handle] = self
             return

@@ -1225,14 +1225,10 @@ export function render({ model, el, runtimeSource }: { model: any; el: HTMLEleme
             controllerPromise.then(async c => {
                 // A reserved window came from the external canvas, which owns
                 // its own shell handoff. Do not move the notebook's local UI.
-                if (!preopenedWindow) {
-                    c.saveHostPanelState();
-                    if (panel) await c.handleMessage({ op: "set_panel_mode", panel, expanded: true });
-                    if (c.canvasHost.style.display === "none") c.setCanvasVisibility(true);
-                    c.sharedShell?.setVisible(false);
-                }
                 const wasOpen = popupMgr.isPanelOpen;
-                const opening = popupMgr.open("panel", preopenedWindow, { panel, restoreHostPanel: !preopenedWindow });
+                const opening = popupMgr.open("panel", preopenedWindow, {
+                    panel, restoreHostPanel: !preopenedWindow, tool: preopenedWindow ? undefined : c.getPopupTool(),
+                });
                 const endpointId = popupMgr.popupEndpointId("panel");
                 if (!wasOpen && endpointId) panelCanvasEndpoints.set(endpointId, captureEndpointId);
                 void opening;
@@ -1286,11 +1282,13 @@ export function render({ model, el, runtimeSource }: { model: any; el: HTMLEleme
         };
         studioImages = new StudioImageExports({
             ownerIsLive: owner => !disposed && !!popupMgr.isPanelOpen && popupMgr.popupEndpointId("panel") === owner,
-            rendererIsLive: renderer => !disposed && (renderer === envelopeAdapter.widgetHostEndpoint
+            rendererIsLive: renderer => !disposed && ((renderer === envelopeAdapter.widgetHostEndpoint
+                && !el.closest("[data-molsysviewer-collection-canvas]")?.hasAttribute("inert"))
                 || (renderer === popupMgr.popupEndpointId("canvas") && popupMgr.isEndpointReady(renderer))),
             dispatch: (renderer, request) => {
                 if (disposed) return false;
                 if (renderer === envelopeAdapter.widgetHostEndpoint) {
+                    if (el.closest("[data-molsysviewer-collection-canvas]")?.hasAttribute("inert")) return false;
                     if (isFrontendControl(request)) visualStateCaptures.cancel(request);
                     else queueFrontendRequest(request, sendFrontendReply);
                     return true;
@@ -1731,6 +1729,7 @@ export function render({ model, el, runtimeSource }: { model: any; el: HTMLEleme
 
         collectionCanvases.set(el, {
             id: collectionMountId,
+            popups: popupMgr,
             async draw(request, signal, bind) {
                 await initialReady;
                 signal.throwIfAborted();

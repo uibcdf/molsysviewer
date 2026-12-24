@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from threading import RLock
 from typing import TYPE_CHECKING
+from weakref import ref
 
 from smonitor import signal
 
@@ -27,6 +28,9 @@ def _detach_closed_view(view: View) -> None:
     with _MEMBERSHIP_LOCK:
         owner = view._viewer
         if owner is not None:
+            if owner._native_host is not None:
+                owner.close()
+                return
             owner._commit_removal(view, *owner._prepare_removal(view))
             output = owner._presentation
             if output is not None and not output.has_clients and output.state["active"]["id"] == view.id:
@@ -45,6 +49,10 @@ class Viewer:
         self._title = _display_title(title)
         self._closed = False
         self._presentation = None
+        self._native_host = None
+        self._project_warnings = ()
+        self._project_checkpoint = None
+        self._membership_revision = 0
         self._implicit_origin = None
         with _MEMBERSHIP_LOCK:
             for view in views:
@@ -86,6 +94,8 @@ class Viewer:
 
     def _prepare_removal(self, view: View):
         index = self._member_index(view)
+        if self._native_host is not None:
+            raise RuntimeError("This Qt window owns its view until the window closes.")
         remaining = self._views[:index] + self._views[index + 1 :]
         if not remaining:
             remaining = [self._empty_view()]
@@ -105,6 +115,7 @@ class Viewer:
             self._implicit_origin = None
 
     def _publish_membership(self) -> None:
+        self._membership_revision += 1
         if self._presentation is not None:
             self._presentation.publish_membership()
 
@@ -118,9 +129,11 @@ class Viewer:
     @signal(tags=["viewer", "collection"])
     @digest()
     def show(self, *, force: bool = False, skip_digestion: bool = False):
-        """Return a notebook output that follows this collection's active view."""
+        """Show the bound native window or return a notebook collection output."""
         with _MEMBERSHIP_LOCK:
             self._require_open()
+            if self._native_host is not None:
+                return self._native_host._show_window()
             if self._presentation is None:
                 from .collection_presentation import CollectionPresentation
 
@@ -129,6 +142,8 @@ class Viewer:
             return self._presentation.show(force=force)
 
     def _repr_mimebundle_(self, include=None, exclude=None):
+        if self._native_host is not None:
+            return {}
         return self.show(force=True, skip_digestion=True)._repr_mimebundle_(include=include, exclude=exclude)
 
     @property
@@ -166,6 +181,8 @@ class Viewer:
         """Append a detached view and keep the current selection."""
         with _MEMBERSHIP_LOCK:
             self._require_open()
+            if self._native_host is not None:
+                raise RuntimeError("This Qt window supports a single view.")
             self._check_new_view(view)
             self._views.append(view)
             view._viewer = self
@@ -210,25 +227,117 @@ class Viewer:
             self._publish_membership()
             return view
 
-    @signal(tags=["viewer", "collection"])
-    @digest()
-    def move_view(self, view: View, destination: Viewer, *, skip_digestion: bool = False) -> None:
-        """Transfer a member to the end of a different collection."""
+    def _check_transfer(self, view, destination):
         if not isinstance(destination, Viewer):
             raise TypeError("The destination must be a Viewer.")
         if destination is self:
             raise ValueError("Choose a different Viewer as the destination.")
-        with _MEMBERSHIP_LOCK:
-            destination._require_open()
-            if view.closed:
-                raise ValueError("A closed view cannot be transferred.")
-            remaining, active = self._prepare_removal(view)
-            adopted = [*destination._views, view]
-            self._commit_removal(view, remaining, active)
-            destination._views = adopted
-            view._viewer = destination
-            self._publish_membership()
+        destination._require_open()
+        if self._native_host is not None or destination._native_host is not None:
+            raise RuntimeError("This Qt window supports a single view.")
+        if view.closed:
+            raise ValueError("A closed view cannot be transferred.")
+        index = self._member_index(view)
+        if self._presentation is not None:
+            for client in self._presentation._clients.values():
+                for mode, target in client.pinned.items():
+                    if target == view.id:
+                        raise RuntimeError(f"Close the pinned {mode} window before moving this view.")
+        return index
+
+    def _transfer(self, view, destination, *, position=None, select=False, prepared=None):
+        index = self._check_transfer(view, destination)
+        remaining, active = self._prepare_removal(view)
+        adopted = destination._views.copy()
+        adopted.insert(len(adopted) if position is None else position, view)
+        self._commit_removal(view, remaining, active)
+        destination._views = adopted
+        view._viewer = destination
+        view._return_to = (ref(self), index)
+        if select:
+            destination._active_view = view
+        self._publish_membership()
+        if prepared is not None:
+            # Publish the prepared draw directly. A membership refresh would
+            # cancel the outstanding ticket because the active ID changed.
+            destination._membership_revision += 1
+            prepared._publish()
+        else:
             destination._publish_membership()
+
+    @signal(tags=["viewer", "collection"])
+    @digest()
+    def move_view(self, view: View, destination: Viewer, *, skip_digestion: bool = False) -> None:
+        """Move a member to a headless destination, preserving its selection."""
+        with _MEMBERSHIP_LOCK:
+            self._check_transfer(view, destination)
+            if destination._presentation is not None and destination._presentation.has_clients:
+                raise RuntimeError("Use await move_view_async() for a displayed destination.")
+            self._transfer(view, destination)
+
+    async def _move_and_select(self, view, destination, position, timeout):
+        with _MEMBERSHIP_LOCK:
+            self._check_transfer(view, destination)
+            display = destination._presentation
+            if display is None or not display.has_clients:
+                self._transfer(view, destination, position=position, select=True)
+                return
+            request = display.activate(view, timeout=timeout, transfer=(self, position))
+        await display.requests.wait(request)
+
+    @signal(tags=["viewer", "collection"])
+    @digest()
+    async def move_view_async(
+        self, view: View, destination: Viewer, *, timeout: float = 30.0, skip_digestion: bool = False
+    ) -> None:
+        """Select the transferred view after a successful first draw at the destination."""
+        await self._move_and_select(view, destination, None, timeout)
+
+    @signal(tags=["viewer", "collection"])
+    @digest()
+    async def rejoin_view(self, view: View, *, timeout: float = 30.0, skip_digestion: bool = False) -> None:
+        """Return a view to its former position, retaining it here if the old owner is gone."""
+        with _MEMBERSHIP_LOCK:
+            self._member_index(view)
+            previous = getattr(view, "_return_to", None)
+            destination = previous[0]() if previous else None
+            if destination is None or destination.closed:
+                raise RuntimeError(
+                    "The former collection is unavailable. Choose another destination with move_view_async()."
+                )
+        await self._move_and_select(view, destination, previous[1], timeout)
+
+    @property
+    def project_dirty(self) -> bool:
+        """Whether the current Python state differs from the last project save or load."""
+        from ..project import _checkpoint
+
+        with _MEMBERSHIP_LOCK:
+            self._require_open()
+            return self._project_checkpoint is None or self._project_checkpoint != _checkpoint(self)
+
+    @property
+    def project_warnings(self) -> tuple[str, ...]:
+        """Unavailable optional data reported when this collection was reopened."""
+        return self._project_warnings
+
+    @signal(tags=["viewer", "collection", "state"])
+    @digest()
+    def save_project(self, path: str, *, skip_digestion: bool = False) -> None:
+        """Save the Python state of every member without requesting a live draw."""
+        from ..project import _save_project
+
+        with _MEMBERSHIP_LOCK:
+            self._require_open()
+            _save_project(self, path)
+
+    @signal(tags=["viewer", "collection", "capture"])
+    @digest()
+    async def save_project_async(self, path: str, *, timeout: float = 30.0, skip_digestion: bool = False) -> None:
+        """Capture displayed members and save hidden members from their Python state."""
+        from ..project import _save_live_project
+
+        await _save_live_project(self, path, timeout)
 
     @signal(tags=["viewer", "collection"])
     @digest()
@@ -237,6 +346,12 @@ class Viewer:
         with _MEMBERSHIP_LOCK:
             if self._closed:
                 return
+            if self._native_host is not None:
+                window = self._native_host._window()
+                if window is not None:
+                    window.close()
+                    return
+                self._native_host = None
             self._closed = True
             for view in self._views:
                 view._viewer = None

@@ -51,4 +51,5 @@ def test_rendered_independent_result_window_disposal(tmp_path):
     assert len(receipt["checks"]) == 4
     assert receipt["native_owners_retired"] == 6
     assert receipt["result_windows_destroyed"] == 5
+    assert receipt["atoms"] == 1441
     assert receipt["platform"] not in {"offscreen", "minimal"}

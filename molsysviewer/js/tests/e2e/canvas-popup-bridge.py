@@ -116,7 +116,7 @@ def serve(view=None, fixture_event_handler=None, *, async_processing=False):
                     for trait, value in event["review_traits"].items():
                         setattr(view.widget, trait, value)
                 else:
-                    view._handle_inbound_message(event)
+                    view._widget_message_callback(view.widget, event, [])
             # A real close disposes the widget comm and its child models. The
             # fixture authority stays alive to observe cancellation, without
             # trying to serialize disposed widget references afterward.

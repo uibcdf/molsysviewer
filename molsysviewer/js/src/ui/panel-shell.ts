@@ -5,6 +5,18 @@ type PanelShellOptions = {
     navButtonLabel?: string;
 };
 
+export function popupPanelHeader(container: HTMLElement, panel: boolean) {
+    const header = document.createElement("header");
+    header.dataset.molsysviewerPopupTarget = panel ? "studio" : "canvas";
+    header.style.cssText = "display:flex;align-items:center;gap:8px;padding:6px 10px;color:#f3f5f7;background:#242831;font:14px system-ui;flex:none";
+    const body = container.ownerDocument.body;
+    body.style.display = "flex";
+    body.style.flexDirection = "column";
+    container.style.cssText += ";flex:1;min-height:0;height:auto";
+    container.before(header);
+    return header;
+}
+
 type WorkspaceOption = {
     id: string;
     title: string;

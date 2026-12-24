@@ -369,11 +369,16 @@ def create_standalone_qt0_window(
     # as Jupyter, so loads, rebuilds, interactions and movie export all work over
     # live messages. `view.widget` is a QtViewChannel wrapping the bridge; the
     # bridge forwards frontend product events to it, reaching _handle_frontend_event.
+    from ..viewer.collection import Viewer
     from ..viewer.core import View
     from .view_channel import QtViewChannel
 
     channel = QtViewChannel(bridge)
     view = View(transport=channel, debug_js=debug_js)
+    view.title = title
+    viewer = Viewer(view, title=title)
+    channel._bind_window(window)
+    viewer._native_host = channel
     channel.show_controls = include_controls
     channel.enable_popout = include_popout
     view._qt_process_events = getattr(app, "processEvents", None)  # noqa: SLF001
@@ -416,6 +421,8 @@ def create_standalone_qt0_window(
                 download.cancel()
         view._studio_file_picker = None
         view._independent_view_factory = None
+        viewer._native_host = None
+        viewer.close()
         view.close()
         bridge._close()
         webview.stop()
@@ -499,6 +506,7 @@ def create_standalone_qt0_window(
         "webview": webview,
         "html_path": html_path,
         "view": view,
+        "viewer": viewer,
         "title": title,
     }
 

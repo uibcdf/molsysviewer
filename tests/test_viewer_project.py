@@ -1,0 +1,234 @@
+"""Offline project recovery exercises real sessions, scenes and optional data."""
+
+import asyncio
+import json
+import zipfile
+from contextlib import ExitStack
+from hashlib import sha256
+
+import pytest
+from molsysviewer.session import SessionFormatError
+from molsysviewer.viewer.frontend_requests import FrontendRequestError
+
+import molsysviewer as msv
+
+
+def _open(stack, path):
+    viewer = stack.enter_context(msv.load_project(path))
+    for view in viewer.views:
+        stack.callback(view.close)
+    return viewer
+
+
+def test_project_roundtrip_mixed_members_and_fresh_identities(tmp_path):
+    path = tmp_path / "study.msvp"
+    with ExitStack() as stack:
+        empty = stack.enter_context(msv.View())
+        shape = stack.enter_context(msv.View())
+        shape.shapes.add_sphere(tag="site")
+        molecule = stack.enter_context(msv.demo["pentalanine"])
+        molecule.player.go_to_structure(2)
+        empty.title = shape.title = "Trial"
+        molecule.title = "Original"
+        viewer = stack.enter_context(msv.Viewer(empty, molecule, shape, title="Study"))
+        viewer.activate_view(molecule)
+        viewer.save_project(path)
+        assert not viewer.project_dirty
+        with zipfile.ZipFile(path) as archive:
+            manifest = json.loads(archive.read("manifest.json"))
+            assert manifest["format"] == "molsysviewer.project" and manifest["version"] == 1
+            for name, digest in manifest["members"].items():
+                assert sha256(archive.read(name)).hexdigest() == digest
+            members = json.loads(archive.read("viewer.json"))["views"]
+            assert [item["kind"] for item in members] == ["empty", "molecular", "shape-only"]
+            assert all(item["snapshot"] == "python" for item in members)
+        first, second = _open(stack, path), _open(stack, path)
+        assert len({view.id for owner in (viewer, first, second) for view in owner.views}) == 9
+        for reopened in (first, second):
+            assert reopened.title == "Study"
+            assert [view.title for view in reopened.views] == ["Trial", "Original", "Trial"]
+            assert reopened.active_view is reopened.views[1] and reopened.active_view.player.index == 2
+            assert reopened.views[0].molsys is None and reopened.views[2].molsys is None
+            assert reopened.views[2].shapes.get("site") is not None
+            assert reopened.active_view.export_state().get("sources") == molecule.export_state().get("sources")
+            assert reopened.active_view.molsys is not molecule.molsys
+            assert reopened._presentation is None
+        first.active_view.player.go_to_structure(1)
+        assert first.project_dirty and not second.project_dirty
+        first.active_view.save_session(tmp_path / "single.msv")
+        assert first.project_dirty
+        assert second.active_view.player.index == molecule.player.index == 2
+
+
+@pytest.mark.parametrize("damage", ["duplicate", "digest", "missing", "path", "active", "version"])
+def test_project_rejects_broken_references_before_publication(tmp_path, damage):
+    path = tmp_path / "bad.msvp"
+    with msv.View() as view, msv.Viewer(view) as owner:
+        owner.save_project(path)
+        with zipfile.ZipFile(path) as archive:
+            files = {name: archive.read(name) for name in archive.namelist()}
+        manifest = json.loads(files["manifest.json"])
+        member = next(name for name in files if name.startswith("views/"))
+        if damage == "digest":
+            files[member] += b" "
+        elif damage == "missing":
+            del files[member]
+        elif damage == "path":
+            files["../member"] = files.pop(member)
+            manifest["members"]["../member"] = manifest["members"].pop(member)
+        elif damage == "active":
+            layout = json.loads(files["viewer.json"])
+            layout["active"] = "absent"
+            files["viewer.json"] = json.dumps(layout).encode()
+            manifest["members"]["viewer.json"] = sha256(files["viewer.json"]).hexdigest()
+        elif damage == "version":
+            manifest["version"] = 2
+        files["manifest.json"] = json.dumps(manifest).encode()
+        with zipfile.ZipFile(path, "w") as archive:
+            for name, payload in files.items():
+                archive.writestr(name, payload)
+            if damage == "duplicate":
+                with pytest.warns(UserWarning, match="Duplicate name"):
+                    archive.writestr(member, files[member])
+        with pytest.raises(SessionFormatError):
+            msv.load_project(path)
+        assert owner.views == (view,) and view.viewer is owner
+
+
+def test_project_unavailable_provider_preserves_exact_payload(tmp_path):
+    class Codec:
+        version = 1
+
+        def dump(self, view):
+            return {"label": "Study"}
+
+        def restore(self, view, data):
+            view.addons.project_probe.label = data["label"]
+
+    path, resaved = tmp_path / "study.msvp", tmp_path / "resaved.msvp"
+    codec = Codec()
+    msv.addons.register(msv.AddonSpec("project_probe", project_codec=codec))
+    try:
+        with ExitStack() as stack:
+            original = stack.enter_context(msv.View())
+            owner = stack.enter_context(msv.Viewer(original))
+            owner.save_project(path)
+            assert _open(stack, path).active_view.addons.project_probe.label == "Study"
+            codec.version = 2
+            with pytest.warns(UserWarning, match="project_probe"):
+                incompatible = _open(stack, path)
+            assert incompatible.project_warnings
+            msv.addons.unregister("project_probe")
+            with pytest.warns(UserWarning, match="project_probe"):
+                missing = _open(stack, path)
+            missing.save_project(resaved)
+            with zipfile.ZipFile(path) as before, zipfile.ZipFile(resaved) as after:
+
+                def payload(archive):
+                    return archive.read(next(name for name in archive.namelist() if name.startswith("addons/")))
+
+                assert payload(before) == payload(after)
+    finally:
+        if msv.addons.contains("project_probe"):
+            msv.addons.unregister("project_probe")
+
+
+@pytest.mark.parametrize("failure", ["edit", "membership", "reorder", "write"])
+def test_interrupted_project_write_keeps_previous_bytes_and_can_retry(tmp_path, monkeypatch, failure):
+    from molsysviewer import project
+
+    path = tmp_path / "study.msvp"
+    with msv.View() as A, msv.demo["dialanine"] as B, msv.Viewer(A, B) as owner:
+        owner.save_project(path)
+        before = path.read_bytes()
+        B.title = "Edited"
+        write = project._write_session
+
+        def interrupted(view, target, *, state):
+            write(view, target, state=state)
+            if failure == "edit":
+                A.shapes.add_sphere(tag="late")
+            elif failure == "membership":
+                owner.activate_view(B)
+            elif failure == "reorder":
+                owner.remove_view(A)
+                owner.add_view(A)
+            else:
+                raise OSError("Failed project write")
+
+        with monkeypatch.context() as patch:
+            patch.setattr(project, "_write_session", interrupted)
+            with pytest.raises(OSError if failure == "write" else FrontendRequestError):
+                owner.save_project(path)
+        assert path.read_bytes() == before and owner.project_dirty
+        assert list(tmp_path.iterdir()) == [path]
+        owner.save_project(path)
+        assert not owner.project_dirty and path.read_bytes() != before
+
+
+@pytest.mark.parametrize("failure", ["cancel", "timeout", "lost", "hidden-edit", "telemetry"])
+def test_interrupted_live_project_does_not_publish_late_captures(tmp_path, failure):
+    async def exercise():
+        path = tmp_path / "live.msvp"
+        with msv.demo["dialanine"] as A, msv.View() as B, msv.Viewer(A, B) as owner:
+            owner.save_project(path)
+            before = path.read_bytes()
+            B.title = "Hidden"
+            widget = A.widget
+            widget._receive_canvas_lifecycle(
+                A, {"event": "widget_canvas_lifecycle", "mount_id": "main", "mounted": True}
+            )
+            widget._collection_mount_id = "main"
+            A._ready = True
+            A._frontend_capabilities = {"visual_state_capture": [2]}
+            task = asyncio.create_task(owner.save_project_async(path, timeout=0.1 if failure == "timeout" else 5.0))
+            await asyncio.sleep(0)
+            request = next(iter(A._frontend_requests._pending.values()))
+            reply = {
+                "event": "visual_state_snapshot",
+                "request_id": request.request_id,
+                "capture_revision": request.revision,
+                "canvas_mount_id": "main",
+                "capture_version": 2,
+                "ok": True,
+                "structure_index": 0,
+                "snapshot": {"position": [0, 0, 50], "target": [0, 0, 0], "up": [0, 1, 0]},
+                "playback": {"fps": 6, "step_size": 1, "mode": "loop", "direction": "forward", "playing": False},
+            }
+            if failure == "cancel":
+                task.cancel()
+            elif failure == "lost":
+                widget._receive_canvas_lifecycle(
+                    A, {"event": "widget_canvas_lifecycle", "mount_id": "main", "mounted": False}
+                )
+            elif failure == "hidden-edit":
+                B.shapes.add_sphere(tag="late")
+                A._handle_frontend_event(reply)
+            elif failure == "telemetry":
+                A._handle_frontend_event(
+                    {
+                        "event": "camera_snapshot",
+                        "canvas_mount_id": "main",
+                        "snapshot": {"position": [0, 0, 99], "target": [0, 0, 0], "up": [0, 1, 0]},
+                    }
+                )
+                A._handle_frontend_event(reply)
+                await task
+                with msv.load_project(path) as reopened:
+                    try:
+                        assert reopened.active_view.export_state()["view"]["camera"] == reply["snapshot"]
+                    finally:
+                        for view in reopened.views:
+                            view.close()
+                assert not owner.project_dirty
+                return
+            with pytest.raises((FrontendRequestError, asyncio.CancelledError)):
+                await task
+            A._handle_frontend_event(reply)
+            assert path.read_bytes() == before and owner.project_dirty
+            assert not A._frontend_requests._pending
+            assert list(tmp_path.iterdir()) == [path]
+            owner.save_project(path)
+            assert not owner.project_dirty
+
+    asyncio.run(exercise())

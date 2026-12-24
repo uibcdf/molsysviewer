@@ -654,6 +654,8 @@ class AddonSpec:
     # accessible as ``view.addons.<addon_name>``. Receives the view; should return
     # an object with the add-on's public attributes (e.g. topography).
     state_factory: Any = None
+    # Opt-in codec for validated, portable data. The runtime namespace stays ephemeral.
+    project_codec: Any = None
     meta: dict[str, Any] = field(default_factory=dict)
 
     def __init__(
@@ -674,6 +676,7 @@ class AddonSpec:
         tool_modes: tuple[AddonToolModeSpec, ...] = (),
         state_factory: Any = None,
         meta: dict[str, Any] | None = None,
+        project_codec: Any = None,
     ) -> None:
         object.__setattr__(self, "name", name)
         object.__setattr__(self, "package", package)
@@ -690,6 +693,7 @@ class AddonSpec:
         object.__setattr__(self, "export_helpers", export_helpers)
         object.__setattr__(self, "tool_modes", tool_modes)
         object.__setattr__(self, "state_factory", state_factory)
+        object.__setattr__(self, "project_codec", project_codec)
         object.__setattr__(self, "meta", meta or {})
         self.__post_init__()
 
@@ -699,6 +703,14 @@ class AddonSpec:
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "name", _ensure_non_empty_text(self.name, "AddonSpec.name"))
+        codec = self.project_codec
+        if codec is not None and (
+            type(getattr(codec, "version", None)) is not int
+            or codec.version < 1
+            or not callable(getattr(codec, "dump", None))
+            or not callable(getattr(codec, "restore", None))
+        ):
+            raise ValueError("A project codec requires a positive version and dump and restore methods.")
         if self.package is not None:
             object.__setattr__(self, "package", _ensure_non_empty_text(self.package, "AddonSpec.package"))
         if self.version is not None:

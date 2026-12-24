@@ -43,6 +43,27 @@ def _saved_session(tmp_path, name="181L"):
     return source, path
 
 
+def test_title_is_separate_from_sources_and_optional_for_older_sessions(tmp_path):
+    path = tmp_path / "named.msv"
+    with msv.demo["dialanine"] as original:
+        original.title = "Reference conformer"
+        original.save_session(path)
+        with msv.load_session(path) as reopened:
+            assert reopened.title == original.title
+            assert reopened.export_state().get("sources") == original.export_state().get("sources")
+    with zipfile.ZipFile(path) as archive:
+        files = {name: archive.read(name) for name in archive.namelist()}
+    manifest = json.loads(files["manifest.json"])
+    assert manifest.pop("view_metadata") == {"version": 1, "title": "Reference conformer"}
+    files["manifest.json"] = json.dumps(manifest).encode()
+    with zipfile.ZipFile(path, "w") as archive:
+        for name, data in files.items():
+            archive.writestr(name, data)
+    with msv.load_session(path) as legacy:
+        assert legacy.title == "Untitled"
+        assert legacy.molsys.get_n_atoms() == 22
+
+
 def test_a_session_reopens_with_nothing_loaded_first(tmp_path):
     """The whole point. `load_state` cannot do this and is not meant to."""
     source, path = _saved_session(tmp_path)

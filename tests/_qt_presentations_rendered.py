@@ -60,6 +60,8 @@ def main():
     def prepare(system, title):
         handle = view.addons.manager.presentations.prepare(lambda child: msv.new_view(system, view=child), title=title)
         child_runtime = view.addons.manager.presentations._records[handle]["runtime"]
+        assert child_runtime["viewer"].active_view is child_runtime["view"]
+        assert child_runtime["viewer"] is not runtime["viewer"]
         child_web = child_runtime["webview"]
         owners.append((child_runtime["window"], child_web.page(), child_web.page().profile()))
         shells.append(Path(child_runtime["html_path"]))
@@ -68,10 +70,30 @@ def main():
     try:
         window.show()
         wait(lambda: web._molsysviewer_qt_bridge.ready)
-        with msv.demo["dialanine"] as seed:
-            handle, child = prepare(seed.molsys, "Rendered independent result")
+        with msv.demo["dialanine"] as seed, msv.demo["181L"] as protein:
+            handle, child = prepare(protein.molsys, "Rendered independent result")
             view.addons.manager.presentations._show(handle, "window")
             rendered(view.addons.manager.presentations.get(handle), child["webview"])
+            assert child["viewer"].active_view.molsys.get_n_atoms() == 1441
+            child_window = child["window"]
+            child_window.resize(840, 660)
+            child_window.move(40, 60)
+            child_window.activateWindow()
+            wait(lambda: child_window.width() == 840 and child_window.height() == 660)
+            rendered(child["view"], child["webview"])
+            assert not child["view"].widget.enable_popout
+            assert not evaluate(child["webview"], "!!document.querySelector('[title=\"Open popup\"]')")
+            assert not evaluate(
+                child["webview"], "!!document.querySelector('[title=\"Popout panel to external window\"]')"
+            )
+            renderer = evaluate(
+                child["webview"],
+                """(() => {
+                const gl = window.__molsysviewerDocsController.plugin.canvas3d.webgl.gl;
+                const ext = gl.getExtension("WEBGL_debug_renderer_info");
+                return ext && gl.getParameter(ext.UNMASKED_RENDERER_WEBGL);
+            })()""",
+            )
             checks.append("Independent native result renders source-indexed molecular coordinates")
             view.load(seed.molsys, mode="replace")
             rendered(view, web)
@@ -121,6 +143,7 @@ def main():
 
         wait(retired)
         assert view.closed and not view.addons.manager.presentations.records()
+        assert runtime["viewer"].closed and view.viewer is None
         assert all(not shell.exists() for shell in shells)
         assert not app._molsysviewer_closing_hosts
         checks.append("Pages and profiles retire before all result windows and their temporary shells")
@@ -130,6 +153,8 @@ def main():
                     "checks": checks,
                     "qt": qVersion(),
                     "platform": app.platformName(),
+                    "renderer": renderer,
+                    "atoms": 1441,
                     "native_owners_retired": len(owners),
                     "result_windows_destroyed": len(owners) - 1,
                     "scope": "Actual native Qt/WebEngine/Molstar drawing and complete disposal; not a human or installed qualification.",

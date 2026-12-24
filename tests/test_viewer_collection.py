@@ -116,6 +116,63 @@ def test_transfer_rolls_back_when_the_last_member_cannot_be_replaced(monkeypatch
             assert A.viewer is source and B.viewer is destination
 
 
+def test_transfer_and_rejoin_preserve_identity_and_former_position():
+    async def exercise():
+        with msv.View() as A, msv.View() as B, msv.View() as C, msv.View() as D:
+            with msv.Viewer(A, B, C) as source, msv.Viewer(D) as destination:
+                source.activate_view(B)
+                await source.move_view_async(B, destination)
+                assert source.views == (A, C) and source.active_view is C
+                assert destination.views == (D, B) and destination.active_view is B
+                await destination.rejoin_view(B)
+                assert source.views == (A, B, C) and source.active_view is B
+                await source.move_view_async(B, destination)
+                source.close()
+                with pytest.raises(RuntimeError, match="former collection"):
+                    await destination.rejoin_view(B)
+                assert destination.views == (D, B) and destination.active_view is B
+
+    asyncio.run(exercise())
+
+
+def test_failed_transfer_draw_keeps_original_owners_and_rejects_late_reply():
+    async def exercise():
+        with msv.View() as A, msv.View() as B, msv.Viewer(A) as source, msv.Viewer(B) as destination:
+            output = destination.show()
+
+            def send(kind, view, ticket, **extra):
+                output._route(
+                    output,
+                    {
+                        "type": kind,
+                        "collection_id": output.collection_id,
+                        "client_id": "notebook",
+                        "generation": output.state["generation"],
+                        "view_id": view.id,
+                        "ticket": ticket,
+                        "mount_id": ticket,
+                        **extra,
+                    },
+                    [],
+                )
+
+            for kind in ("mounting", "bind", "mounted"):
+                send(kind, B, "initial")
+            task = asyncio.create_task(source.move_view_async(A, destination))
+            await asyncio.sleep(0)
+            ticket = output._pending.request.request_id
+            assert source.views == (A,) and destination.views == (B,)
+            send("bind", A, ticket)
+            send("failed", A, ticket)
+            with pytest.raises(RuntimeError):
+                await task
+            send("drawn", A, ticket, structure_index=0)
+            assert source.active_view is A and destination.active_view is B
+            assert A.viewer is source and B.viewer is destination
+
+    asyncio.run(exercise())
+
+
 def test_closing_active_member_selects_right_then_left():
     with msv.View() as A, msv.View() as B, msv.View() as C:
         with msv.Viewer(A, B, C) as viewer:
@@ -265,6 +322,38 @@ def test_capture_rejects_a_second_mount_and_retires_on_canvas_loss():
         assert widget._collection_mount_id is None
         assert widget._canvas_mount_ids == {"pin"}
         assert not view._image_requests._pending
+
+
+@pytest.mark.jupyter_runtime
+def test_collection_popup_targets_in_jupyterlab(tmp_path):
+    if os.environ.get("MOLSYSVIEWER_JUPYTER_TEST") != "1":
+        pytest.skip("Select MOLSYSVIEWER_JUPYTER_TEST=1 for live collection receiving.")
+    runner = runpy.run_path(str(Path(__file__).with_name("_jupyter_live_capture.py")))["run"]
+    output = tmp_path / "collection-popups"
+    assert runner(output, profile="collection-popups") == 0, f"Private collection diagnostics: {output}"
+    assert json.loads((output / "observations.json").read_text()) == {
+        "outcome": "passed",
+        "modes": ["pin/pin", "follow/pin", "follow/follow", "pin/follow"],
+        "fresh_endpoints": True,
+        "disabled_provider": True,
+        "retried": True,
+        "cameras": 2,
+        "closed": True,
+    }
+
+
+@pytest.mark.jupyter_runtime
+def test_collection_mixed_in_jupyterlab(tmp_path):
+    if os.environ.get("MOLSYSVIEWER_JUPYTER_TEST") != "1":
+        pytest.skip("Select MOLSYSVIEWER_JUPYTER_TEST=1 for live collection receiving.")
+    runner = runpy.run_path(str(Path(__file__).with_name("_jupyter_live_capture.py")))["run"]
+    output = tmp_path / "collection-mixed"
+    assert runner(output, profile="collection-mixed") == 0, f"Private collection diagnostics: {output}"
+    result = json.loads((output / "observations.json").read_text())
+    assert result["outcome"] == "passed" and result["members"] == 5 and result["features"] == 17
+    assert result["stale_rejected"]
+    recovery = runpy.run_path(str(Path(__file__).with_name("_jupyter_collection_recovery.py")))
+    recovery["check_recovery"](output)
 
 
 @pytest.mark.jupyter_runtime

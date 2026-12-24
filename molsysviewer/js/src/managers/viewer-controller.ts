@@ -974,6 +974,25 @@ export class MolSysViewerController {
         return this.model ? (this.model.get("panel_mode_style") || "drawer") : this.localPanelModeStyle;
     }
 
+    getPopupTool() {
+        const workspace = this.currentWorkspace;
+        const panel = workspace === "core" ? this.getActivePanel() : this.currentWorkspacePanelByWorkspace.get(workspace);
+        return { workspace, panel };
+    }
+
+    restorePopupTool(tool: ReturnType<MolSysViewerController["getPopupTool"]>): boolean {
+        if (tool.workspace === "core") {
+            this.selectWorkspace("core");
+            this.setPanelMode(tool.panel === "addons" ? "addons" : "navigate", true);
+            return true;
+        }
+        if (!this.getWorkspaceOptions().some(item => item.id === tool.workspace)) return false;
+        if (tool.panel && !this.getWorkspacePanels(tool.workspace).some(item => item.id === tool.panel)) return false;
+        if (tool.panel) this.currentWorkspacePanelByWorkspace.set(tool.workspace, tool.panel);
+        this.selectWorkspace(tool.workspace);
+        return true;
+    }
+
     getActivePanel(): "navigate" | "addons" | null {
         if (this.groupPanel.isExpanded()) return "navigate";
         if (this.addonsPanel.isExpanded()) return "addons";

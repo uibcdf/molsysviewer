@@ -3,6 +3,16 @@ import type { RuntimeEnvelope } from "./runtime-router";
 export const POPUP_CHANNEL_PROTOCOL_VERSION = 1 as const;
 
 export type PopupMode = "canvas" | "panel";
+export type PopupPolicy = "pin" | "follow";
+export type PopupTarget = {
+    collection: string;
+    title: string;
+    active: string;
+    policy: PopupPolicy;
+    canFollow: boolean;
+    select: (policy: PopupPolicy) => void;
+    show: () => void;
+};
 
 export type PopupChannelIdentity = {
     protocolVersion: typeof POPUP_CHANNEL_PROTOCOL_VERSION;

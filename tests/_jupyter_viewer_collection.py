@@ -55,8 +55,7 @@ destination = msv.Viewer(reference)
 destination.show()
 """,
         """
-owner.move_view(B, destination)
-await destination.activate_view_async(B)
+await owner.move_view_async(B, destination)
 assert owner.views == (A,) and owner.active_view is A
 assert destination.views == (reference, B) and destination.active_view is B
 assert B.viewer is destination and B.player.index == 2
