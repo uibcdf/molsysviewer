@@ -2027,6 +2027,20 @@ class MolSysView(
                 self.widget.layout.width = f"{width}px"
             return
         elif event == "ready":
+            mount = content.get("canvas_mount_id")
+            if mount is not None and isinstance(self._widget, MolSysViewerWidget):
+                if mount not in self._widget._canvas_mount_ids:
+                    return
+                if self._ready and len(self._widget._canvas_mount_ids) > 1:
+                    # An additional output needs its own bootstrap. Broadcasting a
+                    # second structure load would reset the already visible camera.
+                    for message in self._build_embedded_runtime_snapshot():
+                        if message["op"] == "set_trajectory_frame":
+                            # Without a reload on the leader, a stationary frame
+                            # produces no playback event for the newly joined mirror.
+                            message["playback_projection"] = self._export_view_state().get("playback")
+                        self._send_widget_message({**message, "canvas_mount_id": mount})
+                    return
             capabilities = content.get("capabilities")
             self._frontend_capabilities = dict(capabilities) if isinstance(capabilities, Mapping) else {}
             self._ready = True

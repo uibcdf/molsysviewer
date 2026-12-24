@@ -199724,6 +199724,10 @@ function categoryOf(action) {
 
 // src/messages/runtime-router.ts
 var RUNTIME_PROTOCOL_VERSION = 1;
+function matchesCollectionDraw(envelope, request, mount) {
+  const payload = envelope.payload;
+  return envelope.direction === "projection" && envelope.action === "draw_collection_mount" && envelope.operationId === request.collectionId && envelope.generation === request.generation && envelope.correlationId === request.ticket && payload.ticket === request.ticket && payload.client_id === request.clientId && payload.mount_id === mount;
+}
 var DIRECTIONS = /* @__PURE__ */ new Set([
   "command",
   "projection",
@@ -201401,14 +201405,16 @@ async function findCanvas(source, signal) {
 var collectionSurface = {
   render({ model, el }) {
     const clientId = createSecureRuntimeId("collection-output");
+    const collectionId = String(model.get("collection_id"));
     const manager = model.widget_manager;
     if (!manager?.get_model || !manager?.create_view) throw new Error("This notebook cannot present collection views.");
-    el.dataset.molsysviewerCollection = String(model.get("collection_id"));
+    el.dataset.molsysviewerCollection = collectionId;
     const navigation = document.createElement("div");
     navigation.setAttribute("role", "tablist");
-    navigation.style.cssText = "display:flex;flex-wrap:wrap;gap:4px;margin-bottom:4px";
+    navigation.style.cssText = "display:flex;overflow-x:auto;gap:4px;padding:3px;margin-bottom:4px";
     const viewport = document.createElement("div");
     viewport.style.position = "relative";
+    viewport.id = clientId + "-panel";
     const status = document.createElement("span");
     status.setAttribute("role", "status");
     const retry = document.createElement("button");
@@ -201417,7 +201423,7 @@ var collectionSurface = {
     el.append(navigation, viewport, status, retry);
     let current2, pending, disposed = false;
     const state = () => model.get("state");
-    const send = (type3, content = {}) => model.send({ type: type3, client_id: clientId, ...content });
+    const send = (type3, content = {}) => model.send({ type: type3, collection_id: collectionId, client_id: clientId, ...content });
     function retireSwitch() {
       if (!pending) return;
       const operation2 = pending;
@@ -201427,29 +201433,103 @@ var collectionSurface = {
       if (operation2.surface && operation2.surface !== current2) operation2.surface.dispose();
       else if (!operation2.surface) operation2.host?.remove();
     }
+    const buttons = /* @__PURE__ */ new Map();
+    function focusTab(button2) {
+      for (const item2 of buttons.values()) item2.tabIndex = item2 === button2 ? 0 : -1;
+      button2.focus({ preventScroll: true });
+      button2.scrollIntoView({ block: "nearest", inline: "nearest" });
+    }
+    navigation.onkeydown = (event) => {
+      if (event.altKey || event.ctrlKey || event.metaKey || !current2) return;
+      const tabs = Array.from(navigation.querySelectorAll("button"));
+      const index = tabs.findIndex((tab) => tab === event.target);
+      if (index < 0) return;
+      const last4 = tabs.length - 1;
+      let next;
+      switch (event.key) {
+        case "ArrowRight":
+          next = index === last4 ? 0 : index + 1;
+          break;
+        case "ArrowLeft":
+          next = index === 0 ? last4 : index - 1;
+          break;
+        case "Home":
+          next = 0;
+          break;
+        case "End":
+          next = last4;
+          break;
+        case "Enter":
+        case " ":
+          event.preventDefault();
+          event.stopPropagation();
+          if (!event.repeat) tabs[index].click();
+          return;
+        default:
+          return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      focusTab(tabs[next]);
+    };
+    navigation.addEventListener("focusout", (event) => {
+      if (event.relatedTarget instanceof Node && navigation.contains(event.relatedTarget)) return;
+      for (const [id, button2] of buttons) button2.tabIndex = id === current2?.target.id ? 0 : -1;
+    });
     function refreshTabs() {
       const { tabs, title } = state();
       navigation.setAttribute("aria-label", title);
-      const buttons = tabs.map((tab, index) => {
-        const button2 = document.createElement("button");
-        button2.type = "button";
-        button2.setAttribute("role", "tab");
-        button2.dataset.viewId = tab.id;
+      const focused = navigation.contains(document.activeElement) ? document.activeElement : null;
+      const present = new Set(tabs.map((tab) => tab.id));
+      for (const [id, button2] of buttons) {
+        if (present.has(id)) continue;
+        button2.remove();
+        buttons.delete(id);
+      }
+      for (const [index, tab] of tabs.entries()) {
+        let button2 = buttons.get(tab.id);
+        if (!button2) {
+          button2 = document.createElement("button");
+          buttons.set(tab.id, button2);
+          button2.type = "button";
+          button2.id = clientId + "-" + tab.id;
+          button2.setAttribute("role", "tab");
+          button2.setAttribute("aria-controls", viewport.id);
+          button2.dataset.viewId = tab.id;
+          button2.style.cssText = "flex:none;white-space:nowrap;cursor:pointer";
+          button2.onclick = () => {
+            if (!current2) return;
+            send("select", {
+              view_id: tab.id,
+              mount_id: current2.canvas.id,
+              generation: state().generation,
+              ticket: createSecureRuntimeId("tab")
+            });
+          };
+        }
+        if (navigation.children[index] !== button2) navigation.insertBefore(button2, navigation.children[index] ?? null);
         const duplicate = tabs.some((other) => other.id !== tab.id && other.title === tab.title);
-        button2.textContent = duplicate ? `${tab.title} (${index + 1})` : tab.title;
-        button2.setAttribute("aria-selected", String(current2?.target.id === tab.id));
+        const label2 = duplicate ? `${tab.title} (${index + 1})` : tab.title;
+        if (button2.textContent !== label2) button2.textContent = label2;
+        const active2 = current2?.target.id === tab.id;
+        button2.setAttribute("aria-selected", String(active2));
+        button2.style.borderBottom = active2 ? "3px solid currentColor" : "3px solid transparent";
         button2.disabled = !current2;
-        button2.onclick = () => {
-          if (!current2) return;
-          send("select", { view_id: tab.id, mount_id: current2.canvas.id, ticket: createSecureRuntimeId("tab") });
-        };
-        return button2;
-      });
-      navigation.replaceChildren(...buttons.length > 1 ? buttons : []);
-      navigation.style.display = buttons.length > 1 ? "flex" : "none";
+        button2.tabIndex = (focused?.isConnected ? focused === button2 : active2) ? 0 : -1;
+      }
+      navigation.style.display = buttons.size > 1 ? "flex" : "none";
+      const selected = current2 && buttons.get(current2.target.id);
+      if (tabs.length > 1 && selected) {
+        viewport.setAttribute("role", "tabpanel");
+        viewport.setAttribute("aria-labelledby", selected.id);
+        if (focused && !focused.isConnected) focusTab(selected);
+      } else {
+        viewport.removeAttribute("role");
+        viewport.removeAttribute("aria-labelledby");
+      }
     }
     function install(operation2, generation) {
-      if (pending !== operation2 || !operation2.surface || state().active.id !== operation2.target.id) return;
+      if (pending !== operation2 || !operation2.surface || state().active.id !== operation2.target.id || state().generation !== generation) return;
       const previous = current2;
       current2 = operation2.surface;
       current2.host.style.cssText = "";
@@ -201502,7 +201582,11 @@ var collectionSurface = {
         const canvas = operation2.surface.canvas;
         const generation = state().generation;
         const identity3 = { view_id: target.id, mount_id: canvas.id, ticket, generation };
-        const frame2 = await canvas.draw(ticket, abort2.signal, () => send("bind", identity3));
+        const frame2 = await canvas.draw(
+          { collectionId, clientId, generation, ticket },
+          abort2.signal,
+          () => send("bind", identity3)
+        );
         if (pending !== operation2 || disposed) return;
         if (explicit) send("drawn", { ...identity3, structure_index: frame2 });
         else install(operation2, generation);
@@ -201513,7 +201597,7 @@ var collectionSurface = {
         host?.remove();
         status.textContent = "Could not display this view.";
         retry.hidden = explicit || !!current2 && current2.target.id === state().active.id;
-        if (explicit) send("failed", { view_id: target.id, mount_id: mountId, ticket });
+        if (explicit) send("failed", { view_id: target.id, mount_id: mountId, ticket, generation: state().generation });
         else if (!current2) send("unmounted");
         if (!explicit && current2) current2.host.inert = true;
       }
@@ -201528,7 +201612,7 @@ var collectionSurface = {
       }
     }
     function message(value) {
-      if (disposed || value?.client_id !== clientId) return;
+      if (disposed || value?.collection_id !== collectionId || value.client_id !== clientId) return;
       if (value.type === "prepare") void prepare({ id: value.id, model_id: value.model_id }, value.ticket, true);
       if (value.type === "abort" && pending?.ticket === value.ticket) {
         retireSwitch();
@@ -205816,6 +205900,7 @@ function render({ model, el, runtimeSource }) {
       const binaryStructureData = [1];
       sendToPython({
         event: "ready",
+        canvas_mount_id: collectionMountId,
         capabilities: {
           binary_structure_data: binaryStructureData,
           max_buffer_bytes: 16 * 1024 * 1024,
@@ -205838,16 +205923,19 @@ function render({ model, el, runtimeSource }) {
   })();
   collectionCanvases.set(el, {
     id: collectionMountId,
-    async draw(ticket, signal, bind2) {
+    async draw(request, signal, bind2) {
       await initialReady;
       signal.throwIfAborted();
+      const { ticket } = request;
       return new Promise((resolve, reject) => {
         const cancel = () => {
           collectionDraws.delete(ticket);
           reject(signal.reason);
         };
         signal.addEventListener("abort", cancel, { once: true });
-        collectionDraws.set(ticket, (message) => {
+        collectionDraws.set(ticket, (envelope) => {
+          if (!matchesCollectionDraw(envelope, request, collectionMountId)) return;
+          const message = envelope.payload;
           collectionDraws.delete(ticket);
           const draw = messageQueue.then(async () => {
             const controller = await controllerPromise;
@@ -205871,17 +205959,16 @@ function render({ model, el, runtimeSource }) {
     if (inbound.kind === "message") {
       const event = inbound.message.event;
       if (event === "command_duplicate_ack") return;
+      if (inbound.envelope.action === "draw_collection_mount") {
+        collectionDraws.get(inbound.envelope.correlationId ?? "")?.(inbound.envelope);
+        return;
+      }
       if (event === "popup_scene_snapshot") {
         const correlationId = inbound.envelope.correlationId;
         pendingSceneSnapshots.resolve(correlationId, inbound.message.messages);
         return;
       }
       msg = inbound.message;
-    }
-    if (msg.op === "draw_collection_mount") {
-      const draw = msg;
-      if (draw.mount_id === collectionMountId) collectionDraws.get(draw.ticket)?.(draw);
-      return;
     }
     const captureMount = msg.canvas_mount_id;
     if (captureMount !== void 0 && captureMount !== collectionMountId) return;

@@ -33,6 +33,7 @@ _PROFILES = (
     "result-plot-routing",
     "viewer-collection",
     "collection-lifetime",
+    "collection-tabs",
     "site-picks",
     "point-placement",
     "studio-review",
@@ -591,6 +592,7 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
             "result-plot-routing",
             "viewer-collection",
             "collection-lifetime",
+            "collection-tabs",
             "site-picks",
             "point-placement",
             "studio-review",
@@ -636,7 +638,7 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
             if profile == "studio-review":
                 helpers["prepare_figure"](output)
             options = {"trace_mount": True} if profile == "scale-movie-mount" else {}
-            if fixture_profile in {"result-plots", "viewer-collection", "collection-lifetime"}:
+            if fixture_profile in {"result-plots", "viewer-collection", "collection-lifetime", "collection-tabs"}:
                 expected = {
                     name: (origin, hashlib.sha256(Path(origin).read_bytes()).hexdigest())
                     for name, origin in expected.items()
@@ -699,6 +701,7 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
                     "result-plot-routing": "_jupyter_result_plots.mjs",
                     "viewer-collection": "_jupyter_viewer_collection.mjs",
                     "collection-lifetime": "_jupyter_viewer_collection.mjs",
+                    "collection-tabs": "_jupyter_viewer_collection.mjs",
                     "site-picks": "_jupyter_site_picks.mjs",
                     "point-placement": "_jupyter_point_placement.mjs",
                     "studio-review": "_jupyter_studio_review.mjs",

@@ -105,7 +105,79 @@ try {
         await cell(index).getByText('cleared', { exact: true }).waitFor();
         await cell(index).locator('[data-molsysviewer-collection]').waitFor({ state: 'detached' });
     };
-    if (config.profile === 'collection-lifetime') {
+    if (config.profile === 'collection-tabs') {
+        const tab = (index, number) => cell(index).getByRole('tab', { name: `Trial (${number})`, exact: true });
+        const focused = async (index, number) => {
+            const button = tab(index, number);
+            assert.ok(await button.evaluate(node => document.activeElement === node), `Focus left tab ${number} in cell ${index}`);
+        };
+        const camera = async index => cell(index).locator('[data-molsysviewer-canvas-output]').evaluate(node =>
+            window.collectionControllers.get(node).getCameraSnapshot().position);
+        stage = 'two independent collections with identical titles';
+        await execute(0);
+        await assertOutput(0, 'Trial (1)', 0, 22);
+        await execute(1);
+        await assertOutput(1, 'Trial (1)', 1, 62);
+        await execute(2);
+        await cell(2).getByText('HIDDEN_EDIT', { exact: true }).waitFor();
+        const collection = index => cell(index).locator('[data-molsysviewer-collection]').getAttribute('data-molsysviewer-collection');
+        const ids = [await collection(0), await collection(1)];
+        assert.notEqual(ids[0], ids[1]);
+        stage = 'keyboard focus without premature activation';
+        await tab(0, 1).focus();
+        await page.keyboard.press('ArrowRight');
+        await focused(0, 2);
+        assert.equal(await tab(0, 1).getAttribute('aria-selected'), 'true');
+        await page.keyboard.press('Home');
+        await focused(0, 1);
+        await page.keyboard.press('ArrowLeft');
+        await focused(0, 2);
+        await page.keyboard.press('Enter');
+        await assertOutput(0, 'Trial (2)', 5, 62);
+        await focused(0, 2);
+        assert.deepEqual(await camera(0), [0, 0, 45]);
+        await assertOutput(1, 'Trial (1)', 1, 62);
+        stage = 'forced follower and independent keyboard selection';
+        await execute(3);
+        await assertOutput(3, 'Trial (2)', 5, 62);
+        assert.deepEqual(await camera(0), [0, 0, 45]);
+        assert.deepEqual(await camera(3), [0, 0, 45]);
+        await tab(1, 1).focus();
+        await page.keyboard.press('End');
+        await focused(1, 2);
+        await page.keyboard.press('Space');
+        await assertOutput(1, 'Trial (2)', 0, 22);
+        await focused(1, 2);
+        await tab(3, 2).focus();
+        await page.keyboard.press('Home');
+        await page.keyboard.press('Enter');
+        await assertOutput(3, 'Trial (1)', 0, 22);
+        await assertOutput(0, 'Trial (1)', 0, 22);
+        await focused(3, 1);
+        await page.keyboard.press('End');
+        await page.keyboard.press('Enter');
+        await assertOutput(3, 'Trial (2)', 5, 62);
+        await assertOutput(0, 'Trial (2)', 5, 62);
+        await focused(3, 2);
+        assert.deepEqual(await camera(0), [0, 0, 45]);
+        assert.deepEqual(await camera(3), [0, 0, 45]);
+        await execute(4);
+        await cell(4).getByText('INDEPENDENT_SELECTION', { exact: true }).waitFor();
+        stage = 'clear all outputs and recover both collections';
+        for (const index of [0, 1, 3]) await clear(index);
+        await execute(5);
+        await assertOutput(5, 'Trial (2)', 5, 62);
+        await execute(6);
+        await assertOutput(6, 'Trial (2)', 0, 22);
+        assert.deepEqual([await collection(5), await collection(6)], ids);
+        assert.deepEqual(await camera(5), [0, 0, 45]);
+        await execute(7);
+        await cell(7).getByText('SAME_OBJECTS', { exact: true }).waitFor();
+        assert.equal(await page.locator('.jp-OutputArea-error').count(), 0);
+        assert.deepEqual(errors, []);
+        await writeFile(`${output}/observations.json`, JSON.stringify({ outcome: 'passed', collections: 2,
+            keyboard: true, follower: true, redisplayed: true, frames: [5, 0], duplicate_titles: true }));
+    } else if (config.profile === 'collection-lifetime') {
         stage = '30 open, switch and clear cycles';
         await execute(0);
         await page.waitForFunction(() => document.querySelector('.jp-OutputArea-error')

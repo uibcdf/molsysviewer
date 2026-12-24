@@ -175,7 +175,7 @@ def test_retired_collection_output_releases_its_python_owner():
     gc.collect()
     assert all(reference() is not None for reference in refs)
     for event in ("mounting", "unmounted"):
-        output._route(output, {"type": event, "client_id": "notebook"}, [])
+        output._route(output, {"type": event, "collection_id": output.collection_id, "client_id": "notebook"}, [])
     gc.collect()
     assert all(reference() is None for reference in refs)
     assert output.comm is None
@@ -192,6 +192,7 @@ def test_late_draw_and_other_output_cannot_commit_the_selected_view():
                     output,
                     {
                         "type": kind,
+                        "collection_id": output.collection_id,
                         "client_id": client,
                         "view_id": view.id,
                         "mount_id": mount,
@@ -206,6 +207,10 @@ def test_late_draw_and_other_output_cannot_commit_the_selected_view():
                 notify("mounting", client)
                 notify("bind", client)
                 notify("mounted", client)
+            notify("select", "first", view=B, collection_id="another-collection")
+            notify("select", "first", view=B, generation=generation - 1)
+            notify("select", "first", view=B, generation=True)
+            assert output._pending is None
             task = asyncio.create_task(viewer.activate_view_async(B))
             await asyncio.sleep(0)
             obsolete = output._pending.request.request_id
@@ -260,6 +265,25 @@ def test_capture_rejects_a_second_mount_and_retires_on_canvas_loss():
         assert widget._collection_mount_id is None
         assert widget._canvas_mount_ids == {"pin"}
         assert not view._image_requests._pending
+
+
+@pytest.mark.jupyter_runtime
+def test_independent_collection_tabs_in_jupyterlab(tmp_path):
+    if os.environ.get("MOLSYSVIEWER_JUPYTER_TEST") != "1":
+        pytest.skip("Select MOLSYSVIEWER_JUPYTER_TEST=1 for live collection receiving.")
+    runner = runpy.run_path(str(Path(__file__).with_name("_jupyter_live_capture.py")))["run"]
+    output = tmp_path / "collection-tabs"
+    assert runner(output, profile="collection-tabs") == 0, f"Private collection diagnostics: {output}"
+    result = json.loads((output / "observations.json").read_text())
+    assert result == {
+        "outcome": "passed",
+        "collections": 2,
+        "keyboard": True,
+        "follower": True,
+        "redisplayed": True,
+        "frames": [5, 0],
+        "duplicate_titles": True,
+    }
 
 
 @pytest.mark.jupyter_runtime

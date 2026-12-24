@@ -161,6 +161,24 @@ class WidgetRuntimeRouter:
         """Convenience wrapper delegating to the shared contract function."""
         return wrap_outbound(message, self.viewer_id, self.session_id)
 
+    def collection_draw(
+        self, *, collection_id: str, client_id: str, generation: int, ticket: str, mount: str, scene: Mapping[str, Any]
+    ) -> dict[str, Any]:
+        """Bind a collection request to this member's live widget session and a particular canvas."""
+        message = {
+            "op": "draw_collection_mount",
+            "client_id": client_id,
+            "mount_id": mount,
+            "ticket": ticket,
+            **scene,
+        }
+        return {
+            **self.wrap_outbound(message),
+            "operationId": collection_id,
+            "correlationId": ticket,
+            "generation": generation,
+        }
+
     def correlated_projection(
         self,
         request: RuntimeEnvelope,

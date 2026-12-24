@@ -128,7 +128,7 @@ class CollectionPresentation(anywidget.AnyWidget):
         pending = self._pending = _Activation(request, view, stamp)
         try:
             pending.timer = view.widget._schedule_callback(timeout, self.requests.expire)
-            self.send({"type": "prepare", "client_id": client, "ticket": request.request_id, **record})
+            self._send_to_client(client, "prepare", ticket=request.request_id, **record)
         except BaseException:
             self.requests.cancel(request)
             raise
@@ -138,7 +138,7 @@ class CollectionPresentation(anywidget.AnyWidget):
         with _MEMBERSHIP_LOCK:
             if self._pending is not None and self._pending.request is request:
                 self._finish_pending()
-                self.send({"type": "abort", "client_id": request.endpoint_id, "ticket": request.request_id})
+                self._send_to_client(request.endpoint_id, "abort", ticket=request.request_id)
 
     def _finish_pending(self):
         pending, self._pending = self._pending, None
@@ -158,6 +158,9 @@ class CollectionPresentation(anywidget.AnyWidget):
             endpoint_id=request.endpoint_id,
         )
 
+    def _send_to_client(self, client, kind, **fields):
+        self.send({"type": kind, "collection_id": self.collection_id, "client_id": client, **fields})
+
     def _route(self, widget, content, buffers):
         if not isinstance(content, dict):
             return
@@ -166,6 +169,8 @@ class CollectionPresentation(anywidget.AnyWidget):
                 return
             if content.get("event") == "request_widget_runtime_source":
                 self.send({"op": "widget_runtime_source", "source": MolSysViewerWidget._viewer_js_source})
+                return
+            if content.get("collection_id") != self.collection_id:
                 return
             client = content.get("client_id")
             if not isinstance(client, str) or not client or len(client) > 120:
@@ -195,6 +200,9 @@ class CollectionPresentation(anywidget.AnyWidget):
             mount = content.get("mount_id")
             if not isinstance(mount, str) or not mount or len(mount) > 120:
                 return
+            generation = content.get("generation")
+            if type(generation) is not int or generation != self._generation:
+                return
             explicit = (
                 pending is not None
                 and pending.request.endpoint_id == client
@@ -209,16 +217,18 @@ class CollectionPresentation(anywidget.AnyWidget):
                     try:
                         self.activate(view, client=client)
                     except RuntimeError:
-                        self.send({"type": "failed", "client_id": client})
+                        self._send_to_client(client, "failed")
             elif kind == "bind":
                 if explicit and pending.mount is None:
                     pending.mount = mount
-                    self._request_draw(pending.view, ticket, mount, pending.stamp[2])
-                elif target == self._active_id and content.get("generation") == self._generation:
+                    self._request_draw(pending.view, client, ticket, mount, pending.stamp[2])
+                elif target == self._active_id and not explicit:
                     binding.candidate = self._generation, mount, ticket
-                    self._request_draw(self._owner.active_view, ticket, mount, _scene_stamp(self._owner.active_view)[2])
+                    self._request_draw(
+                        self._owner.active_view, client, ticket, mount, _scene_stamp(self._owner.active_view)[2]
+                    )
             elif kind == "mounted":
-                if target != self._active_id or content.get("generation") != self._generation:
+                if target != self._active_id:
                     return
                 if explicit and pending.drawn and pending.mount == mount:
                     binding.visible = self._generation, mount
@@ -237,20 +247,23 @@ class CollectionPresentation(anywidget.AnyWidget):
                 elif kind == "failed":
                     self._reply(self._finish_pending(), ok=False)
 
-    @staticmethod
-    def _request_draw(view, ticket, mount, frame):
+    def _request_draw(self, view, client, ticket, mount, frame):
         # Rebuild a new mount from the last canonical camera. Re-acknowledging
         # a visible canvas must leave its interactive viewpoint untouched.
         camera = view._last_camera_snapshot if view.widget._collection_mount_id != mount else None
         view._send_widget_message(
-            {
-                "op": "draw_collection_mount",
-                "ticket": ticket,
-                "mount_id": mount,
-                "structure_index": frame,
-                "n_atoms": view.molsys.get_n_atoms() if view.molsys is not None else 0,
-                "camera": camera,
-            }
+            view._runtime_router.collection_draw(
+                collection_id=self.collection_id,
+                client_id=client,
+                generation=self._generation,
+                ticket=ticket,
+                mount=mount,
+                scene={
+                    "structure_index": frame,
+                    "n_atoms": view.molsys.get_n_atoms() if view.molsys is not None else 0,
+                    "camera": camera,
+                },
+            )
         )
 
     def _complete_draw(self, pending, content):
@@ -268,13 +281,8 @@ class CollectionPresentation(anywidget.AnyWidget):
         pending.drawn = True
         self._owner._active_view = pending.view
         self._publish()
-        self.send(
-            {
-                "type": "commit",
-                "client_id": pending.request.endpoint_id,
-                "ticket": pending.request.request_id,
-                "generation": self._generation,
-            }
+        self._send_to_client(
+            pending.request.endpoint_id, "commit", ticket=pending.request.request_id, generation=self._generation
         )
 
     def close(self):
