@@ -7,27 +7,26 @@ contract linked from the selected phase before changing that boundary.
 
 ## Current handoff
 
-**Next · 2.4.** Coordinate the class change with [MolSysMT #772](https://git.uibcdf.org/MolI/molsysmt/pulls/772).
-Verify the [paired control](#class-migration-preview) on the final source
-revisions and check both main branches after integration. Use targeted
-tests for each development change. Run the complete suite at the end of
-the plan, as agreed with the maintainer on 2026-12-24.
-The next independent task is 4.3, popup targeting in
-[the collection surface](../molsysviewer/js/src/ui/collection-surface.ts).
+**Next · 4.3.** Implement independent popup targeting. Start with
+[the popup host](../molsysviewer/js/src/managers/popup-host.ts)
+and the [popup target contract](view_and_viewer_work_plan.md#popup-targets).
+Exercise a pinned canvas and a following panel while switching tabs,
+then reverse the modes. Use [the coordinated procedure](#coordinated-source-changes)
+for shared changes.
 
-**Evidence · 2026-12-24.** Seventeen of 32 tasks are verified.
+**Evidence · 2026-12-24.** Eighteen of 32 tasks are verified.
 [Phases 0 and 1](#phase-0) cover routing, delayed closure, notebook
 attachment and add-on state. [Phase 2](#phase-2) covers Python ownership,
-transfer and notebook display. [Phase 3](#phase-3) records the matched
-GPU comparison, draw and capture ownership, and 30 cycles in one kernel.
-[Phase 4](#phase-4) verifies keyboard navigation, independent collections,
-redisplay and the [result destinations](#result-destinations).
+transfer, notebook display and the [integrated View class](#class-migration-preview).
+[Phase 3](#phase-3) records the GPU comparison, draw and capture ownership,
+and 30 cycles in one kernel. [Phase 4](#phase-4) verifies keyboard navigation,
+independent collections, redisplay and the [result destinations](#result-destinations).
 
-**Work in progress.** Follow [TopoMT #202](https://git.uibcdf.org/MolI/topomt/issues/202)
-for its receiving revision. [MolSysMT #773](https://git.uibcdf.org/MolI/molsysmt/pulls/773)
-owns the panel controls for the new destination list. The
-[human walkthrough](pre_1_0_human_review.md#studio-in-jupyterlab)
-can continue independently of the integration.
+**Work in progress.** The [client inventory](#client-migration-inventory)
+remains open for 2.3. Follow [TopoMT #202](https://git.uibcdf.org/MolI/topomt/issues/202)
+and OpenCASTp's receiving branch. The [human walkthrough](pre_1_0_human_review.md#studio-in-jupyterlab)
+can continue on the integrated class. Confirm the hosted source pins
+and installed version floors before candidate qualification.
 
 ## How to resume
 
@@ -291,8 +290,8 @@ A local prototype can exercise membership before the paired switch.
 | --- | --- | --- | --- |
 | 2.1 | 1.4 | verified | The [Python collection controls](#python-collection-evidence) cover empty construction, order, names, selection, removal, transfer, close and rollback without allocating widgets. |
 | 2.2 | 2.1 | verified | The [notebook collection controls](#notebook-collection-evidence) cover implicit ownership, explicit display, output-specific draw acknowledgement, live membership, pinning and redisplay. Each member retains its scene and history. |
-| 2.3 | Start | active | Six owners confirmed the [receiving bases](#client-migration-inventory). The current pair passed the [form control](#paired-form-control). TopoMT confirmation and the final integration revisions remain open. |
-| 2.4 | 2.2, 2.3 | pending | Exercise the rename on compatible revisions before integrating it. Check both import orders, conversion, `msm.view`, existing-view input, 181L extraction, session recovery and add-on discovery. Prove `Viewer` cannot pass as a molecular form. Review intentional inventory changes and update migration notes. |
+| 2.3 | Start | active | Six owners confirmed the [receiving bases](#client-migration-inventory). The current pair passed the [form control](#paired-form-control). TopoMT confirmation and client receiving remain open. |
+| 2.4 | 2.2, 2.3 | verified | The [paired migration](#class-migration-preview) passed both import orders, conversion, existing-view input, 181L extraction, session recovery, add-on discovery and public inventory checks. Both main branches carry the new class and form. |
 
 ```bash
 python -B -m pytest --receptor=llm tests/test_new_view.py tests/test_source_records.py tests/integration/test_molsysmt_integration.py tests/test_addon_entrypoint_import_order.py
@@ -445,8 +444,7 @@ control above. Both import orders, the 181L ligand, session and add-on
 checks, the public inventory and collection ownership passed.
 Linux, Python 3.14.10, 90 passed and one Jupyter test deselected.
 The two fresh processes verified the actual module origins and hashes.
-This is a branch preview. Keep 2.4 pending for integration on the
-agreed revisions, with the client dispositions, pins and migration notes.
+This first preview predates the combined 4.2 source.
 
 ```bash
 python -B -m pytest --receptor=llm -m "not jupyter_runtime" tests/integration/test_molsysmt_view_contract.py tests/integration/test_molsysmt_integration.py tests/test_view_lifecycle.py::test_181l_load_edit_extract_and_save_without_notebook_widgets tests/test_viewer_collection.py tests/test_new_view.py tests/test_public_api_contract.py tests/test_public_api_inventory.py tests/test_public_entrypoint_contract.py
@@ -462,12 +460,53 @@ developer examples. With the isolated MolSysMT candidate above, the
 focused controls passed except for the public reference, which still
 named the former class. The corrected reference passed all five import
 and link checks. The previous OpenCASTp entry point still imports the
-old class. Its owner has been notified. Retire the temporary branch
-after the coordinated change.
+old class. Its owner is preparing a compatible branch.
 
 ```bash
 python -B -m pytest --receptor=llm tests/test_public_api_contract.py tests/test_public_api_inventory.py tests/test_public_entrypoint_contract.py tests/test_viewer_collection.py tests/test_new_view.py tests/test_view_lifecycle.py::test_181l_load_edit_extract_and_save_without_notebook_widgets -k 'not jupyter_runtime and not molsysmt_recognizes_members' -m 'not jupyter_runtime'
 ```
+
+#### Integrated source pair
+
+On December 24 MolSysViewer advanced to
+[`90eca46799ae115c74dd46228911ac63d292993c`](https://git.uibcdf.org/MolI/molsysviewer/commit/90eca46799ae115c74dd46228911ac63d292993c).
+MolSysMT merged [#772](https://git.uibcdf.org/MolI/molsysmt/pulls/772)
+as [`80f95425ad47db168479063a34a450aea33d84ef`](https://git.uibcdf.org/MolI/molsysmt/commit/80f95425ad47db168479063a34a450aea33d84ef).
+The tested MolSysMT candidate `a48beebab551a5332f1bffcefb91a265ba5c8c96`
+and the merge have the same tree `7240c24ddbef0ea2c9f1678ee17317ff6bb5cc89`.
+The MolSysViewer tree was `ed90f9062f203e18d4ccd931ac24efec711df1aa`.
+The preceding source pair was MolSysViewer `fc8ebd93` and MolSysMT
+`f0411391`, after [#773](https://git.uibcdf.org/MolI/molsysmt/pulls/773).
+
+The two projects ran targeted controls on Linux and Python 3.14.10.
+MolSysViewer passed 102 checks with three notebook tests deselected.
+MolSysMT reported 327 passed. Both fresh import orders checked 181L
+and the tools add-on. The Rust module matched the digest in the
+[paired control](#paired-form-control). The post-merge check used the
+two live checkouts and matched the four module hashes. Dialanine gave
+22 atoms and the form `molsysviewer.View`. Both public paths exported
+the identical class without the former alias. MolSysMT rejected the
+collection as a molecular form.
+
+```bash
+python -B -m pytest --receptor=llm -m "not jupyter_runtime and not qt_runtime" tests/integration/test_molsysmt_view_contract.py tests/integration/test_molsysmt_integration.py tests/test_view_lifecycle.py::test_181l_load_edit_extract_and_save_without_notebook_widgets tests/test_viewer_collection.py tests/test_new_view.py tests/test_public_api_contract.py tests/test_public_api_inventory.py tests/test_public_entrypoint_contract.py tests/test_public_reference_imports.py tests/test_public_api_docs.py tests/test_view_presentations.py::test_tab_requires_the_live_source_collection_and_recovers_the_same_child_on_failed_draw tests/test_argdigest_public_api.py
+```
+
+### Coordinated source changes
+
+For a change shared with MolSysMT, agree the two candidate SHAs, the
+affected behaviour and one receiving command. Use the existing paired
+test for the affected boundary. One owner runs the control on the two
+frozen trees and shares the selector, input identities, result and
+omissions. The other owner reuses that evidence. If either tree changes,
+repeat the affected controls only.
+
+When both owners are ready, publish the tested MolSysViewer commit on
+Forgejo and notify MolSysMT to integrate its PR in the same window.
+Verify both published trees against the tested trees and check a fresh
+import. Track client follow-up and hosted pins separately. Keep the
+previous working pair available. Run the complete suite at the end
+of the development plan.
 
 ## Phase 3
 
