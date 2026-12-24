@@ -194,7 +194,11 @@ export const collectionSurface = {
                     viewport.append(host);
                     const sourceModel = await manager.get_model(target.model_id);
                     abort.signal.throwIfAborted();
-                    const child = await mountPresentation({ model: sourceModel, el: host }, clientId + ":" + ticket);
+                    const child = await mountPresentation({ model: sourceModel, el: host }, clientId + ":" + ticket, () => {
+                        if (disposed || !host || current?.host !== host || current.target.id !== state().active.id) return;
+                        return { collection_id: collectionId, client_id: clientId,
+                            generation: state().generation, mount_id: current.canvas.id };
+                    });
                     const dispose = () => { child.dispose(); host!.remove(); };
                     try {
                         const canvas = await findCanvas(child.source, abort.signal);

@@ -190,6 +190,12 @@ class ResultPlots:
             "request_id": request,
             "target_endpoint_id": target,
         }
+        mount = content.get("canvas_mount_id")
+        if mount is not None:
+            if not isinstance(mount, str) or mount not in self._view.widget._canvas_mount_ids:
+                if not isinstance(content.get("tab"), dict):
+                    return
+            feedback["canvas_mount_id"] = mount
         try:
             result = card.callback({"card_id": card_id, "key": key})
             if result is not None:
@@ -210,6 +216,9 @@ class ResultPlots:
                         self._discard_unpresented(previous)
                     if presentations.destinations == ("window",):
                         presentations._show(handle, "window")
+                        card.prepared.pop(target, None)
+                    elif content.get("tab") is not None:
+                        presentations._show_tab(handle, content["tab"])
                         card.prepared.pop(target, None)
                     else:
                         feedback["presentation_id"] = handle

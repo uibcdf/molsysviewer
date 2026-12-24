@@ -176387,11 +176387,13 @@ var TrajectoryPlotOverlay = class {
 // src/ui/result-plot-overlay.ts
 var svgNamespace = "http://www.w3.org/2000/svg";
 var ResultPlotOverlay = class {
-  constructor(host, notify, canSelect, openResult) {
+  constructor(host, notify, canSelect, openResult, destinations, tab) {
     this.host = host;
     this.notify = notify;
     this.canSelect = canSelect;
     this.openResult = openResult;
+    this.destinations = destinations;
+    this.tab = tab;
     this.entries = /* @__PURE__ */ new Map();
     this.bottomInset = 0;
   }
@@ -176450,6 +176452,20 @@ var ResultPlotOverlay = class {
     status.setAttribute("role", "status");
     status.style.cssText = "min-height:1.4em;overflow:auto;max-height:3.8em;overflow-wrap:anywhere";
     const pointX = (index) => 5 + 90 * (index + 0.5) / spec.points.length;
+    const choices = this.destinations();
+    const chooser = doc.createElement("select");
+    chooser.setAttribute("aria-label", "Result destination");
+    chooser.style.cssText = "float:right;max-width:55%;font:inherit";
+    for (const destination of choices) {
+      const option = doc.createElement("option");
+      option.value = destination;
+      option.textContent = { tab: "New tab", notebook: "Notebook", window: "New window" }[destination];
+      chooser.append(option);
+    }
+    if (choices.length > 1) axis.append(chooser);
+    const retry = doc.createElement("button");
+    retry.type = "button";
+    retry.hidden = true;
     body.append(axis, viewport);
     if (tickPoints.length) {
       const ticks = doc.createElement("div");
@@ -176477,9 +176493,9 @@ var ResultPlotOverlay = class {
       xAxis.textContent = spec.x_label;
       body.append(xAxis);
     }
-    body.append(status);
+    body.append(status, retry);
     card9.body.append(body);
-    const entry = { card: card9, status };
+    const entry = { card: card9, status, retry };
     this.entries.set(spec.id, entry);
     const scale = Math.max(...spec.points.map((point) => Math.abs(point.value))) || 1;
     const scaled = spec.points.map((point) => point.value / scale);
@@ -176555,12 +176571,25 @@ var ResultPlotOverlay = class {
         }
         status.textContent = labels3[index];
         const request = createSecureRuntimeId("result-plot-request");
+        entry.retry.hidden = true;
+        entry.destination = chooser.value;
+        const tab = entry.destination === "tab" ? this.tab() : void 0;
+        if (entry.destination === "tab" && !tab) {
+          status.textContent = "The collection is not ready. Select the result again.";
+          return;
+        }
         entry.request = request;
         entry.replyTimer = setTimeout(() => {
           entry.request = void 0;
           status.textContent = "The add-on did not respond. Select the result again to retry.";
         }, 3e4);
-        this.notify({ event: "result_plot_selected", card_id: spec.id, key: point.key, request_id: request });
+        this.notify({
+          event: "result_plot_selected",
+          card_id: spec.id,
+          key: point.key,
+          request_id: request,
+          ...tab ? { tab } : {}
+        });
       });
     });
   }
@@ -176568,16 +176597,30 @@ var ResultPlotOverlay = class {
     const entry = this.entries.get(reply.card_id);
     if (!entry || entry.request !== reply.request_id) return;
     clearTimeout(entry.replyTimer);
-    let message = reply.message;
+    const handle = reply.presentation_id;
+    const destination = entry.destination;
+    if (!handle || !destination) {
+      entry.request = void 0;
+      if (reply.message) entry.status.textContent = reply.message;
+      return;
+    }
+    await this.present(entry, handle, destination, reply.message);
+  }
+  async present(entry, handle, destination, message) {
+    entry.retry.hidden = true;
     try {
-      if (reply.presentation_id) message = await this.openResult(reply.presentation_id) || message;
+      message = await this.openResult(handle, destination) || message;
     } catch (error2) {
       message = error2 instanceof Error ? error2.message : String(error2);
+      entry.retry.textContent = destination === "window" ? "Retry window" : "Retry presentation";
+      entry.retry.onclick = () => {
+        entry.request = handle;
+        void this.present(entry, handle, destination);
+      };
+      entry.retry.hidden = false;
     }
-    if (this.entries.get(reply.card_id) === entry) {
-      entry.request = void 0;
-      if (message) entry.status.textContent = message;
-    }
+    entry.request = void 0;
+    if (message) entry.status.textContent = message;
   }
   setBottomInset(pixels) {
     this.bottomInset = pixels;
@@ -193576,6 +193619,7 @@ var MolSysViewerController = class _MolSysViewerController {
     this.host = host;
     this.notify = notify;
     this.initOptions = initOptions;
+    this.collectionOutput = false;
     this.applyingSelectionProjection = false;
     this.systemSyncState = "synchronized";
     this.webglContextLost = false;
@@ -193734,10 +193778,12 @@ var MolSysViewerController = class _MolSysViewerController {
       host,
       (message) => this.notify?.(message),
       () => this.systemSyncState === "synchronized",
-      (id) => {
+      (id, destination) => {
         const open = this.presentResult || window.molsysviewer_present_result;
-        return open ? open(id, "notebook") : Promise.reject(new Error("Display the source View again to open its result."));
-      }
+        return open ? open(id, destination) : Promise.reject(new Error("Display the source View again to open its result."));
+      },
+      () => this.resultDestinations(),
+      () => (this.resultTab || window.molsysviewer_result_tab)?.()
     );
     this.webglStatusOverlay = new WebGLStatusOverlay(host);
     this.systemSyncOverlay = new SystemSyncOverlay(host, () => this.notify?.({
@@ -194514,6 +194560,12 @@ var MolSysViewerController = class _MolSysViewerController {
     this.refreshNavigatePanel();
     this.refreshAddonsPanel();
     this.updateWelcomeState();
+  }
+  resultDestinations() {
+    if (!(this.presentResult || window.molsysviewer_present_result))
+      return this.hasPythonAuthority() ? ["window"] : [];
+    const tab = this.resultTab || window.molsysviewer_result_tab;
+    return this.collectionOutput || tab?.() ? ["tab", "notebook", "window"] : ["notebook", "window"];
   }
   registerAddonListener(addonName, eventName, cb2) {
     if (!this.addonListeners.has(addonName)) {
@@ -196324,12 +196376,15 @@ var MolSysViewerController = class _MolSysViewerController {
             setLocalState(content.values);
           };
           const panelModel = {
-            present_view: (id, destination) => {
+            presentation_destinations: () => isCurrent() ? this.resultDestinations() : [],
+            present_view: (id, destination = this.resultDestinations()[0]) => {
               if (!isCurrent()) return Promise.reject(new Error("The panel is no longer active."));
               if ((this.systemSyncState ?? "synchronized") !== "synchronized") {
                 return Promise.reject(new Error("Update the view before presenting a result."));
               }
               const open = this.presentResult || window.molsysviewer_present_result;
+              if (!this.resultDestinations().includes(destination))
+                return Promise.reject(new Error("This output cannot present the result there."));
               if (open) return open(id, destination);
               return new Promise((resolve, reject) => {
                 const request = createSecureRuntimeId("presentation-request");
@@ -200783,6 +200838,7 @@ var PopupHostManager = class {
     win.molsysviewer_popup_channel = channel;
     if (this.controller) {
       win.molsysviewer_present_result = this.controller.presentResult || window.molsysviewer_present_result;
+      win.molsysviewer_result_tab = this.controller.resultTab || window.molsysviewer_result_tab;
       win.molsysviewer_init_options = {
         viewerMode: this.controller.getViewerMode(),
         controlsMode: this.controller.getControlsMode(),
@@ -201156,12 +201212,11 @@ var PopupSceneSnapshots = class {
 
 // src/ui/presentation-surface.ts
 var surfaces = /* @__PURE__ */ new WeakMap();
-function presentResult(source, id, destination) {
+function resultSurface(source) {
   for (let host = source; host; host = host.parentElement) {
-    const open = surfaces.get(host);
-    if (open) return open(id, destination);
+    const surface = surfaces.get(host);
+    if (surface) return surface;
   }
-  return Promise.reject(new Error("The notebook output is unavailable. Display the source View again."));
 }
 var presentationSurface = {
   async render(context2) {
@@ -201183,7 +201238,7 @@ var presentationSurface = {
     }
   }
 };
-async function mountPresentation({ model, el }, clientId) {
+async function mountPresentation({ model, el }, clientId, tab) {
   el.dataset.molsysviewerPresentationSurface = "true";
   const manager = model.widget_manager;
   if (!manager?.get_model || !manager?.create_view) throw new Error("This notebook cannot present child widgets.");
@@ -201220,7 +201275,9 @@ async function mountPresentation({ model, el }, clientId) {
   el.molsysviewerClosePopup = closeCanvasPopup;
   const open = (resultId, destination) => {
     if (disposed) return Promise.reject(new Error("The notebook output has been removed."));
-    if (destination !== "notebook" && destination !== "window") return Promise.reject(new Error("Choose notebook or window."));
+    const target = destination === "tab" ? tab?.() : void 0;
+    if (!target && destination !== "notebook" && destination !== "window")
+      return Promise.reject(new Error("Choose a supported result destination."));
     if (destination === "window") {
       const existing = entries3.get(resultId)?.win;
       const win = existing && !existing.closed ? existing : window.open("", "_blank", "width=960,height=720");
@@ -201240,10 +201297,17 @@ async function mountPresentation({ model, el }, clientId) {
         reject(new Error("Presentation did not complete. The result can be recovered from Python."));
       }, 6e4);
       requests.set(request, { resultId, resolve, reject, timer: timer2 });
-      model.send({ type: "show", id: resultId, destination, request_id: request, client_id: clientId });
+      model.send({
+        type: "show",
+        id: resultId,
+        destination,
+        request_id: request,
+        client_id: clientId,
+        ...target ? { tab: target } : {}
+      });
     });
   };
-  surfaces.set(sourceHost, open);
+  surfaces.set(sourceHost, { open, tab: tab ?? (() => void 0), collection: !!tab });
   function closeResult(resultId, request) {
     if (!disposed) model.send({ type: "close", id: resultId, request_id: request, client_id: clientId });
   }
@@ -201331,7 +201395,7 @@ async function mountPresentation({ model, el }, clientId) {
           entry.win?.close();
           entry.win = null;
           entry.element.style.cssText = "";
-          entry.element.scrollIntoView({ block: "nearest" });
+          if (sourceHost.contains(document.activeElement)) entry.element.scrollIntoView({ block: "nearest" });
         }
         const hiddenByFullscreen = item2.destination === "notebook" && document.fullscreenElement && !document.fullscreenElement.contains(entry.element);
         model.send({
@@ -201562,7 +201626,15 @@ var collectionSurface = {
           viewport.append(host);
           const sourceModel = await manager.get_model(target.model_id);
           abort2.signal.throwIfAborted();
-          const child = await mountPresentation({ model: sourceModel, el: host }, clientId + ":" + ticket);
+          const child = await mountPresentation({ model: sourceModel, el: host }, clientId + ":" + ticket, () => {
+            if (disposed || !host || current2?.host !== host || current2.target.id !== state().active.id) return;
+            return {
+              collection_id: collectionId,
+              client_id: clientId,
+              generation: state().generation,
+              mount_id: current2.canvas.id
+            };
+          });
           const dispose2 = () => {
             child.dispose();
             host.remove();
@@ -205346,6 +205418,7 @@ function render({ model, el, runtimeSource }) {
   const sendEndpointAction = (message, owner, canvas) => {
     if (studioImages?.handle(owner, canvas, message)) return null;
     message = ownCanvasEvent(message, owner);
+    if (message.event === "result_plot_selected") message = { ...message, canvas_mount_id: collectionMountId };
     message = ownStudioCaptureIntent(message, owner, canvas);
     const correlated = message.event === "interaction_context_action" && typeof message.request_id === "string" && message.request_id.trim() !== "";
     const owned = correlated ? { ...message, _studio_owner_endpoint_id: owner } : message;
@@ -205579,7 +205652,12 @@ function render({ model, el, runtimeSource }) {
       c8.dispose();
       return;
     }
-    c8.presentResult = (id, destination) => presentResult(el, id, destination);
+    c8.presentResult = (id, destination) => {
+      const surface = resultSurface(el);
+      return surface ? surface.open(id, destination) : Promise.reject(new Error("Display the source view again to open its result."));
+    };
+    c8.resultTab = () => resultSurface(el)?.tab();
+    c8.collectionOutput = !!resultSurface(el)?.collection;
     const removeOutputLimits = () => {
       let parent = target.parentElement;
       while (parent) {

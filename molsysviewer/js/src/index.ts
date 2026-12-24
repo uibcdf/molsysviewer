@@ -10,7 +10,7 @@ import { bootPopup } from "./popup/popup-logic";
 import { PopupHostManager } from "./managers/popup-host";
 import { StudioImageExports } from "./managers/studio-image-exports";
 import { PopupSceneSnapshots } from "./messages/popup-scene-snapshots";
-import { presentResult } from "./ui/presentation-surface";
+import { resultSurface } from "./ui/presentation-surface";
 export { presentationSurface } from "./ui/presentation-surface";
 import { collectionCanvases } from "./ui/collection-surface";
 import { matchesCollectionDraw, type RuntimeEnvelope } from "./messages/runtime-router";
@@ -1029,6 +1029,7 @@ export function render({ model, el, runtimeSource }: { model: any; el: HTMLEleme
         const sendEndpointAction = (message: Record<string, unknown>, owner: string, canvas: string) => {
             if (studioImages?.handle(owner, canvas, message)) return null;
             message = ownCanvasEvent(message, owner);
+            if (message.event === "result_plot_selected") message = { ...message, canvas_mount_id: collectionMountId };
             message = ownStudioCaptureIntent(message, owner, canvas);
             const correlated = message.event === "interaction_context_action"
                 && typeof message.request_id === "string" && message.request_id.trim() !== "";
@@ -1316,7 +1317,13 @@ export function render({ model, el, runtimeSource }: { model: any; el: HTMLEleme
         controllerPromise.then(c => {
             releasePointPlacement = () => c.cancelPointPlacement();
             if (disposed) { c.dispose(); return; }
-            c.presentResult = (id, destination) => presentResult(el, id, destination);
+            c.presentResult = (id, destination) => {
+                const surface = resultSurface(el);
+                return surface ? surface.open(id, destination)
+                    : Promise.reject(new Error("Display the source view again to open its result."));
+            };
+            c.resultTab = () => resultSurface(el)?.tab();
+            c.collectionOutput = !!resultSurface(el)?.collection;
             // Auto-expand Jupyter/VS Code cell output area to prevent scrolling of molsysviewer.
             // This is a strictly local change traversing up only our widget's parent chain.
             const removeOutputLimits = () => {

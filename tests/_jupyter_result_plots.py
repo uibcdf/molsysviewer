@@ -1,7 +1,7 @@
 """Real notebook cells for the independent result card contract."""
 
 
-def notebook_cells(output, expected, *, two_outputs=False):
+def notebook_cells(output, expected, *, two_outputs=False, choose_destination=False):
     source = f"""
 import hashlib
 import importlib.util
@@ -36,15 +36,62 @@ def inspect(event):
     receipt.append((event['card_id'], key))
     if key not in destinations:
         return {{'message': 'Score 0.0 is verified. No evaluated coordinates are available.'}}
-    if not {two_outputs!r} or key not in handles:
+    if not {two_outputs or choose_destination!r} or key not in handles:
         with msv.demo[destinations[key]] as seed:
             handles[key] = presentations.prepare(lambda child: msv.new_view(seed.molsys, view=child), title=key)
     return {{'presentation_id': handles[key], 'message': f'Opened {{key}}'}}
 
 handles = {{}}
 first = plots.show('result-plot-receiving', points, inspect, title='Saved result scores')
-{"view.show()" if two_outputs else "view"}
+{"view.show()" if two_outputs else "view" if not choose_destination else ""}
 """
+    if choose_destination:
+        return [
+            source
+            + """
+other = msv.demo['dialanine']
+other.title = 'Other'
+view.title = 'Source'
+owner = msv.Viewer(view, other)
+owner.show()
+""",
+            """
+assert len(receipt) == 1 and receipt[0][1] == 'saved-q/a'
+first_result = presentations.get(handles['saved-q/a'])
+assert presentations.records()[0]['state'] == 'prepared'
+assert first_result.viewer is None and not first_result.closed
+print('BLOCKED_RETAINED')
+""",
+            """
+assert len(receipt) == 1 and presentations.get(handles['saved-q/a']) is first_result
+assert presentations.records()[0]['destination'] == 'window'
+assert first_result.viewer is not None and first_result.viewer.views == (first_result,)
+assert owner.active_view is view
+print('WINDOW_RETRIED')
+""",
+            """
+assert owner.active_view is other
+assert [key for _, key in receipt] == ['saved-q/a', 'saved-q/b']
+result = presentations.get(handles['saved-q/b'])
+assert owner.views == (view, other, result)
+assert result.viewer is owner and result.molsys.get_n_atoms() == 62
+assert presentations.records()[-1]['destination'] == 'tab'
+assert presentations.records()[-1]['state'] == 'ready'
+print('LATE_RESULT_READY')
+""",
+            """
+assert owner.active_view is result and owner.views == (view, other, result)
+assert presentations.get(handles['saved-q/b']) is result
+assert view.player.index == 2 and view.shapes.contains('caller-sphere')
+print('SAME_RESULT')
+""",
+            """
+assert owner.active_view is result and owner.views == (view, other, result)
+assert presentations.records()[-1]['state'] == 'shown'
+assert [key for _, key in receipt] == ['saved-q/a', 'saved-q/b', 'saved-q/b']
+print('REUSED_TAB')
+""",
+        ]
     if two_outputs:
         return [
             source,

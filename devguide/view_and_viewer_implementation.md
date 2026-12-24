@@ -7,29 +7,26 @@ contract linked from the selected phase before changing that boundary.
 
 ## Current handoff
 
-**Next · 4.2.** MolSysViewer owns result destinations. Start with
-[the presentation service](../molsysviewer/presentations.py) and
-[the result-plot receiver](../tests/_jupyter_result_plots.mjs).
-Exercise a blocked window, retry the same handle and verify that
-a late completion preserves the user's current tab and focus.
+**Next · 2.4.** Coordinate the class change with [MolSysMT #772](https://git.uibcdf.org/MolI/molsysmt/pulls/772).
+Run the [paired control](#class-migration-preview) against the updated
+MolSysViewer source. Check the public name, rejection of the previous
+alias and both import orders. Confirm the exact revisions with MolSysMT.
+The next independent task is 4.3, popup targeting in
+[the collection surface](../molsysviewer/js/src/ui/collection-surface.ts).
 
-**Evidence · 2026-12-24.** Sixteen of 32 tasks are verified.
+**Evidence · 2026-12-24.** Seventeen of 32 tasks are verified.
 [Phases 0 and 1](#phase-0) cover routing, delayed closure, notebook
 attachment and add-on state. [Phase 2](#phase-2) covers Python ownership,
 transfer and notebook display. [Phase 3](#phase-3) records the matched
 GPU comparison, draw and capture ownership, and 30 cycles in one kernel.
-The [renderer decision](#collection-renderer-decision) applies to the
-prototype. Preserve the current staged switch until an alternative can
-recover the previous scene on failure. [Task 4.1](#independent-collection-tabs)
-verified keyboard navigation, independent collections and recovery after
-clearing the notebook outputs.
+[Phase 4](#phase-4) verifies keyboard navigation, independent collections,
+redisplay and the [result destinations](#result-destinations).
 
-**Work in progress.** For 2.3, follow [TopoMT #202](https://git.uibcdf.org/MolI/topomt/issues/202)
-for its receiving revision. The [paired preview](#class-migration-preview)
-passed with [MolSysMT #772](https://git.uibcdf.org/MolI/molsysmt/pulls/772).
-Coordinate the client inventory, review, pins and compatible versions
-before integrating 2.4. The [human walkthrough](pre_1_0_human_review.md#studio-in-jupyterlab)
-can continue on the current API.
+**Work in progress.** Follow [TopoMT #202](https://git.uibcdf.org/MolI/topomt/issues/202)
+for its receiving revision. [MolSysMT #773](https://git.uibcdf.org/MolI/molsysmt/pulls/773)
+owns the panel controls for the new destination list. The
+[human walkthrough](pre_1_0_human_review.md#studio-in-jupyterlab)
+can continue independently of the integration.
 
 ## How to resume
 
@@ -601,7 +598,7 @@ Keep a collection ID separate from the existing view identity on the wire.
 | Task | After | State | Change and evidence |
 | --- | --- | --- | --- |
 | 4.1 | 3.4 | verified | The [two-collection receiver](#independent-collection-tabs) verified output-specific draws, hidden edits, duplicate titles, keyboard focus and recovery of the original objects. |
-| 4.2 | 4.1 | pending | Route panel and plot results through `presentations.py`, `result_plots.py`, `ui/presentation-surface.ts` and `managers/viewer-controller.ts`. Offer only supported destinations. Retry a blocked window using the same handle and check that a late result never steals focus. |
+| 4.2 | 4.1 | verified | The [result destinations](#result-destinations) cover panel and plot routing, retry by handle and focus after a late completion. |
 | 4.3 | 4.1 | pending | Add independent mode controls in `ui/controls.ts` and `ui/panel-shell.ts`. Coordinate `managers/popup-host.ts`, `messages/popup-channel.ts`, `popup/popup-logic.ts` and `viewer/popup_snapshot.py`. Test both modes, fresh authenticated bindings, failed mounting and a disabled provider. A panel without a canvas cannot supply a pick or capture. |
 | 4.4 | 4.2, 4.3 | pending | Transfer and rejoin through the collection API. Reject stale generations after A → B → A. Test a failed destination draw, an absent former owner, closing the source canvas first and blocked reattachment. Check membership, pinned windows, followers and local Studio drafts. |
 | 4.5 | 4.4 | pending | Add a real notebook case for the [four mode combinations](view_and_viewer_work_plan.md#mixed-window-exercise) to the Jupyter harness. Check the pending translation, OpenCASTp completion, changed input and all 30 cycles. Record provider revisions and verify the measured budgets again on the integrated tab strip. |
@@ -661,6 +658,44 @@ The hosted and installed checks remain separate.
 python -B -m pytest --receptor=llm -m "not jupyter_runtime and not qt_runtime" tests/test_viewer_collection.py tests/test_runtime_router.py tests/test_runtime_seam_integration.py tests/test_popup_snapshot.py tests/test_studio_live_capture.py tests/test_view_presentations.py tests/test_camera_intent_revision.py
 npm --prefix molsysviewer/js run test:e2e:widget-seam
 MOLSYSVIEWER_JUPYTER_TEST=1 python -B -m pytest --receptor=llm tests/test_viewer_collection.py::test_independent_collection_tabs_in_jupyterlab tests/test_viewer_collection.py::test_collection_switch_and_redisplay_in_jupyterlab
+```
+
+### Result destinations
+
+The [notebook presenter](../molsysviewer/js/src/ui/presentation-surface.ts)
+supplies the live collection binding. The [panel proxy](../molsysviewer/js/src/managers/viewer-controller.ts)
+exposes `model.presentation_destinations()` and accepts `tab` in
+`model.present_view`. The [plot](../molsysviewer/js/src/ui/result-plot-overlay.ts)
+shows the same choices. A collection prefers a new tab, a pinned output
+prefers notebook placement and the desktop host offers its native window.
+The [provider PR](https://git.uibcdf.org/MolI/molsysmt/pulls/773) supplies
+MolSysMT's own panel buttons. Its host receiving is separate.
+
+The [presentation service](../molsysviewer/presentations.py) adopts a
+result once. Only the live initiating output can request a switch. A late
+result joins the collection ready for selection. Failed drawing retains
+the same handle. The [plot receiver](../tests/_jupyter_result_plots.mjs)
+blocked the first browser reservation, then opened the same 22-atom
+result on a fresh click with a single calculation. It held a second
+plot request across a keyboard switch. Its 62-atom result appeared as a
+third tab while Other kept focus. Selecting it again from the source
+reused the original object. The two earlier controls verified inline
+placement, repeated outputs, delayed close and redisplay.
+
+On `5f7dc727a3b8fd046a9275cc2609b35485082300` plus this change,
+MolSysMT `eb3afa878471cc301a7fd75f856b8b6f81f68331`, Python 3.14.10,
+JupyterLab 4.6.6 and Chromium/SwiftShader, all three notebook checks
+passed. The initial runtime lacked the selector. The rebuilt runtime
+SHA-256 was `ac7faf552e967c0dacec2655512800f7345efa4eb871b7ebc49832a7f3a40992`.
+TypeScript and 542 JavaScript tests passed. Python reported 127 passed,
+one legacy entry point skipped and six deselected. The failed-draw test
+passed separately after supplying an asyncio loop. Qt offscreen passed
+native window ownership. Visible Qt and installed evidence remain separate.
+
+```bash
+python -B -m pytest --receptor=llm -m "not jupyter_runtime and not qt_runtime" tests/test_view_presentations.py tests/test_result_plots.py tests/test_viewer_collection.py tests/test_view_close_failure.py tests/test_addons.py tests/test_addon_read_only_actions.py tests/test_runtime_seam_integration.py tests/test_repr_mimebundle.py
+MOLSYSVIEWER_JUPYTER_TEST=1 python -B -m pytest --receptor=llm -m jupyter_runtime tests/test_result_plots.py
+python -B -m pytest --receptor=llm tests/test_qt_presentations.py::test_native_independent_result_window_ownership
 ```
 
 ## Phase 5

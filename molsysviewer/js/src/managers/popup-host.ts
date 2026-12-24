@@ -211,6 +211,8 @@ export class PopupHostManager {
         if (this.controller) {
             (win as any).molsysviewer_present_result = this.controller.presentResult
                 || (window as any).molsysviewer_present_result;
+            (win as any).molsysviewer_result_tab = this.controller.resultTab
+                || (window as any).molsysviewer_result_tab;
             (win as any).molsysviewer_init_options = {
                 viewerMode: this.controller.getViewerMode(),
                 controlsMode: this.controller.getControlsMode(),

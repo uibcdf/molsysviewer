@@ -1,15 +1,15 @@
 /** Independent View presentation; molecular data stay in each View's own model. */
 import { createSecureRuntimeId } from "../messages/popup-channel";
-type Destination = "notebook" | "window";
+export type Destination = "tab" | "notebook" | "window";
+export type TabTarget = { collection_id: string; client_id: string; generation: number; mount_id: string };
 type OpenResult = (id: string, destination: Destination) => Promise<string | void>;
-const surfaces = new WeakMap<HTMLElement, OpenResult>();
+const surfaces = new WeakMap<HTMLElement, { open: OpenResult; tab: () => TabTarget | undefined; collection: boolean }>();
 
-export function presentResult(source: HTMLElement, id: string, destination: Destination): Promise<string | void> {
+export function resultSurface(source: HTMLElement) {
     for (let host: HTMLElement | null = source; host; host = host.parentElement) {
-        const open = surfaces.get(host);
-        if (open) return open(id, destination);
+        const surface = surfaces.get(host);
+        if (surface) return surface;
     }
-    return Promise.reject(new Error("The notebook output is unavailable. Display the source View again."));
 }
 
 export const presentationSurface = {
@@ -33,7 +33,8 @@ export const presentationSurface = {
     },
 };
 
-export async function mountPresentation({ model, el }: { model: any; el: HTMLElement }, clientId: string) {
+export async function mountPresentation({ model, el }: { model: any; el: HTMLElement }, clientId: string,
+    tab?: () => TabTarget | undefined) {
         el.dataset.molsysviewerPresentationSurface = "true";
         const manager = model.widget_manager;
         if (!manager?.get_model || !manager?.create_view) throw new Error("This notebook cannot present child widgets.");
@@ -72,7 +73,9 @@ export async function mountPresentation({ model, el }: { model: any; el: HTMLEle
 
         const open: OpenResult = (resultId, destination) => {
             if (disposed) return Promise.reject(new Error("The notebook output has been removed."));
-            if (destination !== "notebook" && destination !== "window") return Promise.reject(new Error("Choose notebook or window."));
+            const target = destination === "tab" ? tab?.() : undefined;
+            if (!target && destination !== "notebook" && destination !== "window")
+                return Promise.reject(new Error("Choose a supported result destination."));
             if (destination === "window") {
                 const existing = entries.get(resultId)?.win;
                 const win = existing && !existing.closed ? existing : window.open("", "_blank", "width=960,height=720");
@@ -92,10 +95,11 @@ export async function mountPresentation({ model, el }: { model: any; el: HTMLEle
                     reject(new Error("Presentation did not complete. The result can be recovered from Python."));
                 }, 60000);
                 requests.set(request, { resultId, resolve, reject, timer });
-                model.send({ type: "show", id: resultId, destination, request_id: request, client_id: clientId });
+                model.send({ type: "show", id: resultId, destination, request_id: request, client_id: clientId,
+                    ...(target ? { tab: target } : {}) });
             });
         };
-        surfaces.set(sourceHost, open);
+        surfaces.set(sourceHost, { open, tab: tab ?? (() => undefined), collection: !!tab });
 
         function closeResult(resultId: string, request: number) {
             if (!disposed) model.send({ type: "close", id: resultId, request_id: request, client_id: clientId });
@@ -184,7 +188,7 @@ export async function mountPresentation({ model, el }: { model: any; el: HTMLEle
                         }
                         entry.win?.close(); entry.win = null;
                         entry.element.style.cssText = "";
-                        entry.element.scrollIntoView({ block: "nearest" });
+                        if (sourceHost.contains(document.activeElement)) entry.element.scrollIntoView({ block: "nearest" });
                     }
                     const hiddenByFullscreen = item.destination === "notebook" && document.fullscreenElement
                         && !document.fullscreenElement.contains(entry.element);

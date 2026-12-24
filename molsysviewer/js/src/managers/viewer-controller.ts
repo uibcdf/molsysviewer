@@ -1,6 +1,7 @@
 import { atomIndicesToLoci, sourceAtomIndex, sourceGroupIndex } from "../plugin/atom-indices";
 import { prepareMarking } from "../plugin/prepare-marking";
 import { getFloatingPanelSize } from "../ui/floating-panel-layout";
+import type { Destination, TabTarget } from "../ui/presentation-surface";
 import { PluginContext } from "molstar/lib/mol-plugin/context";
 import { createSecureRuntimeId } from "../messages/popup-channel";
 import { ViewportImageRenderer, type ViewportImageOptions, type ViewportImageResult } from "./viewport-image-renderer";
@@ -618,7 +619,16 @@ export function createMolSysViewerPluginSpec() {
 const CONTEXT_MENU_DRAG_THRESHOLD_PX = 5;
 
 export class MolSysViewerController {
-    presentResult?: (id: string, destination: "notebook" | "window") => Promise<string | void>;
+    presentResult?: (id: string, destination: Destination) => Promise<string | void>;
+    resultTab?: () => TabTarget | undefined;
+    collectionOutput = false;
+
+    private resultDestinations(): Destination[] {
+        if (!(this.presentResult || (window as any).molsysviewer_present_result))
+            return this.hasPythonAuthority() ? ["window"] : [];
+        const tab = this.resultTab || (window as any).molsysviewer_result_tab;
+        return this.collectionOutput || tab?.() ? ["tab", "notebook", "window"] : ["notebook", "window"];
+    }
     private readonly contextMenu: ViewerContextMenu;
     private readonly measurementTools: MeasurementToolController;
     private readonly activeSelection: ActiveSelectionController;
@@ -1189,10 +1199,12 @@ export class MolSysViewerController {
         this.resultPlotOverlay = new ResultPlotOverlay(host,
             message => this.notify?.(message),
             () => this.systemSyncState === "synchronized",
-            id => {
+            (id, destination) => {
                 const open = this.presentResult || (window as any).molsysviewer_present_result;
-                return open ? open(id, "notebook") : Promise.reject(new Error("Display the source View again to open its result."));
-            });
+                return open ? open(id, destination) : Promise.reject(new Error("Display the source View again to open its result."));
+            },
+            () => this.resultDestinations(),
+            () => (this.resultTab || (window as any).molsysviewer_result_tab)?.());
         this.webglStatusOverlay = new WebGLStatusOverlay(host);
         this.systemSyncOverlay = new SystemSyncOverlay(host, () => this.notify?.({
             event: "interaction_context_action", action: "sync_system_edits",
@@ -3464,12 +3476,15 @@ export class MolSysViewerController {
                     };
 
                     const panelModel = {
-                        present_view: (id: string, destination: "notebook" | "window") => {
+                        presentation_destinations: () => isCurrent() ? this.resultDestinations() : [],
+                        present_view: (id: string, destination: Destination = this.resultDestinations()[0]) => {
                             if (!isCurrent()) return Promise.reject(new Error("The panel is no longer active."));
                             if ((this.systemSyncState ?? "synchronized") !== "synchronized") {
                                 return Promise.reject(new Error("Update the view before presenting a result."));
                             }
                             const open = this.presentResult || (window as any).molsysviewer_present_result;
+                            if (!this.resultDestinations().includes(destination))
+                                return Promise.reject(new Error("This output cannot present the result there."));
                             if (open) return open(id, destination);
                             // Native Qt uses the same panel route; its host owns
                             // the new window and QApplication lifetime.
