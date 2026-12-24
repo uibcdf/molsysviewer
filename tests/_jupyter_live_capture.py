@@ -32,6 +32,7 @@ _PROFILES = (
     "result-plots",
     "result-plot-routing",
     "viewer-collection",
+    "collection-lifetime",
     "site-picks",
     "point-placement",
     "studio-review",
@@ -589,6 +590,7 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
             "result-plots",
             "result-plot-routing",
             "viewer-collection",
+            "collection-lifetime",
             "site-picks",
             "point-placement",
             "studio-review",
@@ -634,7 +636,7 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
             if profile == "studio-review":
                 helpers["prepare_figure"](output)
             options = {"trace_mount": True} if profile == "scale-movie-mount" else {}
-            if fixture_profile in {"result-plots", "viewer-collection"}:
+            if fixture_profile in {"result-plots", "viewer-collection", "collection-lifetime"}:
                 expected = {
                     name: (origin, hashlib.sha256(Path(origin).read_bytes()).hexdigest())
                     for name, origin in expected.items()
@@ -696,6 +698,7 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
                     "result-plots": "_jupyter_result_plots.mjs",
                     "result-plot-routing": "_jupyter_result_plots.mjs",
                     "viewer-collection": "_jupyter_viewer_collection.mjs",
+                    "collection-lifetime": "_jupyter_viewer_collection.mjs",
                     "site-picks": "_jupyter_site_picks.mjs",
                     "point-placement": "_jupyter_point_placement.mjs",
                     "studio-review": "_jupyter_studio_review.mjs",
@@ -716,7 +719,12 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
             # five-second capture default and explicit ten-second delays.
             # The PNG profile now includes 30 real cancellation/retry pairs
             # and Movie contention before a full native Studio download.
-            result["browser_timeout_seconds"] = {"full": 420, "movie-story": 360, "png": 360}.get(profile, 240)
+            result["browser_timeout_seconds"] = {
+                "full": 420,
+                "movie-story": 360,
+                "png": 360,
+                "collection-lifetime": 420,
+            }.get(profile, 240)
             if profile == "cycles-movie" and env.get("MOLSYSVIEWER_CYCLES_MOVIE_TEST_FPS") == "24":
                 # This profile starts from 72 uncached projects and replays the
                 # verified films through the API after a real Studio cancellation.

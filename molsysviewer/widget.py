@@ -291,6 +291,7 @@ class MolSysViewerWidget(anywidget.AnyWidget):
     def __init__(self, *args, **kwargs):
         self._owner_callbacks = _NotebookOwnerCallbacks()
         self._canvas_mount_ids = set()
+        self._collection_mount_id = None
         self._mounted_view = None
         super().__init__(*args, **kwargs)
 
@@ -308,8 +309,14 @@ class MolSysViewerWidget(anywidget.AnyWidget):
                 self._mounted_view = view
             elif content.get("mounted") is False:
                 self._canvas_mount_ids.discard(mount)
+                if self._collection_mount_id == mount:
+                    self._collection_mount_id = None
                 if not self._canvas_mount_ids:
                     self._mounted_view = None
+                    view._ready = False
+        if content.get("mounted") is False:
+            view._image_requests.cancel_mount(mount)
+            view._frontend_requests.cancel_mount(mount)
         return True
 
     @property
@@ -349,6 +356,7 @@ class MolSysViewerWidget(anywidget.AnyWidget):
     def _close_connector(self):
         self._owner_callbacks._close_callbacks()
         self._canvas_mount_ids.clear()
+        self._collection_mount_id = None
         self._mounted_view = None
         super().close()
 

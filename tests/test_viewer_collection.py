@@ -233,6 +233,46 @@ def test_late_draw_and_other_output_cannot_commit_the_selected_view():
     asyncio.run(exercise())
 
 
+def test_capture_rejects_a_second_mount_and_retires_on_canvas_loss():
+    from molsysviewer.viewer.frontend_requests import FrontendRequestError
+
+    with msv.demo["dialanine"] as view:
+        widget = view.widget
+        for mount in ("selected", "pin"):
+            widget._receive_canvas_lifecycle(
+                view, {"event": "widget_canvas_lifecycle", "mount_id": mount, "mounted": True}
+            )
+        widget._collection_mount_id = "selected"
+        request = view._begin_image_export(timeout_s=5)
+        reply = {
+            "event": "image_export",
+            "request_id": request.request_id,
+            "capture_revision": request.revision,
+            "canvas_mount_id": "pin",
+        }
+        view._handle_frontend_event(reply)
+        assert not request.future.done()
+        widget._receive_canvas_lifecycle(
+            view, {"event": "widget_canvas_lifecycle", "mount_id": "selected", "mounted": False}
+        )
+        with pytest.raises(FrontendRequestError):
+            request.future.result()
+        assert widget._collection_mount_id is None
+        assert widget._canvas_mount_ids == {"pin"}
+        assert not view._image_requests._pending
+
+
+@pytest.mark.jupyter_runtime
+def test_collection_lifetime_in_jupyterlab(tmp_path):
+    if os.environ.get("MOLSYSVIEWER_JUPYTER_TEST") != "1":
+        pytest.skip("Select MOLSYSVIEWER_JUPYTER_TEST=1 for live collection receiving.")
+    runner = runpy.run_path(str(Path(__file__).with_name("_jupyter_live_capture.py")))["run"]
+    output = tmp_path / "collection-lifetime"
+    assert runner(output, profile="collection-lifetime") == 0, f"Private collection diagnostics: {output}"
+    result = json.loads((output / "observations.json").read_text())
+    assert result["outcome"] == "passed" and result["cycles"] == 30 and result["retained"][-1] == 0
+
+
 @pytest.mark.jupyter_runtime
 def test_collection_switch_and_redisplay_in_jupyterlab(tmp_path):
     if os.environ.get("MOLSYSVIEWER_JUPYTER_TEST") != "1":
@@ -247,4 +287,9 @@ def test_collection_switch_and_redisplay_in_jupyterlab(tmp_path):
         "follower": True,
         "redisplayed": True,
         "transferred": True,
+        "cancelled": True,
+        "capture_cells": [6],
+        "failed_restore": True,
+        "retried_frame": 5,
+        "playback_clocks": 1,
     }

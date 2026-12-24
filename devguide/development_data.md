@@ -6241,3 +6241,34 @@ pentalanine comparison with left frame 1 and right frame 2, and verified
 the four saved TcTIM contact states and both persistence fractions. The
 automated receipts and print proof hashes identify the inputs for the human
 walkthrough and its layout decisions.
+
+## December 24 collection renderer comparison
+
+`qualification/pre-1.0/2026-12-24-collection-181l/` contains the
+three-launch 181L reference, six controller comparisons, a restored
+surface pick and a nonconsecutive pentalanine trajectory. Verify the
+root `SHA256SUMS` against the [inventory](development_data.sha256).
+`comparison.json` recomputes the switch counts and budget decisions
+from the individual measurements, records the development source hashes
+and includes the two JupyterLab observations and process cleanup.
+Each GPU run also has its original manifest. See the
+[decision and bounds](view_and_viewer_implementation.md#collection-renderer-decision).
+
+From the checkout root with the development environment active, set
+`MSV_DATA` to the verified MolSysViewer shared root and `MSV_RUN` to a
+fresh destination under task scratch. Use the qualified physical GPU
+and verify the browser PID and memory reserve before the comparison.
+
+```bash
+receipt="${MSV_DATA:?}/qualification/pre-1.0/2026-12-24-collection-181l"
+(cd "$receipt" && sha256sum --check SHA256SUMS)
+python -B devtools/benchmarks/rendering_181l.py verify "$receipt/reference" --same-inputs
+python -B devtools/benchmarks/rendering_181l.py collection "$receipt/reference" "${MSV_RUN:?}" \
+    --gpu "GeForce RTX 2080 Ti" --strategy restore --count 10 --cycles 30
+```
+
+Use separate destinations for `resident` with one and two views,
+`cache` with two, `restore` with two and `reopen` with ten. The two-view
+restore also checks the cavity pick after the last switch. Add
+`--trajectory` for pentalanine. The notebook checks run independently
+with the [collection receiver](view_and_viewer_implementation.md#collection-draw-and-recovery).

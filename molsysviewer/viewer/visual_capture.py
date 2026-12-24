@@ -189,7 +189,11 @@ def prepare_live_capture(view, *, timeout: float, endpoint_id=None):
         endpoint = capture_endpoint(view, endpoint_id)
         captured = freeze_live_capture(view, version=version)
         request = view._frontend_requests.begin(
-            endpoint_id=endpoint, reply_event="visual_state_snapshot", revision=captured.scene_key, timeout=timeout
+            endpoint_id=endpoint,
+            reply_event="visual_state_snapshot",
+            revision=captured.scene_key,
+            timeout=timeout,
+            canvas_mount_id=getattr(view._widget, "_collection_mount_id", None) if endpoint == "primary" else None,
         )
     return captured, request
 
@@ -215,7 +219,13 @@ def schedule_capture_expiry(view, request) -> None:
 
 
 def send_live_capture(
-    view, request, *, protocol_version: int = 1, movie_preview=None, movie_frame=None, movie_environment_capture=False,
+    view,
+    request,
+    *,
+    protocol_version: int = 1,
+    movie_preview=None,
+    movie_frame=None,
+    movie_environment_capture=False,
     structural_geometry=None,
 ) -> None:
     """Keep a capture behind its own canvas's structural-stream gate."""
@@ -242,6 +252,8 @@ def send_live_capture(
         message["structural_geometry"] = structural_geometry
     if target is not None:
         message["target_endpoint_id"] = target
+    if request.canvas_mount_id is not None:
+        message["canvas_mount_id"] = request.canvas_mount_id
     try:
         view._send_widget_message(message, defer_for_endpoint=target)
     except BaseException:

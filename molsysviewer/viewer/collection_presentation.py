@@ -19,14 +19,19 @@ if TYPE_CHECKING:
 
 
 def _scene_stamp(view):
-    return view._molecular_projection_revision, view.history._edit_revision, view.player.index
+    return (
+        view._molecular_projection_revision,
+        view.history._edit_revision,
+        view.player.index,
+        view._camera_projection_revision,
+    )
 
 
 @dataclass
 class _Activation:
     request: FrontendRequest
     view: MolSysView
-    stamp: tuple[int, int, int]
+    stamp: tuple[int, int, int, int]
     mount: str | None = None
     drawn: bool = False
     timer: object = None
@@ -218,10 +223,14 @@ class CollectionPresentation(anywidget.AnyWidget):
                 if explicit and pending.drawn and pending.mount == mount:
                     binding.visible = self._generation, mount
                     binding.candidate = None
+                    pending.view.widget._collection_mount_id = mount
                     self._reply(self._finish_pending(), ok=True)
                 elif binding.candidate == (self._generation, mount, ticket):
                     binding.visible = self._generation, mount
                     binding.candidate = None
+                    widget = self._owner.active_view.widget
+                    if widget._collection_mount_id is None:
+                        widget._collection_mount_id = mount
             elif explicit and (pending.mount == mount or (kind == "failed" and pending.mount is None)):
                 if kind == "drawn" and not pending.drawn:
                     self._complete_draw(pending, content)
@@ -230,8 +239,18 @@ class CollectionPresentation(anywidget.AnyWidget):
 
     @staticmethod
     def _request_draw(view, ticket, mount, frame):
+        # Rebuild a new mount from the last canonical camera. Re-acknowledging
+        # a visible canvas must leave its interactive viewpoint untouched.
+        camera = view._last_camera_snapshot if view.widget._collection_mount_id != mount else None
         view._send_widget_message(
-            {"op": "draw_collection_mount", "ticket": ticket, "mount_id": mount, "structure_index": frame}
+            {
+                "op": "draw_collection_mount",
+                "ticket": ticket,
+                "mount_id": mount,
+                "structure_index": frame,
+                "n_atoms": view.molsys.get_n_atoms() if view.molsys is not None else 0,
+                "camera": camera,
+            }
         )
 
     def _complete_draw(self, pending, content):

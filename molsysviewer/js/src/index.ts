@@ -15,9 +15,10 @@ export { presentationSurface } from "./ui/presentation-surface";
 import { collectionCanvases } from "./ui/collection-surface";
 import { createSecureRuntimeId } from "./messages/popup-channel";
 export { collectionSurface } from "./ui/collection-surface";
-import { readCanvasDraw, waitForCanvasDraw } from "./managers/canvas-draw";
+import { waitForCanvasDraw } from "./managers/canvas-draw";
 import { CameraSync, CameraSyncState } from "./managers/camera-sync";
 import { syncTrajectoryFrames } from "./managers/trajectory-sync";
+import { attachNotebookMotion } from "./managers/notebook-motion";
 import { mountControls } from "./ui/controls";
 import { createLocalUiModel } from "./ui/local-ui-model";
 import { createLogger } from "./utils/logger";
@@ -1365,6 +1366,10 @@ export function render({ model, el, runtimeSource }: { model: any; el: HTMLEleme
             );
             popupMgr.setController(c);
 
+            releaseRuntime.push(attachNotebookMotion(String(model.get("runtime_session_id") || ""), {
+                controller: c,
+                enqueue: message => enqueueMessage(message),
+            }));
             releaseRuntime.push(syncTrajectoryFrames(c, () => popupMgr.isReady,
                 message => popupMgr.send("molsysviewer-sync-op", message)));
 
@@ -1401,7 +1406,7 @@ export function render({ model, el, runtimeSource }: { model: any; el: HTMLEleme
                     cameraSnapshotTimer = setTimeout(() => {
                         const snapshot = c.getCameraSnapshot();
                         if (snapshot) {
-                            sendToPython({ event: "camera_snapshot", snapshot });
+                            sendToPython({ event: "camera_snapshot", snapshot, canvas_mount_id: collectionMountId });
                         }
                         cameraSnapshotTimer = null;
                     }, 300);
@@ -1731,10 +1736,8 @@ export function render({ model, el, runtimeSource }: { model: any; el: HTMLEleme
                         // Freeze the queued scene prefix before awaiting the draw.
                         const draw = messageQueue.then(async () => {
                             const controller = await controllerPromise;
-                            const canvas = controller.plugin.canvas3d;
-                            if (!canvas || disposed) throw new Error("The collection canvas is unavailable.");
-                            const frame = () => controller.trajectory.getTrajectoryState().currentFrame;
-                            return readCanvasDraw(canvas, frame, 29000, signal, () => frame() === message.structure_index);
+                            if (message.camera) await controller.setCameraSnapshot(message.camera, 0);
+                            return controller.waitForCollectionDraw(message.structure_index, message.n_atoms, signal);
                         });
                         draw.then(resolve, reject).finally(() => signal.removeEventListener("abort", cancel));
                     });
@@ -1779,6 +1782,8 @@ export function render({ model, el, runtimeSource }: { model: any; el: HTMLEleme
                 if (draw.mount_id === collectionMountId) collectionDraws.get(draw.ticket)?.(draw);
                 return;
             }
+            const captureMount = (msg as any).canvas_mount_id;
+            if (captureMount !== undefined && captureMount !== collectionMountId) return;
             if (msg.op === "studio_action_result") {
                 const result = msg as any;
                 if (result.action === "save_work_file" || (result.action === "cancel_work_file" && result.ok)) {
@@ -1870,7 +1875,8 @@ export function render({ model, el, runtimeSource }: { model: any; el: HTMLEleme
                 return;
             }
             if (isFrontendRequest(msg)) {
-                queueFrontendRequest(msg, sendFrontendReply);
+                queueFrontendRequest(msg, captureMount === undefined ? sendFrontendReply
+                    : event => sendFrontendReply({ ...event, canvas_mount_id: collectionMountId }));
                 return;
             }
             const panelLocal = msg.op === "mount_addon_panel" || msg.op === "addon_panel_message"

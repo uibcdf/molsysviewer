@@ -2,6 +2,13 @@
 
 ## Resume in one page
 
+**2026-12-24 — Collection rendering.** The [implementation handoff](view_and_viewer_implementation.md#current-handoff)
+records 15 of 32 tasks verified. The [renderer comparison](view_and_viewer_implementation.md#collection-renderer-decision)
+selected one-controller replay for further work. The existing staged
+switch preserves the previous canvas on failure. The next independent
+step is 4.1, routing and keyboard focus for multiple collections.
+The coordinated class migration still awaits client and MolSysMT checks.
+
 **2026-12-23 — Human review in progress. View and Viewer direction agreed.**
 The 181L copy and independent translation appeared below the original in
 JupyterLab. The maintainer verified that the independent translation left

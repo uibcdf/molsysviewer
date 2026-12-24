@@ -75,6 +75,7 @@ class FrontendRequest:
     revision: str
     deadline: float
     future: Future
+    canvas_mount_id: str | None = None
 
 
 class FrontendRequests:
@@ -96,7 +97,9 @@ class FrontendRequests:
         self._publish = publish if publish is not None else lambda callback: callback()
         self._abandon = abandon
 
-    def begin(self, *, endpoint_id: str, reply_event: str, revision: str, timeout: float) -> FrontendRequest:
+    def begin(
+        self, *, endpoint_id: str, reply_event: str, revision: str, timeout: float, canvas_mount_id: str | None = None
+    ) -> FrontendRequest:
         for value in (endpoint_id, reply_event, revision):
             if not isinstance(value, str) or not value.strip():
                 raise ValueError("Renderer requests require an endpoint, reply event and revision.")
@@ -109,7 +112,14 @@ class FrontendRequests:
             if len(self._pending) >= self._capacity:
                 raise FrontendRequestError(reason="request_capacity")
             request = FrontendRequest(
-                self._owner_id, uuid4().hex, endpoint_id, reply_event, revision, time.monotonic() + timeout, Future()
+                self._owner_id,
+                uuid4().hex,
+                endpoint_id,
+                reply_event,
+                revision,
+                time.monotonic() + timeout,
+                Future(),
+                canvas_mount_id,
             )
             self._pending[request.request_id] = request
             # Cancellation releases this entry too; a late reply cannot revive
@@ -134,6 +144,7 @@ class FrontendRequests:
             request = self._pending.get(request_id)
             if request is None or (
                 endpoint_id != request.endpoint_id
+                or (request.canvas_mount_id is not None and content.get("canvas_mount_id") != request.canvas_mount_id)
                 or content.get("event") != request.reply_event
                 or content.get("capture_revision") != request.revision
             ):
@@ -181,6 +192,14 @@ class FrontendRequests:
     def cancel_endpoint(self, endpoint_id: str) -> None:
         with self._lock:
             pending = [request for request in self._pending.values() if request.endpoint_id == endpoint_id]
+            for request in pending:
+                self._pending.pop(request.request_id)
+        self._fail_all(pending, "endpoint_closed")
+
+    def cancel_mount(self, mount_id: str) -> None:
+        """Retire only captures reserved on the departing notebook canvas."""
+        with self._lock:
+            pending = [request for request in self._pending.values() if request.canvas_mount_id == mount_id]
             for request in pending:
                 self._pending.pop(request.request_id)
         self._fail_all(pending, "endpoint_closed")

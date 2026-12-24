@@ -158631,12 +158631,12 @@ var DragAndDropManager = class {
   }
 };
 function defaultDragAndDropHandler(plugin, files) {
-  const sessions = files.filter((f) => {
+  const sessions2 = files.filter((f) => {
     const fn = f.name.toLowerCase();
     return fn.endsWith(".molx") || fn.endsWith(".molj");
   });
-  if (sessions.length > 0) {
-    PluginCommands.State.Snapshots.OpenFile(plugin, { file: sessions[0] });
+  if (sessions2.length > 0) {
+    PluginCommands.State.Snapshots.OpenFile(plugin, { file: sessions2[0] });
   } else {
     plugin.runTask(plugin.state.data.applyAction(OpenFiles, {
       files: files.map((f) => Asset.File(f)),
@@ -197898,6 +197898,17 @@ var MolSysViewerController = class _MolSysViewerController {
       ...box4 === void 0 ? {} : { box_structure_index: box4 }
     };
   }
+  /** An activation needs the applied molecular scene, including its frame-dependent overlays. */
+  async waitForCollectionDraw(frame2, atoms2, signal) {
+    const canvas = this.plugin.canvas3d;
+    if (!canvas || this.disposed) throw new Error("The collection canvas is unavailable.");
+    if (this.webglContextLost || canvas.webgl.gl.isContextLost()) throw new Error("The collection canvas was lost.");
+    const current2 = () => this.trajectory.getTrajectoryState().currentFrame;
+    return readCanvasDraw(canvas, current2, 29e3, signal, () => {
+      if (this.disposed || canvas.webgl.gl.isContextLost()) throw new Error("The collection canvas was lost.");
+      return !this.structureLoadPending && !canvas.commitQueueSize.value && !canvas.camera.transition.inTransition && !this.plugin.isBusy && current2() === frame2 && (this.getStructureData()?.elementCount ?? 0) === atoms2 && this.areFrameProjectionsCurrent(frame2);
+    });
+  }
   areFrameProjectionsCurrent(frame2) {
     if (this.systemSyncState !== "synchronized" || this.plugin.state.data.behaviors.isUpdating.value || !this.trajectory.isCaptureFrameReady(frame2) || !this.boxDisplay.isFrameReady(frame2) || !this.shapes.isFrameReady(frame2) || !this.interactions.isFrameReady(frame2) || !this.annotations.isGeometryCurrent() || !this.movie.isCaptureSafe) return false;
     if (this.state.hasFrameDependentDynamicRegions() && (this.dynamicRegionEvaluationInFlight !== null || this.dynamicRegionEvaluationPendingFrame !== null || this.dynamicRegionEvaluationAppliedFrame !== frame2)) return false;
@@ -201563,6 +201574,71 @@ function syncTrajectoryFrames(controller, enabled, send) {
       ...box4 ? { box_display: box4 } : {},
       ...playback ? { playback_projection: playback } : {}
     });
+  });
+}
+
+// src/managers/notebook-motion.ts
+var sessions = /* @__PURE__ */ new Map();
+function attachNotebookMotion(session, mount) {
+  if (!session) return () => {
+  };
+  const peers = sessions.get(session) ?? /* @__PURE__ */ new Set();
+  sessions.set(session, peers);
+  const leader = () => peers.values().next().value;
+  const { controller } = mount;
+  const follower = peers.size > 0;
+  peers.add(mount);
+  if (follower) {
+    controller.setTrajectoryFollower(true);
+    controller.setCameraMotionFollower(true);
+  }
+  const following = () => peers.size > 1 && leader() === mount;
+  const relay = (message) => {
+    for (const peer of peers) if (peer !== mount) peer.enqueue(message);
+  };
+  const release = syncTrajectoryFrames(controller, following, relay);
+  const motion = controller.plugin.canvas3d?.camera.stateChanged.subscribe(() => {
+    if (!following() || !(controller.isSpinActive || controller.isSwingActive)) return;
+    const snapshot = controller.getCameraSnapshot();
+    if (snapshot) relay({ op: "set_camera_snapshot", snapshot, duration_ms: 0 });
+  });
+  if (follower) {
+    const source = leader().controller;
+    relayToNewFollower(source, mount);
+  }
+  return () => {
+    release();
+    motion?.unsubscribe();
+    const wasLeader = leader() === mount;
+    peers.delete(mount);
+    if (!peers.size) {
+      sessions.delete(session);
+      return;
+    }
+    if (!wasLeader) return;
+    const next = leader();
+    const playback = controller.trajectory.getPlaybackSnapshot();
+    next.controller.setTrajectoryFollower(false);
+    next.controller.setCameraMotionFollower(false);
+    relayToNewFollower(controller, next);
+    if (playback.playing) next.enqueue({
+      op: "set_trajectory_playback",
+      action: "play",
+      fps: playback.fps,
+      step: playback.step_size,
+      mode: playback.mode === "ping-pong" ? "palindrome" : playback.mode,
+      direction: playback.direction
+    });
+  };
+}
+function relayToNewFollower(source, target) {
+  const state = source.trajectory.getTrajectoryState();
+  if (!state.hasTrajectory) return;
+  target.enqueue({
+    op: "set_trajectory_frame",
+    index: state.currentFrame,
+    playback_projection: source.trajectory.getPlaybackSnapshot(),
+    ...source.boxDisplay.projection ? { box_display: source.boxDisplay.projection } : {}
   });
 }
 
@@ -205463,6 +205539,10 @@ function render({ model, el, runtimeSource }) {
       }
     );
     popupMgr.setController(c8);
+    releaseRuntime.push(attachNotebookMotion(String(model.get("runtime_session_id") || ""), {
+      controller: c8,
+      enqueue: (message) => enqueueMessage(message)
+    }));
     releaseRuntime.push(syncTrajectoryFrames(
       c8,
       () => popupMgr.isReady,
@@ -205496,7 +205576,7 @@ function render({ model, el, runtimeSource }) {
         cameraSnapshotTimer = setTimeout(() => {
           const snapshot = c8.getCameraSnapshot();
           if (snapshot) {
-            sendToPython({ event: "camera_snapshot", snapshot });
+            sendToPython({ event: "camera_snapshot", snapshot, canvas_mount_id: collectionMountId });
           }
           cameraSnapshotTimer = null;
         }, 300);
@@ -205771,10 +205851,8 @@ function render({ model, el, runtimeSource }) {
           collectionDraws.delete(ticket);
           const draw = messageQueue.then(async () => {
             const controller = await controllerPromise;
-            const canvas = controller.plugin.canvas3d;
-            if (!canvas || disposed) throw new Error("The collection canvas is unavailable.");
-            const frame2 = () => controller.trajectory.getTrajectoryState().currentFrame;
-            return readCanvasDraw(canvas, frame2, 29e3, signal, () => frame2() === message.structure_index);
+            if (message.camera) await controller.setCameraSnapshot(message.camera, 0);
+            return controller.waitForCollectionDraw(message.structure_index, message.n_atoms, signal);
           });
           draw.then(resolve, reject).finally(() => signal.removeEventListener("abort", cancel));
         });
@@ -205805,6 +205883,8 @@ function render({ model, el, runtimeSource }) {
       if (draw.mount_id === collectionMountId) collectionDraws.get(draw.ticket)?.(draw);
       return;
     }
+    const captureMount = msg.canvas_mount_id;
+    if (captureMount !== void 0 && captureMount !== collectionMountId) return;
     if (msg.op === "studio_action_result") {
       const result2 = msg;
       if (result2.action === "save_work_file" || result2.action === "cancel_work_file" && result2.ok) {
@@ -205878,7 +205958,7 @@ function render({ model, el, runtimeSource }) {
       return;
     }
     if (isFrontendRequest(msg)) {
-      queueFrontendRequest(msg, sendFrontendReply);
+      queueFrontendRequest(msg, captureMount === void 0 ? sendFrontendReply : (event) => sendFrontendReply({ ...event, canvas_mount_id: collectionMountId }));
       return;
     }
     const panelLocal = msg.op === "mount_addon_panel" || msg.op === "addon_panel_message" || msg.op === "studio_action_result" || msg.op === "show_studio_cycles_still" || msg.op === "set_studio_cycles_state" || relayTarget === envelopeAdapter.widgetHostEndpoint;

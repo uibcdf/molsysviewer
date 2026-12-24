@@ -7,26 +7,27 @@ contract linked from the selected phase before changing that boundary.
 
 ## Current handoff
 
-**Next · 2.3 and 2.4 preparation.** Follow [TopoMT #202](https://git.uibcdf.org/MolI/topomt/issues/202)
+**Next · 4.1.** MolSysViewer owns tab routing and keyboard focus.
+Start in [collection-surface.ts](../molsysviewer/js/src/ui/collection-surface.ts)
+and run the [two-output notebook control](#collection-draw-and-recovery).
+Extend it to two independent collections with duplicate titles. Verify
+that selection follows the initiating collection, then clear the outputs
+and recover the same Python members through `view.viewer.show()`.
+
+**Evidence · 2026-12-24.** Fifteen of 32 tasks are verified.
+[Phases 0 and 1](#phase-0) cover routing, delayed closure, notebook
+attachment and add-on state. [Phase 2](#phase-2) covers Python ownership,
+transfer and notebook display. [Phase 3](#phase-3) records the matched
+GPU comparison, draw and capture ownership, and 30 cycles in one kernel.
+The [renderer decision](#collection-renderer-decision) applies to the
+prototype. Preserve the current staged switch until an alternative can
+recover the previous scene on failure.
+
+**Work in progress.** For 2.3, follow [TopoMT #202](https://git.uibcdf.org/MolI/topomt/issues/202)
 for its receiving revision. The [temporary class branch](#class-migration-preview)
-is ready for MolSysMT. After its documentation review, use the two exact
-candidate commits for the [paired control](#paired-form-control).
-
-**Evidence · 2026-12-23.** [Phase 0](#phase-0) verified result routing
-and delayed closure. [Phase 1](#phase-1) has verified lazy notebook
-attachment, owner-loop dispatch before display and `view.show()`
-after deleting all outputs. The [panel-state controls](#view-owned-add-on-state-evidence)
-also verified shared values across windows and scientific completion after
-the requesting panel closed. The [suspension controls](#panel-suspension-evidence)
-now cover a workspace switch and restoration. The
-[collection controls](#python-collection-evidence) cover ownership,
-transfer and cleanup without a display. The
-[notebook collection controls](#notebook-collection-evidence) cover implicit
-and explicit displays, pinned outputs, awaited selection and redisplay.
-
-**Work in progress.** The [client migration inventory](#client-migration-inventory)
-records the owner decisions and conditional version floors. The
-[human walkthrough](pre_1_0_human_review.md#studio-in-jupyterlab)
+is ready for MolSysMT. After the MolSysMT documentation review, use both
+exact candidate commits for the [paired control](#paired-form-control)
+in 2.4. The [human walkthrough](pre_1_0_human_review.md#studio-in-jupyterlab)
 can continue on the current API.
 
 ## How to resume
@@ -456,10 +457,10 @@ copies independent for this comparison.
 
 | Task | After | State | Change and evidence |
 | --- | --- | --- | --- |
-| 3.1 | 0.5, 2.2 | pending | Extend the benchmark around `devtools/benchmarks/rendering_181l.py` and `molsysviewer/js/tests/perf/`. Record a matched single-view control, then define switch-time and memory budgets before selecting a strategy. Keep inputs, renderer, screen size and sampling procedure fixed. |
-| 3.2 | 3.1 | pending | Connect `viewer/frontend_requests.py` to the actual draw in `managers/canvas-draw.ts` and `managers/viewer-controller.ts`. Check the initiating output, request, committed frame and controls together. Cancel during a slow draw, then capture immediately after a successful await. |
-| 3.3 | 3.2 | pending | Compare keeping every view mounted, restoring on demand and using a bounded cache. Exercise `viewer/popup_snapshot.py`, `transport/endpoints.py`, `managers/camera-sync.ts` and `managers/trajectory-sync.ts`. Confirm one clock per view, correct picks and camera after eviction, hidden edits and context loss. Inject a failed restore and keep the previous view usable. |
-| 3.4 | 3.3 | pending | Script switches through real controllers before building the tab strip. Run [acceptance step 6](view_and_viewer_work_plan.md#acceptance-exercise) with 1, 2 and 10 views and 30 cycles. Report median and p95, peak and settled memory, retained objects and contexts. Reject wrong draws and unbounded retention before comparing speed. Record the choice, limits and fallback. |
+| 3.1 | 0.5, 2.2 | verified | The [matched control](#collection-baseline-and-budgets) fixes the scene, renderer, viewport and resource limits before the strategy comparison. |
+| 3.2 | 3.1 | verified | The [notebook receiver](#collection-draw-and-recovery) checks the initiating mount, applied scene, cancellation and immediate PNG capture with a second live output. |
+| 3.3 | 3.2 | verified | The [renderer comparison](#collection-renderer-decision) covers three strategies. The [recovery controls](#collection-draw-and-recovery) cover the shared trajectory clock, hidden edits, failed restoration, camera and cavity picking. |
+| 3.4 | 3.3 | verified | The [30-cycle results](#collection-renderer-decision) cover 1, 2 and 10 views, trajectory coordinates and cleanup in one Jupyter kernel. The decision includes limits and the fallback. |
 
 ```bash
 python -B -m pytest --receptor=llm tests/test_camera_intent_revision.py tests/test_image_export_request.py tests/test_movie_async_ownership.py tests/test_canvas_popup_mirror.py
@@ -476,6 +477,104 @@ the verified shared data root, `MSV_RUN` to a fresh destination and
 python -B devtools/benchmarks/rendering_181l.py run "${MSV_DATA:?}" "${MSV_RUN:?}" --gpu "${MSV_GPU:?}"
 python -B devtools/benchmarks/rendering_181l.py verify "${MSV_RUN:?}" --same-inputs
 ```
+
+### Collection baseline and budgets
+
+The [shared receipt](development_data.md#december-24-collection-renderer-comparison)
+records the base `82ca6f13946a3fd96adc29da810e8fd1701bdbc8`, source
+hashes and MolSysMT `eb3afa878471cc301a7fd75f856b8b6f81f68331`.
+Linux, `MolI_dev@3.14`, Python 3.14.10, Node 24.22.3, Chromium
+159.0.8154.58, ANGLE/EGL on RTX 2080 Ti device 0, 1920 × 1080, DPR 1.
+The GPU samples used the browser PID. The three independent reference
+launches used the recovered 181L cut with 1,441 atoms, 53 lining atoms,
+two mouths and the Asp10 O anchor. Median mount time was 5,086.45 ms.
+The highest orbit p95 was 16.90 ms. Mol* counted 771,455,805 bytes
+before capture and 936,933,997 bytes after it.
+
+[The driver](../devtools/benchmarks/rendering_181l.py) fixed the limits
+from those launches before measuring switches. Cold mount uses 1.5 times
+the slowest mount (7,732.12 ms). For an already resident scene, six times
+the highest orbit p95 gives 101.4 ms. The WebGL limit is 1.25 times peak
+post-capture allocation (1,171,167,496 bytes). The sampled browser RSS
+limit is twice the highest post-orbit reading (2,802,560 KiB). Stop when
+the WebGL limit is exceeded or the device reserve falls below 512 MiB.
+
+### Collection draw and recovery
+
+The [collection presenter](../molsysviewer/viewer/collection_presentation.py)
+binds a request to the output and mount. A new mount restores the last
+camera. The [controller](../molsysviewer/js/src/managers/viewer-controller.ts)
+waits for a fresh draw with the right atom count, frame, idle scene and
+current projections. [Capture requests](../molsysviewer/viewer/frontend_requests.py)
+reject a second mount's reply and retire when their own canvas leaves.
+[Notebook motion](../molsysviewer/js/src/managers/notebook-motion.ts)
+assigns one trajectory clock per live view and relays applied frames.
+
+JupyterLab with Chromium/SwiftShader ran the
+[collection receiver](../tests/_jupyter_viewer_collection.mjs).
+Cancellation during a paused draw left the old tab usable. The immediate
+PNG came only from the initiating collection output, cell 6. Losing
+WebGL during a hidden view's restoration rejected that switch. Retrying
+restored frame 5 and camera position `[0, 0, 45]` while the pinned view
+kept frame 2. The two live outputs had one playback timer. Playback
+continued on the pin after switching tabs and stopped on request.
+A separate physical GPU check after four switches picked the native
+OpenCASTp surface and matched the 53 source atom indices.
+The endpoint lifecycle test revoked the old popup and authenticated a
+fresh session. The mixed popup exercise remains in phase 4.
+
+```bash
+MOLSYSVIEWER_JUPYTER_TEST=1 python -B -m pytest --receptor=llm tests/test_viewer_collection.py -m jupyter_runtime
+```
+
+### Collection renderer decision
+
+[The browser driver](../molsysviewer/js/tests/perf/181l-collection.mjs)
+measured controller work from selection to the correct draw. Each view
+used independent molecular data and its own camera. The first column
+of timings includes controller creation. Reconstructed scenes pay the
+replay cost. The warm limit applies only to a resident hit. Values are
+milliseconds, browser RSS in KiB and sampled framebuffer in MiB.
+
+| Strategy and views | Switches | First | Median | p95 | Peak RSS | Settled RSS | Peak framebuffer | Contexts |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Resident, 1 | 30 | 2,271.1 | 13.75 | 15.3 | 1,335,216 | 1,080,768 | 611 | 1 |
+| Restore, 2 | 30 | 2,274.2 | 505.3 | 646.0 | 1,616,420 | 1,099,956 | 628 | 1 |
+| Restore, 10 | 30 | 2,611.5 | 551.15 | 678.3 | 1,632,160 | 1,110,264 | 629 | 1 |
+| Reopen, 10 available | 30 | 2,369.0 | 581.5 | 660.4 | 1,517,688 | 1,103,924 | 614 | 1 |
+| Restore, 2 pentalanine views | 30 | 1,569.4 | 212.05 | 302.6 | 1,435,484 | 1,067,872 | 574 | 1 |
+
+Both resident and two-entry cache strategies crossed the WebGL limit at
+the first switch (1,542,911,610 bytes). Their peak sampled framebuffers
+were 1,043 and 1,033 MiB. Neither produced a 30-switch percentile.
+Single-controller replay kept the 181L allocation at 771,455,805 bytes
+and met the cold and memory limits. Choose replay for further integration.
+The current notebook still stages the candidate alongside the committed
+canvas so a failed draw can leave the original usable. Before replacing
+that path, require a bounded recovery of the old scene and repeat the
+failure and pinned-output controls. The replay timings exclude notebook
+transport. Only the one-view control measured a warm hit.
+
+The reopen case created and disposed a controller for each cycle in one
+browser. All completed runs ended with zero live retired controllers and
+zero canvases after bounded collection. The trajectory case checked the
+actual coordinates of each native frame against pentalanine `[0, 8, 3]`.
+In one separate Jupyter kernel the [lifetime control](../tests/_jupyter_collection_lifetime.py)
+opened, switched and cleared 30 collections. Each cycle returned to the
+original widget registry and released its collection and two views.
+The first browser probe retained all 60 controllers through its DOM
+lookup. A single-cycle diagnostic removed the lookup on disposal. The
+repeated 30-cycle control used weak references alone and found zero
+retained controllers on the first collection. Both notebook processes
+retired their browser trees. Kernel peak RSS and continuous device memory
+are outside these sampled browser measurements.
+
+The development runtime SHA-256 was
+`12105677b4ecda79989c55fa9655646ca2cbf4d38ea166a3eb276fd2f0ebd7fa`.
+TypeScript, 541 JS units, endpoint lifecycle and both notebook checks
+passed. The focused Python selection reported 165 passed, 11 skipped
+for optional publication, picking or installed inputs and four deselected.
+The installed pair, hosted and visible Qt checks remain separate.
 
 ## Phase 4
 

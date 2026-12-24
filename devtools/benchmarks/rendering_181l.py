@@ -534,6 +534,179 @@ def publish(staging, bundle, wall, inputs, scene, gpu):
     (bundle / "SHA256SUMS").write_text(manifest(bundle, publication))
 
 
+def collection_budget(reference):
+    """Use the measured cold mount, orbit and post-capture cost as the reference."""
+    samples = json.loads((reference / "measurements.json").read_text())["launches"]
+    summary = summarize(samples)
+    if not samples[0].get("expectedGpu"):
+        raise ValueError("Collection comparisons require the hardware reference")
+    return {
+        "cold_ms": round(1.5 * max(row["mountMs"] for row in samples), 2),
+        "warm_ms": round(6 * max(row["p95_ms"] for row in summary["orbits"]), 2),
+        "webgl_bytes": round(1.25 * max(row["afterCapture"] for row in summary["webgl_bytes"])),
+        "rss_kib": 2 * max(row["browserRssKiB"]["afterOrbit"] for row in samples),
+    }
+
+
+def collection_inputs(reference, count):
+    """Each view gets its own system and a distinguishable camera."""
+    from contextlib import ExitStack
+
+    import molsysviewer as msv
+
+    with ExitStack() as stack:
+        views = [stack.enter_context(msv.load_session(reference / "181L.msv")) for _ in range(count)]
+        if len({id(view.molsys) for view in views}) != count:
+            raise ValueError("The benchmark requires independent molecular systems")
+        scenes = []
+        for index, view in enumerate(views):
+            identity = scene_identity(view)
+            if identity["coordinates_angstrom_f64le_sha256"] != REFERENCE_XYZ:
+                raise ValueError("The input coordinates have changed")
+            camera = identity["camera"]
+            if index:
+                camera["position"][0] += index
+                view.camera.set_snapshot(camera)
+            scenes.append(
+                {
+                    "messages": view._build_export_messages(),
+                    "camera": camera,
+                    "frame": identity["frame"],
+                    "atoms": view.molsys.get_n_atoms(),
+                    "tag": identity["provider_tag"],
+                    "region": view.export_state()["regions"][0]["tag"],
+                    "lining": identity["lining"],
+                }
+            )
+        return scenes
+
+
+def trajectory_inputs(count):
+    """Use distinct local frames of the same nonconsecutive source selection."""
+    from contextlib import ExitStack
+
+    import molsysviewer as msv
+
+    with ExitStack() as stack:
+        seed = stack.enter_context(msv.demo["pentalanine"])
+        scenes = []
+        for index in range(count):
+            view = stack.enter_context(seed.extract(structure_indices=[0, 8, 3]))
+            frame = index % 3
+            view.player.go_to_structure(frame)
+            camera = {"position": [index, 0, 45], "target": [0, 0, 0], "up": [0, 1, 0]}
+            view.camera.set_snapshot(camera)
+            messages = view._build_export_messages()
+            payload = next(msg["payload"] for msg in messages if msg["op"] == "load_molsys_payload")
+            if len(payload["structures"]) != 3 or view.molsys.get_n_atoms() != 62:
+                raise ValueError("Unexpected pentalanine trajectory")
+            scenes.append(
+                {
+                    "messages": messages,
+                    "frame": frame,
+                    "atoms": 62,
+                    "camera": camera,
+                    "coordinates": payload["structures"][frame]["coordinates"],
+                }
+            )
+        return scenes
+
+
+def collection_summary(report, budget):
+    """Check scene correctness and teardown before comparing costs."""
+    rows = report["draws"]
+    if len(rows) < 2 or report["remaining_canvases"] or report["retired_live"]:
+        raise ValueError(
+            f"Incomplete draws or retained controllers: {len(rows)} draws, "
+            f"{report['remaining_canvases']} canvases, {report['retired_live']} controllers"
+        )
+    for row in rows:
+        if not (
+            row["correct"]
+            and math.isfinite(row["elapsed_ms"])
+            and row["elapsed_ms"] > 0
+            and row["contexts"] > 0
+            and row["bytes"] > 0
+        ):
+            raise ValueError("Invalid collection draw")
+    times = sorted(row["elapsed_ms"] for row in rows[1:] if not row.get("opening"))
+    warm = sorted(row["elapsed_ms"] for row in rows[1:] if row["hit"])
+    peak = max(row["bytes"] for row in rows)
+    if len(times) != report["cycles"] and peak <= budget["webgl_bytes"]:
+        raise ValueError("Incomplete collection sequence")
+    if report["strategy"] == "reopen" and len(rows) != 2 * report["cycles"]:
+        raise ValueError("Missing collection openings")
+    if {row["index"] for row in rows} != set(range(report["count"])) and peak <= budget["webgl_bytes"]:
+        raise ValueError("The sequence missed a view")
+    rss = [sample["rssKiB"] for sample in report["memory"] if sample["rssKiB"] is not None]
+
+    def p95(values):
+        return values[math.ceil(len(values) * 0.95) - 1]
+
+    return {
+        "switches": len(times),
+        "completed": len(times) == report["cycles"],
+        "first_ms": rows[0]["elapsed_ms"],
+        "median_ms": median(times),
+        "p95_ms": p95(times),
+        "warm_p95_ms": p95(warm) if warm else None,
+        "peak_contexts": max(row["contexts"] for row in rows),
+        "peak_webgl_bytes": peak,
+        "peak_rss_kib": max(rss, default=None),
+        "settled_rss_kib": report["memory"][-1]["rssKiB"],
+        "within_memory": peak <= budget["webgl_bytes"] and bool(rss) and max(rss) <= budget["rss_kib"],
+        "within_cold": rows[0]["elapsed_ms"] <= budget["cold_ms"],
+        "within_warm": p95(warm) <= budget["warm_ms"] if warm else None,
+    }
+
+
+def run_collection(reference, destination, *, strategy, count, cycles, gpu, trajectory=False):
+    if destination.exists() or destination.is_symlink():
+        raise FileExistsError(destination)
+    if count not in (1, 2, 10) or cycles < max(1, count - 1) or (strategy == "reopen" and count == 1):
+        raise ValueError("Select 1, 2 or 10 independent views and at least one cycle")
+    verify(reference, same_inputs=True)
+    sample = json.loads((reference / "measurements.json").read_text())["launches"][0]
+    if sample["expectedGpu"] != gpu:
+        raise ValueError("The reference used a different renderer")
+    budget = collection_budget(reference)
+    with TemporaryDirectory(dir=destination.parent) as scratch:
+        work = Path(scratch)
+        bundle = work / "bundle"
+        bundle.mkdir()
+        scenes = trajectory_inputs(count) if trajectory else collection_inputs(reference, count)
+        write_json(work / "scene.json", {"scenes": scenes, "strategy": strategy, "cycles": cycles, "budget": budget})
+        subprocess.run(["npm", "run", "build:harness"], cwd=JS, check=True, timeout=120)
+        harness = digest(E2E / "harness.bundle.js")
+        subprocess.run(
+            ["node", "tests/perf/181l-review.mjs", str(work), "collection", gpu], cwd=JS, check=True, timeout=600
+        )
+        if harness != digest(E2E / "harness.bundle.js"):
+            raise ValueError("The harness changed during the measurement")
+        (report,) = json.loads((bundle / "measurements.json").read_text())
+        if report["browser"] != sample["browser"] or report["renderer"] != sample["renderer"]:
+            raise ValueError("The browser or device changed")
+        write_json(bundle / "summary.json", collection_summary(report, budget))
+        write_json(
+            bundle / "inputs.json",
+            {
+                "reference": digest(reference / "SHA256SUMS"),
+                "scene_sha256": digest(work / "scene.json"),
+                "python_inputs": origins(),
+                "harness": harness,
+                "budget": budget,
+                "count": count,
+                "strategy": strategy,
+                "cycles": cycles,
+                "fixture": "pentalanine[0,8,3]" if trajectory else "181L",
+            },
+        )
+        (bundle / "SHA256SUMS").write_text(
+            "".join(f"{digest(path)}  {path.name}\n" for path in sorted(bundle.iterdir()))
+        )
+        bundle.rename(destination)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -547,6 +720,14 @@ if __name__ == "__main__":
         "--gpu", metavar="MODEL", help="Require this renderer substring using ANGLE/EGL at 1920 × 1080"
     )
     check = commands.add_parser("verify")
+    collection = commands.add_parser("collection")
+    collection.add_argument("reference", type=Path)
+    collection.add_argument("destination", type=Path)
+    collection.add_argument("--gpu", required=True)
+    collection.add_argument("--strategy", choices=["resident", "restore", "cache", "reopen"], required=True)
+    collection.add_argument("--count", type=int, required=True)
+    collection.add_argument("--cycles", type=int, default=30)
+    collection.add_argument("--trajectory", action="store_true", help="Use the pentalanine [0, 8, 3] control")
     check.add_argument("directory", type=Path)
     check.add_argument("--same-inputs", action="store_true")
     installed = commands.add_parser("verify-installed", help="Replay the eight fixed controls using python -I")
@@ -567,5 +748,15 @@ if __name__ == "__main__":
     sys.path.insert(0, str(ROOT))
     if args.command == "run":
         run(args.data_root, args.destination.absolute(), gpu=args.gpu, publication=args.publication)
+    elif args.command == "collection":
+        run_collection(
+            args.reference,
+            args.destination.absolute(),
+            strategy=args.strategy,
+            count=args.count,
+            cycles=args.cycles,
+            gpu=args.gpu,
+            trajectory=args.trajectory,
+        )
     else:
         print(json.dumps(verify(args.directory, same_inputs=args.same_inputs)))

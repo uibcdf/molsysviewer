@@ -43,7 +43,7 @@ import { TrajectoryComparison } from "./trajectory-comparison";
 import { MovieHandlers } from "./handlers/movie-handlers";
 import { MoviePreviewClock } from "./movie-preview-clock";
 import { overlaySnapshot, MovieOverlayError, type MovieOverlaySnapshot, type OverlayId } from "../ui/movie-overlay-composition";
-import { waitForCanvasDraw } from "./canvas-draw";
+import { readCanvasDraw, waitForCanvasDraw } from "./canvas-draw";
 import { CapturePresentationFence } from "./capture-presentation";
 import { CanvasHover } from "./canvas-hover";
 import type { MovingVisualSnapshot } from "../messages/visual-state-snapshot";
@@ -5244,6 +5244,21 @@ export class MolSysViewerController {
         return { snapshot, structure_index: frame, playback: this.trajectory.getPlaybackSnapshot(),
             ...(comparison_camera ? { comparison_camera } : {}),
             ...(box === undefined ? {} : { box_structure_index: box }) };
+    }
+
+    /** An activation needs the applied molecular scene, including its frame-dependent overlays. */
+    async waitForCollectionDraw(frame: number, atoms: number, signal: AbortSignal): Promise<number> {
+        const canvas = this.plugin.canvas3d;
+        if (!canvas || this.disposed) throw new Error("The collection canvas is unavailable.");
+        if (this.webglContextLost || canvas.webgl.gl.isContextLost()) throw new Error("The collection canvas was lost.");
+        const current = () => this.trajectory.getTrajectoryState().currentFrame;
+        return readCanvasDraw(canvas, current, 29000, signal, () => {
+            if (this.disposed || canvas.webgl.gl.isContextLost()) throw new Error("The collection canvas was lost.");
+            return !this.structureLoadPending && !canvas.commitQueueSize.value
+                && !canvas.camera.transition.inTransition && !this.plugin.isBusy
+                && current() === frame && (this.getStructureData()?.elementCount ?? 0) === atoms
+                && this.areFrameProjectionsCurrent(frame);
+        });
     }
 
     private areFrameProjectionsCurrent(frame: number): boolean {

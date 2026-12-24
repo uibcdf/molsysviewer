@@ -1587,6 +1587,8 @@ class MolSysView(
             }
             if endpoint is not None:
                 message["target_endpoint_id"] = endpoint
+            if request.canvas_mount_id is not None:
+                message["canvas_mount_id"] = request.canvas_mount_id
             self._transmit_widget_message(message)
 
     def _transmit_widget_message(self, message: Mapping[str, Any], buffers: Any = None) -> None:
@@ -1895,6 +1897,18 @@ class MolSysView(
                 self._frontend_requests.receive(dict(content), endpoint_id=endpoint)
             return
         if event == "camera_snapshot":
+            mount = content.get("canvas_mount_id")
+            if mount and isinstance(self._widget, MolSysViewerWidget):
+                if mount not in self._widget._canvas_mount_ids:
+                    return
+                selected = self._widget._collection_mount_id
+                if selected is not None and selected != mount:
+                    return
+                if selected is None and self._viewer is not None and self._viewer._presentation is not None:
+                    # A provisional renderer can report its default camera
+                    # before replay. Keep the last committed camera until mounted.
+                    if self._viewer._presentation.has_clients and not self._already_shown:
+                        return
             self.camera._receive_snapshot(content)
             return
         # Lifecycle acknowledgements and frame queries carry no edit intent.
@@ -3771,9 +3785,15 @@ class MolSysView(
         if illumination is not None:
             payload["illumination"] = normalize_illumination(illumination)
         request = self._image_requests.begin(
-            endpoint_id="primary", reply_event="image_export", revision=uuid.uuid4().hex, timeout=timeout_s
+            endpoint_id="primary",
+            reply_event="image_export",
+            revision=uuid.uuid4().hex,
+            timeout=timeout_s,
+            canvas_mount_id=getattr(self._widget, "_collection_mount_id", None),
         )
         payload.update(request_id=request.request_id, capture_revision=request.revision)
+        if request.canvas_mount_id is not None:
+            payload["canvas_mount_id"] = request.canvas_mount_id
         try:
             self._send_widget_message(payload)
         except BaseException:

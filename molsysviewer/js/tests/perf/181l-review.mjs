@@ -7,6 +7,7 @@ import { chromium } from "playwright";
 import { gallery } from "./181l-gallery.mjs";
 import { tctimOrbit } from "./tctim-orbit.mjs";
 import { polling } from "./interaction-polling.mjs";
+import { collection } from "./181l-collection.mjs";
 
 const [, , directory, mode, expected] = process.argv;
 const isTcTIM = mode === "tctim" || mode === "tctim-hover";
@@ -243,7 +244,7 @@ async function reopen(browser) {
 
 const results = [];
 const reopening = ["reopen", "reopen-gc", "reopen-stages"].includes(mode);
-const runs = reopening ? 1 : mode === "polling" ? 4 : 3;
+const runs = reopening || mode === "collection" ? 1 : mode === "polling" ? 4 : 3;
 for (let run = 1; run <= runs; run++) {
     const browser = await chromium.launch({ headless: true, executablePath: process.env.PW_CHROMIUM_BIN ?? "/usr/bin/google-chrome",
         args: ["--use-gl=angle", "--use-angle=gl-egl", "--disable-software-rasterizer"] });
@@ -251,6 +252,7 @@ for (let run = 1; run <= runs; run++) {
         const result = isTcTIM ? await tctimOrbit(browser, host, memory, directory, run, mode === "tctim-hover")
             : mode === "polling" ? await polling(browser, host, scene, run)
             : mode === "gallery" ? await gallery(browser, host, scene, directory, run)
+            : mode === "collection" ? await collection(browser, host, memory, scene)
             : reopening ? await reopen(browser) : await hover(browser, run);
         results.push({ browser: browser.version(), ...result });
     } finally { await browser.close(); }

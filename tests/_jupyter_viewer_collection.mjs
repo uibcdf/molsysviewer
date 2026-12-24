@@ -15,24 +15,57 @@ try {
     const page = await browser.newPage({ viewport: { width: 1440, height: 1050 } });
     page.setDefaultTimeout(35000);
     page.on('pageerror', error => errors.push(String(error)));
-    await page.addInitScript(() => {
+    await page.addInitScript(lifetime => {
         let runtime;
         window.collectionControllers = new WeakMap();
+        window.retiredControllers = [];
         Object.defineProperty(window, '__molsysviewer_anywidget_runtime__', {
             configurable: true, get: () => runtime, set(value) {
                 runtime = value;
                 const Controller = value?.module?.MolSysViewerController;
                 if (!Controller) return;
+                const draw = Controller.prototype.waitForCollectionDraw;
+                Controller.prototype.waitForCollectionDraw = function (frame, atoms, signal) {
+                    if (window.loseNextCanvas) {
+                        window.loseNextCanvas = false;
+                        const gl = this.plugin.canvas3d.webgl.gl;
+                        gl.getExtension('WEBGL_lose_context').loseContext();
+                        window.contextLost = gl.isContextLost();
+                    }
+                    if (window.holdNextDraw) {
+                        window.holdNextDraw = false;
+                        const canvas = this.plugin.canvas3d;
+                        canvas.pause(true);
+                        signal.addEventListener('abort', () => {
+                            canvas.pause(false);
+                            window.drawAborted = true;
+                        }, { once: true });
+                        window.drawing = true;
+                    }
+                    return draw.call(this, frame, atoms, signal);
+                };
+                const capture = Controller.prototype.getImageDataUri;
+                Controller.prototype.getImageDataUri = function (...args) {
+                    const source = this.canvasHost.closest('.jp-Cell');
+                    window.captures ??= [];
+                    window.captures.push([...document.querySelectorAll('.jp-NotebookPanel .jp-Cell')].indexOf(source));
+                    return capture.apply(this, args);
+                };
                 const create = Controller.create;
                 Controller.create = async function (...args) {
                     const controller = await create.apply(this, args);
+                    // The lifetime probe must not keep controllers through notebook DOM keys.
+                    if (lifetime) {
+                        window.retiredControllers.push(new WeakRef(controller));
+                        return controller;
+                    }
                     const canvas = controller.canvasHost.closest('[data-molsysviewer-canvas-output]');
                     if (canvas) window.collectionControllers.set(canvas, controller);
                     return controller;
                 };
             },
         });
-    });
+    }, config.profile === 'collection-lifetime');
     await page.goto(`http://127.0.0.1:${config.port}/lab/tree/capture.ipynb?token=${config.token}`,
         { waitUntil: 'domcontentloaded' });
     const cell = index => page.locator('.jp-NotebookPanel:visible .jp-Cell').nth(index);
@@ -72,6 +105,28 @@ try {
         await cell(index).getByText('cleared', { exact: true }).waitFor();
         await cell(index).locator('[data-molsysviewer-collection]').waitFor({ state: 'detached' });
     };
+    if (config.profile === 'collection-lifetime') {
+        stage = '30 open, switch and clear cycles';
+        await execute(0);
+        await page.waitForFunction(() => document.querySelector('.jp-OutputArea-error')
+            || [...document.querySelectorAll('.jp-OutputArea-output')].some(node => node.textContent.trim() === 'COLLECTION_LIFETIME_DONE'),
+            undefined, { timeout: 330000 });
+        assert.equal(await page.locator('.jp-OutputArea-error').count(), 0);
+        const heap = await page.context().newCDPSession(page);
+        const retained = [];
+        for (const delay of [0, 250, 1000, 4000]) {
+            if (delay) await new Promise(resolve => setTimeout(resolve, delay));
+            await heap.send('HeapProfiler.collectGarbage');
+            retained.push(await page.evaluate(() => window.retiredControllers.filter(ref => ref.deref()).length));
+            if (!retained.at(-1)) break;
+        }
+        assert.equal(await page.evaluate(() => window.retiredControllers.length), 60);
+        assert.equal(retained.at(-1), 0, `Live controllers after GC: ${retained}`);
+        assert.equal(await page.locator('[data-molsysviewer-canvas-output]').count(), 0);
+        assert.deepEqual(errors, []);
+        await writeFile(`${output}/observations.json`, JSON.stringify({ outcome: 'passed', cycles: 30,
+            controllers: 60, remaining_canvases: 0, retained }));
+    } else {
     stage = 'implicit collection';
     await execute(0);
     await assertOutput(0, 'Dialanine', 0, 22);
@@ -105,10 +160,65 @@ try {
     await assertOutput(6, 'Pentalanine', 2, 62);
     await assertOutput(5, null, 0, 22);
     assert.equal(await cell(5).getByRole('tab').count(), 0);
+    stage = 'pinned duplicate of the selected view';
+    await execute(8);
+    await assertOutput(8, 'Pentalanine', 2, 62, false);
+    stage = 'cancel during a paused native draw';
+    await page.evaluate(() => { window.holdNextDraw = true; });
+    await execute(9);
+    await page.waitForFunction(() => window.drawing === true);
+    await execute(10);
+    await cell(10).getByText('CANCELLED', { exact: true }).waitFor();
+    await page.waitForFunction(() => window.drawAborted === true);
+    await assertOutput(6, 'Pentalanine', 2, 62);
+    stage = 'immediate capture after awaiting the already selected tab';
+    await execute(11);
+    await cell(11).getByText('CAPTURE_CONFIRMED', { exact: true }).waitFor();
+    assert.deepEqual(await page.evaluate(() => window.captures), [6]);
+    stage = 'failed restoration of a hidden edited view';
+    await page.evaluate(() => { window.loseNextCanvas = true; });
+    await execute(12);
+    await cell(12).getByText('RESTORE_REJECTED', { exact: true }).waitFor();
+    assert.ok(await page.evaluate(() => window.contextLost));
+    await assertOutput(6, 'Pentalanine', 2, 62);
+    stage = 'retry with updated frame and camera';
+    await execute(13);
+    await cell(13).getByText('RESTORE_CONFIRMED', { exact: true }).waitFor();
+    await assertOutput(6, 'Reference', 5, 62);
+    const camera = await cell(6).locator('[data-molsysviewer-canvas-output]').evaluate(node =>
+        window.collectionControllers.get(node).getCameraSnapshot());
+    assert.deepEqual(camera.position, [0, 0, 45]);
+    await assertOutput(8, 'Pentalanine', 2, 62, false);
+    stage = 'one active playback clock for the pinned and collection outputs';
+    await execute(14);
+    await cell(14).getByText('PLAYING', { exact: true }).waitFor();
+    await page.waitForFunction(() => {
+        const cells = document.querySelectorAll('.jp-NotebookPanel .jp-Cell');
+        const pair = [6, 8].map(index => window.collectionControllers.get(
+            cells[index].querySelector('[data-molsysviewer-canvas-output]')));
+        return pair.every(c => c?.trajectory.getTrajectoryState().isPlaying)
+            && pair.filter(c => !!c.trajectory.playbackTimer).length === 1
+            && pair[0].trajectory.getTrajectoryState().currentFrame > 0
+            && pair[0].trajectory.getTrajectoryState().currentFrame === pair[1].trajectory.getTrajectoryState().currentFrame;
+    });
+    const pinned = cell(8).locator('[data-molsysviewer-canvas-output]');
+    const currentFrame = () => pinned.evaluate(node => window.collectionControllers.get(node).trajectory.getTrajectoryState().currentFrame);
+    await execute(15);
+    await cell(15).getByText('PINNED_PLAYBACK', { exact: true }).waitFor();
+    const before = await currentFrame();
+    await page.waitForFunction(({ node, before }) =>
+        window.collectionControllers.get(node).trajectory.getTrajectoryState().currentFrame !== before,
+        { node: await pinned.elementHandle(), before });
+    await execute(16);
+    await cell(16).getByText('STOPPED', { exact: true }).waitFor();
+    await page.waitForFunction(node => !window.collectionControllers.get(node).trajectory.getTrajectoryState().isPlaying,
+        await pinned.elementHandle());
     assert.equal(await page.locator('.jp-OutputArea-error').count(), 0);
     assert.deepEqual(errors, []);
     await writeFile(`${output}/observations.json`, JSON.stringify({ outcome: 'passed', frames: [0, 2, 0],
-        pinned: true, follower: true, redisplayed: true, transferred: true }));
+        pinned: true, follower: true, redisplayed: true, transferred: true, cancelled: true, capture_cells: [6],
+        failed_restore: true, retried_frame: 5, playback_clocks: 1 }));
+    }
 } catch (error) {
     console.error(stage, error, errors);
     process.exitCode = 1;
