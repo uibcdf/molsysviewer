@@ -7,10 +7,10 @@ contract linked from the selected phase before changing that boundary.
 
 ## Current handoff
 
-**Next · 2.3.** Confirm receiving revisions and dependency floors with
-the owners in the [client migration inventory](#client-migration-inventory).
-Use the [coordinated rename](view_and_viewer_work_plan.md#coordinated-rename)
-matrix to record imports, MolSysMT form detection and conversion before 2.4.
+**Next · 2.3 and 2.4 preparation.** Follow [TopoMT #202](https://git.uibcdf.org/MolI/topomt/issues/202)
+for its receiving revision. Prepare the actual class on the temporary
+`migration/view-class` branch for MolSysMT. After its documentation review,
+use the two exact candidate commits for the [paired control](#paired-form-control).
 
 **Evidence · 2026-12-23.** [Phase 0](#phase-0) verified result routing
 and delayed closure. [Phase 1](#phase-1) has verified lazy notebook
@@ -24,9 +24,9 @@ transfer and cleanup without a display. The
 [notebook collection controls](#notebook-collection-evidence) cover implicit
 and explicit displays, pinned outputs, awaited selection and redisplay.
 
-**Work in progress.** MolSysMT confirmed the class path and form key.
-Coordinate its receiving revision and the client dependency floors
-before the rename. The [human walkthrough](pre_1_0_human_review.md#studio-in-jupyterlab)
+**Work in progress.** The [client migration inventory](#client-migration-inventory)
+records the owner decisions and conditional version floors. The
+[human walkthrough](pre_1_0_human_review.md#studio-in-jupyterlab)
 can continue on the current API.
 
 ## How to resume
@@ -291,7 +291,7 @@ A local prototype can exercise membership before the paired switch.
 | --- | --- | --- | --- |
 | 2.1 | 1.4 | verified | The [Python collection controls](#python-collection-evidence) cover empty construction, order, names, selection, removal, transfer, close and rollback without allocating widgets. |
 | 2.2 | 2.1 | verified | The [notebook collection controls](#notebook-collection-evidence) cover implicit ownership, explicit display, output-specific draw acknowledgement, live membership, pinning and redisplay. Each member retains its scene and history. |
-| 2.3 | Start | active | The [client migration inventory](#client-migration-inventory) records the local inputs and form contract. Confirm the class path, form key, compatibility floors and receiving revisions with each owner before 2.4. |
+| 2.3 | Start | active | Six owners confirmed the [receiving bases](#client-migration-inventory). The current pair passed the [form control](#paired-form-control). TopoMT confirmation and the candidate revisions remain open. |
 | 2.4 | 2.2, 2.3 | pending | Exercise the rename on compatible revisions before integrating it. Check both import orders, conversion, `msm.view`, existing-view input, 181L extraction, session recovery and add-on discovery. Prove `Viewer` cannot pass as a molecular form. Review intentional inventory changes and update migration notes. |
 
 ```bash
@@ -378,9 +378,53 @@ form and keep `Viewer` outside the molecular form registry.
 | MolSysSketcher | `743ac4d63c` | Exercise the linked HTML adapter with the same permutation. |
 | gromacs-integration | `e2d4c4cf6a` | Repeat the molecular and frame assertions using the 187L receipt. |
 
-The inventory is an offline snapshot. The [integration matrix](view_and_viewer_work_plan.md#integration-matrix)
-defines receiving checks. Record a dependency floor when a tested pair
-establishes it.
+#### Owner responses on 2026-12-24
+
+The [integration matrix](view_and_viewer_work_plan.md#integration-matrix)
+defines the wider checks. These are source bases for preparing changes.
+Use the two full candidate SHAs for the actual reception. The version
+proposals below depend on the first published pair that passes the
+installed controls. Keep existing pins for historical checks.
+
+| Owner | Receiving base and next check |
+| --- | --- |
+| MolSysMT | `eb3afa878471cc301a7fd75f856b8b6f81f68331` for preparation. Refresh its PR base after the documentation review at Tools → Basic → Convert. The proposed reciprocal floors are `molsysmt>=1.0.0` and `molsysviewer>=1.0.0` if both include the change. The current MolSysViewer floor is `molsysmt>=0.23.0`. |
+| OpenCASTp | `a5422a58f834b75d61711a02c2b76d03c849e967`. Preserve `attributed_to` in discovery. Check undo, clearing, disabling and Qt calculation. The proposed `viewer` extra floor is 0.27.0 if it ships the new class. |
+| ElastNetMT | `e9be14875650f6c6e58c9957fe442deaccc0db3f` locally, eight commits ahead of `fe78fcf995776a97b733b0f68d2a8f25cb1f499e`. Check the demo bundle and excluded-region figure preset in `tests/integration/test_molsysviewer_addon.py`. The same conditional 0.27.0 proposal applies to the add-on. |
+| BindingMT | `de20049f73cdd905bb04e244480a4bed2febc125`. Use `tests/test_viewer_state.py::test_public_resolved_widgets_keep_separate_reactive_state_and_owned_cleanup` with pose, filter and subscription checks. Require the first compatible `View` and `new_view` for the optional extra. Preserve the historical qualification at `1187fc18`. |
+| PharmacophoreMT | `1afc18c5a08e0e78744c8a91280f2a1b1d623531`. Migrate the constructor and DepDigest key `molsysviewer_View`. Verify discovery, reuse and point placement in `tests/test_molsysviewer_pharmacophoremt_addon.py`. The proposed integrated floors are both 1.0.0, with MolSysViewer optional. Keep the public 0.24.0 pin separate from source pin `ca7ebea6`. |
+| Sabueso | `e6487b9158f082e4cb27f4c952acd7b0e721f072` on Forgejo. Use the committed tree independently of local ligand edits. Check `test_saved_docking_uses_the_owned_view_and_original_copy_on_reopen` and [Qt #154](https://git.uibcdf.org/MolI/sabueso/issues/154) with same-origin client rendering. Keep MolSysViewer optional and use the first compatible pair. |
+| TopoMT | [#202](https://git.uibcdf.org/MolI/topomt/issues/202) requests confirmation for `09785f381239aefd54b40d706ac20e1bfe4c4013` on Forgejo. The local checkout is 408 commits behind. Review the `viewer` extra and the add-on and provider tests on the approved revision. |
+
+MolSysSketcher and gromacs-integration still use the published revisions
+above. Their adapters call `msv.new_view` and `msm.view` respectively.
+PeptideMT uses MolSysViewer for test tooling. Its Python tests have no
+direct class reference in this snapshot.
+
+### Paired form control
+
+Run the [fresh-process guard](../tests/integration/test_molsysmt_view_contract.py)
+in the development environment with the exact pair on the import path.
+The two import orders verify the class, the form and `IframeMarkup`,
+reject a collection as a molecular form and exercise the tools add-on.
+The test selects the six benzene atoms of 181L, extracts and converts
+them in both directions, reuses a supplied empty view and reopens the
+session. The original retains 1,441 atoms. The first attempt reused a
+populated view and triggered the normal additive load. The guard now
+supplies an empty view to isolate identity and conversion.
+
+On MolSysViewer `28caf58650481ef4b93edc175b02e3d418270025` plus this
+guard and MolSysMT `eb3afa878471cc301a7fd75f856b8b6f81f68331`, 32
+checks passed on Linux with Python 3.14.10. The processes compared the
+import paths and SHA-256 digests of both packages, the native module and
+the tools add-on with the launcher. The native module digest was
+`237a476b25326cc6a374f65fbd070ba1bfc7bfcb0da4ebf0d3d7c9d309a8f779`.
+The 181L input digest was
+`d6390fe642fa865bb627635b5da136dacccc1b7ba85a331674d8ed86712344fc`.
+
+```bash
+python -B -m pytest --receptor=llm tests/integration/test_molsysmt_view_contract.py tests/integration/test_molsysmt_integration.py tests/test_view_lifecycle.py::test_181l_load_edit_extract_and_save_without_notebook_widgets tests/test_viewer_collection.py::test_molsysmt_recognizes_members_independently_of_their_collection tests/test_new_view.py
+```
 
 ## Phase 3
 
