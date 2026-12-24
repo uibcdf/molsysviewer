@@ -6,14 +6,14 @@ import sys
 
 from molsysviewer.demo import demo
 from molsysviewer.remote import RemoteSessionService, RenderWorkerConfig
-from molsysviewer.viewer import MolSysView
+from molsysviewer.viewer import View
 
 
 async def main() -> None:
     print("MSV_REMOTE_STAGE=loading-demo", file=sys.stderr, flush=True)
     source_view = demo["pentalanine"]
     service = RemoteSessionService(RenderWorkerConfig(startup_timeout=30, shutdown_timeout=5))
-    view = MolSysView(transport=service.channel)
+    view = View(transport=service.channel)
     try:
         view.load(source_view.molsys, skip_digestion=True)
         print("MSV_REMOTE_STAGE=starting-service", file=sys.stderr, flush=True)

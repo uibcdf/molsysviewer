@@ -17,14 +17,14 @@ async def _receive_on_async_host(kind):
     from contextvars import ContextVar
     from threading import Thread, get_ident
 
-    from molsysviewer import MolSysView
+    from molsysviewer import View
 
     current_context = ContextVar("receiver_context", default="fresh")
     owner = get_ident()
     records = []
     submissions = []
     done = asyncio.Event()
-    with MolSysView() as view, MolSysView() as witness:
+    with View() as view, View() as witness:
         manager = view.addons.manager
         assert view._widget is None
         assert view._notebook_callbacks._callback_host[0] == kind
@@ -83,9 +83,9 @@ def test_owner_completion_dispatches_workers_on_an_existing_asyncio_loop():
 
 
 def test_owner_completion_refuses_an_open_view_without_an_owner_loop():
-    from molsysviewer import MolSysView
+    from molsysviewer import View
 
-    with MolSysView() as view:
+    with View() as view:
         manager = view.addons.manager
         with pytest.raises(TypeError, match="callable"):
             manager.post_to_owner(None, skip_digestion=True)
@@ -149,7 +149,7 @@ from threading import Event, Thread, get_ident
 
 from PySide6.QtCore import QCoreApplication, QEvent, QTimer
 from PySide6.QtWidgets import QApplication, QWidget
-from molsysviewer import MolSysView
+from molsysviewer import View
 from molsysviewer.standalone_qt.utils import QtMessageBridge
 from molsysviewer.standalone_qt.view_channel import QtViewChannel
 
@@ -163,7 +163,7 @@ release = Event()
 class Window(QWidget):
     def __init__(self):
         super().__init__()
-        self.view = MolSysView(transport=QtViewChannel(QtMessageBridge(self, QTimer)))
+        self.view = View(transport=QtViewChannel(QtMessageBridge(self, QTimer)))
 
     def closeEvent(self, event):
         self.view.close()
@@ -201,7 +201,7 @@ def worker():
         submissions.append(active.post_to_owner(lambda future=future: finish(future)))
 
 orphan = QWidget()
-orphan_view = MolSysView(transport=QtViewChannel(QtMessageBridge(orphan, QTimer)))
+orphan_view = View(transport=QtViewChannel(QtMessageBridge(orphan, QTimer)))
 assert orphan_view.addons.manager.post_to_owner(lambda: records.append('destroyed owner'))
 orphan.deleteLater()
 QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)

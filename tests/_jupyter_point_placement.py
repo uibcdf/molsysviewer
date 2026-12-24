@@ -19,7 +19,7 @@ for name, origin in {expected!r}.items():
 puw = msv.pyunitwizard
 addon = "point-placement-receiving"
 msv.addons.register(msv.AddonSpec(name=addon))
-view = msv.MolSysView()
+view = msv.View()
 view.addons.enable(addon)
 placement = view.addons.manager.point_placement
 hits = []

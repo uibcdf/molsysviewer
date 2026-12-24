@@ -28,7 +28,7 @@ def resources():
 
 
 def view_ids():
-    return {id(obj) for obj in gc.get_objects() if isinstance(obj, msv.MolSysView)}
+    return {id(obj) for obj in gc.get_objects() if isinstance(obj, msv.View)}
 
 
 def assert_owned_resources_released(baseline, existing_views):
@@ -36,7 +36,7 @@ def assert_owned_resources_released(baseline, existing_views):
     # teardown. No GC pass or global cleanup can make a leaking writer pass.
     assert resources() == baseline
     for view in gc.get_objects():
-        if isinstance(view, msv.MolSysView) and id(view) not in existing_views:
+        if isinstance(view, msv.View) and id(view) not in existing_views:
             assert view.closed
             assert view._widget_message_callback is None
             assert view._widget is None

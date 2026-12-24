@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from molsysviewer import MolSysView
+from molsysviewer import View
 from tests._edit_helpers import apply_remove
 
 # ---------------------------------------------------------------------------
@@ -11,7 +11,7 @@ from tests._edit_helpers import apply_remove
 
 
 def test_reset_viewer_sends_clear_all_op():
-    view = MolSysView()
+    view = View()
     view.widget.send = lambda _msg: None  # type: ignore[attr-defined]
 
     view.reset_viewer(skip_digestion=True)
@@ -21,7 +21,7 @@ def test_reset_viewer_sends_clear_all_op():
 
 
 def test_reset_viewer_clears_internal_histories():
-    view = MolSysView()
+    view = View()
     view.widget.send = lambda _msg: None  # type: ignore[attr-defined]
 
     # Inject fake history entries directly to simulate a loaded state
@@ -40,7 +40,7 @@ def test_reset_viewer_clears_internal_histories():
 
 
 def test_reset_viewer_last_message_is_clear_all():
-    view = MolSysView()
+    view = View()
     view.widget.send = lambda _msg: None  # type: ignore[attr-defined]
     view.layers.add("analysis", skip_digestion=True)
 
@@ -57,7 +57,7 @@ def test_reset_viewer_last_message_is_clear_all():
 
 
 def test_clear_decorations_sends_clear_scene_op_with_correct_flags():
-    view = MolSysView()
+    view = View()
     view.widget.send = lambda _msg: None  # type: ignore[attr-defined]
 
     view.clear_decorations(shapes=True, styles=False, labels=False, skip_digestion=True)
@@ -70,7 +70,7 @@ def test_clear_decorations_sends_clear_scene_op_with_correct_flags():
 
 
 def test_clear_decorations_all_flags_true():
-    view = MolSysView()
+    view = View()
     view.widget.send = lambda _msg: None  # type: ignore[attr-defined]
 
     view.clear_decorations(shapes=True, styles=True, labels=True, skip_digestion=True)
@@ -81,7 +81,7 @@ def test_clear_decorations_all_flags_true():
 
 
 def test_clear_decorations_clears_shape_history_when_shapes_true():
-    view = MolSysView()
+    view = View()
     view.widget.send = lambda _msg: None  # type: ignore[attr-defined]
 
     view._shape_history.append({"op": "add_sphere", "tag": "s1", "options": {}})  # noqa: SLF001
@@ -93,7 +93,7 @@ def test_clear_decorations_clears_shape_history_when_shapes_true():
 
 
 def test_clear_decorations_preserves_shape_history_when_shapes_false():
-    view = MolSysView()
+    view = View()
     view.widget.send = lambda _msg: None  # type: ignore[attr-defined]
 
     view._shape_history.append({"op": "add_sphere", "tag": "s1", "options": {}})  # noqa: SLF001

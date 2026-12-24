@@ -15,7 +15,7 @@ import molsysviewer as msv
 
 
 def snapshots():
-    with msv.demo["dialanine"] as seed, msv.MolSysView() as view:
+    with msv.demo["dialanine"] as seed, msv.View() as view:
         view.load(seed.molsys, selection=[2, 5, 10, 12])
         geometry = msv.IndexedEdgeGeometry(
             coordinates=(),

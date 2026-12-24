@@ -8,7 +8,7 @@ from smonitor import signal
 
 from ..._private.argdigest import digest
 from ...new_view import new_view
-from ...viewer import MolSysView
+from ...viewer import View
 
 
 @dep_digest("molsysmt")
@@ -22,15 +22,15 @@ def concatenate_structures(
     syntax: str = "MolSysMT",
     debug_js: bool | None = None,
     skip_digestion: bool = False,
-) -> MolSysView:
+) -> View:
     """Return a new view built from the concatenated structures of multiple inputs.
 
-    Inputs may be MolSysMT-compatible molecular systems or existing ``MolSysView``
+    Inputs may be MolSysMT-compatible molecular systems or existing ``View``
     objects. The resulting topology is inherited from the first input, following
     MolSysMT's ``concatenate_structures(...)`` contract.
     """
 
-    if any(isinstance(source, MolSysView) and source._chemical_state is not None for source in molecular_systems):
+    if any(isinstance(source, View) and source._chemical_state is not None for source in molecular_systems):
         raise ValueError("Concatenating views with an explicit chemical_state requires a state correspondence policy.")
 
     concatenated = msm.concatenate_structures(

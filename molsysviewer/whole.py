@@ -167,7 +167,7 @@ class Whole:
         self._view._send({"op": "hide_whole", "target": "whole"})  # noqa: SLF001
         self._view._sync_whole_summary_runtime()  # noqa: SLF001
 
-    # --- MolSysMT query helpers (delegated to MolSysView) ---
+    # --- MolSysMT query helpers (delegated to View) ---
 
     @signal(tags=["selection", "whole"])
     @digest()

@@ -112,9 +112,9 @@ def _capture_domain_protocol_for_tests(monkeypatch):
     """Capture domain sends for assertions without a production replay journal."""
     from molsysviewer.viewer.history import HistoryMixin
 
-    from molsysviewer import MolSysView
+    from molsysviewer import View
 
-    original_init = MolSysView.__init__
+    original_init = View.__init__
     original_send = HistoryMixin._send
     original_send_replay = HistoryMixin._send_replay
 
@@ -133,7 +133,7 @@ def _capture_domain_protocol_for_tests(monkeypatch):
         self._test_message_log.append(message)
         return original_send_replay(self, message)
 
-    monkeypatch.setattr(MolSysView, "__init__", instrumented_init)
+    monkeypatch.setattr(View, "__init__", instrumented_init)
     monkeypatch.setattr(HistoryMixin, "_send", instrumented_send)
     monkeypatch.setattr(HistoryMixin, "_send_replay", instrumented_send_replay)
     yield

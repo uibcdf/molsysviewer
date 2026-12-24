@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from molsysviewer import AddonSpec, MolSysView, addons, demo, new_view
+from molsysviewer import AddonSpec, View, addons, demo, new_view
 
 POINTS = [
     {"key": "saved-run/alpha", "value": 0.85, "label": "Pose A"},
@@ -125,7 +125,7 @@ def test_retiring_a_card_discards_unpresented_child_only(source):
 def test_card_lifetime_does_not_require_a_molecular_system():
     addons.register(AddonSpec(name="empty-result-card"))
     try:
-        view = MolSysView()
+        view = View()
         with view:
             view.addons.enable("empty-result-card")
             plots = view.addons.manager.result_plots

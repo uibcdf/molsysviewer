@@ -12,7 +12,7 @@ So this measures the stages that remain, separating three things the old figure
 conflated:
 
 - **one-time cost** — lazy imports, paid once per process;
-- **per-viewer cost** — what a second `MolSysView()` costs;
+- **per-viewer cost** — what a second `View()` costs;
 - **per-load cost** — what every load pays, which is the one that scales.
 
 It deliberately reports MolSysMT's share separately. Reading a trajectory is
@@ -78,14 +78,14 @@ def main() -> int:
     # Stage 3 — first viewer vs subsequent ones. The gap is the lazy-import
     # chain (anywidget, ipywidgets, traitlets, the runtime bundle), paid once.
     t0 = time.perf_counter()
-    first_view = molsysviewer.MolSysView()
+    first_view = molsysviewer.View()
     first_view_ms = _ms(t0)
     first_view.close()
 
     warm_view_ms = []
     for _ in range(args.repeats):
         t0 = time.perf_counter()
-        warm_view_instance = molsysviewer.MolSysView()
+        warm_view_instance = molsysviewer.View()
         warm_view_ms.append(_ms(t0))
         warm_view_instance.close()
 
@@ -97,14 +97,14 @@ def main() -> int:
     binary_load_ms = []
     json_load_ms = []
     for _ in range(args.repeats):
-        view = molsysviewer.MolSysView()
+        view = molsysviewer.View()
         view.widget.send = lambda *a, **k: None  # type: ignore[assignment]
         t0 = time.perf_counter()
         view.load(molsys)
         register_ms.append(_ms(t0))
         view.close()
 
-        view = molsysviewer.MolSysView()
+        view = molsysviewer.View()
         view.widget.send = lambda *a, **k: None  # type: ignore[assignment]
         view._ready = True
         view._frontend_capabilities = {
@@ -116,7 +116,7 @@ def main() -> int:
         binary_load_ms.append(_ms(t0))
         view.close()
 
-        view = molsysviewer.MolSysView()
+        view = molsysviewer.View()
         view.widget.send = lambda *a, **k: None  # type: ignore[assignment]
         view._ready = True
         t0 = time.perf_counter()
@@ -137,8 +137,8 @@ def main() -> int:
     print(f"import molsysviewer   {import_viewer_ms:9.0f} ms   one-time")
     print(f"import molsysmt       {import_molsysmt_ms:9.0f} ms   one-time, MolSysMT")
     print(f"msm.convert(file)     {convert_ms:9.0f} ms   per file, MolSysMT")
-    print(f"MolSysView() first    {first_view_ms:9.0f} ms   one-time (lazy imports)")
-    print(f"MolSysView() warm     {warm_view:9.0f} ms   per viewer")
+    print(f"View() first    {first_view_ms:9.0f} ms   one-time (lazy imports)")
+    print(f"View() warm     {warm_view:9.0f} ms   per viewer")
     print(f"load, register lazy   {register:9.0f} ms   before frontend ready")
     print(f"load, array-native    {binary_load:9.0f} ms   normal negotiated path")
     print(f"load, direct JSON     {json_load:9.0f} ms   compatibility path")

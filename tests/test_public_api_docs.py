@@ -14,7 +14,7 @@ DECLARATION_PATTERN = re.compile(
     r"(?P<call>\(\))?` \((?P<kind>method|property)\)"
 )
 VIEW_SYMBOL_PATTERN = re.compile(r"(?<![A-Za-z0-9_])view(?:\.[A-Za-z_][A-Za-z0-9_]*|\[tag\])+")
-PUBLIC_VIEW_API_START = "`MolSysView` is also explicitly growing"
+PUBLIC_VIEW_API_START = "`View` is also explicitly growing"
 PUBLIC_VIEW_API_END = "## Internal Python APIs"
 
 

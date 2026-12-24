@@ -8,7 +8,7 @@ from ipywidgets.widgets.widget import _instances
 from molsysviewer.demo import demo
 from molsysviewer.standalone_qt.view_channel import QtViewChannel
 
-from molsysviewer import MolSysView
+from molsysviewer import View
 from tests import conftest
 
 
@@ -90,7 +90,7 @@ def test_close_releases_a_loaded_view_and_its_registered_widgets():
 def test_context_manager_closes_the_view_when_the_block_exits():
     baseline_ids = set(_instances)
 
-    with MolSysView() as view:
+    with View() as view:
         view_ref = weakref.ref(view)
         assert set(_instances) == baseline_ids
         assert view.widget is view.widget
@@ -104,7 +104,7 @@ def test_context_manager_closes_the_view_when_the_block_exits():
 
 
 def test_close_releases_embedded_and_popup_structure_transfers():
-    view = MolSysView()
+    view = View()
 
     def start(manager, target_endpoint_id):
         return manager.start(
@@ -146,7 +146,7 @@ def test_autouse_teardown_releases_a_view_left_open_by_a_test():
     teardown = fixture()
     next(teardown)
 
-    view = MolSysView()
+    view = View()
     view_ref = weakref.ref(view)
     assert view.widget.model_id in _instances
     del view
@@ -170,7 +170,7 @@ class _Bridge:
 def test_close_detaches_a_qt_channel_from_its_bridge_and_view():
     bridge = _Bridge()
     channel = QtViewChannel(bridge)
-    view = MolSysView(transport=channel)
+    view = View(transport=channel)
     view_ref = weakref.ref(view)
 
     assert bridge.event_sink is not None

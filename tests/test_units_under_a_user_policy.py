@@ -11,7 +11,7 @@ import numpy as np
 import pytest
 import pyunitwizard as puw
 
-from molsysviewer import MolSysView
+from molsysviewer import View
 
 ANGSTROM_POLICY = ["angstrom", "ps", "K", "mole", "dalton", "e", "kJ/mol", "radians"]
 BOX_SYSTEM = msm.systems["pentalanine"]["traj_pentalanine.h5msm"]
@@ -24,7 +24,7 @@ def _box_edges(view):
 
 @pytest.fixture
 def view_with_box():
-    view = MolSysView()
+    view = View()
     view.load(BOX_SYSTEM)
     if msm.get(view._molsys, element="system", box=True) is None:  # noqa: SLF001
         pytest.skip("the fixture system carries no box")
@@ -51,7 +51,7 @@ def test_the_box_is_drawn_in_angstrom_whatever_the_standard_length(view_with_box
 
 
 def test_a_world_offset_is_reported_in_the_unit_the_api_accepts():
-    view = MolSysView()
+    view = View()
     view.load(BOX_SYSTEM)
     view.annotations.add("x", atom_indices=[0], offset_mode="world", offset=[0.2, 0.0, 0.0])
 

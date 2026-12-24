@@ -52,7 +52,7 @@ def test_region_scoped_indices_bond_subset():
 
 
 def _empty_view():
-    view = viewer.MolSysView()
+    view = viewer.View()
     view.widget.send = lambda _msg: None  # type: ignore[attr-defined]
     return view
 
@@ -679,7 +679,7 @@ def test_state_none_drops_representation_params():
     Retaining them would make `repr_params` advertise styling the region does not
     have, and would serialise a phantom parameter into the state file.
     """
-    view = viewer.MolSysView()
+    view = viewer.View()
     view.widget.send = lambda _msg: None
     view.load(demo["dialanine"]._molsys.copy(), skip_digestion=True)
     view._ready = True

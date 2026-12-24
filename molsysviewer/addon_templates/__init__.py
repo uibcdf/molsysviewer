@@ -11,7 +11,7 @@ from .._private.argdigest import digest
 
 if TYPE_CHECKING:
     from molsysviewer.addons import AddonSpec, GlobalAddonsRegistry
-    from molsysviewer.viewer import MolSysView
+    from molsysviewer.viewer import View
 
 
 REFERENCE_ADDON_MODULES: dict[str, str] = {
@@ -105,7 +105,7 @@ def build_reference_demo_view(
     registry: "GlobalAddonsRegistry | None" = None,
     expand_workbench: bool = True,
     skip_digestion: bool = False,
-) -> "MolSysView":
+) -> "View":
     """Build a demo view with one bundled reference add-on already active.
 
     This is the shortest supported smoke path for downstream teams that want to

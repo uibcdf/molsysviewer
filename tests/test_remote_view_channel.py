@@ -1,4 +1,4 @@
-"""RRS0 remote connector seam through a real MolSysView."""
+"""RRS0 remote connector seam through a real View."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ import base64
 import pytest
 from molsysviewer.demo import demo
 from molsysviewer.remote import RemoteViewChannel
-from molsysviewer.viewer import MolSysView
+from molsysviewer.viewer import View
 
 from molsysviewer import FigureSpec
 
@@ -74,7 +74,7 @@ def command(channel: RemoteViewChannel, endpoint_id: str, message_id="command-1"
 
 def test_molsysview_binds_its_runtime_identity_to_remote_channel():
     channel, _control, _data = make_channel()
-    view = MolSysView(transport=channel)
+    view = View(transport=channel)
     try:
         assert channel.router.viewer_id == view._binary_viewer_id  # noqa: SLF001
         assert channel.router.session_id == view._binary_session_id  # noqa: SLF001
@@ -85,7 +85,7 @@ def test_molsysview_binds_its_runtime_identity_to_remote_channel():
 
 def test_remote_command_crosses_real_view_seam_once_and_duplicate_is_acknowledged():
     channel, control, _data = make_channel()
-    view = MolSysView(transport=channel)
+    view = View(transport=channel)
     try:
         endpoint_id = register_browser(channel)
         view._ready = True  # noqa: SLF001 - exercise live remote projection fanout
@@ -113,7 +113,7 @@ def test_remote_command_crosses_real_view_seam_once_and_duplicate_is_acknowledge
 
 def test_worker_context_pick_is_sanitized_and_projected_only_to_the_human_client():
     channel, control, _data = make_channel()
-    view = MolSysView(transport=channel)
+    view = View(transport=channel)
     try:
         client = register_browser(channel)
         worker = register_worker(channel)
@@ -162,7 +162,7 @@ def test_worker_context_pick_is_sanitized_and_projected_only_to_the_human_client
 
 def test_remote_channel_separates_control_envelopes_from_raw_binary_data():
     channel, control, data = make_channel(render_on="client")
-    view = MolSysView(transport=channel)
+    view = View(transport=channel)
     try:
         assert channel.supports_array_native_buffers is True
         projection = {"op": "set_region_summaries", "summaries": []}
@@ -180,7 +180,7 @@ def test_remote_channel_separates_control_envelopes_from_raw_binary_data():
 
 def test_remote_channel_refuses_to_drop_data_without_a_data_plane_sender():
     channel = RemoteViewChannel(lambda _message: None, render_on="server")
-    view = MolSysView(transport=channel)
+    view = View(transport=channel)
     try:
         with pytest.raises(NotImplementedError, match="refusing to drop"):
             channel.send(
@@ -193,7 +193,7 @@ def test_remote_channel_refuses_to_drop_data_without_a_data_plane_sender():
 
 def test_closed_remote_channel_rejects_new_inbound_messages():
     channel, _control, _data = make_channel()
-    view = MolSysView(transport=channel)
+    view = View(transport=channel)
     endpoint_id = register_browser(channel)
     channel.close()
 
@@ -205,14 +205,14 @@ def test_closed_remote_channel_rejects_new_inbound_messages():
 
 def test_client_reopen_rejects_retired_selection_even_with_the_same_endpoint_name():
     first, _, _ = make_channel(render_on="client")
-    with MolSysView(transport=first) as original:
+    with View(transport=first) as original:
         source = register_browser(first)
         late = command(first, source)
     assert original.closed
     assert first.receive_control(late).reason == "channel-closed"
 
     second, _, _ = make_channel(render_on="client")
-    with MolSysView(transport=second) as reopened:
+    with View(transport=second) as reopened:
         assert register_browser(second) == source
         assert second.receive_control(late).reason == "viewer-mismatch"
         assert (
@@ -226,7 +226,7 @@ def test_client_reopen_rejects_retired_selection_even_with_the_same_endpoint_nam
 
 def test_remote_channel_accepts_authenticated_raw_and_array_native_events():
     channel, _control, _data = make_channel()
-    view = MolSysView(transport=channel)
+    view = View(transport=channel)
     try:
         endpoint_id = register_worker(channel)
 
@@ -253,7 +253,7 @@ def test_remote_channel_accepts_authenticated_raw_and_array_native_events():
 
 def test_remote_channel_rejects_data_from_unregistered_endpoint_or_control_action():
     channel, _control, _data = make_channel()
-    view = MolSysView(transport=channel)
+    view = View(transport=channel)
     try:
         unknown = channel.receive_data({"event": "ready"}, source_endpoint_id="render-worker:unknown")
         endpoint_id = register_worker(channel)
@@ -269,7 +269,7 @@ def test_remote_channel_rejects_data_from_unregistered_endpoint_or_control_actio
 
 def test_remote_png_download_routes_worker_artifact_to_the_human_client():
     channel, control, _data = make_channel()
-    view = MolSysView(transport=channel)
+    view = View(transport=channel)
     source = demo["pentalanine"]
     published = []
     try:

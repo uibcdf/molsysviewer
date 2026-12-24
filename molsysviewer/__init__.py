@@ -37,7 +37,7 @@ _LAZY_ATTRIBUTES = {
     "FigureSpec": (".figures", "FigureSpec"),
     "PublicationSpec": (".figures", "PublicationSpec"),
     "read_figure_evidence": (".figures", "read_figure_evidence"),
-    "MolSysView": (".viewer", "MolSysView"),
+    "View": (".viewer", "View"),
     "Viewer": (".viewer", "Viewer"),
 }
 
@@ -133,7 +133,7 @@ def __print_version__():
 
 
 __all__ = [
-    "MolSysView",
+    "View",
     "Viewer",
     "new_view",
     "load_session",

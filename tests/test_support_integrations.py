@@ -26,7 +26,7 @@ def test_package_checks_dependencies_before_importing_heavy_modules():
     assert '"pyunitwizard": ("._pyunitwizard", "puw")' in init_text
     assert '"demo": (".demo", "demo")' in init_text
     assert '"new_view": (".new_view", "new_view")' in init_text
-    assert '"MolSysView": (".viewer", "MolSysView")' in init_text
+    assert '"View": (".viewer", "View")' in init_text
 
 
 def test_runtime_and_config_share_same_pyunitwizard_defaults():

@@ -12,7 +12,7 @@ def digest_output_type(output_type, caller=None):
                 return output_type.lower()
 
     elif caller in {
-        "molsysviewer.viewer.MolSysView.info",
+        "molsysviewer.viewer.View.info",
         "molsysviewer.viewer.info",
         "molsysviewer.regions.Region.info",
         "molsysviewer.regions.info",
@@ -24,7 +24,7 @@ def digest_output_type(output_type, caller=None):
 
     elif caller in [
         "molsysmt.basic.get.get",
-        "molsysviewer.viewer.MolSysView.get",
+        "molsysviewer.viewer.View.get",
         "molsysviewer.viewer.get",
         "molsysviewer.whole.get",
         "molsysviewer.regions.Region.get",

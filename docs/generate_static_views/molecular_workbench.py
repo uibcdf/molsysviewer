@@ -10,7 +10,7 @@ import molsysviewer as msv
 def main():
     output = Path(__file__).resolve().parents[1] / "_static" / "views"
     output.mkdir(parents=True, exist_ok=True)
-    with msv.MolSysView() as view:
+    with msv.View() as view:
         view.load(
             [msm.systems["chicken villin HP35"]["1vii.pdb"], msm.systems["caffeine"]["caffeine.sdf"]],
             multiple=True,

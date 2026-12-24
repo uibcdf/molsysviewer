@@ -78,7 +78,7 @@ def _invalid_identity(source):
 
 
 def test_initial_load_refuses_unexportable_identity(source):
-    with msv.MolSysView() as view:
+    with msv.View() as view:
         before = _snapshot(view)
         with pytest.raises(ValueError, match="atom identities") as failure:
             view.load(_invalid_identity(source))

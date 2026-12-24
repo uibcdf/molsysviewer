@@ -3,7 +3,7 @@ import pytest
 import pyunitwizard as puw
 from molsysviewer.viewer.panel_actions import dispatch_panel_action
 
-from molsysviewer import MolSysView, demo
+from molsysviewer import View, demo
 
 
 def test_group_label_registers_annotation_layer_and_export_message():
@@ -293,7 +293,7 @@ def test_add_annotation_partial_style_only_includes_provided_keys():
 def test_copy_annotation_python_recreates_current_anchor_and_style(coordinate_anchor):
     tag = "site's label"
     anchor = {"position": "[1.125, -2.5, 0.375] angstrom"} if coordinate_anchor else {"atom_indices": [0, 2]}
-    with MolSysView() if coordinate_anchor else demo["dialanine"] as source:
+    with View() if coordinate_anchor else demo["dialanine"] as source:
         annotation = source.annotations.add(
             "Initial label",
             tag=tag,
@@ -333,7 +333,7 @@ def test_copy_annotation_python_recreates_current_anchor_and_style(coordinate_an
         assert result["request_id"] == "copy-note"
         assert result["target_endpoint_id"] == f"widget-host:{source._binary_session_id}"
 
-        with MolSysView() if coordinate_anchor else demo["dialanine"] as destination:
+        with View() if coordinate_anchor else demo["dialanine"] as destination:
             exec(result["python_code"], {"view": destination})
             assert destination.annotations.records()[0]["options"] == source.annotations.records()[0]["options"]
             assert destination.annotations.info(tag) == source.annotations.info(tag)

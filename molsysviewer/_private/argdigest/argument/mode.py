@@ -38,7 +38,7 @@ def digest_mode(mode, caller=None):
                 return mode
         if caller in {
             "molsysviewer.viewer.load",
-            "molsysviewer.viewer.MolSysView.load",
+            "molsysviewer.viewer.View.load",
         }:
             if mode in ["add", "replace", "append_structures", "auto"]:
                 return mode
@@ -65,10 +65,10 @@ def digest_mode(mode, caller=None):
         if caller in {
             "molsysviewer.player.play",
             "molsysviewer.player.set_mode",
-            # `MolSysView.play()` normalizes to this caller; without it a valid
+            # `View.play()` normalizes to this caller; without it a valid
             # playback mode was rejected from the public entry point.
             "molsysviewer.viewer.play",
-            "molsysviewer.viewer.MolSysView.play",
+            "molsysviewer.viewer.View.play",
         }:
             if mode in ["loop", "once", "ping-pong"]:
                 return mode

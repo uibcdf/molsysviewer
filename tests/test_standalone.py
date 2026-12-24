@@ -1139,11 +1139,11 @@ def test_qt_view_channel_close_only_detaches_its_own_event_sink():
 
 
 def test_molsysview_accepts_qt_transport_and_routes_events():
-    from molsysviewer import MolSysView
+    from molsysviewer import View
 
     bridge = _FakeBridge()
     channel = QtViewChannel(bridge)
-    view = MolSysView(transport=channel)
+    view = View(transport=channel)
     assert view.widget is channel
 
     # Outgoing (post-ready) messages route through the channel to the bridge.
@@ -1160,11 +1160,11 @@ def test_molsysview_accepts_qt_transport_and_routes_events():
 def test_qt_transport_delivers_interaction_and_movie_events_to_view():
     """F2/F3 enablement: with the persistent view, forwarded frontend events reach
     the view's interaction state and movie-export buffer end to end."""
-    from molsysviewer import MolSysView
+    from molsysviewer import View
 
     bridge = _FakeBridge()
     channel = QtViewChannel(bridge)
-    view = MolSysView(transport=channel)
+    view = View(transport=channel)
 
     # F3: an interaction event updates the view's last-click state.
     bridge.event_sink({"event": "interaction_click", "kind": "empty"})

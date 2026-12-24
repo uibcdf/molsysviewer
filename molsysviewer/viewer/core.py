@@ -108,7 +108,7 @@ def _finalize_notebook_widget(reference):
         widget.layout.close()
 
 
-class MolSysView(
+class View(
     SceneRegistryMixin,
     HistoryMixin,
     ExportMixin,
@@ -385,7 +385,7 @@ class MolSysView(
         uses the renderer's default.
         """
         if background is not None:
-            background = digest_background(background, caller="molsysviewer.viewer.MolSysView.__init__")
+            background = digest_background(background, caller="molsysviewer.viewer.View.__init__")
 
         self._closed = False
         self._close_in_progress = False
@@ -1367,7 +1367,7 @@ class MolSysView(
                 self._transmit_binary_structure_cancel(
                     termination.transfer,
                     reason,
-                    caller="MolSysView._cancel_binary_structure_stream",
+                    caller="View._cancel_binary_structure_stream",
                 )
 
     def _transmit_binary_structure_cancel(
@@ -1436,7 +1436,7 @@ class MolSysView(
         self._transmit_binary_structure_cancel(
             transfer,
             reason,
-            caller="MolSysView._fallback_binary_structure_stream.cancel",
+            caller="View._fallback_binary_structure_stream.cancel",
         )
         # Materialize only after the abandoned receiver has been cancelled. If
         # the molecular revision changed unexpectedly, the lazy projection
@@ -1525,7 +1525,7 @@ class MolSysView(
     ) -> None:
         """Single outbound chokepoint for scene messages.
 
-        Every live send from ``MolSysView`` funnels through here with the domain
+        Every live send from ``View`` funnels through here with the domain
         message. Each message is ordered behind the structure of the destination
         named by ``defer_for_endpoint``; the default destination is the embedded
         host.
@@ -1655,7 +1655,7 @@ class MolSysView(
             self._transmit_widget_message(self._runtime_router.duplicate_ack(result.envelope))
         else:
             emit_suppressed_exception(
-                "MolSysView._handle_inbound_message",
+                "View._handle_inbound_message",
                 ValueError(f"{result.reason}: {result.detail}"),
                 context={"reason": result.reason},
             )
@@ -1707,7 +1707,7 @@ class MolSysView(
                 )
         except ValueError as exc:
             emit_suppressed_exception(
-                "MolSysView._answer_popup_scene_snapshot",
+                "View._answer_popup_scene_snapshot",
                 exc,
                 context={"mode": mode},
             )
@@ -2294,7 +2294,7 @@ class MolSysView(
                     enriched["count_atoms"] = len(atom_indices)
                 except Exception as exc:
                     emit_suppressed_exception(
-                        "MolSysView._handle_frontend_event.active_selection_metadata",
+                        "View._handle_frontend_event.active_selection_metadata",
                         exc,
                         context={"event": event},
                     )
@@ -2330,7 +2330,7 @@ class MolSysView(
                     addons.refresh_context_items(deepcopy(enriched))
                 except Exception as exc:
                     emit_suppressed_exception(
-                        "MolSysView._handle_frontend_event.addon_context_refresh",
+                        "View._handle_frontend_event.addon_context_refresh",
                         exc,
                         context={"event": event},
                     )
@@ -2938,7 +2938,7 @@ class MolSysView(
                 remapped_recipe, replayed_atoms = self._replay_selection_recipe(recipe, atom_index_map)
             except Exception as exc:
                 emit_suppressed_exception(
-                    "MolSysView._remap_selection_message.recipe",
+                    "View._remap_selection_message.recipe",
                     exc,
                     context={"tag": msg.get("tag")},
                 )
@@ -4637,8 +4637,8 @@ class MolSysView(
 
 # Preserve the historical public module identity for decorated methods.
 # Several argument-digestion rules key off `molsysviewer.viewer...` caller paths.
-MolSysView.__module__ = "molsysviewer.viewer"
-for _name, _value in MolSysView.__dict__.items():
+View.__module__ = "molsysviewer.viewer"
+for _name, _value in View.__dict__.items():
     if callable(_value) and getattr(_value, "__module__", None) == __name__:
         try:
             _value.__module__ = "molsysviewer.viewer"

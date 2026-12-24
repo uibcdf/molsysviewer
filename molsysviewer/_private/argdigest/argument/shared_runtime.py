@@ -9,7 +9,7 @@ _EXPORT_CALLERS = {
     "molsysviewer.exports.html",
     "molsysviewer.exports.ExportManager.html",
     "molsysviewer.viewer.write_html",
-    "molsysviewer.viewer.MolSysView.write_html",
+    "molsysviewer.viewer.View.write_html",
 }
 
 

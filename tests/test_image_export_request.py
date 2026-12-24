@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from molsysviewer import FigureSpec, MolSysView
+from molsysviewer import FigureSpec, View
 from tests._png_samples import chunk, png_uri, rgb_png
 
 
@@ -19,7 +19,7 @@ def _capture_request(view, **kwargs):
 
 
 def test_request_image_export_sends_message_when_ready():
-    view = MolSysView(debug_js=True)
+    view = View(debug_js=True)
     view._ready = True  # noqa: SLF001
     sent = _capture_request(view, width_px=640, height_px=480, scale=2.0, transparent=True)
     assert sent == [
@@ -47,7 +47,7 @@ def test_request_image_export_sends_message_when_ready():
     ],
 )
 def test_illumination_rejects_invalid_recipes_before_dispatch(invalid, tmp_path):
-    with MolSysView() as view:
+    with View() as view:
         view._ready = True
         sent = []
         view.widget.send = sent.append
@@ -130,7 +130,7 @@ def test_illumination_figure_recipe_and_headless_checks(tmp_path):
 
     original = {"mode": "ssgi", "iterations": 64}
     normalized = dict(original, denoise=True)
-    with MolSysView() as view:
+    with View() as view:
         spec = FigureSpec.from_view(view, illumination=original, include_camera=False)
         original["iterations"] = 32
         assert spec.illumination == normalized
@@ -152,7 +152,7 @@ def test_illumination_figure_recipe_and_headless_checks(tmp_path):
 
 
 def test_request_image_export_includes_camera_snapshot_when_provided():
-    view = MolSysView(debug_js=True)
+    view = View(debug_js=True)
     view._ready = True  # noqa: SLF001
     snapshot = {"target": [0, 0, 0], "position": [10, 5, 3], "up": [0, 1, 0]}
     sent = _capture_request(view, camera_snapshot=snapshot)
@@ -168,14 +168,14 @@ def test_request_image_export_includes_camera_snapshot_when_provided():
 
 
 def test_request_image_export_includes_preset_when_provided():
-    view = MolSysView(debug_js=True)
+    view = View(debug_js=True)
     view._ready = True  # noqa: SLF001
     sent = _capture_request(view, preset="publication-light")
     assert sent == [{"op": "request_image_export", "transparent": False, "scale": 1.0, "preset": "publication-light"}]
 
 
 def test_export_image_writes_png_bytes(monkeypatch, tmp_path: Path):
-    view = MolSysView(debug_js=True)
+    view = View(debug_js=True)
 
     fake_png = png_uri(1280, 960)
 
@@ -191,7 +191,7 @@ def test_export_image_writes_png_bytes(monkeypatch, tmp_path: Path):
 
 
 def test_export_image_forwards_camera_snapshot(monkeypatch, tmp_path: Path):
-    view = MolSysView(debug_js=True)
+    view = View(debug_js=True)
     fake_png = png_uri()
     calls = []
     snapshot = {"target": [0, 0, 0], "position": [1, 1, 1], "up": [0, 1, 0]}
@@ -225,7 +225,7 @@ def test_export_image_forwards_camera_snapshot(monkeypatch, tmp_path: Path):
 
 
 def test_export_image_forwards_preset(monkeypatch, tmp_path: Path):
-    view = MolSysView(debug_js=True)
+    view = View(debug_js=True)
     fake_png = png_uri()
     calls = []
 
@@ -258,7 +258,7 @@ def test_export_image_forwards_preset(monkeypatch, tmp_path: Path):
 
 
 def test_export_figure_uses_figure_defaults(monkeypatch, tmp_path: Path):
-    view = MolSysView(debug_js=True)
+    view = View(debug_js=True)
     calls = []
 
     def fake_export_image(output_filename, **kwargs):
@@ -286,7 +286,7 @@ def test_export_figure_uses_figure_defaults(monkeypatch, tmp_path: Path):
 
 
 def test_export_figure_transparent_background_uses_current_preset(monkeypatch, tmp_path: Path):
-    view = MolSysView(debug_js=True)
+    view = View(debug_js=True)
     calls = []
 
     def fake_export_image(output_filename, **kwargs):
@@ -305,7 +305,7 @@ def test_export_figure_transparent_background_uses_current_preset(monkeypatch, t
 
 
 def test_export_figure_dark_background_maps_to_publication_dark(monkeypatch, tmp_path: Path):
-    view = MolSysView(debug_js=True)
+    view = View(debug_js=True)
     calls = []
 
     def fake_export_image(output_filename, **kwargs):
@@ -324,7 +324,7 @@ def test_export_figure_dark_background_maps_to_publication_dark(monkeypatch, tmp
 
 
 def test_export_figure_uses_figure_spec_defaults(monkeypatch, tmp_path: Path):
-    view = MolSysView(debug_js=True)
+    view = View(debug_js=True)
     calls = []
     spec = FigureSpec(width_px=1200, height_px=900, scale=3.0, background="dark", preset="publication-dark")
 
@@ -353,7 +353,7 @@ def test_export_figure_uses_figure_spec_defaults(monkeypatch, tmp_path: Path):
 
 
 def test_export_figure_allows_explicit_overrides_over_figure_spec(monkeypatch, tmp_path: Path):
-    view = MolSysView(debug_js=True)
+    view = View(debug_js=True)
     calls = []
     spec = FigureSpec(width_px=1200, height_px=900, scale=3.0, background="dark", preset="publication-dark")
 
@@ -382,7 +382,7 @@ def test_export_figure_allows_explicit_overrides_over_figure_spec(monkeypatch, t
 
 
 def test_figure_spec_from_view_captures_current_camera_snapshot(monkeypatch):
-    view = MolSysView(debug_js=True)
+    view = View(debug_js=True)
     snapshot = {"target": [0, 0, 0], "position": [5, 5, 5], "up": [0, 1, 0]}
 
     monkeypatch.setattr(view, "get_camera_snapshot", lambda **kwargs: snapshot)
@@ -407,7 +407,7 @@ def test_figure_spec_from_view_captures_current_camera_snapshot(monkeypatch):
 
 
 def test_figure_spec_from_view_can_skip_camera_capture(monkeypatch):
-    view = MolSysView(debug_js=True)
+    view = View(debug_js=True)
     monkeypatch.setattr(view, "get_camera_snapshot", lambda **kwargs: {"target": [1, 2, 3]})
 
     spec = FigureSpec.from_view(view, include_camera=False)
@@ -440,7 +440,7 @@ def test_figure_spec_with_overrides_returns_new_recipe():
 
 
 def test_export_figure_uses_camera_from_view_derived_figure_spec(monkeypatch, tmp_path: Path):
-    view = MolSysView(debug_js=True)
+    view = View(debug_js=True)
     calls = []
     snapshot = {"target": [0, 0, 0], "position": [9, 4, 1], "up": [0, 1, 0]}
 
@@ -483,7 +483,7 @@ def test_figure_spec_build_variants_derives_named_recipes():
 
 
 def test_export_figure_variants_writes_named_png_batch(monkeypatch, tmp_path: Path):
-    view = MolSysView(debug_js=True)
+    view = View(debug_js=True)
     calls = []
 
     def fake_export_image(output_filename, **kwargs):
@@ -530,7 +530,7 @@ def test_figure_spec_build_publication_variants_returns_standard_bundle():
 
 
 def test_export_figure_publication_set_writes_standard_bundle(monkeypatch, tmp_path: Path):
-    view = MolSysView(debug_js=True)
+    view = View(debug_js=True)
     calls = []
 
     def fake_export_image(output_filename, **kwargs):
@@ -563,7 +563,7 @@ def test_export_figure_publication_set_writes_standard_bundle(monkeypatch, tmp_p
 
 
 def test_frontend_image_export_event_is_recorded():
-    view = MolSysView(debug_js=True)
+    view = View(debug_js=True)
     event = {
         "event": "image_export",
         "format": "png",
@@ -580,7 +580,7 @@ def test_frontend_image_export_event_is_recorded():
 
 
 def test_export_image_frontend_gpu_limit_error_raises_valueerror(monkeypatch, tmp_path: Path):
-    view = MolSysView(debug_js=True)
+    view = View(debug_js=True)
 
     def fake_request(**_kwargs):
         return {
@@ -597,7 +597,7 @@ def test_export_image_frontend_gpu_limit_error_raises_valueerror(monkeypatch, tm
 
 
 def test_set_figure_spec_sends_correct_op():
-    view = MolSysView(debug_js=True)
+    view = View(debug_js=True)
     view._ready = True  # noqa: SLF001
     sent = []
     view.widget.send = lambda msg: sent.append(msg)  # type: ignore[assignment]
@@ -614,7 +614,7 @@ def test_set_figure_spec_sends_correct_op():
 
 
 def test_set_figure_spec_stored_and_included_in_export_messages():
-    view = MolSysView(debug_js=True)
+    view = View(debug_js=True)
     sent = []
     view.widget.send = lambda msg: sent.append(msg)  # type: ignore[assignment]
 
@@ -630,7 +630,7 @@ def test_set_figure_spec_stored_and_included_in_export_messages():
 
 
 def test_set_figure_spec_cleared_after_reset_viewer():
-    view = MolSysView(debug_js=True)
+    view = View(debug_js=True)
 
     view.set_figure_spec(figure_spec=FigureSpec(preset="publication-light", scale=2.0))
     assert view._current_figure_spec is not None  # noqa: SLF001
@@ -699,7 +699,7 @@ def test_wrong_size_and_damaged_png_preserve_destination(tmp_path):
 
     out = tmp_path / "saved.png"
     out.write_bytes(b"original")
-    with MolSysView() as view:
+    with View() as view:
         view._ready = True
         for uri in (png_uri(1, 1), png_uri(16, 16, raw=b"short"), "data:image/png;base64,iVBORw0KGgo="):
 
@@ -756,7 +756,7 @@ def test_late_real_png_reply_full_render_gpu(tmp_path):
 def test_closing_one_view_retires_only_its_own_pending_png():
     from molsysviewer.viewer.frontend_requests import FrontendRequestError
 
-    with MolSysView() as first, MolSysView() as other:
+    with View() as first, View() as other:
         first._ready = other._ready = True
         sent = []
         first.widget.send = sent.append
@@ -782,7 +782,7 @@ def test_closing_one_view_retires_only_its_own_pending_png():
 
 
 def test_transport_failure_retires_pending_png_and_allows_retry(tmp_path):
-    with MolSysView() as view:
+    with View() as view:
         view._ready = True
         out = tmp_path / "output.png"
         sent = []

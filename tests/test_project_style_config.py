@@ -4,7 +4,7 @@ from pathlib import Path
 
 from molsysviewer.config import load_project_config
 
-from molsysviewer import MolSysView
+from molsysviewer import View
 
 
 def _write_project_config(path: Path) -> None:
@@ -39,7 +39,7 @@ def test_load_project_config_reads_explicit_file(tmp_path):
 def test_styles_load_project_config_registers_styles_without_implicit_apply(tmp_path):
     config_path = tmp_path / "_molsysviewer.py"
     _write_project_config(config_path)
-    view = MolSysView()
+    view = View()
 
     summary = view.styles.load_project_config(str(config_path))
 
@@ -52,7 +52,7 @@ def test_styles_load_project_config_registers_styles_without_implicit_apply(tmp_
 def test_styles_load_project_config_can_apply_default_explicitly(tmp_path):
     config_path = tmp_path / "_molsysviewer.py"
     _write_project_config(config_path)
-    view = MolSysView()
+    view = View()
 
     summary = view.styles.load_project_config(str(config_path), apply_default=True)
 
@@ -80,7 +80,7 @@ def test_view_load_project_config_bridge_registers_styles_and_returns_addon_summ
         ),
         encoding="utf-8",
     )
-    view = MolSysView()
+    view = View()
 
     result = view.load_project_config(str(config_path))
 
@@ -94,7 +94,7 @@ def test_view_load_project_config_bridge_registers_styles_and_returns_addon_summ
 def test_view_load_project_config_bridge_apply_default(tmp_path):
     config_path = tmp_path / "_molsysviewer.py"
     _write_project_config(config_path)
-    view = MolSysView()
+    view = View()
 
     result = view.load_project_config(str(config_path), apply_default=True)
 
@@ -105,7 +105,7 @@ def test_view_load_project_config_bridge_apply_default(tmp_path):
 def test_explicit_style_application_still_wins_after_loading_project_config(tmp_path):
     config_path = tmp_path / "_molsysviewer.py"
     _write_project_config(config_path)
-    view = MolSysView()
+    view = View()
     view.styles.load_project_config(str(config_path), apply_default=True)
 
     view.styles.apply(tag="atomic")

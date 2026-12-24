@@ -233,7 +233,7 @@ class InteractionMixin:
                         except Exception as error:
                             from .._private.smonitor_emit import emit_suppressed_exception
 
-                            emit_suppressed_exception("MolSysView.molecular_change_callback", error)
+                            emit_suppressed_exception("View.molecular_change_callback", error)
             finally:
                 self._dispatching_molecular_changes = False
                 self._molecular_change_events.clear()

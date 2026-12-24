@@ -7,11 +7,11 @@ from molsysviewer import (
     MOLECULAR_SYSTEM,
     EntityRef,
     IndexedTriangleGeometry,
-    MolSysView,
     PointGeometry,
     SegmentGeometry,
     SphereGeometry,
     TetrahedraGeometry,
+    View,
     entity_ref_payload,
     shape_adapters,
 )
@@ -57,7 +57,7 @@ def test_indexed_geometry_requires_explicit_index_space_and_arity():
 
 
 def test_triangle_adapter_preserves_refs_and_converts_units_at_boundary():
-    view = MolSysView()
+    view = View()
     ref = EntityRef("demo.face", "f1", atom_indices=(0, 1, 2), atom_index_space=MESH_LOCAL)
     geometry = IndexedTriangleGeometry(
         coordinates=(((0.0, 0.0, 0.0), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0)),),
@@ -78,7 +78,7 @@ def test_triangle_adapter_preserves_refs_and_converts_units_at_boundary():
 
 
 def test_tetrahedra_adapter_preserves_coordinates_indices_and_refs():
-    view = MolSysView()
+    view = View()
     ref = EntityRef("demo.tetra", "t1")
     geometry = TetrahedraGeometry(
         coordinates=(((0.0, 0.0, 0.0), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0)),),
@@ -97,7 +97,7 @@ def test_tetrahedra_adapter_preserves_coordinates_indices_and_refs():
 
 
 def test_sphere_and_segment_adapters_use_explicit_collection_semantics():
-    view = MolSysView()
+    view = View()
     spheres = SphereGeometry(
         centers=((0.0, 0.0, 0.0), (1.0, 1.0, 1.0)),
         radii=(0.2, 0.2),

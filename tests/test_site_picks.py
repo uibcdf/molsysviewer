@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from molsysviewer import MolSysView, demo, load_session
+from molsysviewer import View, demo, load_session
 
 
 def draw(view, keys=("saved:a", "saved:b"), *, skip_digestion=False):
@@ -39,7 +39,7 @@ def event(options, index, **overrides):
     }
 
 
-@pytest.mark.parametrize("factory", [MolSysView, lambda: demo["dialanine"]], ids=["empty", "loaded"])
+@pytest.mark.parametrize("factory", [View, lambda: demo["dialanine"]], ids=["empty", "loaded"])
 def test_glyph_picks_preserve_keys_and_reject_old_renderers(factory):
     with factory() as view:
         received = []
@@ -100,7 +100,7 @@ def test_glyph_picks_preserve_keys_and_reject_old_renderers(factory):
 
 
 def test_pick_keys_are_validated_before_creation_and_when_importing_state():
-    with MolSysView() as view:
+    with View() as view:
         state = view.export_state()
         for keys in (["one"], ["one", "one"], ["one", "  "], ["one", 1], "ab"):
             with pytest.raises(ValueError):

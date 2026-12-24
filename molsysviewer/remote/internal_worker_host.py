@@ -127,7 +127,7 @@ class InternalRenderWorkerHost:
             raise RuntimeError("internal render-worker host is closed")
         if self._runner is not None:
             return self.worker_url
-        _ = self.channel.router  # fail before opening a socket if no MolSysView is bound
+        _ = self.channel.router  # fail before opening a socket if no View is bound
         app = web.Application(client_max_size=64 * 1024 * 1024)
         app.add_routes(
             [

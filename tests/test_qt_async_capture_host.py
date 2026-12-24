@@ -17,7 +17,7 @@ from pathlib import Path
 import sys
 from PySide6 import QtAsyncio
 from PySide6.QtCore import QCoreApplication, QObject, QTimer
-from molsysviewer import MolSysView, demo
+from molsysviewer import View, demo
 from molsysviewer.standalone_qt.utils import QtMessageBridge
 from molsysviewer.standalone_qt.view_channel import QtViewChannel
 from molsysviewer.viewer.frontend_requests import FrontendRequestError
@@ -25,7 +25,7 @@ from molsysviewer.viewer.frontend_requests import FrontendRequestError
 app = QCoreApplication([])
 parent = QObject()
 channel = QtViewChannel(QtMessageBridge(parent, QTimer))
-with demo["dialanine"] as source, MolSysView(transport=channel) as view:
+with demo["dialanine"] as source, View(transport=channel) as view:
     view.load(source.molsys)
     view._ready = True
     view._frontend_capabilities = {"visual_state_capture": [1]}

@@ -2,7 +2,7 @@
 
 These renames are silent when they work, so a green suite proves nothing about them on
 its own — that is exactly how the imperative standardizer they replaced went unnoticed.
-It tested `caller == 'molsysviewer.viewer.MolSysView.get'`, the real caller is
+It tested `caller == 'molsysviewer.viewer.View.get'`, the real caller is
 `molsysviewer.viewer.get`, and so every one of its four branches was dead: over a full
 run, 4,674 digested calls across 210 distinct callers matched none of them.
 
@@ -27,7 +27,7 @@ NORMALIZATION_SOURCE = "molsysviewer._private.argdigest.normalization"
 
 @pytest.fixture
 def view():
-    # Function-scoped on purpose: `conftest` instruments `MolSysView.__init__` per test,
+    # Function-scoped on purpose: `conftest` instruments `View.__init__` per test,
     # so a view built once and reused across the module sends messages into a log that
     # the current test's patch never created.
     view = demo["dialanine"]

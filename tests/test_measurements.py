@@ -1,12 +1,12 @@
 import molsysmt as msm
 import pytest
 
-from molsysviewer import MolSysView, demo, new_view
+from molsysviewer import View, demo, new_view
 from molsysviewer import pyunitwizard as puw
 
 
 def test_scalar_only_interactive_measurement_keeps_its_value_in_detached_records():
-    with MolSysView() as view:
+    with View() as view:
         view._handle_frontend_event(
             {
                 "event": "interaction_measurement_created",
@@ -22,7 +22,7 @@ def test_scalar_only_interactive_measurement_keeps_its_value_in_detached_records
 
 
 def test_interactive_measurement_is_registered_automatically():
-    view = MolSysView()
+    view = View()
     event = {
         "event": "interaction_measurement_created",
         "action": "distance",
@@ -50,7 +50,7 @@ def test_interactive_measurement_is_registered_automatically():
 
 
 def test_measurements_info_and_records_report_persisted_measurements():
-    view = MolSysView()
+    view = View()
     event = {
         "event": "interaction_measurement_created",
         "action": "distance",
@@ -97,7 +97,7 @@ def test_measurements_info_and_records_report_persisted_measurements():
 
 
 def test_measurements_info_reports_centroid_endpoint_policy_for_multi_atom_picks():
-    view = MolSysView()
+    view = View()
     event = {
         "event": "interaction_measurement_created",
         "action": "distance",
@@ -147,7 +147,7 @@ def test_measurement_series_preserves_all_coordinate_frames():
 
 
 def test_measurements_manager_supports_registry_access_and_duplicate_tag_guard():
-    view = MolSysView()
+    view = View()
     layer = view.measurements.add_distance([0], [1], tag="dist_1")
 
     assert view.measurements.contains("dist_1") is True
@@ -165,7 +165,7 @@ def test_measurements_manager_supports_registry_access_and_duplicate_tag_guard()
 
 
 def test_measurements_manager_supports_explicit_shared_layer_tag():
-    view = MolSysView()
+    view = View()
     first = view.measurements.add_distance([0], [1], tag="dist_1", layer_tag="geom")
     second = view.measurements.add_angle([0], [1], [2], tag="ang_1", layer_tag="geom")
 
@@ -177,7 +177,7 @@ def test_measurements_manager_supports_explicit_shared_layer_tag():
 
 
 def test_measurements_manager_can_move_measurement_between_layers():
-    view = MolSysView()
+    view = View()
     layer = view.measurements.add_distance([0], [1], tag="dist_1")
 
     moved = view.measurements.set_layer_tag("dist_1", "geom")
@@ -192,7 +192,7 @@ def test_measurements_manager_can_move_measurement_between_layers():
 
 
 def test_add_distance_with_measurement_style_includes_style_in_message():
-    view = MolSysView()
+    view = View()
     view.measurements.add_distance([0], [1], tag="d1", measurement_style={"color": "#FF0000", "size_em": 1.5})
     records = view.measurements.records()
     assert len(records) == 1
@@ -201,7 +201,7 @@ def test_add_distance_with_measurement_style_includes_style_in_message():
 
 
 def test_add_distance_without_measurement_style_omits_style_from_message():
-    view = MolSysView()
+    view = View()
     view.measurements.add_distance([0], [1], tag="d2")
     records = view.measurements.records()
     assert len(records) == 1

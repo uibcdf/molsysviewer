@@ -29,11 +29,11 @@ import numpy as np
 import pytest
 import pyunitwizard as puw
 
-from molsysviewer import MolSysView
+from molsysviewer import View
 
 
-def _view() -> MolSysView:
-    view = MolSysView()
+def _view() -> View:
+    view = View()
     view.load(msm.systems["pentalanine"]["traj_pentalanine.h5msm"])
     view._ready = True  # noqa: SLF001 — otherwise messages queue instead of sending
     return view
@@ -146,7 +146,7 @@ def test_optional_box_and_time_quantities_cross_the_snapshot_wire():
         np.arange(n_structures, dtype=np.float64) * 0.5,
         "ps",
     )
-    view = MolSysView()
+    view = View()
     view.load(source)
 
     snapshot = view.build_popup_scene_snapshot("canvas")

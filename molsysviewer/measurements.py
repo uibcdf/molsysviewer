@@ -44,7 +44,7 @@ def _set_samples(options: dict, samples: list[_Sample] | None, index: int) -> No
 
 
 class MeasurementsManager:
-    """Measurement manager bound to a MolSysView."""
+    """Measurement manager bound to a View."""
 
     def __init__(self, view: Any) -> None:
         self._view = view

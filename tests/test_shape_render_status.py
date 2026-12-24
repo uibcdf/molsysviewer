@@ -1,8 +1,8 @@
-from molsysviewer import MolSysView, demo
+from molsysviewer import View, demo
 
 
 def test_shape_render_status_is_runtime_only_and_queryable():
-    view = MolSysView()
+    view = View()
     history_len = len(view._test_message_log)  # noqa: SLF001
     shape_history_len = len(view._shape_history)  # noqa: SLF001
 

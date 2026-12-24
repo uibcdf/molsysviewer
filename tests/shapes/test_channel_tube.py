@@ -1,7 +1,7 @@
 import molsysviewer._pyunitwizard  # noqa: F401 — configures puw
 import pyunitwizard as puw
 
-from molsysviewer import MolSysView
+from molsysviewer import View
 
 # Materialize the public view before importing the shape package.
 # isort: split
@@ -62,7 +62,7 @@ def test_add_channel_tube_message():
 
 
 def test_public_shapes_manager_accepts_smoothing_subdivisions():
-    view = MolSysView()
+    view = View()
 
     layer = view.shapes.add_channel_tube(
         centers=puw.quantity([(0, 0, 0), (1, 0, 0)], "nm"),

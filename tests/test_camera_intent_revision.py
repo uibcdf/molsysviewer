@@ -113,7 +113,7 @@ def test_passive_telemetry_and_pure_bootstrap_cannot_advance_or_replay_authority
 @pytest.mark.parametrize("transport", ["widget", "qt"])
 def test_pre_ready_explicit_intent_is_detached_delivered_once_and_primary_only(transport):
     channel = None if transport == "widget" else QtViewChannel(QtMessageBridge(None, None))
-    with msv.MolSysView(transport=channel) as view:
+    with msv.View(transport=channel) as view:
         messages = observe(view)
         first = deepcopy(POSE)
         view.camera.set_snapshot(first)

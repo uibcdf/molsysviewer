@@ -6,11 +6,11 @@ from molsysviewer.config.user_presets import user_presets
 from molsysviewer.demo import demo
 from molsysviewer.styles import STRUCTURAL_COLOR_SCHEMES
 
-from molsysviewer import MolSysView, Style
+from molsysviewer import Style, View
 
 
 def _fresh_view():
-    view = MolSysView()
+    view = View()
     view.widget.send = lambda _msg: None  # type: ignore[attr-defined]
     view.load(demo["dialanine"]._molsys.copy(), skip_digestion=True)  # noqa: SLF001
     view._ready = True  # noqa: SLF001
@@ -144,7 +144,7 @@ def test_whole_summary_counters_move_when_regions_change():
 
 
 def test_whole_details_payload_includes_composition_contains_and_frame_centroid():
-    view = MolSysView()
+    view = View()
     view.widget.send = lambda _msg: None  # type: ignore[attr-defined]
     view.load(demo["pentalanine"]._molsys.copy(), skip_digestion=True)  # noqa: SLF001
     view._ready = True  # noqa: SLF001
@@ -193,7 +193,7 @@ def test_whole_details_payload_includes_composition_contains_and_frame_centroid(
 
 
 def test_whole_details_contains_detects_every_component_of_a_solvated_system():
-    view = MolSysView()
+    view = View()
     view.widget.send = lambda _msg: None  # type: ignore[attr-defined]
     view.load(demo["181L"]._molsys.copy(), skip_digestion=True)  # noqa: SLF001
     view._ready = True  # noqa: SLF001

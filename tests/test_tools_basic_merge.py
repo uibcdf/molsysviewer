@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import molsysmt as msm
 
-from molsysviewer import MolSysView, demo, tools
+from molsysviewer import View, demo, tools
 
 
 def test_tools_basic_merge_merges_scene_state_and_resolves_tag_collisions():
@@ -27,7 +27,7 @@ def test_tools_basic_merge_merges_scene_state_and_resolves_tag_collisions():
 
     result = tools.basic.merge([view_a, view_b], debug_js=True)
 
-    assert isinstance(result, MolSysView)
+    assert isinstance(result, View)
     assert result is not view_a
     assert result is not view_b
     assert msm.get(result._molsys, element="system", n_atoms=True, skip_digestion=True) == 44  # noqa: SLF001

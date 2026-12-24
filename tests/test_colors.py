@@ -1,6 +1,6 @@
 import pytest
 
-from molsysviewer import MolSysView, colors, normalize_color, normalize_colors
+from molsysviewer import View, colors, normalize_color, normalize_colors
 
 
 def test_normalize_color_accepts_molstar_names_and_aliases():
@@ -26,7 +26,7 @@ def test_normalize_colors_normalizes_lists():
 
 
 def test_view_exposes_shared_color_registry():
-    view = MolSysView()
+    view = View()
 
     assert view.colors is colors
     assert "red" in view.colors.color_names()
@@ -135,6 +135,6 @@ def test_perceptually_uniform_continuous_maps_are_cvd_tagged_when_available():
 
 
 def test_view_exposes_cvd_safe_catalog():
-    view = MolSysView()
+    view = View()
     assert view.colors.is_cvd_safe("okabe_ito")
     assert "okabe_ito" in view.colors.cvd_safe_names()

@@ -15,7 +15,7 @@ _MESSAGE = ' A force requires explicit units (e.g. "5 kilojoule/(mol*nanometer)"
 def digest_force(force, caller=None):
     caller = normalize_viewer_caller(caller)
 
-    if caller in {"molsysviewer.viewer.MolSysView.show", "molsysviewer.viewer.Viewer.show", "molsysviewer.viewer.show"}:
+    if caller in {"molsysviewer.viewer.View.show", "molsysviewer.viewer.Viewer.show", "molsysviewer.viewer.show"}:
         if isinstance(force, bool):
             return force
 

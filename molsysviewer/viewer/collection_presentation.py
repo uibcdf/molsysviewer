@@ -15,7 +15,7 @@ from .collection import _MEMBERSHIP_LOCK
 from .frontend_requests import FrontendRequest, FrontendRequestError, FrontendRequests
 
 if TYPE_CHECKING:
-    from .core import MolSysView
+    from .core import View
 
 
 def _scene_stamp(view):
@@ -25,7 +25,7 @@ def _scene_stamp(view):
 @dataclass
 class _Activation:
     request: FrontendRequest
-    view: MolSysView
+    view: View
     stamp: tuple[int, int, int]
     mount: str | None = None
     drawn: bool = False

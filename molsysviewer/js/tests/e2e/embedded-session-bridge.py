@@ -8,7 +8,7 @@ from urllib.parse import urlsplit
 
 from molsysviewer.demo import demo
 from molsysviewer.remote import RemoteSessionService
-from molsysviewer.viewer import MolSysView
+from molsysviewer.viewer import View
 
 
 @asynccontextmanager
@@ -16,7 +16,7 @@ async def open_panel(load, *, admitted_origin=None):
     """Use one service and Python view per panel. Keep the URL in the host process."""
     port = 0 if admitted_origin is None else urlsplit(admitted_origin).port
     service = RemoteSessionService(render_on="client", listen_port=port)
-    with MolSysView(transport=service.channel) as view:
+    with View(transport=service.channel) as view:
         try:
             load(view)
             await service.start()

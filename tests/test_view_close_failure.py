@@ -42,7 +42,7 @@ def views():
     )
     widget = DetachWidget()
     with msv.demo["dialanine"] as seed:
-        view = msv.new_view(seed.molsys, view=msv.MolSysView(transport=widget))
+        view = msv.new_view(seed.molsys, view=msv.View(transport=widget))
         witness = msv.new_view(seed.molsys)
     view.addons.enable("close-receiving")
     view._endpoint_transfers.register("receiving-popup", "canvas")

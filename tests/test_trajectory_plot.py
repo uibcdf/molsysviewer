@@ -1,7 +1,7 @@
 import pytest
 from molsysviewer._private.exceptions import ArgumentError
 
-from molsysviewer import MolSysView, demo
+from molsysviewer import View, demo
 
 
 @pytest.fixture
@@ -38,7 +38,7 @@ def test_invalid_plot_pixel_dimensions_preserve_the_existing_card(molecular_plot
 
 
 def _view_with_capture():
-    view = MolSysView()
+    view = View()
     sent: list = []
     view.widget.send = lambda msg, *a, **k: sent.append(msg)  # type: ignore[attr-defined]
     view._ready = True  # noqa: SLF001
@@ -127,7 +127,7 @@ def test_clear_sends_hidden_state():
 
 
 def test_on_frame_change_callback_fires_and_unregisters():
-    view = MolSysView()
+    view = View()
     seen: list = []
 
     def cb(ev):
@@ -143,7 +143,7 @@ def test_on_frame_change_callback_fires_and_unregisters():
 
 
 def test_frame_change_callback_error_does_not_break_tracking():
-    view = MolSysView()
+    view = View()
 
     def boom(_ev):
         raise RuntimeError("bad callback")

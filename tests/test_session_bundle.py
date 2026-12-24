@@ -205,7 +205,7 @@ def test_independent_comparison_keeps_its_source_axis_through_session_and_frame_
 
 def test_saving_a_session_without_a_system_says_so_instead_of_writing_one(tmp_path):
     """A session without a structure is a state document, and `save_state` writes those."""
-    view = _mute(msv.MolSysView())
+    view = _mute(msv.View())
     path = tmp_path / "empty.msv"
 
     with pytest.raises(ValueError, match="save_state"):

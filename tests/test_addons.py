@@ -16,7 +16,7 @@ from molsysviewer import (
     AddonStyleHelperSpec,
     AddonToolModeSpec,
     AddonWorkspaceSpec,
-    MolSysView,
+    View,
     addon_templates,
     addons,
 )
@@ -264,7 +264,7 @@ def test_view_addons_expose_lazy_state_namespace_and_manager_proxy():
                 panels=(AddonPanelSpec(id="topo", title="Topo", entry="topomt.panel"),),
             )
         )
-        view = MolSysView()
+        view = View()
 
         assert sorted(dir(view.addons)) == ["manager", "topomt"]
         assert view.addons.manager.enabled() == ["topomt"]
@@ -293,7 +293,7 @@ def test_view_addons_inherit_global_registry_and_support_local_overrides():
     )
     addons.disable("pharmacophoremt")
 
-    view = MolSysView()
+    view = View()
 
     assert view.addons.available() == ["pharmacophoremt", "topomt"]
     assert view.addons.enabled() == ["topomt"]
@@ -349,7 +349,7 @@ def test_addons_can_load_project_config_defaults_and_new_views_inherit_them(tmp_
     assert addons.enabled() == ["topomt"]
     assert addons.disabled() == ["pharmacophoremt"]
 
-    view = MolSysView()
+    view = View()
     assert view.addons.enabled() == ["topomt"]
     assert view.addons.disabled() == ["pharmacophoremt"]
 
@@ -616,7 +616,7 @@ def test_view_addons_runtime_summary_includes_discovery_failures(monkeypatch):
     monkeypatch.setattr(addons_module, "metadata_entry_points", lambda: {"molsysviewer.addons": [BrokenEntryPoint()]})
     addons.discover()
 
-    view = MolSysView()
+    view = View()
     sent: list[dict] = []
     view._ready = True  # noqa: SLF001
     view.widget.send = lambda msg: sent.append(msg)  # type: ignore[assignment]
@@ -653,7 +653,7 @@ def test_view_addons_refresh_context_items_from_active_selection_hook():
         addon = AddonSpec(name="topomt")
         lifecycle = addons_module.AddonLifecycleSpec(on_active_selection_changed=on_active_selection_changed)
         addons.register(addon, lifecycle=lifecycle)
-        view = MolSysView()
+        view = View()
         view._send = lambda message: sent.append(message)
 
         items = view.addons.refresh_context_items({"atom_indices": [1, 2, 3]})
@@ -731,7 +731,7 @@ def test_addon_template_module_has_visible_runtime_lifecycle_flow():
     addons.clear()
     try:
         addons.register_module("molsysviewer.addon_templates.dummy_addon")
-        view = MolSysView(debug_js=True)
+        view = View(debug_js=True)
 
         assert view._dummy_addon_enabled is True
         assert ("enable", "dummy") in view._dummy_addon_events
@@ -777,7 +777,7 @@ def test_elastnetmt_addon_template_module_has_visible_runtime_lifecycle_flow():
     addons.clear()
     try:
         addons.register_module("molsysviewer.addon_templates.minimal_elastnetmt")
-        view = MolSysView(debug_js=True)
+        view = View(debug_js=True)
 
         assert view._elastnetmt_template_enabled is True
         assert ("enable", "elastnetmt-template") in view._elastnetmt_template_events
@@ -814,7 +814,7 @@ def test_elastnetmt_addon_template_module_has_visible_runtime_lifecycle_flow():
 
 def test_addon_template_module_syncs_richer_runtime_summary_message():
     addons.clear()
-    view = MolSysView()
+    view = View()
     sent: list[dict] = []
     view._ready = True  # noqa: SLF001
     view.widget.send = lambda msg: sent.append(msg)  # type: ignore[assignment]
@@ -941,7 +941,7 @@ def test_view_addons_run_lifecycle_hooks_on_init_toggle_and_reset():
         lifecycle=addons_module.AddonLifecycleSpec(on_enable=_on_enable, on_disable=_on_disable),
     )
 
-    view = MolSysView()
+    view = View()
     assert events == ["enable"]
     assert view._addon_marker == "enabled"
 
@@ -961,7 +961,7 @@ def test_view_addons_run_lifecycle_hooks_on_init_toggle_and_reset():
     assert view._addon_marker == "disabled"
 
     addons.disable("lifecycle-addon")
-    another_view = MolSysView()
+    another_view = View()
     assert events == ["enable", "disable", "enable", "disable"]
     assert another_view.addons.enabled() == []
     addons.clear()
@@ -981,7 +981,7 @@ def test_widget_teardown_deactivates_the_view_addon_runtime():
     fixture = conftest._close_molsysviewer_widgets_after_each_test.__wrapped__
     teardown = fixture()
     next(teardown)
-    view = MolSysView()
+    view = View()
     assert view.widget.comm is not None
 
     with pytest.raises(StopIteration):
@@ -1005,7 +1005,7 @@ def test_view_addons_lifecycle_on_enable_failure_isolated_and_reported():
         lifecycle=addons_module.AddonLifecycleSpec(on_enable=_on_enable),
     )
 
-    view = MolSysView()
+    view = View()
     sent: list[dict] = []
     view._ready = True  # noqa: SLF001
     view.widget.send = lambda msg: sent.append(msg)  # type: ignore[assignment]
@@ -1035,7 +1035,7 @@ def test_view_addons_lifecycle_on_disable_failure_isolated_and_reported():
         lifecycle=addons_module.AddonLifecycleSpec(on_disable=_on_disable),
     )
 
-    view = MolSysView()
+    view = View()
     try:
         view.addons.disable("broken-disable")
         assert view.addons.is_enabled("broken-disable") is False
@@ -1067,7 +1067,7 @@ def test_view_addons_context_action_failure_isolated_and_reported():
         lifecycle=addons_module.AddonLifecycleSpec(on_context_action=_on_context_action),
     )
 
-    view = MolSysView()
+    view = View()
     try:
         handled = view.addons.handle_context_action(
             "broken-context",
@@ -1113,7 +1113,7 @@ def test_view_addons_handle_context_action_through_lifecycle():
         lifecycle=addons_module.AddonLifecycleSpec(on_context_action=_on_context_action),
     )
 
-    view = MolSysView()
+    view = View()
     handled = view.addons.handle_context_action(
         "topomt",
         "focus-pocket",
@@ -1127,7 +1127,7 @@ def test_view_addons_handle_context_action_through_lifecycle():
     )
 
     assert handled is True
-    assert events == [("MolSysView", "focus-pocket", "topomt")]
+    assert events == [("View", "focus-pocket", "topomt")]
     assert view._addon_context_action["addon_action_id"] == "focus-pocket"
     addons.clear()
 
@@ -1155,7 +1155,7 @@ def test_view_handles_frontend_addon_context_action_event():
         lifecycle=addons_module.AddonLifecycleSpec(on_context_action=_on_context_action),
     )
 
-    view = MolSysView(debug_js=True)
+    view = View(debug_js=True)
     payload = {
         "event": "interaction_context_action",
         "action": "addon_context_action",
@@ -1180,7 +1180,7 @@ def test_view_handles_addon_manager_context_actions():
             name="topomt",
         )
     )
-    view = MolSysView(debug_js=True)
+    view = View(debug_js=True)
     assert view.addons.is_enabled("topomt") is True
 
     # Test addon_disable
@@ -1227,7 +1227,7 @@ def test_view_handles_addon_manager_context_actions():
 
 def test_view_addons_sync_runtime_summary_message():
     addons.clear()
-    view = MolSysView()
+    view = View()
     sent: list[dict] = []
     view._ready = True  # noqa: SLF001
     view.widget.send = lambda msg: sent.append(msg)  # type: ignore[assignment]
@@ -1313,7 +1313,7 @@ def test_view_addons_materialize_workbench_and_export_entry_payloads():
     sys.modules[module.__name__] = module
 
     sent: list[dict] = []
-    view = MolSysView()
+    view = View()
     view._ready = True  # noqa: SLF001
     view.widget.send = lambda msg: sent.append(msg)  # type: ignore[assignment]
 
@@ -1369,7 +1369,7 @@ def test_view_addons_refresh_runtime_summary_after_context_action():
         view._fake_overlay_count = getattr(view, "_fake_overlay_count", 0) + 1
 
     sent: list[dict] = []
-    view = MolSysView(debug_js=True)
+    view = View(debug_js=True)
     view._ready = True  # noqa: SLF001
     view.widget.send = lambda msg: sent.append(msg)  # type: ignore[assignment]
 
@@ -1499,7 +1499,7 @@ def test_addon_panel_widget_lifecycle_hooks():
 def test_unmounting_an_addon_panel_closes_its_widget_and_layout():
     from ipywidgets.widgets.widget import _instances
 
-    view = MolSysView()
+    view = View()
     panel = _EchoPanel(view=view)
     panel_id = panel.model_id
     layout_id = panel.layout.model_id
@@ -1542,7 +1542,7 @@ def test_resolve_panel_widget_returns_none_when_no_widget_class():
             panels=(AddonPanelSpec(id="main", title="Main", entry="nopanel.panels.main"),),
         )
         addons.register(addon)
-        view = MolSysView.__new__(MolSysView)
+        view = View.__new__(View)
         from molsysviewer.addons import ViewAddonsManager
 
         mgr = ViewAddonsManager(view, addons)
@@ -1581,7 +1581,7 @@ def test_addon_panel_widget_state_is_bound_to_view_and_addon_namespace():
                 panels=(AddonPanelSpec(id="main", title="B", widget_class="_test_state_panel_mod._PanelB"),),
             )
         )
-        with MolSysView() as view:
+        with View() as view:
             panel_a = view.addons.resolve_panel_widget("addon-a", "main")
             panel_b = view.addons.resolve_panel_widget("addon-b", "main")
             try:
@@ -1632,7 +1632,7 @@ def test_resolve_panel_widget_returns_instance():
             ),
         )
         addons.register(addon)
-        view = MolSysView.__new__(MolSysView)
+        view = View.__new__(View)
         from molsysviewer.addons import ViewAddonsManager
 
         mgr = ViewAddonsManager(view, addons)

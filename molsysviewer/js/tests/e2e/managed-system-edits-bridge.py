@@ -52,7 +52,7 @@ class ReceivingWidget(MolSysViewerWidget):
 
 messages = []
 with msv.demo["pentalanine"] as source:
-    with msv.MolSysView(transport=ReceivingWidget()) as view:
+    with msv.View(transport=ReceivingWidget()) as view:
         view.load(source.molsys, structure_indices=[0, 8, 3])
         view.regions.add(selection=[0, 2, 4], tag="receiving-region")
         tools = view.addons.molsysmt if msv.addons.contains("molsysmt") else None

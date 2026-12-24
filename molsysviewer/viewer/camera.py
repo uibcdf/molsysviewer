@@ -28,7 +28,7 @@ class _CameraReceipt(NamedTuple):
 
 
 class CameraManager:
-    """Controls all camera operations for a MolSysView.
+    """Controls all camera operations for a View.
 
     Access via ``view.camera``.
 

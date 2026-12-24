@@ -15,7 +15,7 @@ import pytest
 from molsysviewer._private.exceptions import ArgumentError
 from molsysviewer.demo import demo
 
-from molsysviewer import MolSysView
+from molsysviewer import View
 
 
 @pytest.fixture
@@ -113,7 +113,7 @@ def test_the_conditional_rule_stays_in_the_body(view):
     ],
 )
 def test_set_dimensions_accepts_independent_css_sizes(dimensions, expected):
-    with MolSysView() as view:
+    with View() as view:
         layout = view.widget.layout
         layout.width, layout.height = "560px", "480px"
         view.set_dimensions(**dimensions)
@@ -121,7 +121,7 @@ def test_set_dimensions_accepts_independent_css_sizes(dimensions, expected):
 
 
 def test_set_dimensions_refuses_an_invalid_height_before_updating_width():
-    with MolSysView() as view:
+    with View() as view:
         before = (view.widget.layout.width, view.widget.layout.height)
         with pytest.raises(ArgumentError, match="height"):
             view.set_dimensions(width="810px", height=True)

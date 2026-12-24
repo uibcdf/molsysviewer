@@ -25,7 +25,7 @@ def source():
 
 
 def _view(source):
-    view = msv.MolSysView(debug_js=True)
+    view = msv.View(debug_js=True)
     view.widget.send = lambda _message: None
     view.load(
         [source, source],

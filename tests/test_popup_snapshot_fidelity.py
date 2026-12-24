@@ -10,11 +10,11 @@ import molsysmt as msm
 import pytest
 import pyunitwizard as puw
 
-from molsysviewer import MolSysView
+from molsysviewer import View
 
 
-def _view() -> MolSysView:
-    v = MolSysView()
+def _view() -> View:
+    v = View()
     v.load(msm.systems["pentalanine"]["traj_pentalanine.h5msm"])
     return v
 

@@ -62,7 +62,7 @@ def _whole(messages):
 
 @pytest.mark.parametrize("with_shape", [False, True], ids=["empty", "absolute-shape-only"])
 def test_empty_popup_and_standalone_summaries_preserve_scene_without_invalid_form_probes(tmp_path, with_shape):
-    with msv.MolSysView() as view:
+    with msv.View() as view:
         if with_shape:
             view.shapes.add_sphere(center=puw.quantity([1, 2, 3], "nm"), radius="0.2 nm", tag="absolute-site")
         before = deepcopy(view.export_state())

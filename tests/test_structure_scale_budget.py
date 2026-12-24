@@ -103,7 +103,7 @@ def test_the_public_setter_rejects_nonsense(bad):
 def test_a_real_load_within_budget_does_not_warn():
     import molsysmt as msm
 
-    view = msv.MolSysView()
+    view = msv.View()
     with warnings.catch_warnings():
         warnings.simplefilter("error", StructureScaleWarning)
         view.load(msm.systems["pentalanine"]["traj_pentalanine.h5msm"])
@@ -116,7 +116,7 @@ def test_a_real_load_over_a_lowered_budget_warns():
     original = scale_budget.DEFAULT_COORDINATE_BUDGET_BYTES
     try:
         msv.config.set_structure_scale_budget(1024)  # 1 KB: anything real exceeds it
-        view = msv.MolSysView()
+        view = msv.View()
         with pytest.warns(StructureScaleWarning):
             view.load(msm.systems["pentalanine"]["traj_pentalanine.h5msm"])
     finally:

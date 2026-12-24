@@ -113,7 +113,7 @@ def main():
             ),
         )
     )
-    view = msv.MolSysView(viewer_mode="standard", controls_mode="compact")
+    view = msv.View(viewer_mode="standard", controls_mode="compact")
     # Start genuinely empty; registration/activation is tested after mounting.
     runpy.run_path(str(Path(__file__).with_name("canvas-popup-bridge.py")))["serve"](view, fixture_event)
 

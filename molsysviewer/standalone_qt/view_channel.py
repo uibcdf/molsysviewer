@@ -1,6 +1,6 @@
-"""A widget-like transport that backs a persistent MolSysView with the Qt bridge.
+"""A widget-like transport that backs a persistent View with the Qt bridge.
 
-In Jupyter the `MolSysView` talks to the frontend through an AnyWidget
+In Jupyter the `View` talks to the frontend through an AnyWidget
 (`view.widget`): `widget.send(...)` for outgoing messages, `widget.on_msg(...)`
 for incoming events, and synced traits for config + `initial_messages` for the
 pre-ready queue.
@@ -8,7 +8,7 @@ pre-ready queue.
 In the Qt standalone there is no AnyWidget. `QtViewChannel` implements the small
 subset of that interface the view actually uses, routing outgoing messages
 through the `QtMessageBridge` and delivering the bridge's product events back to
-the view's `on_msg` handler. This lets the *same* MolSysView drive the Qt shell,
+the view's `on_msg` handler. This lets the *same* View drive the Qt shell,
 so loads, rebuilds, interactions and movie export all work like in Jupyter.
 """
 

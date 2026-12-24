@@ -9,16 +9,16 @@ bootstrap in silence. This sweep turns that into a red test.
 import molsysmt as msm
 import pyunitwizard as puw
 
-from molsysviewer import MolSysView
+from molsysviewer import View
 
 
-def _view() -> MolSysView:
-    view = MolSysView()
+def _view() -> View:
+    view = View()
     view.load(msm.systems["pentalanine"]["traj_pentalanine.h5msm"])
     return view
 
 
-def _populated_view() -> MolSysView:
+def _populated_view() -> View:
     """One live object of every kind the registries can hold."""
     view = _view()
     view.regions.add("atom_index < 6", tag="reg")

@@ -9,7 +9,7 @@ from urllib.parse import parse_qs, urlsplit
 import aiohttp
 import pytest
 from molsysviewer.remote import RemoteSessionService
-from molsysviewer.viewer import MolSysView
+from molsysviewer.viewer import View
 from yarl import URL
 
 PDB_TEXT = b"""\
@@ -47,7 +47,7 @@ def test_worker_monitor_recovers_once_and_renegotiates_the_attached_client():
 
     async def probe() -> None:
         service = RemoteSessionService(ice_servers=({"urls": "stun:example.test"},))
-        view = MolSysView(transport=service.channel)
+        view = View(transport=service.channel)
         socket = FakeSocket()
         worker = FakeWorker()
         host = service.worker_host
@@ -120,7 +120,7 @@ def _registration(service: RemoteSessionService) -> dict:
 def test_client_rendering_uses_the_same_authenticated_gateway_without_a_worker():
     async def probe() -> None:
         service = RemoteSessionService(render_on="client")
-        view = MolSysView(transport=service.channel)
+        view = View(transport=service.channel)
         try:
             client_url = await service.start()
             split = urlsplit(client_url)
@@ -261,7 +261,7 @@ def _panel_snapshot_request(service: RemoteSessionService) -> dict:
 def test_session_auth_registration_signaling_input_and_command_share_one_identity():
     async def probe() -> None:
         service = RemoteSessionService()
-        view = MolSysView(transport=service.channel)
+        view = View(transport=service.channel)
         try:
             client_url = await service.start()
             split = urlsplit(client_url)
@@ -442,8 +442,8 @@ def test_two_loopback_sessions_keep_cookies_and_artifacts_isolated():
     async def probe() -> None:
         first = RemoteSessionService(render_on="client")
         second = RemoteSessionService(render_on="client")
-        first_view = MolSysView(transport=first.channel)
-        second_view = MolSysView(transport=second.channel)
+        first_view = View(transport=first.channel)
+        second_view = View(transport=second.channel)
         try:
             first_url, second_url = await asyncio.gather(first.start(), second.start())
             first_token = parse_qs(urlsplit(first_url).fragment)["token"][0]
@@ -500,7 +500,7 @@ def test_two_loopback_sessions_keep_cookies_and_artifacts_isolated():
 def test_rejected_websocket_peers_do_not_poison_health_or_consume_the_client_slot():
     async def probe() -> None:
         service = RemoteSessionService(render_on="client")
-        view = MolSysView(transport=service.channel)
+        view = View(transport=service.channel)
         try:
             client_url = await service.start()
             token = parse_qs(urlsplit(client_url).fragment)["token"][0]
@@ -566,7 +566,7 @@ def test_rejected_websocket_peers_do_not_poison_health_or_consume_the_client_slo
 def test_authentication_failures_are_bounded_without_locking_out_the_valid_token():
     async def probe() -> None:
         service = RemoteSessionService(render_on="client")
-        view = MolSysView(transport=service.channel)
+        view = View(transport=service.channel)
         try:
             client_url = await service.start()
             token = parse_qs(urlsplit(client_url).fragment)["token"][0]
@@ -605,7 +605,7 @@ def test_authentication_failures_are_bounded_without_locking_out_the_valid_token
 def test_auth_and_client_websocket_have_limits_separate_from_molecular_uploads():
     async def probe() -> None:
         service = RemoteSessionService(render_on="client")
-        view = MolSysView(transport=service.channel)
+        view = View(transport=service.channel)
         try:
             client_url = await service.start()
             token = parse_qs(urlsplit(client_url).fragment)["token"][0]

@@ -14,7 +14,7 @@ from .scene_history import records_scene_history
 
 
 class AnnotationsManager:
-    """Annotation manager bound to a MolSysView."""
+    """Annotation manager bound to a View."""
 
     def __init__(self, view: Any) -> None:
         self._view = view

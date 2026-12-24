@@ -29,7 +29,7 @@ import molsysmt as msm
 import numpy as np
 from molsysviewer.loaders.array_native_molsys import serialize_array_native_molsys
 
-from molsysviewer import MolSysView
+from molsysviewer import View
 from molsysviewer import pyunitwizard as puw
 
 MIB = 1024 * 1024
@@ -190,7 +190,7 @@ def run_worker(case: str, n_structures: int) -> dict:
     binary_bytes = sum(array.nbytes for array in payload.arrays)
     metadata_bytes = len(json.dumps(payload.metadata, separators=(",", ":")).encode())
 
-    view = MolSysView()
+    view = View()
     started = time.perf_counter()
     view.load(molsys, skip_digestion=True)
     load_registration_ms = (time.perf_counter() - started) * 1000

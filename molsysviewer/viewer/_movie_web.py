@@ -21,7 +21,7 @@ from .visual_capture import _capture_owned_call
 
 
 def _presentation(movie, width, height, include_overlays):
-    from . import MolSysView
+    from . import View
 
     view = movie._view
     check_movie_revision(movie)
@@ -40,7 +40,7 @@ def _presentation(movie, width, height, include_overlays):
 
     # Borrow the scientific object exactly as state-import preflight does. Only
     # this isolated scene owner is restored; no molecular preparation is run.
-    with MolSysView() as candidate:
+    with View() as candidate:
         candidate._chemical_state = view._chemical_state
         candidate.apply_system_edit(view.molsys, load_blocks="collapse", interactions_policy="preserve")
         candidate._restore_state_contents(deepcopy(baseline), clear_first=True, on_conflict="raise")

@@ -2,7 +2,7 @@ import pytest
 from molsysviewer.demo import demo
 from molsysviewer.layers import LayersManager
 
-from molsysviewer import MolSysView
+from molsysviewer import View
 from molsysviewer import pyunitwizard as puw
 
 CANONICAL_MANAGER_METHODS = (
@@ -20,7 +20,7 @@ CANONICAL_MANAGER_METHODS = (
 
 
 def test_scene_managers_expose_canonical_callable_surface():
-    view = MolSysView()
+    view = View()
 
     for manager in (
         view.regions,
@@ -54,7 +54,7 @@ def test_info_of_a_single_tag_returns_a_dict_in_every_domain():
 
 
 def test_info_of_a_missing_tag_raises_valueerror_in_every_domain():
-    view = MolSysView()
+    view = View()
 
     for manager in (
         view.regions,
@@ -68,7 +68,7 @@ def test_info_of_a_missing_tag_raises_valueerror_in_every_domain():
 
 
 def test_layers_manager_add_preserves_kind_and_explicit_meta():
-    view = MolSysView()
+    view = View()
 
     layer = view.layers.add("analysis", kind="shape", meta={"owner": "test"}, skip_digestion=True)
 
@@ -132,14 +132,14 @@ def test_user_layer_survives_becoming_empty_but_auto_layer_does_not():
 
 
 def test_layers_manager_add_rejects_misspelled_keyword():
-    view = MolSysView()
+    view = View()
 
     with pytest.raises(TypeError):
         view.layers.add("analysis", kidn="shape", skip_digestion=True)
 
 
 def test_layers_manager_rejects_duplicate_tag_within_its_domain():
-    view = MolSysView()
+    view = View()
     view.layers.add("analysis", skip_digestion=True)
 
     with pytest.raises(ValueError):
@@ -147,7 +147,7 @@ def test_layers_manager_rejects_duplicate_tag_within_its_domain():
 
 
 def test_retired_layer_and_shape_aliases_are_absent():
-    view = MolSysView()
+    view = View()
 
     assert not hasattr(view, "new_layer")
     assert not hasattr(view.shapes, "add_gaussian_isosurface")
@@ -177,7 +177,7 @@ def test_shapes_manager_lifecycle_targets_only_namesake_shape():
 
 
 def test_shapes_manager_count_records_and_generic_add_are_live():
-    view = MolSysView()
+    view = View()
 
     shape = view.shapes.add(
         "sphere",

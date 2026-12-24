@@ -12,18 +12,18 @@ from .._private.argdigest import digest
 from .._private.scale_budget import check_structure_scale
 
 if TYPE_CHECKING:
-    from ..viewer import MolSysView
+    from ..viewer import View
 
 
 def _is_all_selector(value: Any) -> bool:
     return value is None or (isinstance(value, str) and value == "all")
 
 
-def ensure_view(view: "MolSysView" | None = None) -> "MolSysView":
+def ensure_view(view: "View" | None = None) -> "View":
     if view is None:
-        from ..viewer import MolSysView
+        from ..viewer import View
 
-        view = MolSysView()
+        view = View()
     return view
 
 
@@ -128,9 +128,9 @@ def load_from_molsysmt(
     structure_indices: str | Any = "all",
     syntax: str = "MolSysMT",
     label: str | None = None,
-    view: "MolSysView | None" = None,
+    view: "View | None" = None,
     skip_digestion: bool = False,
-) -> "MolSysView":
+) -> "View":
     """Convert a MolSysMT-compatible input and register a lazy load projection."""
     view = ensure_view(view)
     prepared = _prepare_molsysmt_load(

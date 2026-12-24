@@ -1,8 +1,8 @@
-"""Playback argument digesters for ``MolSysView.play()``.
+"""Playback argument digesters for ``View.play()``.
 
 `play()` was unusable from the public API: every argument defaults to ``None``,
 but `mode` and `step` rejected ``None`` outright, and `mode`/`direction` only
-recognised the ``molsysviewer.player.*`` callers — while `MolSysView.play()`
+recognised the ``molsysviewer.player.*`` callers — while `View.play()`
 normalises to ``molsysviewer.viewer.play``. So even an explicit, valid mode was
 refused from the public entry point.
 """

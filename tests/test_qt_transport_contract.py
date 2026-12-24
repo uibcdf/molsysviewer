@@ -67,13 +67,13 @@ def test_qt_messages_are_not_enveloped():
 def _live_view(source, *, version=1, threshold=1):
     from molsysviewer.standalone_qt.utils import QtMessageBridge
 
-    from molsysviewer import MolSysView
+    from molsysviewer import View
 
     # A real connector held before page readiness: inspect its queued wire data
     # without importing Qt or pretending that a browser acknowledged it.
     bridge = QtMessageBridge(None, None)
     bridge.payload_ref_threshold_bytes = threshold
-    view = MolSysView(transport=QtViewChannel(bridge))
+    view = View(transport=QtViewChannel(bridge))
     view.load(source, structure_indices=[8, 0, 3])
     view._handle_frontend_event({"event": "ready", "capabilities": {"array_native_molsys_ref": [version]}})
     return view, bridge

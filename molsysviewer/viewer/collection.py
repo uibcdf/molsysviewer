@@ -10,7 +10,7 @@ from smonitor import signal
 from .._private.argdigest import digest
 
 if TYPE_CHECKING:
-    from .core import MolSysView
+    from .core import View
 
 __all__ = ["Viewer"]
 
@@ -23,7 +23,7 @@ def _display_title(title: str) -> str:
     return title.strip()
 
 
-def _detach_closed_view(view: MolSysView) -> None:
+def _detach_closed_view(view: View) -> None:
     with _MEMBERSHIP_LOCK:
         owner = view._viewer
         if owner is not None:
@@ -41,7 +41,7 @@ class Viewer:
 
     @signal(tags=["viewer", "collection"])
     @digest()
-    def __init__(self, *views: MolSysView, title: str = "MolSysViewer", skip_digestion: bool = False):
+    def __init__(self, *views: View, title: str = "MolSysViewer", skip_digestion: bool = False):
         self._title = _display_title(title)
         self._closed = False
         self._presentation = None
@@ -57,17 +57,17 @@ class Viewer:
                 view._viewer = self
 
     @staticmethod
-    def _empty_view() -> MolSysView:
-        from .core import MolSysView
+    def _empty_view() -> View:
+        from .core import View
 
-        return MolSysView()
+        return View()
 
     @staticmethod
-    def _check_new_view(view: MolSysView) -> None:
-        from .core import MolSysView
+    def _check_new_view(view: View) -> None:
+        from .core import View
 
-        if not isinstance(view, MolSysView):
-            raise TypeError("A Viewer only accepts MolSysView instances.")
+        if not isinstance(view, View):
+            raise TypeError("A Viewer only accepts View instances.")
         if view.closed:
             raise ValueError("A closed view cannot join a Viewer.")
         if view._viewer is not None:
@@ -77,14 +77,14 @@ class Viewer:
         if self._closed:
             raise RuntimeError("This Viewer is closed.")
 
-    def _member_index(self, view: MolSysView) -> int:
+    def _member_index(self, view: View) -> int:
         self._require_open()
         for index, member in enumerate(self._views):
             if member is view:
                 return index
         raise ValueError("The view is not a member of this Viewer.")
 
-    def _prepare_removal(self, view: MolSysView):
+    def _prepare_removal(self, view: View):
         index = self._member_index(view)
         remaining = self._views[:index] + self._views[index + 1 :]
         if not remaining:
@@ -96,7 +96,7 @@ class Viewer:
                 self._display_for(active)
         return remaining, active
 
-    def _commit_removal(self, view: MolSysView, remaining: list[MolSysView], active: MolSysView) -> None:
+    def _commit_removal(self, view: View, remaining: list[View], active: View) -> None:
         view._viewer = None
         self._views = remaining
         self._active_view = active
@@ -108,7 +108,7 @@ class Viewer:
         if self._presentation is not None:
             self._presentation.publish_membership()
 
-    def _display_for(self, view: MolSysView):
+    def _display_for(self, view: View):
         from ..widget import MolSysViewerWidget
 
         if view._widget is not None and not isinstance(view._widget, MolSysViewerWidget):
@@ -144,13 +144,13 @@ class Viewer:
             self._publish_membership()
 
     @property
-    def views(self) -> tuple[MolSysView, ...]:
+    def views(self) -> tuple[View, ...]:
         """Return an ordered snapshot of the current members."""
         with _MEMBERSHIP_LOCK:
             return tuple(self._views)
 
     @property
-    def active_view(self) -> MolSysView | None:
+    def active_view(self) -> View | None:
         """Return the logically selected view while the Viewer is open."""
         with _MEMBERSHIP_LOCK:
             return self._active_view
@@ -162,7 +162,7 @@ class Viewer:
 
     @signal(tags=["viewer", "collection"])
     @digest()
-    def add_view(self, view: MolSysView, *, skip_digestion: bool = False) -> None:
+    def add_view(self, view: View, *, skip_digestion: bool = False) -> None:
         """Append a detached view and keep the current selection."""
         with _MEMBERSHIP_LOCK:
             self._require_open()
@@ -173,7 +173,7 @@ class Viewer:
 
     @signal(tags=["viewer", "collection"])
     @digest()
-    def activate_view(self, view: MolSysView, *, skip_digestion: bool = False) -> None:
+    def activate_view(self, view: View, *, skip_digestion: bool = False) -> None:
         """Select a member, requesting a draw first when a collection output is live."""
         with _MEMBERSHIP_LOCK:
             self._member_index(view)
@@ -187,9 +187,7 @@ class Viewer:
 
     @signal(tags=["viewer", "collection"])
     @digest()
-    async def activate_view_async(
-        self, view: MolSysView, *, timeout: float = 30.0, skip_digestion: bool = False
-    ) -> None:
+    async def activate_view_async(self, view: View, *, timeout: float = 30.0, skip_digestion: bool = False) -> None:
         """Wait until an eligible collection output draws and presents the member."""
         from .frontend_requests import FrontendRequestError
 
@@ -205,7 +203,7 @@ class Viewer:
 
     @signal(tags=["viewer", "collection"])
     @digest()
-    def remove_view(self, view: MolSysView, *, skip_digestion: bool = False) -> MolSysView:
+    def remove_view(self, view: View, *, skip_digestion: bool = False) -> View:
         """Detach a member and return the same open view."""
         with _MEMBERSHIP_LOCK:
             self._commit_removal(view, *self._prepare_removal(view))
@@ -214,7 +212,7 @@ class Viewer:
 
     @signal(tags=["viewer", "collection"])
     @digest()
-    def move_view(self, view: MolSysView, destination: Viewer, *, skip_digestion: bool = False) -> None:
+    def move_view(self, view: View, destination: Viewer, *, skip_digestion: bool = False) -> None:
         """Transfer a member to the end of a different collection."""
         if not isinstance(destination, Viewer):
             raise TypeError("The destination must be a Viewer.")

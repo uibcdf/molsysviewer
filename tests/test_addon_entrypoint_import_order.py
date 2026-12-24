@@ -22,7 +22,7 @@ def _provider(tmp_path: Path, *, deferred: bool, callable_entry: bool) -> None:
         else 'addon = AddonSpec(name="review-import-order", panels=(panel,))\n'
     )
     (tmp_path / "review_import_order.py").write_text(
-        "from molsysviewer import AddonSpec, AddonPanelSpec, AddonLifecycleSpec, MolSysView\n"
+        "from molsysviewer import AddonSpec, AddonPanelSpec, AddonLifecycleSpec, View\n"
         + ('from molsysviewer import addons\naddons.discover(modules=["review_import_order"])\n' if deferred else "")
         + "calls = 0\n"
         + 'panel = AddonPanelSpec(id="review", title="Review", entry="review.panel")\n'
@@ -61,7 +61,7 @@ def test_root_specs_register_complete_entrypoints_without_false_import_failures(
     _provider(tmp_path, deferred=deferred, callable_entry=callable_entry)
     first_import = {
         "addon": "",
-        "types": "from molsysviewer import MolSysView, AddonSpec",
+        "types": "from molsysviewer import View, AddonSpec",
         "registry": "from molsysviewer import addons",
     }[import_order]
     code = f"""
@@ -79,7 +79,7 @@ assert "valid add-on contract" in failures["entry-point:review-invalid-contract"
 assert "review real import failure" in failures["entry-point:review-broken-import"]["reason"]
 assert "RuntimeError" in failures["entry-point:review-broken-import"]["traceback"]
 assert registry.lifecycle_for("review-import-order").on_enable is provider.on_enable
-views = [msv.MolSysView(), msv.MolSysView()]
+views = [msv.View(), msv.View()]
 try:
     assert all(view.review_enabled for view in views)
     assert all("review-import-order" in view.addons.available() for view in views)
@@ -105,8 +105,8 @@ def test_constructing_view_discovers_entrypoints_without_accessing_root_registry
     code = f"""
 import sys
 sys.path[:0] = [{str(tmp_path)!r}, {str(ROOT)!r}]
-from molsysviewer import MolSysView
-view = MolSysView()
+from molsysviewer import View
+view = View()
 try:
     assert "review-import-order" in view.addons.available()
     assert view.review_enabled
@@ -127,7 +127,7 @@ registry = msv.addons
 assert registry.contains("review-import-order")
 registry.clear()
 assert msv.addons.names() == []
-view = msv.MolSysView()
+view = msv.View()
 try:
     assert view.addons.available() == []
     assert not hasattr(view, "review_enabled")
@@ -167,7 +167,7 @@ import molsysviewer as msv
 import review_rescan_provider as provider
 from molsysviewer.viewer.panel_actions.addons import addon_rescan
 
-with msv.MolSysView() as view:
+with msv.View() as view:
     registry = msv.addons
     original = registry.get("review-rescan")
     assert original.package == "original"

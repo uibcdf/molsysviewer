@@ -4,7 +4,7 @@ from collections.abc import Iterator, Mapping
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from .viewer.core import MolSysView
+    from .viewer.core import View
 from dataclasses import dataclass
 
 from .new_view import new_view
@@ -17,7 +17,7 @@ class _DemoSpec:
     resource_filename: str
 
 
-class DemoCatalog(Mapping[str, "MolSysView"]):
+class DemoCatalog(Mapping[str, "View"]):
     """Dictionary-like access to built-in demo views.
 
     Access demos by key:
@@ -27,7 +27,7 @@ class DemoCatalog(Mapping[str, "MolSysView"]):
 
     Notes
     -----
-    - Each access returns a **fresh** `MolSysView` instance (no shared state).
+    - Each access returns a **fresh** `View` instance (no shared state).
     - Demo systems are sourced from MolSysMT's own system registry
       (``molsysmt.systems``), the ecosystem's single source of truth for
       molecular data. MolSysViewer does not vendor its own copies, so the

@@ -19,7 +19,7 @@ class _ReceivingWidget(MolSysViewerWidget):
 @pytest.fixture
 def view():
     with msv.demo["pentalanine"] as source:
-        with msv.MolSysView(transport=_ReceivingWidget()) as result:
+        with msv.View(transport=_ReceivingWidget()) as result:
             result.load(source.molsys, structure_indices=[0, 8, 3])
             yield result
 

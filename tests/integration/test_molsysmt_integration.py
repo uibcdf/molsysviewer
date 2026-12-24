@@ -4,7 +4,7 @@ msm = pytest.importorskip("molsysmt")
 
 from molsysviewer.loaders.json_molsys import serialize_json_molsys
 
-from molsysviewer import MolSysView
+from molsysviewer import View
 
 PDB_TEXT = """\
 ATOM      1  N   MET A   1      11.104  13.207   8.551  1.00 20.00           N
@@ -16,7 +16,7 @@ END
 
 
 def test_load_string_uses_molsysmt():
-    view = MolSysView(debug_js=True)
+    view = View(debug_js=True)
     view.load(PDB_TEXT)
     assert view._molsys is not None
     expected_atoms = msm.get(view._molsys, element="atom", n_atoms=True)
@@ -32,7 +32,7 @@ def test_load_molsys_payload_or_direct_json_fallback():
     payload = serialize_json_molsys(molsys)
     assert payload["structures"]
 
-    view = MolSysView(debug_js=True)
+    view = View(debug_js=True)
     view.load(molsys)
     assert view._molsys is not None
     expected_atoms = msm.get(view._molsys, element="atom", n_atoms=True)

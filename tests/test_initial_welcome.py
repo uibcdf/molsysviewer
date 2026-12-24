@@ -5,7 +5,7 @@ import molsysviewer as msv
 
 def test_prepared_molecular_view_and_explicit_reset_publish_initial_intent():
     source = msv.demo["dialanine"]
-    view = msv.MolSysView()
+    view = msv.View()
     try:
         assert view.widget.has_molecular_system is False
         view.load(source.molsys)

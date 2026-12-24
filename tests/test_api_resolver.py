@@ -17,7 +17,7 @@ def _run_resolver(corpus: Path) -> subprocess.CompletedProcess[str]:
 
 def test_api_resolver_accepts_live_view_api(tmp_path):
     (tmp_path / "valid.md").write_text(
-        "```python\nview.regions.tags()\nviewer.MolSysView()\n```\n",
+        "```python\nview.regions.tags()\nviewer.View()\n```\n",
         encoding="utf-8",
     )
 

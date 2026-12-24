@@ -35,7 +35,7 @@ if str(REPO_ROOT) not in sys.path:
 
 from devtools.benchmarks.representative_scale_gate import build_representative_molsys
 
-from molsysviewer import MolSysView
+from molsysviewer import View
 
 MIB = 1024 * 1024
 HISTORY_LIMIT = 25
@@ -54,7 +54,7 @@ def _peak_rss_bytes() -> int:
 def run_worker(case: str) -> dict:
     scale_case = "small" if case == "ordinary" else "large"
     molsys = build_representative_molsys(scale_case, 1)
-    view = MolSysView()
+    view = View()
     view.widget.send = lambda *args, **kwargs: None
     view.load(molsys, skip_digestion=True)
 

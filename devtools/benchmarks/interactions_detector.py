@@ -1,6 +1,6 @@
 """Measure real detectors over trajectories at the Viewer boundary.
 
-Run in a fresh Linux process. The measurements include a real MolSysView and
+Run in a fresh Linux process. The measurements include a real View and
 its coordinates; they do not represent browser/GPU throughput or a size limit.
 The default measures Buch on the complete 5,000-frame peptide demo. Other
 families repeat the known positive/empty conformations from the shared real

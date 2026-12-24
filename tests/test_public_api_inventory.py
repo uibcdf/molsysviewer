@@ -130,7 +130,7 @@ def test_inventory_callers_match_bound_mixins_and_aliased_methods(inventory):
     records = {item["path"]: item for item in inventory["callables"]}
     bound = records["view.build_popup_scene_snapshot"]
     assert bound["module"] == "molsysviewer.viewer.popup_snapshot"
-    assert bound["caller"] == records["molsysviewer.MolSysView.build_popup_scene_snapshot"]["caller"]
+    assert bound["caller"] == records["molsysviewer.View.build_popup_scene_snapshot"]["caller"]
     alias = records["view.trajectory_plot.update"]
     assert alias["caller"] == records["view.trajectory_plot.show"]["caller"]
     with demo["dialanine"] as view:

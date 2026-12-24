@@ -4,7 +4,7 @@ import pytest
 from molsysviewer.addons import AddonPanelSpec, AddonPanelWidget, AddonSpec
 from molsysviewer.remote import RemoteViewChannel
 
-from molsysviewer import MolSysView, addons
+from molsysviewer import View, addons
 
 
 class EndpointPanel(AddonPanelWidget):
@@ -51,7 +51,7 @@ def panel_view():
             ),
         )
     )
-    view = MolSysView()
+    view = View()
     view.addons.enable("endpoint-review")
     view._endpoint_transfers.register("canvas-peer", "canvas")
     view._endpoint_transfers.register("panel-peer", "panel")
@@ -248,7 +248,7 @@ def test_shared_state_merges_window_updates_and_rejects_a_retired_mount(panel_vi
     raw["selection"]["atom"] = 99
     assert primary.state["selection"]["atom"] == 1
 
-    with MolSysView() as other:
+    with View() as other:
         other.addons.enable("endpoint-review")
         event(other, "panel_navigate")
         unrelated = other._active_panel_widgets[None][2]
@@ -314,7 +314,7 @@ def test_primary_addon_uses_the_remote_connectors_default_route(panel_view):
     del panel_view  # The fixture owns registration of the real test panel type.
     sent = []
     channel = RemoteViewChannel(sent.append, render_on="client")
-    with MolSysView(transport=channel) as view:
+    with View(transport=channel) as view:
         endpoint = "browser-client:owner"
         channel.router.register_endpoint(
             endpoint,

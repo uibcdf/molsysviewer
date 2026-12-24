@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import molsysmt as msm
 
-from molsysviewer import MolSysView, demo, tools
+from molsysviewer import View, demo, tools
 
 
 def test_tools_basic_concatenate_structures_returns_new_view_from_views():
@@ -11,7 +11,7 @@ def test_tools_basic_concatenate_structures_returns_new_view_from_views():
 
     result = tools.basic.concatenate_structures([view_a, view_b], debug_js=True)
 
-    assert isinstance(result, MolSysView)
+    assert isinstance(result, View)
     assert result is not view_a
     assert result is not view_b
     assert msm.get(result._molsys, element="system", n_structures=True, skip_digestion=True) == 2  # noqa: SLF001
@@ -23,7 +23,7 @@ def test_tools_basic_concatenate_structures_accepts_molecular_systems():
 
     result = tools.concatenate_structures([molsys_a, molsys_b], debug_js=True)
 
-    assert isinstance(result, MolSysView)
+    assert isinstance(result, View)
     assert msm.get(result._molsys, element="system", n_structures=True, skip_digestion=True) == 2  # noqa: SLF001
 
 
@@ -31,7 +31,7 @@ def test_extract_returns_a_view_of_the_subset():
     view = demo["dialanine"]
 
     subset = view.extract(selection=[0, 1, 2], debug_js=True)
-    assert isinstance(subset, MolSysView)
+    assert isinstance(subset, View)
     assert msm.get(subset._molsys, element="system", n_atoms=True, skip_digestion=True) == 3  # noqa: SLF001
 
 
@@ -154,7 +154,7 @@ def test_tools_basic_extract_returns_subset_view():
 
     result = tools.extract(view, selection=[0, 1, 2], debug_js=True)
 
-    assert isinstance(result, MolSysView)
+    assert isinstance(result, View)
     assert result is not view
     assert msm.get(result._molsys, element="system", n_atoms=True, skip_digestion=True) == 3  # noqa: SLF001
 
@@ -172,7 +172,7 @@ def test_tools_basic_copy_returns_independent_view_with_scene_state():
 
     result = tools.copy(view, debug_js=True)
 
-    assert isinstance(result, MolSysView)
+    assert isinstance(result, View)
     assert result is not view
     assert result._molsys is not view._molsys  # noqa: SLF001
     assert set(result.regions) == {"frag"}
@@ -189,7 +189,7 @@ def test_tools_basic_merge_returns_new_view_from_multiple_views():
 
     result = tools.merge([view_a, view_b], debug_js=True)
 
-    assert isinstance(result, MolSysView)
+    assert isinstance(result, View)
     assert result is not view_a
     assert result is not view_b
     assert msm.get(result._molsys, element="system", n_atoms=True, skip_digestion=True) == 44  # noqa: SLF001

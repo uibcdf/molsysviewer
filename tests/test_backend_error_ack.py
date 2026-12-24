@@ -2,11 +2,11 @@ from __future__ import annotations
 
 import molsysviewer.viewer.core as core_module
 
-from molsysviewer import MolSysView
+from molsysviewer import View
 
 
 def test_frontend_context_action_error_sends_runtime_ack_and_smonitor(monkeypatch):
-    view = MolSysView()
+    view = View()
     view._ready = True  # noqa: SLF001
     sent: list[dict] = []
     emitted: list[dict] = []

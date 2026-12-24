@@ -458,7 +458,7 @@ def main(output: Path) -> None:
             print("PHASE " + phases[-1], flush=True)
             import gc
 
-            existing = {id(item) for item in gc.get_objects() if isinstance(item, msv.MolSysView)}
+            existing = {id(item) for item in gc.get_objects() if isinstance(item, msv.View)}
             shell_state = out / "shell-state.json"
             original_state = shell_state.read_bytes() if shell_state.exists() else None
             blocked = out / "caller-owned-directory.html"
@@ -474,7 +474,7 @@ def main(output: Path) -> None:
             # Observe before GC/global cleanup: failed construction owns only its
             # new View and must leave the running host and prior state alone.
             failed_views = [
-                item for item in gc.get_objects() if isinstance(item, msv.MolSysView) and id(item) not in existing
+                item for item in gc.get_objects() if isinstance(item, msv.View) and id(item) not in existing
             ]
             assert all(item.closed and item.widget._bridge._closed for item in failed_views)
             assert (shell_state.read_bytes() if shell_state.exists() else None) == original_state

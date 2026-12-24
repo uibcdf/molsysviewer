@@ -80,7 +80,7 @@ def test_fresh_lazy_import_configures_standards_before_building_summaries():
 import json
 import molsysviewer
 
-view = molsysviewer.MolSysView()
+view = molsysviewer.View()
 view.widget.send = lambda message: None
 view.scene.add_section([0.1, 0.2, 0.3], [1.0, 0.0, 0.0], tag='cut')
 print(json.dumps(view._section_summary_records()[0]))

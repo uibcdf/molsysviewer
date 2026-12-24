@@ -1,8 +1,8 @@
-from molsysviewer import MolSysView
+from molsysviewer import View
 
 
 def test_repr_mimebundle_presents_the_implicit_collection_then_pins_the_owned_view():
-    with MolSysView(debug_js=True) as view:
+    with View(debug_js=True) as view:
         service = view.addons.manager.presentations
         assert service._output is None
         first, metadata = view._repr_mimebundle_(include={"text/plain"}, exclude={"text/html"})

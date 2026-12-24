@@ -4,12 +4,12 @@ from ...exceptions import ArgumentError
 from ..helpers import normalize_viewer_caller
 
 # Playback entry points, where `direction` is a travel sense along the
-# structures rather than a 3D vector. `MolSysView.play()` normalizes to
+# structures rather than a 3D vector. `View.play()` normalizes to
 # `molsysviewer.viewer.play`, which the player-only prefix did not cover, so the
 # public call fell through to the vector branch and was rejected.
 _PLAYBACK_CALLERS = {
     "molsysviewer.viewer.play",
-    "molsysviewer.viewer.MolSysView.play",
+    "molsysviewer.viewer.View.play",
 }
 
 

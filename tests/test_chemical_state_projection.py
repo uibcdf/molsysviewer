@@ -162,7 +162,7 @@ def test_qt_array_reference_keeps_the_selected_chemical_state(two_state_system):
 
     bridge = QtMessageBridge(None, None)
     bridge.payload_ref_threshold_bytes = 1
-    with msv.MolSysView(transport=QtViewChannel(bridge)) as view:
+    with msv.View(transport=QtViewChannel(bridge)) as view:
         view.load(two_state_system, selection=[0, 1, 2], chemical_state=1)
         view._handle_frontend_event(
             {  # noqa: SLF001

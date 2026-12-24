@@ -246,10 +246,10 @@ def _documentation_blocks() -> list[tuple[str, int, str]]:
 def test_documented_panel_mode_literals_are_accepted():
     from molsysviewer._private.exceptions import ArgumentError
 
-    from molsysviewer import MolSysView
+    from molsysviewer import View
 
     rejected = []
-    with MolSysView() as view:
+    with View() as view:
         for relative, number, source in _documentation_blocks():
             for node in ast.walk(ast.parse(source)):
                 if not isinstance(node, ast.Call) or ast.unparse(node.func) != "view.set_panel_mode":

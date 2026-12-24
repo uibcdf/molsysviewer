@@ -6,7 +6,7 @@ import sys
 
 from molsysviewer.demo import demo
 from molsysviewer.remote import RemoteSessionService
-from molsysviewer.viewer import MolSysView
+from molsysviewer.viewer import View
 
 from molsysviewer import AddonPanelSpec, AddonPanelWidget, AddonSpec, AddonWorkspaceSpec, addons
 
@@ -38,7 +38,7 @@ async def main() -> None:
     addon_panel = "--addon-panel" in sys.argv
     source_view = demo["dialanine" if addon_panel else "pentalanine"]
     service = RemoteSessionService(render_on="client")
-    view = MolSysView(transport=service.channel)
+    view = View(transport=service.channel)
     if addon_panel:
         addons.register(
             AddonSpec(

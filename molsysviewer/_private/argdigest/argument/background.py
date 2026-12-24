@@ -9,14 +9,14 @@ _HTML_EXPORT_CALLERS = {
     "molsysviewer.exports.html",
     "molsysviewer.exports.ExportManager.html",
     "molsysviewer.viewer.write_html",
-    "molsysviewer.viewer.MolSysView.write_html",
+    "molsysviewer.viewer.View.write_html",
 }
 
 _HTML_VALUES = {"auto", "transparent", "white", "dark"}
 _IMAGE_VALUES = {"white", "dark", "transparent", "current"}
 _VIEW_CREATION_CALLERS = {
     "molsysviewer.new_view.new_view",
-    "molsysviewer.viewer.MolSysView.__init__",
+    "molsysviewer.viewer.View.__init__",
 }
 
 

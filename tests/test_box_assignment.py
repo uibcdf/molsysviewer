@@ -240,4 +240,4 @@ def test_current_box_survives_addition_copy_extraction_and_session(view, tmp_pat
 
 def test_assignment_requires_a_loaded_system():
     with pytest.raises(ValueError, match="No molecular system"):
-        msv.MolSysView().set_box(_cell())
+        msv.View().set_box(_cell())

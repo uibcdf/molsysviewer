@@ -8,7 +8,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from molsysviewer import AddonSpec, MolSysView, addons, demo
+from molsysviewer import AddonSpec, View, addons, demo
 from molsysviewer import pyunitwizard as puw
 
 
@@ -41,7 +41,7 @@ def confirmed(view, identifier, **overrides):
     }
 
 
-@pytest.mark.parametrize("factory", [MolSysView, lambda: demo["pentalanine"]], ids=["empty", "loaded"])
+@pytest.mark.parametrize("factory", [View, lambda: demo["pentalanine"]], ids=["empty", "loaded"])
 def test_confirmation_is_one_shot_and_transient(factory, enabled_addon):
     with factory() as view:
         placements = []
@@ -65,7 +65,7 @@ def test_confirmation_is_one_shot_and_transient(factory, enabled_addon):
 
 
 def test_wrong_canvas_or_plane_cannot_confirm_and_closure_releases_draft(enabled_addon):
-    with MolSysView() as view:
+    with View() as view:
         placements = []
         view._endpoint_transfers.register("canvas-popup:example", "canvas")
         identifier = start(view, enabled_addon, placements.append, canvas="popup")

@@ -16,7 +16,7 @@ import molsysviewer as msv
 def test_ui_preferences_use_the_same_validators_and_reject_partial_updates():
     bridge = QtMessageBridge(None, None)
     channel = QtViewChannel(bridge)
-    with msv.MolSysView(transport=channel) as view:
+    with msv.View(transport=channel) as view:
         view.widget.viewer_mode = "cinema"
         state = bridge.queue[-1]["message"]
         assert state["op"] == "set_host_ui"
@@ -40,7 +40,7 @@ def test_ui_preferences_use_the_same_validators_and_reject_partial_updates():
 def test_qt_channel_binds_the_actual_scene_owner_identity():
     bridge = QtMessageBridge(None, None)
     channel = QtViewChannel(bridge)
-    with msv.demo["dialanine"] as source, msv.MolSysView(transport=channel) as view:
+    with msv.demo["dialanine"] as source, msv.View(transport=channel) as view:
         msv.new_view(source.molsys, view=view)
         assert channel.runtime_viewer_id == view._binary_viewer_id
         assert channel.runtime_session_id == view._binary_session_id
@@ -55,7 +55,7 @@ def test_qt_channel_binds_the_actual_scene_owner_identity():
 def test_qt_channel_identity_is_idempotent_immutable_and_closed_with_its_owner():
     bridge = QtMessageBridge(None, None)
     channel = QtViewChannel(bridge)
-    with msv.demo["dialanine"] as other, msv.MolSysView(transport=channel) as view:
+    with msv.demo["dialanine"] as other, msv.View(transport=channel) as view:
         identity = view._binary_viewer_id, view._binary_session_id
         count = len(bridge.queue)
         channel.bind_runtime_identity(*identity)

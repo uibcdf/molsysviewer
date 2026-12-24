@@ -51,7 +51,7 @@ def _request(source, **kwargs):
 
 
 def test_load_choices_are_catalogue_keys_on_empty_widget_and_popups():
-    with msv.MolSysView() as view:
+    with msv.View() as view:
         sent = []
         view.widget.send = sent.append
         view._handle_frontend_event({"event": "ready"})
@@ -64,7 +64,7 @@ def test_load_choices_are_catalogue_keys_on_empty_widget_and_popups():
 
 @pytest.mark.parametrize("key", list(msv.demo))
 def test_studio_demo_is_the_bundled_source_even_when_named_like_a_pdb_id(key):
-    with msv.MolSysView() as view:
+    with msv.View() as view:
         dispatch_panel_action(view, _request({"demo": key}, label=key))
         (source,) = view.load_blocks
         assert source["label"] == key
@@ -74,7 +74,7 @@ def test_studio_demo_is_the_bundled_source_even_when_named_like_a_pdb_id(key):
 
 
 def test_studio_demo_add_replace_append_and_pair_keep_exact_indices(sources):
-    with msv.MolSysView() as view, msv.demo["pentalanine"] as original:
+    with msv.View() as view, msv.demo["pentalanine"] as original:
         demo = {"demo": "pentalanine"}
         dispatch_panel_action(view, _request([sources[0], {"demo": "dialanine"}], multiple=True, labels=["A", "B"]))
         assert [record["n_atoms"] for record in view.load_blocks] == [10, 22]

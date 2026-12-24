@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from molsysviewer import MolSysView
+from molsysviewer import View
 
 PDB_TEXT = """\
 ATOM      1  N   MET A   1      11.104  13.207   8.551  1.00 20.00           N
@@ -40,7 +40,7 @@ def test_molsysview_load_uses_molsysmt_payload():
     msm = _import_molsysmt()
     molsys = msm.convert(PDB_TEXT, to_form="molsysmt.MolSys")
 
-    view = MolSysView(debug_js=True)
+    view = View(debug_js=True)
     sent = []
     view.widget.send = lambda msg: sent.append(msg)  # type: ignore[attr-defined]
 
@@ -84,7 +84,7 @@ def test_first_load_populates_load_blocks():
     msm = _import_molsysmt()
     molsys = msm.convert(PDB_TEXT, to_form="molsysmt.MolSys")
 
-    view = MolSysView()
+    view = View()
     view.widget.send = lambda _msg: None  # type: ignore[attr-defined]
 
     view.load(molsys, label="A")
@@ -105,7 +105,7 @@ def test_first_load_no_regions_created():
     msm = _import_molsysmt()
     molsys = msm.convert(PDB_TEXT, to_form="molsysmt.MolSys")
 
-    view = MolSysView()
+    view = View()
     view.widget.send = lambda _msg: None  # type: ignore[attr-defined]
 
     view.load(molsys, label="A")
@@ -123,7 +123,7 @@ def test_registry_cleared_does_not_reset_load_blocks():
     msm = _import_molsysmt()
     molsys = msm.convert(PDB_TEXT, to_form="molsysmt.MolSys")
 
-    view = MolSysView()
+    view = View()
     view.widget.send = lambda _msg: None  # type: ignore[attr-defined]
 
     view.load(molsys, label="A")
@@ -142,7 +142,7 @@ def test_registry_cleared_does_not_wipe_regions():
     molsys_a = msm.convert(PDB_TEXT, to_form="molsysmt.MolSys")
     molsys_b = msm.convert(PDB_TEXT_B, to_form="molsysmt.MolSys")
 
-    view = MolSysView()
+    view = View()
     view.widget.send = lambda _msg: None  # type: ignore[attr-defined]
 
     view.load(molsys_a, label="A")
@@ -167,7 +167,7 @@ def test_second_load_creates_two_regions():
     molsys_a = msm.convert(PDB_TEXT, to_form="molsysmt.MolSys")
     molsys_b = msm.convert(PDB_TEXT_B, to_form="molsysmt.MolSys")
 
-    view = MolSysView()
+    view = View()
     view.widget.send = lambda _msg: None  # type: ignore[attr-defined]
 
     view.load(molsys_a, label="A")
@@ -195,7 +195,7 @@ def test_third_load_adds_one_region_keeps_existing():
     molsys_b = msm.convert(PDB_TEXT_B, to_form="molsysmt.MolSys")
     molsys_c = msm.convert(PDB_TEXT_C, to_form="molsysmt.MolSys")
 
-    view = MolSysView()
+    view = View()
     view.widget.send = lambda _msg: None  # type: ignore[attr-defined]
 
     view.load(molsys_a, label="A")

@@ -3,12 +3,12 @@ import json
 import pytest
 from molsysviewer.demo import demo
 
-from molsysviewer import MolSysView
+from molsysviewer import View
 from molsysviewer import pyunitwizard as puw
 
 
 def test_export_state_returns_json_serializable_dict():
-    view = MolSysView()
+    view = View()
     view.measurements.add_distance([0], [1], tag="d1", measurement_style={"color": "#FF0000"})
     view.measurements.add_angle([0], [1], [2], tag="ang1")
 
@@ -24,11 +24,11 @@ def test_export_state_returns_json_serializable_dict():
 
 
 def test_tag_high_water_marks_round_trip_before_next_allocation():
-    source = MolSysView()
+    source = View()
     source.measurements.add_distance([0], [1], tag="measurement7")
     state = source.export_state()
 
-    target = MolSysView()
+    target = View()
     target.import_state(state)
     created = target.measurements.add_distance([1], [2])
 
@@ -37,7 +37,7 @@ def test_tag_high_water_marks_round_trip_before_next_allocation():
 
 
 def test_export_state_captures_annotations():
-    view = MolSysView()
+    view = View()
     # Simulate annotation history directly (no structure needed)
     view._annotation_history.append(
         {  # noqa: SLF001
@@ -55,7 +55,7 @@ def test_export_state_captures_annotations():
 
 
 def test_export_state_captures_measurements():
-    view = MolSysView()
+    view = View()
     view.measurements.add_distance([0], [1], tag="d1")
     view.measurements.add_angle([0], [1], [2], tag="a1")
 
@@ -67,7 +67,7 @@ def test_export_state_captures_measurements():
 
 
 def test_export_state_captures_selections():
-    view = MolSysView()
+    view = View()
     # Inject a selection record directly (no structure needed)
     view._selection_history.append(
         {  # noqa: SLF001
@@ -93,13 +93,13 @@ def test_export_state_captures_selections():
 
 
 def test_import_state_replays_measurements():
-    source = MolSysView()
+    source = View()
     source.measurements.add_distance([0], [1], tag="d1", measurement_style={"color": "#00FF00"})
     source.measurements.add_dihedral([0], [1], [2], [3], tag="dih1")
 
     state = source.export_state()
 
-    target = MolSysView()
+    target = View()
     target.import_state(state)
 
     assert target.measurements.count() == 2
@@ -110,7 +110,7 @@ def test_import_state_replays_measurements():
 
 
 def test_import_state_replays_annotations():
-    source = MolSysView()
+    source = View()
     source._annotation_history.append(
         {  # noqa: SLF001
             "op": "add_label",
@@ -121,7 +121,7 @@ def test_import_state_replays_annotations():
 
     state = source.export_state()
 
-    target = MolSysView()
+    target = View()
     target.import_state(state)
 
     assert target.annotations.count() == 1
@@ -143,19 +143,19 @@ def test_import_state_replays_selections():
         "molecule_indices": [],
         "entity_indices": [],
     }
-    source = MolSysView()
+    source = View()
     source._selection_history.append(selection_msg)  # noqa: SLF001
 
     state = source.export_state()
 
-    target = MolSysView()
+    target = View()
     target.import_state(state)
 
     assert target.selections.contains("sel1", skip_digestion=True)
 
 
 def test_import_state_clear_first_removes_existing_state():
-    view = MolSysView()
+    view = View()
     view.measurements.add_distance([0], [1], tag="old")
 
     new_state = {"version": 2, "annotations": [], "measurements": [], "selections": [], "regions": []}
@@ -165,7 +165,7 @@ def test_import_state_clear_first_removes_existing_state():
 
 
 def test_import_state_merge_keeps_existing_measurements():
-    view = MolSysView()
+    view = View()
     view.measurements.add_distance([0], [1], tag="existing")
 
     extra_state = {
@@ -195,7 +195,7 @@ def test_import_state_merge_keeps_existing_measurements():
 
 
 def test_import_state_requires_explicit_skip_for_duplicate_selection_tags():
-    view = MolSysView()
+    view = View()
     msg = {
         "op": "save_selection",
         "tag": "sel1",
@@ -225,7 +225,7 @@ def test_export_state_numpy_int_serializable():
     """Atom indices from real MolSysMT operations are numpy.int64 — must be converted."""
     import numpy as np
 
-    view = MolSysView()
+    view = View()
     view._annotation_history.append(
         {  # noqa: SLF001
             "op": "add_label",

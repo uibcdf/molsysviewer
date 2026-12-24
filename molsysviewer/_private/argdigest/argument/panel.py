@@ -8,13 +8,13 @@ def digest_panel(panel, caller=None):
         return None
     if isinstance(panel, str) and caller in {
         "molsysviewer.viewer.set_panel_mode",
-        "molsysviewer.viewer.MolSysView.set_panel_mode",
+        "molsysviewer.viewer.View.set_panel_mode",
     }:
         if panel in {"navigate", "addons"}:
             return panel
     if isinstance(panel, str) and caller in {
         "molsysviewer.viewer.set_workspace_panel",
-        "molsysviewer.viewer.MolSysView.set_workspace_panel",
+        "molsysviewer.viewer.View.set_workspace_panel",
     }:
         panel = panel.strip()
         if panel:

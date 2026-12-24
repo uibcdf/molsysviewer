@@ -3,7 +3,7 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
-from molsysviewer import MolSysView, demo
+from molsysviewer import View, demo
 
 ROOT = Path(__file__).parents[1]
 VIEWER_PACKAGE = ROOT / "molsysviewer" / "viewer"
@@ -39,7 +39,7 @@ def test_static_export_snapshot_has_one_constructor():
 
 
 def test_closing_one_endpoint_removes_its_complete_bundle_only():
-    view = MolSysView()
+    view = View()
     canvas_id = "canvas-popup"
     panel_id = "panel-popup"
     registry = view._endpoint_transfers  # noqa: SLF001

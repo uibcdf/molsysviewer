@@ -7,7 +7,7 @@ It also defines which contracts must remain stable.
 
 You treat these as public:
 
-- `molsysviewer.MolSysView`
+- `molsysviewer.View`
 - `molsysviewer.Viewer`
 - `molsysviewer.new_view(...)`
 - `molsysviewer.load_session(...)`
@@ -22,6 +22,14 @@ You treat these as public:
 - `molsysviewer.tools.export_runtime_asset` / `molsysviewer.tools.embed_iframe` / `molsysviewer.tools.preview`
 
 If you rename, remove, or change behavior here, you update docs and add tests.
+
+### Migrating the view class
+
+This branch replaces `MolSysView` with `View` at both Python import paths.
+Use `molsysviewer.View` or `molsysviewer.viewer.View` for a scene.
+Use `molsysviewer.Viewer` for a collection. The corresponding MolSysMT
+form key is `molsysviewer.View`. Use the coordinated MolSysMT revision
+for form detection, conversion and tools discovery.
 
 ### Composing views in Python
 
@@ -186,7 +194,7 @@ Current scope clarification for `Style`:
 - `"all"`: the full system loads, the whole baseline is hidden, and a
   region tagged `"selection"` is created for the selection.
 
-`MolSysView(background=...)` and `new_view(..., background=...)` set the
+`View(background=...)` and `new_view(..., background=...)` set the
 initial canvas background. Pass `"dark"`, `"light"` or a custom color such
 as `"#1a1a2e"`. Omit the argument or pass `None` to use the default scene
 background. If you pass an existing `view` to `new_view()`, `None` preserves
@@ -252,7 +260,7 @@ without a hardcoded built-in registration. See {doc}`addons` for current limits.
 The user-facing translation table is in
 {doc}`../user/introduction/migrating_to_0_22`.
 
-`MolSysView` is also explicitly growing an inspection-oriented object API beyond the minimal viewer shell. Public user-facing methods now include:
+`View` is also explicitly growing an inspection-oriented object API beyond the minimal viewer shell. Public user-facing methods now include:
 
 - `close()`
   - `closed` reports that the view is retired, including when cleanup raises
@@ -665,10 +673,10 @@ the same tag; APIs resolve identity as `(domain, tag)`.
 
 ### Notebook rendering
 
-`MolSysView` implements the Jupyter display hook (`_repr_mimebundle_`). This means:
+`View` implements the Jupyter display hook (`_repr_mimebundle_`). This means:
 
-- If a `MolSysView` instance is the last expression in a notebook cell, it renders automatically.
-- `MolSysView.load(...)` does **not** return the viewer, so it does not trigger rendering on its own.
+- If a `View` instance is the last expression in a notebook cell, it renders automatically.
+- `View.load(...)` does **not** return the viewer, so it does not trigger rendering on its own.
 - Put `view.show()` at the end of a notebook cell to present a View. A forced
   call can display the same View again. Clearing its last output lets a later
   call present it again.
@@ -1040,7 +1048,7 @@ you must validate the docs-lite output.
 controls until needed. Explicit overrides remain available:
 
 ```python
-view = MolSysView(controls_mode="compact", panel_mode_style="floating")
+view = View(controls_mode="compact", panel_mode_style="floating")
 ```
 
 - `controls_mode="compact"`: compact panel, fullscreen, popup and Help icons.

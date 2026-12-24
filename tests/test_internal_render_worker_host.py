@@ -11,7 +11,7 @@ import aiohttp
 import pytest
 from molsysviewer.demo import demo
 from molsysviewer.remote import InternalRenderWorkerHost, RenderWorkerConfig
-from molsysviewer.viewer import MolSysView
+from molsysviewer.viewer import View
 
 
 def test_restart_accepts_a_worker_socket_that_already_detached():
@@ -29,7 +29,7 @@ def test_restart_accepts_a_worker_socket_that_already_detached():
 
     async def probe() -> None:
         host = InternalRenderWorkerHost()
-        view = MolSysView(transport=host.channel)
+        view = View(transport=host.channel)
         host.worker = FakeWorker(host)
         try:
             diagnostics = await host.restart_worker()
@@ -44,7 +44,7 @@ def test_restart_accepts_a_worker_socket_that_already_detached():
 def test_internal_host_authenticates_registration_and_preserves_binary_frames():
     async def probe() -> None:
         host = InternalRenderWorkerHost()
-        view = MolSysView(transport=host.channel)
+        view = View(transport=host.channel)
         try:
             worker_url = await host.start()
             assert worker_url.endswith("/internal/worker")
@@ -164,7 +164,7 @@ def test_internal_host_authenticates_registration_and_preserves_binary_frames():
 def test_internal_host_rejects_a_worker_with_the_wrong_session_identity():
     async def probe() -> None:
         host = InternalRenderWorkerHost()
-        view = MolSysView(transport=host.channel)
+        view = View(transport=host.channel)
         try:
             worker_url = await host.start()
             jar = aiohttp.CookieJar(unsafe=True)
@@ -215,7 +215,7 @@ def test_real_worker_loads_the_pentalanine_demo_through_array_native():
     async def probe() -> None:
         source_view = demo["pentalanine"]
         host = InternalRenderWorkerHost(RenderWorkerConfig(startup_timeout=30, shutdown_timeout=5))
-        view = MolSysView(transport=host.channel)
+        view = View(transport=host.channel)
         try:
             view.load(source_view.molsys, skip_digestion=True)
             diagnostics = await host.launch_worker()

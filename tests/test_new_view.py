@@ -22,21 +22,21 @@ def source():
     ],
 )
 def test_initial_background_is_in_scene_and_canvas_bootstrap(source, factory, background, environment, message):
-    view = msv.new_view(source, background=background) if factory else msv.MolSysView(background=background)
+    view = msv.new_view(source, background=background) if factory else msv.View(background=background)
     with view:
         assert view.export_state()["environment"]["background"] == environment
         assert message in view.build_popup_scene_snapshot("canvas", include_molecular=False)
 
 
 def test_new_view_background_can_be_applied_to_a_supplied_view(source):
-    with msv.MolSysView(background="dark") as view:
+    with msv.View(background="dark") as view:
         assert msv.new_view(source, view=view) is view
         assert view.export_state()["environment"]["background"] == {"mode": "dark"}
         assert msv.new_view(view=view, background="light") is view
         assert view.export_state()["environment"]["background"] == {"mode": "light"}
 
 
-@pytest.mark.parametrize("factory", [msv.MolSysView, msv.new_view])
+@pytest.mark.parametrize("factory", [msv.View, msv.new_view])
 def test_invalid_initial_background_does_not_allocate_widgets(factory):
     baseline = set(_instances)
     with pytest.raises(ArgumentError, match="background"):

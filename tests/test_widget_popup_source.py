@@ -1,6 +1,6 @@
 from molsysviewer.widget import MolSysViewerWidget
 
-from molsysviewer import MolSysView
+from molsysviewer import View
 
 
 def test_widget_state_syncs_small_bootstrap_not_full_runtime():
@@ -15,7 +15,7 @@ def test_widget_state_syncs_small_bootstrap_not_full_runtime():
 
 def test_popup_source_request_sends_before_ready_without_recording(monkeypatch):
     monkeypatch.setattr(MolSysViewerWidget, "_viewer_js_source", "export const popup = true;")
-    view = MolSysView()
+    view = View()
     sent = []
     view.widget.send = sent.append  # type: ignore[method-assign]
     # Do NOT force _ready: the source-request handshake happens before the
@@ -38,7 +38,7 @@ def test_widget_runtime_source_request_sends_before_ready_without_recording(monk
     # it is dropped, the bootstrap times out, and the cell renders blank. The
     # source must be sent immediately, regardless of _ready, and never recorded.
     monkeypatch.setattr(MolSysViewerWidget, "_viewer_js_source", "export default { render() {} };")
-    view = MolSysView()
+    view = View()
     sent = []
     view.widget.send = sent.append  # type: ignore[method-assign]
     assert view._ready is False  # noqa: SLF001

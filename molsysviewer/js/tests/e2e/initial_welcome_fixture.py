@@ -19,7 +19,7 @@ def main():
     parser.add_argument("--invalid", action="store_true")
     args = parser.parse_args()
     if args.empty or args.invalid:
-        view = msv.MolSysView()
+        view = msv.View()
     elif args.pdb_id:
         # Optional receiving of the reporter's exact network-backed workflow.
         view = msv.new_view("1TCD")

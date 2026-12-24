@@ -34,7 +34,7 @@ source = Path(msm.systems["T4 lysozyme L99A"]["181l.bcif.gz"])
 assert source.is_file()
 (out / "source.json").write_text(json.dumps(str(source.resolve())))
 msv.addons.register(msv.AddonSpec(name="studio-review"))
-view = msv.MolSysView()
+view = msv.View()
 view.scene.set_background("dark")
 view
 """,

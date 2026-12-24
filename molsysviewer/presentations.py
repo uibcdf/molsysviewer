@@ -138,9 +138,9 @@ class ViewPresentations:
             runtime = factory(title.strip())
             child = runtime["view"]
         elif source._widget is None or isinstance(source._widget, MolSysViewerWidget):
-            from .viewer.core import MolSysView
+            from .viewer.core import View
 
-            child = MolSysView()
+            child = View()
         else:
             raise RuntimeError("This host does not support independent result views.")
         try:

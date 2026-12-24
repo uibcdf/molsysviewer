@@ -135,7 +135,7 @@ def test_the_movie_timeline_refuses_what_it_cannot_serialise(rejected):
 # --- force -----------------------------------------------------------------
 
 
-@pytest.mark.parametrize("caller", ["molsysviewer.viewer.show", "molsysviewer.viewer.MolSysView.show"])
+@pytest.mark.parametrize("caller", ["molsysviewer.viewer.show", "molsysviewer.viewer.View.show"])
 @pytest.mark.parametrize("flag", [True, False])
 def test_force_is_a_boolean_where_show_asks_it(caller, flag):
     """Same name, unrelated question, decided by the caller."""

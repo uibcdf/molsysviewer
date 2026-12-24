@@ -34,7 +34,7 @@ def test_molsysmt_recognizes_members_independently_of_their_collection():
     from molsysmt._private.smonitor import NotSupportedFormError
 
     with msv.demo["dialanine"] as view, msv.Viewer(view) as viewer:
-        assert msm.get_form(view) == "molsysviewer.MolSysView"
+        assert msm.get_form(view) == "molsysviewer.View"
         with pytest.raises(NotSupportedFormError):
             msm.get_form(viewer)
 
@@ -61,7 +61,7 @@ def test_collection_keeps_exact_members_and_order_with_duplicate_titles():
 
 
 def test_rejected_construction_and_transfers_leave_ownership_unchanged():
-    with msv.MolSysView() as A, msv.MolSysView() as B, msv.MolSysView() as closed:
+    with msv.View() as A, msv.View() as B, msv.View() as closed:
         closed.close()
         with pytest.raises(ValueError, match="already"):
             msv.Viewer(A, A)
@@ -102,7 +102,7 @@ def test_transfer_of_last_member_replaces_source_and_keeps_destination_active():
 
 
 def test_transfer_rolls_back_when_the_last_member_cannot_be_replaced(monkeypatch):
-    with msv.MolSysView() as A, msv.MolSysView() as B:
+    with msv.View() as A, msv.View() as B:
         with msv.Viewer(A) as source, msv.Viewer(B) as destination:
 
             def unavailable():
@@ -117,7 +117,7 @@ def test_transfer_rolls_back_when_the_last_member_cannot_be_replaced(monkeypatch
 
 
 def test_closing_active_member_selects_right_then_left():
-    with msv.MolSysView() as A, msv.MolSysView() as B, msv.MolSysView() as C:
+    with msv.View() as A, msv.View() as B, msv.View() as C:
         with msv.Viewer(A, B, C) as viewer:
             viewer.activate_view(B)
             B.close()
@@ -133,8 +133,8 @@ def test_closing_active_member_selects_right_then_left():
 
 
 def test_collection_and_members_are_collectible_after_last_python_reference():
-    view = msv.MolSysView()
-    sibling = msv.MolSysView()
+    view = msv.View()
+    sibling = msv.View()
     viewer = msv.Viewer(view, sibling)
     refs = tuple(map(weakref.ref, (view, sibling, viewer)))
     del viewer, sibling
@@ -167,7 +167,7 @@ def test_display_membership_and_async_rejection_without_a_collection_renderer():
 
 
 def test_retired_collection_output_releases_its_python_owner():
-    first = msv.MolSysView()
+    first = msv.View()
     owner = msv.Viewer(first)
     output = owner.show()
     refs = weakref.ref(first), weakref.ref(owner)

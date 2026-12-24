@@ -10,7 +10,7 @@ from molsysviewer.new_view import new_view
 from smonitor import get_manager
 from smonitor.integrations import emit_from_catalog
 
-from molsysviewer import MolSysView
+from molsysviewer import View
 from tests._png_samples import png_uri
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -46,7 +46,7 @@ def test_public_wrappers_emit_signal_timeline_entries(tmp_path):
         manager._timeline.clear()
         manager._timings.clear()
 
-        scripted_view = MolSysView(debug_js=True)
+        scripted_view = View(debug_js=True)
         scripted_view.widget.send = lambda _msg: None  # type: ignore[attr-defined]
         scripted_view._request_image_export = lambda **_kwargs: {  # type: ignore[attr-defined]  # noqa: SLF001
             "event": "image_export",

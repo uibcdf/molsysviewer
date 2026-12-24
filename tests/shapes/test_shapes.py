@@ -4,7 +4,7 @@ import pyunitwizard as puw
 from molsysviewer.layers import Shape, _bounding_sphere
 from molsysviewer.shapes import ShapesManager, SphereShapes
 
-from molsysviewer import MolSysView, demo, load_session
+from molsysviewer import View, demo, load_session
 
 
 class DummyView:
@@ -33,7 +33,7 @@ def test_bounding_sphere_empty_points_returns_scene_fallback():
 
 
 def test_empty_shape_focus_warns_and_zooms_scene_center():
-    view = MolSysView()
+    view = View()
     shape = Shape(view, "empty")
     view._scene_objects[("shape", "empty")] = shape  # noqa: SLF001
     view._shape_history.append(  # noqa: SLF001
@@ -112,7 +112,7 @@ def test_shape_focus_duration_keeps_integral_and_fractional_milliseconds(time_un
 
 
 def test_interaction_site_focus_covers_the_full_glyph_batch():
-    with MolSysView() as view:
+    with View() as view:
         sites = view.shapes.add_interaction_sites(
             centers=puw.quantity([[0, 0, 0], [10, 0, 0], [20, 0, 0]], "angstrom"),
             radii=puw.quantity([6, 2, 8], "angstrom"),
@@ -235,7 +235,7 @@ def test_shapes_manager_supports_explicit_shared_layer_tag():
 
 
 def test_shared_shape_layer_retag_rewrites_history_and_live_members():
-    view = MolSysView()
+    view = View()
     first = view.shapes.add_sphere(
         center=puw.quantity([1, 2, 3], "nm"),
         radius=puw.quantity(5, "nm"),
@@ -272,7 +272,7 @@ def test_shared_shape_layer_retag_rewrites_history_and_live_members():
 
 
 def test_shapes_manager_can_move_shape_between_layers():
-    view = MolSysView()
+    view = View()
     layer = view.shapes.add_sphere(
         center=puw.quantity([1, 2, 3], "nm"),
         radius=puw.quantity(5, "nm"),
@@ -291,7 +291,7 @@ def test_shapes_manager_can_move_shape_between_layers():
 
 
 def test_sphere_shape_supports_rich_mutators_and_replay_state():
-    view = MolSysView()
+    view = View()
     layer = view.shapes.add_sphere(
         center=puw.quantity([1, 2, 3], "nm"),
         radius=puw.quantity(5, "nm"),
@@ -326,7 +326,7 @@ def test_sphere_shape_supports_rich_mutators_and_replay_state():
 
 
 def test_link_shape_supports_rich_mutators_and_replay_state():
-    view = MolSysView()
+    view = View()
     layer = view.shapes.add_links(
         coordinate_pairs=puw.quantity(
             [
@@ -359,7 +359,7 @@ def test_link_shape_supports_rich_mutators_and_replay_state():
 
 
 def test_link_shape_accepts_color_by_and_color_table():
-    view = MolSysView()
+    view = View()
     view.shapes.add_links(
         coordinate_pairs=puw.quantity(
             [
@@ -382,7 +382,7 @@ def test_link_shape_accepts_color_by_and_color_table():
 
 
 def test_link_shape_accepts_generated_chain_color_scheme():
-    view = MolSysView()
+    view = View()
     view.shapes.add_links(
         coordinate_pairs=puw.quantity(
             [
@@ -406,7 +406,7 @@ def test_link_shape_accepts_generated_chain_color_scheme():
 
 
 def test_triangle_face_shape_supports_rich_mutators_and_replay_state():
-    view = MolSysView()
+    view = View()
     layer = view.shapes.add_triangle_faces(
         vertices=puw.quantity(
             [
@@ -435,7 +435,7 @@ def test_triangle_face_shape_supports_rich_mutators_and_replay_state():
 
 
 def test_triangle_face_shape_preserves_entity_refs_in_payload():
-    view = MolSysView()
+    view = View()
     entity_refs = [
         {"kind": "topomt.face", "id": "f-1", "atoms": [0, 1, 2]},
         {"kind": "topomt.face", "id": "f-2", "atoms": [3, 4, 5]},
@@ -469,7 +469,7 @@ def test_triangle_face_shape_preserves_entity_refs_in_payload():
 
 
 def test_channel_tube_shape_supports_rich_mutators_and_replay_state():
-    view = MolSysView()
+    view = View()
     layer = view.shapes.add_channel_tube(
         centers=puw.quantity(
             [
@@ -505,7 +505,7 @@ def test_channel_tube_shape_supports_rich_mutators_and_replay_state():
 
 
 def test_channel_tube_shape_accepts_color_by_and_palette():
-    view = MolSysView()
+    view = View()
     view.shapes.add_channel_tube(
         centers=puw.quantity(
             [
@@ -531,7 +531,7 @@ def test_channel_tube_shape_accepts_color_by_and_palette():
 
 
 def test_tetrahedra_shape_supports_rich_mutators_and_replay_state():
-    view = MolSysView()
+    view = View()
     layer = view.shapes.add_tetrahedra(
         tetra_coords=puw.quantity(
             [
@@ -570,7 +570,7 @@ def test_tetrahedra_shape_supports_rich_mutators_and_replay_state():
 
 
 def test_tetrahedra_shape_preserves_entity_refs_and_face_edge_refs_in_payload():
-    view = MolSysView()
+    view = View()
     entity_refs = [{"kind": "topomt.tetra", "id": 1}]
     face_meta = [{"atoms": [0, 1, 2], "face_id": "f-1", "entity_ref": {"kind": "topomt.face", "id": "f-1"}}]
     edge_meta = [{"atoms": [0, 1], "edge_id": "e-1", "entity_ref": {"kind": "topomt.edge", "id": "e-1"}}]
@@ -616,7 +616,7 @@ def test_tetrahedra_shape_preserves_entity_refs_and_face_edge_refs_in_payload():
 
 
 def test_anisotropy_shape_supports_rich_mutators_and_replay_state():
-    view = MolSysView()
+    view = View()
     layer = view.shapes.add_anisotropy_ellipsoids(
         centers=puw.quantity([[0.0, 0.0, 0.0], [1.0, 1.0, 1.0]], "nm"),
         principal_directions=[[1.0, 0.0, 0.0], [0.0, 1.0, 0.0]],
@@ -636,7 +636,7 @@ def test_anisotropy_shape_supports_rich_mutators_and_replay_state():
 
 
 def test_anisotropy_shape_accepts_color_by_and_palette():
-    view = MolSysView()
+    view = View()
     view.shapes.add_anisotropy_ellipsoids(
         centers=puw.quantity([[0.0, 0.0, 0.0], [1.0, 1.0, 1.0]], "nm"),
         principal_directions=[[1.0, 0.0, 0.0], [0.0, 1.0, 0.0]],
@@ -654,7 +654,7 @@ def test_anisotropy_shape_accepts_color_by_and_palette():
 
 
 def test_pharmacophore_shape_supports_rich_mutators_and_replay_state():
-    view = MolSysView()
+    view = View()
     layer = view.shapes.add_interaction_sites(
         centers=puw.quantity([[0.0, 0.0, 0.0], [1.0, 1.0, 1.0]], "nm"),
         kinds=["donor", "acceptor"],
@@ -675,7 +675,7 @@ def test_pharmacophore_shape_supports_rich_mutators_and_replay_state():
 
 
 def test_displacement_shape_supports_scale_mutators_and_replay_state():
-    view = MolSysView()
+    view = View()
     layer = view.shapes.add_displacement_vectors(
         origins=puw.quantity([[0.0, 0.0, 0.0], [1.0, 0.0, 0.0]], "nm"),
         vectors=puw.quantity([[1.0, 0.0, 0.0], [0.0, 1.0, 0.0]], "nm"),
@@ -694,7 +694,7 @@ def test_displacement_shape_supports_scale_mutators_and_replay_state():
 
 
 def test_displacement_shape_accepts_color_by_and_palette():
-    view = MolSysView()
+    view = View()
     view.shapes.add_displacement_vectors(
         origins=puw.quantity([[0.0, 0.0, 0.0], [1.0, 0.0, 0.0]], "nm"),
         vectors=puw.quantity([[1.0, 0.0, 0.0], [0.0, 1.0, 0.0]], "nm"),
@@ -713,7 +713,7 @@ def test_displacement_shape_accepts_color_by_and_palette():
 
 
 def test_pharmacophore_shape_accepts_color_scheme_and_color_table():
-    view = MolSysView()
+    view = View()
     view.shapes.add_interaction_sites(
         centers=puw.quantity([[0.0, 0.0, 0.0], [1.0, 1.0, 1.0]], "nm"),
         kinds=["donor", "acceptor"],
@@ -730,7 +730,7 @@ def test_pharmacophore_shape_accepts_color_scheme_and_color_table():
 
 
 def test_pocket_blob_shape_supports_mutators_and_replay_state():
-    view = MolSysView()
+    view = View()
     layer = view.shapes.add_pocket_blob(
         centers=puw.quantity([[0.0, 0.0, 0.0], [1.0, 1.0, 1.0]], "nm"),
         radii=puw.quantity([0.4, 0.5], "nm"),
@@ -751,7 +751,7 @@ def test_pocket_blob_shape_supports_mutators_and_replay_state():
 
 
 def test_pocket_surface_shape_supports_alpha_mutator_and_replay_state():
-    view = MolSysView()
+    view = View()
     layer = view.shapes.add_pocket_surface(
         atom_indices=[0, 1, 2],
         alpha=0.3,

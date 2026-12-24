@@ -19,7 +19,7 @@ def test_preparation_is_headless_independent_and_keeps_native_return_types():
             lambda child: msv.new_view(source.molsys, selection=[0, 1, 2], structure_indices=[2, 0], view=child)
         )
         result = service.get(handle)
-        assert isinstance(result, msv.MolSysView)
+        assert isinstance(result, msv.View)
         assert result.molsys.get_n_atoms() == 3
         assert result.molsys.structures.n_structures == 2
         assert source.molsys.get_n_atoms() == 62

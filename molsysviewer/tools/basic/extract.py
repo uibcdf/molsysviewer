@@ -49,7 +49,7 @@ def extract(
     Parameters
     ----------
     view
-        Source ``MolSysView``.
+        Source ``View``.
     selection
         Atom selection expression (default ``"all"``).
     structure_indices

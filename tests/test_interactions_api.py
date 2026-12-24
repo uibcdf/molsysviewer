@@ -426,7 +426,7 @@ def test_catalog_exception_is_reconstructible_and_keeps_structured_reason():
 
 
 def test_no_system_calculation_fails_explicitly_and_discovery_is_empty():
-    view = msv.MolSysView()
+    view = msv.View()
     assert view.interactions.analyses() == []
     with pytest.raises(InteractionAnalysisError, match="Load a molecular system"):
         view.interactions.hbonds.get_buch_hbonds(name="buch")

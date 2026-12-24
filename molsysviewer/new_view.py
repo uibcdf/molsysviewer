@@ -9,7 +9,7 @@ from ._private.argdigest import digest
 from ._private.argdigest.argument.background import digest_background
 from ._private.smonitor.warnings import EmptySelectionWarning, warn
 from .loaders._chemical_state import projection_state_index
-from .viewer import MolSysView
+from .viewer import View
 
 Selection = Union[str, Sequence[int]]
 StructureIndices = Union[str, Sequence[int]]
@@ -47,7 +47,7 @@ def new_view(
     syntax: str = "MolSysMT",
     load_mode: Literal["selection", "all"] = "selection",
     debug_js: bool | None = None,
-    view: MolSysView | None = None,
+    view: View | None = None,
     skip_digestion: bool = False,
     viewer_mode: str | None = None,
     controls_mode: str | None = None,
@@ -55,10 +55,10 @@ def new_view(
     height: str = "480px",
     chemical_state: int | str = "reference",
     background: Any = None,
-) -> MolSysView:
-    """Create and return a MolSysView, optionally loading a molecular system.
+) -> View:
+    """Create and return a View, optionally loading a molecular system.
 
-    This is a convenience factory. It instantiates a MolSysView (unless one is
+    This is a convenience factory. It instantiates a View (unless one is
     provided via ``view``), calls ``view.load(...)`` with the given inputs, and
     returns the view.
 
@@ -88,7 +88,7 @@ def new_view(
 
     owns_view = view is None
     if owns_view:
-        view = MolSysView(
+        view = View(
             debug_js=debug_js,
             viewer_mode=viewer_mode,
             controls_mode=controls_mode,
@@ -124,7 +124,7 @@ def new_view(
 
 
 def _load_initial_system(
-    view: MolSysView,
+    view: View,
     molecular_system: Any,
     *,
     selection: Selection = "all",
@@ -133,7 +133,7 @@ def _load_initial_system(
     load_mode: str = "selection",
     replace: bool = False,
     chemical_state: int | str = "reference",
-) -> MolSysView:
+) -> View:
     """Shared factory/host loading policy; replacement remains a host decision."""
     if load_mode not in ("selection", "all"):
         raise ValueError("load_mode must be 'selection' or 'all'")

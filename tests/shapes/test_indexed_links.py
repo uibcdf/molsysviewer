@@ -21,7 +21,7 @@ def test_reported_pairs_on_a_tctim_subset(tmp_path):
         unit="nm",
         refs=({"id": "example-1"}, {"id": "example-2"}),
     )
-    with msv.demo["1TCD"] as seed, msv.MolSysView() as view:
+    with msv.demo["1TCD"] as seed, msv.View() as view:
         view.load(seed.molsys, selection=[603, 765, 2551, 2713])
         add_indexed_edges(view, geometry, radius="0.02 nm")
         path = tmp_path / "tctim.msv"
@@ -45,7 +45,7 @@ def test_source_links_follow_surviving_pairs_and_reopen(tmp_path):
         refs=refs,
     )
     source["model"]["roles"].clear()
-    with msv.demo["dialanine"] as seed, msv.MolSysView() as view:
+    with msv.demo["dialanine"] as seed, msv.View() as view:
         view.load(seed.molsys, selection=[2, 5, 10, 12])
         add_indexed_edges(
             view,
@@ -86,7 +86,7 @@ def test_source_links_follow_surviving_pairs_and_reopen(tmp_path):
 
 
 def test_links_reject_missing_or_ambiguous_endpoints_before_registration():
-    with msv.demo["dialanine"] as seed, msv.MolSysView() as view:
+    with msv.demo["dialanine"] as seed, msv.View() as view:
         view.load(seed.molsys, selection=[2, 5, 10, 12])
         for space, pairs, reason in (
             ("source", [[2, 5], [1, 2]], "Source atom 1 is missing"),
@@ -125,7 +125,7 @@ def test_live_edit_preserves_distinct_observations_of_the_same_pair():
 
 
 def test_explicit_source_axes_and_direct_links_leave_legacy_calls_local():
-    with msv.demo["dialanine"] as seed, msv.MolSysView() as view:
+    with msv.demo["dialanine"] as seed, msv.View() as view:
         view.load(seed.molsys, selection=[2, 5, 10, 12])
         view.shapes.add_links(atom_pairs=[[2, 5]], atom_index_space=msv.MOLECULAR_SYSTEM)
         refs = [{"model": ["B"]}]

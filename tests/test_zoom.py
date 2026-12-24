@@ -1,7 +1,7 @@
 import pytest
 from molsysviewer.demo import demo
 
-from molsysviewer import MolSysView
+from molsysviewer import View
 
 
 def _recording_view():
@@ -15,7 +15,7 @@ def _recording_view():
 
 
 def test_zoom_sends_message(monkeypatch):
-    view = MolSysView(debug_js=True)
+    view = View(debug_js=True)
     view.widget.send = lambda _msg: None  # type: ignore[attr-defined]
     view._molsys = object()
 
@@ -35,7 +35,7 @@ def test_zoom_sends_message(monkeypatch):
 
 
 def test_zoom_requires_loaded_system():
-    view = MolSysView(debug_js=True)
+    view = View(debug_js=True)
     view.widget.send = lambda _msg: None  # type: ignore[attr-defined]
     with pytest.raises(ValueError):
         view.zoom(selection="all")

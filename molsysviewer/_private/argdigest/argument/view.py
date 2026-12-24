@@ -13,11 +13,16 @@ def digest_view(view, caller=None):
     ]:
         return view
 
+    from molsysviewer.viewer import View
+
+    if isinstance(view, View):
+        return view
+
     from molsysmt.basic import get_form
 
     in_form = get_form(view)
 
-    if in_form in ["molsysviewer.MolSysView", "nglview.NGLWidget"]:
+    if in_form in ["molsysviewer.View", "nglview.NGLWidget"]:
         return view
 
     raise ArgumentError("view", value=view, caller=caller, message=None)

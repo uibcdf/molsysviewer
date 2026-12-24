@@ -1,11 +1,11 @@
 from molsysviewer.standalone_qt.utils import QtMessageBridge
 from molsysviewer.standalone_qt.view_channel import QtViewChannel
 
-from molsysviewer import MolSysView
+from molsysviewer import View
 
 
 def test_request_camera_snapshot_sends_message_when_ready(monkeypatch):
-    view = MolSysView(debug_js=True)
+    view = View(debug_js=True)
     view._ready = True  # noqa: SLF001
     sent = []
 
@@ -18,7 +18,7 @@ def test_request_camera_snapshot_sends_message_when_ready(monkeypatch):
 
 
 def test_write_html_requests_camera_snapshot_when_ready(monkeypatch, tmp_path):
-    view = MolSysView(debug_js=True)
+    view = View(debug_js=True)
     view._ready = True  # noqa: SLF001
     view.widget.send = lambda _msg: None  # type: ignore[assignment]
 
@@ -45,5 +45,5 @@ def test_camera_feedback_can_arrive_when_a_connector_registers():
             super().on_msg(callback)
             self._dispatch_event({"event": "camera_snapshot", "snapshot": pose})
 
-    with MolSysView(transport=PendingCameraChannel(QtMessageBridge(None, None))) as view:
+    with View(transport=PendingCameraChannel(QtMessageBridge(None, None))) as view:
         assert view.camera.get_snapshot() == pose

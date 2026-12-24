@@ -164,7 +164,7 @@ def test_molecular_changes_notify_the_view_through_load_edit_and_reset(view):
 
 
 def test_load_notification_observes_committed_source_regions():
-    with msv.demo["dialanine"] as source, msv.MolSysView() as view:
+    with msv.demo["dialanine"] as source, msv.View() as view:
         events = []
         view.on_molecular_change(
             lambda event: events.append((event, [block["label"] for block in view.load_blocks], view.regions.tags()))

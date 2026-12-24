@@ -59,7 +59,7 @@ class RouteResult:
 class WidgetRuntimeRouter:
     """Validate inbound envelopes and dedupe commands for the AnyWidget seam.
 
-    A single instance belongs to one ``MolSysView`` (``viewer_id``) and one live
+    A single instance belongs to one ``View`` (``viewer_id``) and one live
     attachment (``session_id``). Only the matching ``widget-host`` endpoint may
     originate messages; only ``command`` messages are deduplicated, through a
     bounded per-session set of processed ``messageId`` values.

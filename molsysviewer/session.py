@@ -126,9 +126,9 @@ def _validate_session_scene(molsys: Any, state: dict, chemical_state: int | None
     importer reads scientific data and builds independent viewer-owned objects.
     Closing the temporary view also releases its widget registry entries.
     """
-    from .viewer import MolSysView
+    from .viewer import View
 
-    with MolSysView() as candidate:
+    with View() as candidate:
         candidate._chemical_state = chemical_state
         candidate.apply_system_edit(molsys, load_blocks="collapse", interactions_policy="preserve")
         if state.get("sources") is not None and candidate._prepare_source_import(state["sources"]) is None:

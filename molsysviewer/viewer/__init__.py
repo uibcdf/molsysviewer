@@ -6,17 +6,17 @@ from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from .collection import Viewer
-    from .core import MolSysView
+    from .core import View
 
-__all__ = ["MolSysView", "Viewer"]
+__all__ = ["View", "Viewer"]
 
 
 def __getattr__(name):
-    if name == "MolSysView":
-        from .core import MolSysView
+    if name == "View":
+        from .core import View
 
-        globals()[name] = MolSysView
-        return MolSysView
+        globals()[name] = View
+        return View
     if name == "Viewer":
         from .collection import Viewer
 

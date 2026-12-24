@@ -9,7 +9,7 @@ from pathlib import Path
 import molsysmt as msm
 import pyunitwizard as puw
 
-from molsysviewer import MolSysView
+from molsysviewer import View
 
 
 def main() -> None:
@@ -17,7 +17,7 @@ def main() -> None:
     parser.add_argument("output", type=Path)
     args = parser.parse_args()
 
-    view = MolSysView()
+    view = View()
     source = msm.systems["pentalanine"]["traj_pentalanine.h5msm"]
     view.load(source, structure_indices=[0, 1])
     view.whole.set_representation(

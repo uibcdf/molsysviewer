@@ -13,9 +13,9 @@ def digest_mask(mask, caller=None):
     if caller in [
         "molsysmt.basic.select.select",
         "molsysmt.basic.get.get",
-        "molsysviewer.viewer.MolSysView.select",
-        "molsysviewer.viewer.MolSysView.get",
-        "molsysviewer.viewer.MolSysView.info",
+        "molsysviewer.viewer.View.select",
+        "molsysviewer.viewer.View.get",
+        "molsysviewer.viewer.View.info",
         "molsysviewer.viewer.select",
         "molsysviewer.viewer.get",
         "molsysviewer.viewer.info",

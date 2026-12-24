@@ -510,7 +510,7 @@ class StateMixin:
         scene preserves conflict and reference semantics for merge imports;
         restoring only onto an empty View would miss target-dependent failures.
         """
-        from . import MolSysView
+        from . import View
 
         if not isinstance(state, dict):
             raise TypeError(f"state must be a dict, got {type(state).__name__}.")
@@ -520,7 +520,7 @@ class StateMixin:
                 f"version {STATE_VERSION}; version 1 documents are no longer supported."
             )
         baseline = self.export_state()
-        with MolSysView() as candidate:
+        with View() as candidate:
             if self._molsys is not None:
                 candidate._chemical_state = self._chemical_state
                 candidate.apply_system_edit(self._molsys, load_blocks="collapse", interactions_policy="preserve")

@@ -110,7 +110,7 @@ def test_invalid_pocket_or_camera_does_not_add_a_plane():
 
 
 def test_structure_cut_is_unavailable_in_a_shape_only_scene():
-    with msv.MolSysView() as view:
+    with msv.View() as view:
         fill = _fill(view)
         assert view._shape_summary_records()[0]["can_section"] is False
         np.testing.assert_allclose(puw.get_value(fill.get_center(), to_unit="angstrom"), [2, 3, 4])

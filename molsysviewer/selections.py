@@ -178,7 +178,7 @@ class Selection:
 
 
 class SelectionsManager:
-    """Persistent named selections bound to a MolSysView."""
+    """Persistent named selections bound to a View."""
 
     def __init__(self, view: Any) -> None:
         self._view = view

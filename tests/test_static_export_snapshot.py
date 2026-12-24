@@ -5,7 +5,7 @@ from copy import deepcopy
 
 from molsysviewer.demo import demo
 
-from molsysviewer import FigureSpec, MolSysView
+from molsysviewer import FigureSpec, View
 
 
 def _normalized(messages: list[dict]) -> list[dict]:
@@ -49,7 +49,7 @@ def test_static_export_embeds_hostless_state_that_live_popup_excludes():
 
 
 def test_static_export_does_not_consult_the_test_protocol_trace():
-    view = MolSysView()
+    view = View()
 
     class TraceMustNotBeRead:
         def __iter__(self):

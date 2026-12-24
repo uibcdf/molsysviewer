@@ -9,7 +9,7 @@ from smonitor import signal
 from ..._private.argdigest import digest
 from ...loaders._composition import _validate_pairing, _validate_renderable
 from ...new_view import new_view
-from ...viewer import MolSysView
+from ...viewer import View
 
 
 def _unique_tag(tag: str, used_tags: set[str], source_index: int) -> str:
@@ -27,7 +27,7 @@ def _unique_tag(tag: str, used_tags: set[str], source_index: int) -> str:
     return candidate
 
 
-def _import_view_state(result: MolSysView, source_views: list[MolSysView]) -> None:
+def _import_view_state(result: View, source_views: list[View]) -> None:
     from copy import deepcopy
 
     from ._scene_transfer import _copy_auxiliary, _transfer_state
@@ -125,7 +125,7 @@ def merge(
     keep_ids: bool = True,
     debug_js: bool | None = None,
     skip_digestion: bool = False,
-) -> MolSysView:
+) -> View:
     """Return a new view built by merging multiple existing views.
 
     The merged view uses the first input view as the source of global state

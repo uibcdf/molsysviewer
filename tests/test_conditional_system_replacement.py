@@ -62,7 +62,7 @@ def test_exact_review_replaces_and_resets_scene_once(case, skip):
 
 
 def test_expected_empty_primary_and_numpy_integer_revision_are_explicit():
-    with msv.MolSysView() as view, msv.demo["dialanine"] as candidate:
+    with msv.View() as view, msv.demo["dialanine"] as candidate:
         manager = view.addons.manager.system_edits
         manager.replace(candidate.molsys, expected_target=None, expected_revision=np.int64(0))
         assert view.molsys.get_n_atoms() == 22

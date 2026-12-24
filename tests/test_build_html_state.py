@@ -13,7 +13,7 @@ import re
 import pytest
 from molsysviewer.widget import MolSysViewerWidget
 
-from molsysviewer import MolSysView
+from molsysviewer import View
 
 
 def _block(html: str, element_id: str):
@@ -40,7 +40,7 @@ def _export(view, **kwargs) -> str:
 
 
 def test_build_html_uses_canonical_state_instead_of_test_message_log(monkeypatch):
-    view = MolSysView(debug_js=True)
+    view = View(debug_js=True)
     view.widget.send = lambda _msg: None  # type: ignore
 
     class HistoryMustNotBeRead:
@@ -66,14 +66,14 @@ def test_a_self_contained_export_needs_nobody(machinery):
     `@jupyter-widgets` bundles at open time, so a reader without a network got
     nothing. If any of these reappears, that is the regression.
     """
-    view = MolSysView(debug_js=True)
+    view = View(debug_js=True)
     view.widget.send = lambda _msg: None  # type: ignore
 
     assert machinery not in _export(view)
 
 
 def test_build_html_includes_camera_snapshot(monkeypatch):
-    view = MolSysView(debug_js=True)
+    view = View(debug_js=True)
     view.widget.send = lambda _msg: None  # type: ignore
     view._last_camera_snapshot = {"target": [0, 0, 0]}
 
@@ -123,7 +123,7 @@ def test_build_export_messages_project_current_scene_and_append_camera_snapshot(
 
 def test_export_messages_include_hide_region_for_hidden_region():
     """A region hidden before export must have hide_region in export messages (item 5)."""
-    view = MolSysView(debug_js=True)
+    view = View(debug_js=True)
     view.widget.send = lambda _msg: None  # type: ignore
 
     view.regions.add(
@@ -143,7 +143,7 @@ def test_export_messages_include_hide_region_for_hidden_region():
 
 def test_export_messages_include_hide_whole_when_view_is_hidden():
     """hide_whole in history must survive into export messages (item 5)."""
-    view = MolSysView(debug_js=True)
+    view = View(debug_js=True)
     view.widget.send = lambda _msg: None  # type: ignore
 
     view.whole.hide(skip_digestion=True)
@@ -185,7 +185,7 @@ def test_export_messages_after_post_load_region_and_label():
 
 
 def test_build_html_respects_popout_flag_in_export_state(monkeypatch):
-    view = MolSysView(debug_js=True)
+    view = View(debug_js=True)
     view.widget.send = lambda _msg: None  # type: ignore
 
     ui = _block(_export(view, include_popout=False), "molsysviewer-ui")
@@ -194,7 +194,7 @@ def test_build_html_respects_popout_flag_in_export_state(monkeypatch):
 
 
 def test_build_html_inlines_full_runtime_for_standalone(monkeypatch):
-    view = MolSysView(debug_js=True)
+    view = View(debug_js=True)
     view.widget.send = lambda _msg: None  # type: ignore
 
     monkeypatch.setattr(MolSysViewerWidget, "_viewer_js_source", "export default { render() {} };")

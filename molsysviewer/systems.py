@@ -32,7 +32,7 @@ class _SystemsCatalog:
     --------
     >>> import molsysviewer as msv
     >>> path = msv.systems.pentalanine.path
-    >>> view = msv.MolSysView()
+    >>> view = msv.View()
     >>> view.load(path)
     """
 

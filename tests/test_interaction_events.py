@@ -1,10 +1,10 @@
 import pytest
 
-from molsysviewer import MolSysView, demo
+from molsysviewer import View, demo
 
 
 def test_frontend_interaction_events_are_stored_on_view():
-    view = MolSysView()
+    view = View()
     view.hover_telemetry_enabled = True
 
     hover = {"event": "interaction_hover", "kind": "structure", "atom_indices": [1, 2, 3]}
@@ -53,7 +53,7 @@ def test_frontend_interaction_events_are_stored_on_view():
 
 
 def test_hover_and_context_targets_expose_lightweight_public_wrappers():
-    view = MolSysView()
+    view = View()
 
     assert view.hover_target.info()["kind"] == "telemetry_disabled"
     with pytest.raises(RuntimeError, match="telemetry is disabled"):
@@ -93,7 +93,7 @@ def test_hover_and_context_targets_expose_lightweight_public_wrappers():
 
 
 def test_shape_targets_and_shape_active_selection_are_exposed_in_python():
-    view = MolSysView()
+    view = View()
     view.hover_telemetry_enabled = True
 
     hover = {
@@ -178,7 +178,7 @@ def test_subscribers_and_queries_receive_independent_picks(name, event):
 
 
 def test_on_hover_callback_is_called_with_event_dict():
-    view = MolSysView()
+    view = View()
     received = []
 
     def handler(ev):
@@ -196,7 +196,7 @@ def test_on_hover_callback_is_called_with_event_dict():
 
 
 def test_hover_callback_subscription_controls_runtime_telemetry_without_reload():
-    view = MolSysView()
+    view = View()
     messages = []
     view._send_runtime_only = messages.append  # noqa: SLF001
 
@@ -222,7 +222,7 @@ def test_hover_callback_subscription_controls_runtime_telemetry_without_reload()
 
 
 def test_explicit_hover_telemetry_survives_callback_removal():
-    view = MolSysView()
+    view = View()
     messages = []
     view._send_runtime_only = messages.append  # noqa: SLF001
     view.hover_telemetry_enabled = True
@@ -238,14 +238,14 @@ def test_explicit_hover_telemetry_survives_callback_removal():
 
 
 def test_hover_telemetry_flag_rejects_non_boolean_values():
-    view = MolSysView()
+    view = View()
 
     with pytest.raises(TypeError, match="must be a bool"):
         view.hover_telemetry_enabled = 1
 
 
 def test_disabled_hover_telemetry_rejects_late_browser_events():
-    view = MolSysView()
+    view = View()
 
     view._handle_frontend_event(  # noqa: SLF001
         {"event": "interaction_hover", "kind": "structure", "atom_indices": [7]}
@@ -256,7 +256,7 @@ def test_disabled_hover_telemetry_rejects_late_browser_events():
 
 
 def test_on_click_callback_is_called_with_event_dict():
-    view = MolSysView()
+    view = View()
     received = []
 
     view.on_click(received.append)
@@ -274,7 +274,7 @@ def test_on_click_callback_is_called_with_event_dict():
 
 
 def test_on_context_callback_is_called_with_event_dict():
-    view = MolSysView()
+    view = View()
     received = []
 
     view.on_context(received.append)
@@ -293,7 +293,7 @@ def test_on_context_callback_is_called_with_event_dict():
 
 
 def test_off_hover_removes_callback():
-    view = MolSysView()
+    view = View()
     received = []
 
     def handler(ev):
@@ -308,7 +308,7 @@ def test_off_hover_removes_callback():
 
 
 def test_on_hover_ignores_duplicate_registration():
-    view = MolSysView()
+    view = View()
     count = [0]
 
     def handler(_ev):
@@ -350,7 +350,7 @@ def test_region_tags_added_to_structure_payload():
 
 
 def test_region_tags_empty_when_no_regions_defined():
-    view = MolSysView()
+    view = View()
     view.hover_telemetry_enabled = True
     hover = {"event": "interaction_hover", "kind": "structure", "atom_indices": [5, 6]}
     view._handle_frontend_event(hover)  # noqa: SLF001
@@ -358,7 +358,7 @@ def test_region_tags_empty_when_no_regions_defined():
 
 
 def test_trajectory_frame_rendered_transaction_ack():
-    view = MolSysView()
+    view = View()
 
     # Send trajectory_frame_rendered event
     event = {"event": "trajectory_frame_rendered", "transaction_id": "tx-999"}
@@ -380,7 +380,7 @@ def test_trajectory_frame_rendered_transaction_ack():
 
 
 def test_webgl_context_lost_and_restored_toggle_queryable_state():
-    view = MolSysView()
+    view = View()
     assert view._webgl_context_lost is False  # noqa: SLF001
 
     view._handle_frontend_event({"event": "webgl_context_lost"})  # noqa: SLF001
@@ -391,7 +391,7 @@ def test_webgl_context_lost_and_restored_toggle_queryable_state():
 
 
 def test_trajectory_frame_changed_syncs_player_index_and_play_state():
-    view = MolSysView()
+    view = View()
 
     view._handle_frontend_event({"event": "trajectory_frame_changed", "frame": 4, "is_playing": True})  # noqa: SLF001
     assert view.player.index == 4

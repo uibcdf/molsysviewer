@@ -1,6 +1,6 @@
 from molsysviewer.config.user_presets import user_presets
 
-from molsysviewer import MolSysView, Style, demo
+from molsysviewer import Style, View, demo
 
 
 def test_181l_explicit_auto_colour_keeps_publication_scene(tmp_path):
@@ -55,7 +55,7 @@ def test_style_requires_exactly_one_source():
 
 
 def test_styles_apply_representation_delegates_to_whole_message_flow():
-    view = MolSysView()
+    view = View()
 
     style = view.styles.apply(representation="cartoon")
 
@@ -69,7 +69,7 @@ def test_styles_apply_representation_delegates_to_whole_message_flow():
 
 
 def test_styles_apply_style_object_tracks_name_and_params():
-    view = MolSysView()
+    view = View()
 
     style = Style(preset="polymer-cartoon", name="Polymers", params={"quality": "auto"})
     applied = view.styles.apply(style=style)
@@ -86,7 +86,7 @@ def test_styles_apply_style_object_tracks_name_and_params():
 
 
 def test_styles_apply_representation_preserves_structural_color_scheme_param():
-    view = MolSysView()
+    view = View()
 
     style = view.styles.apply(representation="cartoon", color_scheme="secondary_structure_default")
 
@@ -98,7 +98,7 @@ def test_styles_apply_representation_preserves_structural_color_scheme_param():
 
 
 def test_styles_apply_representation_preserves_structural_size_scheme_param():
-    view = MolSysView()
+    view = View()
 
     style = view.styles.apply(representation="cartoon", size_scheme="physical")
 
@@ -110,7 +110,7 @@ def test_styles_apply_representation_preserves_structural_size_scheme_param():
 
 
 def test_styles_apply_representation_preserves_advanced_molstar_theme_params():
-    view = MolSysView()
+    view = View()
 
     style = view.styles.apply(
         representation="cartoon",
@@ -130,7 +130,7 @@ def test_styles_apply_representation_preserves_advanced_molstar_theme_params():
 
 
 def test_styles_curated_scheme_has_priority_over_advanced_molstar_theme_param():
-    view = MolSysView()
+    view = View()
 
     view.styles.apply(
         representation="cartoon",
@@ -155,7 +155,7 @@ def test_styles_current_recognizes_user_preset_names(monkeypatch):
 
 
 def test_styles_registry_supports_add_query_and_clear():
-    view = MolSysView()
+    view = View()
     style = Style(preset="polymer-cartoon", name="Polymers")
 
     view.styles.add("publication", style, description="Default publication scene", source="runtime")
@@ -178,7 +178,7 @@ def test_styles_registry_supports_add_query_and_clear():
 
 
 def test_styles_apply_by_tag_uses_registered_style():
-    view = MolSysView()
+    view = View()
     view.styles.add("publication", Style(preset="polymer-cartoon", name="Publication"))
 
     applied = view.styles.apply(tag="publication")
@@ -189,7 +189,7 @@ def test_styles_apply_by_tag_uses_registered_style():
 
 
 def test_styles_builtin_catalog_exposes_canonical_tags():
-    view = MolSysView()
+    view = View()
 
     assert view.styles.builtin_tags() == [
         "atomic-detail",
@@ -212,7 +212,7 @@ def test_styles_builtin_catalog_exposes_canonical_tags():
 
 
 def test_styles_structural_scheme_catalogs_expose_curated_public_options():
-    view = MolSysView()
+    view = View()
 
     assert view.styles.structural_color_schemes() == [
         "chain_default",
@@ -236,7 +236,7 @@ def test_styles_structural_scheme_catalogs_expose_curated_public_options():
 
 
 def test_styles_visual_discovery_catalogs_expose_representations_presets_and_advanced_themes():
-    view = MolSysView()
+    view = View()
 
     assert view.styles.representation_types() == [
         "backbone",
@@ -274,7 +274,7 @@ def test_styles_visual_discovery_catalogs_expose_representations_presets_and_adv
 
 
 def test_styles_representation_param_schema_catalog_exposes_curated_public_knobs():
-    view = MolSysView()
+    view = View()
 
     cartoon = view.styles.representation_param_schema("cartoon")
     line = view.styles.representation_param_schema("line")
@@ -290,7 +290,7 @@ def test_styles_representation_param_schema_catalog_exposes_curated_public_knobs
 
 
 def test_styles_apply_by_tag_falls_back_to_builtin_catalog():
-    view = MolSysView()
+    view = View()
 
     applied = view.styles.apply(tag="atomic-detail")
 
@@ -300,7 +300,7 @@ def test_styles_apply_by_tag_falls_back_to_builtin_catalog():
 
 
 def test_styles_registry_overrides_builtin_with_same_tag():
-    view = MolSysView()
+    view = View()
     override = Style(representation="cartoon", name="Custom Default")
     view.styles.add("default", override, description="Project override")
 
@@ -358,7 +358,7 @@ def test_focus_style_info_includes_kind_focus():
 
 
 def test_builtin_focus_catalog_exposes_canonical_tags():
-    view = MolSysView()
+    view = View()
     tags = view.styles.builtin_focus_tags()
     assert tags == ["chain-id", "element-cpk", "hydrophobicity", "secondary-structure"]
     for tag in tags:
@@ -478,5 +478,5 @@ def test_styles_focus_does_not_modify_scene_style():
 
 
 def test_styles_focus_tags_initially_empty():
-    view = MolSysView()
+    view = View()
     assert view.styles.focus_tags() == []

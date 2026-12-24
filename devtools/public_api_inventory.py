@@ -9,7 +9,7 @@ reach, and it says nothing about the part that actually costs time.
 This produces two things instead:
 
 **A public surface defined by reachability, not by spelling.** A callable is public when a
-user can reach it from `import molsysviewer` or from a `MolSysView` instance by attribute
+user can reach it from `import molsysviewer` or from a `View` instance by attribute
 access, never passing through an underscore name. That is mechanical, it is what a user
 can actually type, and it is closed: the walk terminates, so the result is a set rather
 than an estimate.

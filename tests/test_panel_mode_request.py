@@ -1,8 +1,8 @@
-from molsysviewer import AddonPanelSpec, AddonSectionSpec, AddonSpec, AddonWorkspaceSpec, MolSysView, addons
+from molsysviewer import AddonPanelSpec, AddonSectionSpec, AddonSpec, AddonWorkspaceSpec, View, addons
 
 
 def test_set_panel_mode_sends_message():
-    view = MolSysView(debug_js=True)
+    view = View(debug_js=True)
     view._ready = True  # noqa: SLF001
     sent = []
 
@@ -20,7 +20,7 @@ def test_set_panel_mode_sends_message():
 
 
 def test_set_workspace_sends_message():
-    view = MolSysView(debug_js=True)
+    view = View(debug_js=True)
     view._ready = True  # noqa: SLF001
     sent = []
 
@@ -36,7 +36,7 @@ def test_set_workspace_sends_message():
 
 
 def test_set_workspace_panel_sends_message():
-    view = MolSysView(debug_js=True)
+    view = View(debug_js=True)
     view._ready = True  # noqa: SLF001
     sent = []
 
@@ -52,7 +52,7 @@ def test_set_workspace_panel_sends_message():
 
 
 def test_set_panel_mode_is_kept_in_test_message_log():
-    view = MolSysView(debug_js=True)
+    view = View(debug_js=True)
 
     view.set_panel_mode("navigate")
     view.set_panel_mode("addons")
@@ -66,7 +66,7 @@ def test_set_panel_mode_is_kept_in_test_message_log():
 
 
 def test_set_workspace_is_kept_in_test_message_log():
-    view = MolSysView(debug_js=True)
+    view = View(debug_js=True)
 
     view.set_workspace("core")
     view.set_workspace("topomt")
@@ -78,7 +78,7 @@ def test_set_workspace_is_kept_in_test_message_log():
 
 
 def test_set_workspace_panel_is_kept_in_test_message_log():
-    view = MolSysView(debug_js=True)
+    view = View(debug_js=True)
 
     view.set_workspace_panel("topo", workspace="topomt")
     view.set_workspace_panel("overview")
@@ -90,7 +90,7 @@ def test_set_workspace_panel_is_kept_in_test_message_log():
 
 
 def test_get_panel_mode_state_returns_last_frontend_state():
-    view = MolSysView(debug_js=True)
+    view = View(debug_js=True)
 
     payload = {
         "event": "panel_mode_state",
@@ -105,7 +105,7 @@ def test_get_panel_mode_state_returns_last_frontend_state():
 
 
 def test_get_panel_mode_state_pretty_returns_json():
-    view = MolSysView(debug_js=True)
+    view = View(debug_js=True)
     view._handle_frontend_event(  # noqa: SLF001
         {
             "event": "panel_mode_state",
@@ -133,7 +133,7 @@ def test_workspace_catalog_and_panels_follow_effective_runtime():
                 addon_sections=(AddonSectionSpec(id="summary", title="Summary", entry="topomt.section.summary"),),
             )
         )
-        view = MolSysView(debug_js=True)
+        view = View(debug_js=True)
 
         assert view.workspace_catalog() == [
             {"id": "core", "title": "Core", "subtitle": "Navigate + Workbench", "active": False},
@@ -192,7 +192,7 @@ def test_workspace_catalog_and_panels_reflect_active_runtime_state():
                 panels=(AddonPanelSpec(id="topo", title="Topo", entry="topomt.panel.topo"),),
             )
         )
-        view = MolSysView(debug_js=True)
+        view = View(debug_js=True)
         view._handle_frontend_event(  # noqa: SLF001
             {
                 "event": "panel_mode_state",
@@ -242,7 +242,7 @@ def test_workspace_runtime_aggregates_state_catalog_and_current_panels():
                 panels=(AddonPanelSpec(id="topo", title="Topo", entry="topomt.panel.topo"),),
             )
         )
-        view = MolSysView(debug_js=True)
+        view = View(debug_js=True)
         view._handle_frontend_event(  # noqa: SLF001
             {
                 "event": "panel_mode_state",
@@ -324,7 +324,7 @@ def test_workspace_runtime_includes_current_sections():
                 addon_sections=(AddonSectionSpec(id="summary", title="Summary", entry="topomt.section.summary"),),
             )
         )
-        view = MolSysView(debug_js=True)
+        view = View(debug_js=True)
         view._handle_frontend_event(  # noqa: SLF001
             {
                 "event": "panel_mode_state",
@@ -384,7 +384,7 @@ def test_workspace_runtime_pretty_returns_json():
                 addon_sections=(AddonSectionSpec(id="summary", title="Summary", entry="topomt.section.summary"),),
             )
         )
-        view = MolSysView(debug_js=True)
+        view = View(debug_js=True)
         view._handle_frontend_event(  # noqa: SLF001
             {
                 "event": "panel_mode_state",

@@ -3,11 +3,11 @@ import pytest
 pytest.importorskip("anywidget")
 pytest.importorskip("traitlets")
 
-from molsysviewer import MolSysView
+from molsysviewer import View
 
 
 def test_export_html_namespace_delegates(monkeypatch, tmp_path):
-    view = MolSysView(debug_js=True)
+    view = View(debug_js=True)
     called = {}
 
     def fake_impl(output_filename, **kwargs):

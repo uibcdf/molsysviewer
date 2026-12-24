@@ -4,7 +4,7 @@ from pathlib import Path
 from molsysviewer.loaders import load_from_molsysmt
 from molsysviewer.transport import LazyMolecularMessage
 
-from molsysviewer import MolSysView, demo
+from molsysviewer import View, demo
 
 
 def test_load_from_molsysmt_creates_a_lazy_direct_molsys_projection(monkeypatch):
@@ -20,7 +20,7 @@ def test_load_from_molsysmt_creates_a_lazy_direct_molsys_projection(monkeypatch)
         return original_to_form(self, target, *args, **kwargs)
 
     monkeypatch.setattr(type(source), "to_form", reject_viewer_json)
-    view = MolSysView()
+    view = View()
     result = load_from_molsysmt(molecular_system=source, view=view)
 
     assert result is view
@@ -40,7 +40,7 @@ def test_load_from_molsysmt_creates_view_when_missing():
 
     result = load_from_molsysmt(molecular_system=source_view.molsys)
 
-    assert isinstance(result, MolSysView)
+    assert isinstance(result, View)
     assert any(msg.get("op") == "load_molsys_payload" for msg in result._test_message_log)  # noqa: SLF001
 
 

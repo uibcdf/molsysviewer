@@ -14,7 +14,7 @@ from ._private.argdigest import digest
 from .addons import addons as global_addons
 from .demo import demo
 from .new_view import new_view
-from .viewer import MolSysView
+from .viewer import View
 
 
 def _empty_host_overlay_html(title: str, demo_links: Sequence[tuple[str, str]] | None = None) -> str:
@@ -195,7 +195,7 @@ def _build_demo_gallery(
 
 
 @contextmanager
-def _standalone_view_owner(view: MolSysView | None, *, owned: bool):
+def _standalone_view_owner(view: View | None, *, owned: bool):
     """Release an internal HTML owner without replacing its original failure."""
     try:
         yield view
@@ -219,10 +219,10 @@ def _resolve_view(
     syntax: str = "MolSysMT",
     load_mode: str = "selection",
     debug_js: bool | None = None,
-) -> MolSysView:
+) -> View:
     if molecular_system is None:
-        return MolSysView(debug_js=debug_js)
-    if isinstance(molecular_system, MolSysView):
+        return View(debug_js=debug_js)
+    if isinstance(molecular_system, View):
         return molecular_system
     return new_view(
         molecular_system,

@@ -139,7 +139,7 @@ class ExportManager:
 
         Two further values exist for the shared case. ``"cdn"`` addresses the
         published package instead of hosting anything, and a list of URLs gives
-        explicit candidates tried in order. See ``MolSysView._write_html_impl``
+        explicit candidates tried in order. See ``View._write_html_impl``
         for the full argument documentation.
 
         ``background`` decides what the page sits on, which matters because it is

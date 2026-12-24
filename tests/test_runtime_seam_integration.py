@@ -1,4 +1,4 @@
-"""R1 seam integration: envelopes across the real MolSysView send/receive path.
+"""R1 seam integration: envelopes across the real View send/receive path.
 
 Unlike test_runtime_router.py (the browser-independent authority unit), these
 exercise the wiring: _handle_inbound_message dedup and MolSysViewerWidget.send
@@ -13,7 +13,7 @@ import anywidget
 import pytest
 from molsysviewer.widget import MolSysViewerWidget
 
-from molsysviewer import MolSysView
+from molsysviewer import View
 
 
 def _command_envelope(view, message_id, action="scene_history_coalescing_begin"):
@@ -32,7 +32,7 @@ def _command_envelope(view, message_id, action="scene_history_coalescing_begin")
 
 
 def test_a_duplicated_command_envelope_mutates_once_and_is_acked(monkeypatch):
-    view = MolSysView()
+    view = View()
     view._ready = True  # noqa: SLF001
     sent: list = []
     view.widget.send = lambda content, buffers=None: sent.append(content)  # type: ignore[assignment]
@@ -61,7 +61,7 @@ def test_a_duplicated_command_envelope_mutates_once_and_is_acked(monkeypatch):
 
 
 def test_the_widget_connector_envelopes_control_messages_on_the_wire():
-    view = MolSysView()
+    view = View()
     assert isinstance(view.widget, MolSysViewerWidget)
     view._ready = True  # noqa: SLF001
     # Capture BELOW the widget's enveloping (the anywidget base send), so we see
@@ -78,7 +78,7 @@ def test_the_widget_connector_envelopes_control_messages_on_the_wire():
 
 
 def test_a_popup_snapshot_request_is_answered_with_a_correlated_projection():
-    view = MolSysView()
+    view = View()
     view._ready = True  # noqa: SLF001
     sent: list = []
     view.widget.send = lambda content, buffers=None: sent.append(content)  # type: ignore[assignment]
@@ -116,7 +116,7 @@ def test_a_popup_snapshot_request_is_answered_with_a_correlated_projection():
 
 
 def test_an_invalid_popup_snapshot_mode_answers_nothing():
-    view = MolSysView()
+    view = View()
     view._ready = True  # noqa: SLF001
     sent: list = []
     view.widget.send = lambda content, buffers=None: sent.append(content)  # type: ignore[assignment]
@@ -170,7 +170,7 @@ def test_frontend_transport_diagnostics_cross_the_envelope_and_reach_smonitor(
 ):
     import molsysviewer.viewer.core as core_module
 
-    view = MolSysView()
+    view = View()
     assert isinstance(view.widget, MolSysViewerWidget)
     emitted: list[tuple[dict, dict]] = []
     monkeypatch.setattr(
@@ -198,7 +198,7 @@ def test_frontend_transport_diagnostics_cross_the_envelope_and_reach_smonitor(
 
 
 def test_raw_and_data_plane_messages_reach_the_wire_unwrapped():
-    view = MolSysView()
+    view = View()
     assert isinstance(view.widget, MolSysViewerWidget)
     view._ready = True  # noqa: SLF001
     with patch.object(anywidget.AnyWidget, "send") as base_send:
@@ -219,7 +219,7 @@ def test_a_canvas_popup_snapshot_streams_the_molecular_generation_to_its_endpoin
     """D4: the canvas popup gets typed buffers addressed to it, not JSON."""
     import molsysmt as msm
 
-    view = MolSysView()
+    view = View()
     view.load(msm.systems["pentalanine"]["traj_pentalanine.h5msm"])
     view._ready = True  # noqa: SLF001
     view._frontend_capabilities = {  # noqa: SLF001
@@ -278,7 +278,7 @@ def test_a_canvas_popup_snapshot_streams_the_molecular_generation_to_its_endpoin
 def test_a_popup_targeted_stream_fallback_cancels_and_loads_the_same_endpoint():
     import molsysmt as msm
 
-    view = MolSysView()
+    view = View()
     view.load(msm.systems["pentalanine"]["traj_pentalanine.h5msm"])
     view._ready = True  # noqa: SLF001
     view._frontend_capabilities = {  # noqa: SLF001
@@ -326,7 +326,7 @@ def test_a_failed_stream_cancel_is_reported_without_masking_the_json_fallback(mo
     import molsysmt as msm
     import molsysviewer.viewer.core as core_module
 
-    view = MolSysView()
+    view = View()
     view.load(msm.systems["pentalanine"]["traj_pentalanine.h5msm"])
     view._ready = True  # noqa: SLF001
     view._frontend_capabilities = {  # noqa: SLF001
@@ -359,7 +359,7 @@ def test_a_failed_stream_cancel_is_reported_without_masking_the_json_fallback(mo
         )
 
     assert diagnostics
-    assert diagnostics[0][0][0] == "MolSysView._fallback_binary_structure_stream.cancel"
+    assert diagnostics[0][0][0] == "View._fallback_binary_structure_stream.cancel"
     assert diagnostics[0][1]["context"]["target_endpoint_id"] == "canvas-popup-7"
     assert any(message.get("op") == "load_molsys_payload" for message in sent)
 
@@ -367,7 +367,7 @@ def test_a_failed_stream_cancel_is_reported_without_masking_the_json_fallback(mo
 def test_a_panel_popup_snapshot_never_starts_a_molecular_stream():
     import molsysmt as msm
 
-    view = MolSysView()
+    view = View()
     view.load(msm.systems["pentalanine"]["traj_pentalanine.h5msm"])
     view._ready = True  # noqa: SLF001
     view._frontend_capabilities = {  # noqa: SLF001
@@ -400,7 +400,7 @@ def test_a_panel_popup_snapshot_never_starts_a_molecular_stream():
 def test_popup_transfer_does_not_block_the_embedded_host_and_close_releases_it():
     import molsysmt as msm
 
-    view = MolSysView()
+    view = View()
     view.load(msm.systems["pentalanine"]["traj_pentalanine.h5msm"])
     view._ready = True  # noqa: SLF001
     view._frontend_capabilities = {  # noqa: SLF001
@@ -447,7 +447,7 @@ def test_popup_transfer_does_not_block_the_embedded_host_and_close_releases_it()
 def test_popup_close_releases_every_active_transfer_state(state):
     from molsysviewer.transport import AckDisposition
 
-    view = MolSysView()
+    view = View()
     endpoint_id = "canvas-popup-close"
     manager = view._structure_transfer_manager(endpoint_id, create=True)  # noqa: SLF001
     transfer = manager.start(
@@ -500,7 +500,7 @@ def test_live_molecular_reload_starts_independent_host_and_canvas_generations(
 ):
     import molsysmt as msm
 
-    view = MolSysView()
+    view = View()
     view.load(msm.systems["pentalanine"]["traj_pentalanine.h5msm"])
     view._ready = True  # noqa: SLF001
     view._frontend_capabilities = {  # noqa: SLF001
@@ -541,7 +541,7 @@ def test_live_molecular_reload_starts_independent_host_and_canvas_generations(
 
 
 def test_closing_panel_endpoint_does_not_release_canvas_transfer():
-    view = MolSysView()
+    view = View()
     canvas_id = "canvas-popup-live"
     panel_id = "panel-popup-live"
     view._endpoint_transfers.register(canvas_id, "canvas")  # noqa: SLF001

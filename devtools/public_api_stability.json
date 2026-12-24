@@ -93,13 +93,13 @@
       "reason": "Experimental canvas work-plane gesture; public_api.md"
     },
     {
-      "route": "molsysviewer.MolSysView.on_molecular_change",
+      "route": "molsysviewer.View.on_molecular_change",
       "priority": 100,
       "stability": "experimental",
       "reason": "Experimental add-on molecular input notifications; public_api.md"
     },
     {
-      "route": "molsysviewer.MolSysView.off_molecular_change",
+      "route": "molsysviewer.View.off_molecular_change",
       "priority": 100,
       "stability": "experimental",
       "reason": "Experimental add-on molecular input notifications; public_api.md"
@@ -147,13 +147,13 @@
       "reason": "Experimental session container; public_api.md"
     },
     {
-      "route": "molsysviewer.MolSysView.save_session",
+      "route": "molsysviewer.View.save_session",
       "priority": 100,
       "stability": "experimental",
       "reason": "Experimental session container; public_api.md"
     },
     {
-      "route": "molsysviewer.MolSysView.save_session_async",
+      "route": "molsysviewer.View.save_session_async",
       "priority": 100,
       "stability": "experimental",
       "reason": "Experimental session container; public_api.md"

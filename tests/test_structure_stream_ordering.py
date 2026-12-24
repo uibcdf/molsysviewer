@@ -29,7 +29,7 @@ import time
 
 import molsysmt as msm
 
-from molsysviewer import MolSysView
+from molsysviewer import View
 
 BINARY_CAPABILITIES = {
     "binary_structure_data": [1],
@@ -37,9 +37,9 @@ BINARY_CAPABILITIES = {
 }
 
 
-def _view_with_a_pending_measurement() -> MolSysView:
+def _view_with_a_pending_measurement() -> View:
     """The notebook order that broke: build the scene, then display the view."""
-    view = MolSysView()
+    view = View()
     view.load(msm.systems["pentalanine"]["traj_pentalanine.h5msm"])
     view.measurements.add_distance(selection_a=[0], selection_b=[10], tag="d1")
     view.annotations.add("note", atom_indices=[0], tag="ann", skip_digestion=True)
@@ -85,7 +85,7 @@ def test_the_deferred_scene_keeps_the_order_python_produced_it_in(complete_struc
     Regions layer by arrival and colours resolve after their components, so a
     flush that reordered would produce a different picture from the same state.
     """
-    view = MolSysView()
+    view = View()
     view.load(msm.systems["pentalanine"]["traj_pentalanine.h5msm"])
     view.regions.add("atom_index < 6", tag="low")
     view.regions.add("atom_index < 12", tag="high")
@@ -104,7 +104,7 @@ def test_the_deferred_scene_keeps_the_order_python_produced_it_in(complete_struc
 
 def test_a_live_scene_op_waits_for_a_load_that_is_still_streaming(complete_structure_stream):
     """The race is not only at bootstrap: any load starts an async generation."""
-    view = MolSysView()
+    view = View()
     view._ready = True  # noqa: SLF001
     view._frontend_capabilities = dict(BINARY_CAPABILITIES)  # noqa: SLF001
     sent = _capture(view)

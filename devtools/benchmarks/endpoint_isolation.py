@@ -20,7 +20,7 @@ from molsysmt.form.string_pdb_text.to_molsysmt_MolSys import (
     to_molsysmt_MolSys as pdb_text_to_molsys,
 )
 
-from molsysviewer import MolSysView
+from molsysviewer import View
 
 ATOM_NAMES = ("N", "CA", "C", "O", "CB", "CG", "CD", "CE", "NZ", "H")
 LOCAL_OFFSETS = (
@@ -71,7 +71,7 @@ def run(atom_count: int, threshold_ms: float, representative_case: str | None = 
         molsys = build_representative_molsys(representative_case, 1)
         atom_count = int(molsys.get_n_atoms())
         fixture = representative_case
-    view = MolSysView()
+    view = View()
     try:
         view.load(molsys)
         view._ready = True  # noqa: SLF001

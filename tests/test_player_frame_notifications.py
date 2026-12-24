@@ -296,7 +296,7 @@ def test_closed_view_rejects_navigation_and_late_frontend_events(view):
 
 
 def test_empty_view_cannot_publish_a_nonexistent_frame():
-    with msv.MolSysView() as view:
+    with msv.View() as view:
         seen = []
         view.on_frame_change(seen.append)
         with pytest.raises(ArgumentError):

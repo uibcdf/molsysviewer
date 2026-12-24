@@ -365,15 +365,15 @@ def create_standalone_qt0_window(
         synchronize_draws=True,
     )
 
-    # Persistent MolSysView driven through the Qt bridge: the same view backend
+    # Persistent View driven through the Qt bridge: the same view backend
     # as Jupyter, so loads, rebuilds, interactions and movie export all work over
     # live messages. `view.widget` is a QtViewChannel wrapping the bridge; the
     # bridge forwards frontend product events to it, reaching _handle_frontend_event.
-    from ..viewer.core import MolSysView
+    from ..viewer.core import View
     from .view_channel import QtViewChannel
 
     channel = QtViewChannel(bridge)
-    view = MolSysView(transport=channel, debug_js=debug_js)
+    view = View(transport=channel, debug_js=debug_js)
     channel.show_controls = include_controls
     channel.enable_popout = include_popout
     view._qt_process_events = getattr(app, "processEvents", None)  # noqa: SLF001
@@ -566,7 +566,7 @@ def create_remote_qt_window(
     Experimental in MolSysViewer 1.0; the remote API may change later.
     The page is the same session client used by a normal browser. Qt therefore
     contributes window management and WebEngine presentation without owning a
-    second remote protocol or a second :class:`MolSysView`.
+    second remote protocol or a second :class:`View`.
     """
     if not isinstance(session_url, str) or not session_url:
         raise ValueError("session_url must be a non-empty HTTP(S) URL")

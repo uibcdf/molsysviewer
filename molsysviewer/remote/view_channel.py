@@ -1,7 +1,7 @@
 """Widget-like connector for a future remote session service.
 
 The channel is transport-agnostic: callers inject one control sender and one
-binary/data-plane sender. It opens no socket. This keeps ``MolSysView`` reusable
+binary/data-plane sender. It opens no socket. This keeps ``View`` reusable
 while the HTTP/WebSocket service remains a later RRS slice.
 """
 
@@ -24,7 +24,7 @@ class _Layout:
 
 
 class RemoteViewChannel:
-    """The widget-like surface consumed by :class:`MolSysView`.
+    """The widget-like surface consumed by :class:`View`.
 
     ``send_control`` receives a validated RuntimeEnvelope. ``send_data``
     receives raw bootstrap/data-plane messages and their optional binary
@@ -77,7 +77,7 @@ class RemoteViewChannel:
     @property
     def router(self) -> SessionRuntimeRouter:
         if self._router is None:
-            raise RuntimeError("remote channel has not been bound to a MolSysView")
+            raise RuntimeError("remote channel has not been bound to a View")
         return self._router
 
     @signal()

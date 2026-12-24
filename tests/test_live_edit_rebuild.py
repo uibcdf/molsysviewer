@@ -7,7 +7,7 @@ import molsysmt as msm
 from molsysviewer._pyunitwizard import puw
 from molsysviewer.demo import demo
 
-from molsysviewer import MolSysView
+from molsysviewer import View
 from tests._edit_helpers import apply_add, apply_append_structures, apply_remove, apply_set
 
 
@@ -131,7 +131,7 @@ def test_load_mode_append_structures_delegates_to_append_path():
 
 
 def test_load_mode_append_structures_errors_on_empty_view():
-    view = MolSysView(debug_js=True)
+    view = View(debug_js=True)
     view.widget.send = lambda _msg: None  # type: ignore[attr-defined]
 
     with pytest.raises(ValueError, match="mode='append_structures'"):
@@ -142,7 +142,7 @@ def test_load_mode_append_structures_supports_topology_only_view():
     topology_only = demo["dialanine"]._molsys.copy()  # noqa: SLF001
     topology_only = msm.extract(topology_only, structure_indices=[], to_form="molsysmt.MolSys")
 
-    view = MolSysView(debug_js=True)
+    view = View(debug_js=True)
     view.widget.send = lambda _msg: None  # type: ignore[attr-defined]
     view._molsys = topology_only  # noqa: SLF001
     view.molecular_system = topology_only
@@ -158,7 +158,7 @@ def test_load_mode_append_structures_supports_topology_only_view():
 
 
 def test_load_mode_auto_replaces_on_empty_view():
-    view = MolSysView(debug_js=True)
+    view = View(debug_js=True)
     view.widget.send = lambda _msg: None  # type: ignore[attr-defined]
 
     view.load(demo["dialanine"]._molsys, mode="auto", skip_digestion=True)  # noqa: SLF001
@@ -333,7 +333,7 @@ def test_set_rebuild_updates_coordinates_with_quantity():
 
 
 def test_load_first_block_does_not_create_automatic_regions():
-    view = MolSysView(debug_js=True)
+    view = View(debug_js=True)
     view.widget.send = lambda _msg: None  # type: ignore[attr-defined]
 
     view.load(demo["dialanine"]._molsys, label="first", skip_digestion=True)  # noqa: SLF001
@@ -356,7 +356,7 @@ def test_load_first_block_does_not_create_automatic_regions():
 
 
 def test_second_additive_load_backfills_first_region_and_creates_second():
-    view = MolSysView(debug_js=True)
+    view = View(debug_js=True)
     view.widget.send = lambda _msg: None  # type: ignore[attr-defined]
 
     view.load(demo["dialanine"]._molsys, label="first", skip_digestion=True)  # noqa: SLF001
@@ -369,7 +369,7 @@ def test_second_additive_load_backfills_first_region_and_creates_second():
 
 
 def test_third_additive_load_creates_only_new_automatic_region():
-    view = MolSysView(debug_js=True)
+    view = View(debug_js=True)
     view.widget.send = lambda _msg: None  # type: ignore[attr-defined]
 
     view.load(demo["dialanine"]._molsys, skip_digestion=True)  # noqa: SLF001
@@ -383,7 +383,7 @@ def test_third_additive_load_creates_only_new_automatic_region():
 
 
 def test_add_updates_load_blocks_without_creating_automatic_regions():
-    view = MolSysView(debug_js=True)
+    view = View(debug_js=True)
     view.widget.send = lambda _msg: None  # type: ignore[attr-defined]
 
     view.load(demo["dialanine"]._molsys, label="first", skip_digestion=True)  # noqa: SLF001

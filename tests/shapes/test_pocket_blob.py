@@ -2,7 +2,7 @@ import molsysviewer._pyunitwizard  # noqa: F401 — configures puw
 import pytest
 import pyunitwizard as puw
 
-from molsysviewer import MolSysView, demo, load_session
+from molsysviewer import View, demo, load_session
 
 # Materialize the public view before importing the shape package.
 # isort: split
@@ -28,7 +28,7 @@ class DummyView:
 
 
 def test_nonfinite_center_value_is_rejected_before_creating_a_layer():
-    with MolSysView() as view:
+    with View() as view:
         with pytest.raises(ValueError, match="values must be finite"):
             view.shapes.add_pocket_blob(
                 centers=puw.quantity([[0, 0, 0]], "angstrom"),
@@ -115,7 +115,7 @@ def test_add_pocket_blob_multi_iso_message():
 
 
 def test_public_shapes_manager_accepts_pocket_blob_multi_iso_options():
-    view = MolSysView()
+    view = View()
 
     layer = view.shapes.add_pocket_blob(
         centers=puw.quantity([(0, 0, 0)], "nm"),

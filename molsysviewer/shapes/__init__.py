@@ -45,7 +45,7 @@ SHAPE_STYLE_CAPABILITIES: dict[str, frozenset[str]] = {
 
 
 class ShapesManager:
-    """Shape manager bound to a MolSysView.
+    """Shape manager bound to a View.
 
     Provides high-level shortcuts (`add_sphere`, `add_pocket_surface`, etc.)
     and exposes specialized submodules (spheres, pockets, tubes, ellipsoids,

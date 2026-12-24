@@ -16,7 +16,7 @@ from typing import Any, TextIO
 from urllib.parse import urlsplit
 
 from ..demo import demo
-from ..viewer import MolSysView
+from ..viewer import View
 from .render_worker import RenderWorkerConfig, RenderWorkerDiagnostics
 from .session_service import RemoteSessionService
 
@@ -277,7 +277,7 @@ async def _run(args: argparse.Namespace, *, stream: TextIO) -> None:
         listen_port=args.port,
         ice_servers=_ice_server_config(args),
     )
-    view = MolSysView(transport=service.channel)
+    view = View(transport=service.channel)
     try:
         if args.source is not None:
             try:

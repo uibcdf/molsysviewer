@@ -10,7 +10,7 @@ from copy import deepcopy
 
 import pytest
 
-from molsysviewer import FigureSpec, MolSysView
+from molsysviewer import FigureSpec, View
 
 MOLECULAR_OR_STRUCTURAL_OPS = {
     "load_molsys_payload",
@@ -24,8 +24,8 @@ MOLECULAR_OR_STRUCTURAL_OPS = {
 }
 
 
-def _view_with_scene() -> MolSysView:
-    v = MolSysView()
+def _view_with_scene() -> View:
+    v = View()
     # A minimal but non-trivial live scene.
     import molsysmt as msm
 
@@ -68,7 +68,7 @@ def test_panel_snapshot_contains_no_molecular_or_structural_ops():
 
 
 def test_canvas_snapshot_reprojects_hover_telemetry_but_panel_does_not():
-    view = MolSysView()
+    view = View()
     view.hover_telemetry_enabled = True
 
     canvas = view.build_popup_scene_snapshot("canvas")
@@ -165,7 +165,7 @@ def test_embedded_runtime_combines_canvas_and_panel_without_duplicate_state_ops(
 @pytest.mark.parametrize("include_molecular", [False, True])
 def test_canvas_popup_has_same_authoritative_studio_state_as_embedded_host(loaded, include_molecular):
     """A mirror must offer the same work-file actions, even with binary data."""
-    view = _view_with_scene() if loaded else MolSysView()
+    view = _view_with_scene() if loaded else View()
     try:
         embedded = view._build_embedded_runtime_snapshot(include_molecular=include_molecular)
         popup = view.build_popup_scene_snapshot("canvas", include_molecular=include_molecular)

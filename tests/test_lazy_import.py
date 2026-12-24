@@ -21,7 +21,7 @@ before = {
     "checked_dep": bool(getattr(m, "_checked_dep", False)),
 }
 materialized = {
-    "view": m.MolSysView.__name__,
+    "view": m.View.__name__,
     "new_view": callable(m.new_view),
     "demo": type(m.demo).__name__,
     "pyunitwizard": m.pyunitwizard.__name__,
@@ -52,7 +52,7 @@ print(json.dumps({"before": before, "materialized": materialized}))
         "checked_dep": True,
     }
     assert result["materialized"] == {
-        "view": "MolSysView",
+        "view": "View",
         "new_view": True,
         "demo": "DemoCatalog",
         "pyunitwizard": "pyunitwizard",

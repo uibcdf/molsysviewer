@@ -4,7 +4,7 @@ import pytest
 
 pytest.importorskip("anywidget")
 
-from molsysviewer import MolSysView, config
+from molsysviewer import View, config
 
 
 @pytest.fixture(autouse=True)
@@ -15,7 +15,7 @@ def _restore_config():
 
 
 def _view(**kwargs):
-    view = MolSysView(debug_js=True, **kwargs)
+    view = View(debug_js=True, **kwargs)
     view.widget.send = lambda *_a, **_k: None  # type: ignore[attr-defined]
     return view
 

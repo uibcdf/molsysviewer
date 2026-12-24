@@ -3,11 +3,11 @@ from __future__ import annotations
 import molsysviewer.viewer.regions as viewer_regions
 from molsysviewer.demo import demo
 
-from molsysviewer import MolSysView
+from molsysviewer import View
 
 
 def _fresh_view():
-    view = MolSysView()
+    view = View()
     view.widget.send = lambda _msg: None  # type: ignore[attr-defined]
     view.load(demo["dialanine"]._molsys.copy(), skip_digestion=True)  # noqa: SLF001
     return view

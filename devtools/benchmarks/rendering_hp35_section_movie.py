@@ -12,7 +12,7 @@ from devtools.benchmarks.rendering_181l import digest, write_json
 from devtools.benchmarks.representative_scale_gate import CASE_SPECS, build_representative_molsys
 
 import molsysviewer
-from molsysviewer import MolSysView, load_session
+from molsysviewer import View, load_session
 from molsysviewer import pyunitwizard as puw
 
 KEYS = ((0, 0), (1700, 5), (3400, 9), (5100, 2))
@@ -90,7 +90,7 @@ async def prepare(fixture, work, *, reuse_session=False):
     if not reuse_session:
         molsys = build_representative_molsys(case, n_structures)
         np.testing.assert_allclose(coordinates(molsys), expected, atol=2e-5, rtol=0)
-        with MolSysView(background="light") as view:
+        with View(background="light") as view:
             view.load(molsys)
             view.whole.set_representation("cartoon")
             view.active_selection.set(SELECTION)

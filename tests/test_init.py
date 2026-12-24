@@ -24,38 +24,38 @@ def test_viewer_modes_and_parameters_resolution():
     """
     import pytest
     from molsysviewer._private.exceptions import ArgumentError
-    from molsysviewer.viewer.core import MolSysView
+    from molsysviewer.viewer.core import View
 
     # 1. Default (standard)
-    v = MolSysView()
+    v = View()
     assert v.widget.viewer_mode == "standard"
     assert v.widget.controls_mode == "compact"
     assert v.widget.panel_mode_style == "integrated"
 
     # 3. Standard mode preset
-    v_int = MolSysView(viewer_mode="standard")
+    v_int = View(viewer_mode="standard")
     assert v_int.widget.viewer_mode == "standard"
     assert v_int.widget.controls_mode == "compact"
     assert v_int.widget.panel_mode_style == "integrated"
 
     # 4. Cinema mode preset
-    v_cin = MolSysView(viewer_mode="cinema")
+    v_cin = View(viewer_mode="cinema")
     assert v_cin.widget.viewer_mode == "cinema"
     assert v_cin.widget.controls_mode == "cinema"
     assert v_cin.widget.panel_mode_style == "integrated"
 
     # 5. Explicit overrides on top of a preset
-    v_override = MolSysView(viewer_mode="standard", controls_mode="cinema")
+    v_override = View(viewer_mode="standard", controls_mode="cinema")
     assert v_override.widget.viewer_mode == "standard"
     assert v_override.widget.controls_mode == "cinema"
     assert v_override.widget.panel_mode_style == "integrated"
 
     # 6. The integrated "split" layout is still reachable via panel_mode_style,
     #    independently of any viewer_mode preset.
-    v_split = MolSysView(panel_mode_style="split")
+    v_split = View(panel_mode_style="split")
     assert v_split.widget.panel_mode_style == "split"
 
     # 7. Removed presets are rejected strictly (no silent coercion).
     for removed in ("classic", "classic-floating", "zen", "ambient", "focus", "split"):
         with pytest.raises(ArgumentError):
-            MolSysView(viewer_mode=removed)
+            View(viewer_mode=removed)

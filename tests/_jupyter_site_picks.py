@@ -13,7 +13,7 @@ import molsysviewer as msv
 for name, origin in {expected!r}.items():
     assert Path(importlib.util.find_spec(name).origin).resolve() == Path(origin).resolve()
 
-view = msv.MolSysView()
+view = msv.View()
 shape = view.shapes.add_interaction_sites(
     centers="[[-2,0,0],[2,0,0]] nm", radii="0.48 nm",
     kinds=["donor", "donor"], alphas=[1, 1], tag="sites",

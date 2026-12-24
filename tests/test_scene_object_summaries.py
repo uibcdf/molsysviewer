@@ -15,7 +15,7 @@ from molsysviewer.viewer.panel_actions.scene_objects import (
     set_shape_radius,
 )
 
-from molsysviewer import MolSysView
+from molsysviewer import View
 from molsysviewer import pyunitwizard as puw
 
 
@@ -287,7 +287,7 @@ def test_shape_panel_capability_matrix_only_exposes_working_mutators():
 
     for op, capabilities in SHAPE_STYLE_CAPABILITIES.items():
         for capability in capabilities:
-            view = MolSysView()
+            view = View()
             view.widget.send = lambda _message: None  # type: ignore[method-assign]
             shape = Shape(view, "shape")
             view._scene_objects[("shape", "shape")] = shape  # noqa: SLF001
@@ -435,7 +435,7 @@ def test_measurement_summary_reports_the_current_frame_value_in_presentation_uni
         in_place=True,
         skip_digestion=True,
     )
-    view = MolSysView()
+    view = View()
     view.widget.send = lambda _message: None  # type: ignore[method-assign]
     view.load(molsys)
     assert view.player.n_structures == 2

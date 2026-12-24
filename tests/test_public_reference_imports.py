@@ -21,8 +21,8 @@ import sys
 importlib.import_module({module!r})
 assert 'molsysviewer.viewer.core' not in sys.modules
 import molsysviewer as msv
-from molsysviewer.viewer import MolSysView
-assert msv.MolSysView is MolSysView
+from molsysviewer.viewer import View
+assert msv.View is View
 assert msv.new_view
 """
     result = subprocess.run([sys.executable, "-c", code], cwd=ROOT, capture_output=True, text=True)

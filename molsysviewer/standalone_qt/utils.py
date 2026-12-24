@@ -398,7 +398,7 @@ class QtMessageBridge:
         self.status_callback = status_callback
         # Optional callback(event: dict) that receives the frontend "product"
         # events (interaction, movie, scene acks, ready, ...) so a persistent
-        # MolSysView can consume them. The pure-transport events (ack/error/
+        # View can consume them. The pure-transport events (ack/error/
         # structure_ready/render_ready) are handled by the bridge and not forwarded.
         self.event_sink = event_sink
         self._closed = False
@@ -588,7 +588,7 @@ class QtMessageBridge:
             self._show_status(f"Frontend error: {event.get('error', 'unknown error')}", kind="error")
             return True
         # Any other frontend event (interaction_*, movie_*, region_ack, ...) is a
-        # product event for the persistent MolSysView. It must be one the shared
+        # product event for the persistent View. It must be one the shared
         # manifest knows: the AnyWidget seam rejects an unknown action
         # observably, and Qt used to forward it and let the handler ignore it in
         # silence. Same event, two behaviours, is exactly the semantic fork R3
@@ -1128,11 +1128,11 @@ def _load_molecular_system_into_qt_host(
         if molecular_system is None:
             view.reset_viewer(skip_digestion=True)
         else:
-            from ..viewer.core import MolSysView
+            from ..viewer.core import View
 
-            # Demos and some sources arrive as a MolSysView; load its underlying
+            # Demos and some sources arrive as a View; load its underlying
             # molecular system. Paths / PDB ids / molsysmt systems pass through.
-            target = molecular_system._molsys if isinstance(molecular_system, MolSysView) else molecular_system  # noqa: SLF001
+            target = molecular_system._molsys if isinstance(molecular_system, View) else molecular_system  # noqa: SLF001
             from ..new_view import _load_initial_system
 
             _load_initial_system(

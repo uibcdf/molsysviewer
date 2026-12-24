@@ -25,22 +25,24 @@ import molsysmt as msm
 import molsysviewer as msv
 from molsysmt._private.smonitor import NotSupportedFormError
 from molsysviewer.tools.embed import IframeMarkup
-from molsysviewer.viewer import MolSysView
+from molsysviewer import viewer
+from molsysviewer.viewer import View
 
 for name, (path, digest) in {expected!r}.items():
     origin = Path(importlib.import_module(name).__file__).resolve()
     assert origin == Path(path), (name, origin, path)
     assert hashlib.sha256(origin.read_bytes()).hexdigest() == digest, name
 
-form = "molsysviewer.MolSysView"
-assert msv.MolSysView is MolSysView
-assert (MolSysView.__module__, MolSysView.__name__) == ("molsysviewer.viewer", "MolSysView")
+form = "molsysviewer.View"
+assert msv.View is View
+assert not hasattr(msv, "MolSysView") and not hasattr(viewer, "MolSysView")
+assert (View.__module__, View.__name__) == ("molsysviewer.viewer", "View")
 assert msm.get_form(IframeMarkup("<iframe></iframe>")) == form
 msv.addons.discover(modules=["molsysviewer_molsysmt.tools"])
 assert msv.addons.contains("molsysmt"), msv.addons.discovery_failures()
 source = msm.systems["T4 lysozyme L99A"]["181l.bcif.gz"]
 with msm.view(source) as view, msv.Viewer(view) as owner:
-    assert type(view) is MolSysView and msm.get_form(view) == form
+    assert type(view) is View and msm.get_form(view) == form
     try:
         msm.get_form(owner)
     except NotSupportedFormError:
@@ -51,19 +53,19 @@ with msm.view(source) as view, msv.Viewer(view) as owner:
     indices = msm.select(view, selection="group_name == 'BNZ'")
     assert list(indices) == [1299, 1300, 1301, 1302, 1303, 1304]
     with msm.extract(view, selection=indices) as ligand:
-        assert type(ligand) is MolSysView and msm.get_form(ligand) == form
+        assert type(ligand) is View and msm.get_form(ligand) == form
         molecule = msm.convert(ligand, to_form="molsysmt.MolSys")
         assert molecule.get_n_atoms() == 6
         with msm.convert(molecule, to_form=form) as converted:
-            assert type(converted) is MolSysView
+            assert type(converted) is View
             assert converted.molsys.get_n_atoms() == 6
-        with MolSysView() as supplied:
+        with View() as supplied:
             assert msv.new_view(molecule, view=supplied) is supplied
             assert supplied.molsys.get_n_atoms() == 6
         path = Path({str(tmp_path / "ligand.msv")!r})
         ligand.save_session(path)
         with msv.load_session(path) as restored:
-            assert type(restored) is MolSysView and msm.get_form(restored) == form
+            assert type(restored) is View and msm.get_form(restored) == form
             assert msm.get(restored, n_atoms=True) == 6
     assert msm.get(view, n_atoms=True) == 1441
     view.addons.enable("molsysmt")
