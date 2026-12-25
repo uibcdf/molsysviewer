@@ -24,9 +24,8 @@ The development runtime SHA-256 is
 `8c9ae5681e45056a9945e5d74326ca4296bdb9a73ed67fc98727ae64413e2b24`.
 
 **Work in progress.** Keep [2.3](#client-migration-inventory) open for
-client adoption, including [TopoMT #202](https://git.uibcdf.org/MolI/topomt/issues/202)
-and publication of the [verified Sabueso change](#native-results-and-client-receiving).
-Check the published client tree against the two tested source hashes.
+the remaining clients, including [TopoMT #202](https://git.uibcdf.org/MolI/topomt/issues/202).
+[Sabueso](#native-results-and-client-receiving) completed its development receiving.
 The [human walkthrough](pre_1_0_human_review.md#studio-in-jupyterlab),
 hosted pins, installed version floors and candidate checks remain open.
 Run the full suite at the end of the plan.
@@ -870,7 +869,9 @@ the same providers. The two original 3PTB inputs reopened at positions
 live preview through two invalid inputs. The hashes of both changed
 source files matched the [Sabueso receipt](https://git.uibcdf.org/MolI/sabueso/issues/154).
 The five shared files passed their manifest and the two table receipts
-passed the explicit frame check. Publication remains with Sabueso.
+passed the explicit frame check. [Sabueso published the migration](https://git.uibcdf.org/MolI/sabueso/commit/79e0f55f1a4731d5c9fe5db99c7438a1380c1ec4).
+Forgejo main `c75be3c192bcb3e2682813fc16fe95f311549909` contains that
+commit and both tested source files match byte for byte.
 
 ```bash
 data=/fast_data_2/MolI/sabueso/local_data/validation/explorer-view-2026-12-24
