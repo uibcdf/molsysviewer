@@ -6292,3 +6292,51 @@ a new scratch directory for each run.
 MOLSYSVIEWER_JUPYTER_TEST=1 python -B -m pytest --receptor=llm tests/test_viewer_collection.py::test_collection_mixed_in_jupyterlab
 python -B tests/_jupyter_live_capture.py --profile collection-budget --output "$MSV_RUN"
 ```
+
+## December 25 collection integration
+
+Verify `qualification/pre-1.0/2026-12-25-collection-integration` as
+[described above](#verify-inputs-from-a-clone). The [client inventory](view_and_viewer_implementation.md#development-reception-on-december-25)
+identifies the owners and remaining checks. The six files record the
+development results on Ixtlilton.
+
+- `source-pair.json` records the two Git trees, native wheel and
+  extension digests and 44 test outcomes from the MolSysMT shared
+  checker. For a repeat run from MolSysMT, use a fresh receipt path.
+- `client-results.json` lists the selected tests and counts for the four
+  temporary migrations. `client-changes.json` lists every substituted
+  file with its original and resulting hashes. Use `git archive` at each
+  indicated revision in its own directory. Replace the Python name
+  `MolSysView` with `View` and the DepDigest key `molsysviewer_MolSysView`
+  with `molsysviewer_View` in the listed files. Run the tests with that
+  client's directory first on the import path, followed by the two
+  providers. For PharmacophoreMT include `phmt_test_support` and use its
+  own `tests` namespace. The development extension digest here belongs to
+  the local checkout. The isolated pair checker uses its own verified wheel.
+- Run `client-probes.py` from the MolSysViewer checkout with the same
+  import path and one client name at a time. It exercises Python
+  event handling and checks callback counts, ownership and cancellation.
+- `sketcher.json` preserves the atom correspondence and message sidecar
+  digest. `187l.json` includes the topology, coordinate witnesses,
+  navigation order and errors from Chromium. Both adapters used
+  `cc5dbd34` with the same package tree as `f91a6164`.
+
+```bash
+python -B devtools/scripts/check_viewer_pair.py \
+  4c120436103b1086668e751b2431c5b71cadd73a \
+  f91a6164a9f23205e59bba85f8cd427e498fc652 --receipt "$MSV_RUN"
+```
+
+## December 25 collection source checks
+
+Verify `qualification/pre-1.0/2026-12-25-collection-source-checks` against
+the [component inventory](development_data.sha256). The [integration record](view_and_viewer_implementation.md#integrated-source-checks)
+explains the corrections. `python.json` records the initial JUnit counts,
+failing cases and the two focused reruns. `pair.json` records the corrected
+source pair. `browser.json` lists every core suite once and records
+interrupted attempts, checkout identities and log digests by group.
+`encoder.json` identifies the disposable wheel and executable. The
+executable digest matches the [181L Movie receipt](#december-20-181l-cycles-movie).
+For the Movie selection use `imageio-ffmpeg==0.6.0` on the Python
+import path. The compact receipts retain the results and hashes of the
+original diagnostics.

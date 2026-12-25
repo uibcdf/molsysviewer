@@ -2,6 +2,16 @@
 
 ## Resume in one page
 
+**2026-12-25 — Collection documentation and client reception.** The
+[handoff](view_and_viewer_implementation.md#current-handoff) records
+29 of 32 tasks verified. The [public examples](view_and_viewer_implementation.md#documentation-evidence)
+passed in JupyterLab. The [nine client checks](view_and_viewer_implementation.md#development-reception-on-december-25)
+include published migrations from BindingMT and PharmacophoreMT.
+Follow up on [TopoMT #202](https://git.uibcdf.org/MolI/topomt/issues/202)
+and the remaining branch dispositions. Repeat the [human walkthrough](pre_1_0_human_review.md#tabs-independent-windows-and-project-recovery)
+for tabs, independent popups and project recovery. Agree the installed
+pair with MolSysMT before starting 7.3.
+
 **2026-12-24 — Collection windows and projects.** The [implementation handoff](view_and_viewer_implementation.md#current-handoff)
 records 28 of 32 tasks verified at source level. [Popup targeting and transfers](view_and_viewer_implementation.md#independent-popup-targets-and-transfers)
 passed in JupyterLab. The [mixed case](view_and_viewer_implementation.md#mixed-notebook-and-tab-budgets)

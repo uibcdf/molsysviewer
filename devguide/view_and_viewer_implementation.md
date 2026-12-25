@@ -7,28 +7,19 @@ contract linked from the selected phase before changing that boundary.
 
 ## Current handoff
 
-**Next · 7.1.** Reconcile the public reference with the [project contract](#project-recovery)
-and [collection methods](#independent-popup-targets-and-transfers).
-Start with [the public API index](../docs/api/public/api_public.rst).
-Run the three public API guards under [Phase 7](#phase-7) and check the
-examples in a clean notebook with `.show()`.
+**Next · 2.3 and 7.2.** Twenty-nine of 32 tasks are verified at source
+level. The [client checks](#development-reception-on-december-25) cover all
+nine consumers. Confirm the remaining owner revisions and run the
+[affected human steps](pre_1_0_human_review.md#tabs-independent-windows-and-project-recovery)
+on Nauta through JupyHop with a fresh Ixtlilton kernel. Keep the
+[earlier observations](pre_1_0_human_review.md) with their original dates.
 
-**Evidence · 2026-12-24.** Twenty-eight of 32 tasks are verified at source
-level. The development implementation is `b3b39b01e60b4186f8a75680fe09effae1d570e9`.
-The [shared record](development_data.md#december-24-collection-windows-and-projects)
-contains the mixed notebook, GPU, native Qt, client and recovery results.
-Linux, Python 3.14.10, `MolI_dev@3.14`, Node 24.22.3. The final Python
-selection passed 239 tests with one legacy MolSysMT entry point skipped
-and five notebook tests deselected. TypeScript and 542 JS units passed.
-The development runtime SHA-256 is
-`8c9ae5681e45056a9945e5d74326ca4296bdb9a73ed67fc98727ae64413e2b24`.
-
-**Work in progress.** Keep [2.3](#client-migration-inventory) open for
-the remaining clients, including [TopoMT #202](https://git.uibcdf.org/MolI/topomt/issues/202).
-[Sabueso](#native-results-and-client-receiving) completed its development receiving.
-The [human walkthrough](pre_1_0_human_review.md#studio-in-jupyterlab),
-hosted pins, installed version floors and candidate checks remain open.
-Run the full suite at the end of the plan.
+The integrated source after [feedback and lifecycle fixes](#integrated-source-checks)
+is `cac84a8ae4f09ad3e64b1863f26ed747c70519a5`.
+The [December 24 controls](development_data.md#december-24-collection-windows-and-projects)
+cover the GPU, Qt, mixed notebook and recovery. The [December 25 record](development_data.md#december-25-collection-integration)
+covers client reception and integration. Set the package floors and hosted
+pins with the exact producers in 7.3 after MolSysMT agrees the pair.
 
 ## How to resume
 
@@ -292,7 +283,7 @@ A local prototype can exercise membership before the paired switch.
 | --- | --- | --- | --- |
 | 2.1 | 1.4 | verified | The [Python collection controls](#python-collection-evidence) cover empty construction, order, names, selection, removal, transfer, close and rollback without allocating widgets. |
 | 2.2 | 2.1 | verified | The [notebook collection controls](#notebook-collection-evidence) cover implicit ownership, explicit display, output-specific draw acknowledgement, live membership, pinning and redisplay. Each member retains its scene and history. |
-| 2.3 | Start | active | Six owners confirmed the [receiving bases](#client-migration-inventory). The current pair passed the [form control](#paired-form-control). TopoMT confirmation and client receiving remain open. |
+| 2.3 | Start | active | [Nine development checks](#development-reception-on-december-25) recorded. Confirm the remaining receiving revisions and owner dispositions. |
 | 2.4 | 2.2, 2.3 | verified | The [paired migration](#class-migration-preview) passed both import orders, conversion, existing-view input, 181L extraction, session recovery, add-on discovery and public inventory checks. Both main branches carry the new class and form. |
 
 ```bash
@@ -407,6 +398,39 @@ records 37 add-on checks and four MolSysViewer checks with the wheel
 from `c27cb71e777076496c55d6d7869949066cb4b0b2` on the earlier
 `90eca467` / `a48beebab` pair. The mixed notebook here used the
 development source at `078140c192286741a81726db97151a5cad779c09`.
+
++### Development reception on December 25
+
+The [shared receipts](development_data.md#december-25-collection-integration)
+record Linux, Python 3.14.10 and MolSysMT
+`4c120436103b1086668e751b2431c5b71cadd73a`. The main pair is
+MolSysViewer `f91a6164a9f23205e59bba85f8cd427e498fc652`. Its package
+tree matches `cc5dbd34`, the revision used by the two auxiliary adapters.
+The owners retain their historical tests and choose the first compatible
+published versions after the installed checks.
+
+| Consumer | Source receiving and remaining work |
+| --- | --- |
+| MolSysMT | The [shared command](https://git.uibcdf.org/MolI/molsysmt/src/commit/4c120436103b1086668e751b2431c5b71cadd73a/devtools/scripts/check_viewer_pair.py) passed 44/44 from the two Git trees, including both import orders and 181L. |
+| OpenCASTp | The owner confirmed the migration branch at `078140c192286741a81726db97151a5cad779c09` is ready for a fast-forward. The earlier mixed notebook exercised this source. |
+| Sabueso | The published change `79e0f55f` passed both [3PTB recordings](#native-results-and-client-receiving). |
+| PharmacophoreMT | The owner published [fbbf1a8d](https://git.uibcdf.org/MolI/pharmacophoremt/commit/fbbf1a8dd5022e7caff71bb41c6297b658167ae6) and reported 13 cases on the main pair. These include both discovery orders, the optional dependency, point placement and explicit cancellation. |
+| ElastNetMT | Owner's local `437b2f2b808fc1d478fb75165cbefe6d22f2bef2` passed 29 checks against the main pair. The owner retains this revision locally pending publication. |
+| BindingMT | The owner published [feaad50a](https://git.uibcdf.org/MolI/bindingmt/src/commit/feaad50abdb5438f7a76554c046683eec62b6692/devguide/checkpoints/2026-12-25_view.md) and passed 124 focused checks on the main pair. The original reordered 3PTB retained `pose_1` at position 4 and frame 0. Filtering changed 3+2 to 3+0 while preserving both saved observations. |
+| TopoMT | A temporary migration of `09785f38` passed four attachment, picking, panel and export cases plus four provider cases for render, identity and clear. The tested add-on and test files match `d8c76fc7` on main. [#202](https://git.uibcdf.org/MolI/topomt/issues/202) awaits confirmation of the receiving revision. |
+| MolSysSketcher | The adapter at `743ac4d6` reversed the 48 selected atoms from Barnase–Barstar, checked source IDs and coordinates, and exported linked HTML with a matching message sidecar. The repeated frame exercises navigation. |
+| gromacs-integration | The adapter at `e2d4c4cf` checked 187L, 38,280 atoms, 26,419 bonds and five structures. Chromium 159 navigated 0 → 4 → 0 → 2 → 0. Maximum coordinate error was 3.81 × 10⁻⁶ Å. |
+
+In the isolated Python checks, BindingMT Explorer had one frame subscription
+per mount and returned to its original callback count after each of three
+teardowns. BindingMT Explorer, ElastNetMT Modes and TopoMT Topography
+reported legacy panel support. Their three mount and retirement cycles
+exercise cleanup. Draft restoration needs the providers' opt-in hooks.
+Use the [legacy panel policy](view_and_viewer_work_plan.md#panel-lifecycle)
+when testing those windows. The PharmacophoreMT control rejected a
+confirmation from the other view and a late confirmation following
+explicit cancellation. Automatic cancellation during a browser switch
+remains a separate check.
 
 ### Paired form control
 
@@ -945,8 +969,8 @@ change in a host's support level.
 
 | Task | After | State | Change and evidence |
 | --- | --- | --- | --- |
-| 7.1 | 2.4, 4.5, 6.4 | pending | Reconcile public classifications, inventory, migration notes and user examples with the implemented scope. Run the [documentation workflow](../docs/content/developer/docs_workflow.md). A clean notebook uses `.show()` without an IPython import. |
-| 7.2 | 7.1 | pending | Verify the integrated revision with applicable source checks and the nine client dispositions. Repeat the [human walkthrough](pre_1_0_human_review.md) where behaviour changed. Record phase 5 results or outstanding host limits separately. |
+| 7.1 | 2.4, 4.5, 6.4 | verified | [Public reference, migration and tutorials](#documentation-evidence) passed the documentation checks and a fresh notebook. |
+| 7.2 | 7.1 | active | Track the source checks, nine client dispositions and [human walkthrough](pre_1_0_human_review.md). Record native host limits separately. |
 | 7.3 | 7.2 | pending | Once the paired producers are agreed, follow [candidate evidence](release_gate_evidence.md#candidate-declaration). Record precise SHAs, artifacts, digests, installed and hosted results, omissions and owners. Keep unqualified claims open in the candidate checklist. |
 
 Run the applicable broader checks at the integration checkpoint.
@@ -960,6 +984,67 @@ python -B -m pytest --receptor=llm tests/ -m "not qt_runtime"
 npm --prefix molsysviewer/js run test:e2e:core
 make -C docs html
 ```
+
+### Documentation evidence
+
+On December 25, `f91a6164` passed 74 documentation, public API,
+inventory, import and example tests. A fresh copy of the tracked docs
+built with `make -C docs html SPHINXOPTS="-W -q"`. The separate
+[JupyterLab control](../tests/test_viewer_collection.py) used the actual
+[collection](../docs/content/user/viewer/collections.md) and
+[project](../docs/content/user/export/session.md) examples. It displayed
+22 and 62 atoms, waited for activation, moved and returned the same
+view, saved a live project and reopened it with the expected titles,
+active view and camera. The cells used `.show()`.
+
+The [human review cells](pre_1_0_human_review.md#tabs-independent-windows-and-project-recovery)
+also passed a headless check with 181L, a +1 Å X translation and
+pentalanine. The comparison verified unchanged source coordinates, the
+same Python object after rejoining and the restored titles and active
+view. The maintainer still needs to observe the live notebook and its
+windows.
+
+```bash
+MOLSYSVIEWER_JUPYTER_TEST=1 python -B -m pytest --receptor=llm tests/test_viewer_collection.py::test_collection_documentation_in_jupyterlab
+```
+
+### Integrated source checks
+
+The core Python run on December 25 collected 5,841 cases after excluding
+20 Qt cases. It passed 5,277, skipped 553 and identified 11 failures. The
+benchmark test replaced the global JSON encoder and interrupted the
+pytest-receptor event file. The JUnit result retained the test outcomes.
+The [isolated serialization test](../tests/test_benchmark.py) now patches
+only the benchmark module. Its event file includes setup, call, teardown
+and session completion.
+
+At `cac84a8ae4f09ad3e64b1863f26ed747c70519a5`, the [event handler](../molsysviewer/viewer/core.py)
+rejects feedback after closure before resolving a widget. Frame feedback
+uses the attached transport. The tests now observe the connector before
+closure, acquire a live widget before reading its router, and check both
+headless recovery and explicit attachment. The protocol scan recognizes
+envelope actions and the Mol* review fixtures declare UTF-8.
+
+The eight affected files passed 184 cases, including all 11 original
+failures. An additional selection passed 75 with six opt-in notebook
+cases skipped. The [collection examples](../tests/test_viewer_collection.py)
+and redisplay passed in two live JupyterLab checks. The pair checker passed
+44/44 on this correction with MolSysMT `4c120436`. The updated files pass
+Ruff lint and format. The repository-wide format check still reports 21
+pre-existing files at `f91a6164`. Run the full gate on the agreed candidate.
+
+The [source receipts](development_data.md#december-25-collection-source-checks)
+cover all 66 core browser suites on Chromium 159.0.8154.58 across
+separate groups. The first process reached the 30-minute service limit
+in Studio saved lists. The resumed selection passed that case and the
+remaining workflows. The Movie export needed the optional
+`imageio-ffmpeg` 0.6.0 wheel. Its FFmpeg 7.0.2 digest matched the
+historical 181L producer. The initial Welcome test toggled Studio
+before the canvas popup had finished loading. The [corrected test](../molsysviewer/js/tests/e2e/initial-welcome.e2e.ts)
+at `5d1d9f32` waits for the loading overlay to disappear. It passed
+on the main surface, canvas popup and detached panel. The grouped
+results cover development revisions during the corrections. Repeat
+the complete lane against the final candidate.
 
 ## Checking a documentation handoff
 

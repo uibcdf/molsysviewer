@@ -86,6 +86,69 @@ plots = view.addons.manager.result_plots
 card = plots.show("studio-review", points, inspect_point, title="181L distances", y_label="Distance (Å)")
 ```
 
+## Tabs, independent windows and project recovery
+
+Continue with the original 181L after the single-view check. Use the
+[collection tutorial](../docs/content/user/viewer/collections.md) for the
+window controls and keep the original output visible.
+
+1. Name the original and add a second molecule in a new cell. Check that
+   both tabs appear in the original output and that it still shows 181L.
+
+   ```python
+   study = view.viewer
+   view.title = "181L"
+   peptide = msv.demo["pentalanine"]
+   peptide.title = "Pentalanine"
+   study.add_view(peptide)
+   assert study.views == (view, peptide)
+   ```
+
+2. Repeat the independent translation on 181L. Choose **Show in tab**,
+   then check the new tab and its atom count. In a new cell compare the
+   translated coordinates with the earlier `xyz` and check the original.
+
+   ```python
+   translated = study.active_view
+   assert translated is not view and translated is not peptide
+   translated.title = "181L +1 Å"
+   def coordinates(item):
+       return msm.pyunitwizard.get_value(
+           msm.get(item.molsys, coordinates=True), to_unit="angstrom"
+       )[0]
+   np.testing.assert_allclose(coordinates(translated), xyz + [1, 0, 0], atol=1e-5)
+   np.testing.assert_array_equal(coordinates(view), xyz)
+   ```
+
+3. Return to 181L. Open the canvas popup and detach Studio. Keep the
+   canvas on **Pin to view** and set Studio to **Follow active view**.
+   Choose Pentalanine by keyboard. Check both headers, rotate the pinned
+   molecule and confirm that the other camera stays fixed. Reverse the
+   policies and select the translation. Use **Show this view** in the
+   pinned window. Check the active tab and the selection in each window.
+4. Close both popups. Move the translated view to a separate collection
+   and return it. Check the original tab position and the same Python object.
+
+   ```python
+   order = study.views
+   other = msv.Viewer(title="Translation")
+   empty = other.active_view
+   await study.move_view_async(translated, other)
+   assert other.active_view is translated
+   await other.rejoin_view(translated)
+   assert study.views == order
+   other.close()
+   empty.close()
+   ```
+
+5. Select Pentalanine, change its frame and rotate it. Save to a new path
+   and reopen in a fresh kernel using the
+   [project example](../docs/content/user/export/session.md#saving-a-collection-as-a-project).
+   Check the three titles in order, the active tab, frame, camera and
+   original atom label. Record any warnings and any window that opens
+   spontaneously. Close the recovered views. In the original kernel, close
+   the collection, then close its three views.
+
 ## Movie authoring and keyboard use
 
 Use a separate JupyterLab view with three pentalanine structures. The
