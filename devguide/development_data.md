@@ -6340,3 +6340,25 @@ executable digest matches the [181L Movie receipt](#december-20-181l-cycles-movi
 For the Movie selection use `imageio-ffmpeg==0.6.0` on the Python
 import path. The compact receipts retain the results and hashes of the
 original diagnostics.
+
+## December 25 collection human review
+
+The directory `qualification/pre-1.0/2026-12-25-collection-human-review`
+contains `181L.ipynb` and `preflight.json`. Verify its manifest against
+the [inventory](development_data.sha256). The review uses development
+sources MolSysViewer `aad47820d0c361ee38925f691ab9079102545ac3` and
+MolSysMT `bde4e73bb815dc70d7a1ef562ee9b2fd79409fbe` in
+`MolI_dev@3.14`. The notebook checks the Python module hashes at startup.
+
+The JupyterLab preflight used Python to create the independent translation
+and set the camera. It checked all 1,441 coordinates, the active
+pentalanine tab, structure 2 and the live project save. A new kernel
+reopened the project and checked the titles, benzene label, translated
+coordinates and camera vectors. The [human walkthrough](pre_1_0_human_review.md#tabs-independent-windows-and-project-recovery)
+still needs the Studio action, keyboard, window targets and visual recovery.
+
+On Ixtlilton copy the notebook to a fresh working directory before opening
+it. The notebook saves a temporary project and receipt there. Its last cell
+removes them. For the current session Diego has a disposable copy in
+`/tmp/msv-181l-review-twgg4hzi`. Remove that directory once the review is
+recorded and its Jupyter session has stopped.

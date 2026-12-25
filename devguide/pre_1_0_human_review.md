@@ -88,7 +88,13 @@ card = plots.show("studio-review", points, inspect_point, title="181L distances"
 
 ## Tabs, independent windows and project recovery
 
-Continue with the original 181L after the single-view check. Use the
+For a fresh start, use the [181L notebook](development_data.md#december-25-collection-human-review)
+in its own working directory. It loads 181L directly and labels a benzene
+atom. Run the cells individually. After saving, restart the kernel and
+run only the recovery cell. Record the observations before the final
+cleanup cell.
+
+To continue with the original 181L after the single-view check, use the
 [collection tutorial](../docs/content/user/viewer/collections.md) for the
 window controls and keep the original output visible.
 

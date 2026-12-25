@@ -8,7 +8,9 @@ contract linked from the selected phase before changing that boundary.
 ## Current handoff
 
 **Next · documentation review with Diego.** Resume MolSysMT at
-**Tools → Basic → Convert**. Then review the MolSysViewer examples, public reference and
+**Tools → Basic → Convert**. The [preflight](development_data.md#december-25-collection-human-review)
+checked the 181L conversions and the composite pentalanine view at
+structure 3500. Then review the MolSysViewer examples, public reference and
 support claims with the maintainer. Use the [collection tutorial](../docs/content/user/viewer/collections.md)
 and [project example](../docs/content/user/export/session.md#saving-a-collection-as-a-project)
 for the new workflows. Run `make -C docs html SPHINXOPTS="-W -q"` in
@@ -19,7 +21,8 @@ Record corrections in the affected examples and contracts.
 The [client checks](#development-reception-on-december-25) cover all
 nine consumers. Follow up on TopoMT and run the
 [affected human steps](pre_1_0_human_review.md#tabs-independent-windows-and-project-recovery)
-on Nauta through JupyHop with a fresh Ixtlilton kernel. Keep the
+on Nauta through JupyHop with a fresh Ixtlilton kernel. The [review notebook](development_data.md#december-25-collection-human-review)
+starts with 181L already loaded. Keep the
 [earlier observations](pre_1_0_human_review.md) with their original dates.
 
 **Evidence.** The integrated source after [feedback and lifecycle fixes](#integrated-source-checks)
