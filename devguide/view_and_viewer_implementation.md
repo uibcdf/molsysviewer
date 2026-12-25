@@ -7,19 +7,30 @@ contract linked from the selected phase before changing that boundary.
 
 ## Current handoff
 
-**Next · 2.3 and 7.2.** Twenty-nine of 32 tasks are verified at source
-level. The [client checks](#development-reception-on-december-25) cover all
-nine consumers. Confirm the remaining owner revisions and run the
+**Next · documentation review with Diego.** Resume MolSysMT at
+**Tools → Basic → Convert**. Then review the MolSysViewer examples, public reference and
+support claims with the maintainer. Use the [collection tutorial](../docs/content/user/viewer/collections.md)
+and [project example](../docs/content/user/export/session.md#saving-a-collection-as-a-project)
+for the new workflows. Run `make -C docs html SPHINXOPTS="-W -q"` in
+a clean checkout and compare the rendered examples with the notebook.
+Record corrections before agreeing any candidate.
+
+**Work in progress · 2.3 and 7.2.** Twenty-nine of 32 tasks are verified at source level.
+The [client checks](#development-reception-on-december-25) cover all
+nine consumers. Follow up on TopoMT and run the
 [affected human steps](pre_1_0_human_review.md#tabs-independent-windows-and-project-recovery)
 on Nauta through JupyHop with a fresh Ixtlilton kernel. Keep the
 [earlier observations](pre_1_0_human_review.md) with their original dates.
 
-The integrated source after [feedback and lifecycle fixes](#integrated-source-checks)
+**Evidence.** The integrated source after [feedback and lifecycle fixes](#integrated-source-checks)
 is `cac84a8ae4f09ad3e64b1863f26ed747c70519a5`.
 The [December 24 controls](development_data.md#december-24-collection-windows-and-projects)
 cover the GPU, Qt, mixed notebook and recovery. The [December 25 record](development_data.md#december-25-collection-integration)
-covers client reception and integration. Set the package floors and hosted
-pins with the exact producers in 7.3 after MolSysMT agrees the pair.
+covers client reception and integration. The maintainer deferred the 1.0
+pair. Resume 7.3 only after both documentation reviews, the human checks
+and the maintainer's explicit decision to proceed. Coordinate the exact
+revisions in [MolSysMT #49](https://git.uibcdf.org/MolI/molsysmt/issues/49).
+The package floors and hosted pins depend on that verification.
 
 ## How to resume
 
@@ -412,12 +423,12 @@ published versions after the installed checks.
 | Consumer | Source receiving and remaining work |
 | --- | --- |
 | MolSysMT | The [shared command](https://git.uibcdf.org/MolI/molsysmt/src/commit/4c120436103b1086668e751b2431c5b71cadd73a/devtools/scripts/check_viewer_pair.py) passed 44/44 from the two Git trees, including both import orders and 181L. |
-| OpenCASTp | The owner confirmed the migration branch at `078140c192286741a81726db97151a5cad779c09` is ready for a fast-forward. The earlier mixed notebook exercised this source. |
+| OpenCASTp | The owner accepted `migration/view-class` at `078140c192286741a81726db97151a5cad779c09` for development. The mixed notebook exercised this source. Both providers now include the change. The owner can fast-forward from `a5422a58`. |
 | Sabueso | The published change `79e0f55f` passed both [3PTB recordings](#native-results-and-client-receiving). |
 | PharmacophoreMT | The owner published [fbbf1a8d](https://git.uibcdf.org/MolI/pharmacophoremt/commit/fbbf1a8dd5022e7caff71bb41c6297b658167ae6) and reported 13 cases on the main pair. These include both discovery orders, the optional dependency, point placement and explicit cancellation. |
-| ElastNetMT | Owner's local `437b2f2b808fc1d478fb75165cbefe6d22f2bef2` passed 29 checks against the main pair. The owner retains this revision locally pending publication. |
+| ElastNetMT | The owner accepted local `437b2f2b808fc1d478fb75165cbefe6d22f2bef2` for development after 29 checks against the main pair. Publication awaits the maintainer's decision on the nine commits ahead of `fe78fcf9` or a separate receiving branch. |
 | BindingMT | The owner published [feaad50a](https://git.uibcdf.org/MolI/bindingmt/src/commit/feaad50abdb5438f7a76554c046683eec62b6692/devguide/checkpoints/2026-12-25_view.md) and passed 124 focused checks on the main pair. The original reordered 3PTB retained `pose_1` at position 4 and frame 0. Filtering changed 3+2 to 3+0 while preserving both saved observations. |
-| TopoMT | A temporary migration of `09785f38` passed four attachment, picking, panel and export cases plus four provider cases for render, identity and clear. The tested add-on and test files match `d8c76fc7` on main. [#202](https://git.uibcdf.org/MolI/topomt/issues/202) awaits confirmation of the receiving revision. |
+| TopoMT | A temporary migration of `09785f38` passed four attachment, picking, panel and export cases plus four provider cases for render, identity and clear. The original add-on and test files match `619183ad` on main. We sent the results in [#202](https://git.uibcdf.org/MolI/topomt/issues/202) and await the owner's receiving revision. |
 | MolSysSketcher | The adapter at `743ac4d6` reversed the 48 selected atoms from Barnase–Barstar, checked source IDs and coordinates, and exported linked HTML with a matching message sidecar. The repeated frame exercises navigation. |
 | gromacs-integration | The adapter at `e2d4c4cf` checked 187L, 38,280 atoms, 26,419 bonds and five structures. Chromium 159 navigated 0 → 4 → 0 → 2 → 0. Maximum coordinate error was 3.81 × 10⁻⁶ Å. |
 
@@ -971,7 +982,7 @@ change in a host's support level.
 | --- | --- | --- | --- |
 | 7.1 | 2.4, 4.5, 6.4 | verified | [Public reference, migration and tutorials](#documentation-evidence) passed the documentation checks and a fresh notebook. |
 | 7.2 | 7.1 | active | Track the source checks, nine client dispositions and [human walkthrough](pre_1_0_human_review.md). Record native host limits separately. |
-| 7.3 | 7.2 | pending | Once the paired producers are agreed, follow [candidate evidence](release_gate_evidence.md#candidate-declaration). Record precise SHAs, artifacts, digests, installed and hosted results, omissions and owners. Keep unqualified claims open in the candidate checklist. |
+| 7.3 | 7.2 | blocked | The maintainer deferred this step. Review both sets of documentation first. After explicit resumption and agreement on the producers, follow [candidate evidence](release_gate_evidence.md#candidate-declaration). Record precise SHAs, artifacts, digests, installed and hosted results, omissions and owners. Keep unqualified claims open in the candidate checklist. |
 
 Run the applicable broader checks at the integration checkpoint.
 The source selections do not exercise every opt-in notebook case.

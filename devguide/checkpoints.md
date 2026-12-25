@@ -7,10 +7,13 @@
 29 of 32 tasks verified. The [public examples](view_and_viewer_implementation.md#documentation-evidence)
 passed in JupyterLab. The [nine client checks](view_and_viewer_implementation.md#development-reception-on-december-25)
 include published migrations from BindingMT and PharmacophoreMT.
-Follow up on [TopoMT #202](https://git.uibcdf.org/MolI/topomt/issues/202)
-and the remaining branch dispositions. Repeat the [human walkthrough](pre_1_0_human_review.md#tabs-independent-windows-and-project-recovery)
-for tabs, independent popups and project recovery. Agree the installed
-pair with MolSysMT before starting 7.3.
+OpenCASTp and ElastNetMT accepted their development revisions. The
+[TopoMT #202](https://git.uibcdf.org/MolI/topomt/issues/202) update
+includes eight checks and requests owner confirmation.
+Resume the documentation review with MolSysMT at **Tools → Basic → Convert**,
+then review MolSysViewer and repeat the [human walkthrough](pre_1_0_human_review.md#tabs-independent-windows-and-project-recovery)
+for tabs, independent popups and project recovery. The maintainer deferred
+the exact 1.0 pair until a separate decision after both reviews.
 
 **2026-12-24 — Collection windows and projects.** The [implementation handoff](view_and_viewer_implementation.md#current-handoff)
 records 28 of 32 tasks verified at source level. [Popup targeting and transfers](view_and_viewer_implementation.md#independent-popup-targets-and-transfers)
@@ -522,7 +525,8 @@ Follow the [delivery sequence](view_and_viewer_work_plan.md#delivery-sequence) a
 Phase 4 tests [mixed windows](view_and_viewer_work_plan.md#mixed-window-exercise)
 in one kernel. Phase 6 tests [project recovery](view_and_viewer_work_plan.md#project-recovery-exercise)
 in a clean kernel.
-The new API examples are design targets. Use the
+The [collection examples](../docs/content/user/viewer/collections.md)
+passed in JupyterLab. Use the
 [human review notebook steps](pre_1_0_human_review.md#studio-in-jupyterlab)
 for the current API.
 

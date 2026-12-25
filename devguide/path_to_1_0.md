@@ -2,6 +2,13 @@
 
 ## Documentation review handoff
 
+**Review order agreed on 2026-12-25.** Start with the maintainer's review
+of MolSysMT and MolSysViewer documentation on development sources.
+Follow the [current checkpoint](checkpoints.md#resume-in-one-page).
+The exact 1.0 pair remains deferred until the maintainer explicitly
+resumes candidate work. The final handoff below includes the later
+verification of the selected artifacts and documentation scenes.
+
 **Objective adopted with the principal maintainer — 2026-11-12:** reach a
 technically complete, qualified and documented MolSysViewer 1.0 candidate,
 so that the maintainer can concentrate on reviewing the documentation and
