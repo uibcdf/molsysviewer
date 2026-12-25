@@ -91,8 +91,8 @@ def test_runtime_source_reply_survives_contended_scene_owner(view, monkeypatch, 
 
 @pytest.mark.parametrize("event", ["request_widget_runtime_source", "request_popup_source"])
 def test_closed_view_does_not_reply_to_runtime_source_request(view, monkeypatch, event):
-    view.close()
     observed = _observe_actual_sends(view, monkeypatch)
+    view.close()
     view._handle_frontend_event({"event": event})  # noqa: SLF001
     assert observed == []
 

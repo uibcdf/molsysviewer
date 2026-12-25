@@ -122,10 +122,14 @@ def test_portable_selected_members_retain_exact_scientific_content(tmp_path, ses
             assert (
                 restored.export_state()["sources"]["binding"] == json.loads(members["state.json"])["sources"]["binding"]
             )
-            assert set(_instances) == widgets if reuse else len(set(_instances) - widgets) == 2
+            assert set(_instances) == widgets
+            if not reuse:
+                assert restored.widget.has_molecular_system
+                assert set(_instances) - widgets == {restored.widget.model_id, restored.widget.layout.model_id}
         finally:
             if not reuse:
                 restored.close()
+        assert set(_instances) == widgets
 
 
 @pytest.mark.parametrize("member", ["manifest.json", "state.json", "structure.h5msm"])

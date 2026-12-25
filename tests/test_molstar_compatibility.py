@@ -35,7 +35,7 @@ _REVIEW_TARGETS = {
 
 def test_reviewed_readers_cover_their_native_inputs():
     def files(name):
-        return set(json.loads((JS / "scripts" / f"reviewed-{name}.json").read_text())["files"])
+        return set(json.loads((JS / "scripts" / f"reviewed-{name}.json").read_text(encoding="utf-8"))["files"])
 
     assert files("image-illumination") == {
         "lib/mol-canvas3d/passes/image.js",
@@ -148,10 +148,10 @@ def _reviewed_checkout(tmp_path):
     native = tmp_path / "node_modules/molstar"
     native.mkdir(parents=True)
     shutil.copy2(provider / "package.json", native / "package.json")
-    version = json.loads((provider / "package.json").read_text())["version"]
+    version = json.loads((provider / "package.json").read_text(encoding="utf-8"))["version"]
     assert {p.stem.removeprefix("reviewed-") for p in scripts.glob("reviewed-*.json")} == set(_REVIEW_TARGETS)
     for name, target in _REVIEW_TARGETS.items():
-        review = json.loads((scripts / f"reviewed-{name}.json").read_text())
+        review = json.loads((scripts / f"reviewed-{name}.json").read_text(encoding="utf-8"))
         assert review["issue"] and review["version"] == version and target in review["files"]
         for file, digest in review["files"].items():
             assert hashlib.sha256((provider / file).read_bytes()).hexdigest() == digest
@@ -181,24 +181,29 @@ def test_build_guards_reviewed_native_inputs(tmp_path, fault, boundary):
     entry.write_text("export const control = 1;\n")
     extra = ""
     if fault == "digest":
-        victim.write_text(victim.read_text() + "\n// Changed.\n")
+        victim.write_text(victim.read_text(encoding="utf-8") + "\n// Changed.\n", encoding="utf-8")
     elif fault == "missing":
         victim.unlink()
     elif fault == "duplicate_target":
         adapter = tmp_path / "scripts/molstar/animation-variants.mjs"
-        adapter.write_text(adapter.read_text() + "\nanimationVariants.push(animationVariants[0]);\n")
+        adapter.write_text(
+            adapter.read_text(encoding="utf-8") + "\nanimationVariants.push(animationVariants[0]);\n",
+            encoding="utf-8",
+        )
     elif fault in ("conflict", "duplicate_anchor", "missing_target"):
         manifest = tmp_path / "scripts" / f"reviewed-{boundary}.json"
-        review = json.loads(manifest.read_text())
+        review = json.loads(manifest.read_text(encoding="utf-8"))
         if fault == "missing_target":
             del review["files"]["lib/mol-gl/renderable/schema.js"]
         elif fault == "conflict":
             review["files"]["lib/mol-gl/webgl/resources.js"] = "0" * 64
         else:
             entry = victim
-            victim.write_text(victim.read_text() + "\n// export class MarkingPass {\n")
+            victim.write_text(
+                victim.read_text(encoding="utf-8") + "\n// export class MarkingPass {\n", encoding="utf-8"
+            )
             review["files"][_REVIEW_TARGETS[boundary]] = hashlib.sha256(victim.read_bytes()).hexdigest()
-        manifest.write_text(json.dumps(review))
+        manifest.write_text(json.dumps(review), encoding="utf-8")
     elif fault == "substitution":
         entry = tmp_path / "second/node_modules/molstar" / _REVIEW_TARGETS[boundary]
         entry.parent.mkdir(parents=True)

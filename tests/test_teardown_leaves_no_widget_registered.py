@@ -24,7 +24,9 @@ from tests.conftest import _close_registered_molsysviewer_widgets
 
 @pytest.fixture
 def two_views():
-    return msv.demo["1TCD"], msv.demo["1TCD"]
+    with msv.demo["1TCD"] as first, msv.demo["1TCD"] as second:
+        _ = first.widget, second.widget
+        yield first, second
 
 
 def test_a_refusing_widget_does_not_strand_the_others(two_views, capsys):

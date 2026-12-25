@@ -1855,6 +1855,8 @@ class View(
         )
 
     def _handle_frontend_event(self, content: Mapping[str, Any], *, _frame_receipt=None) -> None:
+        if self.closed:
+            return
         event = content.get("event")
         if event in {"request_widget_runtime_source", "request_popup_source"}:
             # Immutable bundled source needs neither a molecular index space
@@ -1926,13 +1928,14 @@ class View(
             # Kernel comms can race a seek or pause. Resume on the connector's
             # owner loop after unlock. Without a loop, keep rejection on the
             # sender instead of failing the unrelated operation at unlock.
-            if isinstance(self.widget, MolSysViewerWidget) and self.widget._has_running_owner_loop():
+            widget = self._widget
+            if isinstance(widget, MolSysViewerWidget) and widget._has_running_owner_loop():
                 retained = deepcopy(dict(content))
                 retained_context = copy_context()
 
                 def defer():
                     if not self.closed:
-                        self.widget._post_to_owner(
+                        widget._post_to_owner(
                             lambda: retained_context.run(
                                 self._handle_frontend_event, retained, _frame_receipt=_frame_receipt
                             )

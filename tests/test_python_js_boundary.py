@@ -89,6 +89,8 @@ def test_every_op_python_emits_is_handled_somewhere():
         text = path.read_text(encoding="utf-8", errors="ignore")
         handled |= set(re.findall(r'case\s+["\']([a-z0-9_]+)["\']', text))
         handled |= set(re.findall(r'op\s*(?:===|!==)\s*["\']([a-z0-9_]+)["\']', text))
+        # The widget seam routes projection ops through the envelope action.
+        handled |= set(re.findall(r'\binbound\.envelope\.action\s*===\s*["\']([a-z0-9_]+)["\']', text))
 
     orphans = {op: where for op, where in emitted.items() if op not in handled}
     assert not orphans, f"ops emitted by Python that no frontend handler reads: {orphans}"

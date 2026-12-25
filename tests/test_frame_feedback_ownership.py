@@ -16,6 +16,7 @@ import molsysviewer as msv
 def _deliver_during_scene_operation(view, *packets):
     # Exercise the actual widget entry point without ipywidgets swallowing a
     # callback exception and sending its traceback to the interactive shell.
+    _ = view.widget
     with ThreadPoolExecutor(max_workers=1) as worker, view._system_edits._locked():
         for packet in packets:
             worker.submit(view._handle_inbound_message, packet).result(timeout=5)
@@ -114,11 +115,12 @@ def test_live_widget_dispatch_releases_the_recovered_view_after_contention(tmp_p
             view.player.play()
             retired = weakref.ref(view)
             revision = view.player._intent_revision
+            widget = view.widget
             router = view._runtime_router
             envelope = {
                 "protocolVersion": RUNTIME_PROTOCOL_VERSION,
-                "viewerId": view.widget.runtime_viewer_id,
-                "sessionId": view.widget.runtime_session_id,
+                "viewerId": widget.runtime_viewer_id,
+                "sessionId": widget.runtime_session_id,
                 "endpointId": router.widget_host_endpoint,
                 "targetEndpointId": router.python_endpoint,
                 "messageId": "playback-stopped",
@@ -127,7 +129,7 @@ def test_live_widget_dispatch_releases_the_recovered_view_after_contention(tmp_p
                 "payload": {"event": "trajectory_frame_changed", "frame": 2, "navigation_revision": revision},
             }
             with ThreadPoolExecutor(max_workers=1) as worker, view._system_edits._locked():
-                worker.submit(view.widget._handle_custom_msg, envelope, []).result(timeout=5)
+                worker.submit(widget._handle_custom_msg, envelope, []).result(timeout=5)
             await _drain(view)
             assert view.player.index == 2 and not view.player.is_playing
         del view
