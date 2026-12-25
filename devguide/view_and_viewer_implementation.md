@@ -25,9 +25,9 @@ The development runtime SHA-256 is
 
 **Work in progress.** Keep [2.3](#client-migration-inventory) open for
 client adoption, including [TopoMT #202](https://git.uibcdf.org/MolI/topomt/issues/202)
-and the Sabueso migration. The 5.3 host test used a temporary copy of
-Sabueso with its owner's two substitutions. Repeat on the published
-client revision. The [human walkthrough](pre_1_0_human_review.md#studio-in-jupyterlab),
+and publication of the [verified Sabueso change](#native-results-and-client-receiving).
+Check the published client tree against the two tested source hashes.
+The [human walkthrough](pre_1_0_human_review.md#studio-in-jupyterlab),
 hosted pins, installed version floors and candidate checks remain open.
 Run the full suite at the end of the plan.
 
@@ -862,7 +862,25 @@ on BindingMT `de20049f73cdd905bb04e244480a4bed2febc125` and MolSysMT
 iframe and reopened at the same origin. Both tables showed five rows,
 `pose_1` at position 4 and frame 0. The keyboard inspector, native
 filter and retained observations passed with zero CSP errors.
-Repeat against Sabueso's published migration once available.
+
+Sabueso then tested its local commit `79e0f55f1a4731d5c9fe5db99c7438a1380c1ec4`
+against MolSysViewer `d7821ed733e16b9439fd6f73293a754bd61bb5c0` with
+the same providers. The two original 3PTB inputs reopened at positions
+4 and 1 with frame 0 in both openings. The reordered case preserved the
+live preview through two invalid inputs. The hashes of both changed
+source files matched the [Sabueso receipt](https://git.uibcdf.org/MolI/sabueso/issues/154).
+The five shared files passed their manifest and the two table receipts
+passed the explicit frame check. Publication remains with Sabueso.
+
+```bash
+data=/fast_data_2/MolI/sabueso/local_data/validation/explorer-view-2026-12-24
+sha256sum "$data/SHA256SUMS"
+(cd "$data" && sha256sum -c SHA256SUMS)
+node ../sabueso/devtools/check_3ptb_receipt.mjs "$data/reordered.json" "$data/retained.json"
+```
+
+Expected manifest SHA-256 is
+`1cb7edc07f6b84bf03c8e870015499ac902585fb0ad69278a78c97ac4941218d`.
 
 ## Phase 6
 

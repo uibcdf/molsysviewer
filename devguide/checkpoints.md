@@ -8,8 +8,8 @@ passed in JupyterLab. The [mixed case](view_and_viewer_implementation.md#mixed-n
 checked OpenCASTp, a pending translation and 30 cold switches on the
 RTX 2080 Ti. A [fresh kernel](view_and_viewer_implementation.md#project-recovery)
 recovered five views from each MSVP. Qt passed on the connected display.
-Sabueso passed the 3PTB check with its proposed two-line migration in
-a temporary copy. Continue with 7.1 and finish client adoption under
+Sabueso passed both 3PTB controls with its local migration `79e0f55f`.
+Continue with 7.1 and finish client adoption under
 2.3. The [paired migration](view_and_viewer_implementation.md#integrated-source-pair)
 landed in both main branches with MolSysMT #772.
 
