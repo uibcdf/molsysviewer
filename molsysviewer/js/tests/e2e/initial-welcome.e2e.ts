@@ -78,6 +78,9 @@ async function checkDemoLoading(page: Page) {
     canvas.on("pageerror", error => errors.push(String(error)));
     try {
         await canvas.getByTitle("Panel mode (N / W)", { exact: true }).waitFor();
+        // The popup restores the source panel after mounting its first scene.
+        // A toggle during that restore can close an already opening Studio.
+        await canvas.locator("#molsysviewer-loading").waitFor({ state: "hidden" });
         if (!await canvas.locator('[data-molsysviewer-group-panel-tab="load"]').isVisible()) {
             await canvas.getByTitle("Panel mode (N / W)", { exact: true }).click();
         }
