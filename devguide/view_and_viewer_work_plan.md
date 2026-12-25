@@ -732,7 +732,7 @@ to identify work that can proceed while a host or client is unavailable.
 | 4 · [Jupyter and Studio](view_and_viewer_implementation.md#phase-4) | Implement the destination chooser, tabs and both popup modes. Pass [notebook redisplay](#jupyter-and-desktop) and the [mixed-window exercise](#mixed-window-exercise) in a real kernel, including keyboard use, late replies and blocked popups. Use in-memory views and single-view MSV. |
 | 5 · [Standalone and embedding](view_and_viewer_implementation.md#phase-5) | Repeat supported actions in visible Qt. Confirm native disposal, transport isolation, capability gating and a client embedding. Record unsupported popup cases separately. |
 | 6 · [Portable work](view_and_viewer_implementation.md#phase-6) | Verify old MSV files, view titles and provenance. Implement both project saves and pass the [project recovery exercise](#project-recovery-exercise) with and without providers. |
-| 7 · [Review and handoff](view_and_viewer_implementation.md#phase-7) | Repeat affected human and installed checks. Update the owning contracts, public reference, tutorials, migration notes and [candidate checklist](checkpoints.md#candidate-acceptance-checklist) for the approved scope. |
+| 7 · [Review and handoff](view_and_viewer_implementation.md#phase-7) | Review the public reference, tutorials and migration notes. Record the integrated source checks, nine client dispositions and human observations of changed behaviour. |
 
 ### Integration matrix
 

@@ -13,9 +13,9 @@ support claims with the maintainer. Use the [collection tutorial](../docs/conten
 and [project example](../docs/content/user/export/session.md#saving-a-collection-as-a-project)
 for the new workflows. Run `make -C docs html SPHINXOPTS="-W -q"` in
 a clean checkout and compare the rendered examples with the notebook.
-Record corrections before agreeing any candidate.
+Record corrections in the affected examples and contracts.
 
-**Work in progress · 2.3 and 7.2.** Twenty-nine of 32 tasks are verified at source level.
+**Work in progress · 2.3 and 7.2.** Twenty-nine of 31 tasks are verified at source level.
 The [client checks](#development-reception-on-december-25) cover all
 nine consumers. Follow up on TopoMT and run the
 [affected human steps](pre_1_0_human_review.md#tabs-independent-windows-and-project-recovery)
@@ -26,11 +26,7 @@ on Nauta through JupyHop with a fresh Ixtlilton kernel. Keep the
 is `cac84a8ae4f09ad3e64b1863f26ed747c70519a5`.
 The [December 24 controls](development_data.md#december-24-collection-windows-and-projects)
 cover the GPU, Qt, mixed notebook and recovery. The [December 25 record](development_data.md#december-25-collection-integration)
-covers client reception and integration. The maintainer deferred the 1.0
-pair. Resume 7.3 only after both documentation reviews, the human checks
-and the maintainer's explicit decision to proceed. Coordinate the exact
-revisions in [MolSysMT #49](https://git.uibcdf.org/MolI/molsysmt/issues/49).
-The package floors and hosted pins depend on that verification.
+covers client reception and integration.
 
 ## How to resume
 
@@ -974,15 +970,14 @@ MOLSYSVIEWER_JUPYTER_TEST=1 python -B -m pytest --receptor=llm tests/test_viewer
 
 ## Phase 7
 
-Use the [candidate checklist](checkpoints.md#candidate-acceptance-checklist)
-for release evidence. This plan authorizes no tag, package publication or
-change in a host's support level.
+Finish the implementation plan when the nine client dispositions and
+the affected human observations are recorded. The [release plan](path_to_1_0.md#documentation-review-handoff)
+tracks the later qualification of the 1.0 pair.
 
 | Task | After | State | Change and evidence |
 | --- | --- | --- | --- |
 | 7.1 | 2.4, 4.5, 6.4 | verified | [Public reference, migration and tutorials](#documentation-evidence) passed the documentation checks and a fresh notebook. |
-| 7.2 | 7.1 | active | Track the source checks, nine client dispositions and [human walkthrough](pre_1_0_human_review.md). Record native host limits separately. |
-| 7.3 | 7.2 | blocked | The maintainer deferred this step. Review both sets of documentation first. After explicit resumption and agreement on the producers, follow [candidate evidence](release_gate_evidence.md#candidate-declaration). Record precise SHAs, artifacts, digests, installed and hosted results, omissions and owners. Keep unqualified claims open in the candidate checklist. |
+| 7.2 | 7.1 | active | The [source checks](#integrated-source-checks) are recorded. Complete the [nine client dispositions](#development-reception-on-december-25) and the [human walkthrough](pre_1_0_human_review.md#tabs-independent-windows-and-project-recovery). Record native host limits separately. |
 
 Run the applicable broader checks at the integration checkpoint.
 The source selections do not exercise every opt-in notebook case.
@@ -1042,7 +1037,7 @@ cases skipped. The [collection examples](../tests/test_viewer_collection.py)
 and redisplay passed in two live JupyterLab checks. The pair checker passed
 44/44 on this correction with MolSysMT `4c120436`. The updated files pass
 Ruff lint and format. The repository-wide format check still reports 21
-pre-existing files at `f91a6164`. Run the full gate on the agreed candidate.
+pre-existing files at `f91a6164`.
 
 The [source receipts](development_data.md#december-25-collection-source-checks)
 cover all 66 core browser suites on Chromium 159.0.8154.58 across
@@ -1054,8 +1049,7 @@ historical 181L producer. The initial Welcome test toggled Studio
 before the canvas popup had finished loading. The [corrected test](../molsysviewer/js/tests/e2e/initial-welcome.e2e.ts)
 at `5d1d9f32` waits for the loading overlay to disappear. It passed
 on the main surface, canvas popup and detached panel. The grouped
-results cover development revisions during the corrections. Repeat
-the complete lane against the final candidate.
+results cover development revisions during the corrections.
 
 ## Checking a documentation handoff
 

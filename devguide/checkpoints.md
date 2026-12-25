@@ -4,7 +4,7 @@
 
 **2026-12-25 — Collection documentation and client reception.** The
 [handoff](view_and_viewer_implementation.md#current-handoff) records
-29 of 32 tasks verified. The [public examples](view_and_viewer_implementation.md#documentation-evidence)
+29 of 31 tasks verified. The [public examples](view_and_viewer_implementation.md#documentation-evidence)
 passed in JupyterLab. The [nine client checks](view_and_viewer_implementation.md#development-reception-on-december-25)
 include published migrations from BindingMT and PharmacophoreMT.
 OpenCASTp and ElastNetMT accepted their development revisions. The
@@ -16,7 +16,7 @@ for tabs, independent popups and project recovery. The maintainer deferred
 the exact 1.0 pair until a separate decision after both reviews.
 
 **2026-12-24 — Collection windows and projects.** The [implementation handoff](view_and_viewer_implementation.md#current-handoff)
-records 28 of 32 tasks verified at source level. [Popup targeting and transfers](view_and_viewer_implementation.md#independent-popup-targets-and-transfers)
+recorded 28 verified tasks at source level. [Popup targeting and transfers](view_and_viewer_implementation.md#independent-popup-targets-and-transfers)
 passed in JupyterLab. The [mixed case](view_and_viewer_implementation.md#mixed-notebook-and-tab-budgets)
 checked OpenCASTp, a pending translation and 30 cold switches on the
 RTX 2080 Ti. A [fresh kernel](view_and_viewer_implementation.md#project-recovery)
