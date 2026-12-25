@@ -343,6 +343,16 @@ def test_collection_popup_targets_in_jupyterlab(tmp_path):
 
 
 @pytest.mark.jupyter_runtime
+def test_collection_documentation_in_jupyterlab(tmp_path):
+    if os.environ.get("MOLSYSVIEWER_JUPYTER_TEST") != "1":
+        pytest.skip("Select MOLSYSVIEWER_JUPYTER_TEST=1 for live collection receiving.")
+    runner = runpy.run_path(str(Path(__file__).with_name("_jupyter_live_capture.py")))["run"]
+    output = tmp_path / "collection-docs"
+    assert runner(output, profile="collection-docs") == 0, f"Private collection diagnostics: {output}"
+    assert json.loads((output / "observations.json").read_text()) == {"outcome": "passed", "cells": 4}
+
+
+@pytest.mark.jupyter_runtime
 def test_collection_mixed_in_jupyterlab(tmp_path):
     if os.environ.get("MOLSYSVIEWER_JUPYTER_TEST") != "1":
         pytest.skip("Select MOLSYSVIEWER_JUPYTER_TEST=1 for live collection receiving.")

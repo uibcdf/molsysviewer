@@ -41,6 +41,10 @@ sections:
         path: "docs/content/user/viewer"
         index_file: "docs/content/user/viewer/index.md"
         pages:
+          - path: "docs/content/user/viewer/collections.md"
+            agents_file: "docs/content/user/AGENTS.md"
+            status: "complete"
+            description: "Notebook tabs, independent window targets and collection transfers."
           - path: "docs/content/user/viewer/context_menu.md"
             agents_file: "docs/content/user/AGENTS.md"
             status: "complete"

@@ -31,7 +31,9 @@ In a nutshell:
 - **Mol\*** does the rendering and interactive graphics in the browser.
 
 You do not need to learn Mol\* internals to be productive. Most of the time you will
-work with a single object: {class}`molsysviewer.viewer.View`.
+work with a single {class}`molsysviewer.View`. To compare independent
+scenes in one notebook output, use a {class}`molsysviewer.Viewer`
+with {ref}`multiple views <User_Viewer_Collections>`.
 
 ## A gentle mental model
 

@@ -44,8 +44,63 @@ view = msv.load_session("work.msv")
 assert "site" in view.regions.tags()
 ```
 
-That is the whole difference from {doc}`state`. A state document is applied *onto* a
-structure you must already have loaded and must know to load; a session brings its own.
+A {doc}`state` document needs a compatible system. An MSV includes the
+system, scene and view title. Older sessions without title metadata
+still open.
+
+(User_Export_Project)=
+## Saving a collection as a project
+
+Use a project when you want to reopen several views together. The MSVP
+format in the development version saves the collection title, order,
+active tab and individual scenes. Each molecular view carries its own
+session. You can also include an empty view or a scene with only shapes.
+
+```python
+import molsysviewer as msv
+
+view_A = msv.demo["dialanine"]
+view_B = msv.demo["pentalanine"]
+view_A.title = "Reference"
+view_B.title = "Trajectory"
+viewer = msv.Viewer(view_A, view_B, title="Peptides")
+viewer.activate_view(view_B)
+viewer.save_project("peptides.msvp")
+assert not viewer.project_dirty
+```
+
+This records the Python state. To include a camera you just moved,
+display the collection with `viewer.show()` and run this in a later cell.
+
+```{code-block} python
+:caption: Jupyter cell with a displayed collection
+
+await viewer.save_project_async("peptides-live.msvp")
+```
+
+The live save requests a camera, structure and playback state for each
+displayed member. Hidden members use their last known Python state.
+The default capture timeout is 30 seconds. If capture fails or the
+project changes during the save, the previous file stays intact.
+
+Open a project in a fresh kernel with the same Python API.
+
+```python
+import molsysviewer as msv
+
+reopened = msv.load_project("peptides.msvp")
+assert reopened.active_view.title == "Trajectory"
+assert [item.title for item in reopened.views] == ["Reference", "Trajectory"]
+print(reopened.project_warnings)
+reopened.show()
+```
+
+Each opening creates independent views. Open windows, pending jobs and
+panel drafts stay in the original session. A provider can opt into
+project storage. If its data cannot be restored, the reader reports it
+in `project_warnings` and preserves the payload on resave.
+Saving a single MSV leaves `viewer.project_dirty` unchanged.
+See {ref}`User_Viewer_Collections` for tab and popup behaviour.
 
 ## When to use which
 

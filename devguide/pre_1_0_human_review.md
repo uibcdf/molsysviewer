@@ -30,16 +30,15 @@ in fullscreen.
 ```python
 from pathlib import Path
 
-from IPython.display import display
 import molsysmt as msm
 import molsysviewer as msv
 import numpy as np
 
 source = Path(msm.systems["T4 lysozyme L99A"]["181l.bcif.gz"]).resolve(strict=True)
-view = msv.MolSysView()
+view = msv.View()
 view.scene.set_background("dark")
 print(source)
-display(view)
+view.show()
 ```
 
 1. **System.** Open **Add-ons → MolSysMT → Basic**. Under **System task**,
@@ -95,7 +94,7 @@ local indices 0, 1 and 2 correspond to source structures 0, 8 and 3.
 ```python
 with msv.demo["pentalanine"] as trajectory:
     movie_view = trajectory.extract(structure_indices=[0, 8, 3])
-display(movie_view)
+movie_view.show()
 ```
 
 1. Open **Studio → Movie** once the molecule is visible. In **Timeline**,
@@ -128,7 +127,7 @@ with TemporaryDirectory(prefix="msv-movie-review-") as scratch:
     recovered_movie = msv.load_session(movie_path)
 
 assert recovered_movie.movie.to_dict() == movie_view.movie.to_dict()
-display(recovered_movie)
+recovered_movie.show()
 ```
 
 Record these observations under [MolSysViewer #34](https://git.uibcdf.org/MolI/molsysviewer/issues/34).
@@ -152,7 +151,7 @@ with msv.demo["pentalanine"] as trajectory:
     comparison = trajectory.extract(structure_indices=[0, 8, 3])
 comparison.measurements.add_distance([0], [5], tag="review-distance")
 comparison.set_trajectory_comparison(2)
-display(comparison)
+comparison.show()
 ```
 
 ## Print proofs

@@ -12,7 +12,9 @@ MolSysViewer is split into two runtime layers with a thin protocol between them.
 
 - Python layer (`molsysviewer/`)
   - Public API (`View`), loaders, shapes APIs, regions/layers/whole.
-  - Owns the MolSysMT system and visibility masks.
+  - Each `View` owns its MolSysMT system and scene. `Viewer` owns the ordered
+    membership and active selection. `project.py` stores a collection as
+    a checked archive of independent sessions and standalone scenes.
   - Sends JSON-like messages to the frontend and stores a message history.
   - Exports HTML by replaying stored messages (standalone and docs-lite).
   - `View` now lives in the `molsysviewer/viewer/` package
@@ -20,6 +22,9 @@ MolSysViewer is split into two runtime layers with a thin protocol between them.
     `representations.py`, `presets.py`) rather than a single `viewer.py` file.
 - TypeScript/Mol* layer (`molsysviewer/js/src/`)
   - AnyWidget entrypoint, controller, handlers, and shape builders.
+  - `ui/collection-surface.ts` stages a draw before switching tabs.
+    Pinned popups retain their initiating surface. Followers exchange
+    their authenticated endpoint when the active view changes.
   - Owns the Mol* plugin, state tree, and WebGL rendering.
   - Applies representations, regions, layers, and shapes using Mol* internals.
 

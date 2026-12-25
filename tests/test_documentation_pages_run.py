@@ -97,7 +97,7 @@ def test_the_page_runs_as_written(relative, tmp_path, monkeypatch):
             except Exception as error:  # noqa: BLE001 — the point is to name the block
                 pytest.fail(f"{relative}, python block {number} failed:\n{block}\n{type(error).__name__}: {error}")
             view = namespace.get("view")
-            if view is not None and hasattr(view, "widget"):
+            if view is not None and not getattr(view, "closed", False) and hasattr(view, "widget"):
                 # A demo view would otherwise try to talk to a frontend that is not there.
                 view.widget.send = lambda _message: None
 

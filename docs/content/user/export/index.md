@@ -2,10 +2,11 @@
 
 Export the current state of a viewer to share it or embed it in web documentation.
 
-Three different things live here. {doc}`html_export` produces a page that *shows* the
+{doc}`html_export` produces a page that *shows* the
 scene. {doc}`state` writes what you built to JSON so you can put it back on a viewer
 later, without the molecular system. {doc}`session` writes the scene *and* the system into
-one file that reopens on its own.
+one file that reopens on its own. Use {ref}`User_Export_Project` for a
+collection of views.
 
 If an HTML view was exported with a different MolSysViewer release from the
 runtime that opens it, the view shows a version notice. You can dismiss the

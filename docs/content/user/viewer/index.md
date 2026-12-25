@@ -1,5 +1,8 @@
 # Viewer
 
+Use {ref}`User_Viewer_Collections` to switch between independent scenes
+in one notebook output and choose which scene each external window follows.
+
 This section helps you get comfortable with the viewer itself: what appears on
 the canvas, what each control does, and how to navigate the scene with the
 camera.
@@ -24,6 +27,7 @@ continue with **Panel mode and workspaces** and then the notebook recipe:
 :maxdepth: 1
 
 ui
+collections
 camera_and_controls
 context_menu
 studio

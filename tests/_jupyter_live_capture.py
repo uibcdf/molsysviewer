@@ -38,6 +38,7 @@ _PROFILES = (
     "collection-popups",
     "collection-mixed",
     "collection-budget",
+    "collection-docs",
     "site-picks",
     "point-placement",
     "studio-review",
@@ -601,6 +602,7 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
             "collection-popups",
             "collection-mixed",
             "collection-budget",
+            "collection-docs",
             "site-picks",
             "point-placement",
             "studio-review",
@@ -658,6 +660,7 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
                 "collection-popups",
                 "collection-mixed",
                 "collection-budget",
+                "collection-docs",
             }:
                 expected = {
                     name: (origin, hashlib.sha256(Path(origin).read_bytes()).hexdigest())
@@ -727,6 +730,7 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
                     "collection-popups": "_jupyter_viewer_collection.mjs",
                     "collection-mixed": "_jupyter_viewer_collection.mjs",
                     "collection-budget": "_jupyter_viewer_collection.mjs",
+                    "collection-docs": "_jupyter_viewer_collection.mjs",
                     "site-picks": "_jupyter_site_picks.mjs",
                     "point-placement": "_jupyter_point_placement.mjs",
                     "studio-review": "_jupyter_studio_review.mjs",

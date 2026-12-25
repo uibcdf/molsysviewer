@@ -115,7 +115,21 @@ try {
         await cell(index).locator('[data-molsysviewer-collection]').waitFor({ state: 'detached' });
     };
     const mixed = config.profile === 'collection-mixed';
-    if (gpu) {
+    if (config.profile === 'collection-docs') {
+        await execute(0);
+        await assertOutput(0, 'Dialanine', 0, 22);
+        await execute(1);
+        await cell(1).getByText('SELECTED', { exact: true }).waitFor();
+        await assertOutput(0, 'Pentalanine', 0, 62);
+        await execute(2);
+        await cell(2).getByText('REJOINED', { exact: true }).waitFor();
+        await assertOutput(0, 'Pentalanine', 0, 62);
+        await execute(3);
+        await cell(3).getByText('RECOVERED', { exact: true }).waitFor();
+        await clear(0);
+        assert.deepEqual(errors, []);
+        await writeFile(`${output}/observations.json`, JSON.stringify({outcome: 'passed', cells: 4}));
+    } else if (gpu) {
         const limit = 1171167496;
         const draws = [];
         await execute(0);

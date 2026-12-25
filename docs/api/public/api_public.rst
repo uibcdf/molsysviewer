@@ -13,7 +13,34 @@ Core entrypoints
    molsysviewer.View
    molsysviewer.Viewer
    molsysviewer.new_view
+   molsysviewer.load_session
+   molsysviewer.load_project
    molsysviewer.demo
+
+Managing collections and projects
+---------------------------------
+
+.. autosummary::
+   :toctree: autosummary
+   :nosignatures:
+
+   molsysviewer.Viewer.title
+   molsysviewer.Viewer.views
+   molsysviewer.Viewer.active_view
+   molsysviewer.Viewer.closed
+   molsysviewer.Viewer.show
+   molsysviewer.Viewer.add_view
+   molsysviewer.Viewer.activate_view
+   molsysviewer.Viewer.activate_view_async
+   molsysviewer.Viewer.remove_view
+   molsysviewer.Viewer.move_view
+   molsysviewer.Viewer.move_view_async
+   molsysviewer.Viewer.rejoin_view
+   molsysviewer.Viewer.save_project
+   molsysviewer.Viewer.save_project_async
+   molsysviewer.Viewer.project_dirty
+   molsysviewer.Viewer.project_warnings
+   molsysviewer.Viewer.close
 
 View: core operations & loading
 -------------------------------------
@@ -23,6 +50,13 @@ View: core operations & loading
    :nosignatures:
 
    molsysviewer.View.load
+   molsysviewer.View.title
+   molsysviewer.View.id
+   molsysviewer.View.viewer
+   molsysviewer.View.show
+   molsysviewer.View.close
+   molsysviewer.View.save_session
+   molsysviewer.View.save_session_async
    molsysviewer.View.chemical_state_index
    molsysviewer.View.apply_system_edit
    molsysviewer.View.reset_viewer

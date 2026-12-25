@@ -11,6 +11,7 @@ You treat these as public:
 - `molsysviewer.Viewer`
 - `molsysviewer.new_view(...)`
 - `molsysviewer.load_session(...)`
+- `molsysviewer.load_project(...)`
 - `molsysviewer.tools.*`
 - `molsysviewer.demo` (demo viewers used by docs and tests)
 - `molsysviewer.config.*` (configuration and user presets)
@@ -30,6 +31,12 @@ Use `molsysviewer.View` or `molsysviewer.viewer.View` for a scene.
 Use `molsysviewer.Viewer` for a collection. The corresponding MolSysMT
 form key is `molsysviewer.View`. Use the coordinated MolSysMT revision
 for form detection, conversion and tools discovery.
+
+Update direct imports, type checks, annotations and form strings in the
+same change. The old class name has no compatibility alias. Keep
+`msv.new_view(...)` for constructing a scene or loading an existing view.
+The collection and project methods follow the growing pre-1.0 API policy.
+See {ref}`User_Viewer_Collections` for the notebook workflow.
 
 ### Composing views in Python
 
@@ -52,8 +59,13 @@ view_B.close()
 
 Each view has an editable `title`, a stable runtime `id` and an owning
 `viewer` while attached. The ordered `viewer.views` tuple is a snapshot.
-Use `add_view()` to append a detached view and `move_view()` to transfer
-an existing member between collections. Removing the active view selects
+Use `add_view()` to append a detached view. For a headless destination,
+`source.move_view(view, destination)` preserves its active member.
+For a displayed destination, await `source.move_view_async(view, destination)`.
+This selects the transferred member after its first successful draw.
+Await `destination.rejoin_view(view)` to return to the previous position.
+If a pinned window cannot move, close it before retrying.
+Removing the active view selects
 the next member, the previous member or a fresh welcome view when no
 members remain. Closing the collection detaches its
 members. Close each view explicitly when you are done with its scene.
@@ -65,6 +77,24 @@ to request a pinned output. Use `force=True` to request an additional output.
 With a live collection, `await viewer.activate_view_async(view)` completes
 after the initiating canvas draws and presents the requested scene and frame.
 After clearing the outputs, `viewer.show()` restores the same collection.
+
+### Saving collections
+
+`viewer.save_project(path)` uses Python state. Await
+`viewer.save_project_async(path)` to capture visible renderers and retain
+Python state for hidden members. The timeout limits capture. Both writers
+check the project again before replacing the destination. Use
+`msv.load_project(path)` to open a new collection with new runtime IDs.
+`viewer.project_dirty` compares Python state with the last project save
+or load. A single-view save leaves this comparison in place.
+
+An add-on can declare `AddonSpec.project_codec` with a positive integer
+`version`, `dump(view)` and `restore(view, data)`. Return a JSON object
+or `None` from `dump`. Validate the payload in `restore` before mutating
+the view. Keep the codec independent of live widgets and running jobs.
+Recovery checks the enabled provider, schema version and molecular input.
+Unavailable payloads are retained on resave and reported through
+`viewer.project_warnings`. See {ref}`User_Export_Project`.
 
 ### Uniform argument validation
 
