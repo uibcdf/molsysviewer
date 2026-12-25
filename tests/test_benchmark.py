@@ -1,3 +1,5 @@
+from types import SimpleNamespace
+
 from molsysviewer.tools import benchmark as benchmark_module
 
 import molsysviewer as msv
@@ -29,7 +31,8 @@ def test_benchmark_serialization_uses_live_coordinate_update_contract(monkeypatc
         payloads.append(payload)
         return "{}"
 
-    monkeypatch.setattr(benchmark_module.json, "dumps", fake_dumps)
+    # Keep the real JSON encoder available to pytest-receptor and other plugins.
+    monkeypatch.setattr(benchmark_module, "json", SimpleNamespace(dumps=fake_dumps))
 
     result = benchmark_module.benchmark_serialization(iterations=1)
 
