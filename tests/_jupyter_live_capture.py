@@ -41,6 +41,7 @@ _PROFILES = (
     "collection-docs",
     "site-picks",
     "point-placement",
+    "point-placement-tabs",
     "studio-review",
     "publication",
     "cycles",
@@ -134,6 +135,9 @@ def _safe_browser_summary(path: Path) -> dict:
                 "point placement launch",
                 "point placement empty",
                 "point placement cancel",
+                "point placement tabs",
+                "point placement switch",
+                "point placement confirm",
                 "point placement loaded popup",
                 "point placement close popup",
                 "point placement clear output",
@@ -605,6 +609,7 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
             "collection-docs",
             "site-picks",
             "point-placement",
+            "point-placement-tabs",
             "studio-review",
             "publication",
             "cycles",
@@ -616,6 +621,13 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
             import runpy
 
             modules = ("molsysviewer", "molsysmt", "pyunitwizard", "molsysmt._rust")
+            if profile == "point-placement-tabs":
+                modules += (
+                    "molsysviewer.point_placement",
+                    "molsysviewer.viewer.collection",
+                    "molsysviewer_pharmacophoremt.workspace",
+                    "pharmacophoremt",
+                )
             if profile == "collection-mixed":
                 modules += ("molsysviewer_opencastp._runtime", "molsysviewer_molsysmt.tools")
             if profile == "movie-story":
@@ -653,6 +665,7 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
                 helpers["prepare_figure"](output)
             options = {"trace_mount": True} if profile == "scale-movie-mount" else {}
             if fixture_profile in {
+                "point-placement-tabs",
                 "result-plots",
                 "viewer-collection",
                 "collection-lifetime",
@@ -733,6 +746,7 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
                     "collection-docs": "_jupyter_viewer_collection.mjs",
                     "site-picks": "_jupyter_site_picks.mjs",
                     "point-placement": "_jupyter_point_placement.mjs",
+                    "point-placement-tabs": "_jupyter_point_placement.mjs",
                     "studio-review": "_jupyter_studio_review.mjs",
                     "publication": "_jupyter_publication.mjs",
                     "cycles": "_jupyter_live_capture.mjs",

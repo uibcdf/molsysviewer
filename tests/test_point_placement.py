@@ -1,5 +1,6 @@
 """Lifetime and authority checks for transient work-plane placement."""
 
+import importlib.util
 import json
 import os
 import runpy
@@ -114,3 +115,17 @@ def test_live_point_placement(tmp_path):
     output = tmp_path / "jupyter-point-placement"
     assert runner(output, profile="point-placement") == 0, f"Private placement diagnostics: {output}"
     assert json.loads((output / "observations.json").read_text()) == {"outcome": "passed", "point_placement_cases": 5}
+
+
+@pytest.mark.jupyter_runtime
+def test_pharmacophore_placement_switches_in_jupyterlab(tmp_path):
+    if os.environ.get("MOLSYSVIEWER_JUPYTER_TEST") != "1":
+        pytest.skip("Select MOLSYSVIEWER_JUPYTER_TEST=1 for live placement across tabs.")
+    if importlib.util.find_spec("molsysviewer_pharmacophoremt") is None:
+        pytest.skip("This integration needs the optional PharmacophoreMT add-on.")
+    runner = runpy.run_path(str(Path(__file__).with_name("_jupyter_live_capture.py")))["run"]
+    output = tmp_path / "placement-tabs"
+    assert runner(output, profile="point-placement-tabs") == 0, f"Private placement diagnostics: {output}"
+    assert json.loads((output / "observations.json").read_text()) == {"outcome": "passed", "point_placement_cases": 3}
+    receipt = json.loads((output / "command-result.json").read_text())
+    assert receipt["process_cleanup"]["survivors"] == receipt["process_cleanup"]["errors"] == []

@@ -57,64 +57,107 @@ try {
         await page.getByRole('button', { name: /Run this cell and advance/ }).click();
     };
     const marker = async text => {
-        await page.waitForFunction(text => document.querySelector('.jp-OutputArea-error')
-            || [...document.querySelectorAll('.jp-OutputArea-output')].some(node => node.textContent.trim() === text), text);
-        const error = page.locator('.jp-OutputArea-error').first();
-        if (await error.count()) throw new Error((await error.innerText()).slice(-4000));
+        // The cell can scroll out of the notebook's virtualized DOM during a switch.
+        const status = await page.waitForFunction(text => {
+            const cells = window.jupyterapp.shell.currentWidget.content.widgets;
+            for (const cell of cells) {
+                for (const item of cell.model.outputs?.toJSON() ?? []) {
+                    if (item.output_type === 'error') return { failure: item.ename, details: item.traceback.slice(-3) };
+                    if (item.output_type === 'stream' && String(item.text).trim() === text) return { found: true };
+                }
+            }
+        }, text);
+        const result = await status.jsonValue();
+        if (result.failure) throw new Error(`${text}: ${result.failure} ${result.details.join(' ').slice(-1500)}`);
     };
 
-    stage = 'point placement empty';
-    await execute(0);
-    const source = cell(0).locator('[data-molsysviewer-canvas-output]').first();
-    await source.locator('canvas').first().waitFor({ state: 'visible' });
-    await source.getByRole('button', { name: 'Show canvas controls' }).waitFor({ state: 'attached' });
-    await execute(1);
-    await drag(source, page);
-    stage = 'point placement cancel';
-    await execute(2);
-    const armed = overlay(source);
-    await armed.waitFor();
-    await armed.press('Escape');
-    await armed.waitFor({ state: 'detached' });
+    if (config.profile === 'point-placement-tabs') {
+        stage = 'point placement tabs';
+        const active = async name => {
+            await cell(0).getByRole('tab', { name, exact: true, selected: true }).waitFor();
+            const canvas = cell(0).locator('[data-molsysviewer-canvas-output]:visible');
+            await canvas.locator('canvas').first().waitFor();
+            await canvas.getByRole('button', { name: 'Show canvas controls' }).waitFor({ state: 'attached' });
+            return canvas;
+        };
+        await execute(0);
+        await marker('PLACEMENT_TABS');
+        const source = await active('A');
+        await execute(1);
+        await marker('PLACEMENT_ARMED');
+        await overlay(source).waitFor();
+        stage = 'point placement switch';
+        await cell(0).getByRole('tab', { name: 'B', exact: true }).click();
+        const target = await active('B');
+        assert.equal(await overlay(target).count(), 0);
+        await execute(2);
+        await marker('PLACEMENT_SWITCHED');
+        stage = 'point placement confirm';
+        await drag(target, page, 0.3);
+        await execute(3);
+        await marker('PLACEMENT_COMMITTED');
+        await cell(0).getByRole('tab', { name: 'A', exact: true }).click();
+        assert.equal(await overlay(await active('A')).count(), 0);
+        await execute(4);
+        await marker('PLACEMENT_DONE');
+        assert.deepEqual(errors, []);
+        const receipt = JSON.parse(await readFile(`${output}/placement-kernel.json`, 'utf8'));
+        assert.deepEqual(receipt, { revisions: [0, 1], commits: 1 });
+        await writeFile(`${output}/observations.json`, JSON.stringify({ outcome: 'passed', point_placement_cases: 3 }));
+    } else {
+        stage = 'point placement empty';
+        await execute(0);
+        const source = cell(0).locator('[data-molsysviewer-canvas-output]').first();
+        await source.locator('canvas').first().waitFor({ state: 'visible' });
+        await source.getByRole('button', { name: 'Show canvas controls' }).waitFor({ state: 'attached' });
+        await execute(1);
+        await drag(source, page);
+        stage = 'point placement cancel';
+        await execute(2);
+        const armed = overlay(source);
+        await armed.waitFor();
+        await armed.press('Escape');
+        await armed.waitFor({ state: 'detached' });
 
-    stage = 'point placement loaded popup';
-    await execute(3);
-    await marker('PLACEMENT_LOADED');
-    await source.getByRole('button', { name: 'Show canvas controls' }).focus();
-    await page.keyboard.press('Enter');
-    const opened = page.waitForEvent('popup');
-    await source.getByTitle('Open popup', { exact: true }).click();
-    const popup = await opened;
-    popup.on('pageerror', error => errors.push(String(error)));
-    await popup.locator('#molsysviewer-loading').waitFor({ state: 'detached' });
-    await execute(4);
-    await popup.bringToFront();
-    await drag(popup, popup);
+        stage = 'point placement loaded popup';
+        await execute(3);
+        await marker('PLACEMENT_LOADED');
+        await source.getByRole('button', { name: 'Show canvas controls' }).focus();
+        await page.keyboard.press('Enter');
+        const opened = page.waitForEvent('popup');
+        await source.getByTitle('Open popup', { exact: true }).click();
+        const popup = await opened;
+        popup.on('pageerror', error => errors.push(String(error)));
+        await popup.locator('#molsysviewer-loading').waitFor({ state: 'detached' });
+        await execute(4);
+        await popup.bringToFront();
+        await drag(popup, popup);
 
-    stage = 'point placement close popup';
-    await execute(5);
-    await overlay(popup).waitFor();
-    await popup.close();
-    // Wait for the popup manager's normal closed-window detector to retire
-    // the endpoint before the kernel checks its released draft.
-    const popupControl = source.getByTitle('Open popup', { exact: true });
-    await source.getByRole('button', { name: 'Show canvas controls' }).focus();
-    await page.keyboard.press('Enter');
-    await popupControl.waitFor();
-    await execute(6);
-    await overlay(source).waitFor();
-    stage = 'point placement clear output';
-    // Clear the actual notebook output through its model, which runs anywidget's
-    // renderer cleanup while keeping the View and kernel alive.
-    await page.evaluate(() => window.jupyterapp.shell.currentWidget.content.widgets[0].model.outputs.clear());
-    await overlay(source).waitFor({ state: 'detached' });
-    stage = 'point placement kernel';
-    await execute(7);
-    await marker('PLACEMENT_DONE');
-    assert.deepEqual(errors, []);
-    const receipt = JSON.parse(await readFile(`${output}/placement-kernel.json`, 'utf8'));
-    assert.deepEqual(receipt, { confirmed: 2, structures: [null, 2] });
-    await writeFile(`${output}/observations.json`, JSON.stringify({ outcome: 'passed', point_placement_cases: 5 }));
+        stage = 'point placement close popup';
+        await execute(5);
+        await overlay(popup).waitFor();
+        await popup.close();
+        // Wait for the popup manager's normal closed-window detector to retire
+        // the endpoint before the kernel checks its released draft.
+        const popupControl = source.getByTitle('Open popup', { exact: true });
+        await source.getByRole('button', { name: 'Show canvas controls' }).focus();
+        await page.keyboard.press('Enter');
+        await popupControl.waitFor();
+        await execute(6);
+        await overlay(source).waitFor();
+        stage = 'point placement clear output';
+        // Clear the actual notebook output through its model, which runs anywidget's
+        // renderer cleanup while keeping the View and kernel alive.
+        await page.evaluate(() => window.jupyterapp.shell.currentWidget.content.widgets[0].model.outputs.clear());
+        await overlay(source).waitFor({ state: 'detached' });
+        stage = 'point placement kernel';
+        await execute(7);
+        await marker('PLACEMENT_DONE');
+        assert.deepEqual(errors, []);
+        const receipt = JSON.parse(await readFile(`${output}/placement-kernel.json`, 'utf8'));
+        assert.deepEqual(receipt, { confirmed: 2, structures: [null, 2] });
+        await writeFile(`${output}/observations.json`, JSON.stringify({ outcome: 'passed', point_placement_cases: 5 }));
+    }
 } catch (error) {
     await writeFile(`${output}/observations.json`, JSON.stringify({ outcome: 'failed', stage, error_type: error.name,
         error: String(error), stack: error.stack, errors }));
