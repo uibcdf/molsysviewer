@@ -236,8 +236,15 @@ class ExportManager:
     @signal(tags=["export", "image", "cycles"])
     @digest()
     def configure_cycles_still(
-        self, filename: str | Path, *, session_path: str | Path, blender_executable: str | Path | None = None,
-        samples: int = 32, gpu_uuid: str | None = None, frozen_geometry: bool = False, skip_digestion: bool = False,
+        self,
+        filename: str | Path,
+        *,
+        session_path: str | Path,
+        blender_executable: str | Path | None = None,
+        samples: int = 32,
+        gpu_uuid: str | None = None,
+        frozen_geometry: bool = False,
+        skip_digestion: bool = False,
     ) -> None:
         """Enable the experimental Cycles still control in the embedded Studio.
 
@@ -255,8 +262,13 @@ class ExportManager:
 
     @digest()
     def configure_live_cycles_still(
-        self, path: str | Path, *, blender_executable: str | Path | None = None,
-        samples: int = 32, gpu_uuid: str | None = None, skip_digestion: bool = False,
+        self,
+        path: str | Path,
+        *,
+        blender_executable: str | Path | None = None,
+        samples: int = 32,
+        gpu_uuid: str | None = None,
+        skip_digestion: bool = False,
     ) -> None:
         """Prepare and render the current notebook scene from Studio's Export panel.
 
@@ -312,7 +324,8 @@ class ExportManager:
         open_native = getattr(self._view.widget, "_open_linked_cycles_preview", None)
         self._linked_cycles_preview = (
             LinkedCyclesPreview(studio, reuse_worker=reuse_worker)
-            if open_native is None else open_native(studio, reuse_worker=reuse_worker)
+            if open_native is None
+            else open_native(studio, reuse_worker=reuse_worker)
         )
         return self._linked_cycles_preview
 

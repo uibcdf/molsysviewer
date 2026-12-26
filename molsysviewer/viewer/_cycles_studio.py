@@ -46,7 +46,9 @@ def _default_executable():
 
 
 def cycles_executable(blender_executable):
-    executable = _default_executable() if blender_executable is None else Path(blender_executable).expanduser().resolve()
+    executable = (
+        _default_executable() if blender_executable is None else Path(blender_executable).expanduser().resolve()
+    )
     if not executable.is_file() or shutil.which(executable) is None:
         raise ValueError("Select a runnable Blender 4.5 LTS executable.")
     return executable
@@ -103,14 +105,16 @@ class CyclesStudio:
 
     def publish(self):
         if self.view._ready and not self.view.closed:
-            self.view._transmit_widget_message({
-                "op": "set_studio_cycles_state",
-                "target_endpoint_id": f"widget-host:{self.view._binary_session_id}",
-                "phase": self.phase,
-                "job_id": self.job_id,
-                "device": "OptiX" if self.gpu_uuid else "CPU",
-                "error_message": self.error,
-            })
+            self.view._transmit_widget_message(
+                {
+                    "op": "set_studio_cycles_state",
+                    "target_endpoint_id": f"widget-host:{self.view._binary_session_id}",
+                    "phase": self.phase,
+                    "job_id": self.job_id,
+                    "device": "OptiX" if self.gpu_uuid else "CPU",
+                    "error_message": self.error,
+                }
+            )
 
     def start(self, request_id):
         if self.job_id is not None:
@@ -159,8 +163,10 @@ class CyclesStudio:
             def freeze_camera():
                 state = finish_live_capture(view, captured, reply).state
                 reading = state["view"]
-                if reading["structure_index"] != self.structure_index or reading["playback"]["playing"] or (
-                    _binding(view, state) != self.binding
+                if (
+                    reading["structure_index"] != self.structure_index
+                    or reading["playback"]["playing"]
+                    or (_binding(view, state) != self.binding)
                 ):
                     raise ValueError(_CHANGED)
                 camera = reading["camera"]
@@ -186,8 +192,14 @@ class CyclesStudio:
         with tempfile.TemporaryDirectory(prefix="msv-studio-cycles-") as scratch:
             png = Path(scratch) / "still.png"
             observation = await render_still(
-                self.executable, self.project, png, samples=self.samples, gpu_uuid=self.gpu_uuid,
-                live_camera=camera, source_session_sha256=self.source_sha256, project_sha256=self.project_sha256,
+                self.executable,
+                self.project,
+                png,
+                samples=self.samples,
+                gpu_uuid=self.gpu_uuid,
+                live_camera=camera,
+                source_session_sha256=self.source_sha256,
+                project_sha256=self.project_sha256,
                 frozen_structure_index=self.structure_index if self.frozen_geometry else None,
                 executable_sha256=self.executable_sha256,
             )
@@ -201,22 +213,33 @@ class CyclesStudio:
             work = Path(scratch)
             session = work / "scene.msv"
             await _capture_owned_call(
-                self.view, lambda: write_captured_state(self.view, captured, session, kind="session"),
+                self.view,
+                lambda: write_captured_state(self.view, captured, session, kind="session"),
                 deadline=time.monotonic() + 12,
             )
             packet.update(session_sha256=_sha256(session), samples=self.samples)
             self.phase = "rendering"
             self.publish()
-            project = await build_structural_project(self.executable, self.executable_sha256, packet, mesh, work / "build")
+            project = await build_structural_project(
+                self.executable, self.executable_sha256, packet, mesh, work / "build"
+            )
             png = work / "still.png"
             observation = await render_still(
-                self.executable, project, png, width=packet["size_px"][0], height=packet["size_px"][1],
-                samples=self.samples, gpu_uuid=self.gpu_uuid, project_sha256=_sha256(project),
+                self.executable,
+                project,
+                png,
+                width=packet["size_px"][0],
+                height=packet["size_px"][1],
+                samples=self.samples,
+                gpu_uuid=self.gpu_uuid,
+                project_sha256=_sha256(project),
                 executable_sha256=self.executable_sha256,
             )
             still = studio_cycles_still(png, observation)
             receipt = work / "render.json"
-            receipt.write_text(json.dumps({"capture": packet, "render": observation}, allow_nan=False), encoding="utf-8")
+            receipt.write_text(
+                json.dumps({"capture": packet, "render": observation}, allow_nan=False), encoding="utf-8"
+            )
             bundle = work / "result.zip"
             await stage_bundle(bundle, [(path, path.name) for path in (project, session, png, receipt)])
             if self.view.closed or self.phase == "cancelling":

@@ -113,11 +113,17 @@ def open_prepared(output, expected):
     def observe_image(change):
         if change["new"] and pane.receipt is not None:
             row = pane.receipt
-            observed.append({
-                "sample": row["sample"], "time_ms": row["time_ms"], "quality": row["quality"],
-                "size_px": row["observation"]["size_px"], "seconds": time.monotonic() - started,
-                "native_frame": view.player.index, "sha256": sha256(change["new"]).hexdigest(),
-            })
+            observed.append(
+                {
+                    "sample": row["sample"],
+                    "time_ms": row["time_ms"],
+                    "quality": row["quality"],
+                    "size_px": row["observation"]["size_px"],
+                    "seconds": time.monotonic() - started,
+                    "native_frame": view.player.index,
+                    "sha256": sha256(change["new"]).hexdigest(),
+                }
+            )
 
     def blender_children():
         children = []
@@ -236,12 +242,14 @@ def open_prepared(output, expected):
 
             def interrupt(row):
                 if row["frame_index"] == 1:
-                    process, = [child for child in monitor.children() if child.exe() == ffmpeg]
+                    (process,) = [child for child in monitor.children() if child.exe() == ffmpeg]
                     failed.append(process.pid)
                     process.kill()
 
             try:
-                await view.movie.export_prepared_cycles_async(movie_path, fps=fps, overwrite=True, on_progress=interrupt)
+                await view.movie.export_prepared_cycles_async(
+                    movie_path, fps=fps, overwrite=True, on_progress=interrupt
+                )
             except RuntimeError as error:
                 assert "Movie encoder" in str(error), str(error)
             else:
@@ -263,11 +271,18 @@ def open_prepared(output, expected):
                 project.write_bytes(original_project)
             progress = []
             retry = await view.movie.export_prepared_cycles_async(
-                movie_path, fps=fps, overwrite=True, on_progress=progress.append,
+                movie_path,
+                fps=fps,
+                overwrite=True,
+                on_progress=progress.append,
             )
             assert len(progress) == count and all(row["frame_reused"] for row in progress)
-            return {"encoder_reaped": True, "changed_project_rejected": True, "frames_reused": count,
-                    "decoded": await decode(movie_path, retry["manifest"])}
+            return {
+                "encoder_reaped": True,
+                "changed_project_rejected": True,
+                "frames_reused": count,
+                "decoded": await decode(movie_path, retry["manifest"]),
+            }
         if intent == "preview_open":
             nonlocal pane, started
             pane = view.movie.open_prepared_cycles_preview(fps=fps)

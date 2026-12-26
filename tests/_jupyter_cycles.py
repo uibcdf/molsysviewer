@@ -53,10 +53,22 @@ for plane in packet["sections"]:
 """
     subprocess.run(
         [
-            str(blender), "--background", "--disable-autoexec", "--offline-mode", "--threads", "2",
-            "--python-exit-code", "1", str(project), "--python-expr", command,
+            str(blender),
+            "--background",
+            "--disable-autoexec",
+            "--offline-mode",
+            "--threads",
+            "2",
+            "--python-exit-code",
+            "1",
+            str(project),
+            "--python-expr",
+            command,
         ],
-        check=True, capture_output=True, text=True, timeout=20,
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=20,
     )
 
 
@@ -67,13 +79,15 @@ def _zip_hash(bundle, name):
 
 def notebook_cells(output, expected):
     origins = {name: (str(Path(path).resolve()), _sha(path)) for name, path in expected.items()}
-    return [f"""import json, runpy
+    return [
+        f"""import json, runpy
 from IPython.display import display
 
 fixture = runpy.run_path({str(Path(__file__).resolve())!r})
 view, cycles = fixture['open_prepared']({origins!r}, {str(output)!r})
 display(view)
-"""]
+"""
+    ]
 
 
 def open_prepared(expected, output):
@@ -141,12 +155,19 @@ def open_prepared(expected, output):
             raise ValueError("Select a physical OptiX device for this receiving run.")
         if case in {"live", "structural-181l"}:
             view.export.configure_live_cycles_still(
-                destination, blender_executable=executable, samples=16, gpu_uuid=requested[device],
+                destination,
+                blender_executable=executable,
+                samples=16,
+                gpu_uuid=requested[device],
             )
         else:
             view.export.configure_cycles_still(
-                project, session_path=source, blender_executable=blender,
-                samples=48 if device == "optix" else 96, gpu_uuid=requested[device], frozen_geometry=case == "frozen",
+                project,
+                session_path=source,
+                blender_executable=blender,
+                samples=48 if device == "optix" else 96,
+                gpu_uuid=requested[device],
+                frozen_geometry=case == "frozen",
             )
         return True
 
@@ -180,8 +201,11 @@ def open_prepared(expected, output):
             seen_blender.update(children)
             if device == "optix" and children:
                 command = await asyncio.create_subprocess_exec(
-                    smi, "--query-compute-apps=pid,gpu_uuid,used_gpu_memory", "--format=csv,noheader,nounits",
-                    stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
+                    smi,
+                    "--query-compute-apps=pid,gpu_uuid,used_gpu_memory",
+                    "--format=csv,noheader,nounits",
+                    stdout=asyncio.subprocess.PIPE,
+                    stderr=asyncio.subprocess.PIPE,
                 )
                 result, _ = await command.communicate()
                 assert command.returncode == 0, "Could not observe the physical compute inventory."
@@ -196,17 +220,24 @@ def open_prepared(expected, output):
         nonlocal observing, watch
         if intent == "identity":
             return {
-                "viewer": view.widget.runtime_viewer_id, "kernel_pid": kernel.pid, "modules": modules,
-                "python": sys.version, "executable": sys.executable, "inputs": hashes, "gpu": uuid,
+                "viewer": view.widget.runtime_viewer_id,
+                "kernel_pid": kernel.pid,
+                "modules": modules,
+                "python": sys.version,
+                "executable": sys.executable,
+                "inputs": hashes,
+                "gpu": uuid,
                 "runtime_sha256": _sha(Path(msv.__file__).with_name("viewer.js")),
                 "jupyterlab": importlib.metadata.version("jupyterlab"),
-                "case": case, "atom_count": int(view.molsys.get_n_atoms()),
+                "case": case,
+                "atom_count": int(view.molsys.get_n_atoms()),
                 "camera": view.export_state()["view"]["camera"],
                 "structure_index": view.player.index,
             }
         if intent == "state":
             return {
-                "children": blender_children(), "receipt": view.export.last_cycles_still_observation,
+                "children": blender_children(),
+                "receipt": view.export.last_cycles_still_observation,
                 "pending_requests": len(view._frontend_requests._pending),
                 "active_job": view.export._cycles_studio.job_id,
             }
@@ -225,7 +256,9 @@ def open_prepared(expected, output):
                 try:
                     state = reopened.export_state()
                     assert state["view"]["camera"] == capture["camera"]
-                    assert reopened.player.index == capture["structure_index"] == (0 if case == "structural-181l" else 3)
+                    assert (
+                        reopened.player.index == capture["structure_index"] == (0 if case == "structural-181l" else 3)
+                    )
                     assert state["active_selection"] == capture["selection"]
                 finally:
                     reopened.close()
@@ -238,44 +271,73 @@ def open_prepared(expected, output):
             return configure(destination=cancelled_bundle, executable="/usr/bin/true")
         if intent == "check-invalid-live-still" and case == "structural-181l":
             return not cancelled_bundle.exists() and not list(output.glob(".msv-live-cycles-*"))
-        if intent == "prepare-live-movie" and case in {"live", "structural-video", "studio-structural", "structural-181l"}:
+        if intent == "prepare-live-movie" and case in {
+            "live",
+            "structural-video",
+            "studio-structural",
+            "structural-181l",
+        }:
             if case == "studio-structural":
                 view.annotations.add(
-                    "ALA 2 HB1", atom_indices=[11], offset_mode="world", offset="[0, 3, 0] angstrom",
-                    leader_line=True, leader_line_style="solid", tag="tracked-atom",
+                    "ALA 2 HB1",
+                    atom_indices=[11],
+                    offset_mode="world",
+                    offset="[0, 3, 0] angstrom",
+                    leader_line=True,
+                    leader_line_style="solid",
+                    tag="tracked-atom",
                     label_style={"color": "#c800cc", "size_em": 0.75},
                 )
             sequence = {
-                "live": [3, 4], "structural-video": [3, 4, 5, 3, 4, 5],
-                "studio-structural": [3, 4, 5, 3, 4, 5], "structural-181l": [0, 0, 0],
+                "live": [3, 4],
+                "structural-video": [3, 4, 5, 3, 4, 5],
+                "studio-structural": [3, 4, 5, 3, 4, 5],
+                "structural-181l": [0, 0, 0],
             }[case]
             baseline = await view.movie.capture_baseline_async(500 * len(sequence))
             camera = baseline["baseline"]["camera"]
-            view.movie.add_track({
-                "tag": "structure", "target": {"domain": "structure"}, "property": "index",
-                "keys": [{"time_ms": 500 * i, "value": frame} for i, frame in enumerate(sequence)],
-            })
+            view.movie.add_track(
+                {
+                    "tag": "structure",
+                    "target": {"domain": "structure"},
+                    "property": "index",
+                    "keys": [{"time_ms": 500 * i, "value": frame} for i, frame in enumerate(sequence)],
+                }
+            )
             position = camera["position"]
             pose = {**camera, "position": [position[0] + 4, *position[1:]]}
-            view.movie.add_track({
-                "tag": "camera", "target": {"domain": "camera"}, "property": "pose",
-                "keys": [{"time_ms": 0, "value": camera}, {"time_ms": 500 * (len(sequence) - 1), "value": pose}],
-            })
+            view.movie.add_track(
+                {
+                    "tag": "camera",
+                    "target": {"domain": "camera"},
+                    "property": "pose",
+                    "keys": [{"time_ms": 0, "value": camera}, {"time_ms": 500 * (len(sequence) - 1), "value": pose}],
+                }
+            )
             if case in {"structural-video", "studio-structural"}:
                 section = baseline["baseline"]["scene"]["sections"][0]
                 x, y, z = section["point"]
-                view.movie.add_track({
-                    "tag": "swept-cut", "target": {"domain": "section", "tag": section["tag"]}, "property": "point",
-                    "keys": [{"time_ms": 0, "value": [x, y, z]}, {"time_ms": 2500, "value": [x + 0.12, y, z]}],
-                })
+                view.movie.add_track(
+                    {
+                        "tag": "swept-cut",
+                        "target": {"domain": "section", "tag": section["tag"]},
+                        "property": "point",
+                        "keys": [{"time_ms": 0, "value": [x, y, z]}, {"time_ms": 2500, "value": [x + 0.12, y, z]}],
+                    }
+                )
             if case == "studio-structural":
-                view.movie.add_track({
-                    "tag": "callout-visible", "target": {"domain": "annotation", "tag": "tracked-atom"},
-                    "property": "visible", "keys": [
-                        {"time_ms": 0, "value": True}, {"time_ms": 1500, "value": False},
-                        {"time_ms": 2000, "value": True},
-                    ],
-                })
+                view.movie.add_track(
+                    {
+                        "tag": "callout-visible",
+                        "target": {"domain": "annotation", "tag": "tracked-atom"},
+                        "property": "visible",
+                        "keys": [
+                            {"time_ms": 0, "value": True},
+                            {"time_ms": 1500, "value": False},
+                            {"time_ms": 2000, "value": True},
+                        ],
+                    }
+                )
             destination = output / "prepared-movie.zip"
             if case == "structural-181l":
                 original = view.export_state()
@@ -305,7 +367,10 @@ def open_prepared(expected, output):
             assert view.player.index == sequence[-1] and view.movie._export_job is None
             if case in {"studio-structural", "structural-181l"}:
                 view.movie.configure_structural_cycles(
-                    result["path"], work_dir=output / "studio-films", blender_executable=blender, samples=4,
+                    result["path"],
+                    work_dir=output / "studio-films",
+                    blender_executable=blender,
+                    samples=4,
                 )
             return manifest
         if intent == "structural-movie-complete" and case in {"studio-structural", "structural-181l"}:

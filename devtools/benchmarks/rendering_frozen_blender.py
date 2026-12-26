@@ -27,8 +27,15 @@ def freeze(session, work):
         unsupported = [
             key
             for key in (
-                "annotations", "measurements", "legend", "trajectory_plots",
-                "shapes", "interactions", "box_display", "figure", "focus",
+                "annotations",
+                "measurements",
+                "legend",
+                "trajectory_plots",
+                "shapes",
+                "interactions",
+                "box_display",
+                "figure",
+                "focus",
             )
             if state.get(key)
         ]
@@ -45,7 +52,8 @@ def freeze(session, work):
                 "normal": row["normal"],
                 "invert": row.get("invert", False),
             }
-            for row in state["sections"] if not row.get("hidden", False)
+            for row in state["sections"]
+            if not row.get("hidden", False)
         ]
         source = {
             "format": "molsysviewer.frozen-structural-still@1",
@@ -106,16 +114,34 @@ async def render(session, output, *, node, blender, samples):
         project = result / "scene.blend"
         await _run(
             [
-                str(blender), "--background", "--factory-startup", "--disable-autoexec",
-                "--threads", "2", "--python-exit-code", "1", "--python", str(IMPORT),
-                "--", str(work / "packet.json"), str(project),
+                str(blender),
+                "--background",
+                "--factory-startup",
+                "--disable-autoexec",
+                "--threads",
+                "2",
+                "--python-exit-code",
+                "1",
+                "--python",
+                str(IMPORT),
+                "--",
+                str(work / "packet.json"),
+                str(project),
             ],
-            work, 90, None, None,
+            work,
+            90,
+            None,
+            None,
         )
         # Render in a second process. The saved project has no external assets.
         width, height = native["size_px"]
         observation = await render_still(
-            blender, project, result / "still.png", width=width, height=height, samples=samples,
+            blender,
+            project,
+            result / "still.png",
+            width=width,
+            height=height,
+            samples=samples,
         )
         (result / "render.json").write_text(
             json.dumps({"scene": packet, "render": observation}, indent=2, allow_nan=False) + "\n",
@@ -133,10 +159,15 @@ def main():
     parser.add_argument("--samples", type=int, default=16)
     args = parser.parse_args()
     try:
-        asyncio.run(render(
-            args.session.resolve(strict=True), args.output.absolute(),
-            node=args.node.resolve(strict=True), blender=args.blender.resolve(strict=True), samples=args.samples,
-        ))
+        asyncio.run(
+            render(
+                args.session.resolve(strict=True),
+                args.output.absolute(),
+                node=args.node.resolve(strict=True),
+                blender=args.blender.resolve(strict=True),
+                samples=args.samples,
+            )
+        )
     except CalledProcessError as error:
         parser.exit(1, f"{error}\n{error.stderr}\n")
 

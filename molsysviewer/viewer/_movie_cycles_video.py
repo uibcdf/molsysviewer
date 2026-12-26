@@ -44,16 +44,19 @@ def _projects(archive, timeline):
             raise ValueError("Invalid Movie project manifest size or compression.")
         manifest = json.loads(archive.read(manifest_info))
         rate = manifest["sampling"]["fps"]
-        sampling = _MovieSampling(timeline.duration_ms, f'{rate["numerator"]}/{rate["denominator"]}')
+        sampling = _MovieSampling(timeline.duration_ms, f"{rate['numerator']}/{rate['denominator']}")
         frames = manifest["frames"]
         size = manifest["size_px"]
         source = manifest["session_sha256"]
         runtime = manifest["runtime_sha256"]
         preparer = manifest["blender_executable_sha256"]
         if (
-            manifest["schema"] != _PROJECT_FORMAT or manifest["recipe"] != timeline.to_dict()
-            or sampling.record() != manifest["sampling"] or not 1 <= len(frames) == sampling.count <= 120
-            or len(size) != 2 or any(type(n) is not int or not 16 <= n <= 4096 for n in size)
+            manifest["schema"] != _PROJECT_FORMAT
+            or manifest["recipe"] != timeline.to_dict()
+            or sampling.record() != manifest["sampling"]
+            or not 1 <= len(frames) == sampling.count <= 120
+            or len(size) != 2
+            or any(type(n) is not int or not 16 <= n <= 4096 for n in size)
             or any(not _DIGEST.fullmatch(value) for value in (source, runtime, preparer))
         ):
             raise ValueError("Invalid structural Movie manifest.")
@@ -69,16 +72,21 @@ def _projects(archive, timeline):
                 (frame["index"], frame["time_ms"], frame["path"]) != (index, at, name)
                 or not _DIGEST.fullmatch(frame["project_sha256"])
                 or capture["format"] != "molsysviewer.frozen-structural-still@1"
-                or capture["session_sha256"] != source or capture["runtime_sha256"] != runtime
-                or capture["size_px"] != size or capture["angstrom_per_blender_unit"] != 1
-                or type(capture["structure_index"]) is not int or capture["structure_index"] != sample["structure_index"]
-                or camera["mode"] != "perspective" or not 0 < camera["fov"] < math.pi
+                or capture["session_sha256"] != source
+                or capture["runtime_sha256"] != runtime
+                or capture["size_px"] != size
+                or capture["angstrom_per_blender_unit"] != 1
+                or type(capture["structure_index"]) is not int
+                or capture["structure_index"] != sample["structure_index"]
+                or camera["mode"] != "perspective"
+                or not 0 < camera["fov"] < math.pi
                 or not _matching_pose(camera, sample["camera"])
             ):
                 raise ValueError(f"Invalid structural project at {at:g} ms.")
         entries = archive.infolist()
         if (
-            len(entries) != len(names) or set(archive.namelist()) != names
+            len(entries) != len(names)
+            or set(archive.namelist()) != names
             or any(entry.compress_type != ZIP_STORED or not entry.file_size or entry.flag_bits & 1 for entry in entries)
         ):
             raise ValueError("Unexpected members in the structural Movie archive.")
@@ -110,13 +118,22 @@ def _expected_film(frame, rendering):
     capture = frame["capture"]
     index = capture["structure_index"]
     return {
-        "schema": "molsysviewer.cycles-cpu-still@1", "engine": "CYCLES", "device": "CPU",
-        "size_px": capture["size_px"], "samples": rendering["samples"], "threads": rendering["threads"],
-        "seed": rendering["seed"], "denoise": rendering["denoise"],
-        "project_sha256": frame["project_sha256"], "executable_sha256": rendering["blender_sha256"],
-        "script_sha256": rendering["worker_sha256"], "film_transparent": True,
+        "schema": "molsysviewer.cycles-cpu-still@1",
+        "engine": "CYCLES",
+        "device": "CPU",
+        "size_px": capture["size_px"],
+        "samples": rendering["samples"],
+        "threads": rendering["threads"],
+        "seed": rendering["seed"],
+        "denoise": rendering["denoise"],
+        "project_sha256": frame["project_sha256"],
+        "executable_sha256": rendering["blender_sha256"],
+        "script_sha256": rendering["worker_sha256"],
+        "film_transparent": True,
         "source": {
-            "frame": index, "source_frame": index, "session_sha256": capture["session_sha256"],
+            "frame": index,
+            "source_frame": index,
+            "session_sha256": capture["session_sha256"],
             "embedded_input_sha256": sha256(_json(capture)).hexdigest(),
         },
     }
@@ -150,8 +167,15 @@ class StructuralCyclesMovie:
         if not self.available(movie):
             raise ValueError("Configure the structural Cycles projects for the current Movie.")
         return await export_cycles_video(
-            movie, Path(path), self.projects_path, self.work_dir, blender_executable=self.executable,
-            samples=self.samples, overwrite=overwrite, on_progress=on_progress, approved=self.approved,
+            movie,
+            Path(path),
+            self.projects_path,
+            self.work_dir,
+            blender_executable=self.executable,
+            samples=self.samples,
+            overwrite=overwrite,
+            on_progress=on_progress,
+            approved=self.approved,
         )
 
 
@@ -190,10 +214,19 @@ async def _film(archive, work, executable, frame, rendering):
         output = stage / "frame.png"
         width, height = expected["size_px"]
         receipt = await render_cpu_still(
-            executable, project, output, width=width, height=height, samples=expected["samples"],
-            threads=expected["threads"], seed=expected["seed"], denoise=expected["denoise"], timeout=_TIMEOUT,
+            executable,
+            project,
+            output,
+            width=width,
+            height=height,
+            samples=expected["samples"],
+            threads=expected["threads"],
+            seed=expected["seed"],
+            denoise=expected["denoise"],
+            timeout=_TIMEOUT,
             executable_sha256=expected["executable_sha256"],
-            worker_sha256=expected["script_sha256"], project_sha256=expected["project_sha256"],
+            worker_sha256=expected["script_sha256"],
+            project_sha256=expected["project_sha256"],
         )
         _film_bytes(output, receipt, expected)
         saved = stage / "render.json"
@@ -219,7 +252,16 @@ def _opaque_rgb(blob, size, padded, callouts):
 
 
 async def export_cycles_video(
-    movie, path, projects_path, work_dir, *, blender_executable, samples, overwrite, on_progress, approved=None,
+    movie,
+    path,
+    projects_path,
+    work_dir,
+    *,
+    blender_executable,
+    samples,
+    overwrite,
+    on_progress,
+    approved=None,
 ):
     if type(samples) is not int or not 1 <= samples <= 4096 or type(overwrite) is not bool:
         raise ValueError("Select 1–4096 Cycles samples and a boolean overwrite option.")
@@ -239,9 +281,14 @@ async def export_cycles_video(
     ffmpeg, encoded = await encoder("mp4", _TIMEOUT, "h264")
     blender_digest = await require_cycles(executable, expected_sha256=approved[1] if approved is not None else None)
     rendering = {
-        "engine": "Blender Cycles", "device": "CPU", "samples": samples, "threads": 4,
-        "seed": 181, "denoise": False,
-        "blender_sha256": blender_digest, "worker_sha256": _sha256(WORKER),
+        "engine": "Blender Cycles",
+        "device": "CPU",
+        "samples": samples,
+        "threads": 4,
+        "seed": 181,
+        "denoise": False,
+        "blender_sha256": blender_digest,
+        "worker_sha256": _sha256(WORKER),
     }
     job, job_id = object(), uuid4().hex
 
@@ -261,10 +308,16 @@ async def export_cycles_video(
     def progress(index, at, count, reused):
         check()
         if on_progress is not None:
-            result = on_progress({
-                "job_id": job_id, "frame_index": index, "time_ms": at, "total_frames": count,
-                "frames_written": index + 1, "frame_reused": reused,
-            })
+            result = on_progress(
+                {
+                    "job_id": job_id,
+                    "frame_index": index,
+                    "time_ms": at,
+                    "total_frames": count,
+                    "frames_written": index + 1,
+                    "frame_reused": reused,
+                }
+            )
             if inspect.isawaitable(result):
                 if inspect.iscoroutine(result):
                     result.close()
@@ -275,7 +328,9 @@ async def export_cycles_video(
         with ZipFile(projects_path.expanduser()) as archive:
             projects, sampling = _projects(archive, timeline)
             if approved is not None and (sha256(_json(projects)).hexdigest(), rendering["blender_sha256"]) != approved:
-                raise ValueError("The Cycles input changed. Configure Studio again for this project archive and Blender.")
+                raise ValueError(
+                    "The Cycles input changed. Configure Studio again for this project archive and Blender."
+                )
             plan = sha256(_json([projects, rendering], sort_keys=True)).hexdigest()
             work = work_dir.expanduser().absolute() / plan
             with _lock_films(work):
@@ -285,11 +340,23 @@ async def export_cycles_video(
                     png, receipt, reused = await _film(archive, work, executable, frame, rendering)
                     films.append((png, receipt))
                     await _capture_owned_call(
-                        view, lambda i=index, at=frame["time_ms"], reused=reused: progress(i, at, sampling.count, reused),
+                        view,
+                        lambda i=index, at=frame["time_ms"], reused=reused: progress(i, at, sampling.count, reused),
                         deadline=time.monotonic() + _TIMEOUT,
                     )
                 return await _encode(
-                    view, check, path, projects, sampling, rendering, films, ffmpeg, encoded, job_id, plan, overwrite,
+                    view,
+                    check,
+                    path,
+                    projects,
+                    sampling,
+                    rendering,
+                    films,
+                    ffmpeg,
+                    encoded,
+                    job_id,
+                    plan,
+                    overwrite,
                 )
     finally:
         if movie._export_job is job:
@@ -308,18 +375,28 @@ async def _encode(view, check, path, projects, sampling, rendering, films, ffmpe
         for row, (_, record) in zip(projects["frames"], films, strict=True)
     ]
     manifest = {
-        "schema": "molsysviewer.movie_export@1", "job_id": job_id, "status": "completed",
-        "rendering": rendering, "encoder": encoded, "sampling": sampling.record(),
+        "schema": "molsysviewer.movie_export@1",
+        "job_id": job_id,
+        "status": "completed",
+        "rendering": rendering,
+        "encoder": encoded,
+        "sampling": sampling.record(),
         "resolution": {"width": width, "height": height},
         "composition": {"source": "structural-cycles", "background": "white", "film_px": size, "layers": []},
-        "recipe": projects["recipe"], "source_session_sha256": projects["session_sha256"],
-        "source_runtime_sha256": projects["runtime_sha256"], "project_plan_sha256": plan,
+        "recipe": projects["recipe"],
+        "source_session_sha256": projects["session_sha256"],
+        "source_runtime_sha256": projects["runtime_sha256"],
+        "project_plan_sha256": plan,
         "project_blender_sha256": projects["blender_executable_sha256"],
         "frames": [
             {
-                "index": row["index"], "time_ms": row["time_ms"], "structure_index": row["capture"]["structure_index"],
-                "camera": row["capture"]["camera"], "sections": row["capture"]["sections"],
-                "project_sha256": row["project_sha256"], "film_sha256": receipt["png_sha256"],
+                "index": row["index"],
+                "time_ms": row["time_ms"],
+                "structure_index": row["capture"]["structure_index"],
+                "camera": row["capture"]["camera"],
+                "sections": row["capture"]["sections"],
+                "project_sha256": row["project_sha256"],
+                "film_sha256": receipt["png_sha256"],
             }
             for row, (_, receipt) in zip(projects["frames"], films, strict=True)
         ],

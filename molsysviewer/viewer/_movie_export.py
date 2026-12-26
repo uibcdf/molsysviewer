@@ -159,6 +159,7 @@ class _MovieExport(_MovieCapture):
             "configured_bundle_sha256": view.widget.runtime_bundle_digest,
         }
 
+
 class _FrameSink:
     def __init__(self, directory, format, width, height, sampling, manifest, executable):
         self.directory, self.format = directory, format

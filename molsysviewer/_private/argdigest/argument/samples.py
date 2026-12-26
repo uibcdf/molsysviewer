@@ -18,14 +18,14 @@ def digest_samples(samples, caller=None):
     }
     purpose = "Cycles samples" if cycles else "palette samples"
     if isinstance(samples, bool) or not isinstance(samples, int):
-        raise ArgumentError(
-            "samples", value=samples, caller=caller, message=f"expected a whole number of {purpose}"
-        )
+        raise ArgumentError("samples", value=samples, caller=caller, message=f"expected a whole number of {purpose}")
     if samples < 1:
         raise ArgumentError(
             "samples",
             value=samples,
             caller=caller,
-            message="a palette needs at least one sample" if purpose == "palette samples" else "expected at least one Cycles sample",
+            message="a palette needs at least one sample"
+            if purpose == "palette samples"
+            else "expected at least one Cycles sample",
         )
     return samples

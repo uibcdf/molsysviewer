@@ -940,8 +940,13 @@ class MovieManager:
 
     @digest()
     async def prepare_cycles_async(
-        self, path: str | Path, *, fps: int | float | str = 2,
-        blender_executable: str | Path | None = None, timeout: float = 30.0, skip_digestion: bool = False,
+        self,
+        path: str | Path,
+        *,
+        fps: int | float | str = 2,
+        blender_executable: str | Path | None = None,
+        timeout: float = 30.0,
+        skip_digestion: bool = False,
     ) -> dict:
         """Bake up to 120 structural samples of this notebook Movie to Blender projects.
 
@@ -952,13 +957,22 @@ class MovieManager:
         """
         from ._movie_cycles_geometry import prepare_cycles_movie
 
-        return await prepare_cycles_movie(self, Path(path), fps=fps, blender_executable=blender_executable, timeout=timeout)
+        return await prepare_cycles_movie(
+            self, Path(path), fps=fps, blender_executable=blender_executable, timeout=timeout
+        )
 
     @digest()
     async def export_cycles_async(
-        self, path: str | Path, *, projects_path: str | Path, work_dir: str | Path,
-        blender_executable: str | Path | None = None, samples: int = 32, overwrite: bool = False,
-        on_progress=None, skip_digestion: bool = False,
+        self,
+        path: str | Path,
+        *,
+        projects_path: str | Path,
+        work_dir: str | Path,
+        blender_executable: str | Path | None = None,
+        samples: int = 32,
+        overwrite: bool = False,
+        on_progress=None,
+        skip_digestion: bool = False,
     ) -> dict:
         """Render prepared structural projects from this Movie to an H.264 MP4.
 
@@ -971,14 +985,25 @@ class MovieManager:
         from ._movie_cycles_video import export_cycles_video
 
         return await export_cycles_video(
-            self, Path(path), Path(projects_path), Path(work_dir), blender_executable=blender_executable,
-            samples=samples, overwrite=overwrite, on_progress=on_progress,
+            self,
+            Path(path),
+            Path(projects_path),
+            Path(work_dir),
+            blender_executable=blender_executable,
+            samples=samples,
+            overwrite=overwrite,
+            on_progress=on_progress,
         )
 
     @digest()
     def configure_structural_cycles(
-        self, projects_path: str | Path, *, work_dir: str | Path,
-        blender_executable: str | Path | None = None, samples: int = 32, skip_digestion: bool = False,
+        self,
+        projects_path: str | Path,
+        *,
+        work_dir: str | Path,
+        blender_executable: str | Path | None = None,
+        samples: int = 32,
+        skip_digestion: bool = False,
     ) -> None:
         """Offer the trusted structural project ZIP in Studio's Movie Export panel.
 
@@ -996,9 +1021,15 @@ class MovieManager:
 
     @digest()
     def configure_prepared_cycles(
-        self, directory: str | Path, *, session_path: str | Path, work_dir: str | Path,
+        self,
+        directory: str | Path,
+        *,
+        session_path: str | Path,
+        work_dir: str | Path,
         blender_executable: str | Path | None = None,
-        fps: int = 2, workers: int = 1, skip_digestion: bool = False,
+        fps: int = 2,
+        workers: int = 1,
+        skip_digestion: bool = False,
     ) -> None:
         """Enable the prepared HED Cycles profile in the embedded Movie panel.
 
@@ -1012,7 +1043,9 @@ class MovieManager:
         owner = self._studio_owner()
         if owner.job is not None:
             raise ValueError("Finish the current Movie operation before configuring Cycles.")
-        profile = PreparedCyclesMovie(self, directory, session_path, work_dir, blender_executable, fps=fps, workers=workers)
+        profile = PreparedCyclesMovie(
+            self, directory, session_path, work_dir, blender_executable, fps=fps, workers=workers
+        )
         pane = owner.cycles_preview
         if pane is not None and not pane.closed and pane._profile is owner.cycles.get(fps):
             pane.close()
@@ -1043,7 +1076,12 @@ class MovieManager:
 
     @digest()
     async def export_prepared_cycles_async(
-        self, path: str | Path, *, fps: int = 2, overwrite: bool = False, on_progress=None,
+        self,
+        path: str | Path,
+        *,
+        fps: int = 2,
+        overwrite: bool = False,
+        on_progress=None,
         skip_digestion: bool = False,
     ) -> dict:
         """Render the selected prepared Cycles profile to MP4 without seeking the live canvas.

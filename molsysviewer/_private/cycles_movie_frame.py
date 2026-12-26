@@ -35,7 +35,15 @@ def camera_world(pose, origin, scale):
 
 
 def checked_render(
-    packet, image, observation, *, packet_hash, project_hash, executable_hash, samples=SAMPLES, denoise=False,
+    packet,
+    image,
+    observation,
+    *,
+    packet_hash,
+    project_hash,
+    executable_hash,
+    samples=SAMPLES,
+    denoise=False,
     size=RENDER_SIZE,
 ):
     source = packet["scene"]["source"]

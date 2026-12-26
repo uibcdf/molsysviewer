@@ -69,11 +69,16 @@ async def prepare_cycles_movie(movie, path, *, fps, blender_executable, timeout)
             members = [(source, source.name)]
             for index in range(sampling.count):
                 sample, captured, packet, mesh = await seek_movie(
-                    movie, sampling.time_ms(index), timeout=timeout, export_job=job, capture_geometry=True,
+                    movie,
+                    sampling.time_ms(index),
+                    timeout=timeout,
+                    export_job=job,
+                    capture_geometry=True,
                 )
                 if index == 0:
                     await _capture_owned_call(
-                        view, lambda captured=captured: write_captured_state(view, captured, source, kind="session"),
+                        view,
+                        lambda captured=captured: write_captured_state(view, captured, source, kind="session"),
                         deadline=time.monotonic() + timeout,
                     )
                     manifest["session_sha256"] = _sha256(source)
@@ -83,10 +88,15 @@ async def prepare_cycles_movie(movie, path, *, fps, blender_executable, timeout)
                 packet.update(session_sha256=manifest["session_sha256"], runtime_sha256=manifest["runtime_sha256"])
                 project = await build_structural_project(executable, digest, packet, mesh, work / f"{index:04d}")
                 member = f"frames/{index:04d}.blend"
-                manifest["frames"].append({
-                    "index": index, "time_ms": sample["time_ms"], "path": member,
-                    "project_sha256": _sha256(project), "capture": packet,
-                })
+                manifest["frames"].append(
+                    {
+                        "index": index,
+                        "time_ms": sample["time_ms"],
+                        "path": member,
+                        "project_sha256": _sha256(project),
+                        "capture": packet,
+                    }
+                )
                 members.append((project, member))
             record = work / "manifest.json"
             record.write_text(json.dumps(manifest, allow_nan=False), encoding="utf-8")

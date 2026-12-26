@@ -116,7 +116,14 @@ def _confirm_sample(sample, *, camera, structure_index, playing):
 
 
 async def seek_movie(
-    movie, time_ms, *, timeout, export_job=None, movie_frame=None, capture_geometry=False, reset_baseline=False,
+    movie,
+    time_ms,
+    *,
+    timeout,
+    export_job=None,
+    movie_frame=None,
+    capture_geometry=False,
+    reset_baseline=False,
 ):
     if isinstance(timeout, bool) or not isinstance(timeout, Real) or not math.isfinite(timeout) or timeout <= 0:
         raise ValueError("Movie seek timeout must be finite and positive.")
@@ -190,7 +197,11 @@ async def seek_movie(
         revisions = (view._camera_projection_revision, view.player._intent_revision)
         requirements = structural_request(view, captured.state, movie=True) if capture_geometry else None
         send_live_capture(
-            view, request, protocol_version=version, movie_frame=movie_frame, structural_geometry=requirements,
+            view,
+            request,
+            protocol_version=version,
+            movie_frame=movie_frame,
+            structural_geometry=requirements,
         )
         return timeline, sample, captured, revisions, requirements
 

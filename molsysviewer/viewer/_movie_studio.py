@@ -281,7 +281,10 @@ class MovieStudio:
                 if profile is None or not profile.available(movie):
                     raise ValueError("Configure the structural Cycles projects for the current Movie in Python.")
                 return await profile.render(
-                    movie, content.get("path"), overwrite=content.get("overwrite", False), on_progress=progress,
+                    movie,
+                    content.get("path"),
+                    overwrite=content.get("overwrite", False),
+                    on_progress=progress,
                 )
             if renderer != "molstar":
                 raise ValueError("Choose an available Movie render engine.")
@@ -312,8 +315,10 @@ class MovieStudio:
                         if value.get("manifest", {}).get("rendering", {}).get("engine") == "Blender Cycles":
                             self.last_output["renderer"] = "Blender Cycles"
                             fps = value["manifest"]["sampling"]["fps"]
-                            self.last_output["fps"] = fps["numerator"] if fps["denominator"] == 1 else (
-                                f"{fps['numerator']}/{fps['denominator']}"
+                            self.last_output["fps"] = (
+                                fps["numerator"]
+                                if fps["denominator"] == 1
+                                else (f"{fps['numerator']}/{fps['denominator']}")
                             )
                     job.result.set_result(None)
             except asyncio.CancelledError:

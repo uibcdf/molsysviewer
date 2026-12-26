@@ -28,9 +28,12 @@ def clip(obj, sections):
             if plane["invert"]:
                 normal.negate()
             bmesh.ops.bisect_plane(
-                mesh, geom=[*mesh.verts, *mesh.edges, *mesh.faces], dist=1e-6,
+                mesh,
+                geom=[*mesh.verts, *mesh.edges, *mesh.faces],
+                dist=1e-6,
                 plane_co=inverse @ basis(plane["point_angstrom"]),
-                plane_no=(transpose @ normal).normalized(), clear_outer=True,
+                plane_no=(transpose @ normal).normalized(),
+                clear_outer=True,
             )
         mesh.to_mesh(obj.data)
     finally:
@@ -96,4 +99,4 @@ def build(packet_path, output):
 
 
 if __name__ == "__main__":
-    build(*map(Path, sys.argv[sys.argv.index("--") + 1:]))
+    build(*map(Path, sys.argv[sys.argv.index("--") + 1 :]))

@@ -38,9 +38,7 @@ def main():
             return {
                 "children": [int(pid) for pid in children],
                 "receipt": view.export.last_cycles_still_observation,
-                "stored_preview": any(
-                    "cycles" in op.get("op", "") for op in view._build_export_messages()
-                )
+                "stored_preview": any("cycles" in op.get("op", "") for op in view._build_export_messages()),
             }
         return False
 

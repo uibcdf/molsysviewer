@@ -24,8 +24,15 @@ from .visual_capture import (
 _IMPORTER = Path(__file__).parents[1] / "_private" / "blender_frozen_scene.py"
 _MAX_GLB = 12 * 1024 * 1024
 _UNSUPPORTED = (
-    "annotations", "measurements", "legend", "trajectory_plots", "shapes", "interactions",
-    "box_display", "figure", "focus",
+    "annotations",
+    "measurements",
+    "legend",
+    "trajectory_plots",
+    "shapes",
+    "interactions",
+    "box_display",
+    "figure",
+    "focus",
 )
 
 
@@ -56,15 +63,24 @@ def _tracked_sections(state):
         normal = row["normal"]
         if not all(math.isfinite(value) for value in (*point, *normal)) or math.hypot(*normal) < 1e-10:
             raise ValueError("Select finite structural section coordinates and a nonzero normal.")
-        sections.append({"tag": row["tag"], "point_angstrom": point, "normal": normal,
-                         "invert": row.get("invert", False), "hidden": row.get("hidden", False)})
+        sections.append(
+            {
+                "tag": row["tag"],
+                "point_angstrom": point,
+                "normal": normal,
+                "invert": row.get("invert", False),
+                "hidden": row.get("hidden", False),
+            }
+        )
     return sections
 
 
 def require_geometry(view):
     live_capture_version(view, required=2)
     if 1 not in view._frontend_capabilities.get("structural_geometry_capture", []):
-        raise FrontendRequestError("Open a live notebook canvas with structural export support.", reason="capture_not_supported")
+        raise FrontendRequestError(
+            "Open a live notebook canvas with structural export support.", reason="capture_not_supported"
+        )
 
 
 def _validate_assets(value):
@@ -91,7 +107,7 @@ def _decode_glb(encoded):
         binary_size, binary_kind = struct.unpack_from("<I4s", blob, 20 + length)
         if binary_kind != b"BIN\x00" or 28 + length + binary_size != len(blob):
             raise ValueError("Invalid GLB binary payload.")
-        document = json.loads(blob[20:20 + length])
+        document = json.loads(blob[20 : 20 + length])
         if not isinstance(document, dict) or document.get("asset", {}).get("version") != "2.0":
             raise ValueError("Invalid GLB version.")
         _validate_assets(document)
@@ -107,18 +123,26 @@ def structural_receipt(view, captured, reply, requirements):
     size = result.get("size_px")
     geometry = result.get("geometry")
     if (
-        not isinstance(size, list) or len(size) != 2
+        not isinstance(size, list)
+        or len(size) != 2
         or any(type(value) is not int or not 1 <= value <= 4096 for value in size)
-        or not isinstance(geometry, list) or not geometry
+        or not isinstance(geometry, list)
+        or not geometry
         or any(
-            not isinstance(row, dict) or row.get("type") not in ("mesh", "spheres", "cylinders")
-            or type(row.get("instances")) is not int or row["instances"] < 1
+            not isinstance(row, dict)
+            or row.get("type") not in ("mesh", "spheres", "cylinders")
+            or type(row.get("instances")) is not int
+            or row["instances"] < 1
             for row in geometry
         )
     ):
         raise ValueError("The captured Blender geometry receipt is invalid.")
     camera = result["camera"]
-    if camera.get("mode") != "perspective" or type(camera.get("fov")) not in (float, int) or not 0 < camera["fov"] < math.pi:
+    if (
+        camera.get("mode") != "perspective"
+        or type(camera.get("fov")) not in (float, int)
+        or not 0 < camera["fov"] < math.pi
+    ):
         raise ValueError("Select a perspective camera for Blender.")
     packet = {
         "format": "molsysviewer.frozen-structural-still@1",
@@ -181,11 +205,25 @@ async def build_structural_project(blender, executable_sha256, packet, mesh, wor
     project = work / "scene.blend"
     await _run(
         [
-            str(blender), "--background", "--factory-startup", "--disable-autoexec", "--offline-mode",
-            "--threads", "2", "--python-exit-code", "1", "--python", str(_IMPORTER),
-            "--", str(recipe), str(project),
+            str(blender),
+            "--background",
+            "--factory-startup",
+            "--disable-autoexec",
+            "--offline-mode",
+            "--threads",
+            "2",
+            "--python-exit-code",
+            "1",
+            "--python",
+            str(_IMPORTER),
+            "--",
+            str(recipe),
+            str(project),
         ],
-        work, 90, None, None,
+        work,
+        90,
+        None,
+        None,
     )
     if not project.is_file():
         raise ValueError("Blender did not save the prepared project.")
@@ -196,6 +234,7 @@ async def build_structural_project(blender, executable_sha256, packet, mesh, wor
 
 async def stage_bundle(stage, members):
     """Build a local bundle before the action's final no-overwrite publication."""
+
     def write():
         descriptor = os.open(stage, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
         with os.fdopen(descriptor, "wb") as stream, ZipFile(stream, "w") as archive:

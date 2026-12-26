@@ -23,9 +23,17 @@ def test_frozen_blender_still_preserves_the_saved_camera_selection_and_cut(tmp_p
     assert node is not None
     session = tmp_path / "cut.msv"
     camera = {
-        "mode": "perspective", "position": [8, 11, 40], "target": [8, 11, 0], "up": [0, 1, 0],
-        "fov": 0.7853981633974483, "radius": 15, "radiusMax": 15, "fog": 15,
-        "clipFar": True, "minNear": 1, "minFar": 0,
+        "mode": "perspective",
+        "position": [8, 11, 40],
+        "target": [8, 11, 0],
+        "up": [0, 1, 0],
+        "fov": 0.7853981633974483,
+        "radius": 15,
+        "radiusMax": 15,
+        "fog": 15,
+        "clipFar": True,
+        "minNear": 1,
+        "minFar": 0,
     }
     with demo["pentalanine"] as view:
         view.whole.set_representation("ball_and_stick")
@@ -64,16 +72,35 @@ assert 8 - 1e-5 <= min(kept) <= 8 + 1e-5
 assert max(kept) > 10
 """
     subprocess.run(
-        [str(blender), "--background", "--disable-autoexec", "--threads", "2",
-         "--python-exit-code", "1", str(received), "--python-expr", check],
-        check=True, capture_output=True, text=True, timeout=40,
+        [
+            str(blender),
+            "--background",
+            "--disable-autoexec",
+            "--threads",
+            "2",
+            "--python-exit-code",
+            "1",
+            str(received),
+            "--python-expr",
+            check,
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=40,
     )
 
     refused = tmp_path / "wrong-frame.png"
     with pytest.raises(subprocess.CalledProcessError) as error:
-        asyncio.run(render_still(
-            blender, received, refused, live_camera=camera,
-            source_session_sha256=sha256(session.read_bytes()).hexdigest(), frozen_structure_index=4,
-        ))
+        asyncio.run(
+            render_still(
+                blender,
+                received,
+                refused,
+                live_camera=camera,
+                source_session_sha256=sha256(session.read_bytes()).hexdigest(),
+                frozen_structure_index=4,
+            )
+        )
     assert "does not match the requested frozen structure" in error.value.stderr
     assert not refused.exists()

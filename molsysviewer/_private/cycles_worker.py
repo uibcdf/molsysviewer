@@ -150,10 +150,23 @@ async def require_cycles(executable, *, expected_sha256=None):
             raise ValueError("The Blender executable changed. Select it again before rendering.")
         with tempfile.TemporaryDirectory(prefix="msv-blender-probe-") as tmp:
             await _run(
-                [str(executable), "--background", "--factory-startup", "--disable-autoexec",
-                 "--offline-mode", "--threads", "1", "--python-exit-code", "71",
-                 "--python-expr", _CAPABILITY_SCRIPT],
-                Path(tmp), 12, observe, None,
+                [
+                    str(executable),
+                    "--background",
+                    "--factory-startup",
+                    "--disable-autoexec",
+                    "--offline-mode",
+                    "--threads",
+                    "1",
+                    "--python-exit-code",
+                    "71",
+                    "--python-expr",
+                    _CAPABILITY_SCRIPT,
+                ],
+                Path(tmp),
+                12,
+                observe,
+                None,
             )
         if _sha256(executable) != digest:
             raise ValueError("The Blender executable changed during its capability check. Select it again.")

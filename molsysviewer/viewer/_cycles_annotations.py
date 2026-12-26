@@ -21,10 +21,16 @@ def annotation_requirements(view, state):
         indices = anchor.get("indices", [])
         text = options["text"].strip()
         if (
-            row.get("broken") or anchor["type"] != "atoms" or len(indices) != 1
-            or options.get("leader_line") is not True or not 0 < len(text) <= 160 or len(text.splitlines()) != 1
+            row.get("broken")
+            or anchor["type"] != "atoms"
+            or len(indices) != 1
+            or options.get("leader_line") is not True
+            or not 0 < len(text) <= 160
+            or len(text.splitlines()) != 1
         ):
-            raise ValueError("Blender Movie supports visible single-atom callouts with a leader line and one line of text.")
+            raise ValueError(
+                "Blender Movie supports visible single-atom callouts with a leader line and one line of text."
+            )
         requirements.append({"tag": row["tag"], "atom_index": indices[0], "text": text})
     if len(requirements) > 16:
         raise ValueError("Blender Movie supports up to 16 visible atom callouts.")
@@ -32,8 +38,10 @@ def annotation_requirements(view, state):
 
 
 def _finite_point(point):
-    return isinstance(point, list) and len(point) == 3 and all(
-        type(value) in (int, float) and math.isfinite(value) for value in point
+    return (
+        isinstance(point, list)
+        and len(point) == 3
+        and all(type(value) in (int, float) and math.isfinite(value) for value in point)
     )
 
 
@@ -44,21 +52,31 @@ def checked_callouts(view, captured, expected, received):
         return []
     indices = sorted({row["atom_index"] for row in expected})
     quantity = view.get_coordinates(
-        selection=indices, structure_indices=[captured.state["view"]["structure_index"]], skip_digestion=True,
+        selection=indices,
+        structure_indices=[captured.state["view"]["structure_index"]],
+        skip_digestion=True,
     )
     coordinates = dict(zip(indices, puw.get_value(quantity, to_unit="angstrom")[0], strict=True))
     anchors = {row["tag"]: row["anchor"] for row in captured.state["annotations"]}
     result = []
     for request, row in zip(expected, received, strict=True):
         atom = request["atom_index"]
-        if not isinstance(row, dict) or any(row.get(key) != value for key, value in request.items()) or (
-            not _finite_point(row.get("anchor_angstrom")) or not _finite_point(row.get("position_angstrom"))
-            or not np.allclose(row["anchor_angstrom"], coordinates[atom], rtol=0, atol=3e-5)
-            or type(row.get("color")) is not int or not 0 <= row["color"] <= 0xffffff
-            or type(row.get("size")) not in (int, float) or not 0 < row["size"] <= 32
-            or type(row.get("background")) is not bool
-            or type(row.get("background_opacity")) not in (int, float) or not 0 <= row["background_opacity"] <= 1
-            or row.get("pattern") not in ("solid", "dashed", "dotted")
+        if (
+            not isinstance(row, dict)
+            or any(row.get(key) != value for key, value in request.items())
+            or (
+                not _finite_point(row.get("anchor_angstrom"))
+                or not _finite_point(row.get("position_angstrom"))
+                or not np.allclose(row["anchor_angstrom"], coordinates[atom], rtol=0, atol=3e-5)
+                or type(row.get("color")) is not int
+                or not 0 <= row["color"] <= 0xFFFFFF
+                or type(row.get("size")) not in (int, float)
+                or not 0 < row["size"] <= 32
+                or type(row.get("background")) is not bool
+                or type(row.get("background_opacity")) not in (int, float)
+                or not 0 <= row["background_opacity"] <= 1
+                or row.get("pattern") not in ("solid", "dashed", "dotted")
+            )
         ):
             raise ValueError(f"The drawn callout {request['tag']!r} does not match its saved atom and structure.")
         result.append({**row, "atom_identity": (anchors[request["tag"]].get("identity") or [None])[0]})
@@ -71,11 +89,15 @@ def project_callouts(capture, camera_world):
         projection = {}
         for key in ("anchor", "position"):
             pixel = perspective_position(
-                BASIS @ row[f"{key}_angstrom"], camera_world, capture["camera"]["fov"], capture["size_px"],
+                BASIS @ row[f"{key}_angstrom"],
+                camera_world,
+                capture["camera"]["fov"],
+                capture["size_px"],
             )
             projection[f"{key}_px"] = (
                 [min(round(value), extent - 1) for value, extent in zip(pixel, capture["size_px"], strict=True)]
-                if pixel is not None else None
+                if pixel is not None
+                else None
             )
         result.append({**row, **projection})
     return result
@@ -111,7 +133,8 @@ def paint_callouts(image, callouts):
             left, top, right, bottom = draw.textbbox(tuple(label), row["text"], font=font, anchor="mm")
             draw.rounded_rectangle(
                 (left - 3, top - 3, right + 3, bottom + 3),
-                radius=3, fill=(255, 255, 255, round(row["background_opacity"] * 255)),
+                radius=3,
+                fill=(255, 255, 255, round(row["background_opacity"] * 255)),
             )
         draw.text(tuple(label), row["text"], font=font, anchor="mm", fill=color, stroke_width=1, stroke_fill="white")
     image.alpha_composite(overlay)

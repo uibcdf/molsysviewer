@@ -282,11 +282,19 @@ class PreparedCyclesMovie:
         await asyncio.to_thread(self._check_inputs, index)
         packet, project, _, hashes = self.frames[index]
         observation = await render_cpu_still(
-            self.executable, project, path, width=size[0], height=size[1], samples=samples,
-            threads=4, timeout=_TIMEOUT, project_sha256=hashes["project_hash"],
+            self.executable,
+            project,
+            path,
+            width=size[0],
+            height=size[1],
+            samples=samples,
+            threads=4,
+            timeout=_TIMEOUT,
+            project_sha256=hashes["project_hash"],
         )
-        checked_render(packet, path, observation, **hashes, executable_hash=self.executable_hash,
-                       samples=samples, size=size)
+        checked_render(
+            packet, path, observation, **hashes, executable_hash=self.executable_hash, samples=samples, size=size
+        )
         return path.read_bytes(), observation
 
     async def _batch(self, start):
