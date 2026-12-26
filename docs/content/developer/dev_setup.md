@@ -76,7 +76,7 @@ directory and `PYTHONPATH` out of the import search.
 
 ```bash
 python -I - <<'PY'
-from importlib.metadata import version
+from importlib.metadata import Distribution, version
 from pathlib import Path
 
 import molsysviewer as msv
@@ -86,11 +86,18 @@ installed = version("molsysviewer")
 checkout = versioningit.get_version()
 print(msv.__file__, msv.__version__, installed, checkout)
 assert Path(msv.__file__).resolve().parent == Path("molsysviewer").resolve()
+local = Path("molsysviewer.egg-info")
+if local.exists():
+    print(local, Distribution.at(local).version)
+    assert Distribution.at(local).version == checkout
 assert msv.__version__ == installed == checkout
 PY
 ```
 
 If the values differ, confirm the intended environment and commit.
+An editable reinstall can leave an old `molsysviewer.egg-info` in place.
+If it reports a stale version, check that it contains only ignored
+build metadata for this clone and move it out of the checkout.
 With the build requirements from `pyproject.toml` already installed,
 refresh only MolSysViewer and repeat the check in a fresh process.
 
