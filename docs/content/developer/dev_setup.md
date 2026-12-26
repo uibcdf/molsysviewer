@@ -65,6 +65,43 @@ Linux/macOS matrix retains Python 3.11–3.13 comparison cells and adds 3.14;
 JS/coverage, documentation and core browser jobs use 3.14. The exact-source
 three-host 3.14 pair and experimental Qt lane keep their separate scopes.
 
+### Checking the editable version before a review
+
+Python picks up ordinary source edits through the editable installation.
+The generated version file and installed metadata can still describe
+earlier commits. The checkout's `.egg-info` can also hide older metadata
+in `site-packages`. Before recording a development revision, run this
+check from the checkout root. Python's `-I` option keeps the current
+directory and `PYTHONPATH` out of the import search.
+
+```bash
+python -I - <<'PY'
+from importlib.metadata import version
+from pathlib import Path
+
+import molsysviewer as msv
+import versioningit
+
+installed = version("molsysviewer")
+checkout = versioningit.get_version()
+print(msv.__file__, msv.__version__, installed, checkout)
+assert Path(msv.__file__).resolve().parent == Path("molsysviewer").resolve()
+assert msv.__version__ == installed == checkout
+PY
+```
+
+If the values differ, confirm the intended environment and commit.
+With the build requirements from `pyproject.toml` already installed,
+refresh only MolSysViewer and repeat the check in a fresh process.
+
+```bash
+python -I -m pip install --no-deps --no-build-isolation --editable .
+python -m pip check
+```
+
+Start a fresh notebook kernel after the refresh. A new commit can
+change the version calculated by `versioningit` again.
+
 ### Notebook kernel baseline
 
 The maintained notebook environments require **ipykernel >= 7.4.0**. With
@@ -133,7 +170,7 @@ Python changes
 
 TypeScript changes
 - Edit TypeScript under `molsysviewer/js/src/`.
-- Run `npm run build` when you need to test locally.
+- Run `npm run build:runtime` in `molsysviewer/js/` to test locally.
 - Reload the Jupyter frontend to pick up the new bundle.
 
 ## Tests
