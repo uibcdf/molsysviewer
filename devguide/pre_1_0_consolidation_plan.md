@@ -1,0 +1,225 @@
+# MolSysViewer pre-1.0 consolidation and scientific workflows
+
+**Active from 2026-12-26.** Source baseline [0dd6fac9](https://git.uibcdf.org/MolI/molsysviewer/commit/0dd6fac93d0c0cb3d8ee743387d9aca49646a1ed).
+Owner is MolSysViewer. The maintainer has chosen to advance the following
+parts of the longer roadmap before editorial review. The
+[previous implementation](view_and_viewer_implementation.md#current-handoff)
+retains its own 30/31 count. Its human walkthrough remains open.
+The [November audit](https://git.uibcdf.org/MolI/molsysviewer/issues/33)
+and [candidate checklist](checkpoints.md#candidate-acceptance-checklist)
+still own release evidence. No tag, dependency floor or final producer
+pair has been selected here.
+
+**7 of 31 verified. Next is B3.** Start with the [project report](pending_bugs/project_legacy_movies.md).
+The Python change summary is available. The notebook close dialog still
+shows a generic notice. B4 needs the integrated controls. G2 is independent.
+Use the [evidence](#evidence) before deciding what to repeat.
+
+## How to use this plan
+
+Work in the order below, with the dependencies noted in each section.
+Each numbered row is one deliverable. Record its commit or guard and
+result under [Evidence](#evidence) before marking it verified. An
+implementation awaiting evidence stays open. Report completed rows out
+of 31, separate from estimates of effort and readiness for release.
+The issue links below point to **Forgejo**. A partial delivery against a
+post-1.0 issue leaves the wider issue open.
+
+Exercise each change through the public path that the user will take.
+Record the first failing assertion. Check both a fresh and a reused
+owner, success and rejection, live and offline recovery where applicable.
+Use real demo data and the [shared inputs](development_data.md).
+Prefer focused Linux/Python 3.14 checks in `MolI_dev@3.14` with
+pytest-receptor. Keep broad suites for the agreed end of the plan.
+A change to a public API also needs digestion, inventory, examples,
+consumer impact and a compatibility decision. A TypeScript change needs
+the runtime build, focused tests and a real host check for affected
+behaviour. Follow [engineering rules](engineering_rules.md).
+
+## A. Correct recovery and scientific identity
+
+| ID | Work and acceptance | State |
+| --- | --- | --- |
+| A1 | [#401](https://git.uibcdf.org/MolI/molsysviewer/issues/401) Load a camera-free, one-structure dialanine MSV over pentalanine with a camera and Movie keys at 0 and 8. Compare to a fresh open and a second save. Replace absent state, including queued camera requests, only after preflight. A malformed file must preserve work. Exercise v2 and an old untitled MSV. | verified |
+| A2 | [#404](https://git.uibcdf.org/MolI/molsysviewer/issues/404) Read both native projections and the old nested shape. Keep unknown mode absent. Require parity after MSV and MSVP recovery. | verified |
+| A3 | [#402](https://git.uibcdf.org/MolI/molsysviewer/issues/402) Share v1 checks across builders, direct import and explicit migration. Reject nonfinite, negative, unordered and malformed fields before mutation. Keep incomplete but editable valid tracks. Prove strict JSON and atomic file replacement on failure. | verified |
+| A4 | [#405](https://git.uibcdf.org/MolI/molsysviewer/issues/405) Show molecular chain IDs and internal indices in System, inspector and accessible strip headings. Preserve canonical keys, picks and relay data. Check BNZ 400 in 181L, A–D in 1TCD and repeated author IDs in assemblies. | verified |
+
+The session promise applies to full replacement. A deliberate scene
+import into an existing system retains its independent merge contract.
+Preserve the observed distinction between an absent camera and a recorded
+projection. Do not change native `label_asym_id` to achieve a display fix.
+
+## B. Protect projects and unsaved work
+
+Start B1 after A3. B2–B4 depend on the saved state identities from B1.
+[Project contract](view_and_viewer_work_plan.md#saving-a-consistent-project)
+· [#403](https://git.uibcdf.org/MolI/molsysviewer/issues/403)
+· [Movie #34](https://git.uibcdf.org/MolI/molsysviewer/issues/34).
+
+| ID | Work and acceptance | State |
+| --- | --- | --- |
+| B1 | Preserve editable v1 recipes in MSVP without converting their sampling semantics. Detect edits while saving, reject conflicting or malformed content and keep the old file. Test molecular, empty and shape-only tabs, old projects and a first save in a fresh process. Explicitly account for standalone MSV scope. | verified |
+| B2 | Derive a per-view and project change summary from saved signatures. Cover membership, title, order, activation, camera, structure, scientific data, analyses, Movie and retained provider data. Reverting restores clean status where values are identical. Keep hover and transient drafts outside the saved state. | verified |
+| B3 | Show unsaved indicators and name affected views, omitted content and blocked saves in tab, window and project closure. Offer Save, Discard and Cancel where the host controls closure. Cancel or failed save keeps all owners and pinned windows. Respect independent Python references, notebook redisplay and browser limitations. | open |
+| B4 | Prove async protection in a real notebook. Change a key, frame or optional provider during capture, cancel a save and lose a renderer. Reject stale publication. Reopen the successful mixed project without an optional add-on, then recover its data with the provider available. Exercise both popup modes. | open |
+
+### B3 implementation handoff
+
+1. Open a saved collection with two identically titled views. Edit Movie
+   on the inactive member and rename the collection. Compare
+   `viewer.project_changes` with the indicators. Identify tabs by ID.
+2. Use [collection_presentation.py](../molsysviewer/viewer/collection_presentation.py)
+   for the notebook authority and
+   [collection-tab-actions.ts](../molsysviewer/js/src/ui/collection-tab-actions.ts)
+   for the dialog. Request a fresh summary on close. Keep full scene
+   serialization, provider dumps and trajectory work out of pointer and
+   camera event loops. Check terminal paths in the optional Qt host separately.
+3. Bind confirmation to the current member and observed changes. Simulate
+   a second display editing another key while the first dialog is open.
+   A stale decision cannot close the changed tab or overwrite a project.
+4. Prefer a project save for collection work. A cancelled chooser, unavailable
+   write destination or failed capture must preserve tabs, references and
+   pending work. Use the existing host save transport. Never accept an
+   arbitrary filesystem path from an untrusted remote client.
+5. Verify keyboard order, Escape, focus return, same-title targeting and
+   popup lifetime. Cover `Pin to view` and `Follow active view`. Keep
+   `view.show()` and `viewer.show()` as the user entry points. Repeat on
+   181L using the [existing notebook](development_data.md#december-26-collection-review).
+
+## C. Measure and accelerate large systems
+
+Advance the bounded parts of [#15](https://git.uibcdf.org/MolI/molsysviewer/issues/15)
+and [#16](https://git.uibcdf.org/MolI/molsysviewer/issues/16).
+Keep the scientific authority of `view.molsys` and the existing transport
+as a reference. Follow the [scale design](pending_proposals/post_1.0/representative_scale_followups.md).
+
+| ID | Work and acceptance | State |
+| --- | --- | --- |
+| C1 | Repeat the [104,856 and 314,568 atom controls](development_data.md#december-22-installed-hp35-movie-at-314568-atoms) and [30 cold tab switches](view_and_viewer_implementation.md#mixed-notebook-and-tab-budgets) with fixed source, runtime, hardware and window. Attribute load, serialize, transfer, native construction, first verified draw and ready-for-pick times separately. | open |
+| C2 | Prototype a versioned typed topology transfer with categorical dictionaries and validity masks. Compare the existing and new decoders on bonds, altlocs, repeated chains, missing data, units and ordered source indices. Negotiate support and keep a tested fallback. | open |
+| C3 | Make expensive opening show progress and accept cancellation. Supersede an in-flight load with a second system. Reject late work and leave the previous committed view usable on failure. No invented box, time or partial scientific result. | open |
+| C4 | Reuse bounded immutable resources by source and generation across tab activations. Invalidate on edits and release on close. Check hot, cold, eviction and provider replacement. Bound WebGL contexts independently of tab count. | open |
+| C5 | Automate comparable timings, memory and correctness controls. Promote each optimization only after repeatable improvement and the same atom, selection, camera, image and disposal witnesses. Publish measured tradeoffs including misses. | open |
+
+Run at least three independent launches per size before and after on the
+same host. Use identical descriptors and presets. Report every sample,
+median, p95 where sample size supports it, peak process memory, browser
+heap after collection and native resource counts. Historical single runs
+on an RTX 2080 Ti took 16.06 and 30.58 s to draw. The cold switch p95 was
+1.85 s. Target a **30% reduction** in median opening time at each size
+and **under 1 s** p95 over 30 cold switches while respecting the
+[existing budgets](view_and_viewer_implementation.md#collection-baseline-and-budgets).
+These are engineering goals. Record misses and the decision to retain or
+revert each prototype. Never trade scientific accuracy for timing.
+
+## D. Compare two tabs
+
+Use A4 and B1. Extend [existing comparison](../docs/content/user/viewer/studio.md#comparing-two-independent-systems)
+under [#10](https://git.uibcdf.org/MolI/molsysviewer/issues/10).
+The wider multi-scene design remains independent.
+
+| ID | Work and acceptance | State |
+| --- | --- | --- |
+| D1 | Compare the [#400](https://git.uibcdf.org/MolI/molsysviewer/issues/400) experiment at `789ba7bc` with production. Port missing regression coverage for reference replacement, clicks in both panes, independent cameras and resize. Record coverage before requesting retirement of the temporary branch. | open |
+| D2 | Add **Compare with…** to Studio for a second molecular tab. Name source, frame and copy policy. Freeze the selected structure and provenance. Handle empty, removed, duplicate-title and changed tabs. Use the existing comparison controller and keep the reference usable after closing its source. | open |
+| D3 | Offer independent and linked cameras, separate representations and linked picks only through explicit correspondence. Show unmatched atoms and ambiguous mappings. Make alignment a separate provider operation. Verify 181L and its transformed copy, then TcTIM against an extracted, reordered chain. | open |
+| D4 | Save, reopen and export the comparison with its maps and both cameras. Validate native and notebook picks, remapping after an edit, unsupported exports and missing providers. Link to F3 for paired figures. | open |
+
+## E. Reproducible Studio and interaction analysis
+
+Start E1 and E3 independently after A. Use the [product boundary](core_and_addon_boundary.md),
+[#26](https://git.uibcdf.org/MolI/molsysviewer/issues/26),
+[#9](https://git.uibcdf.org/MolI/molsysviewer/issues/9) and
+[#17](https://git.uibcdf.org/MolI/molsysviewer/issues/17).
+
+| ID | Work and acceptance | State |
+| --- | --- | --- |
+| E1 | Inventory existing Copy Python actions. Provide equivalent source for selections, styling, measurements and camera settings. Store typed operations and literal values. Reject unrepresentable actions with an explanation. Never execute code supplied by a project. | open |
+| E2 | Extend replay to comparisons, filters, figures and Movie. Carry source maps, relevant software identities and units. Run copied code independently against the declared input and compare the recovered state. Include quoted titles and hostile text as inert data. | open |
+| E3 | Connect sortable contacts and a residue matrix to the same named result. Link rows, cells, plots and canvas picks in both directions. Preserve occurrence IDs across duplicate pairs, thresholds, families, residues, multiple models and temporal scope. | open |
+| E4 | Compare interfaces with explicit maps and export CSV plus JSON containing units, weights, filters, provenance and coverage. Prove the TcTIM 50% and 66.67% examples. Keep present, evaluated-absent, unevaluated and excluded states separate. Repeat after reopening with the calculation provider unavailable. | open |
+
+## F. Properties and publication figures
+
+F1 and F3 can start independently. Deliver the first integrated figure
+after D4 and F2. [Properties #408](https://git.uibcdf.org/MolI/molsysviewer/issues/408)
+· [Figures #407](https://git.uibcdf.org/MolI/molsysviewer/issues/407)
+· [Design comparison #32](https://git.uibcdf.org/MolI/molsysviewer/issues/32).
+
+| ID | Work and acceptance | State |
+| --- | --- | --- |
+| F1 | Reuse existing colour and property APIs for an explicitly mapped scalar series by atom, group or residue. Record source, domain, units, mask and range. Validate remapping, missing values, constant fields and collisions. Never infer confidence from a B-factor column. | open |
+| F2 | Add a Studio scale, accessible legend and missing-data key. Test supplied pLDDT, RMSF in two unit conventions, and a provider-owned energy or mobility series. Restore exactly after selection, edits and MSV/MSVP recovery. | open |
+| F3 | Compose a pair and a four-panel figure from named views. Freeze every source, frame and camera before rendering. Add panel letters, consistent scales, dimensions, DPI, margins, transparency and independent or shared legends. Check clipping and contrast on light and dark backgrounds. | open |
+| F4 | Reuse native capture and the existing optional Blender/Cycles route. Specify supported content and disclose omissions before export. Abort on stale or failed panels. Save a portable recipe with per-panel provenance and output settings. Keep Blender optional. | open |
+| F5 | Regenerate a comparative figure and a property plate in a fresh process. Verify pixels under a fixed renderer and semantic witnesses across renderers. Include camera, atom identity, colours, labels, legend bounds, panel order, output dimensions and missing values in the test. | open |
+
+## G. Engineering and final development checks
+
+G1 and G2 can begin immediately. G5 follows all preceding work.
+The final installed pair remains deferred.
+
+| ID | Work and acceptance | State |
+| --- | --- | --- |
+| G1 | [#406](https://git.uibcdf.org/MolI/molsysviewer/issues/406) Reconcile paginated Forgejo issues and historical IDs. Test empty, partial, private and colliding records. Keep read-only checks independent of mutation. Review discrepancies individually. | verified |
+| G2 | Detect an installed MolSysMT that only recognises the former form when entering the affected integration. Report an actionable diagnostic. Exercise old, compatible and absent optional add-ons. Confirm numeric floors only with the final producers. | open |
+| G3 | Extract recovery, validation and lifecycle responsibilities as touched. Extend the capability audit to collection ownership, projects and actual rendering coverage. Protect the public surface, teardown and provider subscriptions. Avoid unrelated rewrites. | open |
+| G4 | Repeat targeted notebook, popup, source recovery, Movie, interaction and scientific client tests after relevant changes. Review [#35](https://git.uibcdf.org/MolI/molsysviewer/issues/35), [#36](https://git.uibcdf.org/MolI/molsysviewer/issues/36), [#37](https://git.uibcdf.org/MolI/molsysviewer/issues/37) and [#396](https://git.uibcdf.org/MolI/molsysviewer/issues/396) separately. Distinguish upstream retention from owned resources. Record known gaps. | open |
+| G5 | Run the agreed end-of-plan suites on a clean revision. Reconcile API and add-on examples, source and runtime identities, open issues and PRs. Report failures, omissions and coverage. Agree which capabilities enter the supported profile before editorial sign-off. | open |
+
+## Evidence
+
+The audit at `0dd6fac9` passed 212 targeted tests. The missing-imageio
+path was skipped with imageio installed and the browser case was excluded.
+The new failures arose in additional probes. A green existing suite cannot
+close the rows above.
+
+### First development increment
+
+[Implementation and regression guards for A1–A4 and B1–B2](https://git.uibcdf.org/MolI/molsysviewer/commit/2a7ce15d76ab8befcf9af7d996802fa039dfd18a).
+A project with editable v1 keys requires the updated reader. Existing
+projects keep their original format when these keys are absent.
+
+| Rows | Evidence on the development tree |
+| --- | --- |
+| A1, A2 | [Session guards](../tests/test_session_movie_recovery.py) cover old and current titles, camera-free and recorded states, queued navigation, both projections, rejection and a second save. |
+| A3 | [Movie v1 guards](../tests/test_movie_v1_validation.py) cover invalid input, failed writes and builder rollback. The [existing migration](../tests/test_movie_legacy.py) also passed its explicit native Chromium check. |
+| A4 | [GroupPanel](../molsysviewer/js/tests/unit/group-panel.test.ts) covers relayed assembly labels and reused strips. The [hierarchy browser case](../molsysviewer/js/tests/e2e/hierarchy-interaction.e2e.ts) received 181L and 1TCD using Mol* 5.13.1 and verified chain and entity selection after MSV recovery. The separate GroupPanel browser scenario passed. |
+| B1, B2 | [Mixed recovery](../tests/test_session_movie_recovery.py) and [project edits](../tests/test_viewer_project.py) exercise v1 and v2, changed providers, analyses, duplicate titles and a hidden Movie edit during a pending capture. A second interpreter matched three v1 recipes, the active member and clean summary after comparing six module paths and byte digests. The only API addition is the read-only `viewer.project_changes`. |
+| G1 | [Offline controls](../tests/test_devguide_issue.py) cover pagination, repeated or missing pages, collision and read-only behaviour. The live check reconciled 41 documents against 407 issues after correcting 11 state labels. [#409](https://git.uibcdf.org/MolI/molsysviewer/issues/409) separates pending Qt input evidence from the historical closed #31. |
+
+The combined focused Linux/Python 3.14 run passed 897 tests with seven
+skips. Six require live Jupyter and one requires an environment without
+`imageio`. Type checking, the runtime build and the focused JavaScript
+tests passed. Full suites, hosted CI and release qualification remain open.
+
+For a focused repeat, use the development environment and run these
+commands from the repository root. Run the last command with Forgejo access.
+
+```bash
+(cd molsysviewer/js && npm run build:harness && npm run build:e2e:all)
+MOLSYSVIEWER_MOVIE_BROWSER_TEST=1 python -m pytest --receptor=llm \
+    tests/test_session_movie_recovery.py tests/test_movie_v1_validation.py \
+    tests/test_viewer_project.py tests/test_movie_legacy.py tests/test_devguide_issue.py
+node molsysviewer/js/tests/e2e/hierarchy-interaction.e2e.js
+node molsysviewer/js/tests/e2e/group-panel-interaction.e2e.js
+python devtools/devguide_index.py --check
+python devtools/devguide_issue.py sync --check
+```
+
+## Handoff
+
+After development, repeat [human review](pre_1_0_human_review.md)
+including task 7.2, the new close, comparison and figure workflows and
+real display observations. Resume joint editorial review at MolSysMT
+**Tools → Basic → Convert**, then MolSysViewer. Record the export/runtime
+identity for [#353](https://git.uibcdf.org/MolI/molsysviewer/issues/353)
+and regenerate dependent scenes before freezing both producer SHAs.
+Only the subsequent coordinated decision can start MolSysMT #49 and
+the installed release checks.
+
+Keep full lazy molecular materialization, a general WebGPU migration,
+a major Mol* upgrade, distributed rendering, a redesigned Qt shell,
+real-time collaborative editing and interactive Blender integration on
+their own longer-term roadmaps.

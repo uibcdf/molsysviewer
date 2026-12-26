@@ -2,14 +2,21 @@
 
 ## Resume in one page
 
-**2026-12-26 — Public examples and add-on checks completed.** The
+**2026-12-26 — [Consolidation before 1.0](pre_1_0_consolidation_plan.md).**
+Seven of 31 tasks in this new plan are verified at source level. Resume
+[B3, unsaved work in the tab controls](pre_1_0_consolidation_plan.md#b3-implementation-handoff).
+The read-only `viewer.project_changes` identifies changed tabs. MSVP keeps
+editable v1 Movie recipes. The notebook still needs informed close decisions.
+Keep the editorial walkthrough, previous task 7.2 and final installed
+pair deferred.
+
+**Public examples and add-on checks completed.** The
 [example audit](view_and_viewer_implementation.md#december-26-public-examples-and-add-ons)
 covers 56 executable Markdown guides, live collection examples, Movie
 authoring and offline HTML. Switching tabs cancelled PharmacophoreMT’s
 unconfirmed point. OpenCASTp integrated `View` on its main branch.
-Resume the joint editorial review at MolSysMT **Tools → Basic → Convert**,
-then review MolSysViewer with Diego. Keep the human walkthrough in 7.2
-and the later installed-pair decision separate.
+When the joint editorial review resumes, start at MolSysMT
+**Tools → Basic → Convert**, then review MolSysViewer with Diego.
 
 **2026-12-26 — Notebook controls and project recovery.** The
 [audit follow-up](view_and_viewer_implementation.md#december-26-collection-controls)

@@ -1,7 +1,7 @@
 # Reporting protocol
 
 How a defect or a proposal enters `pending_bugs/` and `pending_proposals/`, and how those
-two directories stay in step with the GitHub issue board.
+two directories stay in step with the Forgejo issue board.
 
 Adopted 2026-08-14 from
 [MolSysMT's protocol](https://github.com/uibcdf/MolSysMT/blob/main/devguide/reporting_protocol.md),
@@ -636,9 +636,13 @@ describing four documents as queue entries after they had been moved out.
 
 ## Checking the board against the front matter
 
-The front matter and the board are maintained by different acts — editing a file, and
-clicking on GitHub — so they will drift. Nothing in the suite can catch it: verifying an
-issue needs the network and a token.
+The front matter and the board can drift. Verification needs the
+network and the operator token configured through
+[MolI-git](https://git.uibcdf.org/MolI/MolI-git/src/branch/main/runbooks/configurar-codex.md).
+The tool translates historical GitHub records using [ISSUE_TRACKING.md](ISSUE_TRACKING.md).
+New records use their explicit Forgejo identity. It requires all pages
+and the advertised total, and refuses conflicting translations or issue
+states before changing any label. It never writes to GitHub.
 
 ```bash
 python devtools/devguide_issue.py sync --check   # report drift, exit non-zero

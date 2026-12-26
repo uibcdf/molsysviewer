@@ -59,6 +59,10 @@ documents, and historical audits.
 
 ## Current status and planning
 
+Start with the [pre-1.0 consolidation plan](pre_1_0_consolidation_plan.md)
+for current development. It advances selected scope from the plans below.
+The editorial walkthrough and final installed pair remain deferred.
+
 The [View and Viewer work plan](view_and_viewer_work_plan.md) follows
 the 181L Studio review. It covers [design decisions](view_and_viewer_work_plan.md#design-decisions),
 [notebook redisplay](view_and_viewer_work_plan.md#jupyter-and-desktop),

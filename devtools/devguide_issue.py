@@ -1,53 +1,94 @@
-"""Checking that the issue board still agrees with the front matter.
+"""Compare the local queues with the internal Forgejo board.
 
-The two records are maintained by different acts — editing a file, and clicking on GitHub
-— so they will drift. Nothing in the suite can catch it: verifying an issue needs the
-network and an authenticated `gh`, which is why `devguide/reporting_protocol.md` puts this
-outside the test suite and outside the release gate's offline steps.
+    python devtools/devguide_issue.py sync --check
+    python devtools/devguide_issue.py sync
 
-    python devtools/devguide_issue.py sync --check    # report drift, exit non-zero
-    python devtools/devguide_issue.py sync            # apply the derived labels
-
-**It only ever writes labels.** Opening and closing are done by hand, with the two
-comments the protocol specifies, because those are the moments that need judgement: what
-a reader outside the repository needs to know, and what the fix actually was. A script
-that wrote them would write them badly.
-
-The front matter is the source. This never reads state back into a document.
+The tool only edits derived state labels and never reads state back into a document.
+Use the operator credential configured by MolI-git. Keep the public GitHub
+records as historical references and translate them through ISSUE_TRACKING.md.
 """
 
 from __future__ import annotations
 
 import argparse
 import json
-import subprocess
+import re
 import sys
+from http.client import HTTPException, HTTPSConnection
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 DEVGUIDE = ROOT / "devguide"
-
-QUEUES = (
-    "pending_bugs",
-    "pending_bugs/post_1.0",
-    "pending_proposals",
-    "pending_proposals/post_1.0",
-)
-
-#: Labels derived from `status`. Everything else on the board is set by hand: `bug` and
-#: `proposal` say what a thing is, and `needs-triage` is a human judgement about whether
-#: an incoming report has been attended.
+QUEUES = ("pending_bugs", "pending_bugs/post_1.0", "pending_proposals", "pending_proposals/post_1.0")
 STATE_LABELS = {"in-progress", "blocked", "partial"}
 LABEL_FOR_STATUS = {"active": "in-progress", "blocked": "blocked", "partial": "partial"}
+REPOSITORY = "MolI/molsysviewer"
+_MAPPING = re.compile(
+    r"^\| \[#(\d+)\]\(https://github\.com/uibcdf/molsysviewer/issues/\1\) "
+    r"\| \[#(\d+)\]\(https://git\.uibcdf\.org/MolI/molsysviewer/issues/\2\) \|",
+    re.MULTILINE,
+)
 
-CLOSED_STATUSES = {"resolved", "withdrawn", "superseded"}
+
+def _mapping() -> dict[int, int]:
+    result = {}
+    destinations = set()
+    for source, destination in _MAPPING.findall((DEVGUIDE / "ISSUE_TRACKING.md").read_text(encoding="utf-8")):
+        if int(source) in result or int(destination) in destinations:
+            raise SystemExit(f"Ambiguous issue translation for GitHub #{source} or Forgejo #{destination}")
+        result[int(source)] = int(destination)
+        destinations.add(int(destination))
+    return result
 
 
-def _gh(*arguments: str) -> str:
-    result = subprocess.run(("gh",) + arguments, capture_output=True, text=True, cwd=ROOT)
-    if result.returncode != 0:
-        raise SystemExit(f"gh {' '.join(arguments)} failed: {(result.stderr or result.stdout).strip()}")
-    return result.stdout
+def _api(route: str, method: str = "GET", payload: dict | None = None):
+    """Use one fixed HTTPS endpoint. Never forward credentials to a redirect."""
+    connection = HTTPSConnection("git.uibcdf.org", timeout=30)
+    try:
+        token = (Path.home() / ".config/moli-git/forgejo-token").read_text(encoding="utf-8").strip()
+        if not token:
+            raise SystemExit("Configure the Forgejo token with MolI-git.")
+        connection.request(
+            method,
+            f"/api/v1/repos/{REPOSITORY}/{route}",
+            body=json.dumps(payload) if payload is not None else None,
+            headers={"Authorization": f"token {token}", "Content-Type": "application/json"},
+        )
+        response = connection.getresponse()
+        if not 200 <= response.status < 300:
+            raise SystemExit(f"Forgejo {method} {route} returned HTTP {response.status}")
+        raw = response.read()
+        return json.loads(raw) if raw else None, response.getheader("X-Total-Count")
+    except (OSError, HTTPException, ValueError) as error:
+        raise SystemExit(
+            f"Forgejo {method} {route} failed ({type(error).__name__}). Check network and MolI-git setup."
+        ) from error
+    finally:
+        connection.close()
+
+
+def _inventory(route: str, key: str) -> dict[int, dict]:
+    """Require a stable advertised total even when the server caps page sizes."""
+    found = {}
+    total = None
+    page = 1
+    separator = "&" if "?" in route else "?"
+    while True:
+        batch, count = _api(f"{route}{separator}limit=50&page={page}")
+        if not isinstance(batch, list) or not count or not count.isdecimal():
+            raise SystemExit(f"Forgejo {route} returned an incomplete inventory")
+        if total is None:
+            total = int(count)
+        if total != int(count) or len(found) + len(batch) > total or (not batch and len(found) < total):
+            raise SystemExit(f"Forgejo {route} changed or ended before the advertised total")
+        for item in batch:
+            number = item.get(key) if isinstance(item, dict) else None
+            if type(number) is not int or number <= 0 or number in found:
+                raise SystemExit(f"Forgejo {route} has an invalid or duplicate {key}")
+            found[number] = item
+        if len(found) == total:
+            return found
+        page += 1
 
 
 def _front_matter(path: Path) -> dict[str, str]:
@@ -76,96 +117,75 @@ def _documents() -> list[tuple[Path, dict[str, str]]]:
 
 
 def _board() -> dict[int, dict]:
-    pages = json.loads(
-        _gh(
-            "api",
-            "--paginate",
-            "--slurp",
-            "repos/uibcdf/molsysviewer/issues?state=all&per_page=100",
-        )
-    )
-    # REST includes pull requests and lower-case states. Preserve the existing
-    # issue-only shape expected by sync(), across every returned page.
     return {
-        item["number"]: {
-            "number": item["number"],
-            "state": item["state"].upper(),
-            "labels": item["labels"],
-            "milestone": item["milestone"],
-        }
-        for page in pages
-        for item in page
-        if "pull_request" not in item
+        number: item
+        for number, item in _inventory("issues?state=all&type=issues", "number").items()
+        if item.get("pull_request") is None
     }
 
 
-def sync(check: bool) -> int:
-    board = _board()
-    drift: list[str] = []
-    to_apply: list[tuple[int, set[str], set[str]]] = []
+def _apply(changes):
+    labels = _inventory("labels", "id")
+    ids = {label["name"]: key for key, label in labels.items() if label["name"] in STATE_LABELS}
+    if set(ids) != STATE_LABELS:
+        raise SystemExit("Missing Forgejo state labels. No labels changed.")
+    for number, add, remove in changes:
+        route = f"issues/{number}/labels"
+        # Add and remove just the named labels. Leave all other labels intact.
+        if add:
+            _api(route, "POST", {"labels": [ids[name] for name in sorted(add)]})
+        for name in sorted(remove):
+            _api(f"{route}/{ids[name]}", "DELETE")
+        print(f"  #{number}: +{sorted(add)} -{sorted(remove)}")
 
-    for path, fields in _documents():
+
+def sync(check: bool) -> int:
+    documents = _documents()
+    board = _board()
+    mapping = _mapping()
+    changes = []
+    errors = []
+    seen = set()
+    for path, fields in documents:
         name = path.relative_to(DEVGUIDE)
         reference = fields.get("issue", "")
-        repository, _, number = reference.partition("#")
-        if repository != "uibcdf/molsysviewer" or not number.isdigit():
-            drift.append(f"{name}: issue {reference!r} is not an issue of this repository")
+        repository, _, raw = reference.partition("#")
+        number = int(raw) if raw.isdecimal() else None
+        if repository == "uibcdf/molsysviewer":
+            number = mapping.get(number)
+        elif repository != REPOSITORY:
+            number = None
+        if not number:
+            errors.append(f"{name}: no unambiguous Forgejo issue for {reference!r}")
             continue
-
-        issue = board.get(int(number))
+        if number in seen:
+            errors.append(f"{name}: repeated Forgejo issue #{number}")
+            continue
+        seen.add(number)
+        issue = board.get(number)
         if issue is None:
-            drift.append(f"{name}: {reference} is not on the board")
+            errors.append(f"{name}: {REPOSITORY}#{number} is not on the board")
             continue
-
-        status = fields.get("status", "")
-        # A queue entry is open by definition; the guard in the suite already refuses a
-        # closed status here, so a closed *issue* means the two records disagree.
-        if issue["state"] != "OPEN":
-            drift.append(
-                f"{name}: front matter says {status!r} and the issue is {issue['state']}. "
-                "Either the document should be archived or the issue reopened"
-            )
+        status = fields.get("status")
+        if issue.get("state") != "open" or status not in {"open", *LABEL_FOR_STATUS}:
+            errors.append(f"{name}: review {status!r} against Forgejo #{number} ({issue.get('state')})")
             continue
-
-        labels = {label["name"] for label in issue["labels"]}
+        actual = {label["name"] for label in issue["labels"]} & STATE_LABELS
         expected = {LABEL_FOR_STATUS[status]} if status in LABEL_FOR_STATUS else set()
-        actual = labels & STATE_LABELS
         if expected != actual:
-            drift.append(
-                f"{name}: status {status!r} wants "
-                f"{sorted(expected) or 'no state label'}, board has "
-                f"{sorted(actual) or 'none'}"
-            )
-            to_apply.append((int(number), expected - actual, actual - expected))
+            print(f"  {name}: #{number} expects {sorted(expected)}, found {sorted(actual)}")
+            changes.append((number, expected - actual, actual - expected))
 
-    if not drift:
-        print(f"{len(_documents())} documents agree with the board")
-        return 0
-
-    for line in drift:
-        print(f"  {line}")
-
-    if check:
-        print(f"\n{len(drift)} disagreement(s) between the front matter and the board.", file=sys.stderr)
-        print(
-            "Fix the document or the issue, then run `python devtools/devguide_issue.py sync` for the derived labels.",
-            file=sys.stderr,
-        )
+    if errors:
+        print(*errors, sep="\n", file=sys.stderr)
         return 1
-
-    for number, add, remove in to_apply:
-        arguments = ["issue", "edit", str(number), "--repo", "uibcdf/molsysviewer"]
-        for label in sorted(add):
-            arguments += ["--add-label", label]
-        for label in sorted(remove):
-            arguments += ["--remove-label", label]
-        _gh(*arguments)
-        print(f"  #{number}: +{sorted(add) or '-'} -{sorted(remove) or '-'}")
-
-    remaining = [line for line in drift if "state label" not in line and "wants" not in line]
-    if remaining:
-        print(f"\n{len(remaining)} disagreement(s) need a person, not a label.", file=sys.stderr)
-        return 1
+    if changes:
+        if check:
+            print(f"Forgejo issues with state label discrepancies: {len(changes)}", file=sys.stderr)
+            return 1
+        _apply(changes)
+        return sync(check=True)
+    print(f"{len(documents)} documents agree with {len(board)} Forgejo issues checked")
     return 0
 
 

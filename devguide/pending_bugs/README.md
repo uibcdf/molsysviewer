@@ -1,7 +1,7 @@
 # Pending Bugs
 
 Every entry is filed and closed under [`../reporting_protocol.md`](../reporting_protocol.md):
-it carries front matter, is tracked by a GitHub issue, and closes only when it names the
+it carries front matter, is tracked by an issue, and closes only when it names the
 test that fails if the defect returns.
 
 This directory contains confirmed or reproducible defects that affect current
@@ -23,9 +23,10 @@ list.
 
 - [`jupyter_moving_popup_capture_deadline.md`](jupyter_moving_popup_capture_deadline.md) — [#344](https://github.com/uibcdf/molsysviewer/issues/344) — Diagnose a late moving-session capture from the actual Jupyter canvas popup. *(medium, measured)*
 
-### Partially done (2)
+### Partially done (3)
 
-- [`qt_file_dialog_absolute_path_typing.md`](qt_file_dialog_absolute_path_typing.md) — [#287](https://github.com/uibcdf/molsysviewer/issues/287) — Native Qt file-dialog guard types while its modal window is inactive. *(medium, reproduced)*
+- [`project_legacy_movies.md`](project_legacy_movies.md) — [#403](https://git.uibcdf.org/MolI/molsysviewer/issues/403) — MSVP must keep v1 recipes and explain unsaved work on every affected tab. *(high, reproduced)*
+- [`qt_file_dialog_absolute_path_typing.md`](qt_file_dialog_absolute_path_typing.md) — [#409](https://git.uibcdf.org/MolI/molsysviewer/issues/409) — Native Qt file-dialog guard types while its modal window is inactive. *(medium, reproduced)*
 - [`recovered_canvas_initial_structure_observation.md`](recovered_canvas_initial_structure_observation.md) — [#354](https://github.com/uibcdf/molsysviewer/issues/354) — Diagnose the pre-save Python frame assertion in prolonged Jupyter receiving. *(medium, measured)*
 
 ### Open (1)

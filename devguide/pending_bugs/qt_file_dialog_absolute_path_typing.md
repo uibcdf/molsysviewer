@@ -1,6 +1,6 @@
 ---
 summary: Native Qt file-dialog guard types while its modal window is inactive.
-issue: uibcdf/molsysviewer#287
+issue: MolI/molsysviewer#409
 status: partial
 opened: 2026-11-08
 closed:
@@ -15,8 +15,10 @@ supersedes: []
 
 # Native file-dialog path entry receiving
 
-Reopened #287 preserves its prior qualified source and hosted/native evidence
-in the archive. While receiving #342, the broader workbench guard completes
+The active [#409](https://git.uibcdf.org/MolI/molsysviewer/issues/409)
+tracks the later modal activation problem from uibcdf/molsysviewer#287.
+The earlier visible-control fix in [#31](https://git.uibcdf.org/MolI/molsysviewer/issues/31)
+remains closed. While receiving #342, the broader workbench guard completes
 file-picker cancellation but never clicks Open: its zero-delay absolute-path
 input leaves the basename in the editor and selects all path ancestors plus
 the requested existing file. Original diagnostics and JUnit are retained.

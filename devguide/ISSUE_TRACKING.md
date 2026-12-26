@@ -365,6 +365,17 @@ shows the number copied and the count reported by GitHub.
 | [#401](https://github.com/uibcdf/molsysviewer/issues/401) | [#348](https://git.uibcdf.org/MolI/molsysviewer/issues/348) | closed | 1 / 1 |
 | [#402](https://github.com/uibcdf/molsysviewer/issues/402) | [#42](https://git.uibcdf.org/MolI/molsysviewer/issues/42) | open | 0 / 0 |
 
+## Recovered after import
+
+The November 23 offline recovery preserved these identities. The original
+import count and comment totals above remain historical.
+
+| GitHub | Forgejo | Evidence |
+| --- | --- | --- |
+| [#294](https://github.com/uibcdf/molsysviewer/issues/294) | [#357](https://git.uibcdf.org/MolI/molsysviewer/issues/357) | [molsysviewer, README.md:39](https://git.uibcdf.org/MolI/molsysviewer/src/commit/16864388d4dd476542ea65c4a8d427898b0ea358/devguide/pending_proposals/README.md#L39) |
+| [#368](https://github.com/uibcdf/molsysviewer/issues/368) | [#358](https://git.uibcdf.org/MolI/molsysviewer/issues/358) | [molsyssketcher, CHECKPOINT.md:352](https://git.uibcdf.org/MolI/molsyssketcher/src/commit/e4342fed0a18b5ca6e64e8b21047ee36bf3c1422/devguide/CHECKPOINT.md#L352) |
+| [#387](https://github.com/uibcdf/molsysviewer/issues/387) | [#359](https://git.uibcdf.org/MolI/molsysviewer/issues/359) | [molsyssketcher, INTEGRATION.md:61](https://git.uibcdf.org/MolI/molsyssketcher/src/commit/e4342fed0a18b5ca6e64e8b21047ee36bf3c1422/devguide/INTEGRATION.md#L61) |
+
 ## Historical references awaiting recovery
 
 These references occur in versioned documents or commits and were absent
@@ -392,9 +403,6 @@ Verify authorship and availability when the source becomes accessible.
 | [#291](https://github.com/uibcdf/molsysviewer/issues/291) | Issue | [molsysviewer, python_player_omits_frame_notifications.md:3](https://git.uibcdf.org/MolI/molsysviewer/src/commit/16864388d4dd476542ea65c4a8d427898b0ea358/devguide/archive/python_player_omits_frame_notifications.md#L3) |
 | [#292](https://github.com/uibcdf/molsysviewer/issues/292) | Issue | [molsysviewer, build_backend_spdx_compatibility.md:3](https://git.uibcdf.org/MolI/molsysviewer/src/commit/16864388d4dd476542ea65c4a8d427898b0ea358/devguide/archive/build_backend_spdx_compatibility.md#L3) |
 | [#293](https://github.com/uibcdf/molsysviewer/issues/293) | Issue | [molsysviewer, conda_provider_2_3_adoption.md:3](https://git.uibcdf.org/MolI/molsysviewer/src/commit/16864388d4dd476542ea65c4a8d427898b0ea358/devguide/archive/conda_provider_2_3_adoption.md#L3) |
-| [#294](https://github.com/uibcdf/molsysviewer/issues/294) | Issue | [molsysviewer, README.md:39](https://git.uibcdf.org/MolI/molsysviewer/src/commit/16864388d4dd476542ea65c4a8d427898b0ea358/devguide/pending_proposals/README.md#L39) |
-| [#368](https://github.com/uibcdf/molsysviewer/issues/368) | Issue | [molsyssketcher, CHECKPOINT.md:352](https://git.uibcdf.org/MolI/molsyssketcher/src/commit/e4342fed0a18b5ca6e64e8b21047ee36bf3c1422/devguide/CHECKPOINT.md#L352) |
-| [#387](https://github.com/uibcdf/molsysviewer/issues/387) | Issue | [molsyssketcher, INTEGRATION.md:61](https://git.uibcdf.org/MolI/molsyssketcher/src/commit/e4342fed0a18b5ca6e64e8b21047ee36bf3c1422/devguide/INTEGRATION.md#L61) |
 | #29 | Unclassified | [molsysviewer@355f2ef](https://git.uibcdf.org/MolI/molsysviewer/commit/355f2ef35e253dff01a333c374d38bc211b2b8a8) |
 | #90 | Unclassified | [molsyssuite, report_guard_addressability.md:39](https://git.uibcdf.org/MolI/molsyssuite/src/commit/76021d96a70cd9b3678e384b818cc6558c6be6a2/devguide/rollouts/report_guard_addressability.md#L39) |
 

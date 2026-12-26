@@ -7,7 +7,10 @@ contract linked from the selected phase before changing that boundary.
 
 ## Current handoff
 
-**Next · documentation review with Diego.** Resume MolSysMT at
+**Next · [pre-1.0 consolidation](pre_1_0_consolidation_plan.md).**
+The maintainer deferred editorial review and the release pair.
+
+**When editorial review resumes**, start MolSysMT at
 **Tools → Basic → Convert**. The [preflight](development_data.md#december-25-collection-human-review)
 checked the 181L conversions and the composite pentalanine view at
 structure 3500. Then review the MolSysViewer examples, public reference and
