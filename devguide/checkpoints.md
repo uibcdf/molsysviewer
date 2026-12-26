@@ -4,12 +4,13 @@
 
 **2026-12-25 — Collection documentation and client reception.** The
 [handoff](view_and_viewer_implementation.md#current-handoff) records
-29 of 31 tasks verified. The [public examples](view_and_viewer_implementation.md#documentation-evidence)
+30 of 31 tasks verified. The [public examples](view_and_viewer_implementation.md#documentation-evidence)
 passed in JupyterLab. The [nine client checks](view_and_viewer_implementation.md#development-reception-on-december-25)
 include published migrations from BindingMT and PharmacophoreMT.
-OpenCASTp and ElastNetMT accepted their development revisions. The
-[TopoMT #202](https://git.uibcdf.org/MolI/topomt/issues/202) update
-includes eight checks and requests owner confirmation.
+OpenCASTp and ElastNetMT accepted their development revisions. Liliana
+confirmed the TopoMT integration at `7f81135a` in
+[TopoMT #202](https://git.uibcdf.org/MolI/topomt/issues/202). This closes
+2.3. The human review in 7.2 is the last open task in the implementation plan.
 Resume the documentation review with MolSysMT at **Tools → Basic → Convert**,
 then review MolSysViewer and repeat the [human walkthrough](pre_1_0_human_review.md#tabs-independent-windows-and-project-recovery)
 for tabs, independent popups and project recovery. The maintainer deferred

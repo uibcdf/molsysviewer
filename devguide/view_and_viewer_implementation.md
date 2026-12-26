@@ -17,9 +17,9 @@ for the new workflows. Run `make -C docs html SPHINXOPTS="-W -q"` in
 a clean checkout and compare the rendered examples with the notebook.
 Record corrections in the affected examples and contracts.
 
-**Work in progress · 2.3 and 7.2.** Twenty-nine of 31 tasks are verified at source level.
+**Work in progress · 7.2.** Thirty of 31 tasks are verified at source level.
 The [client checks](#development-reception-on-december-25) cover all
-nine consumers. Follow up on TopoMT and run the
+nine consumers. Finish the plan with the
 [affected human steps](pre_1_0_human_review.md#tabs-independent-windows-and-project-recovery)
 on Nauta through JupyHop with a fresh Ixtlilton kernel. The [review notebook](development_data.md#december-25-collection-human-review)
 starts with 181L already loaded. Keep the
@@ -293,7 +293,7 @@ A local prototype can exercise membership before the paired switch.
 | --- | --- | --- | --- |
 | 2.1 | 1.4 | verified | The [Python collection controls](#python-collection-evidence) cover empty construction, order, names, selection, removal, transfer, close and rollback without allocating widgets. |
 | 2.2 | 2.1 | verified | The [notebook collection controls](#notebook-collection-evidence) cover implicit ownership, explicit display, output-specific draw acknowledgement, live membership, pinning and redisplay. Each member retains its scene and history. |
-| 2.3 | Start | active | [Nine development checks](#development-reception-on-december-25) recorded. Confirm the remaining receiving revisions and owner dispositions. |
+| 2.3 | Start | verified | [Nine development checks](#development-reception-on-december-25) recorded. TopoMT confirmed the last outstanding source integration in #202. |
 | 2.4 | 2.2, 2.3 | verified | The [paired migration](#class-migration-preview) passed both import orders, conversion, existing-view input, 181L extraction, session recovery, add-on discovery and public inventory checks. Both main branches carry the new class and form. |
 
 ```bash
@@ -409,7 +409,7 @@ from `c27cb71e777076496c55d6d7869949066cb4b0b2` on the earlier
 `90eca467` / `a48beebab` pair. The mixed notebook here used the
 development source at `078140c192286741a81726db97151a5cad779c09`.
 
-+### Development reception on December 25
+### Development reception on December 25
 
 The [shared receipts](development_data.md#december-25-collection-integration)
 record Linux, Python 3.14.10 and MolSysMT
@@ -427,7 +427,7 @@ published versions after the installed checks.
 | PharmacophoreMT | The owner published [fbbf1a8d](https://git.uibcdf.org/MolI/pharmacophoremt/commit/fbbf1a8dd5022e7caff71bb41c6297b658167ae6) and reported 13 cases on the main pair. These include both discovery orders, the optional dependency, point placement and explicit cancellation. |
 | ElastNetMT | The owner accepted local `437b2f2b808fc1d478fb75165cbefe6d22f2bef2` for development after 29 checks against the main pair. Publication awaits the maintainer's decision on the nine commits ahead of `fe78fcf9` or a separate receiving branch. |
 | BindingMT | The owner published [feaad50a](https://git.uibcdf.org/MolI/bindingmt/src/commit/feaad50abdb5438f7a76554c046683eec62b6692/devguide/checkpoints/2026-12-25_view.md) and passed 124 focused checks on the main pair. The original reordered 3PTB retained `pose_1` at position 4 and frame 0. Filtering changed 3+2 to 3+0 while preserving both saved observations. |
-| TopoMT | A temporary migration of `09785f38` passed four attachment, picking, panel and export cases plus four provider cases for render, identity and clear. The original add-on and test files match `619183ad` on main. We sent the results in [#202](https://git.uibcdf.org/MolI/topomt/issues/202) and await the owner's receiving revision. |
+| TopoMT | After the eight temporary checks on `09785f38`, Liliana confirmed integration in [#202](https://git.uibcdf.org/MolI/topomt/issues/202). The [owner's record](https://git.uibcdf.org/MolI/topomt/src/commit/7f81135aebccdcebc6056d571e1c3feeaddfd40d/devguide/molsysviewer_topomt_checkpoint.md#december-25-source-reception) at `7f81135aebccdcebc6056d571e1c3feeaddfd40d` uses `new_view()` for both contracts. The focused selection passed 25 tests with five optional-provider skips on each pair, `0e11a178` / `4c120436` and `6da6684e` / `823f6f4a1`. It covered reuse, picking metadata, provider cleanup and standalone HTML. The broader run reached its CPU limit. Browser interaction and the optional package minimum remain separate. |
 | MolSysSketcher | The adapter at `743ac4d6` reversed the 48 selected atoms from Barnase–Barstar, checked source IDs and coordinates, and exported linked HTML with a matching message sidecar. The repeated frame exercises navigation. |
 | gromacs-integration | The adapter at `e2d4c4cf` checked 187L, 38,280 atoms, 26,419 bonds and five structures. Chromium 159 navigated 0 → 4 → 0 → 2 → 0. Maximum coordinate error was 3.81 × 10⁻⁶ Å. |
 
@@ -980,7 +980,7 @@ tracks the later qualification of the 1.0 pair.
 | Task | After | State | Change and evidence |
 | --- | --- | --- | --- |
 | 7.1 | 2.4, 4.5, 6.4 | verified | [Public reference, migration and tutorials](#documentation-evidence) passed the documentation checks and a fresh notebook. |
-| 7.2 | 7.1 | active | The [source checks](#integrated-source-checks) are recorded. Complete the [nine client dispositions](#development-reception-on-december-25) and the [human walkthrough](pre_1_0_human_review.md#tabs-independent-windows-and-project-recovery). Record native host limits separately. |
+| 7.2 | 7.1 | active | The [source checks](#integrated-source-checks) and [nine client dispositions](#development-reception-on-december-25) are recorded. Complete the [human walkthrough](pre_1_0_human_review.md#tabs-independent-windows-and-project-recovery). Record native host limits separately. |
 
 Run the applicable broader checks at the integration checkpoint.
 The source selections do not exercise every opt-in notebook case.
