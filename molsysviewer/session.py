@@ -41,7 +41,7 @@ from ._private.argdigest import digest
 from ._private.exceptions import ArgumentError
 from ._private.exceptions.interaction_analysis_error import InteractionAnalysisError
 from ._private.scale_budget import session_size_advisory
-from ._private.smonitor.warnings import warn
+from ._private.smonitor.warnings import LegacyMovieSessionWarning, warn
 from .interactions import _analysis_signature
 from .loaders._chemical_state import require_projection_state
 
@@ -158,7 +158,7 @@ def save_session(view: Any, path: str | os.PathLike[str]) -> None:
     _write_session(view, path, state=view.export_state())
 
 
-def _write_session(view: Any, path: str | os.PathLike[str], *, state: dict) -> None:
+def _write_session(view: Any, path: str | os.PathLike[str], *, state: dict, project_member: bool = False) -> None:
     """Write exactly the supplied scene using the established atomic writer."""
     import molsysmt as msm
 
@@ -174,6 +174,8 @@ def _write_session(view: Any, path: str | os.PathLike[str], *, state: dict) -> N
     chemical_state = view._chemical_state
     require_projection_state(molsys, chemical_state)
     movie = view.movie._session_recipe(state)
+    if not project_member and view.movie._keyframes:
+        warn(LegacyMovieSessionWarning(), stacklevel=3)
     advisory = session_size_advisory(molsys)
     if advisory is not None:
         warn(advisory, stacklevel=3)
@@ -335,12 +337,18 @@ def load_session(
         if state.get("sources") is not None and restored._prepare_source_import(state["sources"]) is None:
             raise SessionFormatError("Session source maps refer to a different ordered molecular system.")
         restored.import_state(state)
-        if "view_metadata" in manifest:
-            restored.title = manifest["view_metadata"]["title"]
+        if view is not None:
+            # Scene import can intentionally retain an existing camera. An
+            # MSV replaces the entire session, including absent fields.
+            recorded_view = state.get("view")
+            camera = recorded_view.get("camera") if isinstance(recorded_view, dict) else None
+            if not isinstance(camera, dict) or not camera:
+                restored.camera._reset_for_session()
         if timeline is not None:
             restored.movie._install_timeline(timeline)
-        else:
-            restored.movie._timeline = None
+        elif view is not None:
+            restored.movie.clear(skip_digestion=True)
+        restored.title = manifest.get("view_metadata", {}).get("title", "Untitled")
     except Exception:
         if view is None:
             restored.close()

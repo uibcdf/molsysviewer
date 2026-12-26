@@ -94,6 +94,15 @@ or load, including named interaction analyses without a display and the
 Movie recipe. A stale Movie binding prevents saving but still permits
 checking for edits. A single-view save leaves this comparison in place.
 
+`viewer.project_changes` returns a detached dictionary. Its `collection`
+tuple reports `unsaved`, `title`, `active_view`, `membership` and `order`.
+Each record in its `views` tuple contains the runtime `id`, the `title`
+and a `changes` tuple. Categories include `unsaved`, `added`, `removed`,
+`title`, `system`, `camera`, `frame`, `scene`, `analyses`, `movie` and
+`providers`. A removed member retains its saved title in the report.
+Only managed edits advance the molecular revision. The summary includes
+the last Python camera observation. Use live capture when the latest draw matters.
+
 An add-on can declare `AddonSpec.project_codec` with a positive integer
 `version`, `dump(view)` and `restore(view, data)`. Return a JSON object
 or `None` from `dump`. Validate the payload in `restore` before mutating

@@ -21,6 +21,37 @@ def _open(stack, path):
     return viewer
 
 
+def test_project_changes_distinguish_unshown_members_with_the_same_title(tmp_path):
+    with msv.demo["pentalanine"] as first, msv.View() as second, msv.Viewer(first, second) as owner:
+        first.title = second.title = "Reference"
+        assert owner.project_changes["collection"] == ("unsaved",)
+        owner.save_project(tmp_path / "original.msvp")
+        assert owner.project_changes == {"collection": (), "views": ()}
+        first.player.go_to_structure(2)
+        second.movie.add_keyframe(0)
+        second.camera.set_snapshot({"position": [0, 0, 40], "target": [0, 0, 0], "up": [0, 1, 0]})
+        changes = owner.project_changes
+        assert changes["collection"] == ()
+        assert changes["views"] == (
+            {"id": first.id, "title": "Reference", "changes": ("frame",)},
+            {"id": second.id, "title": "Reference", "changes": ("camera", "movie")},
+        )
+        changes["views"][0]["changes"] = ()
+        assert owner.project_changes["views"][0]["changes"] == ("frame",)
+        owner.save_project(tmp_path / "edited.msvp")
+        owner.title = "New title"
+        owner.activate_view(second)
+        first.title = "Other"
+        second.shapes.add_sphere(tag="test")
+        assert owner.project_changes["collection"] == ("title", "active_view")
+        assert [v["changes"] for v in owner.project_changes["views"]] == [("title",), ("scene",)]
+        owner.remove_view(first)
+        assert "membership" in owner.project_changes["collection"]
+        assert owner.project_changes["views"][-1] == {"id": first.id, "title": "Reference", "changes": ("removed",)}
+        owner.add_view(first)
+        assert owner.project_changes["collection"] == ("title", "active_view", "order")
+
+
 def test_project_roundtrip_mixed_members_and_fresh_identities(tmp_path):
     path = tmp_path / "study.msvp"
     with ExitStack() as stack:
@@ -86,6 +117,7 @@ def test_project_tracks_unrepresented_analyses_in_an_inactive_view(tmp_path):
         assert not reopened.project_dirty
         hidden.interactions.delete_analysis("hb")
         assert reopened.project_dirty
+        assert "analyses" in reopened.project_changes["views"][0]["changes"]
         replacement = calculate(hidden, "2.3 angstroms")
         assert replacement.n_interactions != original.n_interactions
         assert reopened.project_dirty
@@ -112,6 +144,7 @@ def test_project_dirty_survives_stale_movie_and_refused_save(tmp_path):
         assert owner.project_dirty
         with pytest.raises(ValueError, match="Movie molecular binding differs"):
             owner.save_project(path)
+        assert "system" in owner.project_changes["views"][0]["changes"]
         assert path.read_bytes() == before
         assert owner.project_dirty
         view.movie.set_baseline(4000, camera=camera)
@@ -165,7 +198,7 @@ def test_project_unavailable_provider_preserves_exact_payload(tmp_path):
         version = 1
 
         def dump(self, view):
-            return {"label": "Study"}
+            return {"label": getattr(self, "label", "Study")}
 
         def restore(self, view, data):
             view.addons.project_probe.label = data["label"]
@@ -178,6 +211,10 @@ def test_project_unavailable_provider_preserves_exact_payload(tmp_path):
             original = stack.enter_context(msv.View())
             owner = stack.enter_context(msv.Viewer(original))
             owner.save_project(path)
+            codec.label = "Changed"
+            assert owner.project_changes["views"][0]["changes"] == ("providers",)
+            codec.label = "Study"
+            assert not owner.project_dirty
             assert _open(stack, path).active_view.addons.project_probe.label == "Study"
             codec.version = 2
             with pytest.warns(UserWarning, match="project_probe"):
@@ -209,8 +246,8 @@ def test_interrupted_project_write_keeps_previous_bytes_and_can_retry(tmp_path, 
         B.title = "Edited"
         write = project._write_session
 
-        def interrupted(view, target, *, state):
-            write(view, target, state=state)
+        def interrupted(view, target, *, state, project_member):
+            write(view, target, state=state, project_member=project_member)
             if failure == "edit":
                 A.shapes.add_sphere(tag="late")
             elif failure == "membership":
@@ -238,6 +275,7 @@ def test_interrupted_project_write_keeps_previous_bytes_and_can_retry(tmp_path, 
         ("timeout", 2),
         ("lost", 2),
         ("hidden-edit", 2),
+        ("movie", 2),
         ("analysis", 1),
         ("analysis", 2),
         ("telemetry", 1),
@@ -250,9 +288,12 @@ def test_interrupted_live_project_does_not_publish_late_captures(tmp_path, failu
         with msv.demo["dialanine"] as A, msv.View() as B, msv.Viewer(A, B) as owner:
             if failure in ("analysis", "telemetry"):
                 A.interactions.hbonds.get_buch_hbonds(name="hb", distance_threshold="4 angstroms", pbc=False)
+            if failure == "movie":
+                B.movie.add_visibility_transition("site", False, at_time_ms=0)
             owner.save_project(path)
             before = path.read_bytes()
-            B.title = "Hidden"
+            if failure != "movie":
+                B.title = "Hidden"
             widget = A.widget
             widget._receive_canvas_lifecycle(
                 A, {"event": "widget_canvas_lifecycle", "mount_id": "main", "mounted": True}
@@ -283,6 +324,9 @@ def test_interrupted_live_project_does_not_publish_late_captures(tmp_path, failu
                 )
             elif failure == "hidden-edit":
                 B.shapes.add_sphere(tag="late")
+                A._handle_frontend_event(reply)
+            elif failure == "movie":
+                B.movie.add_visibility_transition("site", True, at_time_ms=0)
                 A._handle_frontend_event(reply)
             elif failure == "analysis":
                 A.interactions.delete_analysis("hb")

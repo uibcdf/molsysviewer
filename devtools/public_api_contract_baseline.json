@@ -6222,6 +6222,13 @@
       "reason": "Pre-1.0 surface outside explicitly established or experimental boundaries; public_api.md",
       "stability": "growing"
     },
+    "molsysviewer.Viewer.project_changes": {
+      "kind": "property",
+      "readable": true,
+      "reason": "Pre-1.0 surface outside explicitly established or experimental boundaries; public_api.md",
+      "stability": "growing",
+      "writable": false
+    },
     "molsysviewer.Viewer.project_dirty": {
       "kind": "property",
       "readable": true,

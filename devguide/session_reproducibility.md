@@ -141,6 +141,18 @@ version 1 reject the newer container before presenting it. The embedded MolSys
 retains all of its original state records, reference and frame assignments.
 Scene-only state imports keep the destination's projection.
 
+Full session replacement clears a prior Movie when the file has no
+recipe. An absent camera supersedes any queued navigation and clears the
+cached snapshot. Older untitled sessions recover as `Untitled`. Validate
+the incoming scene before changing an existing destination.
+
+MSV carries a bound v2 Movie and warns about omitted v1 keyframes before
+writing. MSVP stores each editable v1 recipe in a separately declared,
+checksummed [project member](view_and_viewer_work_plan.md#project-members).
+The reader validates it with the direct v1 importer and refuses conflicting
+v1 and v2 declarations. Migration to v2 remains explicit. A v1 recipe is
+editable even when incomplete and makes no source-binding claim.
+
 ### Preserving loaded source occurrences
 
 State v2 carries an additive `sources` extension (version 1): source occurrence

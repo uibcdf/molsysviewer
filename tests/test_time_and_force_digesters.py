@@ -126,7 +126,7 @@ def test_the_movie_timeline_still_gets_plain_milliseconds():
     assert value == 250.0 and isinstance(value, float)
 
 
-@pytest.mark.parametrize("rejected", [0, -1, True, "250 ms"])
+@pytest.mark.parametrize("rejected", [0, -1, True, "250 ms", float("inf"), float("nan"), 2**53])
 def test_the_movie_timeline_refuses_what_it_cannot_serialise(rejected):
     with pytest.raises(ArgumentError):
         digest_duration_ms(rejected, caller=MOVIE)

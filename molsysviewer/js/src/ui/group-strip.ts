@@ -73,6 +73,13 @@ export class GroupStrip {
 
     get element(): HTMLDivElement { return this.root; }
 
+    setChainTitle(label: string): void {
+        const title = `Chain ${label}`;
+        this.title.textContent = title;
+        this.root.setAttribute("role", "group");
+        this.root.setAttribute("aria-label", title);
+    }
+
     setWidth(width?: number): void {
         this.root.style.boxSizing = width === undefined ? "" : "border-box";
         this.root.style.width = width === undefined ? "" : `${width}px`;
@@ -81,8 +88,6 @@ export class GroupStrip {
     /** Keep an offscreen chain in the native tab order until it has controls. */
     defer(load: () => void): void {
         this.root.tabIndex = 0;
-        this.root.setAttribute("role", "group");
-        this.root.setAttribute("aria-label", `Chain ${this.chainLabel}`);
         this.root.onfocus = event => {
             const previous = event.relatedTarget;
             const backwards = previous instanceof Node
@@ -102,7 +107,7 @@ export class GroupStrip {
 
     constructor(
         private readonly host: HTMLElement,
-        private readonly chainLabel: string,
+        chainLabel: string,
         private readonly onSelect: OnSelect,
         private readonly onInteraction: OnInteraction,
         private readonly onFocus: OnFocus,
@@ -141,13 +146,13 @@ export class GroupStrip {
         });
 
         this.title = document.createElement("div");
-        this.title.setAttribute("data-molsysviewer-group-strip-title", this.chainLabel);
+        this.title.setAttribute("data-molsysviewer-group-strip-title", chainLabel);
         Object.assign(this.title.style, {
             fontWeight: "700",
             marginBottom: "6px",
             opacity: "0.9",
         });
-        this.title.textContent = `Chain ${this.chainLabel}`;
+        this.setChainTitle(chainLabel);
 
         this.row = document.createElement("div");
         this.drag = new GroupStripDrag(this.row, this.buttons, this.onInteraction);

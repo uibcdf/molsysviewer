@@ -45414,6 +45414,10 @@ function sourceGroupIndex(model, groupIndex) {
 function sourceChainIndex(model, chainIndex2) {
   return native(model) && model.sourceData.data?.has_source_chain_indices ? Number(model.atomicHierarchy.chains.label_asym_id.value(chainIndex2)) : chainIndex2;
 }
+function sourceChainId(model, chainIndex2) {
+  if (native(model) && model.sourceData.data?.has_source_chain_ids === false) return void 0;
+  return model.atomicHierarchy.chains.auth_asym_id?.value(chainIndex2)?.trim() || void 0;
+}
 
 // src/plugin/prepare-marking.ts
 function prepareMarking(plugin) {
@@ -162928,6 +162932,7 @@ function molSysSourceData({ atoms: atoms2, meta }) {
     unassigned_scope_atoms: atoms2.unassigned_scope_atoms,
     has_source_group_indices: atoms2.residue_index !== void 0,
     has_source_chain_indices: atoms2.chain_index !== void 0,
+    has_source_chain_ids: atoms2.chain_id !== void 0,
     residue_index: atoms2.residue_index,
     chain_index: atoms2.chain_index,
     entity_index: atoms2.entity_index,
@@ -172967,6 +172972,7 @@ function buildGroupItemsFromStructure(structure) {
     const compId3 = atoms2.label_comp_id.value(start4);
     const authSeqId = residues2.auth_seq_id.value(groupIndex);
     const chainName = chains2.label_asym_id.value(chainIndex2);
+    const chainId = sourceChainId(model, chainIndex2);
     const entityName = chains2.label_entity_id.value(chainIndex2);
     const getValue = (col, idx) => {
       if (!col) return void 0;
@@ -172987,6 +172993,7 @@ function buildGroupItemsFromStructure(structure) {
       group_name: `${compId3} ${authSeqId}`,
       group_id: authSeqId,
       chain_name: chainName,
+      ...chainId ? { chain_id: chainId } : {},
       entity_name: entityName,
       available_scopes: getContextScopeAvailability(structure, atomIndices)
     };
@@ -173059,6 +173066,7 @@ function lociToGroupItems(rawLoci, restrictToAtomIndices, level = "group") {
       const compId3 = atoms2.label_comp_id.value(firstAtom);
       const authSeqId = residues2.auth_seq_id.value(groupIndex);
       const chainName = chains2.label_asym_id.value(chainIndex2);
+      const chainId = sourceChainId(model, chainIndex2);
       const entityName = chains2.label_entity_id.value(chainIndex2);
       const groupName = `${compId3} ${authSeqId}`;
       const getValue = (col, idx) => {
@@ -173080,6 +173088,7 @@ function lociToGroupItems(rawLoci, restrictToAtomIndices, level = "group") {
         group_name: groupName,
         group_id: authSeqId,
         chain_name: chainName,
+        ...chainId ? { chain_id: chainId } : {},
         entity_name: entityName
       };
       if (typeof compIndex === "number" && Number.isFinite(compIndex)) item2.component_indices = [compIndex];
@@ -173879,6 +173888,12 @@ var MenuNavigation = class {
 };
 
 // src/ui/context-menu.ts
+function displayChain(target) {
+  const id = target.chain_id?.trim() || target.metadata?.chain_id?.trim();
+  const index = target.chain_indices?.length === 1 ? target.chain_indices[0] : void 0;
+  if (id && index !== void 0) return `${id} \xB7 index ${index}`;
+  return id || target.chain_name?.trim() || void 0;
+}
 function targetTitle(target) {
   if (target.kind === "empty") return "Canvas";
   if (target.kind === "shape") return target.tag?.trim() || target.shape_name?.trim() || "Shape";
@@ -173896,7 +173911,7 @@ function targetTitle(target) {
     let group = target.group_name?.trim() || target.metadata.group_name.trim();
     const id = target.metadata?.group_id;
     if (id && !group.endsWith(` ${id}`)) group += ` ${id}`;
-    const chain2 = target.chain_name?.trim() || target.metadata?.chain_id?.trim();
+    const chain2 = displayChain(target);
     return [group, chain2 ? `chain ${chain2}` : "", target.source_label?.trim()].filter(Boolean).join(" \xB7 ");
   }
   const count4 = target.atom_indices.length;
@@ -182937,7 +182952,6 @@ function buildHierarchyCaption(kind, index, name) {
 var GroupStrip = class {
   constructor(host, chainLabel, onSelect, onInteraction, onFocus, onHover, onContext, onAnnotationContext) {
     this.host = host;
-    this.chainLabel = chainLabel;
     this.onSelect = onSelect;
     this.onInteraction = onInteraction;
     this.onFocus = onFocus;
@@ -182988,13 +183002,13 @@ var GroupStrip = class {
       width: "100%"
     });
     this.title = document.createElement("div");
-    this.title.setAttribute("data-molsysviewer-group-strip-title", this.chainLabel);
+    this.title.setAttribute("data-molsysviewer-group-strip-title", chainLabel);
     Object.assign(this.title.style, {
       fontWeight: "700",
       marginBottom: "6px",
       opacity: "0.9"
     });
-    this.title.textContent = `Chain ${this.chainLabel}`;
+    this.setChainTitle(chainLabel);
     this.row = document.createElement("div");
     this.drag = new GroupStripDrag(this.row, this.buttons, this.onInteraction);
     this.bindRow();
@@ -183019,6 +183033,12 @@ var GroupStrip = class {
   get element() {
     return this.root;
   }
+  setChainTitle(label2) {
+    const title = `Chain ${label2}`;
+    this.title.textContent = title;
+    this.root.setAttribute("role", "group");
+    this.root.setAttribute("aria-label", title);
+  }
   setWidth(width) {
     this.root.style.boxSizing = width === void 0 ? "" : "border-box";
     this.root.style.width = width === void 0 ? "" : `${width}px`;
@@ -183026,8 +183046,6 @@ var GroupStrip = class {
   /** Keep an offscreen chain in the native tab order until it has controls. */
   defer(load) {
     this.root.tabIndex = 0;
-    this.root.setAttribute("role", "group");
-    this.root.setAttribute("aria-label", `Chain ${this.chainLabel}`);
     this.root.onfocus = (event) => {
       const previous = event.relatedTarget;
       const backwards = previous instanceof Node && !!(previous.compareDocumentPosition(this.root) & Node.DOCUMENT_POSITION_PRECEDING);
@@ -183703,7 +183721,7 @@ var SystemPanel = class {
     const entries3 = [
       ["Group", target.group_name ?? target.metadata?.group_name],
       ["Group ID", target.metadata?.group_id],
-      ["Chain", target.chain_name ?? target.metadata?.chain_id],
+      ["Chain", displayChain(target)],
       ["Pointed atom", target.atom_index === void 0 ? void 0 : target.metadata?.atom_name],
       ["Atom index", target.atom_index],
       ["Source", target.source_label],
@@ -183832,6 +183850,7 @@ var SystemPanel = class {
           this.callbacks.onAnnotationContext
         );
       }
+      strip.setChainTitle(displayChain(items[0]) ?? chain2);
       const element = strip.element;
       const current2 = this.stripsRow.children[index++];
       if (current2 !== element) this.stripsRow.insertBefore(element, current2 ?? null);
@@ -193448,7 +193467,7 @@ function extractAtomMetadata(loci) {
   const chainIndex2 = chainIndexByAtom[atomIndex];
   const authSeqId = residues2.auth_seq_id.value(groupIndex);
   const compId3 = atoms2.label_comp_id.value(atomIndex);
-  const chainId = chains2.label_asym_id.value(chainIndex2);
+  const chainId = sourceChainId(model, chainIndex2) ?? chains2.label_asym_id.value(chainIndex2);
   const atomName = atoms2.label_atom_id.value(atomIndex);
   const elementSymbol = atoms2.type_symbol.value(atomIndex);
   const atomId2 = model.atomicConformation.atomId.value(atomIndex).toString();
@@ -195355,6 +195374,8 @@ var MolSysViewerController = class _MolSysViewerController {
       atom_indices: item2.atom_indices,
       group_name: item2.source_kind === "element" ? item2.group_name : void 0,
       chain_name: item2.source_kind === "element" ? item2.chain_name : void 0,
+      chain_id: item2.source_kind === "element" ? item2.chain_id : void 0,
+      chain_indices: item2.chain_indices,
       available_scopes: item2.source_kind === "element" ? item2.available_scopes : void 0,
       page_x: pageX,
       page_y: pageY
@@ -205110,7 +205131,7 @@ function makeMissingAuthorityReporter(el) {
   };
 }
 function reportSceneRuntimeMismatch(el, canvasTarget, sceneVersion) {
-  const runtimeVersion = true ? "0.26.0+176.gf7dd09cf" : "";
+  const runtimeVersion = true ? "0.26.0+284.g0dd6fac9" : "";
   if (typeof sceneVersion !== "string" || !sceneVersion || !runtimeVersion) return;
   const release = (version) => version.split("+")[0].split(".dev")[0];
   if (release(sceneVersion) === release(runtimeVersion)) return;

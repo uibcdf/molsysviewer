@@ -1,4 +1,4 @@
-import { sourceAtomIndex, sourceGroupIndex, sourceChainIndex } from "../plugin/atom-indices";
+import { sourceAtomIndex, sourceGroupIndex, sourceChainId, sourceChainIndex } from "../plugin/atom-indices";
 import type { MolSysSourceData } from "../plugin/structure";
 import type { Model } from "molstar/lib/mol-model/structure/model";
 import type { ChainIndex } from "molstar/lib/mol-model/structure/model/indexing";
@@ -25,6 +25,7 @@ export type ActiveSelectionItem = {
     group_id?: number | string;
     component_name?: string;
     chain_name?: string;
+    chain_id?: string;
     molecule_name?: string;
     entity_name?: string;
     available_scopes?: ContextScopeAvailability;
@@ -261,6 +262,7 @@ export function buildGroupItemsFromStructure(structure: Structure): GroupSelecti
         const compId = atoms.label_comp_id.value(start);
         const authSeqId = residues.auth_seq_id.value(groupIndex);
         const chainName = chains.label_asym_id.value(chainIndex);
+        const chainId = sourceChainId(model, chainIndex);
         const entityName = chains.label_entity_id.value(chainIndex);
 
         const getValue = (col: any, idx: number) => {
@@ -284,6 +286,7 @@ export function buildGroupItemsFromStructure(structure: Structure): GroupSelecti
             group_name: `${compId} ${authSeqId}`,
             group_id: authSeqId,
             chain_name: chainName,
+            ...(chainId ? { chain_id: chainId } : {}),
             entity_name: entityName,
             available_scopes: getContextScopeAvailability(structure, atomIndices),
         };
@@ -372,6 +375,7 @@ export function lociToGroupItems(rawLoci: any, restrictToAtomIndices?: Set<numbe
             const compId = atoms.label_comp_id.value(firstAtom);
             const authSeqId = residues.auth_seq_id.value(groupIndex);
             const chainName = chains.label_asym_id.value(chainIndex);
+            const chainId = sourceChainId(model, chainIndex);
             const entityName = chains.label_entity_id.value(chainIndex);
             const groupName = `${compId} ${authSeqId}`;
 
@@ -396,6 +400,7 @@ export function lociToGroupItems(rawLoci: any, restrictToAtomIndices?: Set<numbe
                 group_name: groupName,
                 group_id: authSeqId,
                 chain_name: chainName,
+                ...(chainId ? { chain_id: chainId } : {}),
                 entity_name: entityName,
             };
             if (typeof compIndex === "number" && Number.isFinite(compIndex)) item.component_indices = [compIndex];

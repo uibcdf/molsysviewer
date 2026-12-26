@@ -28,6 +28,9 @@ def replay(events, family=None):
                 view._handle_frontend_event(event)
             return {"messages": sent}
 
+    if family == "hierarchy-labels":
+        with msv.demo["181L"] as view:
+            return _to_plain({"messages": view._build_embedded_runtime_snapshot()})
     if family == "hierarchy-picking":
         import tempfile
 

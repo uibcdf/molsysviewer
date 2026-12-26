@@ -101,6 +101,26 @@ project storage. If its data cannot be restored, the reader reports it
 in `project_warnings` and preserves the payload on resave.
 Saving a single MSV leaves `viewer.project_dirty` unchanged.
 
+Use `viewer.project_changes` to see which tabs changed since you saved.
+The `collection` tuple reports changes to the project title, membership,
+tab order or active view. Each entry in `views` gives the tab's `id`,
+`title` and `changes`. Use the ID to tell identical titles apart.
+Both tuples are empty after a successful save or load.
+
+```python
+view_B.movie.add_keyframe(0, structure_index=0)
+view_B.movie.add_keyframe(500, structure_index=8)
+for entry in viewer.project_changes["views"]:
+    print(entry["title"], entry["changes"])
+viewer.save_project("peptides-with-movie.msvp")
+assert not viewer.project_dirty
+```
+
+MSVP also keeps editable version-1 Movie keyframes in each tab, including
+empty and shape-only views. Reopening preserves the original timing and
+interpolation. A project with these keyframes needs a reader that supports
+the additional Movie files. Older readers reject the project.
+
 The project tracks named interaction analyses even when you have hidden
 them or never drawn them. Replacing an analysis under the same name can
 change the project. You can still check `viewer.project_dirty` after an
@@ -185,8 +205,9 @@ import an analysis stored separately.
 A session restores a version-2 [experimental Movie recipe](../movie/timeline.md#independent-tracks-experimental)
 alongside the saved scene. You can evaluate the recipe after reopening the
 session. The saved scene remains at the camera and structure captured by
-`save_session` or `save_session_async`. Save a version-1 recipe separately with
-`view.movie.save(path)`.
+`save_session` or `save_session_async`. A standalone MSV warns before
+omitting a version-1 recipe. Save it separately with `view.movie.save(path)`
+or keep the view and its editable recipe together in an MSVP project.
 
 ## Large sessions
 

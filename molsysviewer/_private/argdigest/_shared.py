@@ -15,6 +15,8 @@ name is the contract it lives by.
 
 from __future__ import annotations
 
+import math
+
 # `molsysviewer._private.exceptions`, not `argdigest.exceptions`: there are two
 # `ArgumentError`s and only this one renders its message. The other yields an empty
 # string, which reads as a raise with nothing said.
@@ -33,6 +35,8 @@ def check_milliseconds(name, value, caller=None, *, allow_none=True):
         raise ArgumentError(name, value=value, caller=caller, message="a time in milliseconds is required here")
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise ArgumentError(name, value=value, caller=caller, message="expected a time in milliseconds")
+    if value > 2**53 - 1 or (isinstance(value, float) and not math.isfinite(value)):
+        raise ArgumentError(name, value=value, caller=caller, message="expected a finite, representable Movie time")
     if value < 0:
         raise ArgumentError(
             name,

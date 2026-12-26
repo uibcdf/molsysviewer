@@ -169,6 +169,12 @@ CATALOG = {
         "category": "performance",
         "level": "WARNING",
     },
+    "session_legacy_movie": {
+        "code": "MOLSYSVIEWER-SESSION-LEGACY-MOVIE",
+        "source": "molsysviewer.session",
+        "category": "state",
+        "level": "WARNING",
+    },
     "session_size_over_budget": {
         "code": "MOLSYSVIEWER-SESSION-SIZE-OVER-BUDGET",
         "source": "molsysviewer.session",
@@ -384,6 +390,10 @@ MESSAGES = {
         "example structure_indices=range(0, {structures}, {stride}) ({kept} structures). "
         "Raise the ceiling with molsysviewer.config.set_structure_scale_budget(bytes) if "
         "this machine can hold it."
+    ),
+    "session_legacy_movie": (
+        "A standalone MSV omits version-1 Movie keyframes. Save them with "
+        "view.movie.save(path) or save the collection as an MSVP project."
     ),
     "session_size_over_budget": (
         "This session saves {structures} structures of {atoms} atoms, about {size_mib} MiB "

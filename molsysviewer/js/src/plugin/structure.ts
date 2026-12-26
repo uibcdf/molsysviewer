@@ -103,6 +103,7 @@ function molSysSourceData({ atoms, meta }: MolSysPayload | ArrayNativeMolSysPayl
         unassigned_scope_atoms: atoms.unassigned_scope_atoms,
         has_source_group_indices: atoms.residue_index !== undefined,
         has_source_chain_indices: atoms.chain_index !== undefined,
+        has_source_chain_ids: atoms.chain_id !== undefined,
         residue_index: atoms.residue_index,
         chain_index: atoms.chain_index,
         entity_index: atoms.entity_index,

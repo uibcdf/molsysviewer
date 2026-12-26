@@ -14,6 +14,7 @@ import zipfile
 from contextlib import ExitStack
 from hashlib import file_digest, sha256
 from pathlib import Path
+from typing import NamedTuple
 from uuid import uuid4
 from warnings import warn
 
@@ -113,6 +114,13 @@ def _revision(viewer):
     )
 
 
+class _ProjectCheckpoint(NamedTuple):
+    title: str
+    active: str
+    order: tuple[str, ...]
+    members: dict[str, dict]
+
+
 def _checkpoint(viewer, *, analysis_keys=None):
     """Keep only immutable signatures, never members or their trajectories."""
     members = {}
@@ -120,16 +128,57 @@ def _checkpoint(viewer, *, analysis_keys=None):
         state = view.export_state()
         # A stale Movie is still editable. Only the session writer needs to
         # validate its binding to the current system and scene.
-        timeline = view.movie._timeline
-        members[view.id] = (
-            view.title,
-            view._molecular_projection_revision,
-            sha256(_encode(state)).hexdigest(),
-            analysis_keys[view] if analysis_keys is not None else _analysis_keys(view),
-            sha256(_encode(timeline.to_dict())).hexdigest() if timeline is not None else None,
-            {name: sha256(payload).hexdigest() for name, payload in _optional_data(view).items()},
-        )
-    return viewer.title, viewer.active_view.id, tuple(members), members
+        movie = view.movie
+        recipe = movie.to_dict(skip_digestion=True) if movie._timeline is not None or movie._keyframes else None
+        # Split the detached document once. A camera edit should not also
+        # appear as an unexplained change to the rest of the scene.
+        display = state.pop("view", {})
+        camera = display.pop("camera", None)
+        frame = display.pop("structure_index", None)
+        if display:
+            state["view"] = display
+        members[view.id] = {
+            "title": view.title,
+            "system": view._molecular_projection_revision,
+            "camera": sha256(_encode(camera)).hexdigest(),
+            "frame": frame,
+            "scene": sha256(_encode(state)).hexdigest(),
+            "analyses": analysis_keys[view] if analysis_keys is not None else _analysis_keys(view),
+            "movie": sha256(_encode(recipe)).hexdigest() if recipe is not None else None,
+            "providers": {name: sha256(payload).hexdigest() for name, payload in _optional_data(view).items()},
+        }
+    return _ProjectCheckpoint(viewer.title, viewer.active_view.id, tuple(members), members)
+
+
+def _project_changes(viewer):
+    """Return detached change categories without exposing cached digests or provider data."""
+    saved = viewer._project_checkpoint
+    if saved is None:
+        return {
+            "collection": ("unsaved",),
+            "views": tuple({"id": v.id, "title": v.title, "changes": ("unsaved",)} for v in viewer.views),
+        }
+    current = _checkpoint(viewer)
+    collection = []
+    if current.title != saved.title:
+        collection.append("title")
+    if current.active != saved.active:
+        collection.append("active_view")
+    if saved.members.keys() != current.members.keys():
+        collection.append("membership")
+    common = saved.members.keys() & current.members.keys()
+    if [i for i in current.order if i in common] != [i for i in saved.order if i in common]:
+        collection.append("order")
+    views = []
+    for key, member in current.members.items():
+        prior = saved.members.get(key)
+        changes = ("added",) if prior is None else tuple(k for k, value in member.items() if prior[k] != value)
+        if changes:
+            views.append({"id": key, "title": member["title"], "changes": changes})
+    for key, member in saved.members.items():
+        if key not in current.members:
+            views.append({"id": key, "title": member["title"], "changes": ("removed",)})
+    return {"collection": tuple(collection), "views": tuple(views)}
 
 
 def _stamp(view):
@@ -141,6 +190,7 @@ def _stamp(view):
         view._camera_projection_revision,
         view.player.index,
         view.movie._timeline,
+        view.movie._studio_revision,
     )
 
 
@@ -242,12 +292,17 @@ def _save_project(viewer, path, *, snapshot=None):
                     else:
                         kind = "molecular"
                         session = work / "member.msv"
-                        _write_session(view, session, state=state)
+                        _write_session(view, session, state=state, project_member=True)
                         name = f"views/{key}.msv"
                         archive.write(session, name, compress_type=zipfile.ZIP_STORED)
                         with session.open("rb") as stream:
                             entries[name] = file_digest(stream, "sha256").hexdigest()
                         session.unlink()
+                    # MSV carries source-bound v2 timelines. Keep editable v1
+                    # recipes as independent, checksummed project members.
+                    legacy = bool(view.movie._keyframes)
+                    if legacy:
+                        write(f"movies/{key}.json", _encode(view.movie.to_dict(skip_digestion=True)))
                     optional = snapshot.optional[view]
                     for provider, payload in optional.items():
                         write(f"addons/{key}/{provider}.json", payload)
@@ -255,7 +310,14 @@ def _save_project(viewer, path, *, snapshot=None):
                     raise ValueError(f"Cannot save view {view.title!r} ({error})") from error
                 source = "renderer" if snapshot.renderers[view] else "python"
                 members.append(
-                    {"id": key, "title": view.title, "kind": kind, "providers": sorted(optional), "snapshot": source}
+                    {
+                        "id": key,
+                        "title": view.title,
+                        "kind": kind,
+                        "providers": sorted(optional),
+                        "snapshot": source,
+                        **({"legacy_movie": True} if legacy else {}),
+                    }
                 )
                 if view is viewer.active_view:
                     active_id = key
@@ -281,6 +343,10 @@ def _validate_layout(layout):
             raise SessionFormatError("Unsupported project member.")
         suffix = "msv" if kind == "molecular" else "json"
         expected.add(f"views/{key}.{suffix}")
+        if "legacy_movie" in member:
+            if member["legacy_movie"] is not True:
+                raise SessionFormatError("Invalid project Movie declaration.")
+            expected.add(f"movies/{key}.json")
         providers = member["providers"]
         if not isinstance(providers, list) or len(providers) != len(set(providers)):
             raise SessionFormatError("Invalid project provider list.")
@@ -364,6 +430,15 @@ def load_project(path: str, *, skip_digestion: bool = False) -> Viewer:
                     view = View()
                     cleanup.callback(view.close)
                     view.import_state(state)
+                if member.get("legacy_movie"):
+                    recipe = _read_json(files[f"movies/{key}.json"])
+                    if (
+                        view.movie._timeline is not None
+                        or recipe.get("molsysmovie_version") != 1
+                        or not recipe.get("keyframes")
+                    ):
+                        raise SessionFormatError("Invalid or conflicting project Movie.")
+                    view.movie.from_dict(recipe)
                 view.title = member["title"]
                 views[key] = view
             for member in layout["views"]:

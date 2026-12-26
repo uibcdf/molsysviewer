@@ -653,6 +653,7 @@ indicators intact. A later renderer update can mark a view changed again.
 | `viewer.json` | Title, active ID and ordered members. Each member has an archive-local ID, title, kind, optional providers and snapshot source (`python` or `renderer`). |
 | `views/<id>.msv` | A self-contained session per molecular view using the existing reader and writer. |
 | `views/<id>.json` | A versioned empty or shape-only scene with its kind, visual state and camera. |
+| `movies/<id>.json` | A nonempty editable v1 recipe when the member declares `legacy_movie: true`. Reject a second recipe in the member MSV. |
 | `addons/<id>/<provider>.json` | Optional portable data for a view, declared by the provider and versioned separately. |
 
 Reject any unrepresentable view with its title and reason.

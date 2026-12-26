@@ -6,15 +6,17 @@ import json
 import math
 import time
 from copy import deepcopy
+from numbers import Integral
 from pathlib import Path
 from typing import Any
 
 from smonitor import signal
 
 from .._private.argdigest import digest
-from ._movie_timeline import MOVIE_TIMELINE_VERSION, _MovieTimeline
+from ._movie_legacy import validated_keyframes
+from ._movie_timeline import _EASING, _MAX_SAFE_INTEGER, MOVIE_TIMELINE_VERSION, _MovieTimeline, _tag, _time
 
-_EASING_VALUES = frozenset({"linear", "ease-in", "ease-out", "ease-in-out"})
+_EASING_VALUES = frozenset(_EASING)
 _MOLSYSMOVIE_VERSION = 1
 
 
@@ -98,7 +100,7 @@ class MovieManager:
         self._legacy_only()
         if easing not in _EASING_VALUES:
             raise ValueError(f"easing must be one of {sorted(_EASING_VALUES)!r}, got {easing!r}")
-        time_ms = float(time_ms)
+        time_ms = _time(time_ms, "Keyframe time")
         if self._keyframes and time_ms <= self._keyframes[-1]["time_ms"]:
             raise ValueError(
                 f"time_ms={time_ms} must be strictly greater than the last "
@@ -107,12 +109,14 @@ class MovieManager:
         kf: dict = {"time_ms": time_ms, "easing": easing}
         if camera is not None:
             _validate_camera_snapshot(camera)
-            kf["camera"] = {k: list(v) for k, v in camera.items() if k in ("position", "target", "up")}
+            kf["camera"] = camera
         if structure_index is not None:
+            if isinstance(structure_index, bool) or not isinstance(structure_index, Integral):
+                raise ValueError("A Movie structure index must be an integer.")
             kf["structure_index"] = int(structure_index)
         if layer_visibility is not None:
-            kf["layer_visibility"] = {str(k): bool(v) for k, v in layer_visibility.items()}
-        self._keyframes.append(kf)
+            kf["layer_visibility"] = dict(layer_visibility)
+        self._keyframes.extend(validated_keyframes({"molsysmovie_version": _MOLSYSMOVIE_VERSION, "keyframes": [kf]}))
         self._invalidate_observation()
 
     @signal()
@@ -141,10 +145,12 @@ class MovieManager:
             Timestamp in milliseconds.
         """
         self._legacy_only()
-        at_time_ms = float(at_time_ms)
+        at_time_ms = _time(at_time_ms, "Visibility time")
+        _tag(tag)
         for kf in self._keyframes:
             if kf["time_ms"] == at_time_ms:
                 kf.setdefault("layer_visibility", {})[str(tag)] = bool(visible)
+                self._invalidate_observation()
                 return
         new_kf: dict = {
             "time_ms": at_time_ms,
@@ -156,6 +162,7 @@ class MovieManager:
             len(self._keyframes),
         )
         self._keyframes.insert(insert_at, new_kf)
+        self._invalidate_observation()
 
     @signal()
     @digest()
@@ -221,10 +228,14 @@ class MovieManager:
 
         if start_time_ms is None:
             start_time_ms = self.duration_ms if self._keyframes else 0.0
-        start_time_ms = float(start_time_ms)
-        duration_ms = float(duration_ms)
+        start_time_ms = _time(start_time_ms, "Orbit start")
+        duration_ms = _time(duration_ms, "Orbit duration")
+        _time(start_time_ms + duration_ms, "Orbit end")
+        if not duration_ms:
+            raise ValueError("Orbit duration must be positive.")
 
         total_kf = int(n_keyframes * abs(n_turns)) + 1
+        orbit = []
         for i in range(total_kf):
             t = i / (total_kf - 1) if total_kf > 1 else 0.0
             theta = 2.0 * math.pi * n_turns * t
@@ -233,19 +244,8 @@ class MovieManager:
             kf_time = start_time_ms + duration_ms * t
             camera_kf = {"position": new_pos, "target": list(center), "up": list(up)}
 
-            if self._keyframes and kf_time <= self._keyframes[-1]["time_ms"]:
-                last_t = self._keyframes[-1]["time_ms"]
-                if abs(kf_time - last_t) < 1e-3:
-                    self._keyframes[-1]["camera"] = camera_kf
-                    continue
-                raise ValueError(
-                    f"Orbit keyframe at time_ms={kf_time:.1f} collides with "
-                    f"existing keyframe at time_ms={last_t:.1f}. "
-                    "Adjust start_time_ms."
-                )
-            kf: dict = {"time_ms": kf_time, "easing": easing, "camera": camera_kf}
-            self._keyframes.append(kf)
-        self._invalidate_observation()
+            orbit.append({"time_ms": kf_time, "easing": easing, "camera": camera_kf})
+        self._append_channel(orbit, "camera")
 
     @signal()
     @digest()
@@ -291,12 +291,14 @@ class MovieManager:
 
         from_index = int(from_index)
         to_index = int(to_index)
+        if not 0 <= from_index <= _MAX_SAFE_INTEGER or not 0 <= to_index <= _MAX_SAFE_INTEGER:
+            raise ValueError("Sweep structure indices must be nonnegative safe integers.")
         if from_index > to_index:
             raise ValueError(f"from_index ({from_index}) must be ≤ to_index ({to_index}).")
 
         if start_time_ms is None:
             start_time_ms = self.duration_ms if self._keyframes else 0.0
-        start_time_ms = float(start_time_ms)
+        start_time_ms = _time(start_time_ms, "Sweep start")
 
         if duration_ms is None and end_time_ms is None:
             raise ValueError("Provide either duration_ms or end_time_ms.")
@@ -307,28 +309,27 @@ class MovieManager:
         duration_ms = float(duration_ms)  # type: ignore[arg-type]
         if duration_ms <= 0:
             raise ValueError(f"duration_ms must be positive, got {duration_ms}.")
+        _time(start_time_ms + duration_ms, "Sweep end")
 
         n_steps = to_index - from_index
+        sweep = []
         for i in range(n_steps + 1):
             t = i / max(n_steps, 1)
             kf_time = start_time_ms + duration_ms * t
             structure_index = from_index + i
-            if self._keyframes and kf_time <= self._keyframes[-1]["time_ms"]:
-                last_t = self._keyframes[-1]["time_ms"]
-                if abs(kf_time - last_t) < 1e-3:
-                    self._keyframes[-1]["structure_index"] = structure_index
-                    continue
-                raise ValueError(
-                    f"Sweep keyframe at time_ms={kf_time:.1f} collides with "
-                    f"existing keyframe at time_ms={last_t:.1f}. "
-                    "Adjust start_time_ms."
-                )
-            kf: dict = {
-                "time_ms": kf_time,
-                "easing": "linear",
-                "structure_index": structure_index,
-            }
-            self._keyframes.append(kf)
+            sweep.append({"time_ms": kf_time, "easing": "linear", "structure_index": structure_index})
+        self._append_channel(sweep, "structure_index")
+
+    def _append_channel(self, keys, channel):
+        """Stage the entire builder before merging an overlapping first key."""
+        keys = validated_keyframes({"molsysmovie_version": _MOLSYSMOVIE_VERSION, "keyframes": keys})
+        if self._keyframes and keys[0]["time_ms"] <= self.duration_ms:
+            if self.duration_ms - keys[0]["time_ms"] >= 1e-3 or (
+                len(keys) > 1 and keys[1]["time_ms"] <= self.duration_ms
+            ):
+                raise ValueError("Movie keyframes collide with existing keyframes. Adjust start_time_ms.")
+            self._keyframes[-1][channel] = keys.pop(0)[channel]
+        self._keyframes.extend(keys)
         self._invalidate_observation()
 
     @signal()
@@ -667,16 +668,7 @@ class MovieManager:
             return
         if version != _MOLSYSMOVIE_VERSION:
             raise ValueError(f"Unsupported molsysmovie_version={version!r}.")
-        keyframes = data.get("keyframes", [])
-        for i, kf in enumerate(keyframes):
-            if "time_ms" not in kf:
-                raise ValueError(f"Keyframe {i} is missing 'time_ms'.")
-            if i > 0 and kf["time_ms"] <= keyframes[i - 1]["time_ms"]:
-                raise ValueError(
-                    f"Keyframe {i} time_ms={kf['time_ms']} is not strictly "
-                    f"greater than keyframe {i - 1} time_ms={keyframes[i - 1]['time_ms']}."
-                )
-        self._keyframes = [deepcopy(dict(kf)) for kf in keyframes]
+        self._keyframes = validated_keyframes(data)
         self._timeline = None
         self._invalidate_observation()
 
@@ -690,7 +682,9 @@ class MovieManager:
         path
             Output file path (``.json`` extension recommended).
         """
-        Path(path).write_text(json.dumps(self.to_dict(), indent=2), encoding="utf-8")
+        from .state import _write_state_file
+
+        _write_state_file(path, self.to_dict())
 
     @signal()
     @digest()

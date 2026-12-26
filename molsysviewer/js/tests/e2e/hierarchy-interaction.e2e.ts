@@ -28,8 +28,26 @@ async function checkHierarchyPicking(page: Page) {
         return atoms.sort((a, b) => a - b);
     });
     try {
+        const lysozyme = await bridge.request([], "hierarchy-labels");
+        await apply([{ op: "clear_all" }, ...lysozyme.messages]);
+        await page.evaluate(() => {
+            const c = (window as any).__controller;
+            c.setPanelMode("navigate", true);
+            c.groupPanel.openSection("system");
+        });
+        const title = (axis: number) => page.locator(`[data-molsysviewer-group-strip-title="${axis}"]`);
+        const benzene = await page.evaluate(() => (window as any).__controller.getHierarchyItems()
+            .find((item: any) => item.group_name === "BNZ 400"));
+        assert.equal(benzene.chain_id, "E");
+        assert.deepStrictEqual(benzene.chain_indices, [4]);
+        assert.equal(await title(4).textContent(), "Chain E · index 4");
+        assert.equal(await page.getByRole("group", { name: "Chain E · index 4", exact: true }).count(), 1);
         const fixture = await request([]);
         await apply([{ op: "clear_all" }, ...fixture.messages]);
+        for (const [index, id] of ["A", "B", "C", "D"].entries()) {
+            assert.equal(await title(index).textContent(), `Chain ${id} · index ${index}`);
+        }
+        await page.evaluate(() => (window as any).__controller.setPanelMode("navigate", false));
         const context = page.locator('[data-molsysviewer-context-menu="true"]');
         const axes: Record<string, number[]> = { chain: fixture.chain_index, entity: fixture.entity_index };
         let previous = "group";

@@ -1,4 +1,4 @@
-import { atomIndicesToLoci, sourceAtomIndex, sourceGroupIndex } from "../plugin/atom-indices";
+import { atomIndicesToLoci, sourceAtomIndex, sourceChainId, sourceGroupIndex } from "../plugin/atom-indices";
 import { prepareMarking } from "../plugin/prepare-marking";
 import { getFloatingPanelSize } from "../ui/floating-panel-layout";
 import type { Destination, TabTarget } from "../ui/presentation-surface";
@@ -362,7 +362,7 @@ function extractAtomMetadata(loci: any) {
     
     const authSeqId = residues.auth_seq_id.value(groupIndex);
     const compId = atoms.label_comp_id.value(atomIndex);
-    const chainId = chains.label_asym_id.value(chainIndex);
+    const chainId = sourceChainId(model, chainIndex) ?? chains.label_asym_id.value(chainIndex);
     const atomName = atoms.label_atom_id.value(atomIndex);
     const elementSymbol = atoms.type_symbol.value(atomIndex);
     const atomId = model.atomicConformation.atomId.value(atomIndex).toString();
@@ -2479,6 +2479,8 @@ export class MolSysViewerController {
             atom_indices: item.atom_indices,
             group_name: item.source_kind === "element" ? item.group_name : undefined,
             chain_name: item.source_kind === "element" ? item.chain_name : undefined,
+            chain_id: item.source_kind === "element" ? item.chain_id : undefined,
+            chain_indices: item.chain_indices,
             available_scopes: item.source_kind === "element" ? item.available_scopes : undefined,
             page_x: pageX,
             page_y: pageY,

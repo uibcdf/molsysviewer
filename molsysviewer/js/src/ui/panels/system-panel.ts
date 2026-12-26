@@ -5,7 +5,7 @@ import {
     buildGroupItemsFromStructure,
 } from "../../managers/active-selection";
 import { AddLabelMessage } from "../../messages/viewer-messages";
-import { ContextMenuTarget } from "../context-menu";
+import { ContextMenuTarget, displayChain } from "../context-menu";
 import { GroupStrip } from "../group-strip";
 import { projectGroupMarks, type GroupMarks } from "../group-strip-marks";
 import type { MeasurementSummary } from "../../messages/measurement-projection";
@@ -229,7 +229,7 @@ export class SystemPanel implements StudioPanel {
         this.inspector.appendChild(heading);
         const entries: [string, string | number | undefined][] = [
             ["Group", target.group_name ?? target.metadata?.group_name],
-            ["Group ID", target.metadata?.group_id], ["Chain", target.chain_name ?? target.metadata?.chain_id],
+            ["Group ID", target.metadata?.group_id], ["Chain", displayChain(target)],
             ["Pointed atom", target.atom_index === undefined ? undefined : target.metadata?.atom_name],
             ["Atom index", target.atom_index], ["Source", target.source_label],
             ["Target atoms", target.atom_indices.length], ["Structure index", frame],
@@ -365,6 +365,7 @@ export class SystemPanel implements StudioPanel {
                     this.callbacks.onAnnotationContext,
                 );
             }
+            strip.setChainTitle(displayChain(items[0]) ?? chain);
             const element = strip.element;
             const current = this.stripsRow.children[index++];
             if (current !== element) this.stripsRow.insertBefore(element, current ?? null);

@@ -361,7 +361,16 @@ class CameraManager:
         snap = self._view._last_camera_snapshot  # noqa: SLF001
         if snap is None:
             return None
-        return snap.get("camera", {}).get("mode")
+        # Native Mol* snapshots are flat. Older scene records may wrap them.
+        if "mode" in snap:
+            return snap["mode"]
+        nested = snap.get("camera")
+        return nested.get("mode") if isinstance(nested, dict) else None
+
+    def _reset_for_session(self) -> None:
+        """Retire both cached and pre-display camera state on full replacement."""
+        self._view._last_camera_snapshot = None
+        self.reset(skip_digestion=True)
 
     @signal(tags=["camera"])
     @digest()

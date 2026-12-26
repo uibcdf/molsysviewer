@@ -59,3 +59,10 @@ export function sourceChainIndex(model: Model, chainIndex: number): number {
     return native(model) && (model.sourceData.data as any)?.has_source_chain_indices
         ? Number(model.atomicHierarchy.chains.label_asym_id.value(chainIndex)) : chainIndex;
 }
+
+/** Keep the experimental chain identifier separate from the positional axis. */
+export function sourceChainId(model: Model, chainIndex: number): string | undefined {
+    // The native builder uses a placeholder when the input omitted this column.
+    if (native(model) && (model.sourceData.data as any)?.has_source_chain_ids === false) return undefined;
+    return model.atomicHierarchy.chains.auth_asym_id?.value(chainIndex)?.trim() || undefined;
+}

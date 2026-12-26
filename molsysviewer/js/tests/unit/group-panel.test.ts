@@ -290,6 +290,31 @@ test("GroupPanel creates one GroupStrip per chain when System becomes visible", 
     }
 });
 
+test("System retains distinct assembly copies on relay and updates a reused chain title", () => {
+    const restore = installFakeDom();
+    try {
+        const host = new FakeElement() as any;
+        const panel = new GroupPanel(host, () => {}, () => {}, () => {}, () => {}, () => {}, () => {}, () => {}, () => {});
+        const group = (index: number, id: string) => ({
+            source_kind: "element" as const, element_level: "group" as const, atom_indices: [index],
+            group_indices: [index], chain_indices: [index], entity_indices: [0],
+            chain_name: String(index), chain_id: id, group_name: "ALA 1",
+        });
+        panel.setHierarchyItems([group(0, "A"), group(1, "A")]);
+        panel.setExpanded(true);
+        panel.openSection("system");
+        const title = (key: string) => findFirstByAttribute(host, "data-molsysviewer-group-strip-title", key);
+        assert.equal(title("0")?.textContent, "Chain A · index 0");
+        assert.equal(title("1")?.textContent, "Chain A · index 1");
+        panel.setHierarchyItems([group(1, "B")]);
+        assert.equal(title("1")?.textContent, "Chain B · index 1");
+        assert.equal(title("0"), null);
+        panel.dispose();
+    } finally {
+        restore();
+    }
+});
+
 test("GroupPanel renders active, saved, and region summaries", () => {
     const restore = installFakeDom();
     try {

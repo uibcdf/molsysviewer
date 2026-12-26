@@ -10,6 +10,8 @@ type BaseTarget =
         atom_indices: number[];
         group_name?: string;
         chain_name?: string;
+        chain_id?: string;
+        chain_indices?: number[];
         atom_index?: number;
         metadata?: { group_id?: string; group_name?: string; chain_id?: string; atom_name?: string };
         source_label?: string;
@@ -20,6 +22,16 @@ type BaseTarget =
     | { event: "interaction_context_menu"; kind: "annotation"; atom_indices: number[]; tag?: string; text?: string };
 
 export type ContextMenuTarget = BaseTarget & { focusable?: boolean };
+
+/** Display author identity without using it as an assembly grouping key. */
+export function displayChain(target: {
+    chain_name?: string; chain_id?: string; chain_indices?: number[]; metadata?: { chain_id?: string };
+}): string | undefined {
+    const id = target.chain_id?.trim() || target.metadata?.chain_id?.trim();
+    const index = target.chain_indices?.length === 1 ? target.chain_indices[0] : undefined;
+    if (id && index !== undefined) return `${id} · index ${index}`;
+    return id || target.chain_name?.trim() || undefined;
+}
 
 export type ContextMenuAction =
     | "set_picking_level"
@@ -175,7 +187,7 @@ function targetTitle(target: ContextMenuTarget): string {
         let group = target.group_name?.trim() || target.metadata!.group_name!.trim();
         const id = target.metadata?.group_id;
         if (id && !group.endsWith(` ${id}`)) group += ` ${id}`;
-        const chain = target.chain_name?.trim() || target.metadata?.chain_id?.trim();
+        const chain = displayChain(target);
         return [group, chain ? `chain ${chain}` : "", target.source_label?.trim()].filter(Boolean).join(" · ");
     }
     const count = target.atom_indices.length;

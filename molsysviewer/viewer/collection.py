@@ -319,13 +319,24 @@ class Viewer:
         await self._move_and_select(view, destination, previous[1], timeout)
 
     @property
-    def project_dirty(self) -> bool:
-        """Whether the current Python state differs from the last project save or load."""
-        from ..project import _checkpoint
+    def project_changes(self) -> dict:
+        """Describe changes since the last project save or load.
+
+        The detached result contains collection changes and one record per
+        affected view, with its runtime id, title and changed categories.
+        Removed views use their saved title. Both tuples are empty when clean.
+        """
+        from ..project import _project_changes
 
         with _MEMBERSHIP_LOCK:
             self._require_open()
-            return self._project_checkpoint is None or self._project_checkpoint != _checkpoint(self)
+            return _project_changes(self)
+
+    @property
+    def project_dirty(self) -> bool:
+        """Whether the current Python state differs from the last project save or load."""
+        changes = self.project_changes
+        return bool(changes["collection"] or changes["views"])
 
     @property
     def project_warnings(self) -> tuple[str, ...]:

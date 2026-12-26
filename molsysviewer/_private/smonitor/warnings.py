@@ -70,6 +70,12 @@ class StructureScaleWarning(MolSysViewerCatalogWarning, UserWarning):
     catalog_entry = "structure_scale_over_budget"
 
 
+class LegacyMovieSessionWarning(MolSysViewerCatalogWarning, UserWarning):
+    """A standalone MSV omits a separately editable version-1 Movie."""
+
+    catalog_entry = "session_legacy_movie"
+
+
 class SessionSizeWarning(MolSysViewerCatalogWarning, UserWarning):
     """A session whose estimated coordinate volume exceeds the advisory threshold."""
 

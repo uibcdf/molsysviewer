@@ -14,6 +14,7 @@ than letting pint's `UndefinedUnitError` out (uibcdf/molsysviewer#86).
 from molsysviewer._pyunitwizard import puw
 
 from ...exceptions import ArgumentError
+from .._shared import check_milliseconds
 from .duration import _digest_time
 
 _PLAIN_MILLISECOND_CALLERS = frozenset(
@@ -36,10 +37,7 @@ def digest_duration_ms(duration_ms, caller=None):
         return None
 
     if caller in _PLAIN_MILLISECOND_CALLERS:
-        if isinstance(duration_ms, bool) or not isinstance(duration_ms, (int, float)):
-            raise ArgumentError(
-                "duration_ms", value=duration_ms, caller=caller, message="expected a duration in milliseconds"
-            )
+        duration_ms = check_milliseconds("duration_ms", duration_ms, caller=caller)
         if duration_ms <= 0:
             raise ArgumentError(
                 "duration_ms",
@@ -47,7 +45,7 @@ def digest_duration_ms(duration_ms, caller=None):
                 caller=caller,
                 message="must be positive: a segment of zero length holds no keyframes",
             )
-        return float(duration_ms)
+        return duration_ms
 
     # `bool` before `int`, because `True` is an `int` and a boolean duration is a mistake,
     # not one millisecond.

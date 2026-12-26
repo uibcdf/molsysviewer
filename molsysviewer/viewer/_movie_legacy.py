@@ -64,23 +64,32 @@ def structure_events(keyframes):
     return events
 
 
-def compile_legacy(source, baseline_camera):
-    """Return detached tracks/conflicts; correspondence belongs to the importer."""
-    if set(source) != {"molsysmovie_version", "keyframes"} or not isinstance(source["keyframes"], list):
+def validated_keyframes(source):
+    """Validate an editable v1 recipe without requiring it to be playable."""
+    if (
+        set(source) != {"molsysmovie_version", "keyframes"}
+        or type(source["molsysmovie_version"]) is not int
+        or source["molsysmovie_version"] != 1
+        or not isinstance(source["keyframes"], list)
+    ):
         raise ValueError("A legacy Movie requires only its version and a keyframes list.")
     keyframes = []
     for key in source["keyframes"]:
-        if (
-            not isinstance(key, dict)
-            or "time_ms" not in key
-            or set(key) - {"time_ms", "camera", "structure_index", "layer_visibility", "easing"}
-        ):
+        if not isinstance(key, dict) or set(key) - {
+            "time_ms",
+            "camera",
+            "structure_index",
+            "layer_visibility",
+            "easing",
+        }:
             raise ValueError("Invalid legacy Movie keyframe fields.")
+        if "time_ms" not in key:
+            raise ValueError(f"Keyframe {len(keyframes)} is missing 'time_ms'.")
         key = deepcopy(key)
         key["time_ms"] = _time(key["time_ms"], "Legacy key time")
         if keyframes and key["time_ms"] <= keyframes[-1]["time_ms"]:
-            raise ValueError("Legacy Movie times must be strictly increasing.")
-        easing = key.setdefault("easing", "linear")
+            raise ValueError("Each keyframe time_ms must be strictly greater than the previous time.")
+        easing = key.get("easing", "linear")
         if not isinstance(easing, str) or easing not in _EASING:
             raise ValueError("Invalid legacy Movie easing.")
         if key.get("camera") is not None:
@@ -96,6 +105,14 @@ def compile_legacy(source, baseline_camera):
             for tag in values:
                 _tag(tag)
         keyframes.append(key)
+    return keyframes
+
+
+def compile_legacy(source, baseline_camera):
+    """Return detached tracks/conflicts; correspondence belongs to the importer."""
+    keyframes = validated_keyframes(source)
+    for key in keyframes:
+        key.setdefault("easing", "linear")
     conflicts, tracks = [], []
     result = {
         "conflicts": conflicts,
