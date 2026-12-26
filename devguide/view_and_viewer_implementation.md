@@ -21,12 +21,14 @@ Record corrections in the affected examples and contracts.
 The [client checks](#development-reception-on-december-25) cover all
 nine consumers. Finish the plan with the
 [affected human steps](pre_1_0_human_review.md#tabs-independent-windows-and-project-recovery)
-on Nauta through JupyHop with a fresh Ixtlilton kernel. The [review notebook](development_data.md#december-25-collection-human-review)
+on Nauta through JupyHop with a fresh Ixtlilton kernel. The [review notebook](development_data.md#december-26-collection-review)
 starts with 181L already loaded. Keep the
 [earlier observations](pre_1_0_human_review.md) with their original dates.
 
-**Evidence.** The integrated source after [feedback and lifecycle fixes](#integrated-source-checks)
-is `cac84a8ae4f09ad3e64b1863f26ed747c70519a5`.
+**Evidence.** The [December 26 checks](#december-26-collection-controls)
+cover the new controls and project fixes through `58d7d5cf`. The earlier
+[feedback and lifecycle checks](#integrated-source-checks) used
+`cac84a8ae4f09ad3e64b1863f26ed747c70519a5`.
 The [December 24 controls](development_data.md#december-24-collection-windows-and-projects)
 cover the GPU, Qt, mixed notebook and recovery. The [December 25 record](development_data.md#december-25-collection-integration)
 covers client reception and integration.
@@ -1053,6 +1055,43 @@ before the canvas popup had finished loading. The [corrected test](../molsysview
 at `5d1d9f32` waits for the loading overlay to disappear. It passed
 on the main surface, canvas popup and detached panel. The grouped
 results cover development revisions during the corrections.
+
+### December 26 collection controls
+
+The [notebook controls](../molsysviewer/js/src/ui/collection-tab-actions.ts)
+in `df4b3d27` send member IDs and a membership revision in addition to the
+output, mount and generation. The kernel owns membership. A stale request
+cannot rename, reorder or detach a member. **New view** and **Duplicate view**
+commit after the first draw. Abandoning an unpublished tab closes its
+temporary view. Duplication uses the existing full-system extraction rules.
+**Close tab** asks for confirmation and removes membership. Independent
+notebook displays and Python references remain usable. Collection-owned
+windows pinned to the removed member close, including when another tab is
+active. Transfers between collections continue to use the Python API.
+
+In `ceffd77c`, MSVP compares scientific signatures for every named
+analysis, including hidden members and analyses without a representation.
+It checks those signatures during both versions of live capture. Editing
+the model can invalidate a Movie. Comparing the recipe remains possible
+and the session writer still refuses the stale binding. Save failures
+preserve the previous file. The two Jupyter cleanup checks in `e3201b3a`
+retire the collection first to avoid creating a replacement welcome view.
+
+The [development receipts](development_data.md#december-26-collection-review)
+cover 311 project and scientific tests, 145 workflow and dependency tests,
+two package checks and 717 focused Python tests. These selections overlap.
+All eight JupyterLab scenarios passed, including 30 changes with zero
+retained controllers at the end. TypeScript, 542 JavaScript tests, the
+npm audit, 26 notebooks and strict Sphinx passed. The mechanical formatting
+commit `58d7d5cf` preserves the Python syntax trees, comments and literals
+of all 21 affected files. It changes source hashes. Retain older Blender
+receipts against their original scripts.
+
+The development CI baseline now recognizes `molsysviewer.View`. The
+shared check passed 44/44 on clean Git exports of `58d7d5cf` and
+MolSysMT `bde4e73bb`. Leave package floors and the final 1.0 pair for
+the separate candidate decision. Hosted CI, final suites, human review
+and editorial acceptance remain open.
 
 ## Checking a documentation handoff
 

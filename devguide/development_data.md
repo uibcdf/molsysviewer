@@ -6357,8 +6357,49 @@ reopened the project and checked the titles, benzene label, translated
 coordinates and camera vectors. The [human walkthrough](pre_1_0_human_review.md#tabs-independent-windows-and-project-recovery)
 still needs the Studio action, keyboard, window targets and visual recovery.
 
-On Ixtlilton copy the notebook to a fresh working directory before opening
-it. The notebook saves a temporary project and receipt there. Its last cell
-removes them. For the current session Diego has a disposable copy in
-`/tmp/msv-181l-review-twgg4hzi`. Remove that directory once the review is
-recorded and its Jupyter session has stopped.
+This revision expects an earlier Rust build. The earlier session used a
+disposable copy in `/tmp/msv-181l-review-twgg4hzi`. Preserve any ongoing
+review there until Diego has recorded the observations and stopped that
+session. Use the following notebook for a new review.
+
+## December 26 collection review
+
+Use `qualification/pre-1.0/2026-12-26-collection-review` on Ixtlilton.
+Verify the [inventory](development_data.sha256) before copying the notebook
+into a new working directory visible to JupyterLab.
+
+```bash
+checkout="$PWD"
+data=/fast_data_2/MolI/molsysviewer/local_data
+review=qualification/pre-1.0/2026-12-26-collection-review
+(
+    set -eo pipefail
+    cd "$data"
+    grep -F "  $review/SHA256SUMS" "$checkout/devguide/development_data.sha256" | sha256sum --check -
+    cd "$review"
+    sha256sum --check SHA256SUMS
+)
+```
+
+Open a copy of `181L.ipynb` with the `MolI_dev@3.14` kernel and follow
+the [walkthrough](pre_1_0_human_review.md#tabs-independent-windows-and-project-recovery).
+Use an empty directory because the recovery cell expects one project.
+The last cell removes the temporary project and receipt. Both kernels
+check eleven module digests, including the verified extension from the
+MolSysMT wheel produced at `3cf36e507`. The December 25 notebook expected
+the previous binary. Keep the two receipts with their respective inputs.
+
+`preflight.json` records the two JupyterLab kernels, saved frame, camera,
+translation and restored label. This automated run used Python for the
+independent translation and camera. Visible Studio, keyboard and window
+observations remain with the reviewer. `checks.json` records overlapping
+development selections, original result hashes and browser cleanup.
+MolSysMT's local checkout advanced during those selections. Use
+`source-pair.json` for the separate 44-test run against immutable Git
+exports. To repeat from the MolSysMT checkout, choose a new receipt path.
+
+```bash
+python -B devtools/scripts/check_viewer_pair.py \
+  bde4e73bb815dc70d7a1ef562ee9b2fd79409fbe \
+  58d7d5cf72bad8e95f6933f8ba7b7d3bb6a3dcff --receipt "${MSV_RUN:?}"
+```

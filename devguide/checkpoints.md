@@ -2,6 +2,15 @@
 
 ## Resume in one page
 
+**2026-12-26 — Notebook controls and project recovery.** The
+[audit follow-up](view_and_viewer_implementation.md#december-26-collection-controls)
+covers MSVP scientific edits, stale Movie recipes, companion closure,
+tab controls, Jupyter cleanup and source CI. Use the updated
+[181L notebook](development_data.md#december-26-collection-review) with
+the verified Rust extension. Resume **Tools → Basic → Convert** with
+MolSysMT and the [human review](pre_1_0_human_review.md#tabs-independent-windows-and-project-recovery)
+with Diego. Task 7.2 remains open. The final 1.0 pair is deferred.
+
 **2026-12-25 — Collection documentation and client reception.** The
 [handoff](view_and_viewer_implementation.md#current-handoff) records
 30 of 31 tasks verified. The [public examples](view_and_viewer_implementation.md#documentation-evidence)
