@@ -77,6 +77,10 @@ to request a pinned output. Use `force=True` to request an additional output.
 With a live collection, `await viewer.activate_view_async(view)` completes
 after the initiating canvas draws and presents the requested scene and frame.
 After clearing the outputs, `viewer.show()` restores the same collection.
+Creating or duplicating a tab from notebook controls also waits for the
+first draw before adding the new member. A confirmed **Close tab** has
+the effect of `viewer.remove_view(view)`. It closes that collection's
+pinned companion windows and leaves independent notebook outputs alive.
 
 ### Saving collections
 
@@ -86,7 +90,9 @@ Python state for hidden members. The timeout limits capture. Both writers
 check the project again before replacing the destination. Use
 `msv.load_project(path)` to open a new collection with new runtime IDs.
 `viewer.project_dirty` compares Python state with the last project save
-or load. A single-view save leaves this comparison in place.
+or load, including named interaction analyses without a display and the
+Movie recipe. A stale Movie binding prevents saving but still permits
+checking for edits. A single-view save leaves this comparison in place.
 
 An add-on can declare `AddonSpec.project_codec` with a positive integer
 `version`, `dump(view)` and `restore(view, data)`. Return a JSON object

@@ -1,5 +1,6 @@
 import { createSecureRuntimeId } from "../messages/popup-channel";
 import { mountPresentation } from "./presentation-surface";
+import { createTabActions } from "./collection-tab-actions";
 import type { CollectionDraw } from "../messages/runtime-router";
 import type { PopupHostManager } from "../managers/popup-host";
 import type { PopupMode, PopupPolicy, PopupTarget } from "../messages/popup-channel";
@@ -14,6 +15,7 @@ export const collectionCanvases = new WeakMap<HTMLElement, CanvasBinding>();
 type Target = { id: string; model_id: string };
 type CollectionState = {
     title: string;
+    revision: number;
     tabs: Array<{ id: string; title: string }>;
     active: Target;
     generation: number;
@@ -49,7 +51,6 @@ export const collectionSurface = {
         el.dataset.molsysviewerCollection = collectionId;
         const navigation = document.createElement("div");
         navigation.setAttribute("role", "tablist");
-        navigation.style.cssText = "display:flex;overflow-x:auto;gap:4px;padding:3px;margin-bottom:4px";
         const viewport = document.createElement("div");
         viewport.style.position = "relative";
         viewport.id = clientId + "-panel";
@@ -58,7 +59,6 @@ export const collectionSurface = {
         const retry = document.createElement("button");
         retry.textContent = "Retry";
         retry.hidden = true;
-        el.append(navigation, viewport, status, retry);
 
         let current: Surface | undefined, pending: Switch | undefined, disposed = false;
         const parked = new Map<string, Surface>();
@@ -66,9 +66,18 @@ export const collectionSurface = {
         const state = (): CollectionState => model.get("state");
         const send = (type: string, content = {}) =>
             model.send({ type, collection_id: collectionId, client_id: clientId, ...content });
+        const actions = createTabActions(navigation, state, (action, id, revision, title) => {
+            if (disposed || !current || pending || current.target.id !== state().active.id) return;
+            status.textContent = "";
+            send("edit_tab", { action, view_id: id, mount_id: current.canvas.id, revision, title,
+                confirmed: action === "close", generation: state().generation, ticket: createSecureRuntimeId("edit") });
+        });
+        el.append(actions.bar, viewport, status, retry);
+        let renameAfterDraw: string | undefined;
 
         function select(id: string) {
             if (!current || disposed) return;
+            if (current.target.id === id && !pending) return;
             send("select", { view_id: id, mount_id: current.canvas.id,
                 generation: state().generation, ticket: createSecureRuntimeId("tab") });
         }
@@ -165,6 +174,17 @@ export const collectionSurface = {
             const index = tabs.findIndex(tab => tab === event.target);
             if (index < 0) return;
             const last = tabs.length - 1;
+            const id = tabs[index].dataset.viewId!;
+            if (event.key === "F2" || event.key === "Delete"
+                || (event.shiftKey && (event.key === "ArrowLeft" || event.key === "ArrowRight"))) {
+                event.preventDefault();
+                event.stopPropagation();
+                if (event.repeat || pending) return;
+                if (event.key === "F2") actions.open(id, "rename");
+                else if (event.key === "Delete") actions.open(id, "close");
+                else actions.shift(id, event.key === "ArrowLeft" ? "left" : "right");
+                return;
+            }
             let next: number;
             switch (event.key) {
                 case "ArrowRight": next = index === last ? 0 : index + 1; break;
@@ -190,6 +210,7 @@ export const collectionSurface = {
 
         function refreshTabs() {
             const { tabs, title } = state();
+            actions.update(!pending && current?.target.id === state().active.id);
             navigation.setAttribute("aria-label", title);
             const focused = navigation.contains(document.activeElement) ? document.activeElement : null;
             const present = new Set(tabs.map(tab => tab.id));
@@ -215,7 +236,12 @@ export const collectionSurface = {
                     button.setAttribute("aria-controls", viewport.id);
                     button.dataset.viewId = tab.id;
                     button.style.cssText = "flex:none;white-space:nowrap;cursor:pointer";
-                    button.onclick = () => select(tab.id);
+                    button.setAttribute("aria-keyshortcuts", "F2 Delete Shift+ArrowLeft Shift+ArrowRight");
+                    button.onclick = event => { if (event.detail < 2) select(tab.id); };
+                    button.ondblclick = () => {
+                        if (current?.target.id === tab.id) actions.open(tab.id, "rename");
+                        else renameAfterDraw = tab.id;
+                    };
                 }
                 if (navigation.children[index] !== button) navigation.insertBefore(button, navigation.children[index] ?? null);
                 const duplicate = tabs.some(other => other.id !== tab.id && other.title === tab.title);
@@ -233,6 +259,7 @@ export const collectionSurface = {
                 viewport.setAttribute("role", "tabpanel");
                 viewport.setAttribute("aria-labelledby", selected.id);
                 if (focused && !focused.isConnected) focusTab(selected);
+                else if (focused instanceof HTMLButtonElement && document.activeElement !== focused) focusTab(focused);
             } else {
                 viewport.removeAttribute("role");
                 viewport.removeAttribute("aria-labelledby");
@@ -254,6 +281,8 @@ export const collectionSurface = {
             status.textContent = "";
             retry.hidden = true;
             refreshTabs();
+            if (renameAfterDraw === current.target.id) actions.open(current.target.id, "rename");
+            renameAfterDraw = undefined;
             for (const mode of windows.keys()) retarget(mode);
             refreshPopups();
             send("mounted", { view_id: current.target.id, mount_id: current.canvas.id, ticket: operation.ticket, generation });
@@ -264,6 +293,7 @@ export const collectionSurface = {
             const abort = new AbortController();
             const timer = setTimeout(() => abort.abort(new Error("The view did not finish drawing.")), 30000);
             const operation = pending = { target, ticket, explicit, abort, timer } as Switch;
+            actions.update(false);
             let host: HTMLElement | undefined;
             try {
                 const retained = parked.get(target.id);
@@ -311,10 +341,12 @@ export const collectionSurface = {
                 else install(operation, generation);
             } catch (error) {
                 if (pending !== operation || disposed) return;
+                renameAfterDraw = undefined;
                 const mountId = operation.surface?.canvas.id ?? "unbound";
                 retireSwitch();
                 host?.remove();
                 status.textContent = "Could not display this view.";
+                actions.update(current?.target.id === state().active.id);
                 retry.hidden = explicit || !!current && current.target.id === state().active.id;
                 if (explicit) send("failed", { view_id: target.id, mount_id: mountId, ticket, generation: state().generation });
                 else if (!current) send("unmounted");
@@ -338,11 +370,14 @@ export const collectionSurface = {
             if (disposed || value?.collection_id !== collectionId || value.client_id !== clientId) return;
             if (value.type === "prepare") void prepare({ id: value.id, model_id: value.model_id }, value.ticket, true);
             if (value.type === "abort" && pending?.ticket === value.ticket) {
+                renameAfterDraw = undefined;
                 retireSwitch();
                 synchronize();
             }
             if (value.type === "commit" && pending && pending.ticket === value.ticket) install(pending, value.generation);
             if (value.type === "failed") status.textContent = "Could not switch views.";
+            if (value.type === "edit_failed") status.textContent = "Could not update this tab. Check the active view and try again.";
+            if (value.type === "empty_view") status.textContent = "Load a molecular system before duplicating this view.";
         }
         retry.onclick = () => { send("mounting"); synchronize(); };
         model.on("change:state", synchronize);

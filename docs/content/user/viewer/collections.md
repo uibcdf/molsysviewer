@@ -42,6 +42,28 @@ without a display. In a live notebook the same call requests a switch
 and returns while the canvas draws. If the draw fails, the previous tab
 stays active.
 
+## Managing tabs in JupyterLab
+
+Choose **New view** above the canvas to open an empty scene. The button
+is also available when only one view is open. After the first draw,
+retrieve the new object in Python with `viewer.active_view`.
+
+Use **View actions** (⋯) for the active view. **Duplicate view** uses
+`view.extract()` to copy the molecular system, frame and compatible scene
+settings. Edits to the copy leave the original coordinates unchanged.
+Movie recipes and add-on drafts stay with the original.
+
+| Task | Mouse | Keyboard with a tab focused |
+| --- | --- | --- |
+| Rename | Double-click the title or choose **Rename view** | **F2**, then **Enter** |
+| Reorder | Choose **Move left** or **Move right** | **Shift** with the left or right arrow |
+| Remove | Choose **Close tab** (×) for the active view | **Delete**, then confirm |
+
+Closing a tab removes it from every output following this collection.
+Save your work first or choose **Cancel**. A separate output pinned
+with `view.show()` and any Python references to the view remain usable.
+Call `view.close()` when you want to retire the view itself.
+
 ## Keeping a scene visible
 
 Use `view_A.show()` in another cell to keep dialanine visible while the

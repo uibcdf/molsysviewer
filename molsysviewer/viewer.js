@@ -201578,6 +201578,108 @@ async function mountPresentation({ model, el }, clientId, tab) {
   return { source: sourceView.el, dispose: dispose2 };
 }
 
+// src/ui/collection-tab-actions.ts
+function createTabActions(navigation, state, submit) {
+  const bar = document.createElement("div");
+  bar.style.cssText = "display:flex;align-items:center;gap:4px;margin-bottom:4px";
+  navigation.style.cssText = "display:flex;overflow-x:auto;gap:4px;padding:3px;flex:1;min-width:0";
+  const label2 = document.createElement("span");
+  label2.style.cssText = "flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis";
+  const dialog = document.createElement("dialog");
+  dialog.style.cssText = "color:var(--jp-ui-font-color1,CanvasText);background:var(--jp-layout-color1,Canvas);border:1px solid var(--jp-border-color2,#888);border-radius:8px;padding:16px;max-width:min(380px,90vw)";
+  dialog.onkeydown = (event) => event.stopPropagation();
+  const heading = document.createElement("strong");
+  heading.style.cssText = "display:block;overflow-wrap:anywhere;margin-bottom:12px";
+  const form = document.createElement("form");
+  form.style.cssText = "display:flex;align-items:center;flex-wrap:wrap;justify-content:flex-end;gap:8px";
+  dialog.append(heading, form);
+  function button2(text2, click2, name) {
+    const control = document.createElement("button");
+    control.type = "button";
+    control.textContent = text2;
+    control.style.cssText = "flex:none;white-space:nowrap;cursor:pointer;padding:4px 8px;border-radius:4px";
+    control.onclick = click2;
+    if (name) {
+      control.setAttribute("aria-label", name);
+      control.title = name;
+    }
+    return control;
+  }
+  let revision2;
+  const dismiss = () => dialog.close();
+  function open(id, mode) {
+    const snapshot = state();
+    const index = snapshot.tabs.findIndex((tab2) => tab2.id === id);
+    if (index === -1) return;
+    const tab = snapshot.tabs[index];
+    revision2 = snapshot.revision;
+    const title = mode === "actions" ? "View actions" : mode === "rename" ? "Rename view" : "Close tab";
+    dialog.setAttribute("aria-label", title);
+    const duplicate = snapshot.tabs.some((other) => other.id !== id && other.title === tab.title);
+    heading.textContent = title + " \xB7 " + tab.title + (duplicate ? " (" + (index + 1) + ")" : "");
+    const cancel = button2("Cancel", dismiss);
+    const commit = (action, name) => {
+      dismiss();
+      submit(action, tab.id, snapshot.revision, name);
+    };
+    form.onsubmit = (event) => event.preventDefault();
+    let initial = cancel;
+    if (mode === "rename") {
+      const input = document.createElement("input");
+      input.setAttribute("aria-label", "View title");
+      input.style.cssText = "width:100%;box-sizing:border-box;padding:6px";
+      input.value = tab.title;
+      const save = button2("Rename", () => form.requestSubmit());
+      input.oninput = () => {
+        save.disabled = !input.value.trim();
+      };
+      form.onsubmit = (event) => {
+        event.preventDefault();
+        if (input.value.trim()) commit("rename", input.value.trim());
+      };
+      form.replaceChildren(input, cancel, save);
+      initial = input;
+    } else if (mode === "close") {
+      const notice = document.createElement("span");
+      notice.textContent = "This removes the tab from every display of this collection and closes its pinned windows. Unsaved work may be lost. Python references to the view remain usable.";
+      form.replaceChildren(notice, cancel, button2("Close tab", () => commit("close")));
+    } else {
+      const rename = button2("Rename view", () => open(id, "rename"));
+      const left = button2("Move left", () => commit("left"));
+      const right = button2("Move right", () => commit("right"));
+      left.disabled = index === 0;
+      right.disabled = index === snapshot.tabs.length - 1;
+      const copy = button2("Duplicate view", () => commit("duplicate"));
+      const note4 = document.createElement("small");
+      note4.textContent = "Duplicate view copies the molecular system and compatible scene settings. Movie recipes and add-on drafts stay with the original.";
+      form.replaceChildren(rename, copy, left, right, note4, cancel);
+      initial = rename;
+    }
+    if (!dialog.open) dialog.showModal();
+    initial.focus();
+    if (initial instanceof HTMLInputElement) initial.select();
+  }
+  const add = button2("+ New view", () => submit("new", state().active.id, state().revision), "New view");
+  const actions = button2("\u22EF", () => open(state().active.id, "actions"), "View actions");
+  const close = button2("\xD7", () => open(state().active.id, "close"), "Close tab");
+  for (const control of [actions, close]) control.setAttribute("aria-haspopup", "dialog");
+  bar.append(label2, navigation, add, actions, close, dialog);
+  return {
+    bar,
+    open,
+    shift(id, direction) {
+      submit(direction, id, state().revision);
+    },
+    update(ready) {
+      const snapshot = state();
+      if (dialog.open && revision2 !== snapshot.revision) dismiss();
+      label2.hidden = snapshot.tabs.length !== 1;
+      label2.textContent = label2.hidden ? "" : snapshot.tabs[0].title;
+      for (const control of [add, actions, close]) control.disabled = !ready;
+    }
+  };
+}
+
 // src/ui/collection-surface.ts
 var collectionCanvases = /* @__PURE__ */ new WeakMap();
 async function findCanvas(source, signal) {
@@ -201599,7 +201701,6 @@ var collectionSurface = {
     el.dataset.molsysviewerCollection = collectionId;
     const navigation = document.createElement("div");
     navigation.setAttribute("role", "tablist");
-    navigation.style.cssText = "display:flex;overflow-x:auto;gap:4px;padding:3px;margin-bottom:4px";
     const viewport = document.createElement("div");
     viewport.style.position = "relative";
     viewport.id = clientId + "-panel";
@@ -201608,14 +201709,30 @@ var collectionSurface = {
     const retry = document.createElement("button");
     retry.textContent = "Retry";
     retry.hidden = true;
-    el.append(navigation, viewport, status, retry);
     let current2, pending, disposed = false;
     const parked = /* @__PURE__ */ new Map();
     const windows = /* @__PURE__ */ new Map();
     const state = () => model.get("state");
     const send = (type3, content = {}) => model.send({ type: type3, collection_id: collectionId, client_id: clientId, ...content });
+    const actions = createTabActions(navigation, state, (action, id, revision2, title) => {
+      if (disposed || !current2 || pending || current2.target.id !== state().active.id) return;
+      status.textContent = "";
+      send("edit_tab", {
+        action,
+        view_id: id,
+        mount_id: current2.canvas.id,
+        revision: revision2,
+        title,
+        confirmed: action === "close",
+        generation: state().generation,
+        ticket: createSecureRuntimeId("edit")
+      });
+    });
+    el.append(actions.bar, viewport, status, retry);
+    let renameAfterDraw;
     function select2(id) {
       if (!current2 || disposed) return;
+      if (current2.target.id === id && !pending) return;
       send("select", {
         view_id: id,
         mount_id: current2.canvas.id,
@@ -201711,6 +201828,16 @@ var collectionSurface = {
       const index = tabs.findIndex((tab) => tab === event.target);
       if (index < 0) return;
       const last4 = tabs.length - 1;
+      const id = tabs[index].dataset.viewId;
+      if (event.key === "F2" || event.key === "Delete" || event.shiftKey && (event.key === "ArrowLeft" || event.key === "ArrowRight")) {
+        event.preventDefault();
+        event.stopPropagation();
+        if (event.repeat || pending) return;
+        if (event.key === "F2") actions.open(id, "rename");
+        else if (event.key === "Delete") actions.open(id, "close");
+        else actions.shift(id, event.key === "ArrowLeft" ? "left" : "right");
+        return;
+      }
       let next;
       switch (event.key) {
         case "ArrowRight":
@@ -201744,6 +201871,7 @@ var collectionSurface = {
     });
     function refreshTabs() {
       const { tabs, title } = state();
+      actions.update(!pending && current2?.target.id === state().active.id);
       navigation.setAttribute("aria-label", title);
       const focused = navigation.contains(document.activeElement) ? document.activeElement : null;
       const present = new Set(tabs.map((tab) => tab.id));
@@ -201768,7 +201896,14 @@ var collectionSurface = {
           button2.setAttribute("aria-controls", viewport.id);
           button2.dataset.viewId = tab.id;
           button2.style.cssText = "flex:none;white-space:nowrap;cursor:pointer";
-          button2.onclick = () => select2(tab.id);
+          button2.setAttribute("aria-keyshortcuts", "F2 Delete Shift+ArrowLeft Shift+ArrowRight");
+          button2.onclick = (event) => {
+            if (event.detail < 2) select2(tab.id);
+          };
+          button2.ondblclick = () => {
+            if (current2?.target.id === tab.id) actions.open(tab.id, "rename");
+            else renameAfterDraw = tab.id;
+          };
         }
         if (navigation.children[index] !== button2) navigation.insertBefore(button2, navigation.children[index] ?? null);
         const duplicate = tabs.some((other) => other.id !== tab.id && other.title === tab.title);
@@ -201786,6 +201921,7 @@ var collectionSurface = {
         viewport.setAttribute("role", "tabpanel");
         viewport.setAttribute("aria-labelledby", selected.id);
         if (focused && !focused.isConnected) focusTab(selected);
+        else if (focused instanceof HTMLButtonElement && document.activeElement !== focused) focusTab(focused);
       } else {
         viewport.removeAttribute("role");
         viewport.removeAttribute("aria-labelledby");
@@ -201805,6 +201941,8 @@ var collectionSurface = {
       status.textContent = "";
       retry.hidden = true;
       refreshTabs();
+      if (renameAfterDraw === current2.target.id) actions.open(current2.target.id, "rename");
+      renameAfterDraw = void 0;
       for (const mode of windows.keys()) retarget(mode);
       refreshPopups();
       send("mounted", { view_id: current2.target.id, mount_id: current2.canvas.id, ticket: operation2.ticket, generation });
@@ -201814,6 +201952,7 @@ var collectionSurface = {
       const abort2 = new AbortController();
       const timer2 = setTimeout(() => abort2.abort(new Error("The view did not finish drawing.")), 3e4);
       const operation2 = pending = { target, ticket, explicit, abort: abort2, timer: timer2 };
+      actions.update(false);
       let host;
       try {
         const retained = parked.get(target.id);
@@ -201870,10 +202009,12 @@ var collectionSurface = {
         else install(operation2, generation);
       } catch (error2) {
         if (pending !== operation2 || disposed) return;
+        renameAfterDraw = void 0;
         const mountId = operation2.surface?.canvas.id ?? "unbound";
         retireSwitch();
         host?.remove();
         status.textContent = "Could not display this view.";
+        actions.update(current2?.target.id === state().active.id);
         retry.hidden = explicit || !!current2 && current2.target.id === state().active.id;
         if (explicit) send("failed", { view_id: target.id, mount_id: mountId, ticket, generation: state().generation });
         else if (!current2) send("unmounted");
@@ -201894,11 +202035,14 @@ var collectionSurface = {
       if (disposed || value?.collection_id !== collectionId || value.client_id !== clientId) return;
       if (value.type === "prepare") void prepare({ id: value.id, model_id: value.model_id }, value.ticket, true);
       if (value.type === "abort" && pending?.ticket === value.ticket) {
+        renameAfterDraw = void 0;
         retireSwitch();
         synchronize();
       }
       if (value.type === "commit" && pending && pending.ticket === value.ticket) install(pending, value.generation);
       if (value.type === "failed") status.textContent = "Could not switch views.";
+      if (value.type === "edit_failed") status.textContent = "Could not update this tab. Check the active view and try again.";
+      if (value.type === "empty_view") status.textContent = "Load a molecular system before duplicating this view.";
     }
     retry.onclick = () => {
       send("mounting");

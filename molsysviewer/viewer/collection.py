@@ -180,12 +180,23 @@ class Viewer:
     def add_view(self, view: View, *, skip_digestion: bool = False) -> None:
         """Append a detached view and keep the current selection."""
         with _MEMBERSHIP_LOCK:
-            self._require_open()
-            if self._native_host is not None:
-                raise RuntimeError("This Qt window supports a single view.")
-            self._check_new_view(view)
-            self._views.append(view)
-            view._viewer = self
+            self._append_view(view)
+            self._publish_membership()
+
+    def _append_view(self, view):
+        self._require_open()
+        if self._native_host is not None:
+            raise RuntimeError("This Qt window supports a single view.")
+        self._check_new_view(view)
+        self._views.append(view)
+        view._viewer = self
+
+    def _shift_view(self, view, offset):
+        """Move a tab one position under the membership lock, keeping its identity."""
+        index = self._member_index(view)
+        destination = index + offset
+        if 0 <= destination < len(self._views):
+            self._views.insert(destination, self._views.pop(index))
             self._publish_membership()
 
     @signal(tags=["viewer", "collection"])

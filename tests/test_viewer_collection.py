@@ -238,6 +238,111 @@ def test_retired_collection_output_releases_its_python_owner():
     assert output.comm is None
 
 
+def test_tab_actions_reject_stale_identity_and_preserve_detached_members(tmp_path):
+    with msv.demo["dialanine"] as A, msv.demo["pentalanine"] as B, msv.Viewer(A, B) as owner:
+        A.title = B.title = "Trial"
+        owner.save_project(tmp_path / "before.msvp")
+        output = owner.show()
+        binding = {
+            "collection_id": output.collection_id,
+            "client_id": "first",
+            "view_id": A.id,
+            "mount_id": "first-mount",
+            "ticket": "initial",
+            "generation": output.state["generation"],
+        }
+
+        def notify(kind, **fields):
+            output._route(output, {**binding, "type": kind, "revision": output.state["revision"], **fields}, [])
+
+        for kind in ("mounting", "bind", "mounted"):
+            notify(kind)
+        before = output.state["revision"]
+        for fields in (
+            {"collection_id": "other"},
+            {"client_id": "other"},
+            {"mount_id": "retired"},
+            {"generation": 0},
+            {"revision": False},
+            {"view_id": "unknown"},
+            {"confirmed": 1},
+        ):
+            notify("edit_tab", action="close", **{"confirmed": True, **fields})
+        notify("edit_tab", action="rename", title="  ")
+        notify("edit_tab", action="left")
+        assert owner.views == (A, B) and A.title == B.title == "Trial"
+        assert output.state["revision"] == before and not owner.project_dirty
+        notify("edit_tab", action="right")
+        assert owner.views == (B, A) and owner.active_view is A and owner.project_dirty
+        notify("edit_tab", action="left", revision=before)
+        assert owner.views == (B, A)
+        notify("edit_tab", action="rename", view_id=B.id, title="  Renamed  ")
+        assert B.title == "Renamed" and owner.active_view is A
+        notify("edit_tab", action="close", view_id=B.id, confirmed=True)
+        assert owner.views == (A,) and B.viewer is None and not B.closed
+        assert B.molsys.get_n_atoms() == 62
+        owner.add_view(B)
+        notify("edit_tab", action="close", view_id=B.id, confirmed=True, revision=before)
+        assert owner.views == (A, B)
+
+
+def test_new_and_duplicate_tabs_commit_only_after_draw_and_clean_up_on_failure():
+    import numpy as np
+
+    async def exercise():
+        with msv.demo["pentalanine"] as seed, seed.extract(structure_indices=[0, 8, 3]) as A, msv.Viewer(A) as owner:
+            A.title = "Original"
+            A.player.go_to_structure(2)
+            A.shapes.add_sphere(tag="center")
+            output = owner.show()
+
+            def notify(kind, *, view=A, mount="original", ticket="initial", **fields):
+                output._route(
+                    output,
+                    {
+                        "type": kind,
+                        "collection_id": output.collection_id,
+                        "client_id": "notebook",
+                        "view_id": view.id,
+                        "mount_id": mount,
+                        "ticket": ticket,
+                        "generation": output.state["generation"],
+                        "revision": output.state["revision"],
+                        **fields,
+                    },
+                    [],
+                )
+
+            for kind in ("mounting", "bind", "mounted"):
+                notify(kind)
+            notify("edit_tab", action="new")
+            pending = output._pending
+            assert owner.views == (A,) and pending.view.viewer is None
+            notify("failed", view=pending.view, ticket=pending.request.request_id, mount="unbound")
+            assert pending.view.closed and output._pending is None and owner.views == (A,)
+            notify("edit_tab", action="duplicate")
+            abandoned = output._pending
+            A.title = "Changed"
+            assert abandoned.view.closed and output._pending is None and owner.views == (A,)
+            notify("edit_tab", action="duplicate")
+            with output._pending.view as duplicate:
+                draw = dict(view=duplicate, mount="copy", ticket=output._pending.request.request_id)
+                notify("bind", **draw)
+                assert owner.views == (A,) and duplicate.viewer is None
+                notify("drawn", structure_index=2, **draw)
+                notify("mounted", **draw)
+                assert output._pending is None and owner.views == (A, duplicate) and owner.active_view is duplicate
+                assert duplicate.title == "Changed copy" and duplicate.player.index == 2
+                assert duplicate.id != A.id and duplicate.molsys is not A.molsys
+                assert duplicate.export_state()["shapes"] == A.export_state()["shapes"]
+                original = np.asarray(A.molsys.structures.coordinates.magnitude)
+                copied = np.asarray(duplicate.molsys.structures.coordinates.magnitude)
+                np.testing.assert_array_equal(original, copied)
+                assert not np.shares_memory(original, copied)
+
+    asyncio.run(exercise())
+
+
 def test_late_draw_and_other_output_cannot_commit_the_selected_view():
     async def exercise():
         with msv.demo["dialanine"] as A, msv.demo["pentalanine"] as B, msv.Viewer(A, B) as viewer:
@@ -383,6 +488,7 @@ def test_independent_collection_tabs_in_jupyterlab(tmp_path):
         "redisplayed": True,
         "frames": [5, 0],
         "duplicate_titles": True,
+        "tab_actions": True,
     }
 
 

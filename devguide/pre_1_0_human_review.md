@@ -98,6 +98,13 @@ To continue with the original 181L after the single-view check, use the
 [collection tutorial](../docs/content/user/viewer/collections.md) for the
 window controls and keep the original output visible.
 
+Before adding the peptide, try **New view** on the single-view layout.
+Rename the empty tab with **F2**. Move it left and right with **Shift**
+and the arrow keys. Cancel **Close tab**, then confirm it. Check that
+the original scene remains. In **View actions** (⋯), duplicate 181L,
+check its camera and atom count, then close only the copy. Resume the
+steps below with the original 181L as the sole member.
+
 1. Name the original and add a second molecule in a new cell. Check that
    both tabs appear in the original output and that it still shows 181L.
 

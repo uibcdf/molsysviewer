@@ -66,4 +66,26 @@ assert left.show() is None and right.show() is None
 assert B.player.index == 5 and C.player.index == 1
 print('SAME_OBJECTS')
 """,
+        """
+copy = left.active_view
+assert left.views == (B, A, copy) and copy.title == 'Peptide copy'
+assert B.player.index == copy.player.index == 5 and copy.molsys is not B.molsys
+assert right.views == originals[1] and right.active_view is D
+print('INDEPENDENT_COPY')
+B.show()
+""",
+        """
+assert left.views == (A, left.active_view) and left.active_view.molsys is None
+assert B.viewer is copy.viewer is None and not B.closed and not copy.closed
+assert B.player.index == 5 and B.title == 'Peptide'
+assert right.views == originals[1] and right.active_view is D
+empty = left.active_view
+print('TAB_ACTIONS')
+""",
+        """
+assert len(left.views) == 1 and left.active_view is not empty
+assert left.active_view.molsys is None and empty.viewer is None and not empty.closed
+assert A.viewer is None and not A.closed and A.molsys.get_n_atoms() == 22
+print('FRESH_WELCOME')
+""",
     ]

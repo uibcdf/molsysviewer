@@ -37,6 +37,7 @@ class _Activation:
     timer: object = None
     transfer: tuple | None = None
     source_generation: int | None = None
+    created_at: int | None = None
 
 
 @dataclass
@@ -103,6 +104,7 @@ class CollectionPresentation(anywidget.AnyWidget):
             self._active_id = view.id
         self.state = {
             "title": self._owner.title,
+            "revision": self._owner._membership_revision,
             "tabs": [{"id": member.id, "title": member.title} for member in self._owner.views],
             "active": self._record(view, active_output),
             "generation": self._generation,
@@ -117,7 +119,7 @@ class CollectionPresentation(anywidget.AnyWidget):
         if self.requested or self.has_clients:
             self._publish()
 
-    def activate(self, view, *, timeout=30.0, client=None, transfer=None):
+    def activate(self, view, *, timeout=30.0, client=None, transfer=None, created=False):
         if client is None:
             client = next((key for key, value in self._clients.items() if value.visible is not None), None)
         if client is None or client not in self._clients or self._clients[client].visible is None:
@@ -130,6 +132,8 @@ class CollectionPresentation(anywidget.AnyWidget):
             endpoint_id=client, reply_event="collection_presented", revision=uuid4().hex, timeout=timeout
         )
         pending = self._pending = _Activation(request, view, stamp, transfer=transfer)
+        if created:
+            pending.created_at = self._owner._membership_revision
         if transfer is not None and transfer[0]._presentation is not None:
             pending.source_generation = transfer[0]._presentation._generation
         try:
@@ -150,6 +154,8 @@ class CollectionPresentation(anywidget.AnyWidget):
         pending, self._pending = self._pending, None
         if pending.timer is not None:
             pending.timer.cancel()
+        if pending.created_at is not None and not pending.drawn and pending.view.viewer is None:
+            pending.view.close()
         return pending
 
     def _reply(self, pending, *, ok):
@@ -166,6 +172,39 @@ class CollectionPresentation(anywidget.AnyWidget):
 
     def _send_to_client(self, client, kind, **fields):
         self.send({"type": kind, "collection_id": self.collection_id, "client_id": client, **fields})
+
+    def _edit_tab(self, client, target, content):
+        """Apply a notebook action only to the collection revision the user saw."""
+        owner = self._owner
+        revision = content.get("revision")
+        if type(revision) is not int or revision != owner._membership_revision or self._pending is not None:
+            self._send_to_client(client, "edit_failed")
+            return
+        view = next((member for member in owner.views if member.id == target), None)
+        if view is None or view.closed:
+            return
+        action = content.get("action")
+        if action == "rename":
+            view.title = content.get("title")
+        elif action in ("left", "right"):
+            owner._shift_view(view, -1 if action == "left" else 1)
+        elif action == "close" and content.get("confirmed") is True:
+            owner.remove_view(view)
+        elif action in ("new", "duplicate") and view is owner.active_view:
+            # Keep the new object private until its first successful draw. A
+            # failed or superseded request must leave no tab or widget behind.
+            if action == "duplicate" and view.molsys is None:
+                self._send_to_client(client, "empty_view")
+                return
+            created = view.extract() if action == "duplicate" else owner._empty_view()
+            try:
+                if action == "duplicate":
+                    created.title = f"{view.title} copy"
+                self.activate(created, client=client, created=True)
+            except BaseException:
+                if not created.closed:
+                    created.close()
+                raise
 
     def _route(self, widget, content, buffers):
         if not isinstance(content, dict):
@@ -222,7 +261,14 @@ class CollectionPresentation(anywidget.AnyWidget):
                 and ticket == pending.request.request_id
                 and target == pending.view.id
             )
-            if kind == "select":
+            if kind == "edit_tab":
+                if binding.visible != (self._generation, mount):
+                    return
+                try:
+                    self._edit_tab(client, target, content)
+                except (ValueError, RuntimeError, TypeError):
+                    self._send_to_client(client, "edit_failed")
+            elif kind == "select":
                 if binding.visible != (self._generation, mount):
                     return
                 view = next((member for member in self._owner.views if member.id == target), None)
@@ -285,13 +331,18 @@ class CollectionPresentation(anywidget.AnyWidget):
             return
         if (
             pending.view.closed
-            or (pending.transfer is None and pending.view not in self._owner.views)
+            or (pending.transfer is None and pending.created_at is None and pending.view not in self._owner.views)
             or _scene_stamp(pending.view) != pending.stamp
             or content.get("structure_index") != pending.stamp[2]
         ):
             self.requests.cancel(pending.request)
             return
-        if pending.transfer is not None:
+        if pending.created_at is not None:
+            if pending.created_at != self._owner._membership_revision or pending.view.viewer is not None:
+                self.requests.cancel(pending.request)
+                return
+            self._owner._append_view(pending.view)
+        elif pending.transfer is not None:
             source, position = pending.transfer
             if pending.source_generation != getattr(source._presentation, "_generation", None):
                 self.requests.cancel(pending.request)
