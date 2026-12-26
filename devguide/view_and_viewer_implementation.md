@@ -25,7 +25,10 @@ on Nauta through JupyHop with a fresh Ixtlilton kernel. The [review notebook](de
 starts with 181L already loaded. Keep the
 [earlier observations](pre_1_0_human_review.md) with their original dates.
 
-**Evidence.** The [December 26 checks](#december-26-collection-controls)
+**Evidence.** The [public examples and add-on checks](#december-26-public-examples-and-add-ons)
+include the 181L benzene selection, repeated-frame contact example and
+automatic cancellation of a point when leaving its tab.
+The [December 26 checks](#december-26-collection-controls)
 cover the new controls and project fixes through `58d7d5cf`. The earlier
 [feedback and lifecycle checks](#integrated-source-checks) used
 `cac84a8ae4f09ad3e64b1863f26ed747c70519a5`.
@@ -424,7 +427,7 @@ published versions after the installed checks.
 | Consumer | Source receiving and remaining work |
 | --- | --- |
 | MolSysMT | The [shared command](https://git.uibcdf.org/MolI/molsysmt/src/commit/4c120436103b1086668e751b2431c5b71cadd73a/devtools/scripts/check_viewer_pair.py) passed 44/44 from the two Git trees, including both import orders and 181L. |
-| OpenCASTp | The owner accepted `migration/view-class` at `078140c192286741a81726db97151a5cad779c09` for development. The mixed notebook exercised this source. Both providers now include the change. The owner can fast-forward from `a5422a58`. |
+| OpenCASTp | The owner accepted `migration/view-class` at `078140c192286741a81726db97151a5cad779c09` for development. The mixed notebook exercised this source. On December 26 the owner fast-forwarded [main](https://git.uibcdf.org/MolI/opencastp/commit/078140c192286741a81726db97151a5cad779c09) from `a5422a58`. MolSysViewer confirmed the Forgejo branch head. |
 | Sabueso | The published change `79e0f55f` passed both [3PTB recordings](#native-results-and-client-receiving). |
 | PharmacophoreMT | The owner published [fbbf1a8d](https://git.uibcdf.org/MolI/pharmacophoremt/commit/fbbf1a8dd5022e7caff71bb41c6297b658167ae6) and reported 13 cases on the main pair. These include both discovery orders, the optional dependency, point placement and explicit cancellation. |
 | ElastNetMT | The owner accepted [437b2f2b](https://git.uibcdf.org/MolI/elastnetmt/commit/437b2f2b808fc1d478fb75165cbefe6d22f2bef2) for development after 29 checks against the main pair. On December 26 the owner confirmed publication in [main at ef376ef0](https://git.uibcdf.org/MolI/elastnetmt/commit/ef376ef07f1d6bdc6edf22191d323d86a8744622). The subsequent changes cover documentation and evidence. |
@@ -441,8 +444,8 @@ exercise cleanup. Draft restoration needs the providers' opt-in hooks.
 Use the [legacy panel policy](view_and_viewer_work_plan.md#panel-lifecycle)
 when testing those windows. The PharmacophoreMT control rejected a
 confirmation from the other view and a late confirmation following
-explicit cancellation. Automatic cancellation during a browser switch
-remains a separate check.
+explicit cancellation. The [December 26 browser test](#december-26-public-examples-and-add-ons)
+verified automatic cancellation on a tab switch.
 
 ### Paired form control
 
@@ -1092,6 +1095,62 @@ shared check passed 44/44 on clean Git exports of `58d7d5cf` and
 MolSysMT `bde4e73bb`. Leave package floors and the final 1.0 pair for
 the separate candidate decision. Hosted CI, final suites, human review
 and editorial acceptance remain open.
+
+### December 26 public examples and add-ons
+
+**Done at development scope.** The first expanded run failed on 23 of
+49 Markdown guides. It exposed two API defects. The quantities helpers
+checked backend names against molecular forms and rejected their own
+defaults. Complementary regions rejected a representation accepted by
+other region operations. The fixes in `e6cccbba` exercise both routes
+with normal argument validation.
+
+The [guide tests](../tests/test_documentation_pages_run.py) in
+`4adfd912` cover all 60 user Markdown pages with ordinary Python blocks.
+They run 51 pages in order and five with their companion files in fresh
+interpreters. The four remaining pages have separate requirements.
+The collection examples ran in JupyterLab. The Movie checks ran authoring
+through the structural section and exported an offline HTML movie. Live
+preview, encoder output and the figure workbench keep their own host
+checks. The [README](../README.md#quick-start) now starts with local
+181L. The contact example checks source frames `[0, 8, 3, 0, 8]` and
+counts `[1, 0, None, 1, None]`, preserving the distinction between
+measured absence and gaps in coverage.
+
+The [API resolver](../scripts/api_resolver.py) found no unresolved
+references across 573 source fragments and files. This static pass
+checks names, inspectable signatures and literal catalog lookups.
+Strict Sphinx built the tracked documentation in a disposable copy.
+All 26 placements of 13 scenes matched the site inventory. No deployment
+or regeneration of the scenes was part of this check.
+
+The [placement test](../tests/_jupyter_point_placement_tabs.py) in
+`9ca2f6b3` used PharmacophoreMT `fbbf1a8d` in JupyterLab and headless
+Chromium. It checked the paths and SHA-256 hashes of the selected kernel
+modules at startup and after returning to A. Put `viewer.show()` last in the cell.
+Use the origin plane on an empty canvas so the ray intersects it within
+the clipping interval. Switching from A to B retired A’s draft without
+an explicit cancel. Replayed late confirmations on both views created
+nothing. A real pointer drag and confirmation on B created exactly one
+revision with one point on the plane. Returning to A left zero revisions
+on A, one on B and no draft. Both placement profiles and the mixed
+OpenCASTp and collection documentation profiles released their processes.
+
+The focused runs covered 234 distinct passing test cases on Linux with
+Python 3.14.10, counting repeated tests once after the fixes. MolSysMT
+was an active development checkout during documentation edits. These
+results establish source behaviour only. Keep the hosted run, full
+suites, human review and exact installed pair for their agreed checkpoints.
+
+Repeat the principal checks in `MolI_dev@3.14` with the optional
+providers available. Use a clean disposable checkout for Sphinx.
+
+```bash
+python -B scripts/api_resolver.py README.md docs/
+python -B -m pytest --receptor=llm tests/test_documentation_pages_run.py tests/test_api_resolver.py tests/test_readme_quickstart_runs.py
+MOLSYSVIEWER_JUPYTER_TEST=1 python -B -m pytest --receptor=llm tests/test_point_placement.py tests/integration/test_opencastp_panel_lifetime.py tests/test_viewer_collection.py::test_collection_mixed_in_jupyterlab tests/test_viewer_collection.py::test_collection_documentation_in_jupyterlab
+python -B -m sphinx -b html -W -q docs docs/_build/html
+```
 
 ## Checking a documentation handoff
 

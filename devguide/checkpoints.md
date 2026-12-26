@@ -2,6 +2,15 @@
 
 ## Resume in one page
 
+**2026-12-26 — Public examples and add-on checks completed.** The
+[example audit](view_and_viewer_implementation.md#december-26-public-examples-and-add-ons)
+covers 56 executable Markdown guides, live collection examples, Movie
+authoring and offline HTML. Switching tabs cancelled PharmacophoreMT’s
+unconfirmed point. OpenCASTp integrated `View` on its main branch.
+Resume the joint editorial review at MolSysMT **Tools → Basic → Convert**,
+then review MolSysViewer with Diego. Keep the human walkthrough in 7.2
+and the later installed-pair decision separate.
+
 **2026-12-26 — Notebook controls and project recovery.** The
 [audit follow-up](view_and_viewer_implementation.md#december-26-collection-controls)
 covers MSVP scientific edits, stale Movie recipes, companion closure,
