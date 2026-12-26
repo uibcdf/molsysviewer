@@ -1,5 +1,7 @@
 """Qualify result window ownership independently of visible Qt/GPU receiving."""
 
+import hashlib
+import importlib.util
 import json
 import os
 import subprocess
@@ -7,6 +9,37 @@ import sys
 from pathlib import Path
 
 import pytest
+
+
+@pytest.mark.qt_runtime
+def test_project_close_with_a_live_native_canvas(tmp_path):
+    if os.environ.get("MOLSYSVIEWER_QT_GPU_TEST") != "1":
+        pytest.skip("Select the native display guard with MOLSYSVIEWER_QT_GPU_TEST=1.")
+    origins = {}
+    for name in (
+        "molsysviewer",
+        "molsysviewer.standalone_qt.project_close",
+        "molsysviewer.viewer.project_review",
+        "molsysviewer.project",
+        "molsysmt",
+        "molsysmt._rust",
+    ):
+        source = Path(importlib.util.find_spec(name).origin).resolve()
+        origins[name] = (str(source), hashlib.sha256(source.read_bytes()).hexdigest())
+    (tmp_path / "origins.json").write_text(json.dumps(origins))
+    env = dict(os.environ)
+    env["PYTHONPATH"] = os.pathsep.join(filter(None, [str(Path(__file__).resolve().parents[1]), env.get("PYTHONPATH")]))
+    child = subprocess.run(
+        [sys.executable, "-B", str(Path(__file__).with_name("_qt_project_close.py")), str(tmp_path)],
+        capture_output=True,
+        text=True,
+        env=env,
+        timeout=140,
+    )
+    assert child.returncode == 0, child.stdout + child.stderr
+    report = json.loads((tmp_path / "native.json").read_text())
+    assert report["platform"] not in {"offscreen", "minimal"}
+    assert report["renderer"] and "swiftshader" not in report["renderer"].lower()
 
 
 @pytest.mark.qt_runtime

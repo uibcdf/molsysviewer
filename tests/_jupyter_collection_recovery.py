@@ -1,5 +1,6 @@
 """Reopen both project files in a second, isolated IPython kernel."""
 
+import json
 import os
 import shutil
 import tempfile
@@ -22,7 +23,8 @@ def check_recovery(output):
         client.start_channels()
         try:
             client.wait_for_ready(timeout=20)
-            result = client.execute_interactive(_CHECKS, timeout=60)
+            origins = json.loads((output / "mixed-origins.json").read_text(encoding="utf-8"))
+            result = client.execute_interactive(f"expected = {origins!r}\n" + _CHECKS, timeout=60)
             assert result["content"]["status"] == "ok"
         finally:
             client.stop_channels()
@@ -33,6 +35,16 @@ _CHECKS = """
 import io, json, zipfile, numpy as np, molsysviewer as msv
 from molsysmt import pyunitwizard as puw
 from contextlib import ExitStack
+from hashlib import sha256
+from importlib.util import find_spec
+from pathlib import Path
+
+def check_inputs():
+    for module, (origin, digest) in expected.items():
+        path = Path(find_spec(module).origin).resolve()
+        assert path == Path(origin).resolve() and sha256(path.read_bytes()).hexdigest() == digest, module
+
+check_inputs()
 with ExitStack() as stack:
     original = stack.enter_context(msv.demo['181L'])
     xyz = puw.get_value(original.get_coordinates(), to_unit='nm')
@@ -65,5 +77,6 @@ with ExitStack() as stack:
         if name=='mixed-live.msvp':
             assert a.export_state()['view']['camera'] and p.export_state()['view']['camera']
     assert len(ids)==10
+check_inputs()
 print('Fresh kernel: two projects, ten distinct views. Verified.')
 """

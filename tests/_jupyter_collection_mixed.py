@@ -1,10 +1,12 @@
 """Real provider work held across two independent popup target changes."""
 
+import json
 import runpy
 from pathlib import Path
 
 
 def notebook_cells(output, expected):
+    (output / "mixed-origins.json").write_text(json.dumps(expected), encoding="utf-8")
     cells = runpy.run_path(str(Path(__file__).with_name("_jupyter_collection_popups.py")))["notebook_cells"](
         output, expected, mixed=True
     )

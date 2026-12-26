@@ -91,7 +91,7 @@ def _install_host_actions(*, window, webview, qt, current_state, html_path, curr
     bind("new_view", "New view", "Ctrl+N", new_view)
     bind("open_file", "Open file", "Ctrl+O", open_file)
     bind("restore_last", "Restore last source", "Ctrl+Shift+R", restore_last)
-    bind("close", "Close window", "Ctrl+W", window.close)
+    bind("close", "Close window", "Ctrl+W", window._request_project_close)
     bind("studio", "Open Studio", "Ctrl+1", lambda: panel("navigate"))
     bind("addons", "Open Add-ons", "Ctrl+2", lambda: panel("addons"))
     bind("export_html", "Export HTML", "Ctrl+Shift+S", lambda: export("html"))

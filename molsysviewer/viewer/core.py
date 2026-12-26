@@ -217,6 +217,10 @@ class View(
             if self._viewer is not None:
                 self._viewer._publish_membership()
 
+    def _project_edited(self):
+        if self._viewer is not None:
+            self._viewer._project_edited()
+
     @signal(tags=["viewer"])
     @digest()
     def close(self, *, skip_digestion: bool = False) -> None:
@@ -1980,6 +1984,8 @@ class View(
                 # the scene owner rather than mutating a concurrent edit.
                 self._check_binary_structure_ack_timeout()
                 self._handle_frontend_event_guarded(content, _frame_receipt=_frame_receipt)
+                if event in ("trajectory_frame_changed", "interaction_context_action"):
+                    self._project_edited()
 
     def _handle_frontend_event_guarded(self, content: Mapping[str, Any], *, _frame_receipt=None) -> None:
         if self.closed:

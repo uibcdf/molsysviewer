@@ -1,6 +1,6 @@
 import { createSecureRuntimeId } from "../messages/popup-channel";
 import { mountPresentation } from "./presentation-surface";
-import { createTabActions } from "./collection-tab-actions";
+import { createTabActions, markProjectTab } from "./collection-tab-actions";
 import type { CollectionDraw } from "../messages/runtime-router";
 import type { PopupHostManager } from "../managers/popup-host";
 import type { PopupMode, PopupPolicy, PopupTarget } from "../messages/popup-channel";
@@ -66,11 +66,11 @@ export const collectionSurface = {
         const state = (): CollectionState => model.get("state");
         const send = (type: string, content = {}) =>
             model.send({ type, collection_id: collectionId, client_id: clientId, ...content });
-        const actions = createTabActions(navigation, state, (action, id, revision, title) => {
-            if (disposed || !current || pending || current.target.id !== state().active.id) return;
+        const actions = createTabActions(navigation, state, (action, id, revision, fields) => {
+            if (disposed || !current || pending || current.target.id !== state().active.id || revision !== state().revision) return;
             status.textContent = "";
-            send("edit_tab", { action, view_id: id, mount_id: current.canvas.id, revision, title,
-                confirmed: action === "close", generation: state().generation, ticket: createSecureRuntimeId("edit") });
+            send("edit_tab", { action, view_id: id, mount_id: current.canvas.id, revision,
+                generation: state().generation, ticket: createSecureRuntimeId("edit"), ...fields });
         });
         el.append(actions.bar, viewport, status, retry);
         let renameAfterDraw: string | undefined;
@@ -162,6 +162,13 @@ export const collectionSurface = {
         }
 
         const buttons = new Map<string, HTMLButtonElement>();
+        function indicate() {
+            const changes = model.get("project_status") ?? {};
+            actions.indicate(changes);
+            const categories = new Map<string, string[]>();
+            for (const item of changes.views ?? []) categories.set(item.id, item.changes);
+            for (const [id, button] of buttons) markProjectTab(button, categories.get(id));
+        }
         function focusTab(button: HTMLButtonElement) {
             for (const item of buttons.values()) item.tabIndex = item === button ? 0 : -1;
             button.focus({ preventScroll: true });
@@ -254,6 +261,7 @@ export const collectionSurface = {
                 button.tabIndex = (focused?.isConnected ? focused === button : active) ? 0 : -1;
             }
             navigation.style.display = buttons.size > 1 ? "flex" : "none";
+            indicate();
             const selected = current && buttons.get(current.target.id);
             if (tabs.length > 1 && selected) {
                 viewport.setAttribute("role", "tabpanel");
@@ -368,6 +376,12 @@ export const collectionSurface = {
 
         function message(value: any) {
             if (disposed || value?.collection_id !== collectionId || value.client_id !== clientId) return;
+            if (value.type === "collection_closed") {
+                dispose();
+                el.textContent = "Project closed.";
+                return;
+            }
+            actions.receive(value);
             if (value.type === "prepare") void prepare({ id: value.id, model_id: value.model_id }, value.ticket, true);
             if (value.type === "abort" && pending?.ticket === value.ticket) {
                 renameAfterDraw = undefined;
@@ -381,13 +395,17 @@ export const collectionSurface = {
         }
         retry.onclick = () => { send("mounting"); synchronize(); };
         model.on("change:state", synchronize);
+        model.on("change:project_status", indicate);
         model.on("msg:custom", message);
         send("mounting");
         synchronize();
-        return () => {
+        function dispose() {
+            if (disposed) return;
             disposed = true;
             model.off("change:state", synchronize);
+            model.off("change:project_status", indicate);
             model.off("msg:custom", message);
+            actions.dispose();
             retireSwitch();
             current?.dispose();
             for (const surface of parked.values()) surface.dispose();
@@ -395,6 +413,7 @@ export const collectionSurface = {
             windows.clear();
             send("unmounted");
             el.replaceChildren();
-        };
+        }
+        return dispose;
     },
 };

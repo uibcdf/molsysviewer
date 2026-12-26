@@ -621,6 +621,12 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
             import runpy
 
             modules = ("molsysviewer", "molsysmt", "pyunitwizard", "molsysmt._rust")
+            if profile in ("collection-tabs", "collection-popups", "collection-mixed"):
+                modules += (
+                    "molsysviewer.project",
+                    "molsysviewer.viewer.collection_presentation",
+                    "molsysviewer.viewer.project_review",
+                )
             if profile == "point-placement-tabs":
                 modules += (
                     "molsysviewer.point_placement",

@@ -52,6 +52,8 @@ class Viewer:
         self._native_host = None
         self._project_warnings = ()
         self._project_checkpoint = None
+        self._indicator_timer = None
+        self._indicator_pending = False
         self._membership_revision = 0
         self._implicit_origin = None
         with _MEMBERSHIP_LOCK:
@@ -115,9 +117,56 @@ class Viewer:
             self._implicit_origin = None
 
     def _publish_membership(self) -> None:
+        # Closing a View also retires timers owned by its widget. Always arm
+        # the next update on a current member, even during deferred teardown.
+        if self._indicator_timer is not None:
+            self._indicator_timer.cancel()
+            self._indicator_timer = None
+            self._indicator_pending = False
         self._membership_revision += 1
         if self._presentation is not None:
             self._presentation.publish_membership()
+        elif self._native_host is not None:
+            self._project_edited()
+
+    def _project_edited(self):
+        """Coalesce edits on the owner loop. Never serialize a project on a pointer event."""
+        if self._closed or (self._native_host is None and not getattr(self._presentation, "has_clients", False)):
+            return
+        if self._indicator_timer is not None and self._indicator_timer._is_active():
+            self._indicator_pending = True
+            return
+        widget = self._active_view._widget
+        if widget is None:
+            return
+        try:
+            self._indicator_timer = widget._schedule_callback(0.2, self._refresh_indicators)
+        except RuntimeError:
+            # A headless widget has no owner loop. A close still checks synchronously.
+            self._indicator_timer = None
+
+    def _refresh_indicators(self):
+        with _MEMBERSHIP_LOCK:
+            self._indicator_timer = None
+            if self._closed:
+                return
+            if self._indicator_pending:
+                self._indicator_pending = False
+                self._project_edited()
+                return
+            if self._native_host is None and not getattr(self._presentation, "has_clients", False):
+                return
+            try:
+                changes = self.project_changes
+            except Exception:
+                changes = {"collection": ("check failed",), "views": ()}
+            if self._presentation is not None:
+                self._presentation.project_status = changes
+            if self._native_host is not None:
+                window = self._native_host._window()
+                guard = getattr(window, "_project_guard", None)
+                if guard is not None:
+                    guard.indicate(changes)
 
     def _display_for(self, view: View):
         from ..widget import MolSysViewerWidget
@@ -375,6 +424,9 @@ class Viewer:
                     return
                 self._native_host = None
             self._closed = True
+            if self._indicator_timer is not None:
+                self._indicator_timer.cancel()
+                self._indicator_timer = None
             for view in self._views:
                 view._viewer = None
             self._views.clear()

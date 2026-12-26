@@ -103,6 +103,16 @@ and a `changes` tuple. Categories include `unsaved`, `added`, `removed`,
 Only managed edits advance the molecular revision. The summary includes
 the last Python camera observation. Use live capture when the latest draw matters.
 
+Notebook and Qt close controls check the current project again at the
+time of the decision. A save captures the whole collection before removal.
+A notebook decision belongs to its initiating display and canvas. The
+dialog accepts a new MSVP basename in the kernel's working directory. Qt
+uses a local file chooser. Both publish with an atomic hard link from a
+temporary file in the destination directory. A filesystem that cannot
+create the link leaves the project open. An existing file is never
+replaced by a close dialog. Explicit Python close and removal methods do
+not prompt. Clearing an output only retires that display.
+
 An add-on can declare `AddonSpec.project_codec` with a positive integer
 `version`, `dump(view)` and `restore(view, data)`. Return a JSON object
 or `None` from `dump`. Validate the payload in `restore` before mutating

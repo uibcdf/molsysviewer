@@ -645,6 +645,19 @@ Saving one MSV cannot mark the entire project saved. A project save
 clears only the revisions it actually wrote. Failed saves leave the
 indicators intact. A later renderer update can mark a view changed again.
 
+In notebook and Qt close controls, bind the decision to the requested
+scope, member and current project signatures. A notebook decision also
+belongs to one display, mount and request. Recheck on confirmation and
+before publication. Only the initiating notebook canvas supplies the
+active camera. Preserve independently visible hidden members through
+their own capture endpoints. Save the whole collection before removal,
+to a new local file. Restrict notebook input to a basename in the
+reviewed kernel directory. Qt uses its own chooser. Use an atomic link
+in the destination directory and fail safely if unavailable. A file
+created during the capture wins. Cancel, stale input, capture failure
+and a refused write must leave tabs, pinned windows and references
+usable. Explicit Python methods do not ask for interactive decisions.
+
 ### Project members
 
 | Member | Content |

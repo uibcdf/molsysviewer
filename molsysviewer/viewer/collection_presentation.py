@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import TYPE_CHECKING
 from uuid import uuid4
 from weakref import ref
@@ -16,6 +17,7 @@ from .frontend_requests import FrontendRequest, FrontendRequestError, FrontendRe
 
 if TYPE_CHECKING:
     from .core import View
+    from .project_review import ProjectReview
 
 
 def _scene_stamp(view):
@@ -45,6 +47,12 @@ class _Client:
     visible: tuple[int, str] | None = None
     candidate: tuple[int, str, str] | None = None
     pinned: dict[str, str] = field(default_factory=dict)
+    review: ProjectReview | None = None
+
+    def cancel_review(self):
+        if self.review is not None:
+            self.review.cancel()
+            self.review = None
 
 
 class CollectionPresentation(anywidget.AnyWidget):
@@ -54,12 +62,14 @@ class CollectionPresentation(anywidget.AnyWidget):
     collection_id = T.Unicode().tag(sync=True)
     viewport_height = T.Unicode().tag(sync=True)
     state = T.Dict().tag(sync=True)
+    project_status = T.Dict().tag(sync=True)
 
     def __init__(self, owner, active_output):
         super().__init__(collection_id=uuid4().hex)
         self._collection = ref(owner, lambda _: self.close())
         self._retained = None
         self._clients = {}
+        self._cell_events = None
         self._pending = None
         self._active_id = None
         self._generation = 0
@@ -109,8 +119,34 @@ class CollectionPresentation(anywidget.AnyWidget):
             "active": self._record(view, active_output),
             "generation": self._generation,
         }
+        self._owner._project_edited()
+
+    def _after_cell(self, result):
+        # A provider or an analysis can be edited by Python without a View
+        # history event. Check saved collections once the cell has settled.
+        owner = self._owner
+        if owner is not None and owner._project_checkpoint is not None:
+            owner._project_edited()
+
+    def _detach_cell_events(self):
+        if self._cell_events is not None:
+            self._cell_events.unregister("post_run_cell", self._after_cell)
+            self._cell_events = None
+
+    def _invalidate_reviews(self):
+        for client, binding in self._clients.items():
+            if binding.review is not None:
+                ticket = binding.review.ticket
+                binding.cancel_review()
+                self._send_to_client(
+                    client,
+                    "close_failed",
+                    ticket=ticket,
+                    message="The project changed. Review it again before closing.",
+                )
 
     def publish_membership(self):
+        self._invalidate_reviews()
         if self._pending and (
             (self._pending.transfer is None and self._pending.view not in self._owner.views)
             or self._owner.active_view.id != self._active_id
@@ -124,6 +160,7 @@ class CollectionPresentation(anywidget.AnyWidget):
             client = next((key for key, value in self._clients.items() if value.visible is not None), None)
         if client is None or client not in self._clients or self._clients[client].visible is None:
             raise FrontendRequestError(reason="no_live_renderer")
+        self._invalidate_reviews()
         record = self._record(view)
         stamp = _scene_stamp(view)
         if self._pending is not None:
@@ -173,6 +210,89 @@ class CollectionPresentation(anywidget.AnyWidget):
     def _send_to_client(self, client, kind, **fields):
         self.send({"type": kind, "collection_id": self.collection_id, "client_id": client, **fields})
 
+    def _close_action(self, client, view, content):
+        from .project_review import ProjectReview, notebook_destination
+
+        binding = self._clients[client]
+        owner = self._owner
+        action = content["action"]
+        scope = content.get("scope")
+        ticket = content["ticket"]
+        review = binding.review
+
+        def failed(message):
+            self._send_to_client(client, "close_failed", ticket=ticket, message=message)
+
+        if action == "review_close" and scope in ("tab", "project"):
+            binding.cancel_review()
+            try:
+                review = ProjectReview(owner, scope=scope, target=view.id, mount=binding.visible, ticket=ticket)
+                review.directory = Path.cwd()
+            except Exception:
+                failed("Could not check the project. Finish pending edits and try again.")
+                return
+            binding.review = review
+            self.project_status = review.changes
+            self._send_to_client(
+                client,
+                "close_review",
+                ticket=ticket,
+                review=review.token,
+                lines=review.lines,
+                omissions=review.omissions,
+                blocked=review.blocked,
+            )
+            return
+        if review is None or review.ticket != ticket or review.mount != binding.visible or review.target != view.id:
+            failed("This close request has expired. Review the project again.")
+            return
+        if action == "cancel_close":
+            binding.cancel_review()
+            return
+        if scope != review.scope or content.get("review") != review.token or review.saving:
+            return
+
+        def complete(error):
+            if binding.review is not review:
+                return
+            binding.cancel_review()
+            if error is not None:
+                if isinstance(error, FileExistsError):
+                    failed("File already exists. Choose a new project name.")
+                else:
+                    failed("Could not save the project. Check the file name, current scene and renderer, then retry.")
+                return
+            if scope == "project":
+                owner.close()
+            else:
+                owner.remove_view(view)
+
+        try:
+            review.validate(owner)
+        except Exception:
+            binding.cancel_review()
+            failed("The project changed. Review it again before closing.")
+            return
+        if content.get("decision") == "discard":
+            complete(None)
+        elif content.get("decision") == "save":
+            try:
+                path = notebook_destination(content.get("filename"))
+                if path.parent != review.directory:
+                    raise ValueError("The kernel directory changed. Review the project again.")
+            except ValueError as error:
+                binding.cancel_review()
+                failed(f"Could not save the project. {error}")
+                return
+            except OSError:
+                binding.cancel_review()
+                failed("Could not save the project. The kernel directory is unavailable.")
+                return
+            try:
+                review.save(owner, path, complete)
+            except Exception as error:
+                complete(error)
+
     def _edit_tab(self, client, target, content):
         """Apply a notebook action only to the collection revision the user saw."""
         owner = self._owner
@@ -188,8 +308,8 @@ class CollectionPresentation(anywidget.AnyWidget):
             view.title = content.get("title")
         elif action in ("left", "right"):
             owner._shift_view(view, -1 if action == "left" else 1)
-        elif action == "close" and content.get("confirmed") is True:
-            owner.remove_view(view)
+        elif action in ("review_close", "cancel_close", "close"):
+            self._close_action(client, view, content)
         elif action in ("new", "duplicate") and view is owner.active_view:
             # Keep the new object private until its first successful draw. A
             # failed or superseded request must leave no tab or widget behind.
@@ -222,17 +342,26 @@ class CollectionPresentation(anywidget.AnyWidget):
                 return
             kind = content.get("type")
             if kind == "mounting":
+                if not self._clients:
+                    from IPython import get_ipython
+
+                    shell = get_ipython()
+                    if getattr(shell, "kernel", None) is not None:
+                        self._cell_events = shell.events
+                        self._cell_events.register("post_run_cell", self._after_cell)
                 self._clients.setdefault(client, _Client())
                 self._retained = self._owner
                 self.requested = True
+                self._owner._project_edited()
                 return
             if client not in self._clients:
                 return
             if kind == "unmounted":
-                del self._clients[client]
+                self._clients.pop(client).cancel_review()
                 self.requests.cancel_endpoint(client)
                 self.requested = bool(self._clients)
                 if not self.requested:
+                    self._detach_cell_events()
                     self._retained = None
                 return
 
@@ -289,6 +418,11 @@ class CollectionPresentation(anywidget.AnyWidget):
             elif kind == "mounted":
                 if target != self._active_id:
                     return
+                if binding.visible != (self._generation, mount) and (
+                    (explicit and pending.drawn and pending.mount == mount)
+                    or binding.candidate == (self._generation, mount, ticket)
+                ):
+                    binding.cancel_review()
                 if explicit and pending.drawn and pending.mount == mount:
                     binding.visible = self._generation, mount
                     binding.candidate = None
@@ -365,6 +499,10 @@ class CollectionPresentation(anywidget.AnyWidget):
         if getattr(self, "_collection", None) is None:
             return
         try:
+            self._detach_cell_events()
+            for client, binding in tuple(self._clients.items()):
+                binding.cancel_review()
+                self._send_to_client(client, "collection_closed")
             self.requests.close()
             self._clients.clear()
             self.requested = False

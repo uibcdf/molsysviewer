@@ -82,6 +82,7 @@ class CameraManager:
                 and receipt.order > self._last_primary_feedback
             ):
                 view._last_camera_snapshot = snapshot
+                view._project_edited()
                 self._last_primary_feedback = receipt.order
             endpoint = content.get("_source_endpoint_id")
             if (

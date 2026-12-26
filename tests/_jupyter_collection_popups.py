@@ -82,7 +82,6 @@ print('RETURNED')
             [
                 """
 assert owner.active_view is B
-assert owner.remove_view(A) is A
 assert owner.views == (B,) and A.viewer is None and not A.closed
 print('DETACHED')
 """,

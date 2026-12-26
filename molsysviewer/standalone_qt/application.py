@@ -314,6 +314,11 @@ def create_standalone_qt0_window(
         _molsysviewer_cleanup = None
         _molsysviewer_cleanup_pending = False
         _molsysviewer_dispose_requested = False
+        _project_guard = None
+
+        def _request_project_close(self):
+            if self._project_guard is not None:
+                self._project_guard.request()
 
         def closeEvent(self, event):  # noqa: N802
             # Keep the native render surface alive until its page and profile
@@ -321,6 +326,12 @@ def create_standalone_qt0_window(
             # again while the same View is already being retired.
             if self._molsysviewer_cleanup_pending:
                 event.ignore()
+                return
+            # Window-manager gestures share the title button and Ctrl+W
+            # workflow. Explicit Python close/dispose calls remain terminal.
+            if event.spontaneous() and self._project_guard is not None:
+                event.ignore()
+                QTimer.singleShot(0, self._request_project_close)
                 return
             cleanup = self._molsysviewer_cleanup
             if cleanup is not None:
@@ -414,6 +425,9 @@ def create_standalone_qt0_window(
     def close_host() -> None:
         from .utils import _persist_shell_state
 
+        if window._project_guard is not None:
+            window._project_guard.cancel()
+            window._project_guard = None
         if geometry_restored:
             _persist_shell_state(current_state, window=window)
         for download in list(window._molsysviewer_downloads):
@@ -477,6 +491,10 @@ def create_standalone_qt0_window(
         window=window, webview=webview, qt=qt, html_path=html_path, current_title=title, current_state=current_state
     )
     _install_window_chrome(window=window, webview=webview, qt=qt)
+    from .project_close import WindowProjectGuard
+
+    window._project_guard = WindowProjectGuard(window, viewer, qt)
+    viewer._project_edited()
     _restore_geometry(window, app, qt, current_state, width=width, height=height)
     geometry_restored = True
     try:

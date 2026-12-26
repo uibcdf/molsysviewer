@@ -201600,6 +201600,19 @@ async function mountPresentation({ model, el }, clientId, tab) {
 }
 
 // src/ui/collection-tab-actions.ts
+function markProjectTab(element, changes) {
+  const dirty = !!changes?.length;
+  element.toggleAttribute("data-unsaved", dirty);
+  element.style.boxShadow = dirty ? "inset 0 3px 0 #d59014" : "";
+  if (dirty) {
+    const description = "Unsaved changes \xB7 " + changes.join(", ");
+    element.title = description;
+    element.setAttribute("aria-description", description);
+  } else {
+    element.removeAttribute("title");
+    element.removeAttribute("aria-description");
+  }
+}
 function createTabActions(navigation, state, submit) {
   const bar = document.createElement("div");
   bar.style.cssText = "display:flex;align-items:center;gap:4px;margin-bottom:4px";
@@ -201627,21 +201640,30 @@ function createTabActions(navigation, state, submit) {
     return control;
   }
   let revision2;
-  const dismiss = () => dialog.close();
+  let review;
+  const dismiss = () => {
+    review?.cancel();
+    review = void 0;
+    dialog.close();
+  };
+  dialog.oncancel = (event) => {
+    event.preventDefault();
+    dismiss();
+  };
   function open(id, mode) {
     const snapshot = state();
     const index = snapshot.tabs.findIndex((tab2) => tab2.id === id);
     if (index === -1) return;
     const tab = snapshot.tabs[index];
     revision2 = snapshot.revision;
-    const title = mode === "actions" ? "View actions" : mode === "rename" ? "Rename view" : "Close tab";
+    const title = mode === "actions" ? "View actions" : mode === "rename" ? "Rename view" : mode === "project" ? "Close project" : "Close tab";
     dialog.setAttribute("aria-label", title);
     const duplicate = snapshot.tabs.some((other) => other.id !== id && other.title === tab.title);
-    heading.textContent = title + " \xB7 " + tab.title + (duplicate ? " (" + (index + 1) + ")" : "");
+    heading.textContent = title + " \xB7 " + (mode === "project" ? snapshot.title : tab.title + (duplicate ? " (" + (index + 1) + ")" : ""));
     const cancel = button2("Cancel", dismiss);
     const commit = (action, name) => {
       dismiss();
-      submit(action, tab.id, snapshot.revision, name);
+      submit(action, tab.id, snapshot.revision, { title: name });
     };
     form.onsubmit = (event) => event.preventDefault();
     let initial = cancel;
@@ -201660,10 +201682,76 @@ function createTabActions(navigation, state, submit) {
       };
       form.replaceChildren(input, cancel, save);
       initial = input;
-    } else if (mode === "close") {
-      const notice = document.createElement("span");
-      notice.textContent = "This removes the tab from every display of this collection and closes its pinned windows. Unsaved work may be lost. Python references to the view remain usable.";
-      form.replaceChildren(notice, cancel, button2("Close tab", () => commit("close")));
+    } else if (mode === "close" || mode === "project") {
+      const scope = mode === "project" ? "project" : "tab";
+      const ticket = createSecureRuntimeId("close");
+      const request = (action, fields = {}) => submit(action, id, snapshot.revision, { ticket, scope, ...fields });
+      const note4 = document.createElement("div");
+      note4.style.cssText = "width:100%;overflow-wrap:anywhere;line-height:1.45";
+      note4.textContent = (scope === "project" ? "This closes all displays of this project and their companion windows." : "This removes the tab from every display and closes its pinned windows.") + " Python references to the views remain usable.";
+      const result2 = document.createElement("div");
+      result2.style.cssText = "width:100%;overflow-wrap:anywhere;white-space:pre-line;max-height:28vh;overflow:auto";
+      result2.setAttribute("role", "status");
+      result2.textContent = "Checking for unsaved changes\u2026";
+      const filename = document.createElement("input");
+      filename.type = "text";
+      filename.value = "project.msvp";
+      filename.maxLength = 160;
+      filename.style.cssText = "box-sizing:border-box;width:100%;padding:6px;margin-top:4px";
+      filename.setAttribute("aria-label", "New project file");
+      const destination = document.createElement("label");
+      destination.style.width = "100%";
+      destination.append("New .msvp file in the kernel directory. Existing files are kept.", filename);
+      const scopeNote = document.createElement("small");
+      scopeNote.style.cssText = "width:100%;line-height:1.4";
+      form.replaceChildren(note4, result2, cancel);
+      const retry = button2("Review again", () => {
+        review?.cancel();
+        open(id, mode);
+      });
+      const failed = (reason) => {
+        result2.textContent = reason;
+        form.replaceChildren(note4, result2, cancel, retry);
+        cancel.focus();
+      };
+      let timeout = window.setTimeout(() => failed("No reply from the kernel."), 3e4);
+      review = {
+        ticket,
+        cancel: () => {
+          window.clearTimeout(timeout);
+          request("cancel_close");
+        },
+        receive(value) {
+          window.clearTimeout(timeout);
+          if (value.type === "close_failed") return failed(value.message);
+          const dirty = value.lines.length > 0;
+          result2.textContent = dirty ? "Unsaved work\n" + value.lines.join("\n") : "No unsaved project changes.";
+          scopeNote.textContent = "Save includes the whole project before closing. " + value.omissions;
+          const decide = (decision) => {
+            result2.textContent = decision === "save" ? "Capturing and saving the project\u2026" : "Closing\u2026";
+            form.replaceChildren(result2, cancel);
+            cancel.focus();
+            timeout = window.setTimeout(() => {
+              request("cancel_close");
+              failed("The kernel did not confirm the operation. Check the project before retrying.");
+            }, 45e3);
+            request("close", { review: value.review, decision, filename: filename.value.trim() });
+          };
+          const discard = button2(dirty ? "Discard and close" : title, () => decide("discard"));
+          const save = button2("Save and close", () => decide("save"));
+          if (value.blocked) {
+            result2.textContent += "\n" + value.blocked;
+            save.disabled = true;
+          } else {
+            filename.oninput = () => {
+              save.disabled = !filename.value.trim().toLowerCase().endsWith(".msvp");
+            };
+          }
+          form.replaceChildren(note4, result2, scopeNote, ...value.blocked ? [] : [destination], cancel, discard, save);
+          cancel.focus();
+        }
+      };
+      request("review_close");
     } else {
       const rename = button2("Rename view", () => open(id, "rename"));
       const left = button2("Move left", () => commit("left"));
@@ -201673,7 +201761,7 @@ function createTabActions(navigation, state, submit) {
       const copy = button2("Duplicate view", () => commit("duplicate"));
       const note4 = document.createElement("small");
       note4.textContent = "Duplicate view copies the molecular system and compatible scene settings. Movie recipes and add-on drafts stay with the original.";
-      form.replaceChildren(rename, copy, left, right, note4, cancel);
+      form.replaceChildren(rename, copy, left, right, note4, button2("Close project\u2026", () => open(id, "project")), cancel);
       initial = rename;
     }
     if (!dialog.open) dialog.showModal();
@@ -201684,16 +201772,35 @@ function createTabActions(navigation, state, submit) {
   const actions = button2("\u22EF", () => open(state().active.id, "actions"), "View actions");
   const close = button2("\xD7", () => open(state().active.id, "close"), "Close tab");
   for (const control of [actions, close]) control.setAttribute("aria-haspopup", "dialog");
-  bar.append(label2, navigation, add, actions, close, dialog);
+  const indicator = document.createElement("span");
+  indicator.style.cssText = "color:#b97a0a;font-weight:bold;cursor:help;font-size:16px";
+  indicator.setAttribute("role", "img");
+  indicator.textContent = "\u25CF";
+  indicator.hidden = true;
+  bar.append(label2, navigation, indicator, add, actions, close, dialog);
   return {
     bar,
     open,
+    receive(value) {
+      if (review?.ticket === value.ticket && (value.type === "close_review" || value.type === "close_failed")) {
+        review?.receive(value);
+      }
+    },
+    dispose: dismiss,
+    indicate(changes) {
+      const rows = changes.views ?? [];
+      const summary = [...changes.collection ?? [], ...rows.map((row3) => row3.title + " \xB7 " + row3.changes.join(", "))];
+      indicator.hidden = !summary.length;
+      indicator.title = "Unsaved project changes\n" + summary.join("\n");
+      indicator.setAttribute("aria-label", indicator.title);
+      markProjectTab(label2, rows.find((row3) => row3.id === state().active.id)?.changes);
+    },
     shift(id, direction) {
       submit(direction, id, state().revision);
     },
     update(ready) {
       const snapshot = state();
-      if (dialog.open && revision2 !== snapshot.revision) dismiss();
+      if (dialog.open && (revision2 !== snapshot.revision || !ready)) dismiss();
       label2.hidden = snapshot.tabs.length !== 1;
       label2.textContent = label2.hidden ? "" : snapshot.tabs[0].title;
       for (const control of [add, actions, close]) control.disabled = !ready;
@@ -201735,18 +201842,17 @@ var collectionSurface = {
     const windows = /* @__PURE__ */ new Map();
     const state = () => model.get("state");
     const send = (type3, content = {}) => model.send({ type: type3, collection_id: collectionId, client_id: clientId, ...content });
-    const actions = createTabActions(navigation, state, (action, id, revision2, title) => {
-      if (disposed || !current2 || pending || current2.target.id !== state().active.id) return;
+    const actions = createTabActions(navigation, state, (action, id, revision2, fields) => {
+      if (disposed || !current2 || pending || current2.target.id !== state().active.id || revision2 !== state().revision) return;
       status.textContent = "";
       send("edit_tab", {
         action,
         view_id: id,
         mount_id: current2.canvas.id,
         revision: revision2,
-        title,
-        confirmed: action === "close",
         generation: state().generation,
-        ticket: createSecureRuntimeId("edit")
+        ticket: createSecureRuntimeId("edit"),
+        ...fields
       });
     });
     el.append(actions.bar, viewport, status, retry);
@@ -201838,6 +201944,13 @@ var collectionSurface = {
       else if (!operation2.surface) operation2.host?.remove();
     }
     const buttons = /* @__PURE__ */ new Map();
+    function indicate() {
+      const changes = model.get("project_status") ?? {};
+      actions.indicate(changes);
+      const categories = /* @__PURE__ */ new Map();
+      for (const item2 of changes.views ?? []) categories.set(item2.id, item2.changes);
+      for (const [id, button2] of buttons) markProjectTab(button2, categories.get(id));
+    }
     function focusTab(button2) {
       for (const item2 of buttons.values()) item2.tabIndex = item2 === button2 ? 0 : -1;
       button2.focus({ preventScroll: true });
@@ -201937,6 +202050,7 @@ var collectionSurface = {
         button2.tabIndex = (focused?.isConnected ? focused === button2 : active2) ? 0 : -1;
       }
       navigation.style.display = buttons.size > 1 ? "flex" : "none";
+      indicate();
       const selected = current2 && buttons.get(current2.target.id);
       if (tabs.length > 1 && selected) {
         viewport.setAttribute("role", "tabpanel");
@@ -202000,7 +202114,7 @@ var collectionSurface = {
               mount_id: current2.canvas.id
             };
           });
-          const dispose2 = () => {
+          const dispose3 = () => {
             child.dispose();
             host.remove();
           };
@@ -202009,10 +202123,10 @@ var collectionSurface = {
             child.source.style.width = "100%";
             const height = model.get("viewport_height");
             if (height) child.source.style.height = height;
-            operation2.surface = { target, canvas: canvas2, dispose: dispose2, host };
+            operation2.surface = { target, canvas: canvas2, dispose: dispose3, host };
             connectPopups(operation2.surface);
           } catch (error2) {
-            dispose2();
+            dispose3();
             throw error2;
           }
         }
@@ -202054,6 +202168,12 @@ var collectionSurface = {
     }
     function message(value) {
       if (disposed || value?.collection_id !== collectionId || value.client_id !== clientId) return;
+      if (value.type === "collection_closed") {
+        dispose2();
+        el.textContent = "Project closed.";
+        return;
+      }
+      actions.receive(value);
       if (value.type === "prepare") void prepare({ id: value.id, model_id: value.model_id }, value.ticket, true);
       if (value.type === "abort" && pending?.ticket === value.ticket) {
         renameAfterDraw = void 0;
@@ -202070,13 +202190,17 @@ var collectionSurface = {
       synchronize();
     };
     model.on("change:state", synchronize);
+    model.on("change:project_status", indicate);
     model.on("msg:custom", message);
     send("mounting");
     synchronize();
-    return () => {
+    function dispose2() {
+      if (disposed) return;
       disposed = true;
       model.off("change:state", synchronize);
+      model.off("change:project_status", indicate);
       model.off("msg:custom", message);
+      actions.dispose();
       retireSwitch();
       current2?.dispose();
       for (const surface of parked.values()) surface.dispose();
@@ -202084,7 +202208,8 @@ var collectionSurface = {
       windows.clear();
       send("unmounted");
       el.replaceChildren();
-    };
+    }
+    return dispose2;
   }
 };
 

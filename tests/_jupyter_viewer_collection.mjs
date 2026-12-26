@@ -232,6 +232,22 @@ try {
         stage = 'save both visible cameras and reopen offline';
         await execute(4);
         await confirm(4, 'RETURNED');
+        stage = 'preserve pinned canvas and following tool on cancelled and failed close';
+        const host = cell(0).locator('[data-molsysviewer-collection]');
+        const dialog = host.getByRole('dialog');
+        const before = [await endpoint(canvas), await endpoint(panel)];
+        await host.getByRole('tab', { name: 'B', exact: true }).press('Delete');
+        await dialog.getByRole('button', { name: 'Save and close' }).waitFor();
+        await dialog.getByRole('button', { name: 'Cancel' }).click();
+        await host.getByRole('button', { name: 'View actions', exact: true }).click();
+        await dialog.getByRole('button', { name: 'Close project…' }).click();
+        await dialog.getByRole('textbox', { name: 'New project file' }).fill('../outside.msvp');
+        await dialog.getByRole('button', { name: 'Save and close' }).click();
+        await dialog.getByText(/Could not save/).waitFor();
+        await dialog.getByRole('button', { name: 'Cancel' }).click();
+        assert.deepEqual([await endpoint(canvas), await endpoint(panel)], before);
+        await target(canvas, 'B · Active tab Renamed', 'Pin to view');
+        await target(panel, 'Study · Renamed', 'Follow active view');
         if (mixed) {
             stage = 'pin the trajectory and recover the five-member study';
             await set(canvas, 'follow');
@@ -265,7 +281,10 @@ try {
             await cell(0).getByRole('tab', { name: 'B', exact: true }).click();
             await assertOutput(0, 'B', 2, 62);
             for (const win of [panel, canvas]) await target(win, 'Renamed · Active tab B', 'Pin to view');
-            await Promise.all([canvas.waitForEvent('close'), panel.waitForEvent('close'), execute(5)]);
+            await host.getByRole('tab', { name: 'Renamed', exact: true }).press('Delete');
+            await Promise.all([canvas.waitForEvent('close'), panel.waitForEvent('close'),
+                dialog.getByRole('button', { name: 'Discard and close' }).click()]);
+            await execute(5);
             await confirm(5, 'DETACHED');
             await cell(0).getByRole('tab', { name: 'Renamed', includeHidden: true }).waitFor({ state: 'detached' });
             await execute(6);
@@ -287,6 +306,12 @@ try {
         };
         const camera = async index => cell(index).locator('[data-molsysviewer-canvas-output]').evaluate(node =>
             window.collectionControllers.get(node).getCameraSnapshot().position);
+        const checkCell = async (index, text) => {
+            await execute(index);
+            const error = cell(index).locator('.jp-OutputArea-error');
+            await cell(index).getByText(text, { exact: true }).or(error).first().waitFor();
+            assert.equal(await error.count(), 0, (await error.allInnerTexts()).join('\n'));
+        };
         stage = 'two independent collections with identical titles';
         await execute(0);
         await assertOutput(0, 'Trial (1)', 0, 22);
@@ -374,15 +399,27 @@ try {
         await cell(8).getByText('INDEPENDENT_COPY', { exact: true }).waitFor();
         await assertOutput(8, null, 5, 62, false);
         stage = 'cancel closure, then detach active and inactive tabs';
+        await host.locator('[role=tab][data-unsaved]').filter({ hasText: 'Peptide' }).first().waitFor();
         await control('Close tab').click();
         await dialog.getByText(/Unsaved work/).waitFor();
-        await control('Cancel').click();
+        assert.match(await dialog.innerText(), /Tab 1 · Peptide · .*movie/);
+        assert.match(await dialog.innerText(), /panel drafts/);
+        await page.keyboard.press('Escape');
+        await dialog.waitFor({ state: 'hidden' });
+        assert.ok(await control('Close tab').evaluate(node => node === document.activeElement));
         await assertOutput(5, 'Peptide copy', 5, 62);
+        stage = 'do not overwrite a prior file, then save all members before detaching';
         await named('Peptide copy').press('Delete');
-        await dialog.getByRole('button', { name: 'Close tab' }).click();
+        const field = dialog.getByRole('textbox', { name: 'New project file' });
+        await field.fill('earlier.msvp');
+        await control('Save and close').click();
+        await dialog.getByText(/File already exists/).waitFor();
+        await control('Review again').click();
+        await field.fill('reviewed.msvp');
+        await control('Save and close').click();
         await assertOutput(5, 'Trial', 0, 22);
         await named('Peptide').press('Delete');
-        await dialog.getByRole('button', { name: 'Close tab' }).click();
+        await control('Discard and close').click();
         await named('Peptide').waitFor({ state: 'detached' });
         assert.equal(await host.getByRole('tab').count(), 0);
         stage = 'create a new view from the single-view layout';
@@ -393,20 +430,51 @@ try {
         await assertOutput(8, null, 5, 62, false);
         stage = 'close the last tab and draw a fresh welcome view';
         await named('Trial').press('Delete');
-        await dialog.getByRole('button', { name: 'Close tab' }).click();
+        await control('Discard and close').click();
         await named('Trial').waitFor({ state: 'detached' });
         const empty = await host.locator('[data-active-view-id]').getAttribute('data-active-view-id');
         await control('Close tab').click();
-        await dialog.getByRole('button', { name: 'Close tab' }).click();
+        await control('Discard and close').click();
         await host.locator(`[data-active-view-id]:not([data-active-view-id="${empty}"])`).waitFor();
         await execute(10);
         await cell(10).getByText('FRESH_WELCOME', { exact: true }).waitFor();
+        stage = 'close the collection without closing independent references';
+        await control('View actions').click();
+        await control('Close project…').click();
+        await control('Discard and close').click();
+        await execute(11);
+        await cell(11).getByText('PROJECT_CLOSED', { exact: true }).waitFor();
         await assertOutput(6, 'Trial (2)', 0, 22);
         await assertOutput(8, null, 5, 62, false);
+        stage = 'interrupt real captures with hidden Movie, frame, provider changes and cancellation';
+        await checkCell(12, 'INTERRUPTIONS');
+        stage = 'preserve and restore an absent provider';
+        const marker = cell(6).getByRole('tab', { name: 'Labels', exact: true });
+        await marker.waitFor();
+        await cell(6).locator('[role=tab]:not([data-unsaved])').filter({ hasText: 'Labels' }).waitFor();
+        await checkCell(13, 'PROVIDER_RECOVERED');
+        stage = 'indicate an edit made through an add-on without a View history event';
+        await cell(6).locator('[role=tab][data-unsaved][aria-description$="providers"]').filter({ hasText: 'Labels' }).waitFor();
+        stage = 'remove the renderer while its capture is waiting for a draw';
+        const live = cell(6).locator('[data-molsysviewer-canvas-output]');
+        await live.evaluate(node => {
+            const c = window.collectionControllers.get(node);
+            const prepare = c.prepareMovingVisualCapture.bind(c);
+            c.prepareMovingVisualCapture = () => {
+                prepare();
+                c.plugin.canvas3d.pause(true);
+                window.closeCapturePending = true;
+            };
+        });
+        await checkCell(14, 'CAPTURE_PENDING');
+        await page.waitForFunction(() => window.closeCapturePending);
+        await clear(6);
+        await checkCell(15, 'RENDERER_LOST');
         assert.equal(await page.locator('.jp-OutputArea-error').count(), 0);
         assert.deepEqual(errors, []);
         await writeFile(`${output}/observations.json`, JSON.stringify({ outcome: 'passed', collections: 2,
-            keyboard: true, follower: true, redisplayed: true, frames: [5, 0], duplicate_titles: true, tab_actions: true }));
+            keyboard: true, follower: true, redisplayed: true, frames: [5, 0], duplicate_titles: true,
+            tab_actions: true, reviewed_close: true, interrupted_captures: 5, restored_provider: true }));
     } else if (config.profile === 'collection-lifetime') {
         stage = '30 open, switch and clear cycles';
         await execute(0);

@@ -1116,6 +1116,7 @@ class MovieManager:
         self._rebase_capture = None
         self._import_review = None
         self._studio_revision += 1
+        self._view._project_edited()
         if self._studio is not None:
             if self._studio.cycles_preview is not None:
                 self._studio.cycles_preview.cancel()

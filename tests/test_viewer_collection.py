@@ -278,7 +278,9 @@ def test_tab_actions_reject_stale_identity_and_preserve_detached_members(tmp_pat
         assert owner.views == (B, A)
         notify("edit_tab", action="rename", view_id=B.id, title="  Renamed  ")
         assert B.title == "Renamed" and owner.active_view is A
-        notify("edit_tab", action="close", view_id=B.id, confirmed=True)
+        notify("edit_tab", action="review_close", view_id=B.id, scope="tab")
+        token = output._clients["first"].review.token
+        notify("edit_tab", action="close", view_id=B.id, scope="tab", decision="discard", review=token)
         assert owner.views == (A,) and B.viewer is None and not B.closed
         assert B.molsys.get_n_atoms() == 62
         owner.add_view(B)
@@ -489,6 +491,9 @@ def test_independent_collection_tabs_in_jupyterlab(tmp_path):
         "frames": [5, 0],
         "duplicate_titles": True,
         "tab_actions": True,
+        "reviewed_close": True,
+        "interrupted_captures": 5,
+        "restored_provider": True,
     }
 
 

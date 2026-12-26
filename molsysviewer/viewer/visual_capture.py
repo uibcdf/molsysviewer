@@ -182,18 +182,26 @@ def freeze_live_capture(view, *, version):
     )
 
 
-def prepare_live_capture(view, *, timeout: float, endpoint_id=None):
+def prepare_live_capture(view, *, timeout: float, endpoint_id=None, canvas_mount_id=None):
     """Freeze the recipe and reserve a reply before sending the barrier."""
     with view._system_edits._locked():
         version = live_capture_version(view)
         endpoint = capture_endpoint(view, endpoint_id)
+        if canvas_mount_id is not None and (
+            endpoint != "primary" or canvas_mount_id not in getattr(view._widget, "_canvas_mount_ids", ())
+        ):
+            raise FrontendRequestError(reason="endpoint_closed")
         captured = freeze_live_capture(view, version=version)
         request = view._frontend_requests.begin(
             endpoint_id=endpoint,
             reply_event="visual_state_snapshot",
             revision=captured.scene_key,
             timeout=timeout,
-            canvas_mount_id=getattr(view._widget, "_collection_mount_id", None) if endpoint == "primary" else None,
+            canvas_mount_id=(
+                canvas_mount_id or getattr(view._widget, "_collection_mount_id", None)
+                if endpoint == "primary"
+                else None
+            ),
         )
     return captured, request
 

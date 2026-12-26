@@ -60,9 +60,20 @@ Movie recipes and add-on drafts stay with the original.
 | Reorder | Choose **Move left** or **Move right** | **Shift** with the left or right arrow |
 | Remove | Choose **Close tab** (×) for the active view | **Delete**, then confirm |
 
+An amber line marks a tab with unsaved changes. Hover over the line for
+the change categories. The dot beside **New view** also covers changes to
+the collection, such as a new tab order. Open **Close tab** to review
+changes by tab number and title, including edits in hidden tabs.
+
+- **Save and close** saves the entire project as it stands, including the
+  tab you are closing. Removing that tab then changes the open collection.
+- **Discard and close** removes the tab without saving. The other tabs keep
+  their changes.
+- **Cancel** or **Escape** leaves the tab and its companion windows open.
+
 Closing a tab removes it from every output following this collection.
-Save your work first or choose **Cancel**. A separate output pinned
-with `view.show()` and any Python references to the view remain usable.
+Windows pinned to that tab close with it. A separate output created with
+`view.show()` and any Python references to the view remain usable.
 Call `view.close()` when you want to retire the view itself.
 
 ## Keeping a scene visible
@@ -114,8 +125,10 @@ view in this collection close. The object `view_B` keeps its data and
 can join a collection again.
 
 Closing the last view in an open collection creates a fresh empty view.
-To finish with the entire collection, call `viewer.close()` first. This
-detaches its members. Then close each view you are done using.
+To finish with the entire collection, choose **View actions** → **Close
+project**. It closes the collection displays and their companion windows
+and detaches all members. In Python, `viewer.close()` detaches them
+immediately. Close each view you are done using.
 
 The standalone Qt host gives each independent result its own single-view
 window. Use {ref}`User_Export_Project` to carry a collection between kernels.

@@ -400,10 +400,12 @@ class HistoryMixin:
         if self._ready:
             self._deliver_transport_message(msg)
         self._sync_scene_object_summaries_for_message(msg)
+        self._project_edited()
 
     def _send_runtime_only(self, msg: dict) -> None:
         if msg.get("op") in self._CAMERA_INTENT_OPS:
             msg = self._prepare_camera_intent_message(msg)
+            self._project_edited()
         if self._ready:
             self._deliver_transport_message(msg)
 
@@ -416,6 +418,7 @@ class HistoryMixin:
         if self._ready:
             self._deliver_transport_message(msg)
         self._sync_scene_object_summaries_for_message(msg)
+        self._project_edited()
 
     def _get_shape_message(self, tag: str) -> dict | None:
         for msg in reversed(self._shape_history):

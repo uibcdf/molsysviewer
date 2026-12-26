@@ -53,6 +53,10 @@ def _install_window_chrome(*, window, webview, qt):
             brand.setObjectName("molsysviewerWindowBrand")
             brand.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
             row.addWidget(brand)
+            chrome.project_marker = widgets.QLabel("● Unsaved", self)
+            chrome.project_marker.setAccessibleName("Unsaved project changes")
+            chrome.project_marker.hide()
+            row.addWidget(chrome.project_marker)
             row.addStretch(1)
             chrome.status = widgets.QToolButton(self)
             chrome.status.setObjectName("molsysviewerWindowStatus")
@@ -64,7 +68,7 @@ def _install_window_chrome(*, window, webview, qt):
             controls = (
                 ("minimize", "Minimize window", window.showMinimized),
                 ("maximize", "Maximize window", chrome.toggle_maximized),
-                ("close", "Close window", window.close),
+                ("close", "Close window", getattr(window, "_request_project_close", window.close)),
             )
             for kind, label, callback in controls:
                 button = widgets.QToolButton(self)

@@ -126,7 +126,28 @@ them or never drawn them. Replacing an analysis under the same name can
 change the project. You can still check `viewer.project_dirty` after an
 edit invalidates a Movie. Update or clear the outdated Movie before
 saving. A failed save preserves the previous project file.
-See {ref}`User_Viewer_Collections` for tab and popup behaviour.
+### Saving before closing
+
+In Jupyter, choose **Close tab** or **View actions** → **Close project**.
+Review the list of affected tabs and choose **Save and close** to save
+the entire collection before removing anything. Enter a new file name
+such as `study-02.msvp` in the kernel's working directory. For a different
+directory, cancel and use `await viewer.save_project_async(path)`.
+
+In the standalone Qt window, use the close button or **Ctrl+W**. If the
+project has changes, choose **Save** and pick a new `.msvp` file.
+
+Both dialogs keep existing files. If the project changes during review,
+a renderer disconnects during capture or the new file cannot be created,
+the project stays open. Review the changes again before retrying.
+MSVP omits open windows, unfinished panel drafts and data from add-ons
+that do not support project storage.
+
+Save explicitly before clearing notebook output, closing a browser or
+stopping a kernel. These actions can bypass the dialogs. The Python
+methods `viewer.remove_view(view)`, `view.close()` and `viewer.close()` also
+run without a prompt. See {ref}`User_Viewer_Collections` for tab and popup
+behaviour.
 
 ## When to use which
 

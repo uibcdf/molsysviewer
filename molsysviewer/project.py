@@ -82,7 +82,7 @@ def _optional_data(view):
     return records
 
 
-def _renderer(view):
+def _renderer(view, *, active_mount=None):
     widget = view._widget
     if widget is None:
         return None
@@ -90,6 +90,10 @@ def _renderer(view):
     hidden = owner is not None and owner._presentation is not None and owner.active_view is not view
     mount = getattr(widget, "_collection_mount_id", None)
     mounts = getattr(widget, "_canvas_mount_ids", None)
+    if active_mount is not None and owner is not None and owner.active_view is view:
+        if active_mount not in (mounts or ()):
+            raise FrontendRequestError(reason="endpoint_closed")
+        return "primary", active_mount
     if not hidden and mount in (mounts or ()):
         return "primary", mount
     if not hidden and view._ready and (mounts or mounts is None):
@@ -150,7 +154,7 @@ def _checkpoint(viewer, *, analysis_keys=None):
     return _ProjectCheckpoint(viewer.title, viewer.active_view.id, tuple(members), members)
 
 
-def _project_changes(viewer):
+def _project_changes(viewer, *, current=None):
     """Return detached change categories without exposing cached digests or provider data."""
     saved = viewer._project_checkpoint
     if saved is None:
@@ -158,7 +162,8 @@ def _project_changes(viewer):
             "collection": ("unsaved",),
             "views": tuple({"id": v.id, "title": v.title, "changes": ("unsaved",)} for v in viewer.views),
         }
-    current = _checkpoint(viewer)
+    if current is None:
+        current = _checkpoint(viewer)
     collection = []
     if current.title != saved.title:
         collection.append("title")
@@ -197,11 +202,12 @@ def _stamp(view):
 class _ProjectSnapshot:
     """Freeze members before the first wait and validate the same cut before publication."""
 
-    def __init__(self, viewer, *, live=False):
+    def __init__(self, viewer, *, live=False, active_mount=None):
         self.revision = _revision(viewer)
         self.members = viewer.views
         self.stamps = {view: _stamp(view) for view in self.members}
-        self.renderers = {view: _renderer(view) if live else None for view in self.members}
+        self.active_mount = active_mount
+        self.renderers = {view: _renderer(view, active_mount=active_mount) if live else None for view in self.members}
         self.scenes = {view: freeze_live_capture(view, version=2) for view in self.members}
         # Live replies replace entries in scenes. Keep the original scientific
         # signatures even for version-1 renderers that only capture a camera.
@@ -220,7 +226,7 @@ class _ProjectSnapshot:
         if self.revision != _revision(viewer):
             raise FrontendRequestError(reason="scene_changed")
         for view in self.members:
-            if self.live and self.renderers[view] != _renderer(view):
+            if self.live and self.renderers[view] != _renderer(view, active_mount=self.active_mount):
                 raise FrontendRequestError(reason="endpoint_closed")
             if self.stamps[view] != _stamp(view) or self.optional[view] != _optional_data(view):
                 raise FrontendRequestError(reason="scene_changed")
@@ -229,6 +235,22 @@ class _ProjectSnapshot:
             keys = scene.analysis_keys if scene.protocol_version == 2 else _analysis_keys(view)
             if keys != self.analysis_keys[view]:
                 raise FrontendRequestError(reason="scene_changed")
+
+
+def _begin_captures(snapshot, requests, deadline):
+    """Reserve the same live captures for async callers and host close dialogs."""
+    for view, renderer in snapshot.renderers.items():
+        if renderer is None:
+            continue
+        endpoint, mount = renderer
+        captured, request = prepare_live_capture(
+            view, timeout=max(1e-9, deadline - time.monotonic()), endpoint_id=endpoint, canvas_mount_id=mount
+        )
+        requests[view] = request
+        if request.canvas_mount_id != mount:
+            raise FrontendRequestError(reason="endpoint_closed")
+        snapshot.scenes[view] = captured
+        send_live_capture(view, request, protocol_version=captured.protocol_version)
 
 
 async def _save_live_project(viewer, path, timeout):
@@ -242,18 +264,7 @@ async def _save_live_project(viewer, path, timeout):
         viewer._require_open()
         snapshot = _ProjectSnapshot(viewer, live=True)
     try:
-        for view, renderer in snapshot.renderers.items():
-            if renderer is None:
-                continue
-            endpoint, mount = renderer
-            captured, request = prepare_live_capture(
-                view, timeout=max(1e-9, deadline - time.monotonic()), endpoint_id=endpoint
-            )
-            requests[view] = request
-            if request.canvas_mount_id != mount:
-                raise FrontendRequestError(reason="endpoint_closed")
-            snapshot.scenes[view] = captured
-            send_live_capture(view, request, protocol_version=captured.protocol_version)
+        _begin_captures(snapshot, requests, deadline)
         for view, request in requests.items():
             reply = await view._frontend_requests.wait(request)
             finish_live_capture(view, snapshot.scenes[view], reply)
@@ -266,7 +277,7 @@ async def _save_live_project(viewer, path, timeout):
             view._frontend_requests.cancel(request)
 
 
-def _save_project(viewer, path, *, snapshot=None):
+def _save_project(viewer, path, *, snapshot=None, review=None):
     if snapshot is None:
         snapshot = _ProjectSnapshot(viewer)
     destination = Path(path)
@@ -326,8 +337,15 @@ def _save_project(viewer, path, *, snapshot=None):
         snapshot.validate(viewer)
         checkpoint = _checkpoint(viewer, analysis_keys=snapshot.analysis_keys)
         snapshot.validate(viewer)
-        os.replace(archive_path, destination)
+        if review is None:
+            os.replace(archive_path, destination)
+        else:
+            # A host close never authorizes replacing an existing file, even
+            # if one appears while waiting for a renderer. Same filesystem.
+            review.validate(viewer, current=checkpoint)
+            os.link(archive_path, destination)
         viewer._project_checkpoint = checkpoint
+    viewer._project_edited()
 
 
 def _validate_layout(layout):
