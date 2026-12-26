@@ -10,9 +10,9 @@ and [candidate checklist](checkpoints.md#candidate-acceptance-checklist)
 still own release evidence. No tag, dependency floor or final producer
 pair has been selected here.
 
-**8 of 31 verified. Next is B3.** Start with the [project report](pending_bugs/project_legacy_movies.md).
-The Python change summary is available. The notebook close dialog still
-shows a generic notice. B4 needs the integrated controls.
+**10 of 31 verified. Next is [C1](#c-measure-and-accelerate-large-systems).**
+Freeze the input and runtime identities and collect the three opening
+samples at each size and the 30 cold switches before changing the code.
 Use the [evidence](#evidence) before deciding what to repeat.
 
 ## How to use this plan
@@ -52,7 +52,7 @@ projection. Do not change native `label_asym_id` to achieve a display fix.
 
 ## B. Protect projects and unsaved work
 
-Start B1 after A3. B2–B4 depend on the saved state identities from B1.
+Done at source level. See the [project report](archive/project_legacy_movies.md).
 [Project contract](view_and_viewer_work_plan.md#saving-a-consistent-project)
 · [#403](https://git.uibcdf.org/MolI/molsysviewer/issues/403)
 · [Movie #34](https://git.uibcdf.org/MolI/molsysviewer/issues/34).
@@ -61,31 +61,8 @@ Start B1 after A3. B2–B4 depend on the saved state identities from B1.
 | --- | --- | --- |
 | B1 | Preserve editable v1 recipes in MSVP without converting their sampling semantics. Detect edits while saving, reject conflicting or malformed content and keep the old file. Test molecular, empty and shape-only tabs, old projects and a first save in a fresh process. Explicitly account for standalone MSV scope. | verified |
 | B2 | Derive a per-view and project change summary from saved signatures. Cover membership, title, order, activation, camera, structure, scientific data, analyses, Movie and retained provider data. Reverting restores clean status where values are identical. Keep hover and transient drafts outside the saved state. | verified |
-| B3 | Show unsaved indicators and name affected views, omitted content and blocked saves in tab, window and project closure. Offer Save, Discard and Cancel where the host controls closure. Cancel or failed save keeps all owners and pinned windows. Respect independent Python references, notebook redisplay and browser limitations. | open |
-| B4 | Prove async protection in a real notebook. Change a key, frame or optional provider during capture, cancel a save and lose a renderer. Reject stale publication. Reopen the successful mixed project without an optional add-on, then recover its data with the provider available. Exercise both popup modes. | open |
-
-### B3 implementation handoff
-
-1. Open a saved collection with two identically titled views. Edit Movie
-   on the inactive member and rename the collection. Compare
-   `viewer.project_changes` with the indicators. Identify tabs by ID.
-2. Use [collection_presentation.py](../molsysviewer/viewer/collection_presentation.py)
-   for the notebook authority and
-   [collection-tab-actions.ts](../molsysviewer/js/src/ui/collection-tab-actions.ts)
-   for the dialog. Request a fresh summary on close. Keep full scene
-   serialization, provider dumps and trajectory work out of pointer and
-   camera event loops. Check terminal paths in the optional Qt host separately.
-3. Bind confirmation to the current member and observed changes. Simulate
-   a second display editing another key while the first dialog is open.
-   A stale decision cannot close the changed tab or overwrite a project.
-4. Prefer a project save for collection work. A cancelled chooser, unavailable
-   write destination or failed capture must preserve tabs, references and
-   pending work. Use the existing host save transport. Never accept an
-   arbitrary filesystem path from an untrusted remote client.
-5. Verify keyboard order, Escape, focus return, same-title targeting and
-   popup lifetime. Cover `Pin to view` and `Follow active view`. Keep
-   `view.show()` and `viewer.show()` as the user entry points. Repeat on
-   181L using the [existing notebook](development_data.md#december-26-collection-review).
+| B3 | Show unsaved indicators and name affected views, omitted content and blocked saves in tab, window and project closure. Offer Save, Discard and Cancel where the host controls closure. Cancel or failed save keeps all owners and pinned windows. Respect independent Python references, notebook redisplay and browser limitations. | verified |
+| B4 | Prove async protection in a real notebook. Change a key, frame or optional provider during capture, cancel a save and lose a renderer. Reject stale publication. Reopen the successful mixed project without an optional add-on, then recover its data with the provider available. Exercise both popup modes. | verified |
 
 ## C. Measure and accelerate large systems
 
@@ -207,6 +184,42 @@ node molsysviewer/js/tests/e2e/group-panel-interaction.e2e.js
 python devtools/devguide_index.py --check
 python devtools/devguide_issue.py sync --check
 ```
+
+### Project close and recovery (B3 and B4)
+
+[Implementation and regression guards](https://git.uibcdf.org/MolI/molsysviewer/commit/e9f598acdb826457f5aed6105fd321cbba3e5a70)
+on December 26. The [decision tests](../tests/test_project_close.py)
+first reproduced removal on a bare confirmation. They also caught an
+indicator update lost when its owning widget closed. A membership change
+now schedules the update on the current view. Saved collections refresh
+after notebook cells so that provider-only changes appear. The host
+checks the current project again on every close decision.
+
+| Surface | Verified outcome |
+| --- | --- |
+| [JupyterLab tabs](../tests/_jupyter_collection_tabs.py) | A reviewed save kept all three tabs, including Movie keys from the hidden tab. Escape restored focus. An existing file survived. Project closure detached the views and preserved Python references. |
+| [Interrupted capture](../tests/_jupyter_viewer_collection.mjs) | Movie, frame and provider edits, cancellation and loss of the canvas during capture all preserved the previous file. A four-member project reopened without a provider. Resaving retained its exact payload and enabling the provider restored its label. |
+| [Popup targets and mixed recovery](../tests/_jupyter_collection_recovery.py) | Cancel and a refused filename kept the pinned canvas and following Studio connected. Removing a tab retired both of its pinned windows. A second kernel opened two five-member 181L projects, checking coordinates, selection, translation, frames and cameras. The 30-cycle notebook test released all 60 browser controllers. |
+| [Native Qt](../tests/_qt_project_close.py) | The close button and shortcut reached the guard on Ixtlilton with the RTX 2080 Ti. Cancel, a stale discard and a cancelled file picker left 181L open. The saved project restored all 1,441 atoms, a camera and two keys. The separate result-window teardown test passed. |
+
+Linux and Python 3.14 passed 181 focused checks. The six JupyterLab and
+two native Qt checks excluded from the ordinary run passed separately.
+Type checking, the runtime build and 62 focused JavaScript checks passed.
+The [181L notebook and results](development_data.md#december-26-project-close-review)
+include a fresh-kernel preflight and the first failed camera comparison.
+Use the [close contract](view_and_viewer_work_plan.md#saving-a-consistent-project)
+and [human walkthrough](pre_1_0_human_review.md#tabs-independent-windows-and-project-recovery)
+to review the dialogs. Automated checks do not complete task 7.2.
+
+```bash
+python -m pytest --receptor=llm tests/test_project_close.py tests/test_viewer_project.py tests/test_session_movie_recovery.py
+MOLSYSVIEWER_JUPYTER_TEST=1 python -m pytest --receptor=llm tests/test_viewer_collection.py -m jupyter_runtime
+```
+
+On the reserved native display, run
+`MOLSYSVIEWER_QT_GPU_TEST=1 python -m pytest --receptor=llm tests/test_qt_presentations.py`.
+Use an accelerated Qt session with the [site preflight](development_data.md#december-21-visible-vulkan-on-ixtlilton).
+Keep a manual window-manager close in the human review.
 
 ### MolSysMT tools discovery (G2)
 

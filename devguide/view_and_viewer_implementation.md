@@ -24,7 +24,7 @@ Record corrections in the affected examples and contracts.
 The [client checks](#development-reception-on-december-25) cover all
 nine consumers. Finish the plan with the
 [affected human steps](pre_1_0_human_review.md#tabs-independent-windows-and-project-recovery)
-on Nauta through JupyHop with a fresh Ixtlilton kernel. The [review notebook](development_data.md#december-26-collection-review)
+on Nauta through JupyHop with a fresh Ixtlilton kernel. The [review notebook](development_data.md#december-26-project-close-review)
 starts with 181L already loaded. Keep the
 [earlier observations](pre_1_0_human_review.md) with their original dates.
 

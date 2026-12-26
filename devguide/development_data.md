@@ -6403,3 +6403,48 @@ python -B devtools/scripts/check_viewer_pair.py \
   bde4e73bb815dc70d7a1ef562ee9b2fd79409fbe \
   58d7d5cf72bad8e95f6933f8ba7b7d3bb6a3dcff --receipt "${MSV_RUN:?}"
 ```
+
+## December 26 project close review
+
+Use the new `181L.ipynb` for [tabs and recovery](pre_1_0_human_review.md#tabs-independent-windows-and-project-recovery).
+The [previous notebook](#december-26-collection-review) pins five
+MolSysViewer modules that changed during consolidation. Keep its
+receipts with their original inputs.
+
+```bash
+checkout="$PWD"
+data=/fast_data_2/MolI/molsysviewer/local_data
+review=qualification/pre-1.0/2026-12-26-close-review
+(
+    set -eo pipefail
+    cd "$data"
+    grep -F "  $review/SHA256SUMS" "$checkout/devguide/development_data.sha256" | sha256sum --check -
+    cd "$review"
+    sha256sum --check SHA256SUMS
+)
+```
+
+Work on a copy in a **new** directory visible to JupyterLab.
+The preflight used MolSysViewer `e9f598acdb826457f5aed6105fd321cbba3e5a70`,
+a Git export of MolSysMT `865997f7a502a827929e5162f396be34a285c35a`
+and the unchanged Rust extension from `3cf36e507`. Both kernels checked
+15 module digests. If a check fails on a later revision, compare the
+changed module with these inputs before preparing a new notebook.
+Do not remove the assertions. The copy saved by **Save and close**
+is `before-close.msvp`. Keep it through the next cell, which verifies
+that it contains both views. Remove the copy after inspection.
+
+The two-kernel preflight in `preflight.json` exercised the notebook
+cells with real JupyterLab and headless Chrome. The controller renamed
+and moved the empty tab, cancelled its removal, discarded it and saved
+the duplicate before removal. Python supplied the independent translation
+and the camera. The previous check used cached camera feedback while a
+new camera was being applied. The revised notebook takes an independent
+live state capture before saving. Keep the camera still during the two
+captures. The browser verified frame 2 and the requested orientation
+on the active canvas before saving and after recovery.
+
+`checks.json` reports separate [B3 and B4 checks](pre_1_0_consolidation_plan.md#project-close-and-recovery-b3-and-b4)
+against the active development environment. MolSysMT had local work in
+progress during those runs. The clean export above applies only to the
+notebook preflight. Human review and installed release checks remain open.

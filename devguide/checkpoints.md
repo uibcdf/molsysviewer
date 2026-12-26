@@ -3,13 +3,13 @@
 ## Resume in one page
 
 **2026-12-26 — [Consolidation before 1.0](pre_1_0_consolidation_plan.md).**
-Eight of 31 tasks in this new plan are verified at source level. Resume
-[B3, unsaved work in the tab controls](pre_1_0_consolidation_plan.md#b3-implementation-handoff).
-The read-only `viewer.project_changes` identifies changed tabs. MSVP keeps
-editable v1 Movie recipes. Loading older MolSysMT tools now identifies
-the required form. The notebook still needs informed close decisions.
-Keep the editorial walkthrough, previous task 7.2 and final installed
-pair deferred.
+Ten of 31 tasks are verified at source level. The [project checks](pre_1_0_consolidation_plan.md#project-close-and-recovery-b3-and-b4)
+cover unsaved tabs, live close decisions and MSVP recovery in JupyterLab
+and Qt. Resume [C1](pre_1_0_consolidation_plan.md#c-measure-and-accelerate-large-systems)
+on Ixtlilton. Fix the inputs and runtime, then measure three launches
+each at 104,856 and 314,568 atoms and 30 cold switches. The 30 cleanup
+cycles measured retention only. Keep the human walkthrough, editorial
+review and final installed pair deferred.
 
 **Public examples and add-on checks completed.** The
 [example audit](view_and_viewer_implementation.md#december-26-public-examples-and-add-ons)
@@ -23,7 +23,7 @@ When the joint editorial review resumes, start at MolSysMT
 [audit follow-up](view_and_viewer_implementation.md#december-26-collection-controls)
 covers MSVP scientific edits, stale Movie recipes, companion closure,
 tab controls, Jupyter cleanup and source CI. Use the updated
-[181L notebook](development_data.md#december-26-collection-review) with
+[181L notebook](development_data.md#december-26-project-close-review) with
 the verified Rust extension. Resume **Tools → Basic → Convert** with
 MolSysMT and the [human review](pre_1_0_human_review.md#tabs-independent-windows-and-project-recovery)
 with Diego. Task 7.2 remains open. The final 1.0 pair is deferred.

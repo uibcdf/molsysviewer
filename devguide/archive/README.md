@@ -3,6 +3,7 @@
 - [Forgejo #406 · Forgejo queue reconciliation](forgejo_queue_sync.md) — The queue checker reads the complete Forgejo inventory and translates GitHub identities before comparing labels.
 - [Forgejo #405 · Studio chain identities](studio_chain_identity.md) — Studio shows the molecular chain identifier and source index while keeping assembly copies distinct.
 - [Forgejo #404 · Native camera projection](native_camera_projection.md) — The projection getter recognises the flat native Mol* camera snapshot.
+- [Forgejo #403 · Project Movie edits](project_legacy_movies.md) — MSVP keeps editable v1 keys and checks unsaved tabs before a live save or dismissal.
 - [Forgejo #402 · Editable Movie v1 validation](legacy_movie_validation.md) — Direct import and authoring share the v1 validator and strict atomic JSON writer.
 - [Forgejo #401 · Full session replacement](session_replacement_state.md) — A camera-free MSV clears old Movie keys and camera state even when the destination already has a renderer command queued.
 

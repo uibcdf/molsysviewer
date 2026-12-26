@@ -88,7 +88,7 @@ card = plots.show("studio-review", points, inspect_point, title="181L distances"
 
 ## Tabs, independent windows and project recovery
 
-For a fresh start, use the [181L notebook](development_data.md#december-26-collection-review)
+For a fresh start, use the [181L notebook](development_data.md#december-26-project-close-review)
 in its own working directory. It loads 181L directly and labels a benzene
 atom. Run the cells individually. After saving, restart the kernel and
 run only the recovery cell. Record the observations before the final
@@ -100,10 +100,14 @@ window controls and keep the original output visible.
 
 Before adding the peptide, try **New view** on the single-view layout.
 Rename the empty tab with **F2**. Move it left and right with **Shift**
-and the arrow keys. Cancel **Close tab**, then confirm it. Check that
-the original scene remains. In **View actions** (⋯), duplicate 181L,
-check its camera and atom count, then close only the copy. Resume the
-steps below with the original 181L as the sole member.
+and the arrow keys. Look for the amber marker and read the affected
+tab numbers, titles and omissions in **Close tab**. Press **Escape**,
+check the focus and repeat with **Discard and close**. The original
+scene should remain. In **View actions** (⋯), duplicate 181L and check
+the camera and atom count. Choose **Save and close** for the copy with
+the new name `before-close.msvp`. Expect two saved views, one remaining
+view and an indicator for the changed membership. The next notebook cell
+checks the saved tab count. Remove the test file after that check.
 
 1. Name the original and add a second molecule in a new cell. Check that
    both tabs appear in the original output and that it still shows 181L.
@@ -158,9 +162,15 @@ steps below with the original 181L as the sole member.
    and reopen in a fresh kernel using the
    [project example](../docs/content/user/export/session.md#saving-a-collection-as-a-project).
    Check the three titles in order, the active tab, frame, camera and
-   original atom label. Record any warnings and any window that opens
-   spontaneously. Close the recovered views. In the original kernel, close
-   the collection, then close its three views.
+   original atom label. Keep the camera still during both live captures.
+   Record any warnings and any window that opens spontaneously. Close the
+   recovered views. If the original kernel is still running, close the
+   collection and its three views.
+
+6. On the native Qt display, edit the scene, close with the window
+   manager and cancel. Confirm that the window and scene remain usable.
+   Repeat with **Save** and a new local file. Check that the window closes
+   only after the file is written and that reopening restores the scene.
 
 ## Movie authoring and keyboard use
 
