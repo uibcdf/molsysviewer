@@ -248,20 +248,37 @@ try {
             stage = 'reject stale provider results';
             await execute(7);
             await confirm(7, 'STALE_REJECTED');
+            stage = 'close the external canvas first';
+            await canvas.close();
+            assert.ok(!panel.isClosed());
+            const closed = panel.waitForEvent('close');
+            stage = 'clear the notebook output and retire its panel';
+            await clear(0);
+            await closed;
+        } else {
+            stage = 'remove a background member with both companions pinned';
+            await set(canvas, 'follow');
+            await target(canvas, 'Study · Renamed', 'Follow active view');
+            await canvas.locator('#molsysviewer-loading').waitFor({ state: 'detached' });
+            await set(canvas, 'pin');
+            await set(panel, 'pin');
+            await cell(0).getByRole('tab', { name: 'B', exact: true }).click();
+            await assertOutput(0, 'B', 2, 62);
+            for (const win of [panel, canvas]) await target(win, 'Renamed · Active tab B', 'Pin to view');
+            await Promise.all([canvas.waitForEvent('close'), panel.waitForEvent('close'), execute(5)]);
+            await confirm(5, 'DETACHED');
+            await cell(0).getByRole('tab', { name: 'Renamed', includeHidden: true }).waitFor({ state: 'detached' });
+            await execute(6);
+            await confirm(6, 'REATTACHED');
+            await assertOutput(0, 'Renamed', 0, 22);
+            await clear(0);
         }
-        stage = 'close the external canvas first';
-        await canvas.close();
-        assert.ok(!panel.isClosed());
-        const closed = panel.waitForEvent('close');
-        stage = 'clear the notebook output and retire its panel';
-        await clear(0);
         await page.waitForFunction(() => !document.querySelector('[data-molsysviewer-collection]'));
-        await closed;
         assert.deepEqual(errors, []);
         await writeFile(`${output}/observations.json`, JSON.stringify({ outcome: 'passed',
             modes: ['pin/pin', 'follow/pin', 'follow/follow', 'pin/follow'], fresh_endpoints: true,
             disabled_provider: true, retried: true, cameras: 2, closed: true,
-            ...(mixed ? { members: 5, features: 17, stale_rejected: true } : {}) }));
+            ...(mixed ? { members: 5, features: 17, stale_rejected: true } : { detached_pins: 2 }) }));
     } else if (config.profile === 'collection-tabs') {
         const tab = (index, number) => cell(index).getByRole('tab', { name: `Trial (${number})`, exact: true });
         const focused = async (index, number) => {

@@ -193,6 +193,12 @@ export const collectionSurface = {
             navigation.setAttribute("aria-label", title);
             const focused = navigation.contains(document.activeElement) ? document.activeElement : null;
             const present = new Set(tabs.map(tab => tab.id));
+            // A detached view can stay alive in Python, but its pins belong to this output.
+            for (const [mode, slot] of windows) {
+                if (slot.policy === "pin" && !present.has(slot.surface.target.id)) {
+                    slot.surface.canvas.popups.close(mode);
+                }
+            }
             for (const [id, button] of buttons) {
                 if (present.has(id)) continue;
                 button.remove();

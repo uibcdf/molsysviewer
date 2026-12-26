@@ -29,13 +29,16 @@ else:
     assert witness_ref() is view and not view.closed
     print('LIFETIME_CLEARED')
 """,
-        """view_B.close()
+        """# Retire the display before its last member so no welcome view replaces it.
+view_B.viewer.close()
+view_B.close()
 assert view_B.closed and not view.closed
 del view_B
 gc.collect()
 print('LIFETIME_CLOSED')
 """,
-        """view.close()
+        """view.viewer.close()
+view.close()
 assert view.closed
 del view
 print('LIFETIME_DONE')
@@ -52,6 +55,7 @@ print('RESTORED_SELECTION_READY')
 """,
         """assert restored.active_selection.atom_indices == [0, 2]
 assert restored.player.index == 1
+restored.viewer.close()
 restored.close()
 del restored
 print('RESTORED_SELECTION_PRESERVED')
@@ -81,6 +85,7 @@ print('CLEAR_VIEW_EMPTY')
 """,
         """assert clear_view.molsys is not original_system and clear_view.molsys.get_n_atoms() == 62
 assert clear_view.annotations.count() == 0 and not clear_view.history.can_undo()
+clear_view.viewer.close()
 clear_view.close()
 print('CLEAR_VIEW_RELOADED')
 """,

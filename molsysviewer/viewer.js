@@ -201747,6 +201747,11 @@ var collectionSurface = {
       navigation.setAttribute("aria-label", title);
       const focused = navigation.contains(document.activeElement) ? document.activeElement : null;
       const present = new Set(tabs.map((tab) => tab.id));
+      for (const [mode, slot2] of windows) {
+        if (slot2.policy === "pin" && !present.has(slot2.surface.target.id)) {
+          slot2.surface.canvas.popups.close(mode);
+        }
+      }
       for (const [id, button2] of buttons) {
         if (present.has(id)) continue;
         button2.remove();

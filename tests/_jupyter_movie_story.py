@@ -47,6 +47,9 @@ async def movie_story_call(event):
 view, context = _fixture['make_story_view']()
 _operation = _receive(view, context, False)
 display(view)
+# Close the notebook collection first. Closing only its last member
+# would deliberately mount a new welcome view in the same output.
+_collection = _owner.enter_context(view.viewer)
 """,
         """previous_view = view
 _owner.close()
@@ -56,5 +59,6 @@ assert view is not previous_view
 context = view.trajectory_plot.records()[0]['series'][0]['observation']
 _operation = _receive(view, context, True)
 display(view)
+_collection = _owner.enter_context(view.viewer)
 """,
     ]

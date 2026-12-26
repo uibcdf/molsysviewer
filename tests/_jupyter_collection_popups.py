@@ -12,7 +12,7 @@ B = A.extract(selection=indices)"""
         else "A, B = msv.demo['dialanine'], msv.demo['pentalanine']"
     )
     frame = 0 if mixed else 2
-    return [
+    cells = [
         f"""
 import asyncio
 import hashlib
@@ -77,3 +77,24 @@ with msv.load_project(path) as reopened:
 print('RETURNED')
 """,
     ]
+    if not mixed:
+        cells.extend(
+            [
+                """
+assert owner.active_view is B
+assert owner.remove_view(A) is A
+assert owner.views == (B,) and A.viewer is None and not A.closed
+print('DETACHED')
+""",
+                """
+assert not A._endpoint_transfers.popup_count
+assert all(not client.pinned for client in owner._presentation._clients.values())
+assert owner.active_view is B
+owner.add_view(A)
+await owner.activate_view_async(A)
+assert A.viewer is owner and owner.active_view is A
+print('REATTACHED')
+""",
+            ]
+        )
+    return cells

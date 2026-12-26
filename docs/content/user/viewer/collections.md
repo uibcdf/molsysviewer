@@ -86,8 +86,13 @@ view_C.close()
 
 If the original collection has closed, choose another destination with
 `move_view_async`. To detach a view without moving it, use
-`viewer.remove_view(view_B)`. Closing a Python collection detaches its
-members. Close each view when you finish working with it.
+`viewer.remove_view(view_B)`. Canvas and Studio windows pinned to that
+view in this collection close. The object `view_B` keeps its data and
+can join a collection again.
+
+Closing the last view in an open collection creates a fresh empty view.
+To finish with the entire collection, call `viewer.close()` first. This
+detaches its members. Then close each view you are done using.
 
 The standalone Qt host gives each independent result its own single-view
 window. Use {ref}`User_Export_Project` to carry a collection between kernels.

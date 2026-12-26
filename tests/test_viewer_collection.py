@@ -339,6 +339,7 @@ def test_collection_popup_targets_in_jupyterlab(tmp_path):
         "retried": True,
         "cameras": 2,
         "closed": True,
+        "detached_pins": 2,
     }
 
 
