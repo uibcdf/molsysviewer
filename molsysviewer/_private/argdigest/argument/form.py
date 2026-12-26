@@ -4,9 +4,9 @@ methods_where_bool = ["molsysmt.basic.compare.compare"]
 
 
 def digest_form(form, caller=None):
-    """Checks if the name of the form is supported.
+    """Validate molecular forms or the quantity backend selected by a configuration call.
 
-    If the form name is correctly spelled but not capitalized, the method returns the right name.
+    Quantity form and parser preferences each accept a single supported PyUnitWizard name.
 
     Parameters
     ----------
@@ -23,10 +23,22 @@ def digest_form(form, caller=None):
 
     Raises
     ------
-    WrongFormError
-        A WrongFormError is raised if the form name is not supported.
+    ArgumentError
+        The supplied name is unsupported for this caller.
 
     """
+    from argdigest.core.caller import caller_matches
+
+    # The configuration API uses "form" for a PyUnitWizard backend.
+    quantity_form = caller_matches(caller, "molsysviewer.config.set_default_quantities_form")
+    if quantity_form or caller_matches(caller, "molsysviewer.config.set_default_quantities_parser"):
+        from molsysviewer._pyunitwizard import puw
+
+        supported = puw.configure.get_libraries_supported() if quantity_form else puw.configure.get_parsers_supported()
+        if isinstance(form, str) and form.lower() in supported:
+            return form.lower()
+        raise ArgumentError("form", value=form, caller=caller, message=f"Choose one of {supported}.")
+
     from molsysmt.form import _dict_forms_lowercase, is_file
 
     if caller in methods_where_bool:

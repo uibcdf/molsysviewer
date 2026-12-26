@@ -657,7 +657,8 @@ def test_region_operations_stay_in_loaded_subset_index_space():
         representation="line",
         skip_digestion=True,
     )
-    complement = region.new_complementary_region(skip_digestion=True)
+    complement = region.new_complementary_region(representation="line")
+    assert complement.representation == "line"
     split = view.make_regions_by("group", skip_digestion=True)
 
     assert region.atom_indices == (0, 1)

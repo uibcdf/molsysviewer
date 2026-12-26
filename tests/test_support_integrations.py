@@ -33,9 +33,9 @@ def test_runtime_and_config_share_same_pyunitwizard_defaults():
     puw.configure.reset()
     puw.configure.load_library("pint")
 
-    config.set_default_quantities_form(skip_digestion=True)
-    config.set_default_quantities_parser(skip_digestion=True)
-    config.set_default_standard_units(skip_digestion=True)
+    config.set_default_quantities_form()
+    config.set_default_quantities_parser()
+    config.set_default_standard_units()
 
     assert puw.configure.get_default_form() == "pint"
     assert puw.configure.get_default_parser() == "pint"
@@ -51,6 +51,18 @@ def test_runtime_and_config_share_same_pyunitwizard_defaults():
         "kJ/(mol*nm**2)",
         "radians",
     ]
+
+
+@pytest.mark.parametrize("setter", [config.set_default_quantities_form, config.set_default_quantities_parser])
+def test_quantity_preferences_use_backend_names_and_reject_molecular_forms(setter):
+    from molsysviewer._private.exceptions import ArgumentError
+
+    setter("Pint")
+    for invalid in ("molsysmt.MolSys", "file:pdb", ["pint"], None):
+        with pytest.raises(ArgumentError):
+            setter(invalid)
+    assert puw.configure.get_default_form() == "pint"
+    assert puw.configure.get_default_parser() == "pint"
 
 
 def test_depdigest_config_lists_support_stack_as_hard_dependencies():

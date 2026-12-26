@@ -2,6 +2,10 @@ from ...exceptions import ArgumentError
 
 
 def digest_standards(standards, caller=None):
+    from argdigest.core.caller import caller_matches
+
+    if standards is None and caller_matches(caller, "molsysviewer.config.set_default_standard_units"):
+        return None
     if isinstance(standards, str):
         items = [item.strip() for item in standards.split(",") if item.strip()]
         if items:

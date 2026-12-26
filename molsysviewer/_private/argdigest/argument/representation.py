@@ -37,6 +37,8 @@ def digest_representation(representation, caller=None):
         "molsysviewer.regions.Region.set_representation",
         "molsysviewer.whole.set_representation",
         "molsysviewer.regions.set_representation",
+        "molsysviewer.regions.Region.new_complementary_region",
+        "molsysviewer.regions.new_complementary_region",
         "molsysviewer.regions.Region.difference",
         "molsysviewer.regions.difference",
         "molsysviewer.regions.Region.intersection",
