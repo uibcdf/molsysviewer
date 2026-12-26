@@ -46,11 +46,14 @@ declare platform-wide adoption of `uibcdf/moli#21`.
 ## Development and frozen source candidates
 
 Python 3.14 source-pair CI runs on qualifying main pushes and PRs using the
-same path filters and exact provider pin. Both development events run the
-installed-source audit, native checks, installed-pair scientific tests and
-complete Viewer suite. The manual event additionally verifies and locally
-tags the declared frozen Viewer candidate, retaining its version/runtime/tag
-identity assertions. A development check never qualifies an installed public
+same path filters and exact provider pin. The development baseline uses
+MolSysMT `bde4e73bb815dc70d7a1ef562ee9b2fd79409fbe` with the
+`molsysviewer.View` form. Neither checkout receives a candidate tag on
+these events. Both run the installed-source audit, native checks,
+installed-pair scientific tests and complete MolSysViewer suite. Notebook
+execution includes the home page and the content tree. A manual frozen
+run requires an explicit `molsysmt_version` and checks the two candidate
+tags against the exact source commits. A development check never qualifies an installed public
 artifact or authorizes moving a published tag (`uibcdf/molsysviewer#137`).
 
 For automatic development events, install both source candidates first, then

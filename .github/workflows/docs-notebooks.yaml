@@ -77,7 +77,7 @@ jobs:
         shell: bash -l {0}
         # `--force` on purpose; see the note at the top of this file. `-q` keeps
         # the log to milestones and a summary — failures still print in full.
-        run: python docs/execute_notebooks.py -q -n 4 -r -f docs/content
+        run: python docs/execute_notebooks.py -q -n 4 -r -f docs/index.ipynb docs/content
 
       - name: Collect the failure logs
         if: failure()
@@ -86,5 +86,6 @@ jobs:
           name: notebook-failure-logs
           path: |
             docs/notebook_errors.log
+            docs/index.nbconvert.log
             docs/content/**/*.nbconvert.log
           if-no-files-found: ignore

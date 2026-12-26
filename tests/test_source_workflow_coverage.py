@@ -12,6 +12,16 @@ import pytest
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
+NOTEBOOK_COMMAND = "python docs/execute_notebooks.py -q -n 4 -r -f docs/index.ipynb docs/content"
+
+
+def test_documentation_workflow_executes_the_home_page_and_collects_its_failure_log():
+    workflow = yaml.safe_load((ROOT / ".github/workflows/docs-notebooks.yaml").read_text(encoding="utf-8"))
+    steps = workflow["jobs"]["execute"]["steps"]
+    execute = next(step for step in steps if "docs/execute_notebooks.py" in step.get("run", ""))
+    assert execute["run"] == NOTEBOOK_COMMAND
+    upload = next(step for step in steps if step.get("name") == "Collect the failure logs")
+    assert {"docs/index.nbconvert.log", "docs/content/**/*.nbconvert.log"} <= set(upload["with"]["path"].splitlines())
 
 
 def test_notebook_failure_artifacts_require_the_actual_executor_to_fail():
@@ -22,7 +32,7 @@ def test_notebook_failure_artifacts_require_the_actual_executor_to_fail():
     steps = workflow["jobs"]["source-pair"]["steps"]
     execute = next(step for step in steps if step.get("id") == "source-notebooks")
     script = execute["run"]
-    assert script.splitlines()[-1] == "python docs/execute_notebooks.py -q -n 4 -r -f docs/content"
+    assert script.splitlines()[-1] == NOTEBOOK_COMMAND
     assert "runner.os == 'Linux'" in execute["if"]
     assert "mktemp -d /tmp/msv-notebooks.XXXXXXXX" in script
     assert 'export JUPYTER_CONFIG_DIR="$msv_notebook_runtime"' in script
@@ -277,12 +287,13 @@ def test_exact_source_pair_executes_all_notebooks_and_core_browser_suites():
     assert browser["env"]["PW_CHROMIUM_BIN"] == "/usr/bin/google-chrome"
     assert browser["working-directory"] == "molsysviewer-source/molsysviewer/js"
     assert notebooks["working-directory"] == "molsysviewer-source"
-    assert notebooks["run"].splitlines()[-1] == "python docs/execute_notebooks.py -q -n 4 -r -f docs/content"
+    assert notebooks["run"].splitlines()[-1] == NOTEBOOK_COMMAND
     assert "always()" in notebooks["if"] and "steps.notebook-kernel.outcome == 'success'" in notebooks["if"]
     assert "E2E_ALLOW_SKIP" not in str(steps)
     logs = next(step for step in steps if step.get("name") == "Preserve source-pair notebook failure logs")
     assert "failure()" in logs["if"]
     assert "molsysviewer-source/docs/content/**/*.nbconvert.log" in logs["with"]["path"]
+    assert "molsysviewer-source/docs/index.nbconvert.log" in logs["with"]["path"]
     environment = yaml.safe_load((ROOT / "devtools/conda-envs/test_source_pair_py314.yaml").read_text(encoding="utf-8"))
     assert {"nbconvert", "ipykernel>=7.4.0", "jupyterlab", "psutil"} <= set(environment["dependencies"])
 
@@ -304,12 +315,20 @@ def test_candidate_versions_are_bound_before_source_installation():
         Loader=yaml.BaseLoader,
     )
     inputs = workflow["on"]["workflow_dispatch"]["inputs"]
-    assert inputs["molsysmt_version"]["default"] == "0.23.0"
+    assert "default" not in inputs["molsysmt_version"]
+    assert inputs["molsysmt_version"]["required"] == "false"
     steps = workflow["jobs"]["source-pair"]["steps"]
     provider_tag = next(step for step in steps if step["name"] == "Locally tag the exact MolSysMT candidate version")
     install = next(step for step in steps if step["name"] == "Install both exact source candidates")
     assert steps.index(provider_tag) < steps.index(install)
     assert provider_tag["working-directory"] == "molsysmt-source"
+    cleanup = next(step for step in steps if step["name"] == "Remove the temporary MolSysMT tag after installation")
+    assert (
+        provider_tag["env"]["EXPECTED_VERSION"]
+        == cleanup["env"]["EXPECTED_VERSION"]
+        == "${{ inputs.molsysmt_version }}"
+    )
+    assert '[[ "$EXPECTED_VERSION" =~' in provider_tag["run"]
     assert 'git rev-list -n 1 "$EXPECTED_VERSION"' in provider_tag["run"]
     assert '= "$MOLSYSMT_SHA"' in provider_tag["run"]
     assert 'git tag "$EXPECTED_VERSION" HEAD' in provider_tag["run"]
@@ -416,7 +435,7 @@ def test_development_receiving_preserves_source_identity_and_original_test_resul
     assert option["type"] == "boolean" and option["default"] == "false"
     steps = workflow["jobs"]["source-pair"]["steps"]
     provider = next(step for step in steps if step.get("id") == "provider-candidate-tag")
-    assert provider["if"] == "inputs.source_receiving != true"
+    assert provider["if"] == "github.event_name == 'workflow_dispatch' && inputs.source_receiving != true"
     native_tests = next(step for step in steps if step.get("name") == "Run MolSysViewer Python tests")
     assert native_tests["if"] == "inputs.receiving_scope != 'diagnostics'"
     assert '--receptor=ci -m "not qt_runtime" tests/' in native_tests["run"]

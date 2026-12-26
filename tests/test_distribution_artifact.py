@@ -539,7 +539,7 @@ def test_python_314_source_pair_uses_exact_provider_commit_without_metadata_bypa
     assert "repository: uibcdf/molsysmt" in workflow
     assert "inputs.molsysmt_sha" in workflow
     # Exact scientific source baseline; public package qualification remains separate.
-    assert workflow.count("${{ inputs.molsysmt_sha || '46ef28eb60a258aa77d82ff1bc39ee0d1591e3c9' }}") == 4
+    assert workflow.count("${{ inputs.molsysmt_sha || 'bde4e73bb815dc70d7a1ef562ee9b2fd79409fbe' }}") == 4
     assert "^[0-9a-f]{40}$" in workflow
     assert "git -C molsysmt-source rev-parse HEAD" in workflow
     assert "--ignore-requires-python" not in workflow
@@ -548,7 +548,12 @@ def test_python_314_source_pair_uses_exact_provider_commit_without_metadata_bypa
 
     environment = yaml.safe_load((ROOT / "devtools/conda-envs/test_source_pair_py314.yaml").read_text(encoding="utf-8"))
     dependencies = _conda_dependencies_by_name(environment["dependencies"])
-    for name, floor, previous in (("smonitor", "0.16.0", "0.15.99"), ("pyunitwizard", "0.28.1", "0.28.0")):
+    for name, floor, previous in (
+        ("smonitor", "0.16.0", "0.15.99"),
+        ("pyunitwizard", "0.29.2", "0.29.1"),
+        ("argdigest", "0.14.0", "0.13.99"),
+        ("depdigest", "0.15.1", "0.15.0"),
+    ):
         assert Version(floor) in dependencies[name].specifier
         assert Version(previous) not in dependencies[name].specifier
     assert Version("22.0") in dependencies["nodejs"].specifier

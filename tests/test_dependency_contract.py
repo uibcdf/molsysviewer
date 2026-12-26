@@ -142,7 +142,7 @@ def test_real_undeclared_or_duplicate_source_checkouts_remain_rejected(tree, fau
         ),
         (
             ".github/workflows/ci-python-314-source-pair.yaml",
-            "ref: ${{ inputs.molsysmt_sha || '46ef28eb60a258aa77d82ff1bc39ee0d1591e3c9' }}",
+            "ref: ${{ inputs.molsysmt_sha || 'bde4e73bb815dc70d7a1ef562ee9b2fd79409fbe' }}",
             "ref: main",
             "exact SHA",
         ),

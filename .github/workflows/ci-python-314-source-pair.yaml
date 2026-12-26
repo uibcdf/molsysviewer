@@ -53,9 +53,8 @@ on:
         default: '2.3.3'
         type: string
       molsysmt_version:
-        description: Intended MolSysMT version at the exact source candidate
-        required: true
-        default: 0.23.0
+        description: Exact MolSysMT version required only for frozen candidate runs
+        required: false
         type: string
       viewer_version:
         description: Intended Viewer release version for the exact source candidate
@@ -144,9 +143,9 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: uibcdf/molsysmt
-          # Exact source baseline for Interactions/H5MSM and mixed-source loading.
+          # Development source with the molsysviewer.View form and tools add-on.
           # Source feasibility does not establish a compatible published package.
-          ref: ${{ inputs.molsysmt_sha || '46ef28eb60a258aa77d82ff1bc39ee0d1591e3c9' }}
+          ref: ${{ inputs.molsysmt_sha || 'bde4e73bb815dc70d7a1ef562ee9b2fd79409fbe' }}
           path: molsysmt-source
           fetch-depth: 0
           persist-credentials: false
@@ -154,7 +153,7 @@ jobs:
       - name: Require an exact MolSysMT commit
         shell: bash
         env:
-          MOLSYSMT_SHA: ${{ inputs.molsysmt_sha || '46ef28eb60a258aa77d82ff1bc39ee0d1591e3c9' }}
+          MOLSYSMT_SHA: ${{ inputs.molsysmt_sha || 'bde4e73bb815dc70d7a1ef562ee9b2fd79409fbe' }}
         run: |
           [[ "$MOLSYSMT_SHA" =~ ^[0-9a-f]{40}$ ]]
           test "$(git -C molsysmt-source rev-parse HEAD)" = "$MOLSYSMT_SHA"
@@ -170,8 +169,7 @@ jobs:
         with:
           environment-file: molsysviewer-source/devtools/conda-envs/test_source_pair_py314.yaml
           environment-name: source-pair
-          # The historical default source is public 0.23.0. New-source receiving
-          # can request pandas_version=3.1.0 explicitly after #431.
+          # Keep the existing pandas baseline independent of the source revision.
           create-args: pandas=${{ inputs.pandas_version || '2.3.3' }}
           condarc: |
             channels:
@@ -200,12 +198,12 @@ jobs:
 
       - name: Locally tag the exact MolSysMT candidate version
         id: provider-candidate-tag
-        if: inputs.source_receiving != true
+        if: github.event_name == 'workflow_dispatch' && inputs.source_receiving != true
         shell: bash -l {0}
         working-directory: molsysmt-source
         env:
-          EXPECTED_VERSION: ${{ inputs.molsysmt_version || '0.23.0' }}
-          MOLSYSMT_SHA: ${{ inputs.molsysmt_sha || '46ef28eb60a258aa77d82ff1bc39ee0d1591e3c9' }}
+          EXPECTED_VERSION: ${{ inputs.molsysmt_version }}
+          MOLSYSMT_SHA: ${{ inputs.molsysmt_sha || 'bde4e73bb815dc70d7a1ef562ee9b2fd79409fbe' }}
         run: |
           set -euo pipefail
           [[ "$EXPECTED_VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
@@ -250,7 +248,7 @@ jobs:
         shell: bash -l {0}
         working-directory: molsysmt-source
         env:
-          EXPECTED_VERSION: ${{ inputs.molsysmt_version || '0.23.0' }}
+          EXPECTED_VERSION: ${{ inputs.molsysmt_version }}
         run: |
           set -euo pipefail
           test "$(git rev-list -n 1 "$EXPECTED_VERSION")" = "$(git rev-parse HEAD)"
@@ -276,7 +274,7 @@ jobs:
         shell: bash -l {0}
         working-directory: molsysviewer-source
         env:
-          MOLSYSMT_SHA: ${{ inputs.molsysmt_sha || '46ef28eb60a258aa77d82ff1bc39ee0d1591e3c9' }}
+          MOLSYSMT_SHA: ${{ inputs.molsysmt_sha || 'bde4e73bb815dc70d7a1ef562ee9b2fd79409fbe' }}
         run: |
           python devtools/audit_dependency_contract.py \
             --installed-source "molsysmt=../molsysmt-source@$MOLSYSMT_SHA"
@@ -493,7 +491,7 @@ jobs:
           c.KernelManager.transport = "ipc"
           c.KernelManager.ip = os.path.join(os.environ["MOLSYSVIEWER_NOTEBOOK_IPC_ROOT"], "kernel-" + uuid.uuid4().hex)
           PY
-          python docs/execute_notebooks.py -q -n 4 -r -f docs/content
+          python docs/execute_notebooks.py -q -n 4 -r -f docs/index.ipynb docs/content
 
       - name: Preserve source-pair notebook failure logs
         if: failure() && runner.os == 'Linux' && inputs.receiving_scope != 'diagnostics' && steps.source-notebooks.outcome == 'failure'
@@ -502,5 +500,6 @@ jobs:
           name: source-pair-notebook-failure-logs
           path: |
             molsysviewer-source/docs/notebook_errors.log
+            molsysviewer-source/docs/index.nbconvert.log
             molsysviewer-source/docs/content/**/*.nbconvert.log
           if-no-files-found: ignore
