@@ -18,6 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 # The 2026-12-02 audit adds GHSA-ghv9-86vm-4v8m (cross-spawn),
 # GHSA-qxr8-q827-836c (glob) and three overlapping minimatch ranges ending
 # at 11.0.7 (GHSA-cf2h-pxjq-68xw, GHSA-c859-jr93-m5j4, GHSA-hqmv-qgp3-jx75).
+# The 2026-12-26 audit adds GHSA-rfgr-cjwv-66j6 in the coverage tools.
 KNOWN_AFFECTED = {
     "body-parser": ">=2.0.0,<2.4.0",
     "brace-expansion": ">=2.0.0,<2.1.7",
@@ -30,6 +31,7 @@ KNOWN_AFFECTED = {
     "path-to-regexp": ">=8.0.0,<8.4.0",
     "proxy-addr": ">=1.1.0,<2.0.8",
     "qs": "<6.16.0",
+    "semver": ">=7.0.0,<7.8.6",
 }
 
 
