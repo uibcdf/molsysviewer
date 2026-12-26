@@ -100,6 +100,12 @@ panel drafts stay in the original session. A provider can opt into
 project storage. If its data cannot be restored, the reader reports it
 in `project_warnings` and preserves the payload on resave.
 Saving a single MSV leaves `viewer.project_dirty` unchanged.
+
+The project tracks named interaction analyses even when you have hidden
+them or never drawn them. Replacing an analysis under the same name can
+change the project. You can still check `viewer.project_dirty` after an
+edit invalidates a Movie. Update or clear the outdated Movie before
+saving. A failed save preserves the previous project file.
 See {ref}`User_Viewer_Collections` for tab and popup behaviour.
 
 ## When to use which

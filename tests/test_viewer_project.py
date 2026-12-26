@@ -11,6 +11,7 @@ from molsysviewer.session import SessionFormatError
 from molsysviewer.viewer.frontend_requests import FrontendRequestError
 
 import molsysviewer as msv
+from molsysviewer import pyunitwizard as puw
 
 
 def _open(stack, path):
@@ -58,6 +59,70 @@ def test_project_roundtrip_mixed_members_and_fresh_identities(tmp_path):
         first.active_view.save_session(tmp_path / "single.msv")
         assert first.project_dirty
         assert second.active_view.player.index == molecule.player.index == 2
+
+
+def test_project_tracks_unrepresented_analyses_in_an_inactive_view(tmp_path):
+    path = tmp_path / "analyses.msvp"
+
+    def calculate(view, cutoff):
+        return view.interactions.hbonds.get_buch_hbonds(
+            name="hb", structure_indices="all", distance_threshold=cutoff, pbc=False
+        )
+
+    with ExitStack() as stack:
+        seed = stack.enter_context(msv.demo["pentalanine"])
+        member = stack.enter_context(seed.extract(structure_indices=[0, 8, 3]))
+        active = stack.enter_context(msv.View())
+        owner = stack.enter_context(msv.Viewer(active, member))
+        owner.save_project(path)
+        assert not owner.project_dirty
+        original = calculate(member, "4 angstroms")
+        assert owner.project_dirty
+        owner.save_project(path)
+        assert not owner.project_dirty
+
+        reopened = _open(stack, path)
+        hidden = reopened.views[1]
+        assert not reopened.project_dirty
+        hidden.interactions.delete_analysis("hb")
+        assert reopened.project_dirty
+        replacement = calculate(hidden, "2.3 angstroms")
+        assert replacement.n_interactions != original.n_interactions
+        assert reopened.project_dirty
+        assert not owner.project_dirty
+        reopened.save_project(path)
+        assert not reopened.project_dirty
+        saved = _open(stack, path)
+        assert saved.views[1].interactions.get_analysis("hb").n_interactions == replacement.n_interactions
+        assert not saved.project_dirty
+
+
+def test_project_dirty_survives_stale_movie_and_refused_save(tmp_path):
+    path = tmp_path / "movie.msvp"
+    camera = {"position": [0, 0, 45], "target": [0, 0, 0], "up": [0, 1, 0]}
+    with msv.demo["pentalanine"] as seed, seed.extract(structure_indices=[0, 8, 3]) as view, msv.Viewer(view) as owner:
+        view.movie.set_baseline(4000, camera=camera)
+        owner.save_project(path)
+        before = path.read_bytes()
+        assert not owner.project_dirty
+        coordinates = view.get_coordinates(selection=[0], structure_indices=0)
+        view.partial_coordinates_update(
+            coordinates + puw.quantity([1.0, 0.0, 0.0], "angstrom"), selection=[0], structure_indices=0
+        )
+        assert owner.project_dirty
+        with pytest.raises(ValueError, match="Movie molecular binding differs"):
+            owner.save_project(path)
+        assert path.read_bytes() == before
+        assert owner.project_dirty
+        view.movie.set_baseline(4000, camera=camera)
+        owner.save_project(path)
+        assert not owner.project_dirty
+        view.movie.set_duration(2000)
+        assert owner.project_dirty
+        view.movie.set_duration(4000)
+        assert not owner.project_dirty
+        view.movie.clear()
+        assert owner.project_dirty
 
 
 @pytest.mark.parametrize("damage", ["duplicate", "digest", "missing", "path", "active", "version"])
@@ -166,11 +231,25 @@ def test_interrupted_project_write_keeps_previous_bytes_and_can_retry(tmp_path, 
         assert not owner.project_dirty and path.read_bytes() != before
 
 
-@pytest.mark.parametrize("failure", ["cancel", "timeout", "lost", "hidden-edit", "telemetry"])
-def test_interrupted_live_project_does_not_publish_late_captures(tmp_path, failure):
+@pytest.mark.parametrize(
+    "failure, version",
+    [
+        ("cancel", 2),
+        ("timeout", 2),
+        ("lost", 2),
+        ("hidden-edit", 2),
+        ("analysis", 1),
+        ("analysis", 2),
+        ("telemetry", 1),
+        ("telemetry", 2),
+    ],
+)
+def test_interrupted_live_project_does_not_publish_late_captures(tmp_path, failure, version):
     async def exercise():
         path = tmp_path / "live.msvp"
         with msv.demo["dialanine"] as A, msv.View() as B, msv.Viewer(A, B) as owner:
+            if failure in ("analysis", "telemetry"):
+                A.interactions.hbonds.get_buch_hbonds(name="hb", distance_threshold="4 angstroms", pbc=False)
             owner.save_project(path)
             before = path.read_bytes()
             B.title = "Hidden"
@@ -180,7 +259,7 @@ def test_interrupted_live_project_does_not_publish_late_captures(tmp_path, failu
             )
             widget._collection_mount_id = "main"
             A._ready = True
-            A._frontend_capabilities = {"visual_state_capture": [2]}
+            A._frontend_capabilities = {"visual_state_capture": [version]}
             task = asyncio.create_task(owner.save_project_async(path, timeout=0.1 if failure == "timeout" else 5.0))
             await asyncio.sleep(0)
             request = next(iter(A._frontend_requests._pending.values()))
@@ -189,12 +268,13 @@ def test_interrupted_live_project_does_not_publish_late_captures(tmp_path, failu
                 "request_id": request.request_id,
                 "capture_revision": request.revision,
                 "canvas_mount_id": "main",
-                "capture_version": 2,
                 "ok": True,
                 "structure_index": 0,
                 "snapshot": {"position": [0, 0, 50], "target": [0, 0, 0], "up": [0, 1, 0]},
-                "playback": {"fps": 6, "step_size": 1, "mode": "loop", "direction": "forward", "playing": False},
             }
+            if version == 2:
+                reply["capture_version"] = 2
+                reply["playback"] = {"fps": 6, "step_size": 1, "mode": "loop", "direction": "forward", "playing": False}
             if failure == "cancel":
                 task.cancel()
             elif failure == "lost":
@@ -203,6 +283,9 @@ def test_interrupted_live_project_does_not_publish_late_captures(tmp_path, failu
                 )
             elif failure == "hidden-edit":
                 B.shapes.add_sphere(tag="late")
+                A._handle_frontend_event(reply)
+            elif failure == "analysis":
+                A.interactions.delete_analysis("hb")
                 A._handle_frontend_event(reply)
             elif failure == "telemetry":
                 A._handle_frontend_event(
@@ -217,6 +300,7 @@ def test_interrupted_live_project_does_not_publish_late_captures(tmp_path, failu
                 with msv.load_project(path) as reopened:
                     try:
                         assert reopened.active_view.export_state()["view"]["camera"] == reply["snapshot"]
+                        assert "hb" in reopened.active_view.molsys.interactions
                     finally:
                         for view in reopened.views:
                             view.close()

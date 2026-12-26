@@ -25,7 +25,13 @@ from .session import SessionFormatError, _write_session, load_session
 from .viewer import View, Viewer
 from .viewer.frontend_requests import FrontendRequestError
 from .viewer.state import STATE_VERSION
-from .viewer.visual_capture import finish_live_capture, freeze_live_capture, prepare_live_capture, send_live_capture
+from .viewer.visual_capture import (
+    _analysis_keys,
+    finish_live_capture,
+    freeze_live_capture,
+    prepare_live_capture,
+    send_live_capture,
+)
 
 _FORMAT = "molsysviewer.project"
 _VERSION = 1
@@ -107,16 +113,20 @@ def _revision(viewer):
     )
 
 
-def _checkpoint(viewer):
+def _checkpoint(viewer, *, analysis_keys=None):
     """Keep only immutable signatures, never members or their trajectories."""
     members = {}
     for view in viewer.views:
         state = view.export_state()
+        # A stale Movie is still editable. Only the session writer needs to
+        # validate its binding to the current system and scene.
+        timeline = view.movie._timeline
         members[view.id] = (
             view.title,
             view._molecular_projection_revision,
             sha256(_encode(state)).hexdigest(),
-            sha256(_encode(view.movie._session_recipe(state))).hexdigest(),
+            analysis_keys[view] if analysis_keys is not None else _analysis_keys(view),
+            sha256(_encode(timeline.to_dict())).hexdigest() if timeline is not None else None,
             {name: sha256(payload).hexdigest() for name, payload in _optional_data(view).items()},
         )
     return viewer.title, viewer.active_view.id, tuple(members), members
@@ -143,6 +153,9 @@ class _ProjectSnapshot:
         self.stamps = {view: _stamp(view) for view in self.members}
         self.renderers = {view: _renderer(view) if live else None for view in self.members}
         self.scenes = {view: freeze_live_capture(view, version=2) for view in self.members}
+        # Live replies replace entries in scenes. Keep the original scientific
+        # signatures even for version-1 renderers that only capture a camera.
+        self.analysis_keys = {view: scene.analysis_keys for view, scene in self.scenes.items()}
         self.optional = {view: _optional_data(view) for view in self.members}
         self.live = live
         if (
@@ -161,7 +174,11 @@ class _ProjectSnapshot:
                 raise FrontendRequestError(reason="endpoint_closed")
             if self.stamps[view] != _stamp(view) or self.optional[view] != _optional_data(view):
                 raise FrontendRequestError(reason="scene_changed")
-            self.scenes[view].validate(view)
+            scene = self.scenes[view]
+            scene.validate(view)
+            keys = scene.analysis_keys if scene.protocol_version == 2 else _analysis_keys(view)
+            if keys != self.analysis_keys[view]:
+                raise FrontendRequestError(reason="scene_changed")
 
 
 async def _save_live_project(viewer, path, timeout):
@@ -245,7 +262,7 @@ def _save_project(viewer, path, *, snapshot=None):
             write("viewer.json", _encode({"title": viewer.title, "views": members, "active": active_id}))
             archive.writestr("manifest.json", _encode({"format": _FORMAT, "version": _VERSION, "members": entries}))
         snapshot.validate(viewer)
-        checkpoint = _checkpoint(viewer)
+        checkpoint = _checkpoint(viewer, analysis_keys=snapshot.analysis_keys)
         snapshot.validate(viewer)
         os.replace(archive_path, destination)
         viewer._project_checkpoint = checkpoint
