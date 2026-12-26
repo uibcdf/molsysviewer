@@ -14,9 +14,9 @@ It is intentionally small:
 ## Core workspace
 
 ```python
-import molsysviewer as mv
+import molsysviewer as msv
 
-view = mv.demo["dialanine"]
+view = msv.demo["dialanine"]
 view.workspace_catalog()
 view.workspace_panels("core")
 view.workspace_sections("core")
@@ -24,7 +24,7 @@ view.workspace_runtime()
 view.set_panel_mode("navigate")
 view.set_workspace("core")
 view.get_panel_mode_state()
-view
+view.show()
 ```
 
 Typical state shape:
@@ -39,21 +39,21 @@ Typical state shape:
 }
 ```
 
-## Add-on workspace
+## Built-in example workspace
 
 ```python
-import molsysviewer as mv
+import molsysviewer as msv
 
-view = mv.addon_templates.build_reference_demo_view("topomt")
+view = msv.addon_templates.build_reference_demo_view("dummy")
 view.workspace_catalog()
-view.workspace_panels("topomt")
-view.workspace_sections("topomt")
+view.workspace_panels("dummy")
+view.workspace_sections("dummy")
 view.workspace_runtime()
 view.set_panel_mode("addons")
-view.set_workspace("topomt")
-view.set_workspace_panel("topo")
+view.set_workspace("dummy")
+view.set_workspace_panel("main")
 view.get_panel_mode_state()
-view
+view.show()
 ```
 
 This is the current notebook-friendly pattern:
@@ -70,8 +70,8 @@ This is the current notebook-friendly pattern:
 In practice:
 
 - `workspace_catalog()` lets notebook code discover what can be opened
-- `workspace_panels("topomt")` shows the local stack for that workspace
-- `workspace_sections("topomt")` shows the workbench sections visible for that
+- `workspace_panels("dummy")` shows the local stack for that workspace
+- `workspace_sections("dummy")` shows the workbench sections visible for that
   workspace
 - `workspace_runtime()` gives one combined snapshot for notebook logic that does
   not want to recombine these queries manually

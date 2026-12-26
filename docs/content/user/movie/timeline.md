@@ -339,6 +339,8 @@ rather than a light/dark preset. For a lighting track, set both `ambient` and
 intensities, in the range 0 to 1. Example track values are:
 
 ```python
+view = msv.demo["dialanine"]
+
 view.whole.set_representation("ball-and-stick", alpha=1.0)
 view.movie.set_baseline(
     2000, camera={"position": [0, 0, 15], "target": [0, 0, 0], "up": [0, 1, 0]}
@@ -349,6 +351,7 @@ view.movie.add_track({
     "property": "alpha",
     "keys": [{"time_ms": 2000, "value": 0.2}],
 })
+view.show()
 ```
 
 `evaluate()` includes these values in its detached `appearance` list.
@@ -370,7 +373,7 @@ visibility and retained side relative to the normal apply at every key.
 Both tracks survive MSV recovery and standalone Movie HTML export.
 
 ```python
-view.scene.add_section([0, 0, -0.4], [0, 0, 1], tag="cut")
+view.scene.add_section(msv.pyunitwizard.quantity([0, 0, -0.4], "nm"), [0, 0, 1], tag="cut")
 view.movie.set_baseline(2000, camera=snap)
 view.movie.add_track({
     "tag": "sweep",

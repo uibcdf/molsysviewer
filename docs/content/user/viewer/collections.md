@@ -14,7 +14,8 @@ The class also imports from `molsysviewer.viewer`. The factory
 
 ## Opening two tabs
 
-Run this cell in JupyterLab. The first tab shows dialanine.
+Run this cell in JupyterLab. Keep `viewer.show()` on the last line so Jupyter
+displays the returned widget. The first tab shows dialanine.
 
 ```python
 import molsysviewer as msv

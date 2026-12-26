@@ -81,6 +81,7 @@ Examples:
 ```python
 from molsysviewer import Style
 
+view = msv.demo["181L"]
 view.styles.apply(tag="polymer-cartoon")
 view.styles.add("inspection", Style(preset="atomic-detail"))
 ```

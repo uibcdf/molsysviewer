@@ -22,12 +22,11 @@ regions remain visible while their own region visibility is on.
 ```python
 import molsysviewer as msv
 
-view = msv.View()
-view.load("1CRN")
-view.show()
+view = msv.demo["181L"]
 
-protein = view.regions.add("protein", tag="protein", representation="cartoon")
-ligand = view.regions.add("hetero", tag="ligand", representation="ball-and-stick")
+protein = view.regions.add(selection='molecule_type=="protein"', tag="protein", representation="cartoon")
+ligand = view.regions.add(selection='group_name=="BNZ"', tag="ligand", representation="ball-and-stick")
+view.show()
 ```
 
 ## Update a region representation
@@ -111,6 +110,7 @@ is used in export/replay messages.
 If you want “everything except X”, create a new region from the complement:
 
 ```python
-binding_site = view.regions.add("resid 10:20", tag="site", representation="ball-and-stick")
+protein.delete()  # remove the previous cartoon before drawing the complement
+binding_site = view.regions.add(selection='group_name=="BNZ"', tag="site", representation="ball-and-stick")
 rest = binding_site.new_complementary_region(tag="not-site", representation="cartoon")
 ```

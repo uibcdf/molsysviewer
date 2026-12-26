@@ -21,7 +21,7 @@ extension availability. Compatible source checkouts provide the experimental
 MolSysMT tools add-on. Its expert Python API follows the MolSysMT module
 structure, and selected tools are available in Studio. Check the provider
 reference for the tools, scientific limits, and compatibility notes.
-[MolSysMT tools reference (source snapshot)](https://github.com/uibcdf/molsysmt/blob/7eb24c4ff403911939f96899dd6fee76ff4c8ef5/docs/content/user/tools/molsysviewer_tools.md)
+[MolSysMT tools reference (source snapshot)](https://github.com/uibcdf/molsysmt/blob/bde4e73bb815dc70d7a1ef562ee9b2fd79409fbe/docs/content/user/tools/molsysviewer_tools.md)
 
 Direct Python edits of the mutable system held by `view.molsys` do not promise
 automatic scene updates. The advanced `view.apply_system_edit(...)` boundary

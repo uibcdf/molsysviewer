@@ -16,11 +16,9 @@ Coverage: Python tests plus JavaScript unit tests, uploaded by the Linux/Python 
 *A Mol\*-powered interactive molecular viewer for Jupyter, built around the idea that
 exploratory science should become reproducible science.*
 
-MolSysViewer is a modern 3D molecular visualisation tool built on the
-[Mol\*](https://molstar.org) engine and exposed through a clean Python API.
-It renders structures, trajectories, and scientific overlays directly inside
-Jupyter notebooks and JupyterLab — and it is designed so that every meaningful
-thing you do interactively can be captured as replayable, exportable Python state.
+MolSysViewer displays structures, trajectories and scientific overlays in
+Jupyter using [Mol\*](https://molstar.org). You can build a scene from
+Python, inspect it in Studio and save it for another session.
 
 Documentation: https://www.uibcdf.org/molsysviewer
 
@@ -28,17 +26,20 @@ Documentation: https://www.uibcdf.org/molsysviewer
 
 ## Quick start
 
+Start with a local example from the MolSysMT catalog. Put `view.show()`
+last in the cell so Jupyter displays the canvas.
+
 ```python
 import molsysviewer as msv
 
-# A PDB ID, a local file, or a URL
-view = msv.new_view("1TRS")
+view = msv.demo["181L"]
 view.show()
 ```
 
-### There is nothing to convert
+For a PDB entry, use `msv.new_view("1TRS")` with network access.
+You can also pass a local path or a compatible molecular object.
 
-Objects you already have in memory go straight in:
+### Open a trajectory from memory
 
 ```python
 import mdtraj as md
@@ -49,11 +50,25 @@ traj = md.load(msm.systems["pentalanine"]["traj_pentalanine.h5"])
 view = msv.new_view(traj)           # an mdtraj.Trajectory: 62 atoms, 5000 structures
 ```
 
-MDAnalysis `Universe` and `AtomGroup` objects, OpenMM topologies, and a long
-list of file formats work the same way: `new_view` hands whatever you give it to
-[MolSysMT](https://github.com/uibcdf/MolSysMT)'s `convert`, so anything MolSysMT
-reads is accepted. Selections can be written in MolSysMT's own syntax or in
-MDTraj's (`syntax="MDTraj"`).
+[MolSysMT](https://github.com/uibcdf/MolSysMT) converts the input for
+visualization. To draw a structure, supply coordinates as well as topology.
+
+### Compare two views in one output
+
+The coordinated **development versions** of MolSysViewer and MolSysMT
+use `View` for one molecular scene and `Viewer` for a collection of tabs.
+These names are newer than the public Conda builds described below.
+See [working with several views](docs/content/user/viewer/collections.md)
+for migration, independent windows and project recovery.
+
+```python
+view_A = msv.demo["dialanine"]
+view_B = view
+view_A.title = "Dialanine"
+view_B.title = "Pentalanine"
+viewer = msv.Viewer(view_A, view_B, title="Peptides")
+viewer.show()
+```
 
 ### Regions: named subsets that keep their own appearance
 
@@ -64,7 +79,8 @@ view.make_regions_by(element="chain")    # -> "A", "B", and the waters "A__2", "
 view.regions["A"].set_representation("cartoon")
 view.regions["A"].set_color("teal")
 view.regions["B"].set_representation("spacefill")
-view.regions["B"].hide()                 # a region can hide once it draws itself
+view.regions["B"].hide()                 # also masks chain B on the baseline
+view.show()
 ```
 
 ### Scientific overlays
@@ -74,11 +90,13 @@ import numpy as np
 import pyunitwizard as puw
 
 atom_indices = view.regions["A"].atom_indices
-view.shapes.add_displacement_vectors(    # e.g. an ANM mode
+# Synthetic displacements for a repeatable illustration.
+rng = np.random.default_rng(42)
+view.shapes.add_displacement_vectors(
     origins=None,                        # None -> use the current atom positions
-    vectors=puw.quantity(np.random.randn(len(atom_indices), 3) * 0.5, "angstroms"),
+    vectors=puw.quantity(rng.normal(0, 0.5, (len(atom_indices), 3)), "angstroms"),
     atom_indices=atom_indices,
-    tag="anm-mode-0",
+    tag="example-displacements",
 )
 ```
 
@@ -95,10 +113,9 @@ view.export.html("my_scene.html", title="TIM — chain A")
 view.set_panel_mode("navigate", expanded=True)  # native molecular tools
 ```
 
-### The point: exploration becomes state
+### Reopen the scene
 
-Everything above — and everything you do by hand in the Studio panel — is scene
-state, and scene state is a plain dictionary:
+Save the scene as JSON and apply it to the same molecular system.
 
 ```python
 view.save_state("scene-state.json")
@@ -109,10 +126,11 @@ restored.load_state("scene-state.json")
 ```
 
 `restored` now carries the same regions, colours, representations, visibility and
-overlays as the view you had been clicking around in. That round trip — not the
-feature list below — is what MolSysViewer is for. The file stores scene state,
-not the molecular system itself, so load the same or a compatible structure
-before calling `load_state()`.
+overlays. The [state file](docs/content/user/export/state.md) leaves out the
+system, named interaction analyses, Movie recipes and Undo history. For the
+current live camera, use `await view.save_state_async("scene-state.json")`
+in a later cell with the canvas visible. To include the molecular system,
+[save a session or a multi-view project](docs/content/user/export/session.md).
 
 ---
 
@@ -140,7 +158,7 @@ before calling `load_state()`.
 - Persistent labels anchored to atom selections (`view.annotations`)
 - Interactive distance, angle, and dihedral measurements (`view.measurements`)
 - Canvas pickability: hover and click events on labels and measurements
-- All artifacts survive export/replay/rebuild cycles
+- [Scene state](docs/content/user/export/state.md) records persistent annotations and measurements
 
 ### Canvas interaction and callbacks
 - Click, hover, and context-menu events forwarded to Python
@@ -173,7 +191,7 @@ The table below lists optional module names known to the host.
 |---|---|---|---|
 | `molsysviewer_topomt` | TopoMT | Pocket detection and topography visualisation | undeclared |
 | `molsysviewer_elastnetmt` | ElastNetMT | GNM/ANM elastic network modes and contact network overlays | development |
-| `molsysviewer_pharmacophoremt` | PharmacophoresMT | Structure-based pharmacophore glyph overlays | undeclared |
+| `molsysviewer_pharmacophoremt` | PharmacophoreMT | Structure-based pharmacophore glyph overlays | undeclared |
 
 **Maturity is what each add-on declares about itself**, so the column reports rather than
 grades. The shared vocabulary is `experimental`, `development`, `beta` and `stable`, decided in
@@ -182,10 +200,9 @@ each toolkit adopts it when it re-declares.
 `undeclared` indicates that the add-on supplies no status.
 
 MolSysMT is a required backend of MolSysViewer. Loading, selection and interaction
-calculations use it through the core API; you do not need a MolSysMT addon. The table
-records known optional module names, not a guarantee that each toolkit
-currently distributes or qualifies its integration. **None of them is production-ready
-today.** Discover optional addons explicitly when their toolkit provides them.
+calculations use it through the core API; you do not need a MolSysMT addon. Check the
+[add-on catalogue](docs/content/showcase/addons.md) for availability and
+follow each provider’s compatibility guidance.
 
 The experimental MolSysMT tools add-on is available in compatible source
 checkouts through `molsysviewer_molsysmt.tools`. Automatic discovery skips the
@@ -227,7 +244,7 @@ already provisioned, as described below.
 | Local standalone launchers and Qt desktop host | Experimental for 1.0; native Qt dependencies and visible rendering require separate qualification |
 | Remote sessions | Unsupported preview; supported workflows remain post-1.0 |
 
-Viewer 0.24.0 build 1 and MolSysMT 0.23.0 build 0 passed all sixteen public
+MolSysViewer 0.24.0 build 1 and MolSysMT 0.23.0 build 0 passed all sixteen public
 installed platform/Python cells. The three Windows console commands are present
 and their `--help` checks pass; this repairs the missing launchers in the older
 0.23.4 package ([#101](https://github.com/uibcdf/molsysviewer/issues/101)).
@@ -270,7 +287,9 @@ npm --prefix molsysviewer/js run test:js   # JS unit tests
 
 Developer guide: https://www.uibcdf.org/molsysviewer/content/developer/
 
-The [0.25.0 work plan](devguide/next_tag_0_25.md) sets the priorities for the next tag.
+See the [roadmap](docs/content/developer/roadmap.md) for the scope under
+review for 1.0 and the [development checkpoint](devguide/checkpoints.md)
+for current verification and remaining work.
 The [pre-1.0 action ledger](devguide/pending_proposals/pre_1_0_robustness_audit_and_action_plan_20261106.md#current-dashboard) tracks the broader release work.
 
 ---
@@ -281,7 +300,7 @@ MolSysViewer is the visualisation engine for the **UIBCDF MolSys ecosystem**:
 
 - **MolSysMT** — molecular systems and trajectories
 - **TopoMT** — cavity and topography analysis
-- **PharmacophoresMT** — pharmacophore modelling
+- **PharmacophoreMT** — pharmacophore modelling
 - **ElastNetMT** — elastic network models
 
 ---

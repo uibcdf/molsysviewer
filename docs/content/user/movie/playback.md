@@ -19,8 +19,17 @@ This page covers both, the trajectory player first.
 import molsysviewer as msv
 
 view = msv.demo["pentalanine"]
-view.player.n_structures      # 5000
+assert view.player.n_structures == 5000
+view.show()
+```
+
+After the canvas appears, start playback. Run the pause command in a later cell.
+
+```python
 view.player.play()
+```
+
+```python
 view.player.pause()
 ```
 
@@ -48,6 +57,8 @@ changes you want to see. See {doc}`../troubleshooting/performance`.
 ## Moving frame by frame
 
 ```python
+view.player.pause()
+view.player.set_step_size(1)
 view.player.go_to_structure(5)   # index -> 5
 view.player.step_forward(3)      # index -> 8
 view.player.step_backward()      # index -> 7
@@ -95,12 +106,14 @@ smooth `requestAnimationFrame`-driven animation.
 
 ```python
 view.movie.clear()
+view.camera.set_snapshot({"position": [0, 0, 40], "target": [0, 0, 0], "up": [0, 1, 0]})
 view.movie.add_camera_orbit(duration_ms=5000)
 
 view.movie.play()
 ```
 
-Display the view and wait for its camera before running this example.
+This example supplies a starting camera in ångströms. To orbit from your current perspective,
+omit `set_snapshot` after the displayed view has reported its camera.
 The animation runs in the embedded Mol* canvas. You can interact
 with the viewer while it plays (zoom, rotate) but the movie will
 override the camera each frame.

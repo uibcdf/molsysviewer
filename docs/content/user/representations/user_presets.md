@@ -20,7 +20,7 @@ pocket-highlight:
   base: polymer-and-ligand
   options: {}
   rules:
-    - selection: 'group_name == "LIG"'
+    - selection: 'group_name == "BNZ"'
       representation: ball-and-stick
       params:
         color_scheme: element_cpk
@@ -34,8 +34,9 @@ import molsysviewer as msv
 msv.config.load_user_presets("presets.yaml")
 
 view = msv.demo["181L"]
+assert len(view.whole.select('group_name=="BNZ"')) == 6
 view.whole.set_representation(preset="pocket-highlight")
-view
+view.show()
 ```
 
 ## File format
@@ -77,7 +78,7 @@ rules:
 
 ## JSON format
 
-Exactly the same structure in JSON syntax:
+You can also save the same pocket rule in `presets.json`.
 
 ```json
 {
@@ -86,7 +87,7 @@ Exactly the same structure in JSON syntax:
     "options": {},
     "rules": [
       {
-        "selection": "group_name == \"LIG\"",
+        "selection": "group_name == \"BNZ\"",
         "representation": "ball-and-stick",
         "params": {"color_scheme": "element_cpk"}
       }
@@ -117,6 +118,7 @@ After loading, the preset name is available anywhere `preset=` is accepted:
 
 ```python
 view.whole.set_representation(preset="pocket-highlight")
+region = view.regions.add(selection='molecule_type=="protein"', tag="protein")
 region.set_representation(preset="polymer-clean")
 
 # Also works with styles:

@@ -1,35 +1,32 @@
 # Spheres
 
-Spheres are the simplest overlay primitives.
+Supply the center and radius as lengths. Here the origin and the radius are in ångströms.
 
 ```python
 import molsysviewer as msv
+from molsysviewer import pyunitwizard as puw
 
 view = msv.View()
-view.load("1CRN")
+sphere = view.shapes.add_sphere(
+    center=puw.quantity([0, 0, 0], "angstrom"), radius="3 angstrom",
+    color=0x00ff00, alpha=0.4, tag="demo",
+)
 view.show()
-
-view.shapes.add_sphere(center=(0, 0, 0), radius=3.0, color=0x00FF00, alpha=0.4, tag="demo")
 ```
 
+## A set of alpha spheres
+
+The orange spheres have individual radii. The optional blue markers share a
+radius and use a separate array of positions.
+
 ```python
-import molsysviewer as msv
-view = msv.View()
-view.show()
-
-# Transparent sphere
-view.shapes.add_sphere(center=(0, 0, 0), radius=3.0, color=0x00ff00, alpha=0.4)
-
-# Alpha-sphere set with optional atom spheres (single message)
+sphere.hide()
 view.shapes.add_set_alpha_spheres(
-    centers=[(0, 0, 0), (4, 0, 0)],
-    radii=[2.0, 1.5],
-    atom_centers=[(0, 0, 0), (4, 0, 0)],
-    atom_radius=0.8,
-    color_alpha_spheres=0xff8800,
-    alpha_alpha_spheres=0.3,
-    color_atoms=0x0055ff,
-    alpha_atoms=0.6,
-    tag="alpha-demo",
+    centers=puw.quantity([[0, 0, 0], [4, 0, 0]], "angstrom"),
+    radii=puw.quantity([2.0, 1.5], "angstrom"),
+    atom_centers=puw.quantity([[0, 0, 0], [4, 0, 0]], "angstrom"),
+    atom_radius="0.8 angstrom",
+    color_alpha_spheres=0xff8800, alpha_alpha_spheres=0.3,
+    color_atoms=0x0055ff, alpha_atoms=0.6, tag="alpha-demo",
 )
 ```

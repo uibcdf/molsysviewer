@@ -62,7 +62,8 @@ This example evaluates every structure in a three-structure view:
 ```python
 import molsysviewer as msv
 
-view = msv.new_view(msv.demo["pentalanine"].molsys, structure_indices=[0, 8, 3])
+with msv.demo["pentalanine"] as trajectory:
+    view = trajectory.extract(structure_indices=[0, 8, 3])
 result = view.interactions.hbonds.get_buch_hbonds(
     name="hydrogen_bonds", structure_indices="all", pbc=False,
 )
@@ -267,14 +268,24 @@ have no count. Select a frame to move the viewer and inspect the observations
 there. **Select participants** and **Focus participants** use the displayed
 occurrence and its current analysis and query revisions.
 
+For a runnable example, download the {download}`pentalanine script <../cookbook/contact_timeline.py>`
+beside your notebook. The script creates a set named `contact` and opens
+on structure 3, where the contact is present. Use a MolSysMT build with
+`Interactions.temporal_presence`.
+
 ```python
-page = view.interactions.inspect("contacts")
+from contact_timeline import make_view
+
+view = make_view()
+page = view.interactions.inspect("contact")
 row = page["observations"][0]
 frames = view.interactions.observation_frames(
-    "contacts", row["occurrence_index"], structure_index=page["frame"],
+    "contact", row["occurrence_index"], structure_index=page["frame"],
     analysis_revision=page["analysis_revision"], query_revision=page["query_revision"],
     offset=0, limit=20,
 )
+assert [item["source_frame"] for item in frames["rows"]] == [0, 8, 3, 0, 8]
+assert [item["count"] for item in frames["rows"]] == [1, 0, None, 1, None]
 ```
 
 Each row includes the local frame, the provider's source frame when mapped,
@@ -333,17 +344,13 @@ the set's sampled structures explicitly.
 
 ### Following a contact across repeated frames
 
-Download the {download}`pentalanine example <../cookbook/contact_timeline.py>`
-and place it beside your notebook. Use a MolSysMT build that provides
-`Interactions.temporal_presence`. The example uses a distance threshold of
+Continue with the pentalanine view from the preceding example.
+The script uses a distance threshold of
 7.2 Å between atoms 0 and 18 without periodic wrapping. This threshold
 separates two example structures and has no chemical interpretation.
 
 ```python
-from contact_timeline import make_view
-
-view = make_view()
-view
+view.show()
 ```
 
 Open **Interactions → Contact persistence** on the **contact** set.

@@ -61,7 +61,8 @@ Current supported top-level names:
 | `ADDONS_ENABLED` | `list[str]` | Add-on names enabled by default when the config is loaded |
 | `ADDONS_DISABLED` | `list[str]` | Add-on names disabled by default when the config is loaded |
 
-Example:
+Save this example as `_molsysviewer.py` in your working directory. Loading
+it executes Python, so use only a file you trust.
 
 ```python
 from molsysviewer import Style
@@ -82,8 +83,8 @@ STYLES = {
     ),
 }
 
-ADDONS_ENABLED = ["topomt"]
-ADDONS_DISABLED = ["elastnetmt"]
+ADDONS_ENABLED = ["dummy"]
+ADDONS_DISABLED = []
 ```
 
 ## Load the file directly
@@ -96,7 +97,8 @@ from molsysviewer.config import load_project_config
 data = load_project_config("_molsysviewer.py")
 ```
 
-This returns validated Python data.
+This returns validated Python data. A configured add-on name applies when
+the host has registered the add-on.
 
 It does not mutate an existing viewer.
 

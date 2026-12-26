@@ -8,20 +8,16 @@ model.
 ## Quick start
 
 ```python
-from molsysviewer import demo
-import numpy as np
+from molsysviewer import View, pyunitwizard as puw
 
-view = demo["1TCD"]
-view.styles.apply(tag="cartoon-secondary-structure")
-
-# Place an ellipsoid at each Cα of the first five residues
-# (coordinates and eigenvalues are illustrative)
-centers = [(10.0, 5.0, 3.0), (13.5, 6.0, 3.5), (17.0, 7.0, 4.0)]
+view = View()
+# Three illustrative sites with synthetic eigenvalues and rotated axes.
+centers = puw.quantity([(0, 0, 0), (5, 0, 0), (10, 0, 0)], "angstrom")
 eigenvalues = [[3.0, 1.5, 0.8], [2.5, 1.2, 0.6], [4.0, 2.0, 1.0]]
 eigenvectors = [
     [[1, 0, 0], [0, 1, 0], [0, 0, 1]],
-    [[0.9, 0.4, 0], [-0.4, 0.9, 0], [0, 0, 1]],
-    [[0.7, 0.7, 0], [-0.7, 0.7, 0], [0, 0, 1]],
+    [[0.8, 0.6, 0], [-0.6, 0.8, 0], [0, 0, 1]],
+    [[0, 1, 0], [-1, 0, 0], [0, 0, 1]],
 ]
 
 layer = view.shapes.add_anisotropy_ellipsoids(
@@ -31,14 +27,15 @@ layer = view.shapes.add_anisotropy_ellipsoids(
     scale=1.5,
     color_mode="anisotropy",
     alpha=0.7,
-    tag="bfactor-ellipsoids",
+    tag="ellipsoids-demo",
 )
-view
+view.show()
 ```
 
 ## API
 
 ```python
+layer.delete()
 layer = view.shapes.add_anisotropy_ellipsoids(
     centers=centers,              # (x, y, z) per ellipsoid in Å
     eigenvalues=eigenvalues,      # [[λ1, λ2, λ3], ...] — drives axis lengths
@@ -77,7 +74,9 @@ You can provide anisotropy in three equivalent forms:
 | `None` | single flat color (from `colors[0]` or palette default) |
 
 ```python
-# Color by a per-residue scalar (e.g. B-factor)
+# Color by an illustrative per-site scalar
+layer.delete()
+b_factors = [10.0, 18.0, 25.0]
 layer = view.shapes.add_anisotropy_ellipsoids(
     centers=centers,
     eigenvalues=eigenvalues,
@@ -95,6 +94,7 @@ Very elongated ellipsoids are clamped at `max_eccentricity` so the overlay
 stays readable even for highly anisotropic sites:
 
 ```python
+layer.delete()
 layer = view.shapes.add_anisotropy_ellipsoids(
     centers=centers,
     eigenvalues=eigenvalues,
@@ -114,4 +114,4 @@ layer.delete()
 
 ## Cookbook
 
-- {doc}`../../cookbook/anisotropy_ellipsoids` — ANM mode ellipsoids from ElastNetMT.
+- {doc}`../../cookbook/anisotropy_ellipsoids` — compare two orientations.

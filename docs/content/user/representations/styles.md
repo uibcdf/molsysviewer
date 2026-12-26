@@ -260,6 +260,7 @@ view
 By default `focus()` covers the full system. Restrict it with `selection=`:
 
 ```python
+view.styles.clear_focus("hydrophobicity")
 view.styles.focus("hydrophobicity", tag="pocket-surface",
                   selection='chain_name == "A"')
 ```
@@ -270,6 +271,7 @@ region tag and the focus-registry key.
 ### Apply a focus style with a custom representation
 
 ```python
+view.styles.clear_focus("pocket-surface")
 view.styles.focus(representation="spacefill", tag="vdw-view",
                   color_scheme="element_cpk")
 ```
@@ -286,6 +288,7 @@ focus_style = Style(
     params={"color_scheme": "chain_default"},
 )
 
+view.styles.clear_focus("vdw-view")
 view.styles.focus(style_or_tag=focus_style, tag="chain-overlay")
 ```
 
@@ -296,7 +299,7 @@ accepted — focus styles work only through `representation`.
 
 ```python
 view.styles.focus_tags()            # list active overlays
-view.styles.clear_focus("pocket-surface")   # remove one
+view.styles.clear_focus("chain-overlay")   # remove one
 view.styles.clear_focus()           # remove all
 ```
 

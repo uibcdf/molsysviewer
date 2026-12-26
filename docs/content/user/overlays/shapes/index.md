@@ -1,6 +1,8 @@
 # Shapes
 
-Shapes are overlays you add on top of the molecular system (pockets, channels, glyphs, meshes, etc.).
+Use shapes to show geometry alongside a molecular system or on an empty canvas.
+For example, two sphere centers and radii can describe the same cavity as a set
+of discrete spheres or as a smooth envelope. The numbers below are illustrative.
 
 ```{toctree}
 :hidden:
@@ -16,87 +18,42 @@ vectors
 meshes
 ```
 
-## Quick examples
-
-Add basic shapes:
-
-```python
-import molsysviewer as msv
-v = msv.View()
-v.show()
-
-# Transparent sphere
-v.shapes.add_sphere(center=(0, 0, 0), radius=3.0, color=0x00ff00, alpha=0.4)
-
-# Alpha-sphere set with optional atom spheres
-v.shapes.add_set_alpha_spheres(
-    centers=[(0, 0, 0), (4, 0, 0)],
-    radii=[2.0, 1.5],
-    atom_centers=[(0, 0, 0), (4, 0, 0)],
-    atom_radius=0.8,
-    color_alpha_spheres=0xff8800,
-    alpha_alpha_spheres=0.3,
-    color_atoms=0x0055ff,
-    alpha_atoms=0.6,
-    tag="alpha-demo",
-)
-```
-
-Pockets and blobs
-
-```python
-# Pocket blob (Gaussian field from alpha-spheres)
-v.shapes.add_pocket_blob(
-    centers=[(0,0,0), (3,0,0), (1.5,2,0)],
-    radii=[2.0, 1.8, 1.2],
-    iso_levels=[0.08, 0.15],
-    iso_colors=[0x44ccff, 0x003366],
-    smoothing=1.0,
-    tag="pocket-blob",
-)
-```
-
-[Channel tubes](channels.md)
+## Compare two representations
 
 ```python
 import molsysviewer as msv
 from molsysviewer import pyunitwizard as puw
 
 view = msv.View()
-view.shapes.add_channel_tube(
-    centers=puw.quantity([[0, 0, 0], [2, 0.5, 0.2], [4, 1, 0.5], [6, 1.5, 1]], "angstrom"),
-    radii=puw.quantity([1.2, 1.0, 0.9, 1.1], "angstrom"),
-    colors=[0x177E89],
-    smoothing_subdivisions=2,
-    tag="channel-demo",
+centers = puw.quantity([[0, 0, 0], [3, 0, 0]], "angstrom")
+radii = puw.quantity([2.0, 1.8], "angstrom")
+spheres = view.shapes.add_set_alpha_spheres(
+    centers=centers, radii=radii, color_alpha_spheres=0xff8800,
+    alpha_alpha_spheres=0.3, tag="cavity-spheres",
 )
-view
+view.show()
 ```
 
-Pharmacophore glyphs
+Hide the spheres and draw two contours of a Gaussian field using the same inputs.
 
 ```python
-v.shapes.add_interaction_sites(
-    centers=[(0,0,0), (3,0,0), (6,0,0)],
-    kinds=["aromatic", "hydrophobic", "hbond_acceptor"],
-    alphas=[0.5, 0.4, 0.6],
-    tag="ph4-demo",
+spheres.hide()
+blob = view.shapes.add_pocket_blob(
+    centers=centers, radii=radii,
+    iso_levels=[0.08, 0.15], iso_colors=[0x44ccff, 0x003366],
+    smoothing=1.0, tag="cavity-blob",
 )
 ```
 
-Anisotropy ellipsoids/disks
+To compare their boundaries, show the spheres again.
 
 ```python
-v.shapes.add_anisotropy_ellipsoids(
-    centers=[(0,0,0), (3,0,0)],
-    eigenvalues=[[3,2,1],[2,1.5,0.8]],
-    eigenvectors=[
-        [[1,0,0],[0,1,0],[0,0,1]],
-        [[0,1,0],[0,0,1],[1,0,0]],
-    ],
-    scale=1.0,
-    max_eccentricity=5.0,
-    color_mode="anisotropy",
-    tag="ellipsoid-demo",
-)
+spheres.show()
 ```
+
+## Choose the geometry
+
+- {doc}`spheres`, {doc}`pockets` and {doc}`channels` show spatial extent.
+- {doc}`pharmacophore` and {doc}`anisotropy` encode site properties and orientation.
+- {doc}`links` and {doc}`vectors` show connections and displacements.
+- {doc}`meshes` accepts custom triangles and tetrahedra.

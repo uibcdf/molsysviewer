@@ -57,6 +57,9 @@ the curated options for a type. Whole, regions and inline styles digest these
 values with the same contract. For example:
 
 ```python
+import molsysviewer as msv
+
+view = msv.demo["181L"]
 view.whole.set_representation(
     "ball-and-stick", sizeFactor=0.7, ignoreHydrogens=True, multipleBonds="symmetric"
 )

@@ -1,35 +1,30 @@
 # Pharmacophore overlay
 
-Goal
-- Render pharmacophore glyphs with standard colors/transparency.
-- Combine with pockets or channels in the same scene.
-
-Code sketch
+Draw three illustrative interaction sites. The aromatic site has a normal along
+Z, so you can see its disk turn edge-on as you rotate the view.
 
 ```python
 import molsysviewer as msv
 
-v = msv.View()
-v.show()
-v.shapes.add_interaction_sites(
-    centers=[(0,0,0), (3,0,0), (6,0,0)],
-    kinds=["aromatic", "hydrophobic", "hbond_acceptor"],
+from molsysviewer import pyunitwizard as puw
+
+view = msv.View()
+view.shapes.add_interaction_sites(
+    centers=puw.quantity([[0, 0, 0], [3, 0, 0], [6, 0, 0]], "angstrom"),
+    kinds=["aromatic", "hydrophobe", "acceptor"],
+    directions=[[0, 0, 1], [0, 0, 0], [0, 0, 0]],
     alphas=[0.5, 0.4, 0.6],
     tag="ph4-demo",
 )
-v.export.html("_static/views/pharmacophore_overlay.html")
+view.show()
 ```
 
-What to tweak
+## Adjust the appearance
+
 - `radii`: glyph size (single value or per feature).
 - `directions`: optional for arrows/disks; one per feature if needed.
 - `colors`: override standard palette; otherwise defaults per kind.
 - `alphas`: transparency per feature or a single float.
 - Combine with pockets or channels in the same scene using tags.
 
-Embed the exported view
-
-```python
-from molsysviewer.thirds.jupyter import load_html_in_notebook
-load_html_in_notebook("_static/views/pharmacophore_overlay.html")
-```
+See {doc}`../overlays/shapes/pharmacophore` for site options and {doc}`../export/index` to share the scene.

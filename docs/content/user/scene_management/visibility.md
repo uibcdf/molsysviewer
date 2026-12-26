@@ -1,117 +1,64 @@
 # Visibility
 
-MolSysViewer tracks visibility at three independent levels:
+## Hide solvent while keeping the structure
 
-| Level | Object | Controls |
-|---|---|---|
-| **Whole** | the baseline representation | `view.whole.show()`, `view.whole.hide()` |
-| **Region** | a named structural subset | `region.show()`, `region.hide()` |
-| **Layer** | a non-structural visual group (shapes, overlays) | `layer.show()`, `layer.hide()` |
-
----
-
-## Whole visibility
-
-`view.whole.show()` and `view.whole.hide()` operate on the baseline
-representation — the one created automatically when you load a system or by
-`view.whole.set_representation(...)`.
+The whole draws the baseline representation. A hidden, enabled region
+excludes its atoms from that baseline and hides its own representations.
+This works even when you give the region no representation of its own.
 
 ```python
-# Hide the baseline representation
-view.whole.hide()
+import molsysviewer as msv
 
-# Show it again
+view = msv.demo["1TCD"]
+view.whole.set_representation("ball-and-stick")
+waters = view.regions.add(selection='molecule_type=="water"', tag="waters")
+waters.hide()
+view.show()
+```
+
+The water atoms remain in the molecular system. Try the next three calls
+one at a time to see how visibility and enablement interact.
+
+```python
+waters.disable()   # suspend the region, so the baseline can draw water
+waters.enable()    # apply the saved hide request again
+waters.show()      # release this region's mask
+```
+
+Another enabled, hidden region can still mask some of those same atoms.
+A separate region with its own visible representation can draw them
+independently. See {doc}`atom_masking` for migration from earlier releases.
+
+## Show only the protein
+
+Hide the baseline and give the protein its own representation. Any other
+regions with independent visuals keep their own visibility settings.
+
+```python
+protein = view.regions.add(
+    selection='molecule_type=="protein"', tag="protein", representation="cartoon"
+)
+view.whole.hide()
+```
+
+To restore the baseline and remove the extra cartoon, run the following.
+
+```python
+protein.delete()
 view.whole.show()
 ```
 
-There is no second, selection-level mechanism. `view.hide(...)`, `view.show(selection)` and
-`view.isolate(...)` wrote an atom-visibility mask and were removed before 1.0: the mask
-never travelled with a saved scene, so anything hidden that way came back on reload with no
-warning. {doc}`atom_masking` has the migration and the reasoning.
+`view.show()` displays a widget. It preserves the visibility settings.
 
-To take a selection out of the picture, make it a region and hide that:
+## Toggle drawings
 
-```python
-view.whole.hide()                                       # nothing painted by default
-waters = view.regions.add(selection='molecule_type=="water"', tag="waters")
-waters.hide()
-```
-
----
-
-## Region visibility
-
-Each `Region` object has independent `hide()` and `show()` methods.
-These do not affect other regions or the baseline.
+A layer can group shapes independently of the molecular representation.
+For example, toggle a pair of illustrative links.
 
 ```python
-view.make_regions_by(element="chain")
-
-view.regions["chain-A"].hide()   # hide chain A
-view.regions["chain-B"].show()   # show chain B (already visible by default)
+view.shapes.add_links(atom_pairs=[[0, 1], [2, 3]], tag="links", layer_tag="overlay")
+view.layers["overlay"].hide()
+view.layers["overlay"].show()
 ```
 
-Regions created from explicit atom indices also respond to the same calls:
-
-```python
-pocket = view.regions.add(atom_indices=[10, 11, 12, 13], tag="pocket")
-pocket.hide()
-pocket.show()
-```
-
----
-
-## Layer visibility
-
-Layers group non-structural shapes (overlays, vectors, links, etc.) and can
-be toggled without touching the molecular representation.
-
-```python
-layer = view.layers["hbonds"]
-layer.hide()
-layer.show()
-```
-
----
-
-## Interaction between levels
-
-- Hiding the whole (`view.whole.hide()`) hides only the baseline. Regions with
-  own visuals remain controlled by their region visibility.
-- A region in state None (no own representation or preset) is painted by the
-  whole, so it disappears while the whole is hidden.
-- `view.show()` displays the widget and nothing else. It does not touch what the
-  whole and the regions decided — that was the atom-mask half, and it is gone.
-- A region hidden explicitly with `region.hide()` stays hidden until
-  `region.show()` is called — region-level intent is preserved.
-
----
-
-## Common patterns
-
-**Hide solvent before export:**
-
-```python
-view.whole.hide()
-view.regions.add(selection='not (molecule_type=="water" or molecule_type=="ion")',
-                 tag="dry", representation="cartoon")
-view.export.html("dry_scene.html")
-```
-
-The region is the thing that gets exported, saved and restored — which the mask never was.
-
-**Focus on a ligand:**
-
-```python
-view.whole.hide()
-view.regions.add(selection='group_name=="LIG"', tag="ligand",
-                 representation="ball-and-stick")
-```
-
-**Toggle an overlay layer during exploration:**
-
-```python
-view.layers["anm-mode-0"].hide()
-# ... inspect ...
-view.layers["anm-mode-0"].show()
-```
+See {doc}`layers` to rename a group or remove all its members.

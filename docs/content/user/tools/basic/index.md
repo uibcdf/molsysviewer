@@ -9,7 +9,8 @@ Use `molsysmt.*(view, ...)` for molecular-system reads. Compute molecular
 edits with MolSysMT and load the resulting system with `view.load(molsys,
 mode="replace")`. Advanced callers can reconcile edits with
 `view.apply_system_edit(...)` and explicit index maps. MolSysMT is the native
-backend; its former addon namespace has been retired.
+backend. The optional MolSysMT tools add-on exposes additional workflows in Studio.
+See {doc}`../../introduction/molsysmt`.
 
 ```{toctree}
 :maxdepth: 1

@@ -10,12 +10,11 @@ If you want different representations for different selections, use {doc}`region
 ```python
 import molsysviewer as msv
 
-view = msv.View()
-view.load("1CRN")
-view.show()
+view = msv.demo["181L"]
 
 view.whole.set_representation("cartoon")
 view.whole.set_representation("ball-and-stick")
+view.show()
 ```
 
 You can also apply a Mol* preset:

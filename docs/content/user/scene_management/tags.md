@@ -1,45 +1,38 @@
 # Tags
 
-Tags are identifiers you reuse to group and manage parts of the scene.
+Give each object a short name that you can reuse later. Each registry
+tracks its own names. For example, a shape tag identifies the drawing,
+and a layer tag names the group that controls it.
 
-They are not limited to shapes. In MolSysViewer, the same tag string can be used in different registries:
-
-- **Regions** use tags as their stable identifier.
-- **Layers** use tags as their stable identifier.
-- **Shapes** use the tag as the *layer tag* where the created visuals are registered.
-
-This means a tag is a handle you can keep in your workflow, even when you build the scene incrementally.
-
-## Tag shapes (layer tag)
-
-When you add shapes, reuse a tag to group them:
+## Name two shapes in a shared layer
 
 ```python
-view.shapes.add_pocket_blob(..., tag="pockets")
-view.shapes.add_channel_tube(..., tag="pockets")
+import molsysviewer as msv
+
+view = msv.demo["181L"]
+view.shapes.add_links(atom_pairs=[[0, 1]], tag="edge-a", layer_tag="edges")
+view.shapes.add_links(atom_pairs=[[2, 3]], tag="edge-b", layer_tag="edges")
+view.show()
 ```
 
-Clear by tag:
+Toggle the group or clear just one drawing.
 
 ```python
-# Remove only shapes tagged "pockets"
-view.shapes.clear(tag="pockets")
-
-# Remove all shapes
-view.shapes.clear()
+view.layers["edges"].hide()
+view.layers["edges"].show()
+view.shapes.clear(tag="edge-a")
 ```
 
-## Tag regions (region tag)
+Use `view.shapes.clear()` to remove all shapes. See {doc}`layers` to rename
+or remove a group.
 
-When you create a region, the tag identifies that region:
+## Name a region
 
 ```python
-site = view.regions.add("resid 10:20", tag="site", representation="ball-and-stick")
+site = view.regions.add(selection='group_name=="BNZ"', tag="ligand", representation="ball-and-stick")
+assert view.regions["ligand"] is site
 site.hide()
 ```
 
-Tip
-- Use short, stable tags (e.g. `protein`, `ligand`, `pockets`) so you can hide/show/clear consistently.
-
-Note
-- You can rename a layer tag with `Layer.set_tag(...)`. This is useful when a tag becomes part of a workflow or naming convention.
+A region tag names a structural selection. See {doc}`visibility` for the
+effect of hiding the region on the molecular representation.

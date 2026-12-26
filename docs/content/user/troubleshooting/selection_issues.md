@@ -1,52 +1,48 @@
 (User_Troubleshooting_SelectionIssues)=
 # Selection issues
 
-## Empty selection
+## Check the result before drawing
 
-If `view.whole.select(...)` returns an empty list:
-
-1. **Check that the system is loaded.** `view.molsys` must not be `None`.
-2. **Check the selection string syntax.** MolSysViewer delegates selection
-   parsing to MolSysMT. A typo in a residue name or chain id returns an empty
-   result silently.
+MolSysViewer uses the MolSysMT selection language. Check the syntax if
+parsing raises an error. If a valid query returns no atoms, check the
+names and identifiers in the loaded structure. For example, `chain_name`
+is case-sensitive.
 
 ```python
-# Quick validation — print the atom count
-indices = view.whole.select("chain A")
-print(len(indices), "atoms selected")
+import molsysviewer as msv
+
+view = msv.demo["1TCD"]
+indices = view.whole.select('chain_name=="A"')
+print(len(indices), "atoms in chain A")
 ```
 
-3. **Chain ids are case-sensitive.** `chain A` and `chain a` are different.
-4. **Residue indices vs residue numbers.** MolSysMT uses 0-based residue
-   *indices* internally. If you are mixing 1-based PDB residue *numbers*,
-   convert first.
+A group index counts from zero. A group ID from a structure file can have
+a different value. See {doc}`../molecular_system/selection`.
 
 ## Unexpected matches
 
-If your selection matches more atoms than expected:
-
-- Use a more specific selector: `"chain A and resname LIG"` instead of `"resname LIG"`.
-- Inspect what you selected:
+Compare a system-wide selection with a more specific expression.
 
 ```python
-indices = view.whole.select("resname HOH")
-print(f"Selected {len(indices)} water atoms")
+waters = view.whole.select('molecule_type=="water"')
+chain_waters = view.whole.select('molecule_type=="water" and chain_name=="A"')
+assert set(chain_waters).issubset(waters)
 ```
 
-## Selection does not create a region
+## Make a named region
 
-`view.create_region(selection=..., tag=...)` requires a non-empty atom-index
-list. Check that `view.whole.select(selection)` is non-empty first.
-
-## Active selection out of sync
-
-If `view.active_selection` does not match what you see highlighted in the canvas:
+Selecting returns indices. Create a region to keep the selection in the scene.
 
 ```python
-view.active_selection.clear()   # reset both Python and frontend state
+if len(indices):
+    chain = view.regions.add(atom_indices=indices, tag="chain-A", representation="cartoon")
 ```
 
-## Selection after `remove()` or `set()`
+To clear the interactive selection in Python and on the canvas, run
 
-After a structural edit, atom indices are remapped. Re-run `view.whole.select(...)`
-after the edit rather than reusing a cached index list.
+```python
+view.active_selection.clear()
+```
+
+After replacing or editing a system, repeat the query. Atom indices can
+change when the topology changes.

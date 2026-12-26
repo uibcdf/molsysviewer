@@ -8,18 +8,18 @@ annotate spatially.
 ## Quick start
 
 ```python
-from molsysviewer import demo, pyunitwizard as puw
+import molsysviewer as msv
+from molsysviewer import pyunitwizard as puw
 
-view = demo["181L"]
-view.styles.apply(tag="polymer-and-ligand")
-
+view = msv.View()
+centers = puw.quantity([(2.1, 5.3, 0.8), (5.4, 3.1, 2.0), (8.0, 6.0, 1.5)], "angstrom")
+kinds = ["aromatic", "hydrophobe", "acceptor"]
 layer = view.shapes.add_interaction_sites(
-    centers=puw.quantity([(2.1, 5.3, 0.8), (5.4, 3.1, 2.0), (8.0, 6.0, 1.5)], "angstrom"),
-    kinds=["aromatic", "hydrophobe", "acceptor"],
+    centers=centers, kinds=kinds,
     directions=[(0, 0, 1), (0, 0, 0), (0, 0, 0)],
     tag="ph4-demo",
 )
-view
+view.show()
 ```
 
 ## Supported feature kinds
@@ -43,10 +43,11 @@ on another kind adds a directed marker to its sphere.
 ## Main entry-point
 
 ```python
+layer.delete()
 layer = view.shapes.add_interaction_sites(
     centers=centers,          # list of (x, y, z) in Ångstroms
     kinds=kinds,              # one str per center
-    radii=1.5,                # float or list — optional
+    radii="1.5 angstrom",    # common radius
     directions=None,          # dimensionless normal or marker direction per site
     alphas=0.7,               # float or list — optional
     colors=None,              # hex int list — overrides per-kind defaults
@@ -58,8 +59,8 @@ layer = view.shapes.add_interaction_sites(
 )
 ```
 
-All lengths must be equal: `centers`, `kinds`, and (if provided) `radii`,
-`directions`, `alphas`, `colors`.
+Supply one kind per center. When using per-site radii, directions, opacities
+or colors, keep each array in the same order and of the same length as `centers`.
 
 To receive the exact glyph picked in a batch, supply one `site_keys` string
 per center. See [the add-on picking example](../../../developer/addons.md#picking-individual-interaction-sites).
@@ -75,7 +76,7 @@ Three ways to set colors (in decreasing specificity):
 ```python
 # Per-feature colors
 view.shapes.add_interaction_sites(
-    centers=[(0,0,0), (3,0,0)],
+    centers=puw.quantity([[0, 0, 0], [3, 0, 0]], "angstrom"),
     kinds=["donor", "acceptor"],
     colors=[0x0000ff, 0xff0000],
     tag="custom-colors",
@@ -83,7 +84,7 @@ view.shapes.add_interaction_sites(
 
 # Custom kind table
 view.shapes.add_interaction_sites(
-    centers=[(0,0,0)],
+    centers=puw.quantity([[6, 0, 0]], "angstrom"),
     kinds=["donor"],
     color_table={"donor": 0x00ff88},
     tag="custom-table",
@@ -97,9 +98,9 @@ A scalar applies the same opacity to every site.
 
 ```python
 view.shapes.add_interaction_sites(
-    centers=[(0,0,0), (3,0,0)],
+    centers=puw.quantity([[0, 0, 0], [3, 0, 0]], "angstrom"),
     kinds=["donor", "acceptor"],
-    radii=[1.8, 1.5],      # individual radii in Å
+    radii=puw.quantity([1.8, 1.5], "angstrom"),      # individual radii in Å
     alphas=[0.9, 0.6],     # individual alpha values
     tag="styled-sites",
 )
@@ -111,7 +112,6 @@ view.shapes.add_interaction_sites(
 without touching the rest of the scene:
 
 ```python
-layer = view.shapes.add_interaction_sites(...)
 layer.hide()
 layer.show()
 layer.delete()
@@ -119,5 +119,4 @@ layer.delete()
 
 ## Cookbook
 
-- {doc}`../../cookbook/pharmacophore_overlay` — complete scientific workflow
-  combining pocket detection and pharmacophore rendering.
+- {doc}`../../cookbook/pharmacophore_overlay` — draw three illustrative sites.

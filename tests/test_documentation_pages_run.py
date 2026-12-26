@@ -1,25 +1,20 @@
-"""The user pages that document an API by running it must actually run.
+"""Run self-contained user guides as written, with one namespace per page.
 
-`docs/execute_notebooks.py` executes the notebooks. The python blocks in the markdown are
-executed by nothing, and that is not theoretical: four pages were found carrying
-`import molsysviewer as msv` followed by `viewer.config…`, a `NameError` in every one,
-because a rename had been applied to the import line and not to the bodies.
-
-This closes the gap for the pages listed below rather than for all of them. The rest is
-`what_needs_a_human_2026_08.md`'s parked finding, and widening this list is how it gets
-closed — a page joins when its blocks are self-contained enough to run in sequence.
-
-Each page's blocks run **in order, in one namespace**, because that is how a reader meets
-them: block two is allowed to use what block one defined.
+Each guide with Python blocks must have a test route. Host-specific examples
+get static checks here and their own runtime checks where indicated.
 """
 
 from __future__ import annotations
 
 import ast
+import asyncio
 import json
 import re
 import runpy
+import subprocess
+import sys
 import warnings
+from contextlib import ExitStack
 from inspect import CO_COROUTINE
 from pathlib import Path, PurePosixPath, PureWindowsPath
 
@@ -27,23 +22,88 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 
-#: Pages whose python blocks are executable as written. Adding one here is the way to
-#: retire a piece of the unexecuted-markdown finding.
+# Each page runs in order, including its assertions and its prerequisites.
 EXECUTABLE_PAGES = (
-    "docs/content/user/viewer/studio.md",
-    "docs/content/user/scene_management/selections.md",
-    "docs/content/user/overlays/measurements.md",
-    "docs/content/user/overlays/shapes/pockets.md",
-    "docs/content/user/overlays/shapes/channels.md",
-    "docs/content/user/cookbook/channel_tube.md",
-    "docs/content/user/cookbook/pocket_surface.md",
-    "docs/content/user/cookbook/pocket_blob.md",
-    "docs/content/user/export/state.md",
-    "docs/content/user/export/session.md",
-    "docs/content/user/troubleshooting/docs_embeds.md",
-    "docs/content/user/cookbook/movie_recipes.md",
     "docs/content/user/cookbook/addon_workspace_workbench.md",
+    "docs/content/user/cookbook/anisotropy_ellipsoids.md",
+    "docs/content/user/cookbook/channel_tube.md",
+    "docs/content/user/cookbook/movie_recipes.md",
+    "docs/content/user/cookbook/panel_mode_notebook.md",
+    "docs/content/user/cookbook/pharmacophore_overlay.md",
+    "docs/content/user/cookbook/pocket_blob.md",
+    "docs/content/user/cookbook/pocket_surface.md",
+    "docs/content/user/cookbook/workbench_scientific_workflow.md",
+    "docs/content/user/demo_systems/catalog.md",
+    "docs/content/user/demo_systems/index.md",
+    "docs/content/user/export/session.md",
+    "docs/content/user/export/state.md",
+    "docs/content/user/introduction/configuration.md",
+    "docs/content/user/introduction/migrating_to_0_22.md",
+    "docs/content/user/introduction/molsysmt.md",
+    "docs/content/user/introduction/units.md",
+    "docs/content/user/introduction/what.md",
+    "docs/content/user/movie/playback.md",
+    "docs/content/user/overlays/labels.md",
+    "docs/content/user/overlays/measurements.md",
+    "docs/content/user/overlays/shapes/anisotropy.md",
+    "docs/content/user/overlays/shapes/channels.md",
+    "docs/content/user/overlays/shapes/index.md",
+    "docs/content/user/overlays/shapes/links.md",
+    "docs/content/user/overlays/shapes/meshes.md",
+    "docs/content/user/overlays/shapes/pharmacophore.md",
+    "docs/content/user/overlays/shapes/pockets.md",
+    "docs/content/user/overlays/shapes/spheres.md",
+    "docs/content/user/overlays/shapes/vectors.md",
+    "docs/content/user/overlays/trajectory_plot.md",
+    "docs/content/user/representations/styles.md",
+    "docs/content/user/representations/types.md",
+    "docs/content/user/scene_management/atom_masking.md",
+    "docs/content/user/scene_management/layers.md",
+    "docs/content/user/scene_management/regions.md",
+    "docs/content/user/scene_management/reset_and_cleanup.md",
+    "docs/content/user/scene_management/selections.md",
+    "docs/content/user/scene_management/tags.md",
+    "docs/content/user/scene_management/visibility.md",
+    "docs/content/user/scene_management/whole.md",
+    "docs/content/user/tools/basic/concatenate_structures.md",
+    "docs/content/user/tools/basic/copy.md",
+    "docs/content/user/tools/basic/extract.md",
+    "docs/content/user/tools/basic/merge.md",
+    "docs/content/user/troubleshooting/docs_embeds.md",
+    "docs/content/user/troubleshooting/performance.md",
+    "docs/content/user/troubleshooting/selection_issues.md",
+    "docs/content/user/troubleshooting/viewer_not_loading.md",
+    "docs/content/user/viewer/panel_mode.md",
+    "docs/content/user/viewer/studio.md",
 )
+# Use the files printed in each guide in a fresh interpreter. Registrations
+# and configuration must not leak into other tests.
+FILE_BACKED_PAGES = (
+    "cookbook/addon_development.md",
+    "introduction/addons.md",
+    "introduction/project_configuration.md",
+    "overlays/interactions.md",
+    "representations/user_presets.md",
+)
+
+# These pages need their own host or external inputs. Their code
+# still participates in the syntax, API and deprecation checks.
+SPECIAL_PAGES = {
+    "cookbook/figure_export_workbench.md": "Live camera, image capture and supplied illustration files",
+    "movie/export.md": "Offline HTML below, live renderer and encoders for media",
+    "movie/timeline.md": "Authoring below, connected renderer for preview and live rebase",
+    "viewer/collections.md": "Real displays and draw acknowledgements in test_collection_documentation_in_jupyterlab",
+}
+
+
+def test_every_python_guide_has_a_receiving_route():
+    guide = ROOT / "docs/content/user"
+    pages = {p.relative_to(guide).as_posix() for p in guide.rglob("*.md") if _blocks(p)}
+    executable = {(ROOT / p).relative_to(guide).as_posix() for p in EXECUTABLE_PAGES}
+    assert not executable.intersection(FILE_BACKED_PAGES)
+    assert not executable.union(FILE_BACKED_PAGES).intersection(SPECIAL_PAGES)
+    assert pages == executable.union(FILE_BACKED_PAGES, SPECIAL_PAGES)
+
 
 BLOCK = re.compile(r"^```python\n(.*?)^```", re.MULTILINE | re.DOTALL)
 DIRECTIVE_BLOCK = re.compile(r"^```\{code-block\} python\n(?::[^\n]+\n)*\n(.*?)^```", re.MULTILINE | re.DOTALL)
@@ -72,34 +132,106 @@ def _blocks(page: Path) -> list[str]:
     return [match.group(1) for match in BLOCK.finditer(page.read_text(encoding="utf-8"))]
 
 
-@pytest.mark.parametrize("relative", EXECUTABLE_PAGES)
-def test_the_page_runs_as_written(relative, tmp_path, monkeypatch):
-    """Run every block in order, in one namespace, with warnings promoted to errors.
+@pytest.fixture
+def run_cell(tmp_path, monkeypatch):
+    """Keep one namespace per page and retire each view, including reassigned ones."""
+    import molsysviewer as msv
 
-    A `DigestNotDigestedWarning` or a deprecation in a documented example is a defect in
-    the example: the page is telling a reader to write something the library complains
-    about.
-    """
-    page = ROOT / relative
-    blocks = _blocks(page)
-    assert blocks, f"{relative} has no python blocks; remove it from the list"
-
-    # `state.md` writes `scene.json` relative to the working directory.
     monkeypatch.chdir(tmp_path)
-
-    namespace: dict = {}
-    with warnings.catch_warnings():
+    for name in ("viewer_mode", "panel_mode_style"):
+        monkeypatch.setattr(msv.config, name, getattr(msv.config, name))
+    namespace = {}
+    tracked = set()
+    with msv.pyunitwizard.context(), ExitStack() as views, ExitStack() as collections, warnings.catch_warnings():
+        if "dummy" not in msv.addons.available():
+            views.callback(msv.addons.unregister, "dummy")
         warnings.simplefilter("error", UserWarning)
         warnings.simplefilter("error", DeprecationWarning)
-        for number, block in enumerate(blocks, start=1):
+
+        def execute(block, location):
             try:
-                exec(compile(block, f"{relative}#{number}", "exec"), namespace)  # noqa: S102
-            except Exception as error:  # noqa: BLE001 — the point is to name the block
-                pytest.fail(f"{relative}, python block {number} failed:\n{block}\n{type(error).__name__}: {error}")
-            view = namespace.get("view")
-            if view is not None and not getattr(view, "closed", False) and hasattr(view, "widget"):
-                # A demo view would otherwise try to talk to a frontend that is not there.
-                view.widget.send = lambda _message: None
+                code = compile(block, location, "exec", flags=ast.PyCF_ALLOW_TOP_LEVEL_AWAIT)
+                if code.co_flags & CO_COROUTINE:
+                    asyncio.run(eval(code, namespace))
+                else:
+                    exec(code, namespace)
+            except Exception as error:
+                pytest.fail(f"{location} failed:\n{block}\n{type(error).__name__}: {error}")
+            finally:
+                for obj in namespace.values():
+                    if isinstance(obj, (msv.View, msv.Viewer)) and id(obj) not in tracked:
+                        tracked.add(id(obj))
+                        stack = collections if isinstance(obj, msv.Viewer) else views
+                        stack.callback(obj.close)
+            return namespace
+
+        yield execute
+
+
+def test_documented_movie_authoring_and_offline_export(tmp_path, run_cell):
+    """Follow the timeline until the first live capture. Export its independent tracks."""
+    guide = ROOT / "docs/content/user/movie"
+    timeline = (guide / "timeline.md").read_text(encoding="utf-8")
+    authoring, live = timeline.split("### Capturing and restoring the baseline", 1)
+    assert "await view.movie.capture_baseline_async" in live
+    for number, match in enumerate(BLOCK.finditer(authoring), start=1):
+        source = match.group(1)
+        namespace = run_cell(source, f"timeline.md#{number}")
+        if 'view.save_session("work.msv")' in source:
+            exported = run_cell(_blocks(guide / "export.md")[0], "export.md#offline")
+            assert Path(exported["result"]["path"]).is_file()
+    assert (tmp_path / "movie.html").is_file()
+    assert not namespace["view"].closed
+    assert namespace["view"].movie.duration_ms == 2000
+
+
+@pytest.mark.parametrize("relative", EXECUTABLE_PAGES)
+def test_the_page_runs_as_written(relative, run_cell):
+    """Run the page in order, promoting user and deprecation warnings to errors."""
+    blocks = _blocks(ROOT / relative)
+    assert blocks, f"{relative} has no python blocks; remove it from the list"
+    for number, block in enumerate(blocks, start=1):
+        run_cell(block, f"{relative}#{number}")
+
+
+@pytest.mark.parametrize("relative", FILE_BACKED_PAGES)
+def test_guide_with_companion_files(relative, tmp_path):
+    guide = ROOT / "docs/content/user"
+    page = guide / relative
+    blocks = _blocks(page)
+    if relative == "cookbook/addon_development.md":
+        (tmp_path / "molsysviewer_myaddon.py").write_text(blocks.pop(0), encoding="utf-8")
+        config = next(i for i, block in enumerate(blocks) if block.startswith("ADDONS_ENABLED ="))
+        (tmp_path / "_molsysviewer.py").write_text(blocks.pop(config), encoding="utf-8")
+        # The recipe starts a new kernel before switching registration methods.
+        split = next(i for i, block in enumerate(blocks) if "addons.register_module(" in block)
+        sessions = [blocks[:split], blocks[split:]]
+    else:
+        sessions = [blocks]
+        if relative.startswith("introduction/"):
+            project = _blocks(guide / "introduction/project_configuration.md")[0]
+            (tmp_path / "_molsysviewer.py").write_text(project, encoding="utf-8")
+            if relative.endswith("/project_configuration.md"):
+                assert blocks.pop(0) == project
+        elif relative == "representations/user_presets.md":
+            for extension in ("yaml", "json"):
+                sample = page.read_text(encoding="utf-8").split(f"```{extension}\n", 1)[1].split("```", 1)[0]
+                (tmp_path / f"presets.{extension}").write_text(sample, encoding="utf-8")
+        else:
+            recipe = guide / "cookbook/contact_timeline.py"
+            (tmp_path / recipe.name).write_bytes(recipe.read_bytes())
+
+    for number, session in enumerate(sessions):
+        script = tmp_path / f"{page.stem}_{number}.py"
+        script.write_text("\n".join(session), encoding="utf-8")
+        result = subprocess.run(
+            [sys.executable, "-B", "-Werror::UserWarning", "-Werror::DeprecationWarning", str(script)],
+            cwd=tmp_path,
+            capture_output=True,
+            text=True,
+            timeout=90,
+        )
+        assert result.returncode == 0, result.stdout + result.stderr
 
 
 def test_troubleshooting_shows_the_markup_for_the_documented_page():
@@ -120,16 +252,20 @@ def test_every_documented_page_is_reachable_from_a_toctree():
     toctree and watching this pass.
     """
     missing = []
-    for relative in EXECUTABLE_PAGES:
+    targets = [*EXECUTABLE_PAGES, *(f"docs/content/user/{p}" for p in (*FILE_BACKED_PAGES, *SPECIAL_PAGES))]
+    for relative in targets:
         page = Path(relative)
-        index = ROOT / page.parent / "index.md"
+        if page.stem == "index":
+            index, target = ROOT / page.parent.parent / "index.md", f"{page.parent.name}/index"
+        else:
+            index, target = ROOT / page.parent / "index.md", page.stem
         assert index.exists(), f"{page.parent} has no index"
 
         text = index.read_text(encoding="utf-8")
         assert "```{toctree}" in text, f"{index} has no toctree"
         block = text.split("```{toctree}", 1)[1].split("```", 1)[0]
         entries = {line.strip() for line in block.splitlines() if line.strip()}
-        if page.stem not in entries:
+        if not {target, target + ".md"}.intersection(entries):
             missing.append(relative)
 
     assert missing == [], f"pages not listed in their section's toctree: {missing}"
@@ -137,12 +273,7 @@ def test_every_documented_page_is_reachable_from_a_toctree():
 
 # --- no documented example teaches a deprecated call -------------------------------
 #
-# The three executable pages already catch this by running: the harness above promotes
-# `DeprecationWarning` to an error, which is how a `Selection.add_label(...)` example
-# was caught. But that only covers three markdown pages out of the whole documentation
-# tree, and the deprecation is what a reader copies — running the page is not what makes
-# the example wrong. This reads every page instead, statically, so the rest of the
-# documentation is covered before `EXECUTABLE_PAGES` grows to meet it.
+# Live-host examples also participate without launching a browser here.
 
 SUBJECT = re.compile(r'^(?:The |the )?[\'"`]?([A-Za-z_][\w.]*)[\'"`]?(\(\.\.\.\)|\(\))?(?: parameter)? is deprecated')
 
@@ -215,18 +346,23 @@ def test_documentation_identity_is_independent_of_native_path_separators(path_cl
 
 
 def _documentation_blocks() -> list[tuple[str, int, str]]:
-    """Every python block and code cell under `docs/content`, as (page, number, source)."""
+    """Python examples from the README, landing page and guides, with source locations."""
     blocks = []
-    for page in sorted((ROOT / "docs" / "content").rglob("*.md")):
+    for page in [ROOT / "README.md", *sorted((ROOT / "docs" / "content").rglob("*.md"))]:
         relative = _relative_document_path(page)
         text = page.read_text(encoding="utf-8")
         matches = sorted([*BLOCK.finditer(text), *DIRECTIVE_BLOCK.finditer(text)], key=lambda match: match.start())
         for number, match in enumerate(matches, 1):
             blocks.append((relative, number, match.group(1)))
-    for notebook in sorted((ROOT / "docs" / "content").rglob("*.ipynb")):
+    for notebook in [ROOT / "docs/index.ipynb", *sorted((ROOT / "docs" / "content").rglob("*.ipynb"))]:
         relative = _relative_document_path(notebook)
         document = json.loads(notebook.read_text(encoding="utf-8"))
         for number, cell in enumerate(document.get("cells", []), 1):
+            if cell.get("cell_type") == "markdown":
+                text = "".join(cell.get("source", []))
+                for pattern in (BLOCK, DIRECTIVE_BLOCK):
+                    blocks.extend((relative, number, match.group(1)) for match in pattern.finditer(text))
+                continue
             if cell.get("cell_type") != "code":
                 continue
             # `!rm …` and `%timeit …` are IPython, not python, and never a library call.
@@ -241,6 +377,18 @@ def _documentation_blocks() -> list[tuple[str, int, str]]:
                 continue
             blocks.append((relative, number, source))
     return blocks
+
+
+def test_notebook_show_is_the_last_expression():
+    """Jupyter renders the returned widget only as the last expression in a cell."""
+    misplaced = []
+    for relative, number, source in _documentation_blocks():
+        for node in ast.parse(source).body[:-1]:
+            if isinstance(node, ast.Expr) and isinstance(node.value, ast.Call):
+                name = ast.unparse(node.value.func)
+                if re.fullmatch(r"(?:view(?:_[A-Z])?|viewer)\.show", name):
+                    misplaced.append(f"{relative}, block {number}: {name}")
+    assert not misplaced, "\n".join(misplaced)
 
 
 def test_documented_panel_mode_literals_are_accepted():

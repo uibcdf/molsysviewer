@@ -8,12 +8,11 @@ displacements between two structures.
 ## Minimal example
 
 ```python
-import molsysviewer as mv
+import molsysviewer as msv
 import numpy as np
 import pyunitwizard as puw
 
-view = mv.demo["dialanine"]
-view
+view = msv.demo["dialanine"]
 
 # Four vectors at explicit origins. Coordinates and magnitudes carry units:
 # a bare array is refused rather than assumed to be in Å.
@@ -25,19 +24,21 @@ view.shapes.add_displacement_vectors(
     vectors=vectors,
     tag="mode-arrows",
 )
+view.show()
 ```
 
 ## Using atom positions as origins
 
 ```python
-# Use the current structure coordinates as arrow origins
-displacements = puw.quantity(modes[0].reshape(-1, 3), "angstroms")   # (n_atoms, 3)
+# Illustrate a uniform translation of 1 Å along the x axis.
+n_atoms = view.whole.get(n_atoms=True)
+displacements = puw.quantity(np.tile([1.0, 0, 0], (n_atoms, 1)), "angstrom")
 
 view.shapes.add_displacement_vectors(
     origins=None,
     vectors=displacements,
     atom_indices=list(range(len(displacements))),
-    tag="anm-mode1",
+    tag="translation",
 )
 ```
 

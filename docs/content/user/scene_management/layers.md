@@ -1,42 +1,43 @@
 # Layers
 
-Layers are tag-based groups you can hide/show or delete as a unit.
-
-Use layers to manage non-structural visuals (shapes, overlays) that belong together.
-
-## Create a layer
+A layer lets you hide, show or remove several scene objects together. For
+example, draw two illustrative links in a single group.
 
 ```python
 import molsysviewer as msv
 
-view = msv.new_view("1CRN")
+view = msv.demo["dialanine"]
+links = view.layers.add("links")
+first = view.shapes.add_links(atom_pairs=[[0, 1]], tag="first", layer_tag="links")
+second = view.shapes.add_links(atom_pairs=[[2, 3]], tag="second", layer_tag="links")
 view.show()
-
-pockets = view.layers.add("pockets", kind="shapes")
 ```
 
-## Add content to a layer
-
-When you add shapes, reuse the same tag as the layer tag:
+The `tag` identifies each shape. The shared `layer_tag` places both shapes
+in the same layer. Hide the layer to inspect the molecule alone.
 
 ```python
-view.shapes.add_pocket_blob(..., tag="pockets")
-view.shapes.add_channel_tube(..., tag="pockets")
+links.hide()
+links.show()
 ```
 
-## Hide/show and delete
+## Rename the group
+
+Renaming the layer keeps the two shape identities intact.
 
 ```python
-pockets.hide()
-pockets.show()
-pockets.delete()
+links.set_tag("example-links")
+assert first.layer_tag == second.layer_tag == "example-links"
+assert first.tag == "first"
 ```
 
-## Rename a layer tag
+## Remove the group
+
+Use `links.ungroup()` to keep its members as independent objects.
+To remove the layer **and both shapes**, use the following call instead.
 
 ```python
-pockets.set_tag("pockets-v2")
+links.delete()
 ```
 
-Notes
-- You can hide a layer before it has content. When you later add shapes with that tag, they inherit the hidden state.
+See {doc}`tags` for removing one shape at a time.

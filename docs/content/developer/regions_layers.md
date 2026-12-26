@@ -48,21 +48,25 @@ These concepts are user-visible and must remain stable.
 - `region.hide()/show()`: requests hiding/showing its own/inherited representations and masks/releases its atoms on Whole in every representation state while enabled. Other region representations and overlays remain independent. Overlapping enabled hidden regions retain their own Whole constraints. Neither operation enables a disabled region or changes Whole's global visibility.
 - `region.disable()/enable()`: suspends/reapplies its visual configuration, including owned colors and Whole masks, while preserving its hidden request, identity, selection and style. Disabled regions remain available for queries and derived recipes. `enabled` is independent of retirement; `visible` reports `enabled and not hidden`. State/session/history, transfer and popup/static projection preserve both flags; older documents default to enabled. Studio offers Enabled separately and disables Hide/Show while suspended.
 - `whole.hide()/show()`: affects only the baseline representation. It does not touch region visibility; regions in state None disappear because they have no own visual.
-- `viewer.show()`: displays the notebook widget. It does not change whole or region visibility. There is no viewer-wide `hide()` or atom mask; visibility belongs to scene objects that can be saved and replayed.
+- `view.show()` displays the notebook widget. It does not change whole or region visibility. There is no viewer-wide `hide()` or atom mask; visibility belongs to scene objects that can be saved and replayed.
 - `region.show_only()`: hides other regions and preserves a durable isolation choice on the selected region. Without a representation it activates whole and masks the complement; with Own/Inherit it masks whole entirely. Restore uses the saved choice without re-hiding later regions or changing saved whole visibility. Ordinary show/hide releases isolation as specified in `devguide/scene_contracts.md` §A.4.
 
 Reference flows
 
 1) Hide whole before first show
 ```python
-view = viewer.demo["1TCD"]
+import molsysviewer as msv
+
+view = msv.demo["1TCD"]
 view.whole.hide()
 view.show()  # regions may be created; whole stays hidden
 ```
 
 2) Hide one region and preserve it across redisplay
 ```python
-view = viewer.demo["1TCD"]
+import molsysviewer as msv
+
+view = msv.demo["1TCD"]
 r1 = view.regions.add("chain_id == 'A'", representation="sticks")
 r2 = view.regions.add("chain_id == 'B'", representation="sticks")
 r2.hide()

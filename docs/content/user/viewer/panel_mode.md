@@ -1,157 +1,48 @@
 (User_Viewer_Panel_Mode)=
 # Panel mode and workspaces
 
-`Panel mode` is the current structured way to move beyond the resting canvas.
+Open **Studio** for the built-in controls or **Add-ons** to use a provider's
+workspace. Each workspace has its own panels. Switching panels keeps the
+molecular system in the same view.
 
-It opens the shared panel:
-
-- **Studio** for the core tools
-- **Add-ons** for extensions
-- and, when larger add-ons are available, their workspaces and local panel
-  stacks
-
-The important idea is that MolSysViewer does **not** want to turn the canvas
-into a busy control surface.
-Instead, the canvas should stay calm, and structured work should happen through
-panel mode.
-
-## What panel mode is for
-
-Use panel mode when you want to:
-
-- inspect the current structural organization
-- move through workbench objects such as annotations, measurements, shapes, and
-  scene state
-- switch to a larger add-on workspace
-- keep the canvas clean while still having a real workbench available
-
-## Core behavior
-
-Today, the shared Python entrypoint is:
+## Open Studio
 
 ```python
-view.set_panel_mode(...)
-view.set_workspace(...)
-view.set_workspace_panel(...)
+import molsysviewer as msv
+
+view = msv.demo["dialanine"]
+view.set_workspace("core")
+view.set_panel_mode("navigate", expanded=True)
+view.show()
+```
+
+Read the runtime state after the frontend has reported its selection. Use
+`expanded=False` to collapse the panel.
+
+```python
 view.get_panel_mode_state()
-view.workspace_catalog()
-view.workspace_panels(...)
-view.workspace_sections(...)
-view.workspace_runtime()
-```
-
-The current contract is intentionally small:
-
-```python
-view.set_panel_mode("navigate")
-view.set_panel_mode("addons")
 view.set_panel_mode(None, expanded=False)
-view.set_workspace("core")
-view.set_workspace("topomt")
-view.set_workspace_panel("topo", workspace="topomt")
 ```
 
-This means:
+## Choose an add-on panel
 
-- `panel="navigate"` opens **Studio**
-- `panel="addons"` opens **Add-ons**
-- `expanded=False` collapses the current panel-mode surface
-- `workspace="core"` selects the native workspace
-- another workspace id selects that add-on workspace when it is available
-- `set_workspace_panel(...)` selects a local panel inside the current or given
-  workspace
-- `get_panel_mode_state()` returns the last runtime state reported back by the
-  frontend
-- `workspace_catalog()` returns the effective workspace catalog visible to the
-  view
-- `workspace_panels(...)` returns the local panel stack for a workspace
-- `workspace_sections(...)` returns the visible workbench sections for a
-  workspace
-- all three runtime helpers also reflect the currently active workspace/panel
-  when that runtime state is already known
-- `workspace_runtime()` bundles the current runtime state, visible workspace
-  catalog, current workspace record, current local panel stack, current active
-  panel record, and current workspace sections into one query
-
-The browser side may also remember the last active panel when appropriate.
-
-## How this relates to workspaces
-
-The native workspace is still `Core`.
-
-Inside `Core`, panel mode currently gives you the familiar pair:
-
-- **Studio**
-- **Add-ons**
-
-For larger add-ons, the current direction is different:
-
-- first choose a workspace
-- then use the local panel stack inside that workspace
-
-This scales much better than a single flat list of every future panel in the
-whole ecosystem.
-
-## What you should expect today
-
-At the current pre-`1.0` stage, panel mode already gives you a coherent shared
-workbench model, but it is still intentionally modest.
-
-You should expect:
-
-- one shared panel header
-- one workspace-aware launcher
-- one local panel stack for the active workspace
-- one calm default `Core` workspace
-
-You should **not** assume yet:
-
-- the final launcher/mosaic
-- the final standalone host
-- a completely finished add-on panel UX
-
-## Minimal example
+The built-in example has a workspace named `dummy`. Inspect its available
+panels before choosing **Main Panel**.
 
 ```python
-import molsysviewer as mv
-
-view = mv.demo["dialanine"]
-view.set_panel_mode(panel="navigate", expanded=True)
-view.set_workspace("core")
-view
-```
-
-If you also enable a larger add-on workspace, the same panel mode becomes the
-place where that workspace appears.
-
-## Notebook-oriented workspace example
-
-```python
-import molsysviewer as mv
-
-view = mv.addon_templates.build_reference_demo_view("topomt")
+view = msv.addon_templates.build_reference_demo_view("dummy")
+view.workspace_catalog()
+view.workspace_panels("dummy")
+view.workspace_sections("dummy")
 view.set_panel_mode("addons")
-view.set_workspace("topomt")
-view.set_workspace_panel("topo")
-view
+view.set_workspace("dummy")
+view.set_workspace_panel("main", workspace="dummy")
+view.show()
 ```
 
-This is the current notebook-friendly pattern:
-
-- open the shared panel surface
-- select the workspace explicitly
-- then land on the local panel you want
-
-## Why this matters
-
-Panel mode is one of the most important bridges between:
-
-- interactive exploration
-- structured workbench activity
-- and the future standalone host
-
-That is why the project treats it as a shared runtime concept, not as a
-notebook-only convenience.
+After the panel opens, `view.workspace_runtime()` combines the catalog,
+the current workspace, the active panel and its sections. See
+{doc}`../cookbook/panel_mode_notebook` for a notebook walkthrough.
 
 ## Playback settings
 
@@ -168,7 +59,7 @@ from the current structure. If playback is paused, it stays paused.
 Two constructor arguments let you choose the controls and panel layout:
 
 ```python
-view = mv.View(
+view = msv.View(
     controls_mode="compact",
     panel_mode_style="floating",
 )
@@ -198,10 +89,8 @@ for one of the two.
 To fix a preference for every view, set it in `molsysviewer.config`:
 
 ```python
-import molsysviewer as mv
-
-mv.config.viewer_mode = "standard"     # or set the two below individually
-mv.config.panel_mode_style = "drawer"
+msv.config.viewer_mode = "standard"     # or set the two below individually
+msv.config.panel_mode_style = "drawer"
 ```
 
 Leaving `controls_mode` or `panel_mode_style` as `None` means *follow the

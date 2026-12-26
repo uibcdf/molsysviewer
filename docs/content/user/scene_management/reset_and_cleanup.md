@@ -7,6 +7,9 @@ Use these helpers when you want to clear part of the scene without reloading the
 You can clear shapes/styles/labels without touching the loaded structure:
 
 ```python
+import molsysviewer as msv
+
+view = msv.demo["dialanine"]
 view.clear_decorations(shapes=True, styles=True, labels=True)
 ```
 
@@ -25,8 +28,7 @@ view.whole.info(element="system")
 
 ## Edit the loaded system
 
-MolSysMT is the native scientific backend. Its former addon namespace has been
-retired. Calculate a modified system with MolSysMT, then use
+MolSysMT is the native scientific backend. Calculate a modified system with MolSysMT, then use
 `view.load(molsys, mode="replace")` to replace the scene. Replacement resets
 scene objects. For integrations that retain scene objects, use
 `view.apply_system_edit(...)` with explicit index correspondence; see the

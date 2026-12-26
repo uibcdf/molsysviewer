@@ -30,6 +30,9 @@ view.is_composed_of(protein=True, water=True)   # before
 ```
 
 ```python
+import molsysviewer as msv
+
+view = msv.demo["1TCD"]
 view.whole.get(n_waters=True) > 0               # now
 set(view.whole.get(element='molecule', molecule_type=True)) == {"protein", "water"}
 ```
@@ -51,7 +54,7 @@ It used to mean either the scene or the system, depending on a `source` argument
 a different question. Those arguments moved with the half they belonged to:
 
 ```python
-view.info(element="molecule")          # before
+# view.info(element="molecule")        # before
 view.whole.info(element="molecule")    # now
 ```
 
@@ -70,7 +73,6 @@ view.hide('molecule_type=="water"')              # before
 ```
 
 ```python
-view.whole.hide()                                # now
 waters = view.regions.add(selection='molecule_type=="water"', tag="waters")
 waters.hide()
 ```

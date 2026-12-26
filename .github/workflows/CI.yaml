@@ -204,7 +204,7 @@ jobs:
     - name: Resolve documented Python API calls
       if: matrix.cfg.os == 'ubuntu-latest' && matrix.cfg.python-version == '3.14'
       shell: bash -l {0}
-      run: python scripts/api_resolver.py docs/
+      run: python scripts/api_resolver.py README.md docs/
 
     - name: Run tests
       shell: bash -l {0}

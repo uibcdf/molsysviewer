@@ -1,141 +1,51 @@
 # Roadmap
 
-This page is public on purpose.
-It captures current engineering direction toward `1.0`, not a frozen promise list.
+This page describes the development branch and the scope under review for
+1.0. See {doc}`../user/introduction/installation` for the published packages.
 
-## Current Position
+## Working with molecular scenes
 
-MolSysViewer already has a solid core:
+A `View` owns one scene, its molecular system, camera and scientific
+overlays. A `Viewer` organizes independent views in tabs. A separate
+window can stay pinned to one view or follow the active tab. See
+{doc}`../user/viewer/collections` for the notebook workflow.
 
-- Python facade centered on `View`
-- TypeScript runtime split into handlers
-- native MolSys payload loading
-- regions / layers / whole abstractions
-- live structural editing (`append_structures`, `set`, `add`, `remove`)
-- replayable HTML export
-- popup host + popup baseline synchronization
-- major scientific overlay families
+MolSysMT supplies the molecular data model, selection and scientific
+operations. MolSysViewer provides visualization, interaction, scene
+composition and the host for optional tools. The {doc}`../showcase/addons`
+catalog links to the providers responsible for additional analyses.
 
-The main work is no longer “make the basic viewer exist”.
-The main work is:
+## Priorities for 1.0
 
-- expanding product capability,
-- stabilizing feature breadth,
-- and keeping runtime contracts solid while that surface grows.
+- **Scientific identity.** Check atom selections, structure indices and
+  annotations through extraction, comparison and recovery. The comparison
+  walkthrough uses two frames of the same trajectory.
+- **Interaction.** Verify keyboard navigation, switching tabs and targeting
+  independent windows. An action started in one view must never silently
+  change a different view.
+- **Reproducibility.** Review what travels with {doc}`../user/export/state`,
+  a session or a collection project. Confirm the live camera and frame after
+  saving, reopening and repeated use in a single Jupyter kernel.
+- **Publication.** Verify figure capture, {doc}`../user/movie/index` authoring
+  and playback, video and offline HTML. The development branch includes
+  independent tracks and Studio authoring. The published version and the
+  host determine which export paths are available.
 
-## Priority Toward 1.0
+## Rendering and host scope
 
-### 1. Advanced Operations via `molsysviewer.tools`
+Interactive scenes use Mol* 5.13.1 and WebGL. Optional Blender 4.5 LTS
+provides a separate Cycles rendering path. The 1.0 review covers structural
+stills and MP4 movies rendered on the CPU from the primary Linux Jupyter
+canvas. Hardware acceleration and broader scene coverage need separate
+validation.
 
-Direction:
+The local Qt host remains experimental. Supported remote sessions,
+WebGPU and adoption of Mol* 6 lie outside the 1.0 baseline.
 
-- keep `View` relatively small;
-- grow advanced operations in `molsysviewer.tools`.
+## Before release
 
-Current state:
-
-- `molsysviewer.tools.basic.concatenate_structures(...)` exists as the first pure composition primitive.
-- `molsysviewer.tools.basic.merge(...)` now exists as the first view-composition helper with explicit state-import policy.
-
-Planned next:
-
-- additional `tools.basic` composition helpers
-- later, analysis / structure / topology / hbonds-oriented tool modules as their responsibilities become concrete
-
-### 2. Richer Interaction on the Canvas
-
-High-value 1.0 direction:
-
-- hover behavior for atoms / regions / overlays
-- pointer semantics and picking
-- tooltips / lightweight UI feedback
-- callbacks or event bridges for interaction-driven workflows
-- shared highlight / selection flows
-
-### 3. Overlay Maturity
-
-Important for 1.0:
-
-- pockets
-- pharmacophore features
-- channel tubes
-- labels
-- additional primitives such as points / arrows / cylinders
-
-This means both:
-
-- rendering quality,
-- and reliable behavior across replay / export / rebuild flows.
-
-### 4. Visibility / Export / Popup Breadth
-
-The baseline contracts are already in place.
-What remains is broader coverage and more edge-case confidence for:
-
-- visibility combinations,
-- export continuity,
-- popup synchronization,
-- and interaction between these systems.
-
-### 5. Incremental Runtime Improvements
-
-Longer-range, but already part of the design direction:
-
-- more Mol*-native incremental updates
-- better trajectory/update handling
-- eventual Level B state-tree integration instead of full reload/replay in some paths
-
-This is not the immediate `1.0` blocker.
-
-## What Is Already Done
-
-These are no longer roadmap wishes; they are implemented realities:
-
-- loading MolSysMT-compatible systems into the viewer
-- trajectory-capable MolSys payload path
-- tag-based regions / layers / shape registration
-- core camera helpers and HTML export
-- pocket / blob / tube / ellipsoid / pharmacophore / tetrahedra / triangle-face overlays
-- live editing with rebuild/replay contracts
-- figure-oriented export with reusable `FigureSpec` recipes, named variants, and publication bundles
-- `Workbench -> Scene` section exposes the figure baseline as part of the workbench story
-
-## What Is Still Missing or Incomplete
-
-- broader `tools` surface
-- richer interaction and picking
-- some overlay families still need visual/behavioral refinement
-- more tools modules beyond `basic`
-- public docs still lag behind current implementation in several places
-- JS tests still do not cover the full runtime surface
-
-## Non-Goals for the Immediate Next Step
-
-These are valuable, but not the next move:
-
-- broad support-library hardening for its own sake
-- full Mol* incremental architecture rewrite
-- performance/engine expansion before the feature surface is mature
-
-## Post-1.0 Goals
-
-These are planned for subsequent major releases after the stable 1.0 release:
-
-- **GUI-driven Movie Editor**: An interactive movie maker interface inside the Studio panel to control keyframes, transitions, and export video files (MP4/GIF) directly from the browser canvas.
-
-## Immediate Next Step
-
-The immediate direction is:
-
-1. keep roadmap/docs aligned with real repository state
-2. continue growing `molsysviewer.tools`
-3. move next into user-facing product features such as interaction and overlay maturity
-
-## Long-Term Vision
-
-MolSysViewer should become the visualization layer of the UIBCDF ecosystem:
-
-- viewer-centric
-- MolSysMT-aware
-- strong in scientific overlays
-- robust in notebooks, exports, and synchronized multi-view workflows
+Review the public examples and support claims in both projects, complete
+the hands-on walkthrough, then select compatible MolSysMT and MolSysViewer
+builds. Verify installation, the notebook workflows, the browser runtime
+and the published scene embeds with those builds. Development results
+apply to the revisions tested.

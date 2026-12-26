@@ -16,10 +16,10 @@ or any geometry computed outside MolSysViewer.
 ### Minimal example — explicit vertices
 
 ```python
-import molsysviewer as mv
+import molsysviewer as msv
+from molsysviewer import pyunitwizard as puw
 
-view = mv.demo["tctim"]
-view
+view = msv.demo["1TCD"]
 
 # Each triangle: [[x1,y1,z1],[x2,y2,z2],[x3,y3,z3]] in Å
 triangles = [
@@ -29,11 +29,12 @@ triangles = [
 ]
 
 view.shapes.add_triangle_faces(
-    vertices=triangles,
+    vertices=puw.quantity(triangles, "angstrom"),
     colors=0x88ccff,
     alpha=0.5,
     tag="hull",
 )
+view.show()
 ```
 
 ### From atom triplets
@@ -51,7 +52,7 @@ view.shapes.add_triangle_faces(
 
 | Parameter | Default | Description |
 |---|---|---|
-| `vertices` | `None` | List of triangles `[[p1],[p2],[p3]]` in Å. |
+| `vertices` | `None` | Length quantity with shape `(n, 3, 3)`. |
 | `atom_triplets` | `None` | List of `[i,j,k]` atom-index triplets. |
 | `structure_vertices` | `None` | Per-structure vertex lists for trajectory-aware meshes. |
 | `colors` | `0xCCCCCC` | Hex color (scalar or one per triangle). |
@@ -78,7 +79,7 @@ tetras = [
 ]
 
 view.shapes.add_tetrahedra(
-    tetra_coords=tetras,
+    tetra_coords=puw.quantity(tetras, "angstrom"),
     colors=[0xff8800, 0x00aaff],
     alphas=0.5,
     tag="alpha-tetras",
@@ -101,7 +102,7 @@ view.shapes.add_tetrahedra(
 
 | Parameter | Default | Description |
 |---|---|---|
-| `tetra_coords` | `None` | List of 4-vertex arrays in Å. |
+| `tetra_coords` | `None` | Length quantity with shape `(n, 4, 3)`. |
 | `atom_quads` | `None` | List of `[i,j,k,l]` atom-index quads. |
 | `colors` | `0xFF8800` | Hex color (scalar or one per tetrahedron). |
 | `alphas` | `0.6` | Transparency (scalar or one per tetrahedron). |

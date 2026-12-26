@@ -1,17 +1,10 @@
 # Cookbook
 
-Recipes for common tasks (to be filled with concrete examples):
+Start with a task and adapt the example to your own system.
 
-- Quick pocket surface from alpha-spheres (multi-iso, color maps).
-- Pocket blob overlays with custom iso thresholds and smoothing.
-- Channel tubes from TopoMT routes with segment coloring.
-- Pharmacophore glyph overlays with standard colors and transparency.
-- Anisotropy ellipsoids/disks from ANM tensors/eigenvectors.
-
-Each recipe will include: minimal code, expected visuals (static HTML via `view.export.html(..., shared_runtime=...)`), and option tweaks.
-
-Scientific tutorials (provisional):
-
+- {doc}`pocket_surface` and {doc}`pocket_blob` compare cavity representations.
+- {doc}`channel_tube` draws a path with a changing radius.
+- {doc}`pharmacophore_overlay` and {doc}`anisotropy_ellipsoids` show how to encode site properties.
 - {doc}`molecular_workbench` — progressive and batch loading, regions, interactions and session recovery
 - {doc}`tutorial_trajectory_analysis` — trajectory playback, region colouring and a reusable Movie recipe
 

@@ -26,16 +26,16 @@ From here, showing and hiding is per object, and each object knows what it is:
 ```python
 protein.hide()      # the protein disappears
 protein.show()      # and comes back
-view.whole.show()   # the baseline paints everything again
+view.whole.show()   # restore the baseline, subject to active region masks
 ```
 
 ## The three old calls, and what they are now
 
 | before | now |
 | --- | --- |
-| `view.hide('molecule_type=="water"')` | make a region for the waters and `hide()` it, with `view.whole.hide()` so nothing else paints them |
-| `view.isolate('chain_name=="A"')` | `view.whole.hide()` and a region for chain A |
-| `view.show()` (to reset) | `view.whole.show()` |
+| `view.hide('molecule_type=="water"')` | keep the baseline visible and call `hide()` on an enabled water region |
+| `view.isolate('chain_name=="A"')` | `view.whole.hide()` and a region with its own representation for chain A |
+| `view.show()` (to reset) | `view.whole.show()` and `region.show()` for any hidden regions you want back |
 | `view.show()` (to display the widget) | unchanged — that half stayed |
 
 The difference that is not just spelling: a region is a **named, saved thing**. It appears

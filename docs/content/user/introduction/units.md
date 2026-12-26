@@ -25,11 +25,11 @@ seconds where a distance is expected), you will get a clear error.
 
 ## What you get back
 
-Internally, MolSysViewer configures PyUnitWizard in `molsysviewer/_pyunitwizard.py` so that:
+When no unit policy is active, MolSysViewer sets these defaults.
 
 - Returned quantities default to the **Pint** form (Pint `Quantity`).
 - Standard units are:
-  - `nm`, `ps`, `K`, `mole`, `amu`, `e`,
+  - `nm`, `ps`, `K`, `mole`, `dalton`, `e`,
   - `kJ/mol`, `kJ/(mol*nm)`, `kJ/(mol*nm**2)`, `radians`.
 
 This does not restrict what you can pass as input: you can still provide values in any compatible units.
@@ -58,11 +58,8 @@ msv.config.set_default_standard_units(
 ```
 
 ```{note}
-Use `msv.config.set_default_standard_units(...)` to change your default units — **not**
-`pyunitwizard.configure.set_standard_units(...)` directly. MolSysViewer remembers the standard units
-set through its own `config` helper and re-applies them when a viewer is created; a change made only
-through the low-level PyUnitWizard API would be reset to the factory default the next time you build a
-view.
+MolSysViewer and MolSysMT share the active PyUnitWizard configuration in a Python process.
+Set the units once at the start of a notebook. Creating another view preserves that choice.
 ```
 
 This is also covered in the configuration section of the User Guide.
@@ -77,8 +74,9 @@ Some viewer methods accept unit-aware arguments. For example, `view.zoom(...)` u
 You can call it like this:
 
 ```python
+view = msv.demo["181L"]
 view.zoom(
-    selection="molecule_name == 'BENZENE'",
+    selection="group_name == 'BNZ'",
     duration="0.2 s",
     extra_radius="5 angstroms",
     min_radius="1 nm",

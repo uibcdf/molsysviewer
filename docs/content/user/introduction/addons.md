@@ -31,11 +31,11 @@ Domain extensions include tools for:
 
 ## Installation model
 
-MolSysSuite toolkits normally ship their Viewer integration inside their own
+MolSysSuite toolkits normally ship their MolSysViewer integration inside their own
 package, for example the `molsysviewer_pharmacophoremt` module supplied by
 PharmacophoreMT. Follow that toolkit's installation instructions. External
 add-ons can also use a separate distribution. The scientific library remains
-usable independently of its Viewer panels.
+usable independently of its MolSysViewer panels.
 
 MolSysMT itself remains a required backend even when you use no add-ons.
 An optional tools interface and the backend dependency have different roles.
@@ -93,7 +93,8 @@ with msv.demo["dialanine"] as view:
 
 ## Setting project defaults
 
-Project-level defaults can also be applied explicitly from `_molsysviewer.py`:
+Save the example from {doc}`project_configuration` as `_molsysviewer.py`
+beside your notebook. Then load its add-on defaults.
 
 ```python
 import molsysviewer
