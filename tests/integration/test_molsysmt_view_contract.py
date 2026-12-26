@@ -73,3 +73,29 @@ with msm.view(source) as view, msv.Viewer(view) as owner:
 """
     completed = subprocess.run([sys.executable, "-B", "-c", code], capture_output=True, text=True, timeout=90)
     assert completed.returncode == 0, completed.stdout + completed.stderr
+
+
+def test_molsysmt_tools_diagnose_the_previous_form_before_registration(monkeypatch):
+    from molsysmt.form import catalogue
+    from molsysviewer.addons import GlobalAddonsRegistry
+
+    addons = GlobalAddonsRegistry()
+    # Use the installed provider and change only the declared form catalogue.
+    # The older distribution is also checked separately in development.
+    target = "molsysviewer_molsysmt.tools"
+    current = catalogue.form_names()
+    previous = tuple(name for name in current if name != "molsysviewer.View") + ("molsysviewer.MolSysView",)
+    with monkeypatch.context() as patch:
+        patch.setattr(catalogue, "form_names", lambda: previous)
+        with pytest.raises(ValueError, match=r"MolSysMT.*molsysviewer\.View.*restart"):
+            addons.register_module(target)
+        assert not addons.contains("molsysmt")
+        assert addons.discover(modules=[target]) == []
+        (failure,) = addons.discovery_failures()
+        assert failure["source"] == target
+        assert "molsysviewer.MolSysView" in failure["reason"]
+        assert "molsysviewer.View" in failure["reason"]
+        assert "restart" in failure["reason"]
+    (installed,) = addons.discover(modules=[target])
+    assert installed.name == "molsysmt"
+    assert addons.discovery_failures() == []

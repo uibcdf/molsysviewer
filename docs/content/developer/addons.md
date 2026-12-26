@@ -101,6 +101,13 @@ uses `molsysviewer_molsysmt.tools`, with `molsysmt` as its view namespace. Nativ
 selection, interactions and H5MSM workflows remain available without registration.
 Optional domain extensions keep this addon contract. See uibcdf/molsysviewer#186.
 
+When loading the tools, MolSysViewer checks the form declared by MolSysMT.
+If the installed build only recognises the previous class, install a build
+with `molsysviewer.View` support and restart Python or the notebook kernel.
+Check `msv.addons.discovery_failures()` for the provider and reason.
+Discovery skips absent optional modules and reports missing dependencies
+of installed providers without interrupting discovery of the others.
+
 The experimental source integration provides qualified bound queries,
 independent molecular outputs and retained-axis edits with synchronization
 controls. The provider owns the exact capability inventory and usage reference.

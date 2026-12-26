@@ -490,6 +490,32 @@ KNOWN_ADDON_MODULES: tuple[str, ...] = (
     "molsysviewer_elastnetmt",
 )
 ADDON_ENTRY_POINT_GROUP = "molsysviewer.addons"
+_MOLSYSMT_TOOLS = "molsysviewer_molsysmt.tools"
+
+
+def _addon_module_available(module_name: str) -> bool:
+    try:
+        return find_spec(module_name) is not None
+    except ModuleNotFoundError as exc:
+        # find_spec imports the parent of a dotted name. Only an absent
+        # parent means an optional provider is missing. Preserve errors
+        # raised by the dependencies of an installed package.
+        if exc.name and module_name.startswith(f"{exc.name}."):
+            return False
+        raise
+
+
+def _check_molsysmt_tools_form() -> None:
+    # Inspect declarations only when loading the tools. The public name
+    # changed between development revisions with the same base version.
+    from molsysmt.form import catalogue
+
+    forms = catalogue.form_names()
+    if "molsysviewer.View" not in forms and "molsysviewer.MolSysView" in forms:
+        raise ValueError(
+            "The installed MolSysMT still declares the older molsysviewer.MolSysView form. "
+            "Install a MolSysMT build that supports molsysviewer.View and restart Python or the notebook kernel"
+        )
 
 
 def _addon_entry_points() -> list[Any]:
@@ -912,11 +938,13 @@ class GlobalAddonsRegistry(_AddonAggregationMixin):
     @digest()
     def register_module(self, module: str | ModuleType, *, skip_digestion: bool = False) -> AddonSpec:
         module_name = module if isinstance(module, str) else module.__name__
-        if module_name.split(".", 1)[0] == "molsysviewer_molsysmt" and module_name != "molsysviewer_molsysmt.tools":
+        if module_name.split(".", 1)[0] == "molsysviewer_molsysmt" and module_name != _MOLSYSMT_TOOLS:
             raise ValueError(
                 "The legacy MolSysMT addon has been retired. The redesigned integration is molsysviewer_molsysmt.tools."
             )
         imported = import_module(module) if isinstance(module, str) else module
+        if module_name == _MOLSYSMT_TOOLS:
+            _check_molsysmt_tools_form()
         addon = self.register(
             _load_addon_spec_from_module(imported),
             lifecycle=_load_addon_lifecycle_from_module(imported),
@@ -954,7 +982,7 @@ class GlobalAddonsRegistry(_AddonAggregationMixin):
                 module_name = _entry_point_module_name(entry_point)
                 # Older MolSysMT distributions still advertise this entry point.
                 # Skip it before loading so legacy initialization has no side effects.
-                if module_name != "molsysviewer_molsysmt.tools" and (
+                if module_name != _MOLSYSMT_TOOLS and (
                     (module_name or "").split(".", 1)[0] == "molsysviewer_molsysmt"
                     or str(source).casefold() == "molsysmt"
                 ):
@@ -1011,15 +1039,17 @@ class GlobalAddonsRegistry(_AddonAggregationMixin):
                 self._deferred_sources[source] = (source, module_name, entry_point)
                 continue
             self._deferred_sources.pop(source, None)
-            if entry_point is None and module_name is not None:
-                if find_spec(module_name) is None:
-                    continue
             try:
+                if entry_point is None and module_name is not None and not _addon_module_available(module_name):
+                    self._discovery_failures.pop(source, None)
+                    continue
                 if entry_point is not None and hasattr(entry_point, "load"):
                     loaded = entry_point.load()
                     if isinstance(loaded, ModuleType):
                         addon = self._addon_from_source(loaded.__name__) or self.register_module(loaded)
                     else:
+                        if module_name == _MOLSYSMT_TOOLS:
+                            _check_molsysmt_tools_form()
                         addon = self.register(
                             _coerce_addon_spec(loaded, source),
                             lifecycle=_lifecycle_from_callable(loaded),

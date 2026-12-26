@@ -1645,6 +1645,32 @@ def test_resolve_panel_widget_returns_instance():
         sys.modules.pop(module.__name__, None)
 
 
+def test_missing_optional_package_does_not_interrupt_discovery():
+    assert addons.discover(modules=["molsysviewer_uninstalled_provider.tools"]) == []
+    assert addons.discovery_failures() == []
+
+
+def test_discovery_keeps_a_broken_optional_package_visible(tmp_path, monkeypatch):
+    # An installed package missing its own requirement must still be diagnosed.
+    package = tmp_path / "molsysviewer_incomplete_provider"
+    package.mkdir()
+    (package / "__init__.py").write_text("import missing_provider_requirement\n")
+    monkeypatch.syspath_prepend(str(tmp_path))
+    target = f"{package.name}.tools"
+    (tmp_path / "molsysviewer_next_provider.py").write_text(
+        "from molsysviewer import AddonSpec\n"
+        "addon = AddonSpec(name='next-provider', package='molsysviewer-next-provider')\n"
+    )
+    try:
+        (installed,) = addons.discover(modules=[target, "molsysviewer_next_provider"])
+        assert installed.name == "next-provider"
+        (failure,) = addons.discovery_failures()
+        assert failure["source"] == target
+        assert "missing_provider_requirement" in failure["reason"]
+    finally:
+        sys.modules.pop("molsysviewer_next_provider", None)
+
+
 def test_molsysmt_is_native_backend_and_rejects_legacy_registration():
     from molsysviewer import demo
 

@@ -3,10 +3,11 @@
 ## Resume in one page
 
 **2026-12-26 — [Consolidation before 1.0](pre_1_0_consolidation_plan.md).**
-Seven of 31 tasks in this new plan are verified at source level. Resume
+Eight of 31 tasks in this new plan are verified at source level. Resume
 [B3, unsaved work in the tab controls](pre_1_0_consolidation_plan.md#b3-implementation-handoff).
 The read-only `viewer.project_changes` identifies changed tabs. MSVP keeps
-editable v1 Movie recipes. The notebook still needs informed close decisions.
+editable v1 Movie recipes. Loading older MolSysMT tools now identifies
+the required form. The notebook still needs informed close decisions.
 Keep the editorial walkthrough, previous task 7.2 and final installed
 pair deferred.
 

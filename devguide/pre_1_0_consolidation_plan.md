@@ -10,9 +10,9 @@ and [candidate checklist](checkpoints.md#candidate-acceptance-checklist)
 still own release evidence. No tag, dependency floor or final producer
 pair has been selected here.
 
-**7 of 31 verified. Next is B3.** Start with the [project report](pending_bugs/project_legacy_movies.md).
+**8 of 31 verified. Next is B3.** Start with the [project report](pending_bugs/project_legacy_movies.md).
 The Python change summary is available. The notebook close dialog still
-shows a generic notice. B4 needs the integrated controls. G2 is independent.
+shows a generic notice. B4 needs the integrated controls.
 Use the [evidence](#evidence) before deciding what to repeat.
 
 ## How to use this plan
@@ -157,13 +157,13 @@ after D4 and F2. [Properties #408](https://git.uibcdf.org/MolI/molsysviewer/issu
 
 ## G. Engineering and final development checks
 
-G1 and G2 can begin immediately. G5 follows all preceding work.
+G1 and G2 are verified in development. G5 follows all preceding work.
 The final installed pair remains deferred.
 
 | ID | Work and acceptance | State |
 | --- | --- | --- |
 | G1 | [#406](https://git.uibcdf.org/MolI/molsysviewer/issues/406) Reconcile paginated Forgejo issues and historical IDs. Test empty, partial, private and colliding records. Keep read-only checks independent of mutation. Review discrepancies individually. | verified |
-| G2 | Detect an installed MolSysMT that only recognises the former form when entering the affected integration. Report an actionable diagnostic. Exercise old, compatible and absent optional add-ons. Confirm numeric floors only with the final producers. | open |
+| G2 | Detect an installed MolSysMT that only recognises the former form when entering the affected tools integration. Report an actionable diagnostic. Exercise old, compatible and absent optional add-ons. Confirm numeric floors only with the final producers. | verified |
 | G3 | Extract recovery, validation and lifecycle responsibilities as touched. Extend the capability audit to collection ownership, projects and actual rendering coverage. Protect the public surface, teardown and provider subscriptions. Avoid unrelated rewrites. | open |
 | G4 | Repeat targeted notebook, popup, source recovery, Movie, interaction and scientific client tests after relevant changes. Review [#35](https://git.uibcdf.org/MolI/molsysviewer/issues/35), [#36](https://git.uibcdf.org/MolI/molsysviewer/issues/36), [#37](https://git.uibcdf.org/MolI/molsysviewer/issues/37) and [#396](https://git.uibcdf.org/MolI/molsysviewer/issues/396) separately. Distinguish upstream retention from owned resources. Record known gaps. | open |
 | G5 | Run the agreed end-of-plan suites on a clean revision. Reconcile API and add-on examples, source and runtime identities, open issues and PRs. Report failures, omissions and coverage. Agree which capabilities enter the supported profile before editorial sign-off. | open |
@@ -207,6 +207,35 @@ node molsysviewer/js/tests/e2e/group-panel-interaction.e2e.js
 python devtools/devguide_index.py --check
 python devtools/devguide_issue.py sync --check
 ```
+
+### MolSysMT tools discovery (G2)
+
+The [integration test](../tests/integration/test_molsysmt_view_contract.py)
+checks the previous declaration, successful rediscovery, both import
+orders and the 181L selection and session. [Discovery tests](../tests/test_addons.py)
+distinguish an absent optional package from an installed provider whose
+dependency fails to import. A later provider can still load.
+
+The historical development wheel `molsysmt-0.25.0+39.g6b3d4bc76-cp311-abi3-linux_x86_64.whl`
+is under `/fast_data_2/MolI/molsysmt/local_data/qualification/chemical-interactions-42-43-20261222-6b3d4bc76/producer/`.
+Its SHA-256 is `ce04d4d272330b82c7b239644468e523a752c3d272575ccb6fb38e995ace13b6`.
+In a fresh Python process with this wheel unpacked first on the import
+path, verify the origins and bytes of MolSysViewer, its registry, MolSysMT,
+its form catalogue and tools against the checkout and wheel. Try the
+installed `molsysmt-tools` entry point and explicit
+`msv.addons.discover(modules=["molsysviewer_molsysmt.tools"])`. Both used
+to fail with an import error for the previous class. Both now report the
+required form and kernel restart in `msv.addons.discovery_failures()`.
+An empty view still opens. This check applies to the tools integration.
+It cannot change an older provider's own `msm.view()`.
+
+The focused add-on and integration run passed 159 tests. The real
+IPython kernel check passed separately with
+`MOLSYSVIEWER_OWNER_KERNEL_TEST=1`. Across these runs and the first
+increment, 1,019 distinct pytest cases passed. Eight stayed unexecuted,
+including the six JupyterLab cases, the absent-imageio case and the
+retired root entry point. The latter differs from the tools entry point
+verified above. These are incremental results across revisions.
 
 ## Handoff
 
