@@ -60,8 +60,8 @@ Topology tabs demonstrate inspection and links to the canonical task editors.
 The existing Selections and scene panels, optional add-ons, graph editors,
 advanced scientific parameter forms, job execution/progress and checkpoint
 management are outside this prototype. Their omission here is not a product
-deferral or permission to remove them. Copy Python stays deferred under
-uibcdf/molsysviewer#226.
+deferral or permission to remove them. The [Copy Python inventory](pending_proposals/post_1.0/studio_copy_python.md)
+tracks current support separately from this prototype.
 
 ### Suggested review sequence
 

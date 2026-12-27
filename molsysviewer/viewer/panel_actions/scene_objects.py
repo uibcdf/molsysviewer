@@ -350,6 +350,10 @@ def clear_shapes(view: Any, _content: Mapping[str, Any]) -> None:
     view.shapes.clear(skip_digestion=True)
 
 
+def copy_measurement_python(view: Any, content: Mapping[str, Any]) -> str:
+    return view.measurements._creation_python(_tag(content, "copy_measurement_python"))
+
+
 def delete_measurement(view: Any, content: Mapping[str, Any]) -> None:
     view.measurements.delete(_tag(content, "delete_measurement"), skip_digestion=True)
 
@@ -625,6 +629,7 @@ HANDLERS = {
     "show_all_shapes": show_all_shapes,
     "hide_all_shapes": hide_all_shapes,
     "clear_shapes": clear_shapes,
+    "copy_measurement_python": copy_measurement_python,
     "delete_measurement": delete_measurement,
     "toggle_measurement_visibility": toggle_measurement_visibility,
     "hide_measurement": hide_measurement,

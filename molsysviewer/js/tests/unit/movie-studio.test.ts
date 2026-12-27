@@ -12,13 +12,15 @@ function editor(onAction: (...args: any[]) => void = () => {}) {
     return new MoviePanel({ onAction, setBadge: () => {} } as unknown as PanelContext) as any;
 }
 
-test("Movie and figure copy belong to the authenticated panel and its actual canvas", () => {
+test("Movie, figure and camera copy belong to the authenticated panel and its actual canvas", () => {
     const draft = { event: "interaction_context_action", action: "movie_start", request_id: "new-plan",
         _studio_owner_endpoint_id: "forged-owner", _capture_endpoint_id: "forged-canvas", duration_ms: 1000 };
-    const copy = { ...draft, action: "copy_figure_python" };
-    assert.deepEqual(ownStudioCaptureIntent(copy, "panel-real", "canvas-real"), {
-        ...copy, _studio_owner_endpoint_id: "panel-real", _capture_endpoint_id: "canvas-real",
-    });
+    for (const action of ["copy_figure_python", "copy_camera_python"]) {
+        const copy = { ...draft, action };
+        assert.deepEqual(ownStudioCaptureIntent(copy, "panel-real", "canvas-real"), {
+            ...copy, _studio_owner_endpoint_id: "panel-real", _capture_endpoint_id: "canvas-real",
+        });
+    }
     assert.deepEqual(ownStudioCaptureIntent(draft, "panel-real", "canvas-real"), {
         ...draft, _studio_owner_endpoint_id: "panel-real", _capture_endpoint_id: "canvas-real",
     });

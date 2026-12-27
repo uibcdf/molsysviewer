@@ -102,6 +102,7 @@ export interface WholeSummary {
     preset?: string | null;
     params: Record<string, unknown>;
     representation_python?: string;
+    has_atom_colors?: boolean;
     visible: boolean;
     color_scheme?: string | null;
     scene_style_name?: string | null;
@@ -1305,6 +1306,7 @@ export class StateHandlers {
         if (typeof msg.representation_python === "string") {
             this.wholeSummary.representation_python = msg.representation_python;
         }
+        if (msg.has_atom_colors) this.wholeSummary.has_atom_colors = true;
         if (msg.composition && typeof msg.composition === "object") {
             this.wholeSummary.composition = { ...(msg.composition as Record<string, number>) };
         }

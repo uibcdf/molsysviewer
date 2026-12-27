@@ -127,6 +127,10 @@ representation directly clears the name and switches the copied call back to
 Choosing **Uniform** replaces the previous structural color scheme. The
 picker shows the accepted color after you reopen the session. Choosing a
 named scheme replaces that uniform color. Atom color layers are separate.
+When you have painted a base atom layer, use **Copy Python** beside
+**Atom colors** to reproduce its RGB values. This keeps the colors under
+region overlays. Keep the original scalar values, units and palette if
+you want to recalculate the colors for a different system.
 
 To reproduce a highlight, select atoms in **Studio → Selections**, choose a
 **Focus style** and click **Apply focus style**. Click **Copy Python** beside
@@ -136,8 +140,29 @@ a fresh `view` with the same atom order. It leaves the destination selection
 and base representation in place. Use `view.styles.clear_focus` with the
 copied tag to remove the highlight.
 
-Each fragment reproduces one operation. To keep the molecular system and
-scene together, [save a session](#saving-and-restoring-work).
+## Copying selections, measurements and the camera
+
+Use **Copy Python** in a live Studio panel to repeat one choice in a
+notebook. Open the same system as `view`, with the same atom order and
+coordinate frames. Review the text before running it. If your browser
+blocks the clipboard, Studio selects the text for you to copy manually.
+
+| Where to copy | What you get |
+| --- | --- |
+| **Selections → Active selection** | The selected atoms in order and the picking level for future clicks. |
+| **Selections → Saved selections** | The chosen tag and its current atoms. The active selection stays in place. |
+| **Measures → Edit** | One distance, angle or dihedral, including its endpoints, policy, style, layer and visibility. MolSysViewer recalculates values from the destination coordinates. |
+| **Viewport** | The position, target, orientation, projection and other camera settings from the canvas that opened Studio. The trajectory stays on its current frame. |
+
+Use a free tag for a new selection or measurement. The copy preserves
+the atoms matched by a query at the time of copying. To evaluate the
+query again, keep its expression. Some fragments use
+`view.import_state(..., clear_first=False)` to keep a specific group
+pick or representative atom even if your preferences have changed.
+
+Keep the canvas open until the camera copy finishes. For a comparison
+with two cameras, a selection containing shapes or annotations, or the
+complete molecular scene, [save a session](#saving-and-restoring-work).
 
 If the browser blocks clipboard access, Studio displays the Python code and
 selects it so you can copy it manually.

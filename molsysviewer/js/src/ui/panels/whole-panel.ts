@@ -5,7 +5,8 @@ import {
     FALLBACK_PRESETS, FALLBACK_REPRESENTATIONS, bindContinuousHistory, createStyleDraftControls,
     uniformThemeColor, withStructuralColor,
 } from "./style-composer";
-import { makePythonCopy } from "./python-copy";
+import { makePythonCopy, StudioPythonCopy } from "./python-copy";
+import type { StudioActionResult } from "./saved-list-tools";
 
 function labelFromToken(value: string): string {
     return value
@@ -73,7 +74,15 @@ export class WholePanel implements StudioPanel {
     private continuousHistoryRenderPending = false;
     private historyState = { canUndo: false, canRedo: false };
 
-    constructor(private readonly ctx: PanelContext) {}
+    private readonly colorCopy?: StudioPythonCopy;
+
+    constructor(private readonly ctx: PanelContext, hasAuthority: boolean) {
+        if (hasAuthority) this.colorCopy = new StudioPythonCopy(ctx, "copy_whole_colors_python", "whole", "Python atom colors");
+    }
+
+    updateStudioAction(result: StudioActionResult): void {
+        this.colorCopy?.update(result);
+    }
 
     mount(host: HTMLElement): void {
         this.host = host;
@@ -89,6 +98,7 @@ export class WholePanel implements StudioPanel {
 
     setSummary(summary: WholeSummary | null): void {
         this.summary = summary;
+        if (!summary?.has_atom_colors) this.colorCopy?.reset();
         this.ctx.setBadge(summary ? (summary.visible ? "Visible" : "Hidden") : "None");
         if (this.continuousHistoryEdit) {
             this.continuousHistoryRenderPending = true;
@@ -349,6 +359,7 @@ export class WholePanel implements StudioPanel {
 
         const python = summary.representation_python;
         if (python) section.appendChild(makePythonCopy(() => python, "Python representation code"));
+        else section.appendChild(note("Choose an explicit representation or preset to copy its Python code."));
 
         if (summary.inheriting_region_count > 0) {
             section.appendChild(note(`${summary.inheriting_region_count} region(s) inherit this representation and will follow it.`));
@@ -444,6 +455,9 @@ export class WholePanel implements StudioPanel {
         attrWrap.appendChild(range);
         attrWrap.appendChild(commit);
         section.appendChild(row("Colour by", attrWrap));
+        if (summary.has_atom_colors && this.colorCopy) {
+            section.appendChild(row("Atom colors", this.colorCopy.rowControls("whole", "Copy Python for atom colors")));
+        }
 
         section.appendChild(note(`Base layer · covered by ${summary.covering_layer_count} region layer(s).`));
 

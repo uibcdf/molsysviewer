@@ -3,7 +3,8 @@ from __future__ import annotations
 from numbers import Integral
 from typing import Any, Mapping
 
-from ...active_selection import _combine
+from ..._private.python_snippets import python_call, python_state_fragment
+from ...active_selection import _combine, _portable_pick
 
 
 def _context_atoms(view: Any, content: Mapping[str, Any]) -> list[int]:
@@ -225,6 +226,43 @@ def apply_selection_focus_style(view: Any, content: Mapping[str, Any]) -> None:
     view.styles.focus(style, atom_indices=atom_indices, skip_digestion=True)
 
 
+def _selection_members(view, record):
+    if not record or not record.get("atom_indices"):
+        raise ValueError("Select atoms before copying a selection to Python.")
+    atoms = record["atom_indices"]
+    if record.get("source_kind") != "element" or any(
+        not isinstance(item, dict) or item.get("source_kind") != "element" for item in record.get("items") or []
+    ):
+        raise ValueError("Copy Python requires molecular picks. Save a session for shapes or annotations.")
+    if view._molsys is None or view._missing_anchor_indices(atoms):
+        raise ValueError("This selection contains atoms outside the loaded system.")
+    pick = _portable_pick(record)
+    if record.get("items") and not pick:
+        raise ValueError("These picks do not match the selected atoms. Select them again.")
+    return atoms, pick
+
+
+def copy_active_selection_python(view: Any, content: Mapping[str, Any]) -> str:
+    atoms, pick = _selection_members(view, view.get_last_active_selection_event())
+    if pick:
+        select = python_state_fragment(active_selection={"atom_indices": atoms, "pick": pick})
+    else:
+        select = python_call("view.active_selection.set", (atoms,))
+    level = python_call("view.active_selection.set_picking_level", (view.active_selection.picking_level,))
+    return f"{select}\n{level}"
+
+
+def copy_saved_selection_python(view: Any, content: Mapping[str, Any]) -> str:
+    tag = _required_text(content, "tag", "copy_saved_selection_python")
+    record = view.selections._record_for_tag(tag)
+    if record is None:
+        raise ValueError(f"Selection {tag!r} is no longer available.")
+    atoms, pick = _selection_members(view, record)
+    if pick:
+        return python_state_fragment(selections=[{"op": "save_selection", "tag": tag, **pick}])
+    return python_call("view.selections.add", (tag,), {"atom_indices": atoms})
+
+
 def copy_focus_python(view: Any, content: Mapping[str, Any]) -> str:
     return view.styles._focus_python(_required_text(content, "tag", "copy_focus_python"))
 
@@ -260,6 +298,8 @@ HANDLERS = {
     "focus_target": focus_target,
     "focus_selection": focus_selection,
     "apply_selection_focus_style": apply_selection_focus_style,
+    "copy_active_selection_python": copy_active_selection_python,
+    "copy_saved_selection_python": copy_saved_selection_python,
     "copy_focus_python": copy_focus_python,
     "remove_focus_overlay": remove_focus_overlay,
     "clear_selection": clear_selection,

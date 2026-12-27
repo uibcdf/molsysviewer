@@ -55,6 +55,10 @@ def color_whole_by_attribute(view: Any, content: Mapping[str, Any]) -> None:
     )
 
 
+def copy_whole_colors_python(view: Any, content: Mapping[str, Any]) -> str:
+    return view.whole._colors_python()
+
+
 def reset_whole_colors(view: Any, content: Mapping[str, Any]) -> None:
     del content
     view.whole.reset_colors(skip_digestion=True)
@@ -140,6 +144,7 @@ HANDLERS = {
     "focus_whole": focus_whole,
     "set_whole_color_scheme": set_whole_color_scheme,
     "color_whole_by_attribute": color_whole_by_attribute,
+    "copy_whole_colors_python": copy_whole_colors_python,
     "reset_whole_colors": reset_whole_colors,
     "reset_all_colors": reset_all_colors,
     "get_whole_details": get_whole_details,

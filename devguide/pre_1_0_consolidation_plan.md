@@ -10,10 +10,12 @@ and [candidate checklist](checkpoints.md#candidate-acceptance-checklist)
 still own release evidence. No tag, dependency floor or final producer
 pair has been selected here.
 
-**19 of 31 verified. Next is [E1](#e-reproducible-studio-and-interaction-analysis).**
-Inventory the existing Copy Python actions. Start with the selection,
-style, measurement and camera operations used in Studio. Use the
-[recovered comparisons](#comparison-recovery-and-export-d4) for E2.
+**20 of 31 verified. Next is [E2](#e-reproducible-studio-and-interaction-analysis).**
+Start with the [E1 inventory](#copying-studio-operations-to-python-e1)
+and the [recovered comparisons](#comparison-recovery-and-export-d4).
+Use a fresh process to replay the two cameras and explicit atom pairs.
+Keep the input identity, index map, units and software versions with
+the replay. Extend the same check to filters, figures and Movie.
 The [C5 decision](performance/opening_decision_20261226.md)
 keeps both experimental topology switches off.
 
@@ -114,7 +116,7 @@ Start E1 and E3 independently after A. Use the [product boundary](core_and_addon
 
 | ID | Work and acceptance | State |
 | --- | --- | --- |
-| E1 | Inventory existing Copy Python actions. Provide equivalent source for selections, styling, measurements and camera settings. Store typed operations and literal values. Reject unrepresentable actions with an explanation. Never execute code supplied by a project. | open |
+| E1 | Inventory existing Copy Python actions. Provide equivalent source for selections, styling, measurements and camera settings. Store typed operations and literal values. Reject unrepresentable actions with an explanation. Never execute code supplied by a project. | verified |
 | E2 | Extend replay to comparisons, filters, figures and Movie. Carry source maps, relevant software identities and units. Run copied code independently against the declared input and compare the recovered state. Include quoted titles and hostile text as inert data. | open |
 | E3 | Connect sortable contacts and a residue matrix to the same named result. Link rows, cells, plots and canvas picks in both directions. Preserve occurrence IDs across duplicate pairs, thresholds, families, residues, multiple models and temporal scope. | open |
 | E4 | Compare interfaces with explicit maps and export CSV plus JSON containing units, weights, filters, provenance and coverage. Prove the TcTIM 50% and 66.67% examples. Keep present, evaluated-absent, unevaluated and excluded states separate. Repeat after reopening with the calculation provider unavailable. | open |
@@ -521,6 +523,60 @@ MOLSYSVIEWER_QT_GPU_TEST=1 python -B -m pytest --receptor=llm \
 
 The [human check](pre_1_0_human_review.md#reviewing-atom-correspondence),
 hosted CI and release qualification remain separate.
+
+### Copying Studio operations to Python (E1)
+
+The [inventory](pending_proposals/post_1.0/studio_copy_python.md) lists
+the scope of each action. The [Studio guide](../docs/content/user/viewer/studio.md#copying-selections-measurements-and-the-camera)
+uses a live Python session and a destination with matching atom order.
+Projects retain scene data. The Python owner constructs a typed call
+with literal arguments when copying. No new public method, package
+minimum or state format is required.
+
+| Check | Observation on December 27 |
+| --- | --- |
+| [Selection and color](../tests/test_studio_python_copy.py) | Replayed the saved atoms `[4, 0]` independently of the active set `[7, 1, 3]`. Canvas picks kept group identity and dropped local loci. Uniform and varied RGB layers excluded overlying regions. Merging a fragment without a view now preserves the destination picking level. |
+| [Measurements](../tests/test_studio_python_copy.py) | Recomputed distances, angles and dihedrals on pentalanine frames `[0, 8, 3]`. Preserved hidden objects, layers and endpoint policies. With the old atom policy recovery, changing the preferred protein atom from C to CA replaced atom 4 by 8. The saved endpoint now survives reopening and copying. |
+| [Camera](../tests/test_studio_live_capture.py) | Only the originating canvas could supply the pose. A different canvas's reply and stale telemetry could not replace it. An intervening scene edit failed the request. A comparison requires both cameras and is outside this single-camera action. |
+| [Negative controls](../tests/test_studio_python_copy.py) | In an isolated copy, removing six protections produced eight failures, including the endpoint substitution and a picking level reset from chain to group. All 14 new tests passed with the protections in place. An unknown call target failed, injected project fields were ignored and quoted tags remained data. |
+
+Repeat from the repository root with the [D1 scientific inputs](#shared-webgl-comparison-d1).
+
+```bash
+python -B -m pytest --receptor=llm tests/test_studio_python_copy.py \
+    tests/test_studio_live_capture.py tests/test_panel_action_dispatch.py
+cd molsysviewer/js
+npm run build:runtime
+npm run build:harness
+npm run build:e2e:all
+node tests/e2e/studio-usability.e2e.js --copy-only
+node tests/e2e/e2e-runner.js --lane=core --suites=studio-usability,studio-live-capture
+```
+
+The direct `--copy-only` option isolates the clipboard and selected-text
+checks. It leaves the two registered core entries unchanged. The first
+development wrappers stopped at 210 s while opening shape coordinates
+and 300 s during a popup restore. Both retired their profiles. Repeat
+each entry separately with the registered 360 s and 600 s limits on
+CPUs 8–15. Keep Chrome inside the test service by disabling the session
+bus for that service. The [live entry](../molsysviewer/js/tests/e2e/studio-live-capture-scenarios.ts)
+passed in a 463 s service. The detached panel received its own result
+and the capture came from the originating popup. The [layout entry](../molsysviewer/js/tests/e2e/studio-usability.e2e.ts)
+passed in a 241 s service, including clipboard access, selected text,
+PNG and HTML downloads and native labels. Paths and SHA-256 digests
+matched the frozen inputs for 1,963 imported modules in the live
+Python bridge and 1,959 and 1,949 in the two layout bridges.
+
+Linux/Python 3.14.10 used the [D1 scientific inputs](#shared-webgl-comparison-d1),
+Chrome 159.0.8154.58 with SwiftShader and installed Mol* 5.13.1.
+The configured runtime SHA-256 was
+`211276ad97b1b6a37089ebfb49c546db0b4d91e3ffcb4444d30ba01bbfd153fe`.
+The editable stamp was `0.26.0+300.gd46fdabf` and installation metadata
+reported `0.26.0+284.g0dd6fac9`. Use source and module identities for
+this development check. The two TypeScript checks, 177 focused JavaScript
+tests, 395 distinct functional pytest cases and 480 documentation and
+reporting cases passed. The full suites, hosted CI, human review and
+installed release checks remain open.
 
 ### MolSysMT tools discovery (G2)
 

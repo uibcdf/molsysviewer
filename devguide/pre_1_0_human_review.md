@@ -56,6 +56,11 @@ view.show()
    selected index in `view.active_selection.atom_indices`. Use
    `view.annotations.add("Picked atom", atom_indices=view.active_selection.atom_indices, tag="review-picked")`
    and check that the label appears at the selected atom.
+   In the active selection card, choose **Copy Python**. Check that you
+   can read and paste the selection with the same atom and picking level.
+   Rotate the canvas, then repeat from **Viewport** in detached Studio.
+   In a second notebook with the same 181L system loaded as `view`, run
+   both fragments and check the selected atom and framing.
 3. **Geometry.** Open **Add-ons → MolSysMT → Structures**, choose
    **Transformations** in **Tools** and then **Translate**. Use
    `(1, 0, 0)` Å and the independent-result option.

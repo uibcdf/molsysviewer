@@ -771,6 +771,7 @@ class RegionsMixin:
             "params": self.whole.params,
             "representation_python": self.whole._representation_python() if self._molsys is not None else None,  # noqa: SLF001
             "visible": self.whole.visible,
+            "has_atom_colors": bool(self._atom_color_layers.get("whole")),
             "color_scheme": self.whole.color_scheme,
             "scene_style_name": self.whole.scene_style_name,
             "available_attributes": (

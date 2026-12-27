@@ -9,6 +9,7 @@ from smonitor import signal
 
 from . import pyunitwizard as puw
 from ._private.argdigest import digest
+from ._private.python_snippets import python_call, python_state_fragment
 from ._private.smonitor_emit import emit_suppressed_exception
 from .layers import Measurement
 from .scene_history import records_scene_history
@@ -96,6 +97,59 @@ class MeasurementsManager:
         if layer is None:
             raise ValueError(f"No measurement layer found for tag {tag!r}.")
         return layer
+
+    def _creation_python(self, tag: str) -> str:
+        """Copy the measured endpoints and visual, without reusing sampled values."""
+        layer = self._require_measurement_layer(tag)
+        history = self._view._measurement_history  # noqa: SLF001
+        record = next((item for item in history if item.get("tag") == tag), None)
+        if layer.broken or not record or record.get("broken"):
+            raise ValueError(f"Recreate measurement {tag!r} with valid anchors before copying it.")
+        operations = {
+            "add_distance_measurement": ("view.measurements.add_distance", 2),
+            "add_angle_measurement": ("view.measurements.add_angle", 3),
+            "add_dihedral_measurement": ("view.measurements.add_dihedral", 4),
+        }
+        op = record.get("op")
+        options = record["options"]
+        picks = options.get("picks_atom_indices")
+        policy = options.get("endpoint_policy")
+        if op not in operations or policy not in _MEASUREMENT_POLICIES:
+            raise ValueError("This measurement kind or endpoint policy has no Copy Python equivalent.")
+        target, count = operations[op]
+        if (
+            not picks
+            or len(picks) != count
+            or any(not pick or self._view._missing_anchor_indices(pick) for pick in picks)
+        ):
+            raise ValueError("Each measurement endpoint must have atoms in the loaded system.")
+        kwargs = {"tag": tag, "endpoint_policy": policy}
+        group = self._view.layers.get(layer.layer_tag)
+        user_layer = group is not None and group.provenance == "user"
+        if layer.layer_tag != tag or user_layer:
+            kwargs["layer_tag"] = layer.layer_tag
+        if policy != "centroid" and any(len(pick) > 1 for pick in picks):
+            # The preferred atom can change after creation. A state fragment
+            # keeps both the original picks and the specific representatives.
+            endpoints = options.get("endpoint_atom_indices")
+            if (
+                not endpoints
+                or len(endpoints) != count
+                or any(len(atoms) != 1 or atoms[0] not in pick for pick, atoms in zip(picks, endpoints))
+            ):
+                raise ValueError("This measurement has no unambiguous saved representative atoms.")
+            resolved = dict(kwargs, picks_atom_indices=picks, endpoint_atom_indices=endpoints)
+            if options.get("style"):
+                resolved["style"] = options["style"]
+            fragment = {"op": op, "tag": tag, "options": resolved, "hidden": layer._hidden}
+            layers = [{"tag": tag, "kind": "measurement"}] if user_layer and layer.layer_tag == tag else []
+            return python_state_fragment(measurements=[fragment], layers=layers)
+        if options.get("style"):
+            kwargs["measurement_style"] = options["style"]
+        code = python_call(target, picks, kwargs)
+        if layer._hidden:
+            code += "\n" + python_call("view.measurements.hide", (tag,))
+        return code
 
     def _resolve_endpoint_atom_indices(self, arg: Any) -> list[int]:
         """Resolve an endpoint argument to a list of atom indices.

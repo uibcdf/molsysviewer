@@ -10,7 +10,7 @@ from . import pyunitwizard as puw
 from ._private.argdigest import digest
 from ._private.delegated_errors import as_our_argument_error
 from ._private.exceptions import ArgumentError
-from ._private.python_snippets import python_call
+from ._private.python_snippets import python_call, python_state_fragment
 from .colors import expand_values_to_atoms, normalize_color
 from .scene_history import records_scene_history
 
@@ -58,6 +58,17 @@ class Whole:
     def scene_style_name(self) -> str | None:
         """Name of the active scene style, if the current whole style came from one."""
         return self._scene_style_name
+
+    def _colors_python(self) -> str:
+        """Copy the accepted base RGBs independently of region overlays."""
+        colors = self._view._atom_color_layers.get("whole")  # noqa: SLF001
+        if not colors:
+            raise ValueError("Apply an atom color layer before copying its colors.")
+        if self._view._missing_anchor_indices(colors):  # noqa: SLF001
+            raise ValueError("The color layer contains atoms outside the loaded system.")
+        if len(colors) == self._view._molsys.get_n_atoms() and len(set(colors.values())) == 1:  # noqa: SLF001
+            return python_call("view.whole.set_color", (f"#{next(iter(colors.values())):06x}",))
+        return python_state_fragment(whole={"color_layer": {str(index): int(rgb) for index, rgb in colors.items()}})
 
     def _representation_python(self) -> str | None:
         """Render the accepted representation as a call to its public owner."""

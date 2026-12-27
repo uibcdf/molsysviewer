@@ -35,6 +35,11 @@ def _cycles_still(view, content):
 
 
 PYTHON_COPY_ACTIONS = {
+    "copy_active_selection_python": "selections",
+    "copy_saved_selection_python": "selections",
+    "copy_whole_colors_python": "whole",
+    "copy_measurement_python": "measurements",
+    "copy_camera_python": "viewport",
     "copy_focus_python": "selections",
     "copy_region_python": "regions",
     "copy_annotation_python": "annotations",

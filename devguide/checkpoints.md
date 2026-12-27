@@ -3,16 +3,19 @@
 ## Resume in one page
 
 **2026-12-27 — [Consolidation before 1.0](pre_1_0_consolidation_plan.md).**
-Nineteen of 31 tasks are verified at source level.
+Twenty of 31 tasks are verified at source level.
 The [C5 comparison](performance/opening_decision_20261226.md) keeps
 typed topology and [tab reuse](performance/topology_reuse_20261226.md)
 opt-in. The first-draw and one-second tab goals remain open.
 [D4](pre_1_0_consolidation_plan.md#comparison-recovery-and-export-d4)
 covers MSV, MSVP, interactive HTML, remapping and picks in JupyterLab
-and native Qt. Paired publication figures belong to F3. Resume with
-[E1](pre_1_0_consolidation_plan.md#e-reproducible-studio-and-interaction-analysis)
-by inventorying Copy Python actions for selections, styling, measurements
-and cameras. Keep project input as data and explain unsupported actions.
+and native Qt. Paired publication figures belong to F3.
+[E1](pre_1_0_consolidation_plan.md#copying-studio-operations-to-python-e1)
+covers Copy Python for selections, styling, measurements and a live
+camera. Resume with [E2](pre_1_0_consolidation_plan.md#e-reproducible-studio-and-interaction-analysis).
+First reproduce a comparison with explicit pairs and both cameras in
+a fresh process. Keep the declared input, source maps, units and
+software identities available for the filter, figure and Movie checks.
 The human walkthrough, editorial review and final installed pair remain deferred.
 
 **BindingMT #413 is resolved in development.** For its retest use

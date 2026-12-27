@@ -261,6 +261,23 @@ See {doc}`regions_layers` for user-visible rules.
 
 ## Studio exports
 
+Copy Python uses the accepted Python object, identified by tag for a
+saved row. The live requests `copy_active_selection_python`,
+`copy_saved_selection_python`, `copy_measurement_python`,
+`copy_whole_colors_python` and `copy_camera_python` share the result path
+with focus, region, annotation and figure copies. Match the action,
+domain, endpoint and `request_id` before consuming the transient
+`studio_action_result`. A success carries `python_code` as display text.
+A refusal carries `error_message`. Discard replies to superseded requests
+or removed rows. The Whole representation uses its existing summary field
+`representation_python`. The flag `has_atom_colors` enables a separate
+on-demand copy of the RGB layer.
+
+Camera and figure requests use the same live capture barrier. The host
+binds the request to its originating canvas and returns the result to
+the requesting panel, including a detached panel. Neither the panel nor
+the project reader executes the displayed text.
+
 `set_figure_spec` carries `figure_background` for the actual recipe background;
 `figure_variants` lists the available publication variants. PNG controls and
 dimensions use the actual background and renderer drawing buffer.

@@ -1,10 +1,11 @@
 from __future__ import annotations
 
 from concurrent.futures import Future
-from typing import Any, Mapping
+from typing import Any, Callable, Mapping
 
 import numpy as np
 
+from ..._private.python_snippets import python_call
 from ..._pyunitwizard import puw
 from ...figures import FigureSpec
 from .comparison_tabs import compare_tab, list_comparison_tabs
@@ -172,8 +173,6 @@ def remove_section(view: Any, content: Mapping[str, Any]) -> None:
 
 
 def _figure_python(spec: FigureSpec) -> str:
-    from ..._private.python_snippets import python_call
-
     lines = ["from molsysviewer import FigureSpec", "spec = " + python_call("FigureSpec", kwargs=spec.info())]
     if spec.camera_snapshot is not None:
         lines.append("view.set_camera_snapshot(spec.camera_snapshot)")
@@ -182,12 +181,35 @@ def _figure_python(spec: FigureSpec) -> str:
 
 
 def copy_figure_python(view: Any, content: Mapping[str, Any]) -> str | Future:
-    """Use the originating canvas for Studio, even before passive camera telemetry arrives."""
     from ...figures import _workbench_figure_spec
-    from ..visual_capture import finish_live_capture, prepare_live_capture, schedule_capture_expiry, send_live_capture
 
     if "request_id" not in content:
         return _figure_python(_workbench_figure_spec(view))
+    return _copy_live_python(
+        view, content, lambda camera: _figure_python(_workbench_figure_spec(view, camera_snapshot=camera))
+    )
+
+
+def copy_camera_python(view: Any, content: Mapping[str, Any]) -> str | Future:
+    from ..visual_capture import _camera
+
+    if view._trajectory_comparison is not None:
+        raise ValueError("A comparison has two cameras. Save a session to keep both or close the comparison first.")
+
+    def render(snapshot):
+        return python_call("view.camera.set_snapshot", (snapshot,))
+
+    if "request_id" not in content:
+        snapshot = view.camera.get_snapshot()
+        if not snapshot:
+            raise ValueError("Open a live canvas to capture its camera before copying.")
+        return render(_camera(snapshot))
+    return _copy_live_python(view, content, render)
+
+
+def _copy_live_python(view: Any, content: Mapping[str, Any], render: Callable[[dict], str]) -> Future:
+    """Use the originating canvas for Studio, even before passive camera telemetry arrives."""
+    from ..visual_capture import finish_live_capture, prepare_live_capture, schedule_capture_expiry, send_live_capture
 
     captured, ticket = prepare_live_capture(view, timeout=10.0, endpoint_id=content.get("_capture_endpoint_id"))
     schedule_capture_expiry(view, ticket)
@@ -200,8 +222,7 @@ def copy_figure_python(view: Any, content: Mapping[str, Any]) -> str | Future:
             reply = future.result()
             with view._system_edits._locked():
                 state = finish_live_capture(view, captured, reply).state
-                spec = _workbench_figure_spec(view, camera_snapshot=state["view"]["camera"])
-            code = _figure_python(spec)
+                code = render(state["view"]["camera"])
         except Exception as error:
             result.set_exception(error)
         else:
@@ -269,6 +290,7 @@ HANDLERS = {
     "remove_section": remove_section,
     "set_figure_spec": set_figure_spec,
     "copy_figure_python": copy_figure_python,
+    "copy_camera_python": copy_camera_python,
     "download_image": download_image,
     "export_html": export_html,
 }

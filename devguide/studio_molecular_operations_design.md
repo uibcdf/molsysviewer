@@ -35,7 +35,8 @@ visual density must not hide a frame scope, an alignment definition or a loss
 of chemical information. Technical execution tuning can use advanced controls.
 Presets need explicit definitions and never silently change Python defaults.
 Keyboard/focus behavior and access to context-menu tools remain requirements.
-Copy Python from Studio remains separately deferred under uibcdf/molsysviewer#226.
+See the [Copy Python inventory](pending_proposals/post_1.0/studio_copy_python.md)
+for supported operations and the remaining work under #26.
 
 ## Reuse the owners already present
 

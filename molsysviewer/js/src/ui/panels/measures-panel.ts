@@ -1,5 +1,6 @@
 import { SavedListTools, type StudioActionResult } from "./saved-list-tools";
 import { CreationFeedback } from "./creation-feedback";
+import { StudioPythonCopy } from "./python-copy";
 import type { ActiveSelectionPayload } from "../../managers/active-selection";
 import type { SavedSelectionSummary, SelectionQueryPreview } from "../group-panel";
 import { BasePanel } from "./base-panel";
@@ -135,9 +136,16 @@ export class MeasuresPanel extends BasePanel {
     private measuresQueryComposer: ManualQueryComposer | null = null;
     private measuresCheatSheetOpen = false;
 
-    constructor(private readonly ctx: PanelContext) { super(); this.savedListTools = new SavedListTools("measurements", ctx, () => this.scheduleRender()); }
+    private readonly pythonCopy?: StudioPythonCopy;
+
+    constructor(private readonly ctx: PanelContext, hasAuthority: boolean) {
+        super();
+        this.savedListTools = new SavedListTools("measurements", ctx, () => this.scheduleRender());
+        if (hasAuthority) this.pythonCopy = new StudioPythonCopy(ctx, "copy_measurement_python", "measurements", "Python measurement");
+    }
 
     override updateStudioAction(result: StudioActionResult): void {
+        if (this.pythonCopy?.update(result)) return;
         super.updateStudioAction(result);
         const outcome = this.creation.update(result);
         if (!outcome) return;
@@ -152,6 +160,7 @@ export class MeasuresPanel extends BasePanel {
 
     setMeasurements(measurements: MeasurementSummary[], settings: MeasurementSettings): void {
         this.measurements = [...measurements];
+        this.pythonCopy?.retainRows(measurements.map(item => item.tag));
         this.reconcileEditorTargets(measurements.map(item => item.tag));
         if (this.editTag && !measurements.some(item => item.tag === this.editTag)) this.editTag = null;
         this.settings = settings;
@@ -899,6 +908,9 @@ export class MeasuresPanel extends BasePanel {
             layerRow.appendChild(layerBtn);
             editor.appendChild(layerRow);
 
+            if (this.pythonCopy) {
+                editor.appendChild(this.pythonCopy.rowControls(item.tag, `Copy Python for measurement ${item.tag}`));
+            }
             row.appendChild(editor);
         }
 

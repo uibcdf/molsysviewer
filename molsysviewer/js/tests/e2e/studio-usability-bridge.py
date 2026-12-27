@@ -162,6 +162,10 @@ def replay(events, family=None):
         view.set_figure_spec(FigureSpec(scale=1.5, background="white"))
         view.interactions.hbonds.get_buch_hbonds(name="review", structure_indices="all", distance_threshold="0.4 nm")
         view.interactions.add("review", tag="hbonds")
+        if family == "copy-objects":
+            view.whole.set_color("#336699")
+            view.selections.add("saved", atom_indices=[4, 0])
+            view.measurements.add_distance([1], [5], tag="gap")
         if family == "refinement":
             view.active_selection.set([0, 1])
             for index, tag in enumerate(["alpha-one", "alpha-two", "beta"]):
@@ -185,7 +189,7 @@ def replay(events, family=None):
         view.widget.send = observe_send
         view._ready = True  # noqa: SLF001
         selection_messages = []
-        if family == "refinement":
+        if family in {"refinement", "copy-objects"}:
             # Embedded snapshots omit transient active selection. Use the real
             # runtime projection, as a live Python selection would do.
             view.active_selection.set([0, 1])

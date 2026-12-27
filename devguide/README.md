@@ -669,7 +669,7 @@ Earlier navigation and native repair receiving retains its
 - [Integrated scientific/resource review](integrated_review_20261010.md): #200 records local ownership and #228–#230 correct export/fixture/preview lifecycle; 137 science checks and 43/43 core suites pass; its exact hosted source review is complete, with Qt failure retained.
 - [Temporary resource lifecycle](temporary_resource_lifecycle.md): applicable owners, managed cleanup, retained evidence and bounded Qt/forced-termination exceptions.
 
-- [Studio coverage review](studio_coverage_20261010.md): #223–#225/#227 complete focus, visibility, work files, figure persistence and examples; #226 defers Copy Python.
+- [Studio coverage review](studio_coverage_20261010.md) covers focus, visibility, work files, figure persistence and examples. See the [Copy Python inventory](pending_proposals/post_1.0/studio_copy_python.md) for current support.
 
 The [0.25.0 preparation](stabilization_025_preparation_20261009.md) preceded
 the Forgejo source tag. Both 1.0 publications remain paused.

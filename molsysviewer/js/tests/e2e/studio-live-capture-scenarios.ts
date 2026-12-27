@@ -517,6 +517,33 @@ export async function checkStudioLiveCapture(page: Page, dir: string, workspace:
             await restoreAndCompare(panel, popup, captured);
             progress(`detached Studio ${kind} roundtrip used its originating canvas`);
         }
+        const beforeCopy = await page.evaluate(() => (window as any).__studioCaptureTransport.outbound.length);
+        const navigation = panel.getByLabel("Studio section", { exact: true });
+        if (await navigation.isVisible()) await navigation.selectOption("viewport");
+        else await panel.locator('[data-molsysviewer-group-panel-tab="viewport"]').click();
+        await panel.getByRole("button", { name: "Copy Python for camera", exact: true }).click();
+        await page.waitForFunction(() => (window as any).__studioCaptureTransport.inbound.some((m: any) =>
+            m.op === "studio_action_result" && m.action === "copy_camera_python"));
+        await drain();
+        const copy = await page.evaluate(start => {
+            const t = (window as any).__studioCaptureTransport;
+            const events = t.outbound.slice(start);
+            return {
+                intent: events.find((m: any) => m.action === "copy_camera_python"),
+                reply: events.find((m: any) => m.event === "visual_state_snapshot"),
+                result: t.inbound.find((m: any) => m.op === "studio_action_result" && m.action === "copy_camera_python"),
+            };
+        }, beforeCopy);
+        assert.ok(copy.result.ok, JSON.stringify(copy.result));
+        assert.equal(copy.result.request_id, copy.intent.request_id);
+        assert.equal(copy.result.target_endpoint_id, (await identity(panel)).endpoint);
+        assert.equal(copy.intent._capture_endpoint_id, (await identity(popup)).endpoint);
+        assert.equal(copy.reply._capture_endpoint_id, copy.intent._capture_endpoint_id);
+        assert.match(copy.result.python_code, /^view\.camera\.set_snapshot\(/);
+        assert.ok(copy.result.python_code.includes(`'mode': '${copy.reply.snapshot.mode}'`));
+        await panel.getByText(/Python copied\.|Select and copy the Python code\./).waitFor();
+        await openWork(panel);
+        progress("detached Copy Python received the camera from its own canvas");
         await checkStudioCameraIntent({ page, owner: panel, canvas: popup, saved: detachedSaved, openWork, rotate, drain });
         progress("old genuine camera packet refused; new input and partial/nonunit-up camera intents completed on real draws");
         await checkStudioCancelBeforeDraw({ page, owner: panel, canvas: popup, path: resolve(workspace, "cancel-before-origin-draw.json"), openWork, identity, drain });

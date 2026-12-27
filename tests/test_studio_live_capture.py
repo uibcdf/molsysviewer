@@ -76,13 +76,14 @@ def results(messages):
 
 
 @pytest.mark.parametrize("edit", [False, True])
-def test_figure_copy_captures_only_the_originating_canvas_and_recipe(view, messages, edit):
+@pytest.mark.parametrize("action", ["copy_figure_python", "copy_camera_python"])
+def test_figure_copy_captures_only_the_originating_canvas_and_recipe(view, messages, edit, action):
     async def receive():
         view._endpoint_transfers.register("canvas-A", "canvas")
         view._endpoint_transfers.register("panel-B", "panel")
         view.set_figure_spec(msv.FigureSpec(scale=1, illumination={"mode": "ssgi", "iterations": 64}))
         request = {
-            "action": "copy_figure_python",
+            "action": action,
             "request_id": "copy",
             "_studio_owner_endpoint_id": "panel-B",
             "_capture_endpoint_id": "canvas-A",
@@ -108,7 +109,11 @@ def test_figure_copy_captures_only_the_originating_canvas_and_recipe(view, messa
             with msv.demo["pentalanine"] as fresh:
                 exec(receipt["python_code"], {"view": fresh})  # noqa: S102
                 assert fresh.get_camera_snapshot() == CAMERA
-                assert fresh.export_state()["figure"] == view.export_state()["figure"]
+                if action == "copy_figure_python":
+                    assert fresh.export_state()["figure"] == view.export_state()["figure"]
+                else:
+                    assert receipt["domain"] == "viewport"
+                    assert "figure" not in fresh.export_state()
         assert view.camera.get_snapshot() == stale
         assert not view._frontend_requests._pending and not view.widget._scheduled_callbacks
 

@@ -115,6 +115,15 @@ def _empty_payload() -> dict[str, Any]:
     }
 
 
+def _portable_pick(event: dict[str, Any] | None) -> dict[str, Any] | None:
+    projection = _selection_projection(event)
+    if not event or "items" not in projection:
+        return None
+    pick = {key: deepcopy(event[key]) for key in _empty_payload() if key in event and key != "items"}
+    pick["items"] = projection["items"]
+    return pick
+
+
 class ActiveSelection:
     """Public wrapper around the current interaction-driven active selection."""
 

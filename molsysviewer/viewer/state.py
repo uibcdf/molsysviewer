@@ -18,7 +18,7 @@ from .._private.smonitor.warnings import (
     warn,
 )
 from .._private.smonitor_emit import emit_suppressed_exception
-from ..active_selection import _empty_payload, _selection_projection
+from ..active_selection import _portable_pick, _selection_projection
 from ..figures import FigureSpec
 from ..regions import Region, _uses_local_indices
 from ..shapes._profiles import validate_profile
@@ -288,11 +288,8 @@ class StateMixin:
         active = {"atom_indices": list(self.active_selection.atom_indices)}
         if active["atom_indices"] and (identity := self._identities_for(active["atom_indices"])):
             active["identity"] = identity
-        portable_pick = _selection_projection(self._last_active_selection_event)
-        if "items" in portable_pick:
-            event = self._last_active_selection_event or {}
-            active["pick"] = {key: deepcopy(event[key]) for key in _empty_payload() if key in event and key != "items"}
-            active["pick"]["items"] = portable_pick["items"]
+        if pick := _portable_pick(self._last_active_selection_event):
+            active["pick"] = pick
 
         whole = {
             "representation": self.whole.representation,
@@ -771,7 +768,9 @@ class StateMixin:
                     self._scene_look.pop("legend")
                 if environment is not None:
                     apply_environment(self, environment)
-                self._restore_view_state(state.get("view"))
+                # Merging a single object must not reset the destination's picking level.
+                if clear_first or "view" in state:
+                    self._restore_view_state(state.get("view"))
                 if box_display is not None:
                     self.show_box(
                         color=box_display["color"],
@@ -1465,7 +1464,7 @@ class StateMixin:
             if len(resolved) != endpoint_counts[record["op"]]:
                 raise ValueError("Saved measurement has an unexpected number of endpoints.")
             saved_endpoints = None
-            if options.get("endpoint_policy") == "representative_atom" and "endpoint_atom_indices" in options:
+            if options.get("endpoint_policy") in {"atom", "representative_atom"} and "endpoint_atom_indices" in options:
                 correspondence = {
                     old: new for pick, group in zip(picks, resolved) for old, new in zip(pick, group, strict=True)
                 }

@@ -22,9 +22,11 @@ export class SelectionPanel extends BasePanel {
     private readonly creation = new CreationFeedback("save_selection", "selections");
     private readonly focusCreation = new CreationFeedback("apply_selection_focus_style", "selections", "Applying…");
     private readonly focusCopy: StudioPythonCopy;
+    private readonly activeCopy: StudioPythonCopy;
+    private readonly savedCopy: StudioPythonCopy;
     private editorFeedback: CreationFeedback | null = null;
     updateStudioAction(result: StudioActionResult): void {
-        if (this.focusCopy.update(result)) return;
+        if (this.focusCopy.update(result) || this.activeCopy.update(result) || this.savedCopy.update(result)) return;
         super.updateStudioAction(result);
         const outcome = this.creation.update(result);
         const editorOutcome = this.editorFeedback?.update(result);
@@ -70,6 +72,8 @@ export class SelectionPanel extends BasePanel {
     ) {
         super(); this.savedListTools = new SavedListTools("selections", ctx, () => this.scheduleRender());
         this.focusCopy = new StudioPythonCopy(ctx, "copy_focus_python", "selections", "Python focus code");
+        this.activeCopy = new StudioPythonCopy(ctx, "copy_active_selection_python", "selections", "Python selection");
+        this.savedCopy = new StudioPythonCopy(ctx, "copy_saved_selection_python", "selections", "Python saved selection");
     }
 
     protected onMount(): void {
@@ -87,6 +91,7 @@ export class SelectionPanel extends BasePanel {
     }
 
     updateSelection(selection: ActiveSelectionPayload): void {
+        this.activeCopy.reset();
         this.currentSelection = selection;
         if (selection.count_atoms === 0) {
             this.showActiveSelectionSaveForm = false;
@@ -103,6 +108,7 @@ export class SelectionPanel extends BasePanel {
 
     setSavedSelections(items: SavedSelectionSummary[]): void {
         this.savedSelections = [...items];
+        this.savedCopy.retainRows(items.map(item => item.tag));
         this.reconcileEditorTargets(items.map(item => item.tag));
         if (this.savedEditor && !items.some(item => item.tag === this.savedEditor!.tag)) this.savedEditor = null;
         this.updateBadge();
@@ -616,6 +622,9 @@ export class SelectionPanel extends BasePanel {
                 }
 
                 card.appendChild(btnRow);
+                if (this.hasAuthority) {
+                    card.appendChild(this.savedCopy.rowControls(item.tag, `Copy Python for saved selection ${item.tag}`));
+                }
                 savedList.appendChild(card);
                 if (this.savedEditor?.tag === item.tag) showForm(this.savedEditor.mode, false);
             }
@@ -829,6 +838,9 @@ export class SelectionPanel extends BasePanel {
             card.appendChild(form);
         }
 
+        if (this.hasAuthority && hasActive) {
+            card.appendChild(this.activeCopy.rowControls("active", "Copy Python for active selection"));
+        }
         if (this.hasAuthority && this.focusPresets.length) card.appendChild(this.renderFocusStyles(hasActive));
         return card;
     }

@@ -598,6 +598,7 @@ export type SetWholeSummaryMessage = {
     preset?: string | null;
     params?: Record<string, unknown>;
     representation_python?: string | null;
+    has_atom_colors?: boolean;
     visible?: boolean;
     color_scheme?: string | null;
     scene_style_name?: string | null;

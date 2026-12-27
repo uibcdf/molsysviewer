@@ -3,6 +3,7 @@ import type { SetTrajectoryComparisonMessage } from "../../messages/viewer-messa
 import { BasePanel } from "./base-panel";
 import { ComparisonReferenceEditor } from "./comparison-reference";
 import { ComparisonTabs } from "./comparison-tabs";
+import { StudioPythonCopy } from "./python-copy";
 import type { StudioActionResult } from "./saved-list-tools";
 import { PanelContext } from "./types";
 import { formatUnitLabel, makeButton, makeCheckboxRow, makeSectionHeader, makeStyledSelect } from "./ui-helpers";
@@ -36,15 +37,19 @@ export class ViewportPanel extends BasePanel {
 
     private readonly tabComparison: ComparisonTabs;
     private readonly referenceEditor: ComparisonReferenceEditor;
+    private readonly cameraCopy?: StudioPythonCopy;
 
     constructor(private readonly ctx: PanelContext, private readonly canCompare = false,
-        private readonly canCompareTabs: () => boolean = () => false, private readonly onTabCompared?: () => void) {
+        private readonly canCompareTabs: () => boolean = () => false, private readonly onTabCompared?: () => void,
+        hasAuthority = false) {
         super();
+        if (hasAuthority) this.cameraCopy = new StudioPythonCopy(ctx, "copy_camera_python", "viewport", "Python camera");
         this.tabComparison = new ComparisonTabs(ctx, () => this.scheduleRender());
         this.referenceEditor = new ComparisonReferenceEditor(ctx, () => this.scheduleRender());
     }
 
     override updateStudioAction(result: StudioActionResult): void {
+        if (this.cameraCopy?.update(result)) return;
         if (this.referenceEditor.update(result)) return;
         if (!this.tabComparison.update(result)) super.updateStudioAction(result);
         else if (result.action === "compare_tab" && result.ok) this.onTabCompared?.();
@@ -230,6 +235,7 @@ export class ViewportPanel extends BasePanel {
         row.appendChild(resetBtn);
 
         globalCard.appendChild(row);
+        if (this.cameraCopy) globalCard.appendChild(this.cameraCopy.rowControls("pose", "Copy Python for camera"));
         return globalCard;
     }
 

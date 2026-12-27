@@ -170351,6 +170351,7 @@ var StateHandlers = class {
     if (typeof msg.representation_python === "string") {
       this.wholeSummary.representation_python = msg.representation_python;
     }
+    if (msg.has_atom_colors) this.wholeSummary.has_atom_colors = true;
     if (msg.composition && typeof msg.composition === "object") {
       this.wholeSummary.composition = { ...msg.composition };
     }
@@ -177757,6 +177758,104 @@ var ComparisonTabs = class {
   }
 };
 
+// src/ui/panels/python-copy.ts
+function makePythonCopy(readCode, codeLabel, buttonLabel) {
+  const controls = document.createElement("div");
+  Object.assign(controls.style, { display: "flex", flexDirection: "column", gap: "6px" });
+  const status = document.createElement("div");
+  status.style.fontSize = "10px";
+  status.setAttribute("role", "status");
+  const code = document.createElement("textarea");
+  code.readOnly = true;
+  code.rows = 3;
+  code.setAttribute("aria-label", codeLabel);
+  let latestClick = 0;
+  const copy = makeButton2("Copy Python", async () => {
+    const click2 = ++latestClick;
+    code.remove();
+    status.textContent = "";
+    let python;
+    try {
+      const result2 = readCode();
+      if (typeof result2 !== "string") status.textContent = "Preparing Python code\u2026";
+      python = typeof result2 === "string" ? result2 : await result2;
+    } catch (error2) {
+      if (click2 === latestClick) status.textContent = error2 instanceof Error ? error2.message : String(error2);
+      return;
+    }
+    if (click2 !== latestClick || !controls.isConnected) return;
+    const clipboard = controls.ownerDocument.defaultView?.navigator.clipboard;
+    if (clipboard) {
+      try {
+        await clipboard.writeText(python);
+        if (click2 === latestClick) status.textContent = "Python copied.";
+        return;
+      } catch {
+      }
+    }
+    if (click2 !== latestClick || !controls.isConnected) return;
+    status.textContent = "Select and copy the Python code.";
+    code.value = python;
+    controls.appendChild(code);
+    code.focus();
+    code.select();
+  });
+  if (buttonLabel) copy.setAttribute("aria-label", buttonLabel);
+  controls.append(copy, status);
+  return controls;
+}
+var StudioPythonCopy = class {
+  constructor(ctx, action, domain, codeLabel) {
+    this.ctx = ctx;
+    this.action = action;
+    this.domain = domain;
+    this.codeLabel = codeLabel;
+    this.rows = /* @__PURE__ */ new Map();
+  }
+  controls(tag2) {
+    if (!this.rows.has(tag2)) this.reset();
+    return this.rowControls(tag2);
+  }
+  rowControls(tag2, buttonLabel) {
+    let controls = this.rows.get(tag2);
+    if (!controls) {
+      const label2 = buttonLabel ? `${this.codeLabel} ${tag2}` : this.codeLabel;
+      controls = makePythonCopy(() => this.request(tag2), label2, buttonLabel);
+      this.rows.set(tag2, controls);
+    }
+    return controls;
+  }
+  retainRows(tags) {
+    const live = new Set(tags);
+    for (const tag2 of this.rows.keys()) {
+      if (!live.has(tag2)) this.rows.delete(tag2);
+    }
+    if (this.pending && !live.has(this.pending.tag)) {
+      this.pending.reject(new Error("The editor closed."));
+      this.pending = void 0;
+    }
+  }
+  update(result2) {
+    const pending = this.pending;
+    if (!pending || result2.action !== this.action || result2.domain !== this.domain || pending.id !== result2.request_id) return false;
+    this.pending = void 0;
+    if (result2.ok && typeof result2.python_code === "string") pending.resolve(result2.python_code);
+    else pending.reject(new Error(result2.error_message || "Could not prepare Python code."));
+    return true;
+  }
+  reset() {
+    this.retainRows([]);
+  }
+  request(tag2) {
+    this.pending?.reject(new Error("A newer copy request replaced this one."));
+    return new Promise((resolve, reject) => {
+      const id = studioRequestId(this.action);
+      this.pending = { id, tag: tag2, resolve, reject };
+      this.ctx.onAction(this.action, { tag: tag2, request_id: id });
+    });
+  }
+};
+
 // src/ui/panels/viewport-panel.ts
 function card() {
   const element = document.createElement("div");
@@ -177772,7 +177871,7 @@ function card() {
   return element;
 }
 var ViewportPanel = class extends BasePanel {
-  constructor(ctx, canCompare = false, canCompareTabs = () => false, onTabCompared) {
+  constructor(ctx, canCompare = false, canCompareTabs = () => false, onTabCompared, hasAuthority = false) {
     super();
     this.ctx = ctx;
     this.canCompare = canCompare;
@@ -177789,10 +177888,12 @@ var ViewportPanel = class extends BasePanel {
     this.frame = 0;
     this.referencePick = "";
     this.pickDetail = "";
+    if (hasAuthority) this.cameraCopy = new StudioPythonCopy(ctx, "copy_camera_python", "viewport", "Python camera");
     this.tabComparison = new ComparisonTabs(ctx, () => this.scheduleRender());
     this.referenceEditor = new ComparisonReferenceEditor(ctx, () => this.scheduleRender());
   }
   updateStudioAction(result2) {
+    if (this.cameraCopy?.update(result2)) return;
     if (this.referenceEditor.update(result2)) return;
     if (!this.tabComparison.update(result2)) super.updateStudioAction(result2);
     else if (result2.action === "compare_tab" && result2.ok) this.onTabCompared?.();
@@ -177961,6 +178062,7 @@ var ViewportPanel = class extends BasePanel {
     resetBtn.title = "Reset camera position to default bounds";
     row3.appendChild(resetBtn);
     globalCard.appendChild(row3);
+    if (this.cameraCopy) globalCard.appendChild(this.cameraCopy.rowControls("pose", "Copy Python for camera"));
     return globalCard;
   }
   renderEnvironmentCard() {
@@ -178418,104 +178520,6 @@ var WorkFileControls = class {
     this.save.title = !this.hasAuthority ? "Requires a live Python session." : session && !this.systemLoaded ? "Load a molecular system before saving a session." : "Save to the Python filesystem.";
     this.restore.title = !this.hasAuthority ? "Requires a live Python session." : !session && !this.systemLoaded ? "Load the matching molecular system first." : "Review confirmation before replacing current work.";
     if (!this.hasAuthority) this.status.textContent = "Saving and restoring work requires a live Python session. PNG download remains available.";
-  }
-};
-
-// src/ui/panels/python-copy.ts
-function makePythonCopy(readCode, codeLabel, buttonLabel) {
-  const controls = document.createElement("div");
-  Object.assign(controls.style, { display: "flex", flexDirection: "column", gap: "6px" });
-  const status = document.createElement("div");
-  status.style.fontSize = "10px";
-  status.setAttribute("role", "status");
-  const code = document.createElement("textarea");
-  code.readOnly = true;
-  code.rows = 3;
-  code.setAttribute("aria-label", codeLabel);
-  let latestClick = 0;
-  const copy = makeButton2("Copy Python", async () => {
-    const click2 = ++latestClick;
-    code.remove();
-    status.textContent = "";
-    let python;
-    try {
-      const result2 = readCode();
-      if (typeof result2 !== "string") status.textContent = "Preparing Python code\u2026";
-      python = typeof result2 === "string" ? result2 : await result2;
-    } catch (error2) {
-      if (click2 === latestClick) status.textContent = error2 instanceof Error ? error2.message : String(error2);
-      return;
-    }
-    if (click2 !== latestClick || !controls.isConnected) return;
-    const clipboard = controls.ownerDocument.defaultView?.navigator.clipboard;
-    if (clipboard) {
-      try {
-        await clipboard.writeText(python);
-        if (click2 === latestClick) status.textContent = "Python copied.";
-        return;
-      } catch {
-      }
-    }
-    if (click2 !== latestClick || !controls.isConnected) return;
-    status.textContent = "Select and copy the Python code.";
-    code.value = python;
-    controls.appendChild(code);
-    code.focus();
-    code.select();
-  });
-  if (buttonLabel) copy.setAttribute("aria-label", buttonLabel);
-  controls.append(copy, status);
-  return controls;
-}
-var StudioPythonCopy = class {
-  constructor(ctx, action, domain, codeLabel) {
-    this.ctx = ctx;
-    this.action = action;
-    this.domain = domain;
-    this.codeLabel = codeLabel;
-    this.rows = /* @__PURE__ */ new Map();
-  }
-  controls(tag2) {
-    if (!this.rows.has(tag2)) this.reset();
-    return this.rowControls(tag2);
-  }
-  rowControls(tag2, buttonLabel) {
-    let controls = this.rows.get(tag2);
-    if (!controls) {
-      const label2 = buttonLabel ? `${this.codeLabel} ${tag2}` : this.codeLabel;
-      controls = makePythonCopy(() => this.request(tag2), label2, buttonLabel);
-      this.rows.set(tag2, controls);
-    }
-    return controls;
-  }
-  retainRows(tags) {
-    const live = new Set(tags);
-    for (const tag2 of this.rows.keys()) {
-      if (!live.has(tag2)) this.rows.delete(tag2);
-    }
-    if (this.pending && !live.has(this.pending.tag)) {
-      this.pending.reject(new Error("The editor closed."));
-      this.pending = void 0;
-    }
-  }
-  update(result2) {
-    const pending = this.pending;
-    if (!pending || result2.action !== this.action || result2.domain !== this.domain || pending.id !== result2.request_id) return false;
-    this.pending = void 0;
-    if (result2.ok && typeof result2.python_code === "string") pending.resolve(result2.python_code);
-    else pending.reject(new Error(result2.error_message || "Could not prepare Python code."));
-    return true;
-  }
-  reset() {
-    this.retainRows([]);
-  }
-  request(tag2) {
-    this.pending?.reject(new Error("A newer copy request replaced this one."));
-    return new Promise((resolve, reject) => {
-      const id = studioRequestId(this.action);
-      this.pending = { id, tag: tag2, resolve, reject };
-      this.ctx.onAction(this.action, { tag: tag2, request_id: id });
-    });
   }
 };
 
@@ -182220,9 +182224,11 @@ var SelectionPanel = class _SelectionPanel extends BasePanel {
     this.pickingLevel = "group";
     this.savedListTools = new SavedListTools("selections", ctx, () => this.scheduleRender());
     this.focusCopy = new StudioPythonCopy(ctx, "copy_focus_python", "selections", "Python focus code");
+    this.activeCopy = new StudioPythonCopy(ctx, "copy_active_selection_python", "selections", "Python selection");
+    this.savedCopy = new StudioPythonCopy(ctx, "copy_saved_selection_python", "selections", "Python saved selection");
   }
   updateStudioAction(result2) {
-    if (this.focusCopy.update(result2)) return;
+    if (this.focusCopy.update(result2) || this.activeCopy.update(result2) || this.savedCopy.update(result2)) return;
     super.updateStudioAction(result2);
     const outcome = this.creation.update(result2);
     const editorOutcome = this.editorFeedback?.update(result2);
@@ -182257,6 +182263,7 @@ var SelectionPanel = class _SelectionPanel extends BasePanel {
     this.ctx.setBadge(`${activeCount} atom${activeCount === 1 ? "" : "s"} active \xB7 ${savedCount} saved`);
   }
   updateSelection(selection) {
+    this.activeCopy.reset();
     this.currentSelection = selection;
     if (selection.count_atoms === 0) {
       this.showActiveSelectionSaveForm = false;
@@ -182271,6 +182278,7 @@ var SelectionPanel = class _SelectionPanel extends BasePanel {
   }
   setSavedSelections(items) {
     this.savedSelections = [...items];
+    this.savedCopy.retainRows(items.map((item2) => item2.tag));
     this.reconcileEditorTargets(items.map((item2) => item2.tag));
     if (this.savedEditor && !items.some((item2) => item2.tag === this.savedEditor.tag)) this.savedEditor = null;
     this.updateBadge();
@@ -182751,6 +182759,9 @@ var SelectionPanel = class _SelectionPanel extends BasePanel {
           btnRow.appendChild(btn);
         }
         card9.appendChild(btnRow);
+        if (this.hasAuthority) {
+          card9.appendChild(this.savedCopy.rowControls(item2.tag, `Copy Python for saved selection ${item2.tag}`));
+        }
         savedList.appendChild(card9);
         if (this.savedEditor?.tag === item2.tag) showForm(this.savedEditor.mode, false);
       }
@@ -182940,6 +182951,9 @@ var SelectionPanel = class _SelectionPanel extends BasePanel {
       form.appendChild(confirmBtn);
       this.creation.mount(form);
       card9.appendChild(form);
+    }
+    if (this.hasAuthority && hasActive) {
+      card9.appendChild(this.activeCopy.rowControls("active", "Copy Python for active selection"));
     }
     if (this.hasAuthority && this.focusPresets.length) card9.appendChild(this.renderFocusStyles(hasActive));
     return card9;
@@ -185073,7 +185087,7 @@ function note2(text2, warning = false) {
   return el;
 }
 var WholePanel = class {
-  constructor(ctx) {
+  constructor(ctx, hasAuthority) {
     this.ctx = ctx;
     this.key = "whole";
     this.host = null;
@@ -185084,6 +185098,10 @@ var WholePanel = class {
     this.continuousHistoryEdit = false;
     this.continuousHistoryRenderPending = false;
     this.historyState = { canUndo: false, canRedo: false };
+    if (hasAuthority) this.colorCopy = new StudioPythonCopy(ctx, "copy_whole_colors_python", "whole", "Python atom colors");
+  }
+  updateStudioAction(result2) {
+    this.colorCopy?.update(result2);
   }
   mount(host) {
     this.host = host;
@@ -185097,6 +185115,7 @@ var WholePanel = class {
   }
   setSummary(summary) {
     this.summary = summary;
+    if (!summary?.has_atom_colors) this.colorCopy?.reset();
     this.ctx.setBadge(summary ? summary.visible ? "Visible" : "Hidden" : "None");
     if (this.continuousHistoryEdit) {
       this.continuousHistoryRenderPending = true;
@@ -185323,6 +185342,7 @@ var WholePanel = class {
     section.appendChild(controls.qualityRow);
     const python = summary.representation_python;
     if (python) section.appendChild(makePythonCopy(() => python, "Python representation code"));
+    else section.appendChild(note2("Choose an explicit representation or preset to copy its Python code."));
     if (summary.inheriting_region_count > 0) {
       section.appendChild(note2(`${summary.inheriting_region_count} region(s) inherit this representation and will follow it.`));
     }
@@ -185407,6 +185427,9 @@ var WholePanel = class {
     attrWrap.appendChild(range2);
     attrWrap.appendChild(commit);
     section.appendChild(row("Colour by", attrWrap));
+    if (summary.has_atom_colors && this.colorCopy) {
+      section.appendChild(row("Atom colors", this.colorCopy.rowControls("whole", "Copy Python for atom colors")));
+    }
     section.appendChild(note2(`Base layer \xB7 covered by ${summary.covering_layer_count} region layer(s).`));
     return section;
   }
@@ -185605,7 +185628,7 @@ function makePurplishSegmentButton(text2, isActive, onClick, padding2 = "6px 0",
   return btn;
 }
 var MeasuresPanel = class extends BasePanel {
-  constructor(ctx) {
+  constructor(ctx, hasAuthority) {
     super();
     this.ctx = ctx;
     this.creation = new CreationFeedback("create_measurement", "measurements");
@@ -185626,8 +185649,10 @@ var MeasuresPanel = class extends BasePanel {
     this.measuresQueryComposer = null;
     this.measuresCheatSheetOpen = false;
     this.savedListTools = new SavedListTools("measurements", ctx, () => this.scheduleRender());
+    if (hasAuthority) this.pythonCopy = new StudioPythonCopy(ctx, "copy_measurement_python", "measurements", "Python measurement");
   }
   updateStudioAction(result2) {
+    if (this.pythonCopy?.update(result2)) return;
     super.updateStudioAction(result2);
     const outcome = this.creation.update(result2);
     if (!outcome) return;
@@ -185642,6 +185667,7 @@ var MeasuresPanel = class extends BasePanel {
   }
   setMeasurements(measurements, settings) {
     this.measurements = [...measurements];
+    this.pythonCopy?.retainRows(measurements.map((item2) => item2.tag));
     this.reconcileEditorTargets(measurements.map((item2) => item2.tag));
     if (this.editTag && !measurements.some((item2) => item2.tag === this.editTag)) this.editTag = null;
     this.settings = settings;
@@ -186301,6 +186327,9 @@ var MeasuresPanel = class extends BasePanel {
       layerRow.appendChild(layerInput);
       layerRow.appendChild(layerBtn);
       editor.appendChild(layerRow);
+      if (this.pythonCopy) {
+        editor.appendChild(this.pythonCopy.rowControls(item2.tag, `Copy Python for measurement ${item2.tag}`));
+      }
       row3.appendChild(editor);
     }
     const sub = document.createElement("div");
@@ -191818,7 +191847,7 @@ var GroupPanel = class {
     if (loadSection) this.loadPanel = new LoadPanel(this.makePanelContext("load"), () => this.openSection("system"));
     this.systemSection = this.createSection("system");
     this.wholeSection = this.createSection("whole");
-    this.wholePanel = new WholePanel(this.makePanelContext("whole"));
+    this.wholePanel = new WholePanel(this.makePanelContext("whole"), this.hasAuthority);
     this.selectionSection = this.createSection("selection");
     this.regionsSection = this.createSection("regions");
     this.regionsPanel = new RegionsPanel(this.makePanelContext("regions"), this.onFocusRegion, this.hasAuthority);
@@ -191830,7 +191859,7 @@ var GroupPanel = class {
       this.hasAuthority
     );
     this.measuresSection = this.createSection("measures");
-    this.measuresPanel = new MeasuresPanel(this.makePanelContext("measures"));
+    this.measuresPanel = new MeasuresPanel(this.makePanelContext("measures"), this.hasAuthority);
     this.annotationsSection = this.createSection("annotations");
     this.annotationsPanel = new AnnotationsPanel(
       this.makePanelContext("annotations"),
@@ -191853,7 +191882,7 @@ var GroupPanel = class {
     this.viewportSection = this.createSection("viewport");
     this.viewportPanel = new ViewportPanel(this.makePanelContext("viewport"), options?.canCompare, options?.canCompareTabs, () => {
       if (this.expanded && this.visible && this.activeTab === "viewport") options?.onTabCompared?.(this.shell.panel);
-    });
+    }, this.hasAuthority);
     const movieSection = this.hasAuthority ? this.createSection("movie") : void 0;
     if (movieSection) this.moviePanel = new MoviePanel(this.makePanelContext("movie"));
     this.exportSection = this.createSection("export");
@@ -203168,7 +203197,7 @@ var WidgetEnvelopeAdapter = class {
 
 // src/messages/studio-capture-intent.ts
 function ownStudioCaptureIntent(message, owner, canvas) {
-  return message?.event === "interaction_context_action" && typeof message.action === "string" && (message.action.startsWith("movie_") || message.action === "copy_figure_python") ? { ...message, _studio_owner_endpoint_id: owner, _capture_endpoint_id: canvas } : message;
+  return message?.event === "interaction_context_action" && typeof message.action === "string" && (message.action.startsWith("movie_") || message.action === "copy_figure_python" || message.action === "copy_camera_python") ? { ...message, _studio_owner_endpoint_id: owner, _capture_endpoint_id: canvas } : message;
 }
 
 // src/managers/movie-web-player.ts

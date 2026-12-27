@@ -20,7 +20,7 @@ async function checkRepresentationCopy(page: Page, bridge: PythonFixtureBridge) 
         const controller = (window as any).__controller;
         for (const message of messages) await controller.handleMessage(message, { throwOnError: true });
     }, messages);
-    const mount = async (url: string) => {
+    const mount = async (url: string, scene = initial) => {
         await page.route(url, route => route.fulfill({
             contentType: "text/html",
             body: '<div id="root" style="position:relative;width:1050px;height:760px"></div>',
@@ -28,7 +28,7 @@ async function checkRepresentationCopy(page: Page, bridge: PythonFixtureBridge) 
         await page.goto(url);
         await page.addScriptTag({ path: resolve(dir, "harness.bundle.js") });
         await page.evaluate(() => (window as any).Harness.createController("root", { panelModeStyle: "floating-unified" }));
-        await apply(initial);
+        await apply(scene);
         await page.evaluate(() => {
             const controller = (window as any).__controller;
             controller.setPanelMode("navigate", true);
@@ -153,6 +153,29 @@ async function checkRepresentationCopy(page: Page, bridge: PythonFixtureBridge) 
     assert.equal(await focus.getByRole("textbox").count(), 0);
     assert.equal(await focus.getByRole("button", { name: /Copy Python for focus overlay/ }).count(), 1);
     console.log("[E2E Studio Copy Python] Whole, Regions and focus styles passed clipboard and selected-text checks");
+
+    const objects = await bridge.request([], "copy-objects");
+    await mount(insecure + "-objects", objects.initial_messages);
+    await apply(objects.selection_messages);
+    const copyObject = async (title: string, action: string, expected: RegExp) => {
+        await page.getByRole("button", { name: "Copy Python for " + title, exact: true }).click();
+        const request = await page.evaluate(name => (window as any).__messages.findLast((m: any) => m.action === name), action);
+        assert.ok(request?.request_id, action);
+        const [batch] = (await bridge.request([request], "copy-objects")).message_batches;
+        await apply(batch);
+        const field = page.locator("textarea[readonly]:focus");
+        await field.waitFor();
+        assert.match(await field.inputValue(), expected);
+        assert.ok(await field.evaluate((el: HTMLTextAreaElement) => el.selectionEnd === el.value.length && el.selectionStart === 0));
+    };
+    await copyObject("atom colors", "copy_whole_colors_python", /view\.whole\.set_color\('#336699'\)/);
+    await page.evaluate(() => (window as any).__controller.groupPanel.openSection("selection"));
+    await copyObject("active selection", "copy_active_selection_python", /view\.active_selection\.set\(\[0, 1\]\)/);
+    await copyObject("saved selection saved", "copy_saved_selection_python", /view\.selections\.add\('saved', atom_indices=\[4, 0\]\)/);
+    await page.evaluate(() => (window as any).__controller.groupPanel.openSection("measures"));
+    await page.locator('[data-molsysviewer-measurement-edit-toggle="gap"]').click();
+    await copyObject("measurement gap", "copy_measurement_python", /view\.measurements\.add_distance\(\[1\], \[5\], tag='gap'/);
+    console.log("[E2E Studio Copy Python] atom colors, active and saved selections and measurement passed selected-text checks");
 }
 
 async function checkNavigationOrder(page: Page) {
@@ -221,10 +244,15 @@ async function run() {
     // A shared /tmp filename can belong to a different user or concurrent job.
     const reviewDir = process.env.MOLSYSVIEWER_STUDIO_DIAGNOSTICS_DIR || downloadDir;
     try {
-        const fixture = await bridge.request();
         const page = await browser.newPage({ viewport: { width: 1200, height: 900 }, acceptDownloads: true });
         const errors: string[] = [];
         page.on("pageerror", error => errors.push(String(error)));
+        if (process.argv.includes("--copy-only")) {
+            await checkRepresentationCopy(page, bridge);
+            assert.deepEqual(errors, []);
+            return;
+        }
+        const fixture = await bridge.request();
         await page.setContent('<div id="root" style="position:relative;width:1050px;height:760px"></div>');
         await page.addScriptTag({ path: resolve(dir, "harness.bundle.js") });
         const apply = (messages: unknown[]) => page.evaluate(async messages => {

@@ -122,6 +122,7 @@ export type WholeSummary = {
     preset?: string | null;
     params: Record<string, unknown>;
     representation_python?: string;
+    has_atom_colors?: boolean;
     visible: boolean;
     color_scheme?: string | null;
     scene_style_name?: string | null;
@@ -414,14 +415,14 @@ export class GroupPanel {
         if (loadSection) this.loadPanel = new LoadPanel(this.makePanelContext("load"), () => this.openSection("system"));
         this.systemSection = this.createSection("system");
         this.wholeSection = this.createSection("whole");
-        this.wholePanel = new WholePanel(this.makePanelContext("whole"));
+        this.wholePanel = new WholePanel(this.makePanelContext("whole"), this.hasAuthority);
         this.selectionSection = this.createSection("selection");
         this.regionsSection = this.createSection("regions");
         this.regionsPanel = new RegionsPanel(this.makePanelContext("regions"), this.onFocusRegion, this.hasAuthority);
         this.selectionPanel = new SelectionPanel(this.makePanelContext("selection"), this.onSelect,
             this.onActivateSavedSelection, (tag) => this.regionsPanel.hasRegion(tag), this.hasAuthority);
         this.measuresSection = this.createSection("measures");
-        this.measuresPanel = new MeasuresPanel(this.makePanelContext("measures"));
+        this.measuresPanel = new MeasuresPanel(this.makePanelContext("measures"), this.hasAuthority);
         this.annotationsSection = this.createSection("annotations");
         this.annotationsPanel = new AnnotationsPanel(
             this.makePanelContext("annotations"),
@@ -444,7 +445,7 @@ export class GroupPanel {
         this.viewportSection = this.createSection("viewport");
         this.viewportPanel = new ViewportPanel(this.makePanelContext("viewport"), options?.canCompare, options?.canCompareTabs, () => {
             if (this.expanded && this.visible && this.activeTab === "viewport") options?.onTabCompared?.(this.shell.panel);
-        });
+        }, this.hasAuthority);
         const movieSection = this.hasAuthority ? this.createSection("movie") : undefined;
         if (movieSection) this.moviePanel = new MoviePanel(this.makePanelContext("movie"));
         this.exportSection = this.createSection("export");
