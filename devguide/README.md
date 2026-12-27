@@ -789,6 +789,8 @@ Git retains the plan.
 
 Measured evidence, not estimates. Each records the command that reproduces it.
 
+- [Bounded topology reuse](performance/topology_reuse_20261226.md)
+  — four 181L tab controls and six independent HP35 serializer runs.
 - [Typed topology and HP35 session recovery](performance/typed_topology_20261226.md)
   — both decoders, index correspondence and the comparison with C1.
 - [Large HP35 sessions and 30 cold 181L tab switches](performance/opening_baseline_20261226.md)

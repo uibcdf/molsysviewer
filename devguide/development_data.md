@@ -6562,3 +6562,30 @@ Compare `editing`, `filter.json`, `xylene-back.json` and
 Both checks passed without page errors. The run covers the development
 notebook path. Qt receiving and BindingMT's release decision remain with
 the consumer.
+
+## December 26 topology reuse
+
+[Bounded topology reuse](performance/topology_reuse_20261226.md) used
+`c93b5dfc3e96040c1803e037f088c2a213268560` and the same MolSysMT inputs
+as the [opening baseline](#december-26-opening-baseline). The 21 listed
+files include the six HP35 process records, four live notebook launches,
+metadata, measured source hashes and a reduced summary. Each notebook
+directory retains the command outcome, input identities and observations
+with the kernel record embedded. Paths are relative to the respective
+package roots. Raw Jupyter workspaces and credentials are disposable.
+
+```bash
+set -euo pipefail
+data=/fast_data_2/MolI/molsysviewer/local_data
+study=qualification/pre-1.0/2026-12-26-topology-reuse
+grep "  $study/SHA256SUMS$" devguide/development_data.sha256 |
+    (cd "$data" && sha256sum --check -)
+(cd "$data/$study" && sha256sum --check SHA256SUMS)
+python -B -m devtools.benchmarks.opening_baseline --reuse "$data/$study" |
+    cmp - "$data/$study/summary.json"
+```
+
+On the measured revision also run
+`sha256sum --check "$data/$study/sources.sha256"` at the checkout root.
+The [C4 recipe](performance/topology_reuse_20261226.md#reproduce)
+gives the display profile, switches and serializer inputs.

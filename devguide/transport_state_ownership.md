@@ -10,14 +10,15 @@ authority.
 | Mutable state | Sole owner | Coordinators / readers | Lifetime boundary |
 |---|---|---|---|
 | One molecular transfer's state, identity, chunks, retained payload and deadline | `StructureTransfer` | `StructureTransferManager` | terminal transition releases once |
-| Generation allocation and active transfer for one destination | `StructureTransferManager` | `MolSysView` sends requested effects | endpoint lifetime; manager persists inactive between generations |
-| Endpoint mode, transfer manager, deferred scene queue and flush reentrancy | `EndpointTransferRegistry` / `EndpointTransferState` | `MolSysView` transport chokepoints | popup close or view close; embedded bundle lasts for the view |
-| Current lazy molecular projection and revision | `MolSysView` scene state, updated through `HistoryMixin` send paths and scene reset | data plane and canonical projectors | current loaded/rebuilt molecular system |
+| Generation allocation and active transfer for one destination | `StructureTransferManager` | `View` sends requested effects | endpoint lifetime; manager persists inactive between generations |
+| Endpoint mode, transfer manager, deferred scene queue and flush reentrancy | `EndpointTransferRegistry` / `EndpointTransferState` | `View` transport chokepoints | popup close or view close; embedded bundle lasts for the view |
+| Current lazy molecular projection and revision | `View` scene state, updated through `HistoryMixin` send paths and scene reset | data plane and canonical projectors | current loaded/rebuilt molecular system |
+| Optional [immutable topology entries](data_plane_architecture.md#reuse-between-tab-activations) | One bounded cache per `Viewer` | A live `View` and its AnyWidget serializer | Projection replacement, managed edit, detachment, eviction or close |
 | Canonical canvas, panel, embedded and static projection algorithms | `PopupSnapshotMixin` | popup request, ready and `ExportMixin` | pure result per request; no retained snapshot copy |
 | Static-export entrypoint | `ExportMixin` delegates to `PopupSnapshotMixin._build_static_export_snapshot` | HTML/export consumers | one projection build |
-| Widget envelope identity and command deduplication | `WidgetRuntimeRouter` | AnyWidget connector and `MolSysView` inbound seam | widget session |
+| Widget envelope identity and command deduplication | `WidgetRuntimeRouter` | AnyWidget connector and `View` inbound seam | widget session |
 | Remote endpoint registration, placement capabilities and accepted-command deduplication | one `SessionRuntimeRouter` | authenticated remote connectors and Python authority | immutable remote viewer session |
-| Remote control/data-plane separation and connector callbacks | one `RemoteViewChannel` | `MolSysView` transport seam and future session service | remote connector close |
+| Remote control/data-plane separation and connector callbacks | one `RemoteViewChannel` | `View` transport seam and future session service | remote connector close |
 | Chromium child process, ephemeral profile, diagnostic channel and bounded restart allowance | one `ManagedRenderWorker` | future session service / worker health projection | render-worker attachment |
 | Browser stream assembly and latest accepted generation | one `ArrayNativeStreamReceiver` per rendering endpoint | viewer controller / popup runtime | endpoint runtime |
 | Authenticated popup endpoint identity and targeted browser delivery | popup host/router | popup windows | authenticated endpoint close |
@@ -26,7 +27,7 @@ authority.
 | Pending Studio work-file intentions and bounded completed IDs | one `WorkFileSaves` per View | authenticated Studio requester / existing atomic writers | capture verdict or writer completion; View close cancels captures |
 | Capture deadline scheduling and callback lifetime | existing widget host loop or Qt GUI channel | `WorkFileSaves` | fired/cancelled callback or connector close; no timer worker thread |
 | Qt ordered message queue, in-flight entry and payload references | `QtMessageBridge` | `QtViewChannel` | Qt bridge generation / window close |
-| Local Qt scene/runtime identity | the persistent `MolSysView` | immutable `QtViewChannel` binding and the HTML shell borrowed from that same View | owning View/channel close |
+| Local Qt scene/runtime identity | the persistent `View` | immutable `QtViewChannel` binding and the HTML shell borrowed from that same View | owning View/channel close |
 | Font atlas pixels and glyph layout | native Mol* `FontAtlas` | weak content tokens emitted at its public glyph writer; per-texture upload validity | native atlas/image lifetime; no retained pixel copies |
 | Native font upload validity for a graphics context | `font-atlas-uploads.ts` compatibility seam | native texture/resource owners; controller installs/releases the context seam | texture reset/resize/destroy, context reset/restoration and controller disposal |
 
@@ -131,7 +132,7 @@ authority.
   is live, followed by one stop and close. Ordinary Studio Save does not require
   an asyncio loop. No global loop policy, nested event pumping or worker is
   silently installed; broader binding/loop compatibility remains experimental.
-- A remote connector does not turn `MolSysView` into a network server.
+- A remote connector does not turn `View` into a network server.
   `SessionRuntimeRouter` owns remote identities, placement and deduplication;
   `RemoteViewChannel` adapts only accepted domain messages at the existing
   transport seam and keeps binary/data-plane traffic outside envelopes.

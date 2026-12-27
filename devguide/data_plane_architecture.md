@@ -211,6 +211,32 @@ the existing correlated stream error and JSON recovery. Structure
 chunks still carry only the original planar coordinates, optional
 box in angstroms and optional time in picoseconds.
 
+### Reuse between tab activations
+
+Set `MOLSYSVIEWER_EXPERIMENTAL_TOPOLOGY_CACHE=1` **before** creating a
+`Viewer` to try [bounded reuse](performance/topology_reuse_20261226.md).
+It defaults to off. The collection keeps up to four entries and 64 MiB
+of frozen metadata and column bytes, evicting the least recently used
+entry first. An oversized projection still travels uncached. The byte
+limit applies to retained payloads. Preparing a new delivery also needs
+working memory.
+
+A matching entry requires the current View ID, live lazy projection,
+generation, MolSys, topology, chemical states, selector, reference index
+and state count. Provider references are weak. The typed format also
+requires the same negotiated buffer limit. A v1 fallback from a failed
+v2 attempt cannot populate the v2 slot. Each transfer receives detached
+metadata, fresh buffer handles and fresh structural arrays. Coordinates,
+box, time, transfer state and renderers stay outside the cache.
+
+A managed edit invalidates the old projection even if synchronization
+is deferred. Reset, replacement and detachment discard all variants of
+that View. A collection close releases all entries. Superseded requests
+cannot insert results or start a stale transfer. As elsewhere, arbitrary
+in-place edits to provider tables require explicit synchronization or
+reload. The cache adds no observer for those edits. No entry is serialized
+into MSV, MSVP or HTML.
+
 ## Array-native Python path
 
 The binary path obtains structural data directly from `view.molsys`:

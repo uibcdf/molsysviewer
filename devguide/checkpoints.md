@@ -3,18 +3,21 @@
 ## Resume in one page
 
 **2026-12-26 — [Consolidation before 1.0](pre_1_0_consolidation_plan.md).**
-Thirteen of 31 tasks are verified at source level.
-[C3](pre_1_0_consolidation_plan.md#cancellable-molecular-opening-c3)
-covers opening, cancellation and supersession. Resume
-[C4](pre_1_0_consolidation_plan.md#c-measure-and-accelerate-large-systems)
-with the [C1 baseline](performance/opening_baseline_20261226.md) and
-[C2 comparison](performance/typed_topology_20261226.md). Keep topology
-v2 opt-in. Start with a single controller and count repeated preparation
-on A → B → A. Cache only immutable data tied to its source and generation.
-Test eviction, edits, provider replacement and close against the existing
-[resource limits](view_and_viewer_implementation.md#collection-baseline-and-budgets).
-The earlier two-controller experiment exceeded the WebGL limit on its first switch.
+Fourteen of 31 tasks are verified at source level.
+[C4](pre_1_0_consolidation_plan.md#bounded-topology-reuse-c4) measured
+[a bounded topology cache](performance/topology_reuse_20261226.md).
+It saves preparation time on repeat visits. The 181L switches still
+miss the one-second p95 goal. Leave both experimental flags off.
+Resume [C5](pre_1_0_consolidation_plan.md#c-measure-and-accelerate-large-systems)
+with the retained C1, C2 and C4 receipts. Compare the same scientific
+and disposal checks before deciding on any default.
 The human walkthrough, editorial review and final installed pair remain deferred.
+
+**BindingMT #413 is resolved in development.** For its retest use
+[8e7f336a and the retained wheel](development_data.md#december-26-bindingmt-notebook-receiving).
+The integrated first display and interaction form passed with six
+saved selections. [PR #412](https://git.uibcdf.org/MolI/molsysviewer/pulls/412)
+is closed in Forgejo. Its head is the second parent of `d46fdabf`.
 
 **Public examples and add-on checks completed.** The
 [example audit](view_and_viewer_implementation.md#december-26-public-examples-and-add-ons)

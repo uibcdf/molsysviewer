@@ -10,12 +10,12 @@ and [candidate checklist](checkpoints.md#candidate-acceptance-checklist)
 still own release evidence. No tag, dependency floor or final producer
 pair has been selected here.
 
-**13 of 31 verified. Next is [C4](#c-measure-and-accelerate-large-systems).**
-Keep the [C1 reference](performance/opening_baseline_20261226.md)
-and [C2 comparison](performance/typed_topology_20261226.md).
-Start by measuring what is prepared twice on A → B → A with one controller.
-Keep the [C3 cancellation guarantees](#cancellable-molecular-opening-c3)
-on cache hits and misses. Retired work must never populate a newer generation.
+**14 of 31 verified. Next is [C5](#c-measure-and-accelerate-large-systems).**
+Compare the [C1 reference](performance/opening_baseline_20261226.md),
+[C2 decoder](performance/typed_topology_20261226.md) and
+[C4 tab measurements](performance/topology_reuse_20261226.md).
+Keep both switches off by default. Require end-to-end evidence for promotion.
+Separate the first draw, serialization and return to a previously opened tab.
 
 ## How to use this plan
 
@@ -78,7 +78,7 @@ as a reference. Follow the [scale design](pending_proposals/post_1.0/representat
 | C1 | Repeat the [104,856 and 314,568 atom controls](development_data.md#december-22-installed-hp35-movie-at-314568-atoms) and [30 cold tab switches](view_and_viewer_implementation.md#mixed-notebook-and-tab-budgets) with fixed source, runtime, hardware and window. Attribute load, serialize, transfer, native construction, first verified draw and ready-for-pick times separately. | verified |
 | C2 | Prototype a versioned typed topology transfer with categorical dictionaries and validity masks. Compare the existing and new decoders on bonds, altlocs, repeated chains, missing data, units and ordered source indices. Negotiate support and keep a tested fallback. | verified |
 | C3 | Make expensive opening show progress and accept cancellation. Supersede an in-flight load with a second system. Reject late work and leave the previous committed view usable on failure. No invented box, time or partial scientific result. | verified |
-| C4 | Reuse bounded immutable resources by source and generation across tab activations. Invalidate on edits and release on close. Check hot, cold, eviction and provider replacement. Bound WebGL contexts independently of tab count. | open |
+| C4 | Reuse bounded immutable resources by source and generation across tab activations. Invalidate on edits and release on close. Check hot, cold, eviction and provider replacement. Bound WebGL contexts independently of tab count. | verified |
 | C5 | Automate comparable timings, memory and correctness controls. Promote each optimization only after repeatable improvement and the same atom, selection, camera, image and disposal witnesses. Publish measured tradeoffs including misses. | open |
 
 Run at least three independent launches per size before and after on the
@@ -334,8 +334,22 @@ and still requires an actual camera change. Studio restored the
 recorded camera and frame on a new draw. Python reopened frame zero
 on the Qt event loop. Four moving and four background controls passed.
 Chromium reported its GBM fallback. No tracked child survived.
-These are functional checks. C4 and C5 still own the speed and memory
+These are functional checks. See C4 for reuse and C5 for the speed and memory
 decision. Human review, hosted CI and the final pair remain separate.
+
+### Bounded topology reuse (C4)
+
+[Source c93b5dfc](https://git.uibcdf.org/MolI/molsysviewer/commit/c93b5dfc3e96040c1803e037f088c2a213268560)
+and [guards](../tests/test_topology_cache.py) cover detached payloads,
+state selection, edits, supersession, eviction, movement and close.
+Four JupyterLab launches each switched 30 times. Each cached run
+needed two projections and 29 hits, with the same molecular packet per
+protocol, camera and coordinates. One active canvas plus a provisional
+replacement reached 603,656,490 WebGL bytes. No controller remained
+after teardown. The [measurements](performance/topology_reuse_20261226.md)
+also cover ten-structure HP35 sessions at both sizes. Reuse reduced
+preparation time and increased first-use cost. All four p95 values
+exceeded one second. Both experimental switches stay off.
 
 ### MolSysMT tools discovery (G2)
 
