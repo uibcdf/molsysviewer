@@ -33,6 +33,7 @@ export type InteractionAnalysisSummary = {
 };
 export type InteractionSummariesMessage = {
     op: "set_interaction_summaries"; interactions: InteractionSummary[]; analyses: InteractionAnalysisSummary[];
+    system_revision?: number;
     projection_revision?: number; frame: number; system_loaded: boolean; backend_available?: boolean;
     calculation_families?: InteractionCalculationFamily[];
     contact_persistence_available?: boolean;

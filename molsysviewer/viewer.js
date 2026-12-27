@@ -187951,7 +187951,26 @@ var InteractionsPanel = class extends BasePanel {
     details.appendChild(note3(text2));
     parent.appendChild(details);
   }
+  retireEditor() {
+    this.formDetails?.remove();
+    this.formDetails = this.visualOptionsDetails = this.filtersDetails = null;
+    this.formOpen = this.visualOptionsOpen = this.filtersOpen = false;
+    this.editing = null;
+    this.tag = this.layer = this.types = this.error = "";
+    this.a = this.b = null;
+    this.slot = "a";
+    this.mode = "involving_selection";
+    this.displayStructures = "all";
+    this.exclusive = false;
+  }
   setSummary(message) {
+    const replaced = message.system_revision !== void 0 && this.systemRevision !== void 0 && message.system_revision !== this.systemRevision;
+    this.systemRevision = message.system_revision ?? this.systemRevision;
+    if (this.editing) {
+      const previous2 = this.items.find((item2) => item2.tag === this.editing);
+      const next2 = message.interactions.find((item2) => item2.tag === this.editing);
+      if (replaced || !message.system_loaded || !previous2 || !next2 || previous2.analysis_revision !== next2.analysis_revision || previous2.analysis_name !== next2.analysis_name) this.retireEditor();
+    }
     if (this.deletionTarget && !message.analyses.some((item2) => item2.name === this.deletionTarget && item2.n_references === 0)) this.deletionTarget = null;
     this.reconcileEditorTargets((message.interactions || []).map((item2) => item2.tag));
     const previous = this.items.find((item2) => item2.tag === this.inspecting);
@@ -196012,8 +196031,7 @@ var MolSysViewerController = class _MolSysViewerController {
             }
             break;
           }
-          this.selectWorkspace(workspaceId);
-          this.selectWorkspacePanel(workspaceId, panelId);
+          this.selectWorkspace(workspaceId, panelId);
           break;
         }
         case "clear_scene":
@@ -197790,7 +197808,7 @@ var MolSysViewerController = class _MolSysViewerController {
       this.welcomeCard = null;
     }
   }
-  selectWorkspace(workspaceId) {
+  selectWorkspace(workspaceId, requestedPanelId) {
     const prevWorkspace = this.currentWorkspace;
     const available = new Set(this.getWorkspaceOptions().map((item2) => item2.id));
     this.currentWorkspace = available.has(workspaceId) ? workspaceId : "core";
@@ -197826,6 +197844,14 @@ var MolSysViewerController = class _MolSysViewerController {
       } else if (prevWorkspace !== "core") {
         this.showToast("Returning to default workspace");
       }
+    }
+    if (this.currentWorkspace !== "core" && requestedPanelId && this.getWorkspacePanels(this.currentWorkspace).some((item2) => item2.id === requestedPanelId)) {
+      if (prevWorkspace === this.currentWorkspace) {
+        this.selectWorkspacePanel(this.currentWorkspace, requestedPanelId);
+        this.setPanelMode("addons", true);
+        return;
+      }
+      this.currentWorkspacePanelByWorkspace.set(this.currentWorkspace, requestedPanelId);
     }
     this.refreshPanelWorkspaceChrome();
     if (this.currentWorkspace !== "core") {

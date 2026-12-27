@@ -508,6 +508,7 @@ class View(
         self._webgl_context_lost: bool = False
         self._last_measurement_created_event: dict | None = None
         self._last_panel_mode_state_event: dict | None = None
+        self._pending_panel_navigation: dict[str, dict] = {}
         self._shape_render_status: dict[str, dict] = {}
         self._shape_history: list[dict] = []
         self._annotation_history: list[dict] = []
@@ -2081,6 +2082,7 @@ class View(
             for message in messages:
                 self._deliver_transport_message(message)
             self._deliver_pending_camera_intent()
+            self._deliver_pending_panel_navigation()
             if self.export._cycles_studio is not None:
                 self.export._cycles_studio.publish()
         elif event in {

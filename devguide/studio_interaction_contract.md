@@ -149,6 +149,11 @@ selection controls; the structure field explains `current`, `all` and explicit
 indices. Optional representation identifiers and scientific metadata use
 disclosures; inspection retains participant identities, measurements and units.
 
+Keep a live interaction edit across frame changes and display filters, including
+frames with zero matches. When the set disappears, its analysis changes or the
+molecular system is replaced, discard its edit fields and staged atom selections.
+Reusing a tag in another system does not transfer the edit.
+
 ## Movie
 
 Connected Studio's experimental Movie section delegates Timeline, Preview and

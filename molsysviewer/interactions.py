@@ -1622,6 +1622,7 @@ class InteractionsManager(ScientificInteractionsManager):
             "op": "set_interaction_summaries",
             "interactions": self.info(skip_digestion=True),
             "analyses": analyses,
+            "system_revision": self._system_revision,
             "projection_revision": self._projection_revision,
             "frame": self._view.player.index,
             "system_loaded": self._view.molsys is not None,

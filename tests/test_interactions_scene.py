@@ -55,6 +55,14 @@ def view():
     return view
 
 
+def test_interaction_editor_system_revision_survives_frames_but_changes_on_reload(view):
+    initial = view.interactions._summary_message()["system_revision"]
+    view.player.go_to_structure(1)
+    assert view.interactions._summary_message()["system_revision"] == initial
+    view.load(view.molsys, mode="replace")
+    assert view.interactions._summary_message()["system_revision"] != initial
+
+
 @pytest.mark.skipif(
     not hasattr(msm.Interactions, "temporal_presence"), reason="MolSysMT temporal presence API unavailable"
 )

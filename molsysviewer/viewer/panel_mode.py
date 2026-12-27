@@ -58,6 +58,32 @@ class _SuspendedPanel:
 
 
 class PanelModeMixin:
+    def _request_panel_navigation(self, message: dict) -> None:
+        """Keep one destination and its optional visibility override until the first live mount."""
+        if not self._ready:
+            pending = self._pending_panel_navigation
+            if message["op"] == "set_panel_mode":
+                pending["mode"] = message
+            else:
+                # Both workspace operations open the destination. A relative
+                # panel request inherits the last requested workspace.
+                destination = dict(message)
+                if destination["workspace"] is None:
+                    destination["workspace"] = pending.get("destination", {}).get("workspace")
+                pending.clear()
+                pending["destination"] = destination
+        self._send(message)
+
+    def _deliver_pending_panel_navigation(self) -> None:
+        # Order these commands behind the primary's structure and add-on catalog.
+        # Popup snapshots and subsequent ready events own their own navigation.
+        pending = self._pending_panel_navigation
+        for key, message in list(pending.items()):
+            if self._runtime_router is not None:
+                message = {**message, "target_endpoint_id": f"widget-host:{self._binary_session_id}"}
+            self._send_widget_message(message)
+            del pending[key]
+
     @signal(tags=["viewer", "query"], extra_factory=_panel_mode_state_query_extra)
     @digest()
     def get_panel_mode_state(self, *, pretty: bool = False, skip_digestion: bool = False) -> dict | str | None:
@@ -117,7 +143,7 @@ class PanelModeMixin:
         skip_digestion: bool = False,
     ) -> None:
         """Open/close the shared panel-mode surface."""
-        self._send(
+        self._request_panel_navigation(
             {
                 "op": "set_panel_mode",
                 "panel": panel,
@@ -134,7 +160,7 @@ class PanelModeMixin:
         skip_digestion: bool = False,
     ) -> None:
         """Select the active workspace in the shared panel-mode runtime."""
-        self._send(
+        self._request_panel_navigation(
             {
                 "op": "set_workspace",
                 "workspace": workspace,
@@ -151,7 +177,7 @@ class PanelModeMixin:
         skip_digestion: bool = False,
     ) -> None:
         """Select the active panel inside the current or given workspace."""
-        self._send(
+        self._request_panel_navigation(
             {
                 "op": "set_workspace_panel",
                 "panel": panel,

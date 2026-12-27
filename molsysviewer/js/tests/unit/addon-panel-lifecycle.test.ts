@@ -69,6 +69,45 @@ function selectWidgetPanel(controller: any, addon: string, panel: string) {
     controller.addonPanels = [{ workspaceId: addon, addon, id: panel, widget_class: "fixture.Panel" }];
 }
 
+for (const [from, panel] of [["core", "main"], ["core", "second"], ["core", "unknown"], ["probe", "second"], ["probe", "main"]]) {
+    test(`explicit workspace panel navigation from ${from} to probe/${panel}`, async () => {
+        const controller: any = Object.create(MolSysViewerController.prototype);
+        const events: any[] = [];
+        selectWidgetPanel(controller, "probe", "main");
+        controller.currentWorkspace = from;
+        if (from === "core") {
+            controller.currentWorkspacePanelByWorkspace.clear();
+        } else {
+            controller.activePanelWidgetKey = "probe:main";
+            controller.activePanelMountId = "previous";
+        }
+        controller.addonWorkspaces = [{ id: "probe", entryPanel: "main" }];
+        controller.addonPanels.push({ workspaceId: "probe", addon: "probe", id: "second", widget_class: "fixture.Panel" });
+        controller.addonListeners = new Map();
+        controller.addonsPanel = { unmountAddonWidgetOnly() {} };
+        controller.getWorkspaceOptions = () => [{ id: "core" }, { id: "probe" }];
+        controller.notify = (event: any) => events.push(event);
+        for (const name of ["applyWorkbenchMessage", "refreshNavigatePanel", "refreshAddonsPanel",
+            "refreshPanelWorkspaceChrome", "syncStripOverlaysForMessage", "showToast", "setPanelMode", "emitPanelModeState"]) {
+            controller[name] = () => {};
+        }
+        await controller.handleMessage({ op: "set_workspace_panel", workspace: "probe", panel });
+        const expected = panel === "unknown" ? "main" : panel;
+        assert.strictEqual(controller.currentWorkspacePanelByWorkspace.get("probe"), expected);
+        const navigate = { event: "panel_navigate", addon: "probe", panel: expected };
+        if (from === "core") {
+            assert.deepStrictEqual(events, [navigate]);
+        } else if (panel === "main") {
+            assert.deepStrictEqual(events, []);
+        } else {
+            assert.deepStrictEqual(events, [
+                { event: "panel_unmount", addon: "probe", panel: "main", mount_id: "previous" },
+                navigate,
+            ]);
+        }
+    });
+}
+
 test("managed synchronization emits immutable bounded addon metadata", async () => {
     const controller: any = Object.create(MolSysViewerController.prototype);
     const events: any[] = [];

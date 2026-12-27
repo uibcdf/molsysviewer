@@ -2,6 +2,8 @@ import assert from "node:assert";
 import test from "node:test";
 
 import { GroupPanel } from "../../src/ui/group-panel";
+import { InteractionsPanel } from "../../src/ui/panels/interactions-panel";
+import type { InteractionSummary } from "../../src/managers/handlers/interaction-handlers";
 import { createStyleDraftControls, uniformThemeColor, withStructuralColor } from "../../src/ui/panels/style-composer";
 import type { AnnotationSummary } from "../../src/ui/panels/annotations-panel";
 
@@ -227,6 +229,48 @@ function firstText(node: FakeElement | null | undefined): string {
         if (text) return text;
     }
     return "";
+}
+
+for (const change of ["removed", "replaced", "new analysis"]) {
+    test(`Interaction editor keeps a live draft across frames and retires it when its target is ${change}`, () => {
+        const restore = installFakeDom();
+        try {
+            const host = new FakeElement();
+            const panel = new InteractionsPanel({ setBadge() {}, onAction() {} }, true);
+            panel.mount(host as unknown as HTMLElement);
+            panel.setVisible(true);
+            const item: InteractionSummary = {
+                tag: "contacts", layer_tag: "old-layer", analysis_name: "hbonds", hidden: false,
+                query_revision: "filter-1", analysis_revision: "result-1", frame: 0, status: "evaluated",
+                n_observations: 1, n_supported: 1, n_skipped: 0,
+                style: { color: 0xffaa00, alpha: 1, radius_nm: 0.025, radius_unit: "nm" },
+                filter: { selection: [0], selection_2: [2], mode: "between_selections", exclusive: true,
+                    structure_indices: [0], interaction_types: ["hbond"] },
+            };
+            const summary = { op: "set_interaction_summaries" as const, system_revision: 1, system_loaded: true,
+                analyses: [], frame: 0, interactions: [item] };
+            const title = () => firstText(findFirstByAttribute(host, "data-molsysviewer-interaction-form"));
+            const field = (key: string) => findFirstByAttribute(host, "data-molsysviewer-interaction-field", key)!;
+            panel.setSummary(summary);
+            panel.openObject(item.tag);
+            field("types").value = "draft";
+            field("types").dispatch("input");
+            panel.setFrame([{ ...item, frame: 1, status: "excluded" }], 1);
+            panel.setSummary({ ...summary, interactions: [{ ...item, query_revision: "filter-2" }] });
+            assert.equal(title(), "Edit contacts");
+            assert.equal(field("types").value, "draft");
+            panel.setVisible(false);
+            if (change === "removed") panel.setSummary({ ...summary, interactions: [] });
+            if (change === "replaced") panel.setSummary({ ...summary, system_revision: 2 });
+            if (change === "new analysis") panel.setSummary({ ...summary, interactions: [{ ...item, analysis_revision: "result-2" }] });
+            panel.setVisible(true);
+            assert.equal(title(), "New interaction set");
+            for (const key of ["tag", "layer", "types"]) assert.equal(field(key).value, "");
+            assert.equal(field("display-structures").value, "all");
+        } finally {
+            restore();
+        }
+    });
 }
 
 test("GroupPanel creates one GroupStrip per chain when System becomes visible", () => {

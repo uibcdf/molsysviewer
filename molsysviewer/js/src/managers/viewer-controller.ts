@@ -2971,8 +2971,7 @@ export class MolSysViewerController {
                         }
                         break;
                     }
-                    this.selectWorkspace(workspaceId);
-                    this.selectWorkspacePanel(workspaceId, panelId);
+                    this.selectWorkspace(workspaceId, panelId);
                     break;
                 }
                 case "clear_scene":
@@ -4944,7 +4943,7 @@ export class MolSysViewerController {
         }
     }
 
-    private selectWorkspace(workspaceId: string): void {
+    private selectWorkspace(workspaceId: string, requestedPanelId?: string): void {
         const prevWorkspace = this.currentWorkspace;
         const available = new Set(this.getWorkspaceOptions().map((item) => item.id));
         this.currentWorkspace = available.has(workspaceId) ? workspaceId : "core";
@@ -4974,6 +4973,18 @@ export class MolSysViewerController {
             } else if (prevWorkspace !== "core") {
                 this.showToast("Returning to default workspace");
             }
+        }
+
+        // Resolve an explicit destination before the chrome picks an entry panel.
+        // A widget mount is asynchronous, so a second navigation can replace it mid-load.
+        if (this.currentWorkspace !== "core" && requestedPanelId &&
+            this.getWorkspacePanels(this.currentWorkspace).some(item => item.id === requestedPanelId)) {
+            if (prevWorkspace === this.currentWorkspace) {
+                this.selectWorkspacePanel(this.currentWorkspace, requestedPanelId);
+                this.setPanelMode("addons", true);
+                return;
+            }
+            this.currentWorkspacePanelByWorkspace.set(this.currentWorkspace, requestedPanelId);
         }
 
         this.refreshPanelWorkspaceChrome();
