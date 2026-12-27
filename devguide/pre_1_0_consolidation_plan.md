@@ -10,12 +10,12 @@ and [candidate checklist](checkpoints.md#candidate-acceptance-checklist)
 still own release evidence. No tag, dependency floor or final producer
 pair has been selected here.
 
-**12 of 31 verified. Next is [C3](#c-measure-and-accelerate-large-systems).**
+**13 of 31 verified. Next is [C4](#c-measure-and-accelerate-large-systems).**
 Keep the [C1 reference](performance/opening_baseline_20261226.md)
 and [C2 comparison](performance/typed_topology_20261226.md).
-Start with cancellation and replacement during session preparation.
-Exercise both the ordinary transport and negotiated prototype.
-Use the [evidence](#evidence) before deciding what to repeat.
+Start by measuring what is prepared twice on A → B → A with one controller.
+Keep the [C3 cancellation guarantees](#cancellable-molecular-opening-c3)
+on cache hits and misses. Retired work must never populate a newer generation.
 
 ## How to use this plan
 
@@ -77,7 +77,7 @@ as a reference. Follow the [scale design](pending_proposals/post_1.0/representat
 | --- | --- | --- |
 | C1 | Repeat the [104,856 and 314,568 atom controls](development_data.md#december-22-installed-hp35-movie-at-314568-atoms) and [30 cold tab switches](view_and_viewer_implementation.md#mixed-notebook-and-tab-budgets) with fixed source, runtime, hardware and window. Attribute load, serialize, transfer, native construction, first verified draw and ready-for-pick times separately. | verified |
 | C2 | Prototype a versioned typed topology transfer with categorical dictionaries and validity masks. Compare the existing and new decoders on bonds, altlocs, repeated chains, missing data, units and ordered source indices. Negotiate support and keep a tested fallback. | verified |
-| C3 | Make expensive opening show progress and accept cancellation. Supersede an in-flight load with a second system. Reject late work and leave the previous committed view usable on failure. No invented box, time or partial scientific result. | open |
+| C3 | Make expensive opening show progress and accept cancellation. Supersede an in-flight load with a second system. Reject late work and leave the previous committed view usable on failure. No invented box, time or partial scientific result. | verified |
 | C4 | Reuse bounded immutable resources by source and generation across tab activations. Invalidate on edits and release on close. Check hot, cold, eviction and provider replacement. Bound WebGL contexts independently of tab count. | open |
 | C5 | Automate comparable timings, memory and correctness controls. Promote each optimization only after repeatable improvement and the same atom, selection, camera, image and disposal witnesses. Publish measured tradeoffs including misses. | open |
 
@@ -276,6 +276,66 @@ and the runtime build. All six HP35 openings matched C1 images
 and cameras. Median draw times were 13.96 and 23.81 s. The cold
 tab p95 was 1.58 s. The speed objectives and promotion remain
 open for C4 and C5. No hosted run or installed-pair claim.
+
+### Cancellable molecular opening (C3)
+
+[Implementation and tests](https://git.uibcdf.org/MolI/molsysviewer/commit/62d099f528ac166645a8ad88cd01acf985468ce9).
+[Studio](studio_interaction_contract.md#opening-a-system-or-session)
+shares detached preparation with the new experimental
+[`load_session_async`](../docs/content/user/export/session.md#opening-a-large-session-in-jupyter).
+Existing callers and add-ons keep their synchronous entry points.
+The API inventory caught the new function and now counts 808 of 808
+with argument validation. Cancellation discards the pending result.
+A native read may return later. Final scene validation and installation
+run on the owner. Composition into a populated system and append stay
+synchronous.
+
+The [19 opening tests](../tests/test_async_opening.py) cover fresh and
+reused views, selectors, absent time and box, progress, rejection,
+overlapping requests and ordinary and typed delivery. Closing the widget
+directly originally left a pending future after the connector discarded
+its callbacks. The connector now owns cancellation from the start of
+the read. Completion releases the prepared system without waiting for
+cyclic garbage collection.
+
+To repeat the [kernel control](../tests/_jupyter_async_opening.py), use
+`MolI_dev@3.14` with the [C1 MolSysMT sources and Rust extension](performance/opening_baseline_20261226.md#reproduce-the-series)
+in `$work/source` under an absolute task directory. The kernel uses
+IPC and needs no display. From the MolSysViewer checkout run
+
+```bash
+export OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 NUMBA_NUM_THREADS=1 RAYON_NUM_THREADS=1
+export PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$PWD:${work:?}/source"
+python -B -m tests._jupyter_async_opening /fast_data_2/MolI/molsysviewer/local_data/qualification/pre-1.0
+```
+
+The child verifies its interpreter, module paths and digests and both
+input hashes. At **104,856 and 314,568 atoms**, cancellation during the
+H5MSM read preserved annotated pentalanine. A 22-atom replacement
+during identity checking survived the older reader's completion.
+Both HP35 files then recovered ten structures, source records and
+Movie. This tests kernel behaviour independently of drawing.
+
+**Linux development evidence.** 371 distinct focused pytest cases
+passed, including the owner loop and Qt checks. Another 475 guide and
+reporting checks passed. MolSysMT reported 11 attribute and box warnings
+in the combined selection. Ten JavaScript
+checks, TypeScript, the runtime build and four Chromium suites passed.
+The Studio run outlasted the first 310 s process limit and completed
+with a larger allowance. It cancelled both queued openings and checked
+the eight session stages for the primary, popup and detached panel.
+
+The [Qt guard](../tests/_qt_live_capture.py) used the
+[visible Xorg setup](standalone_supported_environment.md#ixtlilton-visible-window-review)
+with twm, WebGL2 and the RTX 2080 Ti. Bare Xorg could not minimize
+the window. WebEngine also coalesced a cold drag into one sample.
+The guard now waits for distinct trusted positions before release
+and still requires an actual camera change. Studio restored the
+recorded camera and frame on a new draw. Python reopened frame zero
+on the Qt event loop. Four moving and four background controls passed.
+Chromium reported its GBM fallback. No tracked child survived.
+These are functional checks. C4 and C5 still own the speed and memory
+decision. Human review, hosted CI and the final pair remain separate.
 
 ### MolSysMT tools discovery (G2)
 

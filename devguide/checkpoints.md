@@ -3,15 +3,17 @@
 ## Resume in one page
 
 **2026-12-26 — [Consolidation before 1.0](pre_1_0_consolidation_plan.md).**
-Twelve of 31 tasks are verified at source level. Resume
-[C3](pre_1_0_consolidation_plan.md#c-measure-and-accelerate-large-systems)
-with the [C2 measurements](performance/typed_topology_20261226.md).
-Keep topology v2 opt-in. Start with a slow replacement on a populated
-view. Cancel during preparation and supersede with a second system.
-Check that late work cannot replace the last committed scene or
-publish partial coordinates, box or time. Test ordinary and typed
-delivery, source maps, failure, recovery and close. Keep the
-[C1 baseline](performance/opening_baseline_20261226.md) for C4 and C5.
+Thirteen of 31 tasks are verified at source level.
+[C3](pre_1_0_consolidation_plan.md#cancellable-molecular-opening-c3)
+covers opening, cancellation and supersession. Resume
+[C4](pre_1_0_consolidation_plan.md#c-measure-and-accelerate-large-systems)
+with the [C1 baseline](performance/opening_baseline_20261226.md) and
+[C2 comparison](performance/typed_topology_20261226.md). Keep topology
+v2 opt-in. Start with a single controller and count repeated preparation
+on A → B → A. Cache only immutable data tied to its source and generation.
+Test eviction, edits, provider replacement and close against the existing
+[resource limits](view_and_viewer_implementation.md#collection-baseline-and-budgets).
+The earlier two-controller experiment exceeded the WebGL limit on its first switch.
 The human walkthrough, editorial review and final installed pair remain deferred.
 
 **Public examples and add-on checks completed.** The
