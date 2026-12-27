@@ -177805,11 +177805,12 @@ function makePythonCopy(readCode, codeLabel, buttonLabel) {
   return controls;
 }
 var StudioPythonCopy = class {
-  constructor(ctx, action, domain, codeLabel) {
+  constructor(ctx, action, domain, codeLabel, details) {
     this.ctx = ctx;
     this.action = action;
     this.domain = domain;
     this.codeLabel = codeLabel;
+    this.details = details;
     this.rows = /* @__PURE__ */ new Map();
   }
   controls(tag2) {
@@ -177851,7 +177852,12 @@ var StudioPythonCopy = class {
     return new Promise((resolve, reject) => {
       const id = studioRequestId(this.action);
       this.pending = { id, tag: tag2, resolve, reject };
-      this.ctx.onAction(this.action, { tag: tag2, request_id: id });
+      try {
+        this.ctx.onAction(this.action, { ...this.details?.(tag2), tag: tag2, request_id: id });
+      } catch (error2) {
+        if (this.pending?.id === id) this.pending = void 0;
+        reject(error2);
+      }
     });
   }
 };
@@ -177888,18 +177894,30 @@ var ViewportPanel = class extends BasePanel {
     this.frame = 0;
     this.referencePick = "";
     this.pickDetail = "";
-    if (hasAuthority) this.cameraCopy = new StudioPythonCopy(ctx, "copy_camera_python", "viewport", "Python camera");
+    if (hasAuthority) {
+      this.cameraCopy = new StudioPythonCopy(ctx, "copy_camera_python", "viewport", "Python camera");
+      this.comparisonCopy = new StudioPythonCopy(
+        ctx,
+        "copy_comparison_python",
+        "viewport",
+        "Python",
+        () => ({ comparison_revision: this.comparisonRevision })
+      );
+    }
     this.tabComparison = new ComparisonTabs(ctx, () => this.scheduleRender());
     this.referenceEditor = new ComparisonReferenceEditor(ctx, () => this.scheduleRender());
   }
   updateStudioAction(result2) {
-    if (this.cameraCopy?.update(result2)) return;
+    if (this.cameraCopy?.update(result2) || this.comparisonCopy?.update(result2)) return;
     if (this.referenceEditor.update(result2)) return;
     if (!this.tabComparison.update(result2)) super.updateStudioAction(result2);
     else if (result2.action === "compare_tab" && result2.ok) this.onTabCompared?.();
   }
   setTrajectoryComparison(comparison, revision2, frame2, frameCount) {
-    const repaint = this.comparison !== comparison || this.frameCount !== frameCount || !!comparison && this.frame !== frame2;
+    const changed = revision2 !== this.comparisonRevision;
+    if (changed || !comparison) this.comparisonCopy?.reset();
+    if (comparison) this.cameraCopy?.reset();
+    const repaint = changed || this.comparison !== comparison || this.frameCount !== frameCount || !!comparison && this.frame !== frame2;
     if (this.comparison?.reference !== comparison?.reference) this.referencePick = this.pickDetail = "";
     this.referenceEditor.changeRevision(revision2, !!comparison?.reference);
     this.comparisonRevision = revision2;
@@ -178012,6 +178030,7 @@ var ViewportPanel = class extends BasePanel {
       makeCheckboxRow("Synchronize cameras", comparison.sync_cameras, (checked) => apply(comparison.structure_index, checked)),
       makeButton2("Close comparison", () => apply(null, comparison.sync_cameras))
     );
+    if (this.comparisonCopy) panel.appendChild(this.comparisonCopy.rowControls("comparison", "Copy Python for comparison"));
     return panel;
   }
   renderGlobalStatusCard() {
@@ -178062,7 +178081,7 @@ var ViewportPanel = class extends BasePanel {
     resetBtn.title = "Reset camera position to default bounds";
     row3.appendChild(resetBtn);
     globalCard.appendChild(row3);
-    if (this.cameraCopy) globalCard.appendChild(this.cameraCopy.rowControls("pose", "Copy Python for camera"));
+    if (this.cameraCopy && !this.comparison) globalCard.appendChild(this.cameraCopy.rowControls("pose", "Copy Python for camera"));
     return globalCard;
   }
   renderEnvironmentCard() {
@@ -179221,6 +179240,13 @@ var MoviePanel = class extends BasePanel {
     this.settingsOpen = false;
     this.representations = [];
     this.targets = [];
+    if (hasAuthority) this.pythonCopy = new StudioPythonCopy(
+      ctx,
+      "copy_movie_python",
+      "movie",
+      "Python Movie",
+      () => ({ revision: this.state?.revision })
+    );
   }
   setVisible(visible) {
     const opened = visible && !this.visible;
@@ -179246,6 +179272,7 @@ var MoviePanel = class extends BasePanel {
     if (this.state && state.revision < this.state.revision) return;
     if (state.editor && state.request_id !== this.request) return;
     const changed = !this.state || state.revision !== this.state.revision;
+    if (changed || state.busy) this.pythonCopy?.reset();
     const rates = cyclesRates(state);
     const controlsChanged = !this.state || state.busy !== this.state.busy || state.codec_selection !== this.state.codec_selection || rates.join() !== cyclesRates(this.state).join() || JSON.stringify(state.structural_cycles) !== JSON.stringify(this.state.structural_cycles);
     if (this.renderEngine === "structural_cycles" ? !state.structural_cycles : this.renderEngine !== "molstar" && !rates.includes(Number(this.renderEngine))) this.renderEngine = "molstar";
@@ -179268,6 +179295,7 @@ var MoviePanel = class extends BasePanel {
     else this.updateProgress();
   }
   updateStudioAction(result2) {
+    if (this.pythonCopy?.update(result2)) return;
     if (result2.request_id !== this.pending) return;
     this.pending = null;
     this.message = result2.ok ? "Completed." : result2.error_message || "The Movie operation could not complete.";
@@ -179458,6 +179486,9 @@ var MoviePanel = class extends BasePanel {
   }
   timeline(parent) {
     const setup = card3();
+    if (this.pythonCopy && this.state?.version && !this.state.busy) {
+      parent.appendChild(this.pythonCopy.rowControls("timeline", "Copy Python for saved Movie plan"));
+    }
     setup.appendChild(this.field("Duration (seconds)", "duration", this.duration, (value) => {
       this.duration = value;
       this.durationTouched = true;
@@ -188273,6 +188304,13 @@ var InteractionsPanel = class extends BasePanel {
     this.alpha = "0.85";
     this.savedListTools = new SavedListTools("interactions", ctx, () => this.scheduleRender());
     this.composer = new ManualQueryComposer("interactions", (details) => ctx.onAction("selection_query_preview_request", details), void 0, { buttonLabel: "Select" });
+    if (hasAuthority) this.filterCopy = new StudioPythonCopy(
+      ctx,
+      "copy_interaction_filter_python",
+      "interactions",
+      "Python interaction filter",
+      (tag2) => ({ query_revision: this.items.find((item2) => item2.tag === tag2)?.query_revision })
+    );
   }
   openForm() {
     this.formOpen = true;
@@ -188337,6 +188375,10 @@ var InteractionsPanel = class extends BasePanel {
     }
     this.families = message.calculation_families ?? this.families;
     if (this.families.length && !this.families.some((family) => family.kind === this.kind)) this.kind = this.families[0].kind;
+    if (this.filterCopy) {
+      const previous2 = new Map(this.items.map((item2) => [item2.tag, item2.query_revision]));
+      this.filterCopy.retainRows(message.interactions.filter((item2) => item2.status !== "broken" && previous2.get(item2.tag) === item2.query_revision).map((item2) => item2.tag));
+    }
     this.items = message.interactions;
     this.analyses = message.analyses;
     this.loaded = message.system_loaded;
@@ -188351,6 +188393,7 @@ var InteractionsPanel = class extends BasePanel {
     this.scheduleRender();
   }
   updateStudioAction(result2) {
+    if (this.filterCopy?.update(result2)) return;
     super.updateStudioAction(result2);
     if (result2.action !== "delete_interaction_analysis" || result2.request_id !== this.deletionPending) return;
     this.deletionPending = null;
@@ -189048,6 +189091,9 @@ var InteractionsPanel = class extends BasePanel {
         }
       }
       card9.appendChild(actions);
+      if (this.filterCopy && this.backendAvailable && item2.status !== "broken") {
+        card9.appendChild(this.filterCopy.rowControls(item2.tag, `Copy Python for filter ${item2.tag}`));
+      }
       if (this.interfaceRequest?.tag === item2.tag) card9.appendChild(this.renderInterface());
       if (this.persistence?.tag === item2.tag) card9.appendChild(this.renderPersistence(this.persistence));
       if (this.inspecting === item2.tag) {
@@ -203197,7 +203243,7 @@ var WidgetEnvelopeAdapter = class {
 
 // src/messages/studio-capture-intent.ts
 function ownStudioCaptureIntent(message, owner, canvas) {
-  return message?.event === "interaction_context_action" && typeof message.action === "string" && (message.action.startsWith("movie_") || message.action === "copy_figure_python" || message.action === "copy_camera_python") ? { ...message, _studio_owner_endpoint_id: owner, _capture_endpoint_id: canvas } : message;
+  return message?.event === "interaction_context_action" && typeof message.action === "string" && (message.action.startsWith("movie_") || message.action === "copy_figure_python" || message.action === "copy_camera_python" || message.action === "copy_comparison_python") ? { ...message, _studio_owner_endpoint_id: owner, _capture_endpoint_id: canvas } : message;
 }
 
 // src/managers/movie-web-player.ts

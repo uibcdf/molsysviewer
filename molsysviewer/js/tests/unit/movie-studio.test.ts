@@ -15,7 +15,7 @@ function editor(onAction: (...args: any[]) => void = () => {}) {
 test("Movie, figure and camera copy belong to the authenticated panel and its actual canvas", () => {
     const draft = { event: "interaction_context_action", action: "movie_start", request_id: "new-plan",
         _studio_owner_endpoint_id: "forged-owner", _capture_endpoint_id: "forged-canvas", duration_ms: 1000 };
-    for (const action of ["copy_figure_python", "copy_camera_python"]) {
+    for (const action of ["copy_figure_python", "copy_camera_python", "copy_comparison_python"]) {
         const copy = { ...draft, action };
         assert.deepEqual(ownStudioCaptureIntent(copy, "panel-real", "canvas-real"), {
             ...copy, _studio_owner_endpoint_id: "panel-real", _capture_endpoint_id: "canvas-real",

@@ -1,6 +1,7 @@
 import { SavedListTools, type StudioActionResult } from "./saved-list-tools";
 import { ListSearch } from "../list-search";
 import { BasePanel } from "./base-panel";
+import { StudioPythonCopy } from "./python-copy";
 import type { PanelContext } from "./types";
 import { makeButton, makeSectionHeader, studioRequestId, workflowHelp } from "./ui-helpers";
 import type { InteractionSummary, InteractionAnalysisSummary, InteractionInspection, InteractionSummariesMessage,
@@ -139,8 +140,11 @@ export class InteractionsPanel extends BasePanel {
     private color = "#34d399";
     private radius = "0.025";
     private alpha = "0.85";
+    private readonly filterCopy?: StudioPythonCopy;
     constructor(private ctx: PanelContext, private hasAuthority: boolean) {
         super(); this.savedListTools = new SavedListTools("interactions", ctx, () => this.scheduleRender()); this.composer = new ManualQueryComposer("interactions", details => ctx.onAction("selection_query_preview_request", details), undefined, { buttonLabel: "Select" });
+        if (hasAuthority) this.filterCopy = new StudioPythonCopy(ctx, "copy_interaction_filter_python", "interactions",
+            "Python interaction filter", tag => ({ query_revision: this.items.find(item => item.tag === tag)?.query_revision }));
     }
     private retireEditor(): void {
         // Detach before BasePanel captures focus. The create form reuses field
@@ -195,6 +199,11 @@ export class InteractionsPanel extends BasePanel {
         }
         this.families = message.calculation_families ?? this.families;
         if (this.families.length && !this.families.some(family => family.kind === this.kind)) this.kind = this.families[0].kind;
+        if (this.filterCopy) {
+            const previous = new Map(this.items.map(item => [item.tag, item.query_revision]));
+            this.filterCopy.retainRows(message.interactions.filter(item =>
+                item.status !== "broken" && previous.get(item.tag) === item.query_revision).map(item => item.tag));
+        }
         this.items = message.interactions; this.analyses = message.analyses; this.loaded = message.system_loaded; this.frame = message.frame;
         const seek = this.seekingObservation;
         if (seek && seek.frame === this.frame) {
@@ -205,6 +214,7 @@ export class InteractionsPanel extends BasePanel {
         this.ctx.setBadge(String(this.items.length)); this.scheduleRender();
     }
     override updateStudioAction(result: StudioActionResult): void {
+        if (this.filterCopy?.update(result)) return;
         super.updateStudioAction(result);
         if (result.action !== "delete_interaction_analysis" || result.request_id !== this.deletionPending) return;
         this.deletionPending = null;
@@ -649,6 +659,9 @@ export class InteractionsPanel extends BasePanel {
                 }
             }
             card.appendChild(actions);
+            if (this.filterCopy && this.backendAvailable && item.status !== "broken") {
+                card.appendChild(this.filterCopy.rowControls(item.tag, `Copy Python for filter ${item.tag}`));
+            }
             if (this.interfaceRequest?.tag === item.tag) card.appendChild(this.renderInterface());
             if (this.persistence?.tag === item.tag) card.appendChild(this.renderPersistence(this.persistence));
             if (this.inspecting === item.tag) {

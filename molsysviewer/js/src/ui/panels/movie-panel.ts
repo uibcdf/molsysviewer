@@ -1,4 +1,5 @@
 import { BasePanel } from "./base-panel";
+import { StudioPythonCopy } from "./python-copy";
 import type { PanelAction, PanelContext } from "./types";
 import type { StudioActionResult } from "./saved-list-tools";
 import { makeButton, makeSectionHeader, makeStyledSelect, studioRequestId, workflowHelp } from "./ui-helpers";
@@ -89,7 +90,13 @@ export class MoviePanel extends BasePanel {
     private representations: string[] = [];
     private targets: Array<{ domain: string; tag?: string }> = [];
 
-    constructor(private ctx: PanelContext, private hasAuthority = true) { super(); }
+    private readonly pythonCopy?: StudioPythonCopy;
+
+    constructor(private ctx: PanelContext, private hasAuthority = true) {
+        super();
+        if (hasAuthority) this.pythonCopy = new StudioPythonCopy(ctx, "copy_movie_python", "movie", "Python Movie",
+            () => ({ revision: this.state?.revision }));
+    }
 
     override setVisible(visible: boolean): void {
         const opened = visible && !this.visible; this.visible = visible;
@@ -109,6 +116,7 @@ export class MoviePanel extends BasePanel {
         if (this.state && state.revision < this.state.revision) return;
         if (state.editor && state.request_id !== this.request) return;
         const changed = !this.state || state.revision !== this.state.revision;
+        if (changed || state.busy) this.pythonCopy?.reset();
         const rates = cyclesRates(state);
         const controlsChanged = !this.state || state.busy !== this.state.busy
             || state.codec_selection !== this.state.codec_selection || rates.join() !== cyclesRates(this.state).join()
@@ -131,6 +139,7 @@ export class MoviePanel extends BasePanel {
         else this.updateProgress();
     }
     override updateStudioAction(result: StudioActionResult): void {
+        if (this.pythonCopy?.update(result)) return;
         if (result.request_id !== this.pending) return;
         this.pending = null;
         this.message = result.ok ? "Completed." : result.error_message || "The Movie operation could not complete.";
@@ -267,6 +276,9 @@ export class MoviePanel extends BasePanel {
     private get editable(): boolean { return !!this.state && !this.state.busy && this.pending === null && !this.staleDraft; }
     private timeline(parent: HTMLElement): void {
         const setup = card();
+        if (this.pythonCopy && this.state?.version && !this.state.busy) {
+            parent.appendChild(this.pythonCopy.rowControls("timeline", "Copy Python for saved Movie plan"));
+        }
         setup.appendChild(this.field("Duration (seconds)", "duration", this.duration, value => { this.duration = value; this.durationTouched = true; }, "number"));
         if (this.state?.version !== 2 || this.confirmation === "new") {
             if (this.state?.version === 1) setup.appendChild(note("A legacy Movie is loaded. Reviewed migration remains available in Python; starting here replaces that plan."));

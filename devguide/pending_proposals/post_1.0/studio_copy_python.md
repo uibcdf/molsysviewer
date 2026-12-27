@@ -15,8 +15,7 @@ supersedes: []
 ## What
 
 Studio copies individual operations from the accepted scene. The table
-below records the [E1 scope](../../pre_1_0_consolidation_plan.md#e-reproducible-studio-and-interaction-analysis).
-E2 covers comparisons, filters, figures and Movie across inputs.
+below records the [E1 and E2 scope](../../pre_1_0_consolidation_plan.md#e-reproducible-studio-and-interaction-analysis).
 [Forgejo #26](https://git.uibcdf.org/MolI/molsysviewer/issues/26) ·
 [Expansion plan](../../pre_1_0_expansion_work_plan.md#sessions-and-figures)
 
@@ -34,8 +33,10 @@ unused tags for new objects. Each request reads the current owner.
 | Region | `view.regions.add` for fixed membership. Dynamic regions carry the dependency graph and reevaluate on the target frame. |
 | Label | `view.annotations.add` with atom anchors or coordinates in Å. The offset mode distinguishes world and screen units. |
 | Measures editor | `view.measurements` creates distances, angles or dihedrals from the original picks and endpoint policy. Preserve representatives, layer tag, visual and object visibility. Recompute samples in Å or degrees from destination coordinates. |
-| Viewport | `view.camera.set_snapshot` with the originating canvas's completed pose and projection. Save a session for both cameras in a comparison. |
-| Export | `FigureSpec` and the live camera with `view.set_figure_spec`. The user supplies the molecular scene and output path. |
+| Viewport | `view.camera.set_snapshot` with the originating canvas's completed pose and projection. During comparison, replay the frame, picking level, camera settings, explicit pairs and any frozen reference via state import. |
+| Interactions | Import one saved visual set, with the resolved display filter and style. Require the named result and its exact analysis signature. The destination owns layer visibility. |
+| Export | `FigureSpec` and `view.set_figure_spec` with the confirmed structure, camera and any comparison. The user supplies the molecular scene and output path. |
+| Movie | `view.movie.from_dict` on an empty timeline. Validate v2 against the prepared baseline. Legacy visibility needs explicit review and out-of-range keys are rejected. |
 
 The [formatter](../../../molsysviewer/_private/python_snippets.py)
 limits calls to known targets with detached literal arguments. Project
@@ -49,6 +50,12 @@ The response goes to the requester. The browser offers selected text
 if clipboard access fails. The [replay tests](../../../tests/test_studio_python_copy.py)
 use fresh views and nonconsecutive frames. The [capture tests](../../../tests/test_studio_live_capture.py)
 exercise stale telemetry, wrong origins and concurrent scene edits.
+The [independent replay](../../../tests/test_studio_replay.py) checks
+the molecular binding and ordered source maps across fresh loads. Copy
+the reference payload only for a frozen comparison. User-entered
+labels and scientific observations travel with it as literal data.
+Track [scalar provenance and paired figures](../../pre_1_0_consolidation_plan.md#f-properties-and-publication-figures)
+separately.
 
 Before extending coverage, specify the operation's owner, scope, units and
 host requirements. Verify replay on a fresh view and keep credentials and

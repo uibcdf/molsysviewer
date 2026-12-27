@@ -1,4 +1,5 @@
 import { checkStudioCardDefaults } from "./studio-card-scenarios";
+import { checkStudioReplay } from "./studio-replay-scenarios";
 import { checkStudioLiveCapture } from "./studio-live-capture-scenarios";
 import { checkTrajectoryShapeRefresh } from "./trajectory-shape-refresh-scenarios";
 import assert from "node:assert/strict";
@@ -238,6 +239,15 @@ async function checkNavigationOrder(page: Page) {
 }
 
 async function run() {
+    if (process.argv.includes("--replay-only")) {
+        const browser = await chromium.launch();
+        try {
+            await checkStudioReplay(await browser.newPage({ viewport: { width: 1200, height: 900 } }), dir);
+        } finally {
+            await browser.close();
+        }
+        return;
+    }
     const bridge = new PythonFixtureBridge(resolve(dir, "studio-usability-bridge.py"), resolve(dir, "../../../.."));
     const browser = await chromium.launch();
     const downloadDir = await mkdtemp(resolve(tmpdir(), "msv-studio-downloads-"));

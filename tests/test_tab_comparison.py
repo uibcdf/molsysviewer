@@ -73,6 +73,9 @@ def test_compare_by_tab_and_local_structure_keeps_a_detached_reference(tmp_path)
         assert observation["copy_policy"] == "single_structure" and observation["structure_index"] == 1
         assert observation["source_title"] == "Study" and observation["source_tab"] == 4
         assert observation["source_identity"] == source._structure_identity()
+        (maps,) = observation["source_maps"]
+        assert maps["structure_map"]["runs"] == [[0, 0, 1], [8, 1, 1], [3, 2, 1]]
+        assert maps["atom_map"]["runs"] == [[0, 0, 62]] and set(maps) == {"atom_map", "structure_map"}
         encoded = json.dumps(ref["payload"], separators=(",", ":"), sort_keys=True).encode()
         assert observation["payload_sha256"] == sha256(encoded).hexdigest()
         source.title = "New title"
@@ -248,6 +251,7 @@ def test_compare_tabs_in_jupyterlab(tmp_path):
         "pairs": 1441,
         "ambiguous_rejected": True,
         "native_reused": True,
+        "copied_pairs": 1441,
         "project_cameras": 2,
         "recovered_pick": True,
     }

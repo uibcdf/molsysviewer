@@ -4,6 +4,7 @@ import json
 from hashlib import sha256
 
 from ..collection import _MEMBERSHIP_LOCK
+from ._replay import source_maps
 
 _CHANGED = "The tabs or molecular systems changed. Refresh the list and choose again."
 
@@ -104,6 +105,7 @@ def compare_tab(view, content):
             "source_title": source.title,
             "source_tab": position,
             "source_identity": source._structure_identity(),
+            "source_maps": source_maps(source.load_blocks),
             "structure_index": index,
             "n_structures": row["n_structures"],
             "chemical_state_index": None if state is None else int(state),

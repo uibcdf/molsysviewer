@@ -57,7 +57,7 @@ def begin(view, content):
     return future, operation.ticket
 
 
-def reply(view, ticket, *, camera=CAMERA, frame=None, endpoint=None):
+def reply(view, ticket, *, camera=CAMERA, frame=None, endpoint=None, **details):
     view._handle_frontend_event(
         {
             "event": "visual_state_snapshot",
@@ -67,6 +67,7 @@ def reply(view, ticket, *, camera=CAMERA, frame=None, endpoint=None):
             "snapshot": deepcopy(camera),
             "structure_index": view.player.index if frame is None else frame,
             "_capture_endpoint_id": ticket.endpoint_id if endpoint is None else endpoint,
+            **details,
         }
     )
 
@@ -106,7 +107,7 @@ def test_figure_copy_captures_only_the_originating_canvas_and_recipe(view, messa
             assert not receipt["ok"] and "python_code" not in receipt
         else:
             assert receipt["ok"] and receipt["python_code"] == future.result(timeout=0)
-            with msv.demo["pentalanine"] as fresh:
+            with msv.demo["pentalanine"] as source, source.extract(structure_indices=[0, 8, 3]) as fresh:
                 exec(receipt["python_code"], {"view": fresh})  # noqa: S102
                 assert fresh.get_camera_snapshot() == CAMERA
                 if action == "copy_figure_python":
@@ -116,6 +117,65 @@ def test_figure_copy_captures_only_the_originating_canvas_and_recipe(view, messa
                     assert "figure" not in fresh.export_state()
         assert view.camera.get_snapshot() == stale
         assert not view._frontend_requests._pending and not view.widget._scheduled_callbacks
+
+    asyncio.run(receive())
+
+
+@pytest.mark.parametrize("action", ["copy_comparison_python", "copy_figure_python"])
+@pytest.mark.parametrize("invalid", [False, True])
+def test_copy_takes_both_comparison_cameras_and_the_confirmed_frame(view, messages, action, invalid):
+    async def receive():
+        view._frontend_capabilities = {"visual_state_capture": [1, 2]}
+        view.set_trajectory_comparison(1, sync_cameras=False, reference_camera=CAMERA)
+        view._endpoint_transfers.register("left", "canvas")
+        view._endpoint_transfers.register("studio", "panel")
+        future = dispatch_panel_action(
+            view,
+            {
+                "action": action,
+                "request_id": "pair",
+                "comparison_revision": view._trajectory_comparison_revision,
+                "_capture_endpoint_id": "left",
+                "_studio_owner_endpoint_id": "studio",
+            },
+        )
+        (ticket,) = view._frontend_requests._pending.values()
+        right = {**CAMERA, "position": [17, -5, 80]}
+        capture = dict(
+            frame=2,
+            capture_version=2,
+            playback=view.export_state()["view"]["playback"],
+            comparison_camera={
+                "comparison_revision": view._trajectory_comparison_revision - int(invalid),
+                "structure_index": 1,
+                "snapshot": right,
+            },
+        )
+        reply(view, ticket, endpoint="primary", **capture)
+        assert not future.done() and not results(messages)
+        reply(view, ticket, **capture)
+        (result,) = results(messages)
+        assert result["target_endpoint_id"] == "studio" and result["request_id"] == "pair"
+        if invalid:
+            with pytest.raises(FrontendRequestError, match="invalid_camera"):
+                future.result(timeout=0)
+            assert not result["ok"] and "python_code" not in result
+        else:
+            assert result["ok"] and result["python_code"] == future.result(timeout=0)
+            with msv.demo["pentalanine"] as source, source.extract(structure_indices=[0, 8, 3]) as fresh:
+                exec(result["python_code"], {"view": fresh})  # noqa: S102
+                state = fresh.export_state()
+                assert state["view"]["structure_index"] == 2
+                assert state["view"]["camera"] == CAMERA
+                assert state["view"]["trajectory_comparison"] == {
+                    "structure_index": 1,
+                    "sync_cameras": False,
+                    "reference_camera": right,
+                }
+                assert ("figure" in state) == (action == "copy_figure_python")
+        assert view.player.index == 0
+        assert view.export_state()["view"]["trajectory_comparison"]["reference_camera"] == CAMERA
+        assert not view._frontend_requests._pending
 
     asyncio.run(receive())
 

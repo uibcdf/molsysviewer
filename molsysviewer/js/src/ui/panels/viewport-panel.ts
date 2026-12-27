@@ -38,25 +38,33 @@ export class ViewportPanel extends BasePanel {
     private readonly tabComparison: ComparisonTabs;
     private readonly referenceEditor: ComparisonReferenceEditor;
     private readonly cameraCopy?: StudioPythonCopy;
+    private readonly comparisonCopy?: StudioPythonCopy;
 
     constructor(private readonly ctx: PanelContext, private readonly canCompare = false,
         private readonly canCompareTabs: () => boolean = () => false, private readonly onTabCompared?: () => void,
         hasAuthority = false) {
         super();
-        if (hasAuthority) this.cameraCopy = new StudioPythonCopy(ctx, "copy_camera_python", "viewport", "Python camera");
+        if (hasAuthority) {
+            this.cameraCopy = new StudioPythonCopy(ctx, "copy_camera_python", "viewport", "Python camera");
+            this.comparisonCopy = new StudioPythonCopy(ctx, "copy_comparison_python", "viewport", "Python",
+                () => ({ comparison_revision: this.comparisonRevision }));
+        }
         this.tabComparison = new ComparisonTabs(ctx, () => this.scheduleRender());
         this.referenceEditor = new ComparisonReferenceEditor(ctx, () => this.scheduleRender());
     }
 
     override updateStudioAction(result: StudioActionResult): void {
-        if (this.cameraCopy?.update(result)) return;
+        if (this.cameraCopy?.update(result) || this.comparisonCopy?.update(result)) return;
         if (this.referenceEditor.update(result)) return;
         if (!this.tabComparison.update(result)) super.updateStudioAction(result);
         else if (result.action === "compare_tab" && result.ok) this.onTabCompared?.();
     }
 
     setTrajectoryComparison(comparison: SetTrajectoryComparisonMessage["comparison"], revision: number, frame: number, frameCount: number): void {
-        const repaint = this.comparison !== comparison || this.frameCount !== frameCount || (!!comparison && this.frame !== frame);
+        const changed = revision !== this.comparisonRevision;
+        if (changed || !comparison) this.comparisonCopy?.reset();
+        if (comparison) this.cameraCopy?.reset();
+        const repaint = changed || this.comparison !== comparison || this.frameCount !== frameCount || (!!comparison && this.frame !== frame);
         if (this.comparison?.reference !== comparison?.reference) this.referencePick = this.pickDetail = "";
         this.referenceEditor.changeRevision(revision, !!comparison?.reference);
         this.comparisonRevision = revision;
@@ -177,6 +185,7 @@ export class ViewportPanel extends BasePanel {
             makeCheckboxRow("Synchronize cameras", comparison.sync_cameras, checked => apply(comparison.structure_index, checked)),
             makeButton("Close comparison", () => apply(null, comparison.sync_cameras)),
         );
+        if (this.comparisonCopy) panel.appendChild(this.comparisonCopy.rowControls("comparison", "Copy Python for comparison"));
         return panel;
     }
 
@@ -235,7 +244,7 @@ export class ViewportPanel extends BasePanel {
         row.appendChild(resetBtn);
 
         globalCard.appendChild(row);
-        if (this.cameraCopy) globalCard.appendChild(this.cameraCopy.rowControls("pose", "Copy Python for camera"));
+        if (this.cameraCopy && !this.comparison) globalCard.appendChild(this.cameraCopy.rowControls("pose", "Copy Python for camera"));
         return globalCard;
     }
 

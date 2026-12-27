@@ -56,7 +56,8 @@ export class StudioPythonCopy {
     private pending?: { id: string; tag: string; resolve: (code: string) => void; reject: (error: Error) => void };
 
     constructor(private readonly ctx: PanelContext, private readonly action: PanelAction,
-        private readonly domain: string, private readonly codeLabel: string) {}
+        private readonly domain: string, private readonly codeLabel: string,
+        private readonly details?: (tag: string) => Record<string, unknown>) {}
 
     controls(tag: string): HTMLElement {
         if (!this.rows.has(tag)) this.reset();
@@ -102,7 +103,12 @@ export class StudioPythonCopy {
         return new Promise((resolve, reject) => {
             const id = studioRequestId(this.action);
             this.pending = { id, tag, resolve, reject };
-            this.ctx.onAction(this.action, { tag, request_id: id });
+            try {
+                this.ctx.onAction(this.action, { ...this.details?.(tag), tag, request_id: id });
+            } catch (error) {
+                if (this.pending?.id === id) this.pending = undefined;
+                reject(error);
+            }
         });
     }
 }

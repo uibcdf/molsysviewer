@@ -42,6 +42,8 @@ assert frozen['structure_index'] == 8 and not frozen['sync_cameras']
 assert source.player.index == 5 and source._widget is None
 ref = frozen['reference']
 assert ref['observation']['source_tab'] == 4 and ref['atom_pairs'] == []
+record, = ref['observation']['source_maps']
+assert record['structure_map']['runs'] == [[0, 0, source.player.n_structures]]
 structure, = ref['payload']['structures']
 np.testing.assert_allclose(structure['coordinates'],
     msv.pyunitwizard.get_value(source.get_coordinates(), to_unit='angstroms')[8])

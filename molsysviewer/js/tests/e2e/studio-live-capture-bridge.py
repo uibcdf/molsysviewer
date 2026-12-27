@@ -123,6 +123,27 @@ def main():
         view = msv.new_view(source.molsys, structure_indices=[0, 8, 3], controls_mode="compact")
     finally:
         source.close()
+    if "--studio-replay" in sys.argv:
+        view.interactions.hbonds.get_buch_hbonds(
+            name="live-review", structure_indices="all", distance_threshold="0.4 nm"
+        )
+        view.interactions.add("live-review", tag="live-hbonds", structure_indices=[2, 0])
+        view.set_figure_spec(FigureSpec(scale=1.5, background="white"))
+        camera = {"position": [10, 20, 30], "target": [1, 2, 3], "up": [0, 1, 0]}
+        view.movie.set_baseline(1500, camera=camera)
+        view.movie.add_track(
+            {
+                "tag": "sweep",
+                "target": {"domain": "structure"},
+                "property": "index",
+                "keys": [{"time_ms": 800, "value": 2}],
+            }
+        )
+        with msv.demo["dialanine"] as reference:
+            view.set_structure_comparison(
+                reference.molsys, label="O'Brien", reference_atom_pairs=[[4, 0], [0, 3]], reference_camera=camera
+            )
+        return serve(view)
     cells = np.array([np.diag([length, length + 1, length + 2]) for length in [3.0, 4.0, 5.0]])
     msm.set(view.molsys, box=msv.pyunitwizard.quantity(cells, "nm"))
     view.apply_system_edit(view.molsys, skip_digestion=True)

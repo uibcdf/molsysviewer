@@ -129,10 +129,28 @@ try {
         const select = host.getByRole('combobox', { name: 'Reference tab' });
         const index = host.getByRole('spinbutton', { name: 'Reference structure' });
         const run = async (i, text) => {
-            await execute(i);
-            const error = cell(i).locator('.jp-OutputArea-error');
-            await cell(i).getByText(text, { exact: true }).or(error).first().waitFor();
-            assert.equal(await error.count(), 0, (await error.allInnerTexts()).join('\n'));
+            // A copy or edit may leave focus inside the widget. Run the exact
+            // assertion cell and inspect its model even when its output is offscreen.
+            await page.getByText(/MolSysViewer capture receiving\s*\|\s*Idle/).waitFor();
+            const result = await page.evaluate(async index => {
+                const app = window.jupyterapp;
+                const notebook = app.shell.currentWidget.content;
+                const model = notebook.widgets[index].model;
+                const before = model.executionCount;
+                notebook.activeCellIndex = index;
+                if (notebook.activeCell.model !== model) throw new Error(`Wrong active cell for ${index}`);
+                await app.commands.execute('notebook:run-cell');
+                const outputs = model.outputs.toJSON();
+                return {
+                    before, after: model.executionCount,
+                    errors: outputs.filter(o => o.output_type === 'error').map(o => [o.ename, o.evalue, o.traceback]),
+                    stdout: outputs.filter(o => o.output_type === 'stream' && o.name === 'stdout')
+                        .map(o => Array.isArray(o.text) ? o.text.join('') : o.text).join(''),
+                };
+            }, i);
+            assert.deepEqual(result.errors, [], `Cell ${i} failed in the kernel: ${JSON.stringify(result.errors)}`);
+            assert.ok(result.after > (result.before ?? 0), `Cell ${i} did not run`);
+            assert.ok(result.stdout.split('\n').includes(text), `Cell ${i} did not print ${text}`);
         };
         stage = 'list molecular peers of a one-structure primary';
         await execute(0);
@@ -274,6 +292,17 @@ try {
             return [primary, right].map(camera => [...camera.position, ...camera.target, ...camera.up]);
         });
         assert.ok(Math.abs(poses[1][0] - poses[0][0] - 10) < 1e-4);
+        stage = 'copy both cameras and all 181L pairs after the source tab closed';
+        await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(page.url()).origin });
+        const copy = scene.getByRole('button', { name: 'Copy Python for comparison', exact: true });
+        await copy.click();
+        await copy.locator('..').getByText('Python copied.', { exact: true }).waitFor();
+        const copied = await page.evaluate(() => navigator.clipboard.readText());
+        assert.ok(copied.includes("view.import_state(") && copied.includes("'reference_camera':")
+            && copied.includes("'source_maps':") && copied.includes("'source_title': 'Translated'"));
+        assert.ok(copied.includes("'atom_pairs': [" + Array.from({ length: 1441 }, (_, i) => `[${i}, ${i}]`).join(', ') + "]"));
+        assert.ok(!copied.includes(config.token) && !copied.includes(config.viewer_root));
+        stage = 'save the mapped project';
         await run(7, 'SAVED');
         stage = 'remove links after closing the translated tab';
         await click('Edit reference');
@@ -316,7 +345,7 @@ try {
         assert.deepEqual(errors, []);
         await writeFile(`${output}/observations.json`, JSON.stringify({ outcome: 'passed',
             stale_rejected: true, source_closed: true, reference_pick: true, atoms: counts, frame: 8,
-            pairs: 1441, ambiguous_rejected: true, native_reused: true, project_cameras: 2, recovered_pick: true }));
+            pairs: 1441, ambiguous_rejected: true, native_reused: true, copied_pairs: 1441, project_cameras: 2, recovered_pick: true }));
     } else if (config.profile === 'collection-docs') {
         await execute(0);
         await assertOutput(0, 'Dialanine', 0, 22);

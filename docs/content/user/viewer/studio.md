@@ -101,15 +101,17 @@ the group.
 ## Copying a figure or representation to Python
 
 **Export → Copy Python** copies the figure preset, scale, background,
-lighting and the camera from the canvas that opened Studio. Keep that canvas
+lighting, structure index and camera from the canvas that opened Studio. Keep that canvas
 open until the copy completes. If Studio cannot confirm the view, or if the
 scene changes during capture, let the view settle and try again.
 
 To reproduce both a molecular style and a figure, open the same starting
 scene in a notebook as `view`. Run the fragment from **Whole** first, then
 the fragment from **Export**. Pass its `spec` to
-`view.export.figure(..., figure_spec=spec)`. Keep the same frame, annotations
+`view.export.figure(..., figure_spec=spec)`. Prepare the same annotations
 and sections in the starting scene. Save a session to carry them together.
+If a comparison is open, the fragment also restores it. Close the comparison
+before exporting a single image.
 
 Choose a representation or preset in **Studio →
 Whole**, then click **Copy Python** in the **Representation** card. Paste the
@@ -152,7 +154,7 @@ blocks the clipboard, Studio selects the text for you to copy manually.
 | **Selections → Active selection** | The selected atoms in order and the picking level for future clicks. |
 | **Selections → Saved selections** | The chosen tag and its current atoms. The active selection stays in place. |
 | **Measures → Edit** | One distance, angle or dihedral, including its endpoints, policy, style, layer and visibility. MolSysViewer recalculates values from the destination coordinates. |
-| **Viewport** | The position, target, orientation, projection and other camera settings from the canvas that opened Studio. The trajectory stays on its current frame. |
+| **Viewport** with one camera | The position, target, orientation, projection and other camera settings from the canvas that opened Studio. The trajectory stays on its current frame. |
 
 Use a free tag for a new selection or measurement. The copy preserves
 the atoms matched by a query at the time of copying. To evaluate the
@@ -160,12 +162,9 @@ query again, keep its expression. Some fragments use
 `view.import_state(..., clear_first=False)` to keep a specific group
 pick or representative atom even if your preferences have changed.
 
-Keep the canvas open until the camera copy finishes. For a comparison
-with two cameras, a selection containing shapes or annotations, or the
-complete molecular scene, [save a session](#saving-and-restoring-work).
-
-If the browser blocks clipboard access, Studio displays the Python code and
-selects it so you can copy it manually.
+Keep the canvas open until the camera copy finishes. For a selection
+containing shapes or annotations, or the complete molecular scene,
+[save a session](#saving-and-restoring-work).
 
 In **Studio → Regions**, open a region’s **Style** controls and click
 **Copy Python**. Run the fragment in a fresh `view` loaded with the same
@@ -178,6 +177,27 @@ selection recipe and includes the region recipes it depends on. The viewer
 evaluates that recipe on the destination frame and follows later frame
 changes. Run a dynamic fragment in a fresh view because importing scene
 state resets Undo and Redo.
+
+## Replaying comparisons, interaction filters, figures and Movie
+
+To repeat one of these operations in another notebook, load the same
+input as `view`. Keep the same atom selection, structure indices in the
+same order and chemical state. For example, loading structures
+`[0, 8, 3]` makes local index 2 refer to source structure 3. The fragment
+checks the molecular data and the index maps before applying the operation.
+Your copy of the input can live in a different directory.
+
+| Where to use **Copy Python** | What to prepare and what the fragment restores |
+| --- | --- |
+| **Viewport** during a comparison | Load the primary system. The copy includes the structure index, both viewpoints or their synchronization, picking level and explicit atom pairs. A reference from another tab travels as a frozen structure, including its coordinates in Å and its title. Review these data before sharing. |
+| **Interactions → Saved sets** | Load the same named analysis and leave the set tag free. The fragment checks the analysis contents, then creates the set with its saved filter, style and visibility. The destination controls layer visibility. Copying or running the fragment performs no new calculation. |
+| **Export** | Prepare your molecular style first. The fragment sets the captured structure, viewpoint and figure settings. You choose the output file. |
+| **Movie → Timeline** | Start with the same baseline scene and an empty timeline. The copy restores the accepted plan with time in ms and camera distances in Å. It leaves playback stopped. Review legacy visibility targets in Python before migrating them. |
+
+After running the fragment, inspect `replay["maps"]`, `replay["units"]`
+and `replay["software"]` to see the recorded inputs and versions.
+If Studio reports that a filter or Movie changed, check the saved settings
+and copy again. Edits still in the form are excluded.
 
 ## Copying a label to Python
 

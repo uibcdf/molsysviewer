@@ -80,7 +80,13 @@ def test_studio_style_session_and_both_python_fragments_recover_the_same_181l_pr
         # JSON session keys are sorted. Restore the live key order for an exact code comparison.
         view.set_camera_snapshot(camera)
         assert created["representation"] == view._whole_summary_record()["representation_python"]
-        assert created["recipe"] == copy_figure_python(view, {})
+        # The original figure commands now follow a molecular input check and frame selection.
+        code = copy_figure_python(view, {})
+        assert code.endswith("\n" + created["recipe"])
+        with msv.load_session(source) as fresh:
+            exec(view._whole_summary_record()["representation_python"], {"view": fresh})  # noqa: S102
+            exec(code, {"view": fresh})  # noqa: S102
+            assert fresh.export_state() == expected
     clips = _read(study / "live.json")["records"][0]["clips"]
     print_control = _read(study / "neutral.json")["records"][1]
     for mode in ("create", "reopen", "python"):

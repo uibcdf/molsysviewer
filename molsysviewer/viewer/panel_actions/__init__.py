@@ -8,6 +8,7 @@ from .._movie_studio import MovieStudioCancelled, movie_action
 from .._opening import OpeningCancelled, cancel_studio_opening
 from ..work_file_saves import WorkFileSaveCancelled
 from ._file_selection import HANDLERS as FILE_SELECTION_HANDLERS
+from ._replay import copy_interaction_filter_python, copy_movie_python
 from .addons import HANDLERS as ADDON_HANDLERS
 from .batch import batch_scene_objects
 from .interactions import HANDLERS as INTERACTION_HANDLERS
@@ -40,6 +41,9 @@ PYTHON_COPY_ACTIONS = {
     "copy_whole_colors_python": "whole",
     "copy_measurement_python": "measurements",
     "copy_camera_python": "viewport",
+    "copy_comparison_python": "viewport",
+    "copy_interaction_filter_python": "interactions",
+    "copy_movie_python": "movie",
     "copy_focus_python": "selections",
     "copy_region_python": "regions",
     "copy_annotation_python": "annotations",
@@ -112,6 +116,8 @@ def _build_handlers() -> dict[str, PanelActionHandler]:
             "batch_scene_objects": batch_scene_objects,
             "sync_system_edits": _sync_system_edits,
             "compose_publication": compose_publication,
+            "copy_interaction_filter_python": copy_interaction_filter_python,
+            "copy_movie_python": copy_movie_python,
         },
         SELECTION_HANDLERS,
         REGION_HANDLERS,

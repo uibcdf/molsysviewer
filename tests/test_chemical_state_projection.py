@@ -34,6 +34,22 @@ def two_state_system():
     return system
 
 
+def test_copy_figure_checks_projected_chemistry_before_changing_frame(two_state_system):
+    from molsysviewer.viewer.panel_actions import dispatch_panel_action
+
+    with (
+        msv.new_view(two_state_system, chemical_state=1) as source,
+        msv.new_view(two_state_system, chemical_state=0) as destination,
+    ):
+        source.player.go_to_structure(2)
+        assert source.export_state()["sources"]["binding"] == destination.export_state()["sources"]["binding"]
+        code = dispatch_panel_action(source, {"action": "copy_figure_python"})
+        before = destination.export_state()
+        with pytest.raises(ValueError, match="chemical state"):
+            exec(code, {"view": destination})  # noqa: S102
+        assert destination.export_state() == before
+
+
 def _check_projected_chemistry(payload):
     assert payload["atoms"]["atom_name"] == ["C1", "N1", "O1"]
     assert payload["atoms"]["formal_charge"] == [0, 0, -1]

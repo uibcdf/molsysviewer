@@ -5,10 +5,13 @@ from typing import Any, Callable, Mapping
 
 import numpy as np
 
-from ..._private.python_snippets import python_call
+from ..._private.python_snippets import python_call, python_state_fragment
 from ..._pyunitwizard import puw
 from ...figures import FigureSpec
+from ._replay import replay_header
 from .comparison_tabs import compare_tab, list_comparison_tabs
+
+_POSE_UNITS = {"camera_length": "angstrom", "coordinates": "angstrom", "box": "angstrom", "time": "ps"}
 
 
 def _section(view: Any, content: Mapping[str, Any], action: str):
@@ -180,14 +183,55 @@ def _figure_python(spec: FigureSpec) -> str:
     return "\n".join(lines)
 
 
+def _comparison_python(pose):
+    comparison = pose.get("trajectory_comparison")
+    if (
+        not comparison
+        or not pose.get("camera")
+        or (not comparison["sync_cameras"] and not comparison.get("reference_camera"))
+    ):
+        raise ValueError("Open a live comparison to capture both viewpoints before copying.")
+    return python_state_fragment(
+        view={
+            "camera": pose["camera"],
+            "structure_index": pose["structure_index"],
+            "picking_level": pose.get("picking_level", "group"),
+            "trajectory_comparison": comparison,
+        }
+    )
+
+
+def copy_comparison_python(view: Any, content: Mapping[str, Any]) -> str | Future:
+    revision = content.get("comparison_revision")
+    if view._trajectory_comparison is None or (
+        ("request_id" in content or "comparison_revision" in content)
+        and (type(revision) is not int or revision != view._trajectory_comparison_revision)
+    ):
+        raise ValueError("The comparison changed. Open the current comparison before copying.")
+
+    def render(pose):
+        return replay_header(view, units=_POSE_UNITS) + _comparison_python(pose)
+
+    if "request_id" not in content:
+        return render(view._export_view_state())
+    return _copy_live_python(view, content, render)
+
+
 def copy_figure_python(view: Any, content: Mapping[str, Any]) -> str | Future:
     from ...figures import _workbench_figure_spec
 
+    def render(pose):
+        spec = _workbench_figure_spec(view, camera_snapshot=pose.get("camera"))
+        header = replay_header(view, units={**_POSE_UNITS, "scale": "dimensionless"})
+        if "trajectory_comparison" in pose:
+            command = _comparison_python(pose)
+        else:
+            command = python_call("view.player.go_to_structure", (pose["structure_index"],))
+        return header + command + "\n" + _figure_python(spec)
+
     if "request_id" not in content:
-        return _figure_python(_workbench_figure_spec(view))
-    return _copy_live_python(
-        view, content, lambda camera: _figure_python(_workbench_figure_spec(view, camera_snapshot=camera))
-    )
+        return render(view._export_view_state())
+    return _copy_live_python(view, content, render)
 
 
 def copy_camera_python(view: Any, content: Mapping[str, Any]) -> str | Future:
@@ -204,7 +248,7 @@ def copy_camera_python(view: Any, content: Mapping[str, Any]) -> str | Future:
         if not snapshot:
             raise ValueError("Open a live canvas to capture its camera before copying.")
         return render(_camera(snapshot))
-    return _copy_live_python(view, content, render)
+    return _copy_live_python(view, content, lambda pose: render(pose["camera"]))
 
 
 def _copy_live_python(view: Any, content: Mapping[str, Any], render: Callable[[dict], str]) -> Future:
@@ -222,7 +266,7 @@ def _copy_live_python(view: Any, content: Mapping[str, Any], render: Callable[[d
             reply = future.result()
             with view._system_edits._locked():
                 state = finish_live_capture(view, captured, reply).state
-                code = render(state["view"]["camera"])
+                code = render(state["view"])
         except Exception as error:
             result.set_exception(error)
         else:
@@ -291,6 +335,7 @@ HANDLERS = {
     "set_figure_spec": set_figure_spec,
     "copy_figure_python": copy_figure_python,
     "copy_camera_python": copy_camera_python,
+    "copy_comparison_python": copy_comparison_python,
     "download_image": download_image,
     "export_html": export_html,
 }

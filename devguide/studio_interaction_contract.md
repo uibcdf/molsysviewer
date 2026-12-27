@@ -371,8 +371,10 @@ versus display coverage, participant modes, fixed versus moving shape anchors,
 units and file contents. Help disclosure state and work-file drafts survive
 canonical projections and section changes. The [Copy Python inventory](pending_proposals/post_1.0/studio_copy_python.md)
 lists operations whose Python owners can reproduce their accepted state.
-Camera and figure copies require an explicit capture on the originating
-canvas. The requester's panel receives the result or a reason for refusal.
+Camera, comparison and figure copies require an explicit capture on the
+originating canvas. Check the saved revision before copying a comparison,
+interaction filter or Movie timeline. The requester's panel receives the
+result or a reason for refusal.
 
 Guards: `tests/test_studio_work_persistence.py`, the coordinate-focus/draft tests
 in `molsysviewer/js/tests/unit/group-panel.test.ts` and the real file, focus,

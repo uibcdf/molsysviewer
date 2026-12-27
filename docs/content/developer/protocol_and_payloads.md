@@ -273,10 +273,29 @@ or removed rows. The Whole representation uses its existing summary field
 `representation_python`. The flag `has_atom_colors` enables a separate
 on-demand copy of the RGB layer.
 
-Camera and figure requests use the same live capture barrier. The host
+Camera, figure and comparison requests use the same live capture barrier. The host
 binds the request to its originating canvas and returns the result to
 the requesting panel, including a detached panel. Neither the panel nor
 the project reader executes the displayed text.
+
+The originating panel sends `comparison_revision` with
+`copy_comparison_python`, `query_revision` and the set tag with
+`copy_interaction_filter_python`, and the plan `revision` with
+`copy_movie_python`. Recheck these values on the Python owner. An
+independent comparison requires the right pose for that reference and
+revision in the same reply as the primary pose and structure index.
+An observation of a frozen tab includes `source_maps` for its ordered atom
+and structure runs. Older observations can lack these maps.
+
+These three actions and `copy_figure_python` emit a literal `replay` record
+with the molecular binding, source maps, chemical state index, units,
+reported software versions and runtime bundle SHA-256. The destination
+checks the input before mutation. Versions are evidence for the user.
+Interaction state import checks the analysis signature. Movie v2 takes
+the prepared baseline from the destination after checking its digest.
+Navigation and environment come from the plan. Paths and per-load IDs
+remain local to the destination. The fragment installs the timeline
+without playing it or launching an export.
 
 `set_figure_spec` carries `figure_background` for the actual recipe background;
 `figure_variants` lists the available publication variants. PNG controls and

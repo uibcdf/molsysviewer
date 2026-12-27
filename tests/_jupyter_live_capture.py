@@ -675,6 +675,7 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
                     "molsysviewer.viewer.scene",
                     "molsysviewer.viewer.collection_presentation",
                     "molsysviewer.viewer.panel_actions.comparison_tabs",
+                    "molsysviewer.viewer.panel_actions._replay",
                     "molsysviewer.viewer.panel_actions.viewport",
                     "molsysviewer._private.argdigest.argument.reference_atom_pairs",
                     "molsysmt.structure.translate",

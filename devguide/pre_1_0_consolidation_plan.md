@@ -10,12 +10,12 @@ and [candidate checklist](checkpoints.md#candidate-acceptance-checklist)
 still own release evidence. No tag, dependency floor or final producer
 pair has been selected here.
 
-**20 of 31 verified. Next is [E2](#e-reproducible-studio-and-interaction-analysis).**
-Start with the [E1 inventory](#copying-studio-operations-to-python-e1)
-and the [recovered comparisons](#comparison-recovery-and-export-d4).
-Use a fresh process to replay the two cameras and explicit atom pairs.
-Keep the input identity, index map, units and software versions with
-the replay. Extend the same check to filters, figures and Movie.
+**21 of 31 verified. Next is [E3](#e-reproducible-studio-and-interaction-analysis).**
+Start with [parallel occurrences](../tests/test_interactions_scene.py) and
+the [Studio inspection and persistence controls](../molsysviewer/js/src/ui/panels/interactions-panel.ts).
+Keep one named result and its revision throughout sorting, filtering,
+matrix selection, plot navigation and canvas picks. Verify two observations
+of the same pair before expanding to multiple models and families.
 The [C5 decision](performance/opening_decision_20261226.md)
 keeps both experimental topology switches off.
 
@@ -117,7 +117,7 @@ Start E1 and E3 independently after A. Use the [product boundary](core_and_addon
 | ID | Work and acceptance | State |
 | --- | --- | --- |
 | E1 | Inventory existing Copy Python actions. Provide equivalent source for selections, styling, measurements and camera settings. Store typed operations and literal values. Reject unrepresentable actions with an explanation. Never execute code supplied by a project. | verified |
-| E2 | Extend replay to comparisons, filters, figures and Movie. Carry source maps, relevant software identities and units. Run copied code independently against the declared input and compare the recovered state. Include quoted titles and hostile text as inert data. | open |
+| E2 | Extend replay to comparisons, filters, figures and Movie. Carry source maps, relevant software identities and units. Run copied code independently against the declared input and compare the recovered state. Include quoted titles and hostile text as inert data. | verified |
 | E3 | Connect sortable contacts and a residue matrix to the same named result. Link rows, cells, plots and canvas picks in both directions. Preserve occurrence IDs across duplicate pairs, thresholds, families, residues, multiple models and temporal scope. | open |
 | E4 | Compare interfaces with explicit maps and export CSV plus JSON containing units, weights, filters, provenance and coverage. Prove the TcTIM 50% and 66.67% examples. Keep present, evaluated-absent, unevaluated and excluded states separate. Repeat after reopening with the calculation provider unavailable. | open |
 
@@ -577,6 +577,57 @@ this development check. The two TypeScript checks, 177 focused JavaScript
 tests, 395 distinct functional pytest cases and 480 documentation and
 reporting cases passed. The full suites, hosted CI, human review and
 installed release checks remain open.
+
+### Replaying Studio operations against a declared input (E2)
+
+On December 27 the [four Studio workflows](../docs/content/user/viewer/studio.md#replaying-comparisons-interaction-filters-figures-and-movie)
+used the [same molecular check](../molsysviewer/viewer/panel_actions/_replay.py).
+The original figure test copied from three structures to the full
+pentalanine trajectory and checked the camera and figure only. It now
+replays the declared subset. The source binding checks ordered atoms,
+coordinates, time and box. Compare atom and structure runs and the
+projected chemical state separately. File locations and random source
+IDs can differ between loads. Software versions and the bundle digest
+remain available for inspection. There is no new public API or file format.
+
+| Check | Observed result |
+| --- | --- |
+| [Fresh Python process](../tests/test_studio_replay.py) | Five independent loads of pentalanine structures `[0, 8, 3]` reproduced a comparison, figure, interaction set and both Movie formats. The frozen dialanine retained pairs `[[4, 0], [0, 3]]`, two different cameras and a quoted title with a newline. A Python string inside the observation remained literal. |
+| [Interaction filter](../tests/test_studio_replay.py) | The stored name alone was insufficient. A 0.3 nm analysis failed the 0.4 nm signature check before set creation. Matching observations recovered the hidden set, RGB style, selected atoms and structures `[2, 0]`. |
+| [Figure](../tests/test_181l_print.py) | The current fragment retained the archived 181L figure commands after the input check and frame selection. Applying the current Whole and Export fragments to a separate source session reproduced the saved state. The shared print inputs passed their four manifests. |
+| [Movie](../tests/test_studio_replay.py) | The destination supplied the baseline scene and local load records. Compared v2 evaluations at 0, 499, 500 and 1,000 ms, including the structure change and interpolated camera. An occupied timeline, conflicting baseline and untracked environment edit preserved previous work. Legacy visibility requires explicit target review. |
+| [Negative controls](../tests/test_chemical_state_projection.py) | All 15 rejection cases failed in an isolated copy with protections removed. The intact checks also distinguished changed source maps with identical coordinates and changed chemistry with identical molecular binding. |
+| [Real widget](../molsysviewer/js/tests/e2e/studio-replay-scenarios.ts) | Chromium returned selected Python text in all four panels without clipboard access. The [protocol tests](../tests/test_studio_live_capture.py) checked a foreign canvas, stale reference revision and a confirmed primary frame different from passive telemetry. |
+| [JupyterLab](../tests/_jupyter_viewer_collection.mjs) | After the translated tab closed, the clipboard retained its frozen source maps, independent camera and 1,441 pairs. The project reopened with both camera poses and a linked pick. A repeat initially timed out waiting for visible `SAVED` text. No kernel verdict was retained for that attempt. The assertion cells now run by cell index and check the execution count, Python errors and stdout on that same model. |
+
+On Linux/Python 3.14.10, the final focused selection passed 219 cases,
+the JupyterLab case and 480 documentation and reporting checks. Two
+consecutive independent kernels passed in 73 seconds each. Both runs
+retired all 18 tracked processes. Both TypeScript checks, the runtime
+build and 188 focused JavaScript tests passed. Paths and file digests matched
+1,960 modules in the independent replay process, 1,962 in the live
+widget bridge and 1,998 in the Jupyter kernel. The editable MolSysViewer
+stamp was `0.26.0+300.gd46fdabf`, its installation metadata reported
+`0.26.0+284.g0dd6fac9` and the frozen MolSysMT archive reported
+`0+unknown`. Use the source inputs below for this development check.
+The configured runtime with Mol* 5.13.1 had SHA-256
+`22c7c3450ccf1a972c073e6c8a01f59d36b78f15e51a6dd62f489a1145ecfe9d`.
+Full suites, hosted CI, human review and installed qualification remain open.
+
+Repeat the focused checks with the [D1 scientific inputs](#shared-webgl-comparison-d1)
+and [verified 181L print data](development_data.md#december-18-181l-studio-style).
+
+```bash
+python -B -m pytest --receptor=llm tests/test_studio_replay.py \
+    tests/test_studio_live_capture.py tests/test_chemical_state_projection.py
+MOLSYSVIEWER_RENDERING_DATA=/fast_data_2/MolI/molsysviewer/local_data \
+    python -B -m pytest --receptor=llm \
+    tests/test_181l_print.py::test_studio_style_session_and_both_python_fragments_recover_the_same_181l_print
+(cd molsysviewer/js && npm run build:runtime && npm run build:e2e:all \
+    && node tests/e2e/studio-usability.e2e.js --replay-only)
+MOLSYSVIEWER_JUPYTER_TEST=1 python -B -m pytest --receptor=llm \
+    tests/test_tab_comparison.py::test_compare_tabs_in_jupyterlab
+```
 
 ### MolSysMT tools discovery (G2)
 

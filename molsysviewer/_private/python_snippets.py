@@ -18,6 +18,8 @@ _Target = Literal[
     "view.measurements.add_angle",
     "view.measurements.add_dihedral",
     "view.measurements.hide",
+    "view.movie.from_dict",
+    "view.player.go_to_structure",
     "view.regions.add",
     "view.regions.set_tag",
     "view.selections.add",
