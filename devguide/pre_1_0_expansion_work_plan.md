@@ -82,7 +82,8 @@ OpenCASTp adaptation. The OpenCASTp checkout is awaiting authorization for the
 two consumer edits. Installed-candidate qualification follows the release checklist.
 
 The [native viewport probe](https://git.uibcdf.org/MolI/molsysviewer/issues/400)
-is available on a temporary Forgejo branch at `789ba7bc`. The original run used Mol*
+at `789ba7bc` was [reproduced in D1](pre_1_0_consolidation_plan.md#shared-webgl-comparison-d1).
+The original run used Mol*
 5.13.1 from the lockfile, Chromium 158 with SwiftShader, pentalanine frames 0
 and 8, and a dialanine control model. It picked atom 0 in both viewports before
 and after a 400-to-640-pixel resize. Replacing the right model changed its

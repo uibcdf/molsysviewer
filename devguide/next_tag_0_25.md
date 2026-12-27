@@ -266,9 +266,9 @@ from `acf2edd2`. It includes the MolSysViewer code and guards for measurement ga
 and figure recovery, contact persistence, comparison and selection, and cavity
 rendering. Shared session, region and widget changes are included, along with
 the release documentation and the exploratory topology benchmark.
-[Forgejo #400](https://git.uibcdf.org/MolI/molsysviewer/issues/400) tracks the
-separate native viewport experiment at `789ba7bc` and removal of its temporary
-branch after review. The source patch is `viewer-0.25-review-source.patch`
+The separate native viewport experiment at `789ba7bc` was
+[reviewed in D1](pre_1_0_consolidation_plan.md#shared-webgl-comparison-d1).
+The source patch is `viewer-0.25-review-source.patch`
 in the shared rehearsal directory.
 The runtime rebuilt with the recorded development version matched the earlier
 bundle byte for byte.

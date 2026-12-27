@@ -35,11 +35,14 @@ function assertPoint(actual: readonly number[], expected: readonly number[], tol
     assert.ok(actual.every((value, index) => Math.abs(value - expected[index]) < tolerance), JSON.stringify({ actual, expected }));
 }
 
-async function nativeAtomTarget(page: Page, side: "left" | "right", choices?: number[]) {
+// "restored" targets the primary structure in the former reference half.
+type PickTarget = "left" | "right" | "restored";
+
+async function nativeAtomTarget(page: Page, side: PickTarget, choices?: number[]) {
     const picked = await page.waitForFunction(({ side, choices }) => {
         const w = window as any, c = w.__main;
-        const pane = side === "left" ? c.plugin.canvas3d : c.comparison.pane;
-        const structure = side === "left" ? c.getStructureData() : c.comparison.structure;
+        const pane = side === "right" ? c.comparison.pane : c.plugin.canvas3d;
+        const structure = side === "right" ? c.comparison.structure : c.getStructureData();
         const rect = c.plugin.canvas3dContext.canvas.getBoundingClientRect();
         const ratio = pane.input.pixelRatio;
         for (const unit of structure.units) {
@@ -50,8 +53,8 @@ async function nativeAtomTarget(page: Page, side: "left" | "right", choices?: nu
                 const pixel = pane.camera.project([0, 0, 0, 0], xyz);
                 const x = pixel[0] / ratio;
                 const y = rect.height - pixel[1] / ratio;
-                if ((side === "left" ? x > rect.width / 2 : x < rect.width / 2)
-                    || document.elementFromPoint(rect.left + x, rect.top + y)?.tagName !== "CANVAS") continue;
+                if ((side === "left" ? x >= rect.width / 2 : x <= rect.width / 2)
+                    || document.elementFromPoint(rect.left + x, rect.top + y) !== c.plugin.canvas3dContext.canvas) continue;
                 const pick = pane.identify([x, y]);
                 const loci = pane.getLoci(pick?.id).loci;
                 if (loci.kind !== "element-loci") continue;
@@ -71,13 +74,15 @@ async function nativeAtomTarget(page: Page, side: "left" | "right", choices?: nu
     return details;
 }
 
-async function pickAtom(page: Page, side: "left" | "right") {
+async function pickAtom(page: Page, side: PickTarget) {
     const details = await nativeAtomTarget(page, side);
     await page.mouse.click(details.x, details.y);
     const received = await page.evaluate(before => (window as any).__comparisonEvents.slice(before), details.before);
-    const event = received.find((event: any) => event.event === "interaction_click"
-        && (event.viewport === "reference") === (side === "right"));
-    assert.equal(event?.atom_index, details.atom, JSON.stringify({ side, details, received }));
+    const clicks = received.filter((event: any) => event.event === "interaction_click");
+    assert.equal(clicks.length, 1, JSON.stringify({ side, details, received }));
+    const [event] = clicks;
+    assert.equal(event.viewport === "reference", side === "right");
+    assert.equal(event.atom_index, details.atom);
     const selection = received.find((event: any) => event.event === "interaction_active_selection_changed");
     assert.equal(selection?.element_level, "atom");
     assert.deepEqual(selection.atom_indices, [details.atom]);
@@ -88,7 +93,28 @@ async function checkIndependentSystems(page: Page, bridge: PythonFixtureBridge, 
     const initial = await bridge.request([], "structure-comparison");
     await load(page, [{ op: "clear_all" }]);
     await load(page, initial.initial_messages);
-    await waitForSplit(page, 0);
+    await waitForSplit(page, 8);
+    assertPoint(await coordinates(page, "right"), initial.coordinates[8][0], 1e-4);
+    const original = await page.evaluateHandle(() => {
+        const c = (window as any).__main;
+        return { main: c.plugin.canvas3d, primary: c.getStructureData(), right: c.comparison.structure,
+            drawn: c.comparison.pane.didDraw.value, camera: Array.from(c.plugin.canvas3d.camera.position) };
+    });
+    try {
+        // Replace just the reference through the live Python command on the same View.
+        assert.deepEqual(initial.replacement_messages.map((message: any) => message.op), ["set_trajectory_comparison"]);
+        await load(page, initial.replacement_messages);
+        await waitForSplit(page, 0);
+        await page.waitForFunction(before => (window as any).__main.comparison.pane.didDraw.value > before.drawn,
+            original, { timeout: 5000 });
+        assert.deepEqual(await page.evaluate(before => {
+            const c = (window as any).__main;
+            return [c.plugin.canvas3d === before.main, c.getStructureData() === before.primary,
+                before.right.elementCount, c.comparison.structure !== before.right,
+                c.trajectory.getTrajectoryState().currentFrame];
+        }, original), [true, true, 62, true, 0]);
+        assertPoint((await cameraPositions(page))[0], await original.evaluate(before => before.camera as number[]), 1e-4);
+    } finally { await original.dispose(); }
     assertPoint(await coordinates(page, "left"), initial.coordinates[0][0], 1e-4);
     assertPoint(await coordinates(page, "right"), initial.reference_coordinates[0], 1e-4);
     const count = await page.evaluate(() => {
@@ -97,18 +123,21 @@ async function checkIndependentSystems(page: Page, bridge: PythonFixtureBridge, 
             c.plugin.managers.structure.hierarchy.current.structures.length];
     });
     assert.deepEqual(count, [62, 22, 1]);
+    await pickAtom(page, "left");
     const pairs: number[][] = initial.state.view.trajectory_comparison.reference.atom_pairs;
     const mapped = await nativeAtomTarget(page, "right", pairs.map(([, right]) => right));
     await page.mouse.click(mapped.x, mapped.y);
     const expected = pairs.find(([, right]) => right === mapped.atom)![0];
-    await page.waitForFunction(expected => {
-        const events = (window as any).__comparisonEvents;
-        const selection = events.findLast((event: any) => event.event === "interaction_active_selection_changed");
-        return selection?.atom_indices?.length === 1 && selection.atom_indices[0] === expected;
-    }, expected);
+    await page.waitForFunction(() => (window as any).__main.groupPanel.viewportPanel.referencePick === "1 picked · 1 paired",
+        undefined, { timeout: 5000 });
+    const mappedEvents = await page.evaluate(before => (window as any).__comparisonEvents.slice(before), mapped.before);
+    assert.deepEqual(mappedEvents.filter((event: any) => event.event === "interaction_active_selection_changed"
+        || event.event === "interaction_click").map((event: any) => event.atom_indices), [[expected]]);
     const unmapped = await nativeAtomTarget(page, "right", initial.reference_coordinates.map((_: any, i: number) => i)
         .filter((index: number) => !pairs.some(([, right]) => right === index)));
     await page.mouse.click(unmapped.x, unmapped.y);
+    await page.waitForFunction(() => (window as any).__main.groupPanel.viewportPanel.referencePick === "1 picked · 0 paired",
+        undefined, { timeout: 5000 });
     const after = await page.evaluate(before => (window as any).__comparisonEvents.slice(before), unmapped.before);
     assert.ok(!after.some((event: any) => event.event === "interaction_active_selection_changed"
         || event.event === "interaction_click"));
@@ -124,7 +153,7 @@ async function checkIndependentSystems(page: Page, bridge: PythonFixtureBridge, 
     await waitForSplit(page, 0);
     assert.deepEqual(reopened.state.view.trajectory_comparison, initial.state.view.trajectory_comparison);
     assertPoint(await coordinates(page, "right"), initial.reference_coordinates[0], 1e-4);
-    console.log("[E2E independent comparison] Separate atom axes, mapped and unmatched picks, MSV recovery and shared WebGL passed");
+    console.log("[E2E independent comparison] Live reference replacement, mapped and unmatched picks, MSV recovery and shared WebGL passed");
 }
 
 async function cameraPositions(page: Page): Promise<[number[], number[]]> {
@@ -359,7 +388,8 @@ async function run() {
                     const c = (window as any).__main, canvas = c.plugin.canvas3dContext.canvas;
                     const root = document.querySelector("#root")!;
                     return Math.abs(canvas.clientWidth - root.clientWidth) < 2
-                        && Math.abs(c.plugin.canvas3d.camera.viewport.width / c.plugin.canvas3d.input.pixelRatio - root.clientWidth / 2) < 2;
+                        && Math.abs(c.plugin.canvas3d.camera.viewport.width / c.plugin.canvas3d.input.pixelRatio
+                            - root.clientWidth / (c.comparison.pane ? 2 : 1)) < 2;
                 });
             };
             const history: any[] = [];
@@ -402,11 +432,17 @@ async function run() {
 
             await act("set_trajectory_comparison", toggleSync);
             await closeViewport();
-            const isolated = await cameraPositions(page);
-            await rotate(page, "right");
-            await page.waitForFunction(old => (window as any).__main.comparison.pane.camera.position
-                .some((value: number, index: number) => Math.abs(value - old[index]) > 0.05), isolated[1]);
-            assertPoint((await cameraPositions(page))[0], isolated[0], 1e-5);
+            for (const side of ["left", "right"] as const) {
+                const isolated = await cameraPositions(page);
+                const other = side === "left" ? 1 : 0;
+                await rotate(page, side);
+                await page.waitForFunction(({ side, old }) => {
+                    const c = (window as any).__main;
+                    const pane = side === "left" ? c.plugin.canvas3d : c.comparison.pane;
+                    return pane.camera.position.some((value: number, index: number) => Math.abs(value - old[index]) > 0.05);
+                }, { side, old: isolated[1 - other] });
+                assertPoint((await cameraPositions(page))[other], isolated[other], 1e-5);
+            }
             await openViewport();
             await act("set_trajectory_comparison", toggleSync);
             await closeViewport();
@@ -426,6 +462,7 @@ async function run() {
                 return right.camera.viewport.x === main.camera.viewport.width && right.camera.viewport.width === main.camera.viewport.width
                     && Math.abs(main.camera.viewport.width / main.input.pixelRatio - 416) < 2;
             });
+            await pickAtom(page, "left");
             await pickAtom(page, "right");
 
             const reopened = await bridge.request([...history, { reopen_comparison: resolve(workspace, "compare.msv") }], family);
@@ -439,6 +476,20 @@ async function run() {
                     && !c.plugin.canvas3d.webgl.isContextLost && witness.plugin.canvas3d.reprCount.value > 0
                     && !witness.plugin.canvas3d.webgl.isContextLost;
             });
+            await closeViewport();
+            const draws = await page.evaluate(() => {
+                const w = window as any;
+                return [w.__main, w.__witness].map(c => {
+                    const pane = c.plugin.canvas3d, before = pane.didDraw.value;
+                    pane.requestDraw();
+                    return before;
+                });
+            });
+            await page.waitForFunction(before => {
+                const w = window as any;
+                return [w.__main, w.__witness].every((c, i) => c.plugin.canvas3d.didDraw.value > before[i]);
+            }, draws, { timeout: 5000 });
+            await pickAtom(page, "restored");
             await load(page, reopened.initial_messages);
             await waitForSplit(page, 8);
             assertPoint(await coordinates(page, "left"), initial.coordinates[3][0], 1e-4);
@@ -450,6 +501,7 @@ async function run() {
             await checkPopup(page, workspace);
             console.log("[E2E trajectory comparison] popup saved both independent cameras and a fresh widget restored them");
             await checkIndependentSystems(page, bridge, workspace);
+            assert.deepEqual(errors, []);
         } finally {
             try { await browser.close(); } finally { await bridge.close(); }
         }

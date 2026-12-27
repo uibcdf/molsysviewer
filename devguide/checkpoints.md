@@ -3,14 +3,13 @@
 ## Resume in one page
 
 **2026-12-26 — [Consolidation before 1.0](pre_1_0_consolidation_plan.md).**
-Fifteen of 31 tasks are verified at source level.
+Sixteen of 31 tasks are verified at source level.
 The [C5 comparison](performance/opening_decision_20261226.md) keeps
 typed topology and [tab reuse](performance/topology_reuse_20261226.md)
 opt-in. The first-draw and one-second tab goals remain open. Resume
-[D1](pre_1_0_consolidation_plan.md#d-compare-two-tabs) with the
-[#400 experiment](https://git.uibcdf.org/MolI/molsysviewer/issues/400)
-at `789ba7bc`. Check reference replacement, picks in both panes,
-independent cameras and resize before proposing branch retirement.
+[D2](pre_1_0_consolidation_plan.md#d-compare-two-tabs) with a frozen
+reference from a second tab in Studio. The [D1 browser test](pre_1_0_consolidation_plan.md#shared-webgl-comparison-d1)
+covers live replacement, picks after resize and closing the comparison.
 The human walkthrough, editorial review and final installed pair remain deferred.
 
 **BindingMT #413 is resolved in development.** For its retest use
@@ -447,11 +446,8 @@ exercise the saved TopoMT and OpenCASTp selections for
 touching geometry or pick identity. The rendering benchmark uses a
 different [edited 181L wall](performance/rendering_181l_20261215.md#what-is-held-constant).
 
-**Separate WebGL experiment.** [#400](https://git.uibcdf.org/MolI/molsysviewer/issues/400)
-records how to retrieve and review `789ba7bc` on
-`scratch/shared-webgl-viewport-20261215` with
-[#10](https://git.uibcdf.org/MolI/molsysviewer/issues/10), then retire that branch.
-It is independent of the 181L workflow on `main`.
+**Separate WebGL experiment.** [D1](pre_1_0_consolidation_plan.md#shared-webgl-comparison-d1)
+records the reproduction of `789ba7bc` and the maintained regression tests.
 
 **Last source tag, 0.26.0 on December 14.** The annotated Forgejo tag points to
 `e84c372f`. The [Linux validation record](development_data.md#december-14-source-tag-for-0260)

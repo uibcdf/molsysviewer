@@ -65,7 +65,8 @@ def replay(events, family=None):
 
     source = msv.demo["pentalanine"]
     try:
-        indices = list(range(9)) if family == "trajectory-comparison" else [0, 8, 3]
+        comparison = family in {"trajectory-comparison", "structure-comparison"}
+        indices = list(range(9)) if comparison else [0, 8, 3]
         view = msv.new_view(source.molsys, structure_indices=indices)
     finally:
         source.close()
@@ -99,8 +100,15 @@ def replay(events, family=None):
             view.styles.apply(tag="ball-and-stick-element-cpk")
         else:
             view.whole.set_representation("ball-and-stick")
-        if family in {"trajectory-comparison", "structure-comparison"}:
+        if comparison:
             oracle = {}
+            if family == "structure-comparison":
+                view.active_selection.set_picking_level("atom")
+                view.set_trajectory_comparison(8)
+            initial = view._build_embedded_runtime_snapshot()
+            sent = []
+            view.widget.send = sent.append
+            view._ready = True
             if family == "structure-comparison":
                 with msv.demo["dialanine"] as reference:
                     view.set_structure_comparison(
@@ -111,10 +119,8 @@ def replay(events, family=None):
                     oracle["reference_coordinates"] = msv.pyunitwizard.get_value(
                         reference.get_coordinates(), to_unit="angstroms"
                     )[0]
-            initial = view._build_embedded_runtime_snapshot()
-            sent = []
-            view.widget.send = sent.append
-            view._ready = True
+                oracle["replacement_messages"] = sent[:]
+                sent.clear()
             batches = []
             for event in events:
                 if "reopen_comparison" in event:

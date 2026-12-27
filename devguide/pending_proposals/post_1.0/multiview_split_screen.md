@@ -21,10 +21,9 @@ has its own structure. Both cameras recover the saved pose. Only explicit
 pairs translate a reference pick to the primary system. The additional
 layouts and general multi-scene design below remain post-1.0 work.
 
-During the next #10 review, compare the native viewport experiment in
-[Forgejo #400](https://git.uibcdf.org/MolI/molsysviewer/issues/400) with the
-integrated controls. Follow that issue through removal of the temporary
-branch once the useful coverage is accounted for.
+[D1](../../pre_1_0_consolidation_plan.md#shared-webgl-comparison-d1) reproduced
+the [Forgejo #400 experiment](https://git.uibcdf.org/MolI/molsysviewer/issues/400)
+and extended the maintained tests for both panes and their lifetime.
 
 **Scope:** Viewport splitting and camera synchronization in MolSysViewer to compare multiple structures or frames side-by-side.
 

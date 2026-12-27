@@ -10,11 +10,10 @@ and [candidate checklist](checkpoints.md#candidate-acceptance-checklist)
 still own release evidence. No tag, dependency floor or final producer
 pair has been selected here.
 
-**15 of 31 verified. Next is [D1](#d-compare-two-tabs).**
-Review the [#400 experiment](https://git.uibcdf.org/MolI/molsysviewer/issues/400)
-at `789ba7bc` against the current comparison controller. Port any missing
-reference replacement, two-pane picking, camera and resize guards before
-considering branch retirement. The [C5 decision](performance/opening_decision_20261226.md)
+**16 of 31 verified. Next is [D2](#d-compare-two-tabs).**
+Use the [live replacement control](#shared-webgl-comparison-d1) to
+compare a copy of a structure from another tab in Studio.
+The [C5 decision](performance/opening_decision_20261226.md)
 keeps both experimental topology switches off.
 
 ## How to use this plan
@@ -100,7 +99,7 @@ The wider multi-scene design remains independent.
 
 | ID | Work and acceptance | State |
 | --- | --- | --- |
-| D1 | Compare the [#400](https://git.uibcdf.org/MolI/molsysviewer/issues/400) experiment at `789ba7bc` with production. Port missing regression coverage for reference replacement, clicks in both panes, independent cameras and resize. Record coverage before requesting retirement of the temporary branch. | open |
+| D1 | Compare the [#400](https://git.uibcdf.org/MolI/molsysviewer/issues/400) experiment at `789ba7bc` with production. Port missing regression coverage for reference replacement, clicks in both panes, independent cameras and resize. Record coverage before requesting retirement of the temporary branch. | verified |
 | D2 | Add **Compare with…** to Studio for a second molecular tab. Name source, frame and copy policy. Freeze the selected structure and provenance. Handle empty, removed, duplicate-title and changed tabs. Use the existing comparison controller and keep the reference usable after closing its source. | open |
 | D3 | Offer independent and linked cameras, separate representations and linked picks only through explicit correspondence. Show unmatched atoms and ambiguous mappings. Make alignment a separate provider operation. Verify 181L and its transformed copy, then TcTIM against an extracted, reordered chain. | open |
 | D4 | Save, reopen and export the comparison with its maps and both cameras. Validate native and notebook picks, remapping after an edit, unsupported exports and missing providers. Link to F3 for paired figures. | open |
@@ -363,6 +362,39 @@ HP35 serializer trials. C2 reduced median draw times by 8.86% and
 All tab series met existing budgets and missed one second at p95.
 Retain the two opt-in experiments and the existing defaults. This
 closes the measurement and decision work. The performance goals remain open.
+
+### Shared WebGL comparison (D1)
+
+On December 26 the [#400](https://git.uibcdf.org/MolI/molsysviewer/issues/400)
+native shape probe at `789ba7bc` reproduced on Chrome 159.0.8154.58,
+SwiftShader, DPR 1. The auxiliary build verified all 763 native inputs
+against installed Mol* 5.13.1. Both panes picked group 0 at 400 × 240
+and 640 × 240. Replacing pentalanine frame 8 with dialanine frame 0
+changed the right count from 62 to 22 and kept 62 on the left.
+Camera x positions were 0, 4 and −4. The surviving left center pixel
+was RGBA (234, 31, 31, 255). This reproduces the probe's geometry check.
+
+The [browser test](../molsysviewer/js/tests/e2e/trajectory-comparison.e2e.ts)
+passed with the [Python bridge](../molsysviewer/js/tests/e2e/studio-usability-bridge.py).
+It already exercised linked rotation both ways, MSV recovery, popup cameras
+and styles. The [TIM replay](../molsysviewer/js/tests/e2e/surface-replay.probe.ts)
+checks a saved pose and mapped and unmatched reference picks. Review of
+that test was by inspection. The maintained browser test now also checks
+both directions of isolated rotation, exactly one click in each pane before
+and after resize, fresh draws in the primary and a separate canvas after
+closing the comparison, and a primary pick in the vacated right half.
+One live `set_structure_comparison` call replaces frame 8 without reloading
+the primary. The primary canvas, structure, frame and camera position
+survive. Native hits on the new model are checked against the explicit map
+using only events from each click.
+
+The run used MolSysViewer runtime sources at `b31a29ca` and the [C1
+MolSysMT archive and Rust bytes](performance/opening_baseline_20261226.md)
+on Linux/Python 3.14.10. Source paths and hashes were checked in the
+coordinate producer and three fixture processes. Generated version stamps
+were identified separately. Both TypeScript checks and bridge Ruff passed.
+No maintained check needs the temporary branch. Keep general layouts in
+[#10](https://git.uibcdf.org/MolI/molsysviewer/issues/10).
 
 ### MolSysMT tools discovery (G2)
 
