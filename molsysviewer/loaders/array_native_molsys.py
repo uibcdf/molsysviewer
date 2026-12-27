@@ -15,6 +15,8 @@ import numpy as np
 
 from .._pyunitwizard import puw
 from ._chemical_state import require_projection_state
+from ._static_topology import _atom_attribute, _state_bonds
+from ._typed_topology import UnsupportedTopology, encode_topology, project_topology
 
 ARRAY_NATIVE_PROTOCOL_VERSION = 1
 
@@ -25,6 +27,8 @@ class ArrayNativeMolSysPayload:
 
     metadata: dict[str, Any]
     arrays: tuple[np.ndarray, ...]
+    # Begin-packet buffers stay separate from structure-major chunks.
+    topology_buffers: tuple[memoryview, ...] = ()
 
     @property
     def buffers(self) -> tuple[memoryview, ...]:
@@ -57,20 +61,6 @@ def _column(
         except (TypeError, ValueError, OverflowError):
             output.append(fallback)
     return output
-
-
-def _atom_attribute(molsys: Any, attribute: str, *, chemical_state: int | None = None) -> Any:
-    if chemical_state is not None:
-        return msm.get(molsys, element="atom", chemical_state=chemical_state, skip_digestion=True, **{attribute: True})
-    try:
-        return msm.get(
-            molsys,
-            element="atom",
-            skip_digestion=True,
-            **{attribute: True},
-        )
-    except Exception:
-        return None
 
 
 def serialize_static_molsys_payload(molsys: Any, n_atoms: int, *, chemical_state: int | None = None) -> dict[str, Any]:
@@ -148,12 +138,7 @@ def serialize_static_molsys_payload(molsys: Any, n_atoms: int, *, chemical_state
         if types is not None:
             atoms["entity_types"] = [value if isinstance(value, str) else None for value in types]
 
-    states = molsys.chemical_states
-    bonds_frame = (
-        states.get_bonds(chemical_state="reference" if chemical_state is None else chemical_state)
-        if states is not None and states.n_chemical_states > 0
-        else None
-    )
+    bonds_frame = _state_bonds(molsys, chemical_state)
     if bonds_frame is None or len(bonds_frame) == 0:
         return {"atoms": atoms}
 
@@ -207,7 +192,9 @@ def _descriptor(
     }
 
 
-def serialize_array_native_molsys(molsys: Any, *, chemical_state: int | None = None) -> ArrayNativeMolSysPayload:
+def serialize_array_native_molsys(
+    molsys: Any, *, chemical_state: int | None = None, topology_buffer_limit: int | None = None
+) -> ArrayNativeMolSysPayload:
     """Prepare a complete materialized MolSys without structural nested lists."""
 
     n_atoms = int(molsys.get_n_atoms())
@@ -260,11 +247,24 @@ def serialize_array_native_molsys(molsys: Any, *, chemical_state: int | None = N
         descriptors.append(_descriptor(time, kind="time", units="ps", buffer_index=len(arrays)))
         arrays.append(time)
 
+    topology_buffers = ()
+    static = None
+    if topology_buffer_limit is not None:
+        require_projection_state(molsys, chemical_state)
+        try:
+            rows, columns = project_topology(molsys, chemical_state)
+            topology, topology_buffers = encode_topology(rows, columns, topology_buffer_limit)
+            static = {"topology": topology}
+        except UnsupportedTopology:
+            # Fall back before sending any buffers, retaining typed structures.
+            pass
+    if static is None:
+        static = serialize_static_molsys_payload(molsys, n_atoms, chemical_state=chemical_state)
     metadata = {
         "protocol_version": ARRAY_NATIVE_PROTOCOL_VERSION,
         "n_atoms": n_atoms,
         "n_structures": n_structures,
-        **serialize_static_molsys_payload(molsys, n_atoms, chemical_state=chemical_state),
+        **static,
         "structural_arrays": descriptors,
     }
-    return ArrayNativeMolSysPayload(metadata=metadata, arrays=tuple(arrays))
+    return ArrayNativeMolSysPayload(metadata=metadata, arrays=tuple(arrays), topology_buffers=topology_buffers)

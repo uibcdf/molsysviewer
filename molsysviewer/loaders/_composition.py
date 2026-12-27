@@ -174,9 +174,9 @@ def _compose_sources(target, prepared_sources, pairing):
     from ..viewer.state import _structure_identity
 
     try:
-        _structure_identity(candidate)
+        identity = _structure_identity(candidate)
     except Exception as error:
         raise ValueError(
             "Prepared molecular system cannot provide the atom identities required for scene state."
         ) from error
-    return candidate
+    return candidate, identity

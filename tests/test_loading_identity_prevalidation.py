@@ -77,6 +77,34 @@ def _invalid_identity(source):
     return broken
 
 
+def test_preflight_fingerprint_is_reused_only_for_the_committed_candidate(source, monkeypatch):
+    from molsysviewer.viewer import state
+
+    calls = []
+    original = state._structure_identity
+
+    def track(system):
+        calls.append(system)
+        return original(system)
+
+    replacement = msm.copy(source)
+    replacement.topology.atoms.loc[1, "atom_name"] = "Changed"
+    with msv.View() as view:
+        monkeypatch.setattr(state, "_structure_identity", track)
+        view.load(source)
+        first = view.export_state()["structure"]
+        assert first == original(view.molsys)
+        assert len(calls) == 1 and calls[0] is view.molsys
+        first["fingerprint"] = "changed outside the view"
+        assert view.export_state()["structure"] == original(view.molsys)
+        view.load(replacement, mode="replace")
+        assert view.export_state()["structure"] == original(view.molsys) != original(source)
+        assert len(calls) == 2 and calls[1] is view.molsys
+        view._invalidate_system_identity()
+        assert view.export_state()["structure"] == original(view.molsys)
+        assert len(calls) == 3
+
+
 def test_initial_load_refuses_unexportable_identity(source):
     with msv.View() as view:
         before = _snapshot(view)

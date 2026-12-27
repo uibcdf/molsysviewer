@@ -33,6 +33,7 @@ import {
     ArrayNativeStreamReceiver,
     bindStreamEventToEndpoint,
 } from "./messages/array-native-stream";
+import { TOPOLOGY_VERSION } from "./messages/typed-topology";
 import { PopupReplayLog } from "./messages/popup-replay-log";
 import { WidgetEnvelopeAdapter } from "./messages/widget-envelope";
 import { ownFrameQuery } from "./messages/frame-query";
@@ -1708,6 +1709,7 @@ export function render({ model, el, runtimeSource }: { model: any; el: HTMLEleme
                     canvas_mount_id: collectionMountId,
                     capabilities: {
                         binary_structure_data: binaryStructureData,
+                        binary_topology: [TOPOLOGY_VERSION],
                         max_buffer_bytes: 16 * 1024 * 1024,
                         transferable_array_buffer: false,
                         visual_state_capture: [1, 2],

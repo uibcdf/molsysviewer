@@ -34,6 +34,7 @@ import { HelpOverlay } from "../../src/ui/help-overlay";
 import { ModelSymmetry } from "molstar/lib/mol-model-formats/structure/property/symmetry";
 import { createHoverSurface, probeNativeAnimationVariants, probeNativeClipCommit, probeNativeProgramOwnership, probeNativePickingReadiness } from "./native-picking-readiness-scenarios";
 
+export { ArrayNativeStreamReceiver };
 export { captureWallPublication } from "../perf/wall-publication";
 export { OrderedSet, RemoteInputAdapter, createHoverSurface, probeNativeAnimationVariants, probeNativeClipCommit, probeNativeProgramOwnership, probeNativePickingReadiness, profileTrajectoryWindow, readCanvasDraw };
 
@@ -313,6 +314,7 @@ declare global {
         inspectTaggedRefs: typeof inspectTaggedRefs;
         inspectMeasurementGeometry: typeof inspectMeasurementGeometry;
         loadArrayNativeFixture: typeof loadArrayNativeFixture;
+        ArrayNativeStreamReceiver: typeof ArrayNativeStreamReceiver;
         probePopupChannel: typeof probePopupChannel;
         probePopupReconstruction: typeof probePopupReconstruction;
         probeStructureDataRelay: typeof probeStructureDataRelay;
@@ -2228,6 +2230,7 @@ if (typeof window !== "undefined") {
         inspectAnnotationImage,
         inspectMovingCaptureDraw,
         loadArrayNativeFixture,
+        ArrayNativeStreamReceiver,
         probePopupChannel,
         probePopupReconstruction,
         probeStructureDataRelay,

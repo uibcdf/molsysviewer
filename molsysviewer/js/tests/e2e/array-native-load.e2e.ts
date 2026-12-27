@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { dirname, resolve } from "node:path";
+import { delimiter, dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { chromium } from "./e2e-browser";
@@ -120,6 +120,83 @@ async function checkCappedPeptide(page: Page, workspace: string) {
     assert.deepEqual(results.session, { ...results.json, styles: ["ball-and-stick"] });
 }
 
+async function checkTypedTopology(page: Page, workspace: string) {
+    const env = fixtureEnvironment(workspace);
+    const fixture = spawnSync(process.env.PYTHON || "python", [resolve(__dirname, "typed-topology-bridge.py")], {
+        env: { ...env, PYTHONPATH: [resolve(__dirname, "../../../.."), env.PYTHONPATH].filter(Boolean).join(delimiter) },
+        encoding: "utf8", maxBuffer: 8 * 1024 * 1024,
+    });
+    assert.equal(fixture.status, 0, fixture.stderr || fixture.stdout);
+    for (const [name, sample] of Object.entries<any>(JSON.parse(fixture.stdout))) {
+        const result = await page.evaluate(async sample => {
+            const harness = (window as any).Harness;
+            const controller: MolSysViewerController = await harness.createController("root");
+            const snapshots: any[] = [];
+            const events: string[] = [];
+            const receiver = new harness.ArrayNativeStreamReceiver(
+                (event: any) => events.push(event.event),
+                async (_begin: unknown, payload: any) => {
+                    const decoded = structuredClone(payload);
+                    await controller.loadArrayNativeMolSysPayload(payload);
+                    const model = controller.getStructureData()!.models[0];
+                    const h = model.atomicHierarchy;
+                    snapshots.push({
+                        atoms: decoded.atoms, bonds: decoded.bonds,
+                        time: decoded.time && Array.from(decoded.time), box: decoded.box && Array.from(decoded.box),
+                        coordinates: Array.from(decoded.coordinates),
+                        source: Array.from(h.atomSourceIndex.toArray()),
+                        alternatives: Array.from(h.atoms.label_alt_id.toArray()),
+                        labels: Array.from(h.chains.auth_asym_id.toArray()),
+                        residues: Array.from(h.residues.auth_seq_id.toArray()),
+                        x: Array.from(model.atomicConformation.x),
+                    });
+                },
+            );
+            const data = (value: string) => new DataView(Uint8Array.from(atob(value), c => c.charCodeAt(0)).buffer);
+            try {
+                for (const [i, metadata] of [sample.old, sample.new].entries()) {
+                    const id = {
+                        protocol_version: 1, viewer_id: "gold", session_id: "same",
+                        stream_id: "structures:main", generation: i + 1,
+                    };
+                    await receiver.handle({ ...id, op: "structure_data_begin", chunk_count: 1, metadata },
+                        i ? sample.topology.map(data) : []);
+                    await receiver.handle({
+                        ...id, op: "structure_data_chunk", chunk_id: 0, structure_start: 0,
+                        structure_count: metadata.n_structures, structural_arrays: metadata.structural_arrays,
+                    }, sample.axes.map(data));
+                }
+                return { snapshots, events };
+            } finally {
+                receiver.dispose();
+                controller.dispose();
+            }
+        }, sample);
+        assert.deepEqual(result.events, Array(2).fill([
+            "structure_data_begin_ack", "structure_data_chunk_ack", "structure_data_complete",
+        ]).flat());
+        const [old, typed] = result.snapshots;
+        assert.deepEqual(typed, old, name);
+        assert.deepEqual(typed.atoms, sample.old.atoms);
+        assert.deepEqual(typed.bonds, sample.old.bonds);
+        const n = sample.old.n_atoms;
+        assert.deepEqual(typed.source.toSorted((a: number, b: number) => a - b), Array.from({ length: n }, (_, i) => i));
+        assert.deepEqual(typed.x, typed.source.map((i: number) => typed.coordinates[i]));
+        if (name === "ordered") {
+            // ns to ps may round by one float64 step. The old/new comparison above is exact.
+            assert.equal(typed.time.length, 3);
+            [8000, 0, 3000].forEach((expected, i) =>
+                assert.ok(Math.abs(typed.time[i] - expected) <= Number.EPSILON * expected));
+            assert.deepEqual([typed.box[0], typed.box[9], typed.box[18]], [40, 30, 50]);
+        }
+        if (name === "1bnf") {
+            for (let axis = 0; axis < 3; axis++) {
+                assert.equal(typed.coordinates[axis * n + 480], Math.fround(sample.canonical[axis]));
+            }
+        }
+    }
+}
+
 async function run(workspace: string): Promise<void> {
     const browser = await chromium.launch();
     try {
@@ -171,6 +248,7 @@ async function run(workspace: string): Promise<void> {
         });
         await checkStripAfterSeek(page);
         await checkCappedPeptide(page, workspace);
+        await checkTypedTopology(page, workspace);
         assert.deepEqual(errors, []);
         console.log("[E2E array-native] typed buffers created a 3-atom, 2-structure Mol* trajectory");
         console.log("[E2E HP35] both transports preserve 605 polymer atoms and session replay restores the explicit style");

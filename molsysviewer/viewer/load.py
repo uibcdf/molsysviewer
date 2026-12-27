@@ -379,7 +379,7 @@ class LoadMixin:
             prepared_sources.append(prepared)
             records.append(record)
             offset = record["stop"]
-        candidate = _compose_sources(target, prepared_sources, structure_pairing)
+        candidate, identity = _compose_sources(target, prepared_sources, structure_pairing)
         require_projection_state(candidate, state_index)
         if target is not None or len(sources) > 1:
             check_structure_scale(int(candidate.get_n_atoms()), int(candidate.structures.n_structures))
@@ -413,7 +413,7 @@ class LoadMixin:
                     None,
                 )
             )
-            _commit_molsysmt_load(self, prepared, label=label, chemical_state=state_index)
+            _commit_molsysmt_load(self, prepared, label=label, chemical_state=state_index, identity=identity)
             self._last_label = label
         if target is not None or len(sources) > 1:
             # Original indices now belong to a named source, not one global

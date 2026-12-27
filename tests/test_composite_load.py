@@ -121,6 +121,24 @@ def test_source_atom_and_reordered_frame_maps_resolve_actual_coordinates(source_
     assert view.load_blocks[0]["atom_map"]["runs"][0][0] == 1
 
 
+def test_unsorted_native_atom_subset_tracks_converted_coordinates_and_reopens(source_system, tmp_path):
+    selection = [6, 2, 4, 1]
+    frames = [2, 0, 1]
+    with msv.new_view(source_system, selection=selection, structure_indices=frames) as view:
+        source = puw.get_value(source_system.structures.coordinates, to_unit="nm")
+        pairs = _pairs(view.load_blocks[0]["atom_map"])
+        for original, current in pairs:
+            np.testing.assert_array_equal(_values(view)[:, current], source[frames, original])
+        assert pairs == [(1, 0), (2, 1), (4, 2), (6, 3)]
+        assert view._atom_index_mapper.to_local_atoms(selection) == [3, 1, 2, 0]
+        assert view._atom_index_mapper.to_original_atoms(range(4)) == [1, 2, 4, 6]
+        assert _pairs(view.load_blocks[0]["structure_map"]) == list(zip(frames, range(3)))
+        view.save_session(tmp_path / "subset.msv")
+        with msv.load_session(tmp_path / "subset.msv") as restored:
+            assert restored.load_blocks == view.load_blocks
+            np.testing.assert_array_equal(_values(restored), _values(view))
+
+
 def test_common_flat_selectors_do_not_become_per_source_by_length(source_system):
     source = msm.copy(source_system)
     msm.set(source, time=None)

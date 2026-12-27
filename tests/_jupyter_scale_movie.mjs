@@ -384,6 +384,16 @@ report(dict(python=_mount_traces, closed=view.closed and restored.closed, pid=os
                 "native_load_start", "native_load_end", "first_confirmed_draw"]) {
                 assert.equal(browser.filter(row => row.event === event).length, 1, event);
             }
+            if (baseline && process.env.MOLSYSVIEWER_EXPERIMENTAL_TYPED_TOPOLOGY === "1") {
+                const begin = py.find(row => row.event === "structure_data_begin_send");
+                const metadata = browser.find(row => row.event === "structure_data_begin_received");
+                assert.equal(begin.topology, 2);
+                assert.ok(begin.bytes > 0 && begin.bytes === metadata.bytes);
+                assert.equal(browser.filter(row => row.event === "structure_data_begin_ack").length, 1);
+                for (const step of ["project_start", "project_end", "encode_start", "encode_end"]) {
+                    assert.equal(py.filter(row => row.event === step).length, 1, step);
+                }
+            }
             const sent = py.filter(row => row.event === "structure_data_chunk_send").map(row => row.bytes);
             const received = browser.filter(row => row.event === "structure_data_chunk_received").map(row => row.bytes);
             assert.equal(received.reduce((sum, bytes) => sum + bytes, 0), inputs.transferBytes);

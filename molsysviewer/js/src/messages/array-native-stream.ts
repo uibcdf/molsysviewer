@@ -2,16 +2,18 @@ import {
     ARRAY_NATIVE_PROTOCOL_VERSION,
     decodeStructuralArraySet,
     isStructuralArrayKind,
-    type ArrayNativeMolSysMetadata,
+    type StreamMetadata,
     type DecodedArrayNativeMolSys,
     type StructureDataBeginMessage,
     type StructureDataCancelMessage,
     type StructureDataChunkMessage,
     type StructuralArrayKind,
 } from "./array-native-transport";
+import { decodeTypedTopology } from "./typed-topology";
 
 type ActiveStream = {
     begin: StructureDataBeginMessage;
+    topology: Pick<DecodedArrayNativeMolSys, "atoms" | "bonds">;
     nextChunkId: number;
     nextStructureStart: number;
     coordinates: Float32Array;
@@ -39,14 +41,10 @@ function positiveInteger(value: unknown, name: string): number {
     return Number(value);
 }
 
-function metadataKinds(metadata: ArrayNativeMolSysMetadata): Set<StructuralArrayKind> {
+function metadataKinds(metadata: StreamMetadata): Set<StructuralArrayKind> {
     const nAtoms = positiveInteger(metadata.n_atoms, "n_atoms");
     const nStructures = positiveInteger(metadata.n_structures, "n_structures");
-    if (
-        metadata.protocol_version !== ARRAY_NATIVE_PROTOCOL_VERSION ||
-        !metadata.atoms ||
-        metadata.atoms.atom_id?.length !== nAtoms
-    ) {
+    if (metadata.protocol_version !== ARRAY_NATIVE_PROTOCOL_VERSION) {
         throw new Error("Invalid array-native stream metadata");
     }
     const kinds = new Set<StructuralArrayKind>();
@@ -127,7 +125,7 @@ export class ArrayNativeStreamReceiver {
     async handle(message: StreamMessage, buffers: readonly DataView[] = []): Promise<void> {
         try {
             if (message.op === "structure_data_begin") {
-                this.begin(message);
+                this.begin(message, buffers);
                 return;
             }
             if (message.op === "structure_data_cancel") {
@@ -163,7 +161,7 @@ export class ArrayNativeStreamReceiver {
         this.latestGeneration = 0;
     }
 
-    private begin(message: StructureDataBeginMessage): void {
+    private begin(message: StructureDataBeginMessage, buffers: readonly DataView[]): void {
         if (message.protocol_version !== ARRAY_NATIVE_PROTOCOL_VERSION) {
             throw new Error(`Unsupported array-native stream version ${message.protocol_version}`);
         }
@@ -178,10 +176,17 @@ export class ArrayNativeStreamReceiver {
         const kinds = metadataKinds(message.metadata);
         const nAtoms = message.metadata.n_atoms;
         const nStructures = message.metadata.n_structures;
+        const { atoms, bonds, topology } = message.metadata;
+        if (topology === undefined ? buffers.length || atoms?.atom_id?.length !== nAtoms
+            : atoms !== undefined || bonds !== undefined) {
+            throw new Error("Invalid array-native stream metadata");
+        }
+        const decoded = topology === undefined ? { atoms: atoms!, bonds } : decodeTypedTopology(topology, buffers, nAtoms);
         this.endpointIdentity = incomingIdentity;
         this.latestGeneration = message.generation;
         this.active = {
             begin: { ...message, chunk_count: chunkCount },
+            topology: decoded,
             nextChunkId: 0,
             nextStructureStart: 0,
             coordinates: new Float32Array(nStructures * nAtoms * 3),
@@ -276,8 +281,7 @@ export class ArrayNativeStreamReceiver {
 
         this.active = null;
         await this.onComplete(active.begin, {
-            atoms: active.begin.metadata.atoms,
-            bonds: active.begin.metadata.bonds,
+            ...active.topology,
             meta: active.begin.metadata.meta,
             nAtoms: active.begin.metadata.n_atoms,
             nStructures: active.begin.metadata.n_structures,

@@ -655,6 +655,13 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
                     "molsysviewer.viewer.core",
                     "molsysviewer.viewer.collection",
                     "molsysviewer.viewer.collection_presentation",
+                    "molsysviewer.viewer.state",
+                    "molsysviewer.viewer.load",
+                    "molsysviewer.loaders._composition",
+                    "molsysviewer.loaders.load_molsysmt",
+                    "molsysviewer.loaders.array_native_molsys",
+                    "molsysviewer.loaders._static_topology",
+                    "molsysviewer.loaders._typed_topology",
                 )
             if profile in ("collection-tabs", "collection-popups", "collection-mixed"):
                 modules += (

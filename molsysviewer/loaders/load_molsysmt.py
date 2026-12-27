@@ -93,7 +93,7 @@ def _prepare_molsysmt_load(
     return (converted_molsys, molecular_system, selection, structure_indices, atom_index_mapper, structure_index_mapper)
 
 
-def _commit_molsysmt_load(view, prepared, *, label=None, chemical_state=None):
+def _commit_molsysmt_load(view, prepared, *, label=None, chemical_state=None, identity=None):
     (converted_molsys, molecular_system, selection, structure_indices, atom_index_mapper, structure_index_mapper) = (
         prepared
     )
@@ -109,6 +109,10 @@ def _commit_molsysmt_load(view, prepared, *, label=None, chemical_state=None):
     view._molsys = converted_molsys
     view._chemical_state = chemical_state
     view._invalidate_system_identity()
+    # This is the exact detached object checked during source composition.
+    # Reuse only its live preflight result, never an identity from a file.
+    if identity is not None:
+        view._structure_identity_memo = ((id(converted_molsys), identity["n_atoms"]), identity)
     # Scene snapshots cannot restore molecular data. Even an initial load into
     # a shape-only view starts a new index space; keep its objects, not its old
     # Undo/Redo checkpoints. Preparation failures never reach this boundary.

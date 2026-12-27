@@ -113,7 +113,8 @@ def open_scale_movie(trace):
     import shutil
     from unittest.mock import patch
     import molsysmt as msm
-    from molsysviewer.viewer import core
+    from molsysviewer.viewer import core, state
+    from molsysviewer.loaders import array_native_molsys as wire
 
     def note(event, **fields):
         trace.append(dict(event=event, ms=perf_counter_ns()/1e6, epoch_ms=time_ns()/1e6, **fields))
@@ -137,8 +138,18 @@ def open_scale_movie(trace):
         finally:
             note('h5msm_end')
 
+    def timed(name, fn):
+        def run(*args, **kwargs):
+            note(name + '_start')
+            try:
+                return fn(*args, **kwargs)
+            finally:
+                note(name + '_end')
+        return run
+
     note('session_load_start')
-    with patch.object(shutil, 'copyfileobj', copy_structure), patch.object(msm, 'convert', convert_structure):
+    with (patch.object(shutil, 'copyfileobj', copy_structure), patch.object(msm, 'convert', convert_structure),
+          patch.object(state, '_structure_identity', timed('identity', state._structure_identity))):
         opened = msv.load_session(_session)
     note('session_load_end')
     _mount_traces[opened.widget.runtime_viewer_id] = trace
@@ -147,7 +158,8 @@ def open_scale_movie(trace):
         op = content.get('op') if isinstance(content, dict) else None
         if op not in {{'structure_data_begin', 'structure_data_chunk'}}:
             return send(content, buffers=buffers)
-        note(op + '_send', bytes=sum(memoryview(item).nbytes for item in (buffers or ())))
+        version = content.get('metadata', {{}}).get('topology', {{}}).get('version', 1)
+        note(op + '_send', bytes=sum(memoryview(item).nbytes for item in (buffers or ())), topology=version)
         result = send(content, buffers=buffers)
         note(op + '_sent')
         return result
@@ -159,7 +171,11 @@ def open_scale_movie(trace):
     def serialize_structure(*args, **kwargs):
         note('serialize_start')
         try:
-            return serialize(*args, **kwargs)
+            if not {source!r}:
+                return serialize(*args, **kwargs)
+            with (patch.object(wire, 'project_topology', timed('project', wire.project_topology)),
+                  patch.object(wire, 'encode_topology', timed('encode', wire.encode_topology))):
+                return serialize(*args, **kwargs)
         finally:
             core.serialize_array_native_molsys = serialize
             note('serialize_end')

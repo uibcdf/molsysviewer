@@ -1,4 +1,5 @@
 import type { MolSysAtomPayload, MolSysPayload } from "../plugin/structure";
+import type { TopologyDescriptor } from "./typed-topology";
 
 export const ARRAY_NATIVE_PROTOCOL_VERSION = 1;
 
@@ -47,6 +48,9 @@ export type LoadMolSysArrayPayloadMessage = {
     multiple_structures?: boolean;
 };
 
+export type StreamMetadata = (ArrayNativeMolSysMetadata & { topology?: never }) |
+    (Omit<ArrayNativeMolSysMetadata, "atoms" | "bonds"> & { topology: TopologyDescriptor; atoms?: never; bonds?: never });
+
 export type StructureDataBeginMessage = {
     op: "structure_data_begin";
     protocol_version: number;
@@ -56,7 +60,7 @@ export type StructureDataBeginMessage = {
     generation: number;
     target_endpoint_id?: string;
     chunk_count: number;
-    metadata: ArrayNativeMolSysMetadata;
+    metadata: StreamMetadata;
     label?: string;
     multiple_structures?: boolean;
 };

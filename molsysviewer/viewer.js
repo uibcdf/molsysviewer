@@ -1227,12 +1227,12 @@ var require_mutative_cjs_development = __commonJS({
         }
         options = Object.assign(Object.assign({}, arg), options);
         const state = isDraft(base) ? current2(base) : base;
-        const mark = Array.isArray(options.mark) ? ((value, types2) => {
+        const mark = Array.isArray(options.mark) ? ((value, types3) => {
           for (const mark2 of options.mark) {
             if (typeof mark2 !== "function") {
               throw new Error(`Invalid mark: ${mark2}, 'mark' should be a function.`);
             }
-            const result3 = mark2(value, types2);
+            const result3 = mark2(value, types3);
             if (result3) {
               return result3;
             }
@@ -19461,7 +19461,7 @@ function Sphere3D() {
   }
   Sphere3D2.expandBySphere = expandBySphere;
   const tmpDir5 = Vec3();
-  function expand(out, sphere, delta2) {
+  function expand2(out, sphere, delta2) {
     var _a, _b;
     Vec3.copy(out.center, sphere.center);
     out.radius = sphere.radius + delta2;
@@ -19496,7 +19496,7 @@ function Sphere3D() {
     }
     return out;
   }
-  Sphere3D2.expand = expand;
+  Sphere3D2.expand = expand2;
   function exactEquals(a8, b16) {
     return a8.radius === b16.radius && Vec3.exactEquals(a8.center, b16.center);
   }
@@ -19651,12 +19651,12 @@ function Box3D() {
     return box4;
   }
   Box3D2.add = add;
-  function expand(out, box4, delta2) {
+  function expand2(out, box4, delta2) {
     Vec3.sub(out.min, box4.min, delta2);
     Vec3.add(out.max, box4.max, delta2);
     return out;
   }
-  Box3D2.expand = expand;
+  Box3D2.expand = expand2;
   function expandUniformly(out, box4, delta2) {
     Vec3.subScalar(out.min, box4.min, delta2);
     Vec3.addScalar(out.max, box4.max, delta2);
@@ -22346,8 +22346,8 @@ var Type;
     return { kind: "container", namespace, name, child, alias };
   }
   Type2.Container = Container;
-  function Union(types2) {
-    return { kind: "union", types: types2 };
+  function Union(types3) {
+    return { kind: "union", types: types3 };
   }
   Type2.Union = Union;
   function OneOf(namespace, name, type3, values2) {
@@ -26856,8 +26856,8 @@ function computeInterUnitBonds(structure, props) {
       const notIonA = !Unit.isAtomic(a8) || mtA[a8.residueIndex[a8.elements[0]]] !== MoleculeType.Ion;
       const notIonB = !Unit.isAtomic(b16) || mtB[b16.residueIndex[b16.elements[0]]] !== MoleculeType.Ion;
       const notIon = notIonA && notIonB;
-      const check = (notWater || !p6.ignoreWater) && (notIon || !p6.ignoreIon);
-      if (!check) {
+      const check2 = (notWater || !p6.ignoreWater) && (notIon || !p6.ignoreIon);
+      if (!check2) {
         return hasCommonStructConnRecord(a8, b16);
       }
       return true;
@@ -34949,7 +34949,7 @@ var MinMaxDist;
     return withinRange ? Result2.WithinMax : Result2.Miss;
   }
   const distPivot = Vec3();
-  function check(ctx, a8, b16, minDist, maxDist, elementRadius) {
+  function check2(ctx, a8, b16, minDist, maxDist, elementRadius) {
     if (a8.elementCount === 0 || b16.elementCount === 0)
       return 0;
     const { units } = a8;
@@ -34971,7 +34971,7 @@ var MinMaxDist;
     }
     return withinRange;
   }
-  MinMaxDist2.check = check;
+  MinMaxDist2.check = check2;
 })(MinMaxDist || (MinMaxDist = {}));
 var MaxRadiusDist;
 (function(MaxRadiusDist2) {
@@ -34996,7 +34996,7 @@ var MaxRadiusDist;
     return false;
   }
   const distPivot = Vec3();
-  function check(ctx, a8, b16, maxDist, elementRadius) {
+  function check2(ctx, a8, b16, maxDist, elementRadius) {
     if (a8.elementCount === 0 || b16.elementCount === 0)
       return 0;
     const { units } = a8;
@@ -35014,7 +35014,7 @@ var MaxRadiusDist;
     }
     return false;
   }
-  MaxRadiusDist2.check = check;
+  MaxRadiusDist2.check = check2;
 })(MaxRadiusDist || (MaxRadiusDist = {}));
 
 // node_modules/molstar/lib/mol-model/structure/query/queries/filters.js
@@ -44486,13 +44486,13 @@ function getEntityData(data) {
   if (!data.entity.id.isDefined) {
     const entityIds2 = /* @__PURE__ */ new Set();
     const ids = [];
-    const types2 = [];
+    const types3 = [];
     const { label_entity_id, label_comp_id } = data.atom_site;
     for (let i = 0, il = data.atom_site._rowCount; i < il; i++) {
       const entityId = label_entity_id.value(i);
       if (!entityIds2.has(entityId)) {
         ids.push(entityId);
-        types2.push(getEntityType(label_comp_id.value(i)));
+        types3.push(getEntityType(label_comp_id.value(i)));
         entityIds2.add(entityId);
       }
     }
@@ -44501,7 +44501,7 @@ function getEntityData(data) {
       const entityId = sphere_entity_id.value(i);
       if (!entityIds2.has(entityId)) {
         ids.push(entityId);
-        types2.push("polymer");
+        types3.push("polymer");
         entityIds2.add(entityId);
       }
     }
@@ -44510,13 +44510,13 @@ function getEntityData(data) {
       const entityId = gaussian_entity_id.value(i);
       if (!entityIds2.has(entityId)) {
         ids.push(entityId);
-        types2.push("polymer");
+        types3.push("polymer");
         entityIds2.add(entityId);
       }
     }
     entityData = Table.ofPartialColumns(BasicSchema.entity, {
       id: Column.ofArray({ array: ids, schema: BasicSchema.entity.id }),
-      type: Column.ofArray({ array: types2, schema: BasicSchema.entity.type })
+      type: Column.ofArray({ array: types3, schema: BasicSchema.entity.type })
     }, ids.length);
   } else {
     entityData = data.entity;
@@ -51815,7 +51815,7 @@ function map3(project, thisArg) {
 }
 
 // node_modules/rxjs/dist/esm5/internal/operators/mergeInternals.js
-function mergeInternals(source, subscriber, project, concurrent, onBeforeNext, expand, innerSubScheduler, additionalFinalizer) {
+function mergeInternals(source, subscriber, project, concurrent, onBeforeNext, expand2, innerSubScheduler, additionalFinalizer) {
   var buffer = [];
   var active2 = 0;
   var index = 0;
@@ -51829,12 +51829,12 @@ function mergeInternals(source, subscriber, project, concurrent, onBeforeNext, e
     return active2 < concurrent ? doInnerSub(value) : buffer.push(value);
   };
   var doInnerSub = function(value) {
-    expand && subscriber.next(value);
+    expand2 && subscriber.next(value);
     active2++;
     var innerComplete = false;
     innerFrom(project(value, index++)).subscribe(createOperatorSubscriber(subscriber, function(innerValue) {
       onBeforeNext === null || onBeforeNext === void 0 ? void 0 : onBeforeNext(innerValue);
-      if (expand) {
+      if (expand2) {
         outerNext(innerValue);
       } else {
         subscriber.next(innerValue);
@@ -53229,13 +53229,13 @@ var Renderer;
       state.frontFace(gl.CCW);
       state.cullFace(gl.BACK);
     };
-    const renderSolidInteriorCaps = (renderables, check, variant, mode) => {
+    const renderSolidInteriorCaps = (renderables, check2, variant, mode) => {
       if (!solidInteriorCapSupported)
         return;
       let hasCaps = false;
       for (let i = 0, il = renderables.length; i < il; ++i) {
         const r = renderables[i];
-        if (!hasSolidInteriorCap(r) || !check(r))
+        if (!hasSolidInteriorCap(r) || !check2(r))
           continue;
         if (!hasCaps) {
           if (!canRenderSolidInteriorCaps())
@@ -75507,8 +75507,8 @@ var StateSelection;
   }
   StateSelection2.ancestor = ancestor;
   registerModifier("ancestorOfType", ancestorOfType);
-  function ancestorOfType(b16, types2) {
-    return unique(mapObject(b16, (n, s) => findAncestorOfType(s.tree, s.cells, n.transform.ref, types2)));
+  function ancestorOfType(b16, types3) {
+    return unique(mapObject(b16, (n, s) => findAncestorOfType(s.tree, s.cells, n.transform.ref, types3)));
   }
   StateSelection2.ancestorOfType = ancestorOfType;
   registerModifier("ancestorWithTransformer", ancestorWithTransformer);
@@ -75527,8 +75527,8 @@ var StateSelection;
   }
   StateSelection2.root = root;
   registerModifier("rootOfType", rootOfType);
-  function rootOfType(b16, types2) {
-    return unique(mapObject(b16, (n, s) => findRootOfType(s.tree, s.cells, n.transform.ref, types2)));
+  function rootOfType(b16, types3) {
+    return unique(mapObject(b16, (n, s) => findRootOfType(s.tree, s.cells, n.transform.ref, types3)));
   }
   StateSelection2.rootOfType = rootOfType;
   registerModifier("parent", parent);
@@ -75564,21 +75564,21 @@ var StateSelection;
     return findAncestor(tree, cells, root2, Array.isArray(transfomers) ? (cell) => transfomers.indexOf(cell.transform.transformer) >= 0 : (cell) => cell.transform.transformer === transfomers);
   }
   StateSelection2.findAncestorWithTransformer = findAncestorWithTransformer;
-  function findAncestorOfType(tree, cells, root2, types2) {
-    return findAncestor(tree, cells, root2, _testTypes(types2));
+  function findAncestorOfType(tree, cells, root2, types3) {
+    return findAncestor(tree, cells, root2, _testTypes(types3));
   }
   StateSelection2.findAncestorOfType = findAncestorOfType;
-  function findRootOfType(tree, cells, root2, types2) {
-    return findRoot(tree, cells, root2, _testTypes(types2));
+  function findRootOfType(tree, cells, root2, types3) {
+    return findRoot(tree, cells, root2, _testTypes(types3));
   }
   StateSelection2.findRootOfType = findRootOfType;
-  function _testTypes(types2) {
-    return Array.isArray(types2) ? (cell) => {
-      for (const t5 of types2) {
+  function _testTypes(types3) {
+    return Array.isArray(types3) ? (cell) => {
+      for (const t5 of types3) {
         if (t5.type === cell.obj.type)
           return true;
       }
-    } : (cell) => cell.obj.type === types2.type;
+    } : (cell) => cell.obj.type === types3.type;
   }
   function findUniqueTagsInSubtree(tree, root2, tags) {
     return StateTree.doPreOrder(tree, tree.transforms.get(root2), { refs: {}, tags }, _findUniqueTagsInSubtree).refs;
@@ -78408,9 +78408,9 @@ function createTypedArrayBufferContext(size4, type3) {
     values: makeTypedArray(type3, valuesBuffer)
   };
 }
-async function readTypedArray(ctx, file, position, byteCount, valueByteOffset, littleEndian) {
+async function readTypedArray(ctx, file, position, byteCount, valueByteOffset, littleEndian2) {
   await file.readBuffer(position, ctx.readBuffer, byteCount, valueByteOffset);
-  if (ctx.elementByteSize > 1 && (littleEndian !== void 0 && littleEndian !== SimpleBuffer.IsNativeEndianLittle || !SimpleBuffer.IsNativeEndianLittle)) {
+  if (ctx.elementByteSize > 1 && (littleEndian2 !== void 0 && littleEndian2 !== SimpleBuffer.IsNativeEndianLittle || !SimpleBuffer.IsNativeEndianLittle)) {
     SimpleBuffer.flipByteOrder(ctx.readBuffer, ctx.valuesBuffer, byteCount, ctx.elementByteSize, valueByteOffset);
   }
   return ctx.values;
@@ -78431,18 +78431,18 @@ async function readCcp4Header(file) {
     throw new Error('ccp4 format error, missing "MAP " string');
   }
   const MACHST = [buffer.readUInt8(53 * 4), buffer.readUInt8(53 * 4 + 1)];
-  let littleEndian = false;
+  let littleEndian2 = false;
   if (MACHST[0] === 68 && MACHST[1] === 65) {
-    littleEndian = true;
+    littleEndian2 = true;
   } else if (MACHST[0] === 17 && MACHST[1] === 17) {
-    littleEndian = false;
+    littleEndian2 = false;
   } else {
     const modeLE = buffer.readInt32LE(3 * 4);
     if (modeLE <= 16)
-      littleEndian = true;
+      littleEndian2 = true;
   }
-  const readInt = littleEndian ? (o) => buffer.readInt32LE(o * 4) : (o) => buffer.readInt32BE(o * 4);
-  const readFloat = littleEndian ? (o) => buffer.readFloatLE(o * 4) : (o) => buffer.readFloatBE(o * 4);
+  const readInt = littleEndian2 ? (o) => buffer.readInt32LE(o * 4) : (o) => buffer.readInt32BE(o * 4);
+  const readFloat = littleEndian2 ? (o) => buffer.readFloatLE(o * 4) : (o) => buffer.readFloatBE(o * 4);
   const header2 = {
     NC: readInt(0),
     NR: readInt(1),
@@ -78487,9 +78487,9 @@ async function readCcp4Header(file) {
     // TODO bytes 56 NLABL
     // TODO bytes 57-256 LABEL
   };
-  return { header: header2, littleEndian };
+  return { header: header2, littleEndian: littleEndian2 };
 }
-async function readCcp4Slices(header2, buffer, file, byteOffset, length2, littleEndian) {
+async function readCcp4Slices(header2, buffer, file, byteOffset, length2, littleEndian2) {
   if (isMapmode2to0(header2)) {
     const valueByteOffset = 3 * length2;
     await file.readBuffer(byteOffset, buffer.readBuffer, length2, valueByteOffset);
@@ -78500,7 +78500,7 @@ async function readCcp4Slices(header2, buffer, file, byteOffset, length2, little
       buffer.values[j] = b16 * int82[j] + b02;
     }
   } else {
-    await readTypedArray(buffer, file, byteOffset, length2, 0, littleEndian);
+    await readTypedArray(buffer, file, byteOffset, length2, 0, littleEndian2);
   }
 }
 function getCcp4DataType(mode) {
@@ -78533,7 +78533,7 @@ function getCcp4DataOffset(header2) {
 }
 async function parseInternal2(file, size4, ctx) {
   await ctx.update({ message: "Parsing CCP4/MRC/MAP file..." });
-  const { header: header2, littleEndian } = await readCcp4Header(file);
+  const { header: header2, littleEndian: littleEndian2 } = await readCcp4Header(file);
   const offset4 = getCcp4DataOffset(header2);
   const dataType = getCcp4DataType(header2.MODE);
   const valueType = getCcp4ValueType(header2);
@@ -78541,7 +78541,7 @@ async function parseInternal2(file, size4, ctx) {
   const elementByteSize = getElementByteSize(dataType);
   const byteCount = count4 * elementByteSize;
   const buffer = createTypedArrayBufferContext(count4, valueType);
-  readCcp4Slices(header2, buffer, file, offset4, byteCount, littleEndian);
+  readCcp4Slices(header2, buffer, file, offset4, byteCount, littleEndian2);
   const result2 = { header: header2, values: buffer.values, name: file.name };
   return result2;
 }
@@ -78582,8 +78582,8 @@ function parseBrixHeader(str13) {
     sigma: parseFloat(str13.substr(170, 12))
   };
 }
-function parseDsn6Header(buffer, littleEndian) {
-  const readInt = littleEndian ? (o) => buffer.readInt16LE(o * 2) : (o) => buffer.readInt16BE(o * 2);
+function parseDsn6Header(buffer, littleEndian2) {
+  const readInt = littleEndian2 ? (o) => buffer.readInt16LE(o * 2) : (o) => buffer.readInt16BE(o * 2);
   const factor = 1 / readInt(17);
   return {
     xStart: readInt(0),
@@ -78617,12 +78617,12 @@ async function readDsn6Header(file) {
   const { buffer } = await file.readBuffer(0, dsn6HeaderSize);
   const brixStr = uint8ToString(buffer);
   const isBrix = brixStr.startsWith(":-)");
-  const littleEndian = isBrix || buffer.readInt16LE(18 * 2) === 100;
-  const header2 = isBrix ? parseBrixHeader(brixStr) : parseDsn6Header(buffer, littleEndian);
-  return { header: header2, littleEndian };
+  const littleEndian2 = isBrix || buffer.readInt16LE(18 * 2) === 100;
+  const header2 = isBrix ? parseBrixHeader(brixStr) : parseDsn6Header(buffer, littleEndian2);
+  return { header: header2, littleEndian: littleEndian2 };
 }
-async function parseDsn6Values(header2, source, target, littleEndian) {
-  if (!littleEndian) {
+async function parseDsn6Values(header2, source, target, littleEndian2) {
+  if (!littleEndian2) {
     SimpleBuffer.flipByteOrderInPlace2(source.buffer);
   }
   const { divisor, summand, xExtent, yExtent, zExtent } = header2;
@@ -78663,11 +78663,11 @@ function getDsn6Counts(header2) {
 }
 async function parseInternal3(file, size4, ctx) {
   await ctx.update({ message: "Parsing DSN6/BRIX file..." });
-  const { header: header2, littleEndian } = await readDsn6Header(file);
+  const { header: header2, littleEndian: littleEndian2 } = await readDsn6Header(file);
   const { buffer } = await file.readBuffer(dsn6HeaderSize, size4 - dsn6HeaderSize);
   const { valueCount } = getDsn6Counts(header2);
   const values2 = new Float32Array(valueCount);
-  await parseDsn6Values(header2, buffer, values2, littleEndian);
+  await parseDsn6Values(header2, buffer, values2, littleEndian2);
   const result2 = { header: header2, values: values2, name: file.name };
   return result2;
 }
@@ -78878,7 +78878,7 @@ function getColumnSchema(type3) {
       return Column.Schema.float;
   }
 }
-function readBinaryValue(dv, offset4, type3, littleEndian) {
+function readBinaryValue(dv, offset4, type3, littleEndian2) {
   switch (type3) {
     case "char":
     case "int8":
@@ -78888,22 +78888,22 @@ function readBinaryValue(dv, offset4, type3, littleEndian) {
       return dv.getUint8(offset4);
     case "short":
     case "int16":
-      return dv.getInt16(offset4, littleEndian);
+      return dv.getInt16(offset4, littleEndian2);
     case "ushort":
     case "uint16":
-      return dv.getUint16(offset4, littleEndian);
+      return dv.getUint16(offset4, littleEndian2);
     case "int":
     case "int32":
-      return dv.getInt32(offset4, littleEndian);
+      return dv.getInt32(offset4, littleEndian2);
     case "uint":
     case "uint32":
-      return dv.getUint32(offset4, littleEndian);
+      return dv.getUint32(offset4, littleEndian2);
     case "float":
     case "float32":
-      return dv.getFloat32(offset4, littleEndian);
+      return dv.getFloat32(offset4, littleEndian2);
     case "double":
     case "float64":
-      return dv.getFloat64(offset4, littleEndian);
+      return dv.getFloat64(offset4, littleEndian2);
   }
 }
 function makeTypedArray2(type3, count4) {
@@ -78935,7 +78935,7 @@ function makeTypedArray2(type3, count4) {
   }
 }
 function parseBinaryTableElement(state, spec) {
-  const { elements, binaryData, littleEndian } = state;
+  const { elements, binaryData, littleEndian: littleEndian2 } = state;
   const { count: count4, properties: properties6 } = spec;
   const propertyCount = properties6.length;
   const propertyNames = [];
@@ -78948,7 +78948,7 @@ function parseBinaryTableElement(state, spec) {
   for (let i = 0; i < count4; i++) {
     for (let j = 0; j < propertyCount; j++) {
       const { type: type3 } = properties6[j];
-      arrays[j][i] = readBinaryValue(dv, state.binaryOffset, type3, littleEndian);
+      arrays[j][i] = readBinaryValue(dv, state.binaryOffset, type3, littleEndian2);
       state.binaryOffset += PlyTypeByteLength[type3];
     }
   }
@@ -78969,18 +78969,18 @@ function parseBinaryTableElement(state, spec) {
   });
 }
 function parseBinaryListElement(state, spec) {
-  const { elements, binaryData, littleEndian } = state;
+  const { elements, binaryData, littleEndian: littleEndian2 } = state;
   const { count: count4, property: property2 } = spec;
   const { countType, dataType } = property2;
   const dv = new DataView(binaryData.buffer, binaryData.byteOffset);
   const allEntries = [];
   const offsets = new Uint32Array(count4 + 1);
   for (let i = 0; i < count4; i++) {
-    const listCount = readBinaryValue(dv, state.binaryOffset, countType, littleEndian);
+    const listCount = readBinaryValue(dv, state.binaryOffset, countType, littleEndian2);
     state.binaryOffset += PlyTypeByteLength[countType];
     offsets[i + 1] = offsets[i] + listCount;
     for (let k = 0; k < listCount; k++) {
-      allEntries.push(readBinaryValue(dv, state.binaryOffset, dataType, littleEndian));
+      allEntries.push(readBinaryValue(dv, state.binaryOffset, dataType, littleEndian2));
       state.binaryOffset += PlyTypeByteLength[dataType];
     }
   }
@@ -80305,10 +80305,10 @@ function parseMtz(buffer, name) {
       if (magic.slice(0, 3) !== "MTZ") {
         return ReaderResult.error("Not an MTZ file: magic bytes mismatch.");
       }
-      const littleEndian = detectLittleEndian(buffer, buffer.length);
+      const littleEndian2 = detectLittleEndian(buffer, buffer.length);
       const view2 = new DataView(buffer.buffer, buffer.byteOffset);
-      const readInt32 = (byteOffset) => view2.getInt32(byteOffset, littleEndian);
-      const readFloat32 = (byteOffset) => view2.getFloat32(byteOffset, littleEndian);
+      const readInt32 = (byteOffset) => view2.getInt32(byteOffset, littleEndian2);
+      const readFloat32 = (byteOffset) => view2.getFloat32(byteOffset, littleEndian2);
       const headerWordPos = readInt32(4);
       const headerBytePos = (headerWordPos - 1) * 4;
       if (headerBytePos <= 0 || headerBytePos >= buffer.length) {
@@ -80452,7 +80452,7 @@ function parseMtz(buffer, name) {
         return ReaderResult.error(`MTZ file truncated: expected ${dataByteEnd} bytes for ${nReflections} \xD7 ${nColumns} reflections, got ${buffer.length}.`);
       }
       const data = new Float32Array(nValues);
-      if (littleEndian === SimpleBuffer.IsNativeEndianLittle) {
+      if (littleEndian2 === SimpleBuffer.IsNativeEndianLittle) {
         const src = new Float32Array(buffer.buffer, buffer.byteOffset + dataByteStart, nValues);
         data.set(src);
       } else {
@@ -96756,12 +96756,12 @@ var SimulariumFormat;
 function isMobileBrowser() {
   if (typeof navigator === "undefined" || typeof window === "undefined")
     return false;
-  let check = false;
+  let check2 = false;
   (function(a8) {
     if (/(android|bb\d+|meego).+mobile|avantgo|bada\/|blackberry|blazer|compal|elaine|fennec|hiptop|iemobile|ip(hone|od)|iris|kindle|lge |maemo|midp|mmp|mobile.+firefox|netfront|opera m(ob|in)i|palm( os)?|phone|p(ixi|re)\/|plucker|pocket|psp|series(4|6)0|symbian|treo|up\.(browser|link)|vodafone|wap|windows ce|xda|xiino/i.test(a8) || /1207|6310|6590|3gso|4thp|50[1-6]i|770s|802s|a wa|abac|ac(er|oo|s\-)|ai(ko|rn)|al(av|ca|co)|amoi|an(ex|ny|yw)|aptu|ar(ch|go)|as(te|us)|attw|au(di|\-m|r |s )|avan|be(ck|ll|nq)|bi(lb|rd)|bl(ac|az)|br(e|v)w|bumb|bw\-(n|u)|c55\/|capi|ccwa|cdm\-|cell|chtm|cldc|cmd\-|co(mp|nd)|craw|da(it|ll|ng)|dbte|dc\-s|devi|dica|dmob|do(c|p)o|ds(12|\-d)|el(49|ai)|em(l2|ul)|er(ic|k0)|esl8|ez([4-7]0|os|wa|ze)|fetc|fly(\-|_)|g1 u|g560|gene|gf\-5|g\-mo|go(\.w|od)|gr(ad|un)|haie|hcit|hd\-(m|p|t)|hei\-|hi(pt|ta)|hp( i|ip)|hs\-c|ht(c(\-| |_|a|g|p|s|t)|tp)|hu(aw|tc)|i\-(20|go|ma)|i230|iac( |\-|\/)|ibro|idea|ig01|ikom|im1k|inno|ipaq|iris|ja(t|v)a|jbro|jemu|jigs|kddi|keji|kgt( |\/)|klon|kpt |kwc\-|kyo(c|k)|le(no|xi)|lg( g|\/(k|l|u)|50|54|\-[a-w])|libw|lynx|m1\-w|m3ga|m50\/|ma(te|ui|xo)|mc(01|21|ca)|m\-cr|me(rc|ri)|mi(o8|oa|ts)|mmef|mo(01|02|bi|de|do|t(\-| |o|v)|zz)|mt(50|p1|v )|mwbp|mywa|n10[0-2]|n20[2-3]|n30(0|2)|n50(0|2|5)|n7(0(0|1)|10)|ne((c|m)\-|on|tf|wf|wg|wt)|nok(6|i)|nzph|o2im|op(ti|wv)|oran|owg1|p800|pan(a|d|t)|pdxg|pg(13|\-([1-8]|c))|phil|pire|pl(ay|uc)|pn\-2|po(ck|rt|se)|prox|psio|pt\-g|qa\-a|qc(07|12|21|32|60|\-[2-7]|i\-)|qtek|r380|r600|raks|rim9|ro(ve|zo)|s55\/|sa(ge|ma|mm|ms|ny|va)|sc(01|h\-|oo|p\-)|sdk\/|se(c(\-|0|1)|47|mc|nd|ri)|sgh\-|shar|sie(\-|m)|sk\-0|sl(45|id)|sm(al|ar|b3|it|t5)|so(ft|ny)|sp(01|h\-|v\-|v )|sy(01|mb)|t2(18|50)|t6(00|10|18)|ta(gt|lk)|tcl\-|tdg\-|tel(i|m)|tim\-|t\-mo|to(pl|sh)|ts(70|m\-|m3|m5)|tx\-9|up(\.b|g1|si)|utst|v400|v750|veri|vi(rg|te)|vk(40|5[0-3]|\-v)|vm40|voda|vulc|vx(52|53|60|61|70|80|81|83|85|98)|w3c(\-| )|webc|whit|wi(g |nc|nw)|wmlb|wonu|x700|yas\-|your|zeto|zte\-/i.test(a8.substr(0, 4)))
-      check = true;
+      check2 = true;
   })(navigator.userAgent || navigator.vendor || window.opera);
-  return check;
+  return check2;
 }
 function is_iOS() {
   if (typeof navigator === "undefined" || typeof window === "undefined")
@@ -126362,16 +126362,16 @@ var Features;
       get elementsIndex() {
         return elementsIndex || (elementsIndex = createElementsIndex(data, elementsCount));
       },
-      subset: (types2) => createSubset(data, types2)
+      subset: (types3) => createSubset(data, types3)
     };
   }
   Features2.create = create3;
-  function createSubset(data, types2) {
+  function createSubset(data, types3) {
     let lookup3d;
     const { count: count4, types: _types } = data;
     const _indices = [];
     for (let i = 0; i < count4; ++i) {
-      if (types2.has(_types[i]))
+      if (types3.has(_types[i]))
         _indices.push(i);
     }
     const indices2 = SortedArray.ofSortedArray(_indices);
@@ -126420,8 +126420,8 @@ var Features;
     return Vec3.distance(tmpVecA7, tmpVecB7);
   }
   Features2.distance = distance2;
-  function Provider(types2, add) {
-    return { types: new Set(types2), add };
+  function Provider(types3, add) {
+    return { types: new Set(types3), add };
   }
   Features2.Provider = Provider;
 })(Features || (Features = {}));
@@ -126431,7 +126431,7 @@ var FeaturesBuilder;
     const xCenters = ChunkedArray.create(Float32Array, 1, chunkSize, features ? features.x : initialCount);
     const yCenters = ChunkedArray.create(Float32Array, 1, chunkSize, features ? features.y : initialCount);
     const zCenters = ChunkedArray.create(Float32Array, 1, chunkSize, features ? features.z : initialCount);
-    const types2 = ChunkedArray.create(Uint8Array, 1, chunkSize, features ? features.types : initialCount);
+    const types3 = ChunkedArray.create(Uint8Array, 1, chunkSize, features ? features.types : initialCount);
     const groups = ChunkedArray.create(Uint8Array, 1, chunkSize, features ? features.groups : initialCount);
     const offsets = ChunkedArray.create(Uint32Array, 1, chunkSize, features ? features.offsets : initialCount);
     const members = ChunkedArray.create(Uint32Array, 1, chunkSize, features ? features.members : initialCount);
@@ -126458,7 +126458,7 @@ var FeaturesBuilder;
         const { count: count4 } = state;
         if (count4 === 0)
           return;
-        ChunkedArray.add(types2, type3);
+        ChunkedArray.add(types3, type3);
         ChunkedArray.add(groups, group);
         ChunkedArray.add(xCenters, state.x / count4);
         ChunkedArray.add(yCenters, state.y / count4);
@@ -126466,7 +126466,7 @@ var FeaturesBuilder;
         ChunkedArray.add(offsets, state.offset);
       },
       add: (type3, group, x, y, z, member) => {
-        ChunkedArray.add(types2, type3);
+        ChunkedArray.add(types3, type3);
         ChunkedArray.add(groups, group);
         ChunkedArray.add(xCenters, x);
         ChunkedArray.add(yCenters, y);
@@ -126485,7 +126485,7 @@ var FeaturesBuilder;
           y,
           z,
           count: count4,
-          types: ChunkedArray.compact(types2, true),
+          types: ChunkedArray.compact(types3, true),
           groups: ChunkedArray.compact(groups, true),
           offsets: ChunkedArray.compact(offsets, true),
           members: ChunkedArray.compact(members, true)
@@ -126725,12 +126725,12 @@ var IntraContactsBuilder;
   function create3(features, elementsCount) {
     const aIndices = [];
     const bIndices = [];
-    const types2 = [];
+    const types3 = [];
     return {
       add(indexA, indexB, type3) {
         aIndices[aIndices.length] = indexA;
         bIndices[bIndices.length] = indexB;
-        types2[types2.length] = type3;
+        types3[types3.length] = type3;
       },
       getContacts() {
         const builder = new IntAdjacencyGraph.EdgeBuilder(features.count, aIndices, bIndices);
@@ -126738,7 +126738,7 @@ var IntraContactsBuilder;
         const flag = new Int8Array(builder.slotCount);
         for (let i = 0, _i = builder.edgeCount; i < _i; i++) {
           builder.addNextEdge();
-          builder.assignProperty(type3, types2[i]);
+          builder.assignProperty(type3, types3[i]);
         }
         const graph = builder.createGraph({ type: type3, flag });
         let elementsIndex;
@@ -128066,7 +128066,7 @@ function weakHydrogenBondsRefiner(structure, interactions) {
     }
   };
 }
-function filterInter(types2, index, infoA, infoB, contacts) {
+function filterInter(types3, index, infoA, infoB, contacts) {
   const { offsets: offsetsA, feature: featureA } = infoA;
   const { offsets: offsetsB, feature: featureB } = infoB;
   for (let i = offsetsA[featureA], il = offsetsA[featureA + 1]; i < il; ++i) {
@@ -128074,7 +128074,7 @@ function filterInter(types2, index, infoA, infoB, contacts) {
     const indices2 = contacts.getContactIndicesForElement(aI, infoA.unit);
     for (let k = 0, kl = indices2.length; k < kl; ++k) {
       const cI = indices2[k];
-      if (types2.includes(contacts.edges[cI].props.type)) {
+      if (types3.includes(contacts.edges[cI].props.type)) {
         for (let j = offsetsB[featureB], jl = offsetsB[featureB + 1]; j < jl; ++j) {
           const bI = infoB.members[j];
           if (contacts.getContactIndicesForElement(bI, infoB.unit).includes(cI)) {
@@ -128086,7 +128086,7 @@ function filterInter(types2, index, infoA, infoB, contacts) {
     }
   }
 }
-function filterIntra(types2, index, infoA, infoB, contacts) {
+function filterIntra(types3, index, infoA, infoB, contacts) {
   const { edgeProps: { type: type3, flag }, elementsIndex: { offsets, indices: indices2 } } = contacts;
   const { offsets: offsetsA, feature: featureA } = infoA;
   const { offsets: offsetsB, feature: featureB } = infoB;
@@ -128094,7 +128094,7 @@ function filterIntra(types2, index, infoA, infoB, contacts) {
     const aI = infoA.members[i];
     for (let k = offsets[aI], kl = offsets[aI + 1]; k < kl; ++k) {
       const cI = indices2[k];
-      if (types2.includes(type3[cI])) {
+      if (types3.includes(type3[cI])) {
         for (let j = offsetsB[featureB], jl = offsetsB[featureB + 1]; j < jl; ++j) {
           const bI = infoB.members[j];
           for (let l = offsets[bI], ll = offsets[bI + 1]; l < ll; ++l) {
@@ -129069,7 +129069,7 @@ async function createIntraUnitInteractionsCylinderMesh(ctx, unit2, structure, th
   const interactions = InteractionsProvider.get(structure).value;
   const features = interactions.unitsFeatures.get(unit2.id);
   const contacts = interactions.unitsContacts.get(unit2.id);
-  const { x, y, z, members, offsets, types: types2 } = features;
+  const { x, y, z, members, offsets, types: types3 } = features;
   const { edgeCount, a: a8, b: b16, edgeProps: { flag, type: type3 } } = contacts;
   const { sizeFactor, ignoreHydrogens, ignoreHydrogensVariant, parentDisplay } = props;
   if (!edgeCount)
@@ -129092,7 +129092,7 @@ async function createIntraUnitInteractionsCylinderMesh(ctx, unit2, structure, th
         Vec3.copy(posA2, pA);
         Vec3.copy(posB2, pB);
         const donorType = t5 === InteractionType.HydrogenBond ? FeatureType.HydrogenDonor : FeatureType.WeakHydrogenDonor;
-        const isHydrogenDonorA = types2[offsets[a8[edgeIndex]]] === donorType;
+        const isHydrogenDonorA = types3[offsets[a8[edgeIndex]]] === donorType;
         if (isHydrogenDonorA) {
           eachIntraBondedAtom2(unit2, idxA, (_, idx) => {
             if (isHydrogen2(structure, unit2, elements[idx], "all")) {
@@ -132965,10 +132965,10 @@ var Interactions2 = PluginBehavior.create({
                 const groupLabels = [];
                 const label2 = [];
                 const idx = OrderedSet.start(e.indices);
-                const { types: types2, groups, elementsIndex: { indices: indices2, offsets } } = features;
+                const { types: types3, groups, elementsIndex: { indices: indices2, offsets } } = features;
                 for (let i = offsets[idx], il = offsets[idx + 1]; i < il; ++i) {
                   const f = indices2[i];
-                  const type3 = types2[f];
+                  const type3 = types3[f];
                   const group = groups[f];
                   if (type3)
                     typeLabels.push(featureTypeLabel(type3));
@@ -139033,9 +139033,9 @@ var LociLabelManager = class {
 
 // node_modules/molstar/lib/mol-plugin-state/helpers/structure-overpaint.js
 var OverpaintManagerTag = "overpaint-controls";
-async function setStructureOverpaint(plugin, components, color, lociGetter, types2) {
+async function setStructureOverpaint(plugin, components, color, lociGetter, types3) {
   await eachRepr(plugin, components, async (update10, repr, overpaintCell) => {
-    if (types2 && types2.length > 0 && !types2.includes(repr.params.values.type.name))
+    if (types3 && types3.length > 0 && !types3.includes(repr.params.values.type.name))
       return;
     const structure = repr.obj.data.sourceData;
     const loci = await lociGetter(structure.root);
@@ -139075,9 +139075,9 @@ function getFilteredBundle(layers, structure) {
 
 // node_modules/molstar/lib/mol-plugin-state/helpers/structure-clipping.js
 var ClippingManagerTag = "clipping-controls";
-async function setStructureClipping(plugin, components, groups, lociGetter, types2) {
+async function setStructureClipping(plugin, components, groups, lociGetter, types3) {
   await eachRepr2(plugin, components, async (update10, repr, clippingCell) => {
-    if (types2 && types2.length > 0 && !types2.includes(repr.params.values.type.name))
+    if (types3 && types3.length > 0 && !types3.includes(repr.params.values.type.name))
       return;
     const structure = repr.obj.data.sourceData;
     const loci = await lociGetter(structure.root);
@@ -139116,9 +139116,9 @@ function getFilteredBundle2(layers, structure) {
 
 // node_modules/molstar/lib/mol-plugin-state/helpers/structure-transparency.js
 var TransparencyManagerTag = "transparency-controls";
-async function setStructureTransparency(plugin, components, value, lociGetter, types2) {
+async function setStructureTransparency(plugin, components, value, lociGetter, types3) {
   await eachRepr3(plugin, components, async (update10, repr, transparencyCell) => {
-    if (types2 && types2.length > 0 && !types2.includes(repr.params.values.type.name))
+    if (types3 && types3.length > 0 && !types3.includes(repr.params.values.type.name))
       return;
     const structure = repr.obj.data.sourceData;
     const loci = await lociGetter(structure.root);
@@ -139138,9 +139138,9 @@ async function setStructureTransparency(plugin, components, value, lociGetter, t
     }
   });
 }
-async function clearStructureTransparency(plugin, components, types2) {
+async function clearStructureTransparency(plugin, components, types3) {
   await eachRepr3(plugin, components, async (update10, repr, transparencyCell) => {
-    if (types2 && types2.length > 0 && !types2.includes(repr.params.values.type.name))
+    if (types3 && types3.length > 0 && !types3.includes(repr.params.values.type.name))
       return;
     if (transparencyCell) {
       update10.delete(transparencyCell.transform.ref);
@@ -139166,9 +139166,9 @@ function getFilteredBundle3(layers, structure) {
 
 // node_modules/molstar/lib/mol-plugin-state/helpers/structure-substance.js
 var SubstanceManagerTag = "substance-controls";
-async function setStructureSubstance(plugin, components, material, lociGetter, types2) {
+async function setStructureSubstance(plugin, components, material, lociGetter, types3) {
   await eachRepr4(plugin, components, async (update10, repr, substanceCell) => {
-    if (types2 && types2.length > 0 && !types2.includes(repr.params.values.type.name))
+    if (types3 && types3.length > 0 && !types3.includes(repr.params.values.type.name))
       return;
     const structure = repr.obj.data.sourceData;
     const loci = await lociGetter(structure.root);
@@ -139208,9 +139208,9 @@ function getFilteredBundle4(layers, structure) {
 
 // node_modules/molstar/lib/mol-plugin-state/helpers/structure-emissive.js
 var EmissiveManagerTag = "emissive-controls";
-async function setStructureEmissive(plugin, components, value, lociGetter, types2) {
+async function setStructureEmissive(plugin, components, value, lociGetter, types3) {
   await eachRepr5(plugin, components, async (update10, repr, emissiveCell) => {
-    if (types2 && types2.length > 0 && !types2.includes(repr.params.values.type.name))
+    if (types3 && types3.length > 0 && !types3.includes(repr.params.values.type.name))
       return;
     const structure = repr.obj.data.sourceData;
     const loci = await lociGetter(structure.root);
@@ -139249,9 +139249,9 @@ function getFilteredBundle5(layers, structure) {
 
 // node_modules/molstar/lib/mol-plugin-state/helpers/structure-wiggle.js
 var WiggleManagerTag = "wiggle-controls";
-async function setStructureWiggle(plugin, components, value, lociGetter, types2) {
+async function setStructureWiggle(plugin, components, value, lociGetter, types3) {
   await eachRepr6(plugin, components, async (update10, repr, wiggleCell) => {
-    if (types2 && types2.length > 0 && !types2.includes(repr.params.values.type.name))
+    if (types3 && types3.length > 0 && !types3.includes(repr.params.values.type.name))
       return;
     const structure = repr.obj.data.sourceData;
     const loci = await lociGetter(structure.root);
@@ -139747,11 +139747,11 @@ var StructureComponentManager = class _StructureComponentManager extends Statefu
   }
   StructureComponentManager2.getRepresentationTypes = getRepresentationTypes;
   function getRepresentationTypesSelect(plugin, pivot, custom, label2) {
-    const types2 = [
+    const types3 = [
       ...custom,
       ...getRepresentationTypes(plugin, pivot)
     ];
-    return ParamDefinition.Select(types2[0][0], types2, { label: label2 });
+    return ParamDefinition.Select(types3[0][0], types3, { label: label2 });
   }
 })(StructureComponentManager || (StructureComponentManager = {}));
 
@@ -159242,7 +159242,7 @@ async function waitForSmaaTextures(pass, signals = [], timeoutMs = 5e3) {
       else resolve();
     };
     const cancel = () => finish(abortError());
-    const check = () => {
+    const check2 = () => {
       try {
         if (aborted()) {
           cancel();
@@ -159252,14 +159252,14 @@ async function waitForSmaaTextures(pass, signals = [], timeoutMs = 5e3) {
           finish();
           return;
         }
-        poll = setTimeout(check, 16);
+        poll = setTimeout(check2, 16);
       } catch (error2) {
         finish(error2 instanceof Error ? error2 : new Error("Image assets could not be inspected."));
       }
     };
     for (const signal of signals) signal.addEventListener("abort", cancel, { once: true });
     deadline = setTimeout(() => finish(new Error("SMAA image assets did not finish loading; PNG was not rendered.")), timeoutMs);
-    check();
+    check2();
   });
 }
 
@@ -163031,9 +163031,9 @@ async function loadStructureFromMolSysPayload(plugin, payload, label2, options) 
 }
 function molSysBasicData(atoms2, atomSite) {
   const basic = createBasic({ atom_site: atomSite }, true);
-  const { entity_types: types2, entity_index: indices2, entity_id: ids, group_type: groups } = atoms2;
+  const { entity_types: types3, entity_index: indices2, entity_id: ids, group_type: groups } = atoms2;
   const n = atomSite._rowCount;
-  if (!types2?.length || indices2?.length !== n || ids?.length !== n || groups?.length !== n) return basic;
+  if (!types3?.length || indices2?.length !== n || ids?.length !== n || groups?.length !== n) return basic;
   const capped = /* @__PURE__ */ new Set(), amino = /* @__PURE__ */ new Set();
   const owner = /* @__PURE__ */ new Map();
   for (let i = 0; i < n; i++) {
@@ -163050,7 +163050,7 @@ function molSysBasicData(atoms2, atomSite) {
   for (const id of capped) {
     const index = owner.get(id);
     if (index == null || !amino.has(id)) continue;
-    if (types2[index] === "peptide" || types2[index] === "protein") polymers.add(id);
+    if (types3[index] === "peptide" || types3[index] === "protein") polymers.add(id);
   }
   if (!polymers.size) return basic;
   const { data } = getEntityData(basic);
@@ -170001,7 +170001,7 @@ var StateHandlers = class {
    */
   wholeRepresentationTypes(atomIndices) {
     const seen = /* @__PURE__ */ new Set();
-    const types2 = [];
+    const types3 = [];
     const regionAtomSet = atomIndices ? new Set(atomIndices) : null;
     for (const ref of this.globalReprs) {
       const cell = this.plugin.state.data.cells.get(ref);
@@ -170017,9 +170017,9 @@ var StateHandlers = class {
       const name = type3?.name;
       if (typeof name !== "string" || name === "" || seen.has(name)) continue;
       seen.add(name);
-      types2.push({ name, typeParams: type3?.params ?? {} });
+      types3.push({ name, typeParams: type3?.params ?? {} });
     }
-    return types2;
+    return types3;
   }
   async addInheritedRegionRepresentations(componentRef, tag2, params, atomIndices) {
     const inheritedTypes = this.wholeRepresentationTypes(atomIndices);
@@ -184122,16 +184122,16 @@ var LoadFilePicker = class {
           const label2 = document.createElement("label");
           label2.title = entry.path;
           label2.style.overflowWrap = "anywhere";
-          const check = document.createElement("input");
-          check.type = "checkbox";
-          check.checked = this.selected.has(entry.path);
-          check.addEventListener("change", () => {
-            if (check.checked) this.selected.add(entry.path);
+          const check2 = document.createElement("input");
+          check2.type = "checkbox";
+          check2.checked = this.selected.has(entry.path);
+          check2.addEventListener("change", () => {
+            if (check2.checked) this.selected.add(entry.path);
             else this.selected.delete(entry.path);
             this.refreshControls();
             this.status.textContent = `${this.selected.size} file(s) selected.`;
           });
-          label2.append(check, document.createTextNode(" " + entry.name));
+          label2.append(check2, document.createTextNode(" " + entry.name));
           this.entries.appendChild(label2);
         }
       }
@@ -200088,6 +200088,159 @@ var ValueError = class extends Error {
   }
 };
 
+// src/messages/typed-topology.ts
+var TOPOLOGY_VERSION = 2;
+var domains2 = ["atom", "group", "chain", "molecule", "entity", "component", "bond"];
+var types2 = { uint8: Uint8Array, uint16: Uint16Array, uint32: Uint32Array, int32: Int32Array };
+var littleEndian = new Uint8Array(new Uint16Array([1]).buffer)[0] === 1;
+function check(condition, field2) {
+  if (!condition) throw new Error(`Invalid typed topology: ${field2}`);
+}
+var Reader = class {
+  constructor(header2, buffers) {
+    this.header = header2;
+    this.buffers = buffers;
+    this.used = /* @__PURE__ */ new Set();
+    this.columns = /* @__PURE__ */ new Set();
+  }
+  read(index, dtype, count4) {
+    const buffer = this.buffers[index];
+    check(
+      Number.isInteger(index) && index >= 0 && buffer instanceof DataView && !this.used.has(index),
+      "missing or repeated buffer"
+    );
+    check(buffer.buffer instanceof ArrayBuffer, "expected a local ArrayBuffer");
+    this.used.add(index);
+    check(typeof dtype === "string" && Object.hasOwn(types2, dtype), "integer dtype");
+    const View = types2[dtype];
+    const width = View.BYTES_PER_ELEMENT;
+    const length2 = buffer.byteLength / width;
+    check(Number.isInteger(length2) && (count4 === void 0 || length2 === count4), "buffer length");
+    if (buffer.byteOffset % width !== 0) {
+      return new View(buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength));
+    }
+    return new View(buffer.buffer, buffer.byteOffset, length2);
+  }
+  dictionary(ref, count4) {
+    const offsets = this.read(ref.offsets, "uint32");
+    const bytes = this.read(ref.utf8, "uint8");
+    check(offsets.length >= 2 && offsets.length <= count4 + 1 && offsets[0] === 0 && offsets[offsets.length - 1] === bytes.length, "dictionary extent");
+    const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
+    const words = [];
+    for (let i = 1; i < offsets.length; i++) {
+      check(offsets[i - 1] <= offsets[i], "dictionary offsets");
+      words.push(decoder.decode(bytes.subarray(offsets[i - 1], offsets[i])));
+    }
+    return words;
+  }
+  column(name, domain, kind = "int", parent) {
+    const { rows, columns } = this.header;
+    const count4 = rows[domain];
+    check(Object.hasOwn(columns, name), name);
+    this.columns.add(name);
+    const field2 = columns[name];
+    if (field2 === null) return () => null;
+    check(Object.keys(field2).every((k) => ["values", "dtype", "validity", "dictionary"].includes(k)), name + " descriptor");
+    const data = this.read(field2.values, field2.dtype, count4);
+    check(field2.dictionary !== void 0 === (kind === "text"), name + " logical type");
+    const words = kind === "text" ? this.dictionary(field2.dictionary, count4) : null;
+    const bits = field2.validity === void 0 ? null : this.read(field2.validity, "uint8", Math.ceil(count4 / 8));
+    const valid = (i) => !bits || Boolean(bits[i >> 3] & 1 << (i & 7));
+    const bound = words ? words.length : parent ? rows[parent] : void 0;
+    if (bound !== void 0) {
+      for (let i = 0; i < count4; i++) {
+        check(!valid(i) || data[i] >= 0 && data[i] < bound, name + " index");
+      }
+    }
+    return (i) => i === null || !valid(i) ? null : words ? words[data[i]] : data[i];
+  }
+  finish() {
+    check(this.columns.size === Object.keys(this.header.columns).length, "unknown column");
+    check(this.used.size === this.buffers.length, "unreferenced buffers");
+  }
+};
+function expand(count4, value) {
+  const result2 = new Array(count4);
+  for (let i = 0; i < count4; i++) result2[i] = value(i);
+  return result2;
+}
+function decodeTypedTopology(header2, buffers, nAtoms) {
+  check(header2?.version === TOPOLOGY_VERSION && header2.endianness === "little" && littleEndian, "version or endianness");
+  const { rows, columns } = header2;
+  check(rows && rows.atom === nAtoms && nAtoms > 0 && columns, "atom count");
+  for (const domain of domains2) {
+    check(Number.isSafeInteger(rows[domain]) && rows[domain] >= 0, domain + " count");
+  }
+  const bytes = buffers.reduce((sum, b16) => sum + b16.byteLength, 0);
+  check(rows.atom <= bytes && (!Object.hasOwn(columns, "entity_types") || rows.entity <= bytes), "row extent");
+  const reader = new Reader(header2, buffers);
+  const atomId2 = reader.column("atom_id", "atom");
+  const atomName = reader.column("atom_name", "atom", "text");
+  const symbol2 = reader.column("element_symbol", "atom", "text");
+  const charge = reader.column("formal_charge", "atom");
+  const group = reader.column("residue_index", "atom", "int", "group");
+  const chain2 = reader.column("chain_index", "atom", "int", "chain");
+  const molecule = reader.column("molecule_id", "atom", "int", "molecule");
+  const component = reader.column("component_id", "atom", "int", "component");
+  const residueId = reader.column("residue_id", "group");
+  const residueName = reader.column("residue_name", "group", "text");
+  const groupType = reader.column("group_type", "group", "text");
+  const chainId = reader.column("chain_id", "chain", "text");
+  const moleculeName = reader.column("molecule_name", "molecule", "text");
+  const entity2 = reader.column("entity_index", "molecule", "int", "entity");
+  const entityId = reader.column("entity_id", "entity", "text");
+  const componentName = reader.column("component_name", "component", "text");
+  const entityType = Object.hasOwn(columns, "entity_types") ? reader.column("entity_types", "entity", "text") : null;
+  let bonds;
+  if (rows.bond) {
+    const endpoints = (name) => {
+      const index = reader.column(name, "bond", "int", "atom");
+      check(columns[name] && columns[name].validity === void 0, "nullable bond endpoint");
+      return expand(rows.bond, (i) => index(i));
+    };
+    bonds = { indexA: endpoints("indexA"), indexB: endpoints("indexB") };
+    if (Object.hasOwn(columns, "order")) {
+      const order = reader.column("order", "bond");
+      bonds.order = expand(rows.bond, (i) => order(i) ?? 1);
+    }
+    if (Object.hasOwn(columns, "type")) {
+      const type3 = reader.column("type", "bond", "text");
+      bonds.type = expand(rows.bond, (i) => type3(i) ?? "");
+    }
+  }
+  reader.finish();
+  const atomRows = (fn) => expand(nAtoms, fn);
+  const unassigned = (parent) => {
+    const missing = [];
+    for (let i = 0; i < nAtoms; i++) if (parent(i) === null) missing.push(i);
+    return missing.length === nAtoms ? "all" : missing;
+  };
+  const entityIndex2 = atomRows((i) => entity2(molecule(i)));
+  const atoms2 = {
+    atom_id: atomRows((i) => atomId2(i) ?? i + 1),
+    atom_name: atomRows((i) => atomName(i) ?? `A${i + 1}`),
+    element_symbol: atomRows((i) => symbol2(i) ?? "C"),
+    formal_charge: atomRows((i) => charge(i) ?? 0),
+    residue_index: atomRows((i) => group(i) ?? 0),
+    chain_index: atomRows((i) => chain2(i) ?? 0),
+    unassigned_scope_atoms: { group: unassigned(group), chain: unassigned(chain2) },
+    residue_id: atomRows((i) => residueId(group(i)) ?? 1),
+    residue_name: atomRows((i) => residueName(group(i)) ?? "RES"),
+    group_type: atomRows((i) => groupType(group(i)) ?? ""),
+    chain_id: atomRows((i) => chainId(chain2(i)) ?? "A"),
+    molecule_id: atomRows((i) => molecule(i) ?? 0),
+    molecule_name: atomRows((i) => moleculeName(molecule(i)) ?? "Molecule"),
+    entity_index: entityIndex2,
+    entity_id: atomRows((i) => entityId(entityIndex2[i]) ?? "1"),
+    component_id: atomRows((i) => component(i) ?? 0),
+    component_name: atomRows((i) => componentName(component(i)) ?? "Component")
+  };
+  if (entityType && atoms2.group_type.includes("terminal capping")) {
+    atoms2.entity_types = expand(rows.entity, entityType);
+  }
+  return { atoms: atoms2, bonds };
+}
+
 // src/messages/array-native-stream.ts
 function bindStreamEventToEndpoint(event, endpointId) {
   return { ...event, target_endpoint_id: endpointId };
@@ -200101,7 +200254,7 @@ function positiveInteger(value, name) {
 function metadataKinds(metadata) {
   const nAtoms = positiveInteger(metadata.n_atoms, "n_atoms");
   const nStructures = positiveInteger(metadata.n_structures, "n_structures");
-  if (metadata.protocol_version !== ARRAY_NATIVE_PROTOCOL_VERSION || !metadata.atoms || metadata.atoms.atom_id?.length !== nAtoms) {
+  if (metadata.protocol_version !== ARRAY_NATIVE_PROTOCOL_VERSION) {
     throw new Error("Invalid array-native stream metadata");
   }
   const kinds = /* @__PURE__ */ new Set();
@@ -200153,7 +200306,7 @@ var ArrayNativeStreamReceiver = class {
   async handle(message, buffers = []) {
     try {
       if (message.op === "structure_data_begin") {
-        this.begin(message);
+        this.begin(message, buffers);
         return;
       }
       if (message.op === "structure_data_cancel") {
@@ -200184,7 +200337,7 @@ var ArrayNativeStreamReceiver = class {
     this.endpointIdentity = null;
     this.latestGeneration = 0;
   }
-  begin(message) {
+  begin(message, buffers) {
     if (message.protocol_version !== ARRAY_NATIVE_PROTOCOL_VERSION) {
       throw new Error(`Unsupported array-native stream version ${message.protocol_version}`);
     }
@@ -200199,10 +200352,16 @@ var ArrayNativeStreamReceiver = class {
     const kinds = metadataKinds(message.metadata);
     const nAtoms = message.metadata.n_atoms;
     const nStructures = message.metadata.n_structures;
+    const { atoms: atoms2, bonds, topology } = message.metadata;
+    if (topology === void 0 ? buffers.length || atoms2?.atom_id?.length !== nAtoms : atoms2 !== void 0 || bonds !== void 0) {
+      throw new Error("Invalid array-native stream metadata");
+    }
+    const decoded = topology === void 0 ? { atoms: atoms2, bonds } : decodeTypedTopology(topology, buffers, nAtoms);
     this.endpointIdentity = incomingIdentity;
     this.latestGeneration = message.generation;
     this.active = {
       begin: { ...message, chunk_count: chunkCount },
+      topology: decoded,
       nextChunkId: 0,
       nextStructureStart: 0,
       coordinates: new Float32Array(nStructures * nAtoms * 3),
@@ -200276,8 +200435,7 @@ var ArrayNativeStreamReceiver = class {
     }
     this.active = null;
     await this.onComplete(active2.begin, {
-      atoms: active2.begin.metadata.atoms,
-      bonds: active2.begin.metadata.bonds,
+      ...active2.topology,
       meta: active2.begin.metadata.meta,
       nAtoms: active2.begin.metadata.n_atoms,
       nStructures: active2.begin.metadata.n_structures,
@@ -206500,6 +206658,7 @@ function render({ model, el, runtimeSource }) {
         canvas_mount_id: collectionMountId,
         capabilities: {
           binary_structure_data: binaryStructureData,
+          binary_topology: [TOPOLOGY_VERSION],
           max_buffer_bytes: 16 * 1024 * 1024,
           transferable_array_buffer: false,
           visual_state_capture: [1, 2],

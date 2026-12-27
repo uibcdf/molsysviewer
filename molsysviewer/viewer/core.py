@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import base64
 import json
+import os
 import re
 import time
 import uuid
@@ -45,6 +46,7 @@ from ..interaction_targets import InteractionTarget
 from ..interactions import InteractionsManager
 from ..layers import Layer, LayersManager, SceneObject
 from ..loaders._chemical_state import require_projection_state
+from ..loaders._typed_topology import TOPOLOGY_VERSION
 from ..loaders.array_native_molsys import (
     ARRAY_NATIVE_PROTOCOL_VERSION,
     serialize_array_native_molsys,
@@ -1164,7 +1166,7 @@ class View(
         if (
             not bool(getattr(self.widget, "supports_array_native_buffers", False))
             or not isinstance(versions, (list, tuple))
-            or ARRAY_NATIVE_PROTOCOL_VERSION not in versions
+            or not any(type(version) is int and version == ARRAY_NATIVE_PROTOCOL_VERSION for version in versions)
         ):
             return None
         max_buffer_bytes = self._frontend_capabilities.get("max_buffer_bytes")
@@ -1259,7 +1261,20 @@ class View(
         transfer: StructureTransfer | None = None
         manager: StructureTransferManager | None = None
         try:
-            payload = serialize_array_native_molsys(self._molsys, chemical_state=self._chemical_state)
+            # Experimental on the primary AnyWidget stream only. A host's
+            # capabilities do not negotiate a protocol for a relayed popup.
+            versions = self._frontend_capabilities.get("binary_topology")
+            typed = (
+                target_endpoint_id is None
+                and os.environ.get("MOLSYSVIEWER_EXPERIMENTAL_TYPED_TOPOLOGY") == "1"
+                and isinstance(versions, (tuple, list))
+                and any(type(version) is int and version == TOPOLOGY_VERSION for version in versions)
+            )
+            payload = serialize_array_native_molsys(
+                self._molsys,
+                chemical_state=self._chemical_state,
+                topology_buffer_limit=max_buffer_bytes if typed else None,
+            )
             metadata = payload.metadata
             n_structures = int(metadata["n_structures"])
             bytes_per_structure = max(int(array.nbytes // n_structures) for array in payload.arrays)
@@ -1326,7 +1341,7 @@ class View(
                 payload=payload,
                 target_endpoint_id=target_endpoint_id,
             )
-            self._transmit_widget_message(transfer.begin_message)
+            self._transmit_widget_message(transfer.begin_message, list(payload.topology_buffers) or None)
             return True
         except Exception as exc:
             if transfer is not None and manager is not None:

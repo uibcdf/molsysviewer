@@ -171,6 +171,46 @@ Capabilities are endpoint-local. AnyWidget, Qt, docs, embedded canvases, and
 popup canvases may select different transport adapters without changing the
 scientific model.
 
+### Experimental topology v2 on a v1 stream
+
+The primary AnyWidget advertises `binary_topology: [2]` independently
+of `binary_structure_data: [1]`. The Python process must also set
+`MOLSYSVIEWER_EXPERIMENTAL_TYPED_TOPOLOGY=1` for the development comparison.
+Ordinary use retains v1. A popup has its own generation and stays on v1.
+The Qt scheme, remote preview, embedded scenes, session files and JSON
+history do not need the extension.
+
+Only `structure_data_begin` changes. Its `metadata.topology` replaces
+the inline `atoms` and `bonds` fields. This field carries version 2,
+little endianness, domain sizes in `rows` and named `columns`. Buffer
+indices are local to this packet. Each column addresses one domain in
+source order. Atom rows refer independently to group, chain, molecule
+and chemical component rows because a group can span chains and an
+atom can belong to a molecule without a group. Molecules refer to
+entities. Labels and IDs are values, never join keys. State-local
+bond endpoints refer to atom positions and retain the stored edge order.
+
+Each non-null column names an integer dtype and a values buffer.
+A categorical column adds a dictionary with uint32 byte offsets
+(including the final end) and UTF-8 bytes. Codes start at zero.
+A validity bitmap uses the low bit first, with one for present.
+An absent mask means complete coverage. A null descriptor carries
+no values. Optional bond order, type and entity type fields can be
+absent. The adapter applies the same display defaults as v1 only
+after resolving memberships. Both transports project canonical
+alternate-location sites. Per-structure alternatives remain in
+MolSysMT. The original source maps stay in Python. For a native
+MolSys with topology, the atom map follows the converted inventory
+in ascending source position, while structures retain request order.
+
+A missing capability, an unsupported table or ID, or a column above
+the buffer limit selects the inline v1 topology before delivery.
+The receiver checks the generation, row domains, lengths, offsets,
+indices and buffer ownership before acknowledging. Rejection uses
+the existing correlated stream error and JSON recovery. Structure
+chunks still carry only the original planar coordinates, optional
+box in angstroms and optional time in picoseconds.
+
 ## Array-native Python path
 
 The binary path obtains structural data directly from `view.molsys`:

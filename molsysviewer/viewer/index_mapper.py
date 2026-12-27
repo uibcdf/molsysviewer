@@ -42,12 +42,19 @@ class IndexMapper:
 
         # 1. Atom Indices Mapping
         if build_atoms:
+            from molsysmt.native import MolSys
+
             try:
                 original_atoms = msm.select(molecular_system, selection=selection, syntax=syntax)
                 if isinstance(original_atoms, np.ndarray):
                     self.original_atoms = original_atoms.tolist()
                 else:
                     self.original_atoms = list(original_atoms)
+                # Native MolSys.extract sorts atom subsets when it owns a
+                # topology. select() can instead return the caller's order.
+                # Structure selectors and topology-free inputs keep their order.
+                if isinstance(molecular_system, MolSys) and molecular_system.topology is not None:
+                    self.original_atoms.sort()
             except Exception as exc:
                 self.degraded = True
                 self.degraded_reason = f"msm.select failed while building atom index map: {exc}"
