@@ -520,6 +520,27 @@ class SceneMixin:
         alignment to your reference input before calling this method. An
         optional JSON observation records the caller's method and sources.
         """
+        reference = self._prepare_comparison_reference(
+            molecular_system, structure_index, label, representation, reference_atom_pairs=reference_atom_pairs
+        )
+        if observation is not None:
+            reference["observation"] = observation
+        self._restore_structure_comparison(
+            {"structure_index": int(structure_index), "sync_cameras": sync_cameras, "reference": reference},
+            reference_camera,
+        )
+
+    def _prepare_comparison_reference(
+        self,
+        molecular_system,
+        structure_index,
+        label,
+        representation,
+        *,
+        reference_atom_pairs=None,
+        chemical_state=None,
+    ):
+        """Stage a detached single structure before committing either comparison workflow."""
         from .._private.argdigest.argument.reference_atom_pairs import digest_reference_atom_pairs
         from ..loaders.json_molsys import serialize_json_molsys
 
@@ -531,19 +552,13 @@ class SceneMixin:
         if not 0 <= structure_index < count:
             raise ValueError("The reference structure index is outside the supplied system.")
         snapshot = msm.convert(molecular_system, to_form="molsysmt.MolSys", structure_indices=[int(structure_index)])
-        comparison = {
-            "structure_index": int(structure_index),
-            "sync_cameras": sync_cameras,
-            "reference": {
-                "label": label or "Reference system",
-                "representation": self._normalize_representation_type(representation),
-                "primary_identity": self._structure_identity(),
-                "atom_pairs": digest_reference_atom_pairs(reference_atom_pairs),
-                "payload": serialize_json_molsys(snapshot),
-                **({"observation": observation} if observation is not None else {}),
-            },
+        return {
+            "label": label or "Reference system",
+            "representation": self._normalize_representation_type(representation),
+            "primary_identity": self._structure_identity(),
+            "atom_pairs": digest_reference_atom_pairs(reference_atom_pairs),
+            "payload": serialize_json_molsys(snapshot, chemical_state=chemical_state),
         }
-        self._restore_structure_comparison(comparison, reference_camera)
 
     def _restore_structure_comparison(self, comparison: dict, reference_camera=None) -> None:
         from .._private.argdigest.argument.reference_atom_pairs import digest_reference_atom_pairs

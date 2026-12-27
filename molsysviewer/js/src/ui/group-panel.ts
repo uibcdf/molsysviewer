@@ -230,7 +230,8 @@ export class GroupPanel {
         private readonly onActivateSavedSelection: (tag: string) => void,
         private readonly onFocusRegion: (tag: string) => void,
         private readonly onAction: ((action: string, details?: any) => void) | undefined,
-        options?: { floating?: boolean; sharedShell?: FloatingPanelShell; model?: any; hasAuthority?: boolean; initialHasSystem?: boolean; canCompare?: boolean },
+        options?: { floating?: boolean; sharedShell?: FloatingPanelShell; model?: any; hasAuthority?: boolean; initialHasSystem?: boolean;
+            canCompare?: boolean; canCompareTabs?: () => boolean; onTabCompared?: (panel: HTMLElement) => void },
     ) {
         this.model = options?.model;
         this.hasAuthority = options?.hasAuthority !== false;
@@ -441,7 +442,9 @@ export class GroupPanel {
         this.layersSection = this.createSection("layers");
         this.layersPanel = new LayersPanel(this.makePanelContext("layers"));
         this.viewportSection = this.createSection("viewport");
-        this.viewportPanel = new ViewportPanel(this.makePanelContext("viewport"), options?.canCompare);
+        this.viewportPanel = new ViewportPanel(this.makePanelContext("viewport"), options?.canCompare, options?.canCompareTabs, () => {
+            if (this.expanded && this.visible && this.activeTab === "viewport") options?.onTabCompared?.(this.shell.panel);
+        });
         const movieSection = this.hasAuthority ? this.createSection("movie") : undefined;
         if (movieSection) this.moviePanel = new MoviePanel(this.makePanelContext("movie"));
         this.exportSection = this.createSection("export");

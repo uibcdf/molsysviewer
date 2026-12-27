@@ -51,6 +51,8 @@ STUDIO_RESULT_DOMAINS = {
     "cancel_work_file": "export",
     "restore_work_file": "export",
     "compose_publication": "export",
+    "list_comparison_tabs": "viewport",
+    "compare_tab": "viewport",
     "create_region_from_selection": "regions",
     "create_region_from_saved_selection": "regions",
     "save_selection": "selections",
@@ -178,6 +180,8 @@ def _studio_result(view, content, domain, error=None, *, result=None):
         message["python_code"] = result
     elif content["action"] == "compose_publication" and result is not None:
         message["publication"] = result
+    elif content["action"] == "list_comparison_tabs":
+        message["comparison_tabs"] = result
     owner = content.get("_studio_owner_endpoint_id", content.get("_work_file_owner_endpoint_id"))
     if isinstance(owner, str) and owner:
         message["target_endpoint_id"] = f"widget-host:{view._binary_session_id}" if owner == "primary" else owner

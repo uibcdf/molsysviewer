@@ -1,0 +1,62 @@
+"""Real Studio tab choices, a stale reply and the lifetime of a copied structure."""
+
+
+def notebook_cells(output, expected):
+    return [
+        f"""
+import hashlib
+import importlib
+from pathlib import Path
+import numpy as np
+import molsysviewer as msv
+
+def check_origins():
+    for name, (origin, digest) in {expected!r}.items():
+        observed = Path(importlib.import_module(name).__file__).resolve()
+        assert observed == Path(origin).resolve()
+        assert hashlib.sha256(observed.read_bytes()).hexdigest() == digest
+
+check_origins()
+view, empty = msv.demo['dialanine'], msv.View()
+other, source = msv.demo['dialanine'], msv.demo['pentalanine']
+view.title = "Primary"
+other.title = source.title = "Trial"
+source.player.go_to_structure(2)
+owner = msv.Viewer(view, empty, other, source)
+owner.show()
+""",
+        """
+previous = view.export_state()['view']['trajectory_comparison']
+assert previous['reference']['observation']['source_tab'] == 3
+source.player.go_to_structure(5)
+print("CHANGED")
+""",
+        """
+assert previous == view.export_state()['view']['trajectory_comparison']
+assert owner.active_view is view and source.player.index == 5
+print("REJECTED")
+""",
+        """
+frozen = view.export_state()['view']['trajectory_comparison']
+assert frozen['structure_index'] == 8 and not frozen['sync_cameras']
+assert source.player.index == 5 and source._widget is None
+ref = frozen['reference']
+assert ref['observation']['source_tab'] == 4 and ref['atom_pairs'] == []
+structure, = ref['payload']['structures']
+np.testing.assert_allclose(structure['coordinates'],
+    msv.pyunitwizard.get_value(source.get_coordinates(), to_unit='angstroms')[8])
+source.close()
+other.close()
+assert owner.views == (view, empty)
+assert view.export_state()['view']['trajectory_comparison'] == frozen
+check_origins()
+print("SOURCE_CLOSED")
+""",
+        """
+assert 'trajectory_comparison' not in view.export_state()['view']
+owner.close()
+view.close()
+empty.close()
+print("RETIRED")
+""",
+    ]

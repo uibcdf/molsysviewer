@@ -239,6 +239,27 @@ reference frame. Removing that frame returns the viewer to one viewport.
 
 ### Comparing two independent systems
 
+To keep one structure in view while you explore another system, open
+**Studio → Viewport → Compare with…** in the active tab of a notebook
+collection. Choose a **Reference tab** by its position and title. Only
+other tabs with a loaded system appear. The structure number starts at
+zero and defaults to the structure displayed in that tab.
+
+Choose **Use frozen copy** to put that structure on the right. The source
+tab keeps its current structure. You can edit, rename or close it without
+changing the copy. The label records the tab position and title at the
+time of copying. If you change the source while the list is open, choose
+**Refresh tabs** and check your selection again. The current comparison
+stays in place until a new copy succeeds.
+
+If floating Studio covers the center of the right pane, it folds away
+after copying. Reopen **Viewport** to adjust the comparison, or dock
+Studio to keep both panes visible as you work.
+
+The copy starts with independent cameras and no atom pairs. A pick on the
+right highlights the reference locally. To link picks, supply an explicit
+correspondence in Python.
+
 Call `set_structure_comparison` from Python to display a single structure
 from a second molecular system in the right pane. Its coordinates, topology
 and base representation are independent. Studio shows the reference name and

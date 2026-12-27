@@ -50,6 +50,14 @@ export type SystemSyncStateMessage = {
     reason: string | null;
 };
 
+export type ComparisonTab = {
+    label: string;
+    token: string;
+    structure_index: number;
+    n_structures: number;
+    n_atoms: number;
+};
+
 export type SetTrajectoryComparisonMessage = {
     op: "set_trajectory_comparison";
     comparison: {
@@ -60,6 +68,7 @@ export type SetTrajectoryComparisonMessage = {
             payload: import("../plugin/structure").MolSysPayload;
             representation: "cartoon" | "ball-and-stick" | "line" | "spacefill";
             atom_pairs: Array<[number, number]>;
+            observation?: { kind?: string; payload_sha256?: string };
         };
     } | null;
     comparison_revision: number;
@@ -1045,7 +1054,8 @@ export type KnownViewerMessage =
     SystemFileBrowseResult |
     { op: "studio_action_result"; action: string; request_id: string; domain: string; ok: boolean; error_message?: string;
         image_data_uri?: string; image_progress?: number; illumination?: import("../plugin/image-illumination").IlluminationRecord;
-        python_code?: string; publication?: import("../ui/panels/publication-proof").PublicationResult } |
+        python_code?: string; publication?: import("../ui/panels/publication-proof").PublicationResult;
+        comparison_tabs?: ComparisonTab[] } |
     InteractionFrame | InteractionSeries | InteractionSummariesMessage |
     { op: "interaction_inspection"; request_id: number; result: InteractionInspection } |
     { op: "interaction_interface_report"; request_id: string; result: InteractionInterfaceReport } |

@@ -222,7 +222,9 @@ export class TrajectoryComparison {
             this.presentedCamera = undefined;
             for (const entry of representations) this.pane.add(entry.object.data.repr);
             if (referenceCamera && !settings.sync_cameras) this.pane.camera.setState(referenceCamera, 0);
-            else if (independent && !previous?.reference && !settings.sync_cameras) {
+            else if (independent && !settings.sync_cameras && (!previous?.reference
+                || (independent.observation?.kind === "tab_snapshot"
+                    && independent.observation.payload_sha256 !== previous.reference.observation?.payload_sha256))) {
                 const { center, radius } = structure.boundary.sphere;
                 this.pane.camera.setState(this.pane.camera.getFocus(center, Math.max(radius, 2)), 0);
             }

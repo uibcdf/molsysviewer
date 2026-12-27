@@ -1,6 +1,8 @@
 import type { SceneState, SectionSettings, SectionSummary } from "../group-panel";
 import type { SetTrajectoryComparisonMessage } from "../../messages/viewer-messages";
 import { BasePanel } from "./base-panel";
+import { ComparisonTabs } from "./comparison-tabs";
+import type { StudioActionResult } from "./saved-list-tools";
 import { PanelContext } from "./types";
 import { formatUnitLabel, makeButton, makeCheckboxRow, makeSectionHeader, makeStyledSelect } from "./ui-helpers";
 
@@ -29,8 +31,17 @@ export class ViewportPanel extends BasePanel {
     private frame = 0;
     private referencePick = "";
 
-    constructor(private readonly ctx: PanelContext, private readonly canCompare = false) {
+    private readonly tabComparison: ComparisonTabs;
+
+    constructor(private readonly ctx: PanelContext, private readonly canCompare = false,
+        private readonly canCompareTabs: () => boolean = () => false, private readonly onTabCompared?: () => void) {
         super();
+        this.tabComparison = new ComparisonTabs(ctx, () => this.scheduleRender());
+    }
+
+    override updateStudioAction(result: StudioActionResult): void {
+        if (!this.tabComparison.update(result)) super.updateStudioAction(result);
+        else if (result.action === "compare_tab" && result.ok) this.onTabCompared?.();
     }
 
     setTrajectoryComparison(comparison: SetTrajectoryComparisonMessage["comparison"], frame: number, frameCount: number): void {
@@ -72,7 +83,9 @@ export class ViewportPanel extends BasePanel {
         // 1. Section Header & Global Status Card
         this.host.appendChild(makeSectionHeader("Viewport"));
         this.host.appendChild(this.renderGlobalStatusCard());
-        if (this.canCompare && (this.comparison || this.frameCount > 1)) this.host.appendChild(this.renderComparison());
+        if (this.canCompare && (this.comparison || this.frameCount > 1 || (this.frameCount > 0 && this.canCompareTabs()))) {
+            this.host.appendChild(this.renderComparison());
+        }
 
         // 2. Camera & Environment Section
         this.host.appendChild(makeSectionHeader("Camera & Environment"));
@@ -86,10 +99,11 @@ export class ViewportPanel extends BasePanel {
         const panel = card();
         panel.setAttribute("data-molsysviewer-trajectory-comparison", "true");
         const comparison = this.comparison;
+        if (this.canCompareTabs()) this.tabComparison.render(panel);
         const apply = (structure_index: number | null, sync_cameras: boolean) =>
             this.ctx.onAction("set_trajectory_comparison", { structure_index, sync_cameras });
         if (!comparison) {
-            panel.appendChild(makeButton("Compare frames", () => {
+            if (this.frameCount > 1) panel.appendChild(makeButton("Compare frames", () => {
                 const next = this.frame + 1 < this.frameCount ? this.frame + 1 : this.frame - 1;
                 apply(next, true);
             }));
@@ -118,6 +132,7 @@ export class ViewportPanel extends BasePanel {
         if (comparison.reference) {
             const label = document.createElement("div");
             label.textContent = `Right · ${comparison.reference.label} · structure ${comparison.structure_index}`;
+            if (comparison.reference.observation?.kind === "tab_snapshot") label.textContent += " · frozen copy";
             const pick = document.createElement("div");
             pick.setAttribute("role", "status");
             pick.setAttribute("data-molsysviewer-reference-pick", "true");

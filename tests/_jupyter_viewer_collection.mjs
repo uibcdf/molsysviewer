@@ -120,7 +120,99 @@ try {
         await cell(index).locator('[data-molsysviewer-collection]').waitFor({ state: 'detached' });
     };
     const mixed = config.profile === 'collection-mixed';
-    if (config.profile === 'collection-docs') {
+    if (config.profile === 'collection-comparison') {
+        const host = cell(0).locator('[data-molsysviewer-collection]');
+        const button = name => host.getByRole('button', { name, exact: true });
+        const select = host.getByRole('combobox', { name: 'Reference tab' });
+        const index = host.getByRole('spinbutton', { name: 'Reference structure' });
+        const run = async (i, text) => {
+            await execute(i);
+            const error = cell(i).locator('.jp-OutputArea-error');
+            await cell(i).getByText(text, { exact: true }).or(error).first().waitFor();
+            assert.equal(await error.count(), 0, (await error.allInnerTexts()).join('\n'));
+        };
+        stage = 'list molecular peers of a one-structure primary';
+        await execute(0);
+        await assertOutput(0, 'Primary', 0, 22);
+        const outputNode = host.locator('[data-molsysviewer-canvas-output]');
+        const openViewport = () => outputNode.evaluate(node => {
+            const c = window.collectionControllers.get(node);
+            c.setPanelMode('navigate', true);
+            c.groupPanel.openSection('viewport');
+        });
+        await openViewport();
+        await host.getByTitle('Dock panel (Split)', { exact: true }).click();
+        await button('Compare with…').click();
+        await select.waitFor();
+        assert.deepEqual(await select.locator('option').allTextContents(), ['Tab 3 · Trial', 'Tab 4 · Trial']);
+        await button('Use frozen copy').click();
+        const previous = host.getByText('Right · Tab 3 · Trial · structure 0 · frozen copy', { exact: true });
+        await previous.waitFor();
+        await host.getByTitle('Float panel', { exact: true }).click();
+        stage = 'reject changed peer and preserve the first comparison';
+        await button('Compare with…').click();
+        await select.selectOption({ label: 'Tab 4 · Trial' });
+        assert.equal(await index.inputValue(), '2');
+        await run(1, 'CHANGED');
+        await button('Use frozen copy').click();
+        await host.getByRole('alert').filter({ hasText: 'Refresh the list' }).waitFor();
+        await previous.waitFor();
+        await run(2, 'REJECTED');
+        stage = 'replace only the reference and close its source tab';
+        await button('Refresh tabs').click();
+        await select.selectOption({ label: 'Tab 4 · Trial' });
+        assert.equal(await index.inputValue(), '5');
+        await index.fill('8');
+        await button('Use frozen copy').click();
+        await page.waitForFunction(() => {
+            const c = window.collectionControllers.get(document.querySelector('[data-molsysviewer-canvas-output]'));
+            return c?.comparison.frame === 8 && !c.groupPanel.isExpanded();
+        });
+        await run(3, 'SOURCE_CLOSED');
+        await assertOutput(0, 'Primary', 0, 22);
+        const counts = await outputNode.evaluate(node => {
+            const c = window.collectionControllers.get(node);
+            const right = c.comparison.pane;
+            if (c.model.get('runtime_viewer_id') !== node.closest('[data-active-view-id]').dataset.activeViewId
+                || right.webgl !== c.plugin.canvas3d.webgl || !right.didDraw.value || c.comparison.frame !== 8) return [];
+            return [c.getStructureData().elementCount, c.comparison.structure.elementCount];
+        });
+        assert.deepEqual(counts, [22, 62]);
+        stage = 'pick an atom on the frozen reference after closing its source';
+        await outputNode.scrollIntoViewIfNeeded();
+        const target = await outputNode.evaluate(node => {
+            const c = window.collectionControllers.get(node);
+            const right = c.comparison.pane;
+            const canvas = c.plugin.canvas3dContext.canvas;
+            const rect = canvas.getBoundingClientRect();
+            for (const unit of c.comparison.structure.units) for (const atom of unit.elements) {
+                const xyz = unit.conformation.position(atom, [0, 0, 0]);
+                const pixel = right.camera.project([0, 0, 0, 0], xyz);
+                const x = pixel[0] / right.input.pixelRatio, y = rect.height - pixel[1] / right.input.pixelRatio;
+                if (x <= rect.width / 2 || document.elementFromPoint(rect.left + x, rect.top + y) !== canvas) continue;
+                const loci = right.getLoci(right.identify([x, y])?.id).loci;
+                if (loci.kind === 'element-loci' && loci.elements[0]?.unit.model === unit.model) {
+                    return { x: rect.left + x, y: rect.top + y };
+                }
+            }
+        });
+        assert.ok(target, 'No visible molecular hit on the retained copy');
+        await page.mouse.click(target.x, target.y);
+        await openViewport();
+        const frozen = host.getByText('Right · Tab 4 · Trial · structure 8 · frozen copy', { exact: true });
+        await frozen.waitFor();
+        await host.locator('[data-molsysviewer-reference-pick]').filter({ hasText: '1 picked · 0 paired' }).waitFor();
+        await button('Compare with…').click();
+        await host.getByText('Load a molecular system in another tab, then refresh.').waitFor();
+        await button('Cancel').click();
+        await frozen.waitFor();
+        await button('Close comparison').click();
+        await frozen.waitFor({ state: 'detached' });
+        await run(4, 'RETIRED');
+        assert.deepEqual(errors, []);
+        await writeFile(`${output}/observations.json`, JSON.stringify({ outcome: 'passed',
+            stale_rejected: true, source_closed: true, reference_pick: true, atoms: counts, frame: 8 }));
+    } else if (config.profile === 'collection-docs') {
         await execute(0);
         await assertOutput(0, 'Dialanine', 0, 22);
         await execute(1);

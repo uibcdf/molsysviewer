@@ -1418,6 +1418,9 @@ export class MolSysViewerController {
             if (action === "create_section_from_selection" || action === "create_section_from_pocket") {
                 details = { ...details, camera_forward: getCameraDirection() };
             }
+            if (action === "list_comparison_tabs" || action === "compare_tab") {
+                details = { ...details, tab: this.resultTab?.() };
+            }
             emitInteractionEvent({
                 event: "interaction_context_action",
                 action,
@@ -1426,7 +1429,9 @@ export class MolSysViewerController {
         }, { sharedShell, floating: floatingPanels, model: this.model,
              hasAuthority: this.initOptions?.hasAuthority !== false,
              initialHasSystem: this.initOptions?.hasInitialStructures,
-             canCompare: this.hasPythonAuthority() && !this.isPanelOnly });
+             canCompare: this.hasPythonAuthority() && !this.isPanelOnly,
+             canCompareTabs: () => this.collectionOutput,
+             onTabCompared: panel => this.revealTabComparison(panel) });
         const addonsOptions: any = sharedShell ? { sharedShell } : (floatingPanels ? { floating: true } : {});
         addonsOptions.model = this.model;
         addonsOptions.onAction = (action: string, details: any) => {
@@ -2720,6 +2725,17 @@ export class MolSysViewerController {
         // Reapplying Mol*'s default residue granularity expands partial groups.
         const loci = this.atomIndicesToLoci(selection.atom_indices);
         if (loci) this.plugin.managers.interactivity.lociSelects.select({ loci }, false);
+    }
+
+    private revealTabComparison(panel: HTMLElement): void {
+        const canvas = this.plugin.canvas3dContext?.canvas;
+        if (!canvas || this.sharedShell?.isSplit) return;
+        const rect = canvas.getBoundingClientRect(), overlay = panel.getBoundingClientRect();
+        const x = rect.left + 0.75 * rect.width, y = rect.top + 0.5 * rect.height;
+        if (overlay.left < x && x < overlay.right && overlay.top < y && y < overlay.bottom) {
+            this.collapsePanels();
+            this.showToast("Frozen copy on the right. Reopen Viewport for comparison controls.");
+        }
     }
 
     private async applyComparison(referenceCamera?: Camera.Snapshot, refreshStyles = false): Promise<void> {

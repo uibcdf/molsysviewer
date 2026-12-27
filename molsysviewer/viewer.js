@@ -171793,7 +171793,7 @@ var TrajectoryComparison = class {
       this.presentedCamera = void 0;
       for (const entry of representations) this.pane.add(entry.object.data.repr);
       if (referenceCamera && !settings.sync_cameras) this.pane.camera.setState(referenceCamera, 0);
-      else if (independent && !previous?.reference && !settings.sync_cameras) {
+      else if (independent && !settings.sync_cameras && (!previous?.reference || independent.observation?.kind === "tab_snapshot" && independent.observation.payload_sha256 !== previous.reference.observation?.payload_sha256)) {
         const { center: center2, radius } = structure.boundary.sphere;
         this.pane.camera.setState(this.pane.camera.getFocus(center2, Math.max(radius, 2)), 0);
       }
@@ -177485,6 +177485,98 @@ var BasePanel = class {
   }
 };
 
+// src/ui/panels/comparison-tabs.ts
+var ComparisonTabs = class {
+  constructor(ctx, repaint) {
+    this.ctx = ctx;
+    this.repaint = repaint;
+    this.index = 0;
+    this.error = "";
+  }
+  choose(tab) {
+    this.selected = tab;
+    this.index = tab?.structure_index ?? 0;
+  }
+  request(action) {
+    if (this.pending) return;
+    const request_id = studioRequestId(action);
+    this.pending = { action, id: request_id };
+    this.error = "";
+    this.repaint();
+    this.ctx.onAction(action, { request_id, ...action === "compare_tab" ? { token: this.selected?.token, structure_index: this.index } : {} });
+  }
+  update(result2) {
+    if (result2.domain !== "viewport" || result2.request_id !== this.pending?.id || result2.action !== this.pending?.action) return false;
+    this.pending = void 0;
+    this.tabs = result2.ok && result2.action === "list_comparison_tabs" ? result2.comparison_tabs : void 0;
+    this.choose(this.tabs?.[0]);
+    this.error = result2.ok ? "" : result2.error_message || "Could not compare the selected tab.";
+    this.repaint();
+    return true;
+  }
+  render(panel) {
+    if (this.pending) {
+      const status = document.createElement("div");
+      status.setAttribute("role", "status");
+      status.textContent = this.pending.action === "compare_tab" ? "Copying structure\u2026" : "Finding molecular tabs\u2026";
+      panel.append(status);
+      return;
+    }
+    if (!this.tabs && !this.error) {
+      panel.append(makeButton2("Compare with\u2026", () => this.request("list_comparison_tabs")));
+      return;
+    }
+    const selected = this.selected;
+    if (selected && this.tabs) {
+      const select2 = makeStyledSelect(
+        this.tabs.map((tab) => ({ label: tab.label, value: tab.token })),
+        selected.token,
+        (value) => {
+          this.choose(this.tabs?.find((tab) => tab.token === value));
+          this.repaint();
+        }
+      );
+      select2.setAttribute("aria-label", "Reference tab");
+      select2.style.maxWidth = "100%";
+      const field2 = document.createElement("label");
+      field2.textContent = `Structure (0\u2013${selected.n_structures - 1}) `;
+      const input = document.createElement("input");
+      input.type = "number";
+      input.setAttribute("aria-label", "Reference structure");
+      input.min = "0";
+      input.max = String(selected.n_structures - 1);
+      input.step = "1";
+      input.required = true;
+      input.value = String(this.index);
+      input.style.width = "6em";
+      field2.append(input);
+      const policy = document.createElement("div");
+      policy.textContent = `Copy one structure (${selected.n_atoms} atoms). The copy stays independent of its tab.`;
+      const apply = makeButton2("Use frozen copy", () => {
+        if (input.reportValidity()) this.request("compare_tab");
+      });
+      input.oninput = () => {
+        this.index = input.valueAsNumber;
+      };
+      panel.append(select2, field2, policy, apply);
+    } else {
+      const message = document.createElement("div");
+      message.setAttribute("role", this.error ? "alert" : "status");
+      message.textContent = this.error || "Load a molecular system in another tab, then refresh.";
+      panel.append(message);
+    }
+    const actions = document.createElement("div");
+    Object.assign(actions.style, { display: "flex", gap: "6px" });
+    actions.append(makeButton2("Refresh tabs", () => this.request("list_comparison_tabs")), makeButton2("Cancel", () => {
+      this.tabs = void 0;
+      this.choose();
+      this.error = "";
+      this.repaint();
+    }));
+    panel.append(actions);
+  }
+};
+
 // src/ui/panels/viewport-panel.ts
 function card() {
   const element = document.createElement("div");
@@ -177500,10 +177592,12 @@ function card() {
   return element;
 }
 var ViewportPanel = class extends BasePanel {
-  constructor(ctx, canCompare = false) {
+  constructor(ctx, canCompare = false, canCompareTabs = () => false, onTabCompared) {
     super();
     this.ctx = ctx;
     this.canCompare = canCompare;
+    this.canCompareTabs = canCompareTabs;
+    this.onTabCompared = onTabCompared;
     this.key = "viewport";
     this.state = {};
     this.sections = [];
@@ -177513,6 +177607,11 @@ var ViewportPanel = class extends BasePanel {
     this.frameCount = 0;
     this.frame = 0;
     this.referencePick = "";
+    this.tabComparison = new ComparisonTabs(ctx, () => this.scheduleRender());
+  }
+  updateStudioAction(result2) {
+    if (!this.tabComparison.update(result2)) super.updateStudioAction(result2);
+    else if (result2.action === "compare_tab" && result2.ok) this.onTabCompared?.();
   }
   setTrajectoryComparison(comparison, frame2, frameCount) {
     const repaint = this.comparison !== comparison || this.frameCount !== frameCount || !!comparison && this.frame !== frame2;
@@ -177547,7 +177646,9 @@ var ViewportPanel = class extends BasePanel {
     this.host.replaceChildren();
     this.host.appendChild(makeSectionHeader("Viewport"));
     this.host.appendChild(this.renderGlobalStatusCard());
-    if (this.canCompare && (this.comparison || this.frameCount > 1)) this.host.appendChild(this.renderComparison());
+    if (this.canCompare && (this.comparison || this.frameCount > 1 || this.frameCount > 0 && this.canCompareTabs())) {
+      this.host.appendChild(this.renderComparison());
+    }
     this.host.appendChild(makeSectionHeader("Camera & Environment"));
     this.host.appendChild(this.renderEnvironmentCard());
     this.host.appendChild(this.renderSectionsSection());
@@ -177556,9 +177657,10 @@ var ViewportPanel = class extends BasePanel {
     const panel = card();
     panel.setAttribute("data-molsysviewer-trajectory-comparison", "true");
     const comparison = this.comparison;
+    if (this.canCompareTabs()) this.tabComparison.render(panel);
     const apply = (structure_index, sync_cameras) => this.ctx.onAction("set_trajectory_comparison", { structure_index, sync_cameras });
     if (!comparison) {
-      panel.appendChild(makeButton2("Compare frames", () => {
+      if (this.frameCount > 1) panel.appendChild(makeButton2("Compare frames", () => {
         const next = this.frame + 1 < this.frameCount ? this.frame + 1 : this.frame - 1;
         apply(next, true);
       }));
@@ -177590,6 +177692,7 @@ var ViewportPanel = class extends BasePanel {
     if (comparison.reference) {
       const label2 = document.createElement("div");
       label2.textContent = `Right \xB7 ${comparison.reference.label} \xB7 structure ${comparison.structure_index}`;
+      if (comparison.reference.observation?.kind === "tab_snapshot") label2.textContent += " \xB7 frozen copy";
       const pick2 = document.createElement("div");
       pick2.setAttribute("role", "status");
       pick2.setAttribute("data-molsysviewer-reference-pick", "true");
@@ -191542,7 +191645,9 @@ var GroupPanel = class {
     this.layersSection = this.createSection("layers");
     this.layersPanel = new LayersPanel(this.makePanelContext("layers"));
     this.viewportSection = this.createSection("viewport");
-    this.viewportPanel = new ViewportPanel(this.makePanelContext("viewport"), options?.canCompare);
+    this.viewportPanel = new ViewportPanel(this.makePanelContext("viewport"), options?.canCompare, options?.canCompareTabs, () => {
+      if (this.expanded && this.visible && this.activeTab === "viewport") options?.onTabCompared?.(this.shell.panel);
+    });
     const movieSection = this.hasAuthority ? this.createSection("movie") : void 0;
     if (movieSection) this.moviePanel = new MoviePanel(this.makePanelContext("movie"));
     this.exportSection = this.createSection("export");
@@ -194133,6 +194238,9 @@ var MolSysViewerController = class _MolSysViewerController {
       if (action === "create_section_from_selection" || action === "create_section_from_pocket") {
         details = { ...details, camera_forward: getCameraDirection() };
       }
+      if (action === "list_comparison_tabs" || action === "compare_tab") {
+        details = { ...details, tab: this.resultTab?.() };
+      }
       emitInteractionEvent({
         event: "interaction_context_action",
         action,
@@ -194144,7 +194252,9 @@ var MolSysViewerController = class _MolSysViewerController {
       model: this.model,
       hasAuthority: this.initOptions?.hasAuthority !== false,
       initialHasSystem: this.initOptions?.hasInitialStructures,
-      canCompare: this.hasPythonAuthority() && !this.isPanelOnly
+      canCompare: this.hasPythonAuthority() && !this.isPanelOnly,
+      canCompareTabs: () => this.collectionOutput,
+      onTabCompared: (panel) => this.revealTabComparison(panel)
     });
     const addonsOptions = sharedShell ? { sharedShell } : floatingPanels ? { floating: true } : {};
     addonsOptions.model = this.model;
@@ -195703,6 +195813,16 @@ var MolSysViewerController = class _MolSysViewerController {
     }
     const loci = this.atomIndicesToLoci(selection.atom_indices);
     if (loci) this.plugin.managers.interactivity.lociSelects.select({ loci }, false);
+  }
+  revealTabComparison(panel) {
+    const canvas = this.plugin.canvas3dContext?.canvas;
+    if (!canvas || this.sharedShell?.isSplit) return;
+    const rect = canvas.getBoundingClientRect(), overlay = panel.getBoundingClientRect();
+    const x = rect.left + 0.75 * rect.width, y = rect.top + 0.5 * rect.height;
+    if (overlay.left < x && x < overlay.right && overlay.top < y && y < overlay.bottom) {
+      this.collapsePanels();
+      this.showToast("Frozen copy on the right. Reopen Viewport for comparison controls.");
+    }
   }
   async applyComparison(referenceCamera, refreshStyles = false) {
     await this.comparison.apply(

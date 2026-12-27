@@ -10,9 +10,9 @@ and [candidate checklist](checkpoints.md#candidate-acceptance-checklist)
 still own release evidence. No tag, dependency floor or final producer
 pair has been selected here.
 
-**16 of 31 verified. Next is [D2](#d-compare-two-tabs).**
-Use the [live replacement control](#shared-webgl-comparison-d1) to
-compare a copy of a structure from another tab in Studio.
+**17 of 31 verified. Next is [D3](#d-compare-two-tabs).**
+Start from the [frozen tab comparison](#comparing-a-tab-in-studio-d2).
+Keep picks independent until the user supplies an explicit correspondence.
 The [C5 decision](performance/opening_decision_20261226.md)
 keeps both experimental topology switches off.
 
@@ -100,7 +100,7 @@ The wider multi-scene design remains independent.
 | ID | Work and acceptance | State |
 | --- | --- | --- |
 | D1 | Compare the [#400](https://git.uibcdf.org/MolI/molsysviewer/issues/400) experiment at `789ba7bc` with production. Port missing regression coverage for reference replacement, clicks in both panes, independent cameras and resize. Record coverage before requesting retirement of the temporary branch. | verified |
-| D2 | Add **Compare with…** to Studio for a second molecular tab. Name source, frame and copy policy. Freeze the selected structure and provenance. Handle empty, removed, duplicate-title and changed tabs. Use the existing comparison controller and keep the reference usable after closing its source. | open |
+| D2 | Add **Compare with…** to Studio for a second molecular tab. Name source, frame and copy policy. Freeze the selected structure and provenance. Handle empty, removed, duplicate-title and changed tabs. Use the existing comparison controller and keep the reference usable after closing its source. | verified |
 | D3 | Offer independent and linked cameras, separate representations and linked picks only through explicit correspondence. Show unmatched atoms and ambiguous mappings. Make alignment a separate provider operation. Verify 181L and its transformed copy, then TcTIM against an extracted, reordered chain. | open |
 | D4 | Save, reopen and export the comparison with its maps and both cameras. Validate native and notebook picks, remapping after an edit, unsupported exports and missing providers. Link to F3 for paired figures. | open |
 
@@ -395,6 +395,47 @@ coordinate producer and three fixture processes. Generated version stamps
 were identified separately. Both TypeScript checks and bridge Ruff passed.
 No maintained check needs the temporary branch. Keep general layouts in
 [#10](https://git.uibcdf.org/MolI/molsysviewer/issues/10).
+[D1 landed in ff8259d5](https://git.uibcdf.org/MolI/molsysviewer/commit/ff8259d5fcc1d91c07f4e39ce2d8dee5270fafbe).
+[Forgejo retirement](https://git.uibcdf.org/MolI/molsysviewer/issues/400#issuecomment-17156)
+confirmed the remote ref was absent after checking the tip and open reviews.
+
+### Comparing a tab in Studio (D2)
+
+On December 26 [Studio → Viewport → Compare with…](../docs/content/user/viewer/studio.md#comparing-two-independent-systems)
+passed in a real JupyterLab collection on Linux/Python 3.14.10. The
+[panel actions](../molsysviewer/viewer/panel_actions/comparison_tabs.py)
+check the initiating mount and membership, then recheck the choice after
+copying. Tab numbers are one-based and structure indices are zero-based.
+Each frozen copy keeps its title and tab number, source atom identity,
+structure index and count, chemical state and payload SHA-256 under
+`reference.observation`. The tab ID and transport credentials stay out of
+that record. The initial reference uses ball-and-stick, independent
+cameras and an empty correspondence. The source keeps its current frame.
+
+The [Jupyter check](../tests/_jupyter_collection_comparison.py) used a
+one-structure primary, an empty tab and two identically titled peers.
+The first native pick attempt after closing the source found no exposed
+atom. The active controller and camera target were correct, but floating
+Studio covered all 62 projected centers at 1008 × 480. The initiating
+Viewport now folds after a successful copy if it covers the right center.
+The [browser control](../tests/_jupyter_viewer_collection.mjs) kept docked
+Studio open, rejected a stale choice, preserved the previous comparison
+and selected pentalanine structure 8 while the source stayed at 5.
+After both sources closed, clicking the right pane with the primary
+mouse button reported one atom and zero pairs. Cleanup tracked 17 processes
+with zero survivors.
+
+Repeat with `MOLSYSVIEWER_JUPYTER_TEST=1 python -B -m pytest --receptor=llm tests/test_tab_comparison.py::test_compare_tabs_in_jupyterlab`.
+The kernel loaded 1,954 verified modules from the two projects and
+the MolSysMT add-on, using the D1 scientific inputs. The widget runtime
+digest was `da736d25b48b0968e3bd5e4e86590099b83e45e0a048c46fa905d60fb810c569`
+with the existing development stamp `0.26.0+300.gd46fdabf`. The
+[tab controls](../tests/test_tab_comparison.py), chemical projection,
+session, collection, protocol and public inventory checks passed 73
+cases outside Jupyter. Seven Jupyter cases were deselected there. The
+new profile passed separately. Scope is the active notebook collection.
+Standalone Qt currently owns one view per window. D3 owns correspondence
+controls. D4 owns project and export coverage.
 
 ### MolSysMT tools discovery (G2)
 

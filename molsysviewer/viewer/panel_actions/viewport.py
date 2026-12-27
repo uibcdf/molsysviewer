@@ -7,6 +7,7 @@ import numpy as np
 
 from ..._pyunitwizard import puw
 from ...figures import FigureSpec
+from .comparison_tabs import compare_tab, list_comparison_tabs
 
 
 def _section(view: Any, content: Mapping[str, Any], action: str):
@@ -238,6 +239,8 @@ HANDLERS = {
     "toggle_swing": toggle_swing,
     "set_camera_mode": set_camera_mode,
     "set_trajectory_comparison": set_trajectory_comparison,
+    "list_comparison_tabs": list_comparison_tabs,
+    "compare_tab": compare_tab,
     "set_fog": set_fog,
     "create_section_from_selection": create_section_from_selection,
     "set_section_visibility": set_section_visibility,

@@ -36,6 +36,7 @@ _PROFILES = (
     "viewer-collection",
     "collection-lifetime",
     "collection-tabs",
+    "collection-comparison",
     "collection-popups",
     "collection-mixed",
     "collection-budget",
@@ -629,6 +630,7 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
             "viewer-collection",
             "collection-lifetime",
             "collection-tabs",
+            "collection-comparison",
             "collection-popups",
             "collection-mixed",
             "collection-budget",
@@ -665,6 +667,13 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
                 )
             if profile == "collection-budget" and os.environ.get("MOLSYSVIEWER_EXPERIMENTAL_TOPOLOGY_CACHE") == "1":
                 modules += ("molsysviewer.transport._topology_cache",)
+            if profile == "collection-comparison":
+                modules += (
+                    "molsysviewer.viewer.scene",
+                    "molsysviewer.viewer.collection_presentation",
+                    "molsysviewer.viewer.panel_actions.comparison_tabs",
+                    "molsysviewer.loaders.json_molsys",
+                )
             if profile in ("collection-tabs", "collection-popups", "collection-mixed"):
                 modules += (
                     "molsysviewer.project",
@@ -723,6 +732,7 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
                 "viewer-collection",
                 "collection-lifetime",
                 "collection-tabs",
+                "collection-comparison",
                 "collection-popups",
                 "collection-mixed",
                 "collection-budget",
@@ -800,6 +810,7 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
                     "viewer-collection": "_jupyter_viewer_collection.mjs",
                     "collection-lifetime": "_jupyter_viewer_collection.mjs",
                     "collection-tabs": "_jupyter_viewer_collection.mjs",
+                    "collection-comparison": "_jupyter_viewer_collection.mjs",
                     "collection-popups": "_jupyter_viewer_collection.mjs",
                     "collection-mixed": "_jupyter_viewer_collection.mjs",
                     "collection-budget": "_jupyter_viewer_collection.mjs",

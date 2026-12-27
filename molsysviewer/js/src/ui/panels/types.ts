@@ -142,6 +142,7 @@ export type PanelAction =
     | "get_whole_details"
     // Viewport / Export
     | "set_trajectory_comparison"
+    | "list_comparison_tabs" | "compare_tab"
     | "set_trajectory_frame"
     | "toggle_background"
     | "toggle_spin"

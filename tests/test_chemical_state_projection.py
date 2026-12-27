@@ -80,6 +80,19 @@ def test_independent_presentation_uses_explicit_chemistry_in_both_transports(two
     assert list(msm.get(two_state_system, structure_chemical_state_index=True)) == [0, 0, 1]
 
 
+def test_single_structure_reference_respects_the_tab_projection(two_state_system):
+    with (
+        msv.demo["dialanine"] as view,
+        msv.new_view(two_state_system, selection=[0, 1, 2], chemical_state=1) as source,
+    ):
+        # Structure 0 is associated with state 0. The tab explicitly displays state 1.
+        reference = view._prepare_comparison_reference(
+            source.molsys, 0, source.title, "ball-and-stick", chemical_state=source.chemical_state_index
+        )
+        _check_projected_chemistry(reference["payload"])
+        assert len(reference["payload"]["structures"]) == 1
+
+
 def test_explicit_chemical_state_survives_extraction_and_session_roundtrip(two_state_system, tmp_path):
     path = tmp_path / "alternate.msv"
     legacy = tmp_path / "reference.msv"
