@@ -127,6 +127,10 @@ class ExportManager:
     ) -> None:
         """Export the current viewer scene to an HTML file.
 
+        A comparison includes both panes and the recorded atom pairs. The
+        standalone page allows local picking and camera motion. Editing
+        the correspondence requires a live Python session.
+
         One question decides the shape of the output: **do several views share a
         runtime, or does this file stand alone?**
 
@@ -178,6 +182,8 @@ class ExportManager:
         skip_digestion: bool = False,
     ) -> None:
         """Export a PNG from a native or headless view. Await image_async in a live notebook.
+
+        PNG requires a single viewport. Use HTML to share an interactive comparison.
 
         For progressive lighting use illumination={"mode": "ssgi", "iterations": 64}.
         Choose a power of two from 4 through 256. Denoising defaults to True.
@@ -427,6 +433,8 @@ class ExportManager:
             raise ValueError("Use a single filename stem for the figure and session.")
         if filename is not None and figure_spec is not None:
             raise ValueError("A producer-rendered PNG supplies its own rendering recipe in the observation.")
+        if filename is None:
+            self._view._require_single_viewport()
         directory = Path(output_directory)
         if directory.exists():
             raise FileExistsError(directory)
@@ -466,6 +474,7 @@ class ExportManager:
         This is intentionally narrow: callers should derive concrete
         `FigureSpec` objects first, typically from a shared base recipe.
         """
+        self._view._require_single_viewport()
         outdir = Path(output_directory)
         outdir.mkdir(parents=True, exist_ok=True)
 

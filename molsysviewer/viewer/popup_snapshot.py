@@ -324,7 +324,7 @@ class PopupSnapshotMixin:
         messages = [
             msg
             for msg in self._build_canvas_snapshot(include_molecular=True)
-            if msg.get("op") not in {"set_interaction_frame", "set_trajectory_comparison"}
+            if msg.get("op") != "set_interaction_frame"
         ]
         messages.extend(
             msg

@@ -11,8 +11,7 @@ from pathlib import Path
 import pytest
 
 
-@pytest.mark.qt_runtime
-def test_project_close_with_a_live_native_canvas(tmp_path):
+def _native_canvas(tmp_path, script):
     if os.environ.get("MOLSYSVIEWER_QT_GPU_TEST") != "1":
         pytest.skip("Select the native display guard with MOLSYSVIEWER_QT_GPU_TEST=1.")
     origins = {}
@@ -21,8 +20,12 @@ def test_project_close_with_a_live_native_canvas(tmp_path):
         "molsysviewer.standalone_qt.project_close",
         "molsysviewer.viewer.project_review",
         "molsysviewer.project",
+        "molsysviewer.session",
+        "molsysviewer.viewer.scene",
+        "molsysviewer.viewer.state",
         "molsysmt",
         "molsysmt._rust",
+        "molsysmt.basic.permute_atoms",
     ):
         source = Path(importlib.util.find_spec(name).origin).resolve()
         origins[name] = (str(source), hashlib.sha256(source.read_bytes()).hexdigest())
@@ -30,7 +33,7 @@ def test_project_close_with_a_live_native_canvas(tmp_path):
     env = dict(os.environ)
     env["PYTHONPATH"] = os.pathsep.join(filter(None, [str(Path(__file__).resolve().parents[1]), env.get("PYTHONPATH")]))
     child = subprocess.run(
-        [sys.executable, "-B", str(Path(__file__).with_name("_qt_project_close.py")), str(tmp_path)],
+        [sys.executable, "-B", str(Path(__file__).with_name(script)), str(tmp_path)],
         capture_output=True,
         text=True,
         env=env,
@@ -39,7 +42,21 @@ def test_project_close_with_a_live_native_canvas(tmp_path):
     assert child.returncode == 0, child.stdout + child.stderr
     report = json.loads((tmp_path / "native.json").read_text())
     assert report["platform"] not in {"offscreen", "minimal"}
-    assert report["renderer"] and "swiftshader" not in report["renderer"].lower()
+    assert report["renderer"] and not any(
+        name in report["renderer"].lower() for name in ("swiftshader", "llvmpipe", "softpipe")
+    )
+    return report
+
+
+@pytest.mark.qt_runtime
+def test_project_close_with_a_live_native_canvas(tmp_path):
+    _native_canvas(tmp_path, "_qt_project_close.py")
+
+
+@pytest.mark.qt_runtime
+def test_reopen_comparison_with_a_live_native_canvas(tmp_path):
+    report = _native_canvas(tmp_path, "_qt_comparison.py")
+    assert report["left"] + report["right"] == 21
 
 
 @pytest.mark.qt_runtime

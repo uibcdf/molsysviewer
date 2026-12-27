@@ -251,6 +251,13 @@ left, then chain A. Check the index feedback and the mark on the right.
 Try a duplicate row. Record whether the conflict identifies both entries
 and whether correcting it preserves the viewpoint.
 
+Turn off camera synchronization and rotate just the reference. Save an
+MSV, reopen it and export the recovered view with `view.export.html(...)`.
+Open that file offline. Compare both poses and pick a reference atom
+whose primary index differs. Check that the feedback starts with **Right**
+and identifies its partner. In the live view, check whether the PNG
+refusal makes it clear how to keep both panes.
+
 ## Print proofs
 
 Open at actual size or print at 100%. Verify both manifests using the

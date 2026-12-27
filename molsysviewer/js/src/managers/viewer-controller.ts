@@ -933,6 +933,7 @@ export class MolSysViewerController {
     private readonly comparison: TrajectoryComparison;
     private comparisonSettings: SetTrajectoryComparisonMessage["comparison"] = null;
     private comparisonRevision = 0;
+    private referencePick?: { left: Set<number>; right: number[] };
     public readonly movie: MovieHandlers;
     public readonly moviePreviewClock = new MoviePreviewClock();
 
@@ -1334,6 +1335,7 @@ export class MolSysViewerController {
                 const picked = new Set(atoms);
                 const mapped = reference.atom_pairs.filter(([, right]) => picked.has(right)).map(([left]) => left);
                 if (mapped.length) this.activeSelection.setFromAtomIndices(mapped, this.getStructureData());
+                this.referencePick = mapped.length ? { left: new Set(mapped), right: atoms } : undefined;
                 this.comparison.markReference(atoms);
                 this.groupPanel.setComparisonPick("Right", atoms, mapped);
                 return;
@@ -2705,7 +2707,16 @@ export class MolSysViewerController {
     private syncVisualSelection(selection: ActiveSelectionPayload): void {
         const atoms = selection.atom_indices ?? [];
         const mapped = this.comparison.setSelection(atoms);
-        if (mapped) this.groupPanel.setComparisonPick("Left", atoms, mapped);
+        // A live host projects the accepted selection back to every endpoint.
+        // Refresh the local loci without turning the original right pick into a left pick.
+        const pick = this.referencePick;
+        if (mapped && this.applyingSelectionProjection && pick && atoms.length === pick.left.size
+            && atoms.every(atom => pick.left.has(atom))) {
+            this.comparison.markReference(pick.right);
+        } else {
+            this.referencePick = undefined;
+            if (mapped) this.groupPanel.setComparisonPick("Left", atoms, mapped);
+        }
         this.plugin.managers.interactivity.lociSelects.deselectAll();
         if (!selection || selection.source_kind === "empty" || selection.items.length === 0) return;
         // Shape items: select the picked shape-group loci (face triangle, edge
@@ -2748,6 +2759,8 @@ export class MolSysViewerController {
     }
 
     getComparisonCamera() { return this.comparison.getCamera(this.comparisonRevision); }
+
+    waitForComparisonDraw() { return this.comparison.waitForDraw(); }
 
     // Message Dispatcher
     /**
@@ -3000,6 +3013,7 @@ export class MolSysViewerController {
                     break;
                 case "clear_all":
                     this.groupPanel.clearCyclesStill();
+                    this.referencePick = undefined;
                     this.comparisonSettings = null;
                     this.measurementSummaries = [];
                     this.groupPanel.setRegionMarks([]);
@@ -3352,7 +3366,9 @@ export class MolSysViewerController {
 
                 // Trajectory Ops
                 case "set_trajectory_comparison":
-                    if (this.isPanelOnly || !this.hasPythonAuthority()) break;
+                    // A portable file owns its frozen copy. Only live hosts can edit it.
+                    if (this.isPanelOnly) break;
+                    this.referencePick = undefined;
                     this.comparisonSettings = msg.comparison;
                     this.comparisonRevision = msg.comparison_revision;
                     await this.applyComparison(msg.reference_camera, false, msg.reuse_reference_revision);
@@ -5107,7 +5123,7 @@ export class MolSysViewerController {
         this.imageRenderer ??= new ViewportImageRenderer();
         const resumeHover = this.canvasHover.suspend();
         try {
-            return await this.imageRenderer.render(this, this.isPanelOnly || this.disposed, options);
+            return await this.imageRenderer.render(this, this.isPanelOnly || this.disposed, options, !!this.comparisonSettings);
         } finally {
             resumeHover();
         }

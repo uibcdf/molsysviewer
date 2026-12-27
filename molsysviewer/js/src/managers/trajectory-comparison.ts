@@ -16,6 +16,7 @@ import type { SetTrajectoryComparisonMessage } from "../messages/viewer-messages
 import { createMolSysPayloadTrajectory, type LoadedStructure } from "../plugin/structure";
 import { atomIndicesToLoci } from "../plugin/atom-indices";
 import type { ComparisonCameraSnapshot } from "../messages/visual-state-snapshot";
+import { waitForCanvasDraw } from "./canvas-draw";
 
 type Settings = SetTrajectoryComparisonMessage["comparison"];
 type Click = Canvas3D.ClickEvent;
@@ -37,6 +38,16 @@ function sameCamera(current: Camera.Snapshot, previous: Camera.Snapshot): boolea
 function copyCamera(source: Camera, destination: Camera): void {
     const current = source.getSnapshot();
     if (!sameCamera(current, destination.state)) destination.setState(current, 0);
+}
+
+function restoreCamera(pane: Canvas3D, snapshot: Camera.Snapshot): void {
+    // manualReset leaves a fresh Mol* pane with a 0.01 Å clipping radius.
+    // Python poses may omit the clip fields. Derive only missing fields
+    // from the committed representations, preserving deliberate sections.
+    const { center, radius: extent } = pane.boundingSphere;
+    const radius = snapshot.radius ?? Math.max(2, extent + Vec3.distance(center, snapshot.target));
+    const radiusMax = snapshot.radiusMax ?? Math.max(radius, extent * pane.props.sceneRadiusFactor);
+    pane.camera.setState({ ...snapshot, radius, radiusMax }, 0);
 }
 
 /** Draw either reference on the primary viewer's WebGL context. */
@@ -70,6 +81,10 @@ export class TrajectoryComparison {
     }
 
     requestDraw(): void { this.pane?.requestDraw(); }
+
+    async waitForDraw(): Promise<void> {
+        if (this.pane) await waitForCanvasDraw(this.pane);
+    }
 
     private recordCamera(pane: Canvas3D): void {
         if (this.settings?.sync_cameras !== false || this.frame !== this.settings.structure_index || this.revision === undefined) return;
@@ -119,7 +134,7 @@ export class TrajectoryComparison {
                 this.setSelection(this.selectedAtoms);
             }
             if (settings.sync_cameras && !previous?.sync_cameras) copyCamera(main.camera, this.pane.camera);
-            if (referenceCamera && !settings.sync_cameras) this.pane.camera.setState(referenceCamera, 0);
+            if (referenceCamera && !settings.sync_cameras) restoreCamera(this.pane, referenceCamera);
             this.pane.requestDraw();
             return;
         }
@@ -192,8 +207,7 @@ export class TrajectoryComparison {
                 });
                 this.priorViewport = main.props.viewport;
                 main.setProps({ viewport: half(0) });
-                if (referenceCamera && !settings.sync_cameras) pane.camera.setState(referenceCamera, 0);
-                else copyCamera(main.camera, pane.camera);
+                if (!referenceCamera || settings.sync_cameras) copyCamera(main.camera, pane.camera);
                 this.releases = [
                     main.resized.subscribe(() => pane.requestResize()),
                     main.didDraw.subscribe(() => {
@@ -228,14 +242,17 @@ export class TrajectoryComparison {
             this.loadedSource = loaded;
             this.presentedCamera = undefined;
             for (const entry of representations) this.pane.add(entry.object.data.repr);
-            if (referenceCamera && !settings.sync_cameras) this.pane.camera.setState(referenceCamera, 0);
+            this.pane.commit(true);
+            if (referenceCamera && !settings.sync_cameras) restoreCamera(this.pane, referenceCamera);
             else if (independent && !settings.sync_cameras && (!previous?.reference
                 || (independent.observation?.kind === "tab_snapshot"
                     && independent.observation.payload_sha256 !== previous.reference.observation?.payload_sha256))) {
                 const { center, radius } = structure.boundary.sphere;
-                this.pane.camera.setState(this.pane.camera.getFocus(center, Math.max(radius, 2)), 0);
+                const focusRadius = Math.max(radius, 2);
+                const focus = this.pane.camera.getFocus(center, focusRadius);
+                focus.radiusMax = Math.max(focusRadius, this.pane.boundingSphere.radius * this.pane.props.sceneRadiusFactor);
+                this.pane.camera.setState(focus, 0);
             }
-            this.pane.commit(true);
             this.pane.requestDraw();
             this.setSelection(this.selectedAtoms);
             if (settings.sync_cameras && !previous?.sync_cameras) copyCamera(main.camera, this.pane.camera);

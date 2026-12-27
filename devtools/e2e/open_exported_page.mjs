@@ -1,7 +1,7 @@
 // Use wall-clock time: Chrome's virtual clock can finish before a GPU draw.
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const require = createRequire(new URL("../../molsysviewer/js/package.json", import.meta.url));
 const { chromium } = require("playwright");
@@ -21,11 +21,46 @@ try {
     const errors = [];
     page.on("console", message => { if (message.type() === "error") errors.push(message.text()); });
     page.on("pageerror", error => errors.push(String(error)));
+    if (scenario === "comparison") {
+        await page.addInitScript({ path: fileURLToPath(new URL("./comparison-hit.js", import.meta.url)) });
+    }
     await page.goto(pathToFileURL(file).href);
     await page.waitForFunction(() => {
         const root = document.getElementById("molsysviewer-root");
         return root?.dataset.molsysviewerRendered === "true" || root?.dataset.molsysviewerError === "true";
     }, undefined, { timeout: 45000 });
+    if (scenario === "comparison") {
+        assert.equal(await page.locator("#molsysviewer-root").getAttribute("data-molsysviewer-rendered"), "true", errors.join("\n"));
+        const result = await page.evaluate(async () => {
+            const c = window.__molsysviewerDocsController;
+            const main = c.plugin.canvas3d, pane = c.comparison.pane;
+            const direction = camera => camera.position.map((value, i) => Math.round(value - camera.target[i]));
+            return {
+                authority: c.hasPythonAuthority(), cameras: [direction(main.camera), direction(pane.camera)],
+                shared: main.webgl === pane.webgl, drawn: !!main.didDraw.value && !!pane.didDraw.value,
+                pairs: c.comparison.settings.reference.atom_pairs, hit: window.referenceHit(c),
+                png: (await c.getImageDataUri()).error_type,
+            };
+        });
+        assert.equal(result.authority, false);
+        assert.equal(result.shared && result.drawn, true);
+        assert.deepEqual(result.cameras, [[0, 0, 32], [30, 0, 0]]);
+        assert.deepEqual(result.pairs, Array.from({ length: 22 }, (_, i) => [21 - i, i]));
+        assert.equal(result.png, "COMPARISON_IMAGE_UNSUPPORTED");
+        assert.ok(result.hit);
+        await page.mouse.click(result.hit.x, result.hit.y);
+        await page.waitForFunction(() => window.__molsysviewerDocsController.currentActiveSelection?.atom_indices.length === 1);
+        const [left] = await page.evaluate(() => {
+            const c = window.__molsysviewerDocsController;
+            c.setPanelMode("navigate", true);
+            c.groupPanel.openSection("viewport");
+            return c.currentActiveSelection.atom_indices;
+        });
+        const summary = page.locator("[data-molsysviewer-trajectory-comparison]");
+        await summary.getByText(`Right ${21 - left} · Left ${left}`, { exact: true }).waitFor({ timeout: 5000 });
+        assert.match(await summary.innerText(), /22 pairs · 0 unmatched left · 0 unmatched right/);
+        assert.equal(await summary.locator("button, input, textarea, select").count(), 0);
+    }
     if (scenario === "dismiss-version-mismatch") {
         await page.evaluate(async () => {
             const ui = JSON.parse(document.getElementById("molsysviewer-ui").textContent);

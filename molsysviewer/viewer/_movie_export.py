@@ -344,6 +344,9 @@ async def export_movie(
     on_progress,
     codec="auto",
 ):
+    movie._view._require_single_viewport()
+    if movie._timeline is not None and movie._timeline.has_comparison:
+        raise ValueError("Movie export requires a baseline without a comparison.")
     selected_format = format or {".html": "html", ".htm": "html", ".zip": "pngs", ".mp4": "mp4", ".webm": "webm"}.get(
         Path(path).suffix.lower()
     )

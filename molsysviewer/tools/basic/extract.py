@@ -14,7 +14,9 @@ from ._scene_transfer import _copy_auxiliary, _transfer_state
 def _build_atom_index_map(molsys: Any, selection: Any, syntax: str) -> dict[int, int]:
     """Return ``{old_atom_index: new_atom_index}`` for the atoms kept by *selection*."""
     selected = msm.select(molsys, selection=selection, syntax=syntax, skip_digestion=False)
-    return {int(old): new for new, old in enumerate(selected)}
+    # Native MolSys extraction retains source order even for a permuted
+    # selection. The selection query itself preserves the caller's order.
+    return {int(old): new for new, old in enumerate(sorted(selected))}
 
 
 @dep_digest("molsysmt")

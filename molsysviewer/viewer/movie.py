@@ -782,6 +782,7 @@ class MovieManager:
         Path
             Absolute path to the written file.
         """
+        self._view._require_single_viewport()
         try:
             # `imageio.v2` on purpose: the bare module's `imread` warns that v3 will change
             # its behaviour, and this code wants the v2 semantics it was written against.

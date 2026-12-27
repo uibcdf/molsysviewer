@@ -446,6 +446,10 @@ class _MovieTimeline:
         self._visibility = visibility
         self._tracked_visibility = _tracked_visibility(self._data["tracks"], visibility)
 
+    @property
+    def has_comparison(self):
+        return self._data["baseline"]["scene"].get("view", {}).get("trajectory_comparison") is not None
+
     def to_dict(self):
         return deepcopy(self._data)
 

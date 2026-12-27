@@ -58,7 +58,7 @@ export class ViewportPanel extends BasePanel {
         this.comparison = comparison;
         this.frame = frame;
         this.frameCount = frameCount;
-        if (repaint && this.canCompare) this.scheduleRender();
+        if (repaint) this.scheduleRender();
     }
 
     setComparisonPick(side: "Left" | "Right", atoms: number[], paired: number[]): void {
@@ -96,7 +96,7 @@ export class ViewportPanel extends BasePanel {
         // 1. Section Header & Global Status Card
         this.host.appendChild(makeSectionHeader("Viewport"));
         this.host.appendChild(this.renderGlobalStatusCard());
-        if (this.canCompare && (this.comparison || this.frameCount > 1 || (this.frameCount > 0 && this.canCompareTabs()))) {
+        if (this.comparison || (this.canCompare && (this.frameCount > 1 || (this.frameCount > 0 && this.canCompareTabs())))) {
             this.host.appendChild(this.renderComparison());
         }
 
@@ -112,7 +112,7 @@ export class ViewportPanel extends BasePanel {
         const panel = card();
         panel.setAttribute("data-molsysviewer-trajectory-comparison", "true");
         const comparison = this.comparison;
-        if (this.canCompareTabs()) this.tabComparison.render(panel);
+        if (this.canCompare && this.canCompareTabs()) this.tabComparison.render(panel);
         const revision = this.comparisonRevision;
         const apply = (structure_index: number | null, sync_cameras: boolean) =>
             this.ctx.onAction("set_trajectory_comparison", { structure_index, sync_cameras,
@@ -141,7 +141,9 @@ export class ViewportPanel extends BasePanel {
             row.appendChild(input);
             return row;
         };
-        if (this.frameCount > 1) {
+        if (!this.canCompare) {
+            panel.append(`Left structure ${this.frame} · ${comparison.sync_cameras ? "Linked" : "Independent"} cameras`);
+        } else if (this.frameCount > 1) {
             panel.append(frameField("Left structure", this.frame, index => this.ctx.onAction("set_trajectory_frame", { index })));
         }
         if (comparison.reference) {
@@ -158,11 +160,15 @@ export class ViewportPanel extends BasePanel {
             feedback.setAttribute("role", "status");
             feedback.append(pick, detail);
             panel.append(label, feedback);
-            this.referenceEditor.render(panel, comparison.reference, revision);
+            this.referenceEditor.render(panel, comparison.reference, revision, !this.canCompare);
+        } else if (!this.canCompare) {
+            const label = document.createElement("div");
+            label.textContent = `Right structure ${comparison.structure_index}`;
+            panel.append(label);
         } else {
             panel.append(frameField("Right structure", comparison.structure_index, index => apply(index, comparison.sync_cameras)));
         }
-        panel.append(
+        if (this.canCompare) panel.append(
             makeCheckboxRow("Synchronize cameras", comparison.sync_cameras, checked => apply(comparison.structure_index, checked)),
             makeButton("Close comparison", () => apply(null, comparison.sync_cameras)),
         );

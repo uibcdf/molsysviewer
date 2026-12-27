@@ -83,6 +83,11 @@ view.whole.set_representation("line")
 check_origins()
 print("MAPPED")
 """,
+        f"""
+project = Path({str(output)!r}) / "comparison.msvp"
+await owner.save_project_async(project)
+print("SAVED")
+""",
         """
 unlinked = view.export_state()["view"]["trajectory_comparison"]
 assert unlinked["reference"] == {**ref, "atom_pairs": []}
@@ -90,5 +95,26 @@ assert not unlinked["sync_cameras"]
 owner.close()
 view.close()
 print("UNLINKED")
+""",
+        """
+restored = msv.load_project(project)
+member, = restored.views
+saved = member.export_state()["view"]
+pair = saved["trajectory_comparison"]
+assert pair["reference"] == ref and pair["sync_cameras"] is False
+assert not np.allclose(saved["camera"]["position"], pair["reference_camera"]["position"])
+check_origins()
+restored.show()
+""",
+        """
+selected, = member.active_selection.atom_indices
+assert pair["reference"]["atom_pairs"][selected] == [selected, selected]
+print(f"SELECTED {selected}")
+""",
+        """
+restored.close()
+member.close()
+check_origins()
+print("CLOSED")
 """,
     ]

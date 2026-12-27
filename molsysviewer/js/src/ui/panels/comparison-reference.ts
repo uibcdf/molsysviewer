@@ -80,7 +80,7 @@ export class ComparisonReferenceEditor {
         });
     }
 
-    render(panel: HTMLElement, reference: Reference, revision: number): void {
+    render(panel: HTMLElement, reference: Reference, revision: number, readOnly = false): void {
         const pairs = reference.atom_pairs;
         const left = reference.primary_identity.n_atoms, right = reference.payload.atoms.atom_id.length;
         const coverage = document.createElement("details");
@@ -98,6 +98,7 @@ export class ComparisonReferenceEditor {
             }
         };
         panel.append(coverage);
+        if (readOnly) return;
         if (this.error) {
             const alert = document.createElement("div");
             alert.setAttribute("role", "alert");

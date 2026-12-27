@@ -49,6 +49,22 @@ def remap_trajectory_comparison(comparison, frames):
     return None if index is None else {**comparison, "structure_index": index}
 
 
+def remap_reference_pairs(comparison, atom_map, primary_identity):
+    """Rebind a frozen reference through a validated old-to-new primary map."""
+    reference = comparison["reference"]
+    if atom_map is None:
+        return comparison if primary_identity == reference["primary_identity"] else None
+    if not primary_identity or not primary_identity["n_atoms"] or not atom_map:
+        return None
+    # The reference has its own atom and frame axes. A partial map can
+    # remove every pair without invalidating that independent snapshot.
+    pairs = [[int(atom_map[left]), right] for left, right in reference["atom_pairs"] if left in atom_map]
+    return {
+        **comparison,
+        "reference": {**reference, "primary_identity": primary_identity, "atom_pairs": pairs},
+    }
+
+
 def remap_shape_structures(record, frames):
     result = deepcopy(record)
     options = result.get("options", {})

@@ -16,6 +16,9 @@ try {
             : ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
     const page = await browser.newPage({ viewport: gpu ? { width: 1920, height: 1080 } : { width: 1440, height: 1050 } });
     page.setDefaultTimeout(35000);
+    if (config.profile === 'collection-comparison') {
+        await page.addInitScript({ path: `${config.viewer_root}/devtools/e2e/comparison-hit.js` });
+    }
     page.on('pageerror', error => errors.push([stage, String(error), String(error.cause ?? '')].join(' ')));
     await page.addInitScript(({ lifetime, gpu }) => {
         let runtime;
@@ -180,22 +183,7 @@ try {
         assert.deepEqual(counts, [22, 62]);
         stage = 'pick an atom on the frozen reference after closing its source';
         await outputNode.scrollIntoViewIfNeeded();
-        const target = await outputNode.evaluate(node => {
-            const c = window.collectionControllers.get(node);
-            const right = c.comparison.pane;
-            const canvas = c.plugin.canvas3dContext.canvas;
-            const rect = canvas.getBoundingClientRect();
-            for (const unit of c.comparison.structure.units) for (const atom of unit.elements) {
-                const xyz = unit.conformation.position(atom, [0, 0, 0]);
-                const pixel = right.camera.project([0, 0, 0, 0], xyz);
-                const x = pixel[0] / right.input.pixelRatio, y = rect.height - pixel[1] / right.input.pixelRatio;
-                if (x <= rect.width / 2 || document.elementFromPoint(rect.left + x, rect.top + y) !== canvas) continue;
-                const loci = right.getLoci(right.identify([x, y])?.id).loci;
-                if (loci.kind === 'element-loci' && loci.elements[0]?.unit.model === unit.model) {
-                    return { x: rect.left + x, y: rect.top + y };
-                }
-            }
-        });
+        const target = await outputNode.evaluate(node => window.referenceHit(window.collectionControllers.get(node)));
         assert.ok(target, 'No visible molecular hit on the retained copy');
         await page.mouse.click(target.x, target.y);
         await openViewport();
@@ -275,8 +263,19 @@ try {
         await cameras.uncheck();
         await scene.getByRole('alert').filter({ hasText: 'The comparison changed' }).waitFor();
         await editor.waitFor({ state: 'detached' });
-        stage = 'remove links after closing the translated tab';
+        stage = 'save the mapped project with two different live cameras';
         await page.waitForFunction(({ c }) => !c.comparison.settings.sync_cameras, drawn);
+        const poses = await drawn.evaluate(async ({ c }) => {
+            const primary = c.plugin.canvas3d.camera, right = c.comparison.pane.camera;
+            const shift = [10, -20, 5];
+            const translated = values => Array.from(values, (v, i) => v + shift[i]);
+            right.setState({ position: translated(primary.position), target: translated(primary.target) }, 0);
+            await c.waitForComparisonDraw();
+            return [primary, right].map(camera => [...camera.position, ...camera.target, ...camera.up]);
+        });
+        assert.ok(Math.abs(poses[1][0] - poses[0][0] - 10) < 1e-4);
+        await run(7, 'SAVED');
+        stage = 'remove links after closing the translated tab';
         await click('Edit reference');
         assert.equal((await editor.inputValue()).split('\n').length, 1441);
         await editor.fill('');
@@ -285,11 +284,39 @@ try {
         assert.ok(await drawn.evaluate(({ c, right, repr }) =>
             c.comparison.structure === right && c.comparison.representations[0].object === repr));
         await drawn.dispose();
-        await run(7, 'UNLINKED');
+        await run(8, 'UNLINKED');
+        stage = 'reopen the saved project and verify both poses on its own canvas';
+        await execute(9);
+        await assertOutput(9, null, 0, 1441);
+        const restored = cell(9).locator('[data-molsysviewer-canvas-output]');
+        await restored.scrollIntoViewIfNeeded();
+        const recovered = await restored.evaluateHandle((node, poses) => {
+            const c = window.collectionControllers.get(node);
+            if (c.model.get('runtime_viewer_id') !== node.closest('[data-active-view-id]').dataset.activeViewId)
+                throw new Error('Wrong controller for the reopened project');
+            return { c, poses };
+        }, poses);
+        await page.waitForFunction(({ c, poses }) => {
+            const right = c.comparison.pane;
+            return right?.didDraw.value && c.comparison.settings.reference.atom_pairs.length === 1441 &&
+                [c.plugin.canvas3d.camera, right.camera].every((camera, side) =>
+                    [...camera.position, ...camera.target, ...camera.up].every((v, i) => Math.abs(v - poses[side][i]) < 1e-4));
+        }, recovered);
+        stage = 'a mapped reference click reaches the recovered Python member';
+        const hit = await recovered.evaluate(({ c }) => window.referenceHit(c));
+        assert.ok(hit, 'No atom visible on the restored right pane');
+        await page.mouse.click(hit.x, hit.y);
+        await page.waitForFunction(({ c }) => c.currentActiveSelection?.atom_indices.length === 1, recovered);
+        const atom = await recovered.evaluate(({ c }) => c.currentActiveSelection.atom_indices[0]);
+        await run(10, `SELECTED ${atom}`);
+        assert.equal(await recovered.evaluate(({ c }) => c.groupPanel.viewportPanel.pickDetail),
+            `Right ${atom} · Left ${atom}`);
+        await recovered.dispose();
+        await run(11, 'CLOSED');
         assert.deepEqual(errors, []);
         await writeFile(`${output}/observations.json`, JSON.stringify({ outcome: 'passed',
             stale_rejected: true, source_closed: true, reference_pick: true, atoms: counts, frame: 8,
-            pairs: 1441, ambiguous_rejected: true, native_reused: true }));
+            pairs: 1441, ambiguous_rejected: true, native_reused: true, project_cameras: 2, recovered_pick: true }));
     } else if (config.profile === 'collection-docs') {
         await execute(0);
         await assertOutput(0, 'Dialanine', 0, 22);

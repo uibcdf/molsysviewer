@@ -649,7 +649,7 @@ export async function bootDocsView(opts: {
         }
         const canvas = controller.plugin.canvas3d;
         if (!canvas) throw new Error("Exported scene has no WebGL canvas.");
-        await waitForCanvasDraw(canvas);
+        await Promise.all([waitForCanvasDraw(canvas), controller.waitForComparisonDraw()]);
         if (ui.headless_image) {
             const png = await controller.getImageDataUri({
                 ...ui.headless_image,

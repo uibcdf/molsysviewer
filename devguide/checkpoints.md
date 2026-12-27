@@ -2,17 +2,17 @@
 
 ## Resume in one page
 
-**2026-12-26 — [Consolidation before 1.0](pre_1_0_consolidation_plan.md).**
-Eighteen of 31 tasks are verified at source level.
+**2026-12-27 — [Consolidation before 1.0](pre_1_0_consolidation_plan.md).**
+Nineteen of 31 tasks are verified at source level.
 The [C5 comparison](performance/opening_decision_20261226.md) keeps
 typed topology and [tab reuse](performance/topology_reuse_20261226.md)
-opt-in. The first-draw and one-second tab goals remain open. Resume
-[D4](pre_1_0_consolidation_plan.md#d-compare-two-tabs) by saving a
-[D3 comparison](pre_1_0_consolidation_plan.md#explicit-correspondence-d3)
-with a partial map and two independent cameras. Check picks after
-reopening, edits, provider absence and export support. Studio now offers
-**Compare with…** and **Edit reference**. The notebook and browser
-controls cover translated 181L and reordered TcTIM chain B.
+opt-in. The first-draw and one-second tab goals remain open.
+[D4](pre_1_0_consolidation_plan.md#comparison-recovery-and-export-d4)
+covers MSV, MSVP, interactive HTML, remapping and picks in JupyterLab
+and native Qt. Paired publication figures belong to F3. Resume with
+[E1](pre_1_0_consolidation_plan.md#e-reproducible-studio-and-interaction-analysis)
+by inventorying Copy Python actions for selections, styling, measurements
+and cameras. Keep project input as data and explain unsupported actions.
 The human walkthrough, editorial review and final installed pair remain deferred.
 
 **BindingMT #413 is resolved in development.** For its retest use

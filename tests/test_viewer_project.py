@@ -208,7 +208,17 @@ def test_project_unavailable_provider_preserves_exact_payload(tmp_path):
     msv.addons.register(msv.AddonSpec("project_probe", project_codec=codec))
     try:
         with ExitStack() as stack:
-            original = stack.enter_context(msv.View())
+            original = stack.enter_context(msv.demo["dialanine"])
+            original.camera.set_snapshot({"position": [0, 0, 50], "target": [0, 0, 0], "up": [0, 1, 0]})
+            with msv.demo["pentalanine"] as source:
+                original.set_structure_comparison(
+                    source.molsys,
+                    structure_index=8,
+                    reference_atom_pairs=[(4, 18), (2, 3)],
+                    reference_camera={"position": [55, 0, 0], "target": [0, 0, 0], "up": [0, 1, 0]},
+                    observation={"provider": "project_probe"},
+                )
+            expected = original.export_state()["view"]
             owner = stack.enter_context(msv.Viewer(original))
             owner.save_project(path)
             codec.label = "Changed"
@@ -223,7 +233,10 @@ def test_project_unavailable_provider_preserves_exact_payload(tmp_path):
             msv.addons.unregister("project_probe")
             with pytest.warns(UserWarning, match="project_probe"):
                 missing = _open(stack, path)
+            assert missing.active_view.export_state()["view"] == expected
             missing.save_project(resaved)
+            with pytest.warns(UserWarning, match="project_probe"):
+                assert _open(stack, resaved).active_view.export_state()["view"] == expected
             with zipfile.ZipFile(path) as before, zipfile.ZipFile(resaved) as after:
 
                 def payload(archive):

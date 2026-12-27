@@ -248,4 +248,6 @@ def test_compare_tabs_in_jupyterlab(tmp_path):
         "pairs": 1441,
         "ambiguous_rejected": True,
         "native_reused": True,
+        "project_cameras": 2,
+        "recovered_pick": True,
     }

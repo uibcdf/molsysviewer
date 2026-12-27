@@ -4,6 +4,7 @@ from copy import deepcopy
 
 from ..._private.structure_correspondence import (
     remap_current_structure,
+    remap_reference_pairs,
     remap_shape_structures,
     remap_structure_filter,
     remap_trajectory_cards,
@@ -110,8 +111,13 @@ def _transfer_state(source, target, atom_map=None, frames=None, *, merge=False):
     view = state.get("view", {})
     comparison = view.get("trajectory_comparison")
     reference = comparison.get("reference") if comparison is not None else None
-    if reference is not None and reference["primary_identity"] != target._structure_identity():
-        view.pop("trajectory_comparison")
+    if reference is not None:
+        # A merged scene has several potential reference owners.
+        remapped = remap_reference_pairs(comparison, None if merge else atom_map, state["structure"])
+        if remapped is None:
+            view.pop("trajectory_comparison")
+        else:
+            view["trajectory_comparison"] = remapped
     if frames is not None:
         view["structure_index"] = remap_current_structure(view.get("structure_index", 0), frames)
         comparison = remap_trajectory_comparison(view.pop("trajectory_comparison", None), frames)

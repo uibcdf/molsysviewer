@@ -159751,7 +159751,7 @@ var ViewportImageRenderer = class {
   dispose() {
     this.lifetime.abort();
   }
-  async render(source, unavailable, options = {}) {
+  async render(source, unavailable, options = {}, comparison = false) {
     const width = Number(options.width);
     const height = Number(options.height);
     const scale = Number(options.scale);
@@ -159768,6 +159768,13 @@ var ViewportImageRenderer = class {
       success: false,
       error_type: "NoLiveCanvas",
       message: "PNG export needs its originating molecular canvas.",
+      requested_width: scaledWidth,
+      requested_height: scaledHeight
+    };
+    if (comparison) return {
+      success: false,
+      error_type: "COMPARISON_IMAGE_UNSUPPORTED",
+      message: "PNG export needs a single viewport. Open the comparison in a live session and close it first.",
       requested_width: scaledWidth,
       requested_height: scaledHeight
     };
@@ -171618,6 +171625,57 @@ var TrajectoryHandlers = class {
   }
 };
 
+// src/managers/canvas-draw.ts
+async function readCanvasDraw(canvas, read, timeoutMs = 3e4, signal, ready) {
+  return new Promise((resolve, reject) => {
+    let requested = false;
+    let settled = false;
+    let subscription;
+    let timer2;
+    const finish = (outcome) => {
+      if (settled) return;
+      settled = true;
+      if (timer2 !== void 0) clearTimeout(timer2);
+      subscription?.unsubscribe();
+      signal?.removeEventListener("abort", abort2);
+      if ("error" in outcome) reject(outcome.error);
+      else resolve(outcome.value);
+    };
+    const abort2 = () => finish({ error: new DOMException("Canvas draw wait cancelled.", "AbortError") });
+    if (signal?.aborted) {
+      abort2();
+      return;
+    }
+    signal?.addEventListener("abort", abort2, { once: true });
+    timer2 = setTimeout(() => finish({ error: new Error("Canvas did not finish drawing.") }), timeoutMs);
+    try {
+      subscription = canvas.didDraw.subscribe(() => {
+        if (!requested || settled) return;
+        try {
+          if (ready && !ready()) {
+            canvas.requestDraw();
+            return;
+          }
+          finish({ value: read() });
+        } catch (error2) {
+          finish({ error: error2 });
+        }
+      });
+      if (settled) {
+        subscription.unsubscribe();
+        return;
+      }
+      requested = true;
+      canvas.requestDraw();
+    } catch (error2) {
+      finish({ error: error2 });
+    }
+  });
+}
+async function waitForCanvasDraw(canvas, timeoutMs = 3e4, signal) {
+  await readCanvasDraw(canvas, () => void 0, timeoutMs, signal);
+}
+
 // src/managers/trajectory-comparison.ts
 function half(x) {
   return { name: "relative-frame", params: { x, y: 0, width: 0.5, height: 1 } };
@@ -171628,6 +171686,12 @@ function sameCamera(current2, previous) {
 function copyCamera(source, destination) {
   const current2 = source.getSnapshot();
   if (!sameCamera(current2, destination.state)) destination.setState(current2, 0);
+}
+function restoreCamera(pane, snapshot) {
+  const { center: center2, radius: extent } = pane.boundingSphere;
+  const radius = snapshot.radius ?? Math.max(2, extent + Vec3.distance(center2, snapshot.target));
+  const radiusMax = snapshot.radiusMax ?? Math.max(radius, extent * pane.props.sceneRadiusFactor);
+  pane.camera.setState({ ...snapshot, radius, radiusMax }, 0);
 }
 var TrajectoryComparison = class {
   constructor(plugin, getStyles, onClick, onCamera) {
@@ -171646,6 +171710,9 @@ var TrajectoryComparison = class {
   }
   requestDraw() {
     this.pane?.requestDraw();
+  }
+  async waitForDraw() {
+    if (this.pane) await waitForCanvasDraw(this.pane);
   }
   recordCamera(pane) {
     if (this.settings?.sync_cameras !== false || this.frame !== this.settings.structure_index || this.revision === void 0) return;
@@ -171690,7 +171757,7 @@ var TrajectoryComparison = class {
         this.setSelection(this.selectedAtoms);
       }
       if (settings.sync_cameras && !previous?.sync_cameras) copyCamera(main.camera, this.pane.camera);
-      if (referenceCamera && !settings.sync_cameras) this.pane.camera.setState(referenceCamera, 0);
+      if (referenceCamera && !settings.sync_cameras) restoreCamera(this.pane, referenceCamera);
       this.pane.requestDraw();
       return;
     }
@@ -171762,8 +171829,7 @@ var TrajectoryComparison = class {
         });
         this.priorViewport = main.props.viewport;
         main.setProps({ viewport: half(0) });
-        if (referenceCamera && !settings.sync_cameras) pane.camera.setState(referenceCamera, 0);
-        else copyCamera(main.camera, pane.camera);
+        if (!referenceCamera || settings.sync_cameras) copyCamera(main.camera, pane.camera);
         this.releases = [
           main.resized.subscribe(() => pane.requestResize()),
           main.didDraw.subscribe(() => {
@@ -171797,12 +171863,15 @@ var TrajectoryComparison = class {
       this.loadedSource = loaded;
       this.presentedCamera = void 0;
       for (const entry of representations) this.pane.add(entry.object.data.repr);
-      if (referenceCamera && !settings.sync_cameras) this.pane.camera.setState(referenceCamera, 0);
+      this.pane.commit(true);
+      if (referenceCamera && !settings.sync_cameras) restoreCamera(this.pane, referenceCamera);
       else if (independent && !settings.sync_cameras && (!previous?.reference || independent.observation?.kind === "tab_snapshot" && independent.observation.payload_sha256 !== previous.reference.observation?.payload_sha256)) {
         const { center: center2, radius } = structure.boundary.sphere;
-        this.pane.camera.setState(this.pane.camera.getFocus(center2, Math.max(radius, 2)), 0);
+        const focusRadius = Math.max(radius, 2);
+        const focus = this.pane.camera.getFocus(center2, focusRadius);
+        focus.radiusMax = Math.max(focusRadius, this.pane.boundingSphere.radius * this.pane.props.sceneRadiusFactor);
+        this.pane.camera.setState(focus, 0);
       }
-      this.pane.commit(true);
       this.pane.requestDraw();
       this.setSelection(this.selectedAtoms);
       if (settings.sync_cameras && !previous?.sync_cameras) copyCamera(main.camera, this.pane.camera);
@@ -172757,57 +172826,6 @@ var MoviePreviewClock = class {
     if (id === void 0 || this.current?.id === id) this.current = void 0;
   }
 };
-
-// src/managers/canvas-draw.ts
-async function readCanvasDraw(canvas, read, timeoutMs = 3e4, signal, ready) {
-  return new Promise((resolve, reject) => {
-    let requested = false;
-    let settled = false;
-    let subscription;
-    let timer2;
-    const finish = (outcome) => {
-      if (settled) return;
-      settled = true;
-      if (timer2 !== void 0) clearTimeout(timer2);
-      subscription?.unsubscribe();
-      signal?.removeEventListener("abort", abort2);
-      if ("error" in outcome) reject(outcome.error);
-      else resolve(outcome.value);
-    };
-    const abort2 = () => finish({ error: new DOMException("Canvas draw wait cancelled.", "AbortError") });
-    if (signal?.aborted) {
-      abort2();
-      return;
-    }
-    signal?.addEventListener("abort", abort2, { once: true });
-    timer2 = setTimeout(() => finish({ error: new Error("Canvas did not finish drawing.") }), timeoutMs);
-    try {
-      subscription = canvas.didDraw.subscribe(() => {
-        if (!requested || settled) return;
-        try {
-          if (ready && !ready()) {
-            canvas.requestDraw();
-            return;
-          }
-          finish({ value: read() });
-        } catch (error2) {
-          finish({ error: error2 });
-        }
-      });
-      if (settled) {
-        subscription.unsubscribe();
-        return;
-      }
-      requested = true;
-      canvas.requestDraw();
-    } catch (error2) {
-      finish({ error: error2 });
-    }
-  });
-}
-async function waitForCanvasDraw(canvas, timeoutMs = 3e4, signal) {
-  await readCanvasDraw(canvas, () => void 0, timeoutMs, signal);
-}
 
 // src/managers/capture-presentation.ts
 var CapturePresentationFence = class {
@@ -177561,7 +177579,7 @@ var ComparisonReferenceEditor = class {
       reference_atom_pairs: pairs
     });
   }
-  render(panel, reference2, revision2) {
+  render(panel, reference2, revision2, readOnly = false) {
     const pairs = reference2.atom_pairs;
     const left = reference2.primary_identity.n_atoms, right = reference2.payload.atoms.atom_id.length;
     const coverage = document.createElement("details");
@@ -177579,6 +177597,7 @@ var ComparisonReferenceEditor = class {
       }
     };
     panel.append(coverage);
+    if (readOnly) return;
     if (this.error) {
       const alert = document.createElement("div");
       alert.setAttribute("role", "alert");
@@ -177786,7 +177805,7 @@ var ViewportPanel = class extends BasePanel {
     this.comparison = comparison;
     this.frame = frame2;
     this.frameCount = frameCount;
-    if (repaint && this.canCompare) this.scheduleRender();
+    if (repaint) this.scheduleRender();
   }
   setComparisonPick(side, atoms2, paired) {
     this.referencePick = atoms2.length === 0 ? "" : `${atoms2.length} picked \xB7 ${paired.length} paired`;
@@ -177816,7 +177835,7 @@ var ViewportPanel = class extends BasePanel {
     this.host.replaceChildren();
     this.host.appendChild(makeSectionHeader("Viewport"));
     this.host.appendChild(this.renderGlobalStatusCard());
-    if (this.canCompare && (this.comparison || this.frameCount > 1 || this.frameCount > 0 && this.canCompareTabs())) {
+    if (this.comparison || this.canCompare && (this.frameCount > 1 || this.frameCount > 0 && this.canCompareTabs())) {
       this.host.appendChild(this.renderComparison());
     }
     this.host.appendChild(makeSectionHeader("Camera & Environment"));
@@ -177827,7 +177846,7 @@ var ViewportPanel = class extends BasePanel {
     const panel = card();
     panel.setAttribute("data-molsysviewer-trajectory-comparison", "true");
     const comparison = this.comparison;
-    if (this.canCompareTabs()) this.tabComparison.render(panel);
+    if (this.canCompare && this.canCompareTabs()) this.tabComparison.render(panel);
     const revision2 = this.comparisonRevision;
     const apply = (structure_index, sync_cameras) => this.ctx.onAction("set_trajectory_comparison", {
       structure_index,
@@ -177861,7 +177880,9 @@ var ViewportPanel = class extends BasePanel {
       row3.appendChild(input);
       return row3;
     };
-    if (this.frameCount > 1) {
+    if (!this.canCompare) {
+      panel.append(`Left structure ${this.frame} \xB7 ${comparison.sync_cameras ? "Linked" : "Independent"} cameras`);
+    } else if (this.frameCount > 1) {
       panel.append(frameField("Left structure", this.frame, (index) => this.ctx.onAction("set_trajectory_frame", { index })));
     }
     if (comparison.reference) {
@@ -177878,11 +177899,15 @@ var ViewportPanel = class extends BasePanel {
       feedback.setAttribute("role", "status");
       feedback.append(pick2, detail);
       panel.append(label2, feedback);
-      this.referenceEditor.render(panel, comparison.reference, revision2);
+      this.referenceEditor.render(panel, comparison.reference, revision2, !this.canCompare);
+    } else if (!this.canCompare) {
+      const label2 = document.createElement("div");
+      label2.textContent = `Right structure ${comparison.structure_index}`;
+      panel.append(label2);
     } else {
       panel.append(frameField("Right structure", comparison.structure_index, (index) => apply(index, comparison.sync_cameras)));
     }
-    panel.append(
+    if (this.canCompare) panel.append(
       makeCheckboxRow("Synchronize cameras", comparison.sync_cameras, (checked) => apply(comparison.structure_index, checked)),
       makeButton2("Close comparison", () => apply(null, comparison.sync_cameras))
     );
@@ -194334,6 +194359,7 @@ var MolSysViewerController = class _MolSysViewerController {
         const picked = new Set(atoms2);
         const mapped = reference2.atom_pairs.filter(([, right]) => picked.has(right)).map(([left]) => left);
         if (mapped.length) this.activeSelection.setFromAtomIndices(mapped, this.getStructureData());
+        this.referencePick = mapped.length ? { left: new Set(mapped), right: atoms2 } : void 0;
         this.comparison.markReference(atoms2);
         this.groupPanel.setComparisonPick("Right", atoms2, mapped);
         return;
@@ -195980,7 +196006,13 @@ var MolSysViewerController = class _MolSysViewerController {
   syncVisualSelection(selection) {
     const atoms2 = selection.atom_indices ?? [];
     const mapped = this.comparison.setSelection(atoms2);
-    if (mapped) this.groupPanel.setComparisonPick("Left", atoms2, mapped);
+    const pick2 = this.referencePick;
+    if (mapped && this.applyingSelectionProjection && pick2 && atoms2.length === pick2.left.size && atoms2.every((atom2) => pick2.left.has(atom2))) {
+      this.comparison.markReference(pick2.right);
+    } else {
+      this.referencePick = void 0;
+      if (mapped) this.groupPanel.setComparisonPick("Left", atoms2, mapped);
+    }
     this.plugin.managers.interactivity.lociSelects.deselectAll();
     if (!selection || selection.source_kind === "empty" || selection.items.length === 0) return;
     const liveItems = this.activeSelection.getCurrentItems();
@@ -196021,6 +196053,9 @@ var MolSysViewerController = class _MolSysViewerController {
   }
   getComparisonCamera() {
     return this.comparison.getCamera(this.comparisonRevision);
+  }
+  waitForComparisonDraw() {
+    return this.comparison.waitForDraw();
   }
   // Message Dispatcher
   /**
@@ -196346,6 +196381,7 @@ var MolSysViewerController = class _MolSysViewerController {
           break;
         case "clear_all":
           this.groupPanel.clearCyclesStill();
+          this.referencePick = void 0;
           this.comparisonSettings = null;
           this.measurementSummaries = [];
           this.groupPanel.setRegionMarks([]);
@@ -196707,7 +196743,8 @@ var MolSysViewerController = class _MolSysViewerController {
           break;
         // Trajectory Ops
         case "set_trajectory_comparison":
-          if (this.isPanelOnly || !this.hasPythonAuthority()) break;
+          if (this.isPanelOnly) break;
+          this.referencePick = void 0;
           this.comparisonSettings = msg.comparison;
           this.comparisonRevision = msg.comparison_revision;
           await this.applyComparison(msg.reference_camera, false, msg.reuse_reference_revision);
@@ -198259,7 +198296,7 @@ var MolSysViewerController = class _MolSysViewerController {
     this.imageRenderer ??= new ViewportImageRenderer();
     const resumeHover = this.canvasHover.suspend();
     try {
-      return await this.imageRenderer.render(this, this.isPanelOnly || this.disposed, options);
+      return await this.imageRenderer.render(this, this.isPanelOnly || this.disposed, options, !!this.comparisonSettings);
     } finally {
       resumeHover();
     }
@@ -206244,7 +206281,7 @@ async function bootDocsView(opts) {
     }
     const canvas = controller.plugin.canvas3d;
     if (!canvas) throw new Error("Exported scene has no WebGL canvas.");
-    await waitForCanvasDraw(canvas);
+    await Promise.all([waitForCanvasDraw(canvas), controller.waitForComparisonDraw()]);
     if (ui.headless_image) {
       const png = await controller.getImageDataUri({
         ...ui.headless_image,

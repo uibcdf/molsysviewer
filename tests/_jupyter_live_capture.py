@@ -669,6 +669,9 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
                 modules += ("molsysviewer.transport._topology_cache",)
             if profile == "collection-comparison":
                 modules += (
+                    "molsysviewer.project",
+                    "molsysviewer.session",
+                    "molsysviewer.viewer.visual_capture",
                     "molsysviewer.viewer.scene",
                     "molsysviewer.viewer.collection_presentation",
                     "molsysviewer.viewer.panel_actions.comparison_tabs",

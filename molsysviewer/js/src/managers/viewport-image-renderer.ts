@@ -52,7 +52,7 @@ export class ViewportImageRenderer {
 
     dispose(): void { this.lifetime.abort(); }
 
-    async render(source: Source, unavailable: boolean, options: ViewportImageOptions = {}): Promise<ViewportImageResult> {
+    async render(source: Source, unavailable: boolean, options: ViewportImageOptions = {}, comparison = false): Promise<ViewportImageResult> {
         const width = Number(options.width);
         const height = Number(options.height);
         const scale = Number(options.scale);
@@ -67,6 +67,11 @@ export class ViewportImageRenderer {
         options.onSize?.(scaledWidth, scaledHeight);
         if (unavailable || this.closed) return {
             success: false, error_type: "NoLiveCanvas", message: "PNG export needs its originating molecular canvas.",
+            requested_width: scaledWidth, requested_height: scaledHeight,
+        };
+        if (comparison) return {
+            success: false, error_type: "COMPARISON_IMAGE_UNSUPPORTED",
+            message: "PNG export needs a single viewport. Open the comparison in a live session and close it first.",
             requested_width: scaledWidth, requested_height: scaledHeight,
         };
         if (this.pending) return {

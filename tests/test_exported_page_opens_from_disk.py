@@ -86,6 +86,24 @@ def test_a_self_contained_export_renders_with_no_server_and_no_network(tmp_path)
     assert 'data-molsysviewer-rendered="true"' in dom, "the runtime never booted; console was:\n" + console[-3000:]
 
 
+def test_reopened_comparison_draws_both_cameras_and_picks_offline(tmp_path):
+    import runpy
+
+    import molsysviewer as msv
+
+    session = tmp_path / "pair.msv"
+    runpy.run_path(str(Path(__file__).with_name("_comparison_session.py")))["save_pair"](session)
+    output = tmp_path / "portable" / "pair.html"
+    output.parent.mkdir()
+    with msv.load_session(session) as restored:
+        restored.export.html(str(output))
+    session.unlink()
+    assert list(output.parent.iterdir()) == [output]
+    dom, console = _open_from_disk(output, "comparison")
+    assert 'data-molsysviewer-rendered="true"' in dom, console[-1500:]
+    assert not console, console[-1500:]
+
+
 def test_the_exported_file_is_the_only_file_needed(tmp_path):
     """No sibling asset, no request. Opening it from an empty directory works."""
     view = demo["dialanine"]

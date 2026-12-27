@@ -48,6 +48,21 @@ can reuse geometry only for that revision, primary load, frame and style.
 Fresh mounts and other revisions build the reference from the full payload.
 The hint stays out of saved state.
 
+MSV, MSVP and HTML retain the frozen payload and the two source axes.
+A validated old-to-new atom map changes only the primary column of
+`atom_pairs` and the recorded `primary_identity`. A frame map on the primary
+does not renumber an independent reference. The project change summary
+counts motion of either camera as a camera edit.
+
+The static runtime draws both panes before declaring the page ready.
+It exposes coverage and local selection without Python authority. A
+pose containing just position, target and up needs clipping bounds
+from the committed reference geometry. Respect explicit clipping radii.
+On a live host, an unchanged `set_active_selection` projection refreshes
+the local marks while preserving the side of the original pick.
+Single-viewport PNG requests return `COMPARISON_IMAGE_UNSUPPORTED`
+in the browser. Python rejects the same request before rendering.
+
 ## Renderer-owned frame queries
 
 `request_interaction_frame` uses a renderer-local integer `request_id`. The

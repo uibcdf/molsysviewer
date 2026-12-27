@@ -138,13 +138,14 @@ def _checkpoint(viewer, *, analysis_keys=None):
         # appear as an unexplained change to the rest of the scene.
         display = state.pop("view", {})
         camera = display.pop("camera", None)
+        reference_camera = display.get("trajectory_comparison", {}).pop("reference_camera", None)
         frame = display.pop("structure_index", None)
         if display:
             state["view"] = display
         members[view.id] = {
             "title": view.title,
             "system": view._molecular_projection_revision,
-            "camera": sha256(_encode(camera)).hexdigest(),
+            "camera": sha256(_encode([camera, reference_camera])).hexdigest(),
             "frame": frame,
             "scene": sha256(_encode(state)).hexdigest(),
             "analyses": analysis_keys[view] if analysis_keys is not None else _analysis_keys(view),

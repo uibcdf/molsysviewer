@@ -399,6 +399,7 @@ async def save_live_file(view, path, *, kind: str, timeout: float) -> None:
 
 async def save_live_png(view, path, *, timeout: float, **options) -> None:
     """Capture one stationary scene. Never leave a background writer behind."""
+    view._require_single_viewport()
     if isinstance(timeout, bool) or not isinstance(timeout, Real) or not math.isfinite(timeout) or timeout <= 0:
         raise ValueError("Capture timeout must be finite and positive.")
     deadline = time.monotonic() + timeout

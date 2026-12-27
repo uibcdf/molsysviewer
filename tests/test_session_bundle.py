@@ -179,7 +179,9 @@ def test_session_restores_both_trajectory_indices_and_camera_sync(tmp_path):
         )
         assert compare["comparison"]["structure_index"] == 8
         assert compare["reference_camera"] == primary_camera
-        assert all(msg["op"] != "set_trajectory_comparison" for msg in view._build_static_export_snapshot())
+        assert [msg for msg in view._build_static_export_snapshot() if msg["op"] == "set_trajectory_comparison"] == [
+            compare
+        ]
         with msv.tools.extract(view, structure_indices=[8, 3]) as extracted:
             state = extracted.export_state()["view"]
             assert state["structure_index"] == 1
@@ -219,7 +221,12 @@ def test_independent_comparison_keeps_its_source_axis_through_session_and_frame_
         with msv.tools.extract(view, structure_indices=[0]) as extracted:
             assert extracted.export_state()["view"]["trajectory_comparison"] == original
         with msv.tools.extract(view, selection=[2, 3, 4]) as extracted:
-            assert "trajectory_comparison" not in extracted.export_state()["view"]
+            state = extracted.export_state()
+            assert state["view"]["trajectory_comparison"]["reference"] == {
+                **original["reference"],
+                "primary_identity": state["structure"],
+                "atom_pairs": [[0, 18]],
+            }
         view.set_trajectory_comparison(None)
         assert "trajectory_comparison" not in view.export_state()["view"]
 

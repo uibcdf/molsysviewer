@@ -153,6 +153,18 @@ async function checkReorderedChain(page: Page, bridge: PythonFixtureBridge) {
     console.log(`[E2E TcTIM] ${axis.reordered.length} reordered, right ${right.atom} → left ${partners[right.atom]}, left ${unpaired} unmatched, left ${left} → right ${partners.indexOf(left)}`);
 }
 
+async function closeViewport(page: Page) {
+    await page.evaluate(() => (window as any).__main.setPanelMode("navigate", false));
+    // The DOM expands before Mol* resizes its native picking buffers.
+    await page.waitForFunction(() => {
+        const c = (window as any).__main, canvas = c.plugin.canvas3dContext.canvas;
+        const root = document.querySelector("#root")!;
+        const panes = [c.plugin.canvas3d, c.comparison.pane].filter(Boolean);
+        return Math.abs(canvas.clientWidth - root.clientWidth) < 2 && panes.every(pane =>
+            Math.abs(pane.camera.viewport.width / pane.input.pixelRatio - root.clientWidth / panes.length) < 2);
+    });
+}
+
 async function checkIndependentSystems(page: Page, bridge: PythonFixtureBridge, workspace: string) {
     const initial = await bridge.request([], "structure-comparison");
     await load(page, [{ op: "clear_all" }]);
@@ -197,6 +209,9 @@ async function checkIndependentSystems(page: Page, bridge: PythonFixtureBridge, 
     const mappedEvents = await page.evaluate(before => (window as any).__comparisonEvents.slice(before), mapped.before);
     assert.deepEqual(mappedEvents.filter((event: any) => event.event === "interaction_active_selection_changed"
         || event.event === "interaction_click").map((event: any) => event.atom_indices), [[expected]]);
+    await load(page, [{ op: "set_active_selection", atom_indices: [expected] }]);
+    assert.equal(await page.evaluate(() => (window as any).__main.groupPanel.viewportPanel.pickDetail),
+        `Right ${mapped.atom} · Left ${expected}`);
     const unmapped = await nativeAtomTarget(page, "right", initial.reference_coordinates.map((_: any, i: number) => i)
         .filter((index: number) => !pairs.some(([, right]) => right === index)));
     await page.mouse.click(unmapped.x, unmapped.y);
@@ -217,6 +232,18 @@ async function checkIndependentSystems(page: Page, bridge: PythonFixtureBridge, 
     await waitForSplit(page, 0);
     assert.deepEqual(reopened.state.view.trajectory_comparison, initial.state.view.trajectory_comparison);
     assertPoint(await coordinates(page, "right"), initial.reference_coordinates[0], 1e-4);
+    await closeViewport(page);
+    const restored = await nativeAtomTarget(page, "right", pairs.map(([, right]) => right));
+    await page.mouse.click(restored.x, restored.y);
+    const partner = pairs.find(([, right]) => right === restored.atom)![0];
+    await page.waitForFunction(() => (window as any).__main.groupPanel.viewportPanel.pickDetail,
+        undefined, { timeout: 5000 });
+    assert.deepEqual(await page.evaluate(() => {
+        const c = (window as any).__main;
+        return [c.groupPanel.viewportPanel.pickDetail, c.currentActiveSelection?.atom_indices];
+    }), [`Right ${restored.atom} · Left ${partner}`, [partner]]);
+    await load(page, [{ op: "set_active_selection", atom_indices: [] }]);
+    assert.equal(await page.evaluate(() => (window as any).__main.groupPanel.viewportPanel.pickDetail), "");
     console.log("[E2E independent comparison] Live reference replacement, mapped and unmatched picks, MSV recovery and shared WebGL passed");
 }
 
@@ -451,16 +478,6 @@ async function run() {
                 c.setPanelMode("navigate", true);
                 c.groupPanel.openSection("viewport");
             });
-            const closeViewport = async () => {
-                await page.evaluate(() => (window as any).__main.setPanelMode("navigate", false));
-                await page.waitForFunction(() => {
-                    const c = (window as any).__main, canvas = c.plugin.canvas3dContext.canvas;
-                    const root = document.querySelector("#root")!;
-                    return Math.abs(canvas.clientWidth - root.clientWidth) < 2
-                        && Math.abs(c.plugin.canvas3d.camera.viewport.width / c.plugin.canvas3d.input.pixelRatio
-                            - root.clientWidth / (c.comparison.pane ? 2 : 1)) < 2;
-                });
-            };
             const history: any[] = [];
             const act = async (name: string, trigger: () => Promise<any>) => {
                 const start = await page.evaluate(() => (window as any).__comparisonEvents.length);
@@ -489,7 +506,7 @@ async function run() {
             const level = page.locator("#root").getByRole("combobox", { name: "Canvas picking level" });
             const selected = await act("set_picking_level", async () => { await level.focus(); await level.press("ArrowDown"); });
             assert.equal(selected.state.view.picking_level, "atom");
-            await closeViewport();
+            await closeViewport(page);
             await pickAtom(page, "left");
             await pickAtom(page, "right");
             await openViewport();
@@ -500,7 +517,7 @@ async function run() {
             assertPoint(await coordinates(page, "right"), initial.coordinates[8][0], 1e-4);
 
             await act("set_trajectory_comparison", toggleSync);
-            await closeViewport();
+            await closeViewport(page);
             for (const side of ["left", "right"] as const) {
                 const isolated = await cameraPositions(page);
                 const other = side === "left" ? 1 : 0;
@@ -514,7 +531,7 @@ async function run() {
             }
             await openViewport();
             await act("set_trajectory_comparison", toggleSync);
-            await closeViewport();
+            await closeViewport(page);
             for (const side of ["left", "right"] as const) {
                 const before = (await cameraPositions(page))[0];
                 await rotate(page, side);
@@ -545,7 +562,7 @@ async function run() {
                     && !c.plugin.canvas3d.webgl.isContextLost && witness.plugin.canvas3d.reprCount.value > 0
                     && !witness.plugin.canvas3d.webgl.isContextLost;
             });
-            await closeViewport();
+            await closeViewport(page);
             const draws = await page.evaluate(() => {
                 const w = window as any;
                 return [w.__main, w.__witness].map(c => {

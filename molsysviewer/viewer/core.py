@@ -35,6 +35,7 @@ from .._private.structure_correspondence import (
     apply_structure_edit,
     normalize_structure_index_map,
     prepare_structure_edit,
+    remap_reference_pairs,
 )
 from ..active_selection import ActiveSelection, _combine, _selection_projection
 from ..addons import AddonPanelWidget, ViewAddonsManager
@@ -3407,6 +3408,8 @@ class View(
             edits where atom identity and indices are unchanged. With equal
             structure counts and no structure map, the edit also declares the
             structure index order unchanged.
+            A frozen comparison keeps only the pairs whose primary atoms
+            survive this map. A changed atom axis without a map retires it.
         structure_index_map
             Optional new-to-old structure positions: entry ``j`` gives the old
             structure retained at new position ``j``. Subsets, reordering and
@@ -3521,8 +3524,9 @@ class View(
             comparison = self._trajectory_comparison
             reference = comparison.get("reference")
             if reference is not None:
-                if reference["primary_identity"] != self._structure_identity():
-                    self._trajectory_comparison = None
+                self._trajectory_comparison = remap_reference_pairs(
+                    comparison, atom_index_map, self._structure_identity()
+                )
             elif self._load_structure_count < 2 or comparison["structure_index"] >= self._load_structure_count:
                 self._trajectory_comparison = None
         if self._trajectory_comparison is None:
@@ -3823,6 +3827,13 @@ class View(
             time.sleep(0.01)
         return None
 
+    def _require_single_viewport(self) -> None:
+        if self._trajectory_comparison is not None:
+            raise ValueError(
+                "This export requires a single viewport. Save the comparison as MSV or export HTML "
+                "to keep both panes, or close the comparison first."
+            )
+
     def _begin_image_export(
         self,
         *,
@@ -3836,6 +3847,7 @@ class View(
         timeout_s: float,
     ):
         """Reserve before sending. Even an immediate reply belongs to this request."""
+        self._require_single_viewport()
         payload: dict[str, Any] = {
             "op": "request_image_export",
             "transparent": bool(transparent),
@@ -3895,6 +3907,7 @@ class View(
             self._image_requests.cancel(request)
 
     def _request_remote_image_download(self) -> None:
+        self._require_single_viewport()
         router = getattr(self.widget, "router", None)
         publish = getattr(self.widget, "publish_download", None)
         if router is None or not callable(publish):
@@ -4419,6 +4432,7 @@ class View(
         skip_digestion: bool = False,
     ) -> None:
         """Export the current viewer scene as a PNG image file."""
+        self._require_single_viewport()
         options = dict(
             width_px=width_px,
             height_px=height_px,

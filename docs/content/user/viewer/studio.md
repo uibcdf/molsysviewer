@@ -324,10 +324,33 @@ update the pairs. The order of the original selection then differs
 from the order on the right. Pass `reference_atom_pairs=[]` to unlink
 all picks while keeping the reference.
 
-An MSV stores the reference snapshot and correspondence and restores both
-cameras when captured from a live view. The comparison follows the original
-primary atom axis. Replacing or extracting a different primary topology
-retires it. Right-side unmatched highlights are local to the current canvas.
+### Keeping and sharing a comparison
+
+Save the comparison before closing its primary view. In Jupyter, use
+`await view.save_session_async("pair.msv")` for one view or
+`await viewer.save_project_async("study.msvp")` for the whole collection.
+Both capture the live cameras. A project can reopen the frozen reference
+even if its source tab has closed or an optional add-on is unavailable.
+Unmatched highlights on the right are local to the current canvas.
+
+Reopen with `msv.load_session("pair.msv")` or `msv.load_project("study.msvp")`.
+For a portable copy, call `view.export.html("pair.html")` on the restored
+view. The file contains the recorded cameras, reference coordinates and
+atom pairs. Readers can move the cameras, pick atoms and inspect coverage
+offline. Editing the pairs requires a live Python session. HTML exported
+directly from a running view uses the latest camera readings available
+to Python.
+
+When you extract a subset with `view.extract(...)`, the left indices
+follow the actual order of the extracted atoms. The right indices stay
+fixed. For an edit with `view.apply_system_edit(..., atom_index_map=...)`,
+supply the old-to-new indices of the retained primary atoms. Pairs for
+removed atoms disappear. Changing the primary atom axis without a map
+closes the comparison.
+
+PNG, single-panel figures and Movie exports require one viewport. Choose
+**Close comparison** or call `view.set_trajectory_comparison(None)` before
+exporting the primary view. For Movie, also use a single-viewport baseline.
 
 ## Organizing saved objects
 

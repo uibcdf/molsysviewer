@@ -10,9 +10,10 @@ and [candidate checklist](checkpoints.md#candidate-acceptance-checklist)
 still own release evidence. No tag, dependency floor or final producer
 pair has been selected here.
 
-**18 of 31 verified. Next is [D4](#d-compare-two-tabs).**
-Use the [explicit correspondence](#explicit-correspondence-d3) and the
-two independent camera controls for project, recovery and export tests.
+**19 of 31 verified. Next is [E1](#e-reproducible-studio-and-interaction-analysis).**
+Inventory the existing Copy Python actions. Start with the selection,
+style, measurement and camera operations used in Studio. Use the
+[recovered comparisons](#comparison-recovery-and-export-d4) for E2.
 The [C5 decision](performance/opening_decision_20261226.md)
 keeps both experimental topology switches off.
 
@@ -102,7 +103,7 @@ The wider multi-scene design remains independent.
 | D1 | Compare the [#400](https://git.uibcdf.org/MolI/molsysviewer/issues/400) experiment at `789ba7bc` with production. Port missing regression coverage for reference replacement, clicks in both panes, independent cameras and resize. Record coverage before requesting retirement of the temporary branch. | verified |
 | D2 | Add **Compare with…** to Studio for a second molecular tab. Name source, frame and copy policy. Freeze the selected structure and provenance. Handle empty, removed, duplicate-title and changed tabs. Use the existing comparison controller and keep the reference usable after closing its source. | verified |
 | D3 | Offer independent and linked cameras, separate representations and linked picks only through explicit correspondence. Show unmatched atoms and ambiguous mappings. Make alignment a separate provider operation. Verify 181L and its transformed copy, then TcTIM against an extracted, reordered chain. | verified |
-| D4 | Save, reopen and export the comparison with its maps and both cameras. Validate native and notebook picks, remapping after an edit, unsupported exports and missing providers. Link to F3 for paired figures. | open |
+| D4 | Save, reopen and export the comparison with its maps and both cameras. Validate native and notebook picks, remapping after an edit, unsupported exports and missing providers. Link to [F3](#f-properties-and-publication-figures) for paired figures. | verified |
 
 ## E. Reproducible Studio and interaction analysis
 
@@ -467,7 +468,59 @@ Repeat the D2 notebook command and the D1 browser scenario. Use
 `node tests/e2e/trajectory-comparison.e2e.js --chain-only` from
 `molsysviewer/js` after rebuilding the harness and test bundle to
 isolate the TcTIM control. The broader [#10](https://git.uibcdf.org/MolI/molsysviewer/issues/10)
-and D4 remain open.
+remains open.
+
+### Comparison recovery and export (D4)
+
+On December 27 the [Studio workflow](../docs/content/user/viewer/studio.md#keeping-and-sharing-a-comparison)
+passed on the development sources following [D3](https://git.uibcdf.org/MolI/molsysviewer/commit/05b212b3c1fb6e1623a05190a3f149d422f5a638).
+MSV and MSVP keep their formats. [HTML](../docs/content/developer/protocol_and_payloads.md#editing-the-comparison-reference)
+now replays the complete frozen comparison. Use the matching runtime for
+shared exports. Standalone files carry their own runtime. Single-view
+PNG and Movie exports reject a comparison before writing. [F3](#f-properties-and-publication-figures)
+owns paired publication figures.
+
+| Control | First failure and verified result |
+| --- | --- |
+| [Primary edits](../tests/test_comparison_recovery.py) | Extracting `[4, 2, 3]` initially selected 0 for atom 4. The extracted coordinates put it at 2. Selections and pairs follow native source order. An explicit edit map now retains surviving pairs through MSV recovery. Unlinked atoms stay unlinked. A changed axis with no correspondence retires the reference. |
+| [Project](../tests/test_viewer_project.py) | Reopening and resaving without the optional provider preserved both poses, pairs, coordinates and the provider bytes. Motion of only the right camera counts as a camera change. |
+| [Offline Chromium](../devtools/e2e/open_exported_page.mjs) | The static projection initially omitted the comparison. After replay, a pose without clipping fields produced no hit with a 0.01 Å clip radius. The reference now uses committed geometry for missing bounds. With the MSV removed, the file drew both poses, exposed all 22 reversed pairs, accepted a mapped click, withheld editing controls and refused PNG. |
+| [JupyterLab](../tests/_jupyter_collection_comparison.py) | After closing the translated source, the live save captured two distinct poses. A later unlink left the saved 1,441 pairs intact. The [recovered controller](../tests/_jupyter_viewer_collection.mjs) matched both poses and sent the selection to the reopened Python member. Python's reply initially changed Right to Left in the label. An unchanged projection now preserves the side of the pick. Cleanup released all 17 tracked processes. |
+| [Qt 6.11.2](../tests/_qt_comparison.py) | A fresh native window on Ixtlilton loaded the reversed dialanine MSV. On xcb with the RTX 2080 Ti, a Qt mouse click on right 16 selected left 5. Both cameras and the 22 pairs matched. The project close and late PNG controls passed. The delegated display was released. |
+| [Browser scenario](../molsysviewer/js/tests/e2e/trajectory-comparison.e2e.ts) | After Studio folds, wait for the DOM and both native viewports to agree before choosing a hit. The independent MSV pick, popup cameras, resize and all 1,912 TcTIM correspondences passed. |
+
+Linux/Python 3.14.10 used the [D1 scientific inputs](#shared-webgl-comparison-d1)
+and installed Mol* 5.13.1. For clipping, compare the installed camera
+and Canvas3D with upstream tag `v5.13.1`. The local upstream checkout
+was on `master` at `3e4c9b428bbad63f6719e007d5468bd69260eebf`.
+Runtime SHA-256 was `0ae671244c9ed93959a3a8db175c4ae67e0943dc357d0372f99d7e4e3519ea64`.
+The editable stamp remained `0.26.0+300.gd46fdabf`. Paths and file
+digests matched for 1,997 modules in the comparison kernel, 1,976
+in the native comparison and 1,998 in the main browser fixture.
+
+Across focused runs, 522 distinct functional pytest cases passed after
+resolving the failed and skipped cases. Another 480 passed for the Studio
+example, API documentation, links and project reporting.
+The legacy [Movie tests](../tests/test_movie.py)
+first failed on a missing `_project_edited` in their test double. They
+now exercise actual views. Six codec checks used the [verified temporary
+encoder](development_data.md#december-25-collection-source-checks).
+The absence check used a separate Python search path without imageio.
+The live PNG notebook also passed 30 recovery cycles. TypeScript,
+the runtime build and 80 focused JavaScript tests passed. Repeat the
+D2 notebook and D1 browser scenario, plus the following focused controls.
+Run the Qt control on a reserved accelerated display.
+
+```bash
+python -B -m pytest --receptor=llm tests/test_comparison_recovery.py \
+    tests/test_viewer_project.py tests/test_session_bundle.py \
+    tests/test_exported_page_opens_from_disk.py::test_reopened_comparison_draws_both_cameras_and_picks_offline
+MOLSYSVIEWER_QT_GPU_TEST=1 python -B -m pytest --receptor=llm \
+    tests/test_qt_presentations.py::test_reopen_comparison_with_a_live_native_canvas
+```
+
+The [human check](pre_1_0_human_review.md#reviewing-atom-correspondence),
+hosted CI and release qualification remain separate.
 
 ### MolSysMT tools discovery (G2)
 

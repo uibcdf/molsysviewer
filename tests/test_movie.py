@@ -8,51 +8,36 @@ from __future__ import annotations
 
 import json
 import math
+from contextlib import ExitStack
 
 import pytest
-from molsysviewer.viewer.movie import _MOLSYSMOVIE_VERSION, MovieManager
+from molsysviewer.viewer.movie import _MOLSYSMOVIE_VERSION
 
-# ── DummyView ──────────────────────────────────────────────────────────────────
-
-
-class DummyCamera:
-    def __init__(self, snapshot=None):
-        self._snapshot = snapshot or {
-            "position": [10.0, 0.0, 0.0],
-            "target": [0.0, 0.0, 0.0],
-            "up": [0.0, 1.0, 0.0],
-        }
-
-    def get_snapshot(self, *, skip_digestion=False, **_kwargs):
-        return self._snapshot
+import molsysviewer as msv
 
 
-class DummyPlayer:
-    def __init__(self, n_structures=10):
-        self.n_structures = n_structures
+@pytest.fixture
+def sent_messages():
+    return []
 
 
-class DummyView:
-    def __init__(self, n_structures=10, camera_snapshot=None):
-        self.camera = DummyCamera(camera_snapshot)
-        self.player = DummyPlayer(n_structures)
-        self.sent_messages: list[dict] = []
-        self._movie_export_frames: list | None = None
-        self._movie_export_done: bool = False
+@pytest.fixture
+def make_movie(sent_messages):
+    """Use the real project lifecycle and record only outgoing widget messages."""
+    with ExitStack() as stack:
 
-    def _send(self, msg: dict) -> None:
-        self.sent_messages.append(msg)
+        def create(n_structures=None, camera_snapshot=None):
+            if n_structures is None:
+                view = stack.enter_context(msv.View())
+            else:
+                source = stack.enter_context(msv.demo["pentalanine"])
+                view = stack.enter_context(msv.new_view(source.molsys, structure_indices=list(range(n_structures))))
+            view.camera.set_snapshot(camera_snapshot or SNAP_A)
+            view.widget.send = sent_messages.append
+            view._ready = True
+            return view.movie
 
-    def _send_runtime_only(self, msg: dict) -> None:
-        self.sent_messages.append(msg)
-
-
-# ── Helpers ────────────────────────────────────────────────────────────────────
-
-
-def make_movie(n_structures=10, camera_snapshot=None):
-    view = DummyView(n_structures=n_structures, camera_snapshot=camera_snapshot)
-    return MovieManager(view)
+        yield create
 
 
 SNAP_A = {"position": [10.0, 0.0, 0.0], "target": [0.0, 0.0, 0.0], "up": [0.0, 1.0, 0.0]}
@@ -62,7 +47,7 @@ SNAP_B = {"position": [0.0, 10.0, 0.0], "target": [0.0, 0.0, 0.0], "up": [0.0, 0
 # ── add_keyframe ───────────────────────────────────────────────────────────────
 
 
-def test_add_keyframe_basic():
+def test_add_keyframe_basic(make_movie):
     m = make_movie()
     m.add_keyframe(0.0, camera=SNAP_A)
     m.add_keyframe(3000.0, camera=SNAP_B)
@@ -73,7 +58,7 @@ def test_add_keyframe_basic():
     assert m.keyframes[0]["camera"]["position"] == [10.0, 0.0, 0.0]
 
 
-def test_add_keyframe_structure_index():
+def test_add_keyframe_structure_index(make_movie):
     m = make_movie()
     m.add_keyframe(0.0, structure_index=0)
     m.add_keyframe(5000.0, structure_index=9)
@@ -82,7 +67,7 @@ def test_add_keyframe_structure_index():
     assert m.keyframes[1]["structure_index"] == 9
 
 
-def test_add_keyframe_layer_visibility():
+def test_add_keyframe_layer_visibility(make_movie):
     m = make_movie()
     m.add_keyframe(0.0, layer_visibility={"pocket": True, "solvent": False})
 
@@ -91,7 +76,7 @@ def test_add_keyframe_layer_visibility():
     assert lv["solvent"] is False
 
 
-def test_add_keyframe_easing_stored():
+def test_add_keyframe_easing_stored(make_movie):
     m = make_movie()
     m.add_keyframe(0.0)
     m.add_keyframe(1000.0, easing="ease-in-out")
@@ -99,13 +84,13 @@ def test_add_keyframe_easing_stored():
     assert m.keyframes[1]["easing"] == "ease-in-out"
 
 
-def test_add_keyframe_invalid_easing():
+def test_add_keyframe_invalid_easing(make_movie):
     m = make_movie()
     with pytest.raises(ValueError, match="easing"):
         m.add_keyframe(0.0, easing="bounce")
 
 
-def test_add_keyframe_non_increasing_time():
+def test_add_keyframe_non_increasing_time(make_movie):
     m = make_movie()
     m.add_keyframe(0.0)
     m.add_keyframe(1000.0)
@@ -113,20 +98,20 @@ def test_add_keyframe_non_increasing_time():
         m.add_keyframe(500.0)
 
 
-def test_add_keyframe_equal_time_rejected():
+def test_add_keyframe_equal_time_rejected(make_movie):
     m = make_movie()
     m.add_keyframe(0.0)
     with pytest.raises(ValueError, match="strictly greater"):
         m.add_keyframe(0.0)
 
 
-def test_add_keyframe_invalid_camera_missing_key():
+def test_add_keyframe_invalid_camera_missing_key(make_movie):
     m = make_movie()
     with pytest.raises(ValueError, match="missing required key"):
         m.add_keyframe(0.0, camera={"position": [0, 0, 0], "target": [1, 0, 0]})
 
 
-def test_add_keyframe_no_fields_is_valid():
+def test_add_keyframe_no_fields_is_valid(make_movie):
     m = make_movie()
     m.add_keyframe(0.0)
     assert m.keyframes[0] == {"time_ms": 0.0, "easing": "linear"}
@@ -135,7 +120,7 @@ def test_add_keyframe_no_fields_is_valid():
 # ── add_visibility_transition ──────────────────────────────────────────────────
 
 
-def test_visibility_transition_inserts_new_keyframe():
+def test_visibility_transition_inserts_new_keyframe(make_movie):
     m = make_movie()
     m.add_keyframe(0.0)
     m.add_keyframe(5000.0)
@@ -147,7 +132,7 @@ def test_visibility_transition_inserts_new_keyframe():
     assert middle["layer_visibility"]["pocket"] is True
 
 
-def test_visibility_transition_merges_into_existing_keyframe():
+def test_visibility_transition_merges_into_existing_keyframe(make_movie):
     m = make_movie()
     m.add_keyframe(0.0, layer_visibility={"A": True})
     m.add_visibility_transition("B", False, at_time_ms=0.0)
@@ -158,7 +143,7 @@ def test_visibility_transition_merges_into_existing_keyframe():
     assert len(m.keyframes) == 1  # no new keyframe added
 
 
-def test_visibility_transition_sorted_insertion():
+def test_visibility_transition_sorted_insertion(make_movie):
     m = make_movie()
     m.add_keyframe(0.0)
     m.add_keyframe(4000.0)
@@ -172,7 +157,7 @@ def test_visibility_transition_sorted_insertion():
 # ── clear / duration_ms ────────────────────────────────────────────────────────
 
 
-def test_clear_resets_timeline():
+def test_clear_resets_timeline(make_movie):
     m = make_movie()
     m.add_keyframe(0.0)
     m.add_keyframe(3000.0)
@@ -182,12 +167,12 @@ def test_clear_resets_timeline():
     assert m.duration_ms == 0.0
 
 
-def test_duration_ms_empty():
+def test_duration_ms_empty(make_movie):
     m = make_movie()
     assert m.duration_ms == 0.0
 
 
-def test_duration_ms_reflects_last_keyframe():
+def test_duration_ms_reflects_last_keyframe(make_movie):
     m = make_movie()
     m.add_keyframe(0.0)
     m.add_keyframe(7500.0)
@@ -197,7 +182,7 @@ def test_duration_ms_reflects_last_keyframe():
 # ── info ───────────────────────────────────────────────────────────────────────
 
 
-def test_info_empty():
+def test_info_empty(make_movie):
     m = make_movie()
     i = m.info()
     assert i["n_keyframes"] == 0
@@ -207,7 +192,7 @@ def test_info_empty():
     assert i["has_visibility_transitions"] is False
 
 
-def test_info_populated():
+def test_info_populated(make_movie):
     m = make_movie()
     m.add_keyframe(0.0, camera=SNAP_A, structure_index=0)
     m.add_keyframe(5000.0, camera=SNAP_B, structure_index=9, layer_visibility={"pocket": True})
@@ -222,7 +207,7 @@ def test_info_populated():
 # ── serialization ──────────────────────────────────────────────────────────────
 
 
-def test_to_dict_round_trip():
+def test_to_dict_round_trip(make_movie):
     m = make_movie()
     m.add_keyframe(0.0, camera=SNAP_A, structure_index=0)
     m.add_keyframe(5000.0, camera=SNAP_B, layer_visibility={"X": False})
@@ -236,13 +221,13 @@ def test_to_dict_round_trip():
     assert m2.keyframes == m.keyframes
 
 
-def test_from_dict_wrong_version():
+def test_from_dict_wrong_version(make_movie):
     m = make_movie()
     with pytest.raises(ValueError, match="molsysmovie_version"):
         m.from_dict({"molsysmovie_version": 99, "keyframes": []})
 
 
-def test_from_dict_missing_time_ms():
+def test_from_dict_missing_time_ms(make_movie):
     m = make_movie()
     with pytest.raises(ValueError, match="missing 'time_ms'"):
         m.from_dict(
@@ -253,7 +238,7 @@ def test_from_dict_missing_time_ms():
         )
 
 
-def test_from_dict_non_increasing_times():
+def test_from_dict_non_increasing_times(make_movie):
     m = make_movie()
     with pytest.raises(ValueError, match="strictly greater"):
         m.from_dict(
@@ -267,7 +252,7 @@ def test_from_dict_non_increasing_times():
         )
 
 
-def test_save_and_load(tmp_path):
+def test_save_and_load(tmp_path, make_movie):
     m = make_movie()
     m.add_keyframe(0.0, camera=SNAP_A)
     m.add_keyframe(3000.0, camera=SNAP_B, structure_index=5)
@@ -283,7 +268,7 @@ def test_save_and_load(tmp_path):
     assert m2.keyframes == m.keyframes
 
 
-def test_to_dict_is_json_serializable():
+def test_to_dict_is_json_serializable(make_movie):
     m = make_movie()
     m.add_keyframe(0.0, camera=SNAP_A, structure_index=0, layer_visibility={"r": True})
     m.add_keyframe(2000.0, camera=SNAP_B)
@@ -294,7 +279,7 @@ def test_to_dict_is_json_serializable():
 # ── add_camera_orbit ───────────────────────────────────────────────────────────
 
 
-def test_add_camera_orbit_produces_keyframes():
+def test_add_camera_orbit_produces_keyframes(make_movie):
     m = make_movie()
     m.add_camera_orbit(duration_ms=5000.0, n_turns=1, n_keyframes=36)
 
@@ -303,7 +288,7 @@ def test_add_camera_orbit_produces_keyframes():
     assert m.duration_ms == 5000.0
 
 
-def test_add_camera_orbit_first_last_positions_close():
+def test_add_camera_orbit_first_last_positions_close(make_movie):
     """A full orbit should return to (approximately) the starting position."""
     snap = {
         "position": [10.0, 0.0, 0.0],
@@ -319,7 +304,7 @@ def test_add_camera_orbit_first_last_positions_close():
     assert dist < 1e-6
 
 
-def test_add_camera_orbit_constant_radius():
+def test_add_camera_orbit_constant_radius(make_movie):
     snap = {
         "position": [10.0, 0.0, 0.0],
         "target": [0.0, 0.0, 0.0],
@@ -335,7 +320,7 @@ def test_add_camera_orbit_constant_radius():
     assert all(abs(r - radii[0]) < 1e-9 for r in radii)
 
 
-def test_add_camera_orbit_appends_after_existing():
+def test_add_camera_orbit_appends_after_existing(make_movie):
     m = make_movie()
     m.add_keyframe(0.0, camera=SNAP_A)
     m.add_camera_orbit(duration_ms=3000.0, n_turns=1, n_keyframes=6)
@@ -346,7 +331,7 @@ def test_add_camera_orbit_appends_after_existing():
     assert m.keyframes[-1]["time_ms"] == pytest.approx(3000.0)
 
 
-def test_add_camera_orbit_invalid_easing():
+def test_add_camera_orbit_invalid_easing(make_movie):
     m = make_movie()
     with pytest.raises(ValueError, match="easing"):
         m.add_camera_orbit(easing="wobble")
@@ -355,7 +340,7 @@ def test_add_camera_orbit_invalid_easing():
 # ── add_structure_sweep ────────────────────────────────────────────────────────
 
 
-def test_add_structure_sweep_basic():
+def test_add_structure_sweep_basic(make_movie):
     m = make_movie(n_structures=10)
     m.add_structure_sweep(from_index=0, to_index=9, duration_ms=5000.0)
 
@@ -365,7 +350,7 @@ def test_add_structure_sweep_basic():
     assert m.duration_ms == pytest.approx(5000.0)
 
 
-def test_add_structure_sweep_uses_player_n_structures():
+def test_add_structure_sweep_uses_player_n_structures(make_movie):
     m = make_movie(n_structures=5)
     m.add_structure_sweep(duration_ms=2000.0)
 
@@ -373,7 +358,7 @@ def test_add_structure_sweep_uses_player_n_structures():
     assert indices == [0, 1, 2, 3, 4]
 
 
-def test_add_structure_sweep_end_time_ms():
+def test_add_structure_sweep_end_time_ms(make_movie):
     m = make_movie()
     m.add_keyframe(0.0)
     m.add_structure_sweep(
@@ -387,19 +372,19 @@ def test_add_structure_sweep_end_time_ms():
     assert last["structure_index"] == 4
 
 
-def test_add_structure_sweep_from_gt_to_raises():
+def test_add_structure_sweep_from_gt_to_raises(make_movie):
     m = make_movie()
     with pytest.raises(ValueError, match="from_index"):
         m.add_structure_sweep(from_index=5, to_index=2, duration_ms=1000.0)
 
 
-def test_add_structure_sweep_negative_duration_raises():
+def test_add_structure_sweep_negative_duration_raises(make_movie):
     m = make_movie()
     with pytest.raises(ValueError, match="positive"):
         m.add_structure_sweep(from_index=0, to_index=4, duration_ms=-100.0)
 
 
-def test_add_structure_sweep_both_duration_and_end_raises():
+def test_add_structure_sweep_both_duration_and_end_raises(make_movie):
     m = make_movie()
     with pytest.raises(ValueError, match="not both"):
         m.add_structure_sweep(
@@ -410,7 +395,7 @@ def test_add_structure_sweep_both_duration_and_end_raises():
         )
 
 
-def test_add_structure_sweep_neither_duration_nor_end_raises():
+def test_add_structure_sweep_neither_duration_nor_end_raises(make_movie):
     m = make_movie()
     with pytest.raises(ValueError, match="duration_ms or end_time_ms"):
         m.add_structure_sweep(from_index=0, to_index=4)
@@ -419,42 +404,42 @@ def test_add_structure_sweep_neither_duration_nor_end_raises():
 # ── play / stop ────────────────────────────────────────────────────────────────
 
 
-def test_play_sends_message():
+def test_play_sends_message(make_movie, sent_messages):
     m = make_movie()
     m.add_keyframe(0.0, camera=SNAP_A)
     m.add_keyframe(3000.0, camera=SNAP_B)
     m.play()
-    msgs = m._view.sent_messages
+    msgs = sent_messages
     assert len(msgs) == 1
     assert msgs[0]["op"] == "play_movie"
     assert len(msgs[0]["keyframes"]) == 2
     assert msgs[0]["loop"] is False
 
 
-def test_play_loop_flag():
+def test_play_loop_flag(make_movie, sent_messages):
     m = make_movie()
     m.add_keyframe(0.0)
     m.add_keyframe(1000.0)
     m.play(loop=True)
-    assert m._view.sent_messages[-1]["loop"] is True
+    assert sent_messages[-1]["loop"] is True
 
 
-def test_play_start_time_ms():
+def test_play_start_time_ms(make_movie, sent_messages):
     m = make_movie()
     m.add_keyframe(0.0, camera=SNAP_A)
     m.add_keyframe(3000.0, camera=SNAP_B)
 
     # 1. Default value check
     m.play()
-    assert m._view.sent_messages[-1]["start_time_ms"] == 0.0
+    assert sent_messages[-1]["start_time_ms"] == 0.0
 
     # 2. Explicit valid value
     m.play(start_time_ms=1500.0)
-    assert m._view.sent_messages[-1]["start_time_ms"] == 1500.0
+    assert sent_messages[-1]["start_time_ms"] == 1500.0
 
     # 3. Explicit valid boundary value
     m.play(start_time_ms=3000.0)
-    assert m._view.sent_messages[-1]["start_time_ms"] == 3000.0
+    assert sent_messages[-1]["start_time_ms"] == 3000.0
 
     # 4. Negative value raises ValueError
     with pytest.raises(ValueError, match="must be positive or zero"):
@@ -465,7 +450,7 @@ def test_play_start_time_ms():
         m.play(start_time_ms=3001.0)
 
 
-def test_play_requires_two_keyframes():
+def test_play_requires_two_keyframes(make_movie):
     m = make_movie()
     with pytest.raises(ValueError):
         m.play()
@@ -474,10 +459,10 @@ def test_play_requires_two_keyframes():
         m.play()
 
 
-def test_stop_sends_message():
+def test_stop_sends_message(make_movie, sent_messages):
     m = make_movie()
     m.stop()
-    msgs = m._view.sent_messages
+    msgs = sent_messages
     assert len(msgs) == 1
     assert msgs[0]["op"] == "stop_movie"
 
@@ -485,7 +470,7 @@ def test_stop_sends_message():
 # ── export ────────────────────────────────────────────────────────────────────
 
 
-def test_export_requires_imageio():
+def test_export_requires_imageio(make_movie):
     """export() raises ImportError if imageio is absent (hard to mock; skip if present)."""
     import importlib
 
@@ -498,7 +483,7 @@ def test_export_requires_imageio():
         m.export("out.mp4")
 
 
-def test_export_requires_two_keyframes():
+def test_export_requires_two_keyframes(make_movie):
     pytest.importorskip("imageio")  # the call skips; the name was never used
     m = make_movie()
     with pytest.raises(ValueError):
@@ -508,7 +493,7 @@ def test_export_requires_two_keyframes():
         m.export("out.mp4")
 
 
-def test_export_sends_correct_message(tmp_path):
+def test_export_sends_correct_message(tmp_path, make_movie, sent_messages):
     """export() sends play_movie with mode=export and correct total_frames."""
     import base64
     import threading
@@ -533,7 +518,7 @@ def test_export_sends_correct_message(tmp_path):
         import time
 
         deadline = time.monotonic() + 5.0
-        while not m._view.sent_messages:
+        while not sent_messages:
             if time.monotonic() > deadline:
                 return
             time.sleep(0.01)
@@ -548,7 +533,7 @@ def test_export_sends_correct_message(tmp_path):
     t.join(timeout=5)
 
     # Verify the message
-    msg = m._view.sent_messages[0]
+    msg = sent_messages[0]
     assert msg["op"] == "play_movie"
     assert msg["mode"] == "export"
     assert msg["fps"] == fps
