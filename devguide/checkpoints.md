@@ -3,13 +3,15 @@
 ## Resume in one page
 
 **2026-12-26 — [Consolidation before 1.0](pre_1_0_consolidation_plan.md).**
-Ten of 31 tasks are verified at source level. The [project checks](pre_1_0_consolidation_plan.md#project-close-and-recovery-b3-and-b4)
-cover unsaved tabs, live close decisions and MSVP recovery in JupyterLab
-and Qt. Resume [C1](pre_1_0_consolidation_plan.md#c-measure-and-accelerate-large-systems)
-on Ixtlilton. Fix the inputs and runtime, then measure three launches
-each at 104,856 and 314,568 atoms and 30 cold switches. The 30 cleanup
-cycles measured retention only. Keep the human walkthrough, editorial
-review and final installed pair deferred.
+Eleven of 31 tasks are verified at source level. Resume
+[C2](pre_1_0_consolidation_plan.md#c-measure-and-accelerate-large-systems)
+with the [C1 opening and tab baseline](performance/opening_baseline_20261226.md).
+Keep the original transport for comparison and fallback. Check
+ordered indices, missing values and bond identity across both
+decoders before timing a prototype. Profile session reconstruction
+separately from the wire format. Retain the corrected camera and
+section controls. The human walkthrough, editorial review and
+final installed pair remain deferred.
 
 **Public examples and add-on checks completed.** The
 [example audit](view_and_viewer_implementation.md#december-26-public-examples-and-add-ons)

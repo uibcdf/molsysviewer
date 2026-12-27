@@ -2391,6 +2391,21 @@ Framing then costs one explicit `requestCameraReset()` once the load has content
 and it is not extra bookkeeping, because that call sets `radiusMax` from a
 *finished* scene on its way past (`canvas3d.js:691`, not gated by `manualReset`).
 
+For molecular loads, the controller now resolves the initial preset in
+the same turn as the framing request. A native commit gives the camera
+its bound before a queued representation can replace that preset or a
+section can use the camera radius. The bounded retry still covers an
+empty commit. [The HP35 controls](performance/opening_baseline_20261226.md)
+exercise both the initial fit and the following clipped cartoon.
+
+Section handles project after the native draw, in the canvas host's
+coordinate system. Their CSS positions account for the lower-left
+drawing-buffer origin and the canvas inset. A translation drag is
+converted from CSS pixels to drawing-buffer pixels before applying the
+normal constraint. The rotation handle uses the more visible of two
+orthogonal radii of the actual disc. Removing the last visible section
+releases the draw subscription.
+
 Measured, default configuration versus this one, swapping on an unsettled viewer:
 
 | | trackball bound | `radiusMax` through the swap | distance after load |

@@ -10,9 +10,10 @@ and [candidate checklist](checkpoints.md#candidate-acceptance-checklist)
 still own release evidence. No tag, dependency floor or final producer
 pair has been selected here.
 
-**10 of 31 verified. Next is [C1](#c-measure-and-accelerate-large-systems).**
-Freeze the input and runtime identities and collect the three opening
-samples at each size and the 30 cold switches before changing the code.
+**11 of 31 verified. Next is [C2](#c-measure-and-accelerate-large-systems).**
+Keep the [C1 reference](performance/opening_baseline_20261226.md).
+Measure metadata and decoding separately as the typed topology
+prototype takes shape. Session reconstruction is the largest cost.
 Use the [evidence](#evidence) before deciding what to repeat.
 
 ## How to use this plan
@@ -73,7 +74,7 @@ as a reference. Follow the [scale design](pending_proposals/post_1.0/representat
 
 | ID | Work and acceptance | State |
 | --- | --- | --- |
-| C1 | Repeat the [104,856 and 314,568 atom controls](development_data.md#december-22-installed-hp35-movie-at-314568-atoms) and [30 cold tab switches](view_and_viewer_implementation.md#mixed-notebook-and-tab-budgets) with fixed source, runtime, hardware and window. Attribute load, serialize, transfer, native construction, first verified draw and ready-for-pick times separately. | open |
+| C1 | Repeat the [104,856 and 314,568 atom controls](development_data.md#december-22-installed-hp35-movie-at-314568-atoms) and [30 cold tab switches](view_and_viewer_implementation.md#mixed-notebook-and-tab-budgets) with fixed source, runtime, hardware and window. Attribute load, serialize, transfer, native construction, first verified draw and ready-for-pick times separately. | verified |
 | C2 | Prototype a versioned typed topology transfer with categorical dictionaries and validity masks. Compare the existing and new decoders on bonds, altlocs, repeated chains, missing data, units and ordered source indices. Negotiate support and keep a tested fallback. | open |
 | C3 | Make expensive opening show progress and accept cancellation. Supersede an in-flight load with a second system. Reject late work and leave the previous committed view usable on failure. No invented box, time or partial scientific result. | open |
 | C4 | Reuse bounded immutable resources by source and generation across tab activations. Invalidate on edits and release on close. Check hot, cold, eviction and provider replacement. Bound WebGL contexts independently of tab count. | open |
@@ -220,6 +221,28 @@ On the reserved native display, run
 `MOLSYSVIEWER_QT_GPU_TEST=1 python -m pytest --receptor=llm tests/test_qt_presentations.py`.
 Use an accelerated Qt session with the [site preflight](development_data.md#december-21-visible-vulkan-on-ixtlilton).
 Keep a manual window-manager close in the human review.
+
+### Opening and cold switches (C1)
+
+[Measured code](https://git.uibcdf.org/MolI/molsysviewer/commit/24522853806405e48ec45eb6e0fe899cdbf8c0c9).
+[All samples, time boundaries and reproduction](performance/opening_baseline_20261226.md).
+Three launches per HP35 size gave median verified draws of 15.32
+and 30.19 s and first molecular hits of 15.49 and 30.24 s.
+Thirty cold 181L switches stayed inside resource limits with p95
+1.87 s. The C4 timing target remains open.
+
+The comparison exposed different automatic fits and section controls
+drawn at stale coordinates. The initial geometry is now committed before
+replay. The section controls follow the rendered projection and remain
+separate in the edge-on control. Both PNGs and camera snapshots matched
+across launches at each size. The [receipts](development_data.md#december-26-opening-baseline)
+retain earlier runs separately.
+
+83 focused Python checks and 41 JS cases passed. TypeScript,
+the runtime build and six selected Chromium suites passed. The
+seven timed JupyterLab runs used the physical renderer. No hosted,
+human or installed-pair acceptance is inferred. Keep #15 and #16
+open for the rest of the programme.
 
 ### MolSysMT tools discovery (G2)
 

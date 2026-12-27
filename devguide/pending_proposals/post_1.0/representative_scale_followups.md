@@ -18,8 +18,11 @@ supersedes: []
 shares [updated draw measurements](../../performance/trajectory_scale_20261211.md)
 with the two-frame experiment in [#16](https://git.uibcdf.org/MolI/molsysviewer/issues/16).
 The strategy below covers the larger research programme. P0 and the
-array-cache portion of P4 have new evidence. Public residency, native
-model eviction and the alternative topology protocol remain proposals.
+array-cache portion of P4 have new evidence. The [December 26 baseline](../../performance/opening_baseline_20261226.md)
+measures first draw, native picking and cold tab switches. The
+[consolidation plan](../../pre_1_0_consolidation_plan.md#c-measure-and-accelerate-large-systems)
+takes up bounded transport and reuse experiments. Public residency,
+native model eviction and the alternative topology protocol remain proposals.
 
 **Evidence:**
 [`../../performance/representative_scale_gate_2026_08.md`](../../performance/representative_scale_gate_2026_08.md).

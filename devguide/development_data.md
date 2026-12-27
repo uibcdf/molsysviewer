@@ -6448,3 +6448,39 @@ on the active canvas before saving and after recovery.
 against the active development environment. MolSysMT had local work in
 progress during those runs. The clean export above applies only to the
 notebook preflight. Human review and installed release checks remain open.
+
+## December 26 opening baseline
+
+The Linux [opening and tab measurements](performance/opening_baseline_20261226.md)
+for [C1](pre_1_0_consolidation_plan.md#c-measure-and-accelerate-large-systems)
+are in `qualification/pre-1.0/2026-12-26-opening-baseline/`. The measured
+MolSysViewer code is `24522853806405e48ec45eb6e0fe899cdbf8c0c9` with MolSysMT
+`865997f7a502a827929e5162f396be34a285c35a` exported from Git and the
+unchanged native extension from `3cf36e507`. These are development inputs.
+
+Verify and replay from the MolSysViewer checkout with Python 3.14.
+The [top-level inventory](development_data.sha256) pins the receipt.
+The reducer only needs the standard library and the retained files.
+
+```bash
+set -euo pipefail
+checkout=$PWD
+data=/fast_data_2/MolI/molsysviewer/local_data
+study=qualification/pre-1.0/2026-12-26-opening-baseline
+(
+    cd "$data"
+    grep -F "  $study/SHA256SUMS" "$checkout/devguide/development_data.sha256" | sha256sum --check -
+    cd "$study"
+    sha256sum --quiet --check SHA256SUMS
+)
+python -B -m devtools.benchmarks.opening_baseline "$data/$study" |
+    cmp - "$data/$study/summary.json"
+```
+
+`metadata.json` identifies inputs, receiver hashes and execution order.
+The top-level trial directories contain the final runs. They retain native
+events, module checks, process outcomes, memory samples and both HP35
+captures. Module paths are relative to the verified source roots.
+`diagnostics/` preserves the earlier failures and intermediate runtimes
+separately. Never pool those runs with the final series. Raw JupyterLab
+settings, private connection details and scratch workspaces are excluded.
