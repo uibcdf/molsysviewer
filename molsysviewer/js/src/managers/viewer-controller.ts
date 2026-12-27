@@ -3840,8 +3840,17 @@ export class MolSysViewerController {
             } });
             canvas3d.requestDraw?.();
         };
-        // Shape-only loads commit their geometry above and can start immediately.
-        if (forceInitialGeometry) request();
+        if (forceInitialGeometry) {
+            // Shape-only loads have already committed their absolute geometry.
+            request();
+        } else if (canvas3d.commit) {
+            // Resolve the initial molecular preset in this turn. The next
+            // message can replace it with a cartoon or size a section disc
+            // from the camera before Mol* gets its next animation frame.
+            // An empty commit still falls through to the bounded retry below.
+            request();
+            canvas3d.commit(true);
+        }
 
         // Mol* starts at radiusMax 10, within the tolerance below for
         // pentalanine (10.46). A previous scene may also have the same size.

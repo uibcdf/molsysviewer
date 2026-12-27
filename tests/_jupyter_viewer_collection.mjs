@@ -19,7 +19,13 @@ try {
     page.on('pageerror', error => errors.push([stage, String(error), String(error.cause ?? '')].join(' ')));
     await page.addInitScript(({ lifetime, gpu }) => {
         let runtime;
-        window.collectionControllers = new WeakMap();
+        // Jupyter can keep a detached output node alive. Neither the lifetime
+        // list nor a lookup through that DOM node may own its controller.
+        const controllers = new WeakMap();
+        window.collectionControllers = gpu ? {
+            get: node => controllers.get(node)?.deref(),
+            set: (node, controller) => controllers.set(node, new WeakRef(controller)),
+        } : controllers;
         window.retiredControllers = [];
         Object.defineProperty(window, '__molsysviewer_anywidget_runtime__', {
             configurable: true, get: () => runtime, set(value) {
@@ -50,6 +56,7 @@ try {
                         const controllers = nodes.map(node => window.collectionControllers.get(node));
                         window.stagedBytes = controllers.map(c => Object.values(c.plugin.canvas3d.webgl.resources.getByteCounts())
                             .reduce((a, b) => a + b, 0));
+                        window.stagedTarget = this.model.get("runtime_viewer_id");
                     }
                     return applied;
                 };
@@ -64,10 +71,8 @@ try {
                 Controller.create = async function (...args) {
                     const controller = await create.apply(this, args);
                     // The lifetime probe must not keep controllers through notebook DOM keys.
-                    if (lifetime) {
-                        window.retiredControllers.push(new WeakRef(controller));
-                        return controller;
-                    }
+                    if (lifetime || gpu) window.retiredControllers.push(new WeakRef(controller));
+                    if (lifetime) return controller;
                     const canvas = controller.canvasHost.closest('[data-molsysviewer-canvas-output]');
                     if (canvas) window.collectionControllers.set(canvas, controller);
                     return controller;
@@ -132,27 +137,65 @@ try {
     } else if (gpu) {
         const limit = 1171167496;
         const draws = [];
+        const heap = await page.context().newCDPSession(page);
+        await heap.send('Performance.enable');
+        const heapBytes = async () => (await heap.send('Performance.getMetrics')).metrics
+            .find(row => row.name === 'JSHeapUsedSize').value;
+        const inputs = JSON.parse(await readFile(`${output}/baseline-inputs.json`, 'utf8'));
         await execute(0);
         await assertOutput(0, 'A', 0, 1441);
-        const renderer = await page.evaluate(() => {
-            const node = document.querySelector('[data-molsysviewer-canvas-output]');
-            const gl = window.collectionControllers.get(node).plugin.canvas3d.webgl.gl;
-            return gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL);
+        const surface = () => page.evaluate(() => {
+            const host = document.querySelector('[data-active-view-id]');
+            const current = [...host.children].find(node => node.dataset.molsysviewerCollectionCanvas === host.dataset.activeViewId);
+            const controller = window.collectionControllers.get(current.querySelector('[data-molsysviewer-canvas-output]'));
+            const gl = controller.plugin.canvas3d.webgl.gl;
+            return { viewer: controller.model.get('runtime_viewer_id'), target: window.stagedTarget,
+                runtime: controller.model.get('runtime_bundle_digest'), bytes: window.stagedBytes,
+                controllers: window.retiredControllers.length,
+                renderer: gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL) };
         });
+        const initial = await surface();
+        const { renderer } = initial;
+        const ids = { A: initial.viewer };
+        assert.equal(initial.controllers, 1);
+        assert.equal(initial.runtime, inputs.runtime);
         assert.match(renderer, /NVIDIA.*RTX 2080 Ti/);
         for (let index = 0; index < 30; index++) {
             const name = index % 2 ? 'A' : 'B';
             const started = performance.now();
             await cell(0).getByRole('tab', { name, exact: true }).click();
             await assertOutput(0, name, 0, 1441);
-            const observed = await page.evaluate(() => window.stagedBytes);
-            assert.equal(observed.length, 2);
-            const bytes = observed.reduce((a, b) => a + b, 0);
-            draws.push({ name, bytes, ms: performance.now() - started });
+            const sample = await surface();
+            const ms = performance.now() - started;
+            ids[name] ??= sample.viewer;
+            assert.notEqual(ids.A, ids.B);
+            assert.equal(sample.runtime, inputs.runtime);
+            assert.equal(sample.renderer, renderer);
+            assert.equal(sample.viewer, ids[name]);
+            assert.equal(sample.target, sample.viewer);
+            assert.equal(sample.controllers, index + 2, "a cold switch must create a new controller");
+            assert.equal(sample.bytes.length, 2);
+            const bytes = sample.bytes.reduce((a, b) => a + b, 0);
+            draws.push({ name, bytes, ms, controllers: sample.controllers, staged: sample.bytes });
             if (bytes > limit) break;
         }
+        const opened = await heapBytes();
         await clear(0);
-        await writeFile(`${output}/observations.json`, JSON.stringify({renderer, limit, draws,
+        await execute(1);
+        await cell(1).getByText('TABS_RELEASED', { exact: true }).waitFor();
+        const kernel = JSON.parse(await readFile(`${output}/tab-kernel.json`, 'utf8'));
+        for (const delay of [0, 250, 1000, 4000]) {
+            if (delay) await new Promise(resolve => setTimeout(resolve, delay));
+            await heap.send('HeapProfiler.collectGarbage');
+            if (await page.evaluate(() => window.retiredControllers.every(ref => !ref.deref()))) break;
+        }
+        const retained = await page.evaluate(() => window.retiredControllers.filter(ref => ref.deref()).length);
+        const closed = await heapBytes();
+        assert.equal(retained, 0, "Controllers retained after tab teardown and GC");
+        assert.equal(await page.locator('[data-molsysviewer-canvas-output]').count(), 0);
+        assert.deepEqual(errors, []);
+        await writeFile(`${output}/observations.json`, JSON.stringify({renderer, limit, draws, kernel, retained,
+            heap: { opened, closed }, viewport: page.viewportSize(), chrome: browser.version(),
             outcome: draws.length === 30 && draws.every(row => row.bytes <= limit && row.ms <= 7732.12)
                 ? 'passed' : 'budget_exceeded'}));
     } else if (config.profile === 'collection-popups' || mixed) {

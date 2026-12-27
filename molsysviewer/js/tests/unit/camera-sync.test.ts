@@ -77,6 +77,29 @@ function startAutomaticFraming(f: ReturnType<typeof fixture>) {
     return f.controller.frameLoadedStructure(500) as Promise<void>;
 }
 
+test("initial molecular focus is resolved before replay can replace the loaded geometry", async () => {
+    const f = fixture();
+    try {
+        f.controller.frameRequestToken = 0;
+        f.canvas.reprCount = { value: 0 };
+        f.canvas.boundingSphere = { radius: 0 };
+        const focus = f.camera.getFocus(Vec3.create(109, 78, 35), 174);
+        f.canvas.commit = (synchronous: boolean) => {
+            assert.equal(synchronous, true);
+            f.canvas.boundingSphere.radius = focus.radius;
+            f.commit({ ...focus, radiusMax: focus.radius });
+        };
+        const framing = f.controller.frameLoadedStructure(100);
+        // A following section scales its disc from the camera in the same turn.
+        assert.deepEqual(f.camera.getSnapshot().target, focus.target);
+        assert.equal(f.camera.state.radius, 174);
+        assert.equal(f.pending(), undefined);
+        f.canvas.boundingSphere.radius = 168;
+        await framing;
+        assert.equal(f.requested(), 1, "replaying a new representation must not re-fit the camera");
+    } finally { f.sync.dispose(); }
+});
+
 for (const { name, radius, cached } of [
     { name: "pentalanine near Mol*'s default radiusMax", radius: 10.46, cached: 10.46 },
     { name: "offline dialanine with a stale zero bound", radius: 6.22, cached: 0 },

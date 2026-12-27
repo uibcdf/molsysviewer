@@ -1,0 +1,269 @@
+"""Reduce three independent HP35 launches per size and 30 cold 181L switches."""
+
+from __future__ import annotations
+
+import argparse
+import json
+from hashlib import sha256
+from math import ceil, isfinite
+from pathlib import Path
+from statistics import median
+
+SIZES = {"large": 104_856, "xlarge": 314_568}
+SWITCHES = 30
+WEBGL_LIMIT = 1_171_167_496
+BROWSER_LIMIT = 2_802_560 * 1024
+COLD_LIMIT_MS = 7732.12
+REQUIRED_MODULES = {
+    "molsysmt",
+    "molsysmt._rust",
+    "pyunitwizard",
+    "molsysviewer",
+    "molsysviewer.widget",
+    "molsysviewer.session",
+    "molsysviewer.viewer.core",
+    "molsysviewer.viewer.collection",
+    "molsysviewer.viewer.collection_presentation",
+}
+
+
+def _require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def _read(path):
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _one(events, name):
+    matches = [e for e in events if e["event"] == name]
+    _require(len(matches) == 1, f"Expected one {name}, found {len(matches)}")
+    return matches[0]
+
+
+def phase_times(kernel, browser, expected_bytes):
+    """Use monotonic time per process and same-host epoch time across processes."""
+    sent = [e["bytes"] for e in kernel if e["event"] == "structure_data_chunk_send"]
+    received = [e for e in browser if e["event"] == "structure_data_chunk_received"]
+    _require(sent and all(n > 0 for n in sent) and sum(sent) == expected_bytes, "Unexpected structure byte count")
+    _require(sent == [e["bytes"] for e in received], "Transfer chunks disagree")
+    sent_at = _one(kernel, "structure_data_begin_send")
+    metadata = _one(browser, "structure_data_begin_received")
+    for events in (kernel, browser):
+        stamps = [e["ms"] for e in events]
+        _require(all(isfinite(t) for t in stamps) and stamps == sorted(stamps), "Out-of-order events")
+    load = _one(kernel, "session_load_start")
+    loaded = _one(kernel, "session_load_end")
+    h5_start = _one(kernel, "h5msm_start")
+    h5_end = _one(kernel, "h5msm_end")
+    display = _one(kernel, "display")
+    serialize = _one(kernel, "serialize_start")
+    serialized = _one(kernel, "serialize_end")
+    dispatch = _one(browser, "cell_dispatch")
+    native = _one(browser, "native_load_start")
+    applied = _one(browser, "native_load_end")
+    draw = _one(browser, "first_confirmed_draw")
+    pick = _one(browser, "pick_start")
+    hit = _one(browser, "pick_confirmed")
+    _require(
+        load["ms"]
+        <= h5_start["ms"]
+        < h5_end["ms"]
+        <= loaded["ms"]
+        <= display["ms"]
+        <= serialize["ms"]
+        < serialized["ms"]
+        <= sent_at["ms"]
+        <= next(e["ms"] for e in kernel if e["event"] == "structure_data_chunk_send")
+        and dispatch["ms"]
+        <= metadata["ms"]
+        <= received[0]["ms"]
+        <= received[-1]["ms"]
+        <= native["ms"]
+        < applied["ms"]
+        <= draw["ms"]
+        <= pick["ms"]
+        <= hit["ms"],
+        "Inconsistent load, serialization, transfer, draw or pick order",
+    )
+    phases = {
+        "setup": load["epoch_ms"] - dispatch["epoch_ms"],
+        "load": loaded["ms"] - load["ms"],
+        "h5msm": h5_end["ms"] - h5_start["ms"],
+        "loaded_to_display": display["ms"] - loaded["ms"],
+        "display_to_serializer": serialize["ms"] - display["ms"],
+        "serialize": serialized["ms"] - serialize["ms"],
+        "send_to_receive": received[-1]["epoch_ms"] - sent_at["epoch_ms"],
+        "metadata": metadata["epoch_ms"] - sent_at["epoch_ms"],
+        "native": applied["ms"] - native["ms"],
+        "apply_to_draw": draw["ms"] - applied["ms"],
+        "draw": draw["ms"] - dispatch["ms"],
+        "draw_to_pick": hit["ms"] - draw["ms"],
+        "probe": hit["ms"] - pick["ms"],
+        "pick": hit["ms"] - dispatch["ms"],
+    }
+    _require(all(isfinite(v) and v >= 0 for v in phases.values()), "Invalid timing or unsynchronised clocks")
+    _require(phases["metadata"] <= phases["send_to_receive"] and phases["h5msm"] <= phases["load"], "Invalid subphase")
+    return {k: round(v, 3) for k, v in phases.items()}
+
+
+def _check_framing(events, scene, fixed):
+    """Require the native molecular fit before a queued scene can replace it."""
+    start = _one(events, "native_load_start")["ms"]
+    end = _one(events, "native_load_end")["ms"]
+    fits = [event for event in events if event["event"] == "camera_change" and event.get("radius", 0) > 0]
+    disc = _one(events, "section_disc")
+    _require(
+        len(fits) == 1
+        and start <= fits[0]["ms"] <= end <= disc["ms"]
+        and fits[0]["radius"] == disc["camera"] == scene["camera"]["radius"]
+        and scene["camera"]["target"] == fits[0]["target"]
+        and fixed["discRadius"] == scene["discRadius"] == disc["radius"] == max(15, 0.3 * disc["camera"])
+        and fixed["lastDraw"] > scene["lastDraw"],
+        "Unresolved molecular fit or inconsistent section radius",
+    )
+
+
+def _opening(report, folder, size, runtime):
+    opened = report["open"]
+    trace = opened["trace"]
+    native = opened["native"]
+    viewer = opened["viewerId"]
+    scene = report["scene"]
+    timing = report["timing"]
+    _require(
+        not report["page_errors"]
+        and timing["closed"]
+        and report["remaining"] == 0
+        and timing["runtime"] == scene["runtime"] == runtime,
+        "Inconsistent runtime or incomplete disposal",
+    )
+    _require(
+        trace["draw"] == native
+        and native["viewer_id"] == viewer
+        and native["atom_count"] == SIZES[size]
+        and native["ready_frame"] == native["frame"] == 0
+        and native["selection"] == [5, 15]
+        and native["sections"] == ["hp35-sweep"]
+        and len(native["planes"]) == (24 if size == "large" else 72)
+        and opened["pick"]["kind"] == "element-loci"
+        and isinstance(opened["pick"]["inTransition"], bool)
+        and 0 < opened["pick"]["attempts"] <= 256
+        and len(native["coordinates"]) == 4
+        and scene["objects"] > 0
+        and sum(scene["resources"].values()) > 0,
+        "Native identity, scene or molecular pick mismatch",
+    )
+    _check_framing(trace["events"], scene, report["fixed"])
+    for name, snapshot in (("canvas.png", scene), ("fixed.png", report["fixed"])):
+        _require(sha256((folder / name).read_bytes()).hexdigest() == snapshot["png"], f"{name} digest mismatch")
+    # Ten structures, float32 XYZ coordinates and three 3-vector box axes.
+    nbytes = 10 * (3 * SIZES[size] + 9) * 4
+    return {
+        "ms": phase_times(timing["python"][viewer], trace["events"], nbytes),
+        "structure_bytes": nbytes,
+        "peak_kernel_rss": timing["kernel_peak_rss"],
+        "closed_heap": report["memory"]["closed"]["page_heap_used_bytes"],
+        "objects": scene["objects"],
+        "webgl_bytes": sum(scene["resources"].values()),
+        "pick_attempts": opened["pick"]["attempts"],
+        "pick_during_transition": opened["pick"]["inTransition"],
+    }
+
+
+def cold_switches(report, browser_rss):
+    rows = report["draws"]
+    _require(len(rows) == SWITCHES and report["retained"] == 0, "Missing switches or retained controllers")
+    for i, row in enumerate(rows):
+        _require(
+            row["name"] == ("A" if i % 2 else "B")
+            and row["controllers"] == i + 2
+            and len(row["staged"]) == 2
+            and min(row["staged"]) > 0
+            and sum(row["staged"]) == row["bytes"]
+            and isfinite(row["ms"])
+            and row["ms"] > 0,
+            f"Invalid cold switch {i + 1}",
+        )
+    times = sorted(r["ms"] for r in rows)
+    webgl = max(r["bytes"] for r in rows)
+    p95 = times[ceil(0.95 * len(times)) - 1]
+    return {
+        "ms": [round(r["ms"], 3) for r in rows],
+        "median_ms": round(median(times), 3),
+        "p95_ms": round(p95, 3),
+        "maximum_ms": round(times[-1], 3),
+        "target_met": p95 < 1000,
+        "within_budget": times[-1] <= COLD_LIMIT_MS and webgl <= WEBGL_LIMIT and 0 < browser_rss <= BROWSER_LIMIT,
+        "peak_kernel_rss": report["kernel"]["peak_rss"],
+        "closed_heap": report["heap"]["closed"],
+        "webgl_bytes": webgl,
+    }
+
+
+def summarize(root: Path):
+    result = {}
+    kernels = set()
+    for size in (*SIZES, "tabs"):
+        trials = []
+        for index in range(1, 2 if size == "tabs" else 4):
+            folder = root / f"{size}-{index}"
+            cmd = _read(folder / "command-result.json")
+            inputs = _read(folder / "baseline-inputs.json")
+            report = _read(folder / "observations.json")
+            tabs = size == "tabs"
+            _require(cmd["profile"] == ("collection-budget" if tabs else "scale-baseline"), "Wrong receiving profile")
+            _require(REQUIRED_MODULES <= inputs["modules"].keys(), "Missing module identity")
+            cleanup = cmd["process_cleanup"]
+            _require(
+                cmd["state"] == "completed"
+                and cmd["exit_code"] == cmd["browser_exit_code"] == 0
+                and not cleanup["survivors"]
+                and not cleanup["errors"]
+                and report["outcome"] == "passed",
+                f"{folder.name} failed or leaked processes",
+            )
+            renderer = report["renderer"] if tabs else report["open"]["native"]["renderer"]
+            _require("RTX 2080 Ti" in renderer and "NVIDIA" in renderer, "Unexpected renderer")
+            identity = {
+                "node": cmd["node_runtime"]["sha256"],
+                "chrome": report["chrome"],
+                "renderer": renderer,
+                "runtime": inputs["runtime"],
+                "modules": {k: v[1] for k, v in inputs["modules"].items()},
+            }
+            _require(result.setdefault("identity", identity) == identity, "Mixed runtime, browser or module identities")
+            peaks = cmd["peak_bytes"]
+            _require(
+                all(peaks[k] > 0 for k in ("samples", "process_rss", "browser_rss", "tree_rss")), "Missing RSS samples"
+            )
+            viewport = report["viewport"]
+            if tabs:
+                _require(
+                    viewport == {"width": 1920, "height": 1080} and report["kernel"]["runtime"] == inputs["runtime"],
+                    "Inconsistent tab window or runtime",
+                )
+                result["tabs"] = dict(cold_switches(report, peaks["browser_rss"]), peaks=peaks)
+                continue
+            _require(viewport == {"width": 1440, "height": 1100}, "Inconsistent HP35 viewport")
+            pid = report["timing"]["pid"]
+            _require(pid not in kernels, "Repeated HP35 kernel")
+            kernels.add(pid)
+            sample = _opening(report, folder, size, inputs["runtime"])
+            trials.append(dict(sample, peaks=peaks))
+            scene = report["scene"]
+            signature = {key: scene[key] for key in ("width", "height", "camera", "png")}
+            signature["coordinates"] = report["open"]["native"]["coordinates"]
+            signature["fixed"] = {key: report["fixed"][key] for key in ("camera", "png")}
+            _require(result.setdefault(size, signature) == signature, "Camera, image or canvas changed across launches")
+        if trials:
+            medians = {key: median(row["ms"][key] for row in trials) for key in trials[0]["ms"]}
+            result[size].update(samples=trials, median_ms=medians, target_draw_ms=round(0.7 * medians["draw"], 3))
+    return result
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("root", type=Path)
+    print(json.dumps(summarize(parser.parse_args().root), indent=2, allow_nan=False))

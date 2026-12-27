@@ -203,7 +203,6 @@ test("scene clipping excludes hidden sections while retaining visible sections",
     });
     (handler as any)._updateSectionGizmos = async () => {};
     (handler as any)._syncHandles = () => {};
-    (handler as any)._ensureCameraSubscription = () => {};
     (handler as any)._repositionHandles = () => {};
 
     await handler.setSections({

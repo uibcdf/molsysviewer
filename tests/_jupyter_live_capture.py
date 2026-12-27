@@ -29,6 +29,7 @@ _PROFILES = (
     "movie-story",
     "scale-movie",
     "scale-movie-mount",
+    "scale-baseline",
     "result-plots",
     "result-plot-routing",
     "result-plot-destinations",
@@ -298,6 +299,31 @@ def _track_owned_processes(owned):
         except psutil.Error as error:
             errors.append(f"track:{parent.pid}:{type(error).__name__}")
     return errors
+
+
+def _sample_scale_memory(owned, peaks, launcher):
+    """RSS samples of the isolated run. The process sum can count shared pages twice."""
+    import psutil
+
+    total = browser = 0
+    try:
+        descendants = set(launcher.children(recursive=True))
+    except psutil.NoSuchProcess:
+        descendants = set()
+    for process in owned.values():
+        try:
+            if not process.is_running():
+                continue
+            rss = process.memory_info().rss
+            total += rss
+            if process in descendants:
+                browser += rss
+            peaks["process_rss"] = max(peaks["process_rss"], rss)
+        except (psutil.NoSuchProcess, psutil.ZombieProcess):
+            continue
+    peaks["browser_rss"] = max(peaks.get("browser_rss", 0), browser)
+    peaks["tree_rss"] = max(peaks["tree_rss"], total)
+    peaks["samples"] += 1
 
 
 def _stop_owned_processes(owned):
@@ -617,10 +643,19 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
             "cycles-movie",
             "scale-movie",
             "scale-movie-mount",
+            "scale-baseline",
         }:
             import runpy
 
             modules = ("molsysviewer", "molsysmt", "pyunitwizard", "molsysmt._rust")
+            if profile in ("scale-baseline", "collection-budget"):
+                modules += (
+                    "molsysviewer.session",
+                    "molsysviewer.widget",
+                    "molsysviewer.viewer.core",
+                    "molsysviewer.viewer.collection",
+                    "molsysviewer.viewer.collection_presentation",
+                )
             if profile in ("collection-tabs", "collection-popups", "collection-mixed"):
                 modules += (
                     "molsysviewer.project",
@@ -662,6 +697,7 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
                 expected[name] = spec.origin
             fixture_profile = {
                 "scale-movie-mount": "scale-movie",
+                "scale-baseline": "scale-movie",
                 "result-plot-routing": "result-plots",
                 "result-plot-destinations": "result-plots",
             }.get(profile, profile)
@@ -670,7 +706,9 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
             if profile == "studio-review":
                 helpers["prepare_figure"](output)
             options = {"trace_mount": True} if profile == "scale-movie-mount" else {}
-            if fixture_profile in {
+            if profile == "scale-baseline":
+                options.update(trace_mount=True, source=True)
+            if profile == "scale-baseline" or fixture_profile in {
                 "point-placement-tabs",
                 "result-plots",
                 "viewer-collection",
@@ -688,6 +726,12 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
                 if fixture_profile == "result-plots":
                     options["two_outputs"] = profile == "result-plot-routing"
                     options["choose_destination"] = profile == "result-plot-destinations"
+            if profile in ("scale-baseline", "collection-budget"):
+                from molsysviewer.widget import MolSysViewerWidget
+
+                (output / "baseline-inputs.json").write_text(
+                    json.dumps({"modules": expected, "runtime": MolSysViewerWidget._viewer_js_digest}, indent=2)
+                )
             cells = helpers["notebook_cells"](output, expected, **options)
             notebook["cells"] = [
                 {
@@ -740,6 +784,7 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
                     "movie-story": "_jupyter_live_capture.mjs",
                     "scale-movie": "_jupyter_scale_movie.mjs",
                     "scale-movie-mount": "_jupyter_scale_movie.mjs",
+                    "scale-baseline": "_jupyter_scale_movie.mjs",
                     "result-plots": "_jupyter_result_plots.mjs",
                     "result-plot-routing": "_jupyter_result_plots.mjs",
                     "result-plot-destinations": "_jupyter_result_plots.mjs",
@@ -782,9 +827,13 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
                 # verified films through the API after a real Studio cancellation.
                 result["browser_timeout_seconds"] = 420
             deadline = time.monotonic() + result["browser_timeout_seconds"]
+            if profile in ("scale-baseline", "collection-budget"):
+                result["peak_bytes"] = {"process_rss": 0, "tree_rss": 0, "samples": 0}
             while browser.poll() is None:
                 if _track_owned_processes(owned):
                     raise RuntimeError("Could not track the isolated browser process tree.")
+                if "peak_bytes" in result:
+                    _sample_scale_memory(owned, result["peak_bytes"], process)
                 if time.monotonic() >= deadline:
                     raise TimeoutError("The isolated Jupyter browser guard exceeded its deadline.")
                 time.sleep(0.1)

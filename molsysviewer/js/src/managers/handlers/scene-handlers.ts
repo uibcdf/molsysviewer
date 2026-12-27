@@ -67,7 +67,7 @@ export class SceneHandlers {
     private _sectionHandles = new Map<string, HTMLElement>();
     private _sectionRimHandles = new Map<string, HTMLElement>();
     private _dragDisabledTags = new Set<string>();
-    private _cameraStateSub?: { unsubscribe: () => void };
+    private _sectionDrawSub?: { unsubscribe: () => void };
 
     constructor(
         private plugin: PluginContext,
@@ -220,7 +220,7 @@ export class SceneHandlers {
         await this._applyClipFromSections(sections);
         await this._updateSectionGizmos(sections);
         this._syncHandles(sections);
-        this._ensureCameraSubscription();
+        this._syncSectionDrawSubscription();
         this._repositionHandles();
     }
 
@@ -326,10 +326,7 @@ export class SceneHandlers {
         }
         if (visibleSections.length === 0) return;
 
-        const camera = this.plugin.canvas3d?.camera;
-        const discRadius = camera
-            ? Math.max(15, camera.state.radius * 0.3)
-            : 20;
+        const discRadius = this._computeDiscRadius();
 
         for (const section of visibleSections) {
             const gizmoTag = `__msv_sgizmo_${section.tag}`;
@@ -386,6 +383,13 @@ export class SceneHandlers {
                 this._createSectionRimHandle(section.tag);
             }
         }
+    }
+
+    private _attachSectionHandle(tag: string, handle: HTMLElement) {
+        // The canvas host owns the inset when Studio is docked.
+        const parent = this.plugin.canvas3dContext?.canvas?.parentElement ?? this.host;
+        if (this._dragDisabledTags.has(tag)) handle.style.display = "none";
+        parent.appendChild(handle);
     }
 
     private _createSectionHandle(tag: string) {
@@ -462,7 +466,7 @@ export class SceneHandlers {
         handle.addEventListener("pointerup", endDrag);
         handle.addEventListener("pointercancel", endDrag);
 
-        this.host.appendChild(handle);
+        this._attachSectionHandle(tag, handle);
         this._sectionHandles.set(tag, handle);
     }
 
@@ -480,7 +484,12 @@ export class SceneHandlers {
             section.point[1] * NM_TO_A,
             section.point[2] * NM_TO_A,
         );
-        const pixelSize = camera.getPixelSize(p); // world Å per pixel
+        const surface = this.plugin.canvas3dContext?.canvas;
+        const rect = surface?.getBoundingClientRect();
+        if (!surface || !rect?.width || !rect.height) return;
+        const pixelSize = camera.getPixelSize(p); // Å per drawing-buffer pixel
+        const dx = screenDx * surface.width / rect.width;
+        const dy = screenDy * surface.height / rect.height;
 
         const state = camera.state;
         const forward = Vec3.normalize(Vec3(), Vec3.sub(Vec3(), state.target, state.position));
@@ -490,8 +499,8 @@ export class SceneHandlers {
 
         // World-space drag vector: screen right maps to camera right, screen down to -camera up
         const dragVec = Vec3.add(Vec3(),
-            Vec3.scale(Vec3(), right, screenDx * pixelSize),
-            Vec3.scale(Vec3(), up, -screenDy * pixelSize),
+            Vec3.scale(Vec3(), right, dx * pixelSize),
+            Vec3.scale(Vec3(), up, -dy * pixelSize),
         );
         // Only allow movement along the section normal
         const delta = Vec3.dot(dragVec, n);
@@ -515,9 +524,17 @@ export class SceneHandlers {
 
     private _repositionHandles() {
         const camera = this.plugin.canvas3d?.camera;
-        if (!camera) return;
+        const surface = this.plugin.canvas3dContext?.canvas;
+        if (!camera || !surface?.width || !surface.height) return;
         const NM_TO_A = 10.0;
         const tmpV4 = Vec4.zero();
+        const place = (handle: HTMLElement, point: Vec3) => {
+            camera.project(tmpV4, point);
+            // Mol* projects from the lower left in drawing-buffer pixels.
+            // Percentages follow the CSS canvas without a layout read per draw.
+            handle.style.left = `${100 * tmpV4[0] / surface.width}%`;
+            handle.style.top = `${100 * (1 - tmpV4[1] / surface.height)}%`;
+        };
 
         for (const [tag, handle] of this._sectionHandles) {
             const section = this._activeSections.find(s => s.tag === tag);
@@ -527,18 +544,13 @@ export class SceneHandlers {
                 section.point[1] * NM_TO_A,
                 section.point[2] * NM_TO_A,
             );
-            camera.project(tmpV4, p);
-            handle.style.left = `${tmpV4[0]}px`;
-            handle.style.top = `${tmpV4[1]}px`;
+            place(handle, p);
         }
 
         for (const [tag, handle] of this._sectionRimHandles) {
             const section = this._activeSections.find(s => s.tag === tag);
             if (!section) continue;
-            const rimPos = this._getRimWorldPosA(section);
-            camera.project(tmpV4, rimPos);
-            handle.style.left = `${tmpV4[0]}px`;
-            handle.style.top = `${tmpV4[1]}px`;
+            place(handle, this._getRimWorldPosA(section));
         }
     }
 
@@ -549,10 +561,17 @@ export class SceneHandlers {
         return camera ? Math.max(15, camera.state.radius * 0.3) : 20;
     }
 
-    private _computeDiscU(normal: [number, number, number]): Vec3 {
+    private _rimDirection(normal: [number, number, number]): Vec3 {
         const n = Vec3.normalize(Vec3(), Vec3.create(...normal));
         const ref = Math.abs(n[0]) < 0.9 ? Vec3.create(1, 0, 0) : Vec3.create(0, 1, 0);
-        return Vec3.normalize(Vec3(), Vec3.cross(Vec3(), ref, n));
+        const u = Vec3.normalize(Vec3(), Vec3.cross(Vec3(), ref, n));
+        const camera = this.plugin.canvas3d?.camera;
+        if (!camera) return u;
+        // A radius along the line of sight places the rotation handle on
+        // top of the translation handle. Use the more visible disc axis.
+        const v = Vec3.cross(Vec3(), n, u);
+        const direction = Vec3.sub(Vec3(), camera.state.target, camera.state.position);
+        return Math.abs(Vec3.dot(direction, u)) <= Math.abs(Vec3.dot(direction, v)) ? u : v;
     }
 
     private _getRimWorldPosA(section: SectionEntry): Vec3 {
@@ -562,8 +581,8 @@ export class SceneHandlers {
             section.point[1] * NM_TO_A,
             section.point[2] * NM_TO_A,
         );
-        const u = this._computeDiscU(section.normal);
-        const r = this._computeDiscRadius() * 0.75;
+        const u = this._rimDirection(section.normal);
+        const r = (this._sectionGizmos.get(section.tag)?.radius ?? this._computeDiscRadius()) * 0.75;
         return Vec3.scaleAndAdd(Vec3(), center, u, r);
     }
 
@@ -675,17 +694,19 @@ export class SceneHandlers {
         handle.addEventListener("pointerup", endDrag);
         handle.addEventListener("pointercancel", endDrag);
 
-        this.host.appendChild(handle);
+        this._attachSectionHandle(tag, handle);
         this._sectionRimHandles.set(tag, handle);
     }
 
-    private _ensureCameraSubscription() {
-        if (this._cameraStateSub) return;
-        const camera = this.plugin.canvas3d?.camera;
-        if (!camera) return;
-        this._cameraStateSub = camera.stateChanged.subscribe(() => {
-            this._repositionHandles();
-        });
+    private _syncSectionDrawSubscription() {
+        if (!this._sectionHandles.size) {
+            this._sectionDrawSub?.unsubscribe();
+            this._sectionDrawSub = undefined;
+            return;
+        }
+        // stateChanged fires before camera.update() refreshes projectionView.
+        // The draw also covers a resize without a new camera intent.
+        this._sectionDrawSub ??= this.plugin.canvas3d?.didDraw.subscribe(() => this._repositionHandles());
     }
 
     async setActiveSectionDrag(msg: SetSectionDragMessage) {

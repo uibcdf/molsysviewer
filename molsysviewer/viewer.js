@@ -168885,7 +168885,7 @@ var SceneHandlers = class {
     await this._applyClipFromSections(sections);
     await this._updateSectionGizmos(sections);
     this._syncHandles(sections);
-    this._ensureCameraSubscription();
+    this._syncSectionDrawSubscription();
     this._repositionHandles();
   }
   async syncSectionPosition(msg) {
@@ -168974,8 +168974,7 @@ var SceneHandlers = class {
       this._sectionGizmos.delete(tag2);
     }
     if (visibleSections.length === 0) return;
-    const camera2 = this.plugin.canvas3d?.camera;
-    const discRadius = camera2 ? Math.max(15, camera2.state.radius * 0.3) : 20;
+    const discRadius = this._computeDiscRadius();
     for (const section of visibleSections) {
       const gizmoTag = `__msv_sgizmo_${section.tag}`;
       const centerA = [
@@ -169021,6 +169020,11 @@ var SceneHandlers = class {
         this._createSectionRimHandle(section.tag);
       }
     }
+  }
+  _attachSectionHandle(tag2, handle) {
+    const parent = this.plugin.canvas3dContext?.canvas?.parentElement ?? this.host;
+    if (this._dragDisabledTags.has(tag2)) handle.style.display = "none";
+    parent.appendChild(handle);
   }
   _createSectionHandle(tag2) {
     const handle = document.createElement("div");
@@ -169088,7 +169092,7 @@ var SceneHandlers = class {
     };
     handle.addEventListener("pointerup", endDrag);
     handle.addEventListener("pointercancel", endDrag);
-    this.host.appendChild(handle);
+    this._attachSectionHandle(tag2, handle);
     this._sectionHandles.set(tag2, handle);
   }
   _onHandleDrag(tag2, screenDx, screenDy) {
@@ -169103,7 +169107,12 @@ var SceneHandlers = class {
       section.point[1] * NM_TO_A,
       section.point[2] * NM_TO_A
     );
+    const surface = this.plugin.canvas3dContext?.canvas;
+    const rect = surface?.getBoundingClientRect();
+    if (!surface || !rect?.width || !rect.height) return;
     const pixelSize = camera2.getPixelSize(p6);
+    const dx = screenDx * surface.width / rect.width;
+    const dy = screenDy * surface.height / rect.height;
     const state = camera2.state;
     const forward = Vec3.normalize(Vec3(), Vec3.sub(Vec3(), state.target, state.position));
     const up3 = Vec3.normalize(Vec3(), state.up);
@@ -169111,8 +169120,8 @@ var SceneHandlers = class {
     const n = Vec3.normalize(Vec3(), Vec3.create(...section.normal));
     const dragVec = Vec3.add(
       Vec3(),
-      Vec3.scale(Vec3(), right, screenDx * pixelSize),
-      Vec3.scale(Vec3(), up3, -screenDy * pixelSize)
+      Vec3.scale(Vec3(), right, dx * pixelSize),
+      Vec3.scale(Vec3(), up3, -dy * pixelSize)
     );
     const delta2 = Vec3.dot(dragVec, n);
     section.point = [
@@ -169131,9 +169140,15 @@ var SceneHandlers = class {
   }
   _repositionHandles() {
     const camera2 = this.plugin.canvas3d?.camera;
-    if (!camera2) return;
+    const surface = this.plugin.canvas3dContext?.canvas;
+    if (!camera2 || !surface?.width || !surface.height) return;
     const NM_TO_A = 10;
     const tmpV42 = Vec4.zero();
+    const place = (handle, point) => {
+      camera2.project(tmpV42, point);
+      handle.style.left = `${100 * tmpV42[0] / surface.width}%`;
+      handle.style.top = `${100 * (1 - tmpV42[1] / surface.height)}%`;
+    };
     for (const [tag2, handle] of this._sectionHandles) {
       const section = this._activeSections.find((s) => s.tag === tag2);
       if (!section) continue;
@@ -169142,17 +169157,12 @@ var SceneHandlers = class {
         section.point[1] * NM_TO_A,
         section.point[2] * NM_TO_A
       );
-      camera2.project(tmpV42, p6);
-      handle.style.left = `${tmpV42[0]}px`;
-      handle.style.top = `${tmpV42[1]}px`;
+      place(handle, p6);
     }
     for (const [tag2, handle] of this._sectionRimHandles) {
       const section = this._activeSections.find((s) => s.tag === tag2);
       if (!section) continue;
-      const rimPos = this._getRimWorldPosA(section);
-      camera2.project(tmpV42, rimPos);
-      handle.style.left = `${tmpV42[0]}px`;
-      handle.style.top = `${tmpV42[1]}px`;
+      place(handle, this._getRimWorldPosA(section));
     }
   }
   // ── Rotation gizmo helpers ─────────────────────────────────────────────
@@ -169160,10 +169170,15 @@ var SceneHandlers = class {
     const camera2 = this.plugin.canvas3d?.camera;
     return camera2 ? Math.max(15, camera2.state.radius * 0.3) : 20;
   }
-  _computeDiscU(normal3) {
+  _rimDirection(normal3) {
     const n = Vec3.normalize(Vec3(), Vec3.create(...normal3));
     const ref = Math.abs(n[0]) < 0.9 ? Vec3.create(1, 0, 0) : Vec3.create(0, 1, 0);
-    return Vec3.normalize(Vec3(), Vec3.cross(Vec3(), ref, n));
+    const u2 = Vec3.normalize(Vec3(), Vec3.cross(Vec3(), ref, n));
+    const camera2 = this.plugin.canvas3d?.camera;
+    if (!camera2) return u2;
+    const v5 = Vec3.cross(Vec3(), n, u2);
+    const direction = Vec3.sub(Vec3(), camera2.state.target, camera2.state.position);
+    return Math.abs(Vec3.dot(direction, u2)) <= Math.abs(Vec3.dot(direction, v5)) ? u2 : v5;
   }
   _getRimWorldPosA(section) {
     const NM_TO_A = 10;
@@ -169172,8 +169187,8 @@ var SceneHandlers = class {
       section.point[1] * NM_TO_A,
       section.point[2] * NM_TO_A
     );
-    const u2 = this._computeDiscU(section.normal);
-    const r = this._computeDiscRadius() * 0.75;
+    const u2 = this._rimDirection(section.normal);
+    const r = (this._sectionGizmos.get(section.tag)?.radius ?? this._computeDiscRadius()) * 0.75;
     return Vec3.scaleAndAdd(Vec3(), center2, u2, r);
   }
   _rotateVec(v5, axis, angleDeg) {
@@ -169272,16 +169287,16 @@ var SceneHandlers = class {
     };
     handle.addEventListener("pointerup", endDrag);
     handle.addEventListener("pointercancel", endDrag);
-    this.host.appendChild(handle);
+    this._attachSectionHandle(tag2, handle);
     this._sectionRimHandles.set(tag2, handle);
   }
-  _ensureCameraSubscription() {
-    if (this._cameraStateSub) return;
-    const camera2 = this.plugin.canvas3d?.camera;
-    if (!camera2) return;
-    this._cameraStateSub = camera2.stateChanged.subscribe(() => {
-      this._repositionHandles();
-    });
+  _syncSectionDrawSubscription() {
+    if (!this._sectionHandles.size) {
+      this._sectionDrawSub?.unsubscribe();
+      this._sectionDrawSub = void 0;
+      return;
+    }
+    this._sectionDrawSub ??= this.plugin.canvas3d?.didDraw.subscribe(() => this._repositionHandles());
   }
   async setActiveSectionDrag(msg) {
     const tag2 = msg.tag;
@@ -196757,7 +196772,12 @@ var MolSysViewerController = class _MolSysViewerController {
       } });
       canvas3d.requestDraw?.();
     };
-    if (forceInitialGeometry) request();
+    if (forceInitialGeometry) {
+      request();
+    } else if (canvas3d.commit) {
+      request();
+      canvas3d.commit(true);
+    }
     const framed = () => {
       if (!resolved) return false;
       if (forceInitialGeometry) {

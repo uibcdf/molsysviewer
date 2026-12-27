@@ -84,14 +84,14 @@ async function launch() {
 async function run() {
     const sectionFixture = await runSectionsBridge();
     const browser = await launch();
-    const page = await browser.newPage();
+    const page = await browser.newPage({ deviceScaleFactor: 1.25 });
     await page.setViewportSize({ width: 1280, height: 900 });
 
     const errors: string[] = [];
     page.on("pageerror", err => errors.push(String(err)));
     page.on("console", msg => { if (msg.type() === "error") errors.push(msg.text()); });
 
-    const html = `<!doctype html><html><body><div id="root" style="width:800px;height:600px;"></div></body></html>`;
+    const html = `<!doctype html><html><body><div id="root" style="position:relative;width:800px;height:600px;"></div></body></html>`;
     await page.setContent(html, { waitUntil: "networkidle" });
     await page.addScriptTag({ path: resolve(__dirname, "harness.bundle.js") });
     await page.waitForFunction(() => !!(window as any).Harness, { timeout: 30000 });
@@ -182,12 +182,72 @@ async function run() {
             position: [4, 2, 3],
         }]);
 
+        // The restored cut must remain draggable at its projected location.
+        // Exercise a fresh draw at fractional pixel density and an inset canvas.
+        const lastDraw = await page.evaluate(async () => {
+            const c = (window as BrowserWindow).__controller;
+            const canvas = c.plugin.canvas3d;
+            const before = canvas.didDraw.value;
+            c.canvasHost.style.left = "72px";
+            await c.setCameraSnapshot({ ...c.getCameraSnapshot(), target: [4, 2, 3],
+                position: [4, 2, 43], up: [0, 1, 0], radius: 20 }, 0);
+            return before;
+        });
+        await page.waitForFunction(before => {
+            const c = (window as BrowserWindow).__controller;
+            const canvas = c.plugin.canvas3d;
+            const surface = c.plugin.canvas3dContext.canvas;
+            return canvas.didDraw.value > before && canvas.camera.state.position[2] === 43
+                && surface.clientWidth === 728 && Math.abs(surface.width - 728 * devicePixelRatio) <= 1;
+        }, lastDraw);
+        const projection = await page.evaluate(() => {
+            const c = (window as BrowserWindow).__controller;
+            const surface = c.plugin.canvas3dContext.canvas;
+            const area = surface.getBoundingClientRect();
+            const camera = c.plugin.canvas3d.camera;
+            const radius = c.scene._sectionGizmos.get("cut").radius;
+            // Normal +x and view along -z. The -z radius projects onto
+            // the centre, so only the +y radius separates the controls.
+            const error = (verb: string, point: number[]) => {
+                const handle = document.querySelector<HTMLElement>(`[title="Section: cut — drag to ${verb}"]`)!;
+                const rect = handle.getBoundingClientRect();
+                const p = camera.project([0, 0, 0, 0], point);
+                return Math.hypot(rect.left + rect.width / 2 - area.left - p[0] * area.width / surface.width,
+                    rect.top + rect.height / 2 - area.top - (surface.height - p[1]) * area.height / surface.height);
+            };
+            return { move: error("move", [4, 2, 3]), rotate: error("rotate", [4, 2 + 0.75 * radius, 3]) };
+        });
+        assert.ok(projection.move < 1 && projection.rotate < 1, `Section handle pixel errors ${JSON.stringify(projection)}`);
+
+        const move = page.getByTitle("Section: cut — drag to move", { exact: true });
+        const rotate = page.getByTitle("Section: cut — drag to rotate", { exact: true });
+        for (const handle of [move, rotate]) {
+            assert.ok(await handle.evaluate(el => {
+                const r = el.getBoundingClientRect();
+                return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+            }), "the section controls must both receive a pointer when viewed edge-on");
+        }
+        const start = await move.boundingBox();
+        assert.ok(start);
+        await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2);
+        await page.mouse.down();
+        await page.mouse.move(start.x + start.width / 2 + 24, start.y + start.height / 2);
+        await page.mouse.up();
+        await page.waitForFunction(() => (window as BrowserWindow).__controller.scene._sectionGizmos.get("cut").centerA[0] > 4);
+        const shifted = await move.boundingBox();
+        assert.ok(shifted && Math.abs(shifted.x - start.x - 24) < 1, "the section must follow a 24 CSS pixel drag");
+
         const remaining = await page.evaluate(async () => {
             const controller = (window as BrowserWindow).__controller;
+            controller.canvasHost.style.left = "0px";
             await controller.handleMessage({ op: "set_sections", sections: [] });
-            return controller.plugin.managers.structure.component.state.options.clipObjects?.objects.length ?? 0;
+            return {
+                clips: controller.plugin.managers.structure.component.state.options.clipObjects?.objects.length ?? 0,
+                handles: controller.canvasHost.querySelectorAll('[title^="Section: cut"]').length,
+                subscribed: !!controller.scene._sectionDrawSub,
+            };
         });
-        assert.strictEqual(remaining, 0, "clearing the restored Section left Mol* clipping active");
+        assert.deepStrictEqual(remaining, { clips: 0, handles: 0, subscribed: false });
         console.log("[E2E scene-contracts]   restored plane clips at [4, 2, 3] Å and remains controllable");
     }
 

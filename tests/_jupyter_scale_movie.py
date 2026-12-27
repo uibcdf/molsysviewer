@@ -4,11 +4,40 @@ import os
 from pathlib import Path
 
 
-def notebook_cells(output, expected, *, trace_mount=False):
+def notebook_cells(output, expected, *, trace_mount=False, source=False):
     study = Path(os.environ["MOLSYSVIEWER_HP35_STUDY"]).resolve(strict=True)
     fixture = Path(os.environ["MOLSYSVIEWER_HP35_FIXTURE"]).resolve(strict=True)
-    observer = Path(os.environ["MOLSYSVIEWER_INSTALLED_OBSERVER"]).resolve(strict=True)
-    receipt = Path(os.environ["MOLSYSVIEWER_INSTALLED_PAIR_RECEIPT"]).resolve(strict=True)
+    if source:
+        # Separate development profile. Never silently relax the installed-pair receiver.
+        guard = """
+import sys
+def observe(phase, *, baseline=None):
+    spec = json.loads((_output / 'baseline-inputs.json').read_text())
+    for name, (origin, checksum) in spec["modules"].items():
+        module = sys.modules.get(name)
+        if module is None and phase == "start" and name.endswith("collection_presentation"):
+            continue
+        assert module is not None, name
+        actual = Path(object.__getattribute__(module, '__dict__')['__file__']).resolve()
+        assert actual == Path(origin).resolve() and digest(actual) == checksum, (name, actual)
+    from molsysviewer.widget import MolSysViewerWidget
+    assert spec["runtime"] == MolSysViewerWidget._viewer_js_digest
+    return spec
+"""
+    else:
+        observer = Path(os.environ["MOLSYSVIEWER_INSTALLED_OBSERVER"]).resolve(strict=True)
+        receipt = Path(os.environ["MOLSYSVIEWER_INSTALLED_PAIR_RECEIPT"]).resolve(strict=True)
+        guard = f"""
+guard = runpy.run_path({str(observer)!r})
+checker = guard['InstalledPair'](guard['read_pair_receipt'](Path({str(receipt)!r})))
+_required = ('molsysmt', 'molsysmt._rust', 'molsysviewer', 'molsysviewer.widget')
+def observe(phase, *, baseline=None):
+    result = checker.record_loaded(_output / ('host-' + phase + '.json'),
+                                     baseline=baseline, required_modules=_required)
+    expected_runtime = os.environ.get('MOLSYSVIEWER_HP35_RUNTIME_SHA256', _plan['runtime']['runtime_sha256'])
+    assert result['runtime']['sha256'] == expected_runtime
+    return result
+"""
     return [
         f"""from time import perf_counter_ns, time_ns
 _cell_start = dict(event='cell_start', ms=perf_counter_ns()/1e6, epoch_ms=time_ns()/1e6)
@@ -45,15 +74,7 @@ _metadata = _fixture / 'metadata.json'
 assert digest(_metadata) == _inputs[_metadata.name]
 _descriptor = json.loads(_metadata.read_text())['structural_arrays'][0]
 _coordinates = np.fromfile(_source, dtype='<f4').reshape(_descriptor['shape']).transpose(0, 2, 1)
-guard = runpy.run_path({str(observer)!r})
-checker = guard['InstalledPair'](guard['read_pair_receipt'](Path({str(receipt)!r})))
-_required = ('molsysmt', 'molsysmt._rust', 'molsysviewer', 'molsysviewer.widget')
-def observe(phase, *, baseline=None):
-    result = checker.record_loaded(_output / ('host-' + phase + '.json'),
-                                     baseline=baseline, required_modules=_required)
-    expected_runtime = os.environ.get('MOLSYSVIEWER_HP35_RUNTIME_SHA256', _plan['runtime']['runtime_sha256'])
-    assert result['runtime']['sha256'] == expected_runtime
-    return result
+{guard}
 def confirm_source(view):
     coordinates = msv.pyunitwizard.get_value(view.molsys.structures.coordinates, to_unit='angstrom')
     np.testing.assert_allclose(coordinates, _coordinates, atol=2e-5, rtol=0)
@@ -127,7 +148,9 @@ def open_scale_movie(trace):
         if op not in {{'structure_data_begin', 'structure_data_chunk'}}:
             return send(content, buffers=buffers)
         note(op + '_send', bytes=sum(memoryview(item).nbytes for item in (buffers or ())))
-        return send(content, buffers=buffers)
+        result = send(content, buffers=buffers)
+        note(op + '_sent')
+        return result
     opened.widget.send = track_send
 
     # The real ready callback serializes the current projection before sending

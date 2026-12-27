@@ -9,7 +9,8 @@ import { traceHp35Mount } from "./_jupyter_hp35_mount.mjs";
 const config = JSON.parse(await readFile(process.env.MOLSYSVIEWER_JUPYTER_CAPTURE_SETTINGS, "utf8"));
 const inputs = await readHp35Inputs(process.env.MOLSYSVIEWER_HP35_STUDY, process.env.MOLSYSVIEWER_HP35_FIXTURE);
 const { plan } = inputs;
-const mountOnly = config.profile === "scale-movie-mount";
+const baseline = config.profile === "scale-baseline";
+const mountOnly = baseline || config.profile === "scale-movie-mount";
 const systemVisit = process.env.MOLSYSVIEWER_HP35_SYSTEM_VISIT;
 assert.ok(!systemVisit || mountOnly && ["baseline", "candidate", "viewport"].includes(systemVisit));
 const systemNavigation = process.env.MOLSYSVIEWER_HP35_SYSTEM_NAVIGATION === "1";
@@ -60,7 +61,7 @@ try {
     });
     await page.addInitScript({ content: `window.readHp35Native = ${readHp35Native.toString()}` });
     if (mountOnly) {
-        const traceInputs = { atomCount: inputs.atomCount, meshCount: inputs.meshCount, plan,
+        const traceInputs = { atomCount: inputs.atomCount, meshCount: inputs.meshCount, plan, benchmark: baseline,
             detail: process.env.MOLSYSVIEWER_HP35_MOUNT_DETAIL === "1" };
         await page.addInitScript({ content: `window.hp35MountTraces = new Map();
             window.hp35MountInputs = ${JSON.stringify(traceInputs)};
@@ -113,7 +114,17 @@ try {
         const opened = { viewerId, ms: performance.now() - started, native };
         if (mountOnly) {
             await page.waitForFunction(viewerId => window.hp35MountTraces.get(viewerId)?.draw, viewerId);
+            if (baseline) {
+                await page.waitForFunction(id => {
+                    const trace = window.hp35MountTraces.get(id);
+                    return trace.pick || trace.pickError;
+                }, viewerId);
+            }
             const trace = await page.evaluate(id => window.hp35MountTraces.get(id), viewerId);
+            if (baseline) {
+                assert.ok(trace.pick, trace.pickError);
+                opened.pick = trace.pick;
+            }
             assertHp35Sample(inputs, trace.draw, 0);
             opened.trace = { events: [command, ...trace.events], draw: trace.draw };
         }
@@ -264,18 +275,104 @@ report(dict(sample=sample, seconds=monotonic() - started))`);
 
     report.open = await mount(0);
     if (mountOnly) {
-        if (systemVisit) await visitSystem(report.open.viewerId);
-        report.stage = "scale Movie recovery";
-        report.recovered = await mount(1);
-        assert.notEqual(report.recovered.viewerId, report.open.viewerId);
-        if (systemVisit) await visitSystem(report.recovered.viewerId);
-        report.timing = await kernel(`confirm_source(restored)
+        const mounts = [report.open];
+        if (baseline) {
+            assert.match(report.open.native.renderer, /NVIDIA.*RTX 2080 Ti/);
+            const id = report.open.viewerId;
+            report.stage = "scale Movie close";
+            report.viewport = page.viewportSize();
+            // A first draw and a valid pick can occur during Mol* auto-fit.
+            // Only compare pixels after the camera and temporal samples settle.
+            // Keep this wait outside both opening measurements.
+            const settled = () => page.waitForFunction(id => {
+                const c = window.hp35Controllers.find(c => c.model.get("runtime_viewer_id") === id);
+                const canvas = c.plugin.canvas3d;
+                if (canvas.camera.transition.inTransition || canvas.commitQueueSize.value !== 0
+                    || c.plugin.state.data.behaviors.isUpdating.value) {
+                    window.hp35Quiet = undefined;
+                    return false;
+                }
+                const last = canvas.didDraw.value;
+                if (window.hp35Quiet?.last !== last) window.hp35Quiet = { last, since: performance.now() };
+                return performance.now() - window.hp35Quiet.since >= 350;
+            }, id);
+            await settled();
+            assert.deepEqual(await witness(id), report.open.native);
+            report.scene = await page.evaluate(id => {
+                const c = window.hp35Controllers.find(c => c.model.get("runtime_viewer_id") === id);
+                const canvas = c.plugin.canvas3d;
+                const { width, height } = c.plugin.canvas3dContext.canvas;
+                return { width, height, runtime: c.model.get("runtime_bundle_digest"),
+                    camera: c.getCameraSnapshot(), lastDraw: canvas.didDraw.value,
+                    objects: canvas.getRenderObjects().length,
+                    discRadius: c.scene._sectionGizmos.get("hp35-sweep")?.radius,
+                    bounds: { center: [...canvas.boundingSphereVisible.center], radius: canvas.boundingSphereVisible.radius },
+                    resources: canvas.webgl.resources.getByteCounts() };
+            }, id);
+            const pixels = await cell(0).locator("[data-molsysviewer-canvas-output] canvas").first()
+                .screenshot({ path: join(config.output, "canvas.png") });
+            const captured = await page.evaluate(id => {
+                const c = window.hp35Controllers.find(c => c.model.get("runtime_viewer_id") === id);
+                return { camera: c.getCameraSnapshot(), lastDraw: c.plugin.canvas3d.didDraw.value };
+            }, id);
+            assert.deepEqual(captured, { camera: report.scene.camera, lastDraw: report.scene.lastDraw });
+            report.scene.png = digest(pixels);
+
+            // A separate diagnostic after collecting the unmodified first view.
+            // Standardize only the camera, retaining the original native gizmo.
+            const pose = await kernel("report(_recipe['baseline']['camera'])");
+            await page.evaluate(({ id, pose }) => {
+                const c = window.hp35Controllers.find(c => c.model.get("runtime_viewer_id") === id);
+                const canvas = c.plugin.canvas3d;
+                const distance = Math.hypot(...pose.position.map((x, i) => x - pose.target[i]));
+                const radius = distance * Math.sin(canvas.camera.state.fov / 2);
+                canvas.camera.setState({ ...pose, radius, radiusMax: radius }, 0);
+                canvas.requestDraw();
+                window.hp35Quiet = undefined;
+            }, { id, pose });
+            await settled();
+            assert.deepEqual(await witness(id), report.open.native);
+            const fixed = await page.evaluate(id => {
+                const c = window.hp35Controllers.find(c => c.model.get("runtime_viewer_id") === id);
+                return { camera: c.getCameraSnapshot(), lastDraw: c.plugin.canvas3d.didDraw.value,
+                    discRadius: c.scene._sectionGizmos.get("hp35-sweep")?.radius };
+            }, id);
+            assert.deepEqual(fixed.camera.position, pose.position);
+            assert.deepEqual(fixed.camera.target, pose.target);
+            assert.equal(fixed.discRadius, report.scene.discRadius);
+            assert.ok(fixed.lastDraw > report.scene.lastDraw);
+            const controlled = await cell(0).locator("[data-molsysviewer-canvas-output] canvas").first()
+                .screenshot({ path: join(config.output, "fixed.png") });
+            report.fixed = { ...fixed, png: digest(controlled) };
+            report.memory = { opened: await memory() };
+            report.timing = await kernel(`import resource
+confirm_source(view)
+verified = observe('end')
+view.viewer.close()
+view.close()
+report(dict(python=_mount_traces, closed=view.closed, pid=os.getpid(),
+    runtime=verified['runtime'], kernel_peak_rss=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss * 1024))`);
+            assert.equal(report.scene.runtime, report.timing.runtime);
+            await page.waitForFunction(() => !document.querySelector("[data-molsysviewer-canvas-output]"));
+            await pageMetrics.send("HeapProfiler.collectGarbage");
+            report.memory.closed = await memory();
+            report.remaining = await page.evaluate(() => window.hp35Controllers.length);
+            assert.equal(report.remaining, 0, "A closed HP35 controller is still reachable after GC");
+        } else {
+            if (systemVisit) await visitSystem(report.open.viewerId);
+            report.stage = "scale Movie recovery";
+            report.recovered = await mount(1);
+            mounts.push(report.recovered);
+            assert.notEqual(report.recovered.viewerId, report.open.viewerId);
+            if (systemVisit) await visitSystem(report.recovered.viewerId);
+            report.timing = await kernel(`confirm_source(restored)
 restored.close()
 end = observe('end', baseline=_baseline)
 report(dict(python=_mount_traces, closed=view.closed and restored.closed, pid=os.getpid(),
     loaded=len(end['loaded_modules'])))`);
+        }
         assert.equal(report.timing.closed, true);
-        for (const mount of [report.open, report.recovered]) {
+        for (const mount of mounts) {
             const py = report.timing.python[mount.viewerId];
             const browser = mount.trace.events;
             for (const event of ["session_load_start", "session_load_end", "structure_extract_start",
@@ -294,7 +391,7 @@ report(dict(python=_mount_traces, closed=view.closed and restored.closed, pid=os
         }
         assert.deepEqual(report.page_errors, []);
         report.outcome = "passed";
-        console.log("HP35 Movie: both mounts reached the verified native first draw with matched transfer buffers.");
+        console.log("HP35 Movie: verified native draw and matched buffers for", mounts.length, "mounts.");
     } else {
         await receiveMovie();
     }

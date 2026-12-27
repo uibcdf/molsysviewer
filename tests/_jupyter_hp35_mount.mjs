@@ -2,7 +2,7 @@
 export function traceHp35Mount(model) {
     if (!model) return;
     const viewerId = model.get("runtime_viewer_id");
-    const { atomCount, meshCount, plan, detail } = window.hp35MountInputs;
+    const { atomCount, meshCount, plan, detail, benchmark } = window.hp35MountInputs;
     const trace = { events: [], draw: null };
     window.hp35MountTraces.set(viewerId, trace);
     const note = (event, fields = {}) => trace.events.push({
@@ -87,6 +87,18 @@ export function traceHp35Mount(model) {
             }
         };
         const canvas = controller.plugin.canvas3d;
+        if (benchmark) {
+            const camera = canvas.camera.stateChanged.subscribe(state => note("camera_change", {
+                radius: state.radius, target: state.target?.slice(), objects: canvas.getRenderObjects().length,
+            }));
+            const scene = controller.scene;
+            const disc = scene._buildDiscVertices;
+            scene._buildDiscVertices = function (...args) {
+                note("section_disc", { radius: args[2], camera: canvas.camera.state.radius });
+                return disc.apply(this, args);
+            };
+            restore.push(() => { camera.unsubscribe(); scene._buildDiscVertices = disc; });
+        }
         let replay = true;
         const draw = canvas.didDraw.subscribe(() => {
             if (replay || trace.draw || !controller.canvasHost.isConnected
@@ -105,6 +117,42 @@ export function traceHp35Mount(model) {
             model.off("msg:custom", receive);
             model.send = send;
             for (const reset of restore) reset();
+            // Schedule a real native molecular pick outside didDraw. A loaded model
+            // or an empty pixel alone cannot establish picking readiness.
+            if (benchmark) requestAnimationFrame(() => {
+                try {
+                    if (!controller.canvasHost.isConnected || controller.readMovingVisualState()?.structure_index !== 0) {
+                        throw new Error("Canvas or structure changed before the first pick");
+                    }
+                    const surface = controller.plugin.canvas3dContext.canvas;
+                    const rect = surface.getBoundingClientRect();
+                    const structure = controller.getStructureData();
+                    const model = structure.models[0];
+                    const coords = model.atomicConformation;
+                    const projected = [0, 0, 0, 0];
+                    let attempts = 0;
+                    note("pick_start");
+                    for (let atom = 0; atom < atomCount && attempts < 256; atom += 17) {
+                        canvas.camera.project(projected, [coords.x[atom], coords.y[atom], coords.z[atom]]);
+                        const x = projected[0] * surface.clientWidth / surface.width;
+                        const y = (surface.height - projected[1]) * surface.clientHeight / surface.height;
+                        if (x < 0 || y < 0 || x >= rect.width || y >= rect.height
+                            || document.elementFromPoint(rect.left + x, rect.top + y) !== surface) continue;
+                        attempts++;
+                        const hit = canvas.identify([x, y]);
+                        if (!hit) continue;
+                        const { loci } = canvas.getLoci(hit.id);
+                        if (loci.kind !== "element-loci" || loci.elements[0]?.unit.model !== model) continue;
+                        note("pick_confirmed");
+                        trace.pick = { x, y, attempts, id: hit.id, kind: loci.kind, model: model.modelNum,
+                            inTransition: canvas.camera.transition.inTransition };
+                        return;
+                    }
+                    throw new Error("No visible molecular hit in " + attempts + " native probes");
+                } catch (error) {
+                    trace.pickError = error.message;
+                }
+            });
         });
         replay = false;
     };
