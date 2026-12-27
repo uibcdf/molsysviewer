@@ -560,6 +560,40 @@ class SceneMixin:
             "payload": serialize_json_molsys(snapshot, chemical_state=chemical_state),
         }
 
+    @signal(tags=["scene", "structures"])
+    @digest()
+    def update_structure_comparison(
+        self,
+        *,
+        reference_atom_pairs=None,
+        representation: str | None = None,
+        sync_cameras: bool | None = None,
+        skip_digestion: bool = False,
+    ) -> None:
+        """Edit an independent reference already displayed beside the primary system.
+
+        Leave a setting at ``None`` to keep it. Each pair contains a zero-based
+        primary index and a zero-based reference index. Supply a one-to-one
+        subset to replace the map or ``[]`` to unlink all picks. The right
+        representation can be cartoon, ball-and-stick, line or spacefill.
+        Synchronizing cameras changes only the viewpoints. The coordinates
+        and source observation stay frozen, even after the source tab closes.
+        """
+        current = self._trajectory_comparison
+        if not current or "reference" not in current:
+            raise ValueError("Compare two independent systems before editing the reference.")
+        if reference_atom_pairs is None and representation is None and sync_cameras is None:
+            return
+        reference = dict(current["reference"])
+        if reference_atom_pairs is not None:
+            reference["atom_pairs"] = reference_atom_pairs
+        if representation is not None:
+            reference["representation"] = self._normalize_representation_type(representation)
+        updated = {**current, "reference": reference}
+        if sync_cameras is not None:
+            updated["sync_cameras"] = sync_cameras
+        self._restore_structure_comparison(updated)
+
     def _restore_structure_comparison(self, comparison: dict, reference_camera=None) -> None:
         from .._private.argdigest.argument.reference_atom_pairs import digest_reference_atom_pairs
 
@@ -583,14 +617,19 @@ class SceneMixin:
         if coordinates.shape != (len(atoms), 3) or not np.isfinite(coordinates).all():
             raise ValueError("The comparison reference requires finite coordinates for every atom.")
         pairs = digest_reference_atom_pairs(reference.get("atom_pairs"))
-        left, right = zip(*pairs, strict=True) if pairs else ((), ())
-        if (
-            len(left) != len(set(left))
-            or len(right) != len(set(right))
-            or any(not 0 <= atom < self.molsys.get_n_atoms() for atom in left)
-            or any(not 0 <= atom < len(atoms) for atom in right)
-        ):
-            raise ValueError("Comparison atom pairs must be in range and one-to-one.")
+        for column, (side, size) in enumerate((("left", self.molsys.get_n_atoms()), ("right", len(atoms)))):
+            seen = {}
+            for row, pair in enumerate(pairs, 1):
+                atom = pair[column]
+                if not 0 <= atom < size:
+                    raise ValueError(
+                        f"Pair {row} has {side} atom {atom} outside 0–{size - 1}. Use in-range, one-to-one pairs."
+                    )
+                if atom in seen:
+                    raise ValueError(
+                        f"Pairs {seen[atom]} and {row} both use {side} atom {atom}. Pairs must be one-to-one."
+                    )
+                seen[atom] = row
         clean_reference = {**reference, "atom_pairs": pairs}
         if "observation" in reference:
             if not isinstance(reference["observation"], dict):
@@ -606,19 +645,24 @@ class SceneMixin:
             if comparison is None or sync_cameras:
                 raise ValueError("A reference camera requires an active comparison with camera synchronization off.")
             reference_camera = self._validate_reference_camera(reference_camera)
-        if (
-            comparison is None
-            or not self._trajectory_comparison
-            or (self._trajectory_comparison.get("reference") is not comparison.get("reference"))
-        ):
-            self._last_reference_camera = None
+        previous = (self._trajectory_comparison or {}).get("reference")
+        reference = (comparison or {}).get("reference")
+        # An edited map or style retains the same in-memory frozen payload.
+        # Never carry a camera across a new snapshot with a coincident label.
+        same_snapshot = previous is not None and reference is not None and previous["payload"] is reference["payload"]
+        same_trajectory = self._trajectory_comparison is not None and previous is None and reference is None
         self._trajectory_comparison = comparison
         self._trajectory_comparison_revision += 1
         if comparison is None or sync_cameras:
             self._last_reference_camera = None
-        elif reference_camera is not None:
+        elif reference_camera is not None or not (same_snapshot or same_trajectory):
             self._last_reference_camera = reference_camera
-        self._send_runtime_only(self._trajectory_comparison_message(restore_camera=reference_camera is not None))
+        message = self._trajectory_comparison_message(restore_camera=reference_camera is not None)
+        if same_snapshot and previous["representation"] == reference["representation"]:
+            # Only the live recipient that drew this revision may reuse the
+            # native geometry. A late mount still gets a complete message.
+            message["reuse_reference_revision"] = self._trajectory_comparison_revision - 1
+        self._send_runtime_only(message)
 
     @staticmethod
     def _validate_reference_camera(snapshot) -> dict:

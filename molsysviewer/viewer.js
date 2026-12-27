@@ -171667,7 +171667,7 @@ var TrajectoryComparison = class {
     const rect = this.plugin.canvas3dContext?.canvas?.getBoundingClientRect();
     return !!this.pane && !!rect && clientX >= rect.left + rect.width / 2 && clientX <= rect.right;
   }
-  async apply(settings, revision2, loaded, referenceCamera, refreshStyles = false) {
+  async apply(settings, revision2, loaded, referenceCamera, refreshStyles = false, reuseRevision) {
     const previous = this.settings;
     this.settings = settings;
     if (!settings || !loaded) {
@@ -171681,9 +171681,14 @@ var TrajectoryComparison = class {
     }
     const request = ++this.generation;
     const independent = settings.reference;
-    if (this.pane && this.frame === settings.structure_index && this.loadedSource === loaded && independent === this.reference && (!refreshStyles || independent)) {
+    const reuse = independent && reuseRevision !== void 0 && reuseRevision === this.revision && independent.representation === this.reference?.representation;
+    if (this.pane && this.frame === settings.structure_index && this.loadedSource === loaded && (independent === this.reference || reuse) && (!refreshStyles || independent)) {
       this.revision = revision2;
       this.presentedCamera = void 0;
+      if (reuse) {
+        this.reference = independent;
+        this.setSelection(this.selectedAtoms);
+      }
       if (settings.sync_cameras && !previous?.sync_cameras) copyCamera(main.camera, this.pane.camera);
       if (referenceCamera && !settings.sync_cameras) this.pane.camera.setState(referenceCamera, 0);
       this.pane.requestDraw();
@@ -171773,7 +171778,7 @@ var TrajectoryComparison = class {
           }),
           pane.didDraw.subscribe(() => this.recordCamera(pane)),
           pane.interaction.click.subscribe((event) => {
-            if (this.frame !== void 0 && event.button === ButtonsType.Flag.Primary) {
+            if (this.frame !== void 0 && this.frame === this.settings?.structure_index && this.reference === this.settings.reference && event.button === ButtonsType.Flag.Primary) {
               this.onClick(event, this.frame, this.reference);
             }
           })
@@ -171814,7 +171819,9 @@ var TrajectoryComparison = class {
     const map4 = this.reference?.atom_pairs;
     if (map4) {
       const selected = new Set(atomIndices);
-      this.markReference(map4.filter(([left]) => selected.has(left)).map(([, right]) => right));
+      const mapped = map4.filter(([left]) => selected.has(left)).map(([, right]) => right);
+      this.markReference(mapped);
+      return mapped;
     } else this.markReference(atomIndices);
   }
   markReference(atomIndices) {
@@ -177485,6 +177492,160 @@ var BasePanel = class {
   }
 };
 
+// src/ui/panels/comparison-reference.ts
+function parsePairs(text2) {
+  const pairs = [];
+  for (const [i, row3] of text2.split(/\r?\n/).entries()) {
+    if (!row3.trim()) continue;
+    const match = /^\s*(\d+)(?:\s*,\s*|\s+)(\d+)\s*$/.exec(row3);
+    if (!match || !Number.isSafeInteger(Number(match[1])) || !Number.isSafeInteger(Number(match[2]))) {
+      throw new Error(`Line ${i + 1} needs two nonnegative integer indices, left then right.`);
+    }
+    pairs.push([Number(match[1]), Number(match[2])]);
+  }
+  return pairs;
+}
+function gaps(pairs, axis, size4) {
+  const matched = pairs.map((pair2) => pair2[axis]).sort((a8, b16) => a8 - b16);
+  matched.push(size4);
+  let first4 = 0;
+  const ranges = [];
+  for (const index of matched) {
+    if (index > first4) ranges.push(index === first4 + 1 ? String(first4) : `${first4}\u2013${index - 1}`);
+    first4 = index + 1;
+  }
+  return ranges.join(", ") || "none";
+}
+var ComparisonReferenceEditor = class {
+  constructor(ctx, repaint) {
+    this.ctx = ctx;
+    this.repaint = repaint;
+    this.error = "";
+  }
+  changeRevision(revision2, active2) {
+    if (!active2) {
+      this.pending = this.draft = void 0;
+      this.error = "";
+      return;
+    }
+    if (this.draft && this.draft.revision !== revision2) {
+      this.draft = void 0;
+      this.error = this.pending ? "" : "The comparison changed. Review the current reference before editing.";
+    }
+  }
+  update(result2) {
+    if (!this.pending || result2.domain !== "viewport" || result2.action !== "update_structure_comparison" || result2.request_id !== this.pending) return false;
+    this.pending = void 0;
+    if (result2.ok) this.draft = void 0;
+    this.error = result2.ok ? "" : result2.error_message || "Could not update the reference.";
+    this.repaint();
+    return true;
+  }
+  apply(draft) {
+    if (this.pending || draft !== this.draft) return;
+    let pairs;
+    try {
+      pairs = parsePairs(draft.text);
+    } catch (error2) {
+      this.error = error2.message;
+      this.repaint();
+      return;
+    }
+    this.error = "";
+    this.pending = studioRequestId("update_structure_comparison");
+    this.repaint();
+    this.ctx.onAction("update_structure_comparison", {
+      request_id: this.pending,
+      comparison_revision: draft.revision,
+      representation: draft.representation,
+      reference_atom_pairs: pairs
+    });
+  }
+  render(panel, reference2, revision2) {
+    const pairs = reference2.atom_pairs;
+    const left = reference2.primary_identity.n_atoms, right = reference2.payload.atoms.atom_id.length;
+    const coverage = document.createElement("details");
+    const summary = document.createElement("summary");
+    summary.textContent = `${pairs.length} pairs \xB7 ${left - pairs.length} unmatched left \xB7 ${right - pairs.length} unmatched right`;
+    summary.style.cursor = "pointer";
+    coverage.append(summary);
+    coverage.ontoggle = () => {
+      if (!coverage.open || coverage.childElementCount > 1) return;
+      for (const [side, indices2] of [["Left", gaps(pairs, 0, left)], ["Right", gaps(pairs, 1, right)]]) {
+        const info = document.createElement("div");
+        info.textContent = `${side} unmatched indices \xB7 ${indices2}`;
+        Object.assign(info.style, { maxHeight: "6em", overflow: "auto", userSelect: "text" });
+        coverage.append(info);
+      }
+    };
+    panel.append(coverage);
+    if (this.error) {
+      const alert = document.createElement("div");
+      alert.setAttribute("role", "alert");
+      alert.textContent = this.error;
+      panel.append(alert);
+    }
+    if (this.pending) {
+      const status = document.createElement("div");
+      status.setAttribute("role", "status");
+      status.textContent = "Updating reference\u2026";
+      panel.append(status);
+      return;
+    }
+    const draft = this.draft;
+    if (!draft) {
+      panel.append(makeButton2("Edit reference", () => {
+        this.draft = {
+          revision: revision2,
+          representation: reference2.representation,
+          text: pairs.map((pair2) => pair2.join(" ")).join("\n")
+        };
+        this.error = "";
+        this.repaint();
+      }));
+      return;
+    }
+    const style = document.createElement("label");
+    style.textContent = "Right representation ";
+    const select2 = makeStyledSelect(
+      ["ball-and-stick", "cartoon", "line", "spacefill"],
+      draft.representation,
+      (value) => {
+        draft.representation = value;
+      }
+    );
+    select2.setAttribute("aria-label", "Right representation");
+    style.append(select2);
+    const prompt = document.createElement("div");
+    prompt.textContent = "Use Whole for the left side. Paste one pair per line, left then right. Indices start at 0. Empty clears all pairs. Pairing does not align coordinates.";
+    const input = document.createElement("textarea");
+    input.setAttribute("aria-label", "Atom pairs");
+    input.placeholder = "Left index   Right index";
+    input.rows = 4;
+    input.spellcheck = false;
+    input.value = draft.text;
+    input.oninput = () => {
+      draft.text = input.value;
+    };
+    Object.assign(input.style, {
+      resize: "vertical",
+      fontFamily: "monospace",
+      color: "inherit",
+      background: "rgba(0,0,0,0.28)",
+      borderRadius: "6px",
+      padding: "5px"
+    });
+    const actions = document.createElement("div");
+    Object.assign(actions.style, { display: "flex", gap: "6px" });
+    actions.append(makeButton2("Apply reference", () => this.apply(draft)), makeButton2("Cancel edit", () => {
+      this.draft = void 0;
+      this.error = "";
+      this.repaint();
+    }));
+    panel.append(style, prompt, input, actions);
+  }
+};
+
 // src/ui/panels/comparison-tabs.ts
 var ComparisonTabs = class {
   constructor(ctx, repaint) {
@@ -177604,26 +177765,35 @@ var ViewportPanel = class extends BasePanel {
     this.sectionSettings = { activeSelectionCount: 0, systemLoaded: false };
     this.coalescing = false;
     this.comparison = null;
+    this.comparisonRevision = 0;
     this.frameCount = 0;
     this.frame = 0;
     this.referencePick = "";
+    this.pickDetail = "";
     this.tabComparison = new ComparisonTabs(ctx, () => this.scheduleRender());
+    this.referenceEditor = new ComparisonReferenceEditor(ctx, () => this.scheduleRender());
   }
   updateStudioAction(result2) {
+    if (this.referenceEditor.update(result2)) return;
     if (!this.tabComparison.update(result2)) super.updateStudioAction(result2);
     else if (result2.action === "compare_tab" && result2.ok) this.onTabCompared?.();
   }
-  setTrajectoryComparison(comparison, frame2, frameCount) {
+  setTrajectoryComparison(comparison, revision2, frame2, frameCount) {
     const repaint = this.comparison !== comparison || this.frameCount !== frameCount || !!comparison && this.frame !== frame2;
-    if (this.comparison?.reference !== comparison?.reference) this.referencePick = "";
+    if (this.comparison?.reference !== comparison?.reference) this.referencePick = this.pickDetail = "";
+    this.referenceEditor.changeRevision(revision2, !!comparison?.reference);
+    this.comparisonRevision = revision2;
     this.comparison = comparison;
     this.frame = frame2;
     this.frameCount = frameCount;
     if (repaint && this.canCompare) this.scheduleRender();
   }
-  setComparisonPick(atoms2, paired) {
-    this.referencePick = atoms2 === 0 ? "" : `${atoms2} picked \xB7 ${paired} paired`;
+  setComparisonPick(side, atoms2, paired) {
+    this.referencePick = atoms2.length === 0 ? "" : `${atoms2.length} picked \xB7 ${paired.length} paired`;
+    const partner = side === "Left" ? "Right" : "Left";
+    this.pickDetail = atoms2.length === 0 ? "" : atoms2.length === 1 ? `${side} ${atoms2[0]} \xB7 ${paired.length ? partner + " " + paired[0] : "unmatched"}` : `${side} \xB7 ${atoms2.length - paired.length} unmatched`;
     this.host?.querySelector("[data-molsysviewer-reference-pick]")?.replaceChildren(this.referencePick);
+    this.host?.querySelector("[data-molsysviewer-pick-detail]")?.replaceChildren(this.pickDetail);
   }
   setScene(state) {
     this.state = { ...state };
@@ -177658,7 +177828,12 @@ var ViewportPanel = class extends BasePanel {
     panel.setAttribute("data-molsysviewer-trajectory-comparison", "true");
     const comparison = this.comparison;
     if (this.canCompareTabs()) this.tabComparison.render(panel);
-    const apply = (structure_index, sync_cameras) => this.ctx.onAction("set_trajectory_comparison", { structure_index, sync_cameras });
+    const revision2 = this.comparisonRevision;
+    const apply = (structure_index, sync_cameras) => this.ctx.onAction("set_trajectory_comparison", {
+      structure_index,
+      sync_cameras,
+      ...comparison?.reference ? { comparison_revision: revision2 } : {}
+    });
     if (!comparison) {
       if (this.frameCount > 1) panel.appendChild(makeButton2("Compare frames", () => {
         const next = this.frame + 1 < this.frameCount ? this.frame + 1 : this.frame - 1;
@@ -177694,10 +177869,16 @@ var ViewportPanel = class extends BasePanel {
       label2.textContent = `Right \xB7 ${comparison.reference.label} \xB7 structure ${comparison.structure_index}`;
       if (comparison.reference.observation?.kind === "tab_snapshot") label2.textContent += " \xB7 frozen copy";
       const pick2 = document.createElement("div");
-      pick2.setAttribute("role", "status");
       pick2.setAttribute("data-molsysviewer-reference-pick", "true");
       pick2.textContent = this.referencePick;
-      panel.append(label2, pick2);
+      const detail = document.createElement("div");
+      detail.setAttribute("data-molsysviewer-pick-detail", "true");
+      detail.textContent = this.pickDetail;
+      const feedback = document.createElement("div");
+      feedback.setAttribute("role", "status");
+      feedback.append(pick2, detail);
+      panel.append(label2, feedback);
+      this.referenceEditor.render(panel, comparison.reference, revision2);
     } else {
       panel.append(frameField("Right structure", comparison.structure_index, (index) => apply(index, comparison.sync_cameras)));
     }
@@ -192115,11 +192296,11 @@ var GroupPanel = class {
     this.viewportPanel.setScene(state);
     this.exportPanel.setScene(state);
   }
-  setTrajectoryComparison(comparison, frame2, frameCount) {
-    this.viewportPanel.setTrajectoryComparison(comparison, frame2, frameCount);
+  setTrajectoryComparison(comparison, revision2, frame2, frameCount) {
+    this.viewportPanel.setTrajectoryComparison(comparison, revision2, frame2, frameCount);
   }
-  setComparisonPick(atoms2, paired) {
-    this.viewportPanel.setComparisonPick(atoms2, paired);
+  setComparisonPick(side, atoms2, paired) {
+    this.viewportPanel.setComparisonPick(side, atoms2, paired);
   }
   setImageDimensions(width, height) {
     this.exportPanel.setImageDimensions(width, height);
@@ -194154,7 +194335,7 @@ var MolSysViewerController = class _MolSysViewerController {
         const mapped = reference2.atom_pairs.filter(([, right]) => picked.has(right)).map(([left]) => left);
         if (mapped.length) this.activeSelection.setFromAtomIndices(mapped, this.getStructureData());
         this.comparison.markReference(atoms2);
-        this.groupPanel.setComparisonPick(atoms2.length, mapped.length);
+        this.groupPanel.setComparisonPick("Right", atoms2, mapped);
         return;
       }
       this.activeSelection.handlePrimaryClick(event);
@@ -194799,7 +194980,7 @@ var MolSysViewerController = class _MolSysViewerController {
     let contextFrame = this.trajectory.getTrajectoryState().currentFrame;
     this.trajectory.onTrajectoryState(
       (state) => {
-        this.groupPanel.setTrajectoryComparison(this.comparisonSettings, state.currentFrame, state.frameCount);
+        this.groupPanel.setTrajectoryComparison(this.comparisonSettings, this.comparisonRevision, state.currentFrame, state.frameCount);
         if (state.currentFrame !== contextFrame) {
           contextFrame = state.currentFrame;
           this.contextMenu.close();
@@ -195797,7 +195978,9 @@ var MolSysViewerController = class _MolSysViewerController {
     return structure ? atomIndicesToLoci(structure, atomIndices) : null;
   }
   syncVisualSelection(selection) {
-    this.comparison.setSelection(selection.atom_indices ?? []);
+    const atoms2 = selection.atom_indices ?? [];
+    const mapped = this.comparison.setSelection(atoms2);
+    if (mapped) this.groupPanel.setComparisonPick("Left", atoms2, mapped);
     this.plugin.managers.interactivity.lociSelects.deselectAll();
     if (!selection || selection.source_kind === "empty" || selection.items.length === 0) return;
     const liveItems = this.activeSelection.getCurrentItems();
@@ -195824,16 +196007,17 @@ var MolSysViewerController = class _MolSysViewerController {
       this.showToast("Frozen copy on the right. Reopen Viewport for comparison controls.");
     }
   }
-  async applyComparison(referenceCamera, refreshStyles = false) {
+  async applyComparison(referenceCamera, refreshStyles = false, reuseRevision) {
     await this.comparison.apply(
       this.comparisonSettings,
       this.comparisonRevision,
       this.loadedStructure,
       referenceCamera,
-      refreshStyles
+      refreshStyles,
+      reuseRevision
     );
     const trajectory = this.trajectory.getTrajectoryState();
-    this.groupPanel.setTrajectoryComparison(this.comparisonSettings, trajectory.currentFrame, trajectory.frameCount);
+    this.groupPanel.setTrajectoryComparison(this.comparisonSettings, this.comparisonRevision, trajectory.currentFrame, trajectory.frameCount);
   }
   getComparisonCamera() {
     return this.comparison.getCamera(this.comparisonRevision);
@@ -196526,7 +196710,7 @@ var MolSysViewerController = class _MolSysViewerController {
           if (this.isPanelOnly || !this.hasPythonAuthority()) break;
           this.comparisonSettings = msg.comparison;
           this.comparisonRevision = msg.comparison_revision;
-          await this.applyComparison(msg.reference_camera);
+          await this.applyComparison(msg.reference_camera, false, msg.reuse_reference_revision);
           break;
         case "step_trajectory":
           await this.trajectory.stepTrajectory(msg);

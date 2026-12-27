@@ -10,9 +10,9 @@ and [candidate checklist](checkpoints.md#candidate-acceptance-checklist)
 still own release evidence. No tag, dependency floor or final producer
 pair has been selected here.
 
-**17 of 31 verified. Next is [D3](#d-compare-two-tabs).**
-Start from the [frozen tab comparison](#comparing-a-tab-in-studio-d2).
-Keep picks independent until the user supplies an explicit correspondence.
+**18 of 31 verified. Next is [D4](#d-compare-two-tabs).**
+Use the [explicit correspondence](#explicit-correspondence-d3) and the
+two independent camera controls for project, recovery and export tests.
 The [C5 decision](performance/opening_decision_20261226.md)
 keeps both experimental topology switches off.
 
@@ -101,7 +101,7 @@ The wider multi-scene design remains independent.
 | --- | --- | --- |
 | D1 | Compare the [#400](https://git.uibcdf.org/MolI/molsysviewer/issues/400) experiment at `789ba7bc` with production. Port missing regression coverage for reference replacement, clicks in both panes, independent cameras and resize. Record coverage before requesting retirement of the temporary branch. | verified |
 | D2 | Add **Compare with…** to Studio for a second molecular tab. Name source, frame and copy policy. Freeze the selected structure and provenance. Handle empty, removed, duplicate-title and changed tabs. Use the existing comparison controller and keep the reference usable after closing its source. | verified |
-| D3 | Offer independent and linked cameras, separate representations and linked picks only through explicit correspondence. Show unmatched atoms and ambiguous mappings. Make alignment a separate provider operation. Verify 181L and its transformed copy, then TcTIM against an extracted, reordered chain. | open |
+| D3 | Offer independent and linked cameras, separate representations and linked picks only through explicit correspondence. Show unmatched atoms and ambiguous mappings. Make alignment a separate provider operation. Verify 181L and its transformed copy, then TcTIM against an extracted, reordered chain. | verified |
 | D4 | Save, reopen and export the comparison with its maps and both cameras. Validate native and notebook picks, remapping after an edit, unsupported exports and missing providers. Link to F3 for paired figures. | open |
 
 ## E. Reproducible Studio and interaction analysis
@@ -436,6 +436,38 @@ cases outside Jupyter. Seven Jupyter cases were deselected there. The
 new profile passed separately. Scope is the active notebook collection.
 Standalone Qt currently owns one view per window. D3 owns correspondence
 controls. D4 owns project and export coverage.
+
+### Explicit correspondence (D3)
+
+On December 26 the [D2 snapshot](https://git.uibcdf.org/MolI/molsysviewer/commit/6cbbffab2c5c8cd2faa77a49f4f067d5a012713c)
+gained [Edit reference](../docs/content/user/viewer/studio.md#comparing-two-independent-systems).
+The new growing method [update_structure_comparison](../docs/content/developer/public_api.md#editing-a-structure-comparison)
+preserves unspecified settings. Existing clients and saved documents
+need no change. The two new inventory routes expose one digested method.
+The [protocol](../docs/content/developer/protocol_and_payloads.md#editing-the-comparison-reference)
+keeps the reuse hint local to live updates.
+
+| Control | Observed outcome |
+| --- | --- |
+| [Python](../tests/test_tab_comparison.py) | Linking all 1,441 pairs kept the 181L shift of (10, −20, 5) Å. Only an explicit MolSysMT least-RMSD fit returned the copy to the original coordinates. An ambiguous, out-of-range or stale edit preserved the last accepted map and camera. The bundled TcTIM demo key is `1TCD`. |
+| [JupyterLab](../tests/_jupyter_collection_comparison.py) | The [browser](../tests/_jupyter_viewer_collection.mjs) rejected a malformed row and a repeated right atom, then accepted all 1,441 pairs. Switching the primary from cartoon to line preserved the spacefill reference. A camera mode change discarded a draft. Removing links after closure of the source reused the same native representation. All 18 tracked processes exited. |
+| [Chromium](../molsysviewer/js/tests/e2e/trajectory-comparison.e2e.ts) | The [fixture](../molsysviewer/js/tests/e2e/studio-usability-bridge.py) extracted TcTIM chain B and placed odd positions before even ones. All 1,912 coordinate triples matched their dimer partners. Mol* reordered 1,904 rows. The final clicks linked right 14 to left 1935, cleared the reference mark on unmatched left 62, and linked left 1932 to right 969. The test decodes the selected marker back to its source atom. Visible targets can vary. |
+
+Linux/Python 3.14.10 used the [D1 scientific inputs](#shared-webgl-comparison-d1),
+Chrome 159.0.8154.58 with SwiftShader and installed Mol* 5.13.1. The
+runtime SHA-256 was `064b7a7da0e777d335a1fdde08907eb5d1f3cad53780478eb63e5cad0053ae42`.
+The editable stamp stayed at `0.26.0+300.gd46fdabf`. Paths and digests
+were checked for 1,997 modules in the kernel, 1,998 in the main browser
+fixture and 1,951 and 1,948 in the two popup fixtures. The focused
+Python selection passed 140 cases with seven Jupyter cases deselected.
+The comparison notebook passed separately. Both TypeScript checks and
+the full trajectory-comparison browser scenario passed.
+
+Repeat the D2 notebook command and the D1 browser scenario. Use
+`node tests/e2e/trajectory-comparison.e2e.js --chain-only` from
+`molsysviewer/js` after rebuilding the harness and test bundle to
+isolate the TcTIM control. The broader [#10](https://git.uibcdf.org/MolI/molsysviewer/issues/10)
+and D4 remain open.
 
 ### MolSysMT tools discovery (G2)
 

@@ -214,6 +214,22 @@ authentication. See the [figure observation contract](https://github.com/uibcdf/
 for limits, producer ownership and exact-input preservation. This additive
 source field does not promote a producer's experimental scientific schema.
 
+### Editing a structure comparison
+
+`view.set_structure_comparison(molsys, ...)` freezes one independent
+structure for the right pane. The additive, growing method
+`view.update_structure_comparison(*, reference_atom_pairs=None, representation=None, sync_cameras=None)`
+edits this snapshot or one created from a second tab. Each `None` preserves
+the current setting. A list replaces the entire correspondence and `[]`
+clears it. Invalid pairs leave both panes unchanged. The source tab can
+already be closed. Existing callers and saved states need no migration.
+
+The primary representation belongs to `view.whole`. Reference styles are
+`cartoon`, `ball-and-stick`, `line` and `spacefill`. Camera synchronization
+leaves the coordinates untouched. The scientific provider owns any fit and
+the caller supplies the correspondence on the two loaded atom axes.
+See [the TcTIM example](../user/viewer/studio.md#comparing-two-independent-systems).
+
 ### `config.set_structure_scale_budget(budget_bytes)`
 
 MolSysViewer materializes **every** selected structure: `view.molsys` is the

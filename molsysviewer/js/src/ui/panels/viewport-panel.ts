@@ -1,6 +1,7 @@
 import type { SceneState, SectionSettings, SectionSummary } from "../group-panel";
 import type { SetTrajectoryComparisonMessage } from "../../messages/viewer-messages";
 import { BasePanel } from "./base-panel";
+import { ComparisonReferenceEditor } from "./comparison-reference";
 import { ComparisonTabs } from "./comparison-tabs";
 import type { StudioActionResult } from "./saved-list-tools";
 import { PanelContext } from "./types";
@@ -27,35 +28,47 @@ export class ViewportPanel extends BasePanel {
     private sectionSettings: SectionSettings = { activeSelectionCount: 0, systemLoaded: false };
     private coalescing = false;
     private comparison: SetTrajectoryComparisonMessage["comparison"] = null;
+    private comparisonRevision = 0;
     private frameCount = 0;
     private frame = 0;
     private referencePick = "";
+    private pickDetail = "";
 
     private readonly tabComparison: ComparisonTabs;
+    private readonly referenceEditor: ComparisonReferenceEditor;
 
     constructor(private readonly ctx: PanelContext, private readonly canCompare = false,
         private readonly canCompareTabs: () => boolean = () => false, private readonly onTabCompared?: () => void) {
         super();
         this.tabComparison = new ComparisonTabs(ctx, () => this.scheduleRender());
+        this.referenceEditor = new ComparisonReferenceEditor(ctx, () => this.scheduleRender());
     }
 
     override updateStudioAction(result: StudioActionResult): void {
+        if (this.referenceEditor.update(result)) return;
         if (!this.tabComparison.update(result)) super.updateStudioAction(result);
         else if (result.action === "compare_tab" && result.ok) this.onTabCompared?.();
     }
 
-    setTrajectoryComparison(comparison: SetTrajectoryComparisonMessage["comparison"], frame: number, frameCount: number): void {
+    setTrajectoryComparison(comparison: SetTrajectoryComparisonMessage["comparison"], revision: number, frame: number, frameCount: number): void {
         const repaint = this.comparison !== comparison || this.frameCount !== frameCount || (!!comparison && this.frame !== frame);
-        if (this.comparison?.reference !== comparison?.reference) this.referencePick = "";
+        if (this.comparison?.reference !== comparison?.reference) this.referencePick = this.pickDetail = "";
+        this.referenceEditor.changeRevision(revision, !!comparison?.reference);
+        this.comparisonRevision = revision;
         this.comparison = comparison;
         this.frame = frame;
         this.frameCount = frameCount;
         if (repaint && this.canCompare) this.scheduleRender();
     }
 
-    setComparisonPick(atoms: number, paired: number): void {
-        this.referencePick = atoms === 0 ? "" : `${atoms} picked · ${paired} paired`;
+    setComparisonPick(side: "Left" | "Right", atoms: number[], paired: number[]): void {
+        this.referencePick = atoms.length === 0 ? "" : `${atoms.length} picked · ${paired.length} paired`;
+        const partner = side === "Left" ? "Right" : "Left";
+        this.pickDetail = atoms.length === 0 ? "" : atoms.length === 1
+            ? `${side} ${atoms[0]} · ${paired.length ? partner + " " + paired[0] : "unmatched"}`
+            : `${side} · ${atoms.length - paired.length} unmatched`;
         this.host?.querySelector("[data-molsysviewer-reference-pick]")?.replaceChildren(this.referencePick);
+        this.host?.querySelector("[data-molsysviewer-pick-detail]")?.replaceChildren(this.pickDetail);
     }
 
     setScene(state: SceneState): void {
@@ -100,8 +113,10 @@ export class ViewportPanel extends BasePanel {
         panel.setAttribute("data-molsysviewer-trajectory-comparison", "true");
         const comparison = this.comparison;
         if (this.canCompareTabs()) this.tabComparison.render(panel);
+        const revision = this.comparisonRevision;
         const apply = (structure_index: number | null, sync_cameras: boolean) =>
-            this.ctx.onAction("set_trajectory_comparison", { structure_index, sync_cameras });
+            this.ctx.onAction("set_trajectory_comparison", { structure_index, sync_cameras,
+                ...(comparison?.reference ? { comparison_revision: revision } : {}) });
         if (!comparison) {
             if (this.frameCount > 1) panel.appendChild(makeButton("Compare frames", () => {
                 const next = this.frame + 1 < this.frameCount ? this.frame + 1 : this.frame - 1;
@@ -134,10 +149,16 @@ export class ViewportPanel extends BasePanel {
             label.textContent = `Right · ${comparison.reference.label} · structure ${comparison.structure_index}`;
             if (comparison.reference.observation?.kind === "tab_snapshot") label.textContent += " · frozen copy";
             const pick = document.createElement("div");
-            pick.setAttribute("role", "status");
             pick.setAttribute("data-molsysviewer-reference-pick", "true");
             pick.textContent = this.referencePick;
-            panel.append(label, pick);
+            const detail = document.createElement("div");
+            detail.setAttribute("data-molsysviewer-pick-detail", "true");
+            detail.textContent = this.pickDetail;
+            const feedback = document.createElement("div");
+            feedback.setAttribute("role", "status");
+            feedback.append(pick, detail);
+            panel.append(label, feedback);
+            this.referenceEditor.render(panel, comparison.reference, revision);
         } else {
             panel.append(frameField("Right structure", comparison.structure_index, index => apply(index, comparison.sync_cameras)));
         }

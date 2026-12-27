@@ -53,6 +53,7 @@ STUDIO_RESULT_DOMAINS = {
     "compose_publication": "export",
     "list_comparison_tabs": "viewport",
     "compare_tab": "viewport",
+    "update_structure_comparison": "viewport",
     "create_region_from_selection": "regions",
     "create_region_from_saved_selection": "regions",
     "save_selection": "selections",

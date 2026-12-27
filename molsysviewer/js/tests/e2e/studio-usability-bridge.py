@@ -31,6 +31,21 @@ def replay(events, family=None):
     if family == "hierarchy-labels":
         with msv.demo["181L"] as view:
             return _to_plain({"messages": view._build_embedded_runtime_snapshot()})
+    if family == "chain-comparison":
+        import molsysmt as msm
+
+        with msv.demo["1TCD"] as view:
+            view.whole.set_representation("spacefill")
+            view.active_selection.set_picking_level("atom")
+            chain = sorted(int(i) for i in msm.select(view.molsys, selection="chain_index == 1"))
+            order = list(range(1, len(chain), 2)) + list(range(0, len(chain), 2))
+            result = msm.permute_atoms(view.molsys.extract(atom_indices=chain), order, return_report=True)
+            positions = result["report"]["output_to_source_atom_indices"]
+            view.set_structure_comparison(
+                result["molecular_system"], label="Reordered chain B", representation="spacefill"
+            )
+            view.update_structure_comparison(reference_atom_pairs=[(chain[i], j) for j, i in enumerate(positions)])
+            return _to_plain({"messages": view._build_embedded_runtime_snapshot(), "chain": chain})
     if family == "hierarchy-picking":
         import tempfile
 

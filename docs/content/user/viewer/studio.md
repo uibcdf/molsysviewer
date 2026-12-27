@@ -257,8 +257,22 @@ after copying. Reopen **Viewport** to adjust the comparison, or dock
 Studio to keep both panes visible as you work.
 
 The copy starts with independent cameras and no atom pairs. A pick on the
-right highlights the reference locally. To link picks, supply an explicit
-correspondence in Python.
+right highlights the reference locally. To link picks, open **Edit reference**
+and paste two columns into **Atom pairs**. Use the loaded left atom index
+first and the reference index second. Both start at zero. Enter one pair
+per line, separated by a space, tab or comma. For example, if atom 17 on
+the left corresponds to atom 4 on the right, enter `17 4`.
+
+Choose **Right representation** and **Apply reference**. Use **Whole** to
+change the left side. Expand the pair count to inspect the unmatched
+indices on both sides. Each index can appear only once in its column.
+If two rows share an index, Studio identifies the conflict and keeps
+your previous comparison. To unlink every pair, clear the field and apply.
+Changing the comparison elsewhere discards the open draft.
+
+**Synchronize cameras** shares the viewpoint. A translated structure
+keeps its translation. If you need an alignment, fit a separate copy
+with a scientific provider such as MolSysMT before comparing it.
 
 Call `set_structure_comparison` from Python to display a single structure
 from a second molecular system in the right pane. Its coordinates, topology
@@ -289,12 +303,26 @@ view.set_structure_comparison(
 With **Entity** selected, click the protein on the left. Both monomers
 belong to the selection. Only chain B has partners on the right.
 
+To inspect individual atoms, switch the right side to spacefill and
+move its camera independently. You can keep the existing pairs or
+replace them with a subset. Here only the first ten atoms of the
+extracted chain remain linked.
+
+```python
+view.update_structure_comparison(representation="spacefill", sync_cameras=False)
+view.update_structure_comparison(
+    reference_atom_pairs=[(source, local) for local, source in enumerate(chain_b[:10])]
+)
+```
+
 Each pair gives a loaded primary atom index and an atom index in the supplied
 reference. Use a verified, one-to-one correspondence. Clicking an unmatched
 reference atom highlights it locally and reports that it has no mapped
 partner. A primary selection highlights only its mapped atoms on the right.
-For comparisons in a common coordinate system, apply an explicitly chosen
-alignment before supplying the reference.
+If you reorder the extracted atoms, use the recorded permutation to
+update the pairs. The order of the original selection then differs
+from the order on the right. Pass `reference_atom_pairs=[]` to unlink
+all picks while keeping the reference.
 
 An MSV stores the reference snapshot and correspondence and restores both
 cameras when captured from a live view. The comparison follows the original

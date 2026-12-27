@@ -74,8 +74,8 @@ async function nativeAtomTarget(page: Page, side: PickTarget, choices?: number[]
     return details;
 }
 
-async function pickAtom(page: Page, side: PickTarget) {
-    const details = await nativeAtomTarget(page, side);
+async function pickAtom(page: Page, side: PickTarget, choices?: number[]) {
+    const details = await nativeAtomTarget(page, side, choices);
     await page.mouse.click(details.x, details.y);
     const received = await page.evaluate(before => (window as any).__comparisonEvents.slice(before), details.before);
     const clicks = received.filter((event: any) => event.event === "interaction_click");
@@ -87,6 +87,70 @@ async function pickAtom(page: Page, side: PickTarget) {
     assert.equal(selection?.element_level, "atom");
     assert.deepEqual(selection.atom_indices, [details.atom]);
     if (side === "right") assert.equal(event.structure_index, 8);
+    return details.atom;
+}
+
+async function checkReorderedChain(page: Page, bridge: PythonFixtureBridge) {
+    const fixture = await bridge.request([], "chain-comparison");
+    const chain: number[] = fixture.chain;
+    assert.equal(chain.length, 1912);
+    const partners = chain.filter((_, i) => i % 2 === 1).concat(chain.filter((_, i) => i % 2 === 0));
+    await page.evaluate(() => (window as any).__main.setPanelMode("navigate", false));
+    await load(page, [{ op: "clear_all" }, ...fixture.messages]);
+    await waitForSplit(page, 0);
+    const axis = await page.evaluate(partners => {
+        const c = (window as any).__main;
+        const primary = c.getStructureData().models[0], reference = c.comparison.structure.models[0];
+        const source = primary.atomicHierarchy.atomSourceIndex, local = reference.atomicHierarchy.atomSourceIndex;
+        const inverse = new Map<number, number>();
+        for (let i = 0; i < source.rowCount; i++) inverse.set(source.value(i), i);
+        const reordered: number[] = [];
+        for (let i = 0; i < local.rowCount; i++) {
+            const right = local.value(i), left = inverse.get(partners[right]);
+            if (right !== i) reordered.push(right);
+            for (const coord of ["x", "y", "z"]) {
+                if (left === undefined || primary.atomicConformation[coord][left] !== reference.atomicConformation[coord][i]) {
+                    throw new Error(`Mismatched ${coord} for reference atom ${right}`);
+                }
+            }
+        }
+        return { left: source.rowCount, right: local.rowCount, reordered };
+    }, partners);
+    assert.equal(axis.left, 3983);
+    assert.equal(axis.right, 1912);
+    assert.ok(axis.reordered.length > 0, "The fixture must exercise Mol* and source indices that differ");
+    const right = await nativeAtomTarget(page, "right", axis.reordered);
+    await page.mouse.click(right.x, right.y);
+    await page.waitForFunction(expected => {
+        const c = (window as any).__main;
+        return c.currentActiveSelection?.atom_indices.length === 1 && c.currentActiveSelection.atom_indices[0] === expected;
+    }, partners[right.atom], { timeout: 5000 });
+    const marked = (expected: number | null) => page.waitForFunction(expected => {
+        const w = window as any, pane = w.__main.comparison.pane;
+        const selected: number[] = [];
+        for (const obj of pane.getRenderObjects()) {
+            const values = obj.values, groups = values.uGroupCount.ref.value;
+            const markers = values.tMarker.ref.value.array;
+            for (let i = 0; i < groups * values.instanceCount.ref.value; i++) {
+                if (!(markers[i] & 2)) continue;
+                const { loci } = pane.getLoci({ objectId: obj.id, groupId: i % groups, instanceId: Math.floor(i / groups) });
+                const item = loci.elements[0];
+                const atom = item.unit.elements[w.Harness.OrderedSet.getAt(item.indices, 0)];
+                selected.push(item.unit.model.atomicHierarchy.atomSourceIndex.value(atom));
+            }
+        }
+        return expected === null ? selected.length === 0 : selected.length === 1 && selected[0] === expected;
+    }, expected, { timeout: 5000 });
+    await marked(right.atom);
+    const unpaired = await pickAtom(page, "left", Array.from({ length: chain[0] }, (_, i) => i));
+    await marked(null);
+    assert.equal(await page.evaluate(() => (window as any).__main.groupPanel.viewportPanel.pickDetail),
+        `Left ${unpaired} · unmatched`);
+    const left = await pickAtom(page, "left", chain);
+    await marked(partners.indexOf(left));
+    assert.equal(await page.evaluate(() => (window as any).__main.groupPanel.viewportPanel.pickDetail),
+        `Left ${left} · Right ${partners.indexOf(left)}`);
+    console.log(`[E2E TcTIM] ${axis.reordered.length} reordered, right ${right.atom} → left ${partners[right.atom]}, left ${unpaired} unmatched, left ${left} → right ${partners.indexOf(left)}`);
 }
 
 async function checkIndependentSystems(page: Page, bridge: PythonFixtureBridge, workspace: string) {
@@ -377,6 +441,11 @@ async function run() {
                 assert.deepEqual(errors, []);
                 return;
             }
+            if (process.argv.includes("--chain-only")) {
+                await checkReorderedChain(page, bridge);
+                assert.deepEqual(errors, []);
+                return;
+            }
             const openViewport = () => page.evaluate(() => {
                 const c = (window as any).__main;
                 c.setPanelMode("navigate", true);
@@ -501,6 +570,7 @@ async function run() {
             await checkPopup(page, workspace);
             console.log("[E2E trajectory comparison] popup saved both independent cameras and a fresh widget restored them");
             await checkIndependentSystems(page, bridge, workspace);
+            await checkReorderedChain(page, bridge);
             assert.deepEqual(errors, []);
         } finally {
             try { await browser.close(); } finally { await bridge.close(); }

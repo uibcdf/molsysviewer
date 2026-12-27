@@ -1335,7 +1335,7 @@ export class MolSysViewerController {
                 const mapped = reference.atom_pairs.filter(([, right]) => picked.has(right)).map(([left]) => left);
                 if (mapped.length) this.activeSelection.setFromAtomIndices(mapped, this.getStructureData());
                 this.comparison.markReference(atoms);
-                this.groupPanel.setComparisonPick(atoms.length, mapped.length);
+                this.groupPanel.setComparisonPick("Right", atoms, mapped);
                 return;
             }
             this.activeSelection.handlePrimaryClick(event);
@@ -1999,7 +1999,7 @@ export class MolSysViewerController {
         let contextFrame = this.trajectory.getTrajectoryState().currentFrame;
         this.trajectory.onTrajectoryState(
             (state) => {
-                this.groupPanel.setTrajectoryComparison(this.comparisonSettings, state.currentFrame, state.frameCount);
+                this.groupPanel.setTrajectoryComparison(this.comparisonSettings, this.comparisonRevision, state.currentFrame, state.frameCount);
                 // Playback options also publish trajectory state. They do not
                 // invalidate a pick in the unchanged molecular structure.
                 if (state.currentFrame !== contextFrame) {
@@ -2703,7 +2703,9 @@ export class MolSysViewerController {
     }
 
     private syncVisualSelection(selection: ActiveSelectionPayload): void {
-        this.comparison.setSelection(selection.atom_indices ?? []);
+        const atoms = selection.atom_indices ?? [];
+        const mapped = this.comparison.setSelection(atoms);
+        if (mapped) this.groupPanel.setComparisonPick("Left", atoms, mapped);
         this.plugin.managers.interactivity.lociSelects.deselectAll();
         if (!selection || selection.source_kind === "empty" || selection.items.length === 0) return;
         // Shape items: select the picked shape-group loci (face triangle, edge
@@ -2738,11 +2740,11 @@ export class MolSysViewerController {
         }
     }
 
-    private async applyComparison(referenceCamera?: Camera.Snapshot, refreshStyles = false): Promise<void> {
+    private async applyComparison(referenceCamera?: Camera.Snapshot, refreshStyles = false, reuseRevision?: number): Promise<void> {
         await this.comparison.apply(this.comparisonSettings, this.comparisonRevision,
-            this.loadedStructure, referenceCamera, refreshStyles);
+            this.loadedStructure, referenceCamera, refreshStyles, reuseRevision);
         const trajectory = this.trajectory.getTrajectoryState();
-        this.groupPanel.setTrajectoryComparison(this.comparisonSettings, trajectory.currentFrame, trajectory.frameCount);
+        this.groupPanel.setTrajectoryComparison(this.comparisonSettings, this.comparisonRevision, trajectory.currentFrame, trajectory.frameCount);
     }
 
     getComparisonCamera() { return this.comparison.getCamera(this.comparisonRevision); }
@@ -3353,7 +3355,7 @@ export class MolSysViewerController {
                     if (this.isPanelOnly || !this.hasPythonAuthority()) break;
                     this.comparisonSettings = msg.comparison;
                     this.comparisonRevision = msg.comparison_revision;
-                    await this.applyComparison(msg.reference_camera);
+                    await this.applyComparison(msg.reference_camera, false, msg.reuse_reference_revision);
                     break;
                 case "step_trajectory": await this.trajectory.stepTrajectory(msg); break;
                 case "set_trajectory_frame":

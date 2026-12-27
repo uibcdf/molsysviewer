@@ -970,12 +970,12 @@ export class GroupPanel {
         this.exportPanel.setScene(state);
     }
 
-    setTrajectoryComparison(comparison: SetTrajectoryComparisonMessage["comparison"], frame: number, frameCount: number): void {
-        this.viewportPanel.setTrajectoryComparison(comparison, frame, frameCount);
+    setTrajectoryComparison(comparison: SetTrajectoryComparisonMessage["comparison"], revision: number, frame: number, frameCount: number): void {
+        this.viewportPanel.setTrajectoryComparison(comparison, revision, frame, frameCount);
     }
 
-    setComparisonPick(atoms: number, paired: number): void {
-        this.viewportPanel.setComparisonPick(atoms, paired);
+    setComparisonPick(side: "Left" | "Right", atoms: number[], paired: number[]): void {
+        this.viewportPanel.setComparisonPick(side, atoms, paired);
     }
 
     setImageDimensions(width: number, height: number): void {

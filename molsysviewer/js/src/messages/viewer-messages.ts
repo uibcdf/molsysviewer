@@ -65,6 +65,7 @@ export type SetTrajectoryComparisonMessage = {
         sync_cameras: boolean;
         reference?: {
             label: string;
+            primary_identity: { n_atoms: number };
             payload: import("../plugin/structure").MolSysPayload;
             representation: "cartoon" | "ball-and-stick" | "line" | "spacefill";
             atom_pairs: Array<[number, number]>;
@@ -72,6 +73,7 @@ export type SetTrajectoryComparisonMessage = {
         };
     } | null;
     comparison_revision: number;
+    reuse_reference_revision?: number;
     reference_camera?: import("molstar/lib/mol-canvas3d/camera").Camera.Snapshot;
 };
 

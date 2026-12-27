@@ -3,15 +3,16 @@
 ## Resume in one page
 
 **2026-12-26 — [Consolidation before 1.0](pre_1_0_consolidation_plan.md).**
-Seventeen of 31 tasks are verified at source level.
+Eighteen of 31 tasks are verified at source level.
 The [C5 comparison](performance/opening_decision_20261226.md) keeps
 typed topology and [tab reuse](performance/topology_reuse_20261226.md)
 opt-in. The first-draw and one-second tab goals remain open. Resume
-[D3](pre_1_0_consolidation_plan.md#d-compare-two-tabs) with explicit
-correspondences for 181L and a reordered TcTIM chain. The
-[D2 notebook control](pre_1_0_consolidation_plan.md#comparing-a-tab-in-studio-d2)
-verified **Compare with…** on duplicate titles, a stale choice and a
-reference pick after closing its source.
+[D4](pre_1_0_consolidation_plan.md#d-compare-two-tabs) by saving a
+[D3 comparison](pre_1_0_consolidation_plan.md#explicit-correspondence-d3)
+with a partial map and two independent cameras. Check picks after
+reopening, edits, provider absence and export support. Studio now offers
+**Compare with…** and **Edit reference**. The notebook and browser
+controls cover translated 181L and reordered TcTIM chain B.
 The human walkthrough, editorial review and final installed pair remain deferred.
 
 **BindingMT #413 is resolved in development.** For its retest use

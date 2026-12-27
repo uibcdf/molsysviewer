@@ -74,12 +74,30 @@ def set_trajectory_comparison(view: Any, content: Mapping[str, Any]) -> None:
     index = content["structure_index"]
     sync_cameras = content.get("sync_cameras", True)
     comparison = view._trajectory_comparison
+    if "comparison_revision" in content:
+        _require_current_comparison(view, content)
     if index is not None and comparison and "reference" in comparison:
         if index != comparison["structure_index"]:
             raise ValueError("The reference structure changed. Update the active comparison.")
-        view._set_comparison({**comparison, "sync_cameras": sync_cameras})
+        if type(sync_cameras) is not bool:
+            raise ValueError("Choose whether to synchronize the two cameras.")
+        view.update_structure_comparison(sync_cameras=sync_cameras)
     else:
         view.set_trajectory_comparison(index, sync_cameras=sync_cameras)
+
+
+def _require_current_comparison(view, content):
+    revision = content.get("comparison_revision")
+    if type(revision) is not int or revision != view._trajectory_comparison_revision:
+        raise ValueError("The comparison changed. Review the current reference and try again.")
+
+
+def update_structure_comparison(view: Any, content: Mapping[str, Any]) -> None:
+    _require_current_comparison(view, content)
+    pairs, representation = content.get("reference_atom_pairs"), content.get("representation")
+    if not isinstance(pairs, list) or not isinstance(representation, str):
+        raise ValueError("Choose a right representation and provide a list of atom pairs.")
+    view.update_structure_comparison(reference_atom_pairs=pairs, representation=representation)
 
 
 def set_fog(view: Any, content: Mapping[str, Any]) -> None:
@@ -239,6 +257,7 @@ HANDLERS = {
     "toggle_swing": toggle_swing,
     "set_camera_mode": set_camera_mode,
     "set_trajectory_comparison": set_trajectory_comparison,
+    "update_structure_comparison": update_structure_comparison,
     "list_comparison_tabs": list_comparison_tabs,
     "compare_tab": compare_tab,
     "set_fog": set_fog,

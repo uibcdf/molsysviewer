@@ -240,6 +240,17 @@ comparison.set_trajectory_comparison(2)
 comparison.show()
 ```
 
+### Reviewing atom correspondence
+
+Follow the [Studio example](../docs/content/user/viewer/studio.md#comparing-two-independent-systems)
+through the first TcTIM comparison. In **Viewport**, check that the
+1,912 pairs leave 2,071 unmatched atoms on the left and none on the right.
+In **Edit reference**, change the right side to spacefill and apply.
+Keep the left style. With atom picking active, click chain B on the
+left, then chain A. Check the index feedback and the mark on the right.
+Try a duplicate row. Record whether the conflict identifies both entries
+and whether correcting it preserves the viewpoint.
+
 ## Print proofs
 
 Open at actual size or print at 100%. Verify both manifests using the

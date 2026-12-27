@@ -27,6 +27,27 @@ browser scenario checks real contiguous/permuted pentalanine, three structures
 and recovered sessions. Its explicit pytest receiving guard is
 `tests/test_source_atom_indices.py`.
 
+## Editing the comparison reference
+
+An independent reference keeps a partial one-to-one list of
+`[primary_index, reference_index]` pairs in `reference.atom_pairs`.
+Both indices use their respective loaded source axes. An unmatched
+right pick stays local. A left selection marks only mapped partners.
+The axes can differ in size and order, even for two copies of the same chain.
+
+Studio sends `update_structure_comparison` with a request ID, the displayed
+`comparison_revision`, a representation and a replacement list of
+`reference_atom_pairs`. Python rejects stale edits and checks both axes
+before changing the scene. A successful update sends the complete
+`set_trajectory_comparison` message. The separate `studio_action_result`
+correlates the editor response with the request.
+
+The optional live hint `reuse_reference_revision` identifies the previous
+draw when the frozen payload and representation are unchanged. A canvas
+can reuse geometry only for that revision, primary load, frame and style.
+Fresh mounts and other revisions build the reference from the full payload.
+The hint stays out of saved state.
+
 ## Renderer-owned frame queries
 
 `request_interaction_frame` uses a renderer-local integer `request_id`. The

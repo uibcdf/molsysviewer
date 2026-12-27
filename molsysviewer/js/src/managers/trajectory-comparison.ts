@@ -94,7 +94,7 @@ export class TrajectoryComparison {
     }
 
     async apply(settings: Settings, revision: number, loaded?: LoadedStructure,
-        referenceCamera?: Camera.Snapshot, refreshStyles = false): Promise<void> {
+        referenceCamera?: Camera.Snapshot, refreshStyles = false, reuseRevision?: number): Promise<void> {
         const previous = this.settings;
         this.settings = settings;
         if (!settings || !loaded) {
@@ -108,10 +108,16 @@ export class TrajectoryComparison {
         }
         const request = ++this.generation;
         const independent = settings.reference;
+        const reuse = independent && reuseRevision !== undefined && reuseRevision === this.revision
+            && independent.representation === this.reference?.representation;
         if (this.pane && this.frame === settings.structure_index && this.loadedSource === loaded
-            && independent === this.reference && (!refreshStyles || independent)) {
+            && (independent === this.reference || reuse) && (!refreshStyles || independent)) {
             this.revision = revision;
             this.presentedCamera = undefined;
+            if (reuse) {
+                this.reference = independent;
+                this.setSelection(this.selectedAtoms);
+            }
             if (settings.sync_cameras && !previous?.sync_cameras) copyCamera(main.camera, this.pane.camera);
             if (referenceCamera && !settings.sync_cameras) this.pane.camera.setState(referenceCamera, 0);
             this.pane.requestDraw();
@@ -202,7 +208,8 @@ export class TrajectoryComparison {
                     }),
                     pane.didDraw.subscribe(() => this.recordCamera(pane)),
                     pane.interaction.click.subscribe(event => {
-                        if (this.frame !== undefined && event.button === ButtonsType.Flag.Primary) {
+                        if (this.frame !== undefined && this.frame === this.settings?.structure_index
+                            && this.reference === this.settings.reference && event.button === ButtonsType.Flag.Primary) {
                             this.onClick(event, this.frame, this.reference);
                         }
                     }),
@@ -241,12 +248,14 @@ export class TrajectoryComparison {
         }
     }
 
-    setSelection(atomIndices: number[]): void {
+    setSelection(atomIndices: number[]): number[] | undefined {
         this.selectedAtoms = atomIndices;
         const map = this.reference?.atom_pairs;
         if (map) {
             const selected = new Set(atomIndices);
-            this.markReference(map.filter(([left]) => selected.has(left)).map(([, right]) => right));
+            const mapped = map.filter(([left]) => selected.has(left)).map(([, right]) => right);
+            this.markReference(mapped);
+            return mapped;
         } else this.markReference(atomIndices);
     }
 

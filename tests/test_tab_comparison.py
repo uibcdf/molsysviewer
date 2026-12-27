@@ -6,8 +6,10 @@ import runpy
 from hashlib import sha256
 from pathlib import Path
 
+import molsysmt as msm
 import numpy as np
 import pytest
+from molsysviewer._private.exceptions import ArgumentError
 from molsysviewer.viewer.panel_actions import dispatch_panel_action
 
 import molsysviewer as msv
@@ -34,7 +36,7 @@ def _request(view, tab, action="list_comparison_tabs", **details):
     result = messages[-1]
     assert result["op"] == "studio_action_result" and result["domain"] == "viewport"
     assert result["ok"] and result["action"] == action and result["request_id"] == "review"
-    if action == "compare_tab":
+    if action in {"compare_tab", "update_structure_comparison"}:
         assert [msg["op"] for msg in messages[:-1]] == ["set_trajectory_comparison"]
         return messages[0]["comparison"]
     return result["comparison_tabs"]
@@ -129,6 +131,106 @@ def test_comparison_rejects_stale_choices_and_wrong_mounts_without_changing_the_
         rejected(stale)
 
 
+def test_edit_reference_preserves_snapshot_camera_and_last_valid_map_on_failure():
+    camera = {"position": [17.0, 30.0, 40.0], "target": [2.0, 3.0, 4.0], "up": [0.0, 1.0, 0.0]}
+    with msv.demo["dialanine"] as view, msv.demo["pentalanine"] as source:
+        with pytest.raises(ValueError, match="independent"):
+            view.update_structure_comparison(representation="line")
+        view.set_structure_comparison(source.molsys, reference_camera=camera, observation={"origin": "penta"})
+        view.update_structure_comparison(reference_atom_pairs=np.array([[3, 10], [1, 5]]))
+        view.update_structure_comparison(representation="spacefill")
+        before = view.export_state()["view"]["trajectory_comparison"]
+        assert before["reference_camera"] == camera
+        assert before["reference"]["atom_pairs"] == [[3, 10], [1, 5]]
+        assert before["reference"]["representation"] == "spacefill"
+        assert before["reference"]["observation"] == {"origin": "penta"}
+        revision = view._trajectory_comparison_revision
+        for pairs, message in (
+            ([[3, 10], [3, 12]], "both use left atom 3"),
+            ([[3, 10], [1, 10]], "both use right atom 10"),
+            ([[3, 10], [3, 10]], "both use left atom 3"),
+            ([[-1, 10]], "left atom -1 outside"),
+            ([[1, 62]], "right atom 62 outside"),
+        ):
+            with pytest.raises(ValueError, match=message):
+                view.update_structure_comparison(reference_atom_pairs=pairs, representation="line")
+        for pairs in ([[True, 3]], [(1.0, 3)], [{1, 3}], [{1: 2, 3: 4}], [b"12"], "12", [[1, 2, 3]]):
+            with pytest.raises(ArgumentError):
+                view.update_structure_comparison(reference_atom_pairs=pairs)
+        with pytest.raises(ArgumentError):
+            view.update_structure_comparison(sync_cameras=1)
+        with pytest.raises(ValueError, match="Choose cartoon"):
+            view.update_structure_comparison(representation="surface", reference_atom_pairs=[])
+        assert view._trajectory_comparison_revision == revision
+        assert view.export_state()["view"]["trajectory_comparison"] == before
+        view.update_structure_comparison(reference_atom_pairs=[], sync_cameras=True)
+        linked = view.export_state()["view"]["trajectory_comparison"]
+        assert linked["sync_cameras"] and "reference_camera" not in linked
+        assert linked["reference"] == {**before["reference"], "atom_pairs": []}
+
+
+def test_181l_pairs_and_camera_link_do_not_imply_coordinate_alignment():
+    with msv.demo["181L"] as view:
+        original = msv.pyunitwizard.get_value(view.get_coordinates(), to_unit="angstroms")[0].copy()
+        shifted = msm.structure.translate(view.molsys, translation=msv.pyunitwizard.quantity([1, -2, 0.5], "nm"))
+        with msv.new_view(shifted) as source, msv.Viewer(view, source) as owner:
+            tab = _mount(owner)
+            (choice,) = _request(view, tab)
+            copy = _request(view, tab, "compare_tab", token=choice["token"], structure_index=0)
+            source.close()
+            assert copy["reference"]["atom_pairs"] == []
+            assert len(original) == 1441
+            view.update_structure_comparison(
+                reference_atom_pairs=[(i, i) for i in range(len(original))], sync_cameras=True
+            )
+            compared = view.export_state()["view"]["trajectory_comparison"]["reference"]
+            assert len(compared["atom_pairs"]) == 1441
+            assert compared["payload"] == copy["reference"]["payload"]
+            np.testing.assert_allclose(compared["payload"]["structures"][0]["coordinates"], original + [10, -20, 5])
+            fitted = msm.structure.least_rmsd_fit(shifted, reference_molecular_system=view.molsys, selection_fit="all")
+            view.set_structure_comparison(fitted, observation={"method": "molsysmt.structure.least_rmsd_fit"})
+            aligned = view.export_state()["view"]["trajectory_comparison"]["reference"]
+            np.testing.assert_allclose(aligned["payload"]["structures"][0]["coordinates"], original, atol=1e-5)
+            assert aligned["atom_pairs"] == []
+            np.testing.assert_array_equal(
+                msv.pyunitwizard.get_value(view.get_coordinates(), to_unit="angstroms")[0], original
+            )
+
+
+def test_tctim_chain_pairs_follow_the_declared_permutation_and_reject_stale_studio_edits():
+    with msv.demo["1TCD"] as view:
+        chain = sorted(int(i) for i in msm.select(view.molsys, selection="chain_index == 1"))
+        subset = view.molsys.extract(atom_indices=chain)
+        order = list(range(1, len(chain), 2)) + list(range(0, len(chain), 2))
+        result = msm.permute_atoms(subset, order, return_report=True)
+        assert result["report"]["output_to_source_atom_indices"].tolist() == order
+        with msv.new_view(result["molecular_system"]) as source, msv.Viewer(view, source) as owner:
+            tab = _mount(owner)
+            (choice,) = _request(view, tab)
+            copy = _request(view, tab, "compare_tab", token=choice["token"], structure_index=0)
+            pairs = [[chain[old], new] for new, old in enumerate(order)]
+            revision = view._trajectory_comparison_revision
+            settings = dict(comparison_revision=revision, reference_atom_pairs=pairs, representation="line")
+            for invalid in (None, True, revision - 1):
+                with pytest.raises(ValueError, match="comparison changed"):
+                    _request(view, tab, "update_structure_comparison", **{**settings, "comparison_revision": invalid})
+            assert view.export_state()["view"]["trajectory_comparison"] == copy
+            edited = _request(view, tab, "update_structure_comparison", **settings)
+            assert edited["reference"] == {**copy["reference"], "representation": "line", "atom_pairs": pairs}
+            primary = msv.pyunitwizard.get_value(view.get_coordinates(), to_unit="angstroms")[0]
+            assert (len(primary), len(pairs)) == (3983, 1912)
+            left, right = np.array(pairs).T
+            coords = np.array(edited["reference"]["payload"]["structures"][0]["coordinates"])
+            np.testing.assert_allclose(primary[left], coords[right])
+            assert not np.array_equal(primary[chain], coords)
+            # Even an identically named replacement at the same frame invalidates the edit.
+            (choice,) = _request(view, tab)
+            replacement = _request(view, tab, "compare_tab", token=choice["token"], structure_index=0)
+            with pytest.raises(ValueError, match="comparison changed"):
+                _request(view, tab, "update_structure_comparison", **settings)
+            assert view.export_state()["view"]["trajectory_comparison"] == replacement == copy
+
+
 @pytest.mark.jupyter_runtime
 def test_compare_tabs_in_jupyterlab(tmp_path):
     if os.environ.get("MOLSYSVIEWER_JUPYTER_TEST") != "1":
@@ -143,4 +245,7 @@ def test_compare_tabs_in_jupyterlab(tmp_path):
         "reference_pick": True,
         "atoms": [22, 62],
         "frame": 8,
+        "pairs": 1441,
+        "ambiguous_rejected": True,
+        "native_reused": True,
     }

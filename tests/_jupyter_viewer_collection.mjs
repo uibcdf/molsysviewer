@@ -209,9 +209,87 @@ try {
         await button('Close comparison').click();
         await frozen.waitFor({ state: 'detached' });
         await run(4, 'RETIRED');
+
+        stage = '181L with an independent translated reference';
+        await execute(5);
+        await assertOutput(5, '181L', 0, 1441);
+        const scene = cell(5).locator('[data-molsysviewer-collection]');
+        const controller = scene.locator('[data-molsysviewer-canvas-output]');
+        const click = name => scene.getByRole('button', { name, exact: true }).click();
+        const editor = scene.getByRole('textbox', { name: 'Atom pairs' });
+        const style = scene.getByRole('combobox', { name: 'Right representation' });
+        const cameras = scene.getByRole('checkbox', { name: 'Synchronize cameras' });
+        const summary = scene.locator('[data-molsysviewer-trajectory-comparison] summary');
+        await controller.evaluate(node => {
+            const c = window.collectionControllers.get(node);
+            c.setPanelMode('navigate', true);
+            c.groupPanel.openSection('viewport');
+        });
+        await scene.getByTitle('Dock panel (Split)', { exact: true }).click();
+        await click('Compare with…');
+        await click('Use frozen copy');
+        await summary.filter({ hasText: '0 pairs · 1441 unmatched left · 1441 unmatched right' }).waitFor();
+        await summary.click();
+        await scene.getByText('Left unmatched indices · 0–1440', { exact: true }).waitFor();
+        await summary.click();
+        const initial = await controller.evaluateHandle(node => {
+            const c = window.collectionControllers.get(node);
+            return { c, left: c.getStructureData(), right: c.comparison.structure, revision: c.comparisonRevision };
+        });
+        stage = 'reject malformed and ambiguous pair drafts without losing the comparison';
+        await click('Edit reference');
+        await style.selectOption('spacefill');
+        await editor.fill('0 0\n1 2 3');
+        await click('Apply reference');
+        await scene.getByRole('alert').filter({ hasText: 'Line 2 needs two' }).waitFor();
+        await editor.fill('0 0\n1 0');
+        await click('Apply reference');
+        await scene.getByRole('alert').filter({ hasText: 'both use right atom 0' }).first().waitFor();
+        assert.equal(await editor.inputValue(), '0 0\n1 0');
+        assert.equal(await style.inputValue(), 'spacefill');
+        assert.ok(await initial.evaluate(({ c, right, revision }) =>
+            c.comparison.structure === right && c.comparisonRevision === revision));
+        stage = 'apply explicit links and a separate representation';
+        await editor.fill(Array.from({ length: 1441 }, (_, i) => `${i},${i}`).join('\n'));
+        await click('Apply reference');
+        await summary.filter({ hasText: '1441 pairs · 0 unmatched left · 0 unmatched right' }).waitFor();
+        await page.waitForFunction(({ c, left }) => c.getStructureData() === left
+            && c.state.getComparisonStyles().some(style => style.params.type.name === 'cartoon')
+            && c.comparison.representations.some(({ object, params }) => params.type.name === 'spacefill'
+                && object.data.repr.renderObjects.length > 0), initial);
+        await initial.dispose();
+        stage = 'synchronize cameras without rebuilding or fitting the translated system';
+        const drawn = await controller.evaluateHandle(node => {
+            const c = window.collectionControllers.get(node);
+            return { c, right: c.comparison.structure, repr: c.comparison.representations[0].object };
+        });
+        await cameras.check();
+        await page.waitForFunction(({ c }) => c.comparison.settings.sync_cameras &&
+            c.plugin.canvas3d.camera.position.every((v, i) => Math.abs(v - c.comparison.pane.camera.position[i]) < 1e-4), drawn);
+        await run(6, 'MAPPED');
+        await page.waitForFunction(({ c }) => c.state.getComparisonStyles().some(style => style.params.type.name === 'line'), drawn);
+        stage = 'drop an old draft after another comparison control changes the revision';
+        await click('Edit reference');
+        assert.equal(await style.inputValue(), 'spacefill');
+        await editor.fill('0 1');
+        await cameras.uncheck();
+        await scene.getByRole('alert').filter({ hasText: 'The comparison changed' }).waitFor();
+        await editor.waitFor({ state: 'detached' });
+        stage = 'remove links after closing the translated tab';
+        await page.waitForFunction(({ c }) => !c.comparison.settings.sync_cameras, drawn);
+        await click('Edit reference');
+        assert.equal((await editor.inputValue()).split('\n').length, 1441);
+        await editor.fill('');
+        await click('Apply reference');
+        await summary.filter({ hasText: '0 pairs · 1441 unmatched left · 1441 unmatched right' }).waitFor();
+        assert.ok(await drawn.evaluate(({ c, right, repr }) =>
+            c.comparison.structure === right && c.comparison.representations[0].object === repr));
+        await drawn.dispose();
+        await run(7, 'UNLINKED');
         assert.deepEqual(errors, []);
         await writeFile(`${output}/observations.json`, JSON.stringify({ outcome: 'passed',
-            stale_rejected: true, source_closed: true, reference_pick: true, atoms: counts, frame: 8 }));
+            stale_rejected: true, source_closed: true, reference_pick: true, atoms: counts, frame: 8,
+            pairs: 1441, ambiguous_rejected: true, native_reused: true }));
     } else if (config.profile === 'collection-docs') {
         await execute(0);
         await assertOutput(0, 'Dialanine', 0, 22);

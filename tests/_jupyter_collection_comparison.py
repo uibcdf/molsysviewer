@@ -59,4 +59,36 @@ view.close()
 empty.close()
 print("RETIRED")
 """,
+        """
+import molsysmt as msm
+view = msv.demo["181L"]
+view.title = "181L"
+view.whole.set_representation("cartoon")
+shift = msv.pyunitwizard.quantity([1, -2, 0.5], "nm")
+source = msv.new_view(msm.structure.translate(view.molsys, translation=shift))
+source.title = "Translated"
+owner = msv.Viewer(view, source)
+owner.show()
+""",
+        """
+comparison = view.export_state()["view"]["trajectory_comparison"]
+ref = comparison["reference"]
+assert ref["representation"] == "spacefill"
+assert ref["atom_pairs"] == [[i, i] for i in range(1441)]
+assert comparison["sync_cameras"] is True
+original = msv.pyunitwizard.get_value(view.get_coordinates(), to_unit="angstroms")[0]
+np.testing.assert_allclose(ref["payload"]["structures"][0]["coordinates"], original + [10, -20, 5])
+source.close()
+view.whole.set_representation("line")
+check_origins()
+print("MAPPED")
+""",
+        """
+unlinked = view.export_state()["view"]["trajectory_comparison"]
+assert unlinked["reference"] == {**ref, "atom_pairs": []}
+assert not unlinked["sync_cameras"]
+owner.close()
+view.close()
+print("UNLINKED")
+""",
     ]
