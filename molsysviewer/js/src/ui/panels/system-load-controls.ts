@@ -1,3 +1,5 @@
+import type { OpeningProgress } from "../../messages/viewer-messages";
+import { OpeningControls } from "./opening-controls";
 import type { PanelContext } from "./types";
 import type { SystemFileBrowseResult } from "../../messages/viewer-messages";
 import { LoadFilePicker } from "./load-file-picker";
@@ -102,6 +104,7 @@ export class SystemLoadControls {
     private recent: string[] = [];
     private rows: SystemLoadRow[] = [];
     private pickTarget?: SystemLoadRow;
+    private readonly opening: OpeningControls;
     private pending: { id: string; sources: string[] } | null = null;
     private pendingClear: string | null = null;
     private systemRevision?: number;
@@ -110,6 +113,7 @@ export class SystemLoadControls {
     private pairingApplicable = false;
 
     constructor(private readonly ctx: PanelContext) {
+        this.opening = new OpeningControls(ctx, this.status);
         this.root.setAttribute("data-molsysviewer-system-load", "true");
         Object.assign(this.root.style, { display: "flex", flexDirection: "column", flex: "1 1 0", minHeight: "0", overflow: "hidden", fontSize: "12px" });
         Object.assign(this.form.style, { display: "flex", flexDirection: "column", flex: "1 1 0", minHeight: "0", gap: "6px" });
@@ -188,7 +192,7 @@ export class SystemLoadControls {
         });
         this.clearButton.style.flex = "0 0 auto";
         this.clearButton.setAttribute("data-molsysviewer-clear-view", "true");
-        actions.append(this.submitButton, this.clearButton);
+        actions.append(this.submitButton, this.opening.button, this.clearButton);
         footer.appendChild(actions);
         this.status.setAttribute("data-molsysviewer-load-status", "true");
         this.status.setAttribute("role", "status");
@@ -254,8 +258,13 @@ export class SystemLoadControls {
         this.refreshState();
     }
 
+    updateOpeningProgress(message: OpeningProgress): void {
+        if (this.pending?.id === message.request_id) this.opening.update(message);
+    }
+
     updateResult(requestId: string, ok: boolean, atoms?: number, structures?: number, sources?: number, error?: string): boolean {
         if (!this.pending || requestId !== this.pending.id) return false;
+        this.opening.finish();
         if (ok && (atoms ?? 0) > 0) {
             this.hasSystem = true;
             this.recent = recentLoadSources(this.recent, this.pending.sources);

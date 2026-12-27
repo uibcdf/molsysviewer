@@ -48,6 +48,35 @@ A {doc}`state` document needs a compatible system. An MSV includes the
 system, scene and view title. Older sessions without title metadata
 still open.
 
+## Opening a large session in Jupyter
+
+In the development version, use `load_session_async` to keep the
+notebook responsive while Python prepares the molecular data. For example,
+reopen the file from the previous example in the same view and print each
+stage as it starts.
+
+```{code-block} python
+:caption: Jupyter cell after saving work.msv
+
+import asyncio
+
+opening = asyncio.create_task(
+    msv.load_session_async("work.msv", view=view, on_progress=lambda event: print(event["stage"]))
+)
+```
+
+In another cell, run `view = await opening` to get the result. To cancel
+during preparation, run `opening.cancel()` first. Awaiting a cancelled task
+raises `asyncio.CancelledError`. Omit `view=view` to open a fresh view.
+
+You can also choose **Cancel opening** in Studio while restoring an MSV
+or preparing the first system or a replacement in **Load systems**.
+Only the requesting panel can cancel its own operation. A new opening
+in the same view supersedes the previous one. You can keep working with
+the previous scene if the file fails validation. Some readers finish their
+current operation before releasing memory. The final scene check and
+installation run together, and the canvas draws afterwards.
+
 (User_Export_Project)=
 ## Saving a collection as a project
 

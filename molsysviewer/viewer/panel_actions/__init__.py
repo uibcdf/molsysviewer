@@ -5,6 +5,7 @@ from concurrent.futures import Future
 from typing import Any
 
 from .._movie_studio import MovieStudioCancelled, movie_action
+from .._opening import OpeningCancelled, cancel_studio_opening
 from ..work_file_saves import WorkFileSaveCancelled
 from ._file_selection import HANDLERS as FILE_SELECTION_HANDLERS
 from .addons import HANDLERS as ADDON_HANDLERS
@@ -98,6 +99,7 @@ def _build_handlers() -> dict[str, PanelActionHandler]:
         INTERACTION_HANDLERS,
         {
             "load_systems": load_systems,
+            "cancel_opening": cancel_studio_opening,
             "clear_view": clear_view,
             "batch_scene_objects": batch_scene_objects,
             "sync_system_edits": _sync_system_edits,
@@ -170,7 +172,7 @@ def _studio_result(view, content, domain, error=None, *, result=None):
     }
     if error is not None:
         message["error_message"] = str(error)
-        if isinstance(error, (WorkFileSaveCancelled, MovieStudioCancelled)):
+        if isinstance(error, (WorkFileSaveCancelled, MovieStudioCancelled, OpeningCancelled)):
             message["cancelled"] = True
     elif content["action"] in PYTHON_COPY_ACTIONS and result is not None:
         message["python_code"] = result
@@ -179,6 +181,8 @@ def _studio_result(view, content, domain, error=None, *, result=None):
     owner = content.get("_studio_owner_endpoint_id", content.get("_work_file_owner_endpoint_id"))
     if isinstance(owner, str) and owner:
         message["target_endpoint_id"] = f"widget-host:{view._binary_session_id}" if owner == "primary" else owner
+    if content["action"] == "restore_work_file" and content.get("canvas_mount_id"):
+        message["canvas_mount_id"] = content["canvas_mount_id"]
     # A verdict releases requester controls; it must not wait for an unrelated
     # structure stream (or for the stream whose failure caused this verdict).
     if view._ready and not view.closed:
@@ -213,7 +217,7 @@ def dispatch_panel_action(view: Any, content: Mapping[str, Any]):
                         if (
                             isinstance(error, Exception)
                             and action != "cancel_work_file"
-                            and not isinstance(error, (WorkFileSaveCancelled, MovieStudioCancelled))
+                            and not isinstance(error, (WorkFileSaveCancelled, MovieStudioCancelled, OpeningCancelled))
                         ):
                             view._send_backend_error_ack(intent, error)
                     else:
@@ -223,7 +227,7 @@ def dispatch_panel_action(view: Any, content: Mapping[str, Any]):
                 return pending
             _studio_result(view, content, domain, result=pending)
     else:
-        handler(view, content)
+        return handler(view, content)
 
 
 __all__ = [

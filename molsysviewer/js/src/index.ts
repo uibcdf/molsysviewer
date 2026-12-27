@@ -1034,6 +1034,10 @@ export function render({ model, el, runtimeSource }: { model: any; el: HTMLEleme
             message = ownStudioCaptureIntent(message, owner, canvas);
             const correlated = message.event === "interaction_context_action"
                 && typeof message.request_id === "string" && message.request_id.trim() !== "";
+            if (correlated && owner === envelopeAdapter.widgetHostEndpoint
+                && ["load_systems", "restore_work_file", "cancel_opening"].includes(String(message.action))) {
+                message = { ...message, canvas_mount_id: collectionMountId };
+            }
             const owned = correlated ? { ...message, _studio_owner_endpoint_id: owner } : message;
             if (message.event !== "interaction_context_action"
                 || (message.action !== "save_work_file" && message.action !== "cancel_work_file")) {
@@ -1815,6 +1819,7 @@ export function render({ model, el, runtimeSource }: { model: any; el: HTMLEleme
                     // A closed Studio has nobody left to consume its final
                     // save/cancel verdict. Endpoint closure is expected here.
                     if (msg.op === "studio_action_result" || msg.op === "measurement_series"
+                        || msg.op === "system_load_result" || msg.op === "opening_progress"
                         || msg.op === "backend_error_occurred" || isFrontendControl(msg)) return;
                     sendLog("error", `[MolSysViewer] relay target is not an open endpoint: ${relayTarget}`);
                     return;

@@ -1,5 +1,6 @@
 """Studio file intentions delegated to the public state/session owners."""
 
+from functools import partial
 from pathlib import Path
 from typing import Any, Mapping
 
@@ -43,7 +44,7 @@ def cancel_work_file(view: Any, content: Mapping[str, Any]):
     return refusal
 
 
-def restore_work_file(view: Any, content: Mapping[str, Any]) -> None:
+def restore_work_file(view: Any, content: Mapping[str, Any]):
     kind, path = _file_request(content)
     if content.get("confirmed") is not True:
         raise ValueError("Confirm restoration before replacing the current work.")
@@ -52,8 +53,12 @@ def restore_work_file(view: Any, content: Mapping[str, Any]) -> None:
             raise ValueError("Load the matching molecular system before restoring a state JSON.")
         view.load_state(path, clear_first=True, on_conflict="raise")
     else:
-        from ...session import load_session
+        from ...session import _install_session, _prepare_session, load_session
+        from .._opening import studio_opening
 
+        pending = studio_opening(view, content, partial(_prepare_session, path), _install_session)
+        if pending is not None:
+            return pending
         load_session(path, view=view)
 
 

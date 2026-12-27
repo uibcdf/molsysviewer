@@ -4,6 +4,7 @@ import hashlib
 import importlib.util
 import json
 import sys
+import threading
 import zipfile
 from pathlib import Path
 
@@ -18,8 +19,22 @@ from molsysviewer._private import scale_budget
 import molsysviewer as msv
 from molsysviewer import FigureSpec
 
+_readers_free = threading.Event()
+
 
 def inspect_artifact(view, event):
+    if "busy_readers" in event:
+        # Occupy both real slots until the browser cancels a queued request.
+        # A bounded wait also releases them if the browser disconnects.
+        from molsysviewer.viewer._opening import _READERS
+
+        if event["busy_readers"]:
+            _readers_free.clear()
+            for _ in range(2):
+                _READERS.submit(_readers_free.wait, 45)
+        else:
+            _readers_free.set()
+        return True
     if event.get("style_wall"):
         from devtools.benchmarks.rendering_181l import scene_identity
 

@@ -1,4 +1,10 @@
-"""Studio declares loading intent; the public load owner prepares and commits it."""
+"""Studio declares loading intent. The load owner prepares and commits it."""
+
+from copy import deepcopy
+from functools import partial
+
+from .._opening import OpeningCancelled, studio_opening
+from ..load import _prepare_open
 
 
 def clear_view(view, content):
@@ -47,29 +53,61 @@ def load_systems(view, content):
             source = [_studio_source(item) for item in source]
         else:
             source = _studio_source(source)
-        view.load(
-            source,
-            multiple=multiple,
-            mode=mode,
-            selection=content.get("selection", "all"),
-            structure_indices=content.get("structure_indices", "all"),
-            label=content.get("label"),
-            labels=content.get("labels"),
-            structure_pairing=content.get("structure_pairing"),
-        )
+        options = {
+            "multiple": multiple,
+            "selection": content.get("selection", "all"),
+            "structure_indices": content.get("structure_indices", "all"),
+            "label": content.get("label"),
+            "labels": content.get("labels"),
+            "structure_pairing": content.get("structure_pairing"),
+        }
+        # Composition against an existing system and trajectory append
+        # need the live axes. Only independent reads may leave the owner.
+        if mode == "replace" or (mode == "add" and view.molsys is None):
+
+            def prepare(checkpoint, source=source, options=deepcopy(options)):
+                return _prepare_open(source, on_progress=checkpoint, **options)
+
+            def install(destination, prepared):
+                destination._commit_load(prepared, mode=mode)
+
+            pending = studio_opening(view, content, prepare, install)
+            if pending is not None:
+                pending.add_done_callback(partial(_completed, view, dict(content)))
+                return pending
+        view.load(source, mode=mode, **options)
     except Exception as exc:
-        view._send_runtime_only(
-            {"op": "system_load_result", "request_id": request_id, "ok": False, "error_message": str(exc)}
-        )
+        _result(view, content, exc)
         raise
     else:
-        view._send_runtime_only(
-            {
-                "op": "system_load_result",
-                "request_id": request_id,
-                "ok": True,
-                "n_atoms": int(view.molsys.get_n_atoms()),
-                "n_structures": int(view.player.n_structures),
-                "n_sources": len(view.load_blocks),
-            }
+        _result(view, content)
+
+
+def _completed(view, content, future):
+    error = future.exception()
+    if not view.closed:
+        _result(view, content, error)
+        if error is not None and not isinstance(error, OpeningCancelled):
+            view._send_backend_error_ack(content, error)
+
+
+def _result(view, content, error=None):
+    message = {"op": "system_load_result", "request_id": content.get("request_id"), "ok": error is None}
+    if owner := content.get("_studio_owner_endpoint_id"):
+        message["target_endpoint_id"] = f"widget-host:{view._binary_session_id}" if owner == "primary" else owner
+    if content.get("canvas_mount_id"):
+        message["canvas_mount_id"] = content["canvas_mount_id"]
+    if error is None:
+        message.update(
+            n_atoms=int(view.molsys.get_n_atoms()),
+            n_structures=int(view.player.n_structures),
+            n_sources=len(view.load_blocks),
         )
+    else:
+        message["error_message"] = str(error)
+        if isinstance(error, OpeningCancelled):
+            message["cancelled"] = True
+    if error is not None and view._ready:
+        view._transmit_widget_message(message)
+    else:
+        view._send_runtime_only(message)

@@ -195,6 +195,24 @@ class _NotebookOwnerCallbacks:
         host = self._callback_host
         return host is not None and _callback_host_running(host)
 
+    def _running_owner(self):
+        """Bind an eligible creator loop before handing detached work to a worker."""
+        with self._callbacks_lock:
+            if self._callbacks_closed:
+                return None
+            host = self._callback_host
+            if host is None:
+                host = _kernel_callback_host()
+                if host is None and get_ident() == self._callback_thread_ident:
+                    try:
+                        host = "asyncio", get_running_loop()
+                    except RuntimeError:
+                        pass
+            if host is not None and _callback_host_running(host):
+                self._callback_host = host
+                return host
+            return None
+
     def _schedule_callback(self, delay_seconds, callback):
         """Schedule on this connector's live host loop; never start a thread.
 
@@ -207,17 +225,9 @@ class _NotebookOwnerCallbacks:
         with self._callbacks_lock:
             if self._callbacks_closed:
                 raise RuntimeError("The widget is closed.")
-            host = self._callback_host
+            host = self._running_owner()
             if host is None:
-                host = _kernel_callback_host()
-                if host is None and get_ident() == self._callback_thread_ident:
-                    try:
-                        host = "asyncio", get_running_loop()
-                    except RuntimeError:
-                        pass
-            if host is None or not _callback_host_running(host):
                 raise RuntimeError("The widget has no running notebook or asyncio event loop.") from None
-            self._callback_host = host
             handle = _ScheduledCallback(self._scheduled_callbacks, callback, self._callbacks_lock)
         kind, loop = host
         deadline = monotonic() + delay
@@ -315,6 +325,7 @@ class MolSysViewerWidget(anywidget.AnyWidget):
                     self._mounted_view = None
                     view._ready = False
         if content.get("mounted") is False:
+            view._cancel_opening(mount=mount)
             view._image_requests.cancel_mount(mount)
             view._frontend_requests.cancel_mount(mount)
         return True

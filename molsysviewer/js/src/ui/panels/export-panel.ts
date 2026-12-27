@@ -40,6 +40,9 @@ export class ExportPanel extends BasePanel {
     private readonly pythonCopy: StudioPythonCopy;
     private publication?: ReturnType<typeof publicationProofControls>;
 
+    updateOpeningProgress(message: import("../../messages/viewer-messages").OpeningProgress): void {
+        this.workFiles.updateOpeningProgress(message);
+    }
     setSystemLoaded(loaded: boolean): void { this.workFiles.setSystemLoaded(loaded); }
     setSessionSizeWarning(message: string): void { this.workFiles.setSessionSizeWarning(message); }
     override updateStudioAction(result: StudioActionResult): void {

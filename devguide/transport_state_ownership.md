@@ -21,6 +21,7 @@ authority.
 | Chromium child process, ephemeral profile, diagnostic channel and bounded restart allowance | one `ManagedRenderWorker` | future session service / worker health projection | render-worker attachment |
 | Browser stream assembly and latest accepted generation | one `ArrayNativeStreamReceiver` per rendering endpoint | viewer controller / popup runtime | endpoint runtime |
 | Authenticated popup endpoint identity and targeted browser delivery | popup host/router | popup windows | authenticated endpoint close |
+| Detached molecular preparation, progress, cancellation and right to commit | one current `Opening` per `View` | Python caller or requesting Studio panel and the owning event loop | completion, rejection, replacement, cancellation, reset or owner close |
 | Correlated visual capture tickets, reply ownership and deadlines | one `FrontendRequests` per View | Python async saves and Studio save owner | reply, cancellation, timeout, endpoint or View close |
 | Pending Studio work-file intentions and bounded completed IDs | one `WorkFileSaves` per View | authenticated Studio requester / existing atomic writers | capture verdict or writer completion; View close cancels captures |
 | Capture deadline scheduling and callback lifetime | existing widget host loop or Qt GUI channel | `WorkFileSaves` | fired/cancelled callback or connector close; no timer worker thread |

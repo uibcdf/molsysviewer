@@ -1,3 +1,5 @@
+import type { OpeningProgress } from "../../messages/viewer-messages";
+import { OpeningControls } from "./opening-controls";
 import type { PanelAction, PanelContext } from "./types";
 import type { StudioActionResult } from "./saved-list-tools";
 import { makeButton, makeCheckboxRow, makeStyledSelect, studioRequestId, workflowHelp } from "./ui-helpers";
@@ -17,9 +19,11 @@ export class WorkFileControls {
     private restore: HTMLButtonElement;
     private overwrite: HTMLInputElement;
     private systemLoaded = false;
+    private readonly opening: OpeningControls;
     private pending: { id: string; action: PanelAction; path: string; kind: string; cancelRequested?: boolean } | null = null;
 
     constructor(private ctx: PanelContext, private hasAuthority: boolean) {
+        this.opening = new OpeningControls(ctx, this.status);
         this.root.setAttribute("data-molsysviewer-work-files", "true");
         Object.assign(this.root.style, { display: "flex", flexDirection: "column", gap: "8px", padding: "10px", fontSize: "11px",
             borderRadius: "6px", border: "1px solid rgba(255,255,255,0.08)", background: "rgba(255,255,255,0.035)" });
@@ -54,7 +58,7 @@ export class WorkFileControls {
         this.sizeWarning.setAttribute("data-molsysviewer-session-size-warning", "true");
         this.sizeWarning.setAttribute("role", "status");
         this.root.append(this.kind, this.description, this.sizeWarning, pathLabel, location, overwriteRow, this.save, this.cancelSave, this.restore,
-            this.confirmation, this.status, workflowHelp("work-files", [
+            this.confirmation, this.status, this.opening.button, workflowHelp("work-files", [
                 "State example: review.json saves scene settings and objects. Restore it after loading the matching molecular system; it contains no coordinates or calculated analyses.",
                 "Session example: review.msv saves the molecular system, all loaded structures, named interaction analyses and scene. MSV is experimental, may be large, and is not an archival format.",
                 "Restoration replaces the saved scene and clears Undo/Redo. Session restoration also replaces the molecular system. Save your current work first if you need to return to it.",
@@ -68,6 +72,10 @@ export class WorkFileControls {
         if (message === this.sessionSizeWarning) return;
         this.sessionSizeWarning = message;
         this.update();
+    }
+
+    updateOpeningProgress(message: OpeningProgress): void {
+        if (this.pending?.action === "restore_work_file" && this.pending.id === message.request_id) this.opening.update(message);
     }
 
     updateResult(result: StudioActionResult & { cancelled?: boolean }): boolean {
@@ -87,13 +95,14 @@ export class WorkFileControls {
             return false;
         }
         if (result.action !== request.action) return false;
+        this.opening.finish();
         this.pending = null;
         this.status.setAttribute("role", result.ok || result.cancelled ? "status" : "alert");
         this.status.textContent = result.ok
             ? `${request.action === "save_work_file" ? "Saved" : "Restored"} ${request.kind === "state" ? "scene state" : "experimental session"}: ${request.path}`
             : result.error_message || (result.cancelled ? "Save cancelled. No file was written." : "File operation failed. Your path is kept.");
         this.update();
-        return request.action === "restore_work_file";
+        return result.ok && request.action === "restore_work_file";
     }
 
     private cancelConfirmation(): void { this.confirmation.replaceChildren(); }

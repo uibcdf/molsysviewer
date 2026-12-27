@@ -826,6 +826,7 @@ class SceneMixin:
     def _reset_viewer(self, *, awaiting_structure: bool = False) -> None:
         self._point_placement._retire()
         """Clear the session, optionally as the first step of a prepared load."""
+        self._cancel_opening("The view was reset.")
         self._cancel_binary_structure_stream("viewer reset")
         self._molecular_projection_revision += 1
         self.movie._invalidate_observation()

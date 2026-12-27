@@ -86,7 +86,12 @@ def main(output: Path) -> None:
         return sink(event)
 
     def observed_send(message):
-        if message.get("op") in {"request_visual_state", "cancel_visual_state", "studio_action_result"}:
+        if message.get("op") in {
+            "request_visual_state",
+            "cancel_visual_state",
+            "studio_action_result",
+            "opening_progress",
+        }:
             inbound.append(deepcopy(message))
         return sender(message)
 
@@ -201,17 +206,29 @@ def main(output: Path) -> None:
         await asyncio.sleep(0.05)
         QTest.mousePress(target, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, start)
         await asyncio.sleep(0.05)
-        for step in range(1, 15):
-            point = QPoint(
-                round(start.x() + (finish.x() - start.x()) * step / 14),
-                round(start.y() + (finish.y() - start.y()) * step / 14),
-            )
-            QTest.mouseMove(target, point, 3)
-            await asyncio.sleep(0.02)
-        QTest.mouseRelease(target, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, finish)
-        await asyncio.sleep(0.05)
-        encoded = json.dumps(before)
         try:
+            try:
+                for step in range(1, 15):
+                    point = QPoint(
+                        round(start.x() + (finish.x() - start.x()) * step / 14),
+                        round(start.y() + (finish.y() - start.y()) * step / 14),
+                    )
+                    QTest.mouseMove(target, point, 3)
+                    await asyncio.sleep(0.02)
+                    # WebEngine can coalesce an entire cold drag into one move.
+                    # Mol* initializes the trackball at the first pressed move.
+                    if step in (4, 14):
+                        await wait_js(
+                            "new Set(window.__nativeInput.filter(e=>e.trusted && e.type==='mousemove'"
+                            " && e.buttons===1 && e.target==='CANVAS').map(e=>e.x)).size"
+                            + (">=1" if step == 4 else ">=2"),
+                            f"native-drag-samples-{step}",
+                            timeout=5,
+                        )
+            finally:
+                QTest.mouseRelease(target, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, finish)
+            await asyncio.sleep(0.05)
+            encoded = json.dumps(before)
             await wait_js(
                 "(() => {const a=window.__molsysviewerDocsController.getCameraSnapshot(),b="
                 + encoded
@@ -269,6 +286,14 @@ def main(output: Path) -> None:
             if m.get("op") == "studio_action_result" and m.get("action") == "restore_work_file"
         )
         assert verdict["ok"], verdict
+        if kind == "session":
+            stages = [
+                m["stage"]
+                for m in inbound[start:]
+                if m["op"] == "opening_progress" and m["request_id"] == verdict["request_id"]
+            ]
+            assert stages and stages[0] == "queued" and "reading_system" in stages and stages[-1] == "checking_scene"
+            assert view._opening is None
         expected = json.dumps(saved["view"])
         await wait_js(
             "(() => {const c=window.__molsysviewerDocsController,a=c.getCameraSnapshot(),b="
@@ -369,6 +394,26 @@ def main(output: Path) -> None:
                             **restored,
                         }
                     )
+            phases.append("python-async-open")
+            print("PHASE " + phases[-1], flush=True)
+            stages = []
+
+            def observe_opening(progress):
+                assert get_ident() == owner_thread
+                stages.append(progress["stage"])
+
+            path = out / "studio-session.msv"
+            expected_frame = saved_state(path, "session")["view"]["structure_index"]
+            assert expected_frame != view.player.index
+            assert await msv.load_session_async(path, view=view, on_progress=observe_opening) is view
+            assert view.player.index == expected_frame and view._opening is None
+            await wait_js(
+                f"window.__molsysviewerDocsController.trajectory.getTrajectoryState().currentFrame==={expected_frame}",
+                "python-async-open-frame",
+            )
+            await idle()
+            assert stages[0] == "queued" and "reading_system" in stages and stages[-1] == "checking_scene"
+            report["opening"] = {"stages": stages, "restored_frame": expected_frame}
             phases.append("cancel-before-draw")
             print("PHASE " + phases[-1], flush=True)
             path = out / "cancelled.json"

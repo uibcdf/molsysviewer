@@ -48,7 +48,7 @@ export async function checkStudioLiveCapture(page: Page, dir: string, workspace:
             };
             model.on("msg:custom", (message: any) => {
                 const content = message.payload ?? message;
-                if (["request_visual_state", "cancel_visual_state", "studio_action_result", "set_camera_snapshot", "reset_view", "zoom", "set_trajectory_frame",
+                if (["request_visual_state", "cancel_visual_state", "opening_progress", "system_load_result", "studio_action_result", "set_camera_snapshot", "reset_view", "zoom", "set_trajectory_frame",
                     "structure_data_begin", "structure_data_chunk", "structure_data_cancel"].includes(content.op)) transport.inbound.push(structuredClone(content));
             });
             w.__studioReleaseCapture = () => {
@@ -182,6 +182,14 @@ export async function checkStudioLiveCapture(page: Page, dir: string, workspace:
                 .find((event: any) => event.action === "restore_work_file" && event.request_id === requestId), result.request_id);
             assert.equal(intent._studio_owner_endpoint_id, ownerIdentity.endpoint);
             assert.equal(result.target_endpoint_id, ownerIdentity.endpoint);
+            if (draft.kind === "session") {
+                const stages = await page.evaluate(requestId => (window as any).__studioCaptureTransport.inbound
+                    .filter((m: any) => m.op === "opening_progress" && m.request_id === requestId)
+                    .map((m: any) => [m.stage, m.target_endpoint_id]), result.request_id);
+                assert.deepEqual(stages, ["queued", "reading_manifest", "extracting_system", "reading_system",
+                    "checking_session", "reading_sources", "checking_identity", "checking_scene"]
+                    .map(stage => [stage, ownerIdentity.endpoint]));
+            }
             try {
                 await canvas.waitForFunction(saved => {
                     const c = (window as any).__mirrorController, camera = c.getCameraSnapshot();
@@ -320,6 +328,34 @@ export async function checkStudioLiveCapture(page: Page, dir: string, workspace:
         const overwritten = await saveAndInspect(page, page, primaryState, "state");
         assert.notDeepEqual(overwritten.view.camera.position, saved.view.camera.position);
         const primarySession = await saveAndInspect(page, page, resolve(workspace, "primary-review.msv"), "session");
+        const beforeCancel = await bridge.request([{ studio_inspect: true }]);
+        await bridge.request([{ busy_readers: true }]);
+        try {
+            work = await openWork(page);
+            await work.getByRole("button", { name: "Restore file…", exact: true }).click();
+            await work.getByRole("button", { name: "Confirm restore", exact: true }).click();
+            await work.getByText("Waiting for a reader…", { exact: true }).waitFor();
+            await work.getByRole("button", { name: "Cancel opening", exact: true }).click();
+            await work.locator("[data-molsysviewer-work-file-status]").filter({ hasText: /cancelled/i }).waitFor();
+            assert.ok(await work.getByLabel("Path in Python session", { exact: true }).isEnabled());
+
+            await page.evaluate(() => (window as any).__mirrorController.groupPanel.openSystemLoading());
+            const loading = page.locator("[data-molsysviewer-system-load]");
+            await loading.locator("[data-molsysviewer-load-operation]").selectOption("replace");
+            await loading.locator('[data-molsysviewer-load-field="source"]').fill("181L");
+            await loading.locator("[data-molsysviewer-load-submit]").click();
+            await loading.getByText("Waiting for a reader…", { exact: true }).waitFor();
+            await loading.getByRole("button", { name: "Cancel opening", exact: true }).click();
+            await loading.locator("[data-molsysviewer-load-status]").filter({ hasText: /cancelled/i }).waitFor();
+            assert.ok(await loading.locator("[data-molsysviewer-load-submit]").isEnabled());
+            assert.equal(await loading.locator('[data-molsysviewer-load-field="source"]').inputValue(), "181L");
+        } finally {
+            await bridge.request([{ busy_readers: false }]);
+        }
+        await drain();
+        const afterCancel = await bridge.request([{ studio_inspect: true }]);
+        assert.deepEqual(afterCancel.authority_state, beforeCancel.authority_state);
+        progress("cancelled MSV and molecular replacement preserved the live scene");
         await restoreAndCompare(page, page, primarySession);
         progress("primary state/session roundtrips and file controls passed");
         await checkStudioCaptureInDraw({ page, path: resolve(workspace, "completed-draw-review.json"), openWork, awaitResult });

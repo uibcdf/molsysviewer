@@ -44012,7 +44012,7 @@ var Sequence;
           }
         }
       }
-      const labels3 = [];
+      const labels4 = [];
       for (let i = 0, il = idx; i < il; ++i) {
         const mh = microHet.get(seqIds[i]);
         if (mh) {
@@ -44020,16 +44020,16 @@ var Sequence;
             const c8 = codeFromName(id);
             return c8 === "X" ? id : c8;
           });
-          labels3[i] = `(${l.join("|")})`;
+          labels4[i] = `(${l.join("|")})`;
         } else {
-          labels3[i] = codes[i] === "X" ? compIds[i] : codes[i];
+          labels4[i] = codes[i] === "X" ? compIds[i] : codes[i];
         }
       }
       this.length = idx;
       this.code = Column.ofStringArray(codes);
       this.compId = Column.ofStringArray(compIds);
       this.seqId = Column.ofIntArray(seqIds);
-      this.label = Column.ofStringArray(labels3);
+      this.label = Column.ofStringArray(labels4);
       this.microHet = microHet;
       this.indexMap = indexMap;
     }
@@ -103012,15 +103012,15 @@ function _bundleLabel(bundle, options) {
       const { unit: unit2, indices: indices2 } = l.elements[0];
       return element_exports.Location.create(l.structure, unit2, unit2.elements[OrderedSet.start(indices2)]);
     });
-    const labels3 = locations.map((l) => _elementLabel(l, granularity, hidePrefix, reverse3 || condensed));
+    const labels4 = locations.map((l) => _elementLabel(l, granularity, hidePrefix, reverse3 || condensed));
     if (condensed) {
-      return labels3.map((l) => l[0].replace(/\[.*\]/g, "").trim()).filter((l) => !!l).join(" \u2014 ");
+      return labels4.map((l) => l[0].replace(/\[.*\]/g, "").trim()).filter((l) => !!l).join(" \u2014 ");
     }
     let offset4 = 0;
-    for (let i = 0, il = Math.min(...labels3.map((l) => l.length)) - 1; i < il; ++i) {
+    for (let i = 0, il = Math.min(...labels4.map((l) => l.length)) - 1; i < il; ++i) {
       let areIdentical = true;
-      for (let j = 1, jl = labels3.length; j < jl; ++j) {
-        if (labels3[0][i] !== labels3[j][i]) {
+      for (let j = 1, jl = labels4.length; j < jl; ++j) {
+        if (labels4[0][i] !== labels4[j][i]) {
           areIdentical = false;
           break;
         }
@@ -103031,17 +103031,17 @@ function _bundleLabel(bundle, options) {
         break;
     }
     if (offset4 > 0) {
-      const offsetLabels = [labels3[0].join(" | ")];
-      for (let j = 1, jl = labels3.length; j < jl; ++j) {
-        offsetLabels.push(labels3[j].slice(offset4).filter((l) => !!l).join(" | "));
+      const offsetLabels = [labels4[0].join(" | ")];
+      for (let j = 1, jl = labels4.length; j < jl; ++j) {
+        offsetLabels.push(labels4[j].slice(offset4).filter((l) => !!l).join(" | "));
       }
       return offsetLabels.join(" \u2014 ");
     } else {
-      return labels3.map((l) => l.filter((l2) => !!l2).join(" | ")).filter((l) => !!l).join("</br>");
+      return labels4.map((l) => l.filter((l2) => !!l2).join(" | ")).filter((l) => !!l).join("</br>");
     }
   } else {
-    const labels3 = bundle.loci.map((l) => lociLabel(l, options));
-    return labels3.filter((l) => !!l).join(condensed ? " \u2014 " : "</br>");
+    const labels4 = bundle.loci.map((l) => lociLabel(l, options));
+    return labels4.filter((l) => !!l).join(condensed ? " \u2014 " : "</br>");
   }
 }
 function elementLabel(location2, options = {}) {
@@ -132946,7 +132946,7 @@ var Interactions2 = PluginBehavior.create({
             case "element-loci":
               if (loci.elements.length === 0)
                 return void 0;
-              const labels3 = [];
+              const labels4 = [];
               const structures = this.getStructures(loci.structure);
               for (const s of structures) {
                 const interactions = this.provider.get(s).value;
@@ -132980,9 +132980,9 @@ var Interactions2 = PluginBehavior.create({
                 if (groupLabels.length)
                   label2.push(`<small>Groups</small> ${groupLabels.join(", ")}`);
                 if (label2.length)
-                  labels3.push(`Interaction Feature: ${label2.join(" | ")}`);
+                  labels4.push(`Interaction Feature: ${label2.join(" | ")}`);
               }
-              return labels3.length ? labels3.join("<br/>") : void 0;
+              return labels4.length ? labels4.join("<br/>") : void 0;
             default:
               return void 0;
           }
@@ -133073,7 +133073,7 @@ var ValenceModel = PluginBehavior.create({
             case "element-loci":
               if (loci.elements.length === 0)
                 return void 0;
-              const labels3 = [];
+              const labels4 = [];
               const structures = this.getStructures(loci.structure);
               for (const s of structures) {
                 const valenceModel = this.provider.get(s).value;
@@ -133093,9 +133093,9 @@ var ValenceModel = PluginBehavior.create({
                 const idealGeometry = vm.idealGeometry[idx];
                 const implicitH = vm.implicitH[idx];
                 const totalH = vm.totalH[idx];
-                labels3.push(`Valence Model: <small>Charge</small> ${charge} | <small>Ideal Geometry</small> ${geometryLabel(idealGeometry)} | <small>Implicit H</small> ${implicitH} | <small>Total H</small> ${totalH}`);
+                labels4.push(`Valence Model: <small>Charge</small> ${charge} | <small>Ideal Geometry</small> ${geometryLabel(idealGeometry)} | <small>Implicit H</small> ${implicitH} | <small>Total H</small> ${totalH}`);
               }
-              return labels3.length ? labels3.join("<br/>") : void 0;
+              return labels4.length ? labels4.join("<br/>") : void 0;
             default:
               return void 0;
           }
@@ -141650,14 +141650,14 @@ var StructureMeasurementManager = class extends StatefulPluginComponent {
     return ret;
   }
   sync() {
-    const labels3 = [];
+    const labels4 = [];
     for (const cell of this.getTransforms(StateTransforms.Representation.StructureSelectionsLabel3D)) {
       const tags = cell.obj["tags"];
       if (!tags || !tags.includes(MeasurementOrderLabelTag))
-        labels3.push(cell);
+        labels4.push(cell);
     }
     const updated = this.updateState({
-      labels: labels3,
+      labels: labels4,
       distances: this.getTransforms(StateTransforms.Representation.StructureSelectionsDistance3D),
       angles: this.getTransforms(StateTransforms.Representation.StructureSelectionsAngle3D),
       dihedrals: this.getTransforms(StateTransforms.Representation.StructureSelectionsDihedral3D),
@@ -166434,11 +166434,11 @@ function buildTrianglesFromVertices(options) {
   const count4 = input.length;
   if (count4 === 0) return [];
   const colors = expandToList(options.colors, count4, Number, ColorNames.orange);
-  const labels3 = expandOptionalToList(options.labels, count4, String);
+  const labels4 = expandOptionalToList(options.labels, count4, String);
   const alphas = expandOptionalToList(options.alphas, count4, Number);
   return input.flatMap((entry, i) => {
     const vertices = normalizeTriangle(entry);
-    return vertices ? [{ sourceIndex: i, vertices, color: colors[i], alpha: alphas[i], label: labels3[i] }] : [];
+    return vertices ? [{ sourceIndex: i, vertices, color: colors[i], alpha: alphas[i], label: labels4[i] }] : [];
   });
 }
 function buildTrianglesFromAtoms(structure, options) {
@@ -166449,7 +166449,7 @@ function buildTrianglesFromAtoms(structure, options) {
   const b16 = Vec3();
   const c8 = Vec3();
   const colors = expandToList(options.colors, triplets.length, Number, ColorNames.orange);
-  const labels3 = expandOptionalToList(options.labels, triplets.length, String);
+  const labels4 = expandOptionalToList(options.labels, triplets.length, String);
   const alphas = expandOptionalToList(options.alphas, triplets.length, Number);
   const triangles = [];
   for (let i = 0; i < triplets.length; i++) {
@@ -166478,7 +166478,7 @@ function buildTrianglesFromAtoms(structure, options) {
       ],
       color: colors[i],
       alpha: alphas[i],
-      label: labels3[i]
+      label: labels4[i]
     });
   }
   return triangles;
@@ -166874,12 +166874,12 @@ function buildTetrahedraFromCoords(options) {
   if (count4 === 0) return [];
   const colors = expandToList(options.colors, count4, Number, ColorNames.orange);
   const alphas = expandToList(options.alphas, count4, (v5) => Math.max(0, Math.min(1, Number(v5))), 0.6);
-  const labels3 = expandOptionalToList(options.labels, count4, String);
+  const labels4 = expandOptionalToList(options.labels, count4, String);
   return normalized2.map((verts, idx) => ({
     vertices: verts,
     color: colors[idx],
     alpha: alphas[idx],
-    label: labels3[idx]
+    label: labels4[idx]
   }));
 }
 function normalizeQuad(quad) {
@@ -166896,7 +166896,7 @@ function buildTetrahedraFromAtoms(structure, options) {
   const d6 = Vec3();
   const colors = expandToList(options.colors, quads.length, Number, ColorNames.orange);
   const alphas = expandToList(options.alphas, quads.length, (v5) => Math.max(0, Math.min(1, Number(v5))), 0.6);
-  const labels3 = expandOptionalToList(options.labels, quads.length, String);
+  const labels4 = expandOptionalToList(options.labels, quads.length, String);
   const tetrahedra = [];
   for (let i = 0; i < quads.length; i++) {
     const quad = quads[i];
@@ -166921,7 +166921,7 @@ function buildTetrahedraFromAtoms(structure, options) {
       ],
       color: colors[i],
       alpha: alphas[i],
-      label: labels3[i],
+      label: labels4[i],
       atomIndices: [quad[0], quad[1], quad[2], quad[3]]
     });
   }
@@ -169373,10 +169373,10 @@ var SceneHandlers = class {
     const options = msg.options;
     const shapes = options?.shapes ?? true;
     const styles = options?.styles ?? true;
-    const labels3 = options?.labels ?? false;
+    const labels4 = options?.labels ?? false;
     if (shapes) await this.callbacks.clearShapes();
     if (styles) await this.resetStructureDecorations();
-    if (labels3) await this.callbacks.clearLabels();
+    if (labels4) await this.callbacks.clearLabels();
   }
   async clearShapesByTag(msg) {
     await this.callbacks.clearShapesByTag(msg.tag);
@@ -176528,7 +176528,7 @@ var ResultPlotOverlay = class {
       ticks.style.cssText = "position:relative;flex:none;height:1.2em;font-size:11px";
       redrawTicks = (width) => {
         const count4 = Math.min(tickPoints.length, Math.max(2, Math.min(6, Math.floor(width / 75))));
-        const labels4 = Array.from({ length: count4 }, (_, i) => {
+        const labels5 = Array.from({ length: count4 }, (_, i) => {
           const { index, label: label2 } = tickPoints[count4 === 1 ? 0 : Math.round(i * (tickPoints.length - 1) / (count4 - 1))];
           const tick = doc.createElement("span");
           tick.textContent = label2;
@@ -176537,7 +176537,7 @@ var ResultPlotOverlay = class {
           tick.style.cssText = `position:absolute;left:${pointX(index)}%;transform:translateX(${offset4}%);white-space:nowrap;max-width:27%;overflow:hidden;text-overflow:ellipsis`;
           return tick;
         });
-        ticks.replaceChildren(...labels4);
+        ticks.replaceChildren(...labels5);
       };
       redrawTicks(card9.body.clientWidth || 450);
       body.append(ticks);
@@ -176556,11 +176556,11 @@ var ResultPlotOverlay = class {
     const scaled = spec.points.map((point) => point.value / scale);
     const min5 = Math.min(...scaled), max5 = Math.max(...scaled);
     const heights = scaled.map((value) => max5 === min5 ? 52 : 90 - 76 * (value - min5) / (max5 - min5));
-    const labels3 = spec.points.map((point) => `${point.label} \xB7 ${spec.y_label} ${point.value}`);
+    const labels4 = spec.points.map((point) => `${point.label} \xB7 ${spec.y_label} ${point.value}`);
     const buttons = spec.points.map((point, index) => {
       const button2 = doc.createElement("button");
       const left = pointX(index), height = heights[index];
-      const label2 = labels3[index];
+      const label2 = labels4[index];
       button2.type = "button";
       button2.title = label2;
       button2.setAttribute("aria-label", label2);
@@ -176591,7 +176591,7 @@ var ResultPlotOverlay = class {
     plot.addEventListener("pointermove", (event) => {
       if (spec.points.length <= 40 || entry.request) return;
       const index = nearestPoint(event);
-      if (index >= 0 && status.textContent !== labels3[index]) status.textContent = labels3[index];
+      if (index >= 0 && status.textContent !== labels4[index]) status.textContent = labels4[index];
     });
     plot.addEventListener("click", (event) => {
       if (event.target !== plot) return;
@@ -176604,7 +176604,7 @@ var ResultPlotOverlay = class {
       });
       button2.addEventListener("focus", () => {
         focusPoint(index);
-        if (!entry.request) status.textContent = labels3[index];
+        if (!entry.request) status.textContent = labels4[index];
       });
       button2.addEventListener("keydown", (event) => {
         const next = event.key === "ArrowRight" ? (index + 1) % buttons.length : event.key === "ArrowLeft" ? (index + buttons.length - 1) % buttons.length : event.key === "Home" ? 0 : event.key === "End" ? buttons.length - 1 : void 0;
@@ -176624,7 +176624,7 @@ var ResultPlotOverlay = class {
           item2.setAttribute("aria-pressed", String(item2 === button2));
           item2.style.color = item2 === button2 ? "#fbbf72" : "#83d5f4";
         }
-        status.textContent = labels3[index];
+        status.textContent = labels4[index];
         const request = createSecureRuntimeId("result-plot-request");
         entry.retry.hidden = true;
         entry.destination = chooser.value;
@@ -177864,6 +177864,55 @@ var ViewportPanel = class extends BasePanel {
   }
 };
 
+// src/ui/panels/opening-controls.ts
+var labels = {
+  queued: "Waiting for a reader\u2026",
+  reading_manifest: "Reading session and scene\u2026",
+  extracting_system: "Extracting molecular data\u2026",
+  reading_system: "Reading molecular data\u2026",
+  checking_session: "Checking the session and Movie\u2026",
+  reading_sources: "Preparing molecular sources\u2026",
+  checking_identity: "Checking coordinates and atom identities\u2026",
+  checking_scene: "Checking and applying the scene\u2026"
+};
+var OpeningControls = class {
+  constructor(ctx, status) {
+    this.ctx = ctx;
+    this.status = status;
+    this.cancelling = false;
+    this.button = makeButton2("Cancel opening", () => this.cancel());
+    this.button.type = "button";
+    this.button.setAttribute("data-molsysviewer-cancel-opening", "true");
+    this.finish();
+  }
+  update(message) {
+    if (this.cancelling) return;
+    this.id = message.request_id;
+    this.status.textContent = labels[message.stage] ?? "Opening\u2026";
+    this.button.hidden = message.stage === "checking_scene";
+    this.button.disabled = this.button.hidden;
+  }
+  finish() {
+    this.id = void 0;
+    this.cancelling = false;
+    this.button.hidden = true;
+    this.button.disabled = true;
+  }
+  cancel() {
+    if (!this.id || this.button.disabled) return;
+    this.cancelling = true;
+    this.button.disabled = true;
+    this.status.textContent = "Waiting for Python to confirm cancellation\u2026";
+    try {
+      this.ctx.onAction("cancel_opening", { request_id: this.id });
+    } catch (error2) {
+      this.cancelling = false;
+      this.button.disabled = false;
+      this.status.textContent = String(error2);
+    }
+  }
+};
+
 // src/ui/panels/work-file-controls.ts
 var WorkFileControls = class {
   constructor(ctx, hasAuthority) {
@@ -177878,6 +177927,7 @@ var WorkFileControls = class {
     this.confirmation = document.createElement("div");
     this.systemLoaded = false;
     this.pending = null;
+    this.opening = new OpeningControls(ctx, this.status);
     this.root.setAttribute("data-molsysviewer-work-files", "true");
     Object.assign(this.root.style, {
       display: "flex",
@@ -177949,6 +177999,7 @@ var WorkFileControls = class {
       this.restore,
       this.confirmation,
       this.status,
+      this.opening.button,
       workflowHelp("work-files", [
         "State example: review.json saves scene settings and objects. Restore it after loading the matching molecular system; it contains no coordinates or calculated analyses.",
         "Session example: review.msv saves the molecular system, all loaded structures, named interaction analyses and scene. MSV is experimental, may be large, and is not an archival format.",
@@ -177966,6 +178017,9 @@ var WorkFileControls = class {
     this.sessionSizeWarning = message;
     this.update();
   }
+  updateOpeningProgress(message) {
+    if (this.pending?.action === "restore_work_file" && this.pending.id === message.request_id) this.opening.update(message);
+  }
   updateResult(result2) {
     const request = this.pending;
     if (!request || result2.request_id !== request.id || result2.domain !== "export") return false;
@@ -177981,11 +178035,12 @@ var WorkFileControls = class {
       return false;
     }
     if (result2.action !== request.action) return false;
+    this.opening.finish();
     this.pending = null;
     this.status.setAttribute("role", result2.ok || result2.cancelled ? "status" : "alert");
     this.status.textContent = result2.ok ? `${request.action === "save_work_file" ? "Saved" : "Restored"} ${request.kind === "state" ? "scene state" : "experimental session"}: ${request.path}` : result2.error_message || (result2.cancelled ? "Save cancelled. No file was written." : "File operation failed. Your path is kept.");
     this.update();
-    return request.action === "restore_work_file";
+    return result2.ok && request.action === "restore_work_file";
   }
   cancelConfirmation() {
     this.confirmation.replaceChildren();
@@ -178362,6 +178417,9 @@ var ExportPanel = class extends BasePanel {
     this.cyclesActionError = "";
     this.workFiles = new WorkFileControls(ctx, hasAuthority);
     this.pythonCopy = new StudioPythonCopy(ctx, "copy_figure_python", "export", "Python figure recipe");
+  }
+  updateOpeningProgress(message) {
+    this.workFiles.updateOpeningProgress(message);
   }
   setSystemLoaded(loaded) {
     this.workFiles.setSystemLoaded(loaded);
@@ -178767,7 +178825,7 @@ var properties5 = {
   scene: ["background", "lighting"],
   section: ["point", "normal"]
 };
-var labels = {
+var labels2 = {
   pose: "Camera pose",
   index: "Structure",
   visible: "Visibility",
@@ -179144,7 +179202,7 @@ var MoviePanel = class extends BasePanel {
       this.scheduleRender();
     }, this.editable));
     for (const track of this.tracks) {
-      const button2 = this.button(`${track.tag} \xB7 ${labels[track.property] ?? track.property} \xB7 ${track.n_keys} keys`, () => {
+      const button2 = this.button(`${track.tag} \xB7 ${labels2[track.property] ?? track.property} \xB7 ${track.n_keys} keys`, () => {
         this.selected = track.tag;
         this.tag = track.tag;
         this.domain = track.target.domain;
@@ -179200,7 +179258,7 @@ var MoviePanel = class extends BasePanel {
     }
     form.appendChild(this.select(
       "Property",
-      properties5[this.domain].map((value) => ({ value, label: labels[value] })),
+      properties5[this.domain].map((value) => ({ value, label: labels2[value] })),
       this.property,
       (value) => {
         this.property = value;
@@ -179251,7 +179309,7 @@ var MoviePanel = class extends BasePanel {
       );
     } else if (this.property !== "pose") {
       form.appendChild(this.field(
-        this.property === "lighting" ? "Ambient intensity (0\u20131)" : labels[this.property],
+        this.property === "lighting" ? "Ambient intensity (0\u20131)" : labels2[this.property],
         "value",
         this.value,
         (value) => {
@@ -182913,8 +182971,8 @@ function projectGroupMarks(items, regions, measurements) {
   }
   return marks;
 }
-function showGroupMarks(button2, marks, labels3) {
-  const notes = [...labels3];
+function showGroupMarks(button2, marks, labels4) {
+  const notes = [...labels4];
   for (const kind of ["regions", "measurements"]) {
     const tags = marks?.[kind] ?? [];
     const selector = "data-molsysviewer-group-" + kind;
@@ -183101,8 +183159,8 @@ var GroupStrip = class {
     if (!marks.size && !previous.size) return;
     for (const [item2, button2] of this.buttons) {
       if (!previous.has(item2) && !marks.has(item2)) continue;
-      const labels3 = this.annotationRecords.get(selectionKey(item2)) ?? [];
-      showGroupMarks(button2, marks.get(item2), labels3.map((label2) => label2.text));
+      const labels4 = this.annotationRecords.get(selectionKey(item2)) ?? [];
+      showGroupMarks(button2, marks.get(item2), labels4.map((label2) => label2.text));
     }
   }
   updateSelection(selection) {
@@ -184194,7 +184252,7 @@ function systemLoadArguments(rows, input, mode, pair2) {
   }
   if (multiple && mode === "append_structures") throw new Error("Append structures accepts one system, including its complementary files.");
   const sources = rows.map((row3) => row3.demo ? { demo: row3.demo } : row3.source.trim());
-  const labels3 = rows.map((row3) => row3.label.trim() || row3.demo || null);
+  const labels4 = rows.map((row3) => row3.label.trim() || row3.demo || null);
   const selectedRows = multiple ? rows : rows.slice(0, 1);
   const selections = selectedRows.map((row3) => atomSelection(row3.selection));
   const structures = selectedRows.map((row3) => systemStructureIndices(row3.structures));
@@ -184202,7 +184260,7 @@ function systemLoadArguments(rows, input, mode, pair2) {
     molecular_system: sources.length === 1 ? sources[0] : sources,
     multiple,
     mode,
-    ...multiple ? { labels: labels3 } : { label: labels3[0] },
+    ...multiple ? { labels: labels4 } : { label: labels4[0] },
     selection: multiple ? selections : selections[0],
     structure_indices: multiple ? structures : structures[0],
     structure_pairing: pair2 ? "by_index" : null
@@ -184232,6 +184290,7 @@ var SystemLoadControls = class {
     this.serial = 0;
     this.hasSystem = false;
     this.pairingApplicable = false;
+    this.opening = new OpeningControls(ctx, this.status);
     this.root.setAttribute("data-molsysviewer-system-load", "true");
     Object.assign(this.root.style, { display: "flex", flexDirection: "column", flex: "1 1 0", minHeight: "0", overflow: "hidden", fontSize: "12px" });
     Object.assign(this.form.style, { display: "flex", flexDirection: "column", flex: "1 1 0", minHeight: "0", gap: "6px" });
@@ -184314,7 +184373,7 @@ var SystemLoadControls = class {
     });
     this.clearButton.style.flex = "0 0 auto";
     this.clearButton.setAttribute("data-molsysviewer-clear-view", "true");
-    actions.append(this.submitButton, this.clearButton);
+    actions.append(this.submitButton, this.opening.button, this.clearButton);
     footer.appendChild(actions);
     this.status.setAttribute("data-molsysviewer-load-status", "true");
     this.status.setAttribute("role", "status");
@@ -184386,8 +184445,12 @@ var SystemLoadControls = class {
     if (!available && this.operation.value === "append_structures") this.operation.value = "add";
     this.refreshState();
   }
+  updateOpeningProgress(message) {
+    if (this.pending?.id === message.request_id) this.opening.update(message);
+  }
   updateResult(requestId, ok, atoms2, structures, sources, error2) {
     if (!this.pending || requestId !== this.pending.id) return false;
+    this.opening.finish();
     if (ok && (atoms2 ?? 0) > 0) {
       this.hasSystem = true;
       this.recent = recentLoadSources(this.recent, this.pending.sources);
@@ -184629,6 +184692,9 @@ var LoadPanel = class {
   }
   isPending() {
     return this.controls?.isPending() ?? false;
+  }
+  updateOpeningProgress(message) {
+    this.controls?.updateOpeningProgress(message);
   }
   setSystemAvailable(available) {
     this.controls?.setSystemAvailable(available);
@@ -187577,8 +187643,8 @@ function persistenceMatrix(report, open) {
   const firstGroups = [...new Set(report.pairs.map((pair2) => pair2.group_indices[0]))].sort((a8, b16) => a8 - b16);
   const secondGroups = [...new Set(report.pairs.map((pair2) => pair2.group_indices[1]))].sort((a8, b16) => a8 - b16);
   const pairs = new Map(report.pairs.map((pair2) => [pair2.group_indices.join(","), pair2]));
-  const labels3 = secondGroups.map((group) => persistenceGroupLabel(report, group));
-  const { scroll, body } = makeTable("Residue-pair persistence map", ["Group", ...labels3]);
+  const labels4 = secondGroups.map((group) => persistenceGroupLabel(report, group));
+  const { scroll, body } = makeTable("Residue-pair persistence map", ["Group", ...labels4]);
   for (const first4 of firstGroups) {
     const row3 = body.insertRow();
     const header2 = document.createElement("th");
@@ -187621,7 +187687,7 @@ function persistenceStatistics(report) {
   details.append(summary, scroll);
   return details;
 }
-var labels2 = { observed: "Observed", "evaluated-absent": "Evaluated, absent", unevaluated: "Unevaluated", excluded: "Excluded" };
+var labels3 = { observed: "Observed", "evaluated-absent": "Evaluated, absent", unevaluated: "Unevaluated", excluded: "Excluded" };
 function persistenceChart(frames, peakCount, current2, go) {
   const chart = document.createElement("div");
   chart.setAttribute("role", "group");
@@ -187639,7 +187705,7 @@ function persistenceChart(frames, peakCount, current2, go) {
   const describe = (item2) => [
     `Structure ${item2.frame}`,
     `source ${item2.source_frame ?? "unknown"}`,
-    labels2[item2.status],
+    labels3[item2.status],
     item2.count === null ? "no count" : `${item2.count} observation${item2.count === 1 ? "" : "s"}`,
     item2.weight === null ? "no weight" : `weight ${item2.weight}`
   ].join(" \xB7 ");
@@ -187709,7 +187775,7 @@ function persistenceFrames(frames, go) {
     button2.setAttribute("aria-label", `Go to structure ${frame2.frame}`);
     button2.setAttribute("data-molsysviewer-persistence-frame", String(frame2.frame));
     row3.insertCell().appendChild(button2);
-    for (const value of [frame2.source_frame, labels2[frame2.status], frame2.count, frame2.weight]) {
+    for (const value of [frame2.source_frame, labels3[frame2.status], frame2.count, frame2.weight]) {
       row3.insertCell().textContent = value === null ? "\u2014" : String(value);
     }
   }
@@ -188173,8 +188239,8 @@ var InteractionsPanel = class extends BasePanel {
     if (pair2 && report.frames) {
       actions.appendChild(makeButton2("Back to map", () => this.requestPersistence(state.tag, state.options, state.mapOffset)));
       const selected = report.pairs[0];
-      const labels3 = pair2.map((group) => persistenceGroupLabel(report, group));
-      panel.appendChild(note3(`${labels3.join(" \xD7 ")} \xB7 ${percentage(selected.fraction)} \xB7 ${selected.n_present} structures present \xB7 Weighted numerator ${selected.numerator}`));
+      const labels4 = pair2.map((group) => persistenceGroupLabel(report, group));
+      panel.appendChild(note3(`${labels4.join(" \xD7 ")} \xB7 ${percentage(selected.fraction)} \xB7 ${selected.n_present} structures present \xB7 Weighted numerator ${selected.numerator}`));
       const go = (frame2) => {
         this.emit("select_contact_persistence_frame", {
           tag: report.tag,
@@ -191732,6 +191798,10 @@ var GroupPanel = class {
     this.setExpanded(true);
     this.loadPanel?.open();
   }
+  updateOpeningProgress(message) {
+    if (message.action === "load_systems") this.loadPanel?.updateOpeningProgress(message);
+    if (message.action === "restore_work_file") this.exportPanel.updateOpeningProgress(message);
+  }
   updateSystemLoading(requestId, ok, atoms2, structures, sources, error2) {
     const matched = this.loadPanel?.updateResult(requestId, ok, atoms2, structures, sources, error2);
     if (matched && ok && (atoms2 ?? 0) > 0) {
@@ -193287,10 +193357,10 @@ var HoverTooltip = class {
       this.reposition();
     };
     host.addEventListener("mousemove", this.onMouseMove, { passive: true });
-    this.labelSubscription = plugin.behaviors.labels.highlight.subscribe(({ labels: labels3 }) => this.setLabels(labels3));
+    this.labelSubscription = plugin.behaviors.labels.highlight.subscribe(({ labels: labels4 }) => this.setLabels(labels4));
   }
-  setLabels(labels3) {
-    const text2 = labels3.filter((l) => !!l).join(" \xB7 ");
+  setLabels(labels4) {
+    const text2 = labels4.filter((l) => !!l).join(" \xB7 ");
     if (!text2) {
       this.el.style.display = "none";
       return;
@@ -195766,6 +195836,9 @@ var MolSysViewerController = class _MolSysViewerController {
         }
         case "interaction_action_result":
           this.groupPanel.updateInteractionCreation(msg.request_id, msg.ok, msg.analysis_name, msg.error_message);
+          break;
+        case "opening_progress":
+          this.groupPanel.updateOpeningProgress(msg);
           break;
         case "system_load_result":
           this.groupPanel.updateSystemLoading(msg.request_id, msg.ok, msg.n_atoms, msg.n_structures, msg.n_sources, msg.error_message);
@@ -202584,7 +202657,7 @@ var PopupReplayLog = class {
     if (!message || typeof message !== "object") return;
     const op4 = operation(message);
     if (!op4) return;
-    if (op4 === "html_export_ready" || op4 === "studio_action_result" || op4 === "measurement_series" || op4 === "show_studio_cycles_still" || op4 === "set_studio_cycles_state" || op4 === "set_movie_state" || op4 === "result_plot_feedback" || op4 === "set_point_placement" || op4 === "system_file_browse_result" || op4 === "system_load_result") return;
+    if (op4 === "html_export_ready" || op4 === "studio_action_result" || op4 === "measurement_series" || op4 === "show_studio_cycles_still" || op4 === "set_studio_cycles_state" || op4 === "set_movie_state" || op4 === "result_plot_feedback" || op4 === "set_point_placement" || op4 === "system_file_browse_result" || op4 === "opening_progress" || op4 === "system_load_result") return;
     if (op4 === "mount_addon_panel" || op4 === "addon_panel_message") return;
     if (isAutomaticBoxClear(message)) return;
     const boxAdd = (value) => value?.op === "add_network_links" && value.options?.tag === BOX_TAG;
@@ -206099,6 +206172,9 @@ function render({ model, el, runtimeSource }) {
     if (message.event === "result_plot_selected") message = { ...message, canvas_mount_id: collectionMountId };
     message = ownStudioCaptureIntent(message, owner, canvas);
     const correlated = message.event === "interaction_context_action" && typeof message.request_id === "string" && message.request_id.trim() !== "";
+    if (correlated && owner === envelopeAdapter.widgetHostEndpoint && ["load_systems", "restore_work_file", "cancel_opening"].includes(String(message.action))) {
+      message = { ...message, canvas_mount_id: collectionMountId };
+    }
     const owned = correlated ? { ...message, _studio_owner_endpoint_id: owner } : message;
     if (message.event !== "interaction_context_action" || message.action !== "save_work_file" && message.action !== "cancel_work_file") {
       return sendToPython(owned);
@@ -206740,7 +206816,7 @@ function render({ model, el, runtimeSource }) {
     if (typeof relayTarget === "string" && relayTarget && relayTarget !== envelopeAdapter.widgetHostEndpoint) {
       const mode = relayTarget === popupMgr.popupEndpointId("canvas") ? "canvas" : relayTarget === popupMgr.popupEndpointId("panel") ? "panel" : null;
       if (!mode) {
-        if (msg.op === "studio_action_result" || msg.op === "measurement_series" || msg.op === "backend_error_occurred" || isFrontendControl(msg)) return;
+        if (msg.op === "studio_action_result" || msg.op === "measurement_series" || msg.op === "system_load_result" || msg.op === "opening_progress" || msg.op === "backend_error_occurred" || isFrontendControl(msg)) return;
         sendLog("error", `[MolSysViewer] relay target is not an open endpoint: ${relayTarget}`);
         return;
       }

@@ -79,7 +79,7 @@ export class PopupReplayLog {
         if (op === "html_export_ready" || op === "studio_action_result" || op === "measurement_series"
             || op === "show_studio_cycles_still" || op === "set_studio_cycles_state"
             || op === "set_movie_state" || op === "result_plot_feedback" || op === "set_point_placement"
-            || op === "system_file_browse_result" || op === "system_load_result") return;
+            || op === "system_file_browse_result" || op === "opening_progress" || op === "system_load_result") return;
         // Addon widget instances belong to one window; navigation mounts its
         // own instance. Replaying another window's ESM/state violates ownership.
         if (op === "mount_addon_panel" || op === "addon_panel_message") return;

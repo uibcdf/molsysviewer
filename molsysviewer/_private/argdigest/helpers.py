@@ -11,6 +11,8 @@ def normalize_viewer_caller(caller: str | None) -> str | None:
     """Keep historical viewer caller paths stable after the viewer package split."""
     if not isinstance(caller, str):
         return caller
+    if caller == "molsysviewer.viewer.load._prepare_open":
+        return "molsysviewer.viewer.load"
     if caller.startswith("molsysviewer.viewer.core."):
         return caller.replace("molsysviewer.viewer.core.", "molsysviewer.viewer.", 1)
 

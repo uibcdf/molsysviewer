@@ -11,6 +11,7 @@ You treat these as public:
 - `molsysviewer.Viewer`
 - `molsysviewer.new_view(...)`
 - `molsysviewer.load_session(...)`
+- `molsysviewer.load_session_async(...)`
 - `molsysviewer.load_project(...)`
 - `molsysviewer.tools.*`
 - `molsysviewer.demo` (demo viewers used by docs and tests)
@@ -686,6 +687,17 @@ the same tag; APIs resolve identity as `(domain, tag)`.
   - `load_session` returns the view containing the saved system and scene.
     Pass `view` to replace an existing view. Factory options in `kwargs`
     configure a newly created view. The stored trajectory determines the file size.
+- `await molsysviewer.load_session_async(path, *, view=None, on_progress=None)`
+  - experimental, additive API for the same MSV contents. Call it on the
+    destination's event loop. It returns a fresh or supplied `View`.
+  - The optional synchronous callback receives detached dictionaries with
+    a `stage` key. The stages are `queued`, `reading_manifest`,
+    `extracting_system`, `reading_system`, `checking_session`, `reading_sources`,
+    `checking_identity` and `checking_scene`. A callback exception aborts preparation.
+  - Task cancellation, supersession, a conflicting edit or closure raises
+    `asyncio.CancelledError`. Native work can finish after cancellation,
+    with its result discarded. Final scene validation and installation run
+    synchronously on the owner. Drawing follows on each connected surface.
 - `await view.save_state_async(path, *, timeout=5.0)` /
   `await view.save_session_async(path, *, timeout=5.0)`
   - explicit live capture from the primary canvas, followed by the same atomic writers

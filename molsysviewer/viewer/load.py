@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from copy import deepcopy
+from dataclasses import dataclass
 from typing import Any, Mapping
 
 import molsysmt as msm
@@ -28,7 +29,128 @@ from ..loaders.load_molsysmt import _commit_molsysmt_load
 from .signals import load_signal_extra as _load_signal_extra
 
 
+@dataclass(frozen=True)
+class _PreparedLoad:
+    payload: tuple
+    records: list
+    identity: dict
+    label: str | None
+    chemical_state: int | None
+
+
+def _load_inputs(molecular_system, selection, structure_indices, label, multiple, labels, mode, structure_pairing):
+    if not isinstance(multiple, bool):
+        raise ValueError("multiple must be a boolean.")
+    if structure_pairing is not None and structure_pairing != "by_index":
+        raise ValueError("structure_pairing must be None or 'by_index'.")
+    if mode not in {"add", "replace", "append_structures", "auto"}:
+        raise ValueError(f"Unsupported load mode: {mode!r}")
+    if multiple:
+        if mode not in {"add", "replace"}:
+            raise ValueError("Multiple independent sources support only mode='add' or 'replace'.")
+        if not isinstance(molecular_system, (list, tuple)) or not molecular_system:
+            raise ValueError("multiple=True requires a nonempty list/tuple of sources.")
+        sources = list(molecular_system)
+        if labels is not None and (
+            not isinstance(labels, (list, tuple))
+            or len(labels) != len(sources)
+            or any(value is not None and not isinstance(value, str) for value in labels)
+        ):
+            raise ValueError("labels must contain one string/None per source.")
+        source_labels = [None] * len(sources) if labels is None else list(labels)
+        selections = _per_source_selectors(selection, len(sources), "selection")
+        frames = _per_source_selectors(structure_indices, len(sources), "structure_indices")
+    else:
+        if labels is not None:
+            raise ValueError("labels requires multiple=True; use label for a single source.")
+        sources, source_labels, selections, frames = [molecular_system], [label], [selection], [structure_indices]
+    return sources, source_labels, selections, frames
+
+
+def _prepare_load(
+    sources,
+    source_labels,
+    selections,
+    frames,
+    syntax,
+    structure_pairing,
+    label,
+    state_index,
+    target,
+    records,
+    checkpoint=None,
+):
+    """Finish conversion, axis validation and identity before touching the destination."""
+    prepared_sources = []
+    offset = int(target.get_n_atoms()) if target is not None else 0
+    for source, source_label, atoms, structures in zip(sources, source_labels, selections, frames):
+        if checkpoint is not None:
+            checkpoint("reading_sources")
+        prepared, record = _prepare_source(
+            source,
+            selection=atoms,
+            structure_indices=structures,
+            syntax=syntax,
+            label=source_label,
+            index=len(records),
+            offset=offset,
+        )
+        prepared_sources.append(prepared)
+        records.append(record)
+        offset = record["stop"]
+    if checkpoint is not None:
+        checkpoint("checking_identity")
+    candidate, identity = _compose_sources(target, prepared_sources, structure_pairing)
+    require_projection_state(candidate, state_index)
+    if target is not None or len(sources) > 1:
+        check_structure_scale(int(candidate.get_n_atoms()), int(candidate.structures.n_structures))
+    payload = (
+        prepared_sources[0]
+        if target is None and len(sources) == 1
+        else (candidate, candidate, "all", "all", None, None)
+    )
+    return _PreparedLoad(payload, records, identity, label, state_index)
+
+
+@digest()
+def _prepare_open(
+    molecular_system,
+    *,
+    selection="all",
+    structure_indices="all",
+    multiple=False,
+    labels=None,
+    label=None,
+    structure_pairing=None,
+    chemical_state="reference",
+    on_progress=None,
+    skip_digestion=False,
+):
+    """Detached opening shares the public load selectors and scientific checks."""
+    inputs = _load_inputs(
+        molecular_system, selection, structure_indices, label, multiple, labels, "replace", structure_pairing
+    )
+    state_index = projection_state_index(chemical_state)
+    if multiple and state_index is not None:
+        raise ValueError("Use an explicit chemical_state with one source.")
+    return _prepare_load(*inputs, "MolSysMT", structure_pairing, label, state_index, None, [], on_progress)
+
+
 class LoadMixin:
+    _opening = None
+
+    def _cancel_opening(self, message="Opening cancelled.", *, endpoint=None, mount=None):
+        job = self._opening
+        if job is None:
+            return
+        if endpoint is not None and (job.key is None or job.key[0] != endpoint):
+            return
+        if mount is not None and (job.key is None or job.key[2] != mount):
+            return
+        from ._opening import OpeningCancelled
+
+        job.cancel(OpeningCancelled(message))
+
     def _reset_load_blocks(self) -> None:
         self._load_blocks = []
         self._load_structure_count = 0
@@ -297,32 +419,11 @@ class LoadMixin:
         ``mode="replace"``. Selection addresses the source as usual. The
         source's reference state and assignments by structure are preserved.
         """
+        self._cancel_opening("A newer load replaced this request.")
         state_index = projection_state_index(chemical_state)
-        if not isinstance(multiple, bool):
-            raise ValueError("multiple must be a boolean.")
-        if structure_pairing is not None and structure_pairing != "by_index":
-            raise ValueError("structure_pairing must be None or 'by_index'.")
-        if mode not in {"add", "replace", "append_structures", "auto"}:
-            raise ValueError(f"Unsupported load mode: {mode!r}")
-        if multiple:
-            if mode not in {"add", "replace"}:
-                raise ValueError("Multiple independent sources support only mode='add' or 'replace'.")
-            if not isinstance(molecular_system, (list, tuple)) or not molecular_system:
-                raise ValueError("multiple=True requires a nonempty list/tuple of sources.")
-            sources = list(molecular_system)
-            if labels is not None and (
-                not isinstance(labels, (list, tuple))
-                or len(labels) != len(sources)
-                or any(value is not None and not isinstance(value, str) for value in labels)
-            ):
-                raise ValueError("labels must contain one string/None per source.")
-            source_labels = [None] * len(sources) if labels is None else list(labels)
-            selections = _per_source_selectors(selection, len(sources), "selection")
-            frames = _per_source_selectors(structure_indices, len(sources), "structure_indices")
-        else:
-            if labels is not None:
-                raise ValueError("labels requires multiple=True; use label for a single source.")
-            sources, source_labels, selections, frames = [molecular_system], [label], [selection], [structure_indices]
+        sources, source_labels, selections, frames = _load_inputs(
+            molecular_system, selection, structure_indices, label, multiple, labels, mode, structure_pairing
+        )
         if mode == "auto":
             mode = self._auto_load_mode(
                 molecular_system,
@@ -365,24 +466,15 @@ class LoadMixin:
         offset = int(target.get_n_atoms()) if target is not None else 0
         if target is not None and (not records or sum(record["n_atoms"] for record in records) != offset):
             records = [_load_record(target, label=self._last_label)]
-        prepared_sources = []
-        for source, source_label, atoms, structures in zip(sources, source_labels, selections, frames):
-            prepared, record = _prepare_source(
-                source,
-                selection=atoms,
-                structure_indices=structures,
-                syntax=syntax,
-                label=source_label,
-                index=len(records),
-                offset=offset,
-            )
-            prepared_sources.append(prepared)
-            records.append(record)
-            offset = record["stop"]
-        candidate, identity = _compose_sources(target, prepared_sources, structure_pairing)
-        require_projection_state(candidate, state_index)
-        if target is not None or len(sources) > 1:
-            check_structure_scale(int(candidate.get_n_atoms()), int(candidate.structures.n_structures))
+        prepared = _prepare_load(
+            sources, source_labels, selections, frames, syntax, structure_pairing, label, state_index, target, records
+        )
+        self._commit_load(prepared, mode=mode)
+
+    def _commit_load(self, prepared, *, mode):
+        candidate = prepared.payload[0]
+        target = self._molsys if mode == "add" else None
+        label, records = prepared.label, prepared.records
         if target is not None:
             # Preflight existing query recipes on the detached candidate.
             for region in self._regions.values():
@@ -401,21 +493,11 @@ class LoadMixin:
                 self._reset_viewer(awaiting_structure=True)
             else:
                 self.trajectory_plot._check_structure_axis(candidate.structures.n_structures)
-            prepared = (
-                prepared_sources[0]
-                if len(sources) == 1
-                else (
-                    candidate,
-                    candidate,
-                    "all",
-                    "all",
-                    None,
-                    None,
-                )
+            _commit_molsysmt_load(
+                self, prepared.payload, label=label, chemical_state=prepared.chemical_state, identity=prepared.identity
             )
-            _commit_molsysmt_load(self, prepared, label=label, chemical_state=state_index, identity=identity)
             self._last_label = label
-        if target is not None or len(sources) > 1:
+        if target is not None or len(records) > 1:
             # Original indices now belong to a named source, not one global
             # original-system mapper. Runtime indices always address whole.
             self._atom_index_mapper = self._structure_index_mapper = None

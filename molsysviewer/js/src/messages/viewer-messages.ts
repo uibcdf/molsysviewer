@@ -32,6 +32,14 @@ export type SystemFileBrowseResult = {
     next_cursor?: [number, string, string] | null;
 };
 
+export type OpeningProgress = {
+    op: "opening_progress";
+    action: "load_systems" | "restore_work_file";
+    request_id: string;
+    stage: "queued" | "reading_manifest" | "extracting_system" | "reading_system" | "checking_session"
+        | "reading_sources" | "checking_identity" | "checking_scene";
+};
+
 export type SystemSyncStateMessage = {
     op: "set_system_sync_state";
     state: "synchronized" | "editing" | "syncing" | "pending" | "sync_failed" | "uncertain" | "closed";
@@ -1033,6 +1041,7 @@ export type KnownViewerMessage =
     AddPharmacophoreMessage |
     { op: "interaction_action_result"; request_id: number; ok: boolean; analysis_name?: string; error_message?: string } |
     { op: "system_load_result"; request_id: string; ok: boolean; n_atoms?: number; n_structures?: number; n_sources?: number; error_message?: string } |
+    OpeningProgress |
     SystemFileBrowseResult |
     { op: "studio_action_result"; action: string; request_id: string; domain: string; ok: boolean; error_message?: string;
         image_data_uri?: string; image_progress?: number; illumination?: import("../plugin/image-illumination").IlluminationRecord;

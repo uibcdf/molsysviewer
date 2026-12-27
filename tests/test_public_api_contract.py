@@ -63,6 +63,7 @@ def test_snapshot_is_deterministic_and_does_not_depend_on_object_addresses(curre
         "view.save_session",
         "view.save_session_async",
         "molsysviewer.load_session",
+        "molsysviewer.load_session_async",
         "view.addons.manager.presentations.prepare",
         "view.export.configure_cycles_still",
         "view.export.configure_live_cycles_still",

@@ -265,6 +265,7 @@ class View(
         """Detach ownership and retain independently retryable cleanup actions."""
         actions = [
             ("viewer membership", lambda: _detach_closed_view(self)),
+            ("pending molecular opening", self._cancel_opening),
             ("pending work-file saves", self._work_file_saves.close),
             ("pending frontend requests", self._frontend_requests.close),
             ("pending PNG requests", self._image_requests.close),
@@ -2037,7 +2038,10 @@ class View(
                 and not self._is_read_only_addon_request(content)
                 and not (
                     event == "interaction_context_action"
-                    and (content.get("action") == "cancel_work_file" or content.get("action") in _CYCLES_STILL_ACTIONS)
+                    and (
+                        content.get("action") in ("cancel_work_file", "cancel_opening")
+                        or content.get("action") in _CYCLES_STILL_ACTIONS
+                    )
                 )
             ):
                 self._system_edits._notify(self)
@@ -2095,6 +2099,7 @@ class View(
                     stacklevel=2,
                 )
                 return
+            self._cancel_opening(endpoint=endpoint_id)
             self._work_file_saves.cancel_endpoint(endpoint_id)
             if self.movie._studio is not None:
                 self.movie._studio.cancel_endpoint(endpoint_id)

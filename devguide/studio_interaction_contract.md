@@ -329,8 +329,9 @@ independent scientific statuses, not consequences of Show/Hide.
 `WorkFileControls` owns a persistent path/format/overwrite draft in Export.
 It reuses `studio_action_result` with domain `export`, matching request and
 action before unlocking controls. Replies are transient and not replayed.
-Save and restore call the existing public owners: `view.save_state`,
-`view.load_state`, `view.save_session`, `load_session(..., view=view)`.
+State and session saves use the same capture and persistence services as
+Python. State restore calls `view.load_state`. Session restore shares
+the MSV reader and scene validation with the Python session loaders.
 The filesystem is explicitly the Python host, never the browser filesystem;
 large session bytes stay off the widget transport. A restore requires explicit
 confirmation, replaces the scene and clears history; session restore also
@@ -340,6 +341,25 @@ is an interactive guard, not a lock against concurrent external writers.
 State restoration requires a loaded matching system, preserving the owner's
 identity warning contract. Session files remain experimental and unbounded in
 size. Hosts without Python authority disable both file workflows.
+
+### Opening a system or session
+
+In a live notebook or Qt panel, an initial load, independent replacement
+or MSV restore stages data apart from the committed `View`. Two shared
+readers let the next request start while a cancelled native call finishes.
+The owning loop checks the destination again before applying the candidate.
+Composition into a loaded system and trajectory append depend on the live
+axes and stay synchronous. Offline Python dispatch also remains synchronous.
+
+Only the requesting panel sees `opening_progress` and can send
+`cancel_opening` for that request ID, endpoint and canvas mount.
+**Cancel opening** becomes available on progress and disappears at
+`checking_scene`, when validation and installation run synchronously.
+Only a matching `system_load_result` or `studio_action_result` ends the
+request. Progress and verdicts stay out of replay. A newer opening,
+conflicting scene edit, reset or loss of the requester prevents late
+installation. Once installed, ordinary structure delivery and drawing
+have their own lifetimes. See the [opening controls](../tests/test_async_opening.py).
 
 Native folded examples cover loading interpretation, structure calculation
 versus display coverage, participant modes, fixed versus moving shape anchors,

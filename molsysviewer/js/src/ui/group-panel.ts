@@ -746,6 +746,11 @@ export class GroupPanel {
         this.loadPanel?.open();
     }
 
+    updateOpeningProgress(message: import("../messages/viewer-messages").OpeningProgress): void {
+        if (message.action === "load_systems") this.loadPanel?.updateOpeningProgress(message);
+        if (message.action === "restore_work_file") this.exportPanel.updateOpeningProgress(message);
+    }
+
     updateSystemLoading(requestId: string, ok: boolean, atoms?: number, structures?: number, sources?: number, error?: string): void {
         const matched = this.loadPanel?.updateResult(requestId, ok, atoms, structures, sources, error);
         if (matched && ok && (atoms ?? 0) > 0) {

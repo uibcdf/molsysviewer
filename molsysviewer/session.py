@@ -25,13 +25,17 @@ session would warn that its own structure was not the one its own state was writ
 
 from __future__ import annotations
 
+import asyncio
 import json
 import os
 import shutil
 import stat
 import tempfile
 import zipfile
+from dataclasses import dataclass
+from functools import partial
 from pathlib import Path, PurePosixPath, PureWindowsPath
+from threading import get_ident
 from typing import Any
 
 from depdigest import dep_digest
@@ -129,7 +133,7 @@ def _read_manifest(archive: zipfile.ZipFile) -> dict:
     return manifest
 
 
-def _validate_session_scene(molsys: Any, state: dict, chemical_state: int | None) -> None:
+def _validate_session_scene(molsys: Any, state: dict, chemical_state: int | None, *, identity=None) -> None:
     """Restore an isolated scene before an existing destination is changed.
 
     Borrow the incoming system rather than copying its trajectory. The scene
@@ -141,6 +145,8 @@ def _validate_session_scene(molsys: Any, state: dict, chemical_state: int | None
     with View() as candidate:
         candidate._chemical_state = chemical_state
         candidate.apply_system_edit(molsys, load_blocks="collapse", interactions_policy="preserve")
+        if identity is not None:
+            candidate._structure_identity_memo = ((id(molsys), identity["n_atoms"]), identity)
         if state.get("sources") is not None and candidate._prepare_source_import(state["sources"]) is None:
             raise SessionFormatError("Session source maps refer to a different ordered molecular system.")
         # This owner is already isolated; use the same authoritative restore
@@ -250,15 +256,48 @@ def load_session(
     replaced after validating the scientific manifest. Factory options in ``kwargs``
     configure a newly created viewer; the complete session system is always loaded.
     """
-    import molsysmt as msm
-
     from .new_view import new_view
-    from .viewer._movie_timeline import _MovieTimeline
 
     if "chemical_state" in kwargs:
         raise ValueError(
             "A session uses its recorded chemical state. Load a system directly to select a different state."
         )
+    if view is not None:
+        view._cancel_opening("A newer session replaced this request.")
+    session = _read_session(path)
+    if view is not None:
+        _validate_session_scene(session.molsys, session.state, session.chemical_state)
+    restored = new_view(view=view, **kwargs)
+    try:
+        restored.load(session.molsys, mode="replace", chemical_state=session.projection)
+        _restore_session_scene(restored, session, replacing=view is not None)
+    except Exception:
+        if view is None:
+            restored.close()
+        raise
+    return restored
+
+
+@dataclass(frozen=True)
+class _Session:
+    molsys: Any
+    state: dict
+    chemical_state: int | None
+    timeline: Any
+    title: str
+
+    @property
+    def projection(self):
+        return "reference" if self.chemical_state is None else self.chemical_state
+
+
+def _read_session(path, checkpoint=None):
+    import molsysmt as msm
+
+    from .viewer._movie_timeline import _MovieTimeline
+
+    if checkpoint:
+        checkpoint("reading_manifest")
     source = Path(path)
     with zipfile.ZipFile(source) as archive:
         manifest = _read_manifest(archive)
@@ -289,7 +328,14 @@ def load_session(
             # Keep portable nested names while the reader uses one fixed file.
             target = Path(workspace) / _STRUCTURE_MEMBER
             with archive.open(structure_entry) as incoming, target.open("xb") as output:
-                shutil.copyfileobj(incoming, output)
+                if checkpoint is None:
+                    shutil.copyfileobj(incoming, output)
+                else:
+                    checkpoint("extracting_system")
+                    while chunk := incoming.read(1024 * 1024):
+                        checkpoint(None)
+                        output.write(chunk)
+                    checkpoint("reading_system")
             structure_path = str(target)
             if manifest.get("interaction_analyses") is not None:
                 reader = getattr(getattr(msm, "h5msm", None), "read", None)
@@ -299,6 +345,8 @@ def load_session(
             else:
                 molsys = msm.convert(structure_path, to_form="molsysmt.MolSys")
 
+    if checkpoint:
+        checkpoint("checking_session")
     try:
         require_projection_state(molsys, chemical_state)
     except ArgumentError as error:
@@ -328,29 +376,84 @@ def load_session(
         except ValueError as error:
             raise SessionFormatError(f"Movie recipe does not match the session: {error}") from error
 
-    if view is not None:
-        _validate_session_scene(molsys, state, chemical_state)
+    return _Session(molsys, state, chemical_state, timeline, manifest.get("view_metadata", {}).get("title", "Untitled"))
 
-    restored = new_view(view=view, **kwargs)
+
+def _restore_session_scene(restored, session, *, replacing):
+    state, timeline = session.state, session.timeline
+    if state.get("sources") is not None and restored._prepare_source_import(state["sources"]) is None:
+        raise SessionFormatError("Session source maps refer to a different ordered molecular system.")
+    restored.import_state(state)
+    if replacing:
+        # Scene import can intentionally retain an existing camera. An
+        # MSV replaces the entire session, including absent fields.
+        recorded_view = state.get("view")
+        camera = recorded_view.get("camera") if isinstance(recorded_view, dict) else None
+        if not isinstance(camera, dict) or not camera:
+            restored.camera._reset_for_session()
+    if timeline is not None:
+        restored.movie._install_timeline(timeline)
+    elif replacing:
+        restored.movie.clear(skip_digestion=True)
+    restored.title = session.title
+
+
+def _prepare_session(path, checkpoint):
+    from .viewer.load import _prepare_open
+
+    session = _read_session(path, checkpoint)
+    prepared = _prepare_open(session.molsys, chemical_state=session.projection, on_progress=checkpoint)
+    return session, prepared
+
+
+def _install_session(view, candidate):
+    session, prepared = candidate
+    # Validate the exact converted system and its live fingerprint before
+    # retiring any existing handles, history, or structural transfer.
+    _validate_session_scene(prepared.payload[0], session.state, session.chemical_state, identity=prepared.identity)
+    view._commit_load(prepared, mode="replace")
+    _restore_session_scene(view, session, replacing=True)
+    return view
+
+
+@dep_digest("molsysmt")
+@signal(tags=["state", "factory"])
+@digest()
+async def load_session_async(
+    path: str | os.PathLike[str], *, view: Any = None, on_progress=None, skip_digestion: bool = False
+) -> Any:
+    """Open an MSV on the caller's event loop, optionally replacing an existing View.
+
+    Await the operation on the owning loop. A synchronous ``on_progress``
+    callback receives a fresh dictionary containing the current ``stage``.
+    Cancel the asyncio task during preparation to keep the committed scene.
+    A later opening, a changed destination or closure cancels pending work.
+    Native readers may finish their current call before releasing input.
+    The final scene check and installation are synchronous. The return value
+    is the loaded View. Drawing on connected canvases follows independently.
+    """
+    from .viewer import View
+    from .viewer._opening import Opening, OpeningCancelled
+
+    restored = View() if view is None else view
+    loop = asyncio.get_running_loop()
     try:
-        restored.load(molsys, mode="replace", chemical_state="reference" if chemical_state is None else chemical_state)
-        if state.get("sources") is not None and restored._prepare_source_import(state["sources"]) is None:
-            raise SessionFormatError("Session source maps refer to a different ordered molecular system.")
-        restored.import_state(state)
-        if view is not None:
-            # Scene import can intentionally retain an existing camera. An
-            # MSV replaces the entire session, including absent fields.
-            recorded_view = state.get("view")
-            camera = recorded_view.get("camera") if isinstance(recorded_view, dict) else None
-            if not isinstance(camera, dict) or not camera:
-                restored.camera._reset_for_session()
-        if timeline is not None:
-            restored.movie._install_timeline(timeline)
-        elif view is not None:
-            restored.movie.clear(skip_digestion=True)
-        restored.title = manifest.get("view_metadata", {}).get("title", "Untitled")
-    except Exception:
+        if restored._widget is not None:
+            owner = restored._notebook_callbacks or restored._widget
+            if getattr(owner, "_callback_thread_ident", get_ident()) != get_ident():
+                raise RuntimeError("Open a session on the attached view's owner thread.")
+        with restored._system_edits._locked():
+            job = Opening(
+                restored, partial(_prepare_session, path), post=loop.call_soon_threadsafe, progress=on_progress
+            )
+        try:
+            await asyncio.wrap_future(job.ready)
+            return job.apply(_install_session)
+        except OpeningCancelled as error:
+            raise asyncio.CancelledError(str(error)) from error
+        finally:
+            job.retire()
+    except BaseException:
         if view is None:
             restored.close()
         raise
-    return restored

@@ -28,6 +28,9 @@ export class LoadPanel implements StudioPanel {
     open(): void { this.controls?.open(); }
     setDemos(keys: string[]): void { this.controls?.setDemos(keys); }
     isPending(): boolean { return this.controls?.isPending() ?? false; }
+    updateOpeningProgress(message: import("../../messages/viewer-messages").OpeningProgress): void {
+        this.controls?.updateOpeningProgress(message);
+    }
     setSystemAvailable(available: boolean): void {
         this.controls?.setSystemAvailable(available);
         if (this.inspect) this.inspect.style.display = available ? "" : "none";
