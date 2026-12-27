@@ -829,6 +829,7 @@ class SceneMixin:
         self._cancel_opening("The view was reset.")
         self._cancel_binary_structure_stream("viewer reset")
         self._molecular_projection_revision += 1
+        self._discard_topology_projection()
         self.movie._invalidate_observation()
         self._current_molecular_projection = None
         self._display_settings.has_molecular_system = False

@@ -193,7 +193,7 @@ def _descriptor(
 
 
 def serialize_array_native_molsys(
-    molsys: Any, *, chemical_state: int | None = None, topology_buffer_limit: int | None = None
+    molsys: Any, *, chemical_state: int | None = None, topology_buffer_limit: int | None = None, _reuse=None
 ) -> ArrayNativeMolSysPayload:
     """Prepare a complete materialized MolSys without structural nested lists."""
 
@@ -247,19 +247,26 @@ def serialize_array_native_molsys(
         descriptors.append(_descriptor(time, kind="time", units="ps", buffer_index=len(arrays)))
         arrays.append(time)
 
-    topology_buffers = ()
-    static = None
-    if topology_buffer_limit is not None:
+    reused = _reuse.lookup() if _reuse is not None else None
+    if reused is not None:
         require_projection_state(molsys, chemical_state)
-        try:
-            rows, columns = project_topology(molsys, chemical_state)
-            topology, topology_buffers = encode_topology(rows, columns, topology_buffer_limit)
-            static = {"topology": topology}
-        except UnsupportedTopology:
-            # Fall back before sending any buffers, retaining typed structures.
-            pass
-    if static is None:
-        static = serialize_static_molsys_payload(molsys, n_atoms, chemical_state=chemical_state)
+        static, topology_buffers = reused
+    else:
+        topology_buffers = ()
+        static = None
+        if topology_buffer_limit is not None:
+            require_projection_state(molsys, chemical_state)
+            try:
+                rows, columns = project_topology(molsys, chemical_state)
+                topology, topology_buffers = encode_topology(rows, columns, topology_buffer_limit)
+                static = {"topology": topology}
+            except UnsupportedTopology:
+                # Fall back before sending any buffers, retaining typed structures.
+                pass
+        if static is None:
+            static = serialize_static_molsys_payload(molsys, n_atoms, chemical_state=chemical_state)
+        if _reuse is not None:
+            _reuse.store(static, topology_buffers)
     metadata = {
         "protocol_version": ARRAY_NATIVE_PROTOCOL_VERSION,
         "n_atoms": n_atoms,

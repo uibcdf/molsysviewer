@@ -221,6 +221,110 @@ def cold_switches(report, browser_rss):
     }
 
 
+def _launch(folder: Path, *, tabs):
+    cmd = _read(folder / "command-result.json")
+    inputs = _read(folder / "baseline-inputs.json")
+    report = _read(folder / "observations.json")
+    _require(cmd["profile"] == ("collection-budget" if tabs else "scale-baseline"), "Wrong receiving profile")
+    _require(REQUIRED_MODULES <= inputs["modules"].keys(), "Missing module identity")
+    cleanup = cmd["process_cleanup"]
+    _require(
+        cmd["state"] == "completed"
+        and cmd["exit_code"] == cmd["browser_exit_code"] == 0
+        and not cleanup["survivors"]
+        and not cleanup["errors"]
+        and report["outcome"] == "passed",
+        f"{folder.name} failed or leaked processes",
+    )
+    renderer = report["renderer"] if tabs else report["open"]["native"]["renderer"]
+    _require("RTX 2080 Ti" in renderer and "NVIDIA" in renderer, "Unexpected renderer")
+    identity = {
+        "node": cmd["node_runtime"]["sha256"],
+        "chrome": report["chrome"],
+        "renderer": renderer,
+        "runtime": inputs["runtime"],
+        "modules": {k: v[1] for k, v in inputs["modules"].items()},
+    }
+    peaks = cmd["peak_bytes"]
+    _require(all(peaks[k] > 0 for k in ("samples", "process_rss", "browser_rss", "tree_rss")), "Missing RSS samples")
+    viewport = report["viewport"]
+    if tabs:
+        _require(
+            viewport == {"width": 1920, "height": 1080} and report["kernel"]["runtime"] == inputs["runtime"],
+            "Inconsistent tab window or runtime",
+        )
+    return identity, peaks, report
+
+
+def _preparation(kernel, version, cached):
+    rows = kernel["preparation"]
+    _require(len(rows) == SWITCHES + 1, "Expected the initial view and every switch")
+    calls = ["serialize_static_molsys_payload"] if version == 1 else ["project_topology", "encode_topology"]
+    digest = rows[0]["sha256"]
+    _require(len(digest) == 64 and all(c in "0123456789abcdef" for c in digest), "Invalid packet identity")
+    for i, row in enumerate(rows):
+        _require(
+            row["view"] == ("B" if i % 2 else "A")
+            and row["version"] == version
+            and row["sha256"] == digest
+            and row["calls"] == ([] if cached and i >= 2 else calls)
+            and isfinite(row["ms"])
+            and row["ms"] > 0,
+            f"Unexpected topology preparation {i}",
+        )
+    before, after = kernel["before_close"], kernel["after_close"]
+    if cached:
+        _require(
+            0 < before["bytes"] <= 64 * 1024**2
+            and before == dict(entries=2, bytes=before["bytes"], hits=SWITCHES - 1, misses=2, evictions=0, oversized=0)
+            and after == dict(before, entries=0, bytes=0),
+            "Unexpected topology residency or retention",
+        )
+    else:
+        _require(before is None and after is None, "Cache active on the control")
+    return {
+        "sha256": digest,
+        "first_ms": [round(row["ms"], 3) for row in rows[:2]],
+        "repeat_median_ms": round(median(row["ms"] for row in rows[2:]), 3),
+        "bytes": before["bytes"] if cached else 0,
+    }
+
+
+def summarize_reuse(root: Path):
+    """Compare the four 181L notebook runs before interpreting their timings."""
+    cache_module = "molsysviewer.transport._topology_cache"
+    result = {}
+    for version in (1, 2):
+        packet = None
+        for cached in (False, True):
+            name = f"v{version}" + ("-cache" if cached else "")
+            identity, peaks, report = _launch(root / name, tabs=True)
+            for module in ("array_native_molsys", "_typed_topology", "_static_topology"):
+                _require(f"molsysviewer.loaders.{module}" in identity["modules"], "Missing encoder identity")
+            cache = identity["modules"].pop(cache_module, None)
+            _require(bool(cache) == cached, "Unexpected topology cache module")
+            if cached:
+                _require(result.setdefault("cache_module", cache) == cache, "Different cache source")
+            _require(result.setdefault("identity", identity) == identity, "Different launch inputs")
+            witnesses = report["witnesses"]
+            sites = witnesses["A"]["sites"]
+            _require(
+                len(sites) == 4
+                and all(len(r) == 3 and all(isfinite(x) for x in r) for r in sites)
+                and witnesses["B"]["sites"] == sites
+                and all(witnesses[key]["camera"]["position"] for key in ("A", "B"))
+                and result.setdefault("witnesses", witnesses) == witnesses,
+                "Different camera or coordinates",
+            )
+            preparation = _preparation(report["kernel"], version, cached)
+            if packet is not None:
+                _require(preparation["sha256"] == packet, "Cache changed the molecular packet")
+            packet = preparation["sha256"]
+            switches = cold_switches(report, peaks["browser_rss"])
+            result[name] = dict(switches, preparation=preparation, peaks=peaks)
+    return result
+
+
 def summarize(root: Path):
     result = {}
     kernels = set()
@@ -228,48 +332,17 @@ def summarize(root: Path):
         trials = []
         for index in range(1, 2 if size == "tabs" else 4):
             folder = root / f"{size}-{index}"
-            cmd = _read(folder / "command-result.json")
-            inputs = _read(folder / "baseline-inputs.json")
-            report = _read(folder / "observations.json")
             tabs = size == "tabs"
-            _require(cmd["profile"] == ("collection-budget" if tabs else "scale-baseline"), "Wrong receiving profile")
-            _require(REQUIRED_MODULES <= inputs["modules"].keys(), "Missing module identity")
-            cleanup = cmd["process_cleanup"]
-            _require(
-                cmd["state"] == "completed"
-                and cmd["exit_code"] == cmd["browser_exit_code"] == 0
-                and not cleanup["survivors"]
-                and not cleanup["errors"]
-                and report["outcome"] == "passed",
-                f"{folder.name} failed or leaked processes",
-            )
-            renderer = report["renderer"] if tabs else report["open"]["native"]["renderer"]
-            _require("RTX 2080 Ti" in renderer and "NVIDIA" in renderer, "Unexpected renderer")
-            identity = {
-                "node": cmd["node_runtime"]["sha256"],
-                "chrome": report["chrome"],
-                "renderer": renderer,
-                "runtime": inputs["runtime"],
-                "modules": {k: v[1] for k, v in inputs["modules"].items()},
-            }
+            identity, peaks, report = _launch(folder, tabs=tabs)
             _require(result.setdefault("identity", identity) == identity, "Mixed runtime, browser or module identities")
-            peaks = cmd["peak_bytes"]
-            _require(
-                all(peaks[k] > 0 for k in ("samples", "process_rss", "browser_rss", "tree_rss")), "Missing RSS samples"
-            )
-            viewport = report["viewport"]
             if tabs:
-                _require(
-                    viewport == {"width": 1920, "height": 1080} and report["kernel"]["runtime"] == inputs["runtime"],
-                    "Inconsistent tab window or runtime",
-                )
                 result["tabs"] = dict(cold_switches(report, peaks["browser_rss"]), peaks=peaks)
                 continue
-            _require(viewport == {"width": 1440, "height": 1100}, "Inconsistent HP35 viewport")
+            _require(report["viewport"] == {"width": 1440, "height": 1100}, "Inconsistent HP35 viewport")
             pid = report["timing"]["pid"]
             _require(pid not in kernels, "Repeated HP35 kernel")
             kernels.add(pid)
-            sample = _opening(report, folder, size, inputs["runtime"])
+            sample = _opening(report, folder, size, identity["runtime"])
             trials.append(dict(sample, peaks=peaks))
             scene = report["scene"]
             signature = {key: scene[key] for key in ("width", "height", "camera", "png")}
@@ -285,4 +358,6 @@ def summarize(root: Path):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("root", type=Path)
-    print(json.dumps(summarize(parser.parse_args().root), indent=2, allow_nan=False))
+    parser.add_argument("--reuse", action="store_true", help="Compare the four 181L cache controls.")
+    args = parser.parse_args()
+    print(json.dumps((summarize_reuse if args.reuse else summarize)(args.root), indent=2, allow_nan=False))

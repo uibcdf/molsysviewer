@@ -149,14 +149,20 @@ try {
             const current = [...host.children].find(node => node.dataset.molsysviewerCollectionCanvas === host.dataset.activeViewId);
             const controller = window.collectionControllers.get(current.querySelector('[data-molsysviewer-canvas-output]'));
             const gl = controller.plugin.canvas3d.webgl.gl;
+            const structure = controller.getStructureData();
+            const { x, y, z } = structure.models[0].atomicConformation;
+            const sites = [0, 5, 15, structure.elementCount - 1].map(i => [x[i], y[i], z[i]]);
             return { viewer: controller.model.get('runtime_viewer_id'), target: window.stagedTarget,
                 runtime: controller.model.get('runtime_bundle_digest'), bytes: window.stagedBytes,
+                sites, camera: controller.getCameraSnapshot(),
                 controllers: window.retiredControllers.length,
                 renderer: gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL) };
         });
         const initial = await surface();
         const { renderer } = initial;
         const ids = { A: initial.viewer };
+        const witnesses = { A: { sites: initial.sites, camera: initial.camera } };
+        assert.ok(initial.sites.flat().every(Number.isFinite));
         assert.equal(initial.controllers, 1);
         assert.equal(initial.runtime, inputs.runtime);
         assert.match(renderer, /NVIDIA.*RTX 2080 Ti/);
@@ -173,6 +179,11 @@ try {
             assert.equal(sample.renderer, renderer);
             assert.equal(sample.viewer, ids[name]);
             assert.equal(sample.target, sample.viewer);
+            assert.deepEqual(sample.sites, initial.sites);
+            witnesses[name] ??= { sites: sample.sites, camera: sample.camera };
+            for (const key of ['position', 'target', 'up']) {
+                assert.ok(sample.camera[key].every((x, i) => Math.abs(x - witnesses[name].camera[key][i]) < 1e-5));
+            }
             assert.equal(sample.controllers, index + 2, "a cold switch must create a new controller");
             assert.equal(sample.bytes.length, 2);
             const bytes = sample.bytes.reduce((a, b) => a + b, 0);
@@ -194,7 +205,7 @@ try {
         assert.equal(retained, 0, "Controllers retained after tab teardown and GC");
         assert.equal(await page.locator('[data-molsysviewer-canvas-output]').count(), 0);
         assert.deepEqual(errors, []);
-        await writeFile(`${output}/observations.json`, JSON.stringify({renderer, limit, draws, kernel, retained,
+        await writeFile(`${output}/observations.json`, JSON.stringify({renderer, limit, draws, kernel, retained, witnesses,
             heap: { opened, closed }, viewport: page.viewportSize(), chrome: browser.version(),
             outcome: draws.length === 30 && draws.every(row => row.bytes <= limit && row.ms <= 7732.12)
                 ? 'passed' : 'budget_exceeded'}));

@@ -14,7 +14,7 @@ from pathlib import Path
 from time import perf_counter_ns
 
 from molsysviewer.loaders._typed_topology import encode_topology, project_topology
-from molsysviewer.loaders.array_native_molsys import serialize_static_molsys_payload
+from molsysviewer.loaders.array_native_molsys import serialize_array_native_molsys, serialize_static_molsys_payload
 
 import molsysviewer as msv
 
@@ -63,9 +63,76 @@ def _sample(version, view, work):
     }
 
 
-def measure(session, sha256):
+def _measure_reuse(view, sha256, *, typed_first=False):
+    """Time full preparation on one loaded system, without any renderer or wire time."""
+    import resource
+
+    samples = {}
+    with msv.View() as other, msv.Viewer(view, other) as owner:
+        cache = owner._topology_cache
+        if cache is None:
+            raise ValueError("Set MOLSYSVIEWER_EXPERIMENTAL_TOPOLOGY_CACHE=1 before running --reuse.")
+        for version in (2, 1) if typed_first else (1, 2):
+            limit = 16 * 1024 * 1024 if version == 2 else None
+            case = samples[version] = {}
+            cache.clear()
+            for phase in ("uncached", "miss", "hit"):
+                if phase == "hit":
+                    owner.activate_view(other)
+                    owner.activate_view(view)
+                gc.collect()
+                start = perf_counter_ns()
+                request = (
+                    None if phase == "uncached" else cache.request(view, view._current_molecular_projection, limit)
+                )
+                payload = serialize_array_native_molsys(
+                    view.molsys, chemical_state=view._chemical_state, topology_buffer_limit=limit, _reuse=request
+                )
+                case[phase + "_ms"] = (perf_counter_ns() - start) / 1e6
+                if payload.metadata.get("topology", {}).get("version", 1) != version:
+                    raise ValueError("Requested topology variant was not delivered.")
+                digest = hashlib.sha256(_compact(payload.metadata))
+                for buffer in (*payload.topology_buffers, *payload.buffers):
+                    digest.update(buffer)
+                if case.setdefault("sha256", digest.hexdigest()) != digest.hexdigest():
+                    raise ValueError("Reactivation changed the molecular payload.")
+                del payload, buffer
+            case["bytes"] = cache.info()["bytes"]
+        before = cache.info()
+        if (before["misses"], before["hits"], before["entries"]) != (2, 2, 1):
+            raise ValueError(f"Unexpected cache lifetime {before}")
+    if cache.info()["bytes"] or cache.info()["entries"]:
+        raise ValueError("The closed collection retained topology.")
+    return {
+        "session": sha256,
+        "pid": os.getpid(),
+        "n_atoms": view.molsys.get_n_atoms(),
+        "n_structures": view.molsys.structures.n_structures,
+        "peak_rss_kib_linux": resource.getrusage(resource.RUSAGE_SELF).ru_maxrss,
+        "samples": samples,
+        "source": {
+            name: hashlib.sha256(Path(sys.modules[name].__file__).read_bytes()).hexdigest()
+            for name in (
+                "molsysmt",
+                "molsysmt._rust",
+                "molsysviewer",
+                "molsysviewer.session",
+                "molsysviewer.viewer.collection",
+                "molsysviewer.transport._topology_cache",
+                "molsysviewer.loaders.array_native_molsys",
+                "molsysviewer.loaders._typed_topology",
+                "molsysviewer.loaders._static_topology",
+            )
+        },
+    }
+
+
+def measure(session, sha256, reuse=False, typed_first=False):
     if hashlib.sha256(session.read_bytes()).hexdigest() != sha256:
         raise ValueError("Session checksum differs from the requested input.")
+    if reuse:
+        with msv.load_session(session) as view:
+            return _measure_reuse(view, sha256, typed_first=typed_first)
     decoder = Path(__file__).resolve().parents[2] / "molsysviewer/js/tests/perf/topology-transfer.mjs"
     samples = {1: [], 2: []}
     with tempfile.TemporaryDirectory(prefix="msv-topology-") as scratch, msv.load_session(session) as view:
@@ -105,4 +172,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("session", type=Path)
     parser.add_argument("sha256")
+    parser.add_argument(
+        "--reuse", action="store_true", help="Compare uncached, first and repeated serialization on Linux."
+    )
+    parser.add_argument("--typed-first", action="store_true", help="Measure v2 before v1 in --reuse mode.")
     print(json.dumps(measure(**vars(parser.parse_args())), indent=2, allow_nan=False))

@@ -572,6 +572,7 @@ class SystemEditsManager:
         view._cancel_binary_structure_stream("managed molecular edit")
         # Do not let a stale lazy projection serialize the mutated live target.
         view._current_molecular_projection = None
+        view._discard_topology_projection()
         with self._internal():
             try:
                 view.history.clear(skip_digestion=True)

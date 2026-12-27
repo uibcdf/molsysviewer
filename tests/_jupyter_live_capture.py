@@ -663,6 +663,8 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
                     "molsysviewer.loaders._static_topology",
                     "molsysviewer.loaders._typed_topology",
                 )
+            if profile == "collection-budget" and os.environ.get("MOLSYSVIEWER_EXPERIMENTAL_TOPOLOGY_CACHE") == "1":
+                modules += ("molsysviewer.transport._topology_cache",)
             if profile in ("collection-tabs", "collection-popups", "collection-mixed"):
                 modules += (
                     "molsysviewer.project",

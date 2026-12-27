@@ -1176,6 +1176,11 @@ class View(
             return None
         return max_buffer_bytes
 
+    def _discard_topology_projection(self):
+        owner = self._viewer
+        if owner is not None and owner._topology_cache is not None:
+            owner._topology_cache.discard(self.id)
+
     def _new_lazy_molecular_projection(
         self,
         *,
@@ -1184,6 +1189,7 @@ class View(
         if self._molsys is None:
             raise ValueError("No molecular system is available for projection.")
         self._molecular_projection_revision += 1
+        self._discard_topology_projection()
         self.movie._invalidate_observation()
         revision = self._molecular_projection_revision
         molsys = self._molsys
@@ -1262,6 +1268,7 @@ class View(
 
         transfer: StructureTransfer | None = None
         manager: StructureTransferManager | None = None
+        reuse = None
         try:
             # Experimental on the primary AnyWidget stream only. A host's
             # capabilities do not negotiate a protocol for a relayed popup.
@@ -1272,10 +1279,20 @@ class View(
                 and isinstance(versions, (tuple, list))
                 and any(type(version) is int and version == TOPOLOGY_VERSION for version in versions)
             )
+            limit = max_buffer_bytes if typed else None
+            owner = self._viewer
+            if owner is not None and owner._topology_cache is not None and is_lazy_molecular_message(message):
+                if message is not self._current_molecular_projection:
+                    return True
+                reuse = owner._topology_cache.request(self, message, limit)
+                if reuse is not None and not reuse.current():
+                    # Obsolete work must not start a transfer or a JSON fallback.
+                    return True
             payload = serialize_array_native_molsys(
                 self._molsys,
                 chemical_state=self._chemical_state,
-                topology_buffer_limit=max_buffer_bytes if typed else None,
+                topology_buffer_limit=limit,
+                _reuse=reuse,
             )
             metadata = payload.metadata
             n_structures = int(metadata["n_structures"])
@@ -1325,6 +1342,8 @@ class View(
                 "label": message.get("label"),
                 "multiple_structures": bool(message.get("multiple_structures")),
             }
+            if reuse is not None and not reuse.current():
+                return True
             manager = self._structure_transfer_manager(target_endpoint_id, create=True)
             if manager is None:
                 raise RuntimeError("structure transfer manager was not created")
@@ -1346,6 +1365,8 @@ class View(
             self._transmit_widget_message(transfer.begin_message, list(payload.topology_buffers) or None)
             return True
         except Exception as exc:
+            if transfer is None and reuse is not None and not reuse.current():
+                return True
             if transfer is not None and manager is not None:
                 manager.fallback(f"connector failed while starting structure transfer: {exc}")
             warn(

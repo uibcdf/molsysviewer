@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from threading import RLock
 from typing import TYPE_CHECKING
 from weakref import ref
@@ -56,6 +57,11 @@ class Viewer:
         self._indicator_pending = False
         self._membership_revision = 0
         self._implicit_origin = None
+        self._topology_cache = None
+        if os.environ.get("MOLSYSVIEWER_EXPERIMENTAL_TOPOLOGY_CACHE") == "1":
+            from ..transport._topology_cache import _TopologyCache
+
+            self._topology_cache = _TopologyCache()
         with _MEMBERSHIP_LOCK:
             for view in views:
                 self._check_new_view(view)
@@ -110,6 +116,8 @@ class Viewer:
 
     def _commit_removal(self, view: View, remaining: list[View], active: View) -> None:
         view._viewer = None
+        if self._topology_cache is not None:
+            self._topology_cache.discard(view.id)
         self._views = remaining
         self._active_view = active
         active._viewer = self
@@ -424,6 +432,8 @@ class Viewer:
                     return
                 self._native_host = None
             self._closed = True
+            if self._topology_cache is not None:
+                self._topology_cache.clear()
             if self._indicator_timer is not None:
                 self._indicator_timer.cancel()
                 self._indicator_timer = None
