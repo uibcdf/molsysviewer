@@ -1,6 +1,6 @@
 # Add-On Panel Widget Contract
 
-Last update: 2026-11-05
+Last update: 2026-12-26
 
 This document defines the architectural decision and implementation contract for
 **interactive add-on panels** in MolSysViewer.
@@ -17,6 +17,15 @@ works identically from the Python API and from the canvas panel mode?*
   tested as of 2026-04-17.
 - **First proof**: `ElastNetMTModelPanel` in `molsysviewer_elastnetmt/panels/model.py`
   is the first `AddonPanelWidget` subclass in production. 12 integration tests pass.
+
+## Navigation before first display
+
+Python can select a workspace or panel before a live canvas attaches. The
+first primary mount receives the latest destination after the add-on catalog
+and the molecular projection. A relative panel request uses the preceding
+workspace. A later visibility request can collapse the destination.
+This request belongs to the initial live display. It does not override
+subsequent user navigation on reconnect, in popups or in static exports.
 
 ## Workspace availability without a molecular system
 

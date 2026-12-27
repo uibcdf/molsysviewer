@@ -1,6 +1,58 @@
 from molsysviewer import AddonPanelSpec, AddonSectionSpec, AddonSpec, AddonWorkspaceSpec, View, addons
 
 
+def test_initial_workspace_panel_follows_catalog_once_on_the_primary():
+    with View() as view:
+        view.set_workspace("other")
+        view.set_panel_mode("addons")
+        view.set_workspace("topomt")
+        view.set_workspace_panel("topo", workspace="topomt")
+        view.set_workspace_panel("overview")
+        sent = []
+        send = view.widget.send
+
+        def observe(message, buffers=None):
+            sent.append(message)
+            return send(message, buffers=buffers)
+
+        view.widget.send = observe
+        navigation = {"set_panel_mode", "set_workspace", "set_workspace_panel"}
+        assert not any(message["op"] in navigation for message in view._build_static_export_snapshot())
+        view._handle_frontend_event({"event": "ready", "canvas_mount_id": "retired"})
+        assert sent == []
+        view._handle_frontend_event({"event": "ready"})
+        assert [message for message in sent if message["op"] in navigation] == [
+            {
+                "op": "set_workspace_panel",
+                "workspace": "topomt",
+                "panel": "overview",
+                "target_endpoint_id": f"widget-host:{view._binary_session_id}",
+            }
+        ]
+        ops = [message["op"] for message in sent]
+        assert ops.index("set_addon_runtime_summary") < ops.index("set_workspace_panel")
+        sent.clear()
+        view._handle_frontend_event({"event": "ready"})
+        assert not any(message["op"] in navigation for message in sent)
+
+
+def test_initial_workspace_can_be_replaced_and_collapsed_before_ready():
+    with View() as view:
+        view.set_workspace_panel("topo", workspace="topomt")
+        view.set_workspace("core")
+        view.set_panel_mode("navigate")
+        view.set_panel_mode(None, expanded=False)
+        sent = []
+        view.widget.send = sent.append
+        view._handle_frontend_event({"event": "ready"})
+        assert [message["op"] for message in sent if message["op"].startswith(("set_workspace", "set_panel_mode"))] == [
+            "set_workspace",
+            "set_panel_mode",
+        ]
+        assert next(message for message in sent if message["op"] == "set_workspace")["workspace"] == "core"
+        assert next(message for message in sent if message["op"] == "set_panel_mode")["expanded"] is False
+
+
 def test_set_panel_mode_sends_message():
     view = View(debug_js=True)
     view._ready = True  # noqa: SLF001

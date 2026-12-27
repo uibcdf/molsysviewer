@@ -101,6 +101,7 @@ export class InteractionsPanel extends BasePanel {
     private dockTab: "active" | "query" | "saved" = "active";
     private composer: ManualQueryComposer;
     private editing: string | null = null;
+    private systemRevision?: number;
     private inspecting: string | null = null;
     private seekingObservation: { tag: string; frame: number; revision: string } | null = null;
     private inspection: InteractionInspection | null = null;
@@ -141,7 +142,32 @@ export class InteractionsPanel extends BasePanel {
     constructor(private ctx: PanelContext, private hasAuthority: boolean) {
         super(); this.savedListTools = new SavedListTools("interactions", ctx, () => this.scheduleRender()); this.composer = new ManualQueryComposer("interactions", details => ctx.onAction("selection_query_preview_request", details), undefined, { buttonLabel: "Select" });
     }
+    private retireEditor(): void {
+        // Detach before BasePanel captures focus. The create form reuses field
+        // names and must not recover text from a focused, now orphaned input.
+        this.formDetails?.remove();
+        this.formDetails = this.visualOptionsDetails = this.filtersDetails = null;
+        this.formOpen = this.visualOptionsOpen = this.filtersOpen = false;
+        this.editing = null;
+        this.tag = this.layer = this.types = this.error = "";
+        this.a = this.b = null;
+        this.slot = "a";
+        this.mode = "involving_selection";
+        this.displayStructures = "all";
+        this.exclusive = false;
+    }
     setSummary(message: InteractionSummariesMessage) {
+        // Frame updates omit system_revision. Filter edits change query_revision
+        // without replacing the underlying analysis or the user's draft.
+        const replaced = message.system_revision !== undefined && this.systemRevision !== undefined
+            && message.system_revision !== this.systemRevision;
+        this.systemRevision = message.system_revision ?? this.systemRevision;
+        if (this.editing) {
+            const previous = this.items.find(item => item.tag === this.editing);
+            const next = message.interactions.find(item => item.tag === this.editing);
+            if (replaced || !message.system_loaded || !previous || !next || previous.analysis_revision !== next.analysis_revision
+                || previous.analysis_name !== next.analysis_name) this.retireEditor();
+        }
         if (this.deletionTarget && !message.analyses.some(item => item.name === this.deletionTarget && item.n_references === 0)) this.deletionTarget = null;
         this.reconcileEditorTargets((message.interactions || []).map(item => item.tag));
         const previous = this.items.find(item => item.tag === this.inspecting);
