@@ -3,15 +3,16 @@
 ## Resume in one page
 
 **2026-12-26 — [Consolidation before 1.0](pre_1_0_consolidation_plan.md).**
-Eleven of 31 tasks are verified at source level. Resume
-[C2](pre_1_0_consolidation_plan.md#c-measure-and-accelerate-large-systems)
-with the [C1 opening and tab baseline](performance/opening_baseline_20261226.md).
-Keep the original transport for comparison and fallback. Check
-ordered indices, missing values and bond identity across both
-decoders before timing a prototype. Profile session reconstruction
-separately from the wire format. Retain the corrected camera and
-section controls. The human walkthrough, editorial review and
-final installed pair remain deferred.
+Twelve of 31 tasks are verified at source level. Resume
+[C3](pre_1_0_consolidation_plan.md#c-measure-and-accelerate-large-systems)
+with the [C2 measurements](performance/typed_topology_20261226.md).
+Keep topology v2 opt-in. Start with a slow replacement on a populated
+view. Cancel during preparation and supersede with a second system.
+Check that late work cannot replace the last committed scene or
+publish partial coordinates, box or time. Test ordinary and typed
+delivery, source maps, failure, recovery and close. Keep the
+[C1 baseline](performance/opening_baseline_20261226.md) for C4 and C5.
+The human walkthrough, editorial review and final installed pair remain deferred.
 
 **Public examples and add-on checks completed.** The
 [example audit](view_and_viewer_implementation.md#december-26-public-examples-and-add-ons)

@@ -72,6 +72,26 @@ def test_distinct_clocks_and_nested_costs(opening):
     }
 
 
+def test_typed_topology_times_are_nested_and_correlated(opening):
+    kernel, browser = opening
+    kernel[3:3] = _events(
+        8_000, ("identity_start", 18), ("identity_end", 21), ("identity_start", 22), ("identity_end", 24)
+    )
+    kernel[10:10] = _events(8_000, ("project_start", 41), ("project_end", 43), ("encode_start", 43), ("encode_end", 44))
+    kernel[15].update(topology=2, bytes=10)
+    browser[1]["bytes"] = 10
+    browser[2:2] = _events(50, ("structure_data_begin_ack", 54))
+    phases = phase_times(kernel, browser, 6)
+    assert (phases["project"], phases["encode"], phases["begin_to_ack"], phases["identities"]) == (2, 1, 2, 5)
+    browser[1]["bytes"] = 9
+    with pytest.raises(ValueError, match="Topology byte count"):
+        phase_times(kernel, browser, 6)
+    browser[1]["bytes"] = 10
+    kernel.pop(4)
+    with pytest.raises(ValueError, match="session identity"):
+        phase_times(kernel, browser, 6)
+
+
 def test_missing_and_duplicate_events(opening):
     kernel, browser = opening
     with pytest.raises(ValueError, match="pick_confirmed"):

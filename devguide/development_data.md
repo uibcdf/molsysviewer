@@ -6484,3 +6484,39 @@ captures. Module paths are relative to the verified source roots.
 `diagnostics/` preserves the earlier failures and intermediate runtimes
 separately. Never pool those runs with the final series. Raw JupyterLab
 settings, private connection details and scratch workspaces are excluded.
+
+## December 26 typed topology
+
+[Typed topology and session recovery](performance/typed_topology_20261226.md)
+uses `qualification/pre-1.0/2026-12-26-typed-topology/`. The seven
+development launches ran MolSysViewer
+`b7ba1ffd3d0881afe3763ffeda79bc8f2460ae32` with the C1 MolSysMT archive
+and Rust bytes. The receipt retains 39 files. The six HP35 trials and
+the 181L tab trial use the same layout as C1. The two `*-codec.json`
+reports record the isolated topology checks, including normalized
+module origins. Their shared inputs remain under the C1 inventory.
+The [manifest](development_data.sha256) pins the entire receipt.
+Verify the inputs and replay the original and experimental series from
+the checkout containing the C2 report.
+
+```bash
+set -euo pipefail
+checkout=$PWD
+data=/fast_data_2/MolI/molsysviewer/local_data
+for case in opening-baseline typed-topology; do
+    study=qualification/pre-1.0/2026-12-26-$case
+    (
+        cd "$data"
+        grep -F "  $study/SHA256SUMS" "$checkout/devguide/development_data.sha256" | sha256sum --check -
+        cd "$study"
+        sha256sum --quiet --check SHA256SUMS
+    )
+    python -B -m devtools.benchmarks.opening_baseline "$data/$study" | cmp - "$data/$study/summary.json"
+done
+sha256sum --check "$data/qualification/pre-1.0/2026-12-26-typed-topology/sources.sha256"
+```
+
+The last check compares the source files as they stood when the C2
+report was recorded. Later edits require the corresponding revision.
+No kernel connection files, server logs, uncompressed systems or
+temporary copies of either wire format are retained.

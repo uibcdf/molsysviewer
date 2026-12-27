@@ -103,6 +103,25 @@ def phase_times(kernel, browser, expected_bytes):
         "probe": hit["ms"] - pick["ms"],
         "pick": hit["ms"] - dispatch["ms"],
     }
+    if sent_at.get("topology", 1) == 2:
+        ack = _one(browser, "structure_data_begin_ack")
+        _require(sent_at["bytes"] > 0 and sent_at["bytes"] == metadata["bytes"], "Topology byte count differs")
+        _require(metadata["ms"] <= ack["ms"] <= received[0]["ms"], "Invalid topology acknowledgement")
+        phases["begin_to_ack"] = ack["ms"] - metadata["ms"]
+        for step in ("project", "encode"):
+            start = _one(kernel, step + "_start")["ms"]
+            end = _one(kernel, step + "_end")["ms"]
+            _require(serialize["ms"] <= start < end <= serialized["ms"], "Invalid topology subphase")
+            phases[step] = end - start
+        _require(_one(kernel, "project_end")["ms"] <= _one(kernel, "encode_start")["ms"], "Overlap")
+        identities = [e for e in kernel if e["event"] in {"identity_start", "identity_end"}]
+        _require(
+            identities
+            and [e["event"] for e in identities] == ["identity_start", "identity_end"] * (len(identities) // 2)
+            and load["ms"] <= identities[0]["ms"] <= identities[-1]["ms"] <= loaded["ms"],
+            "Invalid session identity intervals",
+        )
+        phases["identities"] = sum(b["ms"] - a["ms"] for a, b in zip(identities[::2], identities[1::2], strict=True))
     _require(all(isfinite(v) and v >= 0 for v in phases.values()), "Invalid timing or unsynchronised clocks")
     _require(phases["metadata"] <= phases["send_to_receive"] and phases["h5msm"] <= phases["load"], "Invalid subphase")
     return {k: round(v, 3) for k, v in phases.items()}

@@ -10,10 +10,11 @@ and [candidate checklist](checkpoints.md#candidate-acceptance-checklist)
 still own release evidence. No tag, dependency floor or final producer
 pair has been selected here.
 
-**11 of 31 verified. Next is [C2](#c-measure-and-accelerate-large-systems).**
-Keep the [C1 reference](performance/opening_baseline_20261226.md).
-Measure metadata and decoding separately as the typed topology
-prototype takes shape. Session reconstruction is the largest cost.
+**12 of 31 verified. Next is [C3](#c-measure-and-accelerate-large-systems).**
+Keep the [C1 reference](performance/opening_baseline_20261226.md)
+and [C2 comparison](performance/typed_topology_20261226.md).
+Start with cancellation and replacement during session preparation.
+Exercise both the ordinary transport and negotiated prototype.
 Use the [evidence](#evidence) before deciding what to repeat.
 
 ## How to use this plan
@@ -75,7 +76,7 @@ as a reference. Follow the [scale design](pending_proposals/post_1.0/representat
 | ID | Work and acceptance | State |
 | --- | --- | --- |
 | C1 | Repeat the [104,856 and 314,568 atom controls](development_data.md#december-22-installed-hp35-movie-at-314568-atoms) and [30 cold tab switches](view_and_viewer_implementation.md#mixed-notebook-and-tab-budgets) with fixed source, runtime, hardware and window. Attribute load, serialize, transfer, native construction, first verified draw and ready-for-pick times separately. | verified |
-| C2 | Prototype a versioned typed topology transfer with categorical dictionaries and validity masks. Compare the existing and new decoders on bonds, altlocs, repeated chains, missing data, units and ordered source indices. Negotiate support and keep a tested fallback. | open |
+| C2 | Prototype a versioned typed topology transfer with categorical dictionaries and validity masks. Compare the existing and new decoders on bonds, altlocs, repeated chains, missing data, units and ordered source indices. Negotiate support and keep a tested fallback. | verified |
 | C3 | Make expensive opening show progress and accept cancellation. Supersede an in-flight load with a second system. Reject late work and leave the previous committed view usable on failure. No invented box, time or partial scientific result. | open |
 | C4 | Reuse bounded immutable resources by source and generation across tab activations. Invalidate on edits and release on close. Check hot, cold, eviction and provider replacement. Bound WebGL contexts independently of tab count. | open |
 | C5 | Automate comparable timings, memory and correctness controls. Promote each optimization only after repeatable improvement and the same atom, selection, camera, image and disposal witnesses. Publish measured tradeoffs including misses. | open |
@@ -243,6 +244,38 @@ the runtime build and six selected Chromium suites passed. The
 seven timed JupyterLab runs used the physical renderer. No hosted,
 human or installed-pair acceptance is inferred. Keep #15 and #16
 open for the rest of the programme.
+
+### Typed topology and ordered source correspondence (C2)
+
+[Measured code and guards](https://git.uibcdf.org/MolI/molsysviewer/commit/b7ba1ffd3d0881afe3763ffeda79bc8f2460ae32).
+[All samples and reproduction](performance/typed_topology_20261226.md)
+and [retained evidence](development_data.md#december-26-typed-topology).
+The [protocol](data_plane_architecture.md#experimental-topology-v2-on-a-v1-stream)
+negotiates primary AnyWidget support, bounds each buffer and preserves
+the original transport. V2 remains opt-in. An unsupported column falls
+back to v1. A rejected packet releases the generation and recovers with JSON.
+
+The first ordered-subset check found all nine coordinates different
+for the first mapped atom over three structures. MolSysMT sorts native
+MolSys subsets with topology. The map now records the converted order
+and preserves the requested structure order through MSV recovery.
+Reusing the detached candidate fingerprint also removes a redundant
+identity calculation. Movie retains its independent binding check.
+
+Both decoders agreed for every column on the two HP35 sizes.
+Chromium also checked canonical 1BNF sites, repeated chain labels,
+absent and partial memberships, bonds in a selected chemical state,
+time and box conversion, and Mol* atom order. Initial browser setup
+needed an explicit harness export. The ns to ps check allows float64
+roundoff against theoretical decimal values. Cross-format equality
+remains exact.
+
+Linux development checks passed for 188 distinct focused Python
+cases, 14 JavaScript tests, five distinct Chromium suites, TypeScript
+and the runtime build. All six HP35 openings matched C1 images
+and cameras. Median draw times were 13.96 and 23.81 s. The cold
+tab p95 was 1.58 s. The speed objectives and promotion remain
+open for C4 and C5. No hosted run or installed-pair claim.
 
 ### MolSysMT tools discovery (G2)
 
