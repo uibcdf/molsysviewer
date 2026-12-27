@@ -24,6 +24,10 @@ Python can select a workspace or panel before a live canvas attaches. The
 first primary mount receives the latest destination after the add-on catalog
 and the molecular projection. A relative panel request uses the preceding
 workspace. A later visibility request can collapse the destination.
+For an explicit add-on panel, the frontend resolves the destination before
+requesting a widget. It asks for the selected widget once, even when that
+panel is also the workspace entry point. An unknown panel keeps the usual
+workspace fallback.
 This request belongs to the initial live display. It does not override
 subsequent user navigation on reconnect, in popups or in static exports.
 
