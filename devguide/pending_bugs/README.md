@@ -23,10 +23,8 @@ list.
 
 - [`jupyter_moving_popup_capture_deadline.md`](jupyter_moving_popup_capture_deadline.md) — [#344](https://github.com/uibcdf/molsysviewer/issues/344) — Diagnose a late moving-session capture from the actual Jupyter canvas popup. *(medium, measured)*
 
-### Partially done (4)
+### Partially done (2)
 
-- [`initial_workspace_navigation.md`](initial_workspace_navigation.md) — [#410](https://git.uibcdf.org/MolI/molsysviewer/issues/410) — A workspace selected before the first widget display does not open. *(medium, reproduced)*
-- [`interaction_editor_replacement.md`](interaction_editor_replacement.md) — [#411](https://git.uibcdf.org/MolI/molsysviewer/issues/411) — Studio keeps editing an interaction set from a previous system. *(medium, reproduced)*
 - [`qt_file_dialog_absolute_path_typing.md`](qt_file_dialog_absolute_path_typing.md) — [#409](https://git.uibcdf.org/MolI/molsysviewer/issues/409) — Native Qt file-dialog guard types while its modal window is inactive. *(medium, reproduced)*
 - [`recovered_canvas_initial_structure_observation.md`](recovered_canvas_initial_structure_observation.md) — [#354](https://github.com/uibcdf/molsysviewer/issues/354) — Diagnose the pre-save Python frame assertion in prolonged Jupyter receiving. *(medium, measured)*
 

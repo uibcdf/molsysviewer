@@ -1,5 +1,7 @@
 # Archived implementation plans
 
+- [Forgejo #411 · Interaction editor after replacement](interaction_editor_replacement.md) — Studio retires the previous interaction draft when its set, analysis or system is replaced.
+- [Forgejo #410 · Initial add-on workspace](initial_workspace_navigation.md) — The initial primary canvas opens the requested add-on widget once after catalog delivery.
 - [Forgejo #406 · Forgejo queue reconciliation](forgejo_queue_sync.md) — The queue checker reads the complete Forgejo inventory and translates GitHub identities before comparing labels.
 - [Forgejo #405 · Studio chain identities](studio_chain_identity.md) — Studio shows the molecular chain identifier and source index while keeping assembly copies distinct.
 - [Forgejo #404 · Native camera projection](native_camera_projection.md) — The projection getter recognises the flat native Mol* camera snapshot.

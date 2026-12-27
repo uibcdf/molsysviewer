@@ -6520,3 +6520,45 @@ The last check compares the source files as they stood when the C2
 report was recorded. Later edits require the corresponding revision.
 No kernel connection files, server logs, uncompressed systems or
 temporary copies of either wire format are retained.
+
+## December 26 BindingMT notebook receiving
+
+For [#413](https://git.uibcdf.org/MolI/molsysviewer/issues/413) use
+`qualification/pre-1.0/2026-12-26-bindingmt-413/`. Check the
+[outer manifest](development_data.sha256) and run
+`sha256sum --check SHA256SUMS` inside that directory. Keep the wheel
+through BindingMT's [private tag decision](https://git.uibcdf.org/MolI/bindingmt/issues/7).
+
+The [merge](https://git.uibcdf.org/MolI/molsysviewer/commit/d46fdabf18400a2fcbad2790ff2d3695d21b061e)
+joins `1eb7608a` and [PR #412](https://git.uibcdf.org/MolI/molsysviewer/pulls/412)
+at `3cd17c6d`. On the clean merge run `python -m versioningit --write`,
+then `npm run build:runtime` from `molsysviewer/js` with dependencies
+installed there. The runtime stamp is `0.26.0+300.gd46fdabf`. A second
+build at that source matched the bundle committed at
+[8e7f336a](https://git.uibcdf.org/MolI/molsysviewer/commit/8e7f336a7bb4768bcbdaa6d757ba9ba91a8ee020).
+An editable version stamp or a symlink to a different checkout's
+`node_modules` gave different bytes. Build the wheel at the latter
+commit with `python -m build --no-isolation --wheel`. For exact bytes
+reuse the retained wheel. Its RECORD and the live widget agreed on
+`82fa9bfa62f9ef5f3c5e0404920def48dd47c7163653bf21122801ff785b0be0`
+for the runtime.
+
+Follow [BindingMT's six saved selections](https://git.uibcdf.org/MolI/bindingmt/src/commit/4bcdfd642b80b3f917153f496e4558cd59d5c76b/devguide/validation/data/candidate_2026-12-26/README.md#private-viewer-wheels)
+with its `3611a93c` wheel, MolSysMT source `942c8483c` and the same
+Rust bytes. The unstamped MolSysMT archive reports `0+unknown`.
+`kernel.json` records wheel and input identities. Check `origins-*.json`
+for the 1,233 initial and 2,028 final files verified inside the kernel.
+`provenance.json` includes the scope, driver adjustments and failed
+attempts. We stopped an inherited editable stamp before display. On CPU
+13 the 23.5 s table deadline elapsed before the controls appeared. That
+attempt yielded no mount count. The fresh one-core run on CPU 19 took
+12.52 s from canvas to table with the same deadline, JupyterLab 4.6.6,
+Chrome 159, WebGL2 via llvmpipe and Python 3.14.10.
+
+In `receipt.json`, compare `trace` and `initial` with
+[the first-display guard](archive/initial_workspace_navigation.md).
+Compare `editing`, `filter.json`, `xylene-back.json` and
+`afterReplacement` with [the editor guard](archive/interaction_editor_replacement.md).
+Both checks passed without page errors. The run covers the development
+notebook path. Qt receiving and BindingMT's release decision remain with
+the consumer.
