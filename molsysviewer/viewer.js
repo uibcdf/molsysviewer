@@ -195958,8 +195958,7 @@ var MolSysViewerController = class _MolSysViewerController {
             }
             break;
           }
-          this.selectWorkspace(workspaceId);
-          this.selectWorkspacePanel(workspaceId, panelId);
+          this.selectWorkspace(workspaceId, panelId);
           break;
         }
         case "clear_scene":
@@ -197736,7 +197735,7 @@ var MolSysViewerController = class _MolSysViewerController {
       this.welcomeCard = null;
     }
   }
-  selectWorkspace(workspaceId) {
+  selectWorkspace(workspaceId, requestedPanelId) {
     const prevWorkspace = this.currentWorkspace;
     const available = new Set(this.getWorkspaceOptions().map((item2) => item2.id));
     this.currentWorkspace = available.has(workspaceId) ? workspaceId : "core";
@@ -197772,6 +197771,14 @@ var MolSysViewerController = class _MolSysViewerController {
       } else if (prevWorkspace !== "core") {
         this.showToast("Returning to default workspace");
       }
+    }
+    if (this.currentWorkspace !== "core" && requestedPanelId && this.getWorkspacePanels(this.currentWorkspace).some((item2) => item2.id === requestedPanelId)) {
+      if (prevWorkspace === this.currentWorkspace) {
+        this.selectWorkspacePanel(this.currentWorkspace, requestedPanelId);
+        this.setPanelMode("addons", true);
+        return;
+      }
+      this.currentWorkspacePanelByWorkspace.set(this.currentWorkspace, requestedPanelId);
     }
     this.refreshPanelWorkspaceChrome();
     if (this.currentWorkspace !== "core") {
@@ -205295,7 +205302,7 @@ function makeMissingAuthorityReporter(el) {
   };
 }
 function reportSceneRuntimeMismatch(el, canvasTarget, sceneVersion) {
-  const runtimeVersion = true ? "0.26.0+292.g0f5448ad" : "";
+  const runtimeVersion = true ? "0.26.0+294.g814280f6" : "";
   if (typeof sceneVersion !== "string" || !sceneVersion || !runtimeVersion) return;
   const release = (version) => version.split("+")[0].split(".dev")[0];
   if (release(sceneVersion) === release(runtimeVersion)) return;
