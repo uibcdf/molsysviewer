@@ -1,4 +1,4 @@
-import type { ContactPair, ContactPersistenceReport } from "../../managers/handlers/interaction-handlers";
+import type { ContactOrder, ContactPair, ContactPersistenceReport, ContactRow, ContactTable } from "../../managers/handlers/interaction-handlers";
 import { makeButton } from "./ui-helpers";
 
 export function persistenceGroupLabel(report: ContactPersistenceReport, group: number): string {
@@ -21,11 +21,49 @@ function makeTable(label: string, headers: string[]) {
         header.appendChild(cell);
     }
     scroll.appendChild(table);
-    return { scroll, body: table.createTBody() };
+    return { scroll, header, body: table.createTBody() };
 }
 
 export function percentage(fraction: number | null): string {
     return fraction === null ? "Undefined" : `${Number((100 * fraction).toPrecision(4))}%`;
+}
+
+export function contactTable(table: ContactTable, sortBy: (order: ContactOrder) => void,
+    pick: (row: ContactRow) => void, page: (offset: number) => void): HTMLElement {
+    const columns: [ContactOrder["sort"], string][] = [
+        ["occurrence_index", "ID"], ["group_indices", "Groups"], ["interaction_type", "Family"],
+        ["distance", table.distance_unit ? `Distance (${table.distance_unit})` : "Distance"], ["fraction", "Persistence"],
+    ];
+    const { scroll, header, body } = makeTable("Contact observations", columns.map(([, name]) => name));
+    columns.forEach(([sort, label], i) => {
+        const active = table.sort === sort;
+        const button = makeButton(label + (active ? table.descending ? " ↓" : " ↑" : ""),
+            () => sortBy({ sort, descending: active && !table.descending }));
+        button.setAttribute("aria-label", `Sort by ${label}`);
+        if (active) header.cells[i].setAttribute("aria-sort", table.descending ? "descending" : "ascending");
+        header.cells[i].replaceChildren(button);
+    });
+    for (const item of table.rows) {
+        const row = body.insertRow();
+        const id = String(item.occurrence_index);
+        row.setAttribute("data-molsysviewer-contact-id", id);
+        const button = makeButton("#" + id, () => pick(item));
+        button.setAttribute("aria-label", `Select participants and inspect contact ${id}`);
+        button.title = `Select participants and inspect relation ${item.relation_index}`;
+        if (item.occurrence_index === table.selected) {
+            row.setAttribute("aria-current", "true");
+            row.style.backgroundColor = "rgba(13,148,136,0.45)";
+        }
+        row.insertCell().appendChild(button);
+        for (const text of [item.group_indices.join(" × "), item.interaction_type,
+            item.distance === null ? "—" : String(item.distance), percentage(item.fraction)]) row.insertCell().textContent = text;
+    }
+    const controls = document.createElement("div");
+    if (table.offset > 0) controls.appendChild(makeButton("Previous contacts", () => page(Math.max(0, table.offset - 12))));
+    const next = table.next_offset;
+    if (next !== null) controls.appendChild(makeButton("Next contacts", () => page(next)));
+    scroll.appendChild(controls);
+    return scroll;
 }
 
 export function persistenceMatrix(report: ContactPersistenceReport, open: (pair: ContactPair) => void): HTMLElement {
@@ -54,6 +92,10 @@ export function persistenceMatrix(report: ContactPersistenceReport, open: (pair:
             button.setAttribute("data-molsysviewer-persistence-pair", pair.group_indices.join(":"));
             button.title = `${pair.numerator} / ${report.denominator} weighted presence`;
             if (pair.fraction !== null) button.style.backgroundColor = `rgba(13,148,136,${0.15 + 0.45 * pair.fraction})`;
+            if (report.linked?.group_pair.join(":") === pair.group_indices.join(":")) {
+                button.setAttribute("aria-current", "true");
+                button.style.outline = "2px solid #67e8f9";
+            }
             cell.appendChild(button);
         }
     }

@@ -10,12 +10,13 @@ and [candidate checklist](checkpoints.md#candidate-acceptance-checklist)
 still own release evidence. No tag, dependency floor or final producer
 pair has been selected here.
 
-**21 of 31 verified. Next is [E3](#e-reproducible-studio-and-interaction-analysis).**
-Start with [parallel occurrences](../tests/test_interactions_scene.py) and
-the [Studio inspection and persistence controls](../molsysviewer/js/src/ui/panels/interactions-panel.ts).
-Keep one named result and its revision throughout sorting, filtering,
-matrix selection, plot navigation and canvas picks. Verify two observations
-of the same pair before expanding to multiple models and families.
+**22 of 31 verified. Next is [E4](#e-reproducible-studio-and-interaction-analysis).**
+Start with [the TcTIM fixture](../devtools/benchmarks/tctim_interface_fixture.py),
+[the saved contact tests](../tests/test_interaction_contacts.py) and
+the [explicit correspondence checks](#explicit-correspondence-d3).
+Compare two interfaces using the declared mapping. Keep unmatched groups
+visible. Verify the CSV and JSON against the stored analysis after MSV
+reopening, including all four coverage states and both weightings.
 The [C5 decision](performance/opening_decision_20261226.md)
 keeps both experimental topology switches off.
 
@@ -118,7 +119,7 @@ Start E1 and E3 independently after A. Use the [product boundary](core_and_addon
 | --- | --- | --- |
 | E1 | Inventory existing Copy Python actions. Provide equivalent source for selections, styling, measurements and camera settings. Store typed operations and literal values. Reject unrepresentable actions with an explanation. Never execute code supplied by a project. | verified |
 | E2 | Extend replay to comparisons, filters, figures and Movie. Carry source maps, relevant software identities and units. Run copied code independently against the declared input and compare the recovered state. Include quoted titles and hostile text as inert data. | verified |
-| E3 | Connect sortable contacts and a residue matrix to the same named result. Link rows, cells, plots and canvas picks in both directions. Preserve occurrence IDs across duplicate pairs, thresholds, families, residues, multiple models and temporal scope. | open |
+| E3 | Connect sortable contacts and a residue matrix to the same named result. Link rows, cells, plots and canvas picks in both directions. Preserve occurrence IDs across duplicate pairs, thresholds, families, residues, multiple models and temporal scope. | verified |
 | E4 | Compare interfaces with explicit maps and export CSV plus JSON containing units, weights, filters, provenance and coverage. Prove the TcTIM 50% and 66.67% examples. Keep present, evaluated-absent, unevaluated and excluded states separate. Repeat after reopening with the calculation provider unavailable. | open |
 
 ## F. Properties and publication figures
@@ -627,6 +628,54 @@ MOLSYSVIEWER_RENDERING_DATA=/fast_data_2/MolI/molsysviewer/local_data \
     && node tests/e2e/studio-usability.e2e.js --replay-only)
 MOLSYSVIEWER_JUPYTER_TEST=1 python -B -m pytest --receptor=llm \
     tests/test_tab_comparison.py::test_compare_tabs_in_jupyterlab
+```
+
+### Linking contact observations in Studio (E3)
+
+On December 27 the [first test](../tests/test_interaction_contacts.py)
+raised `KeyError: 'table'` on the response for the TcTIM map. The map
+had pair totals but no individual rows. [Studio](../docs/content/user/overlays/interactions.md#following-one-contact)
+now joins the current filtered structure to MolSysMT's sparse residue
+pairs by relation index. Its [table](../molsysviewer/_private/interaction_contacts.py)
+retains the provider's occurrence ID and original query offset. Sorting
+precedes pagination. A visible row number never identifies a contact.
+The named analysis, its revision, the filter revision, system generation
+and local frame must still agree before acting. The public Python API and
+saved analysis format are unchanged.
+
+| Check | Observed result |
+| --- | --- |
+| [Saved TcTIM](../tests/test_interaction_contacts.py) | On real molecular axes with synthetic contacts, two families gave 16 observations over 14 pairs in the first structure. Filtering to ionic contacts kept the original ID while its query offset changed to zero. The next structure had a different ID. The unmeasured distance sorted last. |
+| [Chromium and Mol*](../molsysviewer/js/tests/e2e/interactions-subpanel-scenarios.ts) | The production context action on a rendered mesh group found the 0.31 nm occurrence on the second table and matrix pages. Sorting both ways kept it selected. Choosing 0.30 nm highlighted its own ID, kept the pair and selected the participating atoms. The chart showed counts of three and one. Moving to the ionic observation changed the actual canvas selection. |
+| [Coverage](../tests/test_interactions_scene.py) | The weighted map and table excluded two thirds at a minimum of 66.67% and included exactly 6,667/10,000. The reopened pentalanine timeline covered repeated source indices, distinct occurrence IDs, evaluated zeros, unevaluated structures and excluded samples. |
+| [Invalidation](../molsysviewer/js/tests/unit/group-panel.test.ts) | Removing the guards in isolated copies failed eight Python cases and one JavaScript case. The latter sent two additional requests after receiving a different analysis name and a reply from a replaced system. |
+
+The table is live and scoped to one loaded structure. Playback retires
+the previous rows. Refresh them on demand. Above 50,000 catalogue
+relations, outside the frame materialization budget or above 512 KiB
+of table details, the map remains available and Studio explains the
+table limit. The browser test starts from a rendered mesh group and
+exercises the menu with Playwright. Physical pointing and appearance
+remain part of human review.
+
+Linux/Python 3.14.10 used the [C1 MolSysMT source and native module](performance/opening_baseline_20261226.md).
+The Python selection passed 230 functional and 481 documentation and
+reporting tests. The runtime build, both TypeScript checks, 177 focused
+JavaScript tests and the interaction lifecycle in Chromium with SwiftShader
+passed. Paths and hashes matched 2,100 modules in functional pytest,
+2,026 in the browser fixture process and 1,983 in the independent
+interaction guide process. The widget
+reported runtime SHA-256
+`7d140f899aff1745aa1d774363f26c1c959644663be0d0f6bb7db8fe121c8230`.
+The editable and metadata stamps still differ as in E2. This is source
+evidence. The full suites, hosted CI and installed pair remain open.
+
+Repeat the central checks with the same source inputs.
+
+```bash
+python -B -m pytest --receptor=llm tests/test_interaction_contacts.py tests/test_interactions_scene.py
+(cd molsysviewer/js && npm run build:runtime && npm run build:e2e:all \
+    && node tests/e2e/interactions-subpanel.e2e.js --contact-persistence)
 ```
 
 ### MolSysMT tools discovery (G2)

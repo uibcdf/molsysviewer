@@ -231,6 +231,38 @@ function firstText(node: FakeElement | null | undefined): string {
     return "";
 }
 
+test("A mesh inspection can only link the exact named contact on the live system", t => {
+    t.after(installFakeDom());
+    const events: Array<{ action: string; details?: Record<string, unknown> }> = [];
+    const panel = new InteractionsPanel({ setBadge() {}, onAction(action, details) { events.push({ action, details }); } }, true);
+    const identity = { tag: "contacts", frame: 0, analysis_name: "first", analysis_revision: "same", query_revision: "query" };
+    const item: InteractionSummary = {
+        ...identity, layer_tag: "layer", hidden: false, status: "evaluated", n_observations: 2, n_supported: 2, n_skipped: 0,
+        style: { color: 0xffaa00, alpha: 1, radius_nm: 0.025, radius_unit: "nm" },
+        filter: { selection: "all", selection_2: null, mode: "involving_selection", exclusive: false,
+            structure_indices: "all", interaction_types: null },
+    };
+    const summary = { op: "set_interaction_summaries" as const, system_revision: 1, system_loaded: true,
+        contact_persistence_available: true, analyses: [], frame: 0, interactions: [item] };
+    panel.setSummary(summary);
+    const pick = { ...identity, occurrence_index: 0, query_offset: 0 };
+    const inspected = { ...identity, picked: true, parameters: {}, software: {}, evaluation_scope: {}, measure_units: {},
+        method: "contacts", offset: 0, total: 2, status: "evaluated",
+        observations: [{ occurrence_index: 0, interaction_type: "ionic_contact", participants: [], measurements: {} }] };
+    panel.inspectOccurrence(item.tag, pick);
+    const id = Number(events[0].details!.request_id);
+    panel.updateInspection(id, { ...inspected, analysis_name: "second" });
+    panel.updateInspection(id, { ...inspected, query_revision: "older" });
+    panel.setSummary({ ...summary, system_revision: 2 });
+    panel.updateInspection(id, inspected);
+    assert.deepEqual(events.map(e => e.action), ["inspect_interaction_occurrence"]);
+    panel.inspectOccurrence(item.tag, pick);
+    panel.updateInspection(Number(events.at(-1)!.details!.request_id), inspected);
+    assert.equal(events.at(-1)!.action, "inspect_contact_persistence");
+    assert.deepEqual(events.at(-1)!.details!.table, { frame: 0, offset: 0, anchor: 0, system_revision: 2,
+        analysis_name: "first", analysis_revision: "same", query_revision: "query" });
+});
+
 for (const change of ["removed", "replaced", "new analysis"]) {
     test(`Interaction editor keeps a live draft across frames and retires it when its target is ${change}`, () => {
         const restore = installFakeDom();

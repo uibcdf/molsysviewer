@@ -320,6 +320,36 @@ A minimum of `0` includes defined zeros. Leave the field blank to include
 undefined values too. The analysis, 3D display and saved plots stay
 unchanged. Reapply weights and the minimum after reopening a session.
 
+### Following one contact
+
+To distinguish two contacts between the same residues, use the **ID**
+column in **Contact persistence**. Each row describes one observation in
+the current loaded structure. The **Groups** column uses loaded group
+indices, so matching residue labels on different chains stay distinct.
+Check the source index alongside the loaded structure index when a
+trajectory repeats a model.
+
+1. Choose a column heading to sort by ID, group pair, family, distance
+   or persistence. Choose it again to reverse the order. The table covers
+   all matching pairs across the map pages. Missing distances appear
+   as **—** at the end in either order.
+2. Choose an ID to select that observation's atoms and inspect its
+   measurements. Studio opens the matching map page, marks the cell and
+   plots counts for the whole pair. Two IDs can select the same atoms.
+3. To start on the canvas, right-click an interaction and choose
+   **Inspect This Interaction…**. Studio locates its ID and leaves your
+   working atom selection in place. If the minimum hides the pair or the
+   contact spans more than two groups, use the individual inspection
+   details. The map keeps its filter.
+
+After moving the player independently, choose **Show contacts for
+structure** to refresh the rows. During playback Studio keeps the map
+and drops rows from the previous structure. If the table would exceed
+the inspection budget, Studio explains the limit and keeps the map
+available. Use **Inspect** for individual pages of observations.
+
+### Following a pair
+
 Select a cell to see the pair's counts by loaded structure. The bars
 count individual observations, so three parallel observations can produce
 a bar of height three and still contribute only one presence. All pages

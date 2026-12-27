@@ -178,20 +178,33 @@ def inspect_interaction_interface(view, content):
 
 
 def inspect_contact_persistence(view, content):
-    from ...interactions import _to_plain
-
-    message = {"op": "interaction_contact_persistence", "request_id": content.get("request_id")}
+    tag = _tag(content, "inspect_contact_persistence")
     try:
-        result = view.interactions.contact_persistence(
-            _tag(content, "inspect_contact_persistence"),
+        method = view.interactions.contact_persistence
+        options = {}
+        if "table" in content:
+            method = view.interactions._persistence_page
+            options["table"] = content["table"]
+        result = method(
+            tag,
             weights=content.get("weights"),
             group_pair=content.get("group_pair"),
             min_persistence=content.get("min_persistence"),
             offset=content.get("offset", 0),
+            **options,
         )
     except ValueError as error:
-        view._send_runtime_only({**message, "error": str(error)})
+        view._send_runtime_only(
+            {"op": "interaction_contact_persistence", "request_id": content.get("request_id"), "error": str(error)}
+        )
         return
+    _send_persistence(view, content, result)
+
+
+def _send_persistence(view, content, result):
+    from ...interactions import _to_plain
+
+    message = {"op": "interaction_contact_persistence", "request_id": content.get("request_id")}
     keys = (
         "tag",
         "analysis_name",
@@ -214,23 +227,42 @@ def inspect_contact_persistence(view, content):
     report["pairs"] = [
         {key: pair[key] for key in ("group_indices", "fraction", "numerator", "n_present")} for pair in result["pairs"]
     ]
+    if "table" in result:
+        table = report["table"] = result["table"]
+        if "frames" not in result and table.get("selected") is not None:
+            selected = next(row for row in table["rows"] if row["occurrence_index"] == table["selected"])
+            pair = selected["group_indices"]
+            linked = view.interactions.contact_persistence(
+                result["tag"], weights=content.get("weights"), group_pair=pair, offset=table["frame"] // 12 * 12
+            )
+            report["linked"] = {
+                "group_pair": pair,
+                "frames": _contact_frames(linked),
+                "peak_count": linked["peak_count"],
+            }
     if "frames" in result:
         report["peak_count"] = result["peak_count"]
-        report["frames"] = [
-            {key: frame[key] for key in ("frame", "source_frame", "status", "count", "weight")}
-            for frame in result["frames"]
-        ]
+        report["frames"] = _contact_frames(result)
     view._send_runtime_only({**message, "result": _to_plain(report)})
 
 
+def _contact_frames(result):
+    return [
+        {key: frame[key] for key in ("frame", "source_frame", "status", "count", "weight")}
+        for frame in result["frames"]
+    ]
+
+
 def select_contact_persistence_frame(view, content):
-    view.interactions._select_persistence_frame(
+    result = view.interactions._select_persistence_frame(
         _tag(content, "select_contact_persistence_frame"),
         content.get("frame"),
         content.get("group_pair"),
         content.get("weights"),
         content,
     )
+    if "table" in content:
+        _send_persistence(view, content, result)
 
 
 def inspect_interaction_trajectory(view, content):
@@ -288,9 +320,16 @@ def _picked_page(view, content):
 def inspect_interaction_occurrence(view, content):
     from ...interactions import _to_plain
 
-    page = _picked_page(view, content)
+    if content.get("select_participants") is True:
+        page = _act_on_picked_occurrence(view, content, "select_observation")
+    else:
+        page = _picked_page(view, content)
     view._send_runtime_only(
-        {"op": "interaction_inspection", "request_id": content.get("request_id"), "result": _to_plain(page)}
+        {
+            "op": "interaction_inspection",
+            "request_id": content.get("request_id"),
+            "result": _to_plain({**page, "picked": True}),
+        }
     )
 
 
@@ -303,6 +342,7 @@ def _act_on_picked_occurrence(view, content, method):
         analysis_revision=page["analysis_revision"],
         query_revision=page["query_revision"],
     )
+    return page
 
 
 def select_picked_interaction(view, content):

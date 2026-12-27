@@ -472,6 +472,8 @@ async function checkLinkedContactTimeline(page: Page) {
         const response = await activate(button, "select_contact_persistence_frame");
         assert.equal(response.summary.frame, frame);
         assert.deepEqual(response.state.active_selection.atom_indices, count === "1" ? [0, 18] : []);
+        assert.equal(await card.locator("[data-molsysviewer-contact-id]").count(), count === "1" ? 1 : 0);
+        assert.ok((await card.innerText()).includes(`Structure ${frame} · source ${source} ·`));
         await checkSample(frame, count);
     }
     const bars = card.locator("[data-molsysviewer-contact-bar]");
@@ -486,6 +488,80 @@ async function checkLinkedContactTimeline(page: Page) {
     assert.deepEqual(repeat.state.active_selection.atom_indices, [0, 18]);
     await checkSample(0, "1");
     console.log("[E2E contact timeline] Reopened comparison, keyboard chart and table, repeated sources and plot gaps passed");
+}
+
+async function checkLinkedContacts(page: Page) {
+    const family = "contact_table";
+    const fixture = await bridge([], family);
+    await freshController(page);
+    await apply(page, fixture.initial_messages);
+    const requests: unknown[] = [];
+    const receive = async (action: string) => {
+        const event = await page.evaluate(action => [...(window as any).__messages].reverse()
+            .find((m: any) => m.action === action), action);
+        assert.ok(event, `Missing ${action}`);
+        requests.push(event);
+        const response = await bridge(requests, family);
+        const batch = response.message_batches.at(-1);
+        assert.ok(batch.length > 0, `Missing reply to ${action}`);
+        await apply(page, batch);
+        return response;
+    };
+    const refresh = () => receive("inspect_contact_persistence");
+    const card = page.locator('[data-molsysviewer-interaction-set="contacts"]');
+    const table = card.getByRole("table", { name: "Contact observations" });
+    const rows = table.locator("tbody tr");
+    const cell = card.locator('[data-molsysviewer-persistence-pair="0:249"]');
+    const link = fixture.series[0].frames[0].links.findIndex((item: any) => Math.abs(item.measurements.distance - 0.31) < 1e-6);
+    assert.ok(link >= 0);
+    const pick = await page.evaluate(index => (window as any).Harness.openInteractionContext(
+        (window as any).__controller, "contacts", index), link);
+    const id = pick.context.entity_ref.occurrence_index;
+    await page.getByRole("menuitem", { name: "Inspect This Interaction…", exact: true }).click();
+    await receive("inspect_interaction_occurrence");
+    const first = await refresh();
+    const selected = rows.and(table.locator('[aria-current="true"]'));
+    assert.equal(await selected.getAttribute("data-molsysviewer-contact-id"), String(id));
+    assert.equal(await selected.getByRole("cell").nth(3).innerText(), "0.31");
+    assert.equal(await cell.getAttribute("aria-current"), "true");
+    assert.match(await card.innerText(), /Pairs 13–14 of 14/);
+    assert.match(await card.innerText(), /13–16 of 16 contacts/);
+    const byDistance = table.getByRole("button", { name: "Sort by Distance (nm)" });
+    for (const direction of ["ascending", "descending"]) {
+        await byDistance.press("Enter");
+        await refresh();
+        assert.equal(await table.getByRole("columnheader").nth(3).getAttribute("aria-sort"), direction);
+        assert.equal(await selected.getAttribute("data-molsysviewer-contact-id"), String(id));
+    }
+    assert.equal(await rows.first().getAttribute("aria-current"), "true");
+    const other = rows.nth(1);
+    const otherId = await other.getAttribute("data-molsysviewer-contact-id");
+    assert.notEqual(otherId, String(id));
+    assert.equal(await other.getByRole("cell").nth(3).innerText(), "0.3");
+    await other.getByRole("button").press("Enter");
+    await receive("inspect_interaction_occurrence");
+    await refresh();
+    await apply(page, first.message_batches.at(-1));
+    assert.equal(await selected.getAttribute("data-molsysviewer-contact-id"), otherId);
+    const atoms = fixture.series[0].frames[0].links[link].participants.flatMap((p: any) => p.atom_indices);
+    assert.deepEqual(await page.evaluate(() => (window as any).__controller.currentActiveSelection.atom_indices), atoms);
+    assert.equal(await card.locator(`[data-molsysviewer-interaction-observation="${otherId}"]`).count(), 1);
+    const bars = card.locator("[data-molsysviewer-contact-bar]");
+    assert.deepEqual(await bars.locator(":scope > span:first-child").allTextContents(), ["3", "1"]);
+    await cell.press("Enter");
+    await refresh();
+    assert.equal(await rows.count(), 3);
+    assert.equal(await selected.getAttribute("data-molsysviewer-contact-id"), otherId);
+    await bars.nth(1).press("Enter");
+    const changed = await receive("select_contact_persistence_frame");
+    assert.equal(changed.summary.frame, 1);
+    assert.equal(await rows.count(), 1);
+    assert.match(await rows.innerText(), /ionic_contact/);
+    assert.equal(await selected.count(), 0);
+    const ions = fixture.series[0].frames[1].links[0].participants.flatMap((p: any) => p.atom_indices);
+    assert.notDeepEqual(ions, atoms);
+    assert.deepEqual(await page.evaluate(() => (window as any).__controller.currentActiveSelection.atom_indices), ions);
+    console.log("[E2E contacts] Mesh, sorted IDs, paged matrix, chart and selected atoms passed");
 }
 
 async function checkContactPersistence(page: Page, requireProvider: boolean) {
@@ -526,11 +602,13 @@ async function checkContactPersistence(page: Page, requireProvider: boolean) {
     await apply(page, (await bridge([above], family)).message_batches[0]);
     assert.match(await panel.innerText(), /0 of 2 pairs meet the minimum of 66.67%/);
     assert.equal(await pair.count(), 0, "the rounded percentage must not control the cutoff");
+    assert.equal(await panel.locator("[data-molsysviewer-contact-id]").count(), 0);
     await weights.fill("6667,3333,50,100");
     await minimum.press("Enter");
     const exact = await latest("inspect_contact_persistence");
     await apply(page, (await bridge([exact], family)).message_batches[0]);
     assert.equal(await pair.innerText(), "66.67%", "a pair at the exact decimal minimum must be included");
+    assert.equal(await panel.locator("[data-molsysviewer-contact-id]").count(), 4);
     await weights.fill("2,1,50,100");
     await minimum.fill("60");
     await minimum.press("Enter");
@@ -588,6 +666,7 @@ async function checkContactPersistence(page: Page, requireProvider: boolean) {
     assert.equal(await minimum.inputValue(), "60");
     assert.equal(await pair.innerText(), "66.67%");
     console.log("[E2E contact persistence] weighted map, source frames, stale response and navigation passed");
+    await checkLinkedContacts(page);
     await checkLinkedContactTimeline(page);
 }
 
@@ -599,6 +678,11 @@ export async function runInteractionsSuite(chromium: typeof import("./e2e-browse
     const page = await browser.newPage({ viewport: { width: 1100, height: 800 } });
     const errors: string[] = []; page.on("pageerror", error => errors.push(String(error)));
     try {
+        if (process.argv.includes("--linked-contacts")) {
+            await checkLinkedContacts(page);
+            assert.deepEqual(errors, []);
+            return;
+        }
         if (process.argv.includes("--contact-persistence")) {
             await checkContactPersistence(page, true);
             assert.deepEqual(errors, []);

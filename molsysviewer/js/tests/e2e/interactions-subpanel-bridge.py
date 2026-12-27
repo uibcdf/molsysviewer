@@ -35,6 +35,10 @@ def replay(events, family, fixture_root):
         view = make_interface_view()
     elif family == "contact_persistence":
         view = make_interface_view(source_frames=[4, 9, 18, 25])
+    elif family == "contact_table":
+        from test_interaction_contacts import make_contact_view
+
+        view = make_contact_view()
     elif family == "contact_timeline":
         import molsysviewer as msv
 

@@ -5,7 +5,7 @@ import { StudioPythonCopy } from "./python-copy";
 import type { PanelContext } from "./types";
 import { makeButton, makeSectionHeader, studioRequestId, workflowHelp } from "./ui-helpers";
 import type { InteractionSummary, InteractionAnalysisSummary, InteractionInspection, InteractionSummariesMessage,
-    InteractionCalculationFamily, InteractionInterfaceReport, InterfaceResidue, ContactPair, ContactPersistenceReport } from "../../managers/handlers/interaction-handlers";
+    InteractionCalculationFamily, InteractionInterfaceReport, InterfaceResidue, ContactOrder, ContactPair, ContactPersistenceReport } from "../../managers/handlers/interaction-handlers";
 import type { ActiveSelectionPayload } from "../../managers/active-selection";
 import type { SavedSelectionSummary, SelectionQueryPreview } from "../group-panel";
 import { ManualQueryComposer } from "../query-composer";
@@ -13,9 +13,9 @@ import { renderSelectionDock } from "./selection-dock";
 import { calculationCriteria, initialCalculationCriterion, scientificParameters, changeScientificUnit,
     type ScientificValues } from "./interaction-calculation-controls";
 import { percentage, persistenceMatrix, persistenceFrames, persistenceGroupLabel, persistenceStatistics,
-    persistenceChart } from "./interaction-persistence-controls";
+    persistenceChart, contactTable } from "./interaction-persistence-controls";
 
-type PersistenceOptions = { weights: number[] | null; minimum: number | null };
+type PersistenceOptions = { weights: number[] | null; minimum: number | null; order?: ContactOrder };
 
 const box = () => {
     const el = document.createElement("div");
@@ -104,13 +104,13 @@ export class InteractionsPanel extends BasePanel {
     private editing: string | null = null;
     private systemRevision?: number;
     private inspecting: string | null = null;
-    private seekingObservation: { tag: string; frame: number; revision: string } | null = null;
+    private seekingObservation: { tag: string; frame: number; name: string; revision: string; query: string } | null = null;
     private inspection: InteractionInspection | null = null;
     private interfaceRequest: { tag: string; id: string } | null = null;
     private interfaceReport: InteractionInterfaceReport | null = null;
     private persistenceAvailable = false;
     private persistence: { tag: string; id: string; options: PersistenceOptions; mapOffset: number;
-        report?: ContactPersistenceReport; error?: string } | null = null;
+        anchor?: number; report?: ContactPersistenceReport; error?: string } | null = null;
     private persistenceWeightDraft = "";
     private persistenceMinimumDraft = "";
     private requestId = 0;
@@ -176,7 +176,8 @@ export class InteractionsPanel extends BasePanel {
         this.reconcileEditorTargets((message.interactions || []).map(item => item.tag));
         const previous = this.items.find(item => item.tag === this.inspecting);
         const next = message.interactions.find(item => item.tag === this.inspecting);
-        if (this.frame !== message.frame || (this.inspecting && previous?.query_revision !== next?.query_revision)) {
+        if (replaced || this.frame !== message.frame || (this.inspecting && (!next || previous?.query_revision !== next.query_revision
+            || previous?.analysis_name !== next.analysis_name || previous?.analysis_revision !== next.analysis_revision))) {
             this.inspection = null; this.inspecting = null; this.requestId++;
         }
         const reportTag = this.interfaceRequest?.tag;
@@ -194,8 +195,14 @@ export class InteractionsPanel extends BasePanel {
             const { tag } = this.persistence;
             const previousSet = this.items.find(item => item.tag === tag);
             const nextSet = message.interactions.find(item => item.tag === tag);
-            if (!this.persistenceAvailable || !nextSet || previousSet?.query_revision !== nextSet.query_revision
+            if (replaced || !this.persistenceAvailable || !nextSet || previousSet?.analysis_name !== nextSet.analysis_name
+                || previousSet?.query_revision !== nextSet.query_revision
                 || previousSet?.analysis_revision !== nextSet.analysis_revision) this.persistence = null;
+            else if (this.frame !== message.frame && this.persistence.report) {
+                // During playback, keep the aggregate and retire frame-local identities.
+                this.persistence.anchor = undefined;
+                this.persistence.report = { ...this.persistence.report, table: undefined, linked: undefined };
+            }
         }
         this.families = message.calculation_families ?? this.families;
         if (this.families.length && !this.families.some(family => family.kind === this.kind)) this.kind = this.families[0].kind;
@@ -206,9 +213,11 @@ export class InteractionsPanel extends BasePanel {
         }
         this.items = message.interactions; this.analyses = message.analyses; this.loaded = message.system_loaded; this.frame = message.frame;
         const seek = this.seekingObservation;
-        if (seek && seek.frame === this.frame) {
-            this.seekingObservation = null;
-            if (this.items.some(item => item.tag === seek.tag && item.analysis_revision === seek.revision)) this.inspect(seek.tag);
+        if (seek) {
+            const current = !replaced && this.items.some(item => item.tag === seek.tag && item.analysis_name === seek.name
+                && item.analysis_revision === seek.revision && item.query_revision === seek.query);
+            if (!current || seek.frame === this.frame) this.seekingObservation = null;
+            if (current && seek.frame === this.frame) this.inspect(seek.tag);
         }
         if (!this.analyses.some(item => item.name === this.stored)) this.stored = this.analyses[0]?.name ?? "";
         this.ctx.setBadge(String(this.items.length)); this.scheduleRender();
@@ -235,10 +244,10 @@ export class InteractionsPanel extends BasePanel {
         if (calculate) { this.calcAtomScope = "a"; this.calcStructures = "current"; this.name = ""; }
         this.scheduleRender();
     }
-    inspectOccurrence(tag: string, identity: unknown): void {
+    inspectOccurrence(tag: string, identity: unknown, selectParticipants = false): void {
         if (!this.backendAvailable || !this.items.some(item => item.tag === tag)) return;
         this.inspecting = tag; this.inspection = null;
-        this.emit("inspect_interaction_occurrence", { tag, identity, request_id: ++this.requestId });
+        this.emit("inspect_interaction_occurrence", { tag, identity, select_participants: selectParticipants, request_id: ++this.requestId });
     }
     openObject(tag: string): void {
         const item = this.items.find(item => item.tag === tag);
@@ -266,7 +275,14 @@ export class InteractionsPanel extends BasePanel {
     updateInspection(requestId: number, result: InteractionInspection) {
         if (requestId !== this.requestId || result.frame !== this.frame || result.tag !== this.inspecting) return;
         const item = this.items.find(item => item.tag === result.tag);
-        if (!item || item.analysis_revision !== result.analysis_revision || item.query_revision !== result.query_revision) return;
+        if (!item || item.analysis_name !== result.analysis_name || item.analysis_revision !== result.analysis_revision
+            || item.query_revision !== result.query_revision) return;
+        if (result.picked && this.persistenceAvailable && result.observations.length === 1) {
+            const previous = this.persistence?.tag === result.tag ? this.persistence : null;
+            if (!previous) this.persistenceWeightDraft = this.persistenceMinimumDraft = "";
+            this.requestPersistence(result.tag, previous?.options ?? { weights: null, minimum: null }, 0,
+                undefined, 0, result.observations[0].occurrence_index);
+        }
         this.inspection = result; this.scheduleRender();
     }
     updateInterfaceReport(requestId: string, report: InteractionInterfaceReport): void {
@@ -345,17 +361,28 @@ export class InteractionsPanel extends BasePanel {
         if (this.persistence?.id !== id) return;
         if (report) {
             const item = this.items.find(candidate => candidate.tag === this.persistence?.tag);
-            if (!item || report.tag !== item.tag || report.analysis_revision !== item.analysis_revision
+            if (!item || report.tag !== item.tag || report.analysis_name !== item.analysis_name || report.analysis_revision !== item.analysis_revision
                 || report.query_revision !== item.query_revision) return;
+            if (report.table && report.table.frame !== this.frame) {
+                report = { ...report, table: undefined, linked: undefined };
+                this.persistence.anchor = undefined;
+            }
+            if (!report.frames) this.persistence.mapOffset = report.offset;
         }
         Object.assign(this.persistence, { report, error });
         this.scheduleRender();
     }
-    private requestPersistence(tag: string, options: PersistenceOptions, offset = 0, pair?: ContactPair): void {
+    private tableRequest(tag: string, options: PersistenceOptions, frame: number, offset = 0, anchor?: number) {
+        const item = this.items.find(candidate => candidate.tag === tag)!;
+        return { ...options.order, frame, offset, anchor, analysis_name: item.analysis_name, analysis_revision: item.analysis_revision,
+            query_revision: item.query_revision, system_revision: this.systemRevision };
+    }
+    private requestPersistence(tag: string, options: PersistenceOptions, offset = 0, pair?: ContactPair,
+        tableOffset = 0, anchor?: number): void {
         const id = studioRequestId("contact-persistence");
-        this.persistence = { tag, id, options, mapOffset: pair ? this.persistence?.mapOffset ?? 0 : offset };
+        this.persistence = { tag, id, options, anchor, mapOffset: pair ? this.persistence?.mapOffset ?? 0 : offset };
         this.emit("inspect_contact_persistence", { tag, weights: options.weights, group_pair: pair, offset, request_id: id,
-            min_persistence: pair ? null : options.minimum });
+            min_persistence: pair ? null : options.minimum, table: this.tableRequest(tag, options, this.frame, tableOffset, anchor) });
     }
     private togglePersistence(tag: string): void {
         if (this.persistence?.tag === tag) {
@@ -387,7 +414,8 @@ export class InteractionsPanel extends BasePanel {
             } else if (fraction !== null && (!/^(?:\d+\.?\d*|\.\d+)$/.test(text) || fraction > 1)) {
                 state.error = "Enter a minimum from 0 to 100 percent or leave it blank.";
             } else {
-                this.requestPersistence(state.tag, { weights, minimum: fraction });
+                this.requestPersistence(state.tag, { weights, minimum: fraction, order: state.options.order }, 0,
+                    undefined, 0, state.anchor);
                 return;
             }
             this.scheduleRender();
@@ -412,19 +440,53 @@ export class InteractionsPanel extends BasePanel {
         }
         const page = (offset: number) => this.requestPersistence(state.tag, state.options, offset, pair);
         const actions = row();
+        const navigate = (groups: ContactPair) => (frame: number) => {
+            state.id = studioRequestId("contact-persistence");
+            state.anchor = undefined;
+            this.emit("select_contact_persistence_frame", { tag: report.tag, frame, group_pair: groups,
+                weights: state.options.weights, analysis_revision: report.analysis_revision, query_revision: report.query_revision,
+                system_revision: report.system_revision, request_id: state.id, offset: Math.floor(frame / 12) * 12,
+                table: this.tableRequest(state.tag, state.options, frame) });
+        };
+        const table = report.table;
+        if (!table) {
+            panel.appendChild(makeButton(`Show contacts for structure ${this.frame}`, () => page(report.offset)));
+        } else if ("limit_reason" in table) {
+            panel.appendChild(note(table.limit_reason));
+        } else {
+            const range = table.total ? `${table.offset + 1}–${table.offset + table.rows.length} of ${table.total}` : "0";
+            panel.appendChild(note(`Structure ${table.frame} · source ${table.source_frame ?? "unknown"} · ${table.status} · ${range} contacts`));
+            if (state.anchor !== undefined && table.selected === null) {
+                panel.appendChild(note(`Contact #${state.anchor} is outside the visible residue pairs.`));
+            }
+            if (table.total) {
+                panel.appendChild(note("Select an ID to inspect that observation and select its atoms."));
+                panel.appendChild(contactTable(table,
+                    order => this.requestPersistence(state.tag, { ...state.options, order }, report.offset, pair, 0, state.anchor),
+                    item => this.inspectOccurrence(report.tag, { frame: table.frame, system_revision: this.systemRevision,
+                        analysis_name: report.analysis_name, analysis_revision: report.analysis_revision, query_revision: report.query_revision,
+                        occurrence_index: item.occurrence_index, query_offset: item.query_offset }, true),
+                    offset => this.requestPersistence(state.tag, state.options, report.offset, pair, offset)));
+            }
+        }
         if (pair && report.frames) {
-            actions.appendChild(makeButton("Back to map", () => this.requestPersistence(state.tag, state.options, state.mapOffset)));
+            actions.appendChild(makeButton("Back to map", () => this.requestPersistence(state.tag, state.options,
+                state.mapOffset, undefined, 0, state.anchor)));
             const selected = report.pairs[0];
             const labels = pair.map(group => persistenceGroupLabel(report, group));
             panel.appendChild(note(`${labels.join(" × ")} · ${percentage(selected.fraction)} · ${selected.n_present} structures present · Weighted numerator ${selected.numerator}`));
-            const go = (frame: number) => {
-                this.emit("select_contact_persistence_frame", { tag: report.tag, frame, group_pair: pair, weights: state.options.weights,
-                    analysis_revision: report.analysis_revision, query_revision: report.query_revision, system_revision: report.system_revision });
-            };
+            const go = navigate(pair);
             if (report.peak_count !== undefined) panel.appendChild(persistenceChart(report.frames, report.peak_count, this.frame, go));
             panel.appendChild(persistenceFrames(report.frames, go));
         } else if (report.pairs.length) {
-            panel.appendChild(persistenceMatrix(report, selected => this.requestPersistence(state.tag, state.options, 0, selected)));
+            panel.appendChild(persistenceMatrix(report, selected => this.requestPersistence(state.tag, state.options,
+                Math.floor(this.frame / 12) * 12, selected, 0,
+                selected.join(":") === report.linked?.group_pair.join(":") ? state.anchor : undefined)));
+            if (report.linked) {
+                const { group_pair, frames, peak_count } = report.linked;
+                panel.appendChild(note(group_pair.map(group => persistenceGroupLabel(report, group)).join(" × ")));
+                panel.appendChild(persistenceChart(frames, peak_count, this.frame, navigate(group_pair)));
+            }
             panel.appendChild(persistenceStatistics(report));
             panel.appendChild(note(`Pairs ${report.offset + 1}–${report.offset + report.pairs.length} of ${report.total}`));
         } else if (!report.unfiltered_total) {
@@ -695,7 +757,8 @@ export class InteractionsPanel extends BasePanel {
                                 detail.appendChild(makeButton(label, () => {
                                     if (sample.frame === this.frame) this.inspect(item.tag);
                                     else {
-                                        this.seekingObservation = { tag: item.tag, frame: sample.frame, revision: data.analysis_revision };
+                                        this.seekingObservation = { tag: item.tag, frame: sample.frame, name: data.analysis_name,
+                                            revision: data.analysis_revision, query: data.query_revision };
                                         this.emit("set_trajectory_frame", { index: sample.frame });
                                     }
                                 }));

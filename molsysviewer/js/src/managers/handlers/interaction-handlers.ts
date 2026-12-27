@@ -43,7 +43,7 @@ export type InteractionInspection = {
     tag: string; frame: number; analysis_name: string; analysis_revision: string; query_revision: string; method: string;
     parameters: Record<string, unknown>; software: Record<string, string>; evaluation_scope: unknown;
     measure_units: Record<string, string>; offset: number; total: number; status: string;
-    observations: InteractionObservation[]; limit_reason?: string | null;
+    observations: InteractionObservation[]; limit_reason?: string | null; picked?: boolean;
     timeline?: { relation_index: number; occurrence_index: number; offset: number; next_offset: number | null;
         rows: Array<{ frame: number; source_frame: number | null; status: string; count: number | null }> };
     next_offset?: number | null;
@@ -60,6 +60,17 @@ export type InteractionInterfaceReport = {
     residues: InterfaceResidue[];
 };
 export type ContactPair = [number, number];
+export type ContactRow = {
+    occurrence_index: number; query_offset: number; relation_index: number; interaction_type: string;
+    group_indices: ContactPair; distance: number | null; fraction: number | null;
+};
+export type ContactOrder = { sort: Exclude<keyof ContactRow, "query_offset" | "relation_index">; descending: boolean };
+export type ContactTable = ContactOrder & {
+    frame: number; source_frame: number | null; status: string; distance_unit: string | null;
+    selected: number | null; rows: ContactRow[]; offset: number; next_offset: number | null; total: number;
+};
+type ContactSample = { frame: number; source_frame: number | null;
+    status: "observed" | "evaluated-absent" | "unevaluated" | "excluded"; count: number | null; weight: number | null };
 export type ContactPersistenceReport = {
     tag: string; analysis_revision: string; query_revision: string; system_revision: number;
     analysis_name: string; method: string; min_persistence: number | null; unfiltered_total: number;
@@ -68,8 +79,9 @@ export type ContactPersistenceReport = {
     groups: Record<number, { group_id: number | string | null; group_name: string | null; chain_id: string | null }>;
     pairs: Array<{ group_indices: ContactPair; fraction: number | null; numerator: number; n_present: number }>;
     peak_count?: number;
-    frames?: Array<{ frame: number; source_frame: number | null;
-        status: "observed" | "evaluated-absent" | "unevaluated" | "excluded"; count: number | null; weight: number | null }>;
+    frames?: ContactSample[];
+    table?: ContactTable | { frame: number; limit_reason: string };
+    linked?: { group_pair: ContactPair; peak_count: number; frames: ContactSample[] };
 };
 const escapeLabel = (value: string) => value.replace(/[&<>"']/g, c => ({"&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"}[c]!));
 

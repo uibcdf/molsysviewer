@@ -1832,6 +1832,21 @@ class InteractionsManager(ScientificInteractionsManager):
         distinct from one-presence-per-structure statistics. The returned
         filter is detached. Use the interaction set's set_filter() to edit it.
         """
+        return self._persistence_page(
+            tag, weights=weights, group_pair=group_pair, min_persistence=min_persistence, offset=offset, limit=limit
+        )
+
+    def _persistence_page(
+        self, tag, *, weights, group_pair, min_persistence, offset, limit=12, table=None, target_frame=None
+    ):
+        if table is not None:
+            from ._private.argdigest.argument.group_pair import digest_group_pair
+            from ._private.argdigest.argument.min_persistence import digest_min_persistence
+            from ._private.argdigest.argument.weights import digest_weights
+
+            weights = digest_weights(weights)
+            group_pair = digest_group_pair(group_pair)
+            min_persistence = digest_min_persistence(min_persistence)
         if type(offset) is not int or offset < 0 or type(limit) is not int or not 1 <= limit <= 50:
             raise ValueError("Persistence needs a nonnegative offset and a limit between 1 and 50.")
         if group_pair is not None and min_persistence is not None:
@@ -1852,6 +1867,18 @@ class InteractionsManager(ScientificInteractionsManager):
             if len(group_pair) != 2 or not np.isin(group_pair, group_indices).all():
                 raise ValueError("Supply two distinct loaded group indices.")
         record = next(item for item in self.records(skip_digestion=True) if item["tag"] == tag)
+        if table is not None:
+            if (
+                not isinstance(table, dict)
+                or type(table.get("system_revision")) is not int
+                or table["system_revision"] != self._system_revision
+                or type(table.get("frame")) is not int
+                or table["frame"] != (self._view.player.index if target_frame is None else target_frame)
+                or any(
+                    table.get(key) != record[key] for key in ("analysis_name", "analysis_revision", "query_revision")
+                )
+            ):
+                raise ValueError("The contact table is stale. Reopen the current interaction set.")
         scope = record["filter"]
         sampled = self._structures(scope["structure_indices"], molsys)
         query = self.query(obj.analysis_name, **scope, skip_digestion=True)
@@ -1859,7 +1886,10 @@ class InteractionsManager(ScientificInteractionsManager):
         # overview once per filtered request so the minimum precedes pagination.
         page_offset = offset if group_pair is None else 0
         page_limit = limit if group_pair is None else 1
-        if min_persistence is not None:
+        # A table spans matrix pages. Never sort a partial set of occurrences.
+        table_limited = table is not None and len(query.relation_types) > _FRAME_OCCURRENCE_LIMIT
+        overview = group_pair is None and (min_persistence is not None or (table is not None and not table_limited))
+        if overview:
             page_offset, page_limit = 0, len(query.relation_types)
         page = query.temporal_presence(
             sampled,
@@ -1871,18 +1901,31 @@ class InteractionsManager(ScientificInteractionsManager):
         )
         rows = page.pop("rows")
         total, next_offset = page["total"], page["next_offset"]
-        if min_persistence is not None:
+        if overview:
             if total != len(rows):
-                raise ValueError("Filtering persistence requires a complete sparse pair overview.")
-            matches = []
-            total = 0
-            for row in rows:
-                if row["fraction"] is None or row["fraction"] < min_persistence:
-                    continue
-                if offset <= total < offset + limit:
-                    matches.append(row)
-                total += 1
-            rows = matches
+                raise ValueError("Linking contacts requires a complete sparse pair overview.")
+            if min_persistence is not None:
+                rows = [row for row in rows if row["fraction"] is not None and row["fraction"] >= min_persistence]
+            total = len(rows)
+        contacts = None
+        if table is not None:
+            from ._private.interaction_contacts import contact_rows
+
+            frame = table["frame"]
+            status = _inspection_scope(obj, result, frame)
+            data = None
+            if not table_limited and status == "evaluated":
+                current = self.query(obj.analysis_name, **(scope | {"structure_indices": [frame]}), skip_digestion=True)
+                table_limited = not _materialization_fits(current, result)
+                if not table_limited:
+                    data = current.to_dict()
+            contacts, position = contact_rows(
+                table, result, status, rows, data, table_limited, single_pair=group_pair is not None
+            )
+            if overview and position is not None:
+                offset = position // limit * limit
+        if overview:
+            rows = rows[offset : offset + limit]
             next_offset = offset + limit if offset + limit < total else None
         report = {
             "tag": tag,
@@ -1910,6 +1953,10 @@ class InteractionsManager(ScientificInteractionsManager):
             "groups": {},
         }
         named_groups = sorted({group for row in rows for group in row["group_indices"]})
+        if contacts is not None:
+            if len(json.dumps(_to_plain(contacts), allow_nan=False).encode("utf-8")) > _INSPECTION_BYTE_LIMIT:
+                contacts = {"frame": frame, "limit_reason": "Contact details exceed the 512 KiB inspection limit."}
+            report["table"] = contacts
         if named_groups:
             metadata = msm.get(
                 molsys,
@@ -1966,10 +2013,23 @@ class InteractionsManager(ScientificInteractionsManager):
             raise ValueError("Supply a current loaded structure index.")
         if any(identity.get(key) is None for key in ("analysis_revision", "query_revision", "system_revision")):
             raise ValueError("Open a current persistence map before selecting a structure.")
-        current = self.contact_persistence(tag, weights=weights, group_pair=group_pair, offset=frame, limit=1)
+        # Prepare the linked page before moving the player. A stale table cannot
+        # change the selection, and navigation needs only one temporal reduction.
+        if "table" in identity:
+            current = self._persistence_page(
+                tag,
+                weights=weights,
+                group_pair=group_pair,
+                offset=frame // 12 * 12,
+                min_persistence=None,
+                table=identity["table"],
+                target_frame=frame,
+            )
+        else:
+            current = self.contact_persistence(tag, weights=weights, group_pair=group_pair, offset=frame, limit=1)
         if any(identity[key] != current[key] for key in ("analysis_revision", "query_revision", "system_revision")):
             raise ValueError("The persistence map is stale. Open it for the current interaction set.")
-        row = current["frames"][0]
+        row = current["frames"][frame - current["offset"]]
         result = self.get_analysis(current["analysis_name"], skip_digestion=True)
         atoms = sorted(
             {
@@ -1981,6 +2041,7 @@ class InteractionsManager(ScientificInteractionsManager):
         )
         self._view.player.go_to_structure(frame, skip_digestion=True)
         self._view.active_selection.set(atoms, skip_digestion=True)
+        return current
 
     def _focus_interface_residue(self, tag, frame, chain_index, group_index, identity):
         if (
@@ -2026,6 +2087,7 @@ class InteractionsManager(ScientificInteractionsManager):
                 raise ArgumentError(key, value=value)
         if (
             identity["frame"] != self._view.player.index
+            or identity.get("system_revision", self._system_revision) != self._system_revision
             or identity.get("analysis_name") != obj.analysis_name
             or identity.get("analysis_revision") != record["analysis_revision"]
             or identity.get("query_revision") != record["query_revision"]

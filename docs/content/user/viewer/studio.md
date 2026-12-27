@@ -457,6 +457,11 @@ extend the calculation. Inspect reports the visible structure's observations
 and distances with their units. Scientific metadata is available in a separate
 disclosure. See {doc}`../overlays/interactions` for the experimental contract.
 
+Open **Contact persistence** to sort the current structure's observations.
+Choose an ID to select its atoms, find the residue pair in the matrix
+and follow its counts across structures. You can also start from
+**Inspect This Interaction…** on a canvas link.
+
 Core Interactions uses MolSysMT directly. Use the **Add-ons** button in the
 Studio header to manage optional scientific tools and open their workspaces.
 
