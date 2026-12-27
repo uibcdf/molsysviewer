@@ -789,6 +789,8 @@ Git retains the plan.
 
 Measured evidence, not estimates. Each records the command that reproduces it.
 
+- [Opening and tab defaults](performance/opening_decision_20261226.md)
+  — one offline replay of C1, C2 and C4 with correctness and budget checks.
 - [Bounded topology reuse](performance/topology_reuse_20261226.md)
   — four 181L tab controls and six independent HP35 serializer runs.
 - [Typed topology and HP35 session recovery](performance/typed_topology_20261226.md)

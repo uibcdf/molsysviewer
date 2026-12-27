@@ -3,14 +3,14 @@
 ## Resume in one page
 
 **2026-12-26 — [Consolidation before 1.0](pre_1_0_consolidation_plan.md).**
-Fourteen of 31 tasks are verified at source level.
-[C4](pre_1_0_consolidation_plan.md#bounded-topology-reuse-c4) measured
-[a bounded topology cache](performance/topology_reuse_20261226.md).
-It saves preparation time on repeat visits. The 181L switches still
-miss the one-second p95 goal. Leave both experimental flags off.
-Resume [C5](pre_1_0_consolidation_plan.md#c-measure-and-accelerate-large-systems)
-with the retained C1, C2 and C4 receipts. Compare the same scientific
-and disposal checks before deciding on any default.
+Fifteen of 31 tasks are verified at source level.
+The [C5 comparison](performance/opening_decision_20261226.md) keeps
+typed topology and [tab reuse](performance/topology_reuse_20261226.md)
+opt-in. The first-draw and one-second tab goals remain open. Resume
+[D1](pre_1_0_consolidation_plan.md#d-compare-two-tabs) with the
+[#400 experiment](https://git.uibcdf.org/MolI/molsysviewer/issues/400)
+at `789ba7bc`. Check reference replacement, picks in both panes,
+independent cameras and resize before proposing branch retirement.
 The human walkthrough, editorial review and final installed pair remain deferred.
 
 **BindingMT #413 is resolved in development.** For its retest use

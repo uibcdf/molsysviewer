@@ -10,12 +10,12 @@ and [candidate checklist](checkpoints.md#candidate-acceptance-checklist)
 still own release evidence. No tag, dependency floor or final producer
 pair has been selected here.
 
-**14 of 31 verified. Next is [C5](#c-measure-and-accelerate-large-systems).**
-Compare the [C1 reference](performance/opening_baseline_20261226.md),
-[C2 decoder](performance/typed_topology_20261226.md) and
-[C4 tab measurements](performance/topology_reuse_20261226.md).
-Keep both switches off by default. Require end-to-end evidence for promotion.
-Separate the first draw, serialization and return to a previously opened tab.
+**15 of 31 verified. Next is [D1](#d-compare-two-tabs).**
+Review the [#400 experiment](https://git.uibcdf.org/MolI/molsysviewer/issues/400)
+at `789ba7bc` against the current comparison controller. Port any missing
+reference replacement, two-pane picking, camera and resize guards before
+considering branch retirement. The [C5 decision](performance/opening_decision_20261226.md)
+keeps both experimental topology switches off.
 
 ## How to use this plan
 
@@ -79,7 +79,7 @@ as a reference. Follow the [scale design](pending_proposals/post_1.0/representat
 | C2 | Prototype a versioned typed topology transfer with categorical dictionaries and validity masks. Compare the existing and new decoders on bonds, altlocs, repeated chains, missing data, units and ordered source indices. Negotiate support and keep a tested fallback. | verified |
 | C3 | Make expensive opening show progress and accept cancellation. Supersede an in-flight load with a second system. Reject late work and leave the previous committed view usable on failure. No invented box, time or partial scientific result. | verified |
 | C4 | Reuse bounded immutable resources by source and generation across tab activations. Invalidate on edits and release on close. Check hot, cold, eviction and provider replacement. Bound WebGL contexts independently of tab count. | verified |
-| C5 | Automate comparable timings, memory and correctness controls. Promote each optimization only after repeatable improvement and the same atom, selection, camera, image and disposal witnesses. Publish measured tradeoffs including misses. | open |
+| C5 | Automate comparable timings, memory and correctness controls. Promote each optimization only after repeatable improvement and the same atom, selection, camera, image and disposal witnesses. Publish measured tradeoffs including misses. | verified |
 
 Run at least three independent launches per size before and after on the
 same host. Use identical descriptors and presets. Report every sample,
@@ -350,6 +350,19 @@ after teardown. The [measurements](performance/topology_reuse_20261226.md)
 also cover ten-structure HP35 sessions at both sizes. Reuse reduced
 preparation time and increased first-use cost. All four p95 values
 exceeded one second. Both experimental switches stay off.
+
+### Opening and tab defaults (C5)
+
+The [offline comparison](../devtools/benchmarks/opening_comparison.py)
+and [negative controls](../tests/test_opening_comparison.py) guard
+comparable inputs, camera, coordinates, selection, molecular hit,
+PNG, cleanup and repeatability. The [decision and replay](performance/opening_decision_20261226.md)
+cover the twelve C1 and C2 openings, six tab series and the separate
+HP35 serializer trials. C2 reduced median draw times by 8.86% and
+21.12% with higher maximum process-tree RSS. Both missed 30%.
+All tab series met existing budgets and missed one second at p95.
+Retain the two opt-in experiments and the existing defaults. This
+closes the measurement and decision work. The performance goals remain open.
 
 ### MolSysMT tools discovery (G2)
 
