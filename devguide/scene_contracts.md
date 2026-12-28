@@ -2904,9 +2904,13 @@ not undo the bounded annotation/identity/load evidence.
   when the camera rotates. Solid/dashed/dotted leaders are canvas geometry owned
   by the annotation, not independent managed Shapes. Frame application and stop
   await derived callout writes. Full MVS machinery remains post-1.0.
-- State fingerprint schema 2 hashes available ordered chain/group/atom identity,
-  atom IDs and atom types, without coordinates or current frame. Missing hierarchy
-  is explicit and uses public availability/get queries. Declared system edits
+- The state fingerprint hashes ordered chain/group/atom identity, atom IDs
+  and atom types, independently of coordinates and frame. Schema 2 retains
+  the original encoding for unambiguous systems. If an atom name or type
+  is missing or spells a legacy missing-value token, schema 3 hashes the
+  JSON pair `[3, rows]` with explicit nulls. MolSysMT supplies the label
+  columns and their validity. See [legacy session recovery](session_reproducibility.md#nullable-atom-labels).
+  Declared system edits
   invalidate both identity caches even with unchanged object identity and atom
   count. Older fingerprints conservatively trigger identity re-resolution.
   This is an index-correspondence safeguard, not source authentication.

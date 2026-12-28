@@ -153,6 +153,27 @@ The reader validates it with the direct v1 importer and refuses conflicting
 v1 and v2 declarations. Migration to v2 remains explicit. A v1 recipe is
 editable even when incomplete and makes no source-binding claim.
 
+### Nullable atom labels
+
+State v2 distinguishes an absent atom name or element from a declared
+string. The topology fingerprint uses identity schema 3 for affected
+systems, including genuine labels spelling `nan`, `None` or `<NA>`.
+Ordinary complete systems keep their schema 2 fingerprints and source
+bindings. Cross-system matching still requires a unique chain, group
+ID, group name and atom name. Atom type contributes to the ordered
+topology check. A type change alone leaves the four-field matching
+rule intact.
+
+An older standalone state has no original system to settle ambiguous
+text. During remapping, refuse an ambiguous old name. A legacy MSV
+provides the system. Before upgrading in memory, recompute the old
+identity and source binding on that exact system and verify the
+manifest, state, source map and any Movie baseline. A mismatch or
+missing required binding stops the upgrade. The reader keeps the
+original file intact. Project provider envelopes retain their own
+independent input check. An unmatched provider record stays opaque.
+See [the recovery checks](archive/nullable_atom_identity.md).
+
 ### Preserving loaded source occurrences
 
 State v2 carries an additive `sources` extension (version 1): source occurrence

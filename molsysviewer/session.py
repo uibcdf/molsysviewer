@@ -291,6 +291,48 @@ class _Session:
         return "reference" if self.chemical_state is None else self.chemical_state
 
 
+def _check_session_bindings(molsys, manifest, state, timeline):
+    """Verify stored bindings before upgrading a legacy MSV from its own ordered system."""
+    from .loaders._source_records import _source_binding
+    from .viewer._movie_timeline import _MovieTimeline
+    from .viewer.state import _needs_nullable_labels, _structure_identity
+
+    recorded = state.get("structure")
+    legacy = isinstance(recorded, dict) and recorded.get("identity_schema") == 2 and _needs_nullable_labels(molsys)
+    if not legacy and timeline is None:
+        return None
+
+    identity = _structure_identity(molsys, legacy_text=legacy)
+    binding = _source_binding(molsys, identity)
+    if timeline is not None:
+        try:
+            timeline.check_binding(binding, state)
+        except ValueError as error:
+            raise SessionFormatError(f"Movie recipe does not match the session: {error}") from error
+    if not legacy:
+        return timeline
+
+    sources = state.get("sources")
+    declared = manifest.get("structure") or {}
+    if recorded != identity or any(declared.get(key) != value for key, value in identity.items()):
+        raise SessionFormatError("Legacy atom labels do not match the embedded system.")
+    if not isinstance(sources, dict) or sources.get("binding") != binding:
+        raise SessionFormatError("Legacy source maps do not match the embedded system.")
+
+    # Only after verification can the loaded copy use the current keys.
+    state["structure"] = _structure_identity(molsys)
+    sources["binding"] = _source_binding(molsys, state["structure"])
+    if timeline is None:
+        return None
+    recipe = timeline.to_dict()
+    baseline = recipe["baseline"]
+    baseline["binding"] = sources["binding"]
+    baseline["scene"]["structure"] = state["structure"]
+    if baseline["scene"].get("sources") is not None:
+        baseline["scene"]["sources"]["binding"] = sources["binding"]
+    return _MovieTimeline(recipe)
+
+
 def _read_session(path, checkpoint=None):
     import molsysmt as msm
 
@@ -367,15 +409,7 @@ def _read_session(path, checkpoint=None):
             if not isinstance(signature, str) or _analysis_signature(analyses[name]) != signature:
                 raise InteractionAnalysisError(reason="session_mismatch", extra={"name": name})
 
-    if timeline is not None:
-        from .loaders._source_records import _source_binding
-        from .viewer.state import _structure_identity
-
-        try:
-            timeline.check_binding(_source_binding(molsys, _structure_identity(molsys)), state)
-        except ValueError as error:
-            raise SessionFormatError(f"Movie recipe does not match the session: {error}") from error
-
+    timeline = _check_session_bindings(molsys, manifest, state, timeline)
     return _Session(molsys, state, chemical_state, timeline, manifest.get("view_metadata", {}).get("title", "Untitled"))
 
 

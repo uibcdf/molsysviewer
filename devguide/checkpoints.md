@@ -2,7 +2,7 @@
 
 ## Resume in one page
 
-**2026-12-27 — [Consolidation before 1.0](pre_1_0_consolidation_plan.md).**
+**2026-12-28 — [Consolidation before 1.0](pre_1_0_consolidation_plan.md).**
 Thirty of 31 tasks are verified at source level.
 The [C5 comparison](performance/opening_decision_20261226.md) keeps
 typed topology and [tab reuse](performance/topology_reuse_20261226.md)
@@ -46,10 +46,10 @@ include failed attempts. Review new integration reports before G5, then
 run the final development suites once on the agreed clean revision.
 The human walkthrough, editorial review and final installed pair remain deferred.
 
-[MolSysSketcher report #423](archive/missing_atom_attributes.md) preserves null
-names and elements through HTML and the live transports. The [state
-identity follow-up](https://git.uibcdf.org/MolI/molsysviewer/issues/424)
-concerns the independent checks when restoring an annotation.
+The [MolSysSketcher report](archive/missing_atom_attributes.md) led to
+preserving null names and elements through HTML and the live transports.
+[State recovery](archive/nullable_atom_identity.md) distinguishes missing
+values from literal names and verifies old MSV bindings before upgrading them.
 
 **December 27 consumer fixes.** [BindingMT #414](archive/jupyter_camera_feedback.md)
 and [MolSysSketcher #415](archive/native_panel_handle_feedback.md)

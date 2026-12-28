@@ -32,6 +32,70 @@ def _mute(view):
     return view
 
 
+def _legacy_atom_label_session(path, *, named, damage=None):
+    """Recreate the two colliding schema-2 documents measured at b6fce67b."""
+    with demo["dialanine"] as seed:
+        model = msm.extract(seed.molsys, structure_indices=0)
+    model.topology.atoms.loc[1, "atom_name"] = "nan" if named else None
+    with msv.new_view(model) as view:
+        view.annotations.add("site", atom_indices=[1], tag="mark")
+        view.movie.set_baseline(500, camera={"position": [0, 0, 10], "target": [0, 0, 0], "up": [0, 1, 0]})
+        view.save_session(path)
+    with zipfile.ZipFile(path) as archive:
+        files = {key: archive.read(key) for key in archive.namelist()}
+    manifest, state, movie = (json.loads(files[key]) for key in ("manifest.json", "state.json", "movie.json"))
+    identity = dict(
+        identity_schema=2,
+        n_atoms=22,
+        fingerprint="sha256:df74ed048fcf1acd966ca954f3295a90ca94bf128788b8c4c45571f531b82afc",
+    )
+    binding = "sha256:93941609503d7aa039af12cb764f0bfad88db982ad4e7103853c0b2dd31f6b6c"
+    manifest["structure"].update(identity)
+    movie["baseline"]["binding"]["fingerprint"] = binding
+    for scene in (state, movie["baseline"]["scene"]):
+        scene["structure"] = identity
+        scene["sources"]["binding"]["fingerprint"] = binding
+        scene["annotations"][0]["anchor"]["identity"][0][-1] = "nan"
+    if damage == "manifest":
+        manifest["structure"]["fingerprint"] = "sha256:" + "0" * 64
+    if damage == "source":
+        state["sources"]["binding"]["fingerprint"] = "sha256:" + "0" * 64
+    if damage == "movie":
+        movie["baseline"]["binding"]["fingerprint"] = "sha256:" + "0" * 64
+        movie["baseline"]["scene"]["sources"]["binding"]["fingerprint"] = "sha256:" + "0" * 64
+    with zipfile.ZipFile(path, "w") as archive:
+        for key, data in {"manifest.json": manifest, "state.json": state, "movie.json": movie}.items():
+            archive.writestr(key, json.dumps(data))
+        archive.writestr("structure.h5msm", files["structure.h5msm"])
+    return state
+
+
+@pytest.mark.parametrize("named", [False, True])
+def test_legacy_msv_uses_embedded_names_but_detached_state_cannot_guess(tmp_path, named):
+    path = tmp_path / "labels.msv"
+    detached = _legacy_atom_label_session(path, named=named)
+    original = path.read_bytes()
+    with msv.load_session(path) as restored:
+        scene = restored.export_state()
+        assert scene["structure"]["identity_schema"] == 3
+        assert scene["annotations"][0]["anchor"]["identity"][0][-1] == ("nan" if named else None)
+        assert not restored.annotations.info("mark")["broken"]
+        assert restored.movie.evaluate(125)["camera"]["position"] == [0, 0, 10]
+        with msv.new_view(restored.molsys) as other:
+            with pytest.warns(StateStructureDiffersWarning):
+                other.import_state(detached)
+            assert other.annotations.info("mark")["broken"]
+    assert path.read_bytes() == original
+
+
+@pytest.mark.parametrize("damage", ["manifest", "source", "movie"])
+def test_legacy_msv_cannot_rebind_mismatching_atom_labels(tmp_path, damage):
+    path = tmp_path / "labels.msv"
+    _legacy_atom_label_session(path, named=False, damage=damage)
+    with pytest.raises(SessionFormatError, match="Legacy atom labels|Legacy source maps|Movie recipe"):
+        msv.load_session(path)
+
+
 def _saved_session(tmp_path, name="181L"):
     source = _mute(demo[name])
     source.annotations.add("site", atom_indices=[0, 1], tag="a1")

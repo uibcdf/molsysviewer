@@ -48,6 +48,11 @@ A {doc}`state` document needs a compatible system. An MSV includes the
 system, scene and view title. Older sessions without title metadata
 still open.
 
+When an older session encodes a missing atom name as text, MolSysViewer
+checks the embedded system, its saved source records and any Movie
+recipe before using the original names. Save a new copy to keep the
+updated identities. Opening the original file leaves it unchanged.
+
 ## Opening a large session in Jupyter
 
 In the development version, use `load_session_async` to keep the

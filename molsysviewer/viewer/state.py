@@ -6,6 +6,7 @@ import os
 import tempfile
 from contextlib import nullcontext
 from copy import deepcopy
+from itertools import repeat
 from pathlib import Path
 from typing import Any
 
@@ -54,7 +55,22 @@ def _write_state_file(path, state: dict) -> None:
         raise
 
 
-def _read_atom_identities(molsys, *, fingerprint=False):
+# Schema 2 used str() even for missing scalars. These spellings can also
+# be genuine input. Only the embedded system can disambiguate an old file.
+_LEGACY_NULL_TEXT = frozenset(("nan", "None", "<NA>"))
+
+
+def _needs_nullable_labels(molsys):
+    if molsys.topology is None:
+        return False
+    atoms = molsys.topology.atoms
+    return any(
+        name in atoms and (atoms[name].hasnans or atoms[name].isin(_LEGACY_NULL_TEXT).any())
+        for name in ("atom_name", "atom_type")
+    )
+
+
+def _read_atom_identities(molsys, *, fingerprint=False, legacy_text=False):
     """Read available public metadata without inventing a hierarchy for small molecules."""
     import molsysmt as msm
 
@@ -62,19 +78,29 @@ def _read_atom_identities(molsys, *, fingerprint=False):
     if fingerprint:
         attributes += ("atom_id", "atom_type")
     available = [name for name in attributes if msm.has_attribute(molsys, name, skip_digestion=True)]
+    labels = {}
+    if not legacy_text:
+        from ..loaders._static_topology import _atom_attribute
+
+        for name in ("atom_name", "atom_type"):
+            if name in available:
+                available.remove(name)
+                labels[name] = (None if value is None else str(value) for value in _atom_attribute(molsys, name))
     columns = (
         msm.get(molsys, element="atom", skip_digestion=True, **dict.fromkeys(available, True)) if available else []
     )
     if len(available) == 1:
         columns = [columns]
-    values = dict(zip(available, columns, strict=True))
-    return [
-        tuple(str(values[name][index]) if name in values else None for name in attributes)
-        for index in range(molsys.get_n_atoms())
-    ]
+    values = {name: map(str, column) for name, column in zip(available, columns, strict=True)}
+    values.update(labels)
+    count = molsys.get_n_atoms()
+    rows = list(zip(*(values.get(name, repeat(None, count)) for name in attributes), strict=True))
+    if len(rows) != count:
+        raise ValueError("Atom identity columns must cover every atom.")
+    return rows
 
 
-def _structure_identity(molsys) -> dict | None:
+def _structure_identity(molsys, *, legacy_text=False) -> dict | None:
     """What a state document records about the system it was written from.
 
     Two fields, and the split is the whole design. `n_atoms` decides whether the
@@ -90,10 +116,13 @@ def _structure_identity(molsys) -> dict | None:
         return None
     import hashlib
 
-    identities = _read_atom_identities(molsys, fingerprint=True)
-    encoded = json.dumps(identities, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    identities = _read_atom_identities(molsys, fingerprint=True, legacy_text=legacy_text)
+    # Keep the existing bytes and bindings for ordinary complete systems.
+    nullable = not legacy_text and _needs_nullable_labels(molsys)
+    payload = [3, identities] if nullable else identities
+    encoded = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     fingerprint = hashlib.sha256(encoded).hexdigest()
-    return {"n_atoms": len(identities), "fingerprint": f"sha256:{fingerprint}", "identity_schema": 2}
+    return {"n_atoms": len(identities), "fingerprint": f"sha256:{fingerprint}", "identity_schema": 3 if nullable else 2}
 
 
 class StateMixin:
@@ -662,6 +691,7 @@ class StateMixin:
             self._preflight_import_conflicts(state)
         order_high_water_mark_before_import = self._region_order_counter
         self._state_reindexing = reindexing
+        self._legacy_atom_text = reindexing and (state.get("structure") or {}).get("identity_schema") != 3
         try:
             with self.history.suspended() as already_suspended:
                 self._restore_high_water_marks(state)
@@ -797,6 +827,7 @@ class StateMixin:
 
         finally:
             self._state_reindexing = False
+            self._legacy_atom_text = False
 
         if not already_suspended:
             self.history.clear()
@@ -1142,7 +1173,7 @@ class StateMixin:
         if members is not None and (identity := self._identities_for(members)):
             record["identity"] = identity
 
-    def _identities_for(self, atom_indices) -> list[list[str]] | None:
+    def _identities_for(self, atom_indices) -> list[list[str | None]] | None:
         """The identity block an exported object carries beside its atom indices."""
         identities = self._atom_identities()
         if not identities:
@@ -1195,6 +1226,12 @@ class StateMixin:
         resolved = []
         for entry in recorded_identities:
             if not isinstance(entry, (list, tuple)) or len(entry) != 4:
+                return None
+            if (
+                getattr(self, "_legacy_atom_text", False)
+                and isinstance(entry[3], str)
+                and entry[3] in _LEGACY_NULL_TEXT
+            ):
                 return None
             index = table.get(tuple(None if field is None else str(field) for field in entry))
             if index is None:

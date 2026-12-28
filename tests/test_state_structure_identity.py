@@ -30,6 +30,36 @@ import molsysviewer as msv
 from tests._edit_helpers import apply_remove
 
 
+@pytest.mark.parametrize("attribute", ["atom_name", "atom_type"])
+@pytest.mark.parametrize("reverse", [False, True])
+def test_missing_atom_label_and_declared_nan_are_distinct_identities(tmp_path, attribute, reverse):
+    with demo["dialanine"] as seed:
+        missing = msm.extract(seed.molsys, structure_indices=0)
+    named = msm.copy(missing)
+    missing.topology.atoms.loc[1, attribute] = None
+    named.topology.atoms.loc[1, attribute] = "nan"
+    start, end = (named, missing) if reverse else (missing, named)
+    with msv.new_view(start) as source, msv.new_view(end) as target:
+        source.annotations.add("site", atom_indices=[1], tag="mark")
+        state = source.export_state()
+        other = target.export_state()
+        assert state["structure"]["fingerprint"] != other["structure"]["fingerprint"]
+        assert state["sources"]["binding"] != other["sources"]["binding"]
+        if attribute == "atom_name":
+            assert state["annotations"][0]["anchor"]["identity"][0][-1] == ("nan" if reverse else None)
+        with pytest.warns(StateStructureDiffersWarning):
+            target.import_state(state)
+        # Cross-system anchors depend on the name. Element alone does not
+        # change the established chain/group/name matching contract.
+        assert target.annotations.info("mark")["broken"] == (attribute == "atom_name")
+        path = tmp_path / "nullable.msv"
+        source.save_session(path)
+        with msv.load_session(path) as restored:
+            assert restored.export_state()["structure"] == state["structure"]
+            assert not restored.annotations.info("mark")["broken"]
+            assert restored.export_state()["annotations"][0]["anchor"] == state["annotations"][0]["anchor"]
+
+
 @pytest.mark.parametrize("route", ["state", "session"])
 def test_unresolved_anchors_survive_another_save_and_reopen(tmp_path, route):
     with demo["181L"] as source, demo["dialanine"] as target:

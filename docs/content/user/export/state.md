@@ -108,6 +108,12 @@ chain A, ASN 2, from index 10 to 2. A region and an active selection saved on
 that carbon both follow it to index 2. A positional region query retains the
 matched membership as a static region and keeps its original recipe.
 
+A missing atom name and an atom named `"nan"` are different. Older
+JSON states could write either as the same text. When a name is
+ambiguous during transfer, the anchor remains unresolved. If you
+have the original MSV, open that session to recover the names from
+its molecular system, then save a new state.
+
 An unresolved fixed region and the regions calculated from it stay empty.
 An unresolved active selection clears. Atom colours require the same unique
 correspondence. An annotation or measurement that loses its anchor stays
