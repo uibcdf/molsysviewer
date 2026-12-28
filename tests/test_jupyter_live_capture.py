@@ -568,6 +568,7 @@ def test_live_popup_step_before_session_save(tmp_path):
     assert run(output, profile="frame-authority") == 0, f"Frame diagnostics in {output}"
     receipt = json.loads((output / "command-result.json").read_text())
     assert receipt["browser_summary"]["frame_authority_cases"] == 2
+    assert receipt["browser_summary"]["camera_authority_cases"] == 1
     assert receipt["process_cleanup"]["survivors"] == receipt["process_cleanup"]["errors"] == []
 
 

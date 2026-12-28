@@ -158,6 +158,13 @@ export class CameraSync {
         return this.state.completedRevision;
     }
 
+    /** Python cache feedback must pair an actual draw with its own completed intent. */
+    drawnFeedback(): { snapshot: any; camera_revision: number } | undefined {
+        const drawn = this.drawn;
+        if (this.disposed || !drawn || drawn.revision !== this.state.revision) return undefined;
+        return { snapshot: drawn.snapshot, camera_revision: drawn.revision ?? 0 };
+    }
+
     private fingerprint(snapshot: any, cameraRevision?: number): string {
         return cameraSyncFingerprint(snapshot, cameraRevision);
     }

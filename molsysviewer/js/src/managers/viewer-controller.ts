@@ -2169,9 +2169,7 @@ export class MolSysViewerController {
                 event.preventDefault();
                 event.stopPropagation();
                 if (this.groupPanel.isVisible()) {
-                    const open = this.groupPanel.isExpanded();
-                    this.collapsePanels();
-                    if (!open) this.setPanelMode("navigate", true);
+                    this.setPanelMode("navigate", !this.groupPanel.isExpanded());
                 }
                 return;
             }
@@ -2180,9 +2178,7 @@ export class MolSysViewerController {
                 event.preventDefault();
                 event.stopPropagation();
                 if (this.addonsPanel.isVisible()) {
-                    const open = this.addonsPanel.isExpanded();
-                    this.collapsePanels();
-                    if (!open) this.setPanelMode("addons", true);
+                    this.setPanelMode("addons", !this.addonsPanel.isExpanded());
                 }
                 return;
             }
@@ -2304,22 +2300,15 @@ export class MolSysViewerController {
         if (this.syncingPanelExpansion) return;
         if (expanded) {
             this.rememberPanelMode(source);
-        }
-        if (!expanded) {
-            this.updateCanvasInsets();
-            this.updateWelcomeState();
-            return;
-        }
-        this.syncingPanelExpansion = true;
-        try {
-            if (source === "navigate") {
-                this.addonsPanel.setExpanded(false);
-            } else {
-                this.groupPanel.setExpanded(false);
+            this.syncingPanelExpansion = true;
+            try {
+                const other = source === "navigate" ? this.addonsPanel : this.groupPanel;
+                other.setExpanded(false);
+            } finally {
+                this.syncingPanelExpansion = false;
             }
-        } finally {
-            this.syncingPanelExpansion = false;
         }
+        // Only the outer change publishes the final state, including a handle close.
         this.updateCanvasInsets();
         this.updateWelcomeState();
         this.emitPanelModeState();

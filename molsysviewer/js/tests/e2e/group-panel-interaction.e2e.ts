@@ -173,6 +173,30 @@ async function run() {
     assert.deepEqual(resources[1], resources[0]);
     assert.deepEqual(resources[2], resources[0]);
     await checkDockResize(page);
+
+    // An embedded host gives the molecular canvas its full width back on close.
+    // Click the actual drawer handles, including a direct switch in both directions.
+    const changes = await page.evaluate(() => {
+        const controller = (window as any).__controller;
+        const messages = (window as any).__messages as any[];
+        const studio = controller.groupPanel.toggleButton as HTMLButtonElement;
+        const addons = controller.addonsPanel.toggleButton as HTMLButtonElement;
+        return [studio, studio, addons, addons, addons, addons, studio, addons, studio, studio, "n", "w", "w"].map(action => {
+            const before = messages.length;
+            if (typeof action === "string") {
+                studio.dispatchEvent(new KeyboardEvent("keydown", { key: action, bubbles: true }));
+            } else action.click();
+            return {
+                active: controller.getActivePanel(),
+                events: messages.slice(before).filter(m => m.event === "panel_mode_state")
+                    .map(({ panel, expanded }) => ({ panel, expanded })),
+            };
+        });
+    });
+    const active = ["navigate", null, "addons", null, "addons", null, "navigate", "addons", "navigate", null,
+        "navigate", "addons", null];
+    assert.deepEqual(changes.map(change => change.active), active);
+    assert.deepEqual(changes.map(change => change.events), active.map(panel => [{ panel, expanded: panel !== null }]));
     
     console.log("[E2E] GroupPanel is visible. Opening...");
     const toggle = page.locator('[data-molsysviewer-group-panel-toggle="true"]');

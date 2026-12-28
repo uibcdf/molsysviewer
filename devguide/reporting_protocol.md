@@ -316,6 +316,16 @@ registration; it does not replace the behavioral receiving result.
 **Archive, never delete.** A repository that deletes a closed entry breaks every reference
 into it.
 
+### Native panel handle browser guard profile
+
+The single selector `molsysviewer/js/tests/e2e/group-panel-interaction.e2e.ts`
+checks the embedding host's `panel_mode_state` stream against
+`getActivePanel()`. From `molsysviewer/js`, run `npm run build:harness`,
+`npm run build:e2e:all` and `node tests/e2e/group-panel-interaction.e2e.js`.
+The core browser lane uses the same entry. Verify exactly one final
+notification on native handle closes and direct switches. A skipped
+browser or a missing WebGL context leaves this check open.
+
 ### Canvas controls browser guard profile
 
 The bounded selector for Cinema, control-area reveal and shared popup controls

@@ -159593,6 +159593,12 @@ var CameraSync = class {
     if (this.state.revision === void 0 || this.state.intent?.revision === this.state.completedRevision && !this.state.intent.completed) return void 0;
     return this.state.completedRevision;
   }
+  /** Python cache feedback must pair an actual draw with its own completed intent. */
+  drawnFeedback() {
+    const drawn = this.drawn;
+    if (this.disposed || !drawn || drawn.revision !== this.state.revision) return void 0;
+    return { snapshot: drawn.snapshot, camera_revision: drawn.revision ?? 0 };
+  }
   fingerprint(snapshot, cameraRevision) {
     return cameraSyncFingerprint(snapshot, cameraRevision);
   }
@@ -195982,9 +195988,7 @@ var MolSysViewerController = class _MolSysViewerController {
         event.preventDefault();
         event.stopPropagation();
         if (this.groupPanel.isVisible()) {
-          const open = this.groupPanel.isExpanded();
-          this.collapsePanels();
-          if (!open) this.setPanelMode("navigate", true);
+          this.setPanelMode("navigate", !this.groupPanel.isExpanded());
         }
         return;
       }
@@ -195992,9 +195996,7 @@ var MolSysViewerController = class _MolSysViewerController {
         event.preventDefault();
         event.stopPropagation();
         if (this.addonsPanel.isVisible()) {
-          const open = this.addonsPanel.isExpanded();
-          this.collapsePanels();
-          if (!open) this.setPanelMode("addons", true);
+          this.setPanelMode("addons", !this.addonsPanel.isExpanded());
         }
         return;
       }
@@ -196091,21 +196093,13 @@ var MolSysViewerController = class _MolSysViewerController {
     if (this.syncingPanelExpansion) return;
     if (expanded) {
       this.rememberPanelMode(source);
-    }
-    if (!expanded) {
-      this.updateCanvasInsets();
-      this.updateWelcomeState();
-      return;
-    }
-    this.syncingPanelExpansion = true;
-    try {
-      if (source === "navigate") {
-        this.addonsPanel.setExpanded(false);
-      } else {
-        this.groupPanel.setExpanded(false);
+      this.syncingPanelExpansion = true;
+      try {
+        const other = source === "navigate" ? this.addonsPanel : this.groupPanel;
+        other.setExpanded(false);
+      } finally {
+        this.syncingPanelExpansion = false;
       }
-    } finally {
-      this.syncingPanelExpansion = false;
     }
     this.updateCanvasInsets();
     this.updateWelcomeState();
@@ -207191,7 +207185,21 @@ function render({ model, el, runtimeSource }) {
       controllerPromise.then((c8) => handleFrontendRequest(c8, msg, send)).catch((error2) => console.error("[MolSysViewer] Frontend request failed:", error2));
     }
   };
+  const sendCameraFeedback = (comparison_camera) => {
+    const drawn = cameraSync?.drawnFeedback();
+    if (!drawn && !comparison_camera) return;
+    sendToPython({
+      event: "camera_snapshot",
+      canvas_mount_id: collectionMountId,
+      ...drawn,
+      ...comparison_camera ? { comparison_camera } : {}
+    });
+  };
   const sendFrontendReply = (event) => {
+    if (event.event === "camera_snapshot") {
+      sendCameraFeedback(event.comparison_camera);
+      return;
+    }
     if (!studioImages?.receive(envelopeAdapter.widgetHostEndpoint, event)) sendToPython(event);
   };
   studioImages = new StudioImageExports({
@@ -207312,10 +207320,7 @@ function render({ model, el, runtimeSource }) {
       const scheduleCameraSnapshot = () => {
         if (cameraSnapshotTimer) clearTimeout(cameraSnapshotTimer);
         cameraSnapshotTimer = setTimeout(() => {
-          const snapshot = c8.getCameraSnapshot();
-          if (snapshot) {
-            sendToPython({ event: "camera_snapshot", snapshot, canvas_mount_id: collectionMountId });
-          }
+          sendCameraFeedback();
           cameraSnapshotTimer = null;
         }, 300);
       };

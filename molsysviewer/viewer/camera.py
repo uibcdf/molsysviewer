@@ -76,9 +76,14 @@ class CameraManager:
             if incoming:
                 view._check_binary_structure_ack_timeout()
             snapshot = content.get("snapshot")
+            # Receipt order alone cannot date a draw that was already in transit
+            # when Python requested a different camera. Older connectors do not
+            # provide a draw revision and retain their receipt-time contract.
+            drawn_revision = content.get("camera_revision", receipt.camera_revision)
             if (
                 isinstance(snapshot, dict)
-                and receipt.camera_revision == view._camera_projection_revision
+                and type(drawn_revision) is int
+                and drawn_revision == receipt.camera_revision == view._camera_projection_revision
                 and receipt.order > self._last_primary_feedback
             ):
                 view._last_camera_snapshot = snapshot
@@ -302,7 +307,11 @@ class CameraManager:
     )
     @digest()
     def get_snapshot(self, *, pretty: bool = False, skip_digestion: bool = False) -> dict | str | None:
-        """Return the last camera snapshot received from the frontend.
+        """Return a copy of the cached camera without waiting for a draw.
+
+        An explicit snapshot updates this cache immediately. In Jupyter,
+        await ``view.save_state_async(path)`` and read ``["view"]["camera"]``
+        from that file when you need the renderer's settled observation.
 
         Parameters
         ----------

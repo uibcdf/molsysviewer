@@ -32,6 +32,32 @@ def seeds(messages):
     return [message for message in messages if message.get("op") == "set_camera_sync_revision"]
 
 
+def test_delayed_draw_cannot_overwrite_a_newer_camera_even_if_received_after_set_snapshot():
+    with msv.demo["dialanine"] as view:
+        view._ready = True
+        messages = observe(view)
+        previous = {**POSE, "mode": "perspective", "radius": 28.78694}
+        requested = {**POSE, "mode": "orthographic", "radius": 14}
+        view.camera.set_snapshot(previous)
+        view.camera.set_snapshot(requested)
+        old, current = [msg["camera_revision"] for msg in poses(messages)]
+
+        def deliver(revision, snapshot):
+            view._handle_inbound_message(
+                {"event": "camera_snapshot", "snapshot": snapshot, "camera_revision": revision}
+            )
+
+        for invalid in (old, current + 1, True, None, str(current)):
+            deliver(invalid, previous)
+            assert view.camera.get_snapshot() == requested
+            assert view.camera.mode == "orthographic"
+        moved = {**requested, "radius": 11}
+        deliver(current, moved)
+        deliver(old, previous)
+        assert view.camera.get_snapshot() == moved
+        assert view.export_state()["view"]["camera"] == moved
+
+
 def test_cancelled_png_cannot_complete_a_same_size_retry_after_frame_and_camera_edits():
     with msv.demo["pentalanine"] as view:
         view._ready = True

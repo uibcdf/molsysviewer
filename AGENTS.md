@@ -34,6 +34,12 @@ evidence; execute applicable remote gates at agreed substantive checkpoints.
 The skip does not qualify a candidate, waive release gates or turn missing CI
 into passing evidence.
 
+During ongoing development, check the open MolSysViewer issues and pull
+requests on Forgejo periodically, including recent comments. Check at the
+start of a work batch and again before closing it out. Prioritize new
+reports blocking another MolSysSuite component and give its developers a
+verified revision and a way to repeat the check in the issue resolution.
+
 Contributions to MolSysMT, including `molsysviewer_molsysmt`, must be delivered
 as pull requests. Its development team owns review and integration. Do not push
 directly to MolSysMT `main` or merge those pull requests from this session.

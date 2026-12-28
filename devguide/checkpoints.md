@@ -28,6 +28,13 @@ Use the recorded scale and missing-data colour for accessible Studio
 legends. Check live selection, editing and recovery with the same data.
 The human walkthrough, editorial review and final installed pair remain deferred.
 
+**December 27 consumer fixes.** [BindingMT #414](archive/jupyter_camera_feedback.md)
+and [MolSysSketcher #415](archive/native_panel_handle_feedback.md)
+passed in JupyterLab and the Chromium controller respectively. For those
+two consumer retests the widget runtime SHA-256 is
+`5d9c42c60586c39aa547cda1851b8b70086fc20e7b7d1ed1cc01eb86db45c1d7`.
+The two checks use the new Python code and its matching runtime.
+
 **BindingMT #413 is resolved in development.** For its retest use
 [8e7f336a and the retained wheel](development_data.md#december-26-bindingmt-notebook-receiving).
 The integrated first display and interaction form passed with six

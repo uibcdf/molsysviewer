@@ -137,4 +137,67 @@ with msv.load_session(_session) as reopened:
         assert.equal(row.recovered, 1);
         report.frame_authority_cases++;
     }
+    setStage('delayed camera feedback');
+    await receiveDelayedCamera(page, kernel);
+    report.camera_authority_cases = 1;
+}
+
+/** Hold actual anywidget observations across two commands without changing either packet. */
+async function receiveDelayedCamera(page, kernel) {
+    const base = await page.evaluate(() => {
+        const controller = window.__captureControllers[0];
+        const {model} = controller;
+        const send = model.send;
+        const pending = new Map();
+        model.send = function(event, ...args) {
+            const msg = event?.payload ?? event;
+            if (msg.event === 'camera_snapshot' && msg.snapshot) {
+                pending.set(msg.camera_revision, () => send.call(this, event, ...args));
+                return;
+            }
+            return send.call(this, event, ...args);
+        };
+        window.__heldCamera = {
+            pending, dispose() { model.send = send; delete window.__heldCamera; },
+        };
+        return controller.getCameraSnapshot();
+    });
+    const waitForDraw = revision => page.waitForFunction(
+        r => window.__heldCamera.pending.has(r), revision, {timeout: 15000});
+    const release = revision => page.evaluate(r => { window.__heldCamera.pending.get(r)(); }, revision);
+    try {
+        const radius = Math.min(base.radiusMax * 0.75, 14);
+        assert.ok(radius > 0);
+        const first = await kernel(`_draws = []
+def _observe(widget, content, buffers):
+    payload = content.get("payload", content)
+    if payload.get("event") == "camera_snapshot" and "snapshot" in payload:
+        _draws.append((payload["camera_revision"], payload["snapshot"]["mode"]))
+view.widget.on_msg(_observe)
+_pose = json.loads(${JSON.stringify(JSON.stringify(base))})
+view.camera.set_snapshot(dict(_pose, mode="perspective", radius=${radius}))
+print('MSV_CAPTURE_JSON '+json.dumps(view._camera_projection_revision))`);
+        await waitForDraw(first);
+        const second = await kernel(`_requested = dict(_pose, mode="orthographic", radius=${radius / 2})
+view.camera.set_snapshot(_requested)
+assert view.camera.get_snapshot() == _requested
+print('MSV_CAPTURE_JSON '+json.dumps(view._camera_projection_revision))`);
+        assert.ok(second > first);
+        await waitForDraw(second);
+        await release(first);
+        const saved = await kernel(`assert (${first}, 'perspective') in _draws, _draws
+assert view.camera.get_snapshot() == _requested, view.camera.get_snapshot()
+await view.save_state_async(_output / 'camera.json')
+_saved = json.loads((_output / 'camera.json').read_text())['view']['camera']
+print('MSV_CAPTURE_JSON '+json.dumps(_saved))`);
+        assert.equal(saved.mode, 'orthographic');
+        assert.ok(Math.abs(saved.radius - radius / 2) < 1e-5);
+        await release(second);
+        await kernel(`assert (${second}, 'orthographic') in _draws, _draws
+assert view.camera.get_snapshot() == _saved
+view.widget.on_msg(_observe, remove=True)
+print('MSV_CAPTURE_JSON true')`);
+    } finally {
+        await page.evaluate(() => window.__heldCamera.dispose());
+    }
 }

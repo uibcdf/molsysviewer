@@ -1197,7 +1197,9 @@ This API is intentionally small:
 - `view.set_workspace_panel("topo", workspace="topomt")` lands directly on a
   local workspace panel from Python/notebook code
 - `view.get_panel_mode_state()` returns the last panel/workspace state reported
-  by the frontend runtime
+  by the frontend runtime. With the default two drawers, a close from
+  either handle emits one `panel_mode_state` with `panel: null` and
+  `expanded: false`. Switching directly reports only the destination.
 - `view.workspace_catalog()` returns the effective workspace list visible to the
   view, including `Core`
 - `view.workspace_panels("topomt")` returns the local panel stack for that

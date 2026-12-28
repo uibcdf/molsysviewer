@@ -270,6 +270,7 @@ def _safe_browser_summary(path: Path) -> dict:
         "point_placement_cases",
         "strong_restore_cases",
         "frame_authority_cases",
+        "camera_authority_cases",
         "studio_cases",
         "publication_cases",
         "moving_capture_cases",

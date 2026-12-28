@@ -90,6 +90,14 @@ receive an explicit Python camera before rendering. If there is no camera,
 the camera entry is absent. The current structure and playback settings can
 still be recorded for a loaded system.
 
+After `view.camera.set_snapshot(pose)`, an immediate
+`view.camera.get_snapshot()` reads the cached request. In Jupyter,
+use `await view.save_state_async(path)` to receive a drawn camera,
+then read `json.loads(path.read_text())["view"]["camera"]` with
+`path` as a `pathlib.Path`. The default capture timeout is five
+seconds. An earlier draw arriving late cannot replace a newer
+explicit camera in the current widget.
+
 When the topology changes, a semantic region query runs against the new system.
 For a fixed region, an index-based query, a selection, an atom annotation or a
 measurement, the viewer looks up the saved chain ID, residue ID, residue name

@@ -1282,7 +1282,17 @@ export function render({ model, el, runtimeSource }: { model: any; el: HTMLEleme
                     .catch(error => console.error("[MolSysViewer] Frontend request failed:", error));
             }
         };
+        const sendCameraFeedback = (comparison_camera?: unknown) => {
+            const drawn = cameraSync?.drawnFeedback();
+            if (!drawn && !comparison_camera) return;
+            sendToPython({ event: "camera_snapshot", canvas_mount_id: collectionMountId, ...drawn,
+                ...(comparison_camera ? { comparison_camera } : {}) });
+        };
         const sendFrontendReply = (event: any) => {
+            if (event.event === "camera_snapshot") {
+                sendCameraFeedback(event.comparison_camera);
+                return;
+            }
             if (!studioImages?.receive(envelopeAdapter.widgetHostEndpoint, event)) sendToPython(event);
         };
         studioImages = new StudioImageExports({
@@ -1415,10 +1425,7 @@ export function render({ model, el, runtimeSource }: { model: any; el: HTMLEleme
                 const scheduleCameraSnapshot = () => {
                     if (cameraSnapshotTimer) clearTimeout(cameraSnapshotTimer);
                     cameraSnapshotTimer = setTimeout(() => {
-                        const snapshot = c.getCameraSnapshot();
-                        if (snapshot) {
-                            sendToPython({ event: "camera_snapshot", snapshot, canvas_mount_id: collectionMountId });
-                        }
+                        sendCameraFeedback();
                         cameraSnapshotTimer = null;
                     }, 300);
                 };

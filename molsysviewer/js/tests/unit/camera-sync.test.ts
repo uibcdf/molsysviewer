@@ -121,6 +121,35 @@ for (const { name, radius, cached } of [
     } finally { f.sync.dispose(); }
 });
 
+test("camera feedback follows the completed draw even without a popup", async () => {
+    const f = fixture();
+    try {
+        await f.apply({ op: "set_camera_sync_revision", camera_revision: 0 });
+        const initial = { ...f.camera.getSnapshot(), mode: "perspective", radius: 28.78694, radiusMax: 50 };
+        f.camera.setState(initial, 0);
+        f.draw();
+        const old = f.sync.drawnFeedback();
+        assert.equal(old?.camera_revision, 0);
+        const desired = { ...initial, mode: "orthographic", radius: 14 };
+        const command = f.command(1, desired);
+        f.state.receive(command);
+        assert.equal(f.sync.drawnFeedback(), undefined);
+        await f.apply(command);
+        f.draw();
+        assert.equal(f.sync.drawnFeedback(), undefined, "the earlier camera remains pending");
+        f.commit(initial);
+        assert.equal(f.sync.drawnFeedback(), undefined, "commit alone cannot date the draw");
+        f.draw();
+        const current = f.sync.drawnFeedback();
+        assert.equal(current?.camera_revision, 1);
+        assert.equal(current?.snapshot.mode, "orthographic");
+        assert.equal(current?.snapshot.radius, 14);
+        assert.equal(old?.snapshot.mode, "perspective");
+        assert.equal(old?.snapshot.radius, 28.78694);
+    } finally { f.sync.dispose(); }
+    assert.equal(f.sync.drawnFeedback(), undefined);
+});
+
 test("automatic framing cannot replace a newer explicit snapshot provider", async () => {
     const f = fixture();
     try {
