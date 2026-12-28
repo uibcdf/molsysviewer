@@ -116,9 +116,17 @@ def _decode_glb(encoded):
     return blob
 
 
-def structural_receipt(view, captured, reply, requirements):
+def structural_receipt(view, captured, reply, requirements, *, print_camera=None):
     result = reply.get("structural_geometry")
-    if not isinstance(result, dict) or result.get("camera") != captured.state["view"]["camera"]:
+    camera = result.get("camera") if isinstance(result, dict) else None
+    if not isinstance(camera, dict):
+        raise ValueError("The Blender geometry reply lacks a drawn camera.")
+    if print_camera is None:
+        matched = camera == captured.state["view"]["camera"]
+    else:
+        # Mol* completes partial poses with viewport-dependent clipping fields.
+        matched = all(camera.get(k) == print_camera[k] for k in ("mode", "fov", "position", "target", "up"))
+    if not matched:
         raise ValueError("The Blender geometry reply does not match the drawn camera.")
     size = result.get("size_px")
     geometry = result.get("geometry")
@@ -137,9 +145,9 @@ def structural_receipt(view, captured, reply, requirements):
         )
     ):
         raise ValueError("The captured Blender geometry receipt is invalid.")
-    camera = result["camera"]
+    projections = ("perspective",) if print_camera is None else ("perspective", "orthographic")
     if (
-        camera.get("mode") != "perspective"
+        camera.get("mode") not in projections
         or type(camera.get("fov")) not in (float, int)
         or not 0 < camera["fov"] < math.pi
     ):

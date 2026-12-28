@@ -306,8 +306,11 @@ with msv.demo["dialanine"] as view_A, msv.demo["pentalanine"] as view_B:
     view_B.player.go_to_structure(3)
     with msv.Viewer(view_A, view_B) as project:
         paper = msv.PublicationSpec(width_mm=178, ppi=300, paper="transparent")
-        proof = paper.compose_views(project, ["Dialanine", "Pentalanine"],
-                                    height_mm=95, margin_mm=3)
+        titles = ["Dialanine", "Pentalanine"]
+        review = paper.review_views(project, titles)
+        print(review["limits"], review["panels"])
+        proof = paper.compose_views(project, titles, height_mm=95,
+                                    margin_mm=3, bundle_path="peptides.zip")
 
 Path("peptides.png").write_bytes(proof.render())
 for panel in proof.info()["panels"]:
@@ -338,6 +341,56 @@ You retain control of the palette.
 
 Keep your MSVP for later changes. The proof contains a raster composition,
 including its labels, even when you wrap it in SVG or PDF.
+
+### Rebuilding the panels on another machine
+
+Copy `peptides.zip` to a machine with MolSysViewer, Pillow and the same
+headless backend. In a fresh Python process, run
+
+```python
+import molsysviewer as msv
+
+repeated = msv.PublicationSpec.replay_views("peptides.zip")
+print(repeated.info()["replay"])
+```
+
+The ZIP contains `figure.png`, `recipe.json`, `manifest.json` and a full
+molecular session per panel. You can open the PNG without a renderer.
+Check `pixels_match` for the whole page, `panel_pixels_match` for the
+molecular images in order, and `runtime_match` for the JavaScript bundle.
+A change of fonts or graphics drivers can affect pixels. A changed
+frame, camera or property scale stops reconstruction.
+
+Choose a new ZIP name each time. MolSysViewer publishes it after the
+last panel passes validation. Only reopen bundles from trusted sources.
+The hashes detect accidental changes. They cannot identify the author.
+Review the contents before sharing. The sessions omit the loader's
+original file reference but include coordinates for all loaded frames,
+saved analyses, user text and property sources.
+
+### Choosing Cycles for structural panels
+
+By default the molecular image comes from Mol* and includes its WebGL
+layers. Studio, HTML overlays and transient hover marks stay outside
+the proof. MolSysViewer draws titles, panel letters and scalar keys.
+For an offline structural render, call `paper.review_views(project,
+titles, renderer="cycles")` while the project is open. Check each
+panel's `problem` and the reported `limits` before composing. This
+content check works without Blender.
+
+To use Blender 4.5 LTS with Cycles on CPU, pass `renderer="cycles"`
+and a new `bundle_path` to `compose_views`. Select Blender on your PATH
+or pass its local path as `blender_executable`. Use the same executable
+when replaying that ZIP. The default is 16 samples per pixel. Choose
+`samples` from 1 to 4096. The native path never needs Blender.
+
+Cycles uses the structural meshes, spheres, cylinders, colours and
+planar sections from a paused Mol* scene. Lighting, fog and depth
+clipping differ. Use an explicit section for a cut. Annotations,
+measurements, interaction overlays, shapes and dynamic regions block
+this route. Each panel must fit within 4096 pixels per side. MolSysViewer
+checks the available software, visible geometry and mesh size during
+composition. A failure stops the whole batch.
 
 ## Why this workflow is worth using
 

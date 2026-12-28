@@ -162,6 +162,20 @@ with msv.demo["dialanine"] as view:
         sys.argv[2] + ".lit.png", width_px=160, height_px=120, transparent=True,
         illumination={"mode": "ssgi", "iterations": 4, "denoise": False}, timeout_s=45,
     )
+    from molsysviewer.viewer._cycles_geometry import structural_request, structural_receipt
+    from molsysviewer.viewer.visual_capture import freeze_live_capture
+    frozen = freeze_live_capture(view, version=2)
+    request = structural_request(view, frozen.state)
+    camera = dict(mode="orthographic", position=[4,5,18], target=[4,5,0], up=[0,1,0], fov=0.78)
+    backend, reply = view._export_image_headless(
+        None, width_px=160, height_px=120, camera_snapshot=camera, timeout_s=45, backend="playwright",
+        structural_geometry=dict(request, frame=0),
+    )
+    packet, mesh = structural_receipt(
+        view, frozen, {"structural_geometry": reply}, request, print_camera=camera,
+    )
+    assert backend == "playwright" and packet["size_px"] == [160,120]
+    assert packet["atom_count"] == 22 and mesh.startswith(b"glTF")
 """
     try:
         result = subprocess.run(

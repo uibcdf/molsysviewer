@@ -1082,6 +1082,16 @@ Named panels use `molsysviewer.publication-panels@1`, with per-panel
 structure and source maps, frame index, camera, scale, legend and raster
 hashes. The synchronous call uses temporary MSVs and one headless backend.
 The original project and its last saved checkpoint stay unchanged.
+`review_views()` reports content limits without launching a renderer.
+`compose_views()` defaults to native capture. Selecting `renderer="cycles"`
+uses the same detached draw to request a structural mesh with the print
+camera. Live structural captures still require perspective. A new
+`bundle_path` publishes a `molsysviewer.publication-bundle@1` ZIP
+without replacing an existing file. `PublicationSpec.replay_views()`
+validates the receipt and recomputes the grid from the embedded MSVs.
+Replay pins the original headless backend and, for Cycles, the Blender
+binary digest. Only local configuration supplies the executable path.
+The returned receipt distinguishes panel, full-page and runtime matches.
 See {ref}`User_Cookbook_Figure_Export_Workbench` for a runnable comparison.
 
 `view.set_figure_spec(figure_spec=FigureSpec(...))` connects a Python figure recipe

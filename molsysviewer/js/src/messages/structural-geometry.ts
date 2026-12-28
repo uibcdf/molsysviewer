@@ -14,6 +14,8 @@ export type StructuralGeometryController = Pick<MolSysViewerController,
 export type StructuralGeometryRequest = {
     atoms: number;
     frame: number;
+    /** Only a detached print scene can request a different projection. */
+    projection?: "perspective" | "orthographic";
     annotations?: { tag: string; atom_index: number; text: string }[];
     sections: {
         point_angstrom: [number, number, number];
@@ -41,7 +43,10 @@ export async function captureStructuralGeometry(controller: StructuralGeometryCo
             && !controller.plugin.state.data.behaviors.isUpdating.value && canvas.commitQueueSize.value === 0;
     };
     const camera = await readCanvasDraw(canvas, () => controller.getCameraSnapshot(), timeout, signal, ready);
-    if (!camera || camera.mode !== "perspective") throw new StructuralGeometryUnsupported("Select a perspective camera.");
+    const projection = expected.projection ?? "perspective";
+    if (!camera || camera.mode !== projection) {
+        throw new StructuralGeometryUnsupported(`Select a ${projection} camera.`);
+    }
     const clips = controller.plugin.managers.structure.component.state.options.clipObjects.objects;
     if (clips.length !== expected.sections.length || clips.some((clip, index) => {
         const section = expected.sections[index];

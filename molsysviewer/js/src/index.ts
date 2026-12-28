@@ -17,6 +17,7 @@ import { matchesCollectionDraw, type RuntimeEnvelope } from "./messages/runtime-
 import { createSecureRuntimeId } from "./messages/popup-channel";
 export { collectionSurface } from "./ui/collection-surface";
 import { waitForCanvasDraw } from "./managers/canvas-draw";
+import { captureStructuralGeometry } from "./messages/structural-geometry";
 import { CameraSync, CameraSyncState } from "./managers/camera-sync";
 import { syncTrajectoryFrames } from "./managers/trajectory-sync";
 import { attachNotebookMotion } from "./managers/notebook-motion";
@@ -399,9 +400,12 @@ export async function bootDocsView(opts: {
     // Setup DOM
     const hostEl = opts.el;
     hostEl.innerHTML = "";
+    // A print viewport can be shorter than the interactive host's minimum.
+    const printGeometry = ui.headless_image?.structural_geometry;
+    if (printGeometry) hostEl.style.minHeight = "0";
     const target = document.createElement("div");
     Object.assign(target.style, {
-        width: "100%", height: "100%", minHeight: "300px", position: "relative",
+        width: "100%", height: "100%", minHeight: printGeometry ? "0" : "300px", position: "relative",
         touchAction: "none", cursor: "default", overflow: "hidden"
     });
 
@@ -650,7 +654,15 @@ export async function bootDocsView(opts: {
         const canvas = controller.plugin.canvas3d;
         if (!canvas) throw new Error("Exported scene has no WebGL canvas.");
         await Promise.all([waitForCanvasDraw(canvas), controller.waitForComparisonDraw()]);
-        if (ui.headless_image) {
+        if (printGeometry) {
+            const { cameraSnapshot } = ui.headless_image;
+            await controller.setCameraSnapshot(cameraSnapshot, 0);
+            canvas.commit(true);
+            const capture = await captureStructuralGeometry(controller, {
+                ...printGeometry, projection: cameraSnapshot.mode,
+            });
+            hostEl.dataset.molsysviewerGeometry = JSON.stringify(capture);
+        } else if (ui.headless_image) {
             const png = await controller.getImageDataUri({
                 ...ui.headless_image,
                 onIllumination: record => { hostEl.dataset.molsysviewerIllumination = JSON.stringify(record); },

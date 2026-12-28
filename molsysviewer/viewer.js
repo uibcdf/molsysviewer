@@ -200317,7 +200317,10 @@ async function captureStructuralGeometry(controller, expected, timeout = 3e4, si
     return structure?.elementCount === expected.atoms && controller.trajectory.getTrajectoryState().currentFrame === expected.frame && !controller.plugin.state.data.behaviors.isUpdating.value && canvas.commitQueueSize.value === 0;
   };
   const camera2 = await readCanvasDraw(canvas, () => controller.getCameraSnapshot(), timeout, signal, ready);
-  if (!camera2 || camera2.mode !== "perspective") throw new StructuralGeometryUnsupported("Select a perspective camera.");
+  const projection = expected.projection ?? "perspective";
+  if (!camera2 || camera2.mode !== projection) {
+    throw new StructuralGeometryUnsupported(`Select a ${projection} camera.`);
+  }
   const clips = controller.plugin.managers.structure.component.state.options.clipObjects.objects;
   if (clips.length !== expected.sections.length || clips.some((clip, index) => {
     const section = expected.sections[index];
@@ -206666,11 +206669,13 @@ async function bootDocsView(opts) {
   };
   const hostEl = opts.el;
   hostEl.innerHTML = "";
+  const printGeometry = ui.headless_image?.structural_geometry;
+  if (printGeometry) hostEl.style.minHeight = "0";
   const target = document.createElement("div");
   Object.assign(target.style, {
     width: "100%",
     height: "100%",
-    minHeight: "300px",
+    minHeight: printGeometry ? "0" : "300px",
     position: "relative",
     touchAction: "none",
     cursor: "default",
@@ -206896,7 +206901,16 @@ async function bootDocsView(opts) {
     const canvas = controller.plugin.canvas3d;
     if (!canvas) throw new Error("Exported scene has no WebGL canvas.");
     await Promise.all([waitForCanvasDraw(canvas), controller.waitForComparisonDraw()]);
-    if (ui.headless_image) {
+    if (printGeometry) {
+      const { cameraSnapshot } = ui.headless_image;
+      await controller.setCameraSnapshot(cameraSnapshot, 0);
+      canvas.commit(true);
+      const capture = await captureStructuralGeometry(controller, {
+        ...printGeometry,
+        projection: cameraSnapshot.mode
+      });
+      hostEl.dataset.molsysviewerGeometry = JSON.stringify(capture);
+    } else if (ui.headless_image) {
       const png = await controller.getImageDataUri({
         ...ui.headless_image,
         onIllumination: (record6) => {

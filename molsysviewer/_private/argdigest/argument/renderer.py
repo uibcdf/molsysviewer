@@ -13,6 +13,10 @@ from molsysviewer._private.exceptions import ArgumentError
 
 
 def digest_renderer(renderer, caller=None):
+    if caller in {"molsysviewer.figures.review_views", "molsysviewer.figures.compose_views"}:
+        if renderer in ("native", "cycles"):
+            return renderer
+        raise ArgumentError("renderer", value=renderer, caller=caller, message=" Choose native or cycles.")
     if isinstance(renderer, str) and renderer.strip():
         return renderer
     raise ArgumentError(

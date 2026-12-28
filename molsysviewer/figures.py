@@ -80,6 +80,20 @@ class PublicationSpec:
 
     @signal(tags=["export", "figure"])
     @digest()
+    def review_views(
+        self, project, titles: list[str] | tuple[str, ...], *, renderer: str = "native", skip_digestion: bool = False
+    ) -> dict:
+        """Report content limits and blocked panels without starting a renderer.
+
+        The final layout, installed software and visible mesh budget are
+        checked when composing the proof.
+        """
+        from ._private.publication_panels import review_views
+
+        return review_views(project, titles, renderer)
+
+    @signal(tags=["export", "figure"])
+    @digest()
     def compose_views(
         self,
         project,
@@ -89,6 +103,10 @@ class PublicationSpec:
         margin_mm: float = 3.0,
         cameras: str = "shared",
         legends: str = "independent",
+        renderer: str = "native",
+        samples: int | None = None,
+        blender_executable: str | Path | None = None,
+        bundle_path: str | Path | None = None,
         skip_digestion: bool = False,
     ) -> PublicationProof:
         """Freeze two or four named molecular views in reading order.
@@ -98,10 +116,42 @@ class PublicationSpec:
         keeping each viewing direction. Choose `cameras="saved"` for exact
         individual poses. A shared legend requires the same property scale
         in every view. The margin also sets the gap between panels.
+
+        Check content with `review_views`. The default uses Mol* ImagePass.
+        Select `renderer="cycles"` for structural panels in Blender 4.5
+        LTS on CPU (16 samples by default). A new ZIP path saves the proof,
+        recipe and full molecular sessions together after all checks pass.
         """
         from ._private.publication_panels import compose_views
 
-        return compose_views(self, project, titles, height_mm, margin_mm, cameras, legends)
+        return compose_views(
+            self,
+            project,
+            titles,
+            height_mm,
+            margin_mm,
+            cameras,
+            legends,
+            renderer=renderer,
+            samples=samples,
+            blender_executable=blender_executable,
+            bundle_path=bundle_path,
+        )
+
+    @staticmethod
+    @signal(tags=["export", "figure"])
+    @digest()
+    def replay_views(
+        bundle_path: str | Path, *, blender_executable: str | Path | None = None, skip_digestion: bool = False
+    ) -> PublicationProof:
+        """Regenerate a trusted panel ZIP using its recorded settings and backend.
+
+        Only local configuration selects a Blender executable. Inspect
+        `proof.info()["replay"]` for pixel agreement with the original.
+        """
+        from ._private.publication_bundle import replay
+
+        return replay(bundle_path, blender_executable)
 
 
 @dataclass(frozen=True)

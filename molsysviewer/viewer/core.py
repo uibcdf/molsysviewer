@@ -4153,7 +4153,7 @@ class View(
 
     def _export_image_headless(
         self,
-        output_filename: str,
+        output_filename: str | None,
         *,
         width_px: int | None = None,
         height_px: int | None = None,
@@ -4162,9 +4162,10 @@ class View(
         preset: str = "current",
         camera_snapshot: dict | None = None,
         illumination: dict | None = None,
+        structural_geometry: dict | None = None,
         timeout_s: float = _HEADLESS_RENDER_TIMEOUT_S,
         backend: str | None = None,
-    ) -> str:
+    ) -> str | tuple[str, dict]:
         """Render the scene without a live Jupyter frontend and save a PNG.
 
         Tries rendering backends in priority order:
@@ -4177,6 +4178,8 @@ class View(
         Called automatically by ``_export_image_impl`` when the Jupyter frontend is
         not ready. Return the selected backend so subsequent panels can
         require it and avoid mixing renderers within a single figure.
+        For a detached structural capture return the backend and mesh
+        receipt together, without writing an intermediate PNG.
         """
         backends = {"Qt": self._export_image_headless_qt, "playwright": self._export_image_headless_playwright}
         if backend is not None:
@@ -4184,7 +4187,7 @@ class View(
         errors: list[str] = []
         for name, render in backends.items():
             try:
-                render(
+                result = render(
                     output_filename,
                     width_px=width_px,
                     height_px=height_px,
@@ -4194,17 +4197,35 @@ class View(
                     camera_snapshot=camera_snapshot,
                     illumination=illumination,
                     timeout_s=timeout_s,
+                    **({"structural_geometry": structural_geometry} if structural_geometry is not None else {}),
                 )
+                if structural_geometry is not None:
+                    if not isinstance(result, dict):
+                        raise RuntimeError("Missing structural geometry receipt.")
+                    return name, result
                 return name
             except ImportError as exc:
                 errors.append(f"{name} backend unavailable: {exc}")
             except Exception as exc:
                 errors.append(f"{name} backend failed: {exc}")
+                if structural_geometry is not None:
+                    # A failed structural draw is an export failure, even
+                    # when another browser is installed on this machine.
+                    break
 
         raise RuntimeError("Headless image export failed.\n" + "\n".join(f"  • {e}" for e in errors))
 
     def _headless_image_page(
-        self, runtime_url, width, height, scale, transparent, preset, camera_snapshot, illumination=None
+        self,
+        runtime_url,
+        width,
+        height,
+        scale,
+        transparent,
+        preset,
+        camera_snapshot,
+        illumination=None,
+        structural_geometry=None,
     ):
         return self._build_lite_html(
             title="MolSysViewer Headless Export",
@@ -4220,6 +4241,7 @@ class View(
                 "transparent": transparent,
                 "preset": preset,
                 "cameraSnapshot": camera_snapshot,
+                **({"structural_geometry": structural_geometry} if structural_geometry is not None else {}),
                 **({"illumination": normalize_illumination(illumination)} if illumination is not None else {}),
             },
         )
@@ -4235,7 +4257,7 @@ class View(
 
     def _export_image_headless_qt(
         self,
-        output_filename: str,
+        output_filename: str | None,
         *,
         width_px: int | None = None,
         height_px: int | None = None,
@@ -4244,8 +4266,9 @@ class View(
         preset: str = "current",
         camera_snapshot: dict | None = None,
         illumination: dict | None = None,
+        structural_geometry: dict | None = None,
         timeout_s: float = _HEADLESS_RENDER_TIMEOUT_S,
-    ) -> None:
+    ) -> dict | None:
         """Headless render via Qt WebEngine (PySide6_uibcdf or PySide6)."""
         import os
         import pathlib
@@ -4284,7 +4307,15 @@ class View(
 
         w, h = int(width_px or 1280), int(height_px or 720)
         html = self._headless_image_page(
-            viewer_js.resolve().as_uri(), w, h, scale, transparent, preset, camera_snapshot, illumination
+            viewer_js.resolve().as_uri(),
+            w,
+            h,
+            scale,
+            transparent,
+            preset,
+            camera_snapshot,
+            illumination,
+            structural_geometry,
         )
 
         with tempfile.TemporaryDirectory(prefix="molsysviewer-qt-") as directory:
@@ -4318,6 +4349,7 @@ class View(
                     """(() => {
                         const d = document.getElementById('molsysviewer-root')?.dataset;
                         if (d?.molsysviewerImageError) return d.molsysviewerImageError;
+                        if (d?.molsysviewerGeometry) return d.molsysviewerGeometry;
                         if (!d?.molsysviewerPng) return '';
                         return d.molsysviewerIllumination
                             ? JSON.stringify([d.molsysviewerPng, d.molsysviewerIllumination]) : d.molsysviewerPng;
@@ -4333,7 +4365,7 @@ class View(
                     state["error"] = "Qt WebEngine failed to load the page."
                     loop.quit()
                     return
-                stage = "rendering the PNG"
+                stage = "capturing geometry" if structural_geometry is not None else "rendering the PNG"
                 poll.start(300)
 
             def _on_timeout() -> None:
@@ -4363,6 +4395,10 @@ class View(
             if state.get("error"):
                 raise RuntimeError(state["error"])
             result = state.get("result", "")
+            if structural_geometry is not None:
+                if not result.startswith("{"):
+                    raise RuntimeError(result or "Qt returned no geometry.")
+                return json.loads(result)
             if result.startswith("data:"):
                 png, actual = result, None
             elif result.startswith("["):
@@ -4373,7 +4409,7 @@ class View(
 
     def _export_image_headless_playwright(
         self,
-        output_filename: str,
+        output_filename: str | None,
         *,
         width_px: int | None = None,
         height_px: int | None = None,
@@ -4382,8 +4418,9 @@ class View(
         preset: str = "current",
         camera_snapshot: dict | None = None,
         illumination: dict | None = None,
+        structural_geometry: dict | None = None,
         timeout_s: float = _HEADLESS_RENDER_TIMEOUT_S,
-    ) -> None:
+    ) -> dict | None:
         """Headless render via playwright (shared Chromium browser binary)."""
         import pathlib
 
@@ -4403,7 +4440,15 @@ class View(
         with runtime_html_server(viewer_js_path) as host:
             w, h = int(width_px or 1280), int(height_px or 720)
             html = self._headless_image_page(
-                f"{host.origin}/viewer.js", w, h, scale, transparent, preset, camera_snapshot, illumination
+                f"{host.origin}/viewer.js",
+                w,
+                h,
+                scale,
+                transparent,
+                preset,
+                camera_snapshot,
+                illumination,
+                structural_geometry,
             )
             (host.directory / "view.html").write_text(html, encoding="utf-8")
             with sync_playwright() as pw:
@@ -4417,10 +4462,15 @@ class View(
                     if not page.evaluate("document.createElement('canvas').getContext('webgl2') !== null"):
                         raise RuntimeError("Headless PNG export requires a working WebGL2 rendering context.")
                     page.goto(f"{host.origin}/view.html", timeout=int(timeout_s * 1000))
-                    root = page.locator("[data-molsysviewer-png], [data-molsysviewer-image-error]")
+                    attribute = (
+                        "data-molsysviewer-geometry" if structural_geometry is not None else "data-molsysviewer-png"
+                    )
+                    root = page.locator(f"[{attribute}], [data-molsysviewer-image-error]")
                     root.wait_for(state="attached", timeout=int(timeout_s * 1000))
                     if error := root.get_attribute("data-molsysviewer-image-error"):
                         raise RuntimeError(error)
+                    if structural_geometry is not None:
+                        return json.loads(root.get_attribute(attribute))
                     self._publish_headless_png(
                         output_filename,
                         root.get_attribute("data-molsysviewer-png"),

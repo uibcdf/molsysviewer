@@ -69,13 +69,27 @@ def build(packet_path, output):
     scene.collection.objects.link(camera)
     snapshot = packet["camera"]
     camera.location = basis(snapshot["position"])
-    forward = (basis(snapshot["target"]) - camera.location).normalized()
+    direction = basis(snapshot["target"]) - camera.location
+    forward = direction.normalized()
     right = forward.cross(basis(snapshot["up"])).normalized()
     if not right.length or not 0 < snapshot["fov"] < math.pi:
-        raise ValueError("The captured perspective camera is degenerate.")
+        raise ValueError("The captured camera is degenerate.")
     camera.rotation_euler = Matrix((right, right.cross(forward), -forward)).transposed().to_euler()
     camera.data.sensor_fit = "VERTICAL"
-    camera.data.lens = camera.data.sensor_height / (2 * math.tan(snapshot["fov"] / 2))
+    span = 2 * math.tan(snapshot["fov"] / 2)
+    if snapshot["mode"] == "orthographic":
+        # Mol* defines the vertical extent at the target, in Å.
+        camera.data.type = "ORTHO"
+        camera.data.ortho_scale = span * direction.length
+        if not math.isclose(camera.data.ortho_scale, span * direction.length, rel_tol=1e-6):
+            raise ValueError("The captured view exceeds Blender's orthographic scale range.")
+    elif snapshot["mode"] == "perspective":
+        lens = camera.data.sensor_height / span
+        camera.data.lens = lens
+        if not math.isclose(camera.data.lens, lens, rel_tol=1e-6):
+            raise ValueError("The captured field of view exceeds Blender's lens range.")
+    else:
+        raise ValueError("Unknown structural camera projection.")
     camera.data.clip_start, camera.data.clip_end = 0.001, 10000.0
     scene.camera = camera
     scene.render.resolution_x, scene.render.resolution_y = packet["size_px"]

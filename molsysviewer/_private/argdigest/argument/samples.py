@@ -10,6 +10,10 @@ from molsysviewer._private.exceptions import ArgumentError
 
 
 def digest_samples(samples, caller=None):
+    if caller == "molsysviewer.figures.compose_views":
+        if samples is None or (type(samples) is int and 1 <= samples <= 4096):
+            return samples
+        raise ArgumentError("samples", value=samples, caller=caller, message=" Choose 1 to 4096 Cycles samples.")
     cycles = caller in {
         "molsysviewer.exports.configure_cycles_still",
         "molsysviewer.exports.configure_live_cycles_still",
