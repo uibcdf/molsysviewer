@@ -119,10 +119,13 @@ profile notebook/runtime regressions without going through manual UI steps.
 
 ## Traceability
 
-ArgDigest and DepDigest are also instrumented through SMonitor.
+Trace the public operation with `@signal`. With profiling and sampling
+enabled, inspect its entries in `Manager.report()["timeline"]`. The
+[public wrapper test](../tests/test_smonitor_integration.py) checks
+the recorded operations, tags and metadata.
 
-A typical successful public call can look like:
-
-`[molsysviewer.viewer.load] -> [dependency_check] -> [digestion] -> [loader/replay/state ops]`
-
-And when profiling is enabled, those wrapper calls should appear in `Manager.report()["timeline"]` with useful tags and structured metadata.
+Neither `@dep_digest` nor `check_dependency` adds a trace frame. A successful
+dependency check is silent. For a missing dependency, look for
+`DEP-ERR-MISS-001` and inspect `extra.caller`, `library` and `install_hint`.
+The enclosing instrumented operation supplies the call chain when tracing
+is enabled. See the [DepDigest example](../DEPDIGEST_GUIDE.md#smonitor-integration).
