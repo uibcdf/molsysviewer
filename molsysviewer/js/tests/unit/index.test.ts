@@ -1,5 +1,6 @@
 import "./trajectory-handler.test";
 import "./render-presentation.test";
+import "./collection-readiness.test";
 import "./box-display.test";
 import "./movie-handler.test";
 import "./movie-timeline.test";

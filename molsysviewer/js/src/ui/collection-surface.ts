@@ -1,5 +1,5 @@
 import { createSecureRuntimeId } from "../messages/popup-channel";
-import { mountPresentation } from "./presentation-surface";
+import { mountPresentation, waitForPresentation } from "./presentation-surface";
 import { createTabActions, markProjectTab } from "./collection-tab-actions";
 import type { CollectionDraw } from "../messages/runtime-router";
 import type { PopupHostManager } from "../managers/popup-host";
@@ -319,6 +319,7 @@ export const collectionSurface = {
                     host.style.cssText = "position:absolute;inset:0 auto auto 0;width:100%;opacity:0;pointer-events:none";
                     viewport.append(host);
                     const sourceModel = await manager.get_model(target.model_id);
+                    await waitForPresentation(sourceModel, abort.signal);
                     abort.signal.throwIfAborted();
                     const child = await mountPresentation({ model: sourceModel, el: host }, clientId + ":" + ticket, () => {
                         if (disposed || !host || current?.host !== host || current.target.id !== state().active.id) return;

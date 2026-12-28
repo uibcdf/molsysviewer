@@ -202596,6 +202596,28 @@ function resultSurface(source) {
     if (surface) return surface;
   }
 }
+async function waitForPresentation(model, signal) {
+  signal.throwIfAborted();
+  if (model.get("collection_ready") !== false) return;
+  await new Promise((resolve, reject) => {
+    const event = "change:collection_ready";
+    function cleanup() {
+      model.off(event, ready);
+      signal.removeEventListener("abort", cancel);
+    }
+    function ready() {
+      if (!model.get("collection_ready")) return;
+      cleanup();
+      resolve();
+    }
+    function cancel() {
+      cleanup();
+      reject(signal.reason);
+    }
+    model.on(event, ready);
+    signal.addEventListener("abort", cancel);
+  });
+}
 var presentationSurface = {
   async render(context2) {
     const clientId = createSecureRuntimeId("presentation");
@@ -203337,6 +203359,7 @@ var collectionSurface = {
           host.style.cssText = "position:absolute;inset:0 auto auto 0;width:100%;opacity:0;pointer-events:none";
           viewport.append(host);
           const sourceModel = await manager.get_model(target.model_id);
+          await waitForPresentation(sourceModel, abort2.signal);
           abort2.signal.throwIfAborted();
           const child = await mountPresentation({ model: sourceModel, el: host }, clientId + ":" + ticket, () => {
             if (disposed || !host || current2?.host !== host || current2.target.id !== state().active.id) return;

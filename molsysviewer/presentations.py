@@ -25,6 +25,7 @@ class _PresentationSurface(anywidget.AnyWidget):
     runtime_entrypoint = T.Unicode("presentationSurface").tag(sync=True)
     runtime_bundle_digest = T.Unicode(MolSysViewerWidget._viewer_js_digest).tag(sync=True)
     source_id = T.Unicode().tag(sync=True)
+    collection_ready = T.Bool(False).tag(sync=True)
     items = T.List(default_value=[]).tag(sync=True)
     source_closed = T.Bool(False).tag(sync=True)
 
@@ -36,6 +37,10 @@ class _PresentationSurface(anywidget.AnyWidget):
         self.layout.width = "100%"
         self.layout.height = "auto"
         self.on_msg(self._route)
+        # A collection mounts the molecular child directly, bypassing this
+        # surface's render hook. Keep this update separate from comm_open.
+        # AnyWidget delivers it after initializing the presentation model.
+        self.collection_ready = True
 
     def _route(self, widget, content, buffers):
         if not isinstance(content, dict):

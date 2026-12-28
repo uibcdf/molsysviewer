@@ -8,9 +8,34 @@ import molsysmt as msm
 import numpy as np
 import pytest
 from ipywidgets.widgets.widget import _instances
-from molsysviewer.presentations import _OPEN_PRESENTATIONS
+from molsysviewer.presentations import _OPEN_PRESENTATIONS, _PresentationSurface
 
 import molsysviewer as msv
+
+
+def test_collection_readiness_is_sent_after_opening_the_presentation(monkeypatch):
+    events = []
+    open_surface = _PresentationSurface.open
+    send_state = _PresentationSurface.send_state
+
+    def record_open(surface):
+        events.append(("open", surface.get_state()["collection_ready"]))
+        return open_surface(surface)
+
+    def record_update(surface, key=None):
+        state = surface.get_state(key)
+        if "collection_ready" in state:
+            events.append(("update", state["collection_ready"]))
+        return send_state(surface, key)
+
+    monkeypatch.setattr(_PresentationSurface, "open", record_open)
+    monkeypatch.setattr(_PresentationSurface, "send_state", record_update)
+    with msv.demo["dialanine"] as view:
+        service = view.addons.manager.presentations
+        surface = service._surface()
+        assert surface.source_id == view.widget.model_id
+        assert service._surface() is surface
+        assert events == [("open", False), ("update", True)]
 
 
 def test_preparation_is_headless_independent_and_keeps_native_return_types():

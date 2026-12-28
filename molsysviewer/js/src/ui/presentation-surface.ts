@@ -12,6 +12,37 @@ export function resultSurface(source: HTMLElement) {
     }
 }
 
+type PresentationModel = {
+    get(key: string): unknown;
+    on(event: string, listener: () => void): void;
+    off(event: string, listener: () => void): void;
+};
+
+// The manager can resolve get_model while AnyWidget is still loading the
+// surface module. Let the first post-open update through before drawing.
+export async function waitForPresentation(model: PresentationModel, signal: AbortSignal) {
+    signal.throwIfAborted();
+    if (model.get("collection_ready") !== false) return;
+    await new Promise<void>((resolve, reject) => {
+        const event = "change:collection_ready";
+        function cleanup() {
+            model.off(event, ready);
+            signal.removeEventListener("abort", cancel);
+        }
+        function ready() {
+            if (!model.get("collection_ready")) return;
+            cleanup();
+            resolve();
+        }
+        function cancel() {
+            cleanup();
+            reject(signal.reason);
+        }
+        model.on(event, ready);
+        signal.addEventListener("abort", cancel);
+    });
+}
+
 export const presentationSurface = {
     async render(context: { model: any; el: HTMLElement }) {
         const clientId = createSecureRuntimeId("presentation");
