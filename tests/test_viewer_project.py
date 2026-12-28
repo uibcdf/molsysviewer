@@ -193,6 +193,75 @@ def test_project_rejects_broken_references_before_publication(tmp_path, damage):
         assert owner.views == (view,) and view.viewer is owner
 
 
+@pytest.mark.parametrize(
+    "damage", ["provider", "missing_input", "input_type", "title", "boolean_version", "state_version", "movie_version"]
+)
+def test_project_validates_all_members_before_calling_providers(tmp_path, damage):
+    restored = []
+
+    class Codec:
+        version = 1
+
+        def dump(self, view):
+            return {"label": view.title}
+
+        def restore(self, view, data):
+            restored.append(data["label"])
+
+    path = tmp_path / "preflight.msvp"
+    msv.addons.register(msv.AddonSpec("project_probe", project_codec=Codec()))
+    try:
+        with msv.View() as first, msv.View() as last, msv.Viewer(first, last) as owner:
+            first.title, last.title = "first", "last"
+            if damage == "movie_version":
+                last.movie.add_keyframe(0)
+            owner.save_project(path)
+            with ExitStack() as stack:
+                _open(stack, path)
+            assert restored == ["first", "last"]
+            restored.clear()
+            with zipfile.ZipFile(path) as archive:
+                files = {name: archive.read(name) for name in archive.namelist()}
+            manifest = json.loads(files["manifest.json"])
+            key = json.loads(files["viewer.json"])["views"][-1]["id"]
+            name = f"addons/{key}/project_probe.json"
+            if damage == "title":
+                name = "viewer.json"
+            elif damage in {"boolean_version", "state_version"}:
+                name = f"views/{key}.json"
+            elif damage == "movie_version":
+                name = f"movies/{key}.json"
+            record = json.loads(files[name])
+            if damage == "title":
+                record["title"] = " "
+            elif damage == "boolean_version":
+                record["version"] = True
+            elif damage == "state_version":
+                record["state"]["version"] = float(record["state"]["version"])
+            elif damage == "movie_version":
+                record["molsysmovie_version"] = True
+            elif damage == "input_type":
+                record["input"] = []
+            elif damage == "missing_input":
+                del record["input"]
+                msv.addons.unregister("project_probe")
+            else:
+                record["data"] = []
+            files[name] = json.dumps(record).encode()
+            manifest["members"][name] = sha256(files[name]).hexdigest()
+            files["manifest.json"] = json.dumps(manifest).encode()
+            with zipfile.ZipFile(path, "w") as archive:
+                for name, payload in files.items():
+                    archive.writestr(name, payload)
+            with pytest.raises(SessionFormatError), ExitStack() as stack:
+                _open(stack, path)
+            assert restored == []
+            assert owner.views == (first, last)
+    finally:
+        if msv.addons.contains("project_probe"):
+            msv.addons.unregister("project_probe")
+
+
 def test_project_unavailable_provider_preserves_exact_payload(tmp_path):
     class Codec:
         version = 1

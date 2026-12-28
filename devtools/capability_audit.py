@@ -26,7 +26,7 @@ import argparse
 import json
 import subprocess
 import sys
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -39,6 +39,16 @@ DOCUMENT = ROOT / "devguide" / "capability_audit.md"
 UNPUBLISHED_TAGS = frozenset({"0.8.0"})
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+
+@dataclass(frozen=True)
+class RenderCheck:
+    """An observed host, its executable control and the scope recorded at the time."""
+
+    host: str
+    selector: str
+    record: str
+    observed: str
 
 
 @dataclass(frozen=True)
@@ -58,6 +68,7 @@ class Capability:
     unit: tuple[str, ...] = ()
     #: E2E suite names, without the `.e2e.ts`.
     e2e: tuple[str, ...] = ()
+    render_checks: tuple[RenderCheck, ...] = ()
     status: str = "stable"
     #: A reproducible benchmark that records environment and methodology, if one exists.
     benchmark: str | None = None
@@ -93,7 +104,9 @@ class Capability:
 EVIDENCE = {
     "implemented": "the code path exists and is reachable from the public API",
     "contract-tested": "Python tests exercise the documented behaviour",
-    "browser-observed": "an E2E suite drives it in a real browser and asserts what it drew",
+    "browser-suite": "a browser scenario is registered in the JavaScript test runner",
+    "browser-observed": "a linked JupyterLab run records the Chromium observation",
+    "render-observed": "a linked run records a native Qt or Blender result",
     "benchmarked": "a reproducible benchmark records environment and methodology",
     "human-observed": "someone has watched it on a real screen",
 }
@@ -105,9 +118,109 @@ MOLSTAR = "Mol* (rendering authority)"
 BROWSER = "Frontend (mirrored to Python)"
 MOLSYSMT = "MolSysMT (scientific authority)"
 ADDON = "Add-on (external owner)"
+JUPYTER = "JupyterLab / Chromium"
+QT = "Qt WebEngine"
+CYCLES = "Blender Cycles"
+PROJECT_RUN = "devguide/pre_1_0_consolidation_plan.md#project-close-and-recovery-b3-and-b4"
+COMPARISON_RUN = "devguide/pre_1_0_consolidation_plan.md#comparison-recovery-and-export-d4"
+FIGURE_RUN = "devguide/pre_1_0_consolidation_plan.md#portable-publication-figures-f4-and-f5"
+QT_PROJECT_CHECK = RenderCheck(
+    QT,
+    "tests/test_qt_presentations.py::test_project_close_with_a_live_native_canvas",
+    PROJECT_RUN,
+    "Save on close recovered 1,441 atoms, the camera and two Movie keys on Ixtlilton.",
+)
+POPUP_CHECK = RenderCheck(
+    JUPYTER,
+    "tests/test_viewer_collection.py::test_collection_popup_targets_in_jupyterlab",
+    "devguide/view_and_viewer_implementation.md#independent-popup-targets-and-transfers",
+    "Pinned and following windows switch targets and retire old provider bindings.",
+)
 
 
 CAPABILITIES: tuple[Capability, ...] = (
+    Capability(
+        name="Views and collection ownership",
+        api=(
+            "view.show",
+            "view.close",
+            "molsysviewer.Viewer.show",
+            "molsysviewer.Viewer.close",
+            "molsysviewer.Viewer.add_view",
+            "molsysviewer.Viewer.remove_view",
+            "molsysviewer.Viewer.activate_view",
+            "molsysviewer.Viewer.activate_view_async",
+            "molsysviewer.Viewer.move_view",
+            "molsysviewer.Viewer.move_view_async",
+            "molsysviewer.Viewer.rejoin_view",
+        ),
+        anchor="molsysviewer/viewer/collection.py",
+        provenance=PYTHON,
+        docs="docs/content/user/viewer/collections.md",
+        unit=("test_viewer_collection.py", "test_view_close_failure.py", "test_addon_panel_endpoints.py"),
+        render_checks=(
+            RenderCheck(
+                JUPYTER,
+                "tests/test_viewer_collection.py::test_independent_collection_tabs_in_jupyterlab",
+                PROJECT_RUN,
+                "Two collections kept independent frames through redisplay and reviewed closure.",
+            ),
+            RenderCheck(
+                JUPYTER,
+                "tests/test_viewer_collection.py::test_collection_lifetime_in_jupyterlab",
+                PROJECT_RUN,
+                "The final sample after 30 cycles retained zero tracked browser controllers.",
+            ),
+        ),
+        status="experimental",
+        note="A View owns its scene and subscriptions. A Viewer owns ordered membership and the active tab. "
+        "Closing a collection detaches the members. Manual window review remains open.",
+    ),
+    Capability(
+        name="Collection projects (MSVP)",
+        api=("molsysviewer.Viewer.save_project", "molsysviewer.Viewer.save_project_async", "molsysviewer.load_project"),
+        anchor="molsysviewer/project.py",
+        provenance=PYTHON,
+        docs="docs/content/user/export/session.md",
+        unit=("test_viewer_project.py", "test_project_close.py", "test_session_movie_recovery.py"),
+        render_checks=(
+            RenderCheck(
+                JUPYTER,
+                "tests/test_viewer_collection.py::test_collection_mixed_in_jupyterlab",
+                PROJECT_RUN,
+                "A fresh kernel recovered five members including live cameras, atom selections and frames.",
+            ),
+            QT_PROJECT_CHECK,
+        ),
+        status="experimental",
+        note="MSVP stores membership, titles, independent scenes and optional provider data. Reopening assigns "
+        "fresh identities. Live saves require a responding renderer for each displayed member.",
+    ),
+    Capability(
+        name="Structure comparison",
+        api=("view.set_structure_comparison",),
+        anchor="molsysviewer/viewer/scene.py",
+        provenance=PYTHON,
+        docs="docs/content/user/viewer/studio.md",
+        unit=("test_tab_comparison.py", "test_comparison_recovery.py"),
+        e2e=("trajectory-comparison",),
+        render_checks=(
+            RenderCheck(
+                JUPYTER,
+                "tests/test_tab_comparison.py::test_compare_tabs_in_jupyterlab",
+                COMPARISON_RUN,
+                "The project recovered both cameras, 1,441 pairs and a mapped pick after the source closed.",
+            ),
+            RenderCheck(
+                QT,
+                "tests/test_qt_presentations.py::test_reopen_comparison_with_a_live_native_canvas",
+                COMPARISON_RUN,
+                "Clicking right atom 16 selected left atom 5 in a reopened dialanine session.",
+            ),
+        ),
+        status="experimental",
+        note="Single-view PNG and Movie exports reject a comparison. Use named panels for a paired figure.",
+    ),
     Capability(
         name="Whole",
         api=("view.whole.",),
@@ -197,6 +310,14 @@ CAPABILITIES: tuple[Capability, ...] = (
         docs="docs/content/user/overlays/interactions.md",
         unit=("test_interactions_api.py", "test_interactions_scene.py", "test_interactions_qualification.py"),
         e2e=("interactions-subpanel", "interactions-geometry", "interactions-calculation"),
+        render_checks=(
+            RenderCheck(
+                JUPYTER,
+                "tests/test_tab_comparison.py::test_compare_interfaces_in_jupyterlab",
+                "devguide/pre_1_0_consolidation_plan.md#comparing-stored-interfaces-e4",
+                "Reopened TcTIM observations retained their frame coverage and interface comparison.",
+            ),
+        ),
         status="experimental",
         benchmark="interactions_performance.md",
         note="Named scientific analyses, tagged visual sets and native Studio workflows are published "
@@ -237,6 +358,14 @@ CAPABILITIES: tuple[Capability, ...] = (
         docs="docs/content/user/movie/export.md",
         unit=("test_movie.py", "test_movie_timeline.py", "test_movie_export.py", "test_movie_story.py"),
         e2e=("movie-playback", "movie-seek", "movie-studio", "movie-story"),
+        render_checks=(
+            RenderCheck(
+                JUPYTER,
+                "tests/test_movie_studio.py::test_live_jupyter_prepared_cycles_movie",
+                "devguide/development_data.md#december-20-native-jupyter-cycles-movie-at-24-fps",
+                "Studio exported the prepared HED Cycles Movie at 24 fps with a decoder receipt.",
+            ),
+        ),
         status="experimental",
         note="Version 1 covers the published legacy timeline. The development version-2 "
         "timeline evaluates independent tracks in Python and JavaScript, supports live Studio "
@@ -282,18 +411,106 @@ CAPABILITIES: tuple[Capability, ...] = (
     ),
     Capability(
         name="save_session / load_session",
-        api=("view.save_session", "view.save_session_async", "molsysviewer.load_session"),
+        api=(
+            "view.save_session",
+            "view.save_session_async",
+            "molsysviewer.load_session",
+            "molsysviewer.load_session_async",
+        ),
         anchor="molsysviewer/session.py",
         provenance=PYTHON,
         docs="docs/content/user/export/session.md",
         unit=("test_session_bundle.py", "test_session_h5msm_migration.py"),
         e2e=("moving-state-capture", "moving-capture-lifecycle", "movie-story"),
+        render_checks=(
+            RenderCheck(
+                JUPYTER,
+                "tests/test_jupyter_live_capture.py::test_live_jupyter_work_files",
+                "devguide/development_data.md#december-14-popup-navigation-capture-and-movie",
+                "Moving session capture and recovery ran with a browser and a live kernel.",
+            ),
+        ),
         status="experimental",
         note="The experimental `.msv` container stores the scene and H5MSM molecular "
         "data for independent reopening. Published 0.24.0 provides synchronous session "
         "saving and loading. Development tests cover H5MSM schemas 0.5 and 1.0, named "
         "analyses, live capture, recovery and a saved Movie recipe. Size depends on "
         "the molecular system and trajectory included in the session.",
+    ),
+    Capability(
+        name="PNG and single-view figures",
+        api=(
+            "view.export.image",
+            "view.export.image_async",
+            "view.export.figure",
+            "view.export.figure_bundle",
+            "view.export.figure_variants",
+            "view.export.figure_publication_set",
+        ),
+        anchor="molsysviewer/exports.py",
+        provenance=MOLSTAR,
+        docs="docs/content/user/cookbook/figure_export_workbench.md",
+        unit=("test_image_export_request.py", "test_figure_bundle_precision.py", "test_figure_observations.py"),
+        e2e=("studio-image-export", "studio-illumination"),
+        render_checks=(
+            RenderCheck(
+                JUPYTER,
+                "tests/test_image_export_request.py::test_live_jupyter_png_cancellation_and_recovery",
+                "devguide/development_data.md#december-17-progressive-lighting",
+                "Two 160 × 120 images and two Movie frames matched the earlier RGBA hashes.",
+            ),
+        ),
+        status="experimental",
+        note="The live asynchronous path depends on its selected canvas. A saved figure bundle pairs a PNG "
+        "with an MSV and an observation.",
+    ),
+    Capability(
+        name="Publication figures and replay",
+        api=("molsysviewer.PublicationSpec.",),
+        anchor="molsysviewer/figures.py",
+        provenance=PYTHON,
+        docs="docs/content/user/cookbook/figure_export_workbench.md",
+        unit=("test_publication_proof.py", "test_publication_panels.py", "test_publication_replay.py"),
+        render_checks=(
+            RenderCheck(
+                QT,
+                "tests/test_publication_replay.py::test_native_replay_with_relocated_inputs_and_late_changes",
+                FIGURE_RUN,
+                "Native replay reproduced the two-panel and four-panel PNGs after relocation.",
+            ),
+            RenderCheck(
+                CYCLES,
+                "tests/test_publication_replay.py::test_cycles_replay_and_cross_renderer_witnesses",
+                FIGURE_RUN,
+                "CPU replay matched its own PNGs. Cross-engine checks compared masks and atom projections.",
+            ),
+        ),
+        status="experimental",
+        note="Named offline views can use native capture or structural Cycles. The replay records cover "
+        "small peptide fixtures and the declared renderer versions.",
+    ),
+    Capability(
+        name="Studio Cycles stills",
+        api=(
+            "view.export.configure_cycles_still",
+            "view.export.configure_live_cycles_still",
+            "view.export.open_linked_cycles_preview",
+            "view.export.show_cycles_still",
+        ),
+        anchor="molsysviewer/exports.py",
+        provenance=CYCLES,
+        docs="docs/content/user/viewer/studio.md",
+        unit=("test_studio_cycles_still.py", "test_181l_cycles_figure.py"),
+        render_checks=(
+            RenderCheck(
+                JUPYTER,
+                "tests/test_jupyter_live_capture.py::test_live_jupyter_cycles",
+                "devguide/development_data.md#december-20-native-jupyter-cycles",
+                "Studio displayed the completed 181L stills alongside Mol*. The run includes CPU and OptiX receipts.",
+            ),
+        ),
+        status="experimental",
+        note="Blender is optional. CPU and OptiX availability depend on the selected executable and device.",
     ),
     Capability(
         name="HTML export and replay",
@@ -325,6 +542,7 @@ CAPABILITIES: tuple[Capability, ...] = (
             "test_transport_ownership.py",
         ),
         e2e=("popup-channel", "endpoint-lifecycle", "panel-popup-welcome"),
+        render_checks=(POPUP_CHECK,),
         benchmark="performance/qt_payload_copies_and_endpoint_isolation_2026_08.md",
     ),
     Capability(
@@ -357,6 +575,7 @@ CAPABILITIES: tuple[Capability, ...] = (
         docs="docs/content/developer/standalone_surfaces.md",
         unit=("test_standalone.py", "test_qt_transport_contract.py", "test_qt_live_capture.py"),
         e2e=("qt-live-reload",),
+        render_checks=(QT_PROJECT_CHECK,),
         status="experimental",
         benchmark="performance/qt_transport_baseline_2026_07.md",
         human_observed="2026-07-04 — rendering, transport, the persistent view, context "
@@ -375,8 +594,9 @@ CAPABILITIES: tuple[Capability, ...] = (
         anchor="molsysviewer/addons.py",
         provenance=ADDON,
         docs="docs/content/developer/addons.md",
-        unit=("test_addons.py", "test_readme_addon_table.py"),
+        unit=("test_addons.py", "test_readme_addon_table.py", "test_addon_panel_endpoints.py"),
         e2e=("panel-popup-welcome",),
+        render_checks=(POPUP_CHECK,),
         note="MolSysViewer owns the host contract; each toolkit owns and ships its "
         "integration. Maturity is declared per add-on. The managed-edit source "
         "receiver is experimental and is classified separately below.",
@@ -483,18 +703,17 @@ def _api_evidence(capability: Capability, inventory: dict[str, Any]) -> tuple[in
 
 
 def _evidence(capability: Capability) -> list[str]:
-    """Four of the five are already known; only two are ever declared.
-
-    That is the point of deriving them: the audit already records which tests and which
-    E2E suites cover a capability, so naming what those counts *mean* costs nothing and
-    makes a missing one legible. "No browser has ever seen this draw" is a sentence; a
-    zero in a column is a number someone has to interpret.
-    """
+    """Keep registered browser coverage separate from recorded results."""
     labels = ["implemented"]
     if capability.unit:
         labels.append("contract-tested")
     if capability.e2e:
+        labels.append("browser-suite")
+    hosts = {check.host for check in capability.render_checks}
+    if JUPYTER in hosts:
         labels.append("browser-observed")
+    if hosts.intersection({QT, CYCLES}):
+        labels.append("render-observed")
     if capability.benchmark:
         labels.append("benchmarked")
     if capability.human_observed:
@@ -519,6 +738,7 @@ def build_audit() -> dict[str, Any]:
                 "docs": capability.docs,
                 "unit_tests": list(capability.unit),
                 "e2e_suites": list(capability.e2e),
+                "render_checks": [asdict(check) for check in capability.render_checks],
                 "status": capability.status,
                 "evidence": _evidence(capability),
                 "benchmark": capability.benchmark,
@@ -535,8 +755,8 @@ def _markdown(audit: dict[str, Any]) -> str:
         "# Capability audit",
         "",
         "**Generated — do not edit by hand.** Run",
-        "`python devtools/capability_audit.py --write`; the judgement lives in",
-        "`devtools/capability_audit.py`, everything else is read from the repository.",
+        "`python devtools/capability_audit.py --write` to refresh the table.",
+        "The declarations live in `devtools/capability_audit.py`.",
         "",
         "Each row describes a capability in the current source. `Public` and `Digested`",
         "count its public callables. `Since` dates the anchor module using the first",
@@ -546,8 +766,9 @@ def _markdown(audit: dict[str, Any]) -> str:
         "[installed-artifact evidence](installed_artifact_qualification.md) for exact",
         "package versions, platforms and installed checks.",
         "",
-        "`Provenance` answers what the paper needs: whether MolSysViewer *decides* the",
-        "behaviour, delegates it, or merely hosts it.",
+        "`Provenance` identifies the component responsible for the behaviour.",
+        "A capability may span several hosts. Run the generator with `--json`",
+        "to see the individual test files, browser suites and recorded checks.",
         "",
         "| Capability | Public API | Public | Digested | Provenance | Docs | Evidence | Status | Since |",
         "|---|---|---:|---:|---|---|---|---|---|",
@@ -582,15 +803,37 @@ def _markdown(audit: dict[str, Any]) -> str:
         for row in notes:
             lines.append(f"- **{row['capability']}** — {row['note']}")
 
-    unobserved = [row["capability"] for row in audit["rows"] if "browser-observed" not in row["evidence"]]
+    lines += [
+        "",
+        "## Recorded rendering checks by host",
+        "",
+        "Each record describes the inputs and environment of an earlier run. A test",
+        "can require a live notebook, a physical display or an external executable.",
+        "Generating this audit runs none of them. Skipped tests provide no new evidence.",
+        "Native Qt capture can be offscreen. Human observations carry their own dates.",
+        "",
+        "| Capability | Host | Pytest selector | Observation |",
+        "|---|---|---|---|",
+    ]
+    for row in audit["rows"]:
+        for check in row["render_checks"]:
+            path = check["selector"].split("::")[0]
+            lines.append(
+                f"| {row['capability']} | {check['host']} | [`{check['selector']}`]({_relative(path)}) "
+                f"| {check['observed']} [Record]({_relative(check['record'])}) |"
+            )
+    for row in audit["rows"]:
+        if row["human_observed"]:
+            lines.extend(["", f"**{row['capability']}** — {row['human_observed']}"])
+
+    unobserved = [row["capability"] for row in audit["rows"] if not row["render_checks"] and not row["human_observed"]]
     if unobserved:
         lines += [
             "",
-            "## Nothing has watched these draw",
+            "## Capabilities without a linked observation",
             "",
-            "No E2E suite opens these in a browser and asserts what appeared. For a viewer",
-            "that is the sharpest gap there is, and it is why `browser-observed` exists as",
-            "a label rather than as a number in a column:",
+            "The audit links no host result or dated human observation for these",
+            "rows. The table identifies registered browser scenarios separately.",
             "",
         ]
         lines += [f"- {name}" for name in unobserved]
@@ -609,10 +852,7 @@ def _markdown(audit: dict[str, Any]) -> str:
             "",
             "## Declared `stable` without drawing anything",
             "",
-            "These do not render. `browser-observed` is not a label they are missing, it is",
-            "one they can never earn, and the ladder reading of these labels is what makes",
-            "that look like a gap. Each says why the level is deserved anyway, so the claim",
-            "is made on purpose rather than inherited:",
+            "These capabilities act outside the rendering path.",
             "",
         ]
         for capability in undrawable:
@@ -622,29 +862,20 @@ def _markdown(audit: dict[str, Any]) -> str:
         "",
         "## Two columns, two questions",
         "",
-        "**Evidence** answers *how do we know it works*. The labels are independent, not a",
-        "ladder: a capability may be benchmarked and never browser-observed.",
-        "",
-        "**They live here and nowhere else.** Four of the five are derived from what this",
-        "audit already knows, and a hand-written label elsewhere would be an assertion --",
-        "the thing this table exists to replace. No devguide document describes a",
-        "capability: all nineteen capability pages are in `docs/`. A devguide document",
-        "without an evidence label is not making a weaker claim, it is making a different",
-        "kind of claim. Decided in `uibcdf/molsysviewer#61`; the record is",
+        "**Evidence** describes coverage and recorded observations independently.",
+        "A capability may have a benchmark without a linked browser run.",
+        "The capability labels live in this audit. Each row links the documentation",
+        "for the public API. See the decision in `uibcdf/molsysviewer#61` and",
         "`devguide/archive/evidence_labels_beyond_the_capability_audit.md`.",
         "",
     ]
     lines += [f"- `{label}` — {meaning}" for label, meaning in EVIDENCE.items()]
     lines += [
         "",
-        "Adapted from MolSysMT's `DOCUMENT_POLICY.md`. Their `Parity-tested` and",
-        "`Scientifically validated` are not here: both are their questions — comparing",
-        "equivalent forms, comparing against an independent oracle. A viewer renders what",
-        "MolSysMT computes, so the equivalent question is whether anyone watched it draw.",
-        "",
-        "This is a different axis from `verification` in",
-        "[`reporting_protocol.md`](reporting_protocol.md), which qualifies how well a",
-        "*report* was checked rather than how well a *capability* is verified.",
+        "Adapted from MolSysMT's `DOCUMENT_POLICY.md`. The scientific provider",
+        "owns independent validation of its results. MolSysViewer checks their display.",
+        "The separate `verification` field in [`reporting_protocol.md`](reporting_protocol.md)",
+        "describes the evidence behind a defect report.",
         "",
         "**Status** answers *may I depend on it*.",
         "",

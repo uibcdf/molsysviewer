@@ -423,6 +423,10 @@ That is exactly the kind of workflow MolSysViewer should encourage before
 
 ## Verifying the TcTIM dimer interface from a figure
 
+To send the image together with a recoverable scene, use
+`view.export.figure_bundle(...)`. It writes the PNG with its observation
+and the matching MSV into a new directory. Keep both files together.
+
 A colleague receiving a figure for a MolI scientific briefing can trace its
 highlighted residues back to the underlying observations. The downloadable
 recipe uses the bundled TcTIM dimer (PDB 1TCD). Each orange sphere on chain A

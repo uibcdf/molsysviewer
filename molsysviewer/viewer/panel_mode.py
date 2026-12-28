@@ -2,14 +2,12 @@ from __future__ import annotations
 
 import inspect
 import json
-from copy import deepcopy
-from dataclasses import dataclass
-from secrets import token_urlsafe
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 from smonitor import signal
 
 from .._private.argdigest import digest
+from ._panel_lifecycle import _PanelLifecycleMixin
 from .signals import (
     controls_signal_extra as _controls_signal_extra,
 )
@@ -41,23 +39,8 @@ from .signals import (
     workspace_signal_extra as _workspace_signal_extra,
 )
 
-if TYPE_CHECKING:
-    from ..addons import AddonPanelWidget
 
-
-_PANEL_DRAFT_MAX_BYTES = 64 * 1024
-_PANEL_SUSPEND_REASONS = {"workspace", "view-switch", "renderer-eviction"}
-
-
-@dataclass
-class _SuspendedPanel:
-    widget: AddonPanelWidget
-    mount_id: str
-    reason: str
-    draft: dict[str, Any] | None = None
-
-
-class PanelModeMixin:
+class PanelModeMixin(_PanelLifecycleMixin):
     def _request_panel_navigation(self, message: dict) -> None:
         """Keep one destination and its optional visibility override until the first live mount."""
         if not self._ready:
@@ -455,157 +438,6 @@ class PanelModeMixin:
 
     def _sync_addons_runtime(self) -> None:
         self._send(self._build_addon_runtime_summary_message())
-
-    def _mount_addon_panel(self, addon_name: str, panel_id: str, *, endpoint_id: str | None = None) -> None:
-        self._unmount_addon_panel(endpoint_id=endpoint_id)
-        key = (endpoint_id, addon_name, panel_id)
-        suspended = self._suspended_panel_widgets.get(key)
-        if suspended is None:
-            widget = self.addons.resolve_panel_widget(addon_name, panel_id)
-        elif suspended.draft is None:
-            raise RuntimeError("The panel could not be suspended safely. Discard it to start again.")
-        else:
-            widget = suspended.widget
-        if widget is None:
-            return
-
-        destination = {}
-        if endpoint_id is not None:
-            destination["target_endpoint_id"] = endpoint_id
-        elif self._runtime_router is not None:
-            # The AnyWidget seam has one canonical host. Other connectors own
-            # their primary/default route and may serve several real endpoints.
-            destination["target_endpoint_id"] = f"widget-host:{self._binary_session_id}"
-
-        mount_id = token_urlsafe(18)
-
-        def _routed_send(msg: dict, buffers: Any = None) -> None:
-            active = self._active_panel_widgets.get(endpoint_id)
-            if active is None or active[2] is not widget or widget._mount_id != mount_id:
-                return
-            self._send_runtime_only(
-                {
-                    "op": "addon_panel_message",
-                    "addon": addon_name,
-                    "panel": panel_id,
-                    "mount_id": mount_id,
-                    "content": msg,
-                    **destination,
-                }
-            )
-
-        widget._mount_id = mount_id
-        buffered = []
-        if suspended is not None:
-            # Give the provider a chance to check its draft against the current
-            # view before installing a new browser binding.
-            widget.send = lambda message, buffers=None: buffered.append((message, buffers))
-            try:
-                widget.on_resume(self, deepcopy(suspended.draft), reason=suspended.reason)
-            except BaseException:
-                widget._mount_id = None
-                widget.send = _routed_send
-                raise
-            self._suspended_panel_widgets.pop(key)
-        widget.send = _routed_send
-        active = (addon_name, panel_id, widget)
-        self._active_panel_widgets[endpoint_id] = active
-        if endpoint_id is None:
-            self._active_panel_widget = active
-
-        # The controller awaits ESM render before consuming subsequent state.
-        # Initial on_mount messages therefore reach installed listeners.
-        with self.addons._panel_state_lock:
-            self._send_runtime_only(
-                {
-                    "op": "mount_addon_panel",
-                    "addon": addon_name,
-                    "panel": panel_id,
-                    "mount_id": widget._mount_id,
-                    "suspendable": widget._supports_suspension(),
-                    "shared_state": self.addons._panel_state_snapshot(addon_name),
-                    "esm": widget._esm,
-                    "css": getattr(widget, "_css", "") or "",
-                    "read_only_actions": list(widget.read_only_actions),
-                    **destination,
-                }
-            )
-        if suspended is None:
-            widget.on_mount(self)
-        else:
-            for message, buffers in buffered:
-                _routed_send(message, buffers=buffers)
-        ctx = widget._build_viewer_context()
-        _routed_send({"type": "context", "context": ctx})
-
-    def _take_active_addon_panel(self, endpoint_id):
-        active = self._active_panel_widgets.pop(endpoint_id, None)
-        if endpoint_id is None:
-            active = active or self._active_panel_widget
-            self._active_panel_widget = None
-        return active
-
-    def _suspend_addon_panel(self, endpoint_id, reason: str) -> None:
-        active = self._active_panel_widgets.get(endpoint_id)
-        if active is None or not active[2]._supports_suspension() or reason not in _PANEL_SUSPEND_REASONS:
-            return
-        addon, panel, widget = self._take_active_addon_panel(endpoint_id)
-        suspended = _SuspendedPanel(widget, widget._mount_id, reason)
-        self._suspended_panel_widgets[(endpoint_id, addon, panel)] = suspended
-        widget._mount_id = None
-        draft = widget.on_suspend(self, reason=reason)
-        if not isinstance(draft, dict):
-            raise TypeError("A suspended panel must return a dictionary of input values.")
-        encoded = json.dumps(draft, allow_nan=False, ensure_ascii=False)
-        if len(encoded.encode()) > _PANEL_DRAFT_MAX_BYTES:
-            raise ValueError("The suspended panel draft exceeds 64 KiB.")
-        suspended.draft = json.loads(encoded)
-
-    def _unmount_addon_panel(self, *, endpoint_id: str | None = None) -> None:
-        active = self._take_active_addon_panel(endpoint_id)
-        if active is not None:
-            self._dispose_addon_panel(active[2])
-
-    def _dispose_addon_panel(self, widget) -> None:
-        widget._mount_id = None
-        try:
-            widget.on_unmount(self)
-        except Exception:
-            pass
-        finally:
-            layout = getattr(widget, "layout", None)
-            widget.close()
-            if layout is not widget:
-                close_layout = getattr(layout, "close", None)
-                if callable(close_layout):
-                    close_layout()
-            widget._view = None
-
-    def _discard_suspended_panel(self, key) -> None:
-        suspended = self._suspended_panel_widgets.pop(key, None)
-        if suspended is not None:
-            self._dispose_addon_panel(suspended.widget)
-
-    def _close_panels_for_endpoint(self, endpoint_id) -> None:
-        self._unmount_addon_panel(endpoint_id=endpoint_id)
-        for key in tuple(self._suspended_panel_widgets):
-            if key[0] == endpoint_id:
-                self._discard_suspended_panel(key)
-
-    def _close_panels_for_addon(self, name: str) -> None:
-        for endpoint, (addon, _, _) in tuple(self._active_panel_widgets.items()):
-            if addon == name:
-                self._unmount_addon_panel(endpoint_id=endpoint)
-        for key in tuple(self._suspended_panel_widgets):
-            if key[1] == name:
-                self._discard_suspended_panel(key)
-
-    def _unmount_all_addon_panels(self) -> None:
-        for endpoint_id in list(self._active_panel_widgets):
-            self._unmount_addon_panel(endpoint_id=endpoint_id)
-        self._unmount_addon_panel()
-        for key in tuple(self._suspended_panel_widgets):
-            self._discard_suspended_panel(key)
 
 
 PanelModeMixin.__module__ = "molsysviewer.viewer"

@@ -3,11 +3,8 @@
 from __future__ import annotations
 
 import asyncio
-import json
 import math
 import os
-import re
-import shutil
 import tempfile
 import time
 import zipfile
@@ -21,11 +18,11 @@ from warnings import warn
 from smonitor import signal
 
 from ._private.argdigest import digest
+from ._project_archive import _FORMAT, _PROVIDER, _VERSION, _encode, _read_legacy_movie, _read_scene, _unpack
 from .loaders._source_records import _source_binding
 from .session import SessionFormatError, _write_session, load_session
 from .viewer import View, Viewer
 from .viewer.frontend_requests import FrontendRequestError
-from .viewer.state import STATE_VERSION
 from .viewer.visual_capture import (
     _analysis_keys,
     finish_live_capture,
@@ -33,29 +30,6 @@ from .viewer.visual_capture import (
     prepare_live_capture,
     send_live_capture,
 )
-
-_FORMAT = "molsysviewer.project"
-_VERSION = 1
-_PROVIDER = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9_.-]*")
-
-
-def _encode(record):
-    return json.dumps(record, sort_keys=True, allow_nan=False, separators=(",", ":")).encode()
-
-
-def _object(pairs):
-    result = dict(pairs)
-    if len(result) != len(pairs):
-        raise SessionFormatError("Duplicate project field.")
-    return result
-
-
-def _read_json(path):
-    value = json.loads(path.read_bytes(), object_pairs_hook=_object)
-    if not isinstance(value, dict):
-        raise SessionFormatError("Expected a project JSON object.")
-    _encode(value)
-    return value
 
 
 def _binding(view):
@@ -349,76 +323,37 @@ def _save_project(viewer, path, *, snapshot=None, review=None):
     viewer._project_edited()
 
 
-def _validate_layout(layout):
-    expected = {"viewer.json"}
-    ids = set()
-    for member in layout["views"]:
-        key = member["id"]
-        if not re.fullmatch(r"[a-f0-9]{32}", key) or key in ids:
-            raise SessionFormatError("Invalid or repeated project view ID.")
-        ids.add(key)
-        kind = member["kind"]
-        if kind not in ("molecular", "empty", "shape-only") or member["snapshot"] not in ("python", "renderer"):
-            raise SessionFormatError("Unsupported project member.")
-        suffix = "msv" if kind == "molecular" else "json"
-        expected.add(f"views/{key}.{suffix}")
-        if "legacy_movie" in member:
-            if member["legacy_movie"] is not True:
-                raise SessionFormatError("Invalid project Movie declaration.")
-            expected.add(f"movies/{key}.json")
-        providers = member["providers"]
-        if not isinstance(providers, list) or len(providers) != len(set(providers)):
-            raise SessionFormatError("Invalid project provider list.")
-        for provider in providers:
-            if not _PROVIDER.fullmatch(provider):
-                raise SessionFormatError("Invalid project provider.")
-            expected.add(f"addons/{key}/{provider}.json")
-    if layout["active"] not in ids:
-        raise SessionFormatError("The active view is absent from the project.")
-    return expected
-
-
-def _unpack(path, work):
-    with zipfile.ZipFile(path) as archive:
-        names = archive.namelist()
-        if len(names) != len(set(names)):
-            raise SessionFormatError("Duplicate project archive member.")
-        manifest = json.loads(archive.read("manifest.json"), object_pairs_hook=_object)
-        if manifest["format"] != _FORMAT or type(manifest["version"]) is not int or manifest["version"] != _VERSION:
-            raise SessionFormatError("Unsupported project format or version.")
-        entries = manifest["members"]
-        if set(names) != {"manifest.json", *entries} or "viewer.json" not in entries:
-            raise SessionFormatError("Project entries do not match the manifest.")
-        files = {}
-        for index, (name, digest) in enumerate(entries.items()):
-            # Archive names are lookup keys only. Never extract a supplied path.
-            target = work / str(index)
-            with archive.open(name) as source, target.open("xb") as output:
-                shutil.copyfileobj(source, output)
-            with target.open("rb") as stream:
-                if file_digest(stream, "sha256").hexdigest() != digest:
-                    raise SessionFormatError(f"Invalid project digest for {name!r}.")
-            files[name] = target
-        layout = _read_json(files["viewer.json"])
-        if set(files) != _validate_layout(layout):
-            raise SessionFormatError("Invalid project paths or references.")
-        return layout, files
-
-
-def _restore_providers(view, member, files, warnings):
+def _restore_providers(view, member, files, providers, warnings):
     enabled = dict(view.addons.manager._iter_effective_addons())
     view._opaque_project_data = {}
     for name in member["providers"]:
-        path = files[f"addons/{member['id']}/{name}.json"]
-        record = _read_json(path)
-        if type(record["version"]) is not int or record["version"] < 1 or not isinstance(record["data"], dict):
-            raise SessionFormatError("Malformed optional provider data.")
+        filename = f"addons/{member['id']}/{name}.json"
+        record = providers[filename]
         codec = enabled[name].project_codec if name in enabled else None
         if codec is None or codec.version != record["version"] or record["input"] != _binding(view):
-            view._opaque_project_data[name] = path.read_bytes()
+            view._opaque_project_data[name] = files[filename].read_bytes()
             warnings.append(f"{view.title} ({name}) unavailable provider, schema or input. Data retained.")
         else:
             codec.restore(view, record["data"])
+
+
+def _restore_member(member, files, cleanup):
+    """Register teardown before applying any state to a recovered member."""
+    key, kind = member["id"], member["kind"]
+    if kind == "molecular":
+        view = load_session(files[f"views/{key}.msv"])
+        cleanup.callback(view.close)
+    else:
+        state = _read_scene(files[f"views/{key}.json"], kind)
+        view = View()
+        cleanup.callback(view.close)
+        view.import_state(state)
+    if member.get("legacy_movie"):
+        if view.movie._timeline is not None:
+            raise SessionFormatError("Invalid or conflicting project Movie.")
+        view.movie.from_dict(_read_legacy_movie(files[f"movies/{key}.json"]))
+    view.title = member["title"]
+    return view
 
 
 @signal(tags=["state", "factory", "collection"])
@@ -427,41 +362,11 @@ def load_project(path: str, *, skip_digestion: bool = False) -> Viewer:
     """Validate an MSVP and return an independent collection with fresh live identities."""
     with tempfile.TemporaryDirectory() as directory, ExitStack() as cleanup:
         try:
-            layout, files = _unpack(path, Path(directory))
-            views = {}
+            layout, files, providers = _unpack(path, Path(directory))
+            views = {member["id"]: _restore_member(member, files, cleanup) for member in layout["views"]}
             warnings = []
             for member in layout["views"]:
-                key, kind = member["id"], member["kind"]
-                if kind == "molecular":
-                    view = load_session(files[f"views/{key}.msv"])
-                    cleanup.callback(view.close)
-                else:
-                    scene = _read_json(files[f"views/{key}.json"])
-                    state = scene["state"]
-                    if (
-                        scene["version"] != 1
-                        or scene["kind"] != kind
-                        or state["version"] != STATE_VERSION
-                        or "structure" in state
-                        or bool(state["shapes"]) != (kind == "shape-only")
-                    ):
-                        raise SessionFormatError("Invalid standalone scene in project.")
-                    view = View()
-                    cleanup.callback(view.close)
-                    view.import_state(state)
-                if member.get("legacy_movie"):
-                    recipe = _read_json(files[f"movies/{key}.json"])
-                    if (
-                        view.movie._timeline is not None
-                        or recipe.get("molsysmovie_version") != 1
-                        or not recipe.get("keyframes")
-                    ):
-                        raise SessionFormatError("Invalid or conflicting project Movie.")
-                    view.movie.from_dict(recipe)
-                view.title = member["title"]
-                views[key] = view
-            for member in layout["views"]:
-                _restore_providers(views[member["id"]], member, files, warnings)
+                _restore_providers(views[member["id"]], member, files, providers, warnings)
             viewer = Viewer(*views.values(), title=layout["title"])
             cleanup.callback(viewer.close)
             viewer.activate_view(views[layout["active"]])

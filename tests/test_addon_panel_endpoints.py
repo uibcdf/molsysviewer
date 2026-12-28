@@ -1,5 +1,8 @@
 """Independent windows own addon widgets while sharing the scientific scene."""
 
+import gc
+from weakref import ref
+
 import pytest
 from molsysviewer.addons import AddonPanelSpec, AddonPanelWidget, AddonSpec
 from molsysviewer.remote import RemoteViewChannel
@@ -40,6 +43,48 @@ class SuspendablePanel(EndpointPanel):
             view.addons.manager.presentations.close(self.handle)
 
 
+class SubscribedPanel(SuspendablePanel):
+    fail_resume = False
+    fail_suspend = False
+
+    def consume(self, frame):
+        self.events.append(frame)
+
+    def on_mount(self, view, *, skip_digestion=False):
+        super().on_mount(view)
+        view.on_frame_change(self.consume)
+
+    def on_suspend(self, view, *, reason, skip_digestion=False):
+        view.off_frame_change(self.consume)
+        if self.fail_suspend:
+            raise RuntimeError("failed to suspend")
+        return super().on_suspend(view, reason=reason)
+
+    def on_resume(self, view, state, *, reason, skip_digestion=False):
+        super().on_resume(view, state, reason=reason)
+        view.on_frame_change(self.consume)
+        if self.fail_resume:
+            self.draft["radius"] = 99
+            raise ValueError("failed after subscribing")
+
+    def on_unmount(self, view, *, skip_digestion=False):
+        view.off_frame_change(self.consume)
+        super().on_unmount(view)
+
+
+class FailedMountPanel(SubscribedPanel):
+    def on_mount(self, view, *, skip_digestion=False):
+        super().on_mount(view)
+        raise ValueError("failed after subscribing")
+
+
+class RedirectPanel(SubscribedPanel):
+    def on_mount(self, view, *, skip_digestion=False):
+        super().on_mount(view)
+        view._mount_addon_panel("endpoint-review", "one")
+        raise ValueError("redirected during mount")
+
+
 @pytest.fixture
 def panel_view():
     addons.register(
@@ -48,6 +93,9 @@ def panel_view():
             panels=(
                 AddonPanelSpec(id="one", title="one", widget_class=f"{__name__}.EndpointPanel"),
                 AddonPanelSpec(id="two", title="two", widget_class=f"{__name__}.SuspendablePanel"),
+                AddonPanelSpec(id="frames", title="frames", widget_class=f"{__name__}.SubscribedPanel"),
+                AddonPanelSpec(id="failed", title="failed", widget_class=f"{__name__}.FailedMountPanel"),
+                AddonPanelSpec(id="redirect", title="redirect", widget_class=f"{__name__}.RedirectPanel"),
             ),
         )
     )
@@ -64,6 +112,100 @@ def event(view, kind, endpoint=None, panel="one", **extra):
     view._handle_frontend_event(
         {"event": kind, "addon": "endpoint-review", "panel": panel, "_panel_endpoint_id": endpoint, **extra}
     )
+
+
+def test_failed_mount_retires_only_its_panel_and_subscription(panel_view):
+    from ipywidgets.widgets.widget import _instances
+
+    view = panel_view
+    event(view, "panel_navigate", "panel-peer", panel="frames")
+    peer = view._active_panel_widgets["panel-peer"][2]
+    sent = []
+    view.widget.send = lambda message, buffers=None: sent.append(message)
+    view._ready = True
+    before = set(_instances)
+    with pytest.raises(ValueError, match="failed after subscribing"):
+        view._mount_addon_panel("endpoint-review", "failed")
+    assert view._active_panel_widget is None
+    assert set(view._active_panel_widgets) == {"panel-peer"}
+    assert view._frame_change_callbacks == [peer.consume]
+    assert set(_instances) == before
+    assert not [message for message in sent if message.get("panel") == "failed"]
+    event(view, "panel_navigate", panel="frames")
+    event(view, "panel_unmount", panel="frames")
+    assert view._frame_change_callbacks == [peer.consume]
+    view.close()
+    assert not view._frame_change_callbacks
+    assert peer.events.count("discard") == 1
+
+
+def test_failed_reentrant_mount_leaves_its_replacement_in_charge(panel_view):
+    view = panel_view
+    with pytest.raises(ValueError, match="redirected during mount"):
+        view._mount_addon_panel("endpoint-review", "redirect")
+    assert view._active_panel_widget[:2] == ("endpoint-review", "one")
+    assert not view._frame_change_callbacks
+    assert view._active_panel_widget[2]._view is view
+
+
+def test_failed_resume_rollback_requires_explicit_discard(panel_view):
+    view = panel_view
+    event(view, "panel_navigate", panel="frames")
+    widget = view._active_panel_widget[2]
+    mount_id = widget._mount_id
+    event(view, "panel_suspend", panel="frames", mount_id=mount_id, reason="workspace")
+    widget.fail_resume = widget.fail_suspend = True
+    with pytest.raises(ExceptionGroup, match="Panel mount and cleanup failed") as caught:
+        view._mount_addon_panel("endpoint-review", "frames")
+    assert [str(e) for e in caught.value.exceptions] == ["failed after subscribing", "failed to suspend"]
+    widget.fail_resume = False
+    with pytest.raises(RuntimeError, match="Discard"):
+        view._mount_addon_panel("endpoint-review", "frames")
+    assert not view._frame_change_callbacks
+    event(view, "panel_unmount", panel="frames", mount_id=mount_id)
+    assert widget._view is None
+    assert widget.events.count("discard") == 1
+
+
+def test_failed_resume_stops_callbacks_and_can_retry_original_draft(panel_view):
+    view = panel_view
+    event(view, "panel_navigate", panel="frames")
+    widget = view._active_panel_widget[2]
+    service = view.addons.manager.presentations
+    widget.handle = service.prepare(lambda child: None)
+    result = service.get(widget.handle)
+    for _ in range(3):
+        assert view._frame_change_callbacks == [widget.consume]
+        event(view, "panel_suspend", panel="frames", mount_id=widget._mount_id, reason="workspace")
+        assert not view._frame_change_callbacks
+        widget.fail_resume = True
+        with pytest.raises(ValueError, match="failed after subscribing"):
+            view._mount_addon_panel("endpoint-review", "frames")
+        assert not view._frame_change_callbacks
+        assert view._active_panel_widget is None and widget._mount_id is None
+        assert not result.closed
+        widget.fail_resume = False
+        event(view, "panel_navigate", panel="frames")
+        assert widget.draft == {"radius": 0.3, "unit": "nm"}
+        assert service.get(widget.handle) is result
+    event(view, "panel_unmount", panel="frames")
+    assert not view._frame_change_callbacks
+    assert result.closed and widget.events.count("discard") == 1
+
+
+def test_retained_send_does_not_keep_a_closed_view_or_panel_alive(panel_view):
+    with View() as view:
+        view.addons.enable("endpoint-review")
+        event(view, "panel_navigate")
+        owner = ref(view)
+        panel = ref(view._active_panel_widget[2])
+        send = panel().send
+        event(view, "panel_unmount")
+    del view
+    gc.collect()
+    assert owner() is None
+    assert panel() is None
+    send({"type": "state", "state": {"late": True}})
 
 
 def test_navigation_and_close_preserve_other_windows(panel_view):

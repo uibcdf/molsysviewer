@@ -3,7 +3,7 @@
 ## Resume in one page
 
 **2026-12-27 — [Consolidation before 1.0](pre_1_0_consolidation_plan.md).**
-Twenty-eight of 31 tasks are verified at source level.
+Twenty-nine of 31 tasks are verified at source level.
 The [C5 comparison](performance/opening_decision_20261226.md) keeps
 typed topology and [tab reuse](performance/topology_reuse_20261226.md)
 opt-in. The first-draw and one-second tab goals remain open.
@@ -35,8 +35,13 @@ add content checks, structural Cycles rendering, portable ZIPs and
 replay in fresh processes. Both engines reproduced their pair and
 property plate byte for byte. The [shared files](development_data.md#december-27-portable-publication-figures)
 include the four ZIPs and their verification records.
-Resume [G3](pre_1_0_consolidation_plan.md#g-engineering-and-final-development-checks)
-with the capability audit for collections, project recovery and rendering.
+[G3](pre_1_0_consolidation_plan.md#provider-lifetime-and-project-validation-g3)
+separates registered scenarios from [recorded renders](capability_audit.md#recorded-rendering-checks-by-host).
+Failed mounts retire their subscriptions and project recovery checks every
+provider envelope before the first restore callback.
+Resume [G4](pre_1_0_consolidation_plan.md#g-engineering-and-final-development-checks)
+with the notebook popup, tab and mixed project cases, followed by Movie,
+interactions and scientific clients. Reserve the full suites for G5.
 The human walkthrough, editorial review and final installed pair remain deferred.
 
 **December 27 consumer fixes.** [BindingMT #414](archive/jupyter_camera_feedback.md)

@@ -1,5 +1,7 @@
 # Archived implementation plans
 
+- [Forgejo #420 · MSVP provider validation](project_provider_validation.md) — Recovery checks the entire layout and all provider envelopes before calling project restore hooks.
+- [Forgejo #419 · Add-on mount rollback](panel_mount_rollback.md) — Failed mounts release subscriptions, interrupted resumes protect the last draft and retired senders release their views.
 - [Forgejo #407 · Reproducible figure panels](publication_panels.md) — Named molecular panels replay from portable inputs with native capture or structural Cycles on CPU.
 - [Forgejo #408 · Mapped scalar properties](mapped_scalar_properties.md) — Whole and static regions retain explicit data, units, missing rows and editable Studio scales across recovery.
 - [Forgejo #415 · Native panel handles](native_panel_handle_feedback.md) — Embedded controllers report each close and direct panel switch exactly once.

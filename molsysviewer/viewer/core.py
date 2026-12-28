@@ -240,23 +240,27 @@ class View(
             if not self._closed:
                 self._closed = True
                 self._ready = False
-                self._close_actions = self._prepare_close_actions()
+                self._close_actions.extend(self._prepare_close_actions())
             if not self._close_actions:
                 return
             actions, self._close_actions = self._close_actions, []
             self._close_in_progress = True
-        errors = []
         try:
-            for name, operation in actions:
-                try:
-                    operation()
-                except BaseException as error:
-                    error.add_note(f"MolSysViewer cleanup failed: {name}; close() can retry this action.")
-                    errors.append(error)
-                    self._close_actions.append((name, operation))
+            self._run_close_actions(actions)
         finally:
             with self._widget_lock:
                 self._close_in_progress = False
+
+    def _run_close_actions(self, actions):
+        """Attempt every phase and retain only failures for a subsequent close."""
+        errors = []
+        for name, operation in actions:
+            try:
+                operation()
+            except BaseException as error:
+                error.add_note(f"MolSysViewer cleanup failed: {name}. close() can retry this action.")
+                errors.append(error)
+                self._close_actions.append((name, operation))
         if len(errors) == 1:
             raise errors[0]
         if errors:
@@ -302,22 +306,7 @@ class View(
         for name in ("_hover_callbacks", "_click_callbacks", "_context_callbacks"):
             actions.append((name, getattr(self, name).clear))
 
-        panels = [entry[2] for entry in self._active_panel_widgets.values()]
-        if self._active_panel_widget is not None and self._active_panel_widget[2] not in panels:
-            panels.append(self._active_panel_widget[2])
-        self._active_panel_widgets.clear()
-        self._active_panel_widget = None
-        panels.extend(entry.widget for entry in self._suspended_panel_widgets.values())
-        self._suspended_panel_widgets.clear()
-        for panel in panels:
-            panel._mount_id = None
-            actions.append(("addon panel unmount", lambda panel=panel: self._close_panel_phase(panel, unmount=True)))
-            actions.append(("addon panel widget", lambda panel=panel: self._close_panel_phase(panel, unmount=False)))
-            layout = getattr(panel, "layout", None)
-            close_layout = getattr(layout, "close", None)
-            if layout is not panel and callable(close_layout):
-                actions.append(("addon panel layout", close_layout))
-            actions.append(("addon panel owner", lambda panel=panel: setattr(panel, "_view", None)))
+        actions.extend(self._prepare_panel_close_actions())
 
         self.addons._notify_view_runtime = False
         for name in sorted(self.addons._active_runtime):
@@ -346,19 +335,6 @@ class View(
         if layout is not widget and callable(close_layout):
             actions.append(("viewer layout", close_layout))
         return actions
-
-    def _close_panel_phase(self, panel, *, unmount):
-        # A retry may need the same provider context as its first attempt.
-        # The retired View is available only while cleanup executes; it does
-        # not remount the panel or admit any new frontend work.
-        panel._view = self
-        try:
-            if unmount:
-                panel.on_unmount(self)
-            else:
-                panel.close()
-        finally:
-            panel._view = None
 
     def _detach_widget_message_callback(self):
         widget = self._widget

@@ -118,7 +118,10 @@ An add-on can declare `AddonSpec.project_codec` with a positive integer
 `version`, `dump(view)` and `restore(view, data)`. Return a JSON object
 or `None` from `dump`. Validate the payload in `restore` before mutating
 the view. Keep the codec independent of live widgets and running jobs.
-Recovery checks the enabled provider, schema version and molecular input.
+Recovery checks the collection layout and every provider envelope before
+calling the first project `restore` hook. The host checks whether each
+provider is enabled and matches the schema version and molecular input.
+The provider owns validation of the data inside its envelope.
 Unavailable payloads are retained on resave and reported through
 `viewer.project_warnings`. See {ref}`User_Export_Project`.
 
@@ -963,6 +966,8 @@ Preferred export surface:
 - `view.export.image(...)`
 - `view.export.image_async()` (method) is experimental for live capture
 - `view.export.figure(...)`
+- `view.export.figure_bundle(...)` to keep the PNG, its observation and
+  the corresponding MSV together in a new directory
 - `view.export.figure_variants(...)`
 - `view.export.figure_publication_set(...)`
 

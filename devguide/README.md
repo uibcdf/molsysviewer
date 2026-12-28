@@ -698,12 +698,13 @@ the Forgejo source tag. Both 1.0 publications remain paused.
 - [`checkpoints.md`](checkpoints.md): current repository handoff.
 - [`reporting_protocol.md`](reporting_protocol.md): **normative.** How a defect or a
   proposal enters `pending_bugs/` and `pending_proposals/`, how those stay in step with
-  the GitHub issue board, and what closing one requires. Read it before adding a document
+  the Forgejo issue board, and what closing one requires. Read it before adding a document
   to either queue; start from [`templates/report.md`](templates/report.md).
-- [`capability_audit.md`](capability_audit.md): one row per capability — public API,
-  provenance, documentation, tests, status and the release it first shipped in.
-  **Generated**; regenerate with `python devtools/capability_audit.py --write`. Read it
-  before writing any claim about what MolSysViewer does.
+- The [capability audit](capability_audit.md) lists the public API, provenance,
+  documentation, registered tests, recorded renders by host and status.
+  `Since` dates the anchor module. Individual methods can be newer.
+  Regenerate it with `python devtools/capability_audit.py --write` and read
+  it before writing any claim about what MolSysViewer does.
 - [`path_to_1_0.md`](path_to_1_0.md): release gate toward `1.0.0`.
 - [`release_gate_evidence.md`](release_gate_evidence.md): local exact-candidate
   staging/public/hosted evidence checks and bounded pre-1.0 exception reporting.

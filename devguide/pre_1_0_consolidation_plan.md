@@ -10,10 +10,10 @@ and [candidate checklist](checkpoints.md#candidate-acceptance-checklist)
 still own release evidence. No tag, dependency floor or final producer
 pair has been selected here.
 
-**28 of 31 verified. Next is [G3](#g-engineering-and-final-development-checks).**
-Start with the capability audit. Compare what a single view and a
-collection own, what a project preserves and what reaches each renderer.
-Exercise teardown and subscription lifetimes when extracting code.
+**29 of 31 verified. Next is [G4](#g-engineering-and-final-development-checks).**
+Start with [the panel and project changes](#provider-lifetime-and-project-validation-g3).
+Repeat the notebook popup, tab and mixed recovery checks on the new
+source. Follow with Movie, interactions and the affected scientific clients.
 Keep the final suites for G5.
 The [C5 decision](performance/opening_decision_20261226.md)
 keeps both experimental topology switches off.
@@ -137,14 +137,14 @@ after D4 and F2. [Properties #408](https://git.uibcdf.org/MolI/molsysviewer/issu
 
 ## G. Engineering and final development checks
 
-G1 and G2 are verified in development. G5 follows all preceding work.
+G1 through G3 are verified in development. G5 follows all preceding work.
 The final installed pair remains deferred.
 
 | ID | Work and acceptance | State |
 | --- | --- | --- |
 | G1 | [#406](https://git.uibcdf.org/MolI/molsysviewer/issues/406) Reconcile paginated Forgejo issues and historical IDs. Test empty, partial, private and colliding records. Keep read-only checks independent of mutation. Review discrepancies individually. | verified |
 | G2 | Detect an installed MolSysMT that only recognises the former form when entering the affected tools integration. Report an actionable diagnostic. Exercise old, compatible and absent optional add-ons. Confirm numeric floors only with the final producers. | verified |
-| G3 | Extract recovery, validation and lifecycle responsibilities as touched. Extend the capability audit to collection ownership, projects and actual rendering coverage. Protect the public surface, teardown and provider subscriptions. Avoid unrelated rewrites. | open |
+| G3 | Extract recovery, validation and lifecycle responsibilities as touched. Extend the [capability audit](#provider-lifetime-and-project-validation-g3) to collection ownership, projects and actual rendering coverage. Protect the public surface, teardown and provider subscriptions. Avoid unrelated rewrites. | verified |
 | G4 | Repeat targeted notebook, popup, source recovery, Movie, interaction and scientific client tests after relevant changes. Review [#35](https://git.uibcdf.org/MolI/molsysviewer/issues/35), [#36](https://git.uibcdf.org/MolI/molsysviewer/issues/36), [#37](https://git.uibcdf.org/MolI/molsysviewer/issues/37) and [#396](https://git.uibcdf.org/MolI/molsysviewer/issues/396) separately. Distinguish upstream retention from owned resources. Record known gaps. | open |
 | G5 | Run the agreed end-of-plan suites on a clean revision. Reconcile API and add-on examples, source and runtime identities, open issues and PRs. Report failures, omissions and coverage. Agree which capabilities enter the supported profile before editorial sign-off. | open |
 
@@ -924,6 +924,51 @@ increment, 1,019 distinct pytest cases passed. Eight stayed unexecuted,
 including the six JupyterLab cases, the absent-imageio case and the
 retired root entry point. The latter differs from the tools entry point
 verified above. These are incremental results across revisions.
+
+### Provider lifetime and project validation (G3)
+
+On December 27 the [capability audit](capability_audit.md) grew from
+23 to 29 rows. The new rows cover view ownership, MSVP, comparison,
+single-view figures, publication replay and Studio Cycles stills.
+The host table links 14 distinct pytest selectors to recorded runs
+across 12 capabilities. The generator distinguishes registered JavaScript
+scenarios, notebook observations, native rendering and dated human review.
+The links refer to their original sources and devices. G4 owns the
+new live runs.
+
+| Area | First observation and regression check |
+| --- | --- |
+| [#419](archive/panel_mount_rollback.md) | A failed mount left a panel and a frame subscription. A retained sender kept a closed view alive. Buffering the initial messages also prevents sending a failed mount to the browser. A redirected mount preserves its replacement. Interrupted resumes keep the accepted draft and result. |
+| [#420](archive/project_provider_validation.md) | A valid digest on an invalid second provider allowed the first restore callback. Seven malformed inputs now leave the callback log empty. Valid unavailable data survives resaving. The original diagnostic for conflicting Movie recipes remains intact. |
+| [Public API](../tests/test_public_api_contract.py) | The reviewed signatures and stability classifications are unchanged. All 817 callables are digested and the 512 argument names retain their digesters. |
+
+Linux and Python 3.14.10 used MolSysMT
+`865997f7a502a827929e5162f396be34a285c35a` and the same native module as
+[F4 and F5](#portable-publication-figures-f4-and-f5). The focused host and
+recovery run passed 256 tests, including owner callbacks in an IPython
+kernel and an offscreen Qt loop. Use a short task-owned pytest
+`--basetemp` under `/tmp` for the kernel. The initial long path exceeded
+the ZeroMQ IPC filename limit. Six live JupyterLab scenarios and the
+absent legacy MolSysMT entry point were excluded. The separate API and
+audit selection passed 374 checks. Another 479 checks covered the
+reporting protocol, links, guide structure and documentation routes.
+The three selections yielded 1,109 distinct passing nodes. The imported
+files of the host, IPython kernel and Qt process matched the source
+inputs, with version metadata and the native module checked separately.
+
+Removing protections in isolated copies caused 16 expected test failures,
+including stale sends, retry after a cleanup failure, provider preflight
+and promoting registration to an observed browser result. Movie already
+rejects boolean version fields in its own v1 validator.
+
+For G4, start with `MOLSYSVIEWER_JUPYTER_TEST=1` and the selectors
+`test_collection_popup_targets_in_jupyterlab`,
+`test_independent_collection_tabs_in_jupyterlab` and
+`test_collection_mixed_in_jupyterlab` in
+[the collection module](../tests/test_viewer_collection.py).
+Check that a failed or retired mount has no subscribers and still permits
+retry. Keep the Python retention in #419 distinct from the JupyterLab
+observations in #396 and the Mol* cache in #37.
 
 ## Handoff
 

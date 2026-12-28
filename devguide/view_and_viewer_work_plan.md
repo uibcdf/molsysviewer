@@ -450,7 +450,7 @@ Providers keep receiving an explicit `View`. They must never look up
 
 ### Panel lifecycle
 
-The [current panel host](../molsysviewer/viewer/panel_mode.py)
+The [current panel host](../molsysviewer/viewer/_panel_lifecycle.py)
 can suspend a participating panel when changing workspaces. Deliberate
 abandonment still calls `on_unmount`. The
 [MolSysMT task panel](https://git.uibcdf.org/MolI/molsysmt/src/commit/eb3afa878471cc301a7fd75f856b8b6f81f68331/molsysviewer_molsysmt/_task_panel.py)

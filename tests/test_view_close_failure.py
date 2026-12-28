@@ -69,6 +69,44 @@ def views():
     addons.unregister("close-receiving")
 
 
+def test_failed_panel_close_during_navigation_can_retry_on_view_close(views):
+    view, _, panels, ids = views
+    panel, peer = panels
+    panel.fail = panel.needs_owner = True
+    with pytest.raises(OSError, match="controlled provider close failure"):
+        view._unmount_addon_panel()
+    assert panel._view is None and panel._mount_id is None
+    assert ids[id(panel.layout)] not in _instances
+    assert ids[id(panel)] in _instances
+    assert peer._view is view
+    panel.fail = False
+    view.close()
+    assert [item.closes for item in panels] == [2, 1]
+    assert all(key not in _instances for key in ids.values())
+
+
+@pytest.mark.parametrize("reason", ["disable", "popup"])
+def test_panel_failure_does_not_interrupt_disable_or_popup_retirement(views, reason):
+    view, _, panels, ids = views
+    failing = panels[0 if reason == "disable" else 1]
+    failing.fail = True
+    if reason == "disable":
+        view.addons.disable("close-receiving")
+        assert not view._active_panel_widgets
+        assert panels[1]._view is None
+        assert "close-receiving" not in view.addons.manager._active_runtime
+    else:
+        view._handle_frontend_event({"event": "popup_endpoint_closed", "popup_endpoint_id": "receiving-popup"})
+        assert "receiving-popup" not in view._endpoint_transfers.modes
+        assert panels[0]._view is view
+    assert "lifecycle:close-receiving.panel_cleanup" in view.addons.manager._lifecycle_failures
+    assert failing._view is None
+    failing.fail = False
+    view.close()
+    assert failing.closes == 2
+    assert all(key not in _instances for key in ids.values())
+
+
 def test_provider_error_releases_other_resources_and_retry_only_retries_failure(views):
     view, witness, panels, ids = views
     witness_state = witness.export_state()

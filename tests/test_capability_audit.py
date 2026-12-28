@@ -11,9 +11,11 @@ is normally either a real drift or a regeneration nobody ran.
 
 from __future__ import annotations
 
+import ast
+import re
 import subprocess
 import sys
-from dataclasses import replace
+from dataclasses import asdict, replace
 from pathlib import Path
 
 import pytest
@@ -23,8 +25,12 @@ sys.path.insert(0, str(ROOT / "devtools"))
 
 from capability_audit import (  # noqa: E402
     CAPABILITIES,
+    CYCLES,
     DOCUMENT,
+    JUPYTER,
+    QT,
     _api_evidence,
+    _evidence,
     _first_release_containing,
     _markdown,
     build_audit,
@@ -36,6 +42,12 @@ E2E_ROOT = ROOT / "molsysviewer" / "js" / "tests" / "e2e"
 #: What the report asked the audit to cover. Pinned so a capability cannot quietly leave
 #: the table — the row disappearing is exactly as misleading as the row being wrong.
 REQUIRED_CAPABILITIES = {
+    "Views and collection ownership",
+    "Collection projects (MSVP)",
+    "Structure comparison",
+    "PNG and single-view figures",
+    "Publication figures and replay",
+    "Studio Cycles stills",
     "Whole",
     "Regions",
     "Layers",
@@ -113,8 +125,53 @@ def test_every_declared_path_exists(capability):
     for name in capability.unit:
         assert (ROOT / "tests" / name).exists(), name
 
+    runner = (E2E_ROOT / "e2e-runner.ts").read_text().split("const SUITES = [", 1)[1].split("]", 1)[0]
+    registered = {line.strip().strip('",') for line in runner.splitlines()}
     for suite in capability.e2e:
         assert (E2E_ROOT / f"{suite}.e2e.ts").exists(), suite
+        assert suite in registered
+
+
+def test_render_checks_point_to_real_tests_and_recorded_sections(audit):
+    report = _markdown(audit)
+    rows = {row["capability"]: row for row in audit["rows"]}
+    for capability in CAPABILITIES:
+        checks = rows[capability.name]["render_checks"]
+        assert checks == [asdict(check) for check in capability.render_checks]
+        for check in capability.render_checks:
+            assert check.host in (JUPYTER, QT, CYCLES)
+            filename, function = check.selector.split("::")
+            assert filename.startswith("tests/") and function.startswith("test_")
+            tree = ast.parse((ROOT / filename).read_text())
+            functions = {node.name for node in tree.body if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))}
+            assert function in functions, check.selector
+            record, section = check.record.split("#")
+            assert record.startswith("devguide/")
+            headings = re.findall(r"^#{2,4} (.+)$", (ROOT / record).read_text(), re.MULTILINE)
+            assert section in {re.sub(r"[^\w -]", "", title.lower()).replace(" ", "-") for title in headings}, check
+            assert check.observed and check.observed in report
+            assert check.selector in report and check.record in report
+        if capability.human_observed:
+            assert capability.human_observed in report
+
+
+def test_host_records_are_independent_of_browser_registration(audit):
+    rows = {row["capability"]: row for row in audit["rows"]}
+    expected_hosts = {
+        "Views and collection ownership": {JUPYTER},
+        "Collection projects (MSVP)": {JUPYTER, QT},
+        "Structure comparison": {JUPYTER, QT},
+        "Publication figures and replay": {QT, CYCLES},
+        "PNG and single-view figures": {JUPYTER},
+        "Studio Cycles stills": {JUPYTER},
+        "Add-ons": {JUPYTER},
+    }
+    for name, hosts in expected_hosts.items():
+        assert hosts <= {check["host"] for check in rows[name]["render_checks"]}, name
+    row = next(capability for capability in CAPABILITIES if capability.name == "Structure comparison")
+    assert "browser-observed" not in _evidence(replace(row, render_checks=()))
+    assert "browser-observed" in _evidence(replace(row, e2e=()))
+    assert "human-observed" not in _evidence(row)
 
 
 @pytest.mark.parametrize("capability", CAPABILITIES, ids=lambda c: c.name)
@@ -241,15 +298,15 @@ def test_a_stable_capability_has_earned_the_label(capability):
     suite nor a human observation, and the audit itself called that "the kind of claim that
     should be made on purpose rather than inherited". Nothing had made it on purpose.
 
-    So a `stable` capability must carry one of three things: an E2E suite, a dated human
-    observation, or a written statement that it draws nothing and therefore cannot have
-    either. The third is a claim in its own right, and the next test checks it is not used
-    to wave away something that does draw.
+    A stable capability needs a registered browser suite, a recorded host check,
+    a dated human observation or a reason why it draws nothing.
     """
     if capability.status != "stable":
         return
 
-    assert capability.e2e or capability.human_observed or capability.stable_without_drawing, (
+    assert (
+        capability.e2e or capability.render_checks or capability.human_observed or capability.stable_without_drawing
+    ), (
         f"{capability.name} is declared stable with no browser evidence and no reason given. "
         f"Add an E2E suite, a dated human_observed, or state in stable_without_drawing why "
         f"it draws nothing."
@@ -266,7 +323,7 @@ def test_the_draws_nothing_claim_is_not_an_escape_hatch(capability):
     if not capability.stable_without_drawing:
         return
 
-    assert not capability.e2e and not capability.human_observed, (
+    assert not capability.e2e and not capability.render_checks and not capability.human_observed, (
         f"{capability.name} claims it draws nothing, yet carries browser evidence "
         f"({capability.e2e or capability.human_observed}). One of the two is wrong."
     )
@@ -368,12 +425,7 @@ def test_the_generator_runs_as_a_command():
 
 @pytest.mark.parametrize("capability", CAPABILITIES, ids=lambda c: c.name)
 def test_evidence_is_derived_and_never_asserted(capability, audit):
-    """Four of the five labels come from what the audit already knows.
-
-    Only `benchmarked` and `human-observed` are declared, and both must name where the
-    evidence is. A label a row simply claims about itself is the failure the whole audit
-    exists to prevent.
-    """
+    """Each label has to follow from its own check, registration or record."""
     from capability_audit import EVIDENCE
 
     row = next(item for item in audit["rows"] if item["capability"] == capability.name)
@@ -381,7 +433,11 @@ def test_evidence_is_derived_and_never_asserted(capability, audit):
     assert set(row["evidence"]) <= set(EVIDENCE), row["evidence"]
     assert "implemented" in row["evidence"]
     assert ("contract-tested" in row["evidence"]) is bool(capability.unit)
-    assert ("browser-observed" in row["evidence"]) is bool(capability.e2e)
+    assert ("browser-suite" in row["evidence"]) is bool(capability.e2e)
+    hosts = {check.host for check in capability.render_checks}
+    assert ("browser-observed" in row["evidence"]) is (JUPYTER in hosts)
+    assert ("render-observed" in row["evidence"]) is bool(hosts.intersection({QT, CYCLES}))
+    assert ("human-observed" in row["evidence"]) is bool(capability.human_observed)
 
 
 @pytest.mark.parametrize(
@@ -411,23 +467,12 @@ def test_human_observation_carries_its_date(capability):
     assert re.match(r"^\d{4}-\d{2}-\d{2}", capability.human_observed), capability.human_observed
 
 
-def test_the_document_names_what_nothing_has_watched_draw(audit):
-    """The finding is the point of the column, so it must survive regeneration.
-
-    Derived rather than listed. It used to name four capabilities outright, which made it
-    a record of one afternoon: when `trajectory-plot` and `movie-playback` earned
-    `browser-observed` on 2026-09-05 the test failed for having been right before. What
-    must hold is that *whatever* currently lacks the label is named in the document, not
-    that a particular set of four still lacks it.
-    """
+def test_the_document_names_exactly_the_rows_without_linked_observations(audit):
+    """A registered suite cannot stand in for a recorded result."""
     text = DOCUMENT.read_text(encoding="utf-8")
-    unobserved = [row["capability"] for row in audit["rows"] if "browser-observed" not in row["evidence"]]
-    assert unobserved, "every capability is browser-observed; this section should be gone"
-
-    assert "## Nothing has watched these draw" in text
-    section = text.split("## Nothing has watched these draw", 1)[1].split("##", 1)[0]
-    for name in unobserved:
-        assert name in section, f"{name} has no browser observation and the document does not say so"
+    unobserved = [row["capability"] for row in audit["rows"] if not row["render_checks"] and not row["human_observed"]]
+    section = text.partition("## Capabilities without a linked observation")[2].split("##", 1)[0]
+    assert re.findall(r"^- (.+)$", section, re.MULTILINE) == unobserved
 
 
 def test_the_undrawable_reasons_reach_the_reader():

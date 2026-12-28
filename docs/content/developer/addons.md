@@ -729,6 +729,14 @@ releases abandoned results when a panel is discarded, its endpoint closes
 or its provider is disabled. Panels without both hooks continue using their
 existing workspace navigation lifecycle.
 
+Make cleanup safe after a partial start. If `on_mount` raises after
+subscribing, MolSysViewer retires the binding and calls `on_unmount`.
+If `on_resume` raises, the host calls `on_suspend` again to stop any
+subscriptions already reopened. It keeps the previous accepted draft for
+retry. If that cleanup also fails, discard the suspended panel before
+starting again. A saved `send` callable loses its authority when its
+mount ends and cannot keep a closed view alive.
+
 The host owns the stylesheet declared by `AddonPanelWidget._css` outside the
 replaceable element passed to `render`. Using `el.innerHTML` or
 `el.replaceChildren()` does not remove that stylesheet. Scope selectors to the
