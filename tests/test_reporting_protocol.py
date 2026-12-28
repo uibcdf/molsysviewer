@@ -845,11 +845,11 @@ def test_performance_guard_requires_a_fresh_build_and_execution(tmp_path):
     path.parent.mkdir(parents=True)
     path.touch()
     package = path.parents[2] / "package.json"
-    scripts = json.loads((ROOT / "molsysviewer/js/package.json").read_text())["scripts"]
+    scripts = json.loads((ROOT / "molsysviewer/js/package.json").read_text(encoding="utf-8"))["scripts"]
     steps = scripts["test:perf"].split("&&")
     for missing in range(3):
         script = "&&".join(steps[:missing] + steps[missing + 1 :])
-        package.write_text(json.dumps({"scripts": {**scripts, "test:perf": script}}))
+        package.write_text(json.dumps({"scripts": {**scripts, "test:perf": script}}), encoding="utf-8")
         assert validate_guard(tmp_path, MESSAGE_TOLL_GUARD)
 
 
