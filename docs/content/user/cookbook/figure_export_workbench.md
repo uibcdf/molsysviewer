@@ -288,6 +288,57 @@ Path("publication.pdf").write_bytes(proof.render("pdf"))
 Path("publication.json").write_text(json.dumps(proof.info(), indent=2) + "\n")
 ```
 
+## Comparing named views at print size
+
+To compare the size of two molecules, give them the same scale in Å per
+pixel. Choose the order by tab title. You can close the project as soon as
+the proof is ready. This example uses the bundled peptides, Pillow and a
+headless renderer (Qt WebEngine or Playwright with Chromium).
+
+```python
+from pathlib import Path
+
+import molsysviewer as msv
+
+with msv.demo["dialanine"] as view_A, msv.demo["pentalanine"] as view_B:
+    view_A.title = "Dialanine"
+    view_B.title = "Pentalanine"
+    view_B.player.go_to_structure(3)
+    with msv.Viewer(view_A, view_B) as project:
+        paper = msv.PublicationSpec(width_mm=178, ppi=300, paper="transparent")
+        proof = paper.compose_views(project, ["Dialanine", "Pentalanine"],
+                                    height_mm=95, margin_mm=3)
+
+Path("peptides.png").write_bytes(proof.render())
+for panel in proof.info()["panels"]:
+    print(panel["letter"], panel["title"], panel["structure_index"],
+          panel["angstrom_per_pixel"])
+```
+
+Pass four unique titles to fill a two-by-two grid in reading order. For
+a vertical pair, set `layout="stacked"` on the paper. The outer margin in
+mm also separates panels. On transparent paper the labels keep an opaque
+backing. Shorten a title or increase the width if a label will not fit.
+
+Use one molecular viewport per view. For an interactive project, pause
+playback, run `await project.save_project_async("poses.msvp")` in the
+notebook and compose from `msv.load_project("poses.msvp")`. The default
+`cameras="shared"` centres all atoms in each frame with a common
+orthographic scale, retaining each viewing direction. With no stored
+pose, the camera looks along the negative Z axis. Use `cameras="saved"`
+to keep each recorded projection and zoom, including deliberate crops.
+
+Each view can carry one active scalar colour property. For a single key,
+pass `legends="shared"`. The property name, unit, element, range, full
+palette and missing colour must match. The shared missing count sums rows
+across panels, including repeated observations. To check readability,
+inspect each legend's `low_contrast_rgb`. It lists assigned colours below
+a 3-to-1 contrast ratio against white and dark backgrounds before lighting.
+You retain control of the palette.
+
+Keep your MSVP for later changes. The proof contains a raster composition,
+including its labels, even when you wrap it in SVG or PDF.
+
 ## Why this workflow is worth using
 
 This pattern is better than taking ad hoc screenshots because:

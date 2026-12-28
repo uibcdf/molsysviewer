@@ -23,6 +23,15 @@ import math
 from ..exceptions import ArgumentError
 
 
+def check_publication_asset(name, value, caller, *, optional=False):
+    """A prepared layer can be bytes or a filesystem path. The compositor checks its contents."""
+    from os import PathLike
+
+    if (optional and value is None) or isinstance(value, (bytes, str, PathLike)):
+        return value
+    raise ArgumentError(name, value=value, caller=caller, message=" Supply a path or image bytes.")
+
+
 def check_milliseconds(name, value, caller=None, *, allow_none=True):
     """A point on a timeline, in milliseconds from its start.
 

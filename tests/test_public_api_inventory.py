@@ -112,6 +112,8 @@ def test_objects_reached_by_indexing_a_manager_are_in_the_surface(inventory):
 
     assert "molsysviewer.Style.info" in paths
     assert "molsysviewer.FigureSpec.from_view" in paths
+    assert "molsysviewer.PublicationSpec.compose" in paths
+    assert "molsysviewer.PublicationSpec.compose_views" in paths
     assert "molsysviewer.AddonPanelWidget.set_state" in paths
     assert any(path.startswith("view.regions[…].") for path in paths)
     assert any(path.startswith("view.selections[…].") for path in paths)

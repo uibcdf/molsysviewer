@@ -1073,6 +1073,17 @@ raw image export. It currently provides:
 - `view.export.figure_publication_set(...)` to export that standard bundle in
   one call
 
+The growing Python API also exposes `molsysviewer.PublicationSpec`.
+`compose()` accepts prepared layers. `compose_views()` freezes two or four
+distinct named molecular members of an offline `msv.Viewer` in the supplied
+order. Each call produces an immutable proof with `info()` and `render()`.
+The prepared-layer receipt retains `molsysviewer.publication-proof@1`.
+Named panels use `molsysviewer.publication-panels@1`, with per-panel
+structure and source maps, frame index, camera, scale, legend and raster
+hashes. The synchronous call uses temporary MSVs and one headless backend.
+The original project and its last saved checkpoint stay unchanged.
+See {ref}`User_Cookbook_Figure_Export_Workbench` for a runnable comparison.
+
 `view.set_figure_spec(figure_spec=FigureSpec(...))` connects a Python figure recipe
 to the controls in **Studio → Export** and stores its settings for HTML replay.
 The panel exposes the style preset, resolution scale, transparent background

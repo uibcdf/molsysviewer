@@ -2415,6 +2415,173 @@
       "reason": "Pre-1.0 surface outside explicitly established or experimental boundaries; public_api.md",
       "stability": "growing"
     },
+    "molsysviewer.PublicationSpec": {
+      "async": false,
+      "kind": "class",
+      "parameters": [
+        {
+          "default": {
+            "kind": "literal",
+            "type": "str",
+            "value": "scene"
+          },
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "layout"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "str",
+            "value": "white"
+          },
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "paper"
+        },
+        {
+          "default": {
+            "binary64": "0x1.6400000000000p+7",
+            "kind": "float",
+            "value": 178.0
+          },
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "width_mm"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "int",
+            "value": 300
+          },
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "ppi"
+        }
+      ],
+      "reason": "Pre-1.0 surface outside explicitly established or experimental boundaries; public_api.md",
+      "stability": "growing"
+    },
+    "molsysviewer.PublicationSpec.compose": {
+      "async": false,
+      "kind": "callable",
+      "parameters": [
+        {
+          "default": {
+            "kind": "required"
+          },
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "self"
+        },
+        {
+          "default": {
+            "kind": "required"
+          },
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "molecular_png"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "NoneType",
+            "value": null
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "annotations"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "NoneType",
+            "value": null
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "plot"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "bool",
+            "value": false
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "skip_digestion"
+        }
+      ],
+      "reason": "Pre-1.0 surface outside explicitly established or experimental boundaries; public_api.md",
+      "stability": "growing"
+    },
+    "molsysviewer.PublicationSpec.compose_views": {
+      "async": false,
+      "kind": "callable",
+      "parameters": [
+        {
+          "default": {
+            "kind": "required"
+          },
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "self"
+        },
+        {
+          "default": {
+            "kind": "required"
+          },
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "project"
+        },
+        {
+          "default": {
+            "kind": "required"
+          },
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "titles"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "NoneType",
+            "value": null
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "height_mm"
+        },
+        {
+          "default": {
+            "binary64": "0x1.8000000000000p+1",
+            "kind": "float",
+            "value": 3.0
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "margin_mm"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "str",
+            "value": "shared"
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "cameras"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "str",
+            "value": "independent"
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "legends"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "bool",
+            "value": false
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "skip_digestion"
+        }
+      ],
+      "reason": "Pre-1.0 surface outside explicitly established or experimental boundaries; public_api.md",
+      "stability": "growing"
+    },
     "molsysviewer.SegmentGeometry": {
       "async": false,
       "kind": "class",

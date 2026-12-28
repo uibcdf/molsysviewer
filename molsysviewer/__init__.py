@@ -148,6 +148,7 @@ __all__ = [
     "addons",
     "Style",
     "FigureSpec",
+    "PublicationSpec",
     "read_figure_evidence",
     "entity_ref_payload",
     "IndexedEdgeGeometry",

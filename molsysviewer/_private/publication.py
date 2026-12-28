@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import json
 import math
 import os
 import re
@@ -162,9 +163,12 @@ class PublicationProof:
     size_px: tuple[int, int]
     _scene_rect: tuple[int, int, int, int]
     _plot_rect: tuple[int, int, int, int] | None
+    _panel_record: bytes | None = None
 
     def info(self):
         """Return the versioned recipe, source hashes and resolved pixel rectangles."""
+        if self._panel_record is not None:
+            return json.loads(self._panel_record)
         return {
             "schema": "molsysviewer.publication-proof@1",
             "recipe": asdict(self._spec),
@@ -237,6 +241,8 @@ class PublicationProof:
             return self._svg()
         if format == "pdf":
             return _render_vector(self._svg(), ["-f", "pdf"])
+        if self._panel_record is not None and not preview:
+            return self._molecular.data
         scale = min(1, 1000 / max(self.size_px)) if preview else 1
         size = tuple(max(1, _rounded(n * scale)) for n in self.size_px)
         if any(layer.vector for _, layer, _ in self._placements()):

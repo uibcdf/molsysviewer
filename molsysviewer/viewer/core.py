@@ -4163,7 +4163,8 @@ class View(
         camera_snapshot: dict | None = None,
         illumination: dict | None = None,
         timeout_s: float = _HEADLESS_RENDER_TIMEOUT_S,
-    ) -> None:
+        backend: str | None = None,
+    ) -> str:
         """Render the scene without a live Jupyter frontend and save a PNG.
 
         Tries rendering backends in priority order:
@@ -4174,47 +4175,31 @@ class View(
            requires ``playwright install chromium`` once (shared with e2e tests).
 
         Called automatically by ``_export_image_impl`` when the Jupyter frontend is
-        not ready.
+        not ready. Return the selected backend so subsequent panels can
+        require it and avoid mixing renderers within a single figure.
         """
+        backends = {"Qt": self._export_image_headless_qt, "playwright": self._export_image_headless_playwright}
+        if backend is not None:
+            backends = {backend: backends[backend]}
         errors: list[str] = []
-
-        # --- Backend 1: Qt WebEngine (preferred on Linux standalone) ---
-        try:
-            self._export_image_headless_qt(
-                output_filename,
-                width_px=width_px,
-                height_px=height_px,
-                scale=scale,
-                transparent=transparent,
-                preset=preset,
-                camera_snapshot=camera_snapshot,
-                illumination=illumination,
-                timeout_s=timeout_s,
-            )
-            return
-        except ImportError as exc:
-            errors.append(f"Qt backend unavailable: {exc}")
-        except Exception as exc:
-            errors.append(f"Qt backend failed: {exc}")
-
-        # --- Backend 2: playwright ---
-        try:
-            self._export_image_headless_playwright(
-                output_filename,
-                width_px=width_px,
-                height_px=height_px,
-                scale=scale,
-                transparent=transparent,
-                preset=preset,
-                camera_snapshot=camera_snapshot,
-                illumination=illumination,
-                timeout_s=timeout_s,
-            )
-            return
-        except ImportError as exc:
-            errors.append(f"playwright backend unavailable: {exc}")
-        except Exception as exc:
-            errors.append(f"playwright backend failed: {exc}")
+        for name, render in backends.items():
+            try:
+                render(
+                    output_filename,
+                    width_px=width_px,
+                    height_px=height_px,
+                    scale=scale,
+                    transparent=transparent,
+                    preset=preset,
+                    camera_snapshot=camera_snapshot,
+                    illumination=illumination,
+                    timeout_s=timeout_s,
+                )
+                return name
+            except ImportError as exc:
+                errors.append(f"{name} backend unavailable: {exc}")
+            except Exception as exc:
+                errors.append(f"{name} backend failed: {exc}")
 
         raise RuntimeError("Headless image export failed.\n" + "\n".join(f"  • {e}" for e in errors))
 

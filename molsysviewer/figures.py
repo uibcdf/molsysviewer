@@ -38,10 +38,11 @@ def read_figure_evidence(filename, *, skip_digestion=False) -> dict:
 
 @dataclass(frozen=True)
 class PublicationSpec:
-    """Physical layout of a prepared molecular PNG and optional figure layers.
+    """Physical layout of a prepared molecular PNG or named molecular views.
 
     Use `scene`, `side-by-side` or `stacked` for layout and `white`, `dark`
-    or `transparent` for paper. A two-panel layout requires a plot.
+    or `transparent` for paper. With prepared layers a two-panel layout
+    requires a plot. With named views the default grid has two columns.
     """
 
     layout: str = "scene"
@@ -60,12 +61,14 @@ class PublicationSpec:
             raise ValueError("Choose 150, 300 or 600 ppi.")
 
     @signal(tags=["export", "figure"])
+    @digest()
     def compose(
         self,
         molecular_png: str | Path | bytes,
         *,
         annotations: str | Path | bytes | None = None,
         plot: str | Path | bytes | None = None,
+        skip_digestion: bool = False,
     ) -> PublicationProof:
         """Validate and freeze paths or bytes as one reproducible proof.
 
@@ -74,6 +77,31 @@ class PublicationSpec:
         either a PNG or a static SVG. The result does not depend on a live view.
         """
         return _compose_publication(self, molecular_png, annotations, plot)
+
+    @signal(tags=["export", "figure"])
+    @digest()
+    def compose_views(
+        self,
+        project,
+        titles: list[str] | tuple[str, ...],
+        *,
+        height_mm: float | None = None,
+        margin_mm: float = 3.0,
+        cameras: str = "shared",
+        legends: str = "independent",
+        skip_digestion: bool = False,
+    ) -> PublicationProof:
+        """Freeze two or four named molecular views in reading order.
+
+        Supply an offline `msv.Viewer`. Reopen a saved project to use live
+        poses. Shared cameras fit all atoms at one orthographic scale while
+        keeping each viewing direction. Choose `cameras="saved"` for exact
+        individual poses. A shared legend requires the same property scale
+        in every view. The margin also sets the gap between panels.
+        """
+        from ._private.publication_panels import compose_views
+
+        return compose_views(self, project, titles, height_mm, margin_mm, cameras, legends)
 
 
 @dataclass(frozen=True)
