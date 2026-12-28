@@ -3,13 +3,13 @@
 ## Resume in one page
 
 **2026-12-27 — [Consolidation before 1.0](pre_1_0_consolidation_plan.md).**
-Twenty-five of 31 tasks are verified at source level.
+Twenty-six of 31 tasks are verified at source level.
 The [C5 comparison](performance/opening_decision_20261226.md) keeps
 typed topology and [tab reuse](performance/topology_reuse_20261226.md)
 opt-in. The first-draw and one-second tab goals remain open.
 [D4](pre_1_0_consolidation_plan.md#comparison-recovery-and-export-d4)
 covers MSV, MSVP, interactive HTML, remapping and picks in JupyterLab
-and native Qt. Paired publication figures belong to F3.
+and native Qt.
 [E1](pre_1_0_consolidation_plan.md#copying-studio-operations-to-python-e1)
 covers Copy Python for selections, styling, measurements and a live
 camera. [E2](pre_1_0_consolidation_plan.md#replaying-studio-operations-against-a-declared-input-e2)
@@ -26,9 +26,13 @@ Whole and region colours across edits and MSV/MSVP recovery.
 [F2](pre_1_0_consolidation_plan.md#scalar-scales-in-studio-f2)
 adds editable Studio legends, separate per-canvas colour tables and a
 test of native RGB updates across two controllers.
-Resume with [F3](pre_1_0_consolidation_plan.md#f-properties-and-publication-figures).
-Compose two named views with frozen frames, cameras and recorded scales
-before extending the comparison to four panels.
+[F3](pre_1_0_consolidation_plan.md#named-publication-panels-f3)
+composes two or four offline project views from paused frames with shared
+or saved cameras. The [print proofs](development_data.md#december-27-named-publication-panels)
+include independent and shared colour keys.
+Resume [F4](pre_1_0_consolidation_plan.md#f-properties-and-publication-figures)
+at the temporary MSV boundary. Declare renderer coverage, retain portable
+inputs and extend failure handling to the optional Cycles route.
 The human walkthrough, editorial review and final installed pair remain deferred.
 
 **December 27 consumer fixes.** [BindingMT #414](archive/jupyter_camera_feedback.md)

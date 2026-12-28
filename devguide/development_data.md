@@ -6589,3 +6589,22 @@ On the measured revision also run
 `sha256sum --check "$data/$study/sources.sha256"` at the checkout root.
 The [C4 recipe](performance/topology_reuse_20261226.md#reproduce)
 gives the display profile, switches and serializer inputs.
+
+## December 27 named publication panels
+
+Use `qualification/pre-1.0/2026-12-27-publication-panels/` for
+[F3](pre_1_0_consolidation_plan.md#named-publication-panels-f3) at
+`f28e4488928c08a5723e8334477df39e2efea6e2`. Verify `SHA256SUMS` in the
+directory and `sources.sha256` from the checkout at that revision.
+The [print checklist](pre_1_0_human_review.md#print-proofs) covers
+`pair.png`, `grid.png` and `peptides.png`. The last image has the
+publication settings in `peptides.json`. The temporary session hashes
+identify that run. The sessions are regenerated from the demo inputs.
+
+The two JUnit and pytest-receptor pairs cover 207 tests on Linux.
+The [source selection](performance/opening_baseline_20261226.md) used
+MolSysMT `865997f7`. The five Python processes included Qt WebEngine
+6.11.2 offscreen with software rendering and Pillow 13.0.0. The module
+observations in `inputs.json` cover 2,136 distinct import paths.
+The source, Rust extension and editable version files were checked
+separately. The human, optional Playwright and Cycles checks remain open.

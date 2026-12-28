@@ -10,13 +10,12 @@ and [candidate checklist](checkpoints.md#candidate-acceptance-checklist)
 still own release evidence. No tag, dependency floor or final producer
 pair has been selected here.
 
-**25 of 31 verified. Next is [F3](#f-properties-and-publication-figures).**
-Start from [two named views](#comparison-recovery-and-export-d4) and
-the [existing publication workflow](../molsysviewer/figures.py).
-Prove the pair first, then extend to four panels. Freeze the source,
-frame, camera and full [property scale](#scalar-scales-in-studio-f2)
-of each view before rendering. Use the stored palette for publication.
-The small Studio preview alone cannot establish a shared scale.
+**26 of 31 verified. Next is [F4](#f-properties-and-publication-figures).**
+Start at the [named panel freeze](../molsysviewer/_private/publication_panels.py).
+Retain the validated MSVs and recipe in a relocatable package. Check
+support for each scene before rendering a batch, including the limits
+of the existing optional Cycles path. Keep the native workflow independent
+and test a failed last panel with an existing output.
 The [C5 decision](performance/opening_decision_20261226.md)
 keeps both experimental topology switches off.
 
@@ -133,7 +132,7 @@ after D4 and F2. [Properties #408](https://git.uibcdf.org/MolI/molsysviewer/issu
 | --- | --- | --- |
 | F1 | Reuse existing colour and property APIs for an explicitly mapped scalar series by atom, group or residue. Record source, domain, units, mask and range. Validate remapping, missing values, constant fields and collisions. Never infer confidence from a B-factor column. | verified |
 | F2 | Add a Studio scale, accessible legend and missing-data key. Test supplied pLDDT, RMSF in two unit conventions, and a provider-owned energy or mobility series. Restore exactly after selection, edits and MSV/MSVP recovery. | verified |
-| F3 | Compose a pair and a four-panel figure from named views. Freeze every source, frame and camera before rendering. Add panel letters, consistent scales, dimensions, DPI, margins, transparency and independent or shared legends. Check clipping and contrast on light and dark backgrounds. | open |
+| F3 | Compose a pair and a four-panel figure from named views. Freeze every source, frame and camera before rendering. Add panel letters, consistent scales, dimensions, DPI, margins, transparency and independent or shared legends. Check clipping and contrast on light and dark backgrounds. | verified |
 | F4 | Reuse native capture and the existing optional Blender/Cycles route. Specify supported content and disclose omissions before export. Abort on stale or failed panels. Save a portable recipe with per-panel provenance and output settings. Keep Blender optional. | open |
 | F5 | Regenerate a comparative figure and a property plate in a fresh process. Verify pixels under a fixed renderer and semantic witnesses across renderers. Include camera, atom identity, colours, labels, legend bounds, panel order, output dimensions and missing values in the test. | open |
 
@@ -841,6 +840,37 @@ python -B -m pytest --receptor=llm tests/test_scalar_properties.py tests/test_pa
 MOLSYSVIEWER_JUPYTER_TEST=1 python -B -m pytest --receptor=llm \
     tests/test_jupyter_live_capture.py::test_live_scalar_scales_and_recovery
 ```
+
+### Named publication panels (F3)
+
+On December 27, [f28e4488](https://git.uibcdf.org/MolI/molsysviewer/commit/f28e4488928c08a5723e8334477df39e2efea6e2)
+added [`PublicationSpec.compose_views`](../molsysviewer/figures.py) after
+the first named-source test raised `AttributeError`. Select two or four
+distinct titles in an offline project. Each source gets its own temporary
+MSV before the first render. The first successful native backend owns the
+remaining panels. Keep the original project to edit or reproduce the scene.
+The proof raster includes the labels even in the SVG and PDF containers.
+
+| [Controls](../tests/test_publication_panels.py) | Observation |
+| --- | --- |
+| Scale and frame | The transparent pair used pentalanine structures 0, 8, 3 at local index 2 and dialanine at 0. Projecting all atoms in Å onto the measured alpha mask distinguished frame 3 from 0. Both scenes used the same Å per pixel. No atom touched the frame border. |
+| Cameras and layout | A reopened project produced a white vertical pair with two independent keys, including a constant field. Four saved cameras on dark paper yielded four different native pixel hashes. The single pLDDT key counted three missing rows of twelve. The counts refer to the supplied examples. |
+| Colour and contrast | Compare the complete palette, bounds, unit, element, name and missing colour. A difference in entry 1 of 513 prevented sharing. The dark proof exposed low contrast with the first palette. The report now lists assigned RGBs below 3 to 1 on the two reference backgrounds before lighting. Only the test input opted into a brighter palette. |
+| Interrupted work | Replacing B after freezing both sessions aborted the batch and retired temporary files. Project validation alone allowed playback to start at the same frame. The plate now also checks playback and the cached camera before returning. Removing five guards in an isolated copy failed six cases. Removing the playback check separately failed the seventh. |
+| Compatibility | Added the already importable `PublicationSpec` to the public inventory. Existing `compose` calls retain their input types and proof schema. The optional digestion bypass and named composition are additive. All 815 reachable callables are digested with 511 digesters. No add-on or dependency minimum changed. |
+
+The [example](../docs/content/user/cookbook/figure_export_workbench.md#comparing-named-views-at-print-size)
+gave 2102 × 1122 px at 300 ppi. All three [saved PNGs](development_data.md#december-27-named-publication-panels)
+matched byte for byte before and after the playback guard. The camera
+calculation follows the installed Mol* 5.13.1 and upstream
+`v5.13.1` at `a4e9cc79`. The local upstream checkout was on `master`
+at `3e4c9b42`. The runtime stayed unchanged.
+
+Linux Python 3.14 passed 16 proof and Qt controls and 191 focused
+regressions. Three separately selected live GPU, Jupyter and cross-run
+controls remained outside this run. The [issue](pending_proposals/publication_panels.md)
+remains open for renderer coverage and portable reproduction under F4–F5.
+Hardware review, hosted CI and installed release qualification remain separate.
 
 ### MolSysMT tools discovery (G2)
 
