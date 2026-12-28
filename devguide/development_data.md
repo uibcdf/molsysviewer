@@ -6636,3 +6636,21 @@ The three test receipts cover 257 distinct passing Python cases.
 TypeScript checks passed. Keep `f4-cut` and `f4-detect` separate.
 They document the initial viewport failure and six expected failures
 after checks were removed from a disposable copy.
+
+## December 27 source notebook checks
+
+Verify `qualification/pre-1.0/2026-12-27-source-notebooks/SHA256SUMS`
+against [the shared manifest](development_data.sha256) before checking
+`receiving.json` in that directory. It records the
+[G4 controls](pre_1_0_consolidation_plan.md#notebook-and-scientific-controls-g4)
+on Linux with Chrome and SwiftShader. Use the input revisions in the
+record to repeat them. The source checks compared 2,193 distinct module
+paths observed across the live runs against the selected inputs.
+The summary contains timings, failures, browser cleanup, frame steps,
+media checks and capture outcomes. Raw notebooks, session credentials,
+browser profiles and ephemeral server logs are excluded.
+
+The final successful invocations are spread across runs. Read the
+individual selector results. In particular, `g4-serial` passed Movie
+but failed moving setup. Only `g4-capture` covers the complete work-file
+test. These are source checks before the release pair is selected.

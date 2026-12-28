@@ -115,6 +115,35 @@ where possible. Discuss public hooks before generalizing a Studio-specific
 optimization. Keep local policy and chemical interpretation here.
 External publication requires the maintainer's authorization.
 
+### Component cache review on 2026-12-27
+
+Mol* merged [#2118](https://github.com/molstar/molstar/pull/2118)
+as [51e60324](https://github.com/molstar/molstar/commit/51e60324c52c8fddf0c14c9478e968078e8dfe81)
+on December 21. For mmCIF input without component rows, the
+[component reader](https://github.com/molstar/molstar/blob/f8aeb7fad86d44099d7c17647257e206aac4ba0c/packages/model/src/formats/structure/basic/properties.ts#L191)
+now caches component names using
+[weak object keys](https://github.com/molstar/molstar/blob/f8aeb7fad86d44099d7c17647257e206aac4ba0c/packages/core/src/util/memoize.ts#L41-L42).
+The [regression](https://github.com/molstar/molstar/blob/f8aeb7fad86d44099d7c17647257e206aac4ba0c/packages/model/src/formats/structure/_test/mmcif-model.test.ts#L84-L94)
+checks whether the coordinate column becomes collectible. These are
+source observations at upstream `master` `f8aeb7fa`. The local Mol*
+inspection checkout still had the older `master` and tag recorded below.
+
+The [npm registry](https://registry.npmjs.org/molstar/5.14.0)
+still offered 5.14.0 as latest, published on December 12 from
+`1c8f9006168ce7a4d0e4fa590a4d413ec13eead7`. After checking its
+tarball against the registry SHA-512, the two relevant files matched
+the installed 5.13.1 bytes exactly.
+
+| npm path | SHA-256 in both versions |
+| --- | --- |
+| `lib/mol-model-formats/structure/basic/properties.js` | `21f1c7480f359e11a06321d2b83d9f037226018ca2b5e38fb0402ac586ea8e34` |
+| `lib/mol-util/memoize.js` | `03670cf930dc4e8e98ab92f84e5b3aa51d7b5f5f035e499bcf9648e1cacafc03` |
+
+Both published readers still call `memoize1`, backed by a strong
+`Map`. Keep the 5.13.1 adapter. For [Forgejo #37](https://git.uibcdf.org/MolI/molsysviewer/issues/37),
+apply the [native replacement checks](pending_proposals/molstar_component_cache_upstream_followup.md#how)
+to the first suitable published artifact with the correction.
+
 ### Review on 2026-12-16
 
 The installed runtime is npm 5.13.1. The separate inspection checkout was

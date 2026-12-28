@@ -541,3 +541,15 @@ The [terminal receipt](../moving_capture_followup_receiving_20261117.json)
 preserves the original evidence. The historical actual-Jupyter failures
 still lack an established cause. Final candidate and actual-host acceptance
 remain open in their declared scopes.
+
+## December 27 source check
+
+The [G4 record](../development_data.md#december-27-source-notebook-checks)
+covers the package tree of `314a6dab`. One attempt stopped at moving
+setup because the browser harness had not been built. After
+`npm run build:harness`, the complete test passed in 290.45 seconds.
+It covered all six stopped round trips, four Studio checks and eight
+moving captures, including the two delayed popup cases. Six delayed
+cases held two real queries each. The original five- and ten-second
+request limits stayed in place. No write followed cancellation or
+timeout. One pass leaves the historical intermittent failure open.

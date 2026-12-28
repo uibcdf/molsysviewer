@@ -10,11 +10,11 @@ and [candidate checklist](checkpoints.md#candidate-acceptance-checklist)
 still own release evidence. No tag, dependency floor or final producer
 pair has been selected here.
 
-**29 of 31 verified. Next is [G4](#g-engineering-and-final-development-checks).**
-Start with [the panel and project changes](#provider-lifetime-and-project-validation-g3).
-Repeat the notebook popup, tab and mixed recovery checks on the new
-source. Follow with Movie, interactions and the affected scientific clients.
-Keep the final suites for G5.
+**30 of 31 verified. Next is [G5](#g-engineering-and-final-development-checks).**
+Review any new scientific integration reports before starting the
+end-of-plan suites on a clean revision. The
+[G4 notebook checks](#notebook-and-scientific-controls-g4) are scoped
+development results. The four follow-ups remain separate.
 The [C5 decision](performance/opening_decision_20261226.md)
 keeps both experimental topology switches off.
 
@@ -137,7 +137,7 @@ after D4 and F2. [Properties #408](https://git.uibcdf.org/MolI/molsysviewer/issu
 
 ## G. Engineering and final development checks
 
-G1 through G3 are verified in development. G5 follows all preceding work.
+G1 through G4 are verified in development. G5 follows all preceding work.
 The final installed pair remains deferred.
 
 | ID | Work and acceptance | State |
@@ -145,7 +145,7 @@ The final installed pair remains deferred.
 | G1 | [#406](https://git.uibcdf.org/MolI/molsysviewer/issues/406) Reconcile paginated Forgejo issues and historical IDs. Test empty, partial, private and colliding records. Keep read-only checks independent of mutation. Review discrepancies individually. | verified |
 | G2 | Detect an installed MolSysMT that only recognises the former form when entering the affected tools integration. Report an actionable diagnostic. Exercise old, compatible and absent optional add-ons. Confirm numeric floors only with the final producers. | verified |
 | G3 | Extract recovery, validation and lifecycle responsibilities as touched. Extend the [capability audit](#provider-lifetime-and-project-validation-g3) to collection ownership, projects and actual rendering coverage. Protect the public surface, teardown and provider subscriptions. Avoid unrelated rewrites. | verified |
-| G4 | Repeat targeted notebook, popup, source recovery, Movie, interaction and scientific client tests after relevant changes. Review [#35](https://git.uibcdf.org/MolI/molsysviewer/issues/35), [#36](https://git.uibcdf.org/MolI/molsysviewer/issues/36), [#37](https://git.uibcdf.org/MolI/molsysviewer/issues/37) and [#396](https://git.uibcdf.org/MolI/molsysviewer/issues/396) separately. Distinguish upstream retention from owned resources. Record known gaps. | open |
+| G4 | Repeat targeted notebook, popup, source recovery, Movie, interaction and scientific client tests after relevant changes. Review [#35](https://git.uibcdf.org/MolI/molsysviewer/issues/35), [#36](https://git.uibcdf.org/MolI/molsysviewer/issues/36), [#37](https://git.uibcdf.org/MolI/molsysviewer/issues/37) and [#396](https://git.uibcdf.org/MolI/molsysviewer/issues/396) separately. Distinguish upstream retention from owned resources. Record known gaps. | verified |
 | G5 | Run the agreed end-of-plan suites on a clean revision. Reconcile API and add-on examples, source and runtime identities, open issues and PRs. Report failures, omissions and coverage. Agree which capabilities enter the supported profile before editorial sign-off. | open |
 
 ## Evidence
@@ -961,14 +961,104 @@ including stale sends, retry after a cleanup failure, provider preflight
 and promoting registration to an observed browser result. Movie already
 rejects boolean version fields in its own v1 validator.
 
-For G4, start with `MOLSYSVIEWER_JUPYTER_TEST=1` and the selectors
-`test_collection_popup_targets_in_jupyterlab`,
-`test_independent_collection_tabs_in_jupyterlab` and
-`test_collection_mixed_in_jupyterlab` in
-[the collection module](../tests/test_viewer_collection.py).
-Check that a failed or retired mount has no subscribers and still permits
-retry. Keep the Python retention in #419 distinct from the JupyterLab
-observations in #396 and the Mol* cache in #37.
+### Notebook and scientific controls (G4)
+
+The Linux source checks used Python 3.14.10, JupyterLab 4.6.6,
+AnyWidget 0.11.0, Node 24.22.3 and Chrome 159.0.8154.58 with
+SwiftShader. The [run records](development_data.md#december-27-source-notebook-checks)
+distinguish the individual selectors from their parent runs, including
+the failed attempts. The scientific inputs were MolSysMT and its add-on
+at `865997f7a502a827929e5162f396be34a285c35a` with the native module
+recorded in [F4 and F5](#portable-publication-figures-f4-and-f5), and
+OpenCASTp `078140c192286741a81726db97151a5cad779c09`. The G3 host
+at `8d3bba53` passed 220 scientific, interaction, Movie and compatibility
+cases, including both import orders for MolSysMT and the two OpenCASTp
+panel retirement cases. Three live Movie cases were excluded from that
+selection. The subsequent notebook checks exercise the corrected host.
+
+[Cold tab startup](archive/collection_presentation_startup.md) changed
+in [314a6dab](https://git.uibcdf.org/MolI/molsysviewer/commit/314a6dab399ce79830dc38f51b73d82482c2673a).
+The new package tree is `30ea3b95b825bd8f905a1678439dcdbd2916616f`.
+The runtime SHA-256 is
+`ca72975a8ddeb2d4a58b11e559797ee15509230ba8c44e92c9717e328fc81638`.
+The focused presentation and collection checks passed 29 Python
+cases and two TypeScript cases. Type checking and the runtime build
+passed. The [guide merge](https://git.uibcdf.org/MolI/molsysviewer/pulls/421)
+and [mixed notebook probe](https://git.uibcdf.org/MolI/molsysviewer/commit/85cade891d27bc7d2007f15d93110343f3a95468)
+preserve that package tree. All eight registered guides matched their
+published sources. The ArgDigest and DepDigest candidate sources passed
+146 scoped checks. Public requirements remain unchanged.
+
+| Notebook | Observation |
+| --- | --- |
+| [Windows and tabs](../tests/test_viewer_collection.py) | The four pin and follow combinations, an unavailable add-on, retry, two cameras, retirement of two pins and keyboard selection in independent collections passed. The forced output no longer raises the AnyWidget initialization error. |
+| [Mixed project](../tests/_jupyter_collection_mixed.py) | The first attempt expired waiting 35 seconds for a single marker after several draws and a provider job. The probe now checks opening, movement, delivery and rejoining separately. The per-step browser bound remains 35 seconds and the whole browser run retains 240 seconds. The serial pass took 155.43 seconds including [recovery in a second kernel](../tests/_jupyter_collection_recovery.py). The original received 17 features, the late result after an edit was rejected, and two MSVP files reopened with five views each. |
+| [Movie](../tests/test_movie_story.py) | A concurrent run with three CPUs timed out during media export. The complete serial repeat on eight CPUs took 312.5 seconds within the same 360-second browser bound. Nine samples, ZIP, MP4, WebM, session recovery and offline HTML passed. No new analysis calls occurred during playback. |
+
+Keep the following four follow-ups distinct.
+
+* [#35](pending_bugs/jupyter_moving_popup_capture_deadline.md) passed
+  the complete work-file test in 290.45 seconds. Six stopped saves,
+  four Studio cases and eight moving cases passed together after
+  building the previously missing harness. Neither cancellation nor a
+  timeout wrote a file later. The intermittent popup case stays open.
+* [#36](pending_bugs/recovered_canvas_initial_structure_observation.md)
+  passed both immediate and held popup steps and the camera check.
+  When the step was held only the popup reached index 1. After delivery,
+  each case recorded one accepted change and reopened at index 1.
+  The historical pre-save discrepancy remains unexplained.
+* [#37](molstar_compatibility.md#component-cache-review-on-2026-12-27)
+  has an upstream fix in development. The latest npm release still
+  needs the local protection.
+* [#396](https://git.uibcdf.org/MolI/molsysviewer/issues/396)
+  concerns JupyterLab ownership. The local lifecycle check collected
+  the structure, model, axis and buffer and found no retired callbacks.
+  This leaves [the toolbar and comm checks](checkpoints.md#parallel-follow-up-and-qualification)
+  open for the corresponding JupyterLab fixes.
+
+Run the live tests serially with matching source imports, a working
+`imageio-ffmpeg` and Chrome. Prepare the moving-capture harness even
+when a runtime already exists.
+
+```bash
+(
+    cd molsysviewer/js
+    npm run build:runtime && npm run build:harness
+) || exit 1
+MOLSYSVIEWER_JUPYTER_TEST=1 PW_CHROMIUM_BIN=/usr/bin/google-chrome \
+    python -B -m pytest --receptor=llm \
+    tests/test_viewer_collection.py::test_collection_popup_targets_in_jupyterlab \
+    tests/test_viewer_collection.py::test_independent_collection_tabs_in_jupyterlab \
+    tests/test_viewer_collection.py::test_collection_mixed_in_jupyterlab \
+    tests/test_jupyter_live_capture.py::test_live_popup_step_before_session_save \
+    tests/test_jupyter_live_capture.py::test_live_jupyter_controller_release \
+    tests/test_movie_story.py::test_live_jupyter_movie_story \
+    tests/test_jupyter_live_capture.py::test_live_jupyter_work_files
+```
+
+### Scope and maintenance before G5
+
+Comparing `0dd6fac9` with `85cade89`, the
+[public contract](../devtools/public_api_contract_baseline.json)
+retains all 1,042 existing declarations unchanged and adds 14.
+The [callable inventory](../devtools/public_api_inventory_baseline.json)
+grew from 807 to 817. These inventories have different scopes. Neither
+measures ease of use.
+
+Tracked Python package files outside `molsysviewer/js` and TypeScript
+under `molsysviewer/js/src` grew from 124,721 to 130,931 physical lines.
+Of the 6,210 net additional lines, 4,157 are in 39 new files. The
+corresponding Python, TypeScript and JavaScript module files under
+`tests` and `molsysviewer/js/tests` grew from 135,756 to 143,812 lines.
+This counts blank lines and comments and excludes generated bundles.
+Twenty-four product files exceed 1,000 lines in both revisions.
+[View](../molsysviewer/viewer/core.py) and the
+[browser controller](../molsysviewer/js/src/managers/viewer-controller.ts)
+remain substantial coordination points. Keep changes focused on one
+lifecycle or scientific contract at a time. Validate the simple path
+of opening, selecting, saving and reopening in the human walkthrough.
+Keep the [speed targets](performance/opening_decision_20261226.md)
+visible when deciding the supported profile.
 
 ## Handoff
 

@@ -28,9 +28,11 @@ is now adopted pre-1.0 under uibcdf/molsysviewer#372; future v6/evolution
 retains uibcdf/molsysviewer#115's post-1.0 scope. The selected 5.13.1 source
 still requires the exact-version/byte-checked repair.
 
-The [December 16 inspection](../molstar_compatibility.md#review-on-2026-12-16)
-found matching component-reader and memoizer bytes in npm 5.14.0.
-Development still uses strong keys. Keep the existing follow-up open.
+The [December 27 inspection](../molstar_compatibility.md#component-cache-review-on-2026-12-27)
+found the source correction in [Mol* #2118](https://github.com/molstar/molstar/pull/2118),
+merged as `51e60324c52c8fddf0c14c9478e968078e8dfe81`. The latest npm
+release, 5.14.0, still uses strong keys. Keep this follow-up open until
+the published replacement passes the checks below.
 
 ## How
 
@@ -38,8 +40,9 @@ At dependency/release review checkpoints, inspect the upstream
 [known audit](https://github.com/molstar/molstar/blob/dabbf29f952880a034a9637e28c9844e3ae73d9f/.v6/perf-audit-2/bugs.md)
 and the resolution associated with its forced-GC regression, deferred in
 [PR #2032](https://github.com/molstar/molstar/pull/2032). Do not infer that the
-next release fixes it: original 5.4.1 and public 5.13.1 packages both retain
-the minimal inputs; current development source does too.
+next release fixes it. The original 5.4.1 and public 5.13.1 packages both
+retain the minimal inputs. Check for a backport to 5.x separately from
+the modular development source.
 
 Record the actual resolving PR/commit, release version/source and original npm
 artifact identity/integrity. Inspect its published bytes, review migration

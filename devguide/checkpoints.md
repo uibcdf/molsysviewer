@@ -3,7 +3,7 @@
 ## Resume in one page
 
 **2026-12-27 — [Consolidation before 1.0](pre_1_0_consolidation_plan.md).**
-Twenty-nine of 31 tasks are verified at source level.
+Thirty of 31 tasks are verified at source level.
 The [C5 comparison](performance/opening_decision_20261226.md) keeps
 typed topology and [tab reuse](performance/topology_reuse_20261226.md)
 opt-in. The first-draw and one-second tab goals remain open.
@@ -39,9 +39,11 @@ include the four ZIPs and their verification records.
 separates registered scenarios from [recorded renders](capability_audit.md#recorded-rendering-checks-by-host).
 Failed mounts retire their subscriptions and project recovery checks every
 provider envelope before the first restore callback.
-Resume [G4](pre_1_0_consolidation_plan.md#g-engineering-and-final-development-checks)
-with the notebook popup, tab and mixed project cases, followed by Movie,
-interactions and scientific clients. Reserve the full suites for G5.
+[G4](pre_1_0_consolidation_plan.md#notebook-and-scientific-controls-g4)
+covers live popup, tab, recovery, Movie and work-file checks. The
+[notebook records](development_data.md#december-27-source-notebook-checks)
+include failed attempts. Review new integration reports before G5, then
+run the final development suites once on the agreed clean revision.
 The human walkthrough, editorial review and final installed pair remain deferred.
 
 **December 27 consumer fixes.** [BindingMT #414](archive/jupyter_camera_feedback.md)
@@ -884,9 +886,13 @@ a default. The proposed 16.7 ms motion target remains open.
    command context on the cell. [Our reply](https://github.com/jupyterlab/jupyterlab/issues/20853#issuecomment-7724329438)
    separates two checks. The current item list should still respond to updates
    and retired toolbars should be collectible while both cells remain live.
-   For [disposed comms](https://github.com/jupyterlab/jupyterlab/issues/20854),
-   [draft PR #20861](https://github.com/jupyterlab/jupyterlab/pull/20861)
-   disconnects the kernel status listener on disposal. Repeat the
+   The [local patch report](https://github.com/jupyterlab/jupyterlab/issues/20853#issuecomment-7724933203)
+   passes that positive control and collection in Node. The author
+   still has the Jest and browser checks pending. For
+   [disposed comms](https://github.com/jupyterlab/jupyterlab/issues/20854),
+   [PR #20861](https://github.com/jupyterlab/jupyterlab/pull/20861)
+   disconnects the kernel status listener on disposal. On December 27
+   it was open for review at `6a35ad89` and awaiting merge. Repeat the
    [standalone check](development_data.md#minimal-jupyterlab-reproducers)
    against a reviewed revision of each fix before another run with MolSysViewer
    and MolSysMT. Both upstream reports remain open at this checkpoint.
