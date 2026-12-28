@@ -9,7 +9,7 @@ import { CreateObservableCtx } from "molstar/lib/mol-task/execution/observable";
 
 import { SceneHandlers } from "../../src/managers/handlers/scene-handlers";
 import { clipPlaneRotation } from "../../src/plugin/clip-plane";
-import { getPerAtomColor, setPerAtomColors } from "../../src/themes/per-atom-color";
+import { perAtomColors } from "../../src/themes/per-atom-color";
 
 test("only a moving section starts the update tree progress interval early", async () => {
     const state = State.create(new PluginStateObject.Root({}), { runTask: task => task.run() });
@@ -84,7 +84,9 @@ test("scene clearScene obeys option flags and clearAll emits registry reset", as
 });
 
 test("scene clearAll clears the per-atom color map", async () => {
-    const handler = new SceneHandlers({} as any, {} as any, {
+    const plugin = {} as any;
+    const store = perAtomColors(plugin);
+    const handler = new SceneHandlers(plugin, {} as any, {
         clearShapes: async () => {},
         clearLabels: async () => {},
         getComponents: () => [],
@@ -94,13 +96,13 @@ test("scene clearAll clears the per-atom color map", async () => {
         notify: (_msg: any) => {},
     });
 
-    setPerAtomColors([0, 1], [0x111111, 0x222222], true);
-    assert.strictEqual(getPerAtomColor(0), 0x111111);
+    store.set([0, 1], [0x111111, 0x222222], true);
+    assert.strictEqual(store.get(0), 0x111111);
 
     await handler.clearAll();
 
-    assert.strictEqual(getPerAtomColor(0), undefined);
-    assert.strictEqual(getPerAtomColor(1), undefined);
+    assert.strictEqual(store.get(0), undefined);
+    assert.strictEqual(store.get(1), undefined);
 });
 
 test("scene toggles spin and swing with mutual exclusion", async () => {

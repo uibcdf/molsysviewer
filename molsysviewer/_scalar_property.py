@@ -3,6 +3,7 @@
 from copy import deepcopy
 from math import isfinite, isnan
 from numbers import Integral, Real
+from uuid import uuid4
 
 import molsysmt as msm
 import numpy as np
@@ -145,6 +146,11 @@ def _validate_metadata(data):
         raise ValueError("Expected a nonempty RGB palette and a missing-data colour.")
 
 
+def _check_bounds(bounds):
+    if len(bounds) != 2 or bounds[0] > bounds[1] or not isfinite(bounds[1] - bounds[0]):
+        raise ValueError("Invalid scalar range.")
+
+
 def describe(data):
     """Return detached magnitudes and masks in the recorded unit."""
     if data is None:
@@ -153,8 +159,7 @@ def describe(data):
     unit, name = data["unit"], data["name"]
     measured = _read(data["values"], unit, name + ".values")
     bounds = _read(data["value_range"], unit, name + ".range")
-    if len(bounds) != 2 or bounds[0] > bounds[1] or not isfinite(bounds[1] - bounds[0]):
-        raise ValueError("Invalid scalar range.")
+    _check_bounds(bounds)
     missing = _mask(data["mask"], len(data["indices"]))
     if len(measured) != missing.count(False):
         raise ValueError("The mask and stored scalar count disagree.")
@@ -286,6 +291,56 @@ def restore(data, layer, molsys, region, atom_map):
 class ScalarColorOwner:
     """The property belongs to the same owner as the per-atom RGB layer."""
 
+    _scale_cache = None
+
+    def _scalar_summary(self):
+        """Send Studio the legend, never the observations or their atom mapping."""
+        data = self._view._color_properties.get(self._color_owner)
+        if data is None:
+            self._scale_cache = None
+            return {}
+        # Installation, recovery and rescaling each install a new sealed pair.
+        # Remapping can reuse that pair across a change of molecular revision.
+        # Retain only the two bounds and the small legend, never the full series.
+        pair = data["value_range"]
+        stamp = (self._color_owner, self._view._molecular_projection_revision, data["values"]["digest"])
+        cached = self._scale_cache
+        if cached is None or cached[0] is not pair or cached[1] != stamp:
+            palette = data["palette"]
+            preview = (
+                palette if len(palette) <= 256 else [palette[round(i * (len(palette) - 1) / 255)] for i in range(256)]
+            )
+            legend = {
+                **{k: data[k] for k in ("name", "source", "unit", "element", "palette_name", "missing_color")},
+                "scale_id": uuid4().hex,
+                "value_range": _read(pair, data["unit"], data["name"] + ".range"),
+                "palette": list(preview),
+                "palette_size": len(palette),
+                "total": len(data["mask"]),
+                "missing": data["mask"].count(True),
+            }
+            self._scale_cache = pair, stamp, legend
+        return {"scalar_scale": deepcopy(self._scale_cache[2])}
+
+    @records_scene_history
+    def _rescale_property(self, scale_id, bounds):
+        """Change only the scale, in the displayed unit and at the existing layer priority."""
+        from ._private.argdigest.argument.value_range import digest_value_range
+
+        current = self._scalar_summary().get("scalar_scale")
+        if current is None or current["scale_id"] != scale_id:
+            raise ValueError("The scalar scale has changed. Reopen its controls.")
+        if not isinstance(bounds, list) or any(type(v) not in (float, int) for v in bounds):
+            raise ValueError("Expected two numeric bounds in the displayed unit.")
+        bounds = digest_value_range(bounds)
+        _check_bounds(bounds)
+        view = self._view
+        data = view._color_properties[self._color_owner]
+        unit, name = data["unit"], data["name"]
+        measured = _read(data["values"], unit, name + ".values")
+        updated = {**data, "value_range": _seal(bounds, unit, name + ".range").to_dict()}
+        view._set_atom_color_layer(self._color_owner, _paint(updated, measured, bounds), scalar=updated)
+
     @property
     def color_property(self):
         """Return the active scalar colour specification with detached values, or None."""
@@ -329,8 +384,7 @@ class ScalarColorOwner:
             bounds = min(measured), max(measured)
         else:
             bounds = _scalar_bounds(value_range, unit, physical)
-        if bounds[0] > bounds[1] or not isfinite(bounds[1] - bounds[0]):
-            raise ValueError("Scalar bounds must be ordered with a finite span.")
+        _check_bounds(bounds)
         resolved = colors.resolve_palette(palette, samples=256, skip_digestion=True)
         data = {
             "schema": _SCHEMA,

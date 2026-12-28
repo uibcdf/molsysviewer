@@ -21,7 +21,7 @@ import {
     setStructureTransparency,
 } from "molstar/lib/mol-plugin-state/helpers/structure-transparency";
 import { setSubtreeVisibility } from "molstar/lib/mol-plugin/behavior/static/state";
-import { MsvPerAtomColorThemeProvider } from "../../src/themes/per-atom-color";
+import { perAtomColors } from "../../src/themes/per-atom-color";
 import { ArrayNativeStreamReceiver } from "../../src/messages/array-native-stream";
 import {
     decodeStructuralArraySet,
@@ -1127,7 +1127,7 @@ export function probeAtomColors(
     const colorTheme = cell?.transform?.params?.colorTheme;
     const base = colorTheme?.params?.base ?? { name: "element-symbol", params: {} };
 
-    const theme = MsvPerAtomColorThemeProvider.factory({ structure } as any, { base } as any);
+    const theme = perAtomColors(profiled.plugin).provider.factory({ structure } as any, { base } as any);
     const colors = atomIndices.map(index => {
         const location = atomLocation(structure, index);
         if (!location) throw new Error(`probeAtomColors could not build a location for atom ${index}.`);
@@ -2116,7 +2116,7 @@ export async function probePerAtomColorDecorator(
     const coloredLocation = atomLocation(structure, options.coloredAtom);
     const uncoloredLocation = atomLocation(structure, options.uncoloredAtom);
     if (!coloredLocation || !uncoloredLocation) throw new Error("Per-atom color decorator probe could not build atom locations.");
-    const theme = MsvPerAtomColorThemeProvider.factory(
+    const theme = perAtomColors(profiled.plugin).provider.factory(
         { structure } as any,
         { base: base ?? { name: "element-symbol", params: {} } } as any,
     );

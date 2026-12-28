@@ -1,4 +1,5 @@
 import { sourceAtomIndex } from "../../plugin/atom-indices";
+import { scaleFields, type ScalarScale } from "../../messages/scalar-scale";
 import { Clip } from "molstar/lib/mol-util/clip";
 import { ParamDefinition as PD } from "molstar/lib/mol-util/param-definition";
 import type { ComparisonStyle } from "../trajectory-comparison";
@@ -51,13 +52,7 @@ import {
 } from "../../messages/viewer-messages";
 import { LoadedStructure } from "../../plugin/structure";
 import type { CameraIntentApplication } from "../camera-sync";
-import {
-    clearPerAtomColorsFor,
-    clearPerAtomColors,
-    hasPerAtomColors,
-    MsvPerAtomColorThemeName,
-    setPerAtomColors,
-} from "../../themes/per-atom-color";
+import { MsvPerAtomColorThemeName, perAtomColors } from "../../themes/per-atom-color";
 
 const DEFAULT_GLOBAL_REPRESENTATION = "cartoon";
 const TRANSPARENCY_MANAGER_TAG = "transparency-controls";
@@ -93,6 +88,7 @@ export interface RegionSummary {
     representation_params: Record<string, unknown>;
     overlap_tags: string[];
     available_attributes: string[];
+    scalar_scale?: ScalarScale;
     mode?: "static" | "dynamic";
     frame_dependent?: boolean;
 }
@@ -107,6 +103,7 @@ export interface WholeSummary {
     color_scheme?: string | null;
     scene_style_name?: string | null;
     available_attributes: string[];
+    scalar_scale?: ScalarScale;
     color_schemes: string[];
     inheriting_region_count: number;
     none_state_region_count: number;
@@ -363,6 +360,7 @@ export class StateHandlers {
                 atom_indices: [...item.atom_indices],
                 overlap_tags: [...item.overlap_tags],
                 available_attributes: [...item.available_attributes],
+                ...scaleFields(item.scalar_scale),
                 representation_params: { ...item.representation_params },
             }));
         }
@@ -1266,6 +1264,7 @@ export class StateHandlers {
                 available_attributes: Array.isArray(item.available_attributes)
                     ? item.available_attributes.filter((value): value is string => typeof value === "string")
                     : [],
+                ...scaleFields(item.scalar_scale),
                 mode: item.mode === "dynamic" ? "dynamic" as const : "static" as const,
                 frame_dependent: !!item.frame_dependent,
             }))
@@ -1296,6 +1295,7 @@ export class StateHandlers {
             available_attributes: Array.isArray(msg.available_attributes)
                 ? msg.available_attributes.filter((value): value is string => typeof value === "string")
                 : [],
+            ...scaleFields(msg.scalar_scale),
             color_schemes: Array.isArray(msg.color_schemes)
                 ? msg.color_schemes.filter((value): value is string => typeof value === "string")
                 : [],
@@ -1333,6 +1333,7 @@ export class StateHandlers {
             ...this.wholeSummary,
             params: { ...this.wholeSummary.params },
             available_attributes: [...this.wholeSummary.available_attributes],
+            ...scaleFields(this.wholeSummary.scalar_scale),
             color_schemes: [...this.wholeSummary.color_schemes],
         };
         if (this.wholeSummary.composition !== undefined) {
@@ -1568,7 +1569,7 @@ export class StateHandlers {
                     // structural scheme is its base, so replace the base and keep
                     // the per-atom overlay.
                     params.colorTheme = params.colorTheme?.name === MsvPerAtomColorThemeName
-                        ? { name: MsvPerAtomColorThemeName, params: { base: nextTheme } }
+                        ? { name: MsvPerAtomColorThemeName, params: { ...params.colorTheme.params, base: nextTheme } }
                         : nextTheme;
                 },
             );
@@ -1663,11 +1664,11 @@ export class StateHandlers {
                     // rather than replacing it (Contract B.5), so the base is what
                     // changes. Same handling as `applyStructuralColorInPlace`.
                     params.colorTheme = params.colorTheme?.name === MsvPerAtomColorThemeName
-                        ? { name: MsvPerAtomColorThemeName, params: { base: theme } }
+                        ? { name: MsvPerAtomColorThemeName, params: { ...params.colorTheme.params, base: theme } }
                         : theme;
                 } else if (next.colorTheme) {
                     params.colorTheme = params.colorTheme?.name === MsvPerAtomColorThemeName
-                        ? { name: MsvPerAtomColorThemeName, params: { base: next.colorTheme } }
+                        ? { name: MsvPerAtomColorThemeName, params: { ...params.colorTheme.params, base: next.colorTheme } }
                         : next.colorTheme;
                 }
                 if (structuralSize.size) {
@@ -2244,14 +2245,13 @@ export class StateHandlers {
         const atomIndices = Array.isArray(msg.atom_indices) ? msg.atom_indices : [];
         const colorInts = Array.isArray(msg.colors) ? msg.colors : [];
         const replace = msg.replace !== false;
-        setPerAtomColors(atomIndices, colorInts, replace);
+        perAtomColors(this.plugin).set(atomIndices, colorInts, replace);
         await this._applyPerAtomColorTheme();
     }
 
     async clearAtomColors(msg: ClearAtomColorsMessage) {
         const atomIndices = Array.isArray(msg.atom_indices) ? msg.atom_indices : undefined;
-        if (atomIndices) clearPerAtomColorsFor(atomIndices);
-        else clearPerAtomColors();
+        perAtomColors(this.plugin).clear(atomIndices);
         await this._applyPerAtomColorTheme();
     }
 
@@ -2262,6 +2262,7 @@ export class StateHandlers {
         return {
             name: MsvPerAtomColorThemeName,
             params: {
+                revision: perAtomColors(this.plugin).revision,
                 base: current ?? { name: "element-symbol", params: {} },
             },
         };
@@ -2311,7 +2312,7 @@ export class StateHandlers {
     }
 
     private async _applyPerAtomColorTheme() {
-        const hasColors = hasPerAtomColors();
+        const hasColors = perAtomColors(this.plugin).size > 0;
         await this.updateManagedRepresentationColorThemes(hasColors);
     }
 }

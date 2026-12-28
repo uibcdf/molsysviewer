@@ -374,6 +374,9 @@ try{
   stage='live PNG';
   const {receivePng}=await import('./_jupyter_png.mjs');
   await receivePng({page,kernel,report});
+ }else if(config.profile==='scalar-properties'){
+  const {receiveScales}=await import('./_jupyter_scalar_properties.mjs');
+  await receiveScales({page,kernel,report,setStage:value=>{stage=value;}});
  }else if(config.profile==='frame-authority'){
   const {receiveFrameAuthority}=await import('./_jupyter_frame_authority.mjs');
   await receiveFrameAuthority({page,kernel,report,openCanvas,setStage:value=>{stage=value;}});

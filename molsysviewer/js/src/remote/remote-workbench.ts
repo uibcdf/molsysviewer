@@ -3,6 +3,7 @@ import {
 } from "../messages/measurement-projection";
 import type { ActiveSelectionPayload } from "../managers/active-selection";
 import type { ViewerMessage } from "../messages/viewer-messages";
+import { scalarScale } from "../messages/scalar-scale";
 import {
     GroupPanel,
     type SavedSelectionSummary,
@@ -119,6 +120,7 @@ export class RemoteWorkbench {
                     .filter((item: any) => typeof item?.tag === "string")
                     .map((item: any) => ({
                         ...item,
+                        scalar_scale: scalarScale(item.scalar_scale),
                         atom_count: typeof item.atom_count === "number"
                             ? item.atom_count
                             : Array.isArray(item.atom_indices) ? item.atom_indices.length : 0,
@@ -138,6 +140,7 @@ export class RemoteWorkbench {
             case "set_whole_summary":
                 this.wholeSummary = {
                     ...msg,
+                    scalar_scale: scalarScale(msg.scalar_scale),
                     params: record(msg.params),
                     visible: msg.visible !== false,
                     available_attributes: strings(msg.available_attributes),

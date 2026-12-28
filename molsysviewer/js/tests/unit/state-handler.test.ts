@@ -129,6 +129,30 @@ test("state handler preserves whole summary fields through the backend seam", ()
     assert.equal(Object.hasOwn(handler.getWholeSummary()!, "representation_python"), false);
 });
 
+test("state handler isolates scalar legends and drops invalid or retired scales", () => {
+    const handler = new StateHandlers({ state: { data: {} } } as any, {
+        getStructure: () => undefined, getLoadedStructure: () => undefined, getCurrentStructureRef: () => undefined,
+        getComponents: () => [], notify: () => {},
+    });
+    const scale = {
+        scale_id: "score", name: "pLDDT", source: "Experiment", element: "group" as const,
+        unit: "dimensionless", value_range: [0, 100] as [number, number], palette_name: null,
+        palette: [0, 0xffffff], palette_size: 2, missing_color: 0x888888, missing: 1, total: 3,
+    };
+    handler.setWholeSummary({ op: "set_whole_summary", scalar_scale: scale });
+    handler.setRegionSummaries({ op: "set_region_summaries", regions: [{ tag: "whole", scalar_scale: scale }] });
+    scale.value_range[1] = -1;
+    handler.getRegionSummaries()[0].scalar_scale!.palette[0] = 7;
+    handler.getWholeSummary()!.scalar_scale!.palette[0] = 9;
+    for (const record of [handler.getWholeSummary()!, handler.getRegionSummaries()[0]]) {
+        assert.deepStrictEqual(record.scalar_scale, { ...scale, value_range: [0, 100] });
+    }
+    handler.setWholeSummary({ op: "set_whole_summary", scalar_scale: scale });
+    handler.setRegionSummaries({ op: "set_region_summaries", regions: [{ tag: "whole" }] });
+    assert.equal(handler.getWholeSummary()!.scalar_scale, undefined);
+    assert.equal(handler.getRegionSummaries()[0].scalar_scale, undefined);
+});
+
 test("state handler accepts authoritative enriched region summaries", () => {
     const handler = new StateHandlers({ state: { data: {} } } as any, {
         getStructure: () => undefined,

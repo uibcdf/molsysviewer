@@ -67,7 +67,7 @@ import {
 import { GroupPanel, type SectionSummary, type SectionSettings } from "../ui/group-panel";
 import { AddonsPanel } from "../ui/addons-panel";
 import { FloatingPanelShell } from "../ui/floating-panel-shell";
-import { MsvPerAtomColorThemeProvider } from "../themes/per-atom-color";
+import { perAtomColors } from "../themes/per-atom-color";
 import { MsvPhysicochemicalColorThemeProvider } from "../themes/physicochemical-color";
 import { HoverTooltip } from "../ui/hover-tooltip";
 import {
@@ -838,7 +838,7 @@ export class MolSysViewerController {
         await plugin.init();
 
         // Register custom colour themes after plugin init.
-        plugin.representation.structure.themes.colorThemeRegistry.add(MsvPerAtomColorThemeProvider);
+        plugin.representation.structure.themes.colorThemeRegistry.add(perAtomColors(plugin).provider);
         plugin.representation.structure.themes.colorThemeRegistry.add(MsvPhysicochemicalColorThemeProvider);
 
         const init = (plugin as any).initViewerAsync ?? (plugin as any).initViewer;
@@ -1432,6 +1432,7 @@ export class MolSysViewerController {
         }, { sharedShell, floating: floatingPanels, model: this.model,
              hasAuthority: this.initOptions?.hasAuthority !== false,
              initialHasSystem: this.initOptions?.hasInitialStructures,
+             atomColor: perAtomColors(plugin).get,
              canCompare: this.hasPythonAuthority() && !this.isPanelOnly,
              canCompareTabs: () => this.collectionOutput,
              onTabCompared: panel => this.revealTabComparison(panel) });
@@ -4427,6 +4428,7 @@ export class MolSysViewerController {
                 representation_params: item.representation_params,
                 overlap_tags: item.overlap_tags,
                 available_attributes: item.available_attributes,
+                ...(item.scalar_scale && { scalar_scale: item.scalar_scale }),
             }))
         );
         if (refreshChrome) this.refreshPanelWorkspaceChrome();

@@ -1,4 +1,5 @@
 import { SavedListTools } from "./saved-list-tools";
+import { scalarLegend } from "./scalar-legend";
 import type { StudioActionResult } from "./saved-list-tools";
 import { CreationFeedback } from "./creation-feedback";
 import type { ActiveSelectionPayload } from "../../managers/active-selection";
@@ -880,6 +881,9 @@ export class RegionsPanel extends BasePanel {
         attributeRow.appendChild(valueRange);
         attributeRow.appendChild(resetColors);
         container.appendChild(makeStyleControlRow("Color by", attributeRow));
+        if (item.scalar_scale) {
+            container.appendChild(scalarLegend(item.scalar_scale, this.hasAuthority ? this.ctx : undefined, tag));
+        }
 
         const buildStyleAction = (): { action: PanelAction; details: Record<string, unknown> } => {
             const selectedPreset = presetSelect.value;

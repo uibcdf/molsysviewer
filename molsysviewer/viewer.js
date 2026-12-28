@@ -16035,8 +16035,8 @@ function Rgb() {
     return out;
   }
   Rgb2.fromColor = fromColor;
-  function toColor(rgb) {
-    return rgb[0] * 255 << 16 | rgb[1] * 255 << 8 | rgb[2] * 255;
+  function toColor(rgb2) {
+    return rgb2[0] * 255 << 16 | rgb2[1] * 255 << 8 | rgb2[2] * 255;
   }
   Rgb2.toColor = toColor;
 })(Rgb || (Rgb = {}));
@@ -16063,8 +16063,8 @@ function Hsl() {
     return Rgb.toColor(_rgb);
   }
   Hsl2.toColor = toColor;
-  function fromRgb(out, rgb) {
-    const [r, g2, b16] = rgb;
+  function fromRgb(out, rgb2) {
+    const [r, g2, b16] = rgb2;
     const minRgb = Math.min(r, g2, b16);
     const maxRgb = Math.max(r, g2, b16);
     const l = (maxRgb + minRgb) / 2;
@@ -16167,8 +16167,8 @@ function Hsl() {
 })(Hsl || (Hsl = {}));
 
 // node_modules/molstar/lib/mol-util/color/color.js
-function Color(hex2) {
-  return hex2;
+function Color(hex3) {
+  return hex3;
 }
 (function(Color2) {
   function toStyle(hexColor) {
@@ -74527,10 +74527,10 @@ var Transformer;
     return t5;
   }
   Transformer2.create = create3;
-  function factory3(namespace) {
+  function factory2(namespace) {
     return (definition) => create3(namespace, definition);
   }
-  Transformer2.factory = factory3;
+  Transformer2.factory = factory2;
   function builderFactory(namespace) {
     return Builder.build(namespace);
   }
@@ -75654,10 +75654,10 @@ var StateSelection;
 // node_modules/molstar/lib/mol-state/object.js
 var StateObject;
 (function(StateObject2) {
-  function factory3() {
+  function factory2() {
     return (type3) => create3(type3);
   }
-  StateObject2.factory = factory3;
+  StateObject2.factory = factory2;
   function create3(type3) {
     var _a;
     return _a = class O {
@@ -157305,8 +157305,8 @@ function computeRampControlPoints(grid) {
   const xStart = toX(mean);
   const xMid = toX(mean + sigma);
   const xEnd = toX(Math.min(mean + 3 * sigma, p99));
-  const ramp = buildRampPoints(xStart, xMid, xEnd, PeakAlpha);
-  return ramp;
+  const ramp2 = buildRampPoints(xStart, xMid, xEnd, PeakAlpha);
+  return ramp2;
 }
 function buildRampPoints(xStart, xMid, xEnd, maxAlpha) {
   const eps = 2e-3;
@@ -163786,9 +163786,9 @@ function styleToVisualParams(style) {
   if (!style) return void 0;
   const params = {};
   if (style.color !== void 0) {
-    const hex2 = style.color.trim();
-    if (hex2.startsWith("#") && (hex2.length === 7 || hex2.length === 4)) {
-      const full = hex2.length === 4 ? `#${hex2[1]}${hex2[1]}${hex2[2]}${hex2[2]}${hex2[3]}${hex2[3]}` : hex2;
+    const hex3 = style.color.trim();
+    if (hex3.startsWith("#") && (hex3.length === 7 || hex3.length === 4)) {
+      const full = hex3.length === 4 ? `#${hex3[1]}${hex3[1]}${hex3[2]}${hex3[2]}${hex3[3]}${hex3[3]}` : hex3;
       params.textColor = Color(parseInt(full.slice(1), 16));
     }
   }
@@ -164393,9 +164393,9 @@ function styleToVisualParams2(style) {
   if (!style) return void 0;
   const params = {};
   if (style.color !== void 0) {
-    const hex2 = style.color.trim();
-    if (hex2.startsWith("#") && (hex2.length === 7 || hex2.length === 4)) {
-      const full = hex2.length === 4 ? `#${hex2[1]}${hex2[1]}${hex2[2]}${hex2[2]}${hex2[3]}${hex2[3]}` : hex2;
+    const hex3 = style.color.trim();
+    if (hex3.startsWith("#") && (hex3.length === 7 || hex3.length === 4)) {
+      const full = hex3.length === 4 ? `#${hex3[1]}${hex3[1]}${hex3[2]}${hex3[2]}${hex3[3]}${hex3[3]}` : hex3;
       params.textColor = Color(parseInt(full.slice(1), 16));
     }
   }
@@ -168679,10 +168679,11 @@ var MsvPhysicochemicalColorThemeProvider = {
 };
 
 // src/themes/per-atom-color.ts
-var _perAtomColorMap = /* @__PURE__ */ new Map();
 var DEFAULT_BASE_THEME = { name: "element-symbol", params: {} };
 var MsvPerAtomColorThemeName = "msv-per-atom";
 var MsvPerAtomColorThemeParams = {
+  // Mol* compares theme props before uploading a replacement colour texture.
+  revision: ParamDefinition.Numeric(0, {}, { isHidden: true }),
   base: ParamDefinition.Value(DEFAULT_BASE_THEME, { isHidden: true })
 };
 function createBaseTheme(ctx, base) {
@@ -168707,56 +168708,70 @@ function baseColor(baseTheme, location2, isSecondary) {
   }
   return ColorTheme.Empty.color(location2, isSecondary);
 }
-function factory2(ctx, props) {
-  const baseTheme = createBaseTheme(ctx, props.base);
-  const colorFor = (atomIndex, location2) => {
-    const c8 = _perAtomColorMap.get(atomIndex);
-    return c8 !== void 0 ? Color(c8) : baseColor(baseTheme, location2, false);
+function createAtomColors() {
+  const colors = /* @__PURE__ */ new Map();
+  let revision2 = 0;
+  function factory2(ctx, props) {
+    const baseTheme = createBaseTheme(ctx, props.base);
+    const colorFor = (atomIndex, location2) => {
+      const c8 = colors.get(atomIndex);
+      return c8 !== void 0 ? Color(c8) : baseColor(baseTheme, location2, false);
+    };
+    return {
+      factory: factory2,
+      granularity: "groupInstance",
+      color: (location2) => {
+        if (element_exports.Location.is(location2)) {
+          return colorFor(sourceAtomIndex(location2.unit.model, location2.element), location2);
+        }
+        if (Bond.isLocation(location2)) {
+          return colorFor(sourceAtomIndex(location2.aUnit.model, location2.aUnit.elements[location2.aIndex]), location2);
+        }
+        return baseColor(baseTheme, location2, false);
+      },
+      props
+    };
+  }
+  const provider = {
+    name: MsvPerAtomColorThemeName,
+    label: "MSV Per-Atom Color",
+    category: ColorTheme.Category.Atom,
+    factory: factory2,
+    getParams: () => MsvPerAtomColorThemeParams,
+    defaultValues: ParamDefinition.getDefaultValues(MsvPerAtomColorThemeParams),
+    isApplicable: (ctx) => !!ctx.structure
   };
   return {
-    factory: factory2,
-    granularity: "groupInstance",
-    color: (location2) => {
-      if (element_exports.Location.is(location2)) {
-        return colorFor(sourceAtomIndex(location2.unit.model, location2.element), location2);
-      }
-      if (Bond.isLocation(location2)) {
-        return colorFor(sourceAtomIndex(location2.aUnit.model, location2.aUnit.elements[location2.aIndex]), location2);
-      }
-      return baseColor(baseTheme, location2, false);
+    provider,
+    get revision() {
+      return revision2;
     },
-    props
+    get size() {
+      return colors.size;
+    },
+    get: (index) => colors.get(index),
+    set(indices2, rgb2, replace = true) {
+      if (replace) colors.clear();
+      const count4 = Math.min(indices2.length, rgb2.length);
+      for (let i = 0; i < count4; i++) colors.set(indices2[i], rgb2[i]);
+      revision2++;
+    },
+    clear(indices2) {
+      if (indices2) {
+        for (const index of indices2) colors.delete(index);
+      } else colors.clear();
+      revision2++;
+    }
   };
 }
-var MsvPerAtomColorThemeProvider = {
-  name: MsvPerAtomColorThemeName,
-  label: "MSV Per-Atom Color",
-  category: ColorTheme.Category.Atom,
-  factory: factory2,
-  getParams: () => MsvPerAtomColorThemeParams,
-  defaultValues: ParamDefinition.getDefaultValues(MsvPerAtomColorThemeParams),
-  isApplicable: (ctx) => !!ctx.structure
-};
-function getPerAtomColor(atomIndex) {
-  return _perAtomColorMap.get(atomIndex);
-}
-function setPerAtomColors(atomIndices, colorInts, replace = true) {
-  if (replace) _perAtomColorMap.clear();
-  const len = Math.min(atomIndices.length, colorInts.length);
-  for (let i = 0; i < len; i++) {
-    _perAtomColorMap.set(atomIndices[i], colorInts[i]);
+var stores = /* @__PURE__ */ new WeakMap();
+function perAtomColors(plugin) {
+  let store = stores.get(plugin);
+  if (!store) {
+    store = createAtomColors();
+    stores.set(plugin, store);
   }
-}
-function clearPerAtomColors() {
-  _perAtomColorMap.clear();
-}
-function clearPerAtomColorsFor(atomIndices) {
-  for (const atomIndex of atomIndices) {
-    _perAtomColorMap.delete(atomIndex);
-  }
-}
-function hasPerAtomColors() {
-  return _perAtomColorMap.size > 0;
+  return store;
 }
 
 // src/managers/handlers/scene-handlers.ts
@@ -169395,7 +169410,7 @@ var SceneHandlers = class {
     await this.callbacks.clearShapesByTag(msg.tag);
   }
   async clearAll() {
-    clearPerAtomColors();
+    perAtomColors(this.plugin).clear();
     await this.clearScene({ op: "clear_scene", options: { shapes: true, styles: true, labels: true } });
     await this.callbacks.removeLoadedStructure();
     this.callbacks.notify({ event: "registry_cleared" });
@@ -169406,6 +169421,19 @@ var SceneHandlers = class {
     await clearStructureTransparency(this.plugin, components);
   }
 };
+
+// src/messages/scalar-scale.ts
+var rgb = (n) => Number.isInteger(n) && n >= 0 && n <= 16777215;
+function scalarScale(value) {
+  if (!value || ![value.scale_id, value.name, value.source, value.unit].every((s) => typeof s === "string" && s.trim()) || value.element !== "atom" && value.element !== "group" || value.palette_name !== null && typeof value.palette_name !== "string" || !Number.isSafeInteger(value.total) || !Number.isSafeInteger(value.missing) || value.total < 1 || value.missing < 0 || value.missing > value.total || !Number.isSafeInteger(value.palette_size) || value.palette_size < 1 || !rgb(value.missing_color) || !Array.isArray(value.palette) || value.palette.length !== Math.min(256, value.palette_size) || !value.palette.every(rgb) || !Array.isArray(value.value_range) || value.value_range.length !== 2 || !value.value_range.every(Number.isFinite)) return void 0;
+  const [low, high] = value.value_range;
+  if (low > high || !Number.isFinite(high - low)) return void 0;
+  return { ...value, value_range: [low, high], palette: [...value.palette] };
+}
+function scaleFields(value) {
+  const scale = scalarScale(value);
+  return scale ? { scalar_scale: scale } : {};
+}
 
 // src/managers/handlers/state-handlers.ts
 var DEFAULT_GLOBAL_REPRESENTATION = "cartoon";
@@ -169609,6 +169637,7 @@ var StateHandlers = class {
         atom_indices: [...item2.atom_indices],
         overlap_tags: [...item2.overlap_tags],
         available_attributes: [...item2.available_attributes],
+        ...scaleFields(item2.scalar_scale),
         representation_params: { ...item2.representation_params }
       }));
     }
@@ -170325,6 +170354,7 @@ var StateHandlers = class {
       representation_params: item2.representation_params && typeof item2.representation_params === "object" ? { ...item2.representation_params } : {},
       overlap_tags: Array.isArray(item2.overlap_tags) ? item2.overlap_tags.filter((value) => typeof value === "string") : [],
       available_attributes: Array.isArray(item2.available_attributes) ? item2.available_attributes.filter((value) => typeof value === "string") : [],
+      ...scaleFields(item2.scalar_scale),
       mode: item2.mode === "dynamic" ? "dynamic" : "static",
       frame_dependent: !!item2.frame_dependent
     })).sort((left, right) => left.tag.localeCompare(right.tag));
@@ -170349,6 +170379,7 @@ var StateHandlers = class {
       color_scheme: typeof msg.color_scheme === "string" ? msg.color_scheme : null,
       scene_style_name: typeof msg.scene_style_name === "string" ? msg.scene_style_name : null,
       available_attributes: Array.isArray(msg.available_attributes) ? msg.available_attributes.filter((value) => typeof value === "string") : [],
+      ...scaleFields(msg.scalar_scale),
       color_schemes: Array.isArray(msg.color_schemes) ? msg.color_schemes.filter((value) => typeof value === "string") : [],
       inheriting_region_count: typeof msg.inheriting_region_count === "number" ? msg.inheriting_region_count : 0,
       none_state_region_count: typeof msg.none_state_region_count === "number" ? msg.none_state_region_count : 0,
@@ -170383,6 +170414,7 @@ var StateHandlers = class {
       ...this.wholeSummary,
       params: { ...this.wholeSummary.params },
       available_attributes: [...this.wholeSummary.available_attributes],
+      ...scaleFields(this.wholeSummary.scalar_scale),
       color_schemes: [...this.wholeSummary.color_schemes]
     };
     if (this.wholeSummary.composition !== void 0) {
@@ -170587,7 +170619,7 @@ var StateHandlers = class {
       update10.to(ref).update(
         StateTransforms.Representation.StructureRepresentation3D,
         (params) => {
-          params.colorTheme = params.colorTheme?.name === MsvPerAtomColorThemeName ? { name: MsvPerAtomColorThemeName, params: { base: nextTheme } } : nextTheme;
+          params.colorTheme = params.colorTheme?.name === MsvPerAtomColorThemeName ? { name: MsvPerAtomColorThemeName, params: { ...params.colorTheme.params, base: nextTheme } } : nextTheme;
         }
       );
     }
@@ -170665,9 +170697,9 @@ var StateHandlers = class {
             name: structuralColor.color,
             params: structuralColor.colorParams ?? {}
           };
-          params2.colorTheme = params2.colorTheme?.name === MsvPerAtomColorThemeName ? { name: MsvPerAtomColorThemeName, params: { base: theme } } : theme;
+          params2.colorTheme = params2.colorTheme?.name === MsvPerAtomColorThemeName ? { name: MsvPerAtomColorThemeName, params: { ...params2.colorTheme.params, base: theme } } : theme;
         } else if (next.colorTheme) {
-          params2.colorTheme = params2.colorTheme?.name === MsvPerAtomColorThemeName ? { name: MsvPerAtomColorThemeName, params: { base: next.colorTheme } } : next.colorTheme;
+          params2.colorTheme = params2.colorTheme?.name === MsvPerAtomColorThemeName ? { name: MsvPerAtomColorThemeName, params: { ...params2.colorTheme.params, base: next.colorTheme } } : next.colorTheme;
         }
         if (structuralSize.size) {
           params2.sizeTheme = {
@@ -171154,13 +171186,12 @@ var StateHandlers = class {
     const atomIndices = Array.isArray(msg.atom_indices) ? msg.atom_indices : [];
     const colorInts = Array.isArray(msg.colors) ? msg.colors : [];
     const replace = msg.replace !== false;
-    setPerAtomColors(atomIndices, colorInts, replace);
+    perAtomColors(this.plugin).set(atomIndices, colorInts, replace);
     await this._applyPerAtomColorTheme();
   }
   async clearAtomColors(msg) {
     const atomIndices = Array.isArray(msg.atom_indices) ? msg.atom_indices : void 0;
-    if (atomIndices) clearPerAtomColorsFor(atomIndices);
-    else clearPerAtomColors();
+    perAtomColors(this.plugin).clear(atomIndices);
     await this._applyPerAtomColorTheme();
   }
   perAtomThemeParamsFromCurrent(colorTheme) {
@@ -171168,6 +171199,7 @@ var StateHandlers = class {
     return {
       name: MsvPerAtomColorThemeName,
       params: {
+        revision: perAtomColors(this.plugin).revision,
         base: current2 ?? { name: "element-symbol", params: {} }
       }
     };
@@ -171211,7 +171243,7 @@ var StateHandlers = class {
     await update10.commit({ doNotUpdateCurrent: true });
   }
   async _applyPerAtomColorTheme() {
-    const hasColors = hasPerAtomColors();
+    const hasColors = perAtomColors(this.plugin).size > 0;
     await this.updateManagedRepresentationColorThemes(hasColors);
   }
 };
@@ -175373,13 +175405,13 @@ var LegendOverlay = class {
         gap: "6px"
       });
       const chip = document.createElement("span");
-      const hex2 = "#" + (it.color >>> 0 & 16777215).toString(16).padStart(6, "0");
+      const hex3 = "#" + (it.color >>> 0 & 16777215).toString(16).padStart(6, "0");
       Object.assign(chip.style, {
         display: "inline-block",
         width: "12px",
         height: "12px",
         borderRadius: "2px",
-        background: hex2,
+        background: hex3,
         flex: "0 0 auto"
       });
       const label2 = document.createElement("span");
@@ -180610,6 +180642,124 @@ var LayersPanel = class extends BasePanel {
   }
 };
 
+// src/ui/panels/scalar-legend.ts
+var hex2 = (rgb2) => "#" + rgb2.toString(16).padStart(6, "0");
+function ramp(palette2) {
+  if (palette2.length === 1) return hex2(palette2[0]);
+  const stops = palette2.map((color, i) => {
+    const pct = (offset4) => Math.min(100, Math.max(0, 100 * (i + offset4) / (palette2.length - 1)));
+    return `${hex2(color)} ${pct(-0.5)}% ${pct(0.5)}%`;
+  });
+  return `linear-gradient(to right, ${stops.join(", ")})`;
+}
+function bound(label2, unit2, value) {
+  const field2 = document.createElement("label");
+  field2.textContent = label2;
+  const input = document.createElement("input");
+  input.type = "number";
+  input.step = "any";
+  input.required = true;
+  input.value = String(value);
+  input.setAttribute("aria-label", `${label2} (${unit2})`);
+  Object.assign(input.style, {
+    display: "block",
+    width: "100%",
+    minWidth: "0",
+    boxSizing: "border-box",
+    marginTop: "3px",
+    padding: "4px",
+    borderRadius: "4px",
+    color: "#f8fafc",
+    background: "#0e151e",
+    border: "1px solid #8494a8"
+  });
+  field2.appendChild(input);
+  return { field: field2, input };
+}
+function scalarLegend(scale, ctx, tag2) {
+  const [low, high] = scale.value_range;
+  const card9 = document.createElement("figure");
+  card9.setAttribute("data-molsysviewer-scalar-legend", tag2 === void 0 ? "whole" : "region");
+  card9.setAttribute("aria-label", `${scale.name} scale for ${tag2 === void 0 ? "Whole" : "region " + tag2}`);
+  Object.assign(card9.style, {
+    display: "grid",
+    gridTemplateColumns: "minmax(0, 1fr)",
+    gap: "6px",
+    margin: "0",
+    padding: "10px",
+    minWidth: "0",
+    fontSize: "12px",
+    lineHeight: "1.4",
+    overflowWrap: "anywhere",
+    borderRadius: "7px",
+    background: "#1b2532",
+    color: "#f1f5f9",
+    border: "1px solid #465669"
+  });
+  const caption = document.createElement("figcaption");
+  caption.textContent = `${scale.name} \xB7 ${scale.unit}`;
+  caption.style.fontWeight = "650";
+  const source = document.createElement("div");
+  source.textContent = `Source \xB7 ${scale.source}`;
+  source.style.color = "#c5d2e1";
+  const sampled = scale.palette_size > scale.palette.length;
+  const colors = low === high ? [scale.palette[0]] : scale.palette;
+  const axis = document.createElement("div");
+  axis.textContent = low === high ? `Fixed at ${low} \xB7 first colour` : `${low} to ${high} \xB7 ${scale.palette_name || "Custom palette"}${sampled ? " (preview)" : ""}`;
+  const bar = document.createElement("div");
+  bar.setAttribute("role", "img");
+  bar.setAttribute("aria-label", colors.length === 1 ? `Single colour ${hex2(colors[0])}` : `${low} maps to ${hex2(colors[0])}, ${high} maps to ${hex2(colors[colors.length - 1])}`);
+  Object.assign(bar.style, {
+    height: "12px",
+    border: "1px solid #a9b8cb",
+    borderRadius: "3px",
+    background: ramp(colors)
+  });
+  const key3 = document.createElement("div");
+  const swatch = document.createElement("span");
+  swatch.setAttribute("aria-hidden", "true");
+  Object.assign(swatch.style, {
+    display: "inline-block",
+    width: "10px",
+    height: "10px",
+    background: hex2(scale.missing_color),
+    marginRight: "6px",
+    borderRadius: "2px",
+    border: "1px solid #a9b8cb",
+    verticalAlign: "middle"
+  });
+  const noun = scale.element + (scale.total === 1 ? "" : "s");
+  key3.append(swatch, `Missing \xB7 ${scale.missing} of ${scale.total} mapped ${noun} (${hex2(scale.missing_color)})`);
+  const note4 = document.createElement("div");
+  note4.style.color = "#c5d2e1";
+  note4.textContent = scale.total === scale.missing ? "No measured values. The range is explicit." : "Zero is a value. Unmapped items keep their other colours.";
+  card9.append(caption, source, bar, axis, key3, note4);
+  if (!ctx) return card9;
+  const inputs = document.createElement("div");
+  Object.assign(inputs.style, { display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: "8px" });
+  const min5 = bound("Minimum", scale.unit, low);
+  const max5 = bound("Maximum", scale.unit, high);
+  inputs.append(min5.field, max5.field);
+  const status = document.createElement("div");
+  status.setAttribute("role", "status");
+  status.style.color = "#ffdfa2";
+  const apply = makeButton2("Apply range", () => {
+    const a8 = min5.input.valueAsNumber, b16 = max5.input.valueAsNumber;
+    const invalid = a8 > b16 || !Number.isFinite(b16 - a8);
+    for (const control of [min5, max5]) control.input.setAttribute("aria-invalid", String(invalid));
+    if (invalid) {
+      status.textContent = "Enter two finite limits with minimum \u2264 maximum.";
+      return;
+    }
+    status.textContent = "";
+    const details = { scale_id: scale.scale_id, value_range: [a8, b16] };
+    if (tag2 === void 0) ctx.onAction("rescale_whole_property", details);
+    else ctx.onAction("rescale_region_property", { ...details, tag: tag2 });
+  });
+  card9.append(inputs, apply, status);
+  return card9;
+}
+
 // src/ui/panels/style-composer.ts
 var FALLBACK_REPRESENTATIONS = [
   "backbone",
@@ -181801,6 +181951,9 @@ var RegionsPanel = class extends BasePanel {
     attributeRow.appendChild(valueRange);
     attributeRow.appendChild(resetColors);
     container.appendChild(makeStyleControlRow("Color by", attributeRow));
+    if (item2.scalar_scale) {
+      container.appendChild(scalarLegend(item2.scalar_scale, this.hasAuthority ? this.ctx : void 0, tag2));
+    }
     const buildStyleAction = () => {
       const selectedPreset = presetSelect.value;
       const selectedRepresentation = representationSelect.value;
@@ -183383,7 +183536,7 @@ function buildHierarchyCaption(kind, index, name) {
   return `${prefix3} ${cleanName}`;
 }
 var GroupStrip = class {
-  constructor(host, chainLabel, onSelect, onInteraction, onFocus, onHover, onContext, onAnnotationContext) {
+  constructor(host, chainLabel, onSelect, onInteraction, onFocus, onHover, onContext, onAnnotationContext, atomColor) {
     this.host = host;
     this.onSelect = onSelect;
     this.onInteraction = onInteraction;
@@ -183391,6 +183544,7 @@ var GroupStrip = class {
     this.onHover = onHover;
     this.onContext = onContext;
     this.onAnnotationContext = onAnnotationContext;
+    this.atomColor = atomColor;
     this.buttons = /* @__PURE__ */ new Map();
     // Local and relayed hierarchies use the same selection keys. Retain all
     // mounted occurrences so a highlight can change without scanning the DOM.
@@ -183665,7 +183819,7 @@ var GroupStrip = class {
     button2.setAttribute("aria-pressed", String(selected));
     const contextSelected = this.contextKey === key3;
     const firstAtomIndex = item2.atom_indices[0];
-    const customColorInt = firstAtomIndex !== void 0 ? getPerAtomColor(firstAtomIndex) : void 0;
+    const customColorInt = firstAtomIndex !== void 0 ? this.atomColor?.(firstAtomIndex) : void 0;
     let colorHex = null;
     if (customColorInt !== void 0) {
       colorHex = "#" + customColorInt.toString(16).padStart(6, "0");
@@ -184280,7 +184434,8 @@ var SystemPanel = class {
           this.callbacks.onFocus,
           this.callbacks.onHover,
           this.callbacks.onContext,
-          this.callbacks.onAnnotationContext
+          this.callbacks.onAnnotationContext,
+          this.callbacks.atomColor
         );
       }
       strip.setChainTitle(displayChain(items[0]) ?? chain2);
@@ -185126,6 +185281,7 @@ function note2(text2, warning = false) {
 var WholePanel = class {
   constructor(ctx, hasAuthority) {
     this.ctx = ctx;
+    this.hasAuthority = hasAuthority;
     this.key = "whole";
     this.host = null;
     this.visible = false;
@@ -185464,6 +185620,9 @@ var WholePanel = class {
     attrWrap.appendChild(range2);
     attrWrap.appendChild(commit);
     section.appendChild(row("Colour by", attrWrap));
+    if (summary2.scalar_scale) {
+      section.appendChild(scalarLegend(summary2.scalar_scale, this.hasAuthority ? this.ctx : void 0));
+    }
     if (summary2.has_atom_colors && this.colorCopy) {
       section.appendChild(row("Atom colors", this.colorCopy.rowControls("whole", "Copy Python for atom colors")));
     }
@@ -192332,6 +192491,7 @@ var GroupPanel = class {
       onHover: this.onHover,
       onContext: this.onContext,
       onAnnotationContext: this.onAnnotationContext,
+      atomColor: options?.atomColor,
       onLoad: () => this.openSystemLoading(),
       onRebuilt: (naturalVisible) => {
         this.visible = this.runtimeVisibleOverride ?? (this.hasAuthority || naturalVisible);
@@ -194921,6 +195081,7 @@ var MolSysViewerController = class _MolSysViewerController {
       model: this.model,
       hasAuthority: this.initOptions?.hasAuthority !== false,
       initialHasSystem: this.initOptions?.hasInitialStructures,
+      atomColor: perAtomColors(plugin).get,
       canCompare: this.hasPythonAuthority() && !this.isPanelOnly,
       canCompareTabs: () => this.collectionOutput,
       onTabCompared: (panel) => this.revealTabComparison(panel)
@@ -195617,7 +195778,7 @@ var MolSysViewerController = class _MolSysViewerController {
     }
     const plugin = new PluginContext(createMolSysViewerPluginSpec());
     await plugin.init();
-    plugin.representation.structure.themes.colorThemeRegistry.add(MsvPerAtomColorThemeProvider);
+    plugin.representation.structure.themes.colorThemeRegistry.add(perAtomColors(plugin).provider);
     plugin.representation.structure.themes.colorThemeRegistry.add(MsvPhysicochemicalColorThemeProvider);
     const init = plugin.initViewerAsync ?? plugin.initViewer;
     let ok = false;
@@ -198101,7 +198262,8 @@ var MolSysViewerController = class _MolSysViewerController {
         preset: item2.preset,
         representation_params: item2.representation_params,
         overlap_tags: item2.overlap_tags,
-        available_attributes: item2.available_attributes
+        available_attributes: item2.available_attributes,
+        ...item2.scalar_scale && { scalar_scale: item2.scalar_scale }
       }))
     );
     if (refreshChrome) this.refreshPanelWorkspaceChrome();
@@ -198760,10 +198922,10 @@ var MolSysViewerController = class _MolSysViewerController {
       transparent: figure?.figureBackground !== void 0 ? figure.figureBackground === "transparent" : (figure?.figureVariants ?? ["transparent"]).includes("transparent")
     });
   }
-  setCameraNavigationHandler(factory3) {
-    this.cameraNavigationFactory = factory3;
+  setCameraNavigationHandler(factory2) {
+    this.cameraNavigationFactory = factory2;
     return () => {
-      if (this.cameraNavigationFactory === factory3) this.cameraNavigationFactory = void 0;
+      if (this.cameraNavigationFactory === factory2) this.cameraNavigationFactory = void 0;
     };
   }
   async withCameraNavigation(operation2, hooks) {
@@ -199276,15 +199438,15 @@ var MeshExporter = class _MeshExporter {
   static quantizeColors(colorArray, vertexCount) {
     if (vertexCount <= 1024)
       return;
-    const rgb = Vec3();
+    const rgb2 = Vec3();
     const min5 = Vec3();
     const max5 = Vec3();
     const sum = Vec3();
     const colorMap = /* @__PURE__ */ new Map();
     const colorComparers = [
-      (colors2, i, j) => Color.toVec3(rgb, colors2[i])[0] - Color.toVec3(rgb, colors2[j])[0],
-      (colors2, i, j) => Color.toVec3(rgb, colors2[i])[1] - Color.toVec3(rgb, colors2[j])[1],
-      (colors2, i, j) => Color.toVec3(rgb, colors2[i])[2] - Color.toVec3(rgb, colors2[j])[2]
+      (colors2, i, j) => Color.toVec3(rgb2, colors2[i])[0] - Color.toVec3(rgb2, colors2[j])[0],
+      (colors2, i, j) => Color.toVec3(rgb2, colors2[i])[1] - Color.toVec3(rgb2, colors2[j])[1],
+      (colors2, i, j) => Color.toVec3(rgb2, colors2[i])[2] - Color.toVec3(rgb2, colors2[j])[2]
     ];
     const medianCut = (colors2, l, r, depth) => {
       if (l > r)
@@ -199292,11 +199454,11 @@ var MeshExporter = class _MeshExporter {
       if (l === r || depth >= 10) {
         Vec3.set(sum, 0, 0, 0);
         for (let i = l; i <= r; ++i) {
-          Color.toVec3(rgb, colors2[i]);
-          Vec3.add(sum, sum, rgb);
+          Color.toVec3(rgb2, colors2[i]);
+          Vec3.add(sum, sum, rgb2);
         }
-        Vec3.round(rgb, Vec3.scale(rgb, sum, 1 / (r - l + 1)));
-        const averageColor = Color.fromArray(rgb, 0);
+        Vec3.round(rgb2, Vec3.scale(rgb2, sum, 1 / (r - l + 1)));
+        const averageColor = Color.fromArray(rgb2, 0);
         for (let i = l; i <= r; ++i)
           colorMap.set(colors2[i], averageColor);
         return;
@@ -199304,10 +199466,10 @@ var MeshExporter = class _MeshExporter {
       Vec3.set(min5, 255, 255, 255);
       Vec3.set(max5, 0, 0, 0);
       for (let i = l; i <= r; ++i) {
-        Color.toVec3(rgb, colors2[i]);
+        Color.toVec3(rgb2, colors2[i]);
         for (let j = 0; j < 3; ++j) {
-          Vec3.min(min5, min5, rgb);
-          Vec3.max(max5, max5, rgb);
+          Vec3.min(min5, min5, rgb2);
+          Vec3.max(max5, max5, rgb2);
         }
       }
       let k = 0;
@@ -201036,10 +201198,10 @@ var Reader = class {
     const words = kind === "text" ? this.dictionary(field2.dictionary, count4) : null;
     const bits = field2.validity === void 0 ? null : this.read(field2.validity, "uint8", Math.ceil(count4 / 8));
     const valid = (i) => !bits || Boolean(bits[i >> 3] & 1 << (i & 7));
-    const bound = words ? words.length : parent ? rows[parent] : void 0;
-    if (bound !== void 0) {
+    const bound2 = words ? words.length : parent ? rows[parent] : void 0;
+    if (bound2 !== void 0) {
       for (let i = 0; i < count4; i++) {
-        check(!valid(i) || data[i] >= 0 && data[i] < bound, name + " index");
+        check(!valid(i) || data[i] >= 0 && data[i] < bound2, name + " index");
       }
     }
     return (i) => i === null || !valid(i) ? null : words ? words[data[i]] : data[i];
@@ -205094,6 +205256,7 @@ var RemoteWorkbench = class {
       case "set_region_summaries":
         this.regions = (Array.isArray(msg.regions) ? msg.regions : []).filter((item2) => typeof item2?.tag === "string").map((item2) => ({
           ...item2,
+          scalar_scale: scalarScale(item2.scalar_scale),
           atom_count: typeof item2.atom_count === "number" ? item2.atom_count : Array.isArray(item2.atom_indices) ? item2.atom_indices.length : 0,
           hidden: !!item2.hidden,
           enabled: item2.enabled !== false,
@@ -205110,6 +205273,7 @@ var RemoteWorkbench = class {
       case "set_whole_summary":
         this.wholeSummary = {
           ...msg,
+          scalar_scale: scalarScale(msg.scalar_scale),
           params: record5(msg.params),
           visible: msg.visible !== false,
           available_attributes: strings(msg.available_attributes),

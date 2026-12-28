@@ -2,6 +2,7 @@ import { Structure } from "molstar/lib/mol-model/structure";
 
 import { ActiveSelectionItem, ActiveSelectionPayload, ActiveSelectionSetOperation, type GroupSelectionItem, type PickingLevel, type SelectionModifiers } from "../managers/active-selection";
 import { AddLabelMessage } from "../messages/viewer-messages";
+import type { ScalarScale } from "../messages/scalar-scale";
 import { ContextMenuTarget } from "./context-menu";
 import {
     makeButton,
@@ -103,6 +104,7 @@ export type RegionSummary = {
     representation_params?: Record<string, unknown>;
     overlap_tags?: string[];
     available_attributes?: string[];
+    scalar_scale?: ScalarScale;
 };
 export type RegionDetails = {
     request_id?: number;
@@ -127,6 +129,7 @@ export type WholeSummary = {
     color_scheme?: string | null;
     scene_style_name?: string | null;
     available_attributes: string[];
+    scalar_scale?: ScalarScale;
     color_schemes: string[];
     inheriting_region_count: number;
     none_state_region_count: number;
@@ -232,6 +235,7 @@ export class GroupPanel {
         private readonly onFocusRegion: (tag: string) => void,
         private readonly onAction: ((action: string, details?: any) => void) | undefined,
         options?: { floating?: boolean; sharedShell?: FloatingPanelShell; model?: any; hasAuthority?: boolean; initialHasSystem?: boolean;
+            atomColor?: (index: number) => number | undefined;
             canCompare?: boolean; canCompareTabs?: () => boolean; onTabCompared?: (panel: HTMLElement) => void },
     ) {
         this.model = options?.model;
@@ -460,6 +464,7 @@ export class GroupPanel {
             onHover: this.onHover,
             onContext: this.onContext,
             onAnnotationContext: this.onAnnotationContext,
+            atomColor: options?.atomColor,
             onLoad: () => this.openSystemLoading(),
             onRebuilt: (naturalVisible: boolean) => {
                 // The override is honoured in *both* directions, as its

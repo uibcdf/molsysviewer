@@ -15,7 +15,7 @@ import { clipPlaneRotation } from "../../plugin/clip-plane";
 import { moveSectionPlanes } from "../../plugin/section-motion";
 import { addTriangleFacesFromPython } from "../../shapes";
 import type { CameraIntentApplication } from "../camera-sync";
-import { clearPerAtomColors } from "../../themes/per-atom-color";
+import { perAtomColors } from "../../themes/per-atom-color";
 import {
     ClearByTagMessage,
     ClearSceneMessage,
@@ -809,7 +809,7 @@ export class SceneHandlers {
     }
 
     async clearAll() {
-        clearPerAtomColors();
+        perAtomColors(this.plugin).clear();
         await this.clearScene({ op: "clear_scene", options: { shapes: true, styles: true, labels: true } });
         await this.callbacks.removeLoadedStructure();
         this.callbacks.notify({ event: "registry_cleared" });

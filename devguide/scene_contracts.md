@@ -594,8 +594,11 @@ molecular Undo or automatic observation of direct MolSys mutations. Guard:
 - one layer per **region**, above the base.
 
 A region's layer covers only its own atoms. Python resolves precedence and
-sends only the affected atoms to the frontend; the Mol\* per-atom colour theme
-(`themes/per-atom-color.ts`) stays as it is and keeps receiving a resolved map.
+sends the affected atoms to the frontend. Each Mol\* plugin has a separate
+[per-atom colour table](../molsysviewer/js/src/themes/per-atom-color.ts)
+and theme provider. Its chain strips read the same table. Every change to
+that table advances a theme parameter so Mol\* replaces the colour texture
+even when the base theme and atom indices stay the same.
 
 ### B.2 Precedence — one `order`, not two (Contract O)
 
@@ -712,6 +715,19 @@ the row and owner membership and exact RGB reproduction. Cross-system
 imports require unambiguous atom identities. Older RGB-only layers
 remain valid. Never reconstruct measurements from their colours.
 See [the public receiving tests](../tests/test_scalar_properties.py).
+
+**Studio scales.** Whole and region summaries carry an optional
+`scalar_scale`. Send only the name, source, unit, axis, total and missing
+row counts, bounds, palette metadata, missing colour and a live scale ID.
+Sample palettes larger than 256 colours for the labelled preview. Painting
+and recovery use all colours. The ID belongs to one owner, molecular
+revision and installed scale. Never persist it. Reject a late request
+after replacement, remapping or recovery. Applying a new range changes
+only its sealed bounds and resolved RGBs in one undoable operation,
+preserving membership, source indices, measurements and layer order.
+The [Studio legend](../molsysviewer/js/src/ui/panels/scalar-legend.ts)
+does not replace the independent canvas legend. Show editable limits only
+with a Python authority.
 
 The rebuild row is a **bug fix**, not new behaviour. `_remap_atom_color_map()`
 (`viewer/core.py:1757`) already remaps today's flat map through `atom_index_map`, but it

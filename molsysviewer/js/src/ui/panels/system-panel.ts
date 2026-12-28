@@ -37,6 +37,7 @@ export interface SystemPanelCallbacks {
     onHover: OnHover;
     onContext: OnContext;
     onAnnotationContext: OnAnnotationContext;
+    atomColor?: (index: number) => number | undefined;
     /**
      * Reports hierarchy availability even when the strips are still hidden.
      * The host owns panel-level visibility.
@@ -363,6 +364,7 @@ export class SystemPanel implements StudioPanel {
                     this.callbacks.onHover,
                     this.callbacks.onContext,
                     this.callbacks.onAnnotationContext,
+                    this.callbacks.atomColor,
                 );
             }
             strip.setChainTitle(displayChain(items[0]) ?? chain);

@@ -89,6 +89,11 @@ ligand.set_color_by_property(
 assert ligand.color_property["values"] == [0.15, 0.5, 0.9]
 ```
 
+Open **Studio → Regions**, find the ligand and choose **Style**.
+Its **Relative mobility** legend has its own limits. Changing them
+preserves the order of overlapping regions. If a higher layer covers
+an atom, disable that layer to inspect the colour underneath.
+
 Each static region can retain its own scale. Disabling a region hides
 its colours and keeps the data. Call `region.reset_colors()` before
 switching to dynamic membership.

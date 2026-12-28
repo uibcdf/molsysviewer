@@ -7,6 +7,7 @@ import numpy as np
 import pytest
 from molsysviewer._private.smonitor.warnings import StateStructureDiffersWarning
 from molsysviewer._pyunitwizard import puw
+from molsysviewer.viewer.panel_actions import dispatch_panel_action
 
 import molsysviewer as msv
 from tests._edit_helpers import apply_remove
@@ -66,6 +67,157 @@ def paint(owner, **overrides):
         missing_color=MISSING,
     )
     owner.set_color_by_property(**{**options, **overrides})
+
+
+def scale(view, tag=None):
+    if tag is None:
+        record = view._whole_summary_record()
+    else:
+        record = next(item for item in view._region_summary_records() if item["tag"] == tag)
+    return record.get("scalar_scale")
+
+
+def rescale(view, legend, bounds, tag=None):
+    dispatch_panel_action(
+        view,
+        {
+            "action": "rescale_whole_property" if tag is None else "rescale_region_property",
+            "tag": tag,
+            "scale_id": legend["scale_id"],
+            "value_range": bounds,
+        },
+    )
+
+
+def test_studio_scale_preserves_owner_data_and_rejects_late_actions(tmp_path):
+    with msv.demo["dialanine"] as view:
+        assert scale(view) is None
+        mobility(view.whole)
+        region = view.regions.add(atom_indices=[0, 1, 2], tag="whole")
+        paint(region, values=[None, 0, 90])
+        whole, site = scale(view), scale(view, "whole")
+        assert whole["scale_id"] != site["scale_id"]
+        assert (whole["unit"], whole["element"]) == ("nanometer", "group")
+        assert set(site) == {
+            "scale_id",
+            "name",
+            "source",
+            "element",
+            "unit",
+            "value_range",
+            "palette",
+            "palette_size",
+            "palette_name",
+            "missing_color",
+            "total",
+            "missing",
+        }
+        assert site["missing"] == 1 and site["total"] == 3
+        assert site["value_range"] == [0, 100] and site["palette"] == PALETTE
+        site["palette"].clear()
+        assert scale(view, "whole")["palette"] == PALETTE
+        before = region.color_property
+        view.active_selection.set([1, 5])
+        assert scale(view) == whole
+        with pytest.raises(ValueError, match="scale"):
+            rescale(view, whole, [0, 1], "whole")
+        rescale(view, site, [0, 200], "whole")
+        assert region.color_property == {**before, "value_range": [0, 200]}
+        assert view._atom_color_map[1] == PALETTE[1] and view._atom_color_map[2] == MISSING
+        assert view.active_selection.atom_indices == [1, 5]
+        assert scale(view) == whole
+        with pytest.raises(ValueError, match="scale"):
+            rescale(view, site, [0, 1], "whole")
+        assert view.history.undo()
+        assert view.regions["whole"].color_property == before
+        assert view.history.redo()
+        assert scale(view, "whole")["value_range"] == [0, 200]
+        rescale(view, scale(view), [0, 0.2])
+        assert view._atom_color_map[16] == PALETTE[2]
+        assert view._atom_color_map[6] == MISSING
+        assert view._atom_color_map[1] == PALETTE[1]
+        legends = [scale(view), scale(view, "whole")]
+        expected = view._atom_color_map.copy()
+        view.save_session(tmp_path / "scales.msv")
+        with msv.Viewer(view) as owner:
+            owner.save_project(tmp_path / "scales.msvp")
+    with msv.load_session(tmp_path / "scales.msv") as session, msv.load_project(tmp_path / "scales.msvp") as project:
+        for restored in [session, project.views[0]]:
+            assert restored._atom_color_map == expected
+            for tag, old in zip([None, "whole"], legends, strict=True):
+                current = scale(restored, tag)
+                assert current == {**old, "scale_id": current["scale_id"]}
+                with pytest.raises(ValueError, match="scale"):
+                    rescale(restored, old, [1, 2], tag)
+            restored.reset_all_colors()
+            assert scale(restored) is scale(restored, "whole") is None
+
+
+def test_studio_scale_is_bound_to_the_current_mapping_and_original_rows():
+    with msv.demo["dialanine"] as view:
+        mobility(view.whole)
+        old = scale(view)
+        apply_remove(view, selection=list(range(6)))
+        with pytest.raises(ValueError, match="scale"):
+            rescale(view, old, [1, 2])
+        current = scale(view)
+        assert current["total"] == 2 and current["missing"] == 1
+        before = view.whole.color_property
+        rescale(view, current, [0.1, 0.1])
+        assert view.whole.color_property == {**before, "value_range": [0.1, 0.1]}
+        assert before["source_indices"] == [2, 1]
+        assert set(view._atom_color_map.values()) == {PALETTE[0], MISSING}
+
+
+def test_studio_scale_respects_overlapping_layers_and_reused_tags():
+    with msv.demo["dialanine"] as view:
+        below = view.regions.add(atom_indices=[0, 1, 2], tag="back")
+        paint(below)
+        above = view.regions.add(atom_indices=[1], tag="front")
+        above.set_color("#cc1122")
+        rescale(view, scale(view, "back"), [0, 200], "back")
+        assert below.order < above.order
+        assert view._atom_color_map[1] == 0xCC1122
+        above.disable()
+        assert view._atom_color_map[1] == PALETTE[1]
+        retired = scale(view, "back")
+        below.delete()
+        paint(view.regions.add(atom_indices=[0, 1, 2], tag="back"))
+        with pytest.raises(ValueError, match="scale"):
+            rescale(view, retired, [0, 50], "back")
+        assert scale(view, "back")["value_range"] == [0, 100]
+
+
+def test_studio_scale_invalid_ranges_and_replacement():
+    with msv.demo["dialanine"] as view:
+        paint(view.whole, values=[None] * 3, palette=list(range(4096)))
+        old = scale(view)
+        assert old["total"] == old["missing"] == 3
+        assert old["palette_size"] == 4096 and len(old["palette"]) == 256
+        assert old["palette"][0] == 0 and old["palette"][-1] == 4095
+        for invalid in [
+            [],
+            [0],
+            [1, 0],
+            [False, 0],
+            [0, np.inf],
+            [np.nan, 1],
+            [0, "1"],
+            [-1e308, 1e308],
+            [0, 10**400],
+            None,
+        ]:
+            with pytest.raises(ValueError):
+                rescale(view, old, invalid)
+        assert scale(view) == old
+        rescale(view, old, [0, 1])
+        assert set(view._atom_color_map.values()) == {MISSING}
+        stale = scale(view)
+        paint(view.whole, value_range=[0, 1])
+        with pytest.raises(ValueError, match="scale"):
+            rescale(view, stale, [0, 10])
+        view.whole.reset_colors()
+        assert scale(view) is None
 
 
 def test_supplied_confidence_is_detached_and_never_inferred_from_b_factor():

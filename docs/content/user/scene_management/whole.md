@@ -77,6 +77,19 @@ display an entirely missing series. Physical bounds need compatible
 units. Unit-free scores such as supplied pLDDT can use `[0, 100]`.
 MolSysViewer never treats a B-factor column as confidence automatically.
 
+Open **Studio → Whole** and find **RMSF** in the colour controls.
+The legend shows the source, unit, scale and missing-data key. In this
+example one of the three mapped groups is missing. Group 0 contributes
+a measured zero. Groups outside the mapping do not enter that count.
+
+To compare two structures, set **Minimum** and **Maximum** in the unit
+shown on each legend, then choose **Apply range**. For example, 0 to
+0.4 nm corresponds to 0 to 4 Å. Use the same palette and missing colour
+on both views. Values outside the limits take the nearest endpoint
+colour. Equal limits use the first colour. The measurements stay unchanged.
+Use Undo to recover the previous range. Editing requires a live Python
+session. The Studio legend leaves an existing canvas legend intact.
+
 The experimental `color_property` returns a detached copy of the data,
 the unit, the scale and the palette. After extraction, compare `indices`
 with `source_indices` to trace surviving rows. Saving an MSV session

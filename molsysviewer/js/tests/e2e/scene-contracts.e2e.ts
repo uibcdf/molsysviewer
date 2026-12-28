@@ -406,6 +406,51 @@ async function run() {
     }
 
     // =========================================================================
+    console.log("[E2E scene-contracts] Scenario: rescale the same atoms with two live canvases");
+    {
+        const probes = await page.evaluate(async pdb => {
+            const w = window as BrowserWindow;
+            const a = w.__controller;
+            const host = document.createElement("div");
+            host.id = "second-scale";
+            host.style.cssText = "width:350px;height:300px;position:absolute;top:0;left:0";
+            document.body.appendChild(host);
+            const b = await w.Harness!.createController(host.id);
+            w.__controller = a;
+            const paint = (c: any, color: number) => c.handleMessage({
+                op: "set_atom_colors", atom_indices: [0], colors: [color], replace: false,
+            });
+            const read = () => {
+                const ref = [...a.state.globalReprs][0];
+                const repr = a.plugin.state.data.cells.get(ref).obj.data.repr;
+                const bytes = repr.renderObjects[0].values.tColor.ref.value.array;
+                return { color: w.Harness!.probeAtomColors(a, [0]).colors[0], bytes: Array.from(bytes.slice(0, 3)) };
+            };
+            try {
+                await b.handleMessage({ op: "load_structure_from_string", data: pdb, format: "pdb", label: "second" });
+                await a.handleMessage({ op: "set_whole_representation", representation: "spacefill" });
+                await paint(a, 0x06263f);
+                const first = read();
+                await paint(a, 0xffdd56);
+                const rescaled = read();
+                await paint(b, 0x239f95);
+                const other = w.Harness!.probeAtomColors(b, [0]).colors[0];
+                const concurrent = read();
+                await b.handleMessage({ op: "clear_all" });
+                return { first, rescaled, other, concurrent, afterClear: read() };
+            } finally {
+                await b.dispose();
+                host.remove();
+                await a.handleMessage({ op: "clear_atom_colors" });
+            }
+        }, PDB_TEXT);
+        const last = { color: 0xffdd56, bytes: [255, 221, 86] };
+        assert.deepStrictEqual(probes, {
+            first: { color: 0x06263f, bytes: [6, 38, 63] }, rescaled: last,
+            other: 0x239f95, concurrent: last, afterClear: last,
+        });
+    }
+
     console.log("[E2E scene-contracts] Scenario: a dynamic region tracks the trajectory");
     {
         await page.evaluate(async messages => {

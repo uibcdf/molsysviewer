@@ -3,7 +3,7 @@
 ## Resume in one page
 
 **2026-12-27 — [Consolidation before 1.0](pre_1_0_consolidation_plan.md).**
-Twenty-four of 31 tasks are verified at source level.
+Twenty-five of 31 tasks are verified at source level.
 The [C5 comparison](performance/opening_decision_20261226.md) keeps
 typed topology and [tab reuse](performance/topology_reuse_20261226.md)
 opt-in. The first-draw and one-second tab goals remain open.
@@ -23,9 +23,12 @@ states and a changed reference filter in a live notebook.
 [F1](pre_1_0_consolidation_plan.md#mapped-scalar-properties-f1)
 keeps supplied measurements, units and source indices with mapped
 Whole and region colours across edits and MSV/MSVP recovery.
-Resume with [F2](pre_1_0_consolidation_plan.md#f-properties-and-publication-figures).
-Use the recorded scale and missing-data colour for accessible Studio
-legends. Check live selection, editing and recovery with the same data.
+[F2](pre_1_0_consolidation_plan.md#scalar-scales-in-studio-f2)
+adds editable Studio legends, separate per-canvas colour tables and a
+test of native RGB updates across two controllers.
+Resume with [F3](pre_1_0_consolidation_plan.md#f-properties-and-publication-figures).
+Compose two named views with frozen frames, cameras and recorded scales
+before extending the comparison to four panels.
 The human walkthrough, editorial review and final installed pair remain deferred.
 
 **December 27 consumer fixes.** [BindingMT #414](archive/jupyter_camera_feedback.md)

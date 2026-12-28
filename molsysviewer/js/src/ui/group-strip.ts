@@ -2,7 +2,6 @@ import { ActiveSelectionItem, ActiveSelectionPayload, ActiveSelectionSetOperatio
 import { AddLabelMessage } from "../messages/viewer-messages";
 import { ContextMenuTarget } from "./context-menu";
 import { ResidueToClass, PhysicochemicalColorsHex } from "../themes/physicochemical-color";
-import { getPerAtomColor } from "../themes/per-atom-color";
 import { GroupStripDrag } from "./group-strip-drag";
 import { showGroupMarks, type GroupMarks } from "./group-strip-marks";
 import type { OnInteraction } from "./group-panel";
@@ -114,6 +113,7 @@ export class GroupStrip {
         private readonly onHover: OnHover,
         private readonly onContext: OnContext,
         private readonly onAnnotationContext: OnAnnotationContext,
+        private readonly atomColor?: (index: number) => number | undefined,
     ) {
         this.root = document.createElement("div");
         this.root.setAttribute("data-molsysviewer-group-strip", "true");
@@ -372,7 +372,7 @@ export class GroupStrip {
         button.setAttribute("aria-pressed", String(selected));
         const contextSelected = this.contextKey === key;
         const firstAtomIndex = item.atom_indices[0];
-        const customColorInt = firstAtomIndex !== undefined ? getPerAtomColor(firstAtomIndex) : undefined;
+        const customColorInt = firstAtomIndex !== undefined ? this.atomColor?.(firstAtomIndex) : undefined;
         let colorHex: string | null = null;
         if (customColorInt !== undefined) {
             colorHex = "#" + customColorInt.toString(16).padStart(6, "0");

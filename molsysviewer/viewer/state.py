@@ -785,7 +785,7 @@ class StateMixin:
                     self.set_figure_spec(figure_spec)
                 self._send_resolved_atom_colors(replay=True)
                 self._restore_region_isolation(isolated_region)
-                self._sync_whole_summary_runtime()
+                self._sync_color_summaries(any(key != "whole" for key in self._color_properties))
                 self._region_order_counter = max(
                     order_high_water_mark_before_import,
                     int(state.get("order_high_water_mark", 0)),

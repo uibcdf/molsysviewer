@@ -1,11 +1,7 @@
 import assert from "node:assert";
 import test from "node:test";
 
-import {
-    MsvPerAtomColorThemeProvider,
-    clearPerAtomColors,
-    setPerAtomColors,
-} from "../../src/themes/per-atom-color";
+import { perAtomColors } from "../../src/themes/per-atom-color";
 
 // Mol*'s type guards are shape checks (`kind === 'element-location'` /
 // `'bond-location'`), so locations can be built directly here.
@@ -18,10 +14,9 @@ function bondLocation(aUnit: any, aIndex: number): any {
 }
 
 function makeTheme() {
-    return MsvPerAtomColorThemeProvider.factory(
-        {} as any,
-        MsvPerAtomColorThemeProvider.defaultValues,
-    );
+    const store = perAtomColors({} as any);
+    store.set([7], [0xabcdef]);
+    return store.provider.factory({} as any, store.provider.defaultValues);
 }
 
 // A unit whose element array is NOT the identity — this is the multi-chain case
@@ -29,9 +24,6 @@ function makeTheme() {
 const UNIT = { elements: [5, 6, 7] };
 
 test("per-atom theme colors an atom using the model-level element index", () => {
-    clearPerAtomColors();
-    setPerAtomColors([7], [0xabcdef], true);
-
     const theme = makeTheme();
     // `element` is a model-level ElementIndex. Treating it as a position into
     // `unit.elements` (the previous behavior) would miss and fall back to the
@@ -40,9 +32,6 @@ test("per-atom theme colors an atom using the model-level element index", () => 
 });
 
 test("per-atom theme colors a bond from its first atom", () => {
-    clearPerAtomColors();
-    setPerAtomColors([7], [0xabcdef], true);
-
     const theme = makeTheme();
     // aIndex 2 → UNIT.elements[2] === 7. Without the Bond branch every bond
     // fell back to the base theme, making per-atom colors invisible on
@@ -51,9 +40,6 @@ test("per-atom theme colors a bond from its first atom", () => {
 });
 
 test("per-atom theme leaves uncolored atoms to the base theme", () => {
-    clearPerAtomColors();
-    setPerAtomColors([7], [0xabcdef], true);
-
     const theme = makeTheme();
     // element 6 has no entry, so it must not receive the mapped color
     assert.notStrictEqual(theme.color(elementLocation(UNIT, 6), false), 0xabcdef);

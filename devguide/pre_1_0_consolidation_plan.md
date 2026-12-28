@@ -10,13 +10,13 @@ and [candidate checklist](checkpoints.md#candidate-acceptance-checklist)
 still own release evidence. No tag, dependency floor or final producer
 pair has been selected here.
 
-**24 of 31 verified. Next is [F2](#f-properties-and-publication-figures).**
-Start with [mapped scalar properties](#mapped-scalar-properties-f1)
-and the [Whole and region summaries](../molsysviewer/viewer/regions.py).
-Use the recorded palette, bounds, units, mask and source for an
-accessible Studio legend. Keep scientific values in Python. Exercise
-the legend on supplied pLDDT, equivalent RMSF units and a separate
-provider series before and after selections, edits and MSV/MSVP recovery.
+**25 of 31 verified. Next is [F3](#f-properties-and-publication-figures).**
+Start from [two named views](#comparison-recovery-and-export-d4) and
+the [existing publication workflow](../molsysviewer/figures.py).
+Prove the pair first, then extend to four panels. Freeze the source,
+frame, camera and full [property scale](#scalar-scales-in-studio-f2)
+of each view before rendering. Use the stored palette for publication.
+The small Studio preview alone cannot establish a shared scale.
 The [C5 decision](performance/opening_decision_20261226.md)
 keeps both experimental topology switches off.
 
@@ -132,7 +132,7 @@ after D4 and F2. [Properties #408](https://git.uibcdf.org/MolI/molsysviewer/issu
 | ID | Work and acceptance | State |
 | --- | --- | --- |
 | F1 | Reuse existing colour and property APIs for an explicitly mapped scalar series by atom, group or residue. Record source, domain, units, mask and range. Validate remapping, missing values, constant fields and collisions. Never infer confidence from a B-factor column. | verified |
-| F2 | Add a Studio scale, accessible legend and missing-data key. Test supplied pLDDT, RMSF in two unit conventions, and a provider-owned energy or mobility series. Restore exactly after selection, edits and MSV/MSVP recovery. | open |
+| F2 | Add a Studio scale, accessible legend and missing-data key. Test supplied pLDDT, RMSF in two unit conventions, and a provider-owned energy or mobility series. Restore exactly after selection, edits and MSV/MSVP recovery. | verified |
 | F3 | Compose a pair and a four-panel figure from named views. Freeze every source, frame and camera before rendering. Add panel letters, consistent scales, dimensions, DPI, margins, transparency and independent or shared legends. Check clipping and contrast on light and dark backgrounds. | open |
 | F4 | Reuse native capture and the existing optional Blender/Cycles route. Specify supported content and disclose omissions before export. Abort on stale or failed panels. Save a portable recipe with per-panel provenance and output settings. Keep Blender optional. | open |
 | F5 | Regenerate a comparative figure and a property plate in a fresh process. Verify pixels under a fixed renderer and semantic witnesses across renderers. Include camera, atom identity, colours, labels, legend bounds, panel order, output dimensions and missing values in the test. | open |
@@ -788,8 +788,59 @@ The editable PyUnitWizard version string still reported
 python -B -m pytest --receptor=llm tests/test_scalar_properties.py tests/test_scalar_color_units.py
 ```
 
-[Forgejo #408](https://git.uibcdf.org/MolI/molsysviewer/issues/408)
-remains open for the Studio controls and accessible legend in F2.
+### Scalar scales in Studio (F2)
+
+On December 27, [#408](archive/mapped_scalar_properties.md) received
+the [Studio legend](../molsysviewer/js/src/ui/panels/scalar-legend.ts).
+The first three Python probes found no scale in either summary.
+[Whole and Regions](../molsysviewer/viewer/regions.py) now project the
+recorded unit and bounds, source, colour key and missing counts. Keep
+the [owner and recovery rules](scene_contracts.md#b6-layer-lifecycle).
+No additional public Python method or scientific calculation is needed.
+
+| Control | Observation |
+| --- | --- |
+| [Live JupyterLab](../tests/_jupyter_scalar_properties.mjs) | On pentalanine, Enter rejected reversed limits and then applied 0–200 to supplied pLDDT. Atom 0 changed from yellow to teal. Measured zero and missing retained separate RGBs. The source containing markup remained text. |
+| Units | MolSysMT RMSF on source structures 0, 8, 3 gave three distinct, matching colours for 0–0.6 nm and 0–6 Å. The first trial with 0.4 nm clipped two values. A supplied group energy example resolved bounds of ±1 kcal/mol in kJ/mol and preserved its missing row and measured zero after rescaling. A fully missing fixed scale disclosed the absence of measurements. |
+| [Recovery](../tests/test_scalar_properties.py) | After selection and an edit from 62 to 61 atoms the notebook reopened MSV on the same widget. Wait for the replacement native structure, since Python can finish before the canvas loads. Both legends, the records and sampled texture agreed. Headless MSV and MSVP restored both owners, including a region named `whole`. The live IDs changed. |
+| [Mol* colour texture](../molsysviewer/js/tests/e2e/scene-contracts.e2e.ts) | The old map returned the updated colour but the texture stayed at RGB (6, 38, 63). A second controller in the same page overwrote the first map and clearing it removed both. A plugin-local provider and explicit colour revision now keep RGB (255, 221, 86) through both operations. |
+| Guard sensitivity | In isolated copies, bypassing stale IDs, range validation and layer precedence failed four Python tests. Accepting reversed bounds failed the [JavaScript summary test](../molsysviewer/js/tests/unit/state-handler.test.ts). |
+
+The installed npm input was Mol* 5.13.1. The upstream reference
+`master` at `3e4c9b428bbad63f6719e007d5468bd69260eebf` was separate.
+Both the installed code and tag `v5.13.1` at `a4e9cc79415213263090ee47bf380d2a33e0118e`
+compare theme properties in `ColorTheme.areEqual`.
+
+Linux with Python 3.14.10 passed 287 focused tests, a separate
+five-case live notebook test and 481 reporting and documentation checks.
+All 769 finished setup, call and teardown with no skips. The functional
+run reported two warnings for an unregistered native option and overlapping
+regions. With the F1 scientific inputs, path and hash checks covered
+2,031 modules in the real kernel and 2,122 in the functional process.
+TypeScript and 88 selected JavaScript tests passed. Browser checks in Chrome 159
+used WebGL2 with SwiftShader. The runtime SHA-256 was
+`28fe3b4a81f251437bea97a702e0e0f9fb343e0848ae6ae18df433898bedca1a`.
+These checks cover source behaviour. Human review, hosted CI, full
+suites and installed release qualification remain separate.
+
+Repeat the affected paths from the repository root.
+
+```bash
+python -B -m pytest --receptor=llm tests/test_scalar_properties.py tests/test_panel_action_dispatch.py
+(
+    cd molsysviewer/js
+    npm run build:runtime
+    npx --no-install tsc --noEmit
+    npm run build:harness
+    npm run build:e2e:all
+    for test in scene-contracts source-atom-indices group-panel-interaction region-subpanel hierarchy-interaction
+    do
+        node "tests/e2e/$test.e2e.js" || exit 1
+    done
+)
+MOLSYSVIEWER_JUPYTER_TEST=1 python -B -m pytest --receptor=llm \
+    tests/test_jupyter_live_capture.py::test_live_scalar_scales_and_recovery
+```
 
 ### MolSysMT tools discovery (G2)
 

@@ -1,5 +1,6 @@
 import type { InteractionFrame, InteractionSeries, InteractionSummariesMessage, InteractionInspection, InteractionInterfaceReport, ContactPersistenceReport } from "../managers/handlers/interaction-handlers";
 import type { BoxDisplayProjection } from "./box-display";
+import type { ScalarScale } from "./scalar-scale";
 import type { PlaybackSnapshot } from "./visual-state-snapshot";
 import type { MoviePanelState } from "../ui/panels/movie-panel";
 // src/messages/viewer-messages.ts
@@ -577,6 +578,7 @@ export type SetRegionSummariesMessage = {
         representation_params?: Record<string, unknown>;
         overlap_tags?: string[];
         available_attributes?: string[];
+        scalar_scale?: ScalarScale;
     }>;
     representations?: string[];
     presets?: string[];
@@ -603,6 +605,7 @@ export type SetWholeSummaryMessage = {
     color_scheme?: string | null;
     scene_style_name?: string | null;
     available_attributes?: string[];
+    scalar_scale?: ScalarScale;
     color_schemes?: string[];
     inheriting_region_count?: number;
     none_state_region_count?: number;

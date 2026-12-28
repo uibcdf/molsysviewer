@@ -3155,6 +3155,7 @@ class View(
         self, owner: str, colors: dict[int, int], *, bump: Region | None = None, scalar: dict | None = None
     ) -> None:
         previous = dict(self._atom_color_map)
+        refresh_regions = owner != "whole" and (scalar is not None or owner in self._color_properties)
         if scalar is None:
             self._color_properties.pop(owner, None)
         else:
@@ -3163,24 +3164,30 @@ class View(
         if bump is not None:
             self._bump_region_order(bump)
         self._send_atom_color_delta(previous)
-        self._sync_whole_summary_runtime()
+        self._sync_color_summaries(refresh_regions)
+
+    def _sync_color_summaries(self, refresh_regions: bool) -> None:
+        if refresh_regions:
+            self._sync_region_summaries_runtime()
+        else:
+            self._sync_whole_summary_runtime()
 
     def _update_atom_color_layer(self, owner: str, colors: dict[int, int], *, bump: Region | None = None) -> None:
         previous = dict(self._atom_color_map)
-        self._color_properties.pop(owner, None)
+        removed = self._color_properties.pop(owner, None)
         layer = self._atom_color_layers.setdefault(owner, {})
         layer.update(colors)
         if bump is not None:
             self._bump_region_order(bump)
         self._send_atom_color_delta(previous)
-        self._sync_whole_summary_runtime()
+        self._sync_color_summaries(owner != "whole" and removed is not None)
 
     def _clear_atom_color_layer(self, owner: str) -> None:
         previous = dict(self._atom_color_map)
-        self._color_properties.pop(owner, None)
+        removed = self._color_properties.pop(owner, None)
         self._atom_color_layers[owner] = {}
         self._send_atom_color_delta(previous)
-        self._sync_whole_summary_runtime()
+        self._sync_color_summaries(owner != "whole" and removed is not None)
 
     def _drop_atom_color_layer(self, owner: str) -> None:
         previous = dict(self._atom_color_map)
@@ -3644,10 +3651,11 @@ class View(
     def reset_all_colors(self, skip_digestion: bool = False) -> None:
         """Clear every per-atom colour override on the canvas."""
         self._atom_color_layers = {"whole": {}}
+        refresh_regions = any(key != "whole" for key in self._color_properties)
         self._color_properties.clear()
         self._atom_color_map.clear()
         self._send({"op": "clear_atom_colors"})
-        self._sync_whole_summary_runtime()
+        self._sync_color_summaries(refresh_regions)
 
     # --- Export helpers for docs/notebooks ---
 

@@ -1,5 +1,6 @@
 # Archived implementation plans
 
+- [Forgejo #408 · Mapped scalar properties](mapped_scalar_properties.md) — Whole and static regions retain explicit data, units, missing rows and editable Studio scales across recovery.
 - [Forgejo #415 · Native panel handles](native_panel_handle_feedback.md) — Embedded controllers report each close and direct panel switch exactly once.
 - [Forgejo #414 · Jupyter camera feedback](jupyter_camera_feedback.md) — Delayed feedback from an earlier draw cannot replace a newer explicit camera.
 - [Forgejo #411 · Interaction editor after replacement](interaction_editor_replacement.md) — Studio retires the previous interaction draft when its set, analysis or system is replaced.

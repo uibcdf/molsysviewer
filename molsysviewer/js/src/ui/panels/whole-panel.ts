@@ -1,4 +1,5 @@
 import type { WholeDetails, WholeSummary } from "../group-panel";
+import { scalarLegend } from "./scalar-legend";
 import { nameControls, makeButton, makeSectionHeader, makeStyledSelect, scalarColorRangeFromInput } from "./ui-helpers";
 import { PanelContext, StudioPanel } from "./types";
 import {
@@ -76,7 +77,7 @@ export class WholePanel implements StudioPanel {
 
     private readonly colorCopy?: StudioPythonCopy;
 
-    constructor(private readonly ctx: PanelContext, hasAuthority: boolean) {
+    constructor(private readonly ctx: PanelContext, private readonly hasAuthority: boolean) {
         if (hasAuthority) this.colorCopy = new StudioPythonCopy(ctx, "copy_whole_colors_python", "whole", "Python atom colors");
     }
 
@@ -455,6 +456,9 @@ export class WholePanel implements StudioPanel {
         attrWrap.appendChild(range);
         attrWrap.appendChild(commit);
         section.appendChild(row("Colour by", attrWrap));
+        if (summary.scalar_scale) {
+            section.appendChild(scalarLegend(summary.scalar_scale, this.hasAuthority ? this.ctx : undefined));
+        }
         if (summary.has_atom_colors && this.colorCopy) {
             section.appendChild(row("Atom colors", this.colorCopy.rowControls("whole", "Copy Python for atom colors")));
         }

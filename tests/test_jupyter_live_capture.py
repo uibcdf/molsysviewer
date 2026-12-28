@@ -560,6 +560,18 @@ def test_live_jupyter_controller_release(tmp_path):
 
 
 @pytest.mark.jupyter_runtime
+def test_live_scalar_scales_and_recovery(tmp_path):
+    if os.environ.get("MOLSYSVIEWER_JUPYTER_TEST") != "1":
+        pytest.skip("Select MOLSYSVIEWER_JUPYTER_TEST=1 for the live Studio and kernel.")
+    output = tmp_path / "scalar-properties"
+    run = runpy.run_path(str(Path(__file__).with_name("_jupyter_live_capture.py")))["run"]
+    assert run(output, profile="scalar-properties") == 0, f"Scalar scale diagnostics in {output}"
+    receipt = json.loads((output / "command-result.json").read_text())
+    assert receipt["browser_summary"]["scalar_property_cases"] == 5
+    assert receipt["process_cleanup"]["survivors"] == receipt["process_cleanup"]["errors"] == []
+
+
+@pytest.mark.jupyter_runtime
 def test_live_popup_step_before_session_save(tmp_path):
     if os.environ.get("MOLSYSVIEWER_JUPYTER_TEST") != "1":
         pytest.skip("Select MOLSYSVIEWER_JUPYTER_TEST=1 for the real notebook and popup.")

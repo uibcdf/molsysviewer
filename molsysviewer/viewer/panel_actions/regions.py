@@ -104,6 +104,11 @@ def reset_region_representation(view: Any, content: Mapping[str, Any]) -> None:
     _region(view, content, "reset_region_representation").reset_representation(skip_digestion=True)
 
 
+def rescale_region_property(view: Any, content: Mapping[str, Any]) -> None:
+    region = _region(view, content, "rescale_region_property")
+    region._rescale_property(content.get("scale_id"), content.get("value_range"))
+
+
 def color_region_by_attribute(view: Any, content: Mapping[str, Any]) -> None:
     attribute = content.get("attribute")
     if not isinstance(attribute, str) or not attribute.strip():
@@ -310,6 +315,7 @@ HANDLERS = {
     "compose_regions": compose_regions,
     "reset_region_representation": reset_region_representation,
     "color_region_by_attribute": color_region_by_attribute,
+    "rescale_region_property": rescale_region_property,
     "reset_region_colors": reset_region_colors,
     "duplicate_region": duplicate_region,
     "show_all_regions": show_all_regions,

@@ -40,6 +40,10 @@ def set_whole_color_scheme(view: Any, content: Mapping[str, Any]) -> None:
     view.whole.set_color_scheme(scheme.strip(), skip_digestion=True)
 
 
+def rescale_whole_property(view: Any, content: Mapping[str, Any]) -> None:
+    view.whole._rescale_property(content.get("scale_id"), content.get("value_range"))
+
+
 def color_whole_by_attribute(view: Any, content: Mapping[str, Any]) -> None:
     attribute = content.get("attribute")
     if not isinstance(attribute, str) or not attribute.strip():
@@ -144,6 +148,7 @@ HANDLERS = {
     "focus_whole": focus_whole,
     "set_whole_color_scheme": set_whole_color_scheme,
     "color_whole_by_attribute": color_whole_by_attribute,
+    "rescale_whole_property": rescale_whole_property,
     "copy_whole_colors_python": copy_whole_colors_python,
     "reset_whole_colors": reset_whole_colors,
     "reset_all_colors": reset_all_colors,
