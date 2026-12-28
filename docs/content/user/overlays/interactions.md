@@ -406,3 +406,74 @@ Save the comparison with `view.save_session("contact.msv")`. When you
 reopen it, the plot retains the original counts and coverage. If you
 change the filter, reopen the persistence map to inspect the new sample.
 The saved plot still describes the original one.
+
+## Comparing two interfaces
+
+In the development version, choose **Compare interfaces** on a saved
+interaction set. Pick a reference set from this view or another tab in
+the same live notebook output. Check that the two methods, search scopes
+and filters answer the question you have in mind. For example, a pair
+can disappear simply because one filter excludes its interaction family.
+
+1. Read the loaded group indices in square brackets on each persistence
+   map. Enter a one-to-one **Group map** such as `0:3, 249:251` to match
+   group 0 to group 3 and group 249 to group 251. A residue number can
+   occur on several chains. Use the index in the loaded system.
+2. Leave the weights blank to give each structure weight one. To change
+   either side, enter one nonnegative value per loaded structure, including
+   those outside the filter. The two lists can have different lengths.
+3. Choose **Compare stored interfaces**. The table shows up to 20
+   interchain pairs. Hover over the indices for residue names. Δ is
+   reference minus primary in percentage points. **Download CSV** and
+   **Download JSON** include the entire comparison. Use **Refresh sets**
+   after editing a reference.
+
+Each side counts a pair once per structure with at least one matching
+observation. Only sampled, evaluated structures contribute their weights
+to the denominator. For example, suppose a pair has three observations
+in the first structure, zero in the second, an unevaluated third and
+an excluded fourth. Its persistence is 1/2 with uniform weights and 2/3
+with `2,1,50,100`. The change is +16.67 percentage points after rounding.
+The persistence map's minimum has no effect on the comparison.
+
+**Unmatched** means that the mapping omits a group. **Undefined** means
+that the evaluated weight is zero. A mapped pair with zero persistence
+had no matching observation with positive weight in that sample. The
+comparison includes pairs observed on at least one side. It neither
+aligns coordinates nor pairs frames.
+
+### Checking an interface after reopening
+
+Download the {download}`TcTIM script <../cookbook/tctim_interface_figure.py>`
+alongside your notebook. This example uses the real 1TCD structure and
+an 8 Å Cα distance cutoff between chains A and B without periodic wrapping.
+The group indices correspond directly because the second view reopens
+the very same system. Choose a new output directory each time.
+
+```python
+from tctim_interface_figure import prepare_scene
+
+with msv.demo["1TCD"] as primary:
+    prepare_scene(primary)
+    rows = primary.interactions.interface_report("interface")["residues"]
+    mapping = [(row["group_index"], row["group_index"]) for row in rows]
+    primary.save_session("tctim.msv")
+    with msv.load_session("tctim.msv") as reopened:
+        comparison = primary.interactions.compare_interfaces(
+            "interface", reopened.interactions["interface"],
+            group_pairs=mapping, output_directory="tctim-comparison",
+        )
+
+assert len(comparison["pairs"]) == 103
+assert all(pair["reference_minus_primary"] == 0 for pair in comparison["pairs"])
+```
+
+`comparison.json` holds the explicit mapping, the two filters, methods,
+units, search scopes, source indices, participant atoms and individual
+observations. In `contacts.csv`, join the two sides by `pair_index`.
+Each row describes one loaded structure on one side. `other_group_indices`
+follows the order in `group_indices`. A blank count distinguishes an
+unevaluated or excluded structure from an evaluated zero. If a side has
+no pairs, rows marked `coverage` still describe its sample. Both exports
+read saved observations and require MolSysMT's `temporal_presence` and
+`to_page` methods. You can reopen and compare without the original detector.

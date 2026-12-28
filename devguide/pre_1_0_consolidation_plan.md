@@ -10,13 +10,13 @@ and [candidate checklist](checkpoints.md#candidate-acceptance-checklist)
 still own release evidence. No tag, dependency floor or final producer
 pair has been selected here.
 
-**22 of 31 verified. Next is [E4](#e-reproducible-studio-and-interaction-analysis).**
-Start with [the TcTIM fixture](../devtools/benchmarks/tctim_interface_fixture.py),
-[the saved contact tests](../tests/test_interaction_contacts.py) and
-the [explicit correspondence checks](#explicit-correspondence-d3).
-Compare two interfaces using the declared mapping. Keep unmatched groups
-visible. Verify the CSV and JSON against the stored analysis after MSV
-reopening, including all four coverage states and both weightings.
+**23 of 31 verified. Next is [F1](#f-properties-and-publication-figures).**
+Start with [whole-system colours](../molsysviewer/whole.py),
+[region colours](../molsysviewer/regions.py) and the
+[scalar unit tests](../tests/test_scalar_color_units.py).
+Trace how `set_color_by_values` maps groups to atoms and how an edit
+remaps the resulting RGB layer. Preserve the declared scalar values,
+units, masks and correspondence so F2 can reproduce the scale.
 The [C5 decision](performance/opening_decision_20261226.md)
 keeps both experimental topology switches off.
 
@@ -120,7 +120,7 @@ Start E1 and E3 independently after A. Use the [product boundary](core_and_addon
 | E1 | Inventory existing Copy Python actions. Provide equivalent source for selections, styling, measurements and camera settings. Store typed operations and literal values. Reject unrepresentable actions with an explanation. Never execute code supplied by a project. | verified |
 | E2 | Extend replay to comparisons, filters, figures and Movie. Carry source maps, relevant software identities and units. Run copied code independently against the declared input and compare the recovered state. Include quoted titles and hostile text as inert data. | verified |
 | E3 | Connect sortable contacts and a residue matrix to the same named result. Link rows, cells, plots and canvas picks in both directions. Preserve occurrence IDs across duplicate pairs, thresholds, families, residues, multiple models and temporal scope. | verified |
-| E4 | Compare interfaces with explicit maps and export CSV plus JSON containing units, weights, filters, provenance and coverage. Prove the TcTIM 50% and 66.67% examples. Keep present, evaluated-absent, unevaluated and excluded states separate. Repeat after reopening with the calculation provider unavailable. | open |
+| E4 | Compare interfaces with explicit maps and export CSV plus JSON containing units, weights, filters, provenance and coverage. Prove the TcTIM 50% and 66.67% examples. Keep present, evaluated-absent, unevaluated and excluded states separate. Repeat after reopening with the calculation provider unavailable. | verified |
 
 ## F. Properties and publication figures
 
@@ -676,6 +676,69 @@ Repeat the central checks with the same source inputs.
 python -B -m pytest --receptor=llm tests/test_interaction_contacts.py tests/test_interactions_scene.py
 (cd molsysviewer/js && npm run build:runtime && npm run build:e2e:all \
     && node tests/e2e/interactions-subpanel.e2e.js --contact-persistence)
+```
+
+### Comparing stored interfaces (E4)
+
+On December 27 the [first TcTIM comparison](../tests/test_interface_comparison.py)
+raised `AttributeError` on `view.interactions.compare_interfaces`.
+The [public inventory](../devtools/public_api_contract_baseline.json)
+now includes this single experimental addition. [The implementation](../molsysviewer/_private/interface_comparison.py)
+uses the two saved filters and a declared one-to-one mapping of loaded
+group indices. MolSysMT supplies the sparse presence reduction and the
+occurrence pages. MolSysViewer keeps interchain pairs observed on either
+side. The difference is reference minus primary. No alignment, matching
+by residue number or frame pairing takes place.
+
+| Check | Result |
+| --- | --- |
+| [Synthetic TcTIM observations](../devtools/benchmarks/tctim_interface_fixture.py) | Three parallel observations in one sampled structure and zero in another gave 1/2. Weights of 2 and 1 gave 2/3. The unevaluated and excluded structures contributed neither 50 nor 100. The report matched after reopening with the calculation catalogue and hydrophobic detector disabled. CSV and JSON retained source frames 4, 9, 18 and 25, occurrence IDs, filters and nm distances. |
+| [Measured TcTIM geometry](../docs/content/user/cookbook/tctim_interface_figure.py) | An independent distance check confirmed 103 interchain Cα contacts among 68 groups within 8 Å on 1TCD. Reopening without the distance calculator recovered every pair and measurement. The hydrophobic detector required a declaration of complete connectivity which this input lacked. The geometric calculation makes no chemical assignment. |
+| [Python and Studio](../docs/content/user/overlays/interactions.md#comparing-two-interfaces) | A partial map left both unmatched sides explicit. A mapped absence had zero numerator. Zero evaluated weight left the fraction undefined. Tests covered a reordered structure axis, 203 parallel observations across a page boundary, quoted CSV metadata, empty coverage, an obsolete set, output limits and rollback on a failed second write. |
+| [Browser](../molsysviewer/js/tests/e2e/interactions-subpanel-scenarios.ts) | Chromium reopened the saved fixture, rejected duplicate indices and displayed 50%, 66.67% and +16.67 percentage points. Both downloads matched the original response byte for byte. Switching reference discarded its map and weights. Replaying the earlier response did not restore its downloads. |
+| [Live JupyterLab](../tests/test_tab_comparison.py) | The kernel reopened both MSVs with calculation disabled. Changing the peer filter invalidated its token. A new choice yielded 50% versus 0% and −50 percentage points. The downloaded JSON matched the Python report including the peer's source frames 14, 19, 28 and 35. The peer never needed a widget. Cleanup left no survivors among 18 processes. |
+
+Two test setup errors preceded that live result. In a fresh kernel the
+fixture hid MolSysMT's lazy module before disabling its detector. The
+runner now checks the actual cell outcome. It then tried to click the
+hidden close control on a floating panel. It now opens Studio through
+the notebook's visible controls. The [kernel fixture](../tests/_jupyter_collection_interfaces.py)
+checks its actual module origins and hashes before and after the comparison.
+The existing tab comparison also passed with the shared cell runner,
+including 1,441 mapped atoms, two recovered cameras and a reference pick.
+Removing safeguards in isolated copies failed seven Python cases and
+one JavaScript case, including the excluded frame, a lost occurrence at
+the page boundary, duplicate group indices and the changed peer filter.
+
+The [limits](../docs/content/developer/public_api.md) apply before writing
+and the browser receives a maximum of 4 MiB across the two files. A
+reference can carry a different search scope. Absence describes the
+filtered observations on that side. Retain the JSON for the complete
+mapping and scope. The broader designs in [#9](https://git.uibcdf.org/MolI/molsysviewer/issues/9)
+and [#17](https://git.uibcdf.org/MolI/molsysviewer/issues/17) remain open.
+
+The [C1 MolSysMT source and native module](performance/opening_baseline_20261226.md)
+on Linux/Python 3.14.10 passed 274 functional checks and 481 documentation
+and reporting checks. The additional harness selection passed 49 tests and
+skipped its independent opt-in work-file and Cycles profiles. The runtime
+build, both TypeScript checks, 178 JavaScript tests and the interaction
+lifecycle under Chromium with SwiftShader passed. Verified origins and
+hashes covered 2,194 modules in functional pytest, 2,031 in the browser
+fixture process, 2,032 in the independent interaction guide and 1,797
+in the successful Jupyter kernel. The widget reported SHA-256
+`98dde7a3bf23f0bdf4b3fc802dfe7b245efeaf5811829db76d08d95d7c407b4d`.
+Editable and distribution metadata still differ as in E2. This is source
+validation. Hosted CI, full suites, human review and the installed pair
+remain separate.
+
+Repeat with the same sources and a matching runtime.
+
+```bash
+python -B -m pytest --receptor=llm tests/test_interface_comparison.py
+(cd molsysviewer/js && npm run build:runtime && npm run build:e2e:all \
+    && node tests/e2e/interactions-subpanel.e2e.js --compare-interfaces)
+MOLSYSVIEWER_JUPYTER_TEST=1 python -B -m pytest --receptor=llm \
+    tests/test_tab_comparison.py::test_compare_interfaces_in_jupyterlab
 ```
 
 ### MolSysMT tools discovery (G2)

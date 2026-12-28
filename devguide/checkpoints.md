@@ -3,7 +3,7 @@
 ## Resume in one page
 
 **2026-12-27 — [Consolidation before 1.0](pre_1_0_consolidation_plan.md).**
-Twenty-two of 31 tasks are verified at source level.
+Twenty-three of 31 tasks are verified at source level.
 The [C5 comparison](performance/opening_decision_20261226.md) keeps
 typed topology and [tab reuse](performance/topology_reuse_20261226.md)
 opt-in. The first-draw and one-second tab goals remain open.
@@ -16,9 +16,13 @@ camera. [E2](pre_1_0_consolidation_plan.md#replaying-studio-operations-against-a
 adds guarded replay of comparisons, interaction filters, figures and Movie.
 [E3](pre_1_0_consolidation_plan.md#linking-contact-observations-in-studio-e3)
 links contact IDs, the residue matrix, plots and canvas inspection.
-Resume with [E4](pre_1_0_consolidation_plan.md#e-reproducible-studio-and-interaction-analysis).
-Compare explicitly mapped interfaces and check CSV and JSON exports against
-the reopened TcTIM results at 50% and 66.67% with calculation disabled.
+[E4](pre_1_0_consolidation_plan.md#comparing-stored-interfaces-e4)
+compares explicitly mapped interchain pairs and exports CSV and JSON.
+The reopened TcTIM controls covered 50% and 66.67%, all four coverage
+states and a changed reference filter in a live notebook.
+Resume with [F1](pre_1_0_consolidation_plan.md#f-properties-and-publication-figures).
+Preserve scalar values, units, source, range and missing-data masks
+through explicit mapping to atom, group or residue colours.
 The human walkthrough, editorial review and final installed pair remain deferred.
 
 **BindingMT #413 is resolved in development.** For its retest use

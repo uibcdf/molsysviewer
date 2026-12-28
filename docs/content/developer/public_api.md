@@ -892,6 +892,25 @@ remain uncertified. Scientific inspector
 pages require a live Python session; static HTML contains compiled geometry,
 not the complete scientific observation table.
 
+The experimental
+[`view.interactions.compare_interfaces`](../user/overlays/interactions.md#comparing-two-interfaces)
+accepts a primary set tag and a live reference `InteractionSet`.
+`group_pairs` is an explicit one-to-one list of loaded group index pairs.
+Each input uses its own filter, structure axis and weights. MolSysMT
+provides the sparse `temporal_presence` reduction and the `to_page`
+occurrence IDs. MolSysViewer joins interchain observations by canonical
+group indices, retaining the original measurements and units. It returns
+a detached `molsysviewer.interface-comparison@1` dictionary. The operation
+leaves both views unchanged. The optional `output_directory` must be new
+with an existing parent. It receives `comparison.json` and `contacts.csv`.
+
+The limits are 50,000 filtered observations and 100,000 structures per
+side, 100,000 pair-structure entries across both sides and 16,384
+participant atoms per page of up to 200 occurrences. The two serialized
+files together may occupy up to 64 MiB in Python or 4 MiB in Studio.
+Larger exports raise before writing. These limits do not bound resident
+memory. The operation retains both analyses and materializes the report.
+
 A structural removal that damages a fixed selection keeps a broken set;
 `set_filter` explicitly repairs it. Calculation parameters are immutable:
 calculate a new named analysis to change a cutoff. Studio edits styles and

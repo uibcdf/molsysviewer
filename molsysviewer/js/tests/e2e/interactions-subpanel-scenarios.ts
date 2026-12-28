@@ -564,6 +564,81 @@ async function checkLinkedContacts(page: Page) {
     console.log("[E2E contacts] Mesh, sorted IDs, paged matrix, chart and selected atoms passed");
 }
 
+async function checkInterfaceComparison(page: Page) {
+    const family = "interface_comparison";
+    const fixture = await bridge([], family);
+    await freshController(page);
+    await apply(page, fixture.initial_messages);
+    await page.locator('[data-molsysviewer-group-panel-toggle="true"]').click();
+    await page.locator('[data-molsysviewer-group-panel-tab="interactions"]').click();
+    const card = page.locator('[data-molsysviewer-interaction-set="interface"]');
+    const latest = (action: string) => page.evaluate(action => [...(window as any).__messages].reverse()
+        .find((m: any) => m.action === action), action);
+    const respond = async (action: string) => {
+        const event = await latest(action);
+        assert.ok(event, `Missing ${action}`);
+        const batch = (await bridge([event], family)).message_batches[0];
+        assert.ok(batch.length, `Missing reply to ${action}`);
+        await apply(page, batch);
+        return batch;
+    };
+    await card.getByRole("button", { name: "Compare interfaces", exact: true }).click();
+    await respond("list_interface_sets");
+    const select = card.getByRole("combobox", { name: "Reference interaction set" });
+    await select.waitFor();
+    const choices = await select.locator("option").allTextContents();
+    const index = choices.findIndex(text => text.includes("· interface ("));
+    assert.equal(choices.length, 2);
+    assert.ok(index >= 0);
+    if (await select.inputValue() !== await select.locator("option").nth(index).getAttribute("value")) {
+        await select.selectOption({ index });
+    }
+    const map = card.locator('[data-molsysviewer-interface-field="map"]');
+    const right = card.locator('[data-molsysviewer-interface-field="right"]');
+    const go = card.getByRole("button", { name: "Compare stored interfaces" });
+    await map.fill("0:0, 249:0");
+    await go.click();
+    assert.match(await card.innerText(), /only once/);
+    assert.equal(await latest("compare_interfaces"), undefined);
+    await map.fill("0:0, 249:249");
+    await right.fill("2,1,50,100");
+    await go.click();
+    const batch = await respond("compare_interfaces");
+    const files = batch.find((m: any) => m.interface_files)?.interface_files;
+    assert.ok(files);
+    const table = card.getByRole("table", { name: "Interface persistence comparison" });
+    await table.waitFor();
+    assert.deepEqual(await table.locator("tbody td").allTextContents(),
+        ["0 × 249 · 50%", "0 × 249 · 66.67%", "16.67"]);
+    assert.match(await table.locator("tbody td").first().getAttribute("title") ?? "", /A .*\[0\] × B .*\[249\]/);
+    assert.match(await card.innerText(), /Reference · interface_fixture · 2\/3 evaluated · weight 3/);
+    for (const [label, name] of [["CSV", "contacts.csv"], ["JSON", "comparison.json"]]) {
+        const pending = page.waitForEvent("download");
+        await card.getByRole("button", { name: "Download " + label }).click();
+        const file = await pending;
+        assert.equal(file.suggestedFilename(), name);
+        const parts: Buffer[] = [];
+        for await (const chunk of await file.createReadStream()) parts.push(chunk);
+        const content = Buffer.concat(parts).toString("utf8");
+        await file.delete();
+        assert.equal(content, files[name]);
+        if (label === "JSON") {
+            const report = JSON.parse(content);
+            assert.deepEqual(report.reference.coverage.map((row: any) => row.source_frame), [4, 9, 18, 25]);
+            assert.deepEqual(report.pairs[0].reference.frames.map((row: any) => row.status),
+                ["observed", "evaluated-absent", "unevaluated", "excluded"]);
+        } else assert.match(content, /evaluated-absent/);
+    }
+    await select.selectOption({ index: 1 - index });
+    await table.waitFor({ state: "detached" });
+    assert.equal(await map.inputValue(), "");
+    assert.equal(await right.inputValue(), "");
+    await apply(page, batch);
+    assert.equal(await table.count(), 0, "a stale response must not restore a previous comparison");
+    assert.equal(await card.getByRole("button", { name: "Download CSV" }).count(), 0);
+    console.log("[E2E interface comparison] reopened TcTIM, map, weights, downloads and invalidation passed");
+}
+
 async function checkContactPersistence(page: Page, requireProvider: boolean) {
     const family = "contact_persistence";
     const fixture = await bridge([], family);
@@ -666,6 +741,7 @@ async function checkContactPersistence(page: Page, requireProvider: boolean) {
     assert.equal(await minimum.inputValue(), "60");
     assert.equal(await pair.innerText(), "66.67%");
     console.log("[E2E contact persistence] weighted map, source frames, stale response and navigation passed");
+    await checkInterfaceComparison(page);
     await checkLinkedContacts(page);
     await checkLinkedContactTimeline(page);
 }
@@ -678,6 +754,11 @@ export async function runInteractionsSuite(chromium: typeof import("./e2e-browse
     const page = await browser.newPage({ viewport: { width: 1100, height: 800 } });
     const errors: string[] = []; page.on("pageerror", error => errors.push(String(error)));
     try {
+        if (process.argv.includes("--compare-interfaces")) {
+            await checkInterfaceComparison(page);
+            assert.deepEqual(errors, []);
+            return;
+        }
         if (process.argv.includes("--linked-contacts")) {
             await checkLinkedContacts(page);
             assert.deepEqual(errors, []);

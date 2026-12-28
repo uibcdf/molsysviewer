@@ -2,6 +2,7 @@ import { SavedListTools, type StudioActionResult } from "./saved-list-tools";
 import { ListSearch } from "../list-search";
 import { BasePanel } from "./base-panel";
 import { StudioPythonCopy } from "./python-copy";
+import { InterfaceComparison } from "./interface-comparison";
 import type { PanelContext } from "./types";
 import { makeButton, makeSectionHeader, studioRequestId, workflowHelp } from "./ui-helpers";
 import type { InteractionSummary, InteractionAnalysisSummary, InteractionInspection, InteractionSummariesMessage,
@@ -108,6 +109,7 @@ export class InteractionsPanel extends BasePanel {
     private inspection: InteractionInspection | null = null;
     private interfaceRequest: { tag: string; id: string } | null = null;
     private interfaceReport: InteractionInterfaceReport | null = null;
+    private comparison?: InterfaceComparison;
     private persistenceAvailable = false;
     private persistence: { tag: string; id: string; options: PersistenceOptions; mapOffset: number;
         anchor?: number; report?: ContactPersistenceReport; error?: string } | null = null;
@@ -191,6 +193,9 @@ export class InteractionsPanel extends BasePanel {
         }
         this.backendAvailable = message.backend_available ?? this.backendAvailable;
         this.persistenceAvailable = message.contact_persistence_available ?? this.persistenceAvailable;
+        if (!this.persistenceAvailable || !this.comparison?.current(message.interactions, this.systemRevision)) {
+            this.comparison = undefined;
+        }
         if (this.persistence) {
             const { tag } = this.persistence;
             const previousSet = this.items.find(item => item.tag === tag);
@@ -223,6 +228,7 @@ export class InteractionsPanel extends BasePanel {
         this.ctx.setBadge(String(this.items.length)); this.scheduleRender();
     }
     override updateStudioAction(result: StudioActionResult): void {
+        if (this.comparison?.update(result)) return;
         if (this.filterCopy?.update(result)) return;
         super.updateStudioAction(result);
         if (result.action !== "delete_interaction_analysis" || result.request_id !== this.deletionPending) return;
@@ -718,6 +724,18 @@ export class InteractionsPanel extends BasePanel {
                 if (this.persistenceAvailable && item.status !== "broken") {
                     const open = this.persistence?.tag === item.tag;
                     actions.appendChild(makeButton(open ? "Hide contact persistence" : "Contact persistence", () => this.togglePersistence(item.tag)));
+                    if (this.systemRevision !== undefined) {
+                        const comparing = this.comparison?.item.tag === item.tag;
+                        actions.appendChild(makeButton(comparing ? "Hide comparison" : "Compare interfaces", () => {
+                            if (comparing) {
+                                this.comparison = undefined;
+                                this.scheduleRender();
+                            } else {
+                                this.comparison = new InterfaceComparison(item, this.systemRevision!, this.ctx, () => this.scheduleRender());
+                                this.comparison.refresh();
+                            }
+                        }));
+                    }
                 }
             }
             card.appendChild(actions);
@@ -725,6 +743,12 @@ export class InteractionsPanel extends BasePanel {
                 card.appendChild(this.filterCopy.rowControls(item.tag, `Copy Python for filter ${item.tag}`));
             }
             if (this.interfaceRequest?.tag === item.tag) card.appendChild(this.renderInterface());
+            if (this.comparison?.item.tag === item.tag) {
+                const comparison = box();
+                comparison.style.fontSize = "12px";
+                this.comparison.render(comparison);
+                card.appendChild(comparison);
+            }
             if (this.persistence?.tag === item.tag) card.appendChild(this.renderPersistence(this.persistence));
             if (this.inspecting === item.tag) {
                 if (!this.inspection) card.appendChild(note("Requesting current structure observations…"));

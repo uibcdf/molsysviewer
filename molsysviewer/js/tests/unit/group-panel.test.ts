@@ -3,9 +3,17 @@ import test from "node:test";
 
 import { GroupPanel } from "../../src/ui/group-panel";
 import { InteractionsPanel } from "../../src/ui/panels/interactions-panel";
+import { parseGroupPairs } from "../../src/ui/panels/interface-comparison";
 import type { InteractionSummary } from "../../src/managers/handlers/interaction-handlers";
 import { createStyleDraftControls, uniformThemeColor, withStructuralColor } from "../../src/ui/panels/style-composer";
 import type { AnnotationSummary } from "../../src/ui/panels/annotations-panel";
+
+test("interface maps require two unambiguous integer group axes", () => {
+    assert.deepEqual(parseGroupPairs(" 0:3, 249 : 0 "), [[0, 3], [249, 0]]);
+    for (const bad of ["", "0:1,", "0", "0:-2", "0:2.5", "1:2:3", "00:1,0:2", "1:0,2:0", "1:9007199254740992"]) {
+        assert.throws(() => parseGroupPairs(bad));
+    }
+});
 
 class FakeElement {
     constructor(public readonly tagName = "div") {}

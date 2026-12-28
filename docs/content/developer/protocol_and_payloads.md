@@ -297,6 +297,19 @@ Navigation and environment come from the plan. Paths and per-load IDs
 remain local to the destination. The fragment installs the timeline
 without playing it or launching an export.
 
+`list_interface_sets` and `compare_interfaces` use `studio_action_result`
+in the `interactions` domain. Both requests bind the primary tag, system
+revision, analysis name and revision, query revision and request ID.
+An active notebook mount can also offer sets in its sibling views.
+The host returns `interface_sets` with labels, structure counts and
+opaque tokens bound to the source and its filter. On submission it
+checks the token again and resolves the group map and two weight vectors
+through the public Python operation. The reply carries `interface_files`
+with UTF-8 text for `comparison.json` and `contacts.csv`. The requesting
+panel derives the preview and downloads from that snapshot. A new
+reference clears the old correspondence and reference weights. Browser
+requests cannot choose a path on the Python host.
+
 `set_figure_spec` carries `figure_background` for the actual recipe background;
 `figure_variants` lists the available publication variants. PNG controls and
 dimensions use the actual background and renderer drawing buffer.

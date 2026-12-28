@@ -462,6 +462,12 @@ Choose an ID to select its atoms, find the residue pair in the matrix
 and follow its counts across structures. You can also start from
 **Inspect This Interaction…** on a canvas link.
 
+Choose **Compare interfaces** to compare the saved set with a second
+set in this view or another notebook tab. Enter the group correspondence
+and optional weights, then download the CSV or JSON report. The
+[TcTIM example](../overlays/interactions.md#comparing-two-interfaces)
+shows how to check the same pairs after reopening a session.
+
 Core Interactions uses MolSysMT directly. Use the **Add-ons** button in the
 Studio header to manage optional scientific tools and open their workspaces.
 

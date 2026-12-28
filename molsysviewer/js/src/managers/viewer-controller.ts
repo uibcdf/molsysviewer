@@ -1420,7 +1420,8 @@ export class MolSysViewerController {
             if (action === "create_section_from_selection" || action === "create_section_from_pocket") {
                 details = { ...details, camera_forward: getCameraDirection() };
             }
-            if (action === "list_comparison_tabs" || action === "compare_tab") {
+            if (action === "list_comparison_tabs" || action === "compare_tab"
+                || action === "list_interface_sets" || action === "compare_interfaces") {
                 details = { ...details, tab: this.resultTab?.() };
             }
             emitInteractionEvent({

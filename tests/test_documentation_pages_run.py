@@ -218,8 +218,9 @@ def test_guide_with_companion_files(relative, tmp_path):
                 sample = page.read_text(encoding="utf-8").split(f"```{extension}\n", 1)[1].split("```", 1)[0]
                 (tmp_path / f"presets.{extension}").write_text(sample, encoding="utf-8")
         else:
-            recipe = guide / "cookbook/contact_timeline.py"
-            (tmp_path / recipe.name).write_bytes(recipe.read_bytes())
+            for filename in ("contact_timeline.py", "tctim_interface_figure.py"):
+                recipe = guide / "cookbook" / filename
+                (tmp_path / recipe.name).write_bytes(recipe.read_bytes())
 
     for number, session in enumerate(sessions):
         script = tmp_path / f"{page.stem}_{number}.py"

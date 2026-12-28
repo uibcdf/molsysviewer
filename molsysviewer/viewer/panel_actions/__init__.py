@@ -12,6 +12,7 @@ from ._replay import copy_interaction_filter_python, copy_movie_python
 from .addons import HANDLERS as ADDON_HANDLERS
 from .batch import batch_scene_objects
 from .interactions import HANDLERS as INTERACTION_HANDLERS
+from .interface_comparison import compare_interfaces, list_interface_sets
 from .loading import clear_view, load_systems
 from .persistence import HANDLERS as PERSISTENCE_HANDLERS
 from .publication import compose_publication
@@ -60,6 +61,8 @@ STUDIO_RESULT_DOMAINS = {
     "cancel_work_file": "export",
     "restore_work_file": "export",
     "compose_publication": "export",
+    "list_interface_sets": "interactions",
+    "compare_interfaces": "interactions",
     "list_comparison_tabs": "viewport",
     "compare_tab": "viewport",
     "update_structure_comparison": "viewport",
@@ -116,6 +119,8 @@ def _build_handlers() -> dict[str, PanelActionHandler]:
             "batch_scene_objects": batch_scene_objects,
             "sync_system_edits": _sync_system_edits,
             "compose_publication": compose_publication,
+            "list_interface_sets": list_interface_sets,
+            "compare_interfaces": compare_interfaces,
             "copy_interaction_filter_python": copy_interaction_filter_python,
             "copy_movie_python": copy_movie_python,
         },
@@ -194,6 +199,10 @@ def _studio_result(view, content, domain, error=None, *, result=None):
         message["publication"] = result
     elif content["action"] == "list_comparison_tabs":
         message["comparison_tabs"] = result
+    elif content["action"] == "list_interface_sets":
+        message["interface_sets"] = result
+    elif content["action"] == "compare_interfaces":
+        message["interface_files"] = result
     owner = content.get("_studio_owner_endpoint_id", content.get("_work_file_owner_endpoint_id"))
     if isinstance(owner, str) and owner:
         message["target_endpoint_id"] = f"widget-host:{view._binary_session_id}" if owner == "primary" else owner

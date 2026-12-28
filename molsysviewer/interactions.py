@@ -217,6 +217,13 @@ def _interface_residues(molsys, result, query):
     return [{**labels[key], "atom_indices": sorted(residues[key])} for key in sorted(residues)]
 
 
+def _atom_group_indices(molsys):
+    groups = msm.get(molsys, element="atom", group_index=True, skip_digestion=True)
+    if groups is None:
+        raise ValueError("The loaded system has no group axis.")
+    return np.asarray([int(group) if group is not None else -1 for group in groups], dtype=np.int64)
+
+
 def _analysis_signature(result):
     """Hash a complete public result with bounded numeric buffers.
 
@@ -1816,6 +1823,38 @@ class InteractionsManager(ScientificInteractionsManager):
 
     @signal(tags=["interaction", "query"])
     @digest()
+    def compare_interfaces(
+        self,
+        tag,
+        reference_set,
+        *,
+        group_pairs,
+        weights=None,
+        reference_weights=None,
+        output_directory=None,
+        skip_digestion=False,
+    ):
+        """Compare interchain residue contacts of two saved interaction sets.
+
+        Supply an InteractionSet from this View or another live View and explicit
+        one-to-one (primary group index, reference group index) rows. Each side
+        uses its own filter and nonnegative weights on its full loaded structure
+        axis. No frame pairing, alignment or detector run is implied.
+
+        Return a detached report with reference minus primary persistence,
+        unmatched pairs, individual observations and coverage. If supplied,
+        output_directory must be new. It receives comparison.json and contacts.csv.
+        """
+        from ._private.interface_comparison import compare, write_comparison
+
+        with reference_set._view._system_edits._locked():
+            report = compare(self[tag], reference_set, group_pairs, weights, reference_weights)
+        if output_directory is not None:
+            write_comparison(report, output_directory)
+        return report
+
+    @signal(tags=["interaction", "query"])
+    @digest()
     def contact_persistence(
         self, tag, *, weights=None, group_pair=None, min_persistence=None, offset=0, limit=12, skip_digestion=False
     ):
@@ -1858,10 +1897,7 @@ class InteractionsManager(ScientificInteractionsManager):
         if not callable(getattr(result, "temporal_presence", None)):
             raise ValueError("The installed MolSysMT does not provide temporal interaction presence.")
         molsys = self._system()
-        groups = msm.get(molsys, element="atom", group_index=True, skip_digestion=True)
-        if groups is None:
-            raise ValueError("The loaded system has no group axis.")
-        group_indices = np.asarray([int(group) if group is not None else -1 for group in groups], dtype=np.int64)
+        group_indices = _atom_group_indices(molsys)
         if group_pair is not None:
             group_pair = _indices(group_pair, int(group_indices.max(initial=-1)) + 1, "group_pair")
             if len(group_pair) != 2 or not np.isin(group_pair, group_indices).all():

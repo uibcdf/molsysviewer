@@ -1058,6 +1058,8 @@ export type KnownViewerMessage =
     { op: "studio_action_result"; action: string; request_id: string; domain: string; ok: boolean; error_message?: string;
         image_data_uri?: string; image_progress?: number; illumination?: import("../plugin/image-illumination").IlluminationRecord;
         python_code?: string; publication?: import("../ui/panels/publication-proof").PublicationResult;
+        interface_sets?: import("../ui/panels/interface-comparison").InterfaceChoice[];
+        interface_files?: import("../ui/panels/interface-comparison").InterfaceFiles;
         comparison_tabs?: ComparisonTab[] } |
     InteractionFrame | InteractionSeries | InteractionSummariesMessage |
     { op: "interaction_inspection"; request_id: number; result: InteractionInspection } |

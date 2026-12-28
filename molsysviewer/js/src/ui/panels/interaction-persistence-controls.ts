@@ -1,13 +1,13 @@
 import type { ContactOrder, ContactPair, ContactPersistenceReport, ContactRow, ContactTable } from "../../managers/handlers/interaction-handlers";
 import { makeButton } from "./ui-helpers";
 
-export function persistenceGroupLabel(report: ContactPersistenceReport, group: number): string {
+export function persistenceGroupLabel(report: Pick<ContactPersistenceReport, "groups">, group: number): string {
     const { chain_id, group_name, group_id } = report.groups[group];
     const name = [chain_id, group_name, group_id].filter(value => value !== null && value !== "").join(" ");
     return name ? `${name} [${group}]` : `Group ${group}`;
 }
 
-function makeTable(label: string, headers: string[]) {
+export function makeTable(label: string, headers: string[]) {
     const scroll = document.createElement("div");
     scroll.style.overflowX = "auto";
     const table = document.createElement("table");

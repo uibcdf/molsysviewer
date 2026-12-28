@@ -35,6 +35,15 @@ def replay(events, family, fixture_root):
         view = make_interface_view()
     elif family == "contact_persistence":
         view = make_interface_view(source_frames=[4, 9, 18, 25])
+    elif family == "interface_comparison":
+        import molsysviewer as msv
+
+        path = Path(fixture_root) / "interface.msv"
+        if not path.exists():
+            with make_interface_view(source_frames=[4, 9, 18, 25]) as original:
+                original.interactions.add("contacts", tag="all_frames")
+                original.save_session(path)
+        view = msv.load_session(path)
     elif family == "contact_table":
         from test_interaction_contacts import make_contact_view
 

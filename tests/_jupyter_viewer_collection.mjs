@@ -123,35 +123,35 @@ try {
         await cell(index).locator('[data-molsysviewer-collection]').waitFor({ state: 'detached' });
     };
     const mixed = config.profile === 'collection-mixed';
+    const run = async (i, text) => {
+        // A copy or edit may leave focus inside the widget. Run the exact
+        // assertion cell and inspect its model even when its output is offscreen.
+        await page.getByText(/MolSysViewer capture receiving\s*\|\s*Idle/).waitFor();
+        const result = await page.evaluate(async index => {
+            const app = window.jupyterapp;
+            const notebook = app.shell.currentWidget.content;
+            const model = notebook.widgets[index].model;
+            const before = model.executionCount;
+            notebook.activeCellIndex = index;
+            if (notebook.activeCell.model !== model) throw new Error(`Wrong active cell for ${index}`);
+            await app.commands.execute('notebook:run-cell');
+            const outputs = model.outputs.toJSON();
+            return {
+                before, after: model.executionCount,
+                errors: outputs.filter(o => o.output_type === 'error').map(o => [o.ename, o.evalue, o.traceback]),
+                stdout: outputs.filter(o => o.output_type === 'stream' && o.name === 'stdout')
+                    .map(o => Array.isArray(o.text) ? o.text.join('') : o.text).join(''),
+            };
+        }, i);
+        assert.deepEqual(result.errors, [], `Cell ${i} failed in the kernel: ${JSON.stringify(result.errors)}`);
+        assert.ok(result.after > (result.before ?? 0), `Cell ${i} did not run`);
+        assert.ok(result.stdout.split('\n').includes(text), `Cell ${i} did not print ${text}`);
+    };
     if (config.profile === 'collection-comparison') {
         const host = cell(0).locator('[data-molsysviewer-collection]');
         const button = name => host.getByRole('button', { name, exact: true });
         const select = host.getByRole('combobox', { name: 'Reference tab' });
         const index = host.getByRole('spinbutton', { name: 'Reference structure' });
-        const run = async (i, text) => {
-            // A copy or edit may leave focus inside the widget. Run the exact
-            // assertion cell and inspect its model even when its output is offscreen.
-            await page.getByText(/MolSysViewer capture receiving\s*\|\s*Idle/).waitFor();
-            const result = await page.evaluate(async index => {
-                const app = window.jupyterapp;
-                const notebook = app.shell.currentWidget.content;
-                const model = notebook.widgets[index].model;
-                const before = model.executionCount;
-                notebook.activeCellIndex = index;
-                if (notebook.activeCell.model !== model) throw new Error(`Wrong active cell for ${index}`);
-                await app.commands.execute('notebook:run-cell');
-                const outputs = model.outputs.toJSON();
-                return {
-                    before, after: model.executionCount,
-                    errors: outputs.filter(o => o.output_type === 'error').map(o => [o.ename, o.evalue, o.traceback]),
-                    stdout: outputs.filter(o => o.output_type === 'stream' && o.name === 'stdout')
-                        .map(o => Array.isArray(o.text) ? o.text.join('') : o.text).join(''),
-                };
-            }, i);
-            assert.deepEqual(result.errors, [], `Cell ${i} failed in the kernel: ${JSON.stringify(result.errors)}`);
-            assert.ok(result.after > (result.before ?? 0), `Cell ${i} did not run`);
-            assert.ok(result.stdout.split('\n').includes(text), `Cell ${i} did not print ${text}`);
-        };
         stage = 'list molecular peers of a one-structure primary';
         await execute(0);
         await assertOutput(0, 'Primary', 0, 22);
@@ -346,6 +346,65 @@ try {
         await writeFile(`${output}/observations.json`, JSON.stringify({ outcome: 'passed',
             stale_rejected: true, source_closed: true, reference_pick: true, atoms: counts, frame: 8,
             pairs: 1441, ambiguous_rejected: true, native_reused: true, copied_pairs: 1441, project_cameras: 2, recovered_pick: true }));
+    } else if (config.profile === 'collection-interfaces') {
+        stage = 'reopen TcTIM sets in one live notebook output';
+        await run(0, 'SETS_READY');
+        await assertOutput(0, 'Primary', 0, 3983);
+        const host = cell(0).locator('[data-molsysviewer-collection]');
+        stage = 'open Interactions in the active Studio';
+        const compact = host.getByRole('combobox', { name: 'Studio section', exact: true });
+        const tab = host.locator('[data-molsysviewer-group-panel-tab="interactions"]');
+        if (!await tab.isVisible() && !await compact.isVisible()) {
+            const controls = host.getByRole('button', { name: 'Show canvas controls', exact: true });
+            await controls.focus();
+            await controls.press('Enter');
+            await host.getByTitle('Panel mode (N / W)', { exact: true }).click();
+        }
+        await tab.or(compact).filter({ visible: true }).first().waitFor();
+        if (await compact.isVisible()) await compact.selectOption('interactions');
+        else await tab.click();
+        const card = host.locator('[data-molsysviewer-interaction-set="interface"]');
+        const button = name => card.getByRole('button', { name, exact: true });
+        await button('Compare interfaces').click();
+        const reference = card.getByRole('combobox', { name: 'Reference interaction set' });
+        const map = card.locator('[data-molsysviewer-interface-field="map"]');
+        const weights = card.locator('[data-molsysviewer-interface-field="right"]');
+        const choose = async () => {
+            await reference.waitFor();
+            assert.deepEqual(await reference.locator('option').allTextContents(), [
+                'This view · interface (contacts) · 4 structures',
+                'Tab 2 · Reference · interface (contacts) · 4 structures',
+            ]);
+            await reference.selectOption({ index: 1 });
+            await map.fill('0:0,249:249');
+            await weights.fill('2,1,50,100');
+        };
+        stage = 'reject an outdated query in a sibling tab';
+        await choose();
+        await run(1, 'FILTER_CHANGED');
+        await button('Compare stored interfaces').click();
+        await card.getByRole('alert').filter({ hasText: 'Refresh the sets' }).waitFor();
+        assert.equal(await button('Download JSON').count(), 0);
+        stage = 'verify the downloaded report in the originating kernel';
+        await button('Refresh sets').click();
+        await reference.waitFor();
+        assert.equal(await map.inputValue(), '');
+        assert.equal(await weights.inputValue(), '');
+        await choose();
+        await button('Compare stored interfaces').click();
+        const table = card.getByRole('table', { name: 'Interface persistence comparison' });
+        await table.waitFor();
+        assert.deepEqual(await table.locator('tbody td').allTextContents(), ['0 × 249 · 50%', '0 × 249 · 0%', '-50.00']);
+        const pending = page.waitForEvent('download');
+        await button('Download JSON').click();
+        const file = await pending;
+        assert.equal(file.suggestedFilename(), 'comparison.json');
+        await file.saveAs(`${output}/comparison.json`);
+        await run(2, 'VERIFIED');
+        assert.deepEqual(errors, []);
+        await writeFile(`${output}/observations.json`, JSON.stringify({
+            outcome: 'passed', stale_rejected: true, comparison_verified: true,
+        }));
     } else if (config.profile === 'collection-docs') {
         await execute(0);
         await assertOutput(0, 'Dialanine', 0, 22);

@@ -235,6 +235,20 @@ def test_tctim_chain_pairs_follow_the_declared_permutation_and_reject_stale_stud
 
 
 @pytest.mark.jupyter_runtime
+def test_compare_interfaces_in_jupyterlab(tmp_path):
+    if os.environ.get("MOLSYSVIEWER_JUPYTER_TEST") != "1":
+        pytest.skip("Select MOLSYSVIEWER_JUPYTER_TEST=1 for live interface receiving.")
+    runner = runpy.run_path(str(Path(__file__).with_name("_jupyter_live_capture.py")))["run"]
+    output = tmp_path / "collection-interfaces"
+    assert runner(output, profile="collection-interfaces") == 0, f"Interface diagnostics in {output}"
+    assert json.loads((output / "observations.json").read_text()) == {
+        "outcome": "passed",
+        "stale_rejected": True,
+        "comparison_verified": True,
+    }
+
+
+@pytest.mark.jupyter_runtime
 def test_compare_tabs_in_jupyterlab(tmp_path):
     if os.environ.get("MOLSYSVIEWER_JUPYTER_TEST") != "1":
         pytest.skip("Select MOLSYSVIEWER_JUPYTER_TEST=1 for live collection receiving.")

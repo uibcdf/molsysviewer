@@ -134,6 +134,7 @@ export type PanelAction =
     | "create_interaction" | "edit_interaction" | "inspect_interaction" | "inspect_interaction_occurrence"
     | "inspect_interaction_interface" | "focus_interaction_residue"
     | "inspect_contact_persistence" | "select_contact_persistence_frame"
+    | "list_interface_sets" | "compare_interfaces"
     | "inspect_interaction_trajectory"
     | "select_interaction_observation" | "focus_interaction_observation"
     | "toggle_interaction_visibility" | "delete_interaction" | "focus_interaction"

@@ -136779,8 +136779,8 @@ async function getContourLevelPdbeLegacy(plugin, taskCtx, emdbId) {
 }
 async function getEmdbIds(plugin, taskCtx, pdbId) {
   var _a;
-  const summary = await plugin.fetch({ url: `https://www.ebi.ac.uk/pdbe/api/pdb/entry/summary/${pdbId}`, type: "json" }).runInContext(taskCtx);
-  const summaryEntry = summary === null || summary === void 0 ? void 0 : summary[pdbId];
+  const summary2 = await plugin.fetch({ url: `https://www.ebi.ac.uk/pdbe/api/pdb/entry/summary/${pdbId}`, type: "json" }).runInContext(taskCtx);
+  const summaryEntry = summary2 === null || summary2 === void 0 ? void 0 : summary2[pdbId];
   const emdbIds = [];
   if ((_a = summaryEntry === null || summaryEntry === void 0 ? void 0 : summaryEntry[0]) === null || _a === void 0 ? void 0 : _a.related_structures) {
     const emdb = summaryEntry[0].related_structures.filter((s) => s.resource === "EMDB" && s.relationship === "associated EM volume");
@@ -160582,8 +160582,8 @@ var DownloadStructure = StateAction.build({
         representationPresetParams: params.source.params.options.representationParams
       });
     } else {
-      for (const download2 of downloadParams) {
-        const data = await plugin.builders.data.download(download2, { state: { isGhost: true } });
+      for (const download3 of downloadParams) {
+        const data = await plugin.builders.data.download(download3, { state: { isGhost: true } });
         const provider = plugin.dataFormats.get(format);
         if (!provider)
           throw new Error("unknown file format");
@@ -176374,10 +176374,10 @@ var TrajectoryPlotOverlay = class {
       details.setAttribute("data-molsysviewer-plot-context", entry.tag);
       details.open = !!entry.contextOpen;
       Object.assign(details.style, { flex: "0 0 auto", padding: "6px 8px", fontSize: "12px", userSelect: "text" });
-      const summary = document.createElement("summary");
-      summary.textContent = "Calculation details";
-      summary.style.cursor = "pointer";
-      details.appendChild(summary);
+      const summary2 = document.createElement("summary");
+      summary2.textContent = "Calculation details";
+      summary2.style.cursor = "pointer";
+      details.appendChild(summary2);
       let populated = false;
       const populate = () => {
         entry.contextOpen = details.open;
@@ -176947,10 +176947,10 @@ var SystemSyncOverlay = class {
 function workflowHelp(key3, tips) {
   const details = document.createElement("details");
   details.setAttribute("data-molsysviewer-workflow-help", key3);
-  const summary = document.createElement("summary");
-  summary.textContent = "Examples and tips";
-  Object.assign(summary.style, { cursor: "pointer", fontSize: "11px", padding: "4px 0" });
-  details.appendChild(summary);
+  const summary2 = document.createElement("summary");
+  summary2.textContent = "Examples and tips";
+  Object.assign(summary2.style, { cursor: "pointer", fontSize: "11px", padding: "4px 0" });
+  details.appendChild(summary2);
   for (const tip of tips) {
     const text2 = document.createElement("p");
     text2.textContent = tip;
@@ -177362,12 +177362,12 @@ var PanelDisclosures = class {
     const details = document.createElement("details");
     details.setAttribute("data-molsysviewer-disclosure", "creation");
     details.open = this.states.get("creation") ?? defaultOpen;
-    const summary = document.createElement("summary");
-    summary.textContent = heading.textContent;
-    Object.assign(summary.style, { fontSize: "13px", fontWeight: "600", padding: "6px 0", cursor: "pointer" });
-    details.appendChild(summary);
+    const summary2 = document.createElement("summary");
+    summary2.textContent = heading.textContent;
+    Object.assign(summary2.style, { fontSize: "13px", fontWeight: "600", padding: "6px 0", cursor: "pointer" });
+    details.appendChild(summary2);
     heading.before(details);
-    summary.addEventListener("click", () => this.states.set("creation", !details.open));
+    summary2.addEventListener("click", () => this.states.set("creation", !details.open));
     let node = heading.nextElementSibling;
     while (node && !node.hasAttribute("data-molsysviewer-section-heading")) {
       const next = node.nextElementSibling;
@@ -177385,10 +177385,10 @@ var PanelDisclosures = class {
 function advancedFields(key3, ...children) {
   const details = document.createElement("details");
   details.setAttribute("data-molsysviewer-disclosure", key3);
-  const summary = document.createElement("summary");
-  summary.textContent = "Advanced options";
-  Object.assign(summary.style, { fontSize: "11px", cursor: "pointer", padding: "5px 0" });
-  details.append(summary, ...children);
+  const summary2 = document.createElement("summary");
+  summary2.textContent = "Advanced options";
+  Object.assign(summary2.style, { fontSize: "11px", cursor: "pointer", padding: "5px 0" });
+  details.append(summary2, ...children);
   return details;
 }
 
@@ -177584,10 +177584,10 @@ var ComparisonReferenceEditor = class {
     const pairs = reference2.atom_pairs;
     const left = reference2.primary_identity.n_atoms, right = reference2.payload.atoms.atom_id.length;
     const coverage = document.createElement("details");
-    const summary = document.createElement("summary");
-    summary.textContent = `${pairs.length} pairs \xB7 ${left - pairs.length} unmatched left \xB7 ${right - pairs.length} unmatched right`;
-    summary.style.cursor = "pointer";
-    coverage.append(summary);
+    const summary2 = document.createElement("summary");
+    summary2.textContent = `${pairs.length} pairs \xB7 ${left - pairs.length} unmatched left \xB7 ${right - pairs.length} unmatched right`;
+    summary2.style.cursor = "pointer";
+    coverage.append(summary2);
     coverage.ontoggle = () => {
       if (!coverage.open || coverage.childElementCount > 1) return;
       for (const [side, indices2] of [["Left", gaps(pairs, 0, left)], ["Right", gaps(pairs, 1, right)]]) {
@@ -178561,11 +178561,11 @@ async function readBase64(file) {
 function publicationProofControls(context2) {
   const element = document.createElement("details");
   element.setAttribute("data-molsysviewer-publication-proof", "");
-  const summary = document.createElement("summary");
-  summary.textContent = "Compose publication proof";
+  const summary2 = document.createElement("summary");
+  summary2.textContent = "Compose publication proof";
   const form = document.createElement("div");
   Object.assign(form.style, { display: "grid", gap: "6px", marginTop: "6px" });
-  element.append(summary, form);
+  element.append(summary2, form);
   const status = document.createElement("span");
   status.setAttribute("role", "status");
   const image = document.createElement("img");
@@ -178943,12 +178943,12 @@ var ExportPanel = class extends BasePanel {
       transform3.textContent = receipt.camera_world.map((row3) => row3.join("  ")).join("\n");
       transform3.style.overflow = "auto";
       details.append(title, transform3);
-      const download2 = document.createElement("a");
-      download2.href = receipt.image_data_uri;
-      download2.download = "molsysviewer-cycles.png";
-      download2.textContent = "Download Cycles PNG";
-      Object.assign(download2.style, { color: "#adbfff", fontSize: "11px", alignSelf: "flex-start" });
-      result2.append(info, camera2, image, details, download2);
+      const download3 = document.createElement("a");
+      download3.href = receipt.image_data_uri;
+      download3.download = "molsysviewer-cycles.png";
+      download3.textContent = "Download Cycles PNG";
+      Object.assign(download3.style, { color: "#adbfff", fontSize: "11px", alignSelf: "flex-start" });
+      result2.append(info, camera2, image, details, download3);
     }
     if (this.cyclesStill || this.cyclesError) {
       result2.appendChild(makeButton2("Dismiss Cycles still", () => this.clearCyclesStill()));
@@ -179523,10 +179523,10 @@ var MoviePanel = class extends BasePanel {
         this.scheduleRender();
       }
     }, this.editable));
-    const settings = document.createElement("details"), summary = document.createElement("summary");
+    const settings = document.createElement("details"), summary2 = document.createElement("summary");
     settings.open = this.settingsOpen;
-    summary.textContent = `Movie settings \xB7 ${this.state.duration_ms / 1e3} s`;
-    settings.append(summary, setup);
+    summary2.textContent = `Movie settings \xB7 ${this.state.duration_ms / 1e3} s`;
+    settings.append(summary2, setup);
     settings.addEventListener("toggle", () => {
       this.settingsOpen = settings.open;
     });
@@ -179814,9 +179814,9 @@ var MoviePanel = class extends BasePanel {
       this.height = value;
     }, "number"));
     if (this.state?.codec_selection === 1) {
-      const advanced = document.createElement("details"), summary = document.createElement("summary");
-      summary.textContent = "Video codec";
-      advanced.appendChild(summary);
+      const advanced = document.createElement("details"), summary2 = document.createElement("summary");
+      summary2.textContent = "Video codec";
+      advanced.appendChild(summary2);
       advanced.appendChild(this.select("Video codec", [
         { value: "auto", label: "Automatic (recommended)" },
         { value: "h264", label: "H.264 \xB7 MP4" },
@@ -179949,10 +179949,10 @@ var SavedListTools = class {
     const management = document.createElement("details");
     management.open = this.batchOpen;
     management.setAttribute("data-molsysviewer-list-management", this.domain);
-    const summary = document.createElement("summary");
-    summary.textContent = "Manage marked items";
-    Object.assign(summary.style, { fontSize: "11px", cursor: "pointer" });
-    management.append(summary, actions);
+    const summary2 = document.createElement("summary");
+    summary2.textContent = "Manage marked items";
+    Object.assign(summary2.style, { fontSize: "11px", cursor: "pointer" });
+    management.append(summary2, actions);
     const batchButtons = [];
     const matches = () => this.rows.filter((item2) => this.search.matches(`${item2.tag} ${item2.text}`));
     const refresh = () => {
@@ -180403,10 +180403,10 @@ var LayersPanel = class extends BasePanel {
     });
     head.appendChild(identity3);
     row3.appendChild(head);
-    const summary = document.createElement("div");
-    summary.textContent = `${layer.members.length} member${layer.members.length === 1 ? "" : "s"}`;
-    Object.assign(summary.style, { fontSize: "10px", color: "rgba(244,244,245,0.56)", marginTop: "2px" });
-    row3.appendChild(summary);
+    const summary2 = document.createElement("div");
+    summary2.textContent = `${layer.members.length} member${layer.members.length === 1 ? "" : "s"}`;
+    Object.assign(summary2.style, { fontSize: "10px", color: "rgba(244,244,245,0.56)", marginTop: "2px" });
+    row3.appendChild(summary2);
     const btnRow = document.createElement("div");
     Object.assign(btnRow.style, {
       display: "flex",
@@ -184929,10 +184929,10 @@ var SystemLoadControls = class {
         options.open = this.advanced.get(row3) ?? false;
         options.setAttribute("data-molsysviewer-load-options", String(index));
         options.addEventListener("toggle", () => this.advanced.set(row3, options.open));
-        const summary = document.createElement("summary");
-        summary.style.cursor = "pointer";
-        this.summaries.set(row3, summary);
-        options.appendChild(summary);
+        const summary2 = document.createElement("summary");
+        summary2.style.cursor = "pointer";
+        this.summaries.set(row3, summary2);
+        options.appendChild(summary2);
         field2(options, "label", "Label (optional)");
         field2(options, "selection", "Atoms: MolSysMT selection or [0, 2, ...]");
         field2(options, "structures", "Structures: 0, 8, 3 or all (0-based)");
@@ -184972,9 +184972,9 @@ var SystemLoadControls = class {
     });
     this.pairing.style.display = this.pairingApplicable ? "" : "none";
     this.pair.disabled = !this.pairingApplicable;
-    for (const [row3, summary] of this.summaries) {
+    for (const [row3, summary2] of this.summaries) {
       const frames = row3.structures === "0" ? "first structure" : row3.structures === "all" ? "all structures" : `structures: ${row3.structures}`;
-      summary.textContent = `Options \xB7 ${frames}${!row3.selection.trim() || row3.selection.trim() === "all" ? " \xB7 all atoms" : " \xB7 selected atoms"}`;
+      summary2.textContent = `Options \xB7 ${frames}${!row3.selection.trim() || row3.selection.trim() === "all" ? " \xB7 all atoms" : " \xB7 selected atoms"}`;
     }
     this.submitButton.textContent = this.pending ? "Loading\u2026" : !this.hasSystem ? `Load system${multiple ? "s" : ""}` : this.operation.value === "replace" ? "Replace system" : this.operation.value === "append_structures" ? "Append structures" : `Add system${multiple ? "s" : ""}`;
     const invalidAppend = this.operation.value === "append_structures" && (!this.hasSystem || multiple);
@@ -185144,10 +185144,10 @@ var WholePanel = class {
       this.render();
     }
   }
-  setSummary(summary) {
-    this.summary = summary;
-    if (!summary?.has_atom_colors) this.colorCopy?.reset();
-    this.ctx.setBadge(summary ? summary.visible ? "Visible" : "Hidden" : "None");
+  setSummary(summary2) {
+    this.summary = summary2;
+    if (!summary2?.has_atom_colors) this.colorCopy?.reset();
+    this.ctx.setBadge(summary2 ? summary2.visible ? "Visible" : "Hidden" : "None");
     if (this.continuousHistoryEdit) {
       this.continuousHistoryRenderPending = true;
     } else {
@@ -185183,7 +185183,7 @@ var WholePanel = class {
     this.host.appendChild(this.renderColour());
   }
   renderPresenceHero() {
-    const summary = this.summary;
+    const summary2 = this.summary;
     const section = card5();
     section.setAttribute("data-molsysviewer-whole-presence", "true");
     const header2 = document.createElement("div");
@@ -185204,13 +185204,13 @@ var WholePanel = class {
       fontSize: "12px"
     });
     const dot = document.createElement("span");
-    dot.setAttribute("data-molsysviewer-whole-visible-dot", String(summary.visible));
+    dot.setAttribute("data-molsysviewer-whole-visible-dot", String(summary2.visible));
     Object.assign(dot.style, {
       width: "7px",
       height: "7px",
       borderRadius: "999px",
-      background: summary.visible ? "#34d399" : "rgba(244,244,245,0.28)",
-      boxShadow: summary.visible ? "0 0 8px rgba(52,211,153,0.5)" : "none",
+      background: summary2.visible ? "#34d399" : "rgba(244,244,245,0.28)",
+      boxShadow: summary2.visible ? "0 0 8px rgba(52,211,153,0.5)" : "none",
       flexShrink: "0"
     });
     title.appendChild(dot);
@@ -185223,14 +185223,14 @@ var WholePanel = class {
       gap: "4px",
       flexWrap: "nowrap"
     });
-    const toggle = makeButton2(summary.visible ? "Hide" : "Show", () => {
-      if (summary.visible && summary.none_state_region_count > 0) {
-        const ok = window.confirm(`${summary.none_state_region_count} region(s) have no own representation and will disappear while the whole is hidden.`);
+    const toggle = makeButton2(summary2.visible ? "Hide" : "Show", () => {
+      if (summary2.visible && summary2.none_state_region_count > 0) {
+        const ok = window.confirm(`${summary2.none_state_region_count} region(s) have no own representation and will disappear while the whole is hidden.`);
         if (!ok) return;
       }
-      this.ctx.onAction("set_whole_visibility", { visible: !summary.visible });
+      this.ctx.onAction("set_whole_visibility", { visible: !summary2.visible });
     });
-    toggle.setAttribute("data-molsysviewer-whole-visibility", summary.visible ? "hide" : "show");
+    toggle.setAttribute("data-molsysviewer-whole-visibility", summary2.visible ? "hide" : "show");
     actions.appendChild(toggle);
     const undoBtn = makeButton2("Undo", () => {
       this.ctx.onAction("undo_active_selection");
@@ -185262,8 +185262,8 @@ var WholePanel = class {
     actions.appendChild(resetBtn);
     header2.appendChild(actions);
     section.appendChild(header2);
-    const composition = summary.composition ?? this.details?.composition;
-    const contains = summary.contains ?? this.details?.contains;
+    const composition = summary2.composition ?? this.details?.composition;
+    const contains = summary2.contains ?? this.details?.contains;
     if (composition && (composition.atoms || composition.groups || composition.chains || composition.molecules)) {
       const infoLine = document.createElement("div");
       infoLine.setAttribute("data-molsysviewer-whole-inspect-details", "true");
@@ -185302,14 +185302,14 @@ var WholePanel = class {
         section.appendChild(containsLine);
       }
     }
-    if (summary.none_state_region_count > 0) {
-      section.appendChild(note2(`${summary.none_state_region_count} region(s) have no representation of their own and will disappear.`, true));
+    if (summary2.none_state_region_count > 0) {
+      section.appendChild(note2(`${summary2.none_state_region_count} region(s) have no representation of their own and will disappear.`, true));
     }
     return section;
   }
   renderRepresentation() {
-    const summary = this.summary;
-    const params = summary.params ?? {};
+    const summary2 = this.summary;
+    const params = summary2.params ?? {};
     const section = card5();
     section.setAttribute("data-molsysviewer-whole-representation", "true");
     const cardTitle = document.createElement("div");
@@ -185322,16 +185322,16 @@ var WholePanel = class {
       marginBottom: "2px"
     });
     section.appendChild(cardTitle);
-    if (summary.scene_style_name) {
-      section.appendChild(note2(`Scene style: ${summary.scene_style_name}. Editing below clears this name.`));
+    if (summary2.scene_style_name) {
+      section.appendChild(note2(`Scene style: ${summary2.scene_style_name}. Editing below clears this name.`));
     }
     const controls = createStyleDraftControls({
       id: "true",
       dataPrefix: "whole",
       representations: [{ value: "", label: "Base" }, ...FALLBACK_REPRESENTATIONS],
       presets: FALLBACK_PRESETS,
-      currentRepresentation: summary.representation,
-      currentPreset: summary.preset,
+      currentRepresentation: summary2.representation,
+      currentPreset: summary2.preset,
       params
     });
     const representation = controls.representationSelect;
@@ -185371,16 +185371,16 @@ var WholePanel = class {
     });
     section.appendChild(controls.opacityRow);
     section.appendChild(controls.qualityRow);
-    const python = summary.representation_python;
+    const python = summary2.representation_python;
     if (python) section.appendChild(makePythonCopy(() => python, "Python representation code"));
     else section.appendChild(note2("Choose an explicit representation or preset to copy its Python code."));
-    if (summary.inheriting_region_count > 0) {
-      section.appendChild(note2(`${summary.inheriting_region_count} region(s) inherit this representation and will follow it.`));
+    if (summary2.inheriting_region_count > 0) {
+      section.appendChild(note2(`${summary2.inheriting_region_count} region(s) inherit this representation and will follow it.`));
     }
     return section;
   }
   renderColour() {
-    const summary = this.summary;
+    const summary2 = this.summary;
     const section = card5();
     section.setAttribute("data-molsysviewer-whole-colour", "true");
     const cardTitle = document.createElement("div");
@@ -185393,20 +185393,20 @@ var WholePanel = class {
       marginBottom: "2px"
     });
     section.appendChild(cardTitle);
-    const params = summary.params ?? {};
+    const params = summary2.params ?? {};
     const accepted2 = uniformThemeColor(params);
     const applyColor = (value) => {
       this.ctx.onAction("set_whole_representation", {
-        ...summary.preset ? { preset: summary.preset } : summary.representation ? { representation: summary.representation } : Object.keys(params).length ? {} : { preset: "auto" },
+        ...summary2.preset ? { preset: summary2.preset } : summary2.representation ? { representation: summary2.representation } : Object.keys(params).length ? {} : { preset: "auto" },
         params: withStructuralColor(params, value, uniform.value)
       });
     };
     const scheme = makeStyledSelect(
-      (summary.color_schemes || []).length ? [
+      (summary2.color_schemes || []).length ? [
         ...accepted2 ? [{ value: "", label: "Uniform" }] : [],
-        ...summary.color_schemes.map((value) => ({ value, label: labelFromToken(value) }))
+        ...summary2.color_schemes.map((value) => ({ value, label: labelFromToken(value) }))
       ] : [{ value: "", label: "No schemes available" }],
-      summary.color_scheme ?? "",
+      summary2.color_scheme ?? "",
       (value) => {
         if (value) applyColor(value);
       }
@@ -185421,7 +185421,7 @@ var WholePanel = class {
     section.appendChild(row("Uniform", uniform));
     const attrWrap = document.createElement("div");
     Object.assign(attrWrap.style, { display: "flex", alignItems: "center", gap: "6px", flexWrap: "wrap" });
-    const attr = makeStyledSelect([{ value: "", label: "None" }, ...summary.available_attributes || []], "", () => {
+    const attr = makeStyledSelect([{ value: "", label: "None" }, ...summary2.available_attributes || []], "", () => {
     });
     attr.setAttribute("data-molsysviewer-whole-color-attribute", "true");
     const palette2 = makeStyledSelect(["viridis", "plasma", "magma", "inferno", "cividis", "turbo"], "viridis", () => {
@@ -185458,10 +185458,10 @@ var WholePanel = class {
     attrWrap.appendChild(range2);
     attrWrap.appendChild(commit);
     section.appendChild(row("Colour by", attrWrap));
-    if (summary.has_atom_colors && this.colorCopy) {
+    if (summary2.has_atom_colors && this.colorCopy) {
       section.appendChild(row("Atom colors", this.colorCopy.rowControls("whole", "Copy Python for atom colors")));
     }
-    section.appendChild(note2(`Base layer \xB7 covered by ${summary.covering_layer_count} region layer(s).`));
+    section.appendChild(note2(`Base layer \xB7 covered by ${summary2.covering_layer_count} region layer(s).`));
     return section;
   }
 };
@@ -187724,6 +187724,430 @@ var AnnotationsPanel = class extends BasePanel {
   }
 };
 
+// src/ui/panels/interaction-persistence-controls.ts
+function persistenceGroupLabel(report, group) {
+  const { chain_id, group_name, group_id } = report.groups[group];
+  const name = [chain_id, group_name, group_id].filter((value) => value !== null && value !== "").join(" ");
+  return name ? `${name} [${group}]` : `Group ${group}`;
+}
+function makeTable(label2, headers) {
+  const scroll = document.createElement("div");
+  scroll.style.overflowX = "auto";
+  const table = document.createElement("table");
+  table.setAttribute("aria-label", label2);
+  Object.assign(table.style, { fontSize: "11px", borderSpacing: "4px", whiteSpace: "nowrap" });
+  const header2 = table.createTHead().insertRow();
+  for (const text2 of headers) {
+    const cell = document.createElement("th");
+    cell.scope = "col";
+    cell.textContent = text2;
+    header2.appendChild(cell);
+  }
+  scroll.appendChild(table);
+  return { scroll, header: header2, body: table.createTBody() };
+}
+function percentage(fraction) {
+  return fraction === null ? "Undefined" : `${Number((100 * fraction).toPrecision(4))}%`;
+}
+function contactTable(table, sortBy2, pick2, page) {
+  const columns = [
+    ["occurrence_index", "ID"],
+    ["group_indices", "Groups"],
+    ["interaction_type", "Family"],
+    ["distance", table.distance_unit ? `Distance (${table.distance_unit})` : "Distance"],
+    ["fraction", "Persistence"]
+  ];
+  const { scroll, header: header2, body } = makeTable("Contact observations", columns.map(([, name]) => name));
+  columns.forEach(([sort3, label2], i) => {
+    const active2 = table.sort === sort3;
+    const button2 = makeButton2(
+      label2 + (active2 ? table.descending ? " \u2193" : " \u2191" : ""),
+      () => sortBy2({ sort: sort3, descending: active2 && !table.descending })
+    );
+    button2.setAttribute("aria-label", `Sort by ${label2}`);
+    if (active2) header2.cells[i].setAttribute("aria-sort", table.descending ? "descending" : "ascending");
+    header2.cells[i].replaceChildren(button2);
+  });
+  for (const item2 of table.rows) {
+    const row3 = body.insertRow();
+    const id = String(item2.occurrence_index);
+    row3.setAttribute("data-molsysviewer-contact-id", id);
+    const button2 = makeButton2("#" + id, () => pick2(item2));
+    button2.setAttribute("aria-label", `Select participants and inspect contact ${id}`);
+    button2.title = `Select participants and inspect relation ${item2.relation_index}`;
+    if (item2.occurrence_index === table.selected) {
+      row3.setAttribute("aria-current", "true");
+      row3.style.backgroundColor = "rgba(13,148,136,0.45)";
+    }
+    row3.insertCell().appendChild(button2);
+    for (const text2 of [
+      item2.group_indices.join(" \xD7 "),
+      item2.interaction_type,
+      item2.distance === null ? "\u2014" : String(item2.distance),
+      percentage(item2.fraction)
+    ]) row3.insertCell().textContent = text2;
+  }
+  const controls = document.createElement("div");
+  if (table.offset > 0) controls.appendChild(makeButton2("Previous contacts", () => page(Math.max(0, table.offset - 12))));
+  const next = table.next_offset;
+  if (next !== null) controls.appendChild(makeButton2("Next contacts", () => page(next)));
+  scroll.appendChild(controls);
+  return scroll;
+}
+function persistenceMatrix(report, open) {
+  const firstGroups = [...new Set(report.pairs.map((pair2) => pair2.group_indices[0]))].sort((a8, b16) => a8 - b16);
+  const secondGroups = [...new Set(report.pairs.map((pair2) => pair2.group_indices[1]))].sort((a8, b16) => a8 - b16);
+  const pairs = new Map(report.pairs.map((pair2) => [pair2.group_indices.join(","), pair2]));
+  const labels4 = secondGroups.map((group) => persistenceGroupLabel(report, group));
+  const { scroll, body } = makeTable("Residue-pair persistence map", ["Group", ...labels4]);
+  for (const first4 of firstGroups) {
+    const row3 = body.insertRow();
+    const header2 = document.createElement("th");
+    header2.scope = "row";
+    header2.textContent = persistenceGroupLabel(report, first4);
+    row3.appendChild(header2);
+    for (const second of secondGroups) {
+      const cell = row3.insertCell();
+      const pair2 = pairs.get(`${first4},${second}`);
+      if (!pair2) {
+        cell.textContent = "\u2014";
+        cell.title = "Pair not listed on this page";
+        continue;
+      }
+      const percent = percentage(pair2.fraction);
+      const button2 = makeButton2(percent, () => open(pair2.group_indices));
+      button2.setAttribute("aria-label", `${header2.textContent} \xD7 ${persistenceGroupLabel(report, second)}, ${percent}`);
+      button2.setAttribute("data-molsysviewer-persistence-pair", pair2.group_indices.join(":"));
+      button2.title = `${pair2.numerator} / ${report.denominator} weighted presence`;
+      if (pair2.fraction !== null) button2.style.backgroundColor = `rgba(13,148,136,${0.15 + 0.45 * pair2.fraction})`;
+      if (report.linked?.group_pair.join(":") === pair2.group_indices.join(":")) {
+        button2.setAttribute("aria-current", "true");
+        button2.style.outline = "2px solid #67e8f9";
+      }
+      cell.appendChild(button2);
+    }
+  }
+  return scroll;
+}
+function persistenceStatistics(report) {
+  const details = document.createElement("details");
+  const summary2 = document.createElement("summary");
+  summary2.textContent = "Pair statistics";
+  const { scroll, body } = makeTable("Residue-pair statistics", ["Pair", "Present structures", "Weighted numerator", "Persistence"]);
+  for (const pair2 of report.pairs) {
+    const row3 = body.insertRow();
+    for (const value of [
+      pair2.group_indices.map((group) => persistenceGroupLabel(report, group)).join(" \xD7 "),
+      pair2.n_present,
+      pair2.numerator,
+      percentage(pair2.fraction)
+    ]) row3.insertCell().textContent = String(value);
+  }
+  details.append(summary2, scroll);
+  return details;
+}
+var labels3 = { observed: "Observed", "evaluated-absent": "Evaluated, absent", unevaluated: "Unevaluated", excluded: "Excluded" };
+function persistenceChart(frames, peakCount, current2, go) {
+  const chart = document.createElement("div");
+  chart.setAttribute("role", "group");
+  chart.setAttribute("aria-label", "Contact observations by loaded structure");
+  Object.assign(chart.style, { fontSize: "11px", minWidth: "0", fontVariantNumeric: "tabular-nums" });
+  const heading = document.createElement("div");
+  heading.textContent = `Observations per loaded structure \xB7 Peak ${peakCount}`;
+  const plot = document.createElement("div");
+  Object.assign(plot.style, { display: "flex", gap: "2px", overflowX: "auto", padding: "4px 2px" });
+  const legend = document.createElement("div");
+  legend.textContent = "0  Evaluated, absent \xB7 U  Unevaluated \xB7 X  Excluded";
+  legend.style.color = "#cbd5e1";
+  const readout = document.createElement("div");
+  readout.style.marginTop = "4px";
+  const describe = (item2) => [
+    `Structure ${item2.frame}`,
+    `source ${item2.source_frame ?? "unknown"}`,
+    labels3[item2.status],
+    item2.count === null ? "no count" : `${item2.count} observation${item2.count === 1 ? "" : "s"}`,
+    item2.weight === null ? "no weight" : `weight ${item2.weight}`
+  ].join(" \xB7 ");
+  const active2 = frames.find((item2) => item2.frame === current2);
+  const reset = () => {
+    readout.textContent = active2 ? describe(active2) : `Structure ${current2} is outside this page.`;
+  };
+  reset();
+  const peak = Math.max(1, peakCount);
+  for (const item2 of frames) {
+    const button2 = makeButton2("", () => go(item2.frame));
+    button2.setAttribute("data-molsysviewer-contact-bar", String(item2.frame));
+    button2.setAttribute("aria-label", describe(item2));
+    if (current2 === item2.frame) button2.setAttribute("aria-current", "step");
+    Object.assign(button2.style, {
+      flex: "1 0 26px",
+      display: "flex",
+      flexDirection: "column",
+      gap: "3px",
+      alignItems: "center",
+      padding: "4px 1px",
+      outlineOffset: "-2px",
+      borderColor: current2 === item2.frame ? "#67e8f9" : "transparent"
+    });
+    const value = document.createElement("span");
+    value.textContent = item2.count === null ? item2.status === "excluded" ? "X" : "U" : String(item2.count);
+    const track = document.createElement("span");
+    track.setAttribute("aria-hidden", "true");
+    Object.assign(track.style, { width: "65%", height: "44px", display: "flex", alignItems: "end" });
+    if (item2.count !== null) {
+      const bar = document.createElement("span");
+      Object.assign(bar.style, {
+        width: "100%",
+        height: `${100 * item2.count / peak}%`,
+        minHeight: "2px",
+        borderRadius: "2px",
+        background: item2.count ? "#5eead4" : "#cbd5e1"
+      });
+      track.appendChild(bar);
+    } else {
+      track.style.borderLeft = "1px dashed #94a3b8";
+    }
+    button2.append(value, track, String(item2.frame));
+    const inspect = () => {
+      readout.textContent = describe(item2);
+    };
+    button2.addEventListener("mouseenter", inspect);
+    button2.addEventListener("focus", inspect);
+    button2.addEventListener("mouseleave", reset);
+    button2.addEventListener("blur", reset);
+    button2.addEventListener("keydown", (event) => {
+      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+      event.preventDefault();
+      const next = event.key === "ArrowLeft" ? button2.previousElementSibling : button2.nextElementSibling;
+      next?.focus();
+    });
+    plot.appendChild(button2);
+  }
+  chart.append(heading, plot, legend, readout);
+  return chart;
+}
+function persistenceFrames(frames, go) {
+  const { scroll, body } = makeTable("Residue-pair structure timeline", ["Structure", "Source", "Status", "Count", "Weight"]);
+  for (const frame2 of frames) {
+    const row3 = body.insertRow();
+    const button2 = makeButton2(String(frame2.frame), () => go(frame2.frame));
+    button2.setAttribute("aria-label", `Go to structure ${frame2.frame}`);
+    button2.setAttribute("data-molsysviewer-persistence-frame", String(frame2.frame));
+    row3.insertCell().appendChild(button2);
+    for (const value of [frame2.source_frame, labels3[frame2.status], frame2.count, frame2.weight]) {
+      row3.insertCell().textContent = value === null ? "\u2014" : String(value);
+    }
+  }
+  return scroll;
+}
+
+// src/ui/panels/interface-comparison.ts
+function parseGroupPairs(value) {
+  const left = /* @__PURE__ */ new Set(), right = /* @__PURE__ */ new Set();
+  return value.split(",").map((row3) => {
+    const match = /^\s*(\d+)\s*:\s*(\d+)\s*$/.exec(row3);
+    if (!match) throw new Error("Enter primary:reference group indices separated by commas.");
+    const a8 = Number(match[1]), b16 = Number(match[2]);
+    if (![a8, b16].every(Number.isSafeInteger)) throw new Error("Use integer group indices within the supported range.");
+    if (left.has(a8) || right.has(b16)) throw new Error("Each group can appear only once on its side.");
+    left.add(a8);
+    right.add(b16);
+    return [a8, b16];
+  });
+}
+function weights(value) {
+  if (!value.trim()) return null;
+  const values2 = value.split(",").map((text2) => text2.trim() ? Number(text2) : NaN);
+  if (values2.some((number) => !Number.isFinite(number) || number < 0)) throw new Error("Use finite nonnegative weights.");
+  return values2;
+}
+function download2(name, files) {
+  const type3 = name === "contacts.csv" ? "text/csv" : "application/json";
+  const href = URL.createObjectURL(new Blob([files[name]], { type: type3 + ";charset=utf-8" }));
+  const link = document.createElement("a");
+  link.download = name;
+  link.href = href;
+  document.body.appendChild(link);
+  try {
+    link.click();
+  } finally {
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(href), 1e3);
+  }
+}
+function summary(report, files) {
+  const host = document.createElement("div");
+  host.setAttribute("data-molsysviewer-interface-comparison", "true");
+  const { primary, reference: reference2, pairs } = report;
+  const count4 = pairs.filter((item2) => !item2.primary || !item2.reference).length;
+  host.textContent = `Snapshot \xB7 ${pairs.length} pairs \xB7 ${count4} unmatched`;
+  for (const side of [primary, reference2]) {
+    const line = document.createElement("div");
+    const name = side === primary ? "Primary" : "Reference";
+    line.textContent = `${name} \xB7 ${side.method} \xB7 ${side.n_evaluated}/${side.n_sampled} evaluated \xB7 weight ${side.denominator}`;
+    if (side.n_unprojectable_occurrences) {
+      line.append(` \xB7 ${side.n_unprojectable_occurrences} observations could not be assigned to a group pair`);
+    }
+    host.appendChild(line);
+  }
+  if (pairs.length) {
+    const { scroll, body } = makeTable("Interface persistence comparison", ["Primary", "Reference", "\u0394 (pp)"]);
+    body.style.fontVariantNumeric = "tabular-nums";
+    for (const pair2 of pairs.slice(0, 20)) {
+      const row3 = body.insertRow();
+      for (const key3 of ["primary", "reference"]) {
+        const item2 = pair2[key3];
+        const cell2 = row3.insertCell();
+        cell2.textContent = item2 ? `${item2.group_indices.join(" \xD7 ")} \xB7 ${percentage(item2.fraction)}` : "Unmatched";
+        if (item2) cell2.title = item2.group_indices.map((group) => persistenceGroupLabel(report[key3], group)).join(" \xD7 ");
+      }
+      const delta2 = pair2.reference_minus_primary;
+      const cell = row3.insertCell();
+      cell.textContent = delta2 === null ? "\u2014" : (delta2 * 100).toFixed(2);
+    }
+    host.append(scroll, "\u0394 is reference minus primary in percentage points. Check each set\u2019s method and filter before interpreting differences.");
+    if (pairs.length > 20) host.append("First 20 pairs shown. Both downloads include all pairs.");
+  }
+  const actions = document.createElement("div");
+  Object.assign(actions.style, { display: "flex", gap: "4px", marginTop: "6px" });
+  actions.append(
+    makeButton2("Download CSV", () => download2("contacts.csv", files)),
+    makeButton2("Download JSON", () => download2("comparison.json", files))
+  );
+  host.appendChild(actions);
+  return host;
+}
+var InterfaceComparison = class {
+  constructor(item2, system, context2, repaint) {
+    this.item = item2;
+    this.system = system;
+    this.context = context2;
+    this.repaint = repaint;
+    this.token = "";
+    this.map = "";
+    this.left = "";
+    this.right = "";
+    this.error = "";
+  }
+  current(items, system) {
+    return system === this.system && items.some((item2) => item2.tag === this.item.tag && item2.status !== "broken" && item2.analysis_name === this.item.analysis_name && item2.analysis_revision === this.item.analysis_revision && item2.query_revision === this.item.query_revision);
+  }
+  send(action, extra) {
+    const { tag: tag2, analysis_name, analysis_revision, query_revision } = this.item;
+    const id = studioRequestId(action);
+    this.pending = { id, action };
+    this.snapshot = void 0;
+    this.error = "";
+    this.repaint();
+    this.context.onAction(action, {
+      request_id: id,
+      system_revision: this.system,
+      tag: tag2,
+      analysis_name,
+      analysis_revision,
+      query_revision,
+      ...extra
+    });
+  }
+  refresh() {
+    this.choices = void 0;
+    this.send("list_interface_sets");
+  }
+  selectReference(token) {
+    if (token === this.token) return;
+    this.token = token;
+    this.map = "";
+    this.right = "";
+    this.snapshot = void 0;
+    this.error = "";
+  }
+  update(result2) {
+    if (!this.pending || result2.domain !== "interactions" || result2.action !== this.pending.action || result2.request_id !== this.pending.id) return false;
+    this.pending = void 0;
+    if (!result2.ok) this.error = result2.error_message || "Interface comparison failed.";
+    else if (result2.action === "list_interface_sets") {
+      this.choices = result2.interface_sets;
+      if (!this.choices?.some((choice) => choice.token === this.token)) {
+        this.selectReference(this.choices?.[0]?.token ?? "");
+      }
+    } else if (result2.interface_files) {
+      const files = result2.interface_files;
+      this.snapshot = { report: JSON.parse(files["comparison.json"]), files };
+    }
+    this.repaint();
+    return true;
+  }
+  render(panel) {
+    const result2 = document.createElement("div");
+    if (this.pending) {
+      panel.textContent = this.pending.action === "list_interface_sets" ? "Finding interaction sets\u2026" : "Comparing stored contacts\u2026";
+      panel.setAttribute("role", "status");
+      return;
+    }
+    const invalidate = () => {
+      this.snapshot = void 0;
+      this.error = "";
+      result2.replaceChildren();
+    };
+    if (this.choices?.length) {
+      const chooser = makeStyledSelect(this.choices.map(({ label: label2, token, n_structures }) => ({ label: `${label2} \xB7 ${n_structures} structures`, value: token })), this.token, (value) => {
+        this.selectReference(value);
+        this.repaint();
+      });
+      chooser.setAttribute("aria-label", "Reference interaction set");
+      chooser.style.maxWidth = "100%";
+      panel.append("Compare stored interchain pairs. Each set keeps its display filter. Choose the reference set.", chooser);
+      const field2 = (name, key3, placeholder) => {
+        const label2 = document.createElement("label");
+        label2.textContent = name;
+        const input = document.createElement("input");
+        input.setAttribute("data-molsysviewer-interface-field", key3);
+        input.placeholder = placeholder;
+        input.value = this[key3];
+        input.addEventListener("input", () => {
+          invalidate();
+          this[key3] = input.value;
+        });
+        Object.assign(input.style, {
+          width: "100%",
+          boxSizing: "border-box",
+          color: "#fff",
+          padding: "5px",
+          background: "#161923",
+          border: "1px solid #57596b",
+          borderRadius: "5px"
+        });
+        label2.appendChild(input);
+        panel.appendChild(label2);
+      };
+      field2("Group map (primary:reference)", "map", "0:0, 249:249");
+      field2("Primary weights", "left", "Uniform if blank");
+      field2("Reference weights", "right", "Uniform if blank");
+      panel.append("Enter one weight per loaded structure, separated by commas. The persistence map minimum does not apply.");
+      panel.appendChild(makeButton2("Compare stored interfaces", () => {
+        try {
+          this.send("compare_interfaces", {
+            token: this.token,
+            group_pairs: parseGroupPairs(this.map),
+            weights: weights(this.left),
+            reference_weights: weights(this.right)
+          });
+        } catch (error2) {
+          this.pending = void 0;
+          this.error = error2.message;
+          this.repaint();
+        }
+      }));
+    }
+    if (this.error) {
+      result2.setAttribute("role", "alert");
+      result2.textContent = this.error;
+    }
+    if (this.snapshot) result2.appendChild(summary(this.snapshot.report, this.snapshot.files));
+    panel.append(result2, makeButton2("Refresh sets", () => this.refresh()));
+  }
+};
+
 // src/ui/panels/interaction-calculation-controls.ts
 var length = (key3, label2, required = false, allowZero = false) => ({ key: key3, label: label2, type: "length", required, allowZero });
 var angle = (label2, required = false) => ({ key: "angle_threshold", label: label2, type: "angle", required });
@@ -187983,223 +188407,6 @@ function changeScientificUnit(values2, control, next) {
   values2[`${control.key}-unit`] = next;
 }
 
-// src/ui/panels/interaction-persistence-controls.ts
-function persistenceGroupLabel(report, group) {
-  const { chain_id, group_name, group_id } = report.groups[group];
-  const name = [chain_id, group_name, group_id].filter((value) => value !== null && value !== "").join(" ");
-  return name ? `${name} [${group}]` : `Group ${group}`;
-}
-function makeTable(label2, headers) {
-  const scroll = document.createElement("div");
-  scroll.style.overflowX = "auto";
-  const table = document.createElement("table");
-  table.setAttribute("aria-label", label2);
-  Object.assign(table.style, { fontSize: "11px", borderSpacing: "4px", whiteSpace: "nowrap" });
-  const header2 = table.createTHead().insertRow();
-  for (const text2 of headers) {
-    const cell = document.createElement("th");
-    cell.scope = "col";
-    cell.textContent = text2;
-    header2.appendChild(cell);
-  }
-  scroll.appendChild(table);
-  return { scroll, header: header2, body: table.createTBody() };
-}
-function percentage(fraction) {
-  return fraction === null ? "Undefined" : `${Number((100 * fraction).toPrecision(4))}%`;
-}
-function contactTable(table, sortBy2, pick2, page) {
-  const columns = [
-    ["occurrence_index", "ID"],
-    ["group_indices", "Groups"],
-    ["interaction_type", "Family"],
-    ["distance", table.distance_unit ? `Distance (${table.distance_unit})` : "Distance"],
-    ["fraction", "Persistence"]
-  ];
-  const { scroll, header: header2, body } = makeTable("Contact observations", columns.map(([, name]) => name));
-  columns.forEach(([sort3, label2], i) => {
-    const active2 = table.sort === sort3;
-    const button2 = makeButton2(
-      label2 + (active2 ? table.descending ? " \u2193" : " \u2191" : ""),
-      () => sortBy2({ sort: sort3, descending: active2 && !table.descending })
-    );
-    button2.setAttribute("aria-label", `Sort by ${label2}`);
-    if (active2) header2.cells[i].setAttribute("aria-sort", table.descending ? "descending" : "ascending");
-    header2.cells[i].replaceChildren(button2);
-  });
-  for (const item2 of table.rows) {
-    const row3 = body.insertRow();
-    const id = String(item2.occurrence_index);
-    row3.setAttribute("data-molsysviewer-contact-id", id);
-    const button2 = makeButton2("#" + id, () => pick2(item2));
-    button2.setAttribute("aria-label", `Select participants and inspect contact ${id}`);
-    button2.title = `Select participants and inspect relation ${item2.relation_index}`;
-    if (item2.occurrence_index === table.selected) {
-      row3.setAttribute("aria-current", "true");
-      row3.style.backgroundColor = "rgba(13,148,136,0.45)";
-    }
-    row3.insertCell().appendChild(button2);
-    for (const text2 of [
-      item2.group_indices.join(" \xD7 "),
-      item2.interaction_type,
-      item2.distance === null ? "\u2014" : String(item2.distance),
-      percentage(item2.fraction)
-    ]) row3.insertCell().textContent = text2;
-  }
-  const controls = document.createElement("div");
-  if (table.offset > 0) controls.appendChild(makeButton2("Previous contacts", () => page(Math.max(0, table.offset - 12))));
-  const next = table.next_offset;
-  if (next !== null) controls.appendChild(makeButton2("Next contacts", () => page(next)));
-  scroll.appendChild(controls);
-  return scroll;
-}
-function persistenceMatrix(report, open) {
-  const firstGroups = [...new Set(report.pairs.map((pair2) => pair2.group_indices[0]))].sort((a8, b16) => a8 - b16);
-  const secondGroups = [...new Set(report.pairs.map((pair2) => pair2.group_indices[1]))].sort((a8, b16) => a8 - b16);
-  const pairs = new Map(report.pairs.map((pair2) => [pair2.group_indices.join(","), pair2]));
-  const labels4 = secondGroups.map((group) => persistenceGroupLabel(report, group));
-  const { scroll, body } = makeTable("Residue-pair persistence map", ["Group", ...labels4]);
-  for (const first4 of firstGroups) {
-    const row3 = body.insertRow();
-    const header2 = document.createElement("th");
-    header2.scope = "row";
-    header2.textContent = persistenceGroupLabel(report, first4);
-    row3.appendChild(header2);
-    for (const second of secondGroups) {
-      const cell = row3.insertCell();
-      const pair2 = pairs.get(`${first4},${second}`);
-      if (!pair2) {
-        cell.textContent = "\u2014";
-        cell.title = "Pair not listed on this page";
-        continue;
-      }
-      const percent = percentage(pair2.fraction);
-      const button2 = makeButton2(percent, () => open(pair2.group_indices));
-      button2.setAttribute("aria-label", `${header2.textContent} \xD7 ${persistenceGroupLabel(report, second)}, ${percent}`);
-      button2.setAttribute("data-molsysviewer-persistence-pair", pair2.group_indices.join(":"));
-      button2.title = `${pair2.numerator} / ${report.denominator} weighted presence`;
-      if (pair2.fraction !== null) button2.style.backgroundColor = `rgba(13,148,136,${0.15 + 0.45 * pair2.fraction})`;
-      if (report.linked?.group_pair.join(":") === pair2.group_indices.join(":")) {
-        button2.setAttribute("aria-current", "true");
-        button2.style.outline = "2px solid #67e8f9";
-      }
-      cell.appendChild(button2);
-    }
-  }
-  return scroll;
-}
-function persistenceStatistics(report) {
-  const details = document.createElement("details");
-  const summary = document.createElement("summary");
-  summary.textContent = "Pair statistics";
-  const { scroll, body } = makeTable("Residue-pair statistics", ["Pair", "Present structures", "Weighted numerator", "Persistence"]);
-  for (const pair2 of report.pairs) {
-    const row3 = body.insertRow();
-    for (const value of [
-      pair2.group_indices.map((group) => persistenceGroupLabel(report, group)).join(" \xD7 "),
-      pair2.n_present,
-      pair2.numerator,
-      percentage(pair2.fraction)
-    ]) row3.insertCell().textContent = String(value);
-  }
-  details.append(summary, scroll);
-  return details;
-}
-var labels3 = { observed: "Observed", "evaluated-absent": "Evaluated, absent", unevaluated: "Unevaluated", excluded: "Excluded" };
-function persistenceChart(frames, peakCount, current2, go) {
-  const chart = document.createElement("div");
-  chart.setAttribute("role", "group");
-  chart.setAttribute("aria-label", "Contact observations by loaded structure");
-  Object.assign(chart.style, { fontSize: "11px", minWidth: "0", fontVariantNumeric: "tabular-nums" });
-  const heading = document.createElement("div");
-  heading.textContent = `Observations per loaded structure \xB7 Peak ${peakCount}`;
-  const plot = document.createElement("div");
-  Object.assign(plot.style, { display: "flex", gap: "2px", overflowX: "auto", padding: "4px 2px" });
-  const legend = document.createElement("div");
-  legend.textContent = "0  Evaluated, absent \xB7 U  Unevaluated \xB7 X  Excluded";
-  legend.style.color = "#cbd5e1";
-  const readout = document.createElement("div");
-  readout.style.marginTop = "4px";
-  const describe = (item2) => [
-    `Structure ${item2.frame}`,
-    `source ${item2.source_frame ?? "unknown"}`,
-    labels3[item2.status],
-    item2.count === null ? "no count" : `${item2.count} observation${item2.count === 1 ? "" : "s"}`,
-    item2.weight === null ? "no weight" : `weight ${item2.weight}`
-  ].join(" \xB7 ");
-  const active2 = frames.find((item2) => item2.frame === current2);
-  const reset = () => {
-    readout.textContent = active2 ? describe(active2) : `Structure ${current2} is outside this page.`;
-  };
-  reset();
-  const peak = Math.max(1, peakCount);
-  for (const item2 of frames) {
-    const button2 = makeButton2("", () => go(item2.frame));
-    button2.setAttribute("data-molsysviewer-contact-bar", String(item2.frame));
-    button2.setAttribute("aria-label", describe(item2));
-    if (current2 === item2.frame) button2.setAttribute("aria-current", "step");
-    Object.assign(button2.style, {
-      flex: "1 0 26px",
-      display: "flex",
-      flexDirection: "column",
-      gap: "3px",
-      alignItems: "center",
-      padding: "4px 1px",
-      outlineOffset: "-2px",
-      borderColor: current2 === item2.frame ? "#67e8f9" : "transparent"
-    });
-    const value = document.createElement("span");
-    value.textContent = item2.count === null ? item2.status === "excluded" ? "X" : "U" : String(item2.count);
-    const track = document.createElement("span");
-    track.setAttribute("aria-hidden", "true");
-    Object.assign(track.style, { width: "65%", height: "44px", display: "flex", alignItems: "end" });
-    if (item2.count !== null) {
-      const bar = document.createElement("span");
-      Object.assign(bar.style, {
-        width: "100%",
-        height: `${100 * item2.count / peak}%`,
-        minHeight: "2px",
-        borderRadius: "2px",
-        background: item2.count ? "#5eead4" : "#cbd5e1"
-      });
-      track.appendChild(bar);
-    } else {
-      track.style.borderLeft = "1px dashed #94a3b8";
-    }
-    button2.append(value, track, String(item2.frame));
-    const inspect = () => {
-      readout.textContent = describe(item2);
-    };
-    button2.addEventListener("mouseenter", inspect);
-    button2.addEventListener("focus", inspect);
-    button2.addEventListener("mouseleave", reset);
-    button2.addEventListener("blur", reset);
-    button2.addEventListener("keydown", (event) => {
-      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
-      event.preventDefault();
-      const next = event.key === "ArrowLeft" ? button2.previousElementSibling : button2.nextElementSibling;
-      next?.focus();
-    });
-    plot.appendChild(button2);
-  }
-  chart.append(heading, plot, legend, readout);
-  return chart;
-}
-function persistenceFrames(frames, go) {
-  const { scroll, body } = makeTable("Residue-pair structure timeline", ["Structure", "Source", "Status", "Count", "Weight"]);
-  for (const frame2 of frames) {
-    const row3 = body.insertRow();
-    const button2 = makeButton2(String(frame2.frame), () => go(frame2.frame));
-    button2.setAttribute("aria-label", `Go to structure ${frame2.frame}`);
-    button2.setAttribute("data-molsysviewer-persistence-frame", String(frame2.frame));
-    row3.insertCell().appendChild(button2);
-    for (const value of [frame2.source_frame, labels3[frame2.status], frame2.count, frame2.weight]) {
-      row3.insertCell().textContent = value === null ? "\u2014" : String(value);
-    }
-  }
-  return scroll;
-}
-
 // src/ui/panels/interactions-panel.ts
 var box3 = () => {
   const el = document.createElement("div");
@@ -188370,9 +188577,9 @@ var InteractionsPanel = class extends BasePanel {
     if (this.filtersDetails) this.filtersDetails.open = true;
   }
   metadata(parent, text2) {
-    const details = document.createElement("details"), summary = document.createElement("summary");
-    summary.textContent = "Scientific metadata";
-    details.appendChild(summary);
+    const details = document.createElement("details"), summary2 = document.createElement("summary");
+    summary2.textContent = "Scientific metadata";
+    details.appendChild(summary2);
     details.appendChild(note3(text2));
     parent.appendChild(details);
   }
@@ -188416,6 +188623,9 @@ var InteractionsPanel = class extends BasePanel {
     }
     this.backendAvailable = message.backend_available ?? this.backendAvailable;
     this.persistenceAvailable = message.contact_persistence_available ?? this.persistenceAvailable;
+    if (!this.persistenceAvailable || !this.comparison?.current(message.interactions, this.systemRevision)) {
+      this.comparison = void 0;
+    }
     if (this.persistence) {
       const { tag: tag2 } = this.persistence;
       const previousSet = this.items.find((item2) => item2.tag === tag2);
@@ -188447,6 +188657,7 @@ var InteractionsPanel = class extends BasePanel {
     this.scheduleRender();
   }
   updateStudioAction(result2) {
+    if (this.comparison?.update(result2)) return;
     if (this.filterCopy?.update(result2)) return;
     super.updateStudioAction(result2);
     if (result2.action !== "delete_interaction_analysis" || result2.request_id !== this.deletionPending) return;
@@ -188685,17 +188896,17 @@ var InteractionsPanel = class extends BasePanel {
     minimum.inputMode = "decimal";
     const apply = () => {
       const draft = this.persistenceWeightDraft.trim();
-      const weights = draft ? draft.split(",").map((value) => value.trim() ? Number(value) : NaN) : null;
+      const weights2 = draft ? draft.split(",").map((value) => value.trim() ? Number(value) : NaN) : null;
       const text2 = this.persistenceMinimumDraft.trim();
       const fraction = text2 ? Number(text2 + "e-2") : null;
-      if (weights?.some((weight) => !Number.isFinite(weight) || weight < 0)) {
+      if (weights2?.some((weight) => !Number.isFinite(weight) || weight < 0)) {
         state.error = "Enter finite, nonnegative weights.";
       } else if (fraction !== null && (!/^(?:\d+\.?\d*|\.\d+)$/.test(text2) || fraction > 1)) {
         state.error = "Enter a minimum from 0 to 100 percent or leave it blank.";
       } else {
         this.requestPersistence(
           state.tag,
-          { weights, minimum: fraction, order: state.options.order },
+          { weights: weights2, minimum: fraction, order: state.options.order },
           0,
           void 0,
           0,
@@ -189234,6 +189445,18 @@ var InteractionsPanel = class extends BasePanel {
         if (this.persistenceAvailable && item2.status !== "broken") {
           const open2 = this.persistence?.tag === item2.tag;
           actions.appendChild(makeButton2(open2 ? "Hide contact persistence" : "Contact persistence", () => this.togglePersistence(item2.tag)));
+          if (this.systemRevision !== void 0) {
+            const comparing = this.comparison?.item.tag === item2.tag;
+            actions.appendChild(makeButton2(comparing ? "Hide comparison" : "Compare interfaces", () => {
+              if (comparing) {
+                this.comparison = void 0;
+                this.scheduleRender();
+              } else {
+                this.comparison = new InterfaceComparison(item2, this.systemRevision, this.ctx, () => this.scheduleRender());
+                this.comparison.refresh();
+              }
+            }));
+          }
         }
       }
       card9.appendChild(actions);
@@ -189241,6 +189464,12 @@ var InteractionsPanel = class extends BasePanel {
         card9.appendChild(this.filterCopy.rowControls(item2.tag, `Copy Python for filter ${item2.tag}`));
       }
       if (this.interfaceRequest?.tag === item2.tag) card9.appendChild(this.renderInterface());
+      if (this.comparison?.item.tag === item2.tag) {
+        const comparison = box3();
+        comparison.style.fontSize = "12px";
+        this.comparison.render(comparison);
+        card9.appendChild(comparison);
+      }
       if (this.persistence?.tag === item2.tag) card9.appendChild(this.renderPersistence(this.persistence));
       if (this.inspecting === item2.tag) {
         if (!this.inspection) card9.appendChild(note3("Requesting current structure observations\u2026"));
@@ -189312,9 +189541,9 @@ var InteractionsPanel = class extends BasePanel {
     stored.addEventListener("toggle", () => {
       if (stored.isConnected) this.analysesOpen = stored.open;
     });
-    const summary = document.createElement("summary");
-    summary.textContent = `Stored analyses (${this.analyses.length})`;
-    stored.appendChild(summary);
+    const summary2 = document.createElement("summary");
+    summary2.textContent = `Stored analyses (${this.analyses.length})`;
+    stored.appendChild(summary2);
     const entries3 = [];
     const status = note3("");
     status.setAttribute("role", "status");
@@ -192457,12 +192686,12 @@ var GroupPanel = class {
   setRegionStyleOptions(options) {
     this.regionsPanel.setStyleOptions(options);
   }
-  setWholeSummary(summary) {
-    this.wholePanel.setSummary(summary);
-    this.systemPanel.setColorScheme(summary?.color_scheme === "physicochemical" ? "physicochemical" : "neutral");
-    this.exportPanel.setSessionSizeWarning(summary?.session_size_warning ?? "");
-    if (summary?.load_demos) this.loadPanel?.setDemos(summary.load_demos);
-    this.selectionPanel.setFocusStyles(summary?.focus_presets ?? [], summary?.focus_overlays ?? []);
+  setWholeSummary(summary2) {
+    this.wholePanel.setSummary(summary2);
+    this.systemPanel.setColorScheme(summary2?.color_scheme === "physicochemical" ? "physicochemical" : "neutral");
+    this.exportPanel.setSessionSizeWarning(summary2?.session_size_warning ?? "");
+    if (summary2?.load_demos) this.loadPanel?.setDemos(summary2.load_demos);
+    this.selectionPanel.setFocusStyles(summary2?.focus_presets ?? [], summary2?.focus_overlays ?? []);
   }
   updateWholeDetails(details) {
     this.wholePanel.updateDetails(details);
@@ -192984,8 +193213,8 @@ var AddonsPanel = class {
       this.shell.setPanelOptions(items);
     }
   }
-  setActiveWorkspacePanel(summary) {
-    this.activeWorkspacePanelSummary = summary;
+  setActiveWorkspacePanel(summary2) {
+    this.activeWorkspacePanelSummary = summary2;
     this.render();
   }
   setAddonDiagnostics(items) {
@@ -193808,8 +194037,8 @@ var AddonsPanel = class {
       });
       row1.appendChild(btn);
     }
-    const summary = this.activeWorkspacePanelSummary;
-    if (summary && Array.isArray(summary.sections) && summary.sections.length > 0) {
+    const summary2 = this.activeWorkspacePanelSummary;
+    if (summary2 && Array.isArray(summary2.sections) && summary2.sections.length > 0) {
       const row22 = document.createElement("div");
       Object.assign(row22.style, {
         display: "flex",
@@ -193820,7 +194049,7 @@ var AddonsPanel = class {
         marginBottom: "4px"
       });
       this.addonHeaderHost.appendChild(row22);
-      const sections = summary.sections;
+      const sections = summary2.sections;
       if (!this.activeSectionKey || !sections.some((s) => s.key === this.activeSectionKey)) {
         this.activeSectionKey = sections[0].key;
       }
@@ -194672,7 +194901,7 @@ var MolSysViewerController = class _MolSysViewerController {
       if (action === "create_section_from_selection" || action === "create_section_from_pocket") {
         details = { ...details, camera_forward: getCameraDirection() };
       }
-      if (action === "list_comparison_tabs" || action === "compare_tab") {
+      if (action === "list_comparison_tabs" || action === "compare_tab" || action === "list_interface_sets" || action === "compare_interfaces") {
         details = { ...details, tab: this.resultTab?.() };
       }
       emitInteractionEvent({
@@ -202634,9 +202863,9 @@ function createTabActions(navigation, state, submit) {
     dispose: dismiss,
     indicate(changes) {
       const rows = changes.views ?? [];
-      const summary = [...changes.collection ?? [], ...rows.map((row3) => row3.title + " \xB7 " + row3.changes.join(", "))];
-      indicator.hidden = !summary.length;
-      indicator.title = "Unsaved project changes\n" + summary.join("\n");
+      const summary2 = [...changes.collection ?? [], ...rows.map((row3) => row3.title + " \xB7 " + row3.changes.join(", "))];
+      indicator.hidden = !summary2.length;
+      indicator.title = "Unsaved project changes\n" + summary2.join("\n");
       indicator.setAttribute("aria-label", indicator.title);
       markProjectTab(label2, rows.find((row3) => row3.id === state().active.id)?.changes);
     },
@@ -204802,11 +205031,11 @@ var RemoteSurfaceControls = class {
 
 // src/remote/remote-workbench.ts
 var RemoteWorkbench = class {
-  constructor(host, emit, download2 = () => void 0, upload = async () => {
+  constructor(host, emit, download3 = () => void 0, upload = async () => {
     throw new Error("This host does not provide molecular file upload");
   }) {
     this.emit = emit;
-    this.download = download2;
+    this.download = download3;
     this.savedSelections = [];
     this.wholeSummary = null;
     this.regions = [];
