@@ -2,8 +2,11 @@
 
 ## Documentation review handoff
 
-**Review order agreed on 2026-12-25.** Start with the maintainer's review
-of MolSysMT and MolSysViewer documentation on development sources.
+**Review order updated on 2026-12-28.** Finish [consolidation](pre_1_0_consolidation_plan.md#handoff),
+then assess [speed and maintenance risk](pre_1_0_speed_and_maintenance_plan.md)
+before the [human walkthrough](pre_1_0_human_review.md). Review documentation
+on development sources with the maintainer, starting at MolSysMT
+**Tools → Basic → Convert** and continuing with MolSysViewer.
 Follow the [current checkpoint](checkpoints.md#resume-in-one-page).
 The exact 1.0 pair remains deferred until the maintainer explicitly
 resumes candidate work. The final handoff below includes the later

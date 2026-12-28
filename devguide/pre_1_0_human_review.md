@@ -1,5 +1,8 @@
 # MolSysViewer human review before 1.0 documentation
 
+**Paused.** Resume after [consolidation](pre_1_0_consolidation_plan.md#handoff)
+and the [speed and maintenance review](pre_1_0_speed_and_maintenance_plan.md).
+
 [MolSysViewer #33](https://git.uibcdf.org/MolI/molsysviewer/issues/33) tracks
 the agreed scope. Use a fresh JupyterLab kernel in `MolI_dev@3.14` on
 Ixtlilton. Record the actual MolSysViewer and MolSysMT source revisions and

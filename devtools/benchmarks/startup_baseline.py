@@ -1,30 +1,15 @@
-"""What it actually costs to get a viewer on screen.
+"""Measure selected Python startup costs before displaying a molecular system.
 
-This exists because the devguide's startup numbers measured something that no
-longer happens. Every "3-5 second freeze" figure in
-`standalone_performance_and_depythonization.md` and
-`standalone_v2_evolution_plan.md` was Numba JIT compilation, and **MolSysMT was
-rewritten in Rust for 1.0 and no longer uses Numba**. Those numbers are not
-merely stale, they measure an absent mechanism — and a standalone architecture
-decision (Option 1 vs Option 3) rests on them.
-
-So this measures the stages that remain, separating three things the old figure
-conflated:
-
-- **one-time cost** — lazy imports, paid once per process;
-- **per-viewer cost** — what a second `View()` costs;
-- **per-load cost** — what every load pays, which is the one that scales.
-
-It deliberately reports MolSysMT's share separately. Reading a trajectory is
-their work, not ours, and mixing them produced the impression that the viewer was
-slow when most of the wall clock was upstream.
+Time imports, conversion, first and subsequent View construction and load
+preparation separately. The historical subtotal combines a first construction
+with a median binary load on another instance. It excludes the initial
+MolSysViewer import and explicit widget setup. Sends are suppressed.
+Use the live opening benchmark for first draw and first pick, and the
+Qt harness for WebEngine startup.
 
     python devtools/benchmarks/startup_baseline.py
     python devtools/benchmarks/startup_baseline.py --case dialanine
     python devtools/benchmarks/startup_baseline.py --repeats 5
-
-Not covered here: Qt WebEngine initialization and browser-side decode, which
-need a real window. Measure those with the Qt harness, not this one.
 """
 
 import argparse
@@ -75,8 +60,7 @@ def main() -> int:
     n_atoms = molsys.topology.n_atoms
     n_structures = molsys.structures.n_structures
 
-    # Stage 3 — first viewer vs subsequent ones. The gap is the lazy-import
-    # chain (anywidget, ipywidgets, traitlets, the runtime bundle), paid once.
+    # Stage 3 — compare construction before explicitly accessing the widget.
     t0 = time.perf_counter()
     first_view = molsysviewer.View()
     first_view_ms = _ms(t0)
@@ -137,15 +121,15 @@ def main() -> int:
     print(f"import molsysviewer   {import_viewer_ms:9.0f} ms   one-time")
     print(f"import molsysmt       {import_molsysmt_ms:9.0f} ms   one-time, MolSysMT")
     print(f"msm.convert(file)     {convert_ms:9.0f} ms   per file, MolSysMT")
-    print(f"View() first    {first_view_ms:9.0f} ms   one-time (lazy imports)")
-    print(f"View() warm     {warm_view:9.0f} ms   per viewer")
+    print(f"View() first          {first_view_ms:9.0f} ms   first construction")
+    print(f"View() warm           {warm_view:9.0f} ms   subsequent construction")
     print(f"load, register lazy   {register:9.0f} ms   before frontend ready")
     print(f"load, array-native    {binary_load:9.0f} ms   normal negotiated path")
     print(f"load, direct JSON     {json_load:9.0f} ms   compatibility path")
     print()
-    print(f"MolSysViewer's share  {ours:9.0f} ms")
-    print(f"MolSysMT's share      {theirs:9.0f} ms")
-    print(f"first canvas, total   {ours + theirs:9.0f} ms")
+    print(f"first View + binary   {ours:9.0f} ms")
+    print(f"msm import + convert  {theirs:9.0f} ms")
+    print(f"Python subtotal       {ours + theirs:9.0f} ms   excludes MolSysViewer import, widget setup and display")
     return 0
 
 

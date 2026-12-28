@@ -10,9 +10,9 @@ and [candidate checklist](checkpoints.md#candidate-acceptance-checklist)
 still own release evidence. No tag, dependency floor or final producer
 pair has been selected here.
 
-**30 of 31 verified. Next is [G5](#g-engineering-and-final-development-checks).**
-Review any new scientific integration reports before starting the
-end-of-plan suites on a clean revision. The
+**30 of 31 verified. [G5 is in progress](#development-checks-g5).**
+The [two subsequent steps](pre_1_0_speed_and_maintenance_plan.md)
+assess speed and then maintenance risk before human review. The
 [G4 notebook checks](#notebook-and-scientific-controls-g4) are scoped
 development results. The four follow-ups remain separate.
 The [C5 decision](performance/opening_decision_20261226.md)
@@ -146,7 +146,7 @@ The final installed pair remains deferred.
 | G2 | Detect an installed MolSysMT that only recognises the former form when entering the affected tools integration. Report an actionable diagnostic. Exercise old, compatible and absent optional add-ons. Confirm numeric floors only with the final producers. | verified |
 | G3 | Extract recovery, validation and lifecycle responsibilities as touched. Extend the [capability audit](#provider-lifetime-and-project-validation-g3) to collection ownership, projects and actual rendering coverage. Protect the public surface, teardown and provider subscriptions. Avoid unrelated rewrites. | verified |
 | G4 | Repeat targeted notebook, popup, source recovery, Movie, interaction and scientific client tests after relevant changes. Review [#35](https://git.uibcdf.org/MolI/molsysviewer/issues/35), [#36](https://git.uibcdf.org/MolI/molsysviewer/issues/36), [#37](https://git.uibcdf.org/MolI/molsysviewer/issues/37) and [#396](https://git.uibcdf.org/MolI/molsysviewer/issues/396) separately. Distinguish upstream retention from owned resources. Record known gaps. | verified |
-| G5 | Run the agreed end-of-plan suites on a clean revision. Reconcile API and add-on examples, source and runtime identities, open issues and PRs. Report failures, omissions and coverage. Agree which capabilities enter the supported profile before editorial sign-off. | open |
+| G5 | Run the agreed end-of-plan suites on a clean revision. Reconcile API and add-on examples, source and runtime identities, open issues and PRs. Report failures, omissions and coverage. Agree which capabilities enter the supported profile before editorial sign-off. | in progress |
 
 ## Evidence
 
@@ -1060,9 +1060,56 @@ of opening, selecting, saving and reopening in the human walkthrough.
 Keep the [speed targets](performance/opening_decision_20261226.md)
 visible when deciding the supported profile.
 
+### Development checks (G5)
+
+**Partial, December 28.** Linux, Python 3.14.10 in `MolI_dev@3.14`,
+Node 24.22.3, npm 12.2.3, Mol* 5.13.1 and Chrome 159.0.8154.58.
+On clean [6512b6c1](https://git.uibcdf.org/MolI/molsysviewer/commit/6512b6c1dcd9194cd8548935b49a79f9dde78486),
+`tsc --noEmit` and all 560 JS unit tests passed. The runtime rebuild
+left the tracked bundle unchanged (Git blob
+`cc463999d81a0927675fb9f0eb32dc0e601a9351`). A long temporary socket
+path first blocked Chrome. With a shorter temporary root the 95,000-atom
+probe failed by counting a collapsed hierarchy. The
+[benchmark fix for #425](archive/message_benchmark_hierarchy.md)
+also checks a real hide in every sample. An extended TypeScript check
+including the probe passed.
+
+On clean [82b3da7e](https://git.uibcdf.org/MolI/molsysviewer/commit/82b3da7e6f6defebf2f3e96d553025f1d43535f2)
+the product sources and runtime were unchanged. All entries below passed
+without skips. Browser coverage here is limited to the named controls.
+
+| Check | Result |
+| --- | --- |
+| `npm run test:perf`, Chrome with SwiftShader | 0 then 9,500 buttons. Median unknown dispatch 0.3 ms in both states. Actual hide 0.1 ms collapsed and below timer resolution expanded. Dynamic request control 1,000/1,000. |
+| `npm run coverage:js` | 560/560. Source coverage verified against LCOV for 149 files, 35,390/53,859 lines (65.70%), 1,373/2,293 functions (59.87%) and 5,802/8,180 branches (70.92%). |
+| Core runner with `--suites=group-panel-interaction` | 1/1. Real handles, panel transitions, chain strips, selection and resource checks. The label response is simulated in this suite. |
+| Python API, catalogue, discovery and message checks | 89/89 using the selection below. The full provider and scientific example review remains open. |
+
+From the repository root run the Python selection with pytest-receptor.
+Run the npm scripts from `molsysviewer/js`. For the panel check use
+`npm run test:e2e:core -- --suites=group-panel-interaction`.
+
+```bash
+python -B -m pytest --receptor=llm tests/test_public_api_inventory.py \
+    tests/test_public_api_contract.py tests/test_public_api_docs.py \
+    tests/test_public_entrypoint_contract.py tests/test_readme_addon_table.py \
+    tests/test_addon_entrypoint_import_order.py tests/test_protocol_contracts.py
+```
+
+**Next.** Check incoming reports, freeze the actual development dependencies
+and record their origins for the complete Python and core browser suites.
+Keep the full outcomes, skipped and optional profiles, coverage, remaining
+API and add-on examples, source/runtime comparison and Forgejo reconciliation
+together. Settle the proposed support profile with the maintainer.
+Hosted CI, visible Qt/GPU observations and installed qualification have
+their own evidence requirements.
+
 ## Handoff
 
-After development, repeat [human review](pre_1_0_human_review.md)
+After G5 complete the [speed and maintenance plan](pre_1_0_speed_and_maintenance_plan.md).
+Measure the default scientific workflows first, then assess the complexity
+of maintaining them, including any new fast paths. Repeat the affected
+measurements after simplifications. Then resume [human review](pre_1_0_human_review.md)
 including task 7.2, the new close, comparison and figure workflows and
 real display observations. Resume joint editorial review at MolSysMT
 **Tools → Basic → Convert**, then MolSysViewer. Record the export/runtime

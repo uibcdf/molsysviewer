@@ -42,8 +42,10 @@ provider envelope before the first restore callback.
 [G4](pre_1_0_consolidation_plan.md#notebook-and-scientific-controls-g4)
 covers live popup, tab, recovery, Movie and work-file checks. The
 [notebook records](development_data.md#december-27-source-notebook-checks)
-include failed attempts. Review new integration reports before G5, then
-run the final development suites once on the agreed clean revision.
+include failed attempts. [G5 is in progress](pre_1_0_consolidation_plan.md#development-checks-g5).
+Continue with the remaining development suites on a clean revision and
+review new integration reports. After G5 complete the two
+[speed and maintenance steps](pre_1_0_speed_and_maintenance_plan.md).
 The human walkthrough, editorial review and final installed pair remain deferred.
 
 The [MolSysSketcher report](archive/missing_atom_attributes.md) led to
@@ -595,6 +597,11 @@ with its owner's reading packet. Record findings against the exact revision.
 
 ### Resume development
 
+Continue [G5](pre_1_0_consolidation_plan.md#development-checks-g5).
+Then measure [workflow speed](pre_1_0_speed_and_maintenance_plan.md#1-speed-across-workflows)
+and review [maintenance risk](pre_1_0_speed_and_maintenance_plan.md#2-maintenance-risk)
+including the cost of any optimizations.
+
 For the architecture work, resume from the
 [current task and evidence](view_and_viewer_implementation.md#current-handoff).
 Follow the [delivery sequence](view_and_viewer_work_plan.md#delivery-sequence) and
@@ -613,8 +620,9 @@ remaining candidate and human checks. The three experimental Build
 routes and the installed Jupyter receiver reached MolSysMT main.
 The documentation scope includes comparison within one trajectory.
 Optional DataCard styling and scientific cost preflight move past 1.0.
-MolSysMT documents first. Resume the [MolSysViewer human review](pre_1_0_human_review.md)
-on the development sources while the exact installed pair remains deferred.
+After both steps resume the [MolSysViewer human review](pre_1_0_human_review.md)
+on development sources. MolSysMT goes first in the subsequent editorial
+review. The exact installed pair remains deferred.
 Follow the [reviewed public contract scope](pre_1_0_expansion_work_plan.md#public-contract-before-documentation)
 when settling the examples. Studio
 prepares editable stills from a live structural scene. Python and the

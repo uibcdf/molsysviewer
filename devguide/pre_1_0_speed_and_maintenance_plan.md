@@ -1,0 +1,234 @@
+# Speed and maintainability before MolSysViewer 1.0
+
+**Approved sequence, 2026-12-28. Both steps await G5.** MolSysViewer owns
+the measurements and fixes. The principal maintainer decides which
+limitations are acceptable for the supported profile. Finish the
+[consolidation checks](pre_1_0_consolidation_plan.md#g-engineering-and-final-development-checks),
+then establish how fast the scientific workflows are, then review what
+it costs to change them safely. Keep the original 31 consolidation tasks
+and the earlier [collection plan](view_and_viewer_implementation.md#current-handoff)
+separate. These two steps precede the human walkthrough and editorial review.
+
+| Step | Starts from | Finish with | State |
+| --- | --- | --- | --- |
+| 1. [Speed](#1-speed-across-workflows) | Clean G5 revision, checked runtime, proposed scope and named comparison inputs | Results by operation and host, fixes with matched measurements and an explicit disposition for every miss | Waiting for G5 |
+| 2. [Maintenance](#2-maintenance-risk) | Step 1 output, including any optimizations and remaining experimental paths | Reviewed ownership and risk register, targeted simplifications, preserved scientific contracts and repeated timings for affected workflows | Waiting for step 1 |
+
+Record the revision, input, result, counterexample or missing evidence,
+owner and next action for every row below. Keep long receipts with
+[shared development data](development_data.md#verify-inputs-from-a-clone).
+Link the results here and update the [checkpoint](checkpoints.md#resume-in-one-page)
+when each step finishes. Reuse unchanged evidence with its original scope.
+An open regression, an unmeasured required path or an unreviewed exception
+keeps the relevant step open. Interrupt for blocking consumer reports.
+
+## 1. Speed across workflows
+
+**Start with the default experience.** Record the time from a user action
+to a correct, usable result. Break it down into Python work, transport,
+native application, draw, presentation and I/O where applicable. Record
+first use and reuse separately. The scientist waiting to select an atom
+experiences all of these costs.
+
+### Work and evidence
+
+Use the existing [benchmark drivers](../devtools/benchmarks) and the
+[rendering scenes](pre_1_0_rendering_work_plan.md#benchmark-scenes).
+The rows are measurement assignments. Extend the nearest driver when it
+cannot observe the requested outcome. Identify the missing observation
+before drawing a conclusion.
+
+| ID | Exercise | Measure and verify |
+| --- | --- | --- |
+| P1 | Fresh Python import, empty `View`, `show()`, first file and reuse. Start with dialanine and 181L. | Use `startup_baseline.py` for Python preparation only. Check cold and warm widget and Qt startup separately, through first usable pick. Include conversion, bytes, serialization, decoding, upload and memory. Verify atom identities and coordinates. |
+| P2 | Load HP35 at 104,856 and 314,568 atoms. Cancel, supersede and retry. Compare binary and fallback paths. | Replay the [C1 launch recipe](performance/opening_baseline_20261226.md#reproduce-the-series), then profile session reconstruction and native creation. Time first draw, first hit, cancellation acknowledgement and resource release. Keep the previous scene usable on failure. Increase stress size only within measured limits. |
+| P3 | Orbit, zoom, pick atoms and residues, select a region and open the System hierarchy. Repeat with overlays, contacts, labels, surfaces, scalar colours and comparison. | Measure input to visible response, long pauses, dropped frames and frame intervals. Validate picked indices, colours, missing values, clipping, camera and pixel quality. Include both a collapsed and a populated Studio panel. |
+| P4 | Play, seek forward and backward, scrub a trajectory, synchronize comparison and plots, update dynamic regions and stop Movie. | Separate requests, application and displayed frames. Exercise cache hits, misses and eviction. Count late frames, verify original frame indices, times, contacts and measurements. Use `trajectory_transport_baseline.py` and `trajectory_orbit.py`. |
+| P5 | Perform a scientific edit, selection expansion, contact query, add-on result and Undo/Redo. Try a slow or cancelled provider. | Time calculation separately from publishing and drawing. Measure responsiveness while busy, invalidation cost, history memory and subscriptions. Use `interactions_detector.py`, `interactions_residency.py` and `scene_history_memory.py`. Check revisions, provenance and rejection of obsolete results. |
+| P6 | Switch tabs, dock, open and close independent and pinned windows, follow the active view, redisplay and recover. | Use [mixed notebook and tab controls](view_and_viewer_implementation.md#mixed-notebook-and-tab-budgets), `endpoint_isolation.py` and `qt_transport_baseline.py`. Separate cold switches and resident redraws. Attribute each draw to its view and endpoint. Track WebGL contexts and outstanding callbacks. |
+| P7 | Save and reopen MSV and MSVP, publish HTML, open it offline and export PNG, panels, vector figures and video. Include optional Blender preparation, Cycles stills and Movie when enabled. | Time snapshot, write, reopen, first useful interaction, first frame, encoding, sustained throughput and cancellation. Compare cameras, pixels, units, labels, frame order and decoded output. Isolate render device, samples and resolution. Confirm failed saves preserve earlier work. |
+| P8 | Repeat open, capture, switch, close and recover for 30 cycles in each applicable host. | Record process-tree RSS, collected heap, VRAM when measurable, native allocations, retained view IDs, workers and pending jobs across cycles. Require correct frames and disposal. Separate application retention from [JupyterLab retention, #396](https://git.uibcdf.org/MolI/molsysviewer/issues/396) and [Mol* retention, #37](https://git.uibcdf.org/MolI/molsysviewer/issues/37) observations. |
+
+Cover headless Python, live JupyterLab, local Qt on the physical display,
+standalone HTML and supported embedded clients where the operation exists.
+Mark inapplicable cells with a reason. Give optional features and the
+[remote preview](https://git.uibcdf.org/MolI/molsysviewer/issues/22)
+separate results. Keep [moving captures](https://git.uibcdf.org/MolI/molsysviewer/issues/35)
+and [recovery](https://git.uibcdf.org/MolI/molsysviewer/issues/36)
+traceable to their own observations. Human visual acceptance stays separate.
+
+### How to start and judge a result
+
+On Ixtlilton first run the [C5 offline replay](performance/opening_decision_20261226.md#replay-on-ixtlilton)
+including the pinned manifest checks. From a clean checkout with the JS
+dependencies installed, check the probes in `MolI_dev@3.14`.
+
+```bash
+git status --short --branch
+git rev-parse HEAD
+python -B -m pytest --receptor=llm tests/test_opening_comparison.py
+python -B -m devtools.benchmarks.startup_baseline --case dialanine --repeats 3
+(cd molsysviewer/js && npm run test:perf)
+```
+
+These are preflights. The [startup driver](../devtools/benchmarks/startup_baseline.py)
+suppresses sends. Its Python subtotal excludes the MolSysViewer import,
+explicit widget setup and display. The message driver pauses the canvas and measures
+five samples per operation and panel state. A duration rounded to zero
+is below timer resolution. Neither observation measures a displayed frame.
+
+1. Freeze revisions, runtime identity, actual inner imports, fixture
+   hashes, renderer, driver, machine, power profile, viewport, drawing
+   buffer, camera, quality, caches and repetitions. Use the
+   [receiving rules](engineering_rules.md#receiving-provenance-and-diagnostic-attribution).
+   Compare identical inputs on the same host. Keep physical GPU,
+   SwiftShader, CPU and optional accelerated rendering results separate.
+2. Collect at least three independent launches per side, alternating order.
+   Report every cold trial and the median. For interaction record at least
+   100 steady-state samples per launch and the nearest-rank p95 per launch.
+   Keep the established 30-switch and 30-reopen series separate. Preserve
+   timeouts, cancellations, raw samples, peaks, retained resources and
+   failures. Record timer resolution and avoid inferring display times
+   from acknowledgements.
+3. Reject a speedup that loses scientific identity, fidelity or work,
+   exceeds a hard resource limit, leaves a wrong frame, owner or job, or
+   swaps for a cheaper representation. Stop at the applicable
+   [resource bounds](view_and_viewer_implementation.md#collection-baseline-and-budgets).
+   Investigate sustained growth immediately. For a repeatable cost increase
+   above 10% outside normal variation, confirm with a second matched run
+   and profile the stage before accepting a baseline. Track tail latency
+   independently even if the median improves.
+4. For operations without an absolute target, measure G5 first, compare
+   with the last compatible evidence and agree a per-workflow latency
+   and memory budget **before** optimizing. Record the slowest step, test
+   one change at a time and keep a working fallback. Decide whether to
+   adopt, revise or revert from repeated paired results. A first measurement
+   alone leaves the performance assessment open.
+
+### Starting targets and outstanding measurements
+
+| Workload | Engineering objective | Comparison |
+| --- | --- | --- |
+| HP35 first draw | Reduce each C1 median by at least 30% | C1 15.32 / 30.19 s, targets about 10.72 / 21.13 s. Keep the original 1440 × 1100 viewport and 1008 × 480 buffer. Verify first pick separately. |
+| 181L tab return | Cold p95 below 1 s over 30 switches | All six historical series missed at 1.55–1.87 s, despite meeting existing limits. Repeat the 1920 × 1080 control. |
+| Navigation on the physical GPU at 1920 × 1080, DPR 1 | 181L and TcTIM orbit p95 ≤ 16.7 ms, pick to visible highlight p95 ≤ 50 ms. HP35 at 104,856 atoms p95 ≤ 33.3 ms, cached change to draw p95 ≤ 100 ms | Record actual presentation and dropped frames alongside application draws. |
+| Message handling at 95,000 atoms | Median unknown message < 5 ms, actual region hide < 20 ms in both panel states | Use the [corrected benchmark](archive/message_benchmark_hierarchy.md) and check the independent dynamic frame request budget. |
+| Optional warm Blender preview | 181L first 640 × 360 draft after settling ≤ 1 s at p95, navigation p95 within 10% of baseline | Compare only with the same device and profile. Track final-quality offline throughput separately. |
+
+On December 28 the three verified C5 manifests reproduced the historical
+decision. The [typed experiment](performance/opening_decision_20261226.md)
+gave 13.96 / 23.81 s and raised peak process-tree memory. Keep both
+experimental switches off. Begin profiling with session read and
+reconstruction, then controller construction and staged tab redraws.
+The [rendering objectives](pre_1_0_rendering_work_plan.md#speed-and-visual-quality)
+and the larger [#15](https://git.uibcdf.org/MolI/molsysviewer/issues/15)
+and [#16](https://git.uibcdf.org/MolI/molsysviewer/issues/16) proposals
+retain their scope. For a missed goal, record the actual cost, affected
+users, best safe alternative, owner and review decision. Keep the miss
+visible even when a limitation is accepted.
+
+## 2. Maintenance risk
+
+**First assignment.** Follow a Studio panel switch from the real handle
+to the browser controller, Python owner, projected state and teardown.
+Then trace a right-hand comparison pick back to the selected source
+atoms. Use the [architecture](architecture.md), [runtime routing](runtime_message_router.md)
+and [scene contracts](scene_contracts.md) to check each transition.
+Write down where a change must be made, why and which test would detect
+a missing update. Recheck the same paths after simplification.
+
+| ID | Review | Evidence required |
+| --- | --- | --- |
+| M1 | Compare the pre-consolidation source, G5 and the end of step 1. Rank frequently edited modules by size, churn, concurrent edits and weakly exercised branches. | Use the [replay below](#reproduce-the-change-history). Inspect the largest diffs and longest decision paths. Separate bulk moves, tests and generated files. Explain each high-risk change with an actual scenario. |
+| M2 | Draw the ownership and dependency paths for `View`, `Viewer`, the controller, transport, Studio, session/project state and add-ons. | Identify the authoritative writer, projections, invalidation, error rollback, cancellation and disposal for each stateful path. Review new import cycles, duplicated scientific rules and conditionals spread across the Python/TypeScript boundary. Apply the [core and add-on boundary](core_and_addon_boundary.md). |
+| M3 | Inspect public API growth, commands, schemas and experimental flags. Audit each cache and fast path added for speed. | Check public inventory and contract diffs, argument digestion, provider discovery, defaults, old formats, fallback and eviction. For each extra path record its measured benefit, owner, lifetime, fallback test and retirement condition. Remove obsolete internal branches only after checking consumers. |
+| M4 | Rehearse three small changes in disposable work. Trace a new panel action, a persisted scientific field and a late result after a tab switch. | Record files and layers touched, duplicated decisions, time to locate the owner and the smallest useful tests. Omit one required mapping, invalidation or cleanup deliberately and demonstrate a failing test. Restore the correct path and verify it. Keep temporary mutations out of the product. |
+| M5 | Fix high-risk cases individually and repeat the evidence. | Put a failing guard around the behaviour first. Prefer removing duplication or moving a coherent responsibility to its existing owner. Preserve the simple `View` path, collection isolation, scripts, add-ons and recovery. Repeat affected Python, browser and host checks, the step 1 timings and memory observations. |
+
+A **high risk** has a concrete failure path, for example two competing
+writers, a stale scientific mapping that can be accepted, an unbounded
+owner lifetime, an incompatible public change or silent corruption that
+escapes the guards. Fix it or revert the introducing change before moving
+on. For a plausible but unconfirmed risk, reproduce it or bound it with a
+test. For lower-impact debt record the owning issue, impact and trigger
+for reconsideration. Length and co-edits select places to inspect.
+Splitting a file is useful only when the change becomes easier to reason
+about and verify.
+
+### First measurements for prioritization
+
+From `0dd6fac9` through `6512b6c1` product source grew from 124,721 to
+131,011 physical lines (+5.04%). Both revisions have 24 files over 1,000
+lines and five over 2,000. The public callable inventory grew from 807 to
+817 and the contract gained 14 declarations with all 1,042 previous ones
+unchanged. The [earlier inventory](pre_1_0_consolidation_plan.md#scope-and-maintenance-before-g5)
+describes the different scopes.
+
+Of 43 first-parent commits, 24 changed product source across 147 files.
+[Python View](../molsysviewer/viewer/core.py) and the
+[TypeScript controller](../molsysviewer/js/src/managers/viewer-controller.ts)
+changed in 11 each, four together. Browser message definitions and Studio
+panel types changed together six times. Fourteen of the 24 commits touch
+more than ten source files. Among the ten smaller edits the most common
+pairs occur only twice. Examine the actual wiring before attributing
+coupling to the architecture.
+
+On `82b3da7e` the JS unit tests covered 2,140 of 5,380 controller lines
+(39.77%). The panel-switch and reference-pick paths deserve a cross-check
+against [group-panel-interaction](../molsysviewer/js/tests/e2e/group-panel-interaction.e2e.ts)
+and [trajectory-comparison](../molsysviewer/js/tests/e2e/trajectory-comparison.e2e.ts).
+Count browser assertions and observed failures separately from unit
+coverage. The [G5 results](pre_1_0_consolidation_plan.md#development-checks-g5)
+identify which checks ran. Recalculate after the speed work.
+
+### Reproduce the change history
+
+Run from the repository root in `MolI_dev@3.14`. Use the two recorded
+commits first. Repeat with the clean G5 and speed revisions as endpoints.
+Count physical lines including comments and blank lines. Churn sums
+insertions and deletions against the first parent. A rename counts as
+removal and addition. The ten-file cut is a sensitivity check.
+
+```python
+from collections import Counter
+from itertools import combinations
+from subprocess import check_output
+
+def git(*args):
+    return check_output(["git", *args], text=True).splitlines()
+
+base, end = "0dd6fac9", "6512b6c1"
+product = [":(glob)molsysviewer/**/*.py", ":(exclude,glob)molsysviewer/js/**/*.py",
+           ":(glob)molsysviewer/js/src/**/*.ts", ":(glob)molsysviewer/js/src/**/*.tsx"]
+for rev in (base, end):
+    lines = [int(row.rsplit(":", 1)[1]) for row in git("grep", "-c", "^", rev, "--", *product)]
+    print(rev, sum(lines), sum(n > 1000 for n in lines), sum(n > 2000 for n in lines))
+
+touch, churn, pairs, small, sizes = (Counter() for _ in range(5))
+for rev in git("rev-list", "--first-parent", f"{base}..{end}"):
+    files = []
+    for row in git("diff", "--no-renames", "--numstat", rev+"^1", rev, "--", *product):
+        added, removed, path = row.split("\t")
+        files.append(path)
+        churn[path] += int(added) + int(removed)
+    sizes[len(files)] += 1
+    touch.update(files)
+    pairs.update(combinations(sorted(files), 2))
+    if len(files) <= 10:
+        small.update(combinations(sorted(files), 2))
+print(sizes, len(touch))
+for counts in (touch, churn, pairs, small):
+    print(counts.most_common(4))
+print(pairs[('molsysviewer/js/src/managers/viewer-controller.ts', 'molsysviewer/viewer/core.py')])
+```
+
+## Return to the 1.0 plan
+
+Publish a short decision for each step with the reviewed scope, costs,
+residual risks, regression guards and supporting evidence. Reopen affected
+G5 checks if fixes change their inputs. Then resume the
+[human walkthrough](pre_1_0_human_review.md), including 7.2 and the
+visible Qt/GPU session. Follow the [documentation handoff](path_to_1_0.md#documentation-review-handoff)
+with MolSysMT **Tools → Basic → Convert** first, then MolSysViewer.
+The final producer pair and installed qualification require the later
+joint decision. Neither step selects release versions.

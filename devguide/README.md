@@ -60,8 +60,10 @@ documents, and historical audits.
 ## Current status and planning
 
 Start with the [pre-1.0 consolidation plan](pre_1_0_consolidation_plan.md)
-for current development. It advances selected scope from the plans below.
-The editorial walkthrough and final installed pair remain deferred.
+for current development. After G5, complete the
+[speed and maintenance review](pre_1_0_speed_and_maintenance_plan.md)
+in that order, then resume the human walkthrough and editorial review.
+The final installed pair remains deferred.
 
 The [View and Viewer work plan](view_and_viewer_work_plan.md) follows
 the 181L Studio review. It covers [design decisions](view_and_viewer_work_plan.md#design-decisions),

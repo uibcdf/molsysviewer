@@ -34,9 +34,12 @@ The JS layer is organized into specialized handlers to manage Mol* complexity an
 
 The Python side is intentionally layered:
 
-- **`MolSysView`**:
-  - orchestration facade for loading, visibility, editing, export, and camera control.
-  - owns current molecular projection and viewer-facing registries.
+- [`View`](../molsysviewer/viewer/core.py) owns a molecular projection and
+  its scene registries. It coordinates loading, visibility, editing, export
+  and camera control.
+- [`Viewer`](../molsysviewer/viewer/collection.py) manages an ordered
+  collection of views and the active tab. Each view retains its own
+  molecular state and can be used independently.
 - **`Whole`, `Region`, `Layer`**:
   - small domain wrappers around global representation, structural subsets, and non-structural visual groups.
 - **`ShapesManager` + shape modules**:
@@ -60,7 +63,7 @@ There is **one canonical, functional index space: the loaded system, `view._mols
 (the input converted to `molsysmt.MolSys`). Every selection and interaction — atom
 indices **and** structure/frame indices, on the Python API, the frontend, and what the
 user sees — is expressed in `_molsys` space. Atom `0` is the atom the user sees as `0`;
-`view.select`, `active_selection`, regions, expansion, and trajectory frames all resolve
+`view.whole.select(...)`, `view.active_selection`, regions, expansion and trajectory frames all resolve
 against `_molsys`.
 
 `view.molecular_system` is the **original input** (often a raw file form, e.g. an
@@ -296,7 +299,7 @@ This is part of the runtime contract because it affects rebuilds, exports, and p
 > representation states, colour ownership, ordering, recipes and serialisation. If the two
 > disagree, the contracts win. Read them before changing anything below.
 
-There are three registries on every `MolSysView` instance:
+There are three registries on every `View` instance:
 
 - **`_scene_objects: dict[tuple[str, str], SceneObject]`** — individual Shape,
   Annotation, and Measurement objects. Each entry is keyed by `(kind, tag)`.

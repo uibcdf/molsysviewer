@@ -8,7 +8,9 @@ contract linked from the selected phase before changing that boundary.
 ## Current handoff
 
 **Next · [pre-1.0 consolidation](pre_1_0_consolidation_plan.md).**
-The maintainer deferred editorial review and the release pair.
+Follow G5 with the [speed and maintenance review](pre_1_0_speed_and_maintenance_plan.md)
+before returning to the human checks in 7.2. Editorial review and the
+release pair remain deferred.
 
 **When editorial review resumes**, start MolSysMT at
 **Tools → Basic → Convert**. The [preflight](development_data.md#december-25-collection-human-review)
