@@ -67,10 +67,31 @@ EXPORTED_PAGE_FRAMING_BROWSER_GUARD = "molsysviewer/js/tests/e2e/exported-page-f
 GROUP_PANEL_UNIT_GUARD = "molsysviewer/js/tests/unit/group-panel.test.ts"
 ADDON_PANEL_UNIT_GUARD = "molsysviewer/js/tests/unit/addon-panel-lifecycle.test.ts"
 STATE_HANDLER_UNIT_GUARD = "molsysviewer/js/tests/unit/state-handler.test.ts"
+MESSAGE_TOLL_GUARD = "molsysviewer/js/tests/perf/message-toll.perf.ts"
 
 
 def validate_guard(root: Path, selector: str) -> list[str]:
     """Resolve the default Python and explicitly adopted frontend profiles."""
+    if selector == MESSAGE_TOLL_GUARD:
+        js_root = root / "molsysviewer/js"
+        try:
+            scripts = json.loads((js_root / "package.json").read_text(encoding="utf-8"))["scripts"]
+            steps = [step.strip().split() for step in scripts["test:perf"].split("&&")]
+        except (OSError, ValueError, KeyError) as error:
+            return [f"guard {selector!r} cannot be indexed: {error}"]
+        source = (root / selector).relative_to(js_root)
+        if (
+            (js_root / source).is_file()
+            and len(steps) >= 3
+            and steps[0] == ["npm", "run", "build:harness"]
+            and "build:harness" in scripts
+            and steps[1][:2] == ["npx", "esbuild"]
+            and source.as_posix() in steps[1]
+            and "--outdir=tests/perf" in steps[1]
+            and steps[2] == ["node", source.with_suffix(".js").as_posix()]
+        ):
+            return []
+        return [f"guard {selector!r} does not resolve to test:perf"]
     if selector in {GROUP_PANEL_UNIT_GUARD, ADDON_PANEL_UNIT_GUARD, STATE_HANDLER_UNIT_GUARD}:
         js_root = root / "molsysviewer/js"
         try:
@@ -816,6 +837,20 @@ def test_newly_resolved_archive_guards_are_addressable(path: Path) -> None:
     guard = fields.get("guard", "")
     if guard:
         assert validate_guard(ROOT, guard) == []
+
+
+def test_performance_guard_requires_a_fresh_build_and_execution(tmp_path):
+    assert validate_guard(ROOT, MESSAGE_TOLL_GUARD) == []
+    path = tmp_path / MESSAGE_TOLL_GUARD
+    path.parent.mkdir(parents=True)
+    path.touch()
+    package = path.parents[2] / "package.json"
+    scripts = json.loads((ROOT / "molsysviewer/js/package.json").read_text())["scripts"]
+    steps = scripts["test:perf"].split("&&")
+    for missing in range(3):
+        script = "&&".join(steps[:missing] + steps[missing + 1 :])
+        package.write_text(json.dumps({"scripts": {**scripts, "test:perf": script}}))
+        assert validate_guard(tmp_path, MESSAGE_TOLL_GUARD)
 
 
 def test_browser_guard_resolves_its_build_entrypoint_and_core_lane() -> None:

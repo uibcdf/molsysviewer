@@ -95,6 +95,16 @@ protects the reported failure mechanism. See `MOLSYSSUITE_GUIDE.md` and the cano
 `uibcdf/molsyssuite` reporting protocol for the complete contract. A non-pytest guard
 requires a bounded local selector profile before it can be used for a new closure.
 
+### Message benchmark guard profile
+
+The bounded selector is `molsysviewer/js/tests/perf/message-toll.perf.ts`.
+Run `npm run test:perf` in `molsysviewer/js` with Chrome available and
+`PERF_SKIP` unset. The validator checks the harness build, the TypeScript
+entry and execution of the corresponding bundle. The browser checks the
+deferred and mounted hierarchy and a visible-to-hidden region transition
+for each sample. Both timing series and the subsequent dynamic-region
+result must be present in the run.
+
 ### Exported HTML framing browser guard profile
 
 The bounded selector is `molsysviewer/js/tests/e2e/exported-page-framing.e2e.ts`.
