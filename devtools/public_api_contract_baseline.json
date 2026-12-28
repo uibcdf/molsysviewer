@@ -23908,6 +23908,13 @@
       "stability": "growing",
       "writable": false
     },
+    "view.regions[\u2026].color_property": {
+      "kind": "property",
+      "readable": true,
+      "reason": "Mapped scalar property colours and provenance before 1.0, public_api.md",
+      "stability": "experimental",
+      "writable": false
+    },
     "view.regions[\u2026].convert": {
       "async": false,
       "kind": "callable",
@@ -24785,6 +24792,94 @@
       ],
       "reason": "Explicitly growing object API; public_api.md",
       "stability": "growing"
+    },
+    "view.regions[\u2026].set_color_by_property": {
+      "async": false,
+      "kind": "callable",
+      "parameters": [
+        {
+          "default": {
+            "kind": "required"
+          },
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "values"
+        },
+        {
+          "default": {
+            "kind": "required"
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "name"
+        },
+        {
+          "default": {
+            "kind": "required"
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "source"
+        },
+        {
+          "default": {
+            "kind": "required"
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "element"
+        },
+        {
+          "default": {
+            "kind": "required"
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "indices"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "NoneType",
+            "value": null
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "mask"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "str",
+            "value": "viridis"
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "palette"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "NoneType",
+            "value": null
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "value_range"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "str",
+            "value": "#bdbdbd"
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "missing_color"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "bool",
+            "value": false
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "skip_digestion"
+        }
+      ],
+      "reason": "Mapped scalar property colours and provenance before 1.0, public_api.md",
+      "stability": "experimental"
     },
     "view.regions[\u2026].set_color_by_values": {
       "async": false,
@@ -34018,6 +34113,13 @@
       "reason": "Explicitly growing object API; public_api.md",
       "stability": "growing"
     },
+    "view.whole.color_property": {
+      "kind": "property",
+      "readable": true,
+      "reason": "Mapped scalar property colours and provenance before 1.0, public_api.md",
+      "stability": "experimental",
+      "writable": false
+    },
     "view.whole.color_scheme": {
       "kind": "property",
       "readable": true,
@@ -34564,6 +34666,94 @@
       ],
       "reason": "Explicitly growing object API; public_api.md",
       "stability": "growing"
+    },
+    "view.whole.set_color_by_property": {
+      "async": false,
+      "kind": "callable",
+      "parameters": [
+        {
+          "default": {
+            "kind": "required"
+          },
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "values"
+        },
+        {
+          "default": {
+            "kind": "required"
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "name"
+        },
+        {
+          "default": {
+            "kind": "required"
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "source"
+        },
+        {
+          "default": {
+            "kind": "required"
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "element"
+        },
+        {
+          "default": {
+            "kind": "required"
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "indices"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "NoneType",
+            "value": null
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "mask"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "str",
+            "value": "viridis"
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "palette"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "NoneType",
+            "value": null
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "value_range"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "str",
+            "value": "#bdbdbd"
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "missing_color"
+        },
+        {
+          "default": {
+            "kind": "literal",
+            "type": "bool",
+            "value": false
+          },
+          "kind": "KEYWORD_ONLY",
+          "name": "skip_digestion"
+        }
+      ],
+      "reason": "Mapped scalar property colours and provenance before 1.0, public_api.md",
+      "stability": "experimental"
     },
     "view.whole.set_color_by_values": {
       "async": false,

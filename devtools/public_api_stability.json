@@ -45,6 +45,12 @@
       "reason": "Established public style recipes; public_api.md"
     },
     {
+      "module": "molsysviewer._scalar_property",
+      "priority": 100,
+      "stability": "experimental",
+      "reason": "Mapped scalar property colours and provenance before 1.0, public_api.md"
+    },
+    {
       "module": "molsysviewer.remote",
       "priority": 100,
       "stability": "experimental",

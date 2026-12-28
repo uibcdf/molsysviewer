@@ -106,6 +106,8 @@ def _import_view_state(result: View, source_views: list[View]) -> None:
             for domain in mappings:
                 combined[domain].extend(state[domain])
             combined["whole"]["color_layer"].update(state["whole"]["color_layer"])
+            if "color_property" in state["whole"]:
+                combined["whole"]["color_property"] = state["whole"]["color_property"]
             combined.setdefault("sources", {"version": 1, "binding": result._source_state_binding(), "records": []})
             combined["sources"]["records"].extend(state.get("sources", {}).get("records", []))
         offset += count
@@ -137,6 +139,11 @@ def merge(
     source_views = list(views)
     if not source_views:
         raise ValueError("merge requires at least one loaded view.")
+    if (
+        any("whole" in source._color_properties for source in source_views)
+        and sum(bool(source._atom_color_layers.get("whole")) for source in source_views) > 1
+    ):
+        raise ValueError("Multiple Whole colour layers would obscure the mapped property. Use separate regions.")
     for view in source_views:
         if view._molsys is None:
             raise ValueError("merge requires loaded molecular systems.")

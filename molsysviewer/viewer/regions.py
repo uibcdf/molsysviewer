@@ -621,7 +621,7 @@ class RegionsMixin:
         return records
 
     def _region_creation_python(self, region: Region) -> str:
-        if region.mode == "dynamic" or not region.atom_indices:
+        if region.mode == "dynamic" or not region.atom_indices or region._color_owner in self._color_properties:
             return self._region_recipe_python(region)
 
         create = python_call("view.regions.add", kwargs={"atom_indices": region.atom_indices, "tag": region.tag})
@@ -685,7 +685,12 @@ class RegionsMixin:
             hidden=region._hidden,  # noqa: SLF001
             enabled=region.enabled,
         )
-        recipe = python_data({"version": STATE_VERSION, "regions": list(records.values())})
+        state = {"version": STATE_VERSION, "regions": list(records.values())}
+        if region._color_owner in self._color_properties:
+            state["structure"] = self._structure_identity()
+            records[region.uid].update(self._color_layer_record(region._color_owner))
+            records[region.uid]["identity"] = self._identities_for(region.atom_indices)
+        recipe = python_data(state)
         return f"region_state = {pformat(recipe, sort_dicts=False)}\nview.import_state(region_state, clear_first=False)"
 
     def _sync_region_summaries_runtime(self) -> None:

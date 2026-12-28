@@ -578,6 +578,7 @@ class View(
         self._box_record: dict | None = None  # params last passed to show_box
         self._box_definition_revision = 0
         self._atom_color_layers: dict[str, dict[int, int]] = {"whole": {}}
+        self._color_properties: dict[str, dict] = {}
         self._atom_color_map: dict[int, int] = {}  # resolved atomIndex → 0xRRGGBB
         self._region_order_counter: int = 0
         self._active_panel_widget: tuple[str, str, AddonPanelWidget] | None = None
@@ -3055,6 +3056,10 @@ class View(
                 }
                 for owner, layer in self._atom_color_layers.items()
             }
+        if self._color_properties:
+            from .._scalar_property import restrict_regions
+
+            restrict_regions(self, remapped_layers)
         self._atom_color_layers = {
             owner: layer for owner, layer in remapped_layers.items() if layer or owner == "whole"
         }
@@ -3107,7 +3112,7 @@ class View(
             key=lambda region: getattr(region, "order", 0),
         )
         for region in ordered_regions:
-            layer = self._atom_color_layers.get(region.tag)
+            layer = self._atom_color_layers.get(region._color_owner)
             if layer:
                 resolved.update(layer)
         return resolved
@@ -3146,8 +3151,14 @@ class View(
                 }
             )
 
-    def _set_atom_color_layer(self, owner: str, colors: dict[int, int], *, bump: Region | None = None) -> None:
+    def _set_atom_color_layer(
+        self, owner: str, colors: dict[int, int], *, bump: Region | None = None, scalar: dict | None = None
+    ) -> None:
         previous = dict(self._atom_color_map)
+        if scalar is None:
+            self._color_properties.pop(owner, None)
+        else:
+            self._color_properties[owner] = scalar
         self._atom_color_layers[owner] = dict(colors)
         if bump is not None:
             self._bump_region_order(bump)
@@ -3156,6 +3167,7 @@ class View(
 
     def _update_atom_color_layer(self, owner: str, colors: dict[int, int], *, bump: Region | None = None) -> None:
         previous = dict(self._atom_color_map)
+        self._color_properties.pop(owner, None)
         layer = self._atom_color_layers.setdefault(owner, {})
         layer.update(colors)
         if bump is not None:
@@ -3165,29 +3177,30 @@ class View(
 
     def _clear_atom_color_layer(self, owner: str) -> None:
         previous = dict(self._atom_color_map)
+        self._color_properties.pop(owner, None)
         self._atom_color_layers[owner] = {}
         self._send_atom_color_delta(previous)
         self._sync_whole_summary_runtime()
 
     def _drop_atom_color_layer(self, owner: str) -> None:
         previous = dict(self._atom_color_map)
+        self._color_properties.pop(owner, None)
         self._atom_color_layers.pop(owner, None)
         self._send_atom_color_delta(previous)
         self._sync_whole_summary_runtime()
 
     def _rename_atom_color_layer(self, old_owner: str, new_owner: str) -> None:
+        if old_owner in self._color_properties:
+            self._color_properties[new_owner] = self._color_properties.pop(old_owner)
         if old_owner in self._atom_color_layers:
             self._atom_color_layers[new_owner] = self._atom_color_layers.pop(old_owner)
 
     def _copy_atom_color_layer(self, source_owner: str, target_owner: str, *, bump: Region | None = None) -> None:
         source = self._atom_color_layers.get(source_owner, {})
         if source:
-            previous = dict(self._atom_color_map)
-            self._atom_color_layers[target_owner] = dict(source)
-            if bump is not None:
-                self._bump_region_order(bump)
-            self._send_atom_color_delta(previous)
-            self._sync_whole_summary_runtime()
+            self._set_atom_color_layer(
+                target_owner, source, bump=bump, scalar=deepcopy(self._color_properties.get(source_owner))
+            )
 
     def _rebuild_view_from_current_molsys(
         self,
@@ -3408,6 +3421,10 @@ class View(
             edits where atom identity and indices are unchanged. With equal
             structure counts and no structure map, the edit also declares the
             structure index order unchanged.
+            A mapped colour property follows retained atoms with its original
+            scale. Splitting or merging mapped groups is ambiguous and rejected.
+            A changed atom count without a map retires mapped colours unless
+            the caller declares a prefix-preserving append.
             A frozen comparison keeps only the pairs whose primary atoms
             survive this map. A changed atom axis without a map retires it.
         structure_index_map
@@ -3505,6 +3522,11 @@ class View(
             effective_label,
             structure_index_map,
         )
+        properties = {}
+        if self._color_properties:
+            from .._scalar_property import prepare_edit
+
+            properties = prepare_edit(self, new_molsys, atom_index_map, append=load_blocks == "append")
         self.interactions._prepare_system_edit(new_molsys, interactions_policy)
         # Commit scene retirement before the rebuild can deliver any messages.
         # The old Undo/Redo checkpoints describe the previous scientific input.
@@ -3516,6 +3538,9 @@ class View(
         self.molecular_system = new_molsys
         self._invalidate_system_identity()
         self._replace_load_records(source_records)
+        for key in self._color_properties.keys() - properties.keys():
+            self._atom_color_layers[key] = {}
+        self._color_properties = properties
         if label is not None:
             self._last_label = label
         if structure_edit is not None:
@@ -3619,6 +3644,7 @@ class View(
     def reset_all_colors(self, skip_digestion: bool = False) -> None:
         """Clear every per-atom colour override on the canvas."""
         self._atom_color_layers = {"whole": {}}
+        self._color_properties.clear()
         self._atom_color_map.clear()
         self._send({"op": "clear_atom_colors"})
         self._sync_whole_summary_runtime()

@@ -10,13 +10,13 @@ and [candidate checklist](checkpoints.md#candidate-acceptance-checklist)
 still own release evidence. No tag, dependency floor or final producer
 pair has been selected here.
 
-**23 of 31 verified. Next is [F1](#f-properties-and-publication-figures).**
-Start with [whole-system colours](../molsysviewer/whole.py),
-[region colours](../molsysviewer/regions.py) and the
-[scalar unit tests](../tests/test_scalar_color_units.py).
-Trace how `set_color_by_values` maps groups to atoms and how an edit
-remaps the resulting RGB layer. Preserve the declared scalar values,
-units, masks and correspondence so F2 can reproduce the scale.
+**24 of 31 verified. Next is [F2](#f-properties-and-publication-figures).**
+Start with [mapped scalar properties](#mapped-scalar-properties-f1)
+and the [Whole and region summaries](../molsysviewer/viewer/regions.py).
+Use the recorded palette, bounds, units, mask and source for an
+accessible Studio legend. Keep scientific values in Python. Exercise
+the legend on supplied pLDDT, equivalent RMSF units and a separate
+provider series before and after selections, edits and MSV/MSVP recovery.
 The [C5 decision](performance/opening_decision_20261226.md)
 keeps both experimental topology switches off.
 
@@ -131,7 +131,7 @@ after D4 and F2. [Properties #408](https://git.uibcdf.org/MolI/molsysviewer/issu
 
 | ID | Work and acceptance | State |
 | --- | --- | --- |
-| F1 | Reuse existing colour and property APIs for an explicitly mapped scalar series by atom, group or residue. Record source, domain, units, mask and range. Validate remapping, missing values, constant fields and collisions. Never infer confidence from a B-factor column. | open |
+| F1 | Reuse existing colour and property APIs for an explicitly mapped scalar series by atom, group or residue. Record source, domain, units, mask and range. Validate remapping, missing values, constant fields and collisions. Never infer confidence from a B-factor column. | verified |
 | F2 | Add a Studio scale, accessible legend and missing-data key. Test supplied pLDDT, RMSF in two unit conventions, and a provider-owned energy or mobility series. Restore exactly after selection, edits and MSV/MSVP recovery. | open |
 | F3 | Compose a pair and a four-panel figure from named views. Freeze every source, frame and camera before rendering. Add panel letters, consistent scales, dimensions, DPI, margins, transparency and independent or shared legends. Check clipping and contrast on light and dark backgrounds. | open |
 | F4 | Reuse native capture and the existing optional Blender/Cycles route. Specify supported content and disclose omissions before export. Abort on stale or failed panels. Save a portable recipe with per-panel provenance and output settings. Keep Blender optional. | open |
@@ -740,6 +740,56 @@ python -B -m pytest --receptor=llm tests/test_interface_comparison.py
 MOLSYSVIEWER_JUPYTER_TEST=1 python -B -m pytest --receptor=llm \
     tests/test_tab_comparison.py::test_compare_interfaces_in_jupyterlab
 ```
+
+### Mapped scalar properties (F1)
+
+On December 27 the [initial dialanine control](../tests/test_scalar_properties.py)
+raised `AttributeError` for `Whole.set_color_by_property`. The ordinary
+colour routes retained RGB alone. The new experimental method and
+read-only `color_property` on Whole and static regions are the four
+additions to the public inventory. [Whole](../docs/content/user/scene_management/whole.md#map-a-scalar-property)
+and [region](../docs/content/user/scene_management/regions.md#map-values-within-a-static-region)
+examples use supplied data. Providers keep scientific calculation.
+Existing add-ons, RGB controls and the renderer use their current
+interfaces. Older readers may discard the optional property on resave.
+The new route requires PyUnitWizard with `QuantityRecord`. This source
+exercise selects no distribution minimum.
+
+| Control | Observation |
+| --- | --- |
+| [Unit policy](units_and_quantities.md#scalar-colors-and-attribute-ranges) | A three-residue series in nm with bounds in Å retained its zero, missing row, palette and exact RGB after MSV recovery under a different standard unit. Real MolSysMT RMSF for pentalanine structures 0, 8 and 3 gave matching, distinct colours in nm and Å. The first trial clipped all four values with a fixed 0.2 nm ceiling. The guard now uses the measured extent for both units. |
+| [Ownership](scene_contracts.md#b6-layer-lifecycle) | A region named `whole` retained independent data through Copy Python and a two-tab MSVP. The public `duplicate()` call initially rejected its default representation. The digester now accepts that call. A partial colour edit retires only the touched record. |
+| [Correspondence](../molsysviewer/_scalar_property.py) | Extraction, removal, atom permutation and merge retained original row indices and bounds. A changed axis without a map retired the layer. Ambiguous identities, a split group, collisions and inconsistent scalar records were rejected before scene replacement. |
+| [Merge](../molsysviewer/tools/basic/merge.py) | A region-only rebuild could omit the empty Whole layer. Combining it with a mapped Whole raised `KeyError` for `whole`. Treating that absence as empty preserved the two identically tagged region scales, their offset atoms and the Whole series. |
+| Guard sensitivity | Removing five protections in an isolated source copy failed seven cases covering repeated indices, units, membership, RGB agreement and stale metadata. |
+
+The [argument inventory](../devtools/public_api_inventory_baseline.json)
+first reported 813 public callables against 810 expected and 502
+digesters against 498. The difference covers E4's `compare_interfaces`
+and its three new digesters, plus F1's two methods and `missing_color`.
+All 813 callables have argument validation with zero exemptions and
+zero missing digesters.
+
+Linux and Python 3.14.10 passed 409 focused functional checks, including
+40 dedicated cases, and 482 documentation and reporting checks. There
+were 26 warnings in the functional run and no omissions. Both runs
+completed all three pytest phases for every case. Imported paths and
+hashes covered 2,138 modules in the functional process and 2,082 in
+the documentation process. Ruff and the generated indexes passed.
+There was no TypeScript change or new browser evidence. Hosted CI,
+full suites and the installed 1.0 pair remain separate.
+
+Repeat the focused tests with the [C1 MolSysMT inputs](performance/opening_baseline_20261226.md)
+and PyUnitWizard source `e26492d6eace02d64307b99e214d533be41fffe6`.
+The editable PyUnitWizard version string still reported
+`0.29.5+5.g4b68ca4`. Use verified source paths and hashes when comparing runs.
+
+```bash
+python -B -m pytest --receptor=llm tests/test_scalar_properties.py tests/test_scalar_color_units.py
+```
+
+[Forgejo #408](https://git.uibcdf.org/MolI/molsysviewer/issues/408)
+remains open for the Studio controls and accessible legend in F2.
 
 ### MolSysMT tools discovery (G2)
 

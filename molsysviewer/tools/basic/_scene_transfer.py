@@ -23,8 +23,17 @@ def _transfer_state(source, target, atom_map=None, frames=None, *, merge=False):
     def atoms(values):
         return [atom_map[int(i)] for i in values if int(i) in atom_map]
 
-    def colors(values):
-        return {str(atom_map[int(i)]): color for i, color in values.items() if int(i) in atom_map}
+    def colors(record):
+        layer = {
+            str(atom_map[int(i)]): color for i, color in record.get("color_layer", {}).items() if int(i) in atom_map
+        }
+        record["color_layer"] = layer
+        if "color_property" in record:
+            from ..._scalar_property import remap
+
+            mapped = remap(record.pop("color_property"), atom_map, target.molsys)
+            if mapped is not None:
+                record["color_property"] = mapped
 
     changed_indices = merge or len(atom_map) != source.molsys.get_n_atoms() or any(i != j for i, j in atom_map.items())
     state["structure"] = target._structure_identity()
@@ -34,11 +43,11 @@ def _transfer_state(source, target, atom_map=None, frames=None, *, merge=False):
             "binding": target._source_state_binding(),
             "records": _remap_source_records(state["sources"]["records"], atom_map, frames),
         }
-    state["whole"]["color_layer"] = colors(state["whole"].get("color_layer", {}))
+    colors(state["whole"])
     for record in state["regions"]:
         region = source.regions[record["tag"]]
         record["atom_indices"] = atoms(region.atom_indices or [])
-        record["color_layer"] = colors(record.get("color_layer", {}))
+        colors(record)
         recipe = record["provenance"]
         if recipe.get("kind") == "active_selection":
             recipe["atom_indices"] = atoms(recipe.get("atom_indices", []))

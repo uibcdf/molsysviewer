@@ -687,6 +687,32 @@ same class of ambiguity that produced every bug catalogued in §0.
 | `apply_system_edit` / rebuild | every layer is remapped through `atom_index_map` **and re-sent**; atoms that disappear drop out of the layer |
 | transient regions (§A.5) | never own a layer |
 
+**Mapped scalar properties.** Whole and each static region can attach
+one `molsysviewer.scalar-color@1` record to their own RGB layer via
+`set_color_by_property`. Even a region tagged `whole` has independent
+ownership. The [record](../molsysviewer/_scalar_property.py) follows
+the lifecycle above, including Undo, Redo and copying. A manual write,
+even a partial RGB update, drops the affected owner's scalar record.
+Changing to dynamic membership requires resetting the mapped layer.
+
+Each row maps an explicit loaded atom or group index to the atoms in
+scope. Residues use the group axis. Missing rows have a dedicated colour.
+Unlisted atoms fall through. Remapping follows only retained atoms, keeps
+the original row indices and fixed scale, and discards empty rows.
+An axis change without correspondence retires both colours and data
+unless the edit declares an append preserving the existing prefix.
+A split group or two source groups that would become one reject the edit
+before the live system changes. Use separate regions to merge independent
+scales. When a Whole property is present, any second nonempty Whole colour
+layer makes the merge ambiguous.
+
+State stores `color_property` beside `color_layer` when present. During
+preflight, verify the [quantity records](units_and_quantities.md#scalar-colors-and-attribute-ranges),
+the row and owner membership and exact RGB reproduction. Cross-system
+imports require unambiguous atom identities. Older RGB-only layers
+remain valid. Never reconstruct measurements from their colours.
+See [the public receiving tests](../tests/test_scalar_properties.py).
+
 The rebuild row is a **bug fix**, not new behaviour. `_remap_atom_color_map()`
 (`viewer/core.py:1757`) already remaps today's flat map through `atom_index_map`, but it
 **never re-sends it**, and `clear_all` does not clear the frontend map either

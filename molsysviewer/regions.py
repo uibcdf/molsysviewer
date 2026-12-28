@@ -16,6 +16,7 @@ from ._private.scene_references import require_current_in_view
 from ._private.scene_registry import SceneRegistry
 from ._private.smonitor_emit import emit_suppressed_exception
 from ._private.variables import is_all
+from ._scalar_property import ScalarColorOwner
 from .colors import expand_values_to_atoms, normalize_color
 from .scene_history import records_scene_history
 
@@ -28,7 +29,7 @@ def _uses_local_indices(recipe: dict) -> bool:
     )
 
 
-class Region:
+class Region(ScalarColorOwner):
     """Wrapper for a molecular region (Mol* component) addressed by tag."""
 
     def __init__(
@@ -82,6 +83,12 @@ class Region:
     def owner(self) -> str | None:
         """Creator attribution captured when this region was created."""
         return self._owner
+
+    @property
+    def _color_owner(self) -> str:
+        # An empty tag is invalid in the public registry. Use its free slot for
+        # a region literally called "whole", distinct from the baseline layer.
+        return "" if self.tag == "whole" else self.tag
 
     @property
     def atom_indices(self) -> tuple[int, ...] | None:
@@ -165,6 +172,8 @@ class Region:
     @digest()
     def set_mode(self, mode: str, *, skip_digestion: bool = False) -> None:
         """Set static or dynamic evaluation, recording the change in scene history."""
+        if str(mode).strip().lower() == "dynamic" and self._color_owner in self._view._color_properties:
+            raise ValueError("Reset the mapped colours before changing to dynamic membership.")
         self._set_mode(mode)
 
     @property
@@ -1105,7 +1114,7 @@ class Region:
         )
         if self.mode == "dynamic":
             duplicate._set_mode("dynamic")
-        self._view._copy_atom_color_layer(self.tag, duplicate.tag, bump=duplicate)  # noqa: SLF001
+        self._view._copy_atom_color_layer(self._color_owner, duplicate._color_owner, bump=duplicate)  # noqa: SLF001
         target_representation = representation if representation is not None else self.representation
         if target_representation is not None or self.preset is not None:
             duplicate.set_representation(
@@ -1241,7 +1250,7 @@ class Region:
             return
         self._send("delete_region")
         self._active = False
-        self._view._drop_atom_color_layer(self.tag)  # noqa: SLF001
+        self._view._drop_atom_color_layer(self._color_owner)  # noqa: SLF001
         self._view._unregister_region(self.tag)  # noqa: SLF001
         if isinstance(self._layer, str):
             self._view._cleanup_empty_layer_group(self._layer)  # noqa: SLF001
@@ -1258,12 +1267,13 @@ class Region:
         if new_tag == self.tag:
             return
         old_tag = self.tag
+        old_owner = self._color_owner
         self._send("rename_region", new_tag=new_tag)
         self._tag = new_tag
         dict.__setitem__(self._view._regions, new_tag, self)  # noqa: SLF001
         dict.pop(self._view._regions, old_tag, None)  # noqa: SLF001
         self._view.styles._rename_focus_region(old_tag, new_tag)
-        self._view._rename_atom_color_layer(old_tag, new_tag)  # noqa: SLF001
+        self._view._rename_atom_color_layer(old_owner, self._color_owner)  # noqa: SLF001
         self._view._sync_region_summaries_runtime()  # noqa: SLF001
 
     @signal(tags=["region"])
@@ -1319,7 +1329,7 @@ class Region:
         except (TypeError, ValueError) as exc:
             raise ArgumentError("color", value=color, caller="Region.set_color") from exc
         self._view._set_atom_color_layer(  # noqa: SLF001
-            self.tag,
+            self._color_owner,
             {int(atom_index): normalized for atom_index in self.atom_indices},
             bump=self,
         )
@@ -1371,16 +1381,16 @@ class Region:
         )
         layer_update = dict(zip(atom_indices, per_atom_colors))
         if replace:
-            self._view._set_atom_color_layer(self.tag, layer_update, bump=self)  # noqa: SLF001
+            self._view._set_atom_color_layer(self._color_owner, layer_update, bump=self)  # noqa: SLF001
         else:
-            self._view._update_atom_color_layer(self.tag, layer_update, bump=self)  # noqa: SLF001
+            self._view._update_atom_color_layer(self._color_owner, layer_update, bump=self)  # noqa: SLF001
 
     @records_scene_history
     @signal(tags=["color", "region"])
     @digest()
     def reset_colors(self, skip_digestion: bool = False) -> None:
         """Remove this region's per-atom colour layer only."""
-        self._view._clear_atom_color_layer(self.tag)  # noqa: SLF001
+        self._view._clear_atom_color_layer(self._color_owner)  # noqa: SLF001
 
 
 class RegionsManager(SceneRegistry):

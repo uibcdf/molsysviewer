@@ -525,6 +525,15 @@ Related object wrappers are also part of the intended public surface:
 
 - `view.whole.focus(...)`
 - `view.whole.set_color(color)`
+- `view.whole.set_color_by_property(values, *, name, source, element, indices, ...)`
+- `view.regions[tag].set_color_by_property(values, *, name, source, element, indices, ...)`
+  - Both experimental methods replace one owner's colour layer. Inspect its
+    read-only `color_property` for detached magnitudes, mask, source, original
+    and current indices, atom membership, unit, range and resolved palette.
+    [Mapped properties](../user/scene_management/whole.md#map-a-scalar-property)
+    require PyUnitWizard with `QuantityRecord` support. The RGB layer remains
+    usable by existing renderers. Readers predating this feature may discard
+    the scalar data when they save the scene again.
 - `view.regions[tag].focus(...)`
 - `view.regions[tag].set_color(color)`
 - `view.regions[tag].show_only(...)`

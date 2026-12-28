@@ -918,6 +918,7 @@ class SceneMixin:
         self._box_visible = False
         self._box_record = None
         self._atom_color_layers = {"whole": {}}
+        self._color_properties = {}
         self._atom_color_map = {}
         self.whole = Whole(self)
         self._shape_history.clear()

@@ -125,6 +125,23 @@ boundary and PyUnitWizard. Plain numeric pairs remain numeric. Invalid text must
 reach validation instead of silently becoming an automatic range. Scene state
 and history store the resolved RGB colors, which are unit-free.
 
+With `set_color_by_property`, the owner also keeps the scientific series.
+Use PyUnitWizard `QuantityRecord` to store the finite, unmasked magnitudes
+and the two bounds in the same declared unit. Bind each record to the
+property name and field. Verify both records before using their values.
+This opt-in route requires a provider with the record codec. A missing
+codec must raise explicitly. Ordinary RGB and attribute colours continue
+to work independently.
+
+Keep a boolean mask in row order. True, NaN and `None` mark missing
+values. Exclude their placeholders from the stored vector and the scale.
+Zero is a measurement. An entirely missing series requires an explicit
+range. An automatic constant range selects the first palette colour.
+Freeze the resolved palette and bounds through extraction and editing.
+The [mapping rules](scene_contracts.md#b6-layer-lifecycle) apply equally
+to dimensionless scores and provider quantities. Do not infer confidence
+from an arbitrary B-factor field.
+
 `tests/test_scalar_color_units.py` guards equivalent units, a non-default unit
 policy, whole/region native attributes, canvas handlers and scene replay.
 This contract closes `uibcdf/molsysviewer#98`; it does not introduce a region

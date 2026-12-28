@@ -154,6 +154,7 @@ _VIEW_FIELDS = (
     "_selection_history",
     "_scene_look",
     "_atom_color_layers",
+    "_color_properties",
     "_atom_color_map",
     "_load_blocks",
     "_load_structure_count",

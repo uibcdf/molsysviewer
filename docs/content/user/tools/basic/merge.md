@@ -55,3 +55,6 @@ The same collision rule applies to layers and shape tags.
 - `merge(...)` accepts `View` objects, not raw molecular systems.
 - Under the hood it uses `molsysmt.merge(...)` for the molecular-system merge step.
 - Imported atom-index-based scene state is remapped onto the merged topology.
+- A [mapped scalar property](../../scene_management/whole.md#map-a-scalar-property)
+  on Whole requires every other input to have an empty Whole colour layer.
+  Map separate series to static regions before merging to retain each scale.

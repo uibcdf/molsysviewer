@@ -11,12 +11,15 @@ from ._private.argdigest import digest
 from ._private.delegated_errors import as_our_argument_error
 from ._private.exceptions import ArgumentError
 from ._private.python_snippets import python_call, python_state_fragment
+from ._scalar_property import ScalarColorOwner
 from .colors import expand_values_to_atoms, normalize_color
 from .scene_history import records_scene_history
 
 
-class Whole:
+class Whole(ScalarColorOwner):
     """Wrapper for operations on the whole structure (non-deletable, non-retaggable)."""
+
+    _color_owner = "whole"
 
     def __init__(self, view: Any) -> None:
         self._view = view
@@ -66,6 +69,10 @@ class Whole:
             raise ValueError("Apply an atom color layer before copying its colors.")
         if self._view._missing_anchor_indices(colors):  # noqa: SLF001
             raise ValueError("The color layer contains atoms outside the loaded system.")
+        if "whole" in self._view._color_properties:
+            return python_state_fragment(
+                structure=self._view._structure_identity(), whole=self._view._color_layer_record("whole")
+            )
         if len(colors) == self._view._molsys.get_n_atoms() and len(set(colors.values())) == 1:  # noqa: SLF001
             return python_call("view.whole.set_color", (f"#{next(iter(colors.values())):06x}",))
         return python_state_fragment(whole={"color_layer": {str(index): int(rgb) for index, rgb in colors.items()}})

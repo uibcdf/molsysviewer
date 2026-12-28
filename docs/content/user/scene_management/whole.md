@@ -39,6 +39,50 @@ Changing the whole representation updates regions that explicitly inherit from
 it (`region.set_representation("inherit")`). Regions with their own
 representation keep their own visual state.
 
+## Map a scalar property
+
+Use `set_color_by_property` to keep a supplied measurement with its
+colours. In this example the values are illustrative. The first value
+belongs to group 2, group 0 has a measured zero and group 1 has no
+measurement. All other groups keep the structural theme.
+
+```python
+puw = msv.pyunitwizard
+view.whole.set_color_by_property(
+    puw.quantity([0.2, 0.0, 0.0], "nm"),
+    name="RMSF",
+    source="Illustrative residue measurements",
+    element="residue",
+    indices=[2, 0, 1],
+    mask=[False, False, True],
+    value_range=puw.quantity([0, 4], "angstrom"),
+    palette="viridis",
+    missing_color="#bdbdbd",
+)
+scale = view.whole.color_property
+assert scale["values"] == [0.2, 0.0, None]
+assert scale["element"] == "group"
+view.show()
+```
+
+Supply one value per distinct, zero-based index in the loaded system.
+Choose `atom`, `group` or `residue`. Residues use group indices even
+when chains repeat the same residue numbers. A true mask entry, `None`
+or NaN marks a missing value. Its original numeric placeholder is discarded.
+An omitted index receives no colour from this layer.
+
+An automatic range spans the measured values. A constant series uses
+the first palette colour. Give a fixed range to compare systems or
+display an entirely missing series. Physical bounds need compatible
+units. Unit-free scores such as supplied pLDDT can use `[0, 100]`.
+MolSysViewer never treats a B-factor column as confidence automatically.
+
+The experimental `color_property` returns a detached copy of the data,
+the unit, the scale and the palette. After extraction, compare `indices`
+with `source_indices` to trace surviving rows. Saving an MSV session
+or MSVP project preserves the mapping. Replacing the layer with ordinary
+colours or resetting it removes the property.
+
 ## Hide/show the whole representation
 
 ```python

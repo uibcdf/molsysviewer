@@ -70,6 +70,29 @@ Uniform colour uses the region's own per-atom colour layer. It is valid even
 when the region is in state None: the whole draws those atoms and the region
 layer decorates them. It does not recolour atoms outside the region.
 
+## Map values within a static region
+
+Use the [same scalar scale as Whole](whole.md#map-a-scalar-property).
+Give indices in the loaded system, even for a small region. A group
+value colours only its atoms inside the region. The following
+illustrative scores apply to three atoms of benzene in 181L.
+
+```python
+ligand.set_color_by_property(
+    [0.15, 0.5, 0.9],
+    name="Relative mobility",
+    source="Illustrative ligand scores",
+    element="atom",
+    indices=ligand.atom_indices[:3],
+    value_range=[0, 1],
+)
+assert ligand.color_property["values"] == [0.15, 0.5, 0.9]
+```
+
+Each static region can retain its own scale. Disabling a region hides
+its colours and keeps the data. Call `region.reset_colors()` before
+switching to dynamic membership.
+
 ## Reset representation and colours
 
 ```python

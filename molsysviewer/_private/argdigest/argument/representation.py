@@ -36,6 +36,8 @@ def digest_representation(representation, caller=None):
         "molsysviewer.viewer.update_structure_comparison",
         "molsysviewer.whole.Whole.set_representation",
         "molsysviewer.regions.Region.set_representation",
+        "molsysviewer.regions.Region.duplicate",
+        "molsysviewer.regions.duplicate",
         "molsysviewer.whole.set_representation",
         "molsysviewer.regions.set_representation",
         "molsysviewer.regions.Region.new_complementary_region",

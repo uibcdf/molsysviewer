@@ -787,6 +787,26 @@ def expand_values_to_atoms(
     return out_atom_indices, out_colors
 
 
+def _scalar_bounds(value_range, target_unit, dimensioned):
+    """Read an explicit colour scale in the data unit, independent of session policy."""
+    if puw.is_quantity(value_range):
+        try:
+            bounds = puw.get_value(value_range, to_unit=target_unit)
+        except Exception as exc:
+            raise ArgumentError(
+                "value_range", value=value_range, message=" Range units must be compatible with the scalar values."
+            ) from exc
+    elif dimensioned:
+        raise ArgumentError(
+            "value_range",
+            value=value_range,
+            message=" Physical scalar values require a range with explicit compatible units.",
+        )
+    else:
+        bounds = value_range
+    return float(bounds[0]), float(bounds[1])
+
+
 @signal()
 @digest()
 def scalar_to_color_list(
@@ -829,24 +849,7 @@ def scalar_to_color_list(
         raise ArgumentError("values", value=values, message=" Scalar colors require nonempty finite data.")
 
     if value_range is not None:
-        if puw.is_quantity(value_range):
-            try:
-                bounds = puw.get_value(value_range, to_unit=target_unit)
-            except Exception as exc:
-                raise ArgumentError(
-                    "value_range",
-                    value=value_range,
-                    message=" Range units must be compatible with the scalar values.",
-                ) from exc
-        elif dimensioned:
-            raise ArgumentError(
-                "value_range",
-                value=value_range,
-                message=" Physical scalar values require a range with explicit compatible units.",
-            )
-        else:
-            bounds = value_range
-        vmin, vmax = float(bounds[0]), float(bounds[1])
+        vmin, vmax = _scalar_bounds(value_range, target_unit, dimensioned)
     else:
         vmin, vmax = float(arr.min()), float(arr.max())
 

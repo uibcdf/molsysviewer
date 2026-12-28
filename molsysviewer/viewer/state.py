@@ -186,7 +186,7 @@ class StateMixin:
                 "hidden": bool(region._hidden),  # noqa: SLF001
                 "enabled": region.enabled,
                 # Colour layer owned by this region, keyed by atom index.
-                **self._color_layer_record(tag),
+                **self._color_layer_record(region._color_owner),
             }
             if region.owner is not None:
                 record["owner"] = region.owner
@@ -449,6 +449,8 @@ class StateMixin:
     def _color_layer_record(self, owner: str) -> dict:
         layer = self._atom_color_layers.get(owner, {})
         record = {"color_layer": {str(int(index)): int(color) for index, color in layer.items()}}
+        if owner in self._color_properties:
+            record["color_property"] = deepcopy(self._color_properties[owner])
         if layer and (identity := self._identities_for(sorted(layer))):
             record["color_identity"] = identity
         return record
@@ -1286,6 +1288,7 @@ class StateMixin:
             layer._active = False
         dict.clear(self._layers)
         self._atom_color_layers = {"whole": {}}
+        self._color_properties.clear()
 
     def _restore_user_layers(self, records: Any, *, on_conflict: str) -> tuple[list[str], dict[str, str]]:
         hidden: list[str] = []
@@ -1715,9 +1718,7 @@ class StateMixin:
             self.whole.hide(skip_digestion=True)
         elif whole.get("visible") is True:
             self.whole.show(skip_digestion=True)
-        base_layer = self._restore_atom_colors(whole)
-        if base_layer:
-            self._atom_color_layers["whole"] = base_layer
+        self._restore_atom_colors(whole)
 
     def _restore_region_v2(self, record: dict, *, structure_index: int | None = None) -> Region | None:
         tag = record.get("tag")
@@ -1837,21 +1838,47 @@ class StateMixin:
         if isinstance(layer, str) and layer:
             region._set_layer_membership(layer)  # noqa: SLF001
 
-        color_layer = self._restore_atom_colors(record) if "unresolved_anchor" not in provenance else {}
-        if color_layer:
-            self._atom_color_layers[tag] = color_layer
+        if "unresolved_anchor" not in provenance:
+            self._restore_atom_colors(record, region)
+        elif "color_property" in record:
+            raise ValueError("Cannot resolve the region of a mapped scalar property.")
         return region
 
-    def _restore_atom_colors(self, record: dict) -> dict:
+    def _restore_atom_colors(self, record: dict, region=None) -> None:
+        owner = region._color_owner if region is not None else "whole"
         raw = record.get("color_layer")
-        if not isinstance(raw, dict):
-            return {}
+        if not isinstance(raw, dict) or not raw:
+            if "color_property" in record:
+                raise ValueError("A scalar property needs its colour layer.")
+            return
+        if "color_property" in record and any(
+            not isinstance(index, str)
+            or not index.isascii()
+            or not index.isdecimal()
+            or (index.startswith("0") and len(index) > 1)
+            or type(rgb) is not int
+            for index, rgb in raw.items()
+        ):
+            raise ValueError("Invalid scalar colour layer.")
         colors = {int(index): int(color) for index, color in raw.items()}
-        if not colors or not getattr(self, "_state_reindexing", False):
-            return colors
-        ordered = sorted(colors)
-        resolved = self._resolve_saved_atoms(ordered, record.get("color_identity"))
-        return dict(zip(resolved, (colors[i] for i in ordered), strict=True)) if resolved is not None else {}
+        atom_map = None
+        if self._state_reindexing:
+            ordered = sorted(colors)
+            resolved = self._resolve_saved_atoms(ordered, record.get("color_identity"))
+            if resolved is None or len(set(resolved)) != len(ordered):
+                if "color_property" in record:
+                    raise ValueError("Cannot uniquely resolve the atoms of a mapped scalar property.")
+                return
+            atom_map = dict(zip(ordered, resolved, strict=True))
+        if "color_property" in record:
+            from .._scalar_property import restore
+
+            self._color_properties[owner] = restore(
+                deepcopy(record["color_property"]), colors, self.molsys, region, atom_map
+            )
+        else:
+            self._color_properties.pop(owner, None)
+        self._atom_color_layers[owner] = colors if atom_map is None else {atom_map[i]: colors[i] for i in ordered}
 
 
 StateMixin.__module__ = "molsysviewer.viewer"

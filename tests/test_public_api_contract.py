@@ -60,6 +60,10 @@ def test_snapshot_is_deterministic_and_does_not_depend_on_object_addresses(curre
     "route",
     [
         "view.interactions.attach",
+        "view.whole.set_color_by_property",
+        "view.whole.color_property",
+        "view.regions[…].set_color_by_property",
+        "view.regions[…].color_property",
         "view.save_session",
         "view.save_session_async",
         "molsysviewer.load_session",

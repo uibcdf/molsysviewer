@@ -158,6 +158,16 @@ def test_color_operations_do_not_emit_missing_digester_warnings():
         region.set_color_by_attribute("b_factor", value_range=puw.quantity([0.0, 50.0], "angstrom**2"), replace=True)
         region.set_color_by_attribute("b_factor", value_range=None, replace=False)
         region.set_color_by_values([0.1, 0.5, 0.9], value_range=[0.0, 1.0], replace=False)
+        for owner in (view.whole, region):
+            owner.set_color_by_property(
+                [0.1, 0.5, 0.9],
+                name="Relative mobility",
+                source="Example",
+                element="atom",
+                indices=[2, 1, 0],
+                mask=[True, False, False],
+                missing_color="grey",
+            )
         # structural color scheme (the `scheme` argument)
         view.whole.set_representation("cartoon")
         view.whole.set_color_scheme("chain-id")
