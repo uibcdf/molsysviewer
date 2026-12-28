@@ -1,5 +1,6 @@
 # Archived implementation plans
 
+- [Forgejo #407 · Reproducible figure panels](publication_panels.md) — Named molecular panels replay from portable inputs with native capture or structural Cycles on CPU.
 - [Forgejo #408 · Mapped scalar properties](mapped_scalar_properties.md) — Whole and static regions retain explicit data, units, missing rows and editable Studio scales across recovery.
 - [Forgejo #415 · Native panel handles](native_panel_handle_feedback.md) — Embedded controllers report each close and direct panel switch exactly once.
 - [Forgejo #414 · Jupyter camera feedback](jupyter_camera_feedback.md) — Delayed feedback from an earlier draw cannot replace a newer explicit camera.

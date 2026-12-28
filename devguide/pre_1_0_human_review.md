@@ -275,6 +275,7 @@ and [named panels](development_data.md#december-27-named-publication-panels).
 | `2026-12-21-publication-print-review/TcTIM-side-by-side.pdf` and `2026-12-21-publication-api/studio/TcTIM-stacked.pdf` | Compare site names, distances and nearest-partner labels. Choose the layout for the documentation example and record whether the other layout works on screen. |
 | `2026-12-27-publication-panels/pair.png` and `peptides.png` | Check that you can compare molecular size on the shared scale. Place both transparent proofs on light and dark paper. Record any lost detail, cropped atoms or labels. The RMSF key belongs to the second panel in `pair.png`. |
 | `2026-12-27-publication-panels/grid.png` | Read the four orientations in order. Identify the missing colour and the count of 3 out of 12 under the shared key. Check contrast at both ends of the palette. |
+| [Portable figures](development_data.md#december-27-portable-publication-figures) | Open `figure.png` in the native and Cycles versions of `plate.zip`. Check the central group in A against B–D, the shared key and the depth cues in D. The four-sample CPU renders test reproduction. Use more samples to judge final print quality. |
 
 ## Record the observations
 

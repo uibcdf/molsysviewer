@@ -10,12 +10,11 @@ and [candidate checklist](checkpoints.md#candidate-acceptance-checklist)
 still own release evidence. No tag, dependency floor or final producer
 pair has been selected here.
 
-**26 of 31 verified. Next is [F4](#f-properties-and-publication-figures).**
-Start at the [named panel freeze](../molsysviewer/_private/publication_panels.py).
-Retain the validated MSVs and recipe in a relocatable package. Check
-support for each scene before rendering a batch, including the limits
-of the existing optional Cycles path. Keep the native workflow independent
-and test a failed last panel with an existing output.
+**28 of 31 verified. Next is [G3](#g-engineering-and-final-development-checks).**
+Start with the capability audit. Compare what a single view and a
+collection own, what a project preserves and what reaches each renderer.
+Exercise teardown and subscription lifetimes when extracting code.
+Keep the final suites for G5.
 The [C5 decision](performance/opening_decision_20261226.md)
 keeps both experimental topology switches off.
 
@@ -133,8 +132,8 @@ after D4 and F2. [Properties #408](https://git.uibcdf.org/MolI/molsysviewer/issu
 | F1 | Reuse existing colour and property APIs for an explicitly mapped scalar series by atom, group or residue. Record source, domain, units, mask and range. Validate remapping, missing values, constant fields and collisions. Never infer confidence from a B-factor column. | verified |
 | F2 | Add a Studio scale, accessible legend and missing-data key. Test supplied pLDDT, RMSF in two unit conventions, and a provider-owned energy or mobility series. Restore exactly after selection, edits and MSV/MSVP recovery. | verified |
 | F3 | Compose a pair and a four-panel figure from named views. Freeze every source, frame and camera before rendering. Add panel letters, consistent scales, dimensions, DPI, margins, transparency and independent or shared legends. Check clipping and contrast on light and dark backgrounds. | verified |
-| F4 | Reuse native capture and the existing optional Blender/Cycles route. Specify supported content and disclose omissions before export. Abort on stale or failed panels. Save a portable recipe with per-panel provenance and output settings. Keep Blender optional. | open |
-| F5 | Regenerate a comparative figure and a property plate in a fresh process. Verify pixels under a fixed renderer and semantic witnesses across renderers. Include camera, atom identity, colours, labels, legend bounds, panel order, output dimensions and missing values in the test. | open |
+| F4 | Reuse native capture and the existing optional Blender/Cycles route. Specify supported content and disclose omissions before export. Abort on stale or failed panels. Save a portable recipe with per-panel provenance and output settings. Keep Blender optional. | verified |
+| F5 | Regenerate a comparative figure and a property plate in a fresh process. Verify pixels under a fixed renderer and semantic witnesses across renderers. Include camera, atom identity, colours, labels, legend bounds, panel order, output dimensions and missing values in the test. | verified |
 
 ## G. Engineering and final development checks
 
@@ -868,9 +867,34 @@ at `3e4c9b42`. The runtime stayed unchanged.
 
 Linux Python 3.14 passed 16 proof and Qt controls and 191 focused
 regressions. Three separately selected live GPU, Jupyter and cross-run
-controls remained outside this run. The [issue](pending_proposals/publication_panels.md)
-remains open for renderer coverage and portable reproduction under F4–F5.
-Hardware review, hosted CI and installed release qualification remain separate.
+controls remained outside this run. F4 and F5 below complete the [figure proposal](archive/publication_panels.md).
+
+### Portable publication figures (F4 and F5)
+
+The [public example](../docs/content/user/cookbook/figure_export_workbench.md#comparing-named-views-at-print-size)
+uses the native path by default. `review_views` reports content limits
+before any Blender lookup. `compose_views` publishes a new ZIP only
+after the final render, source checks and verification of the staged
+MSVs. It preserves source maps and clears loader references in those
+copies. `replay_views` reconstructs from local, verified members and
+selects the original capture backend. The [receipts](development_data.md#december-27-portable-publication-figures)
+identify the code revision, runtime and measured backends.
+
+| [Regression tests](../tests/test_publication_replay.py) | Observed result on December 27 |
+| --- | --- |
+| Recovery | Moved each ZIP to another directory. A fresh Python process reproduced both PNGs byte for byte with native Qt, then both with Qt and Blender 4.5.17 Cycles CPU. All 12 molecular raster hashes matched their own producers. |
+| Comparison | Pentalanine at local frame 2 mapped to structure 3 of the original trajectory. Both engines passed the atom projection check at the chosen frame, rejected frame 0 as a match and kept dialanine on the same orthographic scale. The two silhouette intersections over union at alpha 128 were 0.94183 and 0.93569. |
+| Property plate | The four orientations included a saved perspective and three orthographic cameras. Titles, atom maps, RGB assignments, scalar bounds, missing counts, key and header pixels agreed across engines. The central group was green in A and pink in B–D. Mask overlap ranged from 0.96143 to 0.96686. These are small peptide fixtures at four samples per pixel. |
+| Failure | A renamed original, substituted earlier MSV, concurrent destination and an empty cut through the last Cycles panel all stopped publication. Six tests failed after removing the content, member, digest and camera checks in a separate copy. |
+| Viewport | The first empty-cut test stopped before Blender because the interactive minimum made a 175 px viewport 300 px high. The detached geometry host now honours the print dimensions. The same test reached Blender and rejected the empty second panel. [Playwright](../tests/test_headless_export_resources.py) captured a 160 × 120 mesh from a read-only package. |
+| API | Two additions and one compatible keyword extension. All 817 callables have digestion and all 512 argument names have owners. No add-on migration, new mandatory provider or dependency floor. |
+
+The headless host reuses the structural capture and glTF conversion
+from Mol*. Only detached print requests can opt into orthographic
+geometry. The existing perspective, selection and section
+[Blender receiving case](../tests/test_frozen_blender_scene.py) passed.
+These controls leave human review, hosted CI and qualification of
+installed release artifacts separate.
 
 ### MolSysMT tools discovery (G2)
 

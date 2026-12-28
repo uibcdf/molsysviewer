@@ -3,7 +3,7 @@
 ## Resume in one page
 
 **2026-12-27 — [Consolidation before 1.0](pre_1_0_consolidation_plan.md).**
-Twenty-six of 31 tasks are verified at source level.
+Twenty-eight of 31 tasks are verified at source level.
 The [C5 comparison](performance/opening_decision_20261226.md) keeps
 typed topology and [tab reuse](performance/topology_reuse_20261226.md)
 opt-in. The first-draw and one-second tab goals remain open.
@@ -30,9 +30,13 @@ test of native RGB updates across two controllers.
 composes two or four offline project views from paused frames with shared
 or saved cameras. The [print proofs](development_data.md#december-27-named-publication-panels)
 include independent and shared colour keys.
-Resume [F4](pre_1_0_consolidation_plan.md#f-properties-and-publication-figures)
-at the temporary MSV boundary. Declare renderer coverage, retain portable
-inputs and extend failure handling to the optional Cycles route.
+[F4 and F5](pre_1_0_consolidation_plan.md#portable-publication-figures-f4-and-f5)
+add content checks, structural Cycles rendering, portable ZIPs and
+replay in fresh processes. Both engines reproduced their pair and
+property plate byte for byte. The [shared files](development_data.md#december-27-portable-publication-figures)
+include the four ZIPs and their verification records.
+Resume [G3](pre_1_0_consolidation_plan.md#g-engineering-and-final-development-checks)
+with the capability audit for collections, project recovery and rendering.
 The human walkthrough, editorial review and final installed pair remain deferred.
 
 **December 27 consumer fixes.** [BindingMT #414](archive/jupyter_camera_feedback.md)

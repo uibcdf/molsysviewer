@@ -6608,3 +6608,31 @@ MolSysMT `865997f7`. The five Python processes included Qt WebEngine
 observations in `inputs.json` cover 2,136 distinct import paths.
 The source, Rust extension and editable version files were checked
 separately. The human, optional Playwright and Cycles checks remain open.
+
+## December 27 portable publication figures
+
+Use `qualification/pre-1.0/2026-12-27-publication-replay/` for
+[F4 and F5](pre_1_0_consolidation_plan.md#portable-publication-figures-f4-and-f5)
+at [7664847c](https://git.uibcdf.org/MolI/molsysviewer/commit/7664847c928f1cb5f9ea04824777ce4a94819e67).
+Check `SHA256SUMS` inside the directory and `sources.sha256` at the
+matching checkout root. Open the embedded `figure.png` for
+[print review](pre_1_0_human_review.md#print-proofs). Regenerate
+`native/pair.zip`, `native/plate.zip` or `peptides.zip` with
+`msv.PublicationSpec.replay_views(path)`. For the other pair and plate
+in `cycles/`, supply the local `blender_executable` matching the
+4.5.17 Linux CPU build in the receipt. The ZIPs contain full molecular
+sessions. The plate uses illustrative pLDDT values.
+
+The [development source selection](performance/opening_baseline_20261226.md)
+used MolSysMT `865997f7`. The 14 process observations in `inputs.json`
+cover 2,829 distinct module paths including the temporary read-only
+package. The Qt backend used SwiftShader. The separate Playwright
+1.57.0 test used Chromium headless shell build 1200 with the Ubuntu
+24.04 download on Ubuntu 26.04. No installed release claim follows.
+
+The three test receipts cover 257 distinct passing Python cases.
+`f4-hosts` includes both 181L worker tests omitted or skipped by
+`f4-regression`. The 18 selected Node tests, runtime build and
+TypeScript checks passed. Keep `f4-cut` and `f4-detect` separate.
+They document the initial viewport failure and six expected failures
+after checks were removed from a disposable copy.

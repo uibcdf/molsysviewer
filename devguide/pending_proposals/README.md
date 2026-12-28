@@ -34,11 +34,10 @@ archived documents link there; its location does not reopen its release scope.
 - [`pre_1_0_robustness_audit_and_action_plan_20261106.md`](pre_1_0_robustness_audit_and_action_plan_20261106.md) — [#315](https://github.com/uibcdf/molsysviewer/issues/315) — Track the November robustness audit and pre-1.0 action plan. *(measured)*
 - [`qualify_molstar_5_13_1_pre_1_0.md`](qualify_molstar_5_13_1_pre_1_0.md) — [#372](https://github.com/uibcdf/molsysviewer/issues/372) — Qualify public Mol* 5.13.1 before the 1.0 freeze. *(measured)*
 
-### Partially done (4)
+### Partially done (3)
 
 - [`molsysmt_tools_addon_receiving.md`](molsysmt_tools_addon_receiving.md) — [#264](https://github.com/uibcdf/molsysviewer/issues/264) — Qualify the redesigned MolSysMT addon host and molecular-edit reconciliation. *(measured)*
 - [`public_artifact_current_scene_contracts.md`](public_artifact_current_scene_contracts.md) — [#294](https://github.com/uibcdf/molsysviewer/issues/294) — Deliver a public artifact covering current scene handles and frame notifications. *(upstream)*
-- [`publication_panels.md`](publication_panels.md) — [#407](https://git.uibcdf.org/MolI/molsysviewer/issues/407) — Compose repeatable multi-panel figures from frozen named views. *(measured)*
 - [`shared_demo_recent_loading.md`](shared_demo_recent_loading.md) — [#277](https://github.com/uibcdf/molsysviewer/issues/277) — Review the shared Load panel for demos and recent sources. *(measured)*
 
 ### Blocked (1)
