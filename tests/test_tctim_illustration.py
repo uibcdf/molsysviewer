@@ -5,7 +5,8 @@ import os
 from pathlib import Path
 
 import pytest
-from devtools.benchmarks.tctim_illustration import checked_run, inputs, review
+from devtools.benchmarks.rendering_181l import canonical
+from devtools.benchmarks.tctim_illustration import _check_replay, checked_run, inputs, review
 from PIL import Image, ImageChops
 
 
@@ -42,6 +43,31 @@ def test_compare_and_reopen_without_a_gpu(evidence, tmp_path):
                     ).getbbox()
                     is None
                 )
+
+
+def test_december_replay_requires_exact_summaries_and_observations(evidence):
+    _, path, _, _ = evidence
+    recorded = (path / "scene.json").read_bytes()
+    scene = json.loads(recorded)
+    summaries = {msg["op"]: msg for msg in scene["messages"]}
+    whole, interactions = summaries["set_whole_summary"], summaries["set_interaction_summaries"]
+    whole["has_atom_colors"] = False
+    interactions["system_revision"] = 1
+    _check_replay(recorded, scene)
+    current = canonical(scene)
+    _check_replay(current, scene)
+    with pytest.raises(ValueError, match="replay input"):
+        _check_replay(recorded + b"\n", scene)
+    for entry, key, changed in (
+        (whole, "has_atom_colors", True),
+        (interactions, "system_revision", 2),
+        (scene["rows"][0], "atom", -1),
+    ):
+        saved, entry[key] = entry[key], changed
+        for original in (recorded, current):
+            with pytest.raises(ValueError, match="replay input"):
+                _check_replay(original, scene)
+        entry[key] = saved
 
 
 @pytest.mark.parametrize("field", ["pick", "outline", "provenance"])

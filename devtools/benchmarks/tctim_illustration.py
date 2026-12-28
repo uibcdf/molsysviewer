@@ -2,6 +2,7 @@
 
 import argparse
 import json
+from hashlib import sha256
 from pathlib import Path
 
 import numpy as np
@@ -23,6 +24,7 @@ TREATMENTS = {
 TREATMENTS["restored"] = TREATMENTS["baseline"]
 BACKGROUNDS = {"white": "#ffffff", "navy": "#101824"}
 ADDON_MESSAGES = {"set_addon_runtime_summary", "set_addon_context_items"}
+DECEMBER_20_SCENE_SHA256 = "228555762c2b3fc7ebe9926fa00a6fd0b42c68a1f9fdea8e114286ff9bb8b5a9"
 
 
 def inputs(data):
@@ -125,10 +127,24 @@ def sample_pixels(panel, visible):
     }
 
 
+def _check_replay(recorded, recovered):
+    # The two UI summaries gained fields after the original 1TCD run.
+    # Upgrade only that exact input, keeping native receipts tied to its bytes.
+    if sha256(recorded).hexdigest() == DECEMBER_20_SCENE_SHA256:
+        scene = json.loads(recorded)
+        for message in scene["messages"]:
+            if message["op"] == "set_whole_summary":
+                message["has_atom_colors"] = False
+            elif message["op"] == "set_interaction_summaries":
+                message["system_revision"] = 1
+        recorded = canonical(scene)
+    if recorded != canonical(recovered):
+        raise ValueError("The replay input differs from the recovered scene")
+
+
 def review(data, fixture_path, run, output, *, repeat=None):
     source, scalar, bundle = inputs(data)
-    if fixture_path.read_bytes() != canonical(fixture(data)):
-        raise ValueError("The replay input differs from the recovered scene")
+    _check_replay(fixture_path.read_bytes(), fixture(data))
     original = verify(source, scalar / "ordinary.png", bundle)
     reference = json.loads((scalar / "primary.json").read_text())["records"][0]
     run_data = checked_run(run, fixture_path, reference)
