@@ -118,7 +118,7 @@ async function run() {
         await checkAnimationVariants(page);
         await checkProgramOwnership(page);
         await page.evaluate(() => (window as any).Harness.probeNativeClipCommit());
-        console.log('[E2E native picking] link order, pending reads, cameras, peer disposal, hover, animation, shared programs and clips pass',
+        console.log('[E2E native picking] link order, pending reads, resize, cameras, peer disposal, hover, animation, shared programs and clips pass',
             { parallel: result.primary.first.parallel });
     } finally { await browser.close(); }
 }

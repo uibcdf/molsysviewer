@@ -50,15 +50,16 @@ def test_reviewed_readers_cover_their_native_inputs():
         "lib/mol-canvas3d/passes/smaa.js",
         "lib/mol-gl/webgl/texture.js",
     }
-    assert files("picking-readiness") == {
+    pick_sources = {
         "lib/mol-canvas3d/helper/pick-helper.js",
         "lib/mol-canvas3d/passes/pick.js",
     }
-    assert files("pick-fence") == files("picking-readiness") | {
+    assert files("picking-readiness") == pick_sources | {"lib/mol-canvas3d/camera/util.js"}
+    assert files("pick-fence") == pick_sources | {
         "lib/mol-canvas3d/helper/ray-helper.js",
         "lib/mol-canvas3d/helper/interaction-events.js",
     }
-    assert files("hover-target") == files("picking-readiness") | {
+    assert files("hover-target") == pick_sources | {
         "lib/mol-canvas3d/helper/interaction-events.js",
         "lib/mol-canvas3d/canvas3d.js",
         "lib/mol-util/input/input-observer.js",

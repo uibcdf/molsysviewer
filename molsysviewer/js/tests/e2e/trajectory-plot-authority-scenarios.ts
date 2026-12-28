@@ -72,7 +72,8 @@ async function capturePlotIntents(source: Page) {
         const w = window as any;
         const model = w.__popupWidgetModel;
         const send = model.send.bind(model);
-        const intents = w.__plotAuthorityIntents = [];
+        const intents: { index: number }[] = [];
+        w.__plotAuthorityIntents = intents;
         model.send = (message: any) => {
             const event = message.protocolVersion === undefined ? message : message.payload;
             if (event?.event === "interaction_context_action" && event.action === "set_trajectory_frame") {
@@ -83,10 +84,17 @@ async function capturePlotIntents(source: Page) {
     });
 }
 
-async function rendered(page: Page | Frame, index: number, coordinates: number[][][]) {
-    await page.waitForFunction(({ index, coordinates }) => {
+async function rendered(page: Page | Frame, index: number, coordinates: number[][][], exportedSlider?: string) {
+    await page.waitForFunction(({ index, coordinates, exportedSlider }) => {
         const controller = (window as any).__mirrorController;
         if (controller?.trajectory.getTrajectoryState().currentFrame !== index) return false;
+        // In a standalone export the model can be ready before the plot subscriber.
+        // End on a range still at its maximum would produce no input event.
+        if (exportedSlider) {
+            const input = document.querySelector<HTMLInputElement>(exportedSlider);
+            if (controller !== (window as any).__molsysviewerDocsController || input?.value !== String(index)
+                || !input.getAttribute("aria-valuetext")?.startsWith(`Structure ${index + 1} of ${coordinates.length}; index ${index};`)) return false;
+        }
         const structure = controller.getStructureData();
         if (!structure) return false;
         const atoms = new Map<number, number[]>();
@@ -95,7 +103,7 @@ async function rendered(page: Page | Frame, index: number, coordinates: number[]
         }
         return atoms.size === coordinates[index].length && coordinates[index].every((point, atom) =>
             point.every((value, dimension) => Math.abs(value - atoms.get(atom)![dimension]) < 2e-4));
-    }, { index, coordinates });
+    }, { index, coordinates, exportedSlider });
 }
 
 async function calculationDetails(page: Page, expected: any) {
@@ -307,15 +315,18 @@ export async function checkTrajectoryPlotAuthority(context: BrowserContext, dir:
                 await staticPage.goto(pathToFileURL(state.static_path).href);
                 await receiveBootstrap();
                 await captureCanvasPopupControllers(staticPage);
-                await rendered(staticPage, 2, state.coordinates);
+                const navigation = '[data-molsysviewer-plot-navigation="authority-plot"] input';
+                await rendered(staticPage, 2, state.coordinates, navigation);
                 await calculationDetails(staticPage, observation);
                 await clickSample(staticPage, 1);
-                await rendered(staticPage, 1, state.coordinates);
+                await rendered(staticPage, 1, state.coordinates, navigation);
                 const missingSession = staticPage.locator('[data-molsysviewer-needs-session="true"]');
                 assert.equal(await missingSession.count(), 0);
-                const slider = staticPage.locator('[data-molsysviewer-plot-navigation="authority-plot"] input');
+                const slider = staticPage.locator(navigation);
+                await slider.focus();
+                assert.equal(await slider.inputValue(), "1");
                 await slider.press("End");
-                await rendered(staticPage, 2, state.coordinates);
+                await rendered(staticPage, 2, state.coordinates, navigation);
                 assert.equal(await missingSession.count(), 0);
                 // The exported file is self-contained and independent of the
                 // retained notebook authority, including its public callbacks.

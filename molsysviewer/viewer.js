@@ -113316,7 +113316,11 @@ var PickHelper = class {
     this.pickY = Math.ceil(y * this.pickRatio);
     const pickWidth = Math.floor(width * this.pickRatio);
     const pickHeight = Math.floor(height * this.pickRatio);
-    if (pickWidth !== this.pickWidth || pickHeight !== this.pickHeight) {
+    const layout = this.molsysviewerPickLayout;
+    if (!layout || layout.ratio !== this.pickRatio || !Viewport.equals(layout, this.viewport)) {
+      this.molsysviewerPickLayout = { x, y, width, height, ratio: this.pickRatio };
+      if (this.buffers.fenceSync !== null) this.webgl.gl.deleteSync(this.buffers.fenceSync);
+      this.buffers.reset();
       this.pickWidth = pickWidth;
       this.pickHeight = pickHeight;
       this.halfPickWidth = Math.floor(this.pickWidth / 2);
@@ -113417,8 +113421,10 @@ var PickHelper = class {
       if (isTimingMode)
         this.webgl.timer.markEnd("PickHelper.asyncIdentify");
     }
+    const layout = this.molsysviewerPickLayout;
     return {
       tryGet: () => {
+        if (layout !== this.molsysviewerPickLayout) return;
         const status = this.buffers.check(!this.dirty);
         if (status === AsyncPickStatus.Resolved) {
           return this.getPickData(x, y, camera2);

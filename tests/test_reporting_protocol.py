@@ -324,6 +324,8 @@ def validate_guard(root: Path, selector: str) -> list[str]:
             "withFixtureWorkspace('native-picking-readiness', run).catch" in entry,
             "const pending = c.asyncIdentify(point);" in native,
             "const during = c.identify(point);" in native,
+            "await checkPickResize(second);" in native,
+            "const prior = await resolvedId(pending, 5000);" in native,
             "second.dispose(); second = undefined;" in native,
             "from 'molstar/lib/mol-plugin/context'" in native,
         )
@@ -465,6 +467,8 @@ def validate_guard(root: Path, selector: str) -> list[str]:
             "PythonFixtureBridge" in receiving,
             "await svg.click({ position });" in receiving,
             "await mountCanvasPopupFixture(" in receiving,
+            "await rendered(staticPage, 1, state.coordinates, navigation);" in receiving,
+            'await slider.press("End");' in receiving,
             (js_root / "tests/e2e/trajectory-plot-bridge.py").is_file(),
         )
     else:

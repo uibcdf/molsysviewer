@@ -11,6 +11,7 @@ import { Mat4, Vec2, Vec3 } from 'molstar/lib/mol-math/linear-algebra';
 import { Color } from 'molstar/lib/mol-util/color';
 import { now } from 'molstar/lib/mol-util/now';
 import type { AsyncPickData } from 'molstar/lib/mol-canvas3d/passes/pick';
+import { resizeCanvas } from 'molstar/lib/mol-canvas3d/util';
 import { Interval } from 'molstar/lib/mol-data/int';
 import { MarkerAction } from 'molstar/lib/mol-util/marker-action';
 import { EveryLoci } from 'molstar/lib/mol-model/loci';
@@ -399,6 +400,53 @@ async function observe(surface: Awaited<ReturnType<typeof createSurface>>, async
         cameraTransition: c.camera.transition.inTransition };
 }
 
+/** A read started before a resize must never consume a new viewport's bytes. */
+async function checkPickResize(surface: Awaited<ReturnType<typeof createSurface>>) {
+    const { c, canvas } = surface;
+    const gl = c.webgl.gl;
+    const initial = c.identify(surface.point)?.id;
+    if (!initial || gl.getError() !== gl.NO_ERROR) throw Error('Expected a clean, visible sphere before resizing.');
+    const centre = () => Vec2.create(canvas.clientWidth / 2, canvas.clientHeight / 2);
+    const draw = () => { c.requestDraw(); c.tick(now(), { isSynchronous: true }); };
+    const size = (width: number, height: number) => {
+        const host = canvas.parentElement!;
+        host.style.width = width + 'px'; host.style.height = height + 'px';
+        resizeCanvas(canvas, host);
+        if (canvas.clientWidth !== width || canvas.clientHeight !== height) throw Error('Unexpected canvas layout.');
+    };
+    const same = (id: typeof initial | null) => id?.objectId === initial.objectId
+        && id.instanceId === initial.instanceId && id.groupId === initial.groupId;
+    // Keep a live read when a host repeats an unchanged layout. Then grow,
+    // shrink, swap axes at equal area and grow by one CSS pixel.
+    for (const [width, height] of [[480, 360], [720, 540], [360, 270], [270, 360], [271, 360]]) {
+        const changed = canvas.clientWidth !== width || canvas.clientHeight !== height;
+        draw();
+        const pending = c.asyncIdentify(centre());
+        if (!pending || pending.tryGet() !== 'pending') throw Error('Expected a pending screen pick.');
+        if (changed) size(width, height);
+        c.handleResize();
+        const prior = await resolvedId(pending, 5000);
+        const error = gl.getError();
+        if (error !== gl.NO_ERROR || (changed ? prior !== null : !same(prior))) {
+            throw Error(`Invalid pick after resize to ${width}x${height}: GL ${error}, hit ${JSON.stringify(prior)}`);
+        }
+        draw();
+        // Verify the new pixel synchronously first. This also drains earlier
+        // GPU work before testing the next fence under its own time budget.
+        const picked = c.identify(centre())?.id ?? null;
+        if (!same(picked)) throw Error(`Lost the sphere after resize to ${width}x${height}.`);
+        draw();
+        const fresh = c.asyncIdentify(centre());
+        if (!fresh) throw Error('Expected another asynchronous pick.');
+        const retired = changed ? pending.tryGet() : undefined;
+        const hit = await resolvedId(fresh, 5000);
+        const glError = gl.getError();
+        if (retired !== undefined || !same(hit) || glError !== gl.NO_ERROR) {
+            throw Error(`Sphere after resize: ${JSON.stringify({ width, height, initial, retired, hit, glError })}`);
+        }
+    }
+}
+
 /** Same real-native GPU experiment for an original or explicitly repaired build. */
 export async function probeNativePickingReadiness() {
     let first: Awaited<ReturnType<typeof createSurface>> | undefined;
@@ -409,6 +457,7 @@ export async function probeNativePickingReadiness() {
         const witnessCamera = JSON.stringify(first.c.camera.getSnapshot());
         second = await createSurface();
         const peer = await observe(second, true);
+        await checkPickResize(second);
         second.dispose(); second = undefined;
         const witness = first.c.identify(first.point);
         return { primary, peer, witness: witness?.id ?? null,
