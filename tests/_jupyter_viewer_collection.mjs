@@ -497,8 +497,8 @@ try {
     } else if (config.profile === 'collection-popups' || mixed) {
         const confirm = async (index, marker) => {
             await cell(index).getByText(marker, { exact: true }).waitFor().catch(async error => {
-                const failure = await cell(index).locator('.jp-OutputArea-output').innerText({ timeout: 1000 }).catch(() => '');
-                throw new Error(failure.slice(-600) || error.message);
+                const outputs = await cell(index).locator('.jp-OutputArea-output').allInnerTexts();
+                throw new Error(`Cell ${index} waiting for ${marker}: ${error.message}\n${outputs.join('\n').slice(-1200)}`);
             });
         };
         const open = async (origin, title) => {
@@ -568,8 +568,19 @@ try {
         await target(canvas, 'B · Active tab Renamed', 'Pin to view');
         await target(panel, 'Study · Renamed', 'Follow active view');
         await panel.locator('#molsysviewer-loading').waitFor({ state: 'detached' });
-        stage = 'save both visible cameras and reopen offline';
+        stage = mixed ? 'open the independent translation' : 'save both visible cameras and reopen offline';
         await execute(4);
+        if (mixed) {
+            // Three native switches, a transfer and a scientific result
+            // have independent deadlines inside the same kernel cell.
+            const started = Date.now();
+            for (const marker of ['TRANSLATION_OPENED', 'TRANSLATION_MOVED', 'ORIGINAL_FEATURES_READY', 'TRANSLATION_REJOINED']) {
+                stage = `mixed project: ${marker}`;
+                await confirm(4, marker);
+                console.log(marker, Date.now() - started);
+            }
+            stage = 'return to the original 181L view';
+        }
         await confirm(4, 'RETURNED');
         stage = 'preserve pinned canvas and following tool on cancelled and failed close';
         const host = cell(0).locator('[data-molsysviewer-collection]');

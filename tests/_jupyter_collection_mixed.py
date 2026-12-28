@@ -52,24 +52,35 @@ assert B.addons.opencastp.result is None and runtime._revision(A) == revision
 assert not job.done() and service.get(handle) is T and T.viewer is None
 """
     cells[4] = """
+from IPython.display import display
+
+# Give each completed operation its own output, even when the kernel
+# coalesces consecutive stream messages. The browser checks their order.
+def checkpoint(name):
+    display({'text/plain': name}, raw=True)
+
 assert owner.active_view is A and service.get(handle) is T
 client, binding = next(iter(owner._presentation._clients.items()))
 ticket = service._show_tab(handle, dict(collection_id=owner._presentation.collection_id,
     client_id=client, mount_id=binding.visible[1], generation=binding.visible[0]))
 await owner._presentation.requests.wait(ticket)
 assert owner.active_view is T and owner.views == (A, B, T)
+checkpoint('TRANSLATION_OPENED')
 T.title = 'Translated 181L'
 detached = msv.Viewer()
 welcome = detached.active_view
 await owner.move_view_async(T, detached)
 assert detached.active_view is T and owner.views == (A, B)
 release.set()
+checkpoint('TRANSLATION_MOVED')
 result = await asyncio.wait_for(job, 45)
 assert runtime.result is result and len(result.features) == 17
 assert owner.active_view is B and B.addons.opencastp.result is None
+checkpoint('ORIGINAL_FEATURES_READY')
 await detached.rejoin_view(T)
 assert owner.active_view is T and owner.views == (A, B, T)
 assert service.get(handle) is T and len(service.records()) == 1
+checkpoint('TRANSLATION_REJOINED')
 detached.close()
 welcome.close()
 await owner.activate_view_async(A)
