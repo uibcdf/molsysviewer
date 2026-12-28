@@ -282,14 +282,9 @@ class PopupSnapshotMixin:
         # Saved-selection records are complete `save_selection` messages.
         for record in self.selections.records(skip_digestion=True):
             messages.append(deepcopy(record))
-        # Workspace/panel selection as Python last saw it. Truly ephemeral
-        # host-local UI (camera, open panel, scroll) is NOT here: the host
-        # assembles it as `endpointState`, so Python never becomes its authority.
-        panel_state = self._last_panel_mode_state_event
-        if isinstance(panel_state, dict):
-            workspace = panel_state.get("workspace")
-            if isinstance(workspace, str) and workspace:
-                messages.append({"op": "set_workspace", "workspace": workspace})
+        # A panel_mode_state report can come from any endpoint. Replaying it
+        # as set_workspace opens Studio even after a close. The primary owns
+        # pending navigation and a detached panel receives its source tool.
         return deepcopy(messages)
 
     def _build_addon_snapshot(self, *, mode: str) -> list[dict]:

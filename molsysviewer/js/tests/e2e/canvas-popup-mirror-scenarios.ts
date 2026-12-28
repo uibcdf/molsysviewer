@@ -84,7 +84,11 @@ export async function checkCanvasPopupMirror(page: Page, dir: string) {
             await canvas.bringToFront();
             const beforeDrag = await canvas.evaluate(() => (window as any).__mirrorController.getCameraSnapshot().position);
             const bounds = await canvas.locator("canvas").boundingBox(); assert.ok(bounds);
-            await canvas.mouse.move(bounds.x + bounds.width * .55, bounds.y + bounds.height * .6);
+            const start = { x: bounds.x + bounds.width * .55, y: bounds.y + bounds.height * .6 };
+            assert.ok(await canvas.evaluate(({ x, y }) =>
+                document.elementFromPoint(x, y) === (window as any).__mirrorController.plugin.canvas3dContext.canvas, start),
+            `The ${side} molecular canvas must receive the drag after Studio reports its closed state`);
+            await canvas.mouse.move(start.x, start.y);
             await canvas.mouse.down();
             await canvas.mouse.move(bounds.x + bounds.width * .7, bounds.y + bounds.height * .65, { steps: 14 });
             await canvas.mouse.up();

@@ -36,6 +36,30 @@ def test_initial_workspace_panel_follows_catalog_once_on_the_primary():
         assert not any(message["op"] in navigation for message in sent)
 
 
+def test_panel_feedback_never_navigates_a_new_endpoint():
+    with View() as view:
+        for workspace, panel in (("core", None), ("topomt", "addons")):
+            feedback = {
+                "event": "panel_mode_state",
+                "workspace": workspace,
+                "panel": panel,
+                "expanded": panel is not None,
+                "workspace_panel": "topo" if panel else None,
+            }
+            view._handle_frontend_event(feedback)
+            for snapshot in (
+                view.build_popup_scene_snapshot("canvas"),
+                view.build_popup_scene_snapshot("canvas", include_molecular=False),
+                view.build_popup_scene_snapshot("panel"),
+                view._build_embedded_runtime_snapshot(),
+                view._build_static_export_snapshot(),
+            ):
+                ops = {message["op"] for message in snapshot}
+                assert "set_addon_runtime_summary" in ops
+                assert ops.isdisjoint({"set_panel_mode", "set_workspace", "set_workspace_panel"})
+            assert view.get_panel_mode_state() == feedback
+
+
 def test_initial_workspace_can_be_replaced_and_collapsed_before_ready():
     with View() as view:
         view.set_workspace_panel("topo", workspace="topomt")
