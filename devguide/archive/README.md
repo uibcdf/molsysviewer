@@ -1,5 +1,6 @@
 # Archived implementation plans
 
+- [Forgejo #423 · Missing atom attributes](missing_atom_attributes.md) — Portable and binary loads preserve missing atom names and elements separately from declared text and display labels.
 - [Forgejo #422 · Cold tab startup](collection_presentation_startup.md) — A collection waits for its presentation model to initialize before mounting the molecular child.
 - [Forgejo #420 · MSVP provider validation](project_provider_validation.md) — Recovery checks the entire layout and all provider envelopes before calling project restore hooks.
 - [Forgejo #419 · Add-on mount rollback](panel_mount_rollback.md) — Failed mounts release subscriptions, interrupted resumes protect the last draft and retired senders release their views.

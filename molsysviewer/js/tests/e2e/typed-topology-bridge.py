@@ -38,10 +38,15 @@ with msv.demo["dialanine"] as demo:
         top.atoms.loc[5, "group_index"] = None
         top.atoms.loc[0, "atom_name"] = "αβ"
         top.atoms.loc[1, "atom_name"] = ""
+        top.atoms.loc[2, "atom_name"] = None
+        top.atoms.loc[3, "atom_name"] = "nan"
+        top.atoms.loc[4, "atom_type"] = None
         top.groups.loc[2, "group_name"] = None
         top.molecules.loc[0, "entity_index"] = None
         cases["repeated"] = paired(molsys)
         atoms = cases["repeated"]["old"]["atoms"]
+        assert atoms["atom_name"][:4] == ["αβ", "", None, "nan"]
+        assert atoms["element_symbol"][4] is None
         assert atoms["unassigned_scope_atoms"] == {"group": [5], "chain": [3]}
         assert atoms["chain_index"][0] != atoms["chain_index"][-1]
         assert atoms["chain_id"][0] == atoms["chain_id"][-1] == "A"

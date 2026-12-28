@@ -27,13 +27,17 @@ def fixture():
         ]
         orders = [list(range(6)), [0, 3, 1, 4, 2, 5]]
         result = []
-        for order in orders:
+        for case, order in enumerate([*orders, orders[1]]):
             declared = msm.basic.permute_atoms(base, order, return_report=True)
             np.testing.assert_array_equal(declared["report"]["output_to_source_atom_indices"], order)
             np.testing.assert_array_equal(
                 msm.pyunitwizard.get_value(declared["molecular_system"].structures.coordinates, to_unit="nm"),
                 coordinates[:, order],
             )
+            if case == 2:
+                atoms = declared["molecular_system"].topology.atoms
+                atoms.loc[1, ["atom_name", "atom_type"]] = None
+                atoms.loc[4, "atom_name"] = "nan"
             with msv.new_view(declared["molecular_system"]) as view:
                 view.whole.set_representation("ball-and-stick")
                 values = np.arange(6, dtype=float)

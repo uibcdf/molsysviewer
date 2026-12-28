@@ -145,6 +145,8 @@ async function checkTypedTopology(page: Page, workspace: string) {
                         time: decoded.time && Array.from(decoded.time), box: decoded.box && Array.from(decoded.box),
                         coordinates: Array.from(decoded.coordinates),
                         source: Array.from(h.atomSourceIndex.toArray()),
+                        names: Array.from(h.atoms.label_atom_id.toArray()),
+                        elements: Array.from(h.atoms.type_symbol.toArray()),
                         alternatives: Array.from(h.atoms.label_alt_id.toArray()),
                         labels: Array.from(h.chains.auth_asym_id.toArray()),
                         residues: Array.from(h.residues.auth_seq_id.toArray()),
@@ -182,6 +184,13 @@ async function checkTypedTopology(page: Page, workspace: string) {
         const n = sample.old.n_atoms;
         assert.deepEqual(typed.source.toSorted((a: number, b: number) => a - b), Array.from({ length: n }, (_, i) => i));
         assert.deepEqual(typed.x, typed.source.map((i: number) => typed.coordinates[i]));
+        if (name === "repeated") {
+            assert.equal(typed.names[typed.source.indexOf(2)], "A3");
+            assert.equal(typed.names[typed.source.indexOf(3)], "nan");
+            assert.equal(typed.elements[typed.source.indexOf(4)], "X");
+            assert.deepEqual(typed.atoms.atom_name.slice(0, 4), ["αβ", "", null, "nan"]);
+            assert.equal(typed.atoms.element_symbol[4], null);
+        }
         if (name === "ordered") {
             // ns to ps may round by one float64 step. The old/new comparison above is exact.
             assert.equal(typed.time.length, 3);

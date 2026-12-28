@@ -162943,6 +162943,10 @@ function molSysSourceData({ atoms: atoms2, meta }) {
   return {
     ...meta,
     unassigned_scope_atoms: atoms2.unassigned_scope_atoms,
+    // Only retain incomplete columns for distinguishing display labels
+    // from supplied values on a pick, in the original source order.
+    nullable_atom_names: atoms2.atom_name?.includes(null) ? atoms2.atom_name : void 0,
+    nullable_elements: atoms2.element_symbol?.includes(null) ? atoms2.element_symbol : void 0,
     has_source_group_indices: atoms2.residue_index !== void 0,
     has_source_chain_indices: atoms2.chain_index !== void 0,
     has_source_chain_ids: atoms2.chain_id !== void 0,
@@ -163193,7 +163197,7 @@ function createAtomSiteTableFromAxes(payload, atomCount2, axes) {
   const atoms2 = payload.atoms;
   const ids = ensureNumericArray(atoms2.atom_id, atomCount2, (i) => i + 1);
   const names = ensureStringArray(atoms2.atom_name, atomCount2, (i) => `A${i + 1}`);
-  const elements = ensureStringArray(atoms2.element_symbol, atomCount2, () => "C");
+  const elements = ensureStringArray(atoms2.element_symbol, atomCount2, () => "X");
   const residueIds = ensureNumericArray(atoms2.residue_id, atomCount2, () => 1);
   const residueNames = ensureStringArray(atoms2.residue_name, atomCount2, () => "RES");
   const groupTypes = ensureStringArray(atoms2.group_type, atomCount2, () => "");
@@ -163276,7 +163280,10 @@ function splitPositions(frame2, atomCount2) {
   return { x, y, z };
 }
 function ensureStringArray(values2, length2, fallback) {
-  if (Array.isArray(values2) && values2.length === length2) return values2;
+  if (Array.isArray(values2) && values2.length === length2) {
+    if (!values2.includes(null)) return values2;
+    return values2.map((value, i) => value ?? fallback(i));
+  }
   const output = new Array(length2);
   for (let i = 0; i < length2; i++) output[i] = fallback(i);
   return output;
@@ -194505,19 +194512,19 @@ function extractAtomMetadata(loci) {
   const authSeqId = residues2.auth_seq_id.value(groupIndex);
   const compId3 = atoms2.label_comp_id.value(atomIndex);
   const chainId = sourceChainId(model, chainIndex2) ?? chains2.label_asym_id.value(chainIndex2);
-  const atomName = atoms2.label_atom_id.value(atomIndex);
-  const elementSymbol = atoms2.type_symbol.value(atomIndex);
+  const sourceIndex = sourceAtomIndex(model, atomIndex);
+  const source = model.sourceData?.kind === "mol-viewer:molsysmt" ? model.sourceData.data : void 0;
   const atomId2 = model.atomicConformation.atomId.value(atomIndex).toString();
   return {
-    atom_index: sourceAtomIndex(model, atomIndex),
+    atom_index: sourceIndex,
     atom_id: atomId2,
     metadata: {
       chain_id: chainId,
       group_name: compId3,
       group_id: authSeqId.toString(),
       group_index: sourceGroupIndex(model, groupIndex),
-      atom_name: atomName,
-      element: elementSymbol
+      ...source?.nullable_atom_names?.[sourceIndex] === null ? {} : { atom_name: atoms2.label_atom_id.value(atomIndex) },
+      ...source?.nullable_elements?.[sourceIndex] === null ? {} : { element: atoms2.type_symbol.value(atomIndex) }
     }
   };
 }
@@ -201273,8 +201280,8 @@ function decodeTypedTopology(header2, buffers, nAtoms) {
   const entityIndex2 = atomRows((i) => entity2(molecule(i)));
   const atoms2 = {
     atom_id: atomRows((i) => atomId2(i) ?? i + 1),
-    atom_name: atomRows((i) => atomName(i) ?? `A${i + 1}`),
-    element_symbol: atomRows((i) => symbol2(i) ?? "C"),
+    atom_name: atomRows(atomName),
+    element_symbol: atomRows(symbol2),
     formal_charge: atomRows((i) => charge(i) ?? 0),
     residue_index: atomRows((i) => group(i) ?? 0),
     chain_index: atomRows((i) => chain2(i) ?? 0),

@@ -25,7 +25,7 @@ import { normalizeControlsMode, normalizeViewerMode } from "../ui/local-ui-model
 import { VARELA_ROUND_WOFF2_DATA_URL } from "../assets/varela-round/font-data";
 import { disposeControls } from "../ui/controls";
 import { ViewerMessage, KnownViewerMessage, type SetTrajectoryComparisonMessage, type ShowStudioCyclesStillMessage, type StudioCyclesState, type SystemSyncStateMessage } from "../messages/viewer-messages";
-import { LoadedStructure } from "../plugin/structure";
+import { LoadedStructure, type MolSysSourceData } from "../plugin/structure";
 import { installFontAtlasUploads } from "../plugin/font-atlas-uploads";
 import { LoaderHandlers } from "./handlers/loader-handlers";
 import { AnnotationHandlers } from "./handlers/annotation-handlers";
@@ -184,6 +184,15 @@ type AddonContextActionRuntime = { addon: string; id: string; title: string; tar
 type AddonContextItemRuntime = { addon: string; id: string; title: string; group?: string; order?: number; enabled?: boolean; target_kinds?: string[]; payload?: any };
 type AddonDiagnosticRuntime = { kind?: string; source: string; reason: string; traceback?: string };
 
+type AtomPickMetadata = {
+    chain_id: string;
+    group_name: string;
+    group_id: string;
+    group_index: number;
+    atom_name?: string;
+    element?: string;
+};
+
 type InteractionPayload =
     | { event: "interaction_hover" | "interaction_click"; kind: "empty" }
     | {
@@ -198,14 +207,7 @@ type InteractionPayload =
         entity_name?: string;
         atom_index?: number;
         atom_id?: string;
-        metadata?: {
-            chain_id: string;
-            group_name: string;
-            group_id: string;
-            group_index: number;
-            atom_name: string;
-            element: string;
-        };
+        metadata?: AtomPickMetadata;
     }
     | ({ event: "interaction_hover" | "interaction_click"; kind: "shape"; atom_indices: number[]; tag?: string; shape_name?: string; entity_ref?: unknown; site_pick?: SitePick } & Partial<EdgeOrigin>)
     | { event: "interaction_hover" | "interaction_click"; kind: "interaction"; atom_indices: number[]; tag?: string; shape_name?: string; entity_ref?: unknown }
@@ -229,14 +231,7 @@ type ContextInteractionPayload =
         page_y?: number;
         atom_index?: number;
         atom_id?: string;
-        metadata?: {
-            chain_id: string;
-            group_name: string;
-            group_id: string;
-            group_index: number;
-            atom_name: string;
-            element: string;
-        };
+        metadata?: AtomPickMetadata;
     }
     | ({ event: "interaction_context_menu"; kind: "shape"; atom_indices: number[]; tag?: string; shape_name?: string; entity_ref?: unknown; site_pick?: SitePick; page_x?: number; page_y?: number } & Partial<EdgeOrigin>)
     | { event: "interaction_context_menu"; kind: "interaction"; atom_indices: number[]; tag?: string; shape_name?: string; entity_ref?: unknown; page_x?: number; page_y?: number }
@@ -363,20 +358,21 @@ function extractAtomMetadata(loci: any) {
     const authSeqId = residues.auth_seq_id.value(groupIndex);
     const compId = atoms.label_comp_id.value(atomIndex);
     const chainId = sourceChainId(model, chainIndex) ?? chains.label_asym_id.value(chainIndex);
-    const atomName = atoms.label_atom_id.value(atomIndex);
-    const elementSymbol = atoms.type_symbol.value(atomIndex);
+    const sourceIndex = sourceAtomIndex(model, atomIndex);
+    const source = model.sourceData?.kind === "mol-viewer:molsysmt"
+        ? model.sourceData.data as MolSysSourceData : undefined;
     const atomId = model.atomicConformation.atomId.value(atomIndex).toString();
     
     return {
-        atom_index: sourceAtomIndex(model, atomIndex),
+        atom_index: sourceIndex,
         atom_id: atomId,
         metadata: {
             chain_id: chainId,
             group_name: compId,
             group_id: authSeqId.toString(),
             group_index: sourceGroupIndex(model, groupIndex),
-            atom_name: atomName,
-            element: elementSymbol,
+            ...(source?.nullable_atom_names?.[sourceIndex] === null ? {} : { atom_name: atoms.label_atom_id.value(atomIndex) }),
+            ...(source?.nullable_elements?.[sourceIndex] === null ? {} : { element: atoms.type_symbol.value(atomIndex) }),
         }
     };
 }

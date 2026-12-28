@@ -160,8 +160,8 @@ export function decodeTypedTopology(
     const entityIndex = atomRows(i => entity(molecule(i)));
     const atoms: MolSysPayload["atoms"] = {
         atom_id: atomRows(i => atomId(i) ?? i + 1),
-        atom_name: atomRows(i => atomName(i) ?? `A${i + 1}`),
-        element_symbol: atomRows(i => symbol(i) ?? "C"),
+        atom_name: atomRows(atomName),
+        element_symbol: atomRows(symbol),
         formal_charge: atomRows(i => charge(i) ?? 0),
         residue_index: atomRows(i => group(i) ?? 0),
         chain_index: atomRows(i => chain(i) ?? 0),

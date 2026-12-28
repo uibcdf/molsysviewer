@@ -17,6 +17,34 @@ def _block(path, name):
     return json.loads(match.group(1))
 
 
+@pytest.mark.parametrize("partial", [False, True])
+def test_missing_atom_labels_survive_portable_export_and_index_selection(tmp_path, partial):
+    import molsysmt as msm
+    from molsysviewer.loaders.array_native_molsys import serialize_array_native_molsys
+
+    with demo["dialanine"] as source:
+        model = msm.extract(source.molsys, selection=[0, 2, 4], structure_indices=0)
+    names = [None, "nan", ""] if partial else [None] * 3
+    elements = ["N", None, "H"] if partial else [None] * 3
+    model.topology.atoms["atom_name"] = names
+    model.topology.atoms["atom_type"] = elements
+    with msv.new_view(model) as view:
+        output = tmp_path / "model.html"
+        view.export.html(
+            str(output),
+            shared_runtime=["./viewer.js"],
+            inline_messages=False,
+            include_controls=False,
+            include_popout=False,
+        )
+        messages = json.loads((tmp_path / "model.html.messages.json").read_text())["messages"]
+        [payload] = [message["payload"] for message in messages if message["op"] == "load_molsys_payload"]
+        assert payload["atoms"]["atom_name"] == names
+        assert payload["atoms"]["element_symbol"] == elements
+        assert payload["atoms"] == serialize_array_native_molsys(view.molsys).metadata["atoms"]
+        assert list(view.whole.select(selection=[0, 2])) == [0, 2]
+
+
 def test_noninline_shared_export_preserves_scene_in_a_versioned_sidecar(tmp_path):
     with demo["pentalanine"] as source, msv.new_view(source.molsys, structure_indices=[0, 8, 3]) as view:
         view.annotations.add("Saved label", atom_indices=[0], tag="label")

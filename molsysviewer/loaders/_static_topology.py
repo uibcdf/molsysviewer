@@ -6,6 +6,12 @@ import molsysmt as msm
 
 
 def _atom_attribute(molsys: Any, attribute: str, *, chemical_state: int | None = None) -> Any:
+    if attribute in ("atom_name", "atom_type"):
+        # Both encoders need the column's missing-value mask before any
+        # string coercion. A literal "nan" and a blank are valid labels.
+        topology = molsys.topology
+        column = topology.atoms.get(attribute) if topology is not None else None
+        return None if column is None else column.to_numpy(dtype=object, na_value=None)
     if chemical_state is not None:
         return msm.get(molsys, element="atom", chemical_state=chemical_state, skip_digestion=True, **{attribute: True})
     try:

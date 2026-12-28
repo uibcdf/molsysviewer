@@ -30,7 +30,8 @@ test("typed topology preserves zero, blank, unaligned views, utf8 and partial me
     const { header, buffers } = fixture();
     const { atoms, bonds } = decodeTypedTopology(header, buffers, 3);
     assert.deepEqual(atoms.atom_id, [0, 256, 257]);
-    assert.deepEqual(atoms.atom_name, ["α", "", "A3"]);
+    assert.deepEqual(atoms.atom_name, ["α", "", null]);
+    assert.deepEqual(atoms.element_symbol, [null, null, null]);
     assert.deepEqual(atoms.unassigned_scope_atoms, { group: [1], chain: "all" });
     assert.deepEqual(bonds, { indexA: [1], indexB: [0] });
 });

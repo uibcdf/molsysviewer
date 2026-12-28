@@ -13,6 +13,13 @@ runtime that opens it, the view shows a version notice. You can dismiss the
 notice for that view. Regenerate the export with the matching release to avoid
 the notice on future loads.
 
+If the input lacks an atom name or element, the HTML data keeps that
+value as `null`. The drawing may show a temporary name such as `A1` and
+uses `X` for an unknown element. Use the atom index to identify these
+sites. A name supplied as the text `"nan"` stays a name. If an older
+export shows that text for missing names, export again from the
+original system and update the shared runtime with it.
+
 If you want a workbench-oriented figure-export workflow, start with:
 
 - {doc}`../cookbook/figure_export_workbench`

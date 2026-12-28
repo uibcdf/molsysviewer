@@ -170,6 +170,18 @@ changing the Mol* atom_site construction contract.
 
 Do not reintroduce legacy names such as `positions` or `frames`.
 
+`atoms.atom_name` and `atoms.element_symbol` contain a string or JSON
+`null` at each atom index. A supplied `"nan"` or `""` stays a string.
+JSON and the array transport agree, including the optional typed
+topology where a null column denotes all missing values. When building
+the Mol* atom table, the renderer uses `A` followed by the one-based
+source row for a missing name and `X` for an unknown element. For null
+entries, pick metadata omits the corresponding `atom_name` or `element`.
+Use the zero-based `atom_index` for correspondence, even if Mol* sorts
+the rows. Older exports that already contain the string `"nan"` cannot
+recover the original distinction. Regenerate them from the original
+system with the matching runtime.
+
 The additive `atoms.unassigned_scope_atoms` declaration preserves native group
 and chain membership before rendering defaults. Each level is `"all"` when no
 atom has membership, an empty list when all do, or a list of unassigned atom

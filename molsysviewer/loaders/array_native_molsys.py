@@ -86,7 +86,7 @@ def serialize_static_molsys_payload(molsys: Any, n_atoms: int, *, chemical_state
 
     atoms = {
         "atom_id": _column(_atom_attribute(molsys, "atom_id"), n_atoms, default=lambda i: i + 1, cast=int),
-        "atom_name": _column(_atom_attribute(molsys, "atom_name"), n_atoms, default=lambda i: f"A{i + 1}", cast=str),
+        "atom_name": _column(_atom_attribute(molsys, "atom_name"), n_atoms, default=None, cast=str),
         "residue_id": _column(_atom_attribute(molsys, "group_id"), n_atoms, default=1, cast=int),
         "residue_name": _column(_atom_attribute(molsys, "group_name"), n_atoms, default="RES", cast=str),
         "chain_id": _column(_atom_attribute(molsys, "chain_id"), n_atoms, default="A", cast=str),
@@ -113,7 +113,7 @@ def serialize_static_molsys_payload(molsys: Any, n_atoms: int, *, chemical_state
         # to that ID are independent of the MolSysMT entity index.
         "entity_index": _column(_atom_attribute(molsys, "entity_index"), n_atoms, default=None, cast=int),
         "entity_id": _column(_atom_attribute(molsys, "entity_id"), n_atoms, default="1", cast=str),
-        "element_symbol": _column(_atom_attribute(molsys, "atom_type"), n_atoms, default="C", cast=str),
+        "element_symbol": _column(_atom_attribute(molsys, "atom_type"), n_atoms, default=None, cast=str),
         "formal_charge": _column(
             _atom_attribute(molsys, "formal_charge", chemical_state=chemical_state), n_atoms, default=0, cast=int
         ),

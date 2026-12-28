@@ -35,8 +35,8 @@ export interface LoadedStructure {
 
 export interface MolSysAtomPayload {
     atom_id: number[];
-    atom_name?: string[];
-    element_symbol?: string[];
+    atom_name?: (string | null)[];
+    element_symbol?: (string | null)[];
     // MolSysSuite group_* arrives here as residue_* because this payload is
     // immediately materialized as Mol*/mmCIF atom_site residue columns.
     residue_id?: number[];
@@ -101,6 +101,10 @@ function molSysSourceData({ atoms, meta }: MolSysPayload | ArrayNativeMolSysPayl
     return {
         ...meta,
         unassigned_scope_atoms: atoms.unassigned_scope_atoms,
+        // Only retain incomplete columns for distinguishing display labels
+        // from supplied values on a pick, in the original source order.
+        nullable_atom_names: atoms.atom_name?.includes(null) ? atoms.atom_name : undefined,
+        nullable_elements: atoms.element_symbol?.includes(null) ? atoms.element_symbol : undefined,
         has_source_group_indices: atoms.residue_index !== undefined,
         has_source_chain_indices: atoms.chain_index !== undefined,
         has_source_chain_ids: atoms.chain_id !== undefined,
@@ -442,7 +446,7 @@ function createAtomSiteTableFromAxes(
     const atoms = payload.atoms;
     const ids = ensureNumericArray(atoms.atom_id, atomCount, i => i + 1);
     const names = ensureStringArray(atoms.atom_name, atomCount, i => `A${i + 1}`);
-    const elements = ensureStringArray(atoms.element_symbol, atomCount, () => "C");
+    const elements = ensureStringArray(atoms.element_symbol, atomCount, () => "X");
     const residueIds = ensureNumericArray(atoms.residue_id, atomCount, () => 1);
     const residueNames = ensureStringArray(atoms.residue_name, atomCount, () => "RES");
     const groupTypes = ensureStringArray(atoms.group_type, atomCount, () => "");
@@ -558,8 +562,11 @@ function splitPositions(frame: MolSysStructurePayload, atomCount: number) {
     return { x, y, z };
 }
 
-function ensureStringArray(values: string[] | undefined, length: number, fallback: (index: number) => string) {
-    if (Array.isArray(values) && values.length === length) return values;
+function ensureStringArray(values: (string | null)[] | undefined, length: number, fallback: (index: number) => string) {
+    if (Array.isArray(values) && values.length === length) {
+        if (!values.includes(null)) return values as string[];
+        return values.map((value, i) => value ?? fallback(i));
+    }
     const output = new Array<string>(length);
     for (let i = 0; i < length; i++) output[i] = fallback(i);
     return output;

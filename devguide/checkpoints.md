@@ -46,6 +46,11 @@ include failed attempts. Review new integration reports before G5, then
 run the final development suites once on the agreed clean revision.
 The human walkthrough, editorial review and final installed pair remain deferred.
 
+[MolSysSketcher report #423](archive/missing_atom_attributes.md) preserves null
+names and elements through HTML and the live transports. The [state
+identity follow-up](https://git.uibcdf.org/MolI/molsysviewer/issues/424)
+concerns the independent checks when restoring an annotation.
+
 **December 27 consumer fixes.** [BindingMT #414](archive/jupyter_camera_feedback.md)
 and [MolSysSketcher #415](archive/native_panel_handle_feedback.md)
 passed in JupyterLab and the Chromium controller respectively. For those

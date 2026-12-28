@@ -21,7 +21,16 @@ async function main(){
      assert.deepEqual(actual.selected,[1]);assert.equal(actual.context.atom_index,1);
      assert.deepEqual([...actual.context.atom_indices].sort(),item.expected.groups.flatMap((g:number,i:number)=>g===item.expected.groups[1]?[i]:[]).sort(),"Context retains the complete picked source group");assert.equal(actual.context.metadata.group_index,item.expected.groups[1]);
      assert.deepEqual([...actual.regionAtoms].sort(),[1,4]);
-     if(caseIndex===1)assert.notDeepEqual(actual.permutation,[0,1,2,3,4,5],"The noncontiguous fixture must retain a nonidentity permutation");
+     if(caseIndex>0)assert.notDeepEqual(actual.permutation,[0,1,2,3,4,5],"The noncontiguous fixture must retain a nonidentity permutation");
+     if(caseIndex===2){
+      assert.equal(actual.context.metadata.atom_name,undefined);
+      assert.equal(actual.context.metadata.element,undefined);
+      const literal=await page.evaluate(()=>(window as any).Harness.inspectSourceAtomCorrespondence((window as any).c,[4]));
+      assert.deepEqual(literal.selected,[4]);
+      assert.equal(literal.context.atom_index,4);
+      assert.equal(literal.context.metadata.atom_name,"nan");
+      assert.ok(literal.context.metadata.element);
+     }
      assert.deepEqual(actual.colors,item.expected.colors);
      const xyz=item.expected.coordinates[frame];actual.positions.forEach((p:number[],i:number)=>close(p,xyz[i]));
      const center=xyz[1].map((v:number,i:number)=>(v+xyz[4][i])/2);
