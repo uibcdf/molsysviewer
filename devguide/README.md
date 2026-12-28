@@ -59,10 +59,10 @@ documents, and historical audits.
 
 ## Current status and planning
 
-Start with the [pre-1.0 consolidation plan](pre_1_0_consolidation_plan.md)
-for current development. After G5, complete the
-[speed and maintenance review](pre_1_0_speed_and_maintenance_plan.md)
-in that order, then resume the human walkthrough and editorial review.
+The [pre-1.0 consolidation plan](pre_1_0_consolidation_plan.md) has 31
+verified development tasks. Start with the
+[speed review](pre_1_0_speed_and_maintenance_plan.md#how-to-start-and-judge-a-result).
+Follow it with maintenance, then the human walkthrough and editorial review.
 The final installed pair remains deferred.
 
 The [View and Viewer work plan](view_and_viewer_work_plan.md) follows

@@ -219,6 +219,11 @@ axis and card-lifecycle checks and invokes its real Python-authority scenario.
 That scenario clicks actual SVG points, checks Python index/public callbacks,
 distinct molecular conformations and actual canvas-popup feedback. A local
 playhead or a test-constructed Python event alone cannot protect this boundary.
+For independent HTML, receive the same controller, frame index, atom
+coordinates, range value and accessible structure label together. Click
+the middle sample and require index 1 before pressing End on the real
+slider. Receive index 2 with the same checks and verify the live notebook
+retained its own frame and callbacks.
 Its static bootstrap observer retains bounded console/page/network and root
 failure state before closing a failed page, without extending the 30-second
 ready deadline. A real export with an explicit unavailable local runtime
@@ -456,6 +461,11 @@ the parallel path separately on a supporting device. A single backend
 cannot establish both orders. The guard checks synchronous picking
 before, during and after a pending read. A separate real read must survive
 seven polls in its issuing task and return the same sphere on completion.
+Repeat a pending read with an unchanged viewport and then with growth,
+shrinkage, an equal-area axis swap and a one-pixel change. Each changed
+layout must invalidate the earlier request even after the next read
+starts. Require the same sphere for fresh synchronous and asynchronous
+picks with no WebGL error. See the [resize observations](archive/pending_pick_resize.md).
 Check unchanged cameras and the retained plugin after peer disposal.
 When an animation callback is delayed, check the actual result before
 deciding whether the polling budget permits another callback.

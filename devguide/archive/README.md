@@ -1,5 +1,8 @@
 # Archived implementation plans
 
+- [Forgejo #428 · Exported plot navigation](exported_plot_slider.md) — The keyboard test waits for the actual slider and molecular coordinates together before pressing End.
+- [Forgejo #427 · Resize during a pick](pending_pick_resize.md) — An old screen pick cannot read a new pixel layout or consume the next request.
+- [Forgejo #426 · Panel state](panel_state_navigation.md) — A Studio report answers queries without opening the panel over a new canvas.
 - [Forgejo #425 · Message benchmark](message_benchmark_hierarchy.md) — The 95,000-atom control measures real hides with System closed and open and checks all 9,500 residue buttons on first expansion.
 - [Forgejo #424 · Nullable atom identities](nullable_atom_identity.md) — State distinguishes absent atom names from declared text and MSV verifies legacy bindings against the embedded system.
 - [Forgejo #423 · Missing atom attributes](missing_atom_attributes.md) — Portable and binary loads preserve missing atom names and elements separately from declared text and display labels.

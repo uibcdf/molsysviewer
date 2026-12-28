@@ -1,17 +1,18 @@
 # Speed and maintainability before MolSysViewer 1.0
 
-**Approved sequence, 2026-12-28. Both steps await G5.** MolSysViewer owns
+**2026-12-28. Ready for the speed review.** MolSysViewer owns
 the measurements and fixes. The principal maintainer decides which
-limitations are acceptable for the supported profile. Finish the
-[consolidation checks](pre_1_0_consolidation_plan.md#g-engineering-and-final-development-checks),
-then establish how fast the scientific workflows are, then review what
+limitations are acceptable for the supported profile. Use the
+[G5 evidence](pre_1_0_consolidation_plan.md#development-checks-g5) and
+[agreed scope](pre_1_0_consolidation_plan.md#supported-scope-for-review)
+to establish how fast the scientific workflows are, then review what
 it costs to change them safely. Keep the original 31 consolidation tasks
 and the earlier [collection plan](view_and_viewer_implementation.md#current-handoff)
 separate. These two steps precede the human walkthrough and editorial review.
 
 | Step | Starts from | Finish with | State |
 | --- | --- | --- | --- |
-| 1. [Speed](#1-speed-across-workflows) | Clean G5 revision, checked runtime, proposed scope and named comparison inputs | Results by operation and host, fixes with matched measurements and an explicit disposition for every miss | Waiting for G5 |
+| 1. [Speed](#1-speed-across-workflows) | Clean G5 revision, checked runtime, proposed scope and named comparison inputs | Results by operation and host, fixes with matched measurements and an explicit disposition for every miss | Start with C5 replay and P1 |
 | 2. [Maintenance](#2-maintenance-risk) | Step 1 output, including any optimizations and remaining experimental paths | Reviewed ownership and risk register, targeted simplifications, preserved scientific contracts and repeated timings for affected workflows | Waiting for step 1 |
 
 Record the revision, input, result, counterexample or missing evidence,
@@ -56,6 +57,12 @@ Mark inapplicable cells with a reason. Give optional features and the
 separate results. Keep [moving captures](https://git.uibcdf.org/MolI/molsysviewer/issues/35)
 and [recovery](https://git.uibcdf.org/MolI/molsysviewer/issues/36)
 traceable to their own observations. Human visual acceptance stays separate.
+
+For P3 and P6, the [G5 controls](pre_1_0_consolidation_plan.md#browser-checks-across-the-corrections)
+logged four Mutative suggestions to use `rawReturn()` across the exported
+page and its popup. Locate the caller and measure the effect during the
+same interaction before considering a change. The messages alone give
+no timing or evidence of a regression.
 
 ### How to start and judge a result
 

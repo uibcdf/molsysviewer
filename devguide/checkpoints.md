@@ -3,7 +3,7 @@
 ## Resume in one page
 
 **2026-12-28 — [Consolidation before 1.0](pre_1_0_consolidation_plan.md).**
-Thirty of 31 tasks are verified at source level.
+All 31 consolidation tasks are verified in development.
 The [C5 comparison](performance/opening_decision_20261226.md) keeps
 typed topology and [tab reuse](performance/topology_reuse_20261226.md)
 opt-in. The first-draw and one-second tab goals remain open.
@@ -42,10 +42,17 @@ provider envelope before the first restore callback.
 [G4](pre_1_0_consolidation_plan.md#notebook-and-scientific-controls-g4)
 covers live popup, tab, recovery, Movie and work-file checks. The
 [notebook records](development_data.md#december-27-source-notebook-checks)
-include failed attempts. [G5 is in progress](pre_1_0_consolidation_plan.md#development-checks-g5).
-Continue with the remaining development suites on a clean revision and
-review new integration reports. After G5 complete the two
-[speed and maintenance steps](pre_1_0_speed_and_maintenance_plan.md).
+include failed attempts. [G5](pre_1_0_consolidation_plan.md#development-checks-g5)
+records 6,207 distinct Python passes with 72 skips, 560 JS unit passes
+and all 66 core browser scenarios across the documented runs. Read the
+[scope and limitations](pre_1_0_consolidation_plan.md#supported-scope-for-review)
+and [source results](development_data.md#december-28-source-checks)
+before reusing them.
+
+**Next.** Start the [speed checks](pre_1_0_speed_and_maintenance_plan.md#how-to-start-and-judge-a-result)
+with C5 replay, then P1 from import to the first usable pick on dialanine
+and 181L. Keep checking for consumer reports. Follow speed with the
+[maintenance review](pre_1_0_speed_and_maintenance_plan.md#2-maintenance-risk).
 The human walkthrough, editorial review and final installed pair remain deferred.
 
 The [MolSysSketcher report](archive/missing_atom_attributes.md) led to

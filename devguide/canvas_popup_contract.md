@@ -73,6 +73,11 @@ fullscreen are local to each window. Initial layout is inherited, but subsequent
 shell changes do not move or dock another window. Canvas mode, control
 visibility, autohide/scope and control positions remain shared preferences.
 Studio form drafts are local; accepted scene operations share Python ownership.
+The last [panel report](archive/panel_state_navigation.md) answers queries only.
+Opening a canvas, reconnecting, detaching a panel or exporting HTML must
+never turn that report into a workspace selection. An explicit navigation
+request can open Studio. On an untouched canvas the first camera drag must
+reach the molecular surface.
 
 HTML exports retain that same frontend scene mirror and one playback/motion
 clock. Selection, section movement and native viewport context actions have

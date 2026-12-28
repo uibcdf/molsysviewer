@@ -3484,6 +3484,13 @@ MolSysMT checkout and module hashes describe a subsequent Python replay
 that regenerated the identical fixture. The initial preparation did not
 retain an import inventory.
 
+For the exact archived scene the [replay check](../devtools/benchmarks/tctim_illustration.py)
+projects the two later summary fields `has_atom_colors=False` and
+`system_revision=1` before comparing canonical bytes. Only the pinned
+December input digest enables this step. A change to any other field
+or to a current scene still fails the comparison. The retained native
+observations remain tied to the original bytes.
+
 Run from the checkout root in `MolI_dev@3.14`. This verification reads
 the original and new evidence without a browser or GPU.
 
@@ -6654,3 +6661,58 @@ The final successful invocations are spread across runs. Read the
 individual selector results. In particular, `g4-serial` passed Movie
 but failed moving setup. Only `g4-capture` covers the complete work-file
 test. These are source checks before the release pair is selected.
+
+## December 28 source checks
+
+Use `qualification/pre-1.0/2026-12-28-g5-source-checks/` for the
+[consolidation checks](pre_1_0_consolidation_plan.md#development-checks-g5).
+Validate its `SHA256SUMS` against [the manifest](development_data.sha256)
+before checking individual files. The records cover source revisions
+`0334ce2d6177bc026c064301695519f1e1ed6096`,
+`e3694c24b754840b9172aa1a8dec3b9faabb3d71` and
+`1e47857e47e99492111d869a52bf37373da3aa71`. Use the individual run identities
+in `browser.json` and the three import inventories. For each complete
+Python run use `imports-initial.json` or `imports-e3694.json` respectively.
+The last `imports.json` covers the revised runtime. Each launch of the
+core browser runner started with a clean checkout. The native resize
+experiment and keyboard traces are isolated reproductions.
+
+To repeat in `MolI_dev@3.14` on Linux, start from the indicated revision
+with the locked npm dependencies. Set up a temporary Python import path
+with the MolSysMT and add-on sources from
+`764046b687c9ae7124a448ce241abd938f4fb54b`, followed by the verified
+`imageio-ffmpeg` 0.6.0 wheel contents and the MolSysViewer source root.
+Use `snapshot` and `native_extension` from that MolSysMT revision's
+`devtools/scripts/check_viewer_pair.py` and its shared
+`qualification/cif-collection-771-20261222-3cf36e507/` wheel. Check
+the wheel, Rust member and FFmpeg executable hashes in `imports-e3694.json`.
+The input wheel for the encoder had SHA-256
+`c7e46fcec401dd990405049d2e2f475e2b397779df2519b544b8aab515195282`.
+Use a short, task-owned temporary directory for Chrome, at least 256
+available tasks for the selected repeats and single-threaded native
+math libraries. From the MolSysViewer root the second Python selection was
+
+```bash
+export MOLSYSVIEWER_RENDERING_DATA=/fast_data_2/MolI/molsysviewer/local_data
+export MOLSYSVIEWER_PUBLICATION="$MOLSYSVIEWER_RENDERING_DATA/qualification/pre-1.0/2026-12-15-181l-publication/publication-egl"
+export MOLSYSVIEWER_MOVIE_TYPES_TEST=1
+python -B -m pytest -m "not qt_runtime" -n 2 --dist=loadfile --max-worker-restart=0 \
+  --receptor=llm --receptor-events="$TMPDIR/events.jsonl" --junitxml="$TMPDIR/results.xml" \
+  --cov-config=.coveragerc --cov=molsysviewer --cov-report="xml:$TMPDIR/coverage.xml"
+```
+
+Keep `full2.json` with `resources.json`. Each retains native pytest
+counts, event and JUnit digests. The passive exit observer used
+`_record_molecular_imports` from MolSysMT's
+`tests/molsysviewer_molsysmt/system_panel_jupyter.py`. Compare loaded
+files with their frozen bytes. Processes that skip site initialization
+or do not reach normal exit are outside that observation.
+
+From `molsysviewer/js` use `npm run build:runtime`, `npm run coverage:js`
+and `npm run test:e2e:core` with Chrome and without skip overrides.
+For the narrower repeats use the recorded suite lists with the harness
+and entries built from the matching revision. `plot-navigation.json`
+records real keyboard events in a previously exported file and
+`pick-resize.json` compares native reads across layouts.
+Raw browser profiles, absolute module paths and transient logs are
+excluded. These summaries do not qualify an installed pair.

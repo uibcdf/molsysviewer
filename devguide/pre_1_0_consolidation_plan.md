@@ -10,7 +10,8 @@ and [candidate checklist](checkpoints.md#candidate-acceptance-checklist)
 still own release evidence. No tag, dependency floor or final producer
 pair has been selected here.
 
-**30 of 31 verified. [G5 is in progress](#development-checks-g5).**
+**31 of 31 verified in development, December 28.** [G5](#development-checks-g5)
+records the complete selections, corrections and targeted repeats.
 The [two subsequent steps](pre_1_0_speed_and_maintenance_plan.md)
 assess speed and then maintenance risk before human review. The
 [G4 notebook checks](#notebook-and-scientific-controls-g4) are scoped
@@ -137,7 +138,8 @@ after D4 and F2. [Properties #408](https://git.uibcdf.org/MolI/molsysviewer/issu
 
 ## G. Engineering and final development checks
 
-G1 through G4 are verified in development. G5 follows all preceding work.
+G1 through G5 are verified in development. The scope still needs speed,
+maintenance and human review.
 The final installed pair remains deferred.
 
 | ID | Work and acceptance | State |
@@ -146,7 +148,7 @@ The final installed pair remains deferred.
 | G2 | Detect an installed MolSysMT that only recognises the former form when entering the affected tools integration. Report an actionable diagnostic. Exercise old, compatible and absent optional add-ons. Confirm numeric floors only with the final producers. | verified |
 | G3 | Extract recovery, validation and lifecycle responsibilities as touched. Extend the [capability audit](#provider-lifetime-and-project-validation-g3) to collection ownership, projects and actual rendering coverage. Protect the public surface, teardown and provider subscriptions. Avoid unrelated rewrites. | verified |
 | G4 | Repeat targeted notebook, popup, source recovery, Movie, interaction and scientific client tests after relevant changes. Review [#35](https://git.uibcdf.org/MolI/molsysviewer/issues/35), [#36](https://git.uibcdf.org/MolI/molsysviewer/issues/36), [#37](https://git.uibcdf.org/MolI/molsysviewer/issues/37) and [#396](https://git.uibcdf.org/MolI/molsysviewer/issues/396) separately. Distinguish upstream retention from owned resources. Record known gaps. | verified |
-| G5 | Run the agreed end-of-plan suites on a clean revision. Reconcile API and add-on examples, source and runtime identities, open issues and PRs. Report failures, omissions and coverage. Agree which capabilities enter the supported profile before editorial sign-off. | in progress |
+| G5 | Run the agreed end-of-plan suites on a clean revision. Reconcile API and add-on examples, source and runtime identities, open issues and PRs. Report failures, omissions and coverage. Agree which capabilities enter the supported profile before editorial sign-off. | verified |
 
 ## Evidence
 
@@ -1062,7 +1064,7 @@ visible when deciding the supported profile.
 
 ### Development checks (G5)
 
-**Partial, December 28.** Linux, Python 3.14.10 in `MolI_dev@3.14`,
+**December 28.** Linux, Python 3.14.10 in `MolI_dev@3.14`,
 Node 24.22.3, npm 12.2.3, Mol* 5.13.1 and Chrome 159.0.8154.58.
 On clean [6512b6c1](https://git.uibcdf.org/MolI/molsysviewer/commit/6512b6c1dcd9194cd8548935b49a79f9dde78486),
 `tsc --noEmit` and all 560 JS unit tests passed. The runtime rebuild
@@ -1083,7 +1085,7 @@ without skips. Browser coverage here is limited to the named controls.
 | `npm run test:perf`, Chrome with SwiftShader | 0 then 9,500 buttons. Median unknown dispatch 0.3 ms in both states. Actual hide 0.1 ms collapsed and below timer resolution expanded. Dynamic request control 1,000/1,000. |
 | `npm run coverage:js` | 560/560. Source coverage verified against LCOV for 149 files, 35,390/53,859 lines (65.70%), 1,373/2,293 functions (59.87%) and 5,802/8,180 branches (70.92%). |
 | Core runner with `--suites=group-panel-interaction` | 1/1. Real handles, panel transitions, chain strips, selection and resource checks. The label response is simulated in this suite. |
-| Python API, catalogue, discovery and message checks | 89/89 using the selection below. The full provider and scientific example review remains open. |
+| Python API, catalogue, discovery and message checks | 89/89 using the selection below. See the broader [source checks](#source-suites-and-corrections). |
 
 From the repository root run the Python selection with pytest-receptor.
 Run the npm scripts from `molsysviewer/js`. For the panel check use
@@ -1096,13 +1098,106 @@ python -B -m pytest --receptor=llm tests/test_public_api_inventory.py \
     tests/test_addon_entrypoint_import_order.py tests/test_protocol_contracts.py
 ```
 
-**Next.** Check incoming reports, freeze the actual development dependencies
-and record their origins for the complete Python and core browser suites.
-Keep the full outcomes, skipped and optional profiles, coverage, remaining
-API and add-on examples, source/runtime comparison and Forgejo reconciliation
-together. Settle the proposed support profile with the maintainer.
-Hosted CI, visible Qt/GPU observations and installed qualification have
-their own evidence requirements.
+### Source suites and corrections
+
+Both complete Python launches used the non-Qt selection on Linux and
+pytest-receptor. The [shared results](development_data.md#december-28-source-checks)
+keep failures, omissions, coverage and the scope of each repeat.
+
+| Revision | Development result |
+| --- | --- |
+| `0334ce2d` | 5,726 passed, 550 skipped, one failure and 56 warnings. The benchmark test read its source without an explicit encoding. [14850a20](https://git.uibcdf.org/MolI/molsysviewer/commit/14850a201283a2f38007b09d5bb0c49fa21ddaa4) fixed the read and write. All 471 encoding checks passed. |
+| Shared inputs | 475 of 476 selected cases passed initially. Only the [December TcTIM illustration](development_data.md#december-20-tctim-illustration) needed a version-specific comparison. All 26 TcTIM checks passed after the change, including rejection of drift. |
+| [e3694c24](https://git.uibcdf.org/MolI/molsysviewer/commit/e3694c24b754840b9172aa1a8dec3b9faabb3d71) | 6,205 passed, 72 skipped, two failures and 56 warnings in 1,112.834 s. Coverage was 27,101/32,909 lines (82.35%) and 8,954/12,262 branches (73.02%). |
+| Same source, two isolated repeats | 2/2 passed with the original deadlines. The service reached its 128-task limit during the full run. The PDF reader failed to fork and the offline HTML subprocess timed out. With 256 tasks available the same selectors finished in 34.66 s. The timeout alone cannot establish a cause. |
+
+Together the last two rows cover **6,207 distinct passing cases**.
+Nineteen skips were templates without placeholders. Other omissions
+include live Jupyter and Movie hosts, optional engines and assets,
+platform-specific checks and installed qualification. Keep the separate
+[G4 results](#notebook-and-scientific-controls-g4) and the skip reasons
+in `full2.json`. The 89 public checks, 85 documentation and README checks,
+123 add-on passes with two skips and 53 panel checks are overlapping
+selections from that run. The API resolver found zero unresolved links
+in 581 sources. The capability inventory matched the checked-in 29 rows
+(16 stable and 13 experimental).
+
+The source dependency was MolSysMT `764046b687c9ae7124a448ce241abd938f4fb54b`.
+The native extension came from the verified development wheel at
+`3cf36e507`, with unchanged native inputs. The editable MolSysViewer
+version stamp still pointed at `d46fdabf`. Use the source and runtime
+identities in the receipts. Rebuild and verify package metadata when
+the two producers are selected.
+
+### Browser checks across the corrections
+
+The first core run on `0334ce2d` stopped at the popup camera after
+three passes. [#426](archive/panel_state_navigation.md) explains why
+Studio covered the pointer. On `e3694c24` the next complete selection
+passed 56 scenarios before an independent HTML navigation timeout.
+All nine remaining Movie scenarios passed on that same revision.
+They included independent recovery, scientific overlays, reference
+pixels in PNG, MP4 and WebM, and offline playback.
+
+A separate reproduction of [#428](archive/exported_plot_slider.md)
+found a real keypress before the range reflected the previous click.
+The stricter observation passed 22 successive cycles on the same export.
+Four GL warnings in an otherwise passing control led to
+[#427](archive/pending_pick_resize.md). The resize probe demonstrated
+both an oversized read and a stale same-area hit. No claim is made
+about a mistaken atom in that original run.
+
+On [1e47857e](https://git.uibcdf.org/MolI/molsysviewer/commit/1e47857e47e99492111d869a52bf37373da3aa71)
+the rebuilt runtime is Git blob `e28186be70ee3f8a9971f7fd21de7e761e3d3eef`.
+The expanded type check caught an untyped array in the plot fixture.
+It passed after declaring the intent type. All 560 JS tests passed
+with the same coverage totals above. The targeted Python selection
+passed 617/617. All ten disk-export tests passed, including
+offline comparison and picks. The native pick and trajectory plot
+controls passed 2/2, including 15 precision cases. A further 3/3
+covered control visibility, the real camera and scientific popup
+mirror and trajectory comparison. The four GL errors fell to zero.
+Four Mutative performance hints remained. Measure their cost in P3/P6.
+
+Across the recorded attempts all **66 distinct core scenarios** passed
+with headless Chrome and SwiftShader. The records show the failed
+launches and each passing subset. There was no single uninterrupted
+green run on the last commit. Keep the hosted CI, visible Qt/GPU
+review, remote preview and installed qualification separate.
+
+The December 28 Forgejo inventory contained 49 open issues and no
+open PRs before closing the three new G5 reports. The remaining work
+includes the [G4 follow-ups](#notebook-and-scientific-controls-g4),
+the [host checks](checkpoints.md#parallel-host-investigations), the
+[coordinated candidate](checkpoints.md#coordinated-10-candidate)
+and documentation scenes. Continue triage for consumer blockers.
+Keep [the previous example review](view_and_viewer_implementation.md#december-26-public-examples-and-add-ons)
+with its own inputs and [the published capability levels](capability_audit.md)
+with their existing qualifications.
+
+### Supported scope for review
+
+**Agreed with the maintainer on December 28.** Carry the
+[December 22 scope](pre_1_0_expansion_work_plan.md#candidate-scope-and-qualification)
+forward, including Movie, live capture, recovery and structural Cycles
+stills and MP4 with the optional Blender CPU renderer. Evaluate these
+additional workflows for 1.0 support.
+
+| Workflow | Boundary to check |
+| --- | --- |
+| Tabs and MSVP | Ownership, switching, moving and retiring views, independent and following windows, save, undo and recovery |
+| Independent structures | Explicit correspondence, unmatched sites, overlays, frame identity, selection and offline comparison |
+| Contacts | Linked observations, coverage states and comparisons of stored interchain pairs with explicit mapping |
+| Scalar scales | Supplied values, units, missing data, source indices and independent legends across edits and recovery |
+| Reproducible figures | Named panels, shared or saved cameras, portable inputs and verified replay on each declared engine |
+
+Support depends on the [speed and maintenance reviews](pre_1_0_speed_and_maintenance_plan.md)
+and [human walkthrough](pre_1_0_human_review.md). Keep the current
+[API classifications](capability_audit.md) until those results are reviewed.
+Both experimental topology switches stay off. The remote preview,
+experimental Qt host, WebGPU and accelerated Blender paths retain their
+existing scope. Editorial review, the definitive installed pair, release
+metadata and publication remain separate decisions.
 
 ## Handoff
 
