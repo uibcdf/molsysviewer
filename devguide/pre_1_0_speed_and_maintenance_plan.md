@@ -12,7 +12,7 @@ separate. These two steps precede the human walkthrough and editorial review.
 
 | Step | Starts from | Finish with | State |
 | --- | --- | --- | --- |
-| 1. [Speed](#1-speed-across-workflows) | Clean G5 revision, checked runtime, proposed scope and named comparison inputs | Results by operation and host, fixes with matched measurements and an explicit disposition for every miss | C5 replayed. [P1](performance/startup_20261228.md) in progress |
+| 1. [Speed](#1-speed-across-workflows) | Clean G5 revision, checked runtime, proposed scope and named comparison inputs | Results by operation and host, fixes with matched measurements and an explicit disposition for every miss | C5 replayed. [P1](performance/startup_20261228.md) and [P2](performance/startup_20261228.md#ordered-atom-identity) in progress |
 | 2. [Maintenance](#2-maintenance-risk) | Step 1 output, including any optimizations and remaining experimental paths | Reviewed ownership and risk register, targeted simplifications, preserved scientific contracts and repeated timings for affected workflows | Waiting for step 1 |
 
 Record the revision, input, result, counterexample or missing evidence,
@@ -31,10 +31,12 @@ rendering. The dedicated display was disconnected. Repeat on Ixtlilton
 with the display attached, checking the actual process and PCI device
 before comparing times. Agree on latency and memory targets with the
 principal maintainer. MolSysViewer owns the repeat and the subsequent
-comparison. The first [P2 reconstruction profile](performance/startup_20261228.md#p2-session-reconstruction)
-located separate identity checks on the saved system and the converted
-candidate. Profile the ordered atom columns and encoding next. Preserve
-both checks while testing changes.
+comparison. The [P2 reconstruction comparison](performance/startup_20261228.md#ordered-atom-identity)
+preserved both identity checks and reduced median Python recovery time
+by 12.2% and 18.7% with [MolSysMT PR #811](https://git.uibcdf.org/MolI/molsysmt/pulls/811).
+Record the provider revision used for live draw and pick timings.
+Keep the file reader study separate. Exercise cancellation, replacement,
+retry and release on both delivery paths.
 
 **Start with the default experience.** Record the time from a user action
 to a correct, usable result. Break it down into Python work, transport,

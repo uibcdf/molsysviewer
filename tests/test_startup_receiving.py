@@ -1,4 +1,4 @@
-"""Offline checks for P1. Keep the smallest witnesses that can falsify an opening."""
+"""Offline checks for first picks and session reconstruction."""
 
 import pytest
 from devtools.benchmarks.startup_receiving import check_atoms, sample
@@ -92,21 +92,39 @@ def test_cannot_reorder_observed_stages(evidence):
         sample("jupyter", source, native)
 
 
-def test_session_observer_reports_the_loaded_system_and_restores_the_functions(tmp_path):
+@pytest.mark.parametrize("with_movie", [False, True])
+def test_session_observer_reports_the_loaded_system_and_restores_the_functions(tmp_path, with_movie):
+    import molsysmt as msm
     from devtools.benchmarks.startup_stages import measure
     from molsysviewer.demo import demo
     from molsysviewer.viewer import state
 
     path = tmp_path / "dialanine.msv"
     with demo["dialanine"] as view:
+        if with_movie:
+            view.movie.set_baseline(500, camera={"position": [0, 0, 10], "target": [0, 0, 0], "up": [0, 1, 0]})
         view.save_session(path)
-    identity = state._structure_identity
+
+    def observed_functions():
+        return state._structure_identity, state._read_atom_identities, state._needs_nullable_labels, msm.get
+
+    originals = observed_functions()
     opened, report = measure(path)
     with opened:
-        assert state._structure_identity is identity
+        assert observed_functions() == originals
         assert opened.molsys.get_n_atoms() == 22
-        stages = {event for event, _, _ in report["stages_ms"]}
-        assert {"_read_session", "load", "_restore_session_scene", "_structure_identity/0"} <= stages
+        events = report["stages_ms"]
+        assert {"_read_session", "load", "_restore_session_scene"} <= {name for name, _, _ in events}
+        identities = [event for event in events if event[0].startswith("_structure_identity/")]
+        expected = ["_structure_identity/0", "_structure_identity/1"] if with_movie else ["_structure_identity/0"]
+        assert [name for name, _, _ in identities] == expected
+        if with_movie:
+            assert opened.movie.evaluate(125)["camera"]["position"] == [0, 0, 10]
+        for _, start, duration in identities:
+            nested = [(name, t, ms) for name, t, ms in events if start <= t and t + ms <= start + duration]
+            assert any(name == "_needs_nullable_labels" for name, _, _ in nested)
+            [(begin, elapsed)] = [(t, ms) for name, t, ms in nested if name == "_read_atom_identities"]
+            assert any(name == "get" and begin <= t and t + ms <= begin + elapsed for name, t, ms in nested)
     with pytest.raises(FileNotFoundError):
         measure(tmp_path / "absent.msv")
-    assert state._structure_identity is identity
+    assert observed_functions() == originals

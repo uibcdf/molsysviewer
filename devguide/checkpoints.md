@@ -54,9 +54,12 @@ have started. C5 replay and the message preflights passed. Use the
 [P1 first-pick study](performance/startup_20261228.md) to repeat the
 dialanine and 181L runs on the dedicated display. Confirm which GPU owns
 each rendering process. Agree on startup time and memory targets before
-changing defaults. The [P2 profile](performance/startup_20261228.md#p2-session-reconstruction)
-identified two distinct systems during recovery. Measure the cost of
-extracting and encoding their ordered atom columns next.
+changing defaults. [P2](performance/startup_20261228.md#ordered-atom-identity)
+has matched Python recovery timings with [MolSysMT PR #811](https://git.uibcdf.org/MolI/molsysmt/pulls/811).
+Keep both identity checks. Next repeat the C1 draw and pick controls
+on an identified provider revision, then exercise cancellation,
+replacement, retry and release. Track the separate H5MSM reader in
+[MolSysMT #806](https://git.uibcdf.org/MolI/molsysmt/issues/806).
 Keep checking for consumer reports. Follow speed with the
 [maintenance review](pre_1_0_speed_and_maintenance_plan.md#2-maintenance-risk).
 The human walkthrough, editorial review and final installed pair remain deferred.

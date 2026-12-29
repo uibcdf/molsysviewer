@@ -55,7 +55,11 @@ def measure(path=None):
             for method in ("load", "_prepare_source_import", "import_state"):
                 observe(view_type, method)
             observe(import_module("molsysviewer.new_view"), "new_view")
-            observe(import_module("molsysviewer.viewer.state"), "_structure_identity")
+            state = import_module("molsysviewer.viewer.state")
+            for method in ("_structure_identity", "_read_atom_identities", "_needs_nullable_labels"):
+                observe(state, method)
+            # Attribute only queries nested inside a column read to identity.
+            observe(molsysmt, "get")
             observe(molsysmt, "convert")
             observe(shutil, "copyfileobj")
         start = perf_counter_ns()

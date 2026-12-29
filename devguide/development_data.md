@@ -6764,3 +6764,30 @@ all nine processes. The Rust extension was available and remained
 unloaded. In `runs.json`, the six `main-` records are reference timings.
 The three `probe-` records add Python monitoring to the second call
 only. Stage times are inclusive and recorded in milliseconds.
+
+## December 28 ordered identity
+
+`qualification/pre-1.0/2026-12-28-p2-identity/` contains the
+[P2 comparison](performance/startup_20261228.md#ordered-atom-identity).
+Verify its manifest against [the inventory](development_data.sha256)
+and check all nine JSON files before use. `inputs.json` separates the
+pilot, paired revisions, native producer, observation scripts, fixture
+hashes and integration tree. `sessions.json` lists twelve timed launches
+in order. `files.json` holds the verified module inventories referenced by
+the launches and `queries.json`. Use `encoding.json` for the separate six
+JSON timing controls. `checks.json` records the focused test results and
+`notes.json` identifies excluded attempts. Times inside a stage overlap.
+
+### Length conversions
+
+The two `puw-*.json` files cover [PR #429](https://git.uibcdf.org/MolI/molsysviewer/pulls/429)
+independently. The registered guide matched PyUnitWizard
+`7f46e4ce76243870e4bd065e0ff78ef5d03f864c` byte for byte. The source
+control at `e26492d6eace02d64307b99e214d533be41fffe6` converted an integer
+array entry of 250 pm to just below 0.25 nm. The newer source kept the
+strict comparison consistent for signed, unsigned and floating arrays.
+Both versions placed the tested section points correctly in dialanine.
+Inputs that lose integer precision followed Pint's conversion path.
+The controls used isolated source trees with version stamps checked
+against Git after an initial run picked up stale editable metadata.
+The guide update leaves runtime pins unchanged.

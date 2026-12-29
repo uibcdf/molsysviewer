@@ -63,7 +63,9 @@ The [pre-1.0 consolidation plan](pre_1_0_consolidation_plan.md) has 31
 verified development tasks. Continue the
 [speed review](pre_1_0_speed_and_maintenance_plan.md#how-to-start-and-judge-a-result).
 The [first-pick study](performance/startup_20261228.md) separates software
-rendering from the pending dedicated-display run.
+rendering from the pending dedicated-display run. The
+[HP35 recovery comparison](performance/startup_20261228.md#ordered-atom-identity)
+isolates ordered atom labels before the next live draw and pick checks.
 Follow it with maintenance, then the human walkthrough and editorial review.
 The final installed pair remains deferred.
 
