@@ -80,6 +80,17 @@ class Launch:
             result = view.show()
         return result
 
+    def add_regions(self):
+        """Use two overlapping windows with equal sizes so a stale selection fails on identity."""
+        import molsysmt as msm
+
+        groups = [int(i) for i in msm.get(self.view.molsys, element="atom", group_index=True)]
+        for start, tag in enumerate(("first", "second")):
+            atoms = [i for i, group in enumerate(groups) if group in (start, start + 1)]
+            region = self.view.regions.add(atom_indices=atoms, tag=tag, representation="ball-and-stick")
+            if list(region.select()) != atoms:
+                raise ValueError(f"Incorrect atom membership in {tag}")
+
     def selection(self, level):
         """Sample the kernel after the browser has finished each picking series."""
         import molsysmt as msm
@@ -97,10 +108,17 @@ class Launch:
 
     def finish(self, phase):
         self.hooks.close()
+        from importlib.metadata import version
+
         from molsysviewer.widget import MolSysViewerWidget
+        from packaging.version import Version
 
         from molsysviewer import pyunitwizard
 
+        units = pyunitwizard.__version__
+        metadata = version("pyunitwizard")
+        if Version(units) < Version("0.29.7") or Version(units) != Version(metadata):
+            raise ValueError(f"PyUnitWizard requires matching versions >=0.29.7 (module {units}, metadata {metadata})")
         inputs = json.loads((self.output / "baseline-inputs.json").read_text(encoding="utf-8"))
         for name, (origin, checksum) in inputs["modules"].items():
             actual = Path(object.__getattribute__(sys.modules[name], "__dict__")["__file__"]).resolve()
@@ -120,6 +138,8 @@ class Launch:
             sizes[key] = len(json.dumps(payload, separators=(",", ":")).encode())
         report = dict(
             pid=os.getpid(),
+            pyunitwizard=units,
+            pyunitwizard_metadata=metadata,
             preloaded=self.preloaded,
             case=self.case,
             view=self.view.id,
@@ -134,8 +154,8 @@ class Launch:
         (self.output / f"{phase}-python.json").write_text(json.dumps(report, allow_nan=False), encoding="utf-8")
 
 
-def notebook_cells(output, expected, *, interaction=False):
-    case = "181l" if interaction else os.environ["MOLSYSVIEWER_STARTUP_CASE"]
+def notebook_cells(output, expected, *, profile="startup"):
+    case = os.environ["MOLSYSVIEWER_STARTUP_CASE"] if profile == "startup" else "181l"
     if case not in CASES:
         raise ValueError(case)
     cells = [
@@ -144,7 +164,15 @@ def notebook_cells(output, expected, *, interaction=False):
         "try:\n    trial.finish(globals().get('phase', 'cold'))\n    phase = 'warm'\n"
         "finally:\n    trial.view.close()\n    del trial",
     ]
-    if interaction:
+    if profile.startswith("studio-"):
+        setup = "trial.add_regions()"
+        if profile in ("studio-layers", "studio-comparison"):
+            layers = Path(__file__).resolve().with_name("_jupyter_studio_layers.py")
+            setup += (
+                f"\nrunpy.run_path({str(layers)!r})['add_layers'](trial, comparison={profile == 'studio-comparison'})"
+            )
+        cells[1:1] = [setup, "trial.selection('region')"]
+    elif profile == "interaction":
         cells.insert(1, "trial.selection('group')\ntrial.view.active_selection.set_picking_level('atom')")
         cells.insert(2, "trial.selection('atom')")
     return cells

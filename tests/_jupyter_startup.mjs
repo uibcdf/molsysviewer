@@ -18,6 +18,8 @@ try {
     page.setDefaultTimeout(40_000);
     page.on("pageerror", error => report.page_errors.push(error.message));
     await page.addInitScript({ path: join(config.viewer_root, "devtools/e2e/startup-pick.js") });
+    const interaction = config.profile.startsWith("studio-") ? await import("./_jupyter_studio_interaction.mjs")
+        : config.profile === "interaction" ? await import("./_jupyter_interaction.mjs") : null;
     await page.addInitScript(interactive => {
         let runtime;
         if (interactive) window.mounts = [];
@@ -58,8 +60,7 @@ try {
                 };
             },
         });
-    }, config.profile === "interaction");
-    const interaction = config.profile === "interaction" ? await import("./_jupyter_interaction.mjs") : null;
+    }, !!interaction);
     await page.goto("http://127.0.0.1:" + config.port + "/lab/tree/capture.ipynb?token=" + config.token,
         { waitUntil: "domcontentloaded" });
     await page.locator(".jp-NotebookPanel:visible .jp-Cell .cm-content").first().waitFor();
@@ -85,7 +86,7 @@ try {
         await page.waitForFunction(() => window.startup.done || window.startup.error);
         report[phase] = await page.evaluate(() => window.startup);
         assert.ok(report[phase].done, report[phase].error);
-        if (interaction) await interaction.exercise(page, run, report);
+        if (interaction) await interaction.exercise(page, run, report, config);
         report.stage = phase + " close";
         await run(interaction ? 3 : 1);
         const source = JSON.parse(await readFile(join(config.output, phase + "-python.json"), "utf8"));

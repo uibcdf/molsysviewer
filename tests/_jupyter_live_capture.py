@@ -20,7 +20,8 @@ from urllib.error import URLError
 from urllib.request import Request, urlopen
 
 _TAB_PROFILES = ("collection-budget", "collection-stages")
-_STARTUP_PROFILES = ("startup", "interaction")
+_STUDIO_PROFILES = ("studio-interaction", "studio-layers", "studio-comparison")
+_STARTUP_PROFILES = ("startup", "interaction", *_STUDIO_PROFILES)
 _PROFILES = (
     *_STARTUP_PROFILES,
     "full",
@@ -672,6 +673,10 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
                     "molsysviewer.loaders.load_molsysmt",
                     "molsysviewer.loaders.array_native_molsys",
                 )
+            if profile in ("studio-layers", "studio-comparison"):
+                from devtools.benchmarks.studio_layers import layer_modules
+
+                modules += layer_modules(comparison=profile == "studio-comparison")
             if profile in ("scale-baseline", *_TAB_PROFILES):
                 modules += (
                     "molsysviewer.session",
@@ -752,7 +757,7 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
                     raise RuntimeError(f"The {profile} receiving profile requires {name}.")
                 expected[name] = spec.origin
             fixture_profile = {
-                "interaction": "startup",
+                **dict.fromkeys(_STARTUP_PROFILES, "startup"),
                 "scale-movie-mount": "scale-movie",
                 "scale-baseline": "scale-movie",
                 "collection-stages": "collection-budget",
@@ -764,8 +769,8 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
             if profile == "studio-review":
                 helpers["prepare_figure"](output)
             options = {"trace_mount": True} if profile == "scale-movie-mount" else {}
-            if profile == "interaction":
-                options["interaction"] = True
+            if fixture_profile == "startup":
+                options["profile"] = profile
             if profile == "scale-baseline":
                 options.update(trace_mount=True, source=True)
             if profile == "scale-baseline" or fixture_profile in {
@@ -849,8 +854,7 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
                     "scale-movie": "_jupyter_scale_movie.mjs",
                     "scale-movie-mount": "_jupyter_scale_movie.mjs",
                     "scale-baseline": "_jupyter_scale_movie.mjs",
-                    "startup": "_jupyter_startup.mjs",
-                    "interaction": "_jupyter_startup.mjs",
+                    **dict.fromkeys(_STARTUP_PROFILES, "_jupyter_startup.mjs"),
                     "result-plots": "_jupyter_result_plots.mjs",
                     "result-plot-routing": "_jupyter_result_plots.mjs",
                     "result-plot-destinations": "_jupyter_result_plots.mjs",
@@ -887,6 +891,7 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
             # and Movie contention before a full native Studio download.
             result["browser_timeout_seconds"] = {
                 "interaction": 600,
+                **dict.fromkeys(_STUDIO_PROFILES, 720),
                 "full": 420,
                 "movie-story": 360,
                 "png": 360,

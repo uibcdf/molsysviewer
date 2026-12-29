@@ -8,6 +8,8 @@ from statistics import median
 
 from devtools.benchmarks.opening_baseline import _read, _require
 from devtools.benchmarks.startup_receiving import sample
+from devtools.benchmarks.studio_layers import receive_layers
+from packaging.version import Version
 
 # Source atom from each fixed target. Expand residue membership using the
 # Python topology independently of both native picking and visual selection.
@@ -19,6 +21,7 @@ _POINTS = {
     "zoom": ((220, 240), (220, 240)),
 }
 _EVENTS = {"group": "pointerdown", "atom": "pointerdown", "orbit": "pointermove", "zoom": "wheel"}
+_STEPS = ("system", "range", "regions")
 _FILE = "d6390fe642fa865bb627635b5da136dacccc1b7ba85a331674d8ed86712344fc"
 
 
@@ -125,14 +128,117 @@ def _mounts(mounts, first, last):
         )
 
 
+def _canvas_actions(folder, report, view, last):
+    groups = None
+    for op in _TARGETS:
+        witness = _read(folder / f"{op}-selection.json")
+        axis = witness.pop("group_by_atom")
+        _require(len(axis) == 1441 and (groups is None or axis == groups), "Inconsistent group membership")
+        groups = axis
+        _require(witness == dict(_selection(op, 101, groups), view=view), f"Wrong kernel {op} selection")
+    metrics = {}
+    previous = report["scene"]["camera"]
+    origin = [math.floor(n) for n in report["cold"]["bounds"][:2]]
+    for op in _EVENTS:
+        metrics[op], previous, last = _action(op, report["actions"][op], groups, previous, last, origin)
+    return metrics, last
+
+
+def _studio_events(rows, witness, view, scene, after, last, extra):
+    """Check the two overlapping regions against the kernel's source group column."""
+    axis = witness["group_by_atom"]
+    _require(
+        len(axis) == 1441
+        and all(type(group) is int for group in axis)
+        and set(axis) == set(range(302))
+        and all(axis.count(group) == 8 for group in range(3)),
+        "Incomplete 181L hierarchy",
+    )
+    regions = []
+    for start, tag in enumerate(("first", "second")):
+        atoms = [i for i, group in enumerate(axis) if group in (start, start + 1)]
+        _require(len(atoms) == 16, "Unexpected region size")
+        regions.append(dict(tag=tag, indices=atoms, component=atoms, visible=["ball-and-stick"]))
+    regions.extend(extra)
+    _require(scene["regions"] == regions, "Wrong visible region or native component")
+    _require(after == dict(scene, bytes=after["bytes"]), "Changed Studio scene")
+    _require(
+        witness == dict(group_by_atom=axis, view=view, level="group", groups=[1, 2], atoms=regions[1]["indices"]),
+        "Wrong final kernel selection",
+    )
+    marks = [["MET 1", "Regions: first"], ["ASN 2", "Regions: first, second"], ["ILE 3", "Regions: second"]]
+    cards = sorted([r["tag"], "false", "true"] for r in regions)
+    _require(len(rows) > 0 and len(rows) % (2 * len(_STEPS)) == 0, "Incomplete Studio sequence")
+    points = rows[0]["points"]
+    _require(
+        len(points) == 3
+        and all(0 < x < 1440 and 0 < y < 1100 for x, y in points)
+        and len({tuple(p) for p in points}) == 3,
+        "Invalid System button centres",
+    )
+    for i, row in enumerate(rows):
+        round_index, step = divmod(i, len(_STEPS))
+        start, kind = round_index % 2, _STEPS[step]
+        times = [row.get(stage) for stage in ("stamp", "down", "up", "ready", "next")]
+        _require(
+            row["kind"] == kind
+            and row["start"] == start
+            and row["active"] is True
+            and not row.get("timeout")
+            and type(row["frame"]) is int
+            and row["frame"] == 0
+            and all(type(t) in (int, float) and math.isfinite(t) for t in times)
+            and last <= times[0]
+            and times == sorted(times),
+            f"Bad Studio event {i + 1}",
+        )
+        if kind == "system":
+            _require(
+                row["count"] == 302 and row["marks"] == marks and row["points"] == points,
+                "Wrong hierarchy, drag targets or region marks",
+            )
+        elif kind == "regions":
+            _require(sorted(row["cards"]) == cards, "Missing or disabled region")
+        else:
+            _require(
+                row["preview"] == row["groups"] == [start, start + 1]
+                and row["released"] is True
+                and row["level"] == "group"
+                and row["atoms"] == row["marked"] == regions[start]["indices"],
+                f"Wrong region selection at event {i + 1}",
+            )
+        last = row["next"]
+    _require(all(0 < r["bytes"] <= 1_171_167_496 for r in (scene, *rows, after)), "Studio WebGL budget")
+    return last
+
+
+def _studio_actions(rows, witness, view, scene, after, last, extra=()):
+    last = _studio_events(rows, witness, view, scene, after, last, extra)
+    periods = (
+        ("stamp", "down"),
+        ("down", "up"),
+        ("up", "ready"),
+        ("ready", "next"),
+        ("up", "next"),
+        ("down", "next"),
+        ("stamp", "next"),
+    )
+    metrics = {
+        kind: {f"{a}_to_{b}_ms": _stats([round(r[b] - r[a], 3) for r in rows[i :: len(_STEPS)]]) for a, b in periods}
+        for i, kind in enumerate(_STEPS)
+    }
+    return metrics, last
+
+
 def _launch(folder):
     command = _read(folder / "command-result.json")
     inputs = _read(folder / "baseline-inputs.json")
     source = _read(folder / "cold-python.json")
     report = _read(folder / "observations.json")
     cleanup = command["process_cleanup"]
+    profile = command["profile"]
     _require(
-        command["profile"] == "interaction"
+        profile in ("interaction", "studio-interaction", "studio-layers", "studio-comparison")
         and command["state"] == "completed"
         and command["exit_code"] == command["browser_exit_code"] == 0
         and not cleanup["survivors"]
@@ -156,19 +262,6 @@ def _launch(folder):
         "Wrong input or scene",
     )
     startup = sample("jupyter", source, cold)
-    groups = None
-    for op in _TARGETS:
-        witness = _read(folder / f"{op}-selection.json")
-        axis = witness.pop("group_by_atom")
-        _require(len(axis) == 1441 and (groups is None or axis == groups), "Inconsistent group membership")
-        groups = axis
-        _require(witness == dict(_selection(op, 101, groups), view=source["view"]), f"Wrong kernel {op} selection")
-    metrics = {}
-    previous, last = scene["camera"], cold["ms"]["hit"]
-    origin = [math.floor(n) for n in cold["bounds"][:2]]
-    for op in _EVENTS:
-        metrics[op], previous, last = _action(op, report["actions"][op], groups, previous, last, origin)
-    _mounts(report["mounts"], cold["ms"]["create"], last)
     identity = dict(
         runtime=inputs["runtime"],
         modules={k: v[1] for k, v in inputs["modules"].items()},
@@ -180,6 +273,24 @@ def _launch(folder):
     )
     peaks = command["peak_bytes"]
     _require(all(peaks[k] > 0 for k in ("tree_rss", "browser_rss", "samples")), "Missing memory samples")
+    if profile != "interaction":
+        _require(
+            Version(source["pyunitwizard_metadata"]) == Version(source["pyunitwizard"]) >= Version("0.29.7"),
+            "Unverified kernel PyUnitWizard",
+        )
+        identity["pyunitwizard"] = source["pyunitwizard"]
+        _require(peaks["browser_rss"] <= 2_802_560 * 1024, "Studio browser RSS budget")
+        witness = _read(folder / "region-selection.json")
+        extra, identity["layers"] = receive_layers(folder, profile, source, witness["group_by_atom"], report, inputs)
+        identity["profile"] = profile
+        metrics, last = _studio_actions(
+            report["actions"], witness, source["view"], scene, report["after"], cold["ms"]["hit"], extra
+        )
+        identity["regions"] = scene["regions"]
+        identity["points"] = report["actions"][0]["points"]
+    else:
+        metrics, last = _canvas_actions(folder, report, source["view"], cold["ms"]["hit"])
+    _mounts(report["mounts"], cold["ms"]["create"], last)
     return identity, source["view"], dict(startup=startup, peaks=peaks, actions=metrics)
 
 
