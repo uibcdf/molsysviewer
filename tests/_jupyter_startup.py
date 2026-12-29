@@ -80,6 +80,21 @@ class Launch:
             result = view.show()
         return result
 
+    def selection(self, level):
+        """Sample the kernel after the browser has finished each picking series."""
+        import molsysmt as msm
+
+        selected = self.view.active_selection
+        groups = msm.get(self.view.molsys, element="atom", group_index=True)
+        witness = dict(
+            view=self.view.id,
+            level=selected.element_level,
+            atoms=selected.atom_indices,
+            groups=selected.group_indices,
+            group_by_atom=[int(x) for x in groups],
+        )
+        (self.output / f"{level}-selection.json").write_text(json.dumps(witness), encoding="utf-8")
+
     def finish(self, phase):
         self.hooks.close()
         from molsysviewer.widget import MolSysViewerWidget
@@ -119,13 +134,17 @@ class Launch:
         (self.output / f"{phase}-python.json").write_text(json.dumps(report, allow_nan=False), encoding="utf-8")
 
 
-def notebook_cells(output, expected):
-    case = os.environ["MOLSYSVIEWER_STARTUP_CASE"]
+def notebook_cells(output, expected, *, interaction=False):
+    case = "181l" if interaction else os.environ["MOLSYSVIEWER_STARTUP_CASE"]
     if case not in CASES:
         raise ValueError(case)
-    return [
+    cells = [
         f"import runpy\nLaunch = runpy.run_path({str(Path(__file__).resolve())!r})['Launch']\n"
         f"trial = Launch({str(output)!r}, {case!r})\ntrial.notebook()",
         "try:\n    trial.finish(globals().get('phase', 'cold'))\n    phase = 'warm'\n"
         "finally:\n    trial.view.close()\n    del trial",
     ]
+    if interaction:
+        cells.insert(1, "trial.selection('group')\ntrial.view.active_selection.set_picking_level('atom')")
+        cells.insert(2, "trial.selection('atom')")
+    return cells

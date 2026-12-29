@@ -20,8 +20,9 @@ from urllib.error import URLError
 from urllib.request import Request, urlopen
 
 _TAB_PROFILES = ("collection-budget", "collection-stages")
+_STARTUP_PROFILES = ("startup", "interaction")
 _PROFILES = (
-    "startup",
+    *_STARTUP_PROFILES,
     "full",
     "background",
     "lifecycle",
@@ -659,12 +660,12 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
             "scale-movie",
             "scale-movie-mount",
             "scale-baseline",
-            "startup",
+            *_STARTUP_PROFILES,
         }:
             import runpy
 
             modules = ("molsysviewer", "molsysmt", "pyunitwizard", "molsysmt._rust")
-            if profile == "startup":
+            if profile in _STARTUP_PROFILES:
                 modules += (
                     "molsysviewer.widget",
                     "molsysviewer.viewer.core",
@@ -751,6 +752,7 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
                     raise RuntimeError(f"The {profile} receiving profile requires {name}.")
                 expected[name] = spec.origin
             fixture_profile = {
+                "interaction": "startup",
                 "scale-movie-mount": "scale-movie",
                 "scale-baseline": "scale-movie",
                 "collection-stages": "collection-budget",
@@ -762,6 +764,8 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
             if profile == "studio-review":
                 helpers["prepare_figure"](output)
             options = {"trace_mount": True} if profile == "scale-movie-mount" else {}
+            if profile == "interaction":
+                options["interaction"] = True
             if profile == "scale-baseline":
                 options.update(trace_mount=True, source=True)
             if profile == "scale-baseline" or fixture_profile in {
@@ -785,7 +789,7 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
                 if fixture_profile == "result-plots":
                     options["two_outputs"] = profile == "result-plot-routing"
                     options["choose_destination"] = profile == "result-plot-destinations"
-            if profile in ("scale-baseline", *_TAB_PROFILES, "startup"):
+            if profile in ("scale-baseline", *_TAB_PROFILES, *_STARTUP_PROFILES):
                 from molsysviewer.widget import MolSysViewerWidget
 
                 (output / "baseline-inputs.json").write_text(
@@ -846,6 +850,7 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
                     "scale-movie-mount": "_jupyter_scale_movie.mjs",
                     "scale-baseline": "_jupyter_scale_movie.mjs",
                     "startup": "_jupyter_startup.mjs",
+                    "interaction": "_jupyter_startup.mjs",
                     "result-plots": "_jupyter_result_plots.mjs",
                     "result-plot-routing": "_jupyter_result_plots.mjs",
                     "result-plot-destinations": "_jupyter_result_plots.mjs",
@@ -881,6 +886,7 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
             # The PNG profile now includes 30 real cancellation/retry pairs
             # and Movie contention before a full native Studio download.
             result["browser_timeout_seconds"] = {
+                "interaction": 600,
                 "full": 420,
                 "movie-story": 360,
                 "png": 360,
@@ -893,7 +899,7 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
                 # verified films through the API after a real Studio cancellation.
                 result["browser_timeout_seconds"] = 420
             deadline = time.monotonic() + result["browser_timeout_seconds"]
-            if profile in ("scale-baseline", *_TAB_PROFILES, "startup"):
+            if profile in ("scale-baseline", *_TAB_PROFILES, *_STARTUP_PROFILES):
                 result["peak_bytes"] = {"process_rss": 0, "tree_rss": 0, "samples": 0}
             while browser.poll() is None:
                 if _track_owned_processes(owned):
