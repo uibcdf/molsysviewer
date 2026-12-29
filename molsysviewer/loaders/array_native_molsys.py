@@ -43,14 +43,25 @@ def _column(
     cast: type,
 ) -> list[Any]:
     if values is None:
-        return [default(index) if callable(default) else default for index in range(n_atoms)]
+        if not callable(default):
+            return [default] * n_atoms
+        return [default(index) for index in range(n_atoms)]
+    # Most native getters already supplied the final Python scalars. Keep
+    # the connector's list independent. A bool or NumPy scalar still needs
+    # conversion, even if it compares equal to the corresponding integer.
+    if (
+        cast in (int, str)
+        and type(values) is list
+        and len(values) == n_atoms
+        and all(type(value) is cast for value in values)
+    ):
+        return values.copy()
     array = np.asarray(values, dtype=object)
     if array.ndim != 1 or array.shape[0] != n_atoms:
         return [default(index) if callable(default) else default for index in range(n_atoms)]
 
     output: list[Any] = []
     for index, value in enumerate(array):
-        fallback = default(index) if callable(default) else default
         try:
             if value is None:
                 raise ValueError
@@ -59,7 +70,7 @@ def _column(
                 raise ValueError
             output.append(converted)
         except (TypeError, ValueError, OverflowError):
-            output.append(fallback)
+            output.append(default(index) if callable(default) else default)
     return output
 
 
@@ -100,8 +111,8 @@ def serialize_static_molsys_payload(molsys: Any, n_atoms: int, *, chemical_state
         # These two indices are the internal identity mmCIF keeps separate from the author
         # label for exactly this reason. They feed `label_asym_id` and `label_seq_id`; the
         # labels above still feed `auth_*`, which is what a user sees and selects by.
-        "chain_index": _column(chain_indices, n_atoms, default=lambda i: 0, cast=int),
-        "residue_index": _column(group_indices, n_atoms, default=lambda i: 0, cast=int),
+        "chain_index": _column(chain_indices, n_atoms, default=0, cast=int),
+        "residue_index": _column(group_indices, n_atoms, default=0, cast=int),
         # Rendering defaults do not declare native molecular membership.
         # Empty lists mean complete membership; "all" avoids an atom-sized
         # list when an entire level is absent. Partial lists remain sparse.

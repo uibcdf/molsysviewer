@@ -1,9 +1,26 @@
 import numpy as np
 import pytest
 from molsysviewer._pyunitwizard import puw
-from molsysviewer.loaders.array_native_molsys import serialize_array_native_molsys
+from molsysviewer.loaders.array_native_molsys import _column, serialize_array_native_molsys
 
 from molsysviewer import demo
+
+
+@pytest.mark.parametrize(
+    ("values", "cast", "expected"),
+    [
+        (["007", "007", ""], str, ["007", "007", ""]),
+        ([5, 2, 5], int, [5, 2, 5]),
+        ([True, np.int64(3), "009"], int, [1, 3, 9]),
+        ([None, np.inf, "bad"], int, [1, 2, 3]),
+        (["nan", None, np.str_("C")], str, ["nan", 2, "C"]),
+        ([[1], [2], [3]], int, [1, 2, 3]),
+    ],
+)
+def test_wire_columns_preserve_scalar_types_defaults_and_ownership(values, cast, expected):
+    column = _column(values, 3, default=lambda row: row + 1, cast=cast)
+    assert column == expected and column is not values
+    assert list(map(type, column)) == list(map(type, expected))
 
 
 @pytest.fixture
