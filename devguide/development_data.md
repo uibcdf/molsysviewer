@@ -6749,3 +6749,18 @@ separate object checks. `history.json`, `dispatch.json` and
 `attempts.json` cover C5 replay, paused-canvas preflights and excluded
 attempts. Keep browser profiles, connection settings and raw logs out
 of this shared area.
+
+## December 28 H5MSM reader
+
+`qualification/pre-1.0/2026-12-28-h5msm-806/` records the
+[standalone conversion check](performance/startup_20261228.md#independent-h5msm-conversion)
+for [MolSysMT #806](https://git.uibcdf.org/MolI/molsysmt/issues/806).
+Check the directory manifest against [the inventory](development_data.sha256)
+and verify the three JSON files. `inputs.json` identifies MolSysMT
+`673ea04666748dedeb780a40927e18adf67f7839`, the original HP35 archives,
+the extracted H5MSM files and the independent coordinate fixtures.
+`files.json` contains the 906 loaded MolSysMT file hashes common to
+all nine processes. The Rust extension was available and remained
+unloaded. In `runs.json`, the six `main-` records are reference timings.
+The three `probe-` records add Python monitoring to the second call
+only. Stage times are inclusive and recorded in milliseconds.
