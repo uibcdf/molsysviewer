@@ -1126,6 +1126,11 @@ close, and cleanup retires all 25 tracked processes. Logs are retained under
 
 ## MolSysSuite policy receiving
 
+The separate [Recorda review](recorda_provenance.md) for
+[MolSysSuite #139](https://git.uibcdf.org/MolI/MolSysSuite/issues/139)
+verified explicit MolSysMT queries. Capture of MolSysViewer's own
+persistence and measurement decisions remains pending.
+
 [Forgejo #41](https://git.uibcdf.org/MolI/molsysviewer/issues/41) originally
 targeted `policy-v1.5.12`. The current [central rollout](https://git.uibcdf.org/MolI/MolSysSuite/issues/17)
 uses `policy-v1.6.0`. Forgejo and GitHub resolve the tag to `4d20cfc2e6d2aff783561410f23f69d660bca92e`

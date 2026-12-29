@@ -45,6 +45,8 @@ Use these documents in this order:
    verification rules.
 3. [`session_reproducibility.md`](session_reproducibility.md) applies whenever
    user-created state is introduced.
+   [Recorda coverage](recorda_provenance.md) identifies the provider and
+   evidence for saved selections, measurements and interpreted exports.
 4. [`architecture.md`](architecture.md) and
    [`digestion_and_dependencies.md`](digestion_and_dependencies.md) describe the
    Python/TypeScript boundary and the supporting UIBCDF tooling.

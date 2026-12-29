@@ -281,6 +281,14 @@ addon management, creation and the catalogue; independent authors request
 catalogue inclusion through a Viewer issue. Follow
 [the documentation ownership rule](devguide/core_and_addon_boundary.md#add-on-documentation-and-catalogue-ownership).
 
+## Scientific decisions and optional recording
+
+When a selection, measurement, interpreted export or its provider changes,
+review [the Recorda workflow](devguide/recorda_provenance.md). Check the
+effective source axes and the result of a real call. Distinguish a recorded
+provider query from MolSysViewer's decision to store or interpret its result.
+Keep capture optional and journals out of the repository and shared data.
+
 ## Registered integration guides
 
 Read the registered consumer guides when working on their respective boundaries:
