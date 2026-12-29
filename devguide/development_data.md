@@ -6883,3 +6883,37 @@ the standard startup check. `checks.json` records the focused tests.
 including the popup, warning scope, relative timings and file hashes.
 Review the scripts stored as text before using them in fresh scratch.
 The recorded performance applies only to development on software.
+
+## December 29 Studio hierarchy
+
+`qualification/pre-1.0/2026-12-29-p3-studio/` contains the
+[nine Studio runs and replay](performance/studio_181l_20261229.md#repeat-the-studio-observation).
+Verify `SHA256SUMS` against [the inventory](development_data.sha256)
+and check the member hashes before opening the data. Keep the
+[previous receipt](#december-29-picking-and-camera-controls)
+available to reproduce the frozen environment.
+
+Each `series*`, `layers*` or `comparison*` directory contains kernel
+and browser observations, module hashes, the selection witness and
+the command outcome. A launch label replaces IDs after checking
+ownership and uniqueness. `summary.json`, `layers-summary.json`
+and `comparison-summary.json` hold separate statistics. `pressure.json`
+records host CPU and memory pressure before and after each run.
+`inputs.json` and `variants.json` identify revisions, probe hashes,
+the launch order and reference errors. `checks.json` records focused
+tests. Overlapping test runs share cases.
+
+`units.json` identifies the development wheel built from PyUnitWizard
+tag `0.29.7` at `9438a918b25ea453e5ccfd63a9b161aa2bf9f1c7`.
+Its hash is `1e5d8cb7d09db6abaa4978e4c5a409cdede220a308d7e17a4ce44707e6a1e260`.
+For the [isolated setup](units_and_quantities.md#isolated-source-check-on-ixtlilton)
+inspect the reader copy script `cohost.py.txt`. The optional
+`quantities` backend was used only for unit checks. The
+`*challenge.json` files describe rejected copies of accepted runs.
+Inspect `mutations.py.txt` before replay in fresh scratch.
+
+Treat all of `prior/` as excluded evidence. It includes earlier
+calibrations, a control lookup timeout, an observer expecting the
+wrong label representation, six older complete launches and one
+operator interruption. `metadata-drift.json` records a closing check
+failure with inconsistent module and distribution versions.

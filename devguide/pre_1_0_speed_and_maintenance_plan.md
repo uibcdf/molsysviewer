@@ -54,8 +54,13 @@ owns the hardware repeat and the remaining P6 window exercises.
 
 The [P3 181L profile](performance/interaction_181l_20261229.md)
 checks picks and camera moves on software with Studio closed.
-MolSysViewer owns the remaining region and hierarchy work, populated
-panel and overlay comparisons and physical display measurements.
+The [Studio study](performance/studio_181l_20261229.md) checks the
+hierarchy and region selections with the panel open, then adds
+contacts, a surface, a label, scalar colours and comparison. Repeat
+canvas picking, orbit and zoom with these layers. MolSysViewer owns
+the physical display, dropped-frame measurements and pixel checks.
+For fresh measurements [verify the unit provider](units_and_quantities.md#checking-the-unit-provider)
+before and after loading a structure. Keep earlier inputs separate.
 Keep event delivery and frame scheduling separate from native work.
 
 **Start with the default experience.** Record the time from a user action

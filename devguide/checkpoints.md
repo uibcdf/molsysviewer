@@ -63,10 +63,14 @@ The [181L software profile](performance/cold_tabs_20261229.md)
 isolates draw and disposal. Keep drawing available to Movie during
 staging. [P3 on software](performance/interaction_181l_20261229.md)
 now covers 181L residue and atom picking, orbit and zoom with Studio
-closed. Next measure region selection and the System hierarchy with
-Studio populated. Keep the same camera, geometry, scene and input
-timing definitions for any direct comparison. Include the remaining
-overlays and comparison scenes before assessing P3.
+closed. Use [PyUnitWizard 0.29.7 or later](units_and_quantities.md#checking-the-unit-provider).
+The [Studio study](performance/studio_181l_20261229.md)
+adds nine launches with System, overlapping regions, geometric contacts,
+a surface, a label, a colour scale and explicit reference pairs.
+Next repeat picking, orbit and zoom on the loaded canvases. Check
+target pixels against the source indices after overlay and viewport
+changes. Separate event delivery, draw, frame callbacks and physical
+presentation. Keep P3 open for the dedicated display and pixel review.
 Repeat C1 on the dedicated GPU with the same provider on both sides.
 Verify first draw and pick, the visible response to cancellation, late
 events and renderer disposal with binary delivery and fallback.

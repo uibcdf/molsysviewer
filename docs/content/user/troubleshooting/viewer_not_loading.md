@@ -23,7 +23,9 @@ Common patterns:
 
 - `Cannot read properties of undefined` — usually a version mismatch between
   the installed Python package and the bundled `viewer.js`. Run
-  `conda update -c uibcdf -c conda-forge -c ambermd molsysviewer` and hard-refresh the page (`Ctrl+Shift+R`).
+  `conda install -c uibcdf -c conda-forge -c ambermd molsysviewer "uibcdf::pyunitwizard>=0.29.7"`
+  with the [installation requirements](../introduction/installation.ipynb).
+  Restart the kernel and hard-refresh the page (`Ctrl+Shift+R`).
 - `Content Security Policy` violations — some JupyterHub deployments restrict
   inline scripts. Contact your hub administrator.
 

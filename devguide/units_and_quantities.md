@@ -7,6 +7,79 @@ method or argument digester that takes a physical magnitude.
 Related: [digestion_and_dependencies.md](digestion_and_dependencies.md),
 [guiding_principles.md](guiding_principles.md), and the root `PYUNITWIZARD_GUIDE.md`.
 
+## Checking the unit provider
+
+Use [PyUnitWizard 0.29.7 or later](https://git.uibcdf.org/MolI/MolSysSuite/issues/160)
+for every backend. In a fresh kernel check `pyunitwizard.__version__`,
+`pyunitwizard.__file__` and `importlib.metadata.version("pyunitwizard")`.
+Repeat after loading the first structure. For an editable install
+verify the underlying revision too. Stop on an unknown version, a
+mismatch or an older import. The [installation note](../README.md#installation)
+covers the scale error in older `quantities` inputs.
+
+On December 29, 2026 both the main and staging labels of `uibcdf`
+reached 0.29.5. The existing manifest and environment floors allow
+older imports. A successful solve alone cannot establish this minimum.
+Track the Conda build in [MolSysSuite #161](https://git.uibcdf.org/MolI/MolSysSuite/issues/161)
+and adoption in [MolSysViewer #41](https://git.uibcdf.org/MolI/molsysviewer/issues/41).
+When the channel supplies a qualifying version, update the Python
+manifest, recipe, development, test, source-pair and documentation
+environments and the [dependency checks](../tests/test_dependency_contract.py)
+together. Verify the resolved package in the actual user environment.
+
+### Isolated source check on Ixtlilton
+
+Use the [Studio receipt](development_data.md#december-29-studio-hierarchy)
+after verifying its manifest and contents. Set `S` to the verified
+directory and `W` to a new absolute scratch directory.
+Start from `MolI_dev@3.14` with the MolSysViewer repository as the
+working directory. The local development wheel was built with
+`pip wheel --no-deps --no-build-isolation --no-index` from
+[tag 0.29.7](https://github.com/uibcdf/pyunitwizard/tree/0.29.7),
+commit `9438a918b25ea453e5ccfd63a9b161aa2bf9f1c7`.
+All 99 files under `pyunitwizard/` matched the source and the generated
+version stamp. This is a development input. Conda qualification remains open.
+
+```bash
+test ! -e "$W/provider"
+python -B -m pip install --no-index --no-deps --no-compile --target "$W/provider" \
+    "$S/pyunitwizard-0.29.7-py3-none-any.whl"
+export W
+python -B "$S/cohost.py.txt"
+export PYTHONPATH="$W/provider:$W/frozen:$PWD"
+```
+
+Inspect `cohost.py.txt` first. It copies the installed `mmcif` module
+to the same temporary directory and checks every file against the
+original. This step is specific to this host. In the tested
+`py-mmcif 1.1.1` installation the compiled reader was absent. During
+the fallback to `IoAdapterPy`, `IoAdapterCore.py` inserted the parent
+of `mmcif` at the front of `sys.path`. With only PyUnitWizard in the
+temporary directory, opening 181L changed the selected metadata to
+`0.29.5+5.g4b68ca4` while the loaded module still reported 0.29.7.
+The first notebook failed its identity check. With the same 24 files
+of `mmcif` beside the wheel installation, the real kernel passed the
+[suite import check](https://git.uibcdf.org/MolI/MolSysSuite/src/commit/a3a377d70960380c162ca34c65409fb115dc992e/devguide/quantity_boundaries.md#check-a-client-environment)
+before and after opening 181L. No shared prefix was edited.
+
+Use the [Studio setup](performance/studio_181l_20261229.md#repeat-the-studio-observation)
+for the frozen MolSysMT input under `$W/frozen`. Run the client checks
+with the selected provider. The optional `quantities` control needs
+that backend in the same process. The receipt used version 0.17.0 in
+a separate temporary target. Leave it out of the Studio timings.
+
+```bash
+python -B -m pytest --receptor=llm devtools/qualify_length_units.py
+```
+
+The [client probe](../devtools/qualify_length_units.py) places real
+dialanine section planes. For signed integers, unsigned integers
+and floats, the strict comparison below 0.25 nm must include only
+249 pm among 249, 250 and 251 pm. Apply the same rule at 0.5 nm
+with 4, 5 and 6 Å. Verify 2 nm directly as 2 × 10⁻⁹ m in each backend
+before converting the section point back to nm. Record any missing
+optional case separately.
+
 ## The policy (non-negotiable)
 
 **Physical magnitudes must be PyUnitWizard quantities. Bare numbers are

@@ -43,6 +43,7 @@ def test_public_installation_commands_use_published_conda_channel(path):
             found = True
             assert tokens[0] in ("conda", "mamba"), f"{path}: public route is not Conda: {line}"
             assert "-c" in tokens and "uibcdf" in tokens, f"{path}: required public channel missing: {line}"
+            assert "uibcdf::pyunitwizard>=0.29.7" in tokens, f"{path}: unsafe unit provider allowed: {line}"
     assert found, f"{path}: no public installation/update command"
 
 

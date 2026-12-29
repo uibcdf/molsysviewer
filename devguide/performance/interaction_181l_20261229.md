@@ -68,8 +68,9 @@ an ordered clock for every event, and successful teardown.
 During both picking series the camera stays fixed. At the end of each
 series the kernel independently reports the selected atoms, group and
 view. Every click is checked in the browser. Per-click kernel latency,
-hover geometry, highlighted pixel colours, populated Studio, region
-selection, the hierarchy, overlays and comparison require separate work.
+hover geometry and highlighted pixel colours require separate work.
+The [Studio study](studio_181l_20261229.md) covers the System hierarchy
+and overlapping region selections with layers and comparison.
 
 ## Closing the notebook output
 

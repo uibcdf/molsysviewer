@@ -26,6 +26,10 @@ Documentation: https://www.uibcdf.org/molsysviewer
 
 ## Quick start
 
+Use **PyUnitWizard 0.29.7 or later** with every unit backend. Before
+reusing results made with earlier versions and `form="quantities"`,
+check their scale against the original inputs. See [Installation](#installation).
+
 Start with a local example from the MolSysMT catalog. Put `view.show()`
 last in the cell so Jupyter displays the canvas.
 
@@ -224,14 +228,23 @@ for constructor options.
 
 ## Installation
 
-Install the published package with Conda:
+Check the [public channel](https://anaconda.org/uibcdf/pyunitwizard/files)
+for PyUnitWizard 0.29.7 or later. On December 29, 2026 the latest
+available build was 0.29.5. Wait for a compatible build before using
+the Conda commands below. Developers can use the
+[verified source setup](devguide/units_and_quantities.md#checking-the-unit-provider).
 
 ```bash
 conda create -n molsysviewer-env -c uibcdf -c conda-forge -c ambermd \
-    python=3.14 molsysviewer jupyterlab "ipykernel>=7.4.0"
+    python=3.14 molsysviewer jupyterlab "ipykernel>=7.4.0" "uibcdf::pyunitwizard>=0.29.7"
 conda activate molsysviewer-env
 jupyter lab
 ```
+
+Check `pyunitwizard.__version__` and `pyunitwizard.__file__` in your
+notebook kernel after importing `pyunitwizard`. Earlier versions could
+interpret 2 nm as 2 m when given separate values and units with
+`form="quantities"`. An upgrade cannot repair a saved measurement.
 
 Conda installs the required MolSysMT backend and widget dependencies. The public
 installation route is Conda; MolSysViewer is not distributed through PyPI.

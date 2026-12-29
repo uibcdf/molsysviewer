@@ -1,5 +1,13 @@
 # Units
 
+:::{warning}
+Use **PyUnitWizard 0.29.7 or later**. Earlier versions could interpret
+2 nm as 2 m when given separate values and units with the optional
+`quantities` backend. If you used that combination, check each saved
+value against its original input in the same unit. Recompute affected
+results from those inputs. Upgrading cannot correct saved values.
+:::
+
 Many MolSysViewer arguments accept values with units (for example, camera durations or distances).
 
 MolSysViewer is part of the MolSysSuite ecosystem. In MolSysSuite, physical quantities are handled by
