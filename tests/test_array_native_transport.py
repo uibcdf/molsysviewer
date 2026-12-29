@@ -162,6 +162,36 @@ def test_close_releases_json_projection_while_the_molecular_source_remains_avail
     assert not projection.is_materialized
 
 
+def test_json_delivery_is_independent_across_clients_source_and_export():
+    import numpy as np
+    from molsysviewer.loaders.json_molsys import serialize_json_molsys
+
+    import molsysviewer as msv
+
+    with demo["dialanine"] as original:
+        system = original.molsys.copy()
+    system.structures.box = msv.pyunitwizard.quantity(np.eye(3)[None, :, :] * 3, "nm")
+
+    with msv.new_view(system) as view:
+        expected = serialize_json_molsys(view.molsys)
+        sent = _capture_widget_send(view)
+        view._endpoint_transfers.register("popup-review", "canvas")
+        view._deliver_transport_message(view._current_molecular_projection)
+        first, second = [msg["payload"] for msg, _ in sent if msg["op"] == "load_molsys_payload"]
+        assert first == second == expected
+        first["structures"][0]["coordinates"][0][0] += 10
+        first["structures"][0]["box"][0][0] += 10
+        first["atoms"]["atom_name"][0] = "changed"
+        first["atoms"]["unassigned_scope_atoms"]["group"].append(0)
+        first["bonds"]["indexA"].clear()
+
+        assert second == expected
+        assert view._current_molecular_projection.materialize()["payload"] == expected
+        assert serialize_json_molsys(view.molsys) == expected
+        exported = next(msg for msg in view._build_export_messages() if msg["op"] == "load_molsys_payload")
+        assert exported["payload"] == expected
+
+
 def test_anywidget_binary_transport_limit_keeps_oversized_payload_on_json_fallback():
     view = demo["dialanine"]
     sent = _capture_widget_send(view)

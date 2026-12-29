@@ -29,6 +29,7 @@ class LazyMolecularMessage(dict[str, Any]):
         current_revision: Callable[[], int],
         builder: Callable[[], dict[str, Any]],
         chemical_state: int | None = None,
+        copy_message: Callable[[dict[str, Any]], dict[str, Any]] = deepcopy,
     ) -> None:
         super().__init__(
             {
@@ -41,6 +42,7 @@ class LazyMolecularMessage(dict[str, Any]):
         self._molecular_revision = molecular_revision
         self._current_revision = current_revision
         self._builder = builder
+        self._copy_message = copy_message
         self.chemical_state = chemical_state
         self._materialized: dict[str, Any] | None = None
         self._cache_enabled = True
@@ -72,7 +74,7 @@ class LazyMolecularMessage(dict[str, Any]):
                 raise ValueError("lazy molecular builder returned an invalid load message")
             if self._cache_enabled:
                 self._materialized = message
-        return deepcopy(message)
+        return self._copy_message(message)
 
     def __getitem__(self, key: str) -> Any:
         if key == "payload":

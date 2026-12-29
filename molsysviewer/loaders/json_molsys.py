@@ -2,12 +2,35 @@
 
 from __future__ import annotations
 
+from copy import deepcopy
 from typing import Any
 
 import numpy as np
 
 from .._pyunitwizard import puw
 from .array_native_molsys import serialize_static_molsys_payload
+
+
+def _copy_inventory(payload: dict[str, Any]) -> dict[str, Any]:
+    """Detach the flat scalar columns emitted by serialize_static_molsys_payload."""
+    return {
+        name: {
+            key: column.copy() if type(column) is list else deepcopy(column) for key, column in payload[name].items()
+        }
+        for name in ("atoms", "bonds")
+        if name in payload
+    }
+
+
+def _copy_json_molsys_message(message: dict[str, Any]) -> dict[str, Any]:
+    """Copy this encoder's scalar columns and XYZ rows without visiting every number."""
+    payload = message["payload"]
+    memo = {id(payload[key]): value for key, value in _copy_inventory(payload).items()}
+    for structure in payload["structures"]:
+        rows = structure["coordinates"]
+        memo[id(rows)] = list(map(list.copy, rows))
+    # Keep the normal deep copy for boxes, labels and any other record fields.
+    return deepcopy(message, memo)
 
 
 def _finite_array(

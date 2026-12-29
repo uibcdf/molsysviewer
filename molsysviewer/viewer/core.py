@@ -52,7 +52,7 @@ from ..loaders.array_native_molsys import (
     ARRAY_NATIVE_PROTOCOL_VERSION,
     serialize_array_native_molsys,
 )
-from ..loaders.json_molsys import build_json_molsys_message
+from ..loaders.json_molsys import _copy_json_molsys_message, build_json_molsys_message
 from ..measurements import MeasurementsManager, _set_samples
 from ..player import PlayerManager
 from ..point_placement import PointPlacement
@@ -1181,6 +1181,7 @@ class View(
             molecular_revision=revision,
             current_revision=lambda: self._molecular_projection_revision,
             builder=lambda: build_json_molsys_message(molsys, label=label, chemical_state=chemical_state),
+            copy_message=_copy_json_molsys_message,
             chemical_state=chemical_state,
         )
 
