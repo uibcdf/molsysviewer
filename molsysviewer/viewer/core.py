@@ -52,7 +52,7 @@ from ..loaders.array_native_molsys import (
     ARRAY_NATIVE_PROTOCOL_VERSION,
     serialize_array_native_molsys,
 )
-from ..loaders.json_molsys import _copy_json_molsys_message, build_json_molsys_message
+from ..loaders.json_molsys import _copy_json_molsys_message, _fallback_inventory, build_json_molsys_message
 from ..measurements import MeasurementsManager, _set_samples
 from ..player import PlayerManager
 from ..point_placement import PointPlacement
@@ -76,6 +76,7 @@ from ..transport import (
     TransferTermination,
     is_lazy_molecular_message,
 )
+from ..transport._topology_cache import _Source
 from ..whole import Whole
 from ..widget import MolSysViewerWidget, _NotebookOwnerCallbacks
 from .camera import CameraManager
@@ -1180,7 +1181,9 @@ class View(
             multiple_structures=int(molsys.structures.n_structures) > 1,
             molecular_revision=revision,
             current_revision=lambda: self._molecular_projection_revision,
-            builder=lambda: build_json_molsys_message(molsys, label=label, chemical_state=chemical_state),
+            builder=lambda inventory=None: build_json_molsys_message(
+                molsys, label=label, chemical_state=chemical_state, _inventory=inventory
+            ),
             copy_message=_copy_json_molsys_message,
             chemical_state=chemical_state,
         )
@@ -1247,6 +1250,10 @@ class View(
         max_buffer_bytes = self._binary_structure_transport_limit()
         if max_buffer_bytes is None:
             return False
+        # A v1 chunk must fit one complete frame of float32 XYZ coordinates.
+        # Reject impossible limits before computing the molecular inventory.
+        if max_buffer_bytes < 12 * int(self._molsys.get_n_atoms()):
+            return False
 
         transfer: StructureTransfer | None = None
         manager: StructureTransferManager | None = None
@@ -1270,6 +1277,15 @@ class View(
                 if reuse is not None and not reuse.current():
                     # Obsolete work must not start a transfer or a JSON fallback.
                     return True
+            source = None
+            if (
+                target_endpoint_id is None
+                and not typed
+                and isinstance(message, LazyMolecularMessage)
+                and not message.is_materialized
+                and message is self._current_molecular_projection
+            ):
+                source = _Source.capture(self, message)
             payload = serialize_array_native_molsys(
                 self._molsys,
                 chemical_state=self._chemical_state,
@@ -1333,13 +1349,19 @@ class View(
                 "replaced by newer generation",
                 target_endpoint_id=target_endpoint_id,
             )
+            # The connector owns the begin packet. Keep only the detached
+            # static fields for a possible rejection of this generation.
+            inventory = _fallback_inventory(metadata) if source is not None else None
+
+            def fallback(generation):
+                if inventory is not None and source.matches(self) and self._current_molecular_projection is message:
+                    return message.materialize(transfer_generation=generation, _inventory=inventory)
+                return self._materialize_molecular_projection(message, transfer_generation=generation)
+
             transfer = manager.start(
                 begin_message=begin,
                 chunks=chunks,
-                fallback_factory=lambda generation: self._materialize_molecular_projection(
-                    message,
-                    transfer_generation=generation,
-                ),
+                fallback_factory=fallback,
                 # Keep the parent ndarrays alive while chunk memoryviews are in flight.
                 payload=payload,
                 target_endpoint_id=target_endpoint_id,

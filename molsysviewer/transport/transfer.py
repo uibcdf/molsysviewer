@@ -71,7 +71,7 @@ class StructureTransfer:
     generation: int
     begin_message: dict[str, Any]
     chunks: list[TransferChunk]
-    fallback_factory: Callable[[], dict[str, Any]]
+    fallback_factory: Callable[[], dict[str, Any]] | None
     payload: Any
     target_endpoint_id: str | None
     timeout_s: float
@@ -133,13 +133,18 @@ class StructureTransfer:
         return TransferTermination(self, state, reason)
 
     def materialize_fallback(self) -> dict[str, Any]:
-        return self.fallback_factory()
+        if self.fallback_factory is None:
+            raise RuntimeError("This structure transfer has no pending fallback.")
+        factory, self.fallback_factory = self.fallback_factory, None
+        return factory()
 
     def _release(self) -> None:
         if self.release_count:
             return
         self.chunks.clear()
         self.payload = None
+        if self.state in (TransferState.COMPLETED, TransferState.CANCELLED):
+            self.fallback_factory = None
         self.release_count = 1
 
 

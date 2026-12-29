@@ -192,9 +192,17 @@ def test_json_delivery_is_independent_across_clients_source_and_export():
         assert exported["payload"] == expected
 
 
-def test_anywidget_binary_transport_limit_keeps_oversized_payload_on_json_fallback():
+def test_anywidget_binary_transport_limit_keeps_oversized_payload_on_json_fallback(monkeypatch):
     view = demo["dialanine"]
     sent = _capture_widget_send(view)
+    binary_calls = []
+    original = viewer_core.serialize_array_native_molsys
+
+    def record_build(*args, **kwargs):
+        binary_calls.append(1)
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(viewer_core, "serialize_array_native_molsys", record_build)
 
     view._handle_frontend_event(
         {  # noqa: SLF001
@@ -208,7 +216,48 @@ def test_anywidget_binary_transport_limit_keeps_oversized_payload_on_json_fallba
 
     assert any(message.get("op") == "load_molsys_payload" for message, _ in sent)
     assert all(message.get("op") != "structure_data_begin" for message, _ in sent)
+    assert not binary_calls
     view.close()
+
+
+@pytest.mark.parametrize("reason", ["unchanged", "replaced", "chemical_state", "over_limit"])
+def test_rejected_transfer_reuses_only_its_own_unmodified_inventory(monkeypatch, reason):
+    from molsysviewer.loaders import json_molsys
+
+    if reason == "over_limit":
+        monkeypatch.setattr(json_molsys, "_MAX_FALLBACK_LIST_BYTES", 1)
+    with demo["dialanine"] as view:
+        sent = _capture_widget_send(view)
+        view._handle_frontend_event(
+            {"event": "ready", "capabilities": {"binary_structure_data": [1], "max_buffer_bytes": 1 << 20}}
+        )
+        begin = next(msg for msg, _ in sent if msg["op"] == "structure_data_begin")
+        identity = {key: begin[key] for key in ("viewer_id", "session_id", "stream_id", "generation")}
+        view._handle_frontend_event({"event": "structure_data_begin_ack", **identity})
+        begin["metadata"]["atoms"]["atom_name"][0] = "corrupted"
+        begin["metadata"]["atoms"]["unassigned_scope_atoms"]["chain"].append(0)
+        begin["metadata"]["bonds"]["indexA"].clear()
+        if reason == "replaced":
+            replacement = view.molsys.topology.copy()
+            replacement.atoms.loc[0, "atom_name"] = "changed"
+            view.molsys.topology = replacement
+        elif reason == "chemical_state":
+            states = view.molsys.chemical_states
+            states._set_reference_index(states.append_state())
+        expected = json_molsys.serialize_json_molsys(view.molsys)
+        original = json_molsys.serialize_static_molsys_payload
+        builds = []
+
+        def record_build(*args, **kwargs):
+            builds.append(1)
+            return original(*args, **kwargs)
+
+        monkeypatch.setattr(json_molsys, "serialize_static_molsys_payload", record_build)
+        with pytest.warns(RuntimeWarning, match="using JSON fallback"):
+            view._handle_frontend_event({"event": "structure_data_error", "error": "rejected", **identity})
+        [delivered] = [msg["payload"] for msg, _ in sent if msg["op"] == "load_molsys_payload"]
+        assert delivered == expected
+        assert len(builds) == int(reason != "unchanged")
 
 
 def test_anywidget_stream_sends_one_bounded_chunk_per_ack_and_releases_on_completion():

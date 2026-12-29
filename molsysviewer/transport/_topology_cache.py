@@ -26,6 +26,22 @@ class _Source:
     reference: int | None
     count: int
 
+    @classmethod
+    def capture(cls, view, message):
+        system = view.molsys
+        states = system.chemical_states
+        try:
+            providers = ref(system), ref(system.topology), ref(states) if states is not None else None
+        except TypeError:
+            return None
+        return cls(
+            message.molecular_revision,
+            *providers,
+            view._chemical_state,
+            states.reference_chemical_state_index if states is not None else None,
+            states.n_chemical_states if states is not None else 0,
+        )
+
     def matches(self, view):
         system = view.molsys
         if system is None or self.revision != view._molecular_projection_revision or self.system() is not system:
@@ -94,21 +110,11 @@ class _TopologyCache:
                     self._bytes -= self._entries.pop(key).size
 
     def request(self, view, message, limit):
-        system = view.molsys
-        states = system.chemical_states
-        try:
-            providers = ref(system), ref(system.topology), ref(states) if states is not None else None
-        except TypeError:
+        source = _Source.capture(view, message)
+        if source is None:
             # A provider without weak references can still be serialized normally.
             self.discard(view.id)
             return None
-        source = _Source(
-            message.molecular_revision,
-            *providers,
-            view._chemical_state,
-            states.reference_chemical_state_index if states is not None else None,
-            states.n_chemical_states if states is not None else 0,
-        )
         # A typed header is valid only within the negotiated per-buffer
         # limit. Relayed canvases continue to negotiate the v1 variant.
         return _Request(self, view, message, (view.id, limit), source)

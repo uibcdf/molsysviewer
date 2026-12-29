@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import sys
 from copy import deepcopy
 from typing import Any
 
@@ -9,6 +10,21 @@ import numpy as np
 
 from .._pyunitwizard import puw
 from .array_native_molsys import serialize_static_molsys_payload
+
+# Bound the extra list storage held during a primary transfer. Scalar
+# objects are immutable and shared. Larger inventories rebuild on demand.
+_MAX_FALLBACK_LIST_BYTES = 64 * 1024 * 1024
+
+
+def _fallback_inventory(metadata: dict[str, Any]) -> dict[str, Any] | None:
+    def list_bytes(value):
+        if isinstance(value, dict):
+            return sum(list_bytes(column) for column in value.values())
+        return sys.getsizeof(value) if isinstance(value, list) else 0
+
+    if list_bytes(metadata["atoms"]) + list_bytes(metadata.get("bonds")) > _MAX_FALLBACK_LIST_BYTES:
+        return None
+    return _copy_inventory(metadata)
 
 
 def _copy_inventory(payload: dict[str, Any]) -> dict[str, Any]:
@@ -48,10 +64,7 @@ def _finite_array(
     return array
 
 
-def serialize_json_molsys(molsys: Any, *, chemical_state: int | None = None) -> dict[str, Any]:
-    """Build the frontend's portable payload directly from a materialized MolSys."""
-
-    n_atoms = int(molsys.get_n_atoms())
+def _structure_records(molsys: Any, n_atoms: int) -> list[dict[str, Any]]:
     structures = molsys.structures
     n_structures = int(structures.n_structures)
     if n_atoms <= 0:
@@ -91,10 +104,14 @@ def serialize_json_molsys(molsys: Any, *, chemical_state: int | None = None) -> 
             record["time"] = float(time[index])
         structure_records.append(record)
 
-    return {
-        **serialize_static_molsys_payload(molsys, n_atoms, chemical_state=chemical_state),
-        "structures": structure_records,
-    }
+    return structure_records
+
+
+def serialize_json_molsys(molsys: Any, *, chemical_state: int | None = None) -> dict[str, Any]:
+    """Build the frontend's portable payload directly from a materialized MolSys."""
+    n_atoms = int(molsys.get_n_atoms())
+    structures = _structure_records(molsys, n_atoms)
+    return {**serialize_static_molsys_payload(molsys, n_atoms, chemical_state=chemical_state), "structures": structures}
 
 
 def build_json_molsys_message(
@@ -102,12 +119,17 @@ def build_json_molsys_message(
     *,
     label: str | None,
     chemical_state: int | None = None,
+    _inventory: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Build the complete existing `load_molsys_payload` wire message."""
 
+    if _inventory is None:
+        payload = serialize_json_molsys(molsys, chemical_state=chemical_state)
+    else:
+        payload = {**_inventory, "structures": _structure_records(molsys, int(molsys.get_n_atoms()))}
     return {
         "op": "load_molsys_payload",
-        "payload": serialize_json_molsys(molsys, chemical_state=chemical_state),
+        "payload": payload,
         "label": label,
         "multiple_structures": int(molsys.structures.n_structures) > 1,
     }

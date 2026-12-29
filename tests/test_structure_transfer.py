@@ -101,6 +101,8 @@ def test_every_terminal_transition_releases_once_and_preserves_identity(
     assert transfer.chunks == []
     assert transfer.release_count == 1
     assert manager.active is None
+    if terminal_state in (TransferState.COMPLETED, TransferState.CANCELLED):
+        assert transfer.fallback_factory is None
 
     # Repeating any terminal operation cannot release or mutate the detached transfer.
     manager.cancel("late cancel")
@@ -183,6 +185,9 @@ def test_fallback_factory_is_bound_to_the_transfer_generation():
     assert third.generation > second_generation
     assert second.materialize_fallback() == {"generation": second_generation}
     assert observed == [second_generation]
+    assert second.fallback_factory is None
+    with pytest.raises(RuntimeError, match="no pending fallback"):
+        second.materialize_fallback()
 
 
 def test_start_refuses_to_overwrite_an_active_transfer():

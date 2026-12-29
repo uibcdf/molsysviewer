@@ -27,7 +27,7 @@ class LazyMolecularMessage(dict[str, Any]):
         multiple_structures: bool,
         molecular_revision: int,
         current_revision: Callable[[], int],
-        builder: Callable[[], dict[str, Any]],
+        builder: Callable[..., dict[str, Any]],
         chemical_state: int | None = None,
         copy_message: Callable[[dict[str, Any]], dict[str, Any]] = deepcopy,
     ) -> None:
@@ -60,7 +60,7 @@ class LazyMolecularMessage(dict[str, Any]):
         self._cache_enabled = False
         self._materialized = None
 
-    def materialize(self, *, transfer_generation: int | None = None) -> dict[str, Any]:
+    def materialize(self, *, transfer_generation: int | None = None, _inventory=None) -> dict[str, Any]:
         message = self._materialized
         if message is None:
             current = self._current_revision()
@@ -69,7 +69,7 @@ class LazyMolecularMessage(dict[str, Any]):
                 raise StaleMolecularProjectionError(
                     f"molecular revision {self._molecular_revision} is stale; current revision is {current}{suffix}"
                 )
-            message = self._builder()
+            message = self._builder() if _inventory is None else self._builder(_inventory)
             if message.get("op") != "load_molsys_payload" or "payload" not in message:
                 raise ValueError("lazy molecular builder returned an invalid load message")
             if self._cache_enabled:
