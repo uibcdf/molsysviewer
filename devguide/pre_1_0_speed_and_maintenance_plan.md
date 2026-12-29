@@ -1,6 +1,6 @@
 # Speed and maintainability before MolSysViewer 1.0
 
-**2026-12-28. Speed review in progress.** MolSysViewer owns
+**2026-12-29. Speed review in progress.** MolSysViewer owns
 the measurements and fixes. The principal maintainer decides which
 limitations are acceptable for the supported profile. Use the
 [G5 evidence](pre_1_0_consolidation_plan.md#development-checks-g5) and
@@ -37,11 +37,12 @@ by 12.2% and 18.7% with [MolSysMT PR #811](https://git.uibcdf.org/MolI/molsysmt/
 The [P2 lifetime study](performance/opening_lifetime_20261228.md) covers
 cancellation, replacement and retry in IPython and compares binary delivery
 with JSON fallback at the Python sender. Both retention defects are fixed.
-The [copy profile](performance/opening_lifetime_20261228.md#where-the-fallback-time-goes)
-identifies a separate optimization to assess without a display. Keep
-the file reader study separate. Use the same provider revision across
-live trials. Measure first draw, first molecular hit and the visible
-response to interruption while checking for late work on both routes.
+The [December 29 comparison](performance/hp35_sender_20261229.md)
+covers the integrated H5MSM reader and Movie, then fixes the provider
+revision to compare Python senders. Include the last acknowledgement
+and temporary list storage in the live repeat. Measure first draw,
+first molecular hit and the visible response to interruption while
+checking for late work on both routes.
 
 **Start with the default experience.** Record the time from a user action
 to a correct, usable result. Break it down into Python work, transport,
@@ -143,8 +144,8 @@ is below timer resolution. Neither observation measures a displayed frame.
 On December 28 the three verified C5 manifests reproduced the historical
 decision. The [typed experiment](performance/opening_decision_20261226.md)
 gave 13.96 / 23.81 s and raised peak process-tree memory. Keep both
-experimental switches off. Begin profiling with session read and
-reconstruction, then controller construction and staged tab redraws.
+experimental switches off. With session read and Python delivery now
+measured, profile controller construction and staged tab redraws.
 The [rendering objectives](pre_1_0_rendering_work_plan.md#speed-and-visual-quality)
 and the larger [#15](https://git.uibcdf.org/MolI/molsysviewer/issues/15)
 and [#16](https://git.uibcdf.org/MolI/molsysviewer/issues/16) proposals

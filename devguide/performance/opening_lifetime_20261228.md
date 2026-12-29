@@ -119,7 +119,8 @@ delivered coordinate, box and topology column in one client. Verify that
 the cache, the molecular source, a second client and a later export all
 retain their original values. Preserve stale revision rejection and the
 binary path's zero JSON builds. Measure peak RSS as well as time before
-considering adoption.
+considering adoption. The [December 29 trials](hp35_sender_20261229.md)
+address this follow-up.
 
 ## Memory after closing
 

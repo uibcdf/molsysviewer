@@ -2,7 +2,7 @@
 
 ## Resume in one page
 
-**2026-12-28 — [Consolidation before 1.0](pre_1_0_consolidation_plan.md).**
+**2026-12-29 — [Consolidation before 1.0](pre_1_0_consolidation_plan.md).**
 All 31 consolidation tasks are verified in development.
 The [C5 comparison](performance/opening_decision_20261226.md) keeps
 typed topology and [tab reuse](performance/topology_reuse_20261226.md)
@@ -54,17 +54,15 @@ have started. C5 replay and the message preflights passed. Use the
 [P1 first-pick study](performance/startup_20261228.md) to repeat the
 dialanine and 181L runs on the dedicated display. Confirm which GPU owns
 each rendering process. Agree on startup time and memory targets before
-changing defaults. [P2](performance/startup_20261228.md#ordered-atom-identity)
-has matched Python recovery timings with [MolSysMT PR #811](https://git.uibcdf.org/MolI/molsysmt/pulls/811).
-Keep both identity checks. The [kernel and Python sender controls](performance/opening_lifetime_20261228.md)
-cover interruption, recovery and release. The [integrated source check](performance/opening_lifetime_20261228.md#separate-source-compatibility-check)
-passed 208 cases with MolSysMT `d02ab624`. Assess the
-[copy cost during fallback](performance/opening_lifetime_20261228.md#where-the-fallback-time-goes)
-while the display is unavailable. Repeat C1 on an identified
-provider revision and the dedicated GPU. Verify first draw and pick, the
-visible response to cancellation, late events and renderer disposal with
-binary delivery and fallback. Track the separate H5MSM reader in
-[MolSysMT #806](https://git.uibcdf.org/MolI/molsysmt/issues/806).
+changing defaults. [P2 recovery and delivery](performance/hp35_sender_20261229.md)
+now use MolSysMT `77bb6c10` as the measured development reference.
+Keep both [identity checks](performance/startup_20261228.md#ordered-atom-identity)
+and [release controls](performance/opening_lifetime_20261228.md).
+While the display is unavailable, profile the controller and the
+[cold 181L tab switches](performance/opening_baseline_20261226.md#all-30-cold-switches).
+Repeat C1 on the dedicated GPU with the same provider on both sides.
+Verify first draw and pick, the visible response to cancellation, late
+events and renderer disposal with binary delivery and fallback.
 Keep checking for consumer reports. Follow speed with the
 [maintenance review](pre_1_0_speed_and_maintenance_plan.md#2-maintenance-risk).
 The human walkthrough, editorial review and final installed pair remain deferred.

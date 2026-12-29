@@ -6814,3 +6814,26 @@ them to scratch. `checks.json` records the targeted regression runs,
 including intentional failures before each fix. The independent `receive`
 run used the integrated MolSysMT source `d02ab624`. Its file inventory
 and tree are in `integrated-files.json`.
+
+## December 29 HP35 sender
+
+`qualification/pre-1.0/2026-12-29-p2-sender/` holds the
+[session and transfer comparison](performance/hp35_sender_20261229.md).
+Verify the manifest against [the inventory](development_data.sha256)
+and run `sha256sum --check SHA256SUMS` inside that directory. Also
+verify the [December 28 receipt](#december-28-hp35-lifetime) before
+reusing its unchanged `delivery.py.txt` observer. Use scratch copies of
+the reviewed observers and read the molecular inputs in place.
+
+The original MolSysViewer source was `8e67b59b`. The updated sender
+was `665d8dbf`. The MolSysMT revisions were `d02ab624` and `77bb6c10`.
+`inputs.json` records full revisions, observers, limits and exclusions.
+`frozen.json` records the verified inputs and hashes for the files
+actually loaded in the exported revisions. `recovery.json` lists the
+twelve session trials. `sender.json` lists the 24 deliveries and
+`diagnostics.json` keeps the separate stage and release profiles.
+The two exploratory runs marked `probe` used an intermediate working
+tree. They are excluded from the comparisons. The `*-files.json`
+inventories identify imports by path within their source exports.
+`checks.json` separates the overlapping pytest selections, including
+the deliberate regression check for the original duplicate read.

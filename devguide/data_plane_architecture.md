@@ -171,6 +171,31 @@ Capabilities are endpoint-local. AnyWidget, Qt, docs, embedded canvases, and
 popup canvases may select different transport adapters without changing the
 scientific model.
 
+### Inventory ownership on rejection
+
+If the byte limit cannot hold one frame of float32 XYZ coordinates,
+the sender skips binary preparation. For the ordinary primary v1 stream,
+an unmaterialized molecular projection can retain a private inventory
+while the acknowledgement is pending. The copy shares immutable scalar
+values and owns its column lists. Its list storage limit is 64 MiB per
+primary stream. Larger inventories, popup streams and negotiated typed
+topologies use the ordinary JSON builder on rejection.
+
+An error or timeout may reuse those columns only for the same current
+projection, revision, molecular system, topology and chemical-state
+provider, selector, reference and count. The encoder still reads the
+coordinates in the portable format. A completed or cancelled transfer
+drops the fallback callback. A rejected or expired transfer can consume
+it once. This is local to a single generation and leaves the experimental
+collection cache disabled by default. The usual synchronization rules
+for molecular edits still apply.
+
+The [transport tests](../tests/test_array_native_transport.py) mutate
+connector-owned fields and check the other endpoint, the source and an
+independent export. The scalar copy relies on the encoder's flat atom
+and bond columns and numeric XYZ rows. Extend those checks and the copy
+routine together if a column gains nested mutable values.
+
 ### Experimental topology v2 on a v1 stream
 
 The primary AnyWidget advertises `binary_topology: [2]` independently
