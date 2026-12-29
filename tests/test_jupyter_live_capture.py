@@ -248,6 +248,26 @@ def test_safe_browser_summary_bounds_input_and_distinguishes_missing_evidence(tm
     assert owner["_safe_browser_summary"](report) == {"status": "unavailable", "reason": "oversized"}
 
 
+@pytest.mark.parametrize(
+    ("profile", "outcome"),
+    [
+        ("collection-stages", "diagnostic"),
+        ("collection-stages", "budget_exceeded"),
+        ("collection-budget", "budget_exceeded"),
+    ],
+)
+def test_tab_summary_preserves_diagnostics_without_reporting_a_pass(tmp_path, profile, outcome):
+    summarize = runpy.run_path(str(Path(__file__).with_name("_jupyter_live_capture.py")))["_safe_browser_summary"]
+    report = tmp_path / "observations.json"
+    report.write_text(json.dumps({"outcome": outcome, "draws": [{"trace": {"host": "private"}}]}))
+    assert summarize(report, profile=profile) == {"status": "available", "outcome": outcome}
+    assert summarize(report)["status"] == "unavailable"
+    if outcome == "diagnostic":
+        assert summarize(report, profile="collection-budget")["status"] == "unavailable"
+        report.write_text(json.dumps({"outcome": "passed"}))
+        assert summarize(report, profile=profile)["status"] == "unavailable"
+
+
 def test_safe_browser_summary_accepts_completed_receiving_without_a_failure_phase(tmp_path):
     owner = runpy.run_path(str(Path(__file__).with_name("_jupyter_live_capture.py")))
     report = tmp_path / "observations.json"

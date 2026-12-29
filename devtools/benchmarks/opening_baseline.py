@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 from hashlib import sha256
+from itertools import pairwise
 from math import ceil, isfinite
 from pathlib import Path
 from statistics import median
@@ -221,11 +222,57 @@ def cold_switches(report, browser_rss):
     }
 
 
-def _launch(folder: Path, *, tabs):
+_TAB_TIMELINE = (
+    "click",
+    "start",
+    "created",
+    "load",
+    "loaded",
+    "wait",
+    "drawn",
+    "active",
+    "dispose",
+    "disposed",
+    "sampled",
+)
+
+
+def tab_intervals(rows):
+    """Split each verified switch using only the page's monotonic clock."""
+    identities = {}
+    previous = -1
+    for i, row in enumerate(rows):
+        trace = row.get("trace") or {}
+        host = trace.get("host")
+        _require(
+            isinstance(host, str)
+            and host
+            and host == trace.get("target") == identities.setdefault(row["name"], host)
+            and len(set(identities.values())) == len(identities)
+            and trace.get("serial") == row["controllers"] == i + 2
+            and trace.get("retired") == i + 1,
+            f"Unexpected tab or controller at switch {i + 1}",
+        )
+        stamps = [trace.get(name) for name in _TAB_TIMELINE]
+        _require(
+            all(type(value) in (int, float) and isfinite(value) for value in stamps)
+            and previous <= stamps[0]
+            and stamps == sorted(stamps),
+            f"Incomplete or unordered stages at switch {i + 1}",
+        )
+        previous = stamps[-1]
+        yield {
+            **{f"{a}_to_{b}": round(trace[b] - trace[a], 3) for a, b in pairwise(_TAB_TIMELINE)},
+            "click_to_active": round(trace["active"] - trace["click"], 3),
+        }
+
+
+def _launch(folder: Path, *, tabs, stages=False):
     cmd = _read(folder / "command-result.json")
     inputs = _read(folder / "baseline-inputs.json")
     report = _read(folder / "observations.json")
-    _require(cmd["profile"] == ("collection-budget" if tabs else "scale-baseline"), "Wrong receiving profile")
+    profile = "collection-stages" if stages else "collection-budget" if tabs else "scale-baseline"
+    _require(cmd["profile"] == profile, "Wrong receiving profile")
     _require(REQUIRED_MODULES <= inputs["modules"].keys(), "Missing module identity")
     cleanup = cmd["process_cleanup"]
     _require(
@@ -233,11 +280,15 @@ def _launch(folder: Path, *, tabs):
         and cmd["exit_code"] == cmd["browser_exit_code"] == 0
         and not cleanup["survivors"]
         and not cleanup["errors"]
-        and report["outcome"] == "passed",
+        and report["outcome"] == ("diagnostic" if stages else "passed"),
         f"{folder.name} failed or leaked processes",
     )
     renderer = report["renderer"] if tabs else report["open"]["native"]["renderer"]
-    _require("RTX 2080 Ti" in renderer and "NVIDIA" in renderer, "Unexpected renderer")
+    software = any(name in renderer.lower() for name in ("llvmpipe", "swiftshader"))
+    if stages:
+        _require(tabs and software, "Expected a software renderer")
+    else:
+        _require(not software and "RTX 2080 Ti" in renderer and "NVIDIA" in renderer, "Unexpected renderer")
     identity = {
         "node": cmd["node_runtime"]["sha256"],
         "chrome": report["chrome"],
@@ -287,6 +338,26 @@ def _preparation(kernel, version, cached):
         "first_ms": [round(row["ms"], 3) for row in rows[:2]],
         "repeat_median_ms": round(median(row["ms"] for row in rows[2:]), 3),
         "bytes": before["bytes"] if cached else 0,
+    }
+
+
+def summarize_stages(root: Path):
+    """Validate all 30 cold switches. Software timings cannot meet the GPU gate."""
+    identity, peaks, report = _launch(root, tabs=True, stages=True)
+    preparation = _preparation(report["kernel"], 1, False)
+    switches = cold_switches(report, peaks["browser_rss"])
+    _require(switches["webgl_bytes"] <= WEBGL_LIMIT, "WebGL allocation exceeded the stop limit")
+    samples = list(tab_intervals(report["draws"]))
+    timings = {}
+    for field in samples[0]:
+        series = sorted(sample[field] for sample in samples)
+        timings[field] = {"median": round(median(series), 3), "p95": series[ceil(0.95 * SWITCHES) - 1]}
+    return {
+        "identity": identity,
+        "peaks": peaks,
+        "preparation": preparation,
+        "switches": {k: v for k, v in switches.items() if k not in ("target_met", "within_budget")},
+        "intervals_ms": timings,
     }
 
 
@@ -358,6 +429,21 @@ def summarize(root: Path):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("root", type=Path)
-    parser.add_argument("--reuse", action="store_true", help="Compare the four 181L cache controls.")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument(
+        "--reuse",
+        action="store_const",
+        const=summarize_reuse,
+        dest="reduce",
+        help="Compare the four 181L cache controls.",
+    )
+    mode.add_argument(
+        "--stages",
+        action="store_const",
+        const=summarize_stages,
+        dest="reduce",
+        help="Inspect the 181L software tab stages.",
+    )
+    parser.set_defaults(reduce=summarize)
     args = parser.parse_args()
-    print(json.dumps((summarize_reuse if args.reuse else summarize)(args.root), indent=2, allow_nan=False))
+    print(json.dumps(args.reduce(args.root), indent=2, allow_nan=False))

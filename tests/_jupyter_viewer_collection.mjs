@@ -11,21 +11,27 @@ const errors = [];
 let browser, stage = 'launch';
 try {
     const gpu = config.profile === 'collection-budget';
+    const stages = config.profile === 'collection-stages';
+    const timed = gpu || stages;
     browser = await chromium.launch({ headless: true, executablePath: process.env.PW_CHROMIUM_BIN || undefined,
         args: gpu ? ['--use-gl=angle', '--use-angle=gl-egl', '--disable-software-rasterizer']
             : ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-    const page = await browser.newPage({ viewport: gpu ? { width: 1920, height: 1080 } : { width: 1440, height: 1050 } });
+    const page = await browser.newPage({ viewport: timed ? { width: 1920, height: 1080 } : { width: 1440, height: 1050 } });
+    if (stages) {
+        const { installTabClock } = await import('./_jupyter_collection_stages.mjs');
+        await page.addInitScript(installTabClock);
+    }
     page.setDefaultTimeout(35000);
     if (config.profile === 'collection-comparison') {
         await page.addInitScript({ path: `${config.viewer_root}/devtools/e2e/comparison-hit.js` });
     }
     page.on('pageerror', error => errors.push([stage, String(error), String(error.cause ?? '')].join(' ')));
-    await page.addInitScript(({ lifetime, gpu }) => {
+    await page.addInitScript(({ lifetime, timed, stages }) => {
         let runtime;
         // Jupyter can keep a detached output node alive. Neither the lifetime
         // list nor a lookup through that DOM node may own its controller.
         const controllers = new WeakMap();
-        window.collectionControllers = gpu ? {
+        window.collectionControllers = timed ? {
             get: node => controllers.get(node)?.deref(),
             set: (node, controller) => controllers.set(node, new WeakRef(controller)),
         } : controllers;
@@ -54,7 +60,7 @@ try {
                         window.drawing = true;
                     }
                     const applied = await draw.call(this, frame, atoms, signal);
-                    if (gpu) {
+                    if (timed) {
                         const nodes = [...document.querySelectorAll('[data-molsysviewer-canvas-output]')];
                         const controllers = nodes.map(node => window.collectionControllers.get(node));
                         window.stagedBytes = controllers.map(c => Object.values(c.plugin.canvas3d.webgl.resources.getByteCounts())
@@ -74,15 +80,16 @@ try {
                 Controller.create = async function (...args) {
                     const controller = await create.apply(this, args);
                     // The lifetime probe must not keep controllers through notebook DOM keys.
-                    if (lifetime || gpu) window.retiredControllers.push(new WeakRef(controller));
+                    if (lifetime || timed) window.retiredControllers.push(new WeakRef(controller));
                     if (lifetime) return controller;
                     const canvas = controller.canvasHost.closest('[data-molsysviewer-canvas-output]');
                     if (canvas) window.collectionControllers.set(canvas, controller);
                     return controller;
                 };
+                if (stages) window.traceCollection(Controller);
             },
         });
-    }, { lifetime: config.profile === 'collection-lifetime', gpu });
+    }, { lifetime: config.profile === 'collection-lifetime', timed, stages });
     await page.goto(`http://127.0.0.1:${config.port}/lab/tree/capture.ipynb?token=${config.token}`,
         { waitUntil: 'domcontentloaded' });
     const cell = index => page.locator('.jp-NotebookPanel:visible .jp-Cell').nth(index);
@@ -419,7 +426,7 @@ try {
         await clear(0);
         assert.deepEqual(errors, []);
         await writeFile(`${output}/observations.json`, JSON.stringify({outcome: 'passed', cells: 4}));
-    } else if (gpu) {
+    } else if (timed) {
         const limit = 1171167496;
         const draws = [];
         const heap = await page.context().newCDPSession(page);
@@ -429,7 +436,7 @@ try {
         const inputs = JSON.parse(await readFile(`${output}/baseline-inputs.json`, 'utf8'));
         await execute(0);
         await assertOutput(0, 'A', 0, 1441);
-        const surface = () => page.evaluate(() => {
+        const surface = () => page.evaluate(traceStages => {
             const host = document.querySelector('[data-active-view-id]');
             const current = [...host.children].find(node => node.dataset.molsysviewerCollectionCanvas === host.dataset.activeViewId);
             const controller = window.collectionControllers.get(current.querySelector('[data-molsysviewer-canvas-output]'));
@@ -438,11 +445,12 @@ try {
             const { x, y, z } = structure.models[0].atomicConformation;
             const sites = [0, 5, 15, structure.elementCount - 1].map(i => [x[i], y[i], z[i]]);
             return { viewer: controller.model.get('runtime_viewer_id'), target: window.stagedTarget,
+                trace: traceStages ? window.readCollectionClock(controller) : undefined,
                 runtime: controller.model.get('runtime_bundle_digest'), bytes: window.stagedBytes,
                 sites, camera: controller.getCameraSnapshot(),
                 controllers: window.retiredControllers.length,
                 renderer: gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL) };
-        });
+        }, stages);
         const initial = await surface();
         const { renderer } = initial;
         const ids = { A: initial.viewer };
@@ -450,7 +458,7 @@ try {
         assert.ok(initial.sites.flat().every(Number.isFinite));
         assert.equal(initial.controllers, 1);
         assert.equal(initial.runtime, inputs.runtime);
-        assert.match(renderer, /NVIDIA.*RTX 2080 Ti/);
+        assert.match(renderer, stages ? /llvmpipe|SwiftShader/i : /NVIDIA.*RTX 2080 Ti/);
         for (let index = 0; index < 30; index++) {
             const name = index % 2 ? 'A' : 'B';
             const started = performance.now();
@@ -472,7 +480,8 @@ try {
             assert.equal(sample.controllers, index + 2, "a cold switch must create a new controller");
             assert.equal(sample.bytes.length, 2);
             const bytes = sample.bytes.reduce((a, b) => a + b, 0);
-            draws.push({ name, bytes, ms, controllers: sample.controllers, staged: sample.bytes });
+            draws.push({ name, bytes, ms, controllers: sample.controllers, staged: sample.bytes, trace: sample.trace });
+            if (stages) console.log('Cold switch', index + 1, Math.round(ms));
             if (bytes > limit) break;
         }
         const opened = await heapBytes();
@@ -490,10 +499,10 @@ try {
         assert.equal(retained, 0, "Controllers retained after tab teardown and GC");
         assert.equal(await page.locator('[data-molsysviewer-canvas-output]').count(), 0);
         assert.deepEqual(errors, []);
+        const withinLimit = draws.length === 30 && draws.every(row => row.bytes <= limit && (stages || row.ms <= 7732.12));
         await writeFile(`${output}/observations.json`, JSON.stringify({renderer, limit, draws, kernel, retained, witnesses,
             heap: { opened, closed }, viewport: page.viewportSize(), chrome: browser.version(),
-            outcome: draws.length === 30 && draws.every(row => row.bytes <= limit && row.ms <= 7732.12)
-                ? 'passed' : 'budget_exceeded'}));
+            outcome: withinLimit ? (stages ? 'diagnostic' : 'passed') : 'budget_exceeded'}));
     } else if (config.profile === 'collection-popups' || mixed) {
         const confirm = async (index, marker) => {
             await cell(index).getByText(marker, { exact: true }).waitFor().catch(async error => {

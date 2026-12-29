@@ -19,6 +19,7 @@ from pathlib import Path
 from urllib.error import URLError
 from urllib.request import Request, urlopen
 
+_TAB_PROFILES = ("collection-budget", "collection-stages")
 _PROFILES = (
     "startup",
     "full",
@@ -42,7 +43,7 @@ _PROFILES = (
     "collection-interfaces",
     "collection-popups",
     "collection-mixed",
-    "collection-budget",
+    *_TAB_PROFILES,
     "collection-docs",
     "site-picks",
     "point-placement",
@@ -67,7 +68,7 @@ def _documented_live_state(root: Path) -> str:
     return matches[0]
 
 
-def _safe_browser_summary(path: Path) -> dict:
+def _safe_browser_summary(path: Path, *, profile: str | None = None) -> dict:
     """Publish only closed diagnostic vocabulary and bounded integer counts."""
     limit = 1024 * 1024
     try:
@@ -83,6 +84,12 @@ def _safe_browser_summary(path: Path) -> dict:
         report = json.loads(raw)
     except (ValueError, UnicodeError, RecursionError):
         return {"status": "unavailable", "reason": "invalid"}
+    if isinstance(report, dict) and profile in _TAB_PROFILES:
+        expected = "diagnostic" if profile == "collection-stages" else "passed"
+        if report.get("outcome") in (expected, "budget_exceeded"):
+            return {"status": "available", "outcome": report["outcome"]}
+        if report.get("outcome") != "failed":
+            return {"status": "unavailable", "reason": "invalid"}
     if not isinstance(report, dict) or report.get("outcome") not in ("passed", "failed"):
         return {"status": "unavailable", "reason": "invalid"}
     summary = {"status": "available", "outcome": report["outcome"]}
@@ -639,7 +646,7 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
             "collection-interfaces",
             "collection-popups",
             "collection-mixed",
-            "collection-budget",
+            *_TAB_PROFILES,
             "collection-docs",
             "site-picks",
             "point-placement",
@@ -664,7 +671,7 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
                     "molsysviewer.loaders.load_molsysmt",
                     "molsysviewer.loaders.array_native_molsys",
                 )
-            if profile in ("scale-baseline", "collection-budget"):
+            if profile in ("scale-baseline", *_TAB_PROFILES):
                 modules += (
                     "molsysviewer.session",
                     "molsysviewer.widget",
@@ -679,7 +686,7 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
                     "molsysviewer.loaders._static_topology",
                     "molsysviewer.loaders._typed_topology",
                 )
-            if profile == "collection-budget" and os.environ.get("MOLSYSVIEWER_EXPERIMENTAL_TOPOLOGY_CACHE") == "1":
+            if profile in _TAB_PROFILES and os.environ.get("MOLSYSVIEWER_EXPERIMENTAL_TOPOLOGY_CACHE") == "1":
                 modules += ("molsysviewer.transport._topology_cache",)
             if profile == "collection-interfaces":
                 modules += (
@@ -746,6 +753,7 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
             fixture_profile = {
                 "scale-movie-mount": "scale-movie",
                 "scale-baseline": "scale-movie",
+                "collection-stages": "collection-budget",
                 "result-plot-routing": "result-plots",
                 "result-plot-destinations": "result-plots",
             }.get(profile, profile)
@@ -777,7 +785,7 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
                 if fixture_profile == "result-plots":
                     options["two_outputs"] = profile == "result-plot-routing"
                     options["choose_destination"] = profile == "result-plot-destinations"
-            if profile in ("scale-baseline", "collection-budget", "startup"):
+            if profile in ("scale-baseline", *_TAB_PROFILES, "startup"):
                 from molsysviewer.widget import MolSysViewerWidget
 
                 (output / "baseline-inputs.json").write_text(
@@ -849,6 +857,7 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
                     "collection-popups": "_jupyter_viewer_collection.mjs",
                     "collection-mixed": "_jupyter_viewer_collection.mjs",
                     "collection-budget": "_jupyter_viewer_collection.mjs",
+                    "collection-stages": "_jupyter_viewer_collection.mjs",
                     "collection-docs": "_jupyter_viewer_collection.mjs",
                     "site-picks": "_jupyter_site_picks.mjs",
                     "point-placement": "_jupyter_point_placement.mjs",
@@ -876,13 +885,15 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
                 "movie-story": 360,
                 "png": 360,
                 "collection-lifetime": 420,
+                # Thirty fresh WebGL contexts on the software renderer.
+                "collection-stages": 420,
             }.get(profile, 240)
             if profile == "cycles-movie" and env.get("MOLSYSVIEWER_CYCLES_MOVIE_TEST_FPS") == "24":
                 # This profile starts from 72 uncached projects and replays the
                 # verified films through the API after a real Studio cancellation.
                 result["browser_timeout_seconds"] = 420
             deadline = time.monotonic() + result["browser_timeout_seconds"]
-            if profile in ("scale-baseline", "collection-budget", "startup"):
+            if profile in ("scale-baseline", *_TAB_PROFILES, "startup"):
                 result["peak_bytes"] = {"process_rss": 0, "tree_rss": 0, "samples": 0}
             while browser.poll() is None:
                 if _track_owned_processes(owned):
@@ -946,7 +957,7 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
             cleanup_errors.append(f"scratch_cleanup:{type(error).__name__}")
         if cleanup_errors:
             result.update(state="failed", exit_code=1, cleanup_errors=cleanup_errors)
-        result["browser_summary"] = _safe_browser_summary(output / "observations.json")
+        result["browser_summary"] = _safe_browser_summary(output / "observations.json", profile=profile)
         result["seconds"] = time.monotonic() - started
         (output / "command-result.json").write_text(json.dumps(result, indent=2) + "\n")
     if interrupted is not None:

@@ -1,16 +1,20 @@
 """Replay checks for the large-system and tab baselines without a GPU or site data."""
 
 import ast
+import json
 import runpy
 from pathlib import Path
 
 import pytest
 from devtools.benchmarks.opening_baseline import (
     BROWSER_LIMIT,
+    REQUIRED_MODULES,
     WEBGL_LIMIT,
     _check_framing,
+    _launch,
     cold_switches,
     phase_times,
+    tab_intervals,
 )
 
 
@@ -145,6 +149,84 @@ def switches():
         "kernel": {"peak_rss": 400},
         "heap": {"closed": 200},
     }
+
+
+@pytest.mark.parametrize(
+    ("profile", "renderer", "outcome", "stages", "error"),
+    [
+        ("collection-stages", "llvmpipe", "diagnostic", False, "profile"),
+        ("collection-budget", "NVIDIA RTX 2080 Ti", "passed", True, "profile"),
+        ("collection-budget", "SwiftShader", "passed", False, "renderer"),
+        ("collection-stages", "NVIDIA RTX 2080 Ti", "diagnostic", True, "renderer"),
+        ("collection-stages", "llvmpipe", "passed", True, "failed"),
+        ("collection-budget", "NVIDIA RTX 2080 Ti", "diagnostic", False, "failed"),
+    ],
+)
+def test_software_stages_cannot_substitute_for_hardware(tmp_path, profile, renderer, outcome, stages, error):
+    cmd = dict(
+        profile=profile,
+        state="completed",
+        exit_code=0,
+        browser_exit_code=0,
+        process_cleanup=dict(survivors=[], errors=[]),
+    )
+    (tmp_path / "command-result.json").write_text(json.dumps(cmd))
+    (tmp_path / "baseline-inputs.json").write_text(json.dumps(dict(modules=dict.fromkeys(REQUIRED_MODULES))))
+    (tmp_path / "observations.json").write_text(json.dumps(dict(renderer=renderer, outcome=outcome)))
+    with pytest.raises(ValueError, match=error):
+        _launch(tmp_path, tabs=True, stages=stages)
+
+
+def test_cold_stages_follow_the_clicked_tab_and_previous_controller(switches):
+    rows = switches["draws"]
+    for i, row in enumerate(rows):
+        start = 100 * i
+        row["trace"] = dict(
+            serial=i + 2,
+            retired=i + 1,
+            target=row["name"],
+            host=row["name"],
+            click=start,
+            start=start + 1,
+            created=start + 3,
+            load=start + 5,
+            loaded=start + 13,
+            wait=start + 16,
+            drawn=start + 17,
+            dispose=start + 21,
+            disposed=start + 24,
+            active=start + 19,
+            sampled=start + 33,
+        )
+    assert list(tab_intervals(rows))[1] == {
+        "click_to_start": 1,
+        "start_to_created": 2,
+        "created_to_load": 2,
+        "load_to_loaded": 8,
+        "loaded_to_wait": 3,
+        "wait_to_drawn": 1,
+        "drawn_to_active": 2,
+        "active_to_dispose": 2,
+        "dispose_to_disposed": 3,
+        "disposed_to_sampled": 9,
+        "click_to_active": 19,
+    }
+    for change in (
+        dict(target="A"),
+        dict(host="A", target="A"),
+        dict(host="C", target="C"),
+        dict(serial=2),
+        dict(retired=1),
+        dict(load=None),
+        dict(wait=float("nan")),
+        dict(active=202),
+        dict(click=100),
+    ):
+        original = rows[2]["trace"]
+        rows[2]["trace"] = {**original, **change}
+        with pytest.raises(ValueError, match="switch 3"):
+            list(tab_intervals(rows))
+        rows[2]["trace"] = original
 
 
 def test_nearest_rank_and_distinct_switch_goals(switches):
