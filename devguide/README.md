@@ -71,7 +71,9 @@ isolates ordered atom labels. The [kernel and sender study](performance/opening_
 covers interruption and release. The [HP35 sender study](performance/hp35_sender_20261229.md)
 separates Python recovery, binary delivery and fallback. The
 [181L tab profile](performance/cold_tabs_20261229.md) locates the waits
-on the software renderer. Live GPU draw, pick and tab timings still
+on the software renderer. The [interaction profile](performance/interaction_181l_20261229.md)
+separates event delivery, picking, drawing and the next frame callback.
+Live GPU draw, pick and tab timings still
 need the dedicated display.
 Follow it with maintenance, then the human walkthrough and editorial review.
 The final installed pair remains deferred.
@@ -803,6 +805,8 @@ Git retains the plan.
 
 Measured evidence, not estimates. Each records the command that reproduces it.
 
+- [181L picking and camera controls in JupyterLab](performance/interaction_181l_20261229.md)
+  — input, molecular identity, camera displacement and controller lifetime.
 - [HP35 session recovery and structure delivery](performance/hp35_sender_20261229.md)
   — Movie with the integrated reader and independent measurements of both Python transport routes.
 - [Cold 181L tabs in JupyterLab](performance/cold_tabs_20261229.md)

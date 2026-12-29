@@ -51,7 +51,12 @@ creation, native load, draw, activation and teardown on software.
 Pausing until the collection requests a draw blocked an earlier Movie
 draw request in the probe. Keep the current behaviour. MolSysViewer
 owns the hardware repeat and the remaining P6 window exercises.
-P3 picking and camera controls can proceed independently.
+
+The [P3 181L profile](performance/interaction_181l_20261229.md)
+checks picks and camera moves on software with Studio closed.
+MolSysViewer owns the remaining region and hierarchy work, populated
+panel and overlay comparisons and physical display measurements.
+Keep event delivery and frame scheduling separate from native work.
 
 **Start with the default experience.** Record the time from a user action
 to a correct, usable result. Break it down into Python work, transport,
@@ -86,11 +91,11 @@ separate results. Keep [moving captures](https://git.uibcdf.org/MolI/molsysviewe
 and [recovery](https://git.uibcdf.org/MolI/molsysviewer/issues/36)
 traceable to their own observations. Human visual acceptance stays separate.
 
-For P3 and P6, the [G5 controls](pre_1_0_consolidation_plan.md#browser-checks-across-the-corrections)
-logged four Mutative suggestions to use `rawReturn()` across the exported
-page and its popup. Locate the caller and measure the effect during the
-same interaction before considering a change. The messages alone give
-no timing or evidence of a regression.
+For P3 and P6, [two exported page and popup checks](performance/interaction_181l_20261229.md#tracking-the-trajectory-warning)
+traced all four Mutative warnings to Mol* `UpdateTrajectory` on two
+manual steps. Both surfaces stayed synchronized. Keep the current
+action. Measure ordinary frame stepping against a budget before
+considering an alternative. The listener can affect the cost of logging.
 
 ### How to start and judge a result
 

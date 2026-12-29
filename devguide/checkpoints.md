@@ -61,8 +61,12 @@ Keep both [identity checks](performance/startup_20261228.md#ordered-atom-identit
 and [release controls](performance/opening_lifetime_20261228.md).
 The [181L software profile](performance/cold_tabs_20261229.md)
 isolates draw and disposal. Keep drawing available to Movie during
-staging. While the display is unavailable, advance P3 with timed picks
-and camera changes on 181L, checking the actual molecular targets.
+staging. [P3 on software](performance/interaction_181l_20261229.md)
+now covers 181L residue and atom picking, orbit and zoom with Studio
+closed. Next measure region selection and the System hierarchy with
+Studio populated. Keep the same camera, geometry, scene and input
+timing definitions for any direct comparison. Include the remaining
+overlays and comparison scenes before assessing P3.
 Repeat C1 on the dedicated GPU with the same provider on both sides.
 Verify first draw and pick, the visible response to cancellation, late
 events and renderer disposal with binary delivery and fallback.

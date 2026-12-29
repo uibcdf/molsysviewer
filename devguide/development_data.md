@@ -6862,3 +6862,24 @@ processes on each side. Verify the [earlier receipts](#december-29-hp35-sender)
 before reusing the same Python observers. `checks.json` includes the
 guide sync and overlapping targeted test runs. Private test parameter
 values are omitted. The installed pair remains a separate decision.
+
+## December 29 picking and camera controls
+
+`qualification/pre-1.0/2026-12-29-p3-interaction/` retains the
+[181L JupyterLab observations and replay](performance/interaction_181l_20261229.md#repeat).
+Check `SHA256SUMS` against [the inventory](development_data.sha256)
+before verifying the individual files. Each of `steady1`, `steady2`
+and `steady3` contains the command outcome, module hashes, source
+structure, browser events and two kernel selections. Paths and process
+IDs were removed. Each launch has its own view label after verifying
+identity in the original records. `summary.json` is reproducible
+from these three directories.
+
+`inputs.json` identifies the production and observer revisions.
+`excluded.json` keeps setup attempts and failures outside the
+statistics. `close.json` covers two isolated close sequences and
+the standard startup check. `checks.json` records the focused tests.
+`steps.json` and `steps_modules.json` record two exported-page runs,
+including the popup, warning scope, relative timings and file hashes.
+Review the scripts stored as text before using them in fresh scratch.
+The recorded performance applies only to development on software.
