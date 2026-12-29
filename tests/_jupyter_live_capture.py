@@ -20,6 +20,7 @@ from urllib.error import URLError
 from urllib.request import Request, urlopen
 
 _PROFILES = (
+    "startup",
     "full",
     "background",
     "lifecycle",
@@ -651,10 +652,18 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
             "scale-movie",
             "scale-movie-mount",
             "scale-baseline",
+            "startup",
         }:
             import runpy
 
             modules = ("molsysviewer", "molsysmt", "pyunitwizard", "molsysmt._rust")
+            if profile == "startup":
+                modules += (
+                    "molsysviewer.widget",
+                    "molsysviewer.viewer.core",
+                    "molsysviewer.loaders.load_molsysmt",
+                    "molsysviewer.loaders.array_native_molsys",
+                )
             if profile in ("scale-baseline", "collection-budget"):
                 modules += (
                     "molsysviewer.session",
@@ -748,6 +757,7 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
             if profile == "scale-baseline":
                 options.update(trace_mount=True, source=True)
             if profile == "scale-baseline" or fixture_profile in {
+                "startup",
                 "point-placement-tabs",
                 "result-plots",
                 "viewer-collection",
@@ -767,7 +777,7 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
                 if fixture_profile == "result-plots":
                     options["two_outputs"] = profile == "result-plot-routing"
                     options["choose_destination"] = profile == "result-plot-destinations"
-            if profile in ("scale-baseline", "collection-budget"):
+            if profile in ("scale-baseline", "collection-budget", "startup"):
                 from molsysviewer.widget import MolSysViewerWidget
 
                 (output / "baseline-inputs.json").write_text(
@@ -827,6 +837,7 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
                     "scale-movie": "_jupyter_scale_movie.mjs",
                     "scale-movie-mount": "_jupyter_scale_movie.mjs",
                     "scale-baseline": "_jupyter_scale_movie.mjs",
+                    "startup": "_jupyter_startup.mjs",
                     "result-plots": "_jupyter_result_plots.mjs",
                     "result-plot-routing": "_jupyter_result_plots.mjs",
                     "result-plot-destinations": "_jupyter_result_plots.mjs",
@@ -871,7 +882,7 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
                 # verified films through the API after a real Studio cancellation.
                 result["browser_timeout_seconds"] = 420
             deadline = time.monotonic() + result["browser_timeout_seconds"]
-            if profile in ("scale-baseline", "collection-budget"):
+            if profile in ("scale-baseline", "collection-budget", "startup"):
                 result["peak_bytes"] = {"process_rss": 0, "tree_rss": 0, "samples": 0}
             while browser.poll() is None:
                 if _track_owned_processes(owned):

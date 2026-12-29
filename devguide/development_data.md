@@ -6716,3 +6716,36 @@ records real keyboard events in a previously exported file and
 `pick-resize.json` compares native reads across layouts.
 Raw browser profiles, absolute module paths and transient logs are
 excluded. These summaries do not qualify an installed pair.
+
+## December 28 P1 startup
+
+`qualification/pre-1.0/2026-12-28-p1-startup/` contains the
+[first-pick measurements and P2 profile](performance/startup_20261228.md).
+MolSysViewer `4f8cda106fb67dc0d2e15b0bac0d03db545c85b8` ran with the
+G5 MolSysMT source `764046b687c9ae7124a448ce241abd938f4fb54b`.
+`identity.json` records the runtime and probe hashes. `origins.json`
+maps the 30 measured Python processes to 2,057 distinct source and native
+files checked in MolSysViewer, MolSysMT and the MolSysMT add-on. It also
+records the selected dependency module digests. Other add-ons reflect
+the local development environment.
+
+Check the root digest and all 76 files before reusing the results. From
+the repository root in `MolI_dev@3.14` run
+
+```bash
+data=/fast_data_2/MolI/molsysviewer/local_data
+study=qualification/pre-1.0/2026-12-28-p1-startup
+grep -F "  $study/SHA256SUMS" devguide/development_data.sha256 | (cd "$data" && sha256sum -c -)
+(cd "$data/$study" && sha256sum -c --quiet SHA256SUMS)
+python -B -m devtools.benchmarks.startup_receiving "$data/$study"/{jupyter,qt}-*/
+```
+
+The 12 launch directories include the source and native atom witnesses,
+timing events, memory samples and sanitized provenance. `trials.json`
+summarizes the 24 openings. `preparation.json`, `providers.json` and
+`empty-control.json` cover the independent Python controls.
+`session-stages.json` preserves six HP35 reconstructions and the two
+separate object checks. `history.json`, `dispatch.json` and
+`attempts.json` cover C5 replay, paused-canvas preflights and excluded
+attempts. Keep browser profiles, connection settings and raw logs out
+of this shared area.

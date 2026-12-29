@@ -24,6 +24,7 @@ sys.path.insert(0, str(REPO_ROOT))
 CASES = {
     "pentalanine-5000": "pentalanine",
     "dialanine": "dialanine",
+    "181l": "L_181",
 }
 
 
@@ -62,7 +63,9 @@ def main() -> int:
 
     # Stage 3 — compare construction before explicitly accessing the widget.
     t0 = time.perf_counter()
-    first_view = molsysviewer.View()
+    view_type = molsysviewer.View
+    resolve_ms = _ms(t0)
+    first_view = view_type()
     first_view_ms = _ms(t0)
     first_view.close()
 
@@ -122,6 +125,8 @@ def main() -> int:
     print(f"import molsysmt       {import_molsysmt_ms:9.0f} ms   one-time, MolSysMT")
     print(f"msm.convert(file)     {convert_ms:9.0f} ms   per file, MolSysMT")
     print(f"View() first          {first_view_ms:9.0f} ms   first construction")
+    print(f"  resolve View        {resolve_ms:9.0f} ms   included in first construction")
+    print(f"  instantiate         {first_view_ms - resolve_ms:9.0f} ms   after resolution")
     print(f"View() warm           {warm_view:9.0f} ms   subsequent construction")
     print(f"load, register lazy   {register:9.0f} ms   before frontend ready")
     print(f"load, array-native    {binary_load:9.0f} ms   normal negotiated path")

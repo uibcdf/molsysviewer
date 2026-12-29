@@ -49,9 +49,15 @@ and all 66 core browser scenarios across the documented runs. Read the
 and [source results](development_data.md#december-28-source-checks)
 before reusing them.
 
-**Next.** Start the [speed checks](pre_1_0_speed_and_maintenance_plan.md#how-to-start-and-judge-a-result)
-with C5 replay, then P1 from import to the first usable pick on dialanine
-and 181L. Keep checking for consumer reports. Follow speed with the
+**Next.** The [speed checks](pre_1_0_speed_and_maintenance_plan.md#how-to-start-and-judge-a-result)
+have started. C5 replay and the message preflights passed. Use the
+[P1 first-pick study](performance/startup_20261228.md) to repeat the
+dialanine and 181L runs on the dedicated display. Confirm which GPU owns
+each rendering process. Agree on startup time and memory targets before
+changing defaults. The [P2 profile](performance/startup_20261228.md#p2-session-reconstruction)
+identified two distinct systems during recovery. Measure the cost of
+extracting and encoding their ordered atom columns next.
+Keep checking for consumer reports. Follow speed with the
 [maintenance review](pre_1_0_speed_and_maintenance_plan.md#2-maintenance-risk).
 The human walkthrough, editorial review and final installed pair remain deferred.
 
@@ -604,8 +610,8 @@ with its owner's reading packet. Record findings against the exact revision.
 
 ### Resume development
 
-Continue [G5](pre_1_0_consolidation_plan.md#development-checks-g5).
-Then measure [workflow speed](pre_1_0_speed_and_maintenance_plan.md#1-speed-across-workflows)
+With [G5](pre_1_0_consolidation_plan.md#development-checks-g5) complete,
+continue measuring [workflow speed](pre_1_0_speed_and_maintenance_plan.md#1-speed-across-workflows)
 and review [maintenance risk](pre_1_0_speed_and_maintenance_plan.md#2-maintenance-risk)
 including the cost of any optimizations.
 

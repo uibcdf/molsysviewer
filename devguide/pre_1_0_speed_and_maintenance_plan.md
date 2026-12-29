@@ -1,6 +1,6 @@
 # Speed and maintainability before MolSysViewer 1.0
 
-**2026-12-28. Ready for the speed review.** MolSysViewer owns
+**2026-12-28. Speed review in progress.** MolSysViewer owns
 the measurements and fixes. The principal maintainer decides which
 limitations are acceptable for the supported profile. Use the
 [G5 evidence](pre_1_0_consolidation_plan.md#development-checks-g5) and
@@ -12,7 +12,7 @@ separate. These two steps precede the human walkthrough and editorial review.
 
 | Step | Starts from | Finish with | State |
 | --- | --- | --- | --- |
-| 1. [Speed](#1-speed-across-workflows) | Clean G5 revision, checked runtime, proposed scope and named comparison inputs | Results by operation and host, fixes with matched measurements and an explicit disposition for every miss | Start with C5 replay and P1 |
+| 1. [Speed](#1-speed-across-workflows) | Clean G5 revision, checked runtime, proposed scope and named comparison inputs | Results by operation and host, fixes with matched measurements and an explicit disposition for every miss | C5 replayed. [P1](performance/startup_20261228.md) in progress |
 | 2. [Maintenance](#2-maintenance-risk) | Step 1 output, including any optimizations and remaining experimental paths | Reviewed ownership and risk register, targeted simplifications, preserved scientific contracts and repeated timings for affected workflows | Waiting for step 1 |
 
 Record the revision, input, result, counterexample or missing evidence,
@@ -24,6 +24,17 @@ An open regression, an unmeasured required path or an unreviewed exception
 keeps the relevant step open. Interrupt for blocking consumer reports.
 
 ## 1. Speed across workflows
+
+The [December 28 study](performance/startup_20261228.md) covers the
+message preflight and P1 in Python, JupyterLab and Qt with software
+rendering. The dedicated display was disconnected. Repeat on Ixtlilton
+with the display attached, checking the actual process and PCI device
+before comparing times. Agree on latency and memory targets with the
+principal maintainer. MolSysViewer owns the repeat and the subsequent
+comparison. The first [P2 reconstruction profile](performance/startup_20261228.md#p2-session-reconstruction)
+located separate identity checks on the saved system and the converted
+candidate. Profile the ordered atom columns and encoding next. Preserve
+both checks while testing changes.
 
 **Start with the default experience.** Record the time from a user action
 to a correct, usable result. Break it down into Python work, transport,

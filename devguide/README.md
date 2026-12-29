@@ -60,8 +60,10 @@ documents, and historical audits.
 ## Current status and planning
 
 The [pre-1.0 consolidation plan](pre_1_0_consolidation_plan.md) has 31
-verified development tasks. Start with the
+verified development tasks. Continue the
 [speed review](pre_1_0_speed_and_maintenance_plan.md#how-to-start-and-judge-a-result).
+The [first-pick study](performance/startup_20261228.md) separates software
+rendering from the pending dedicated-display run.
 Follow it with maintenance, then the human walkthrough and editorial review.
 The final installed pair remains deferred.
 
@@ -792,6 +794,8 @@ Git retains the plan.
 
 Measured evidence, not estimates. Each records the command that reproduces it.
 
+- [First use and reuse in JupyterLab and Qt](performance/startup_20261228.md)
+  — Python preparation, controller and window setup, native draw and molecular hit.
 - [Opening and tab defaults](performance/opening_decision_20261226.md)
   — one offline replay of C1, C2 and C4 with correctness and budget checks.
 - [Bounded topology reuse](performance/topology_reuse_20261226.md)
