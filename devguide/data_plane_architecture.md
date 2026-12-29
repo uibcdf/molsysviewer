@@ -256,6 +256,11 @@ It must not route coordinates through:
 
 Fallback and export build the portable MolSysViewer JSON projection directly
 from `molsysmt.MolSys`; no intermediate viewer form is part of the architecture.
+An active view can reuse its cached JSON projection for the same molecular
+revision. Closing the view retires this cache after cancelling its transfers.
+The source stays available. A later explicit projection checks the revision
+and returns a defensive copy without caching it again. See the
+[close and release guard](archive/closed_molecular_cache.md).
 
 ## Connector and popup behavior
 

@@ -56,9 +56,14 @@ dialanine and 181L runs on the dedicated display. Confirm which GPU owns
 each rendering process. Agree on startup time and memory targets before
 changing defaults. [P2](performance/startup_20261228.md#ordered-atom-identity)
 has matched Python recovery timings with [MolSysMT PR #811](https://git.uibcdf.org/MolI/molsysmt/pulls/811).
-Keep both identity checks. Next repeat the C1 draw and pick controls
-on an identified provider revision, then exercise cancellation,
-replacement, retry and release. Track the separate H5MSM reader in
+Keep both identity checks. The [kernel and Python sender controls](performance/opening_lifetime_20261228.md)
+cover interruption, recovery and release. The [integrated source check](performance/opening_lifetime_20261228.md#separate-source-compatibility-check)
+passed 208 cases with MolSysMT `d02ab624`. Assess the
+[copy cost during fallback](performance/opening_lifetime_20261228.md#where-the-fallback-time-goes)
+while the display is unavailable. Repeat C1 on an identified
+provider revision and the dedicated GPU. Verify first draw and pick, the
+visible response to cancellation, late events and renderer disposal with
+binary delivery and fallback. Track the separate H5MSM reader in
 [MolSysMT #806](https://git.uibcdf.org/MolI/molsysmt/issues/806).
 Keep checking for consumer reports. Follow speed with the
 [maintenance review](pre_1_0_speed_and_maintenance_plan.md#2-maintenance-risk).

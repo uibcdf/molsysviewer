@@ -1,5 +1,7 @@
 # Archived implementation plans
 
+- [Forgejo #431 · Closed view cache](closed_molecular_cache.md) — Closing a view releases the portable molecular copy while preserving the source for explicit reads.
+- [Forgejo #430 · Retired session openings](retired_session_opening.md) — A superseded asynchronous opening releases its completion future without waiting for cyclic collection.
 - [Forgejo #428 · Exported plot navigation](exported_plot_slider.md) — The keyboard test waits for the actual slider and molecular coordinates together before pressing End.
 - [Forgejo #427 · Resize during a pick](pending_pick_resize.md) — An old screen pick cannot read a new pixel layout or consume the next request.
 - [Forgejo #426 · Panel state](panel_state_navigation.md) — A Studio report answers queries without opening the panel over a new canvas.

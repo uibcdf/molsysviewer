@@ -6791,3 +6791,26 @@ Inputs that lose integer precision followed Pint's conversion path.
 The controls used isolated source trees with version stamps checked
 against Git after an initial run picked up stale editable metadata.
 The guide update leaves runtime pins unchanged.
+
+## December 28 HP35 lifetime
+
+`qualification/pre-1.0/2026-12-28-p2-lifetime/` holds the
+[interruption and delivery trials](performance/opening_lifetime_20261228.md).
+Verify its manifest against [the inventory](development_data.sha256)
+and check every file from inside the receipt. The three MolSysViewer
+sources are `68bdd4aa`, `7aec0ddd` and `0d3b06df`. All use the MolSysMT
+development source `d484bc257`. See `inputs.json` for full revisions,
+native provenance, fixture hashes, order and units.
+
+`kernels.json` covers six independent IPython kernels. The 24 sender
+trials in `delivery.json` alternate binary and fallback routes. The
+twelve fallback trials in `paired.json` alternate source revisions.
+`stages.json` contains the two separate timing probes. `kernel-files.json`
+and `delivery-files.json` retain the verified inventory for each measured
+revision. `frozen.json` restricts the original
+input inventories to observed modules for replay. The `*.py.txt`
+files record the exact one-off observers. Review them before copying
+them to scratch. `checks.json` records the targeted regression runs,
+including intentional failures before each fix. The independent `receive`
+run used the integrated MolSysMT source `d02ab624`. Its file inventory
+and tree are in `integrated-files.json`.

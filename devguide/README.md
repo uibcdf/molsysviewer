@@ -65,7 +65,8 @@ verified development tasks. Continue the
 The [first-pick study](performance/startup_20261228.md) separates software
 rendering from the pending dedicated-display run. The
 [HP35 recovery comparison](performance/startup_20261228.md#ordered-atom-identity)
-isolates ordered atom labels before the next live draw and pick checks.
+isolates ordered atom labels. The [kernel and sender study](performance/opening_lifetime_20261228.md)
+covers interruption and release before the next live draw and pick checks.
 Follow it with maintenance, then the human walkthrough and editorial review.
 The final installed pair remains deferred.
 
@@ -796,6 +797,8 @@ Git retains the plan.
 
 Measured evidence, not estimates. Each records the command that reproduces it.
 
+- [HP35 interruption and transport lifetime](performance/opening_lifetime_20261228.md)
+  — cancellation in IPython, binary delivery, fallback and memory after close.
 - [First use and reuse in JupyterLab and Qt](performance/startup_20261228.md)
   — Python preparation, controller and window setup, native draw and molecular hit.
 - [Opening and tab defaults](performance/opening_decision_20261226.md)

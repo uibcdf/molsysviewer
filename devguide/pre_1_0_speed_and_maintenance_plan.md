@@ -34,9 +34,14 @@ principal maintainer. MolSysViewer owns the repeat and the subsequent
 comparison. The [P2 reconstruction comparison](performance/startup_20261228.md#ordered-atom-identity)
 preserved both identity checks and reduced median Python recovery time
 by 12.2% and 18.7% with [MolSysMT PR #811](https://git.uibcdf.org/MolI/molsysmt/pulls/811).
-Record the provider revision used for live draw and pick timings.
-Keep the file reader study separate. Exercise cancellation, replacement,
-retry and release on both delivery paths.
+The [P2 lifetime study](performance/opening_lifetime_20261228.md) covers
+cancellation, replacement and retry in IPython and compares binary delivery
+with JSON fallback at the Python sender. Both retention defects are fixed.
+The [copy profile](performance/opening_lifetime_20261228.md#where-the-fallback-time-goes)
+identifies a separate optimization to assess without a display. Keep
+the file reader study separate. Use the same provider revision across
+live trials. Measure first draw, first molecular hit and the visible
+response to interruption while checking for late work on both routes.
 
 **Start with the default experience.** Record the time from a user action
 to a correct, usable result. Break it down into Python work, transport,
