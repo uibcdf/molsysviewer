@@ -121,6 +121,8 @@ def test_anywidget_binary_capability_never_builds_the_json_fallback(monkeypatch)
         for message in view._test_message_log  # noqa: SLF001
     )
     view.close()
+    assert not recorded_load.is_materialized
+    assert json_builds == []
 
 
 def test_anywidget_without_binary_capability_builds_json_once(monkeypatch):
@@ -141,6 +143,23 @@ def test_anywidget_without_binary_capability_builds_json_once(monkeypatch):
     assert all(message.get("op") != "structure_data_begin" for message, _ in sent)
     assert json_builds == [1]
     view.close()
+
+
+def test_close_releases_json_projection_while_the_molecular_source_remains_available():
+    with demo["dialanine"] as view:
+        source = view.molsys
+        projection = view._current_molecular_projection
+        sent = _capture_widget_send(view)
+        view._handle_frontend_event({"event": "ready"})
+        delivered = next(message["payload"] for message, _ in sent if message["op"] == "load_molsys_payload")
+        assert projection.is_materialized
+
+    assert view.molsys is source
+    assert not projection.is_materialized
+    # A late explicit read must not pin another coordinate copy on a retired view.
+    rebuilt = projection.materialize()["payload"]
+    assert rebuilt == delivered
+    assert not projection.is_materialized
 
 
 def test_anywidget_binary_transport_limit_keeps_oversized_payload_on_json_fallback():

@@ -52,6 +52,19 @@ def test_lazy_projection_rejects_a_stale_molecular_revision_before_building():
     assert calls == []
 
 
+def test_retired_projection_preserves_revision_checks_after_releasing_the_cache():
+    revision = [1]
+    calls: list[int] = []
+    message = _message(revision, calls)
+    message.materialize()
+    message.release_cache()
+    revision[0] = 2
+
+    with pytest.raises(StaleMolecularProjectionError, match="revision 1 is stale"):
+        message.materialize()
+    assert calls == [1]
+
+
 def test_internal_lazy_projection_cannot_cross_a_json_seam_unmaterialized():
     message = _message([1], [])
 

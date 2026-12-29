@@ -322,6 +322,9 @@ class View(
                 )
             )
         actions.append(("endpoint transfers", self._endpoint_transfers.clear))
+        projection = self._current_molecular_projection
+        if isinstance(projection, LazyMolecularMessage):
+            actions.append(("molecular JSON cache", projection.release_cache))
 
         widget = self._widget
         layout = getattr(widget, "layout", None)

@@ -43,6 +43,7 @@ class LazyMolecularMessage(dict[str, Any]):
         self._builder = builder
         self.chemical_state = chemical_state
         self._materialized: dict[str, Any] | None = None
+        self._cache_enabled = True
 
     @property
     def molecular_revision(self) -> int:
@@ -52,8 +53,14 @@ class LazyMolecularMessage(dict[str, Any]):
     def is_materialized(self) -> bool:
         return self._materialized is not None
 
+    def release_cache(self) -> None:
+        """Retire the transport copy while keeping explicit reads possible."""
+        self._cache_enabled = False
+        self._materialized = None
+
     def materialize(self, *, transfer_generation: int | None = None) -> dict[str, Any]:
-        if self._materialized is None:
+        message = self._materialized
+        if message is None:
             current = self._current_revision()
             if current != self._molecular_revision:
                 suffix = f" for transfer generation {transfer_generation}" if transfer_generation is not None else ""
@@ -63,8 +70,9 @@ class LazyMolecularMessage(dict[str, Any]):
             message = self._builder()
             if message.get("op") != "load_molsys_payload" or "payload" not in message:
                 raise ValueError("lazy molecular builder returned an invalid load message")
-            self._materialized = message
-        return deepcopy(self._materialized)
+            if self._cache_enabled:
+                self._materialized = message
+        return deepcopy(message)
 
     def __getitem__(self, key: str) -> Any:
         if key == "payload":
