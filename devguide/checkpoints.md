@@ -55,11 +55,14 @@ have started. C5 replay and the message preflights passed. Use the
 dialanine and 181L runs on the dedicated display. Confirm which GPU owns
 each rendering process. Agree on startup time and memory targets before
 changing defaults. [P2 recovery and delivery](performance/hp35_sender_20261229.md)
-now use MolSysMT `77bb6c10` as the measured development reference.
+cover MolSysMT `77bb6c10` and the larger binary sender with
+[`9c862563`](performance/hp35_sender_20261229.md#receiving-the-faster-projections).
 Keep both [identity checks](performance/startup_20261228.md#ordered-atom-identity)
 and [release controls](performance/opening_lifetime_20261228.md).
-While the display is unavailable, profile the controller and the
-[cold 181L tab switches](performance/opening_baseline_20261226.md#all-30-cold-switches).
+The [181L software profile](performance/cold_tabs_20261229.md)
+isolates draw and disposal. Keep drawing available to Movie during
+staging. While the display is unavailable, advance P3 with timed picks
+and camera changes on 181L, checking the actual molecular targets.
 Repeat C1 on the dedicated GPU with the same provider on both sides.
 Verify first draw and pick, the visible response to cancellation, late
 events and renderer disposal with binary delivery and fallback.

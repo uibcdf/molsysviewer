@@ -42,7 +42,16 @@ covers the integrated H5MSM reader and Movie, then fixes the provider
 revision to compare Python senders. Include the last acknowledgement
 and temporary list storage in the live repeat. Measure first draw,
 first molecular hit and the visible response to interruption while
-checking for late work on both routes.
+checking for late work on both routes. The [projection repeat](performance/hp35_sender_20261229.md#receiving-the-faster-projections)
+measured a 52.4% reduction for the larger binary sender with MolSysMT
+`9c862563`. Use the same provider on both sides of the next comparison.
+
+The [P6 cold tab profile](performance/cold_tabs_20261229.md) separates
+creation, native load, draw, activation and teardown on software.
+Pausing until the collection requests a draw blocked an earlier Movie
+draw request in the probe. Keep the current behaviour. MolSysViewer
+owns the hardware repeat and the remaining P6 window exercises.
+P3 picking and camera controls can proceed independently.
 
 **Start with the default experience.** Record the time from a user action
 to a correct, usable result. Break it down into Python work, transport,

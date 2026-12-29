@@ -6837,3 +6837,28 @@ tree. They are excluded from the comparisons. The `*-files.json`
 inventories identify imports by path within their source exports.
 `checks.json` separates the overlapping pytest selections, including
 the deliberate regression check for the original duplicate read.
+
+## December 29 cold tabs and HP35 projections
+
+`qualification/pre-1.0/2026-12-29-tabs-and-819/` retains the
+[181L switches](performance/cold_tabs_20261229.md) and the
+[HP35 projection repeat](performance/hp35_sender_20261229.md#receiving-the-faster-projections).
+Verify `SHA256SUMS` against [the inventory](development_data.sha256)
+and run `sha256sum --check SHA256SUMS` in that directory.
+
+`inputs.json` records the revisions, driver files and limits.
+`tabs.json` preserves the six browser runs, including the four
+exploratory probes, the original summary status and the corrected
+offline summary. Tab IDs use A and B after checking the actual
+controllers. `baseline-inputs.json` replaces local paths with module
+names and retains their hashes. The four `*.mjs.txt` files are isolated
+test observers. Review them before copying to scratch. The notebook
+export used MolSysMT `77bb6c10` without a generated version file.
+
+`frozen.json` holds the HP35 source and input inventories.
+`sender.json` records the six trials and two profiles in order.
+`sender-files.json` records the per-side hashes observed in all four
+processes on each side. Verify the [earlier receipts](#december-29-hp35-sender)
+before reusing the same Python observers. `checks.json` includes the
+guide sync and overlapping targeted test runs. Private test parameter
+values are omitted. The installed pair remains a separate decision.

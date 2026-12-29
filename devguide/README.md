@@ -69,8 +69,10 @@ rendering from the pending dedicated-display run. The
 [HP35 recovery comparison](performance/startup_20261228.md#ordered-atom-identity)
 isolates ordered atom labels. The [kernel and sender study](performance/opening_lifetime_20261228.md)
 covers interruption and release. The [HP35 sender study](performance/hp35_sender_20261229.md)
-separates Python recovery, binary delivery and fallback. Live draw,
-pick and cold tab timings still need the dedicated display.
+separates Python recovery, binary delivery and fallback. The
+[181L tab profile](performance/cold_tabs_20261229.md) locates the waits
+on the software renderer. Live GPU draw, pick and tab timings still
+need the dedicated display.
 Follow it with maintenance, then the human walkthrough and editorial review.
 The final installed pair remains deferred.
 
@@ -803,6 +805,8 @@ Measured evidence, not estimates. Each records the command that reproduces it.
 
 - [HP35 session recovery and structure delivery](performance/hp35_sender_20261229.md)
   — Movie with the integrated reader and independent measurements of both Python transport routes.
+- [Cold 181L tabs in JupyterLab](performance/cold_tabs_20261229.md)
+  — controller creation, activation, disposal and a Movie counterexample to pausing draw.
 - [HP35 interruption and transport lifetime](performance/opening_lifetime_20261228.md)
   — cancellation in IPython, binary delivery, fallback and memory after close.
 - [First use and reuse in JupyterLab and Qt](performance/startup_20261228.md)
