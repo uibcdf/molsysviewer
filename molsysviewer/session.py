@@ -487,6 +487,9 @@ async def load_session_async(
             raise asyncio.CancelledError(str(error)) from error
         finally:
             job.retire()
+            # The ready future can hold an exception whose traceback points
+            # back to this frame. Release the operation and its view promptly.
+            del job
     except BaseException:
         if view is None:
             restored.close()

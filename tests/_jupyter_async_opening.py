@@ -33,6 +33,8 @@ def _origins():
         "molsysviewer.session",
         "molsysviewer.viewer.load",
         "molsysviewer.viewer._opening",
+        "molsysviewer.viewer.state",
+        "molsysviewer.loaders._source_records",
         "molsysviewer.viewer.core",
         "molsysmt",
         "molsysmt._rust",
@@ -43,9 +45,87 @@ def _origins():
     return origins
 
 
-async def _receive(root, sessions, expected):
+async def _interrupt(view, path, stage, replacement=None):
+    """Separate cancellation acknowledgement, native reader return and replacement."""
     import asyncio
     import threading
+    import weakref
+    from time import perf_counter_ns as clock
+
+    from molsysviewer.viewer._opening import OpeningCancelled
+
+    import molsysviewer as msv
+
+    owner = threading.get_ident()
+    loop = asyncio.get_running_loop()
+    reached = asyncio.Event()
+    retired = asyncio.Event()
+    stamps = {}
+    stages = []
+
+    def progress(record):
+        assert threading.get_ident() == owner
+        stages.append(record["stage"])
+        if record["stage"] == stage:
+            reached.set()
+
+    def completed(future):
+        stamps["reader"] = clock()
+        loop.call_soon_threadsafe(retired.set)
+
+    previous = view.molsys
+    before = view.export_state()
+    start = clock()
+    pending = asyncio.create_task(msv.load_session_async(path, view=view, on_progress=progress))
+    await asyncio.wait_for(reached.wait(), 90)
+    reader = view._opening.worker
+    operation = weakref.ref(view._opening)
+    worker = weakref.ref(reader)
+    reader.add_done_callback(completed)
+    assert not reader.done() and view.molsys is previous
+    requested = clock()
+    if replacement is None:
+        pending.cancel()
+    else:
+        second = asyncio.create_task(msv.load_session_async(replacement, view=view))
+    try:
+        await pending
+    except asyncio.CancelledError as exc:
+        acknowledged = clock()
+        if replacement is not None:
+            assert isinstance(exc.__cause__, OpeningCancelled)
+    else:
+        raise AssertionError("An obsolete session reached the destination.")
+    if replacement is None:
+        assert view.molsys is previous and view.export_state() == before
+        assert view.history.can_undo() and view.annotations.tags() == ["original"]
+    else:
+        assert await second is view
+        stamps["replacement"] = clock()
+        assert view.title == "Second system" and view.molsys.get_n_atoms() == 22
+    committed = view.molsys
+    state = view.export_state()
+    await asyncio.wait_for(retired.wait(), 90)
+    error = reader.exception()
+    if error is not None and not isinstance(error, OpeningCancelled):
+        raise error
+    del pending, reader, error
+    await asyncio.sleep(0)
+    assert view._opening is None and view.molsys is committed and view.export_state() == state
+    return {
+        "interrupted_at": stage,
+        "stages": stages,
+        "request_ms": (requested - start) / 1e6,
+        "ack_ms": (acknowledged - requested) / 1e6,
+        **{key + "_ms": (value - requested) / 1e6 for key, value in stamps.items()},
+        "operation_released": operation() is None,
+        "reader_released": worker() is None,
+    }
+
+
+async def _receive(root, sessions, expected):
+    import zipfile
+    from time import perf_counter_ns as clock
 
     import molsysviewer as msv
 
@@ -53,50 +133,26 @@ async def _receive(root, sessions, expected):
     with msv.demo["dialanine"] as other:
         other.title = "Second system"
         other.save_session("second.msv")
-    owner = threading.get_ident()
     rows = []
     for member, (count, digest) in sessions.items():
         path = Path(root) / member
         assert hashlib.sha256(path.read_bytes()).hexdigest() == digest
         with msv.demo["pentalanine"] as view:
-            previous = view.molsys
             view.annotations.add("original", atom_indices=[0], tag="original")
-            before = view.export_state()
-            for stage in ("reading_system", "checking_identity"):
-                reached = asyncio.Event()
-                stages = []
-
-                def observe(record, stage=stage, stages=stages, reached=reached):
-                    assert owner == threading.get_ident()
-                    stages.append(record["stage"])
-                    if record["stage"] == stage:
-                        reached.set()
-
-                pending = asyncio.create_task(msv.load_session_async(path, view=view, on_progress=observe))
-                await asyncio.wait_for(reached.wait(), 90)
-                reader = view._opening.worker
-                assert not reader.done() and view.molsys is previous
-                if stage == "reading_system":
-                    pending.cancel()
-                else:
-                    await msv.load_session_async("second.msv", view=view)
-                try:
-                    await pending
-                except asyncio.CancelledError:
-                    pass
-                else:
-                    raise AssertionError("An obsolete session reached the destination.")
-                await asyncio.wait_for(asyncio.gather(asyncio.wrap_future(reader), return_exceptions=True), 90)
-                assert view._opening is None
-                if stage == "reading_system":
-                    assert view.molsys is previous and view.export_state() == before
-                else:
-                    assert view.title == "Second system" and view.molsys.get_n_atoms() == 22
-                rows.append({"atoms": count, "interrupted_at": stage, "stages": stages.copy()})
+            rows.append({"atoms": count, **await _interrupt(view, path, "reading_system")})
+            rows.append({"atoms": count, **await _interrupt(view, path, "checking_identity", "second.msv")})
+            started = clock()
             assert await msv.load_session_async(path, view=view) is view
+            elapsed = (clock() - started) / 1e6
             assert view.molsys.get_n_atoms() == count and view.player.n_structures == 10
-            assert view.load_blocks and view.movie._timeline is not None and view._opening is None
-            rows.append({"atoms": count, "restored": True, "structures": view.player.n_structures})
+            assert view._opening is None and list(view.active_selection.atom_indices) == [5, 15]
+            with zipfile.ZipFile(path) as archive:
+                scene = json.loads(archive.read("state.json"))
+                assert view._structure_identity() == scene["structure"]
+                assert view._source_state_binding() == scene["sources"]["binding"]
+                assert json.loads(json.dumps(view.load_blocks)) == scene["sources"]["records"]
+                assert json.loads(json.dumps(view.movie.to_dict())) == json.loads(archive.read("movie.json"))
+            rows.append({"atoms": count, "restored": True, "structures": view.player.n_structures, "retry_ms": elapsed})
     assert _origins() == expected
     return rows
 
@@ -126,6 +182,7 @@ from pathlib import Path
 import hashlib, importlib, json, sys
 assert Path(sys.executable).resolve() == Path({sys.executable!r}).resolve()
 {inspect.getsource(_origins)}
+{inspect.getsource(_interrupt)}
 {inspect.getsource(_receive)}
 rows = await _receive({str(root.resolve())!r}, {SESSIONS!r}, {_origins()!r})
 print("C3_OK", json.dumps(rows))

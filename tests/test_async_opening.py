@@ -1,6 +1,7 @@
 """Opening a session prepares detached science before replacing an owner."""
 
 import asyncio
+import gc
 import json
 import threading
 import weakref
@@ -179,6 +180,35 @@ def test_studio_restoration_releases_preparation_and_only_replies_to_the_owner_m
             assert replies[-1]["ok"] and all(m["canvas_mount_id"] == "first" for m in replies)
 
     asyncio.run(run())
+
+
+def test_retired_opening_is_released_without_cyclic_collection(session):
+    from molsysviewer.viewer._opening import OpeningCancelled
+
+    async def run():
+        with msv.View() as view:
+            operations = []
+
+            def close_while_queued(record):
+                if record["stage"] == "queued":
+                    operations.append(weakref.ref(view._opening))
+                    view.close()
+
+            with pytest.raises(asyncio.CancelledError) as cancelled:
+                await msv.load_session_async(session, view=view, on_progress=close_while_queued)
+            await asyncio.sleep(0)
+            assert isinstance(cancelled.value.__cause__, OpeningCancelled)
+            assert view.closed and view._opening is None
+            [operation] = operations
+            assert operation() is None
+
+    enabled = gc.isenabled()
+    gc.disable()
+    try:
+        asyncio.run(run())
+    finally:
+        if enabled:
+            gc.enable()
 
 
 @pytest.mark.parametrize("replacement", ["session", "load", "close"])
