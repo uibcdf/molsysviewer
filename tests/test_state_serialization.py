@@ -1,5 +1,6 @@
 import json
 
+import numpy as np
 import pytest
 from molsysviewer.demo import demo
 
@@ -21,6 +22,17 @@ def test_export_state_returns_json_serializable_dict():
     serialized = json.dumps(state)
     restored = json.loads(serialized)
     assert restored["version"] == 2
+
+
+def test_state_preserves_literal_colours_and_detaches_nested_numeric_values():
+    with demo["pentalanine"] as view:
+        view._atom_color_layers["whole"] = {0: 0xABCDEF, 1: 0, 2: 0x112233}
+        view.trajectory_plot.show([np.float32(1.5)] * view.player.n_structures, tag="values")
+        first = view.export_state()
+        assert first["whole"]["color_layer"] == {"0": 0xABCDEF, "1": 0, "2": 0x112233}
+        assert json.loads(json.dumps(first, allow_nan=False)) == first
+        first["whole"]["color_layer"]["0"] = 0
+        assert view.export_state()["whole"]["color_layer"]["0"] == 0xABCDEF
 
 
 def test_tag_high_water_marks_round_trip_before_next_allocation():

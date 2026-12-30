@@ -175,20 +175,25 @@ class StateMixin:
             loaded.
         """
 
+        try:
+            import numpy as np
+        except ImportError:
+            np = None
+
         def _to_python(obj: Any) -> Any:
+            # History snapshots traverse large literal colour and identity
+            # arrays. Their built-in scalars already have the required type.
+            if type(obj) in (str, int, float, bool, type(None)):
+                return obj
             if isinstance(obj, dict):
                 return {k: _to_python(v) for k, v in obj.items()}
             if isinstance(obj, (list, tuple)):
                 return [_to_python(v) for v in obj]
-            try:
-                import numpy as np
-
-                if isinstance(obj, (np.integer,)):
+            if np is not None:
+                if isinstance(obj, np.integer):
                     return int(obj)
-                if isinstance(obj, (np.floating,)):
+                if isinstance(obj, np.floating):
                     return float(obj)
-            except ImportError:
-                pass
             return obj
 
         regions = []
