@@ -49,8 +49,11 @@ measured a 52.4% reduction for the larger binary sender with MolSysMT
 The [P6 cold tab profile](performance/cold_tabs_20261229.md) separates
 creation, native load, draw, activation and teardown on software.
 Pausing until the collection requests a draw blocked an earlier Movie
-draw request in the probe. Keep the current behaviour. MolSysViewer
-owns the hardware repeat and the remaining P6 window exercises.
+draw request in the probe. Keep the current behaviour. The
+[Vulkan repeat](performance/vulkan_tabs_20261229.md) covered the
+window exercises and 90 cold switches. The three p95 values were
+1.51–1.60 s. Investigate the section and pocket operations on the
+incoming mount. Physical presentation remains pending.
 
 The [P3 181L profile](performance/interaction_181l_20261229.md)
 checks picks and camera moves on software with Studio closed.

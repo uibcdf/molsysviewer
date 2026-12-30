@@ -6995,3 +6995,20 @@ trees. Each `live*` directory contains one JupyterLab observation
 and the process outcome. See `inputs.json` for source and module
 hashes and `checks.json` for test counts and setup exclusions.
 Run `python -B verify.py.txt` to reproduce `summary.json`.
+
+## December 29 Vulkan tabs and windows
+
+The [P6 observation](performance/vulkan_tabs_20261229.md#replay)
+uses `qualification/pre-1.0/2026-12-29-p6-tabs/`. Verify the
+[inventory](development_data.sha256) and all 30 entries. The
+directories `tabs`, `trace` and `prefix` hold three independent
+30-switch observations. The last two include the draw request
+timestamp and the last includes individual operation intervals.
+The inputs record the driver, package and provider revisions.
+Stable A and B labels replace the verified host identifiers.
+
+The window records cover both popup combinations, independent
+collections and recovery. The lifetime record covers 60 controllers.
+See `checks.json` for the setup exclusions and test counts.
+Run `verify.py.txt` with MolSysViewer on the Python path to repeat
+the three reductions and verify the window and lifetime summaries.

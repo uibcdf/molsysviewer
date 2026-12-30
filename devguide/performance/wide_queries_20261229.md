@@ -95,7 +95,8 @@ before counting and waits for native removal before freezing the
 next scene. A successful setup run also stays outside the sample.
 All three measured kernels reported the AnyWidget deprecation
 warning for the direct `render` export in OpenCASTp's RegionsPanel.
-The provider received the warning. Physical presentation remains
+OpenCASTp [resolved the warning](https://git.uibcdf.org/MolI/opencastp/issues/27#issuecomment-22832)
+in `36f73891` and repeated the same control. Physical presentation remains
 a separate check.
 
 ## Replay

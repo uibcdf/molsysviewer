@@ -84,9 +84,12 @@ Undo/Redo. The exporter reduced median history time by 34.4% on
 records the integrated MolSysMT query change and three OpenCASTp
 sessions. The first selection was slower than the second. Reverse
 the operation order and warm the capture to isolate the difference.
-Continue P6 with the [cold tab comparison](performance/cold_tabs_20261229.md)
-on the dedicated display and check docking, pinned and following
-windows, redisplay and recovery by endpoint.
+The [P6 Vulkan comparison](performance/vulkan_tabs_20261229.md)
+records 90 cold switches, docking, pinned and following windows,
+redisplay and recovery. All 60 lifetime controllers were released.
+The cold p95 remains above one second. Isolate section application
+on a fresh mount before optimizing the scene prefix. The monitor
+was disconnected. Repeat presentation checks with the display attached.
 Repeat C1 on the dedicated GPU with the same provider on both sides.
 Verify first draw and pick, the visible response to cancellation, late
 events and renderer disposal with binary delivery and fallback.
