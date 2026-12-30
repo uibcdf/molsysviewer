@@ -80,8 +80,13 @@ software previews. Repeat with a physical display for presentation.
 The [P5 study](performance/scientific_20261229.md) checks the
 scientific edit, stale publication, group selection, contacts and
 Undo/Redo. The exporter reduced median history time by 34.4% on
-104856 coloured atoms. Next profile the wide query with 22495
-distinct relations and test add-on responsiveness and cancellation.
+104856 coloured atoms. The [P5 follow-up](performance/wide_queries_20261229.md)
+records the integrated MolSysMT query change and three OpenCASTp
+sessions. The first selection was slower than the second. Reverse
+the operation order and warm the capture to isolate the difference.
+Continue P6 with the [cold tab comparison](performance/cold_tabs_20261229.md)
+on the dedicated display and check docking, pinned and following
+windows, redisplay and recovery by endpoint.
 Repeat C1 on the dedicated GPU with the same provider on both sides.
 Verify first draw and pick, the visible response to cancellation, late
 events and renderer disposal with binary delivery and fallback.

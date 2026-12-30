@@ -6983,3 +6983,15 @@ Both history cases have three initial samples and three repeats with
 the `new-` prefix. The two `history-*` records and `history.py.txt`
 describe the stage profiles. See `inputs.json` for hashes and
 `checks.json` for the focused tests.
+
+### December 29 wide queries and OpenCASTp
+
+The [P5 follow-up](performance/wide_queries_20261229.md#replay) uses
+`qualification/pre-1.0/2026-12-29-p5-query/`. Check the
+[inventory](development_data.sha256) and all 24 entries.
+The `reuse*` and `churn*` records contain the profiles.
+The `control*` and `final*` records compare the two MolSysMT
+trees. Each `live*` directory contains one JupyterLab observation
+and the process outcome. See `inputs.json` for source and module
+hashes and `checks.json` for test counts and setup exclusions.
+Run `python -B verify.py.txt` to reproduce `summary.json`.

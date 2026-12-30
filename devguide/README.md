@@ -820,6 +820,7 @@ Measured evidence, not estimates. Each records the command that reproduces it.
 - [Movie and trajectory navigation](performance/trajectory_20261229.md)
   — previews, linked plots, dynamic region activation, cache and transport.
 - [Scientific operations and history](performance/scientific_20261229.md)
+- [Wide queries and OpenCASTp cancellation](performance/wide_queries_20261229.md)
   — contact queries, selection, edits, stale results and checkpoint costs.
 - [HP35 session recovery and structure delivery](performance/hp35_sender_20261229.md)
   — Movie with the integrated reader and independent measurements of both Python transport routes.

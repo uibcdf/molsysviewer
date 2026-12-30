@@ -74,9 +74,12 @@ the physical display. Keep the 1000 ms test budget explicit.
 The [P5 study](performance/scientific_20261229.md) separates
 calculation, publication, drawing, selection, history and a
 single-frame edit. It records a 34.4% median reduction in the
-literal-colour case. Profile queries with many distinct relations,
-then measure the add-on result, subscriptions, responsiveness
-and cancellation during a slow scientific operation.
+literal-colour case. The [P5 follow-up](performance/wide_queries_20261229.md)
+records the wide query improvement in MolSysMT and the OpenCASTp
+result, subscriptions, selection and cancellation with a held
+worker. Repeat with reversed order and a warmed capture to isolate
+first-use latency. Measure contention during active calculation
+separately from the held worker.
 For fresh measurements [verify the unit provider](units_and_quantities.md#checking-the-unit-provider)
 before and after loading a structure. Keep earlier inputs separate.
 Keep event delivery and frame scheduling separate from native work.
