@@ -252,6 +252,7 @@ def test_safe_browser_summary_bounds_input_and_distinguishes_missing_evidence(tm
     ("profile", "outcome"),
     [
         ("collection-stages", "diagnostic"),
+        ("collection-gpu-stages", "diagnostic"),
         ("collection-stages", "budget_exceeded"),
         ("collection-budget", "budget_exceeded"),
     ],

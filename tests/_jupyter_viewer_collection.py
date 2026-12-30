@@ -120,4 +120,12 @@ print('PINNED_PLAYBACK')
 B.player.pause()
 print('STOPPED')
 """,
+        """
+owner.close()
+destination.close()
+for member in (A, B, reference):
+    member.close()
+assert owner.closed and destination.closed and all(v.closed for v in (A, B, reference))
+print('OUTPUTS_RELEASED')
+""",
     ]

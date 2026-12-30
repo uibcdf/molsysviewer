@@ -261,17 +261,29 @@ def tab_intervals(rows):
             f"Incomplete or unordered stages at switch {i + 1}",
         )
         previous = stamps[-1]
-        yield {
+        intervals = {
             **{f"{a}_to_{b}": round(trace[b] - trace[a], 3) for a, b in pairwise(_TAB_TIMELINE)},
             "click_to_active": round(trace["active"] - trace["click"], 3),
         }
+        if "received" in trace:
+            received = trace["received"]
+            _require(
+                type(received) in (float, int) and trace["created"] <= received <= trace["wait"],
+                f"Invalid draw request at switch {i + 1}",
+            )
+            # A request may arrive while the earlier scene prefix is still loading.
+            intervals["loaded_to_received"] = round(received - trace["loaded"], 3)
+            intervals["received_to_wait"] = round(trace["wait"] - received, 3)
+        yield intervals
 
 
-def _launch(folder: Path, *, tabs, stages=False):
+def _launch(folder: Path, *, tabs, stages=False, gpu_stages=False):
     cmd = _read(folder / "command-result.json")
     inputs = _read(folder / "baseline-inputs.json")
     report = _read(folder / "observations.json")
     profile = "collection-stages" if stages else "collection-budget" if tabs else "scale-baseline"
+    if gpu_stages:
+        profile = "collection-gpu-stages"
     _require(cmd["profile"] == profile, "Wrong receiving profile")
     _require(REQUIRED_MODULES <= inputs["modules"].keys(), "Missing module identity")
     cleanup = cmd["process_cleanup"]
@@ -285,10 +297,12 @@ def _launch(folder: Path, *, tabs, stages=False):
     )
     renderer = report["renderer"] if tabs else report["open"]["native"]["renderer"]
     software = any(name in renderer.lower() for name in ("llvmpipe", "swiftshader"))
-    if stages:
+    if stages and not gpu_stages:
         _require(tabs and software, "Expected a software renderer")
     else:
         _require(not software and "RTX 2080 Ti" in renderer and "NVIDIA" in renderer, "Unexpected renderer")
+        if gpu_stages:
+            _require("Vulkan" in renderer, "Expected the Vulkan renderer")
     identity = {
         "node": cmd["node_runtime"]["sha256"],
         "chrome": report["chrome"],
@@ -341,13 +355,14 @@ def _preparation(kernel, version, cached):
     }
 
 
-def summarize_stages(root: Path):
-    """Validate all 30 cold switches. Software timings cannot meet the GPU gate."""
-    identity, peaks, report = _launch(root, tabs=True, stages=True)
+def summarize_stages(root: Path, *, gpu=False):
+    """Validate all 30 cold switches against the requested diagnostic renderer."""
+    identity, peaks, report = _launch(root, tabs=True, stages=True, gpu_stages=gpu)
     preparation = _preparation(report["kernel"], 1, False)
     switches = cold_switches(report, peaks["browser_rss"])
     _require(switches["webgl_bytes"] <= WEBGL_LIMIT, "WebGL allocation exceeded the stop limit")
     samples = list(tab_intervals(report["draws"]))
+    _require(all(sample.keys() == samples[0].keys() for sample in samples), "Incomplete draw request trace")
     timings = {}
     for field in samples[0]:
         series = sorted(sample[field] for sample in samples)
@@ -443,6 +458,13 @@ if __name__ == "__main__":
         const=summarize_stages,
         dest="reduce",
         help="Inspect the 181L software tab stages.",
+    )
+    mode.add_argument(
+        "--gpu-stages",
+        action="store_const",
+        const=lambda root: summarize_stages(root, gpu=True),
+        dest="reduce",
+        help="Inspect the 181L RTX 2080 Ti tab stages.",
     )
     parser.set_defaults(reduce=summarize)
     args = parser.parse_args()

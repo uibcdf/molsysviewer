@@ -19,7 +19,7 @@ from pathlib import Path
 from urllib.error import URLError
 from urllib.request import Request, urlopen
 
-_TAB_PROFILES = ("collection-budget", "collection-stages")
+_TAB_PROFILES = ("collection-budget", "collection-stages", "collection-gpu-stages")
 _STUDIO_PROFILES = ("studio-interaction", "studio-layers", "studio-comparison")
 _LAYERED_CANVAS = ("interaction-layers", "interaction-comparison")
 _STARTUP_PROFILES = ("startup", "interaction", *_LAYERED_CANVAS, *_STUDIO_PROFILES)
@@ -92,7 +92,7 @@ def _safe_browser_summary(path: Path, *, profile: str | None = None) -> dict:
     except (ValueError, UnicodeError, RecursionError):
         return {"status": "unavailable", "reason": "invalid"}
     if isinstance(report, dict) and profile in _TAB_PROFILES:
-        expected = "diagnostic" if profile == "collection-stages" else "passed"
+        expected = "passed" if profile == "collection-budget" else "diagnostic"
         if report.get("outcome") in (expected, "budget_exceeded"):
             return {"status": "available", "outcome": report["outcome"]}
         if report.get("outcome") != "failed":
@@ -811,6 +811,7 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
                 "movie-timing": "movie-story",
                 "scale-baseline": "scale-movie",
                 "collection-stages": "collection-budget",
+                "collection-gpu-stages": "collection-budget",
                 "result-plot-routing": "result-plots",
                 "result-plot-destinations": "result-plots",
             }.get(profile, profile)
@@ -921,6 +922,7 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
                     "collection-mixed": "_jupyter_viewer_collection.mjs",
                     "collection-budget": "_jupyter_viewer_collection.mjs",
                     "collection-stages": "_jupyter_viewer_collection.mjs",
+                    "collection-gpu-stages": "_jupyter_viewer_collection.mjs",
                     "collection-docs": "_jupyter_viewer_collection.mjs",
                     "site-picks": "_jupyter_site_picks.mjs",
                     "point-placement": "_jupyter_point_placement.mjs",
@@ -955,8 +957,9 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
                 "addon-timing": 300,
                 "png": 360,
                 "collection-lifetime": 420,
-                # Thirty fresh WebGL contexts on the software renderer.
+                # Thirty fresh WebGL contexts with stage instrumentation.
                 "collection-stages": 420,
+                "collection-gpu-stages": 420,
             }.get(profile, 240)
             if profile == "cycles-movie" and env.get("MOLSYSVIEWER_CYCLES_MOVIE_TEST_FPS") == "24":
                 # This profile starts from 72 uncached projects and replays the

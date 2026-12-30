@@ -177,6 +177,25 @@ def test_software_stages_cannot_substitute_for_hardware(tmp_path, profile, rende
         _launch(tmp_path, tabs=True, stages=stages)
 
 
+def test_gpu_stage_diagnostics_require_matching_profile_and_renderer(tmp_path):
+    cmd = dict(
+        profile="collection-gpu-stages",
+        state="completed",
+        exit_code=0,
+        browser_exit_code=0,
+        process_cleanup=dict(survivors=[], errors=[]),
+    )
+    (tmp_path / "command-result.json").write_text(json.dumps(cmd))
+    (tmp_path / "baseline-inputs.json").write_text(json.dumps(dict(modules=dict.fromkeys(REQUIRED_MODULES))))
+    (tmp_path / "observations.json").write_text(json.dumps(dict(renderer="llvmpipe", outcome="diagnostic")))
+    with pytest.raises(ValueError, match="renderer"):
+        _launch(tmp_path, tabs=True, stages=True, gpu_stages=True)
+    with pytest.raises(ValueError, match="profile"):
+        _launch(tmp_path, tabs=True, stages=True)
+    with pytest.raises(ValueError, match="profile"):
+        _launch(tmp_path, tabs=True)
+
+
 def test_cold_stages_follow_the_clicked_tab_and_previous_controller(switches):
     rows = switches["draws"]
     for i, row in enumerate(rows):
@@ -227,6 +246,34 @@ def test_cold_stages_follow_the_clicked_tab_and_previous_controller(switches):
         with pytest.raises(ValueError, match="switch 3"):
             list(tab_intervals(rows))
         rows[2]["trace"] = original
+
+
+def test_draw_request_can_arrive_during_the_previous_load(switches):
+    row = switches["draws"][0]
+    row["trace"] = dict(
+        serial=2,
+        retired=1,
+        host="B",
+        target="B",
+        click=0,
+        start=1,
+        created=2,
+        load=3,
+        received=5,
+        loaded=7,
+        wait=10,
+        drawn=11,
+        active=12,
+        dispose=13,
+        disposed=14,
+        sampled=15,
+    )
+    sample = next(tab_intervals([row]))
+    assert sample["loaded_to_received"] == -2
+    assert sample["received_to_wait"] == 5
+    row["trace"]["received"] = 11
+    with pytest.raises(ValueError, match="draw request"):
+        next(tab_intervals([row]))
 
 
 def test_nearest_rank_and_distinct_switch_goals(switches):

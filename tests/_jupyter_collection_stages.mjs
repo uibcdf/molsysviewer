@@ -1,6 +1,6 @@
 /** Observe a cold mount without retaining any controller or notebook node in the trace. */
 export function installTabClock() {
-    const mounts = new WeakMap();
+    const mounts = new WeakMap(), listeners = new WeakMap();
     const now = () => performance.now();
     let count = 0, pending;
     window.addEventListener('click', event => {
@@ -20,6 +20,17 @@ export function installTabClock() {
             const controller = await create.apply(this, args);
             const host = controller.canvasHost.closest('[data-molsysviewer-collection-canvas]');
             const mount = { serial: ++count, start, created: now(), host: host?.dataset.molsysviewerCollectionCanvas };
+            mount.prefix = [];
+            // Observe the member's draw request independently of its queued application.
+            const incoming = message => {
+                if (message?.action !== 'draw_collection_mount') return;
+                if (mount.received !== undefined) throw Error('Repeated draw request for this mount');
+                mount.received = now();
+                mount.camera = Boolean(message.payload.camera);
+                controller.model.off('msg:custom', incoming);
+            };
+            controller.model.on('msg:custom', incoming);
+            listeners.set(controller, incoming);
             mounts.set(controller, mount);
             return controller;
         };
@@ -37,9 +48,24 @@ export function installTabClock() {
                 return value;
             };
         }
+        for (const method of ['handleMessage', 'setCameraSnapshot']) {
+            const original = Controller.prototype[method];
+            Controller.prototype[method] = async function (...args) {
+                const row = mounts.get(this);
+                if (!row || row.wait !== undefined) return original.apply(this, args);
+                const entry = {op: method === 'handleMessage' ? args[0]?.op : method, start: now()};
+                row.prefix.push(entry);
+                try {
+                    return await original.apply(this, args);
+                } finally {
+                    entry.end = now();
+                }
+            };
+        }
         const dispose = Controller.prototype.dispose;
         Controller.prototype.dispose = function (...args) {
             const old = mounts.get(this);
+            if (old) this.model.off('msg:custom', listeners.get(this));
             const start = now();
             const value = dispose.apply(this, args);
             if (old && pending) Object.assign(pending, { retired: old.serial, dispose: start, disposed: now() });

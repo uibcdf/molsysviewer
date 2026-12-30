@@ -10,13 +10,21 @@ const { chromium } = createRequire(`${config.viewer_root}/molsysviewer/js/packag
 const errors = [];
 let browser, stage = 'launch';
 try {
-    const gpu = config.profile === 'collection-budget';
-    const stages = config.profile === 'collection-stages';
+    const useVulkan = process.env.MOLSYSVIEWER_COLLECTION_VULKAN === '1';
+    const windows = useVulkan &&
+        ['collection-tabs', 'collection-popups', 'collection-mixed', 'viewer-collection'].includes(config.profile);
+    const gpuLifetime = useVulkan && config.profile === 'collection-lifetime';
+    const vulkan = config.profile === 'collection-gpu-stages' || windows || gpuLifetime;
+    const gpu = config.profile === 'collection-budget' || config.profile === 'collection-gpu-stages';
+    const stages = config.profile === 'collection-stages' || config.profile === 'collection-gpu-stages';
     const timed = gpu || stages;
     browser = await chromium.launch({ headless: true, executablePath: process.env.PW_CHROMIUM_BIN || undefined,
-        args: gpu ? ['--use-gl=angle', '--use-angle=gl-egl', '--disable-software-rasterizer']
+        args: vulkan ? ['--enable-gpu', '--use-gl=angle', '--use-angle=vulkan', '--enable-features=Vulkan',
+            '--disable-vulkan-surface', '--disable-software-rasterizer']
+            : gpu ? ['--use-gl=angle', '--use-angle=gl-egl', '--disable-software-rasterizer']
             : ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
     const page = await browser.newPage({ viewport: timed ? { width: 1920, height: 1080 } : { width: 1440, height: 1050 } });
+    const observer = windows ? await (await import('./_jupyter_collection_windows.mjs')).observeWindows(page, output) : null;
     if (stages) {
         const { installTabClock } = await import('./_jupyter_collection_stages.mjs');
         await page.addInitScript(installTabClock);
@@ -26,7 +34,8 @@ try {
         await page.addInitScript({ path: `${config.viewer_root}/devtools/e2e/comparison-hit.js` });
     }
     page.on('pageerror', error => errors.push([stage, String(error), String(error.cause ?? '')].join(' ')));
-    await page.addInitScript(({ lifetime, timed, stages }) => {
+    await page.addInitScript(({ lifetime, timed, stages, gpuLifetime }) => {
+        if (gpuLifetime) window.lifetimeRenderers = [];
         let runtime;
         // Jupyter can keep a detached output node alive. Neither the lifetime
         // list nor a lookup through that DOM node may own its controller.
@@ -60,6 +69,10 @@ try {
                         window.drawing = true;
                     }
                     const applied = await draw.call(this, frame, atoms, signal);
+                    if (gpuLifetime) {
+                        const gl = this.plugin.canvas3d.webgl.gl;
+                        window.lifetimeRenderers.push(gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL));
+                    }
                     if (timed) {
                         const nodes = [...document.querySelectorAll('[data-molsysviewer-canvas-output]')];
                         const controllers = nodes.map(node => window.collectionControllers.get(node));
@@ -89,7 +102,7 @@ try {
                 if (stages) window.traceCollection(Controller);
             },
         });
-    }, { lifetime: config.profile === 'collection-lifetime', timed, stages });
+    }, { lifetime: config.profile === 'collection-lifetime', timed, stages, gpuLifetime });
     await page.goto(`http://127.0.0.1:${config.port}/lab/tree/capture.ipynb?token=${config.token}`,
         { waitUntil: 'domcontentloaded' });
     const cell = index => page.locator('.jp-NotebookPanel:visible .jp-Cell').nth(index);
@@ -102,6 +115,7 @@ try {
         await page.getByRole('button', { name: /Run this cell and advance/ }).click();
     };
     const assertOutput = async (index, label, frame, atoms, collection = true) => {
+        const start = performance.now();
         const rootSelector = collection ? '[data-active-view-id]' : '[data-molsysviewer-presentation-surface]';
         const root = cell(index).locator(rootSelector);
         await root.waitFor();
@@ -120,6 +134,7 @@ try {
                 && controller.plugin.canvas3dContext.canvas.getBoundingClientRect().width > 0;
         }, { index, rootSelector, frame, atoms });
         await root.locator('canvas').first().waitFor();
+        if (observer) await observer.surface(page, {index, label, frame, atoms}, start);
     };
     const clear = async index => {
         await cell(index).locator('.cm-content').click();
@@ -458,7 +473,7 @@ try {
         assert.ok(initial.sites.flat().every(Number.isFinite));
         assert.equal(initial.controllers, 1);
         assert.equal(initial.runtime, inputs.runtime);
-        assert.match(renderer, stages ? /llvmpipe|SwiftShader/i : /NVIDIA.*RTX 2080 Ti/);
+        assert.match(renderer, vulkan ? /Vulkan.*NVIDIA.*RTX 2080 Ti/ : gpu ? /NVIDIA.*RTX 2080 Ti/ : /llvmpipe|SwiftShader/i);
         for (let index = 0; index < 30; index++) {
             const name = index % 2 ? 'A' : 'B';
             const started = performance.now();
@@ -537,6 +552,7 @@ try {
             await canvas.locator('#molsysviewer-pop').press('n');
         }
         await popout.waitFor();
+        if (observer) await observer.dock(canvas);
         await execute(1);
         await confirm(1, 'TOOL');
         const tool = '[data-molsysviewer-addon-workspace-tab="dummy"][aria-current="page"]';
@@ -554,10 +570,12 @@ try {
         await target(panel, 'Renamed · Active tab B', 'Pin to view');
         assert.deepEqual([await endpoint(canvas), await endpoint(panel)], old);
         stage = 'follow canvas only';
+        const follow = performance.now();
         await set(canvas, 'follow');
         await target(canvas, 'Study · B', 'Follow active view');
         await canvas.locator('#molsysviewer-loading').waitFor({ state: 'detached' });
         assert.notEqual(await endpoint(canvas), old[0]);
+        if (observer) await observer.surface(canvas, 'follow', follow);
         assert.equal(await endpoint(panel), old[1]);
         stage = 'follow both';
         await set(panel, 'follow');
@@ -850,11 +868,20 @@ try {
             if (!retained.at(-1)) break;
         }
         assert.equal(await page.evaluate(() => window.retiredControllers.length), 60);
+        const gpuEvidence = {};
+        if (gpuLifetime) {
+            const renderers = await page.evaluate(() => window.lifetimeRenderers);
+            assert.equal(renderers.length, 60);
+            assert.equal(new Set(renderers).size, 1);
+            assert.match(renderers[0], /Vulkan.*NVIDIA.*RTX 2080 Ti/);
+            gpuEvidence.renderer = renderers[0];
+            gpuEvidence.draws = renderers.length;
+        }
         assert.equal(retained.at(-1), 0, `Live controllers after GC: ${retained}`);
         assert.equal(await page.locator('[data-molsysviewer-canvas-output]').count(), 0);
         assert.deepEqual(errors, []);
         await writeFile(`${output}/observations.json`, JSON.stringify({ outcome: 'passed', cycles: 30,
-            controllers: 60, remaining_canvases: 0, retained }));
+            controllers: 60, remaining_canvases: 0, retained, ...gpuEvidence }));
     } else {
     stage = 'implicit collection';
     await execute(0);
@@ -945,12 +972,20 @@ try {
     await cell(16).getByText('STOPPED', { exact: true }).waitFor();
     await page.waitForFunction(node => !window.collectionControllers.get(node).trajectory.getTrajectoryState().isPlaying,
         await pinned.elementHandle());
+    if (observer) {
+        stage = 'release the pinned and collection outputs';
+        for (const index of [1, 5, 6, 8]) await clear(index);
+        await execute(17);
+        await cell(17).getByText('OUTPUTS_RELEASED', { exact: true }).waitFor();
+        await page.waitForFunction(() => !window.liveSurfaces().length);
+    }
     assert.equal(await page.locator('.jp-OutputArea-error').count(), 0);
     assert.deepEqual(errors, []);
     await writeFile(`${output}/observations.json`, JSON.stringify({ outcome: 'passed', frames: [0, 2, 0],
         pinned: true, follower: true, redisplayed: true, transferred: true, cancelled: true, capture_cells: [6],
         failed_restore: true, retried_frame: 5, playback_clocks: 1 }));
     }
+    if (observer) await observer.finish();
 } catch (error) {
     console.error(stage, error, errors);
     process.exitCode = 1;
