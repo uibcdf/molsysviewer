@@ -28,8 +28,17 @@ def _observe_identity(restored):
     assert origins == _expected, (origins, _expected)
     hashes = {{name: hashlib.sha256(Path(path).read_bytes()).hexdigest() for name, path in origins.items()}}
     assert hashes == _fingerprints, (hashes, _fingerprints)
-    return {{'python': sys.version, 'executable': sys.executable, 'modules': origins,
-             'module_sha256': hashes, 'native_sha256': hashes['molsysmt._rust'], 'restored': restored}}
+    result = {{'python': sys.version, 'executable': sys.executable, 'modules': origins,
+              'module_sha256': hashes, 'native_sha256': hashes['molsysmt._rust'], 'restored': restored}}
+    if 'molsysviewer.viewer._movie_playback' in origins:
+        import os
+        from importlib.metadata import version
+        from packaging.version import Version
+        units = msv.pyunitwizard.__version__
+        if Version(units) != Version(version('pyunitwizard')) or Version(units) < Version('0.29.7'):
+            raise ValueError('Inconsistent PyUnitWizard in the Movie kernel')
+        result.update(pyunitwizard=units, runtime=view.widget.runtime_bundle_digest, pid=os.getpid())
+    return result
 
 def _receive(view, context, restored):
     _owner.enter_context(view)

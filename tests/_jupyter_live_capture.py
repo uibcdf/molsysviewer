@@ -33,6 +33,8 @@ _PROFILES = (
     "png",
     "movie",
     "movie-story",
+    "movie-timing",
+    "trajectory-timing",
     "scale-movie",
     "scale-movie-mount",
     "scale-baseline",
@@ -639,6 +641,8 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
         elif profile in {
             "movie",
             "movie-story",
+            "movie-timing",
+            "trajectory-timing",
             "result-plots",
             "result-plot-routing",
             "result-plot-destinations",
@@ -733,8 +737,28 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
                 )
             if profile == "collection-mixed":
                 modules += ("molsysviewer_opencastp._runtime", "molsysviewer_molsysmt.tools")
+            if profile == "trajectory-timing":
+                modules += (
+                    "molsysviewer.widget",
+                    "molsysviewer.player",
+                    "molsysviewer.trajectory_plot",
+                    "molsysviewer.viewer.regions",
+                    "molsysviewer.viewer.scene",
+                    "molsysmt.basic.select",
+                )
             if profile == "movie-story":
                 modules += ("imageio", "imageio_ffmpeg")
+            elif profile == "movie-timing":
+                modules += (
+                    "imageio",
+                    "molsysviewer.widget",
+                    "molsysviewer.viewer.movie",
+                    "molsysviewer.viewer._movie_playback",
+                    "molsysviewer.viewer._movie_seek",
+                    "molsysviewer.viewer.visual_capture",
+                    "molsysviewer.interactions",
+                    "molsysviewer.player",
+                )
             elif profile == "cycles":
                 modules += ("molsysviewer.viewer._cycles_studio", "molsysviewer._private.cycles_worker")
             elif profile == "cycles-linked":
@@ -760,6 +784,7 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
             fixture_profile = {
                 **dict.fromkeys(_STARTUP_PROFILES, "startup"),
                 "scale-movie-mount": "scale-movie",
+                "movie-timing": "movie-story",
                 "scale-baseline": "scale-movie",
                 "collection-stages": "collection-budget",
                 "result-plot-routing": "result-plots",
@@ -852,6 +877,8 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
                     "png": "_jupyter_live_capture.mjs",
                     "movie": "_jupyter_live_capture.mjs",
                     "movie-story": "_jupyter_live_capture.mjs",
+                    "movie-timing": "_jupyter_live_capture.mjs",
+                    "trajectory-timing": "_jupyter_live_capture.mjs",
                     "scale-movie": "_jupyter_scale_movie.mjs",
                     "scale-movie-mount": "_jupyter_scale_movie.mjs",
                     "scale-baseline": "_jupyter_scale_movie.mjs",
@@ -896,6 +923,8 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
                 **dict.fromkeys(_STUDIO_PROFILES, 720),
                 "full": 420,
                 "movie-story": 360,
+                "movie-timing": 660,
+                "trajectory-timing": 480,
                 "png": 360,
                 "collection-lifetime": 420,
                 # Thirty fresh WebGL contexts on the software renderer.
@@ -906,7 +935,7 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
                 # verified films through the API after a real Studio cancellation.
                 result["browser_timeout_seconds"] = 420
             deadline = time.monotonic() + result["browser_timeout_seconds"]
-            if profile in ("scale-baseline", *_TAB_PROFILES, *_STARTUP_PROFILES):
+            if profile in ("trajectory-timing", "movie-timing", "scale-baseline", *_TAB_PROFILES, *_STARTUP_PROFILES):
                 result["peak_bytes"] = {"process_rss": 0, "tree_rss": 0, "samples": 0}
             while browser.poll() is None:
                 if _track_owned_processes(owned):

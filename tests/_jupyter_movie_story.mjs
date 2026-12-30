@@ -29,6 +29,15 @@ export async function receiveJupyterMovieStory({ browser, page, kernel, config, 
 
     report.movie_story_cases = 0;
     const originalId = await bindDisplayedController();
+    if (config.profile === "movie-timing") {
+        const { measure } = await import("./_jupyter_movie_timing.mjs");
+        phase("Movie timing");
+        await measure(page, operation, kernel, config.output, originalId);
+        assert.equal(await kernel("_owner.close()\nprint('MSV_CAPTURE_JSON '+json.dumps(view.closed))"), true);
+        await page.waitForFunction(() => window.__captureControllers.every(c => c.disposed));
+        report.movie_story_cases++;
+        return;
+    }
     const { metadata, snapshots, exports } = await receiveMovieStory(page, operation, phase);
     report.movie_story_cases++;
 

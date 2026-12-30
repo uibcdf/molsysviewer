@@ -9,11 +9,91 @@ from runpy import run_path
 
 import numpy as np
 import pytest
+from devtools.benchmarks.movie_receiving import _frame, _row, _stats
+from devtools.benchmarks.trajectory_receiving import _row as check_trajectory
 from molsysviewer._pyunitwizard import puw
 from molsysviewer.interactions import _analysis_signature
 
 import molsysviewer as msv
 from tests._movie_story import ANALYSIS, DEFAULT_ANALYSIS, TIMES, make_story_view
+
+
+def test_movie_timing_tracks_edges_and_keeps_first_two_seeks():
+    assert [_frame(t) for t in (0, 1499.99, 1500, 1999.99, 2000, 2499.99, 2500, 3000)] == [0, 0, 1, 1, 2, 2, 0, 0]
+    assert _stats([1000, 900, *range(100)]) == {"first": [1000, 900], "median": 49.5, "p95": 94, "maximum": 99}
+    with pytest.raises(ValueError, match="steady"):
+        _stats(list(range(101)))
+
+
+def test_movie_timing_needs_the_draw_and_the_correct_empty_contact_state():
+    positions = [[[0, 0, 0], [3, 0, 0]], [[0, 0, 0], [103, 0, 0]], [[0, 0, 0], [3, 0, 0]]]
+    context = {"distances_nm": [0.3, 10.3, 0.3]}
+    row = dict(
+        active=True,
+        request=1,
+        draw={"at": 2, "frame": 2},
+        reply=3,
+        frame=2,
+        plot=2,
+        bytes=10,
+        status="unevaluated",
+        count=0,
+        links=0,
+        positions=positions[2],
+        distance=3,
+        readout="Structure 3 of 3; index 2; frame: 2 · y: 0.3; H-A distance (nm)",
+    )
+    _row(row, 2000, context, positions)
+    for change in (
+        {"status": "evaluated"},
+        {"plot": 0},
+        {"draw": {"at": 0, "frame": 2}},
+        {"draw": {"at": 2, "frame": 0}},
+        {"positions": positions[1]},
+        {"distance": 0.3},
+        {"readout": "stale"},
+        {"links": 1},
+        {"active": False},
+    ):
+        with pytest.raises(ValueError):
+            _row(dict(row, **change), 2000, context, positions)
+
+
+def test_plot_navigation_keeps_the_source_time_and_reference_frame():
+    xyz = [[i, 0, 0] for i in range(62)]
+    other = [[i, 0, 1] for i in range(62)]
+    source = dict(xyz=[xyz, xyz, other], values=[5, 5, 5], times=[10.0, 90.0, 40.0])
+    atoms = [1, 2, 3, 4]
+    row = dict(
+        stamp=1,
+        input=2,
+        applied=3,
+        draw=4,
+        next=5,
+        active=True,
+        target=1,
+        plot=1,
+        frame=1,
+        kernel=dict(index=1, mode="dynamic", atoms=atoms),
+        reference=2,
+        camera={},
+        partnerCamera={},
+        bytes=1,
+        atoms=atoms,
+        component=atoms,
+        xyz=xyz,
+        other=other,
+        readout="Structure 2 of 10; index 1; x: 90 · y: 5; Distance (Å)",
+    )
+    assert check_trajectory(row, source, 0, 0) == 0
+    for change in (
+        dict(other=xyz),
+        dict(component=[1]),
+        dict(applied=5),
+        dict(readout=row["readout"].replace("90", "20")),
+    ):
+        with pytest.raises(ValueError):
+            check_trajectory(dict(row, **change), source, 0, 0)
 
 
 def test_story_uses_native_candidates_explicit_controls_and_evaluated_coverage(tmp_path):

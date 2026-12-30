@@ -281,6 +281,21 @@ def receive_movie_story(view, context, work, identity, *, evidence=None):
                 "frame": view.player.index,
                 "origin": identity,
             }
+        elif action == "pause":
+            import asyncio
+
+            task = asyncio.create_task(view.movie.play_async(loop=True, timeout=30))
+            try:
+                async with asyncio.timeout(30):
+                    while not task.done() and (view.movie._playback is None or view.movie._playback.last is None):
+                        await asyncio.sleep(0.01)
+                sample = await view.movie.pause_async()
+                assert sample == await task
+                result = {"ok": True, "sample": sample, "pending": len(view._frontend_requests._pending)}
+            finally:
+                if not task.done():
+                    task.cancel()
+                    await asyncio.gather(task, return_exceptions=True)
         elif action == "references":
             references = [imageio.imread(base64.b64decode(uri.split(",", 1)[1]))[:, :, :3] for uri in event["images"]]
             assert len(references) == 6

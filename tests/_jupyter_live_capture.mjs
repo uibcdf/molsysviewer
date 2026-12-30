@@ -330,10 +330,14 @@ try{
  await page.waitForFunction(()=>window.jupyterapp?.shell.currentWidget?.sessionContext.session?.kernel);
  stage='plain-kernel baseline';await kernel("import json; print('MSV_CAPTURE_JSON '+json.dumps(True))");
  report.plain_kernel_page_errors=report.page_errors.length;
- if(config.profile==='movie-story')stage='Movie story launch';
+ if(config.profile==='movie-story'||config.profile==='movie-timing')stage='Movie story launch';
  if(config.profile==='cycles'||config.profile==='cycles-movie')stage='Cycles launch';
  await cell.locator('.cm-content').click();await page.getByRole('button',{name:/Run this cell and advance/}).click();
- if(config.profile==='movie-story'){
+ if(config.profile==='trajectory-timing'){
+  const {measureTrajectory}=await import('./_jupyter_trajectory_timing.mjs');
+  stage='Trajectory timing';
+  await measureTrajectory(page,kernel,config.output);
+ }else if(config.profile==='movie-story'||config.profile==='movie-timing'){
   await cell.locator('[data-molsysviewer-canvas-output] canvas').waitFor();
   await receiveJupyterMovieStory({browser,page,kernel,config,report,setStage:value=>{stage=value;}});
  }else if(config.profile==='cycles'){
