@@ -96,10 +96,12 @@ The [P6 Vulkan comparison](performance/vulkan_tabs_20261229.md)
 records 90 cold switches, docking, pinned and following windows,
 redisplay and recovery. All 60 lifetime controllers were released.
 The section experiment saved about 170 ms in the handler. The
-complete cold switch p95 stayed near 1.5 s. Keep the current
-initial section path and inspect the incoming scene through the
-verified draw. The monitor was disconnected. Repeat presentation
-checks with the display attached.
+complete cold switch p95 stayed near 1.5 s. The [December 30 study](performance/cold_tab_work_20261230.md)
+separates the verified draw from activation, disposal and
+sampling. The three trace p95 values through draw were 1.17–1.22 s.
+The initial camera commit and section update remain the main
+investigation points. Keep the current path. The monitor was
+disconnected. Repeat presentation checks with the display attached.
 Repeat C1 on the dedicated GPU with the same provider on both sides.
 Verify first draw and pick, the visible response to cancellation, late
 events and renderer disposal with binary delivery and fallback.

@@ -15,6 +15,7 @@ from devtools.benchmarks.opening_baseline import (
     cold_switches,
     phase_times,
     tab_intervals,
+    tab_work_intervals,
 )
 
 
@@ -271,6 +272,17 @@ def test_draw_request_can_arrive_during_the_previous_load(switches):
     sample = next(tab_intervals([row]))
     assert sample["loaded_to_received"] == -2
     assert sample["received_to_wait"] == 5
+    row["trace"]["prefix"] = [dict(op="layer", start=7, end=8), dict(op="layer", start=9, end=10)]
+    assert tab_work_intervals(row) == {
+        "click_to_drawn": 11,
+        "click_to_sampled": 15,
+        "prefix_gaps": 1,
+        "prefix_work": 2,
+        "op:layer": 2,
+    }
+    row["trace"]["prefix"][1]["start"] = 7
+    with pytest.raises(ValueError, match="operation order"):
+        tab_work_intervals(row)
     row["trace"]["received"] = 11
     with pytest.raises(ValueError, match="draw request"):
         next(tab_intervals([row]))

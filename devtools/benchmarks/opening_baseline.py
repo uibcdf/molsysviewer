@@ -355,7 +355,46 @@ def _preparation(kernel, version, cached):
     }
 
 
-def summarize_stages(root: Path, *, gpu=False):
+def tab_work_intervals(row):
+    """Partition the ordered scene prefix, excluding nested handler timings."""
+    trace = row["trace"]
+    prefix = trace.get("prefix")
+    _require(isinstance(prefix, list) and prefix, "Missing scene operations")
+    cursor = trace["loaded"]
+    gaps = 0
+    operations = {}
+    for entry in prefix:
+        op, start, end = entry.get("op"), entry.get("start"), entry.get("end")
+        _require(
+            isinstance(op, str)
+            and op
+            and type(start) in (int, float)
+            and type(end) in (int, float)
+            and cursor <= start <= end <= trace["wait"],
+            "Invalid scene operation order",
+        )
+        gaps += start - cursor
+        operations[op] = operations.get(op, 0) + end - start
+        cursor = end
+    gaps += trace["wait"] - cursor
+    return {
+        "click_to_drawn": trace["drawn"] - trace["click"],
+        "click_to_sampled": trace["sampled"] - trace["click"],
+        "prefix_gaps": gaps,
+        "prefix_work": sum(operations.values()),
+        **{f"op:{key}": value for key, value in operations.items()},
+    }
+
+
+def _summarize_intervals(samples):
+    timings = {}
+    for field in samples[0]:
+        series = sorted(sample[field] for sample in samples)
+        timings[field] = {"median": round(median(series), 3), "p95": round(series[ceil(0.95 * SWITCHES) - 1], 3)}
+    return timings
+
+
+def summarize_stages(root: Path, *, gpu=False, work=False):
     """Validate all 30 cold switches against the requested diagnostic renderer."""
     identity, peaks, report = _launch(root, tabs=True, stages=True, gpu_stages=gpu)
     preparation = _preparation(report["kernel"], 1, False)
@@ -363,17 +402,19 @@ def summarize_stages(root: Path, *, gpu=False):
     _require(switches["webgl_bytes"] <= WEBGL_LIMIT, "WebGL allocation exceeded the stop limit")
     samples = list(tab_intervals(report["draws"]))
     _require(all(sample.keys() == samples[0].keys() for sample in samples), "Incomplete draw request trace")
-    timings = {}
-    for field in samples[0]:
-        series = sorted(sample[field] for sample in samples)
-        timings[field] = {"median": round(median(series), 3), "p95": series[ceil(0.95 * SWITCHES) - 1]}
-    return {
+    result = {
         "identity": identity,
         "peaks": peaks,
         "preparation": preparation,
         "switches": {k: v for k, v in switches.items() if k not in ("target_met", "within_budget")},
-        "intervals_ms": timings,
+        "intervals_ms": _summarize_intervals(samples),
     }
+    if work:
+        intervals = [tab_work_intervals(row) for row in report["draws"]]
+        # Some operations run only on the first mount. Count their absence as zero.
+        keys = sorted({key for sample in intervals for key in sample})
+        result["work_ms"] = _summarize_intervals([{k: sample.get(k, 0) for k in keys} for sample in intervals])
+    return result
 
 
 def summarize_reuse(root: Path):
@@ -465,6 +506,13 @@ if __name__ == "__main__":
         const=lambda root: summarize_stages(root, gpu=True),
         dest="reduce",
         help="Inspect the 181L RTX 2080 Ti tab stages.",
+    )
+    mode.add_argument(
+        "--gpu-work",
+        action="store_const",
+        const=lambda root: summarize_stages(root, gpu=True, work=True),
+        dest="reduce",
+        help="Include the ordered scene work, gaps and verified draw for 181L on the RTX 2080 Ti.",
     )
     parser.set_defaults(reduce=summarize)
     args = parser.parse_args()

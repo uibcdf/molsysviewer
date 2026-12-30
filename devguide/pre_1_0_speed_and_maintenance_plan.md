@@ -54,8 +54,12 @@ draw request in the probe. Keep the current behaviour. The
 window exercises and 90 cold switches. The three p95 values were
 1.51–1.60 s. The [section experiment](performance/selection_section_20261229.md#the-cold-section)
 reduced the handler time with no consistent gain in switch p95.
-Investigate the incoming scene through the verified draw. Physical
-presentation remains pending.
+The [December 30 study](performance/cold_tab_work_20261230.md)
+measured 180 switches. The three primary series reached the verified
+draw at 1.17–1.22 s at p95. The complete check took 1.55–1.81 s.
+The synchronous initial commit and the component update for the
+section deserve separate comparisons. Physical presentation
+remains pending.
 
 The [P3 181L profile](performance/interaction_181l_20261229.md)
 checks picks and camera moves on software with Studio closed.

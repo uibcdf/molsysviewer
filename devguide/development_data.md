@@ -7114,3 +7114,23 @@ receipt retains the hashes and changed pixel counts in
 `pixels.json`. The diagnostic scripts in the receipt use fresh
 browsers, including deliberate losses on the original provider.
 Run them only with isolated graphics resources.
+
+## December 30 cold tab work
+
+The [P6 measurements](performance/cold_tab_work_20261230.md)
+use `qualification/pre-1.0/2026-12-30-cold-work/`. Check the
+[inventory](development_data.sha256) and all 54 entries. The
+six folders contain 30 switches each. `control` uses the standard
+observer. `trace1` through `trace3` include incoming messages and
+scene witnesses. `detail` and `commit` isolate the synchronous
+work during the initial fit. The original host identifiers were
+checked and replaced with A and B.
+
+The receipt records input and observer hashes, GPU sample counts,
+image digests, verified camera and clip states, controller release
+and process cleanup. The scratch observers are text files.
+From the checkout, set `R` to the verified directory and run
+`PYTHONPATH="$PWD" python -B "$R/verify.py.txt" | cmp - "$R/summary.json"`.
+The verifier repeats both reductions and checks the reference
+images by digest. Read the [replay instructions](performance/cold_tab_work_20261230.md#replay)
+for live measurements.
