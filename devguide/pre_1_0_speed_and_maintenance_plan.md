@@ -52,8 +52,10 @@ Pausing until the collection requests a draw blocked an earlier Movie
 draw request in the probe. Keep the current behaviour. The
 [Vulkan repeat](performance/vulkan_tabs_20261229.md) covered the
 window exercises and 90 cold switches. The three p95 values were
-1.51–1.60 s. Investigate the section and pocket operations on the
-incoming mount. Physical presentation remains pending.
+1.51–1.60 s. The [section experiment](performance/selection_section_20261229.md#the-cold-section)
+reduced the handler time with no consistent gain in switch p95.
+Investigate the incoming scene through the verified draw. Physical
+presentation remains pending.
 
 The [P3 181L profile](performance/interaction_181l_20261229.md)
 checks picks and camera moves on software with Studio closed.
@@ -80,9 +82,10 @@ single-frame edit. It records a 34.4% median reduction in the
 literal-colour case. The [P5 follow-up](performance/wide_queries_20261229.md)
 records the wide query improvement in MolSysMT and the OpenCASTp
 result, subscriptions, selection and cancellation with a held
-worker. Repeat with reversed order and a warmed capture to isolate
-first-use latency. Measure contention during active calculation
-separately from the held worker.
+worker. The [selection follow-up](performance/selection_section_20261229.md#selection-during-opencastp-work)
+reversed the order and measured warm capture and active calculation.
+The first selection still waited for acknowledgement. Separate the
+first native selection from the subsequent capture request.
 For fresh measurements [verify the unit provider](units_and_quantities.md#checking-the-unit-provider)
 before and after loading a structure. Keep earlier inputs separate.
 Keep event delivery and frame scheduling separate from native work.

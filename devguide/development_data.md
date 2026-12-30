@@ -7012,3 +7012,17 @@ collections and recovery. The lifetime record covers 60 controllers.
 See `checks.json` for the setup exclusions and test counts.
 Run `verify.py.txt` with MolSysViewer on the Python path to repeat
 the three reductions and verify the window and lifetime summaries.
+
+## December 29 selection and section timing
+
+The [P5 and P6 follow-up](performance/selection_section_20261229.md#repeat)
+uses `qualification/pre-1.0/2026-12-29-selection-section/`.
+Check the [inventory](development_data.sha256) and all 51 entries.
+The `reverse*`, `warm*` and `active*` folders hold the nine
+OpenCASTp observations. The `control` and `motion` folders
+hold the first comparison. Their counterparts with suffix `2`
+include the two pointer gestures. `inputs.json` records image
+digests after the original PNG comparisons, module hashes and
+the source revisions. The archived observers are scratch scripts.
+Review them before use. Run `verifyS.py.txt` with MolSysViewer
+on the Python path to reproduce `summary.json`.

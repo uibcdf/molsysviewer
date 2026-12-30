@@ -826,6 +826,7 @@ Measured evidence, not estimates. Each records the command that reproduces it.
   — Movie with the integrated reader and independent measurements of both Python transport routes.
 - [Cold 181L tabs in JupyterLab](performance/cold_tabs_20261229.md)
 - [Vulkan tabs and window recovery](performance/vulkan_tabs_20261229.md)
+- [First selection and cold section timing](performance/selection_section_20261229.md)
   — controller creation, activation, disposal and a Movie counterexample to pausing draw.
 - [HP35 interruption and transport lifetime](performance/opening_lifetime_20261228.md)
   — cancellation in IPython, binary delivery, fallback and memory after close.
