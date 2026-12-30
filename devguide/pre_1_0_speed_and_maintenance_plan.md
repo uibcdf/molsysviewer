@@ -87,7 +87,9 @@ reversed the order and measured warm capture and active calculation.
 The [first marked draw study](pending_bugs/first_selection_vulkan_context_loss.md)
 separates selection, renderer and reply timing. The software delay
 precedes the draw. The headless Vulkan context loss has a failing
-guard in #433. Resolve that boundary before attributing GPU latency.
+guard in #433. The [one-atom probe](pending_bugs/first_selection_vulkan_context_loss.md#minimal-reproduction)
+isolates the mask draw in the unmodified native renderer. Resolve
+that boundary before attributing GPU latency.
 For fresh measurements [verify the unit provider](units_and_quantities.md#checking-the-unit-provider)
 before and after loading a structure. Keep earlier inputs separate.
 Keep event delivery and frame scheduling separate from native work.

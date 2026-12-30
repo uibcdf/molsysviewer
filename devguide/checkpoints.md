@@ -88,8 +88,10 @@ The [first selection study](pending_bugs/first_selection_vulkan_context_loss.md)
 measured 1,021 ms between application and first marked draw on
 llvmpipe and 1.8 ms from that draw to the outgoing capture reply.
 On headless ANGLE Vulkan, [#433](https://git.uibcdf.org/MolI/molsysviewer/issues/433)
-reproduces even without OpenCASTp. Isolate the first failing native
-program and context transition. Keep the failing guard available.
+reproduces with one synthetic atom in unmodified Mol* 5.13.1.
+The [mask control](pending_bugs/first_selection_vulkan_context_loss.md#minimal-reproduction)
+isolated the trigger to `renderMarkingMask`. Inspect its framebuffer
+and program state. Keep both failing guards and the material control.
 The [P6 Vulkan comparison](performance/vulkan_tabs_20261229.md)
 records 90 cold switches, docking, pinned and following windows,
 redisplay and recovery. All 60 lifetime controllers were released.

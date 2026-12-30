@@ -78,6 +78,73 @@ The corrected notebook was compiled before running the bare test.
 The software timing pilot predates the final reply checks.
 These attempts are excluded from the reported observations.
 
+## Minimal reproduction
+
+The [December 30 receipt](../development_data.md#december-30-minimal-marking-case)
+covers two independent reductions. In a notebook without OpenCASTp,
+selecting one atom in the complete 181L scene lost the context
+21 ms after the first marked draw. The same happened with a single
+atom extracted from the in-memory MolSys. That scene had one
+render object. Neither case requested a second capture. Starting
+without a warm capture reproduced the loss for both sizes. With
+no selection, the complete scene retained its context. With
+material colouring, the single selected atom retained its context.
+
+The [minimal native entry](../../molsysviewer/js/tests/perf/first-mark-native.ts)
+and [browser driver](../../molsysviewer/js/tests/perf/first-mark-native.mjs)
+at `1e65816a` use an unmodified Mol* 5.13.1 package. The browser
+receives a single synthetic carbon in a spacefill representation.
+The probe uses neither MolSysViewer nor Jupyter. The browser
+selected the atom and reported a marked draw in both modes.
+With the marking pass, the WebGL loss event followed 8.2 ms later.
+With material colouring the context survived the 1.5 s observation
+period. The driver writes the evidence before failing the guard.
+The marker buffer and draw callback establish the marking attempt.
+They do not establish pixel equivalence of the two styles.
+
+| Diagnostic change in a fresh native scene | Context lost |
+| --- | --- |
+| Original marking pass | Yes |
+| SMAA, FXAA or antialiasing off | Yes in each case |
+| Chromium Vulkan feature disabled, ANGLE Vulkan retained | Yes |
+| Skip the layer update | No |
+| Keep the mask, omit edge and overlay rendering and composition | Yes |
+| Omit only `renderMarkingMask` | No |
+| Omit depth rendering or pass no depth texture to the mask | Yes |
+| Disable the depth pass through native settings | Yes |
+| Use a mesh instead of the sphere impostor | Yes |
+
+The controls isolate the triggering path to the mask draw in
+`MarkingPass.updateLayer`. They do not identify a faulty shader
+or driver. The trace saw a marking draw before the edge, overlay
+and compositing calls. All reported a live context on entry.
+The context event arrived asynchronously. The mask-only control
+lost the context without the later linkage warnings, so those
+warnings alone cannot explain the initial failure. The diagnostic
+omissions change the image and stay outside the product.
+
+### Run the one-atom guard
+
+Use the same [headless device settings](../performance/vulkan_tabs_20261229.md#replay)
+and the verified PCI probe. From the checkout, use the installed
+npm dependencies and a fresh scratch directory `W`. The builder
+verifies the source hashes of all 1,034 native modules. The driver
+requires the actual ANGLE Vulkan renderer on the RTX 2080 Ti.
+Check the browser GPU process against the service and PCI device.
+The expected failure on this host is `Marking pass lost its context`.
+
+```bash
+node molsysviewer/js/scripts/build-molstar-probe.mjs \
+    molsysviewer/js/tests/perf/first-mark-native.ts \
+    "$PWD/molsysviewer/js/node_modules/molstar" "$W/probe.js" 5.13.1 iife Native
+node molsysviewer/js/tests/perf/first-mark-native.mjs "$W/probe.js" "$W/result.json"
+```
+
+Use the single atom to inspect the framebuffer, shader and draw
+state inside `renderMarkingMask`. Check the actual context event
+and retain the material control. An eventual correction must also
+pass the Jupyter guard with the intended visual effect.
+
 ## Reproduction and acceptance
 
 Use the [isolated P5 environment](../performance/wide_queries_20261229.md#replay)
@@ -101,9 +168,8 @@ atoms on frame zero, match both replies and dispose all controllers.
 Compare the original 181L and the case without the add-on. Keep
 the selected atom, camera, marker appearance and reply identity
 through a first selection and a repeated selection. Track context
-loss separately from ordinary request latency. The next diagnostic
-should identify the first failing native program and the browser
-context transition on a smaller headless scene.
+loss separately from ordinary request latency. The minimal native
+guard above reproduces the loss outside the notebook.
 
 For the software baseline use the [P5 replay](../performance/selection_section_20261229.md#repeat)
 with `MOLSYSVIEWER_ADDON_REVERSE=1`, `MOLSYSVIEWER_ADDON_WARM=1`,

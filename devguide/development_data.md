@@ -7044,3 +7044,17 @@ and reproduce `summary.json` from the receipt directory.
 sha256sum --check --quiet SHA256SUMS
 python -B verify.py.txt
 ```
+
+## December 30 minimal marking case
+
+The [one-atom reduction](pending_bugs/first_selection_vulkan_context_loss.md#minimal-reproduction)
+uses `qualification/pre-1.0/2026-12-30-minimal-mark/`.
+Check the [inventory](development_data.sha256) and all 36 entries.
+The six notebook folders contain the selection and context
+observations. The native records include the original comparison,
+antialiasing and compositor controls, the pass and mask probes,
+the trace and the checked guard. `inputs.json` includes the
+native source hashes, the bundle identities and GPU samples.
+The diagnostic scripts are text files. Review them before reuse.
+Run `python -B verify.py.txt` in the receipt directory to reproduce
+`summary.json`. A true value records context loss.
