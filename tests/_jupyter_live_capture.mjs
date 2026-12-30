@@ -333,7 +333,11 @@ try{
  if(config.profile==='movie-story'||config.profile==='movie-timing')stage='Movie story launch';
  if(config.profile==='cycles'||config.profile==='cycles-movie')stage='Cycles launch';
  await cell.locator('.cm-content').click();await page.getByRole('button',{name:/Run this cell and advance/}).click();
- if(config.profile==='trajectory-timing'){
+ if(config.profile==='scientific-timing'){
+  const {measureScience}=await import('./_jupyter_scientific_timing.mjs');
+  stage='Scientific timing';
+  await measureScience(page,kernel,config.output);
+ }else if(config.profile==='trajectory-timing'){
   const {measureTrajectory}=await import('./_jupyter_trajectory_timing.mjs');
   stage='Trajectory timing';
   await measureTrajectory(page,kernel,config.output);
