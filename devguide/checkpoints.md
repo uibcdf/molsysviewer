@@ -72,8 +72,11 @@ verified the changed hit targets, synchronized camera draws and
 atom centres in the frustum. On software, zoom spent most of its
 time waiting for event delivery. Keep P3 open for sustained input,
 physical presentation, dropped frames and pixel review. While the
-display is disconnected, continue with P4 trajectory transport and
-Movie, separating requested, applied and displayed frames.
+display is disconnected, use the [P4 study](performance/trajectory_20261229.md)
+for trajectory transport and Movie. The corrected runtime opens the
+dynamic region and comparison together. Follow up the 25 ms fallback,
+keyboard input and the two intermediate states skipped in all three
+software previews. Repeat with a physical display for presentation.
 Repeat C1 on the dedicated GPU with the same provider on both sides.
 Verify first draw and pick, the visible response to cancellation, late
 events and renderer disposal with binary delivery and fallback.

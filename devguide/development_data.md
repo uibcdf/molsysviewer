@@ -6945,3 +6945,23 @@ calibrations, their event traces and two short canvas checks.
 `exposure.patch.txt` and `short.patch.txt` apply independently to the
 test drivers at `733b9b23` in scratch. Review the scripts and patches
 before replaying them.
+
+## December 29 trajectory and Movie
+
+The [P4 study](performance/trajectory_20261229.md#replay) uses
+`qualification/pre-1.0/2026-12-29-p4-trajectory/`. Check the
+[manifest](development_data.sha256) and all 29 files before replay.
+The [Studio receipt](#december-29-studio-hierarchy) supplies the
+isolated unit provider. The initial Movie package is `8407a860`.
+The driver is `237d506c` and the corrected runtime is `b2337c7f`.
+The two `movie-launcher.*.txt` patches reproduce the exact launchers
+before the plot profile was added. Apply them only to scratch copies.
+
+The six directories retain the raw timings and command outcomes.
+Use `summary.json` for Movie and `plot-summary.json` for the slider.
+`inputs.json` records revisions and hashes. `diagnostics.json` records
+excluded pilots. `checks.json` includes the initial test failure and
+the passing repeat. `challenges.json` holds 22 rejected alterations.
+The three cache records, their summary and `cache_probe.py.txt`
+document eviction and return. `transport.json` holds nine Python
+preparation runs.

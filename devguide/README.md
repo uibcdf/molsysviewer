@@ -817,6 +817,8 @@ Measured evidence, not estimates. Each records the command that reproduces it.
   — tab changes and drag selections in three scenes, including comparison.
 - [181L with contacts, surface and comparison](performance/canvas_181l_20261229.md)
   — picks through overlays, camera synchronization, clipping and drag timing.
+- [Movie and trajectory navigation](performance/trajectory_20261229.md)
+  — previews, linked plots, dynamic region activation, cache and transport.
 - [HP35 session recovery and structure delivery](performance/hp35_sender_20261229.md)
   — Movie with the integrated reader and independent measurements of both Python transport routes.
 - [Cold 181L tabs in JupyterLab](performance/cold_tabs_20261229.md)

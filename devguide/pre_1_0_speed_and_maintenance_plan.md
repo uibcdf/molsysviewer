@@ -61,7 +61,15 @@ contacts, a surface, a label, scalar colours and comparison. The
 the four gestures with those layers and traces Studio drag events.
 On the dedicated display follow event delivery through presentation
 during sustained motion. MolSysViewer owns the dropped-frame
-measurements and pixel checks. P4 can proceed independently.
+measurements and pixel checks.
+
+The [P4 study](performance/trajectory_20261229.md) covers Movie
+seeks, preview and pause, the linked plot, comparison and dynamic
+region membership, eviction and JSON transport. The collection
+activation fix restores the initial region request. Investigate
+the default 25 ms budget and keyboard navigation in JupyterLab.
+Measure sustained scrubbing and the two skipped Movie states on
+the physical display. Keep the 1000 ms test budget explicit.
 For fresh measurements [verify the unit provider](units_and_quantities.md#checking-the-unit-provider)
 before and after loading a structure. Keep earlier inputs separate.
 Keep event delivery and frame scheduling separate from native work.
