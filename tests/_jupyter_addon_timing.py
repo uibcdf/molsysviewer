@@ -56,27 +56,38 @@ async def draw():
 async def calculate(cancel):
     started = asyncio.Event()
     release = threading.Event()
+    active = os.getenv('MOLSYSVIEWER_ADDON_ACTIVE') == '1'
+    previous = addon.result
     loop = asyncio.get_running_loop()
     stamp = time.perf_counter_ns
     timings = {{}}
     def delayed(*args, **kwargs):
-        loop.call_soon_threadsafe(started.set)
-        if not release.wait(60):
+        if not active:
+            loop.call_soon_threadsafe(started.set)
+        if not active and not release.wait(60):
             raise TimeoutError('Provider gate expired')
         begin = stamp()
+        timings['started_ns'] = begin
+        if active:
+            loop.call_soon_threadsafe(started.set)
         result = native(*args, **kwargs)
-        timings['worker_ms'] = (stamp()-begin)/1e6
+        timings['ended_ns'] = stamp()
+        timings['worker_ms'] = (timings['ended_ns']-begin)/1e6
         return result
     provider.analyze_molecular_system = delayed
     task = asyncio.create_task(addon.calculate())
     try:
         await asyncio.wait_for(started.wait(), 20)
-        assert addon.summary()['busy'] and addon.result is None
+        assert addon.summary()['busy'] and addon.result is previous
         job = addon._job
-        begin = stamp()
+        selection_start = stamp()
         view.active_selection.set([0 if cancel else 1])
+        selected = stamp()
         await draw()
-        timings['busy_selection_ms'] = (stamp()-begin)/1e6
+        selection_end = stamp()
+        timings['set_ms'] = (selected-selection_start)/1e6
+        timings['draw_ms'] = (selection_end-selected)/1e6
+        timings['busy_selection_ms'] = (selection_end-selection_start)/1e6
         assert not job.done() and addon.summary()['busy']
         if cancel:
             begin = stamp()
@@ -87,16 +98,22 @@ async def calculate(cancel):
                 timings['cancel_ms'] = (stamp()-begin)/1e6
             else:
                 raise AssertionError('Missing cancellation')
-            assert not job.done() and addon.result is None
+            assert not job.done() and addon.result is previous
         begin = stamp()
         release.set()
         result = await asyncio.wait_for(asyncio.shield(job if cancel else task), 90)
         await asyncio.sleep(0)
         timings['release_to_return_ms'] = (stamp()-begin)/1e6
         assert not addon.summary()['busy'] and addon._job is None
-        assert (addon.result is None if cancel else addon.result is result)
+        assert addon.result is (previous if cancel else result)
+        started_ns, ended_ns = timings.pop('started_ns'), timings.pop('ended_ns')
+        if active:
+            assert started_ns <= selection_start < selection_end <= ended_ns
+        else:
+            assert selection_end <= started_ns
         assert len(result.features) == 17
-        return dict(cancelled=cancel, timings=timings, count=len(result.features),
+        return dict(cancelled=cancel, active=active, kept_previous=cancel and previous is not None,
+                    timings=timings, count=len(result.features),
                     attached=addon.result is not None, selected=view.active_selection.atom_indices,
                     subscriptions=subscriptions(), busy=addon.summary()['busy'])
     finally:

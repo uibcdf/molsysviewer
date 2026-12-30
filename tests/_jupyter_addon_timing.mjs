@@ -33,8 +33,11 @@ export async function measureAddon(page, kernel, output) {
             gl.getExtension("WEBGL_debug_renderer_info").UNMASKED_RENDERER_WEBGL)};
     }, source.id);
     assert.equal(scene.runtime, source.runtime);
+    const warm = process.env.MOLSYSVIEWER_ADDON_WARM === '1';
+    const reverse = process.env.MOLSYSVIEWER_ADDON_REVERSE === '1';
+    if (warm) await kernel("await draw()\nprint('MSV_CAPTURE_JSON true')");
     const runs = [];
-    for (const cancel of ["True", "False"]) {
+    for (const cancel of reverse ? ["False", "True"] : ["True", "False"]) {
         const row = await read("await calculate(" + cancel + ")");
         row.native = await page.evaluate(() => window.addonScene());
         assert.ok(row.native.active && row.native.frame === 0);
@@ -60,5 +63,5 @@ export async function measureAddon(page, kernel, output) {
     const closed = await kernel("origins()\nview.viewer.close()\nview.close()\nprint('MSV_CAPTURE_JSON '+json.dumps([view.closed,subscriptions()]))");
     assert.deepEqual(closed,[true,[0,0]]);
     await page.waitForFunction(() => window.__captureControllers.every(c => c.disposed));
-    await writeFile(join(output,"addon-timing.json"), JSON.stringify({source,scene,runs,projection,elapsed,native,subscriptions,removed,closed}));
+    await writeFile(join(output,"addon-timing.json"), JSON.stringify({source,scene,warm,reverse,runs,projection,elapsed,native,subscriptions,removed,closed}));
 }
