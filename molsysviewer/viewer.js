@@ -54614,8 +54614,9 @@ if (uMarkingType == 1) {
     if (marker == 0.0)
         discard;
     float depthTest = 1.0;
+    vec4 markingDepthSample = texture2D(tDepth, gl_FragCoord.xy / uDrawingBufferSize);
     if (uMarkingDepthTest) {
-        float markingDepth = unpackRGBAToDepthWithAlpha(texture2D(tDepth, gl_FragCoord.xy / uDrawingBufferSize)).x;
+        float markingDepth = unpackRGBAToDepthWithAlpha(markingDepthSample).x;
         depthTest = fragmentDepth >= markingDepth ? 1.0 : 0.0;
     }
     bool isHighlight = (uMarkerPriority == 1 && marker != 2.0) || (uMarkerPriority != 1 && marker == 1.0);

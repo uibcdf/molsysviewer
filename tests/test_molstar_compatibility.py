@@ -29,6 +29,7 @@ _REVIEW_TARGETS = {
     "section-progress": "lib/mol-plugin-state/manager/structure/component.js",
     "pending-programs": "lib/mol-gl/webgl/resources.js",
     "marking-preparation": "lib/mol-canvas3d/passes/marking.js",
+    "marking-depth": "lib/mol-gl/shader/chunks/apply-marking.glsl.js",
     "depth-levels": "lib/mol-canvas3d/passes/hi-z.js",
 }
 
@@ -132,6 +133,14 @@ def test_reviewed_readers_cover_their_native_inputs():
         "lib/mol-util/reference-cache.js",
     }
     assert files("depth-levels") == shared | {_REVIEW_TARGETS["depth-levels"]}
+    assert files("marking-depth") == {
+        _REVIEW_TARGETS["marking-depth"],
+        "lib/mol-gl/renderer.js",
+        "lib/mol-canvas3d/passes/marking.js",
+        "lib/mol-gl/shader-code.js",
+        "lib/mol-gl/shader/chunks/common.glsl.js",
+        "lib/mol-gl/shader/chunks/common-frag-params.glsl.js",
+    }
     assert files("marking-preparation") == shared | {
         "lib/mol-canvas3d/passes/draw.js",
         "lib/mol-canvas3d/passes/marking.js",
@@ -167,6 +176,7 @@ def _reviewed_checkout(tmp_path):
         ("image-assets", "none"),
         ("depth-levels", "conflict"),
         ("marking-preparation", "duplicate_anchor"),
+        ("marking-depth", "duplicate_anchor"),
         ("animation-variants", "missing_target"),
         ("animation-variants", "duplicate_target"),
     ]
@@ -200,10 +210,28 @@ def test_build_guards_reviewed_native_inputs(tmp_path, fault, boundary):
             review["files"]["lib/mol-gl/webgl/resources.js"] = "0" * 64
         else:
             entry = victim
-            victim.write_text(
-                victim.read_text(encoding="utf-8") + "\n// export class MarkingPass {\n", encoding="utf-8"
-            )
-            review["files"][_REVIEW_TARGETS[boundary]] = hashlib.sha256(victim.read_bytes()).hexdigest()
+            target = _REVIEW_TARGETS[boundary]
+            anchor = {
+                "marking-preparation": "export class MarkingPass {",
+                "marking-depth": (
+                    "    if (uMarkingDepthTest) {\n"
+                    "        float markingDepth = unpackRGBAToDepthWithAlpha("
+                    "texture2D(tDepth, gl_FragCoord.xy / uDrawingBufferSize)).x;"
+                ),
+            }[boundary]
+            source = victim.read_text(encoding="utf-8")
+            assert source.count(anchor) == 1
+            victim.write_text(source + f"\n/*\n{anchor}\n*/\n", encoding="utf-8")
+            digest = hashlib.sha256(victim.read_bytes()).hexdigest()
+            # Keep overlapping reviews consistent so the build reaches the edit.
+            for path in manifest.parent.glob("reviewed-*.json"):
+                if path == manifest:
+                    continue
+                current = json.loads(path.read_text(encoding="utf-8"))
+                if target in current["files"]:
+                    current["files"][target] = digest
+                    path.write_text(json.dumps(current), encoding="utf-8")
+            review["files"][target] = digest
         manifest.write_text(json.dumps(review), encoding="utf-8")
     elif fault == "substitution":
         entry = tmp_path / "second/node_modules/molstar" / _REVIEW_TARGETS[boundary]

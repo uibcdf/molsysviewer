@@ -9,6 +9,7 @@ import { cylinderNear } from "./molstar/cylinder-near.mjs";
 import { cylinderInterior } from "./molstar/cylinder-interior.mjs";
 import { depthLevels } from "./molstar/depth-levels.mjs";
 import { markingPreparation } from "./molstar/marking-preparation.mjs";
+import { markingDepth } from "./molstar/marking-depth.mjs";
 import { pickingReadiness } from "./molstar/picking-readiness.mjs";
 import { pickFence } from "./molstar/pick-fence.mjs";
 import { pickLinking } from "./molstar/pick-linking.mjs";
@@ -27,6 +28,7 @@ const reviews = [
   { id: "pick-linking", patches: [pickLinking] },
   { id: "hover-target", patches: [hoverTarget] },
   { id: "marking-preparation", patches: [markingPreparation] },
+  { id: "marking-depth", patches: [markingDepth] },
   { id: "depth-levels", patches: [depthLevels] },
   { id: "animation-variants", patches: animationVariants },
   { id: "clip-state", patches: [clipState] },

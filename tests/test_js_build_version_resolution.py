@@ -95,6 +95,7 @@ def test_build_routes_refuse_unreviewed_molstar_cache_inputs(tmp_path, target, u
         "reviewed-pending-programs.json",
         "reviewed-depth-levels.json",
         "reviewed-marking-preparation.json",
+        "reviewed-marking-depth.json",
     ):
         assets = json.loads((JS / "scripts" / manifest).read_text(encoding="utf-8"))
         for name in assets["files"]:

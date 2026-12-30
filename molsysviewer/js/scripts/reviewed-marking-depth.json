@@ -1,0 +1,12 @@
+{
+  "issue": "MolI/molsysviewer#433",
+  "version": "5.13.1",
+  "files": {
+    "lib/mol-gl/shader/chunks/apply-marking.glsl.js": "aa9bedd92827b5e7ce438c17d805bddd1c6641a9a5004cc112a237a2eb8033b5",
+    "lib/mol-gl/renderer.js": "933f6c55863319b961c18e4091433a1d9ecbeacccad98b1558ad5e46cc6b32a8",
+    "lib/mol-canvas3d/passes/marking.js": "947851f60eaccb9b9e4798755559e12e50f916bfe68a2ddd0ac061c700aaafd5",
+    "lib/mol-gl/shader-code.js": "87ea046e63cea47260714cdb5d674230e64ea95d3c3c975bb16df0c60269a40a",
+    "lib/mol-gl/shader/chunks/common.glsl.js": "dd07965bbcedeb2324bdcd1372a2770788ca7b7912f546ff315d94dd5006e4c8",
+    "lib/mol-gl/shader/chunks/common-frag-params.glsl.js": "08cd923a0a929da489a9457f6e48b01165ae2ec9340ba1e17c8789ee6489f780"
+  }
+}
