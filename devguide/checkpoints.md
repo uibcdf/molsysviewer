@@ -77,6 +77,11 @@ for trajectory transport and Movie. The corrected runtime opens the
 dynamic region and comparison together. Follow up the 25 ms fallback,
 keyboard input and the two intermediate states skipped in all three
 software previews. Repeat with a physical display for presentation.
+The [P5 study](performance/scientific_20261229.md) checks the
+scientific edit, stale publication, group selection, contacts and
+Undo/Redo. The exporter reduced median history time by 34.4% on
+104856 coloured atoms. Next profile the wide query with 22495
+distinct relations and test add-on responsiveness and cancellation.
 Repeat C1 on the dedicated GPU with the same provider on both sides.
 Verify first draw and pick, the visible response to cancellation, late
 events and renderer disposal with binary delivery and fallback.

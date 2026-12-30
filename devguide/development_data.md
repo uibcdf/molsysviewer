@@ -6965,3 +6965,21 @@ the passing repeat. `challenges.json` holds 22 rejected alterations.
 The three cache records, their summary and `cache_probe.py.txt`
 document eviction and return. `transport.json` holds nine Python
 preparation runs.
+
+## December 29 scientific operations
+
+The [P5 study](performance/scientific_20261229.md#replay) uses
+`qualification/pre-1.0/2026-12-29-p5-science/`. Verify the
+[inventory](development_data.sha256) and all 21 members.
+The [Studio receipt](#december-29-studio-hierarchy) supplies the
+isolated provider. The driver at `36d240bd` uses the package at
+`da461b64`. The exporter change is `43fcc9ec`.
+
+The three `live*` directories hold the notebook observations and
+outcomes. Use `summary.json` and `challenges.json` for the verified
+measurements and twelve rejected changes. The detector and residency
+records are `buch.json`, `reuse.json` and `churn.json`.
+Both history cases have three initial samples and three repeats with
+the `new-` prefix. The two `history-*` records and `history.py.txt`
+describe the stage profiles. See `inputs.json` for hashes and
+`checks.json` for the focused tests.

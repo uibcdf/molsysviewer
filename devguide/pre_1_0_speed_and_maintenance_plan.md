@@ -70,6 +70,13 @@ activation fix restores the initial region request. Investigate
 the default 25 ms budget and keyboard navigation in JupyterLab.
 Measure sustained scrubbing and the two skipped Movie states on
 the physical display. Keep the 1000 ms test budget explicit.
+
+The [P5 study](performance/scientific_20261229.md) separates
+calculation, publication, drawing, selection, history and a
+single-frame edit. It records a 34.4% median reduction in the
+literal-colour case. Profile queries with many distinct relations,
+then measure the add-on result, subscriptions, responsiveness
+and cancellation during a slow scientific operation.
 For fresh measurements [verify the unit provider](units_and_quantities.md#checking-the-unit-provider)
 before and after loading a structure. Keep earlier inputs separate.
 Keep event delivery and frame scheduling separate from native work.
