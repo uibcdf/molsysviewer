@@ -7134,3 +7134,21 @@ From the checkout, set `R` to the verified directory and run
 The verifier repeats both reductions and checks the reference
 images by digest. Read the [replay instructions](performance/cold_tab_work_20261230.md#replay)
 for live measurements.
+
+## December 30 tab programs
+
+The [native program study](performance/cold_tab_programs_20261230.md)
+uses `qualification/pre-1.0/2026-12-30-tab-programs/`. Check the
+[inventory](development_data.sha256) and all 68 entries. The two
+native probes and three paired comparisons cover 240 switches.
+The record includes the two observers, the isolated build recipe,
+the activation check, the native picking result and the input,
+reference image and driver hashes. The proposed adapter is
+stored as text for replay outside the product runtime.
+
+From the checkout, set `R` to the verified directory and run
+`PYTHONPATH="$PWD" python -B "$R/verify.py.txt" | cmp - "$R/summary.json"`.
+The verifier checks the native program counts, geometry witnesses,
+both reductions, the paired differences and the separate software
+control. Read the [live replay](performance/cold_tab_programs_20261230.md#replay)
+before building the experiment.

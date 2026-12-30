@@ -57,9 +57,12 @@ reduced the handler time with no consistent gain in switch p95.
 The [December 30 study](performance/cold_tab_work_20261230.md)
 measured 180 switches. The three primary series reached the verified
 draw at 1.17–1.22 s at p95. The complete check took 1.55–1.81 s.
-The synchronous initial commit and the component update for the
-section deserve separate comparisons. Physical presentation
-remains pending.
+The [native program study](performance/cold_tab_programs_20261230.md)
+followed the initial commit and component update. The pilot
+deferred two optional shader variants. It saved 19–51 ms at the
+median through the verified draw with mixed p95 results. Keep the
+current runtime for P7 and P8. First-use costs and physical
+presentation remain pending.
 
 The [P3 181L profile](performance/interaction_181l_20261229.md)
 checks picks and camera moves on software with Studio closed.

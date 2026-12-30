@@ -99,9 +99,12 @@ The section experiment saved about 170 ms in the handler. The
 complete cold switch p95 stayed near 1.5 s. The [December 30 study](performance/cold_tab_work_20261230.md)
 separates the verified draw from activation, disposal and
 sampling. The three trace p95 values through draw were 1.17–1.22 s.
-The initial camera commit and section update remain the main
-investigation points. Keep the current path. The monitor was
-disconnected. Repeat presentation checks with the display attached.
+The [program study](performance/cold_tab_programs_20261230.md)
+traced 240 switches. Deferring emissive and tracing shaders
+saved 44 compilations per switch. The p95 still exceeded one
+second in every pair. Keep the current runtime for the P7
+export and P8 lifetime studies. Repeat presentation checks
+with the display attached.
 Repeat C1 on the dedicated GPU with the same provider on both sides.
 Verify first draw and pick, the visible response to cancellation, late
 events and renderer disposal with binary delivery and fallback.
