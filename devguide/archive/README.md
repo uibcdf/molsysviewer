@@ -1,5 +1,6 @@
 # Archived implementation plans
 
+- [Forgejo #433 · First selection on Vulkan](first_selection_vulkan_context_loss.md) — Moving the depth lookup before the mask condition preserves the context and both marked captures in JupyterLab.
 - [Forgejo #431 · Closed view cache](closed_molecular_cache.md) — Closing a view releases the portable molecular copy while preserving the source for explicit reads.
 - [Forgejo #430 · Retired session openings](retired_session_opening.md) — A superseded asynchronous opening releases its completion future without waiting for cyclic collection.
 - [Forgejo #428 · Exported plot navigation](exported_plot_slider.md) — The keyboard test waits for the actual slider and molecular coordinates together before pressing End.

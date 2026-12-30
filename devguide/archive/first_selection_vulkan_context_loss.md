@@ -1,9 +1,9 @@
 ---
-summary: The first 181L selection loses the WebGL context in headless JupyterLab on ANGLE Vulkan
+summary: Sampling marking depth before the conditional preserves the WebGL context on the first 181L selection
 issue: MolI/molsysviewer#433
-status: open
+status: resolved
 opened: 2026-12-30
-closed:
+closed: 2026-12-30
 severity: medium
 verification: reproduced
 area: [jupyter, selection, capture, rendering]
@@ -21,7 +21,69 @@ A live canvas should keep the marked atom and satisfy a capture on
 the same endpoint. The observed selection produced a marked draw,
 then the context was lost before the capture completed.
 
-## Evidence
+## Resolution
+
+MolSysViewer `00050869` moves the depth lookup before
+`uMarkingDepthTest` inside the mask branch of
+[the Mol* 5.13.1 adapter](../../molsysviewer/js/scripts/molstar/marking-depth.mjs).
+The comparison still runs only when requested. Mol* binds
+`emptyDepthTexture` when no depth target is supplied. The build
+checks [six native inputs](../../molsysviewer/js/scripts/reviewed-marking-depth.json)
+and the exact shader anchor. The change applies to the runtime and
+both test bundles. The installed npm package retains its original bytes.
+
+The [diagnostic receipt](../development_data.md#december-30-marking-depth)
+records 32 trials with fresh browsers. The observer intercepted the
+instanced draw used by Mol* inside `renderMarkingMask`. It found a
+linked program, a complete framebuffer, a bound vertex array and
+no WebGL error before `drawArraysInstanced(4, 0, 6, 1)`. All four
+samplers were bound to textures distinct from the colour target.
+The call returned `INVALID_OPERATION` and the context loss event
+followed. The mesh failed on `drawElementsInstanced` with two
+samplers. Chromium reported `createPipeline` in ANGLE Vulkan,
+internal error −13, then restarted its graphics process.
+
+Suppressing the draw or drawing zero vertices preserved the context.
+Empty scissor, disabled colour or depth writes, rasterizer discard
+and a preceding finish all reproduced the loss. A constant fragment
+shader survived. A constant vertex shader failed. Removing the
+depth read survived. Changing its coordinates, using explicit LOD
+or fetching a texel inside the condition still failed. Moving
+the same lookup before the condition survived between two failing
+original controls. This localizes the trigger on this host. The
+underlying compiler or driver cause remains open.
+
+With the build adapter, six 800 × 600 RGBA captures on llvmpipe
+matched the original byte for byte. The two-atom scene held the
+camera fixed through selection and clearing. On the RTX, the rear
+atom changed 1,656 pixels, the front atom 25,496 and the rear atom
+with depth testing disabled 12,395. The two rear captures differed
+in 11,479 pixels. Clearing restored the initial image both times.
+
+The Jupyter guard and three independent repetitions passed on
+headless Vulkan. Each verified both marked atoms in order, frame
+zero, both capture replies, the same 17 cavities, cancellation,
+removal and zero subscriptions after close. One repetition ran
+with an active worker. The four first marked draws took 181.7,
+54.2, 57.1 and 63.9 ms from application. These are observations
+with a warm capture, separate from the software baseline below.
+The physical display was disconnected.
+
+Two additional 181L notebooks without OpenCASTp captured frame
+zero before and after selecting atom 1, verified the native marker
+and disposed the controllers. Both reported the RTX renderer.
+The first service saw its graphics process but sampled no positive
+utilization. A shorter sampling interval caught two positive samples
+on the repeat. All six notebooks finished without surviving processes.
+
+The extended guard also compares the full Mol* camera snapshot
+after the warm capture with the snapshots after both selections.
+Two fresh runs matched across all three observations and closed
+cleanly. The first sampled the GPU process between draws. The
+repeat captured three positive samples. Use `camera.json` for
+these two runs and their driver hashes.
+
+## Original evidence
 
 The [P5 selection study](../performance/selection_section_20261229.md)
 measured the combined interval. The driver at `8a76d987` now observes
@@ -140,17 +202,18 @@ node molsysviewer/js/scripts/build-molstar-probe.mjs \
 node molsysviewer/js/tests/perf/first-mark-native.mjs "$W/probe.js" "$W/result.json"
 ```
 
-Use the single atom to inspect the framebuffer, shader and draw
-state inside `renderMarkingMask`. Check the actual context event
-and retain the material control. An eventual correction must also
-pass the Jupyter guard with the intended visual effect.
+This upstream control uses the unmodified provider. For the
+corrected runtime use the Jupyter guard below and the two-atom
+pixel control in the [receipt](../development_data.md#december-30-marking-depth).
 
 ## Reproduction and acceptance
 
 Use the [isolated P5 environment](../performance/wide_queries_20261229.md#replay)
 with MolSysMT `9c862563`, Recorda `90017534`, PyUnitWizard 0.29.7
-and OpenCASTp `36f73891`. Use the MolSysViewer driver above and the
-runtime of `b4241250`. Match `inputs.json` against the imported files.
+and OpenCASTp `36f73891`. Use the runtime from `00050869` and
+the extended guard. Match the new `inputs.json` against the
+imported files and runtime, and `camera.json` against the drivers.
+The original failure used the runtime of `b4241250`.
 The [P6 Vulkan setup](../performance/vulkan_tabs_20261229.md#replay)
 provides the device selector and resource limits. Use Chrome
 159.0.8154.58, a fresh scratch directory and one browser at a time.
@@ -162,7 +225,7 @@ export MOLSYSVIEWER_JUPYTER_TEST=1 MOLSYSVIEWER_ADDON_VULKAN=1
 python -B -m pytest --receptor=llm tests/test_jupyter_live_capture.py::test_181l_first_selection_vulkan
 ```
 
-The guard currently fails on the first capture. A successful run
+The original guard failed on the first capture. A successful run
 must keep the Vulkan renderer and context, observe both requested
 atoms on frame zero, match both replies and dispose all controllers.
 Compare the original 181L and the case without the add-on. Keep
@@ -175,5 +238,8 @@ For the software baseline use the [P5 replay](../performance/selection_section_2
 with `MOLSYSVIEWER_ADDON_REVERSE=1`, `MOLSYSVIEWER_ADDON_WARM=1`,
 `MOLSYSVIEWER_ADDON_ACTIVE=0` and `MOLSYSVIEWER_ADDON_VULKAN=0`.
 Use the existing `addon-timing` profile in three fresh kernels.
-The focused tests passed 159 cases, skipped four and deselected six.
-The failing GPU guard was run separately. Hosted CI is pending.
+The original focused tests passed 159 cases, skipped four and
+deselected six. The corrected build passed 164 with two skipped
+and six deselected. The separate GPU guard passed. The 32 selected
+JavaScript tests and both browser suites for scene contracts and
+selection passed. Hosted CI remains pending.

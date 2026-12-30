@@ -26,6 +26,7 @@ export async function measureAddon(page, kernel, output) {
             const refs = c.state.tagIndex.get("shape\u0000" + tags.shape) ?? [];
             const shapes = Array.from(refs, ref => cells.get(ref)).filter(cell => cell?.obj?.data?.repr && !cell.state.isHidden);
             return {active: !c.disposed && !gl.isContextLost() && c.plugin.canvas3dContext.canvas.isConnected,
+                camera: c.getCameraSnapshot(),
                 frame: c.readMovingVisualState()?.structure_index, atoms: atoms(component), marked: atoms(selected),
                 shapes: shapes.map(cell => cell.obj.data.repr.renderObjects.map(obj =>
                     [obj.type, obj.values.drawCount.ref.value, obj.state.visible]))};
@@ -40,6 +41,7 @@ export async function measureAddon(page, kernel, output) {
     const warm = process.env.MOLSYSVIEWER_ADDON_WARM === '1';
     const reverse = process.env.MOLSYSVIEWER_ADDON_REVERSE === '1';
     if (warm) await kernel("await draw()\nprint('MSV_CAPTURE_JSON true')");
+    scene.camera = await page.evaluate(() => window.addonScene().camera);
     await page.evaluate(observeSelection,source.id);
     const runs = [];
     for (const cancel of reverse ? ["False", "True"] : ["True", "False"]) {

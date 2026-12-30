@@ -84,14 +84,14 @@ Undo/Redo. The exporter reduced median history time by 34.4% on
 records the integrated MolSysMT query change and three OpenCASTp
 sessions. The [selection and section follow-up](performance/selection_section_20261229.md)
 reversed the order, warmed capture and measured active calculation.
-The [first selection study](pending_bugs/first_selection_vulkan_context_loss.md)
+The [first selection study](archive/first_selection_vulkan_context_loss.md)
 measured 1,021 ms between application and first marked draw on
 llvmpipe and 1.8 ms from that draw to the outgoing capture reply.
-On headless ANGLE Vulkan, [#433](https://git.uibcdf.org/MolI/molsysviewer/issues/433)
-reproduces with one synthetic atom in unmodified Mol* 5.13.1.
-The [mask control](pending_bugs/first_selection_vulkan_context_loss.md#minimal-reproduction)
-isolated the trigger to `renderMarkingMask`. Inspect its framebuffer
-and program state. Keep both failing guards and the material control.
+MolSysViewer `00050869` resolves [#433](archive/first_selection_vulkan_context_loss.md#resolution)
+on headless ANGLE Vulkan. The mask samples depth before the branch.
+The Jupyter guard and three repetitions passed. The unmodified
+[one-atom control](archive/first_selection_vulkan_context_loss.md#minimal-reproduction)
+still reproduces the loss. Preserve both controls when changing Mol*.
 The [P6 Vulkan comparison](performance/vulkan_tabs_20261229.md)
 records 90 cold switches, docking, pinned and following windows,
 redisplay and recovery. All 60 lifetime controllers were released.

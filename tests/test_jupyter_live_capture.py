@@ -548,7 +548,10 @@ def test_181l_first_selection_vulkan(tmp_path, monkeypatch):
     evidence = json.loads((output / "addon-timing.json").read_text())
     assert evidence["closed"] == [True, [0, 0]]
     assert [row["clock"]["atoms"] for row in evidence["runs"]] == [[1], [0]]
+    camera = evidence["scene"]["camera"]
+    assert camera["position"] and camera["target"]
     for row in evidence["runs"]:
+        assert row["native"]["camera"] == camera
         clock = row["clock"]
         assert clock["matched"] and clock["marked"] > 0
         assert clock["received"] <= clock["applied"] <= clock["firstDraw"] <= clock["captureDraw"] <= clock["reply"]

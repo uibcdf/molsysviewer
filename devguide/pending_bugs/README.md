@@ -28,9 +28,8 @@ list.
 - [`qt_file_dialog_absolute_path_typing.md`](qt_file_dialog_absolute_path_typing.md) — [#409](https://git.uibcdf.org/MolI/molsysviewer/issues/409) — Native Qt file-dialog guard types while its modal window is inactive. *(medium, reproduced)*
 - [`recovered_canvas_initial_structure_observation.md`](recovered_canvas_initial_structure_observation.md) — [#354](https://github.com/uibcdf/molsysviewer/issues/354) — Diagnose the pre-save Python frame assertion in prolonged Jupyter receiving. *(medium, measured)*
 
-### Open (2)
+### Open (1)
 
-- [`first_selection_vulkan_context_loss.md`](first_selection_vulkan_context_loss.md) — [#433](https://git.uibcdf.org/MolI/molsysviewer/issues/433) — The first 181L selection loses the WebGL context in headless JupyterLab on ANGLE Vulkan *(medium, reproduced)*
 - [`qt_dbus_conda_prefix_address.md`](qt_dbus_conda_prefix_address.md) — [#278](https://github.com/uibcdf/molsysviewer/issues/278) — Qt startup reports an invalid D-Bus system address in Conda prefixes containing @. *(low, reproduced)*
 
 <!-- /generated -->

@@ -7029,7 +7029,7 @@ on the Python path to reproduce `summary.json`.
 
 ## December 30 first mark
 
-The [selection and context loss report](pending_bugs/first_selection_vulkan_context_loss.md)
+The [selection and context loss report](archive/first_selection_vulkan_context_loss.md)
 uses `qualification/pre-1.0/2026-12-30-first-mark/`. Check the
 [inventory](development_data.sha256) and the 28 entries. The
 three `warm*` folders contain the successful software observations.
@@ -7047,7 +7047,7 @@ python -B verify.py.txt
 
 ## December 30 minimal marking case
 
-The [one-atom reduction](pending_bugs/first_selection_vulkan_context_loss.md#minimal-reproduction)
+The [one-atom reduction](archive/first_selection_vulkan_context_loss.md#minimal-reproduction)
 uses `qualification/pre-1.0/2026-12-30-minimal-mark/`.
 Check the [inventory](development_data.sha256) and all 36 entries.
 The six notebook folders contain the selection and context
@@ -7058,3 +7058,59 @@ native source hashes, the bundle identities and GPU samples.
 The diagnostic scripts are text files. Review them before reuse.
 Run `python -B verify.py.txt` in the receipt directory to reproduce
 `summary.json`. A true value records context loss.
+
+## December 30 marking depth
+
+The [#433 resolution](archive/first_selection_vulkan_context_loss.md#resolution)
+uses `qualification/pre-1.0/2026-12-30-mask-depth/`. Check the
+[inventory](development_data.sha256) and all 31 entries. Run
+`python -B verify.py.txt | cmp - summary.json` in that directory.
+The verifier checks the native trials, the four notebooks with
+OpenCASTp, pixel hashes and focused tests. Inspect `bare.json`
+for the two further notebooks with the original bare 181L driver
+from [the first study](#december-30-first-mark). The two runs in
+`camera.json` use the extended guard. That file records the
+updated driver hashes, three camera snapshots per run and the
+process cleanup results.
+
+For a fresh run, use the [device and browser setup](performance/vulkan_tabs_20261229.md#replay)
+and the [notebook guard](archive/first_selection_vulkan_context_loss.md#reproduction-and-acceptance).
+The receipt identifies the runtime, imported files and 1,034
+native modules in `inputs.json`. The installed npm package is
+Mol* 5.13.1. The local source checkout on `master` at `3e4c9b428`
+and tag `v5.13.1` at `a4e9cc79415213263090ee47bf380d2a33e0118e`
+serve as references.
+
+For the pixel comparison, review the text probes first. From the
+checkout, copy `occlusion.ts.txt` and `occlusion.mjs.txt` into
+`$W/native` without the final `.txt`, in a fresh scratch directory.
+Use the verified software environment for both reference captures.
+The second launch uses the dedicated GPU with the Vulkan device
+settings above. Check the process and PCI device for that launch.
+
+```bash
+export W PW_CHROMIUM_BIN=/usr/bin/google-chrome
+node molsysviewer/js/scripts/build-molstar-probe.mjs \
+    "$W/native/occlusion.ts" "$PWD/molsysviewer/js/node_modules/molstar" \
+    "$W/native/stock.js" 5.13.1 iife Native
+node --input-type=module <<'JS'
+import { build } from './molsysviewer/js/node_modules/esbuild/lib/main.js';
+import { molstarCompatibilityPlugin } from './molsysviewer/js/scripts/molstar-compatibility.mjs';
+const root = process.env.W + '/native';
+await build({
+    entryPoints: [root + '/occlusion.ts'], outfile: root + '/patched.js',
+    nodePaths: [process.cwd() + '/molsysviewer/js/node_modules'],
+    bundle: true, format: 'iife', globalName: 'Native',
+    plugins: [molstarCompatibilityPlugin()],
+});
+JS
+node "$W/native/occlusion.mjs"
+```
+
+Run `MSV_NATIVE_GPU=1 node "$W/native/occlusion.mjs"` with the
+GPU environment. Compare decoded RGBA hashes within the software
+pair and compare each GPU marking with the initial image. The
+receipt retains the hashes and changed pixel counts in
+`pixels.json`. The diagnostic scripts in the receipt use fresh
+browsers, including deliberate losses on the original provider.
+Run them only with isolated graphics resources.
