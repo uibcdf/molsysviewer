@@ -531,6 +531,30 @@ def test_guard_process_cleanup_retains_reparented_children_and_preserves_unrelat
 
 
 @pytest.mark.jupyter_runtime
+def test_181l_first_selection_vulkan(tmp_path, monkeypatch):
+    if os.environ.get("MOLSYSVIEWER_JUPYTER_TEST") != "1" or os.environ.get("MOLSYSVIEWER_ADDON_VULKAN") != "1":
+        pytest.skip("Select live Jupyter and the dedicated RTX 2080 Ti Vulkan lane.")
+    monkeypatch.setenv("MOLSYSVIEWER_ADDON_REVERSE", "1")
+    monkeypatch.setenv("MOLSYSVIEWER_ADDON_WARM", "1")
+    monkeypatch.setenv("MOLSYSVIEWER_ADDON_ACTIVE", "0")
+    output = tmp_path / "selection-vulkan"
+    run = runpy.run_path(str(Path(__file__).with_name("_jupyter_live_capture.py")))["run"]
+    assert run(output, profile="addon-timing") == 0, f"First selection diagnostics in {output}"
+    receipt = json.loads((output / "command-result.json").read_text())
+    assert receipt["process_cleanup"]["survivors"] == receipt["process_cleanup"]["errors"] == []
+    report = json.loads((output / "observations.json").read_text())
+    assert report["outcome"] == "passed" and not report["page_errors"]
+    assert not any("CONTEXT_LOST" in entry["text"] for entry in report["runtime_console"])
+    evidence = json.loads((output / "addon-timing.json").read_text())
+    assert evidence["closed"] == [True, [0, 0]]
+    assert [row["clock"]["atoms"] for row in evidence["runs"]] == [[1], [0]]
+    for row in evidence["runs"]:
+        clock = row["clock"]
+        assert clock["matched"] and clock["marked"] > 0
+        assert clock["received"] <= clock["applied"] <= clock["firstDraw"] <= clock["captureDraw"] <= clock["reply"]
+
+
+@pytest.mark.jupyter_runtime
 def test_live_background_jupyter_work_files(tmp_path):
     if os.environ.get("MOLSYSVIEWER_JUPYTER_TEST") != "1":
         pytest.skip("Select MOLSYSVIEWER_JUPYTER_TEST=1 with JupyterLab, ipykernel and native Chromium available.")

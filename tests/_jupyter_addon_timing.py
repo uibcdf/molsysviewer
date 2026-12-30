@@ -43,12 +43,20 @@ def source():
         hashes=origins(), source=hashlib.sha256(path.read_bytes()).hexdigest(), atoms=view.molsys.get_n_atoms(),
         initial=subscriptions())
 
-async def draw():
+async def draw(timings=None):
+    stamp = time.perf_counter_ns
+    start = stamp()
     state, req = prepare_live_capture(view, timeout=30)
     try:
+        prepared = stamp()
         send_live_capture(view, req, protocol_version=state.protocol_version)
+        sent = stamp()
         reply = await view._frontend_requests.wait(req)
+        received = stamp()
         finish_live_capture(view,state,reply)
+        if timings is not None:
+            timings.update(prepare_ms=(prepared-start)/1e6, send_ms=(sent-prepared)/1e6,
+                           wait_ms=(received-sent)/1e6, finish_ms=(stamp()-received)/1e6)
         assert reply['structure_index'] == 0
     finally:
         view._frontend_requests.cancel(req)
@@ -83,7 +91,7 @@ async def calculate(cancel):
         selection_start = stamp()
         view.active_selection.set([0 if cancel else 1])
         selected = stamp()
-        await draw()
+        await draw(timings)
         selection_end = stamp()
         timings['set_ms'] = (selected-selection_start)/1e6
         timings['draw_ms'] = (selection_end-selected)/1e6

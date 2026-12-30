@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import {writeFile} from "node:fs/promises";
 import {join} from "node:path";
+import {observeSelection} from "./_jupyter_selection_clock.mjs";
 
 export async function measureAddon(page, kernel, output) {
     const canvas = page.locator('[data-molsysviewer-canvas-output] canvas').first();
@@ -33,17 +34,27 @@ export async function measureAddon(page, kernel, output) {
             gl.getExtension("WEBGL_debug_renderer_info").UNMASKED_RENDERER_WEBGL)};
     }, source.id);
     assert.equal(scene.runtime, source.runtime);
+    if (process.env.MOLSYSVIEWER_ADDON_VULKAN === '1') {
+        assert.match(scene.renderer, /Vulkan.*NVIDIA.*RTX 2080 Ti/);
+    }
     const warm = process.env.MOLSYSVIEWER_ADDON_WARM === '1';
     const reverse = process.env.MOLSYSVIEWER_ADDON_REVERSE === '1';
     if (warm) await kernel("await draw()\nprint('MSV_CAPTURE_JSON true')");
+    await page.evaluate(observeSelection,source.id);
     const runs = [];
     for (const cancel of reverse ? ["False", "True"] : ["True", "False"]) {
-        const row = await read("await calculate(" + cancel + ")");
+        const row = await read("await calculate(" + cancel + ")").catch(async error => {
+            const diagnostic = await page.evaluate(() => window.selectionClock.diagnostic());
+            throw Error(JSON.stringify({diagnostic, error: error.message}), {cause: error});
+        });
+        row.clock = await page.evaluate(() => window.selectionClock.read());
+        assert.deepEqual(row.clock.atoms, row.selected);
         row.native = await page.evaluate(() => window.addonScene());
         assert.ok(row.native.active && row.native.frame === 0);
         assert.deepEqual(row.native.marked, row.selected);
         runs.push(row);
     }
+    await page.evaluate(() => window.selectionClock.stop());
     const start = await page.evaluate(() => performance.now());
     const projection = await read("await project()");
     const elapsed = await page.evaluate(() => performance.now()) - start;

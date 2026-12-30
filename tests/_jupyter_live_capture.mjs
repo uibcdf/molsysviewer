@@ -300,6 +300,10 @@ async function delayedReply(work,kind){
 
 try{
  const options={headless:true,args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']};
+ if(config.profile==='addon-timing' && process.env.MOLSYSVIEWER_ADDON_VULKAN==='1'){
+  options.args=['--enable-gpu','--use-gl=angle','--use-angle=vulkan','--enable-features=Vulkan',
+   '--disable-vulkan-surface','--disable-software-rasterizer'];
+ }
  if(config.profile==='cycles-linked' && process.env.MOLSYSVIEWER_LINKED_PHYSICAL_GPU==='1'){
   options.args=['--use-gl=angle','--use-angle=gl-egl','--disable-software-rasterizer'];
  }
