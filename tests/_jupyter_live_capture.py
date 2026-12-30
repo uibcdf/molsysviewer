@@ -36,6 +36,7 @@ _PROFILES = (
     "movie-timing",
     "trajectory-timing",
     "scientific-timing",
+    "addon-timing",
     "scale-movie",
     "scale-movie-mount",
     "scale-baseline",
@@ -645,6 +646,7 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
             "movie-timing",
             "trajectory-timing",
             "scientific-timing",
+            "addon-timing",
             "result-plots",
             "result-plot-routing",
             "result-plot-destinations",
@@ -739,6 +741,16 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
                 )
             if profile == "collection-mixed":
                 modules += ("molsysviewer_opencastp._runtime", "molsysviewer_molsysmt.tools")
+            if profile == "addon-timing":
+                modules += (
+                    "molsysviewer.widget",
+                    "molsysviewer.addons",
+                    "molsysviewer.viewer.visual_capture",
+                    "opencastp",
+                    "opencastp.molecular",
+                    "molsysviewer_opencastp",
+                    "molsysviewer_opencastp._runtime",
+                )
             if profile == "scientific-timing":
                 modules += (
                     "molsysviewer.widget",
@@ -892,6 +904,7 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
                     "movie-timing": "_jupyter_live_capture.mjs",
                     "trajectory-timing": "_jupyter_live_capture.mjs",
                     "scientific-timing": "_jupyter_live_capture.mjs",
+                    "addon-timing": "_jupyter_live_capture.mjs",
                     "scale-movie": "_jupyter_scale_movie.mjs",
                     "scale-movie-mount": "_jupyter_scale_movie.mjs",
                     "scale-baseline": "_jupyter_scale_movie.mjs",
@@ -939,6 +952,7 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
                 "movie-timing": 660,
                 "trajectory-timing": 480,
                 "scientific-timing": 240,
+                "addon-timing": 300,
                 "png": 360,
                 "collection-lifetime": 420,
                 # Thirty fresh WebGL contexts on the software renderer.
@@ -951,6 +965,7 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
             deadline = time.monotonic() + result["browser_timeout_seconds"]
             if profile in (
                 "scientific-timing",
+                "addon-timing",
                 "trajectory-timing",
                 "movie-timing",
                 "scale-baseline",

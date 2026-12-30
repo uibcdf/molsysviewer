@@ -333,7 +333,11 @@ try{
  if(config.profile==='movie-story'||config.profile==='movie-timing')stage='Movie story launch';
  if(config.profile==='cycles'||config.profile==='cycles-movie')stage='Cycles launch';
  await cell.locator('.cm-content').click();await page.getByRole('button',{name:/Run this cell and advance/}).click();
- if(config.profile==='scientific-timing'){
+ if(config.profile==='addon-timing'){
+  const {measureAddon}=await import('./_jupyter_addon_timing.mjs');
+  stage='OpenCASTp timing';
+  await measureAddon(page,kernel,config.output);
+ }else if(config.profile==='scientific-timing'){
   const {measureScience}=await import('./_jupyter_scientific_timing.mjs');
   stage='Scientific timing';
   await measureScience(page,kernel,config.output);
