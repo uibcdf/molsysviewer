@@ -7026,3 +7026,21 @@ digests after the original PNG comparisons, module hashes and
 the source revisions. The archived observers are scratch scripts.
 Review them before use. Run `verifyS.py.txt` with MolSysViewer
 on the Python path to reproduce `summary.json`.
+
+## December 30 first mark
+
+The [selection and context loss report](pending_bugs/first_selection_vulkan_context_loss.md)
+uses `qualification/pre-1.0/2026-12-30-first-mark/`. Check the
+[inventory](development_data.sha256) and the 28 entries. The
+three `warm*` folders contain the successful software observations.
+The remaining six folders contain Vulkan failure summaries, including
+the original browser control, the bare 181L control and the guard.
+The receipts omit paths, kernel IDs and request identifiers.
+The scratch scripts for bare selection, disabled occlusion and program
+inspection are text files. Review them before reuse. Verify the data
+and reproduce `summary.json` from the receipt directory.
+
+```bash
+sha256sum --check --quiet SHA256SUMS
+python -B verify.py.txt
+```

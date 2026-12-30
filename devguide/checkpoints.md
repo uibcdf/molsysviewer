@@ -84,8 +84,12 @@ Undo/Redo. The exporter reduced median history time by 34.4% on
 records the integrated MolSysMT query change and three OpenCASTp
 sessions. The [selection and section follow-up](performance/selection_section_20261229.md)
 reversed the order, warmed capture and measured active calculation.
-The first selection still waited for the capture reply. Measure the
-first selection projection and renderer draw independently.
+The [first selection study](pending_bugs/first_selection_vulkan_context_loss.md)
+measured 1,021 ms between application and first marked draw on
+llvmpipe and 1.8 ms from that draw to the outgoing capture reply.
+On headless ANGLE Vulkan, [#433](https://git.uibcdf.org/MolI/molsysviewer/issues/433)
+reproduces even without OpenCASTp. Isolate the first failing native
+program and context transition. Keep the failing guard available.
 The [P6 Vulkan comparison](performance/vulkan_tabs_20261229.md)
 records 90 cold switches, docking, pinned and following windows,
 redisplay and recovery. All 60 lifetime controllers were released.

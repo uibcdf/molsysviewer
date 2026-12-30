@@ -36,8 +36,9 @@ and renderer work. It cannot isolate GPU execution or presentation.
 
 Each column is a median of three observations. The first delay
 persists with the order reversed, the worker held and the capture
-warmed. The next measurement should time the initial selection
-projection and the first renderer draw separately. The experiment
+warmed. The [first marked draw study](../pending_bugs/first_selection_vulkan_context_loss.md)
+measures the initial selection projection and the first renderer
+draw separately. The experiment
 holds the order of atoms fixed within these nine kernels.
 
 Every session verified the selected atom and frame 0 on the live

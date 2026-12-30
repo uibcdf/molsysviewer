@@ -84,8 +84,10 @@ records the wide query improvement in MolSysMT and the OpenCASTp
 result, subscriptions, selection and cancellation with a held
 worker. The [selection follow-up](performance/selection_section_20261229.md#selection-during-opencastp-work)
 reversed the order and measured warm capture and active calculation.
-The first selection still waited for acknowledgement. Separate the
-first native selection from the subsequent capture request.
+The [first marked draw study](pending_bugs/first_selection_vulkan_context_loss.md)
+separates selection, renderer and reply timing. The software delay
+precedes the draw. The headless Vulkan context loss has a failing
+guard in #433. Resolve that boundary before attributing GPU latency.
 For fresh measurements [verify the unit provider](units_and_quantities.md#checking-the-unit-provider)
 before and after loading a structure. Keep earlier inputs separate.
 Keep event delivery and frame scheduling separate from native work.
