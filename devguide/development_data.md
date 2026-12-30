@@ -6917,3 +6917,31 @@ calibrations, a control lookup timeout, an observer expecting the
 wrong label representation, six older complete launches and one
 operator interruption. `metadata-drift.json` records a closing check
 failure with inconsistent module and distribution versions.
+
+## December 29 loaded canvas
+
+`qualification/pre-1.0/2026-12-29-p3-canvas/` holds the
+[six canvas runs and replay](performance/canvas_181l_20261229.md#repeat-on-ixtlilton).
+Verify `SHA256SUMS` against [the inventory](development_data.sha256)
+before checking its 79 members. The driver at
+`e3cee304785327e37a731eccc5b5b7bd0bd14a12` preserves the package at
+`733b9b231b34ad100ad5a171635e4e1e3a30e234`. Keep both the
+[Studio receipt](#december-29-studio-hierarchy) and the
+[initial canvas receipt](#december-29-picking-and-camera-controls)
+for their frozen inputs. The PyUnitWizard wheel remains in the Studio
+directory.
+
+`inputs.json` records revisions, hashes and limits. `variants.json`
+records launch order and reference errors. Each of `layers1` through
+`layers3` and `comparison1` through `comparison3` retains seven records
+including the two kernel selections and the browser observations.
+Launch labels replace the original IDs after ownership checks.
+Use the two separate summaries, `pressure.json` and `checks.json` to
+review timings, host conditions and focused tests. `challenges.json`
+records 62 rejected mutations and one rejected mix of scenes.
+
+Exclude `diagnostics/` from the timings. It holds the two Studio
+calibrations, their event traces and two short canvas checks.
+`exposure.patch.txt` and `short.patch.txt` apply independently to the
+test drivers at `733b9b23` in scratch. Review the scripts and patches
+before replaying them.

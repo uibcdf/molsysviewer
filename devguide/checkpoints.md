@@ -67,10 +67,13 @@ closed. Use [PyUnitWizard 0.29.7 or later](units_and_quantities.md#checking-the-
 The [Studio study](performance/studio_181l_20261229.md)
 adds nine launches with System, overlapping regions, geometric contacts,
 a surface, a label, a colour scale and explicit reference pairs.
-Next repeat picking, orbit and zoom on the loaded canvases. Check
-target pixels against the source indices after overlay and viewport
-changes. Separate event delivery, draw, frame callbacks and physical
-presentation. Keep P3 open for the dedicated display and pixel review.
+The [six loaded canvas runs](performance/canvas_181l_20261229.md)
+verified the changed hit targets, synchronized camera draws and
+atom centres in the frustum. On software, zoom spent most of its
+time waiting for event delivery. Keep P3 open for sustained input,
+physical presentation, dropped frames and pixel review. While the
+display is disconnected, continue with P4 trajectory transport and
+Movie, separating requested, applied and displayed frames.
 Repeat C1 on the dedicated GPU with the same provider on both sides.
 Verify first draw and pick, the visible response to cancellation, late
 events and renderer disposal with binary delivery and fallback.

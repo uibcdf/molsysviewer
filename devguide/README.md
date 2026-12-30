@@ -74,7 +74,9 @@ separates Python recovery, binary delivery and fallback. The
 on the software renderer. The [interaction profile](performance/interaction_181l_20261229.md)
 separates event delivery, picking, drawing and the next frame callback.
 The [Studio study](performance/studio_181l_20261229.md) checks the
-System and Regions controls across three scenes. Check the
+System and Regions controls across three scenes. The
+[loaded canvas study](performance/canvas_181l_20261229.md) follows
+native hits and synchronized camera draws with those layers. Check the
 [unit provider](units_and_quantities.md#checking-the-unit-provider)
 before running any scientific controls.
 Live GPU draw, pick and tab timings still
@@ -813,6 +815,8 @@ Measured evidence, not estimates. Each records the command that reproduces it.
   — input, molecular identity, camera displacement and controller lifetime.
 - [181L System and Regions in Studio](performance/studio_181l_20261229.md)
   — tab changes and drag selections in three scenes, including comparison.
+- [181L with contacts, surface and comparison](performance/canvas_181l_20261229.md)
+  — picks through overlays, camera synchronization, clipping and drag timing.
 - [HP35 session recovery and structure delivery](performance/hp35_sender_20261229.md)
   — Movie with the integrated reader and independent measurements of both Python transport routes.
 - [Cold 181L tabs in JupyterLab](performance/cold_tabs_20261229.md)

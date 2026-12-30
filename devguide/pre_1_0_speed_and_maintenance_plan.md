@@ -56,9 +56,12 @@ The [P3 181L profile](performance/interaction_181l_20261229.md)
 checks picks and camera moves on software with Studio closed.
 The [Studio study](performance/studio_181l_20261229.md) checks the
 hierarchy and region selections with the panel open, then adds
-contacts, a surface, a label, scalar colours and comparison. Repeat
-canvas picking, orbit and zoom with these layers. MolSysViewer owns
-the physical display, dropped-frame measurements and pixel checks.
+contacts, a surface, a label, scalar colours and comparison. The
+[loaded canvas study](performance/canvas_181l_20261229.md) repeats
+the four gestures with those layers and traces Studio drag events.
+On the dedicated display follow event delivery through presentation
+during sustained motion. MolSysViewer owns the dropped-frame
+measurements and pixel checks. P4 can proceed independently.
 For fresh measurements [verify the unit provider](units_and_quantities.md#checking-the-unit-provider)
 before and after loading a structure. Keep earlier inputs separate.
 Keep event delivery and frame scheduling separate from native work.
