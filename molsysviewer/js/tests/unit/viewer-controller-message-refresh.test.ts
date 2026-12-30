@@ -148,12 +148,21 @@ test("viewer controller does not request dynamic-region evaluation without frame
         notify?: (message: unknown) => void;
     };
     const messages: unknown[] = [];
-    controller.state = { hasFrameDependentDynamicRegions: () => false };
+    let dynamic = false;
+    controller.state = { hasFrameDependentDynamicRegions: () => dynamic };
     controller.notify = (message: unknown) => messages.push(message);
-
-    (controller as any).requestDynamicRegionEvaluationForFrame(1);
-
+    const probe = controller as any;
+    probe.interactions = { onFrame() {} };
+    probe.dynamicRegionObservedFrame = null;
+    probe.dynamicRegionRequests = new Map();
+    probe.dynamicRegionRequestSequence = 0;
+    probe.prepareFrameDependentQueries(0);
     assert.deepStrictEqual(messages, []);
+    assert.equal(probe.dynamicRegionObservedFrame, null, "A model alone cannot satisfy the first dynamic summary");
+    dynamic = true;
+    probe.prepareFrameDependentQueries(0);
+    probe.prepareFrameDependentQueries(0);
+    assert.deepStrictEqual(messages, [{ event: "request_dynamic_region_evaluation", frame: 0, request_id: 1 }]);
 });
 
 test("camera S9 diagnostic reports an inside-scene camera and ignores an outside one", () => {

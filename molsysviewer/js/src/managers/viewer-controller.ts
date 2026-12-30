@@ -3038,10 +3038,9 @@ export class MolSysViewerController {
                 case "set_regions_visibility": await this.state.setRegionsVisibility(msg as any); break;
                 case "set_region_summaries":
                     this.state.setRegionSummaries(msg as any);
-                    if (this.dynamicRegionObservedFrame === null && this.state.hasFrameDependentDynamicRegions()) {
-                        this.dynamicRegionObservedFrame = this.trajectory.getTrajectoryState().currentFrame;
-                        this.requestDynamicRegionEvaluationForFrame(this.dynamicRegionObservedFrame);
-                    }
+                    if (!this.state.hasFrameDependentDynamicRegions()) this.dynamicRegionObservedFrame = null;
+                    else if (this.dynamicRegionObservedFrame === null)
+                        this.requestDynamicRegionEvaluationForFrame(this.trajectory.getTrajectoryState().currentFrame);
                     break;
                 case "set_layer_summaries": {
                     const records = Array.isArray((msg as any).layers) ? (msg as any).layers : [];
@@ -5222,15 +5221,15 @@ export class MolSysViewerController {
         this.interactions.onFrame(frame);
         // Begin I/O as soon as the model applies, overlapping derived refresh.
         // Repeated metadata notifications must not restart the same query.
-        if (this.dynamicRegionObservedFrame !== frame) {
-            this.dynamicRegionObservedFrame = frame;
-            this.requestDynamicRegionEvaluationForFrame(frame);
-        }
+        if (this.dynamicRegionObservedFrame !== frame) this.requestDynamicRegionEvaluationForFrame(frame);
     }
 
     private requestDynamicRegionEvaluationForFrame(frame: number) {
         if (this.disposed || this.isPanelOnly || !this.state.hasFrameDependentDynamicRegions()) return;
         const normalizedFrame = Math.max(0, Math.trunc(Number(frame) || 0));
+        // During collection activation the model can arrive before the region
+        // summaries. Only record an observation when a query can be made.
+        this.dynamicRegionObservedFrame = normalizedFrame;
         for (const [id, requestedFrame] of this.dynamicRegionRequests) {
             if (requestedFrame !== normalizedFrame) continue;
             this.dynamicRegionEvaluationInFlight = normalizedFrame;

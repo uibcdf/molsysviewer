@@ -197056,10 +197056,9 @@ var MolSysViewerController = class _MolSysViewerController {
           break;
         case "set_region_summaries":
           this.state.setRegionSummaries(msg);
-          if (this.dynamicRegionObservedFrame === null && this.state.hasFrameDependentDynamicRegions()) {
-            this.dynamicRegionObservedFrame = this.trajectory.getTrajectoryState().currentFrame;
-            this.requestDynamicRegionEvaluationForFrame(this.dynamicRegionObservedFrame);
-          }
+          if (!this.state.hasFrameDependentDynamicRegions()) this.dynamicRegionObservedFrame = null;
+          else if (this.dynamicRegionObservedFrame === null)
+            this.requestDynamicRegionEvaluationForFrame(this.trajectory.getTrajectoryState().currentFrame);
           break;
         case "set_layer_summaries": {
           const records = Array.isArray(msg.layers) ? msg.layers : [];
@@ -199020,14 +199019,12 @@ var MolSysViewerController = class _MolSysViewerController {
   prepareFrameDependentQueries(frame2) {
     if (this.isPanelOnly) return;
     this.interactions.onFrame(frame2);
-    if (this.dynamicRegionObservedFrame !== frame2) {
-      this.dynamicRegionObservedFrame = frame2;
-      this.requestDynamicRegionEvaluationForFrame(frame2);
-    }
+    if (this.dynamicRegionObservedFrame !== frame2) this.requestDynamicRegionEvaluationForFrame(frame2);
   }
   requestDynamicRegionEvaluationForFrame(frame2) {
     if (this.disposed || this.isPanelOnly || !this.state.hasFrameDependentDynamicRegions()) return;
     const normalizedFrame = Math.max(0, Math.trunc(Number(frame2) || 0));
+    this.dynamicRegionObservedFrame = normalizedFrame;
     for (const [id, requestedFrame] of this.dynamicRegionRequests) {
       if (requestedFrame !== normalizedFrame) continue;
       this.dynamicRegionEvaluationInFlight = normalizedFrame;
@@ -206527,7 +206524,7 @@ function makeMissingAuthorityReporter(el) {
   };
 }
 function reportSceneRuntimeMismatch(el, canvasTarget, sceneVersion) {
-  const runtimeVersion = true ? "0.26.0+300.gd46fdabf" : "";
+  const runtimeVersion = true ? "0.26.0+363.g8407a860.dirty" : "";
   if (typeof sceneVersion !== "string" || !sceneVersion || !runtimeVersion) return;
   const release = (version) => version.split("+")[0].split(".dev")[0];
   if (release(sceneVersion) === release(runtimeVersion)) return;
