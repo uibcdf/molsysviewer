@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 from devtools.benchmarks.interaction_receiving import _action, _camera_move, _mounts, _stats, _studio_actions, verify
-from devtools.benchmarks.studio_layers import _geometry, _pane, receive_layers
+from devtools.benchmarks.studio_layers import _geometry, _markers, _pane, receive_layers
 
 
 @pytest.mark.parametrize(
@@ -14,6 +14,8 @@ from devtools.benchmarks.studio_layers import _geometry, _pane, receive_layers
     [
         ("startup", None),
         ("interaction", "trial.selection('atom')"),
+        ("interaction-layers", "comparison=False"),
+        ("interaction-comparison", "comparison=True"),
         ("studio-interaction", "trial.add_regions()"),
         ("studio-layers", "comparison=False"),
         ("studio-comparison", "comparison=True"),
@@ -31,11 +33,15 @@ def test_notebook_profiles_keep_the_same_cold_cell_and_close_the_owning_view(pro
     if profile == "startup":
         assert "dialanine" in cells[0] and len(cells) == 2
     else:
-        assert "181l" in cells[0] and len(cells) == 4
+        assert "181l" in cells[0] and len(cells) == (5 if profile.startswith("interaction-") else 4)
         assert expected in "\n".join(cells[1:3])
         if profile.startswith("studio-"):
             assert cells[2] == "trial.selection('region')"
             assert ("add_layers" in cells[1]) == (profile != "studio-interaction")
+        else:
+            assert cells[-3].startswith("trial.selection('group')")
+            assert cells[-2] == "trial.selection('atom')"
+            assert ("add_layers" in cells[1]) == (profile != "interaction")
 
 
 def test_introductory_inputs_do_not_count_as_steady_interactions():
@@ -109,11 +115,89 @@ def test_invalid_last_draw_cannot_be_discarded(group_trace, change):
         _action("group", rows, groups, {}, 0, (0, 0))
 
 
+@pytest.mark.parametrize("split", [False, True])
+def test_layer_changes_the_hit_before_expansion_to_a_group(group_trace, split):
+    groups, rows = group_trace
+    groups[16:24] = [2] * 8
+    for i, row in enumerate(rows):
+        row.update(bytes=128, main={"draw": row["draw"]}, sources=list(range(100, 108)))
+        if split:
+            row["xy"][0] -= 252
+        if i % 2 == 0:
+            row.update(sources=[20], representation="Ball & Stick")
+            row["selection"].update(groups=[2], atoms=list(range(16, 24)), marked=list(range(16, 24)))
+
+    def check():
+        return _action(
+            "group", rows, groups, {}, 0, (0, 0), profile="interaction-comparison" if split else "interaction-layers"
+        )
+
+    assert check()[2] == 1014
+    rows[-2]["sources"] = [19]  # Same group and highlight, wrong hit.
+    with pytest.raises(ValueError, match="native group"):
+        check()
+    rows[-2]["sources"] = [20]
+    rows[-2]["xy"][0] += 252
+    with pytest.raises(ValueError, match="Unverified"):
+        check()
+
+
+def test_comparison_motion_waits_for_a_new_matching_reference_draw():
+    home = dict(position=[0, 0, 10], target=[0, 0, 0], up=[0, 1, 0])
+    left = dict(home, position=[-10 * math.sin(0.125), 0, 10 * math.cos(0.125)])
+    rows = []
+    for i in range(102):
+        t = 10 * i
+        end = left if i % 2 == 0 else home
+        rows.append(
+            dict(
+                event="pointermove",
+                xy=[223 if i % 2 == 0 else 220, 240],
+                active=True,
+                frame=0,
+                stamp=t,
+                input=t + 1,
+                draw=t + 3,
+                next=t + 4,
+                main={"draw": t + 3},
+                bytes=128,
+                initial=home if i % 2 == 0 else left,
+                current=end,
+                reference=dict(draw=t + 5, camera=end),
+            )
+        )
+
+    def check():
+        return _action("orbit", rows, [], home, 0, (0, 0), profile="interaction-comparison")
+
+    stats, _, last = check()
+    assert last == 1015 and stats["input_to_reference_ms"]["p95"] == 4
+    for change in (dict(draw=1015, camera=left), dict(draw=1010, camera=home), dict(draw=1011, camera=left)):
+        rows[-1]["reference"] = change
+        with pytest.raises(ValueError, match="reference"):
+            check()
+    rows[-1]["reference"] = dict(draw=1015, camera=home)
+    rows[-2]["reference"]["draw"] = 1011
+    with pytest.raises(ValueError, match="Unverified"):
+        check()
+
+
+def test_reference_needs_the_actual_native_selection():
+    row = dict(partner=dict(stored=[606], atoms=[606]))
+    _markers(row, [606], True)
+    row["partner"]["atoms"] = [1299]
+    with pytest.raises(ValueError, match="markers"):
+        _markers(row, [606], True)
+
+
 def test_extra_controller_must_start_after_the_last_gesture_and_be_released():
     primary = dict(start=1, cell=0, output=0, hasView=True, connected=True, disposed=100)
     welcome = dict(primary, cell=3, start=91, disposed=104, sameView=False, sameModel=False)
     _mounts([primary], 1, 90)
     _mounts([primary, welcome], 1, 90)
+    _mounts([primary, dict(welcome, cell=4)], 1, 90, close_cell=4)
+    with pytest.raises(ValueError, match="lifetime"):
+        _mounts([primary, welcome], 1, 90, close_cell=4)
     for change in (
         dict(start=89),
         dict(disposed=0),
@@ -256,6 +340,15 @@ def test_split_screen_checks_each_atom_against_the_actual_viewport():
             _pane(pane, pane["viewport"], camera, [[0, 0, 0], clipped])
     with pytest.raises(ValueError, match="pane"):
         _pane(pane, [0, 504, 480], camera, [[0, 0, 0]])
+
+
+def test_horizontal_orbit_projects_depth_along_the_camera_axis():
+    camera = dict(mode="perspective", position=[6, 0, 8], target=[0, 0, 0], up=[0, 1, 0], fov=math.pi / 2)
+    pane = dict(camera=camera, viewport=[504, 504, 480], width=1008, draw=1, near=1, far=15)
+    _pane(pane, pane["viewport"], camera, [[0, 0, 0], [8, 0, -6]])
+    for clipped in ([4.5, 0, 8], [2, 0, -13], [-5, 0, 8]):
+        with pytest.raises(ValueError, match="frustum"):
+            _pane(pane, pane["viewport"], camera, [clipped])
 
 
 def test_contact_geometry_preserves_indices_positions_and_reference():

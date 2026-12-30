@@ -1,4 +1,4 @@
-"""Verify the 181L Studio overlay and split-screen controls from kernel and Mol* records."""
+"""Verify the 181L overlays and split-screen controls from kernel and Mol* records."""
 
 import math
 import re
@@ -24,15 +24,17 @@ def layer_modules(*, comparison):
 
 
 def _pane(pane, viewport, camera, xyz):
-    """This fixture uses the initial perspective camera looking down the negative z axis."""
+    """Project each centre for the fixed, horizontal-orbit and zoom poses."""
     x, y, z = camera["position"]
+    dx, dy, dz = (v - t for v, t in zip(camera["position"], camera["target"], strict=True))
+    distance = math.hypot(dx, dz)
     near, far = pane["near"], pane["far"]
     _require(
         pane["camera"] == camera
         and camera["mode"] == "perspective"
-        and camera["target"][:2] == [x, y]
-        and z > camera["target"][2]
-        and camera["up"] == [0, 1, 0]
+        and abs(dy) < 1e-6
+        and dz > 0
+        and math.dist(camera["up"], [0, 1, 0]) < 1e-6
         and pane["viewport"] == viewport
         and pane["width"] == 1008
         and pane["draw"] > 0
@@ -41,10 +43,12 @@ def _pane(pane, viewport, camera, xyz):
     )
     scale = math.tan(camera["fov"] / 2)
     aspect = viewport[1] / viewport[2]
+    sx, sz = dx / distance, dz / distance
     for a, b, c in xyz:
-        depth = z - c
+        depth = (x - a) * sx + (z - c) * sz
+        horizontal = (a - x) * sz - (c - z) * sx
         _require(
-            near < depth < far and abs(a - x) < aspect * depth * scale and abs(b - y) < depth * scale,
+            near < depth < far and abs(horizontal) < aspect * depth * scale and abs(b - y) < depth * scale,
             "Atom centre outside the visible frustum",
         )
 
@@ -82,7 +86,8 @@ def receive_layers(folder, profile, source, axis, report, inputs):
         _require(not (path.exists() or before or after), "Unexpected overlay evidence")
         return [], None
     _require(path.exists() and before and after, "Missing overlay evidence")
-    _require(("partner" in report["beforeLayers"]) == (profile == "studio-comparison"), "Wrong requested Studio scene")
+    _require(("partner" in report["beforeLayers"]) == profile.endswith("-comparison"), "Wrong requested Studio scene")
+    _require(isinstance(report["actions"], dict) == profile.startswith("interaction-"), "Wrong interaction type")
     return _verify_layers(source, axis, _read(path), report, inputs["modules"])
 
 
@@ -104,11 +109,17 @@ def _verify_layers(source, axis, layers, report, origins):
     )
     comparison = "partner" in report["beforeLayers"]
     camera = report["scene"]["camera"]
+    _require(
+        camera["target"][:2] == camera["position"][:2] and camera["up"] == [0, 1, 0],
+        "Wrong starting orientation",
+    )
+    actions = report["actions"]
+    end = actions["zoom"][-1]["current"] if isinstance(actions, dict) else camera
     translated = [[x + 1, y - 2, z + 0.5] for x, y, z in xyz]
-    for proof in (report["beforeLayers"], report["afterLayers"]):
+    for proof, pose in ((report["beforeLayers"], camera), (report["afterLayers"], end)):
         _geometry(proof, xyz, pairs, ring)
         _require(("partner" in proof) == comparison, "Changed comparison mode")
-        _pane(proof["main"], [0, 504 if comparison else 1008, 480], camera, xyz)
+        _pane(proof["main"], [0, 504 if comparison else 1008, 480], pose, xyz)
         if comparison:
             partner = proof["partner"]
             _require(
@@ -118,14 +129,19 @@ def _verify_layers(source, axis, layers, report, origins):
                 "Wrong reference correspondence",
             )
             check_atoms(dict(source, angstroms=translated), partner["atoms"])
-            _pane(partner, [504, 504, 480], camera, translated)
-    for row in report["actions"]:
-        if row["kind"] == "range":
-            _require(
-                row["partner"]["stored"] == row["marked"]
-                and row["partner"]["atoms"] == (row["marked"] if comparison else []),
-                "Wrong comparison markers",
-            )
+            _pane(partner, [504, 504, 480], pose, translated)
+    if isinstance(actions, dict):
+        for kind, rows in actions.items():
+            for row in rows:
+                _pane(row["main"], [0, 504 if comparison else 1008, 480], row["current"], xyz)
+                if kind in ("atom", "group"):
+                    _markers(row, row["selection"]["marked"], comparison)
+                elif comparison:
+                    _pane(row["reference"], [504, 504, 480], row["current"], translated)
+    else:
+        for row in actions:
+            if row["kind"] == "range":
+                _markers(row, row["marked"], comparison)
     regions = [
         dict(tag="lining", indices=surface, component=surface, visible=["molecular-surface"]),
         dict(tag="ring", indices=ring, component=ring, visible=["spacefill"]),
@@ -137,3 +153,10 @@ def _verify_layers(source, axis, layers, report, origins):
         "Incomplete overlay module identities",
     )
     return regions, dict(modules=modules, comparison=comparison, pairs=pairs)
+
+
+def _markers(row, expected, comparison):
+    _require(
+        row["partner"]["stored"] == expected and row["partner"]["atoms"] == (expected if comparison else []),
+        "Wrong comparison markers",
+    )

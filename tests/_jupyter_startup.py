@@ -164,15 +164,18 @@ def notebook_cells(output, expected, *, profile="startup"):
         "try:\n    trial.finish(globals().get('phase', 'cold'))\n    phase = 'warm'\n"
         "finally:\n    trial.view.close()\n    del trial",
     ]
+    setup = "trial.add_regions()"
+    if profile.endswith(("-layers", "-comparison")):
+        layers = Path(__file__).resolve().with_name("_jupyter_studio_layers.py")
+        compare = profile.endswith("-comparison")
+        setup += f"\nrunpy.run_path({str(layers)!r})['add_layers'](trial, comparison={compare})"
     if profile.startswith("studio-"):
-        setup = "trial.add_regions()"
-        if profile in ("studio-layers", "studio-comparison"):
-            layers = Path(__file__).resolve().with_name("_jupyter_studio_layers.py")
-            setup += (
-                f"\nrunpy.run_path({str(layers)!r})['add_layers'](trial, comparison={profile == 'studio-comparison'})"
-            )
         cells[1:1] = [setup, "trial.selection('region')"]
-    elif profile == "interaction":
-        cells.insert(1, "trial.selection('group')\ntrial.view.active_selection.set_picking_level('atom')")
-        cells.insert(2, "trial.selection('atom')")
+    elif profile.startswith("interaction"):
+        cells[1:1] = [
+            "trial.selection('group')\ntrial.view.active_selection.set_picking_level('atom')",
+            "trial.selection('atom')",
+        ]
+        if profile != "interaction":
+            cells.insert(1, setup)
     return cells

@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 from statistics import median
 
-from devtools.benchmarks.opening_baseline import _read, _require
+from devtools.benchmarks.opening_baseline import BROWSER_LIMIT, WEBGL_LIMIT, _read, _require
 from devtools.benchmarks.startup_receiving import sample
 from devtools.benchmarks.studio_layers import receive_layers
 from packaging.version import Version
@@ -14,6 +14,8 @@ from packaging.version import Version
 # Source atom from each fixed target. Expand residue membership using the
 # Python topology independently of both native picking and visual selection.
 _TARGETS = {"atom": (1290, 1299), "group": (1223, 100)}
+_LAYER_TARGETS = {"atom": (1290, 606), "group": (20, 100)}
+_LAYER_REPRS = {"atom": ("Ball & Stick", "Molecular Surface"), "group": ("Ball & Stick", "Cartoon")}
 _POINTS = {
     "group": ((516, 313), (596, 230)),
     "atom": ((476, 209), (442, 287)),
@@ -25,8 +27,8 @@ _STEPS = ("system", "range", "regions")
 _FILE = "d6390fe642fa865bb627635b5da136dacccc1b7ba85a331674d8ed86712344fc"
 
 
-def _selection(level, i, groups):
-    atom = _TARGETS[level][i % 2]
+def _selection(level, i, groups, targets=_TARGETS):
+    atom = targets[level][i % 2]
     group = groups[atom]
     atoms = [atom] if level == "atom" else [j for j, g in enumerate(groups) if g == group]
     return dict(level=level, groups=[group], atoms=atoms)
@@ -43,6 +45,7 @@ def _camera_move(op, i, row):
         and start > 0
         and math.isfinite(start)
         and after["target"] == target
+        and dict(after, position=position, up=before["up"]) == before
         and math.dist(after["up"], before["up"]) < 1e-6,
         "Changed camera pivot or orientation",
     )
@@ -66,14 +69,40 @@ def _stats(series):
     return dict(first=series[:2], median=median(steady), p95=steady[94], maximum=steady[-1])
 
 
-def _action(op, rows, groups, previous, last, origin):
+def _layer_draw(op, row, comparison):
+    """The primary draw and a synchronized reference draw can land in either order."""
+    motion = op not in _TARGETS
+    _require(
+        0 < row["bytes"] <= WEBGL_LIMIT
+        and row["draw"] <= row["main"]["draw"] <= row["next"]
+        and ("reference" in row) == (comparison and motion),
+        "Invalid layered draw",
+    )
+    if motion and comparison:
+        ref = row["reference"]
+        _require(
+            row["input"] <= ref["draw"] < math.inf and ref["camera"] == row["current"],
+            "Unverified reference draw",
+        )
+        return max(row["next"], ref["draw"])
+    return row["next"]
+
+
+def _action(op, rows, groups, previous, last, origin, *, profile="interaction"):
+    layers = profile != "interaction"
+    comparison = profile == "interaction-comparison"
     stages = ("stamp", "input", "picked", "draw", "next") if op in _TARGETS else ("stamp", "input", "draw", "next")
     for i, row in enumerate(rows):
-        point = _POINTS[op][i % 2]
+        x, y = _POINTS[op][i % 2]
+        if comparison:
+            if op in _TARGETS:
+                x -= 252  # Recenter the projection in the left half.
+            elif op == "orbit" and i % 2 == 0:
+                x -= 3  # Same arc in half the viewport width.
         times = [row.get(k) for k in stages]
         _require(
             row["event"] == _EVENTS[op]
-            and row["xy"] == [a + b for a, b in zip(origin, point, strict=True)]
+            and row["xy"] == [origin[0] + x, origin[1] + y]
             and row["active"] is True
             and type(row["frame"]) is int
             and row["frame"] == 0
@@ -84,25 +113,33 @@ def _action(op, rows, groups, previous, last, origin):
         )
         _require(row["initial"] == previous, f"Camera changed between {op} inputs")
         if op in _TARGETS:
-            expected = _selection(op, i, groups)
+            expected = _selection(op, i, groups, _LAYER_TARGETS if layers else _TARGETS)
+            representation = "Cartoon" if op == "group" else "Ball & Stick"
+            if layers:
+                representation = _LAYER_REPRS[op][i % 2]
+                sources = expected["atoms"] if representation == "Cartoon" else [_LAYER_TARGETS[op][i % 2]]
+                _require(row["sources"] == sources, f"Wrong native {op} source at pick {i + 1}")
             _require(
                 row["kind"] == "element-loci"
-                and row["representation"] == ("Cartoon" if op == "group" else "Ball & Stick")
+                and row["representation"] == representation
                 and row["selection"] == dict(expected, n=1, marked=expected["atoms"])
                 and row["current"] == previous,
                 f"Wrong {op} pick {i + 1}",
             )
         else:
             _camera_move(op, i, row)
-        last, previous = row["next"], row["current"]
+        last = _layer_draw(op, row, comparison) if layers else row["next"]
+        previous = row["current"]
     pairs = [("stamp", "input"), ("input", "draw"), ("input", "next"), ("stamp", "next")]
     if op in _TARGETS:
         pairs.append(("input", "picked"))
     stats = {f"{a}_to_{b}_ms": _stats([round(r[b] - r[a], 3) for r in rows]) for a, b in pairs}
+    if comparison and op not in _TARGETS:
+        stats["input_to_reference_ms"] = _stats([round(r["reference"]["draw"] - r["input"], 3) for r in rows])
     return stats, previous, last
 
 
-def _mounts(mounts, first, last):
+def _mounts(mounts, first, last, *, close_cell=3):
     """A close-time remount must never replace the timed canvas or outlive cleanup."""
     _require(1 <= len(mounts) <= 2, "Invalid controller count")
     original = mounts[0]
@@ -117,7 +154,7 @@ def _mounts(mounts, first, last):
     )
     for mount in mounts[1:]:
         _require(
-            mount["cell"] == 3
+            mount["cell"] == close_cell
             and mount["output"] == original["output"]
             and mount["hasView"]
             and mount["connected"]
@@ -128,20 +165,37 @@ def _mounts(mounts, first, last):
         )
 
 
-def _canvas_actions(folder, report, view, last):
+def _canvas_actions(folder, report, view, last, profile):
+    targets = _TARGETS if profile == "interaction" else _LAYER_TARGETS
+    _require(
+        isinstance(report["actions"], dict) and report["actions"].keys() == _EVENTS.keys(), "Wrong canvas gestures"
+    )
+    if profile != "interaction":
+        _require(
+            all(0 < sum(r.values()) <= WEBGL_LIMIT for r in (report["scene"]["resources"], report["after"])),
+            "Canvas WebGL budget",
+        )
     groups = None
-    for op in _TARGETS:
+    for op in targets:
         witness = _read(folder / f"{op}-selection.json")
         axis = witness.pop("group_by_atom")
-        _require(len(axis) == 1441 and (groups is None or axis == groups), "Inconsistent group membership")
+        _require(
+            len(axis) == 1441
+            and all(type(g) is int for g in axis)
+            and set(axis) == set(range(302))
+            and (groups is None or axis == groups),
+            "Inconsistent group membership",
+        )
         groups = axis
-        _require(witness == dict(_selection(op, 101, groups), view=view), f"Wrong kernel {op} selection")
+        _require(witness == dict(_selection(op, 101, groups, targets), view=view), f"Wrong kernel {op} selection")
     metrics = {}
     previous = report["scene"]["camera"]
     origin = [math.floor(n) for n in report["cold"]["bounds"][:2]]
     for op in _EVENTS:
-        metrics[op], previous, last = _action(op, report["actions"][op], groups, previous, last, origin)
-    return metrics, last
+        metrics[op], previous, last = _action(
+            op, report["actions"][op], groups, previous, last, origin, profile=profile
+        )
+    return metrics, last, groups
 
 
 def _studio_events(rows, witness, view, scene, after, last, extra):
@@ -208,7 +262,7 @@ def _studio_events(rows, witness, view, scene, after, last, extra):
                 f"Wrong region selection at event {i + 1}",
             )
         last = row["next"]
-    _require(all(0 < r["bytes"] <= 1_171_167_496 for r in (scene, *rows, after)), "Studio WebGL budget")
+    _require(all(0 < r["bytes"] <= WEBGL_LIMIT for r in (scene, *rows, after)), "Studio WebGL budget")
     return last
 
 
@@ -238,7 +292,15 @@ def _launch(folder):
     cleanup = command["process_cleanup"]
     profile = command["profile"]
     _require(
-        profile in ("interaction", "studio-interaction", "studio-layers", "studio-comparison")
+        profile
+        in (
+            "interaction",
+            "interaction-layers",
+            "interaction-comparison",
+            "studio-interaction",
+            "studio-layers",
+            "studio-comparison",
+        )
         and command["state"] == "completed"
         and command["exit_code"] == command["browser_exit_code"] == 0
         and not cleanup["survivors"]
@@ -279,18 +341,21 @@ def _launch(folder):
             "Unverified kernel PyUnitWizard",
         )
         identity["pyunitwizard"] = source["pyunitwizard"]
-        _require(peaks["browser_rss"] <= 2_802_560 * 1024, "Studio browser RSS budget")
+        _require(peaks["browser_rss"] <= BROWSER_LIMIT, "Interaction browser RSS budget")
+        identity["profile"] = profile
+    if profile.startswith("studio-"):
         witness = _read(folder / "region-selection.json")
         extra, identity["layers"] = receive_layers(folder, profile, source, witness["group_by_atom"], report, inputs)
-        identity["profile"] = profile
         metrics, last = _studio_actions(
             report["actions"], witness, source["view"], scene, report["after"], cold["ms"]["hit"], extra
         )
         identity["regions"] = scene["regions"]
         identity["points"] = report["actions"][0]["points"]
     else:
-        metrics, last = _canvas_actions(folder, report, source["view"], cold["ms"]["hit"])
-    _mounts(report["mounts"], cold["ms"]["create"], last)
+        metrics, last, axis = _canvas_actions(folder, report, source["view"], cold["ms"]["hit"], profile)
+        if profile != "interaction":
+            _, identity["layers"] = receive_layers(folder, profile, source, axis, report, inputs)
+    _mounts(report["mounts"], cold["ms"]["create"], last, close_cell=4 if profile.startswith("interaction-") else 3)
     return identity, source["view"], dict(startup=startup, peaks=peaks, actions=metrics)
 
 

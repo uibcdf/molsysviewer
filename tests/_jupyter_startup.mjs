@@ -19,7 +19,7 @@ try {
     page.on("pageerror", error => report.page_errors.push(error.message));
     await page.addInitScript({ path: join(config.viewer_root, "devtools/e2e/startup-pick.js") });
     const interaction = config.profile.startsWith("studio-") ? await import("./_jupyter_studio_interaction.mjs")
-        : config.profile === "interaction" ? await import("./_jupyter_interaction.mjs") : null;
+        : config.profile.startsWith("interaction") ? await import("./_jupyter_interaction.mjs") : null;
     await page.addInitScript(interactive => {
         let runtime;
         if (interactive) window.mounts = [];
@@ -88,7 +88,7 @@ try {
         assert.ok(report[phase].done, report[phase].error);
         if (interaction) await interaction.exercise(page, run, report, config);
         report.stage = phase + " close";
-        await run(interaction ? 3 : 1);
+        await run(config.profile.startsWith("interaction-") ? 4 : interaction ? 3 : 1);
         const source = JSON.parse(await readFile(join(config.output, phase + "-python.json"), "utf8"));
         assert.equal(report[phase].view, source.view);
         await page.evaluate(() => window.jupyterapp.shell.currentWidget.content.widgets[0].model.outputs.clear());

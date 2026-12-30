@@ -21,7 +21,8 @@ from urllib.request import Request, urlopen
 
 _TAB_PROFILES = ("collection-budget", "collection-stages")
 _STUDIO_PROFILES = ("studio-interaction", "studio-layers", "studio-comparison")
-_STARTUP_PROFILES = ("startup", "interaction", *_STUDIO_PROFILES)
+_LAYERED_CANVAS = ("interaction-layers", "interaction-comparison")
+_STARTUP_PROFILES = ("startup", "interaction", *_LAYERED_CANVAS, *_STUDIO_PROFILES)
 _PROFILES = (
     *_STARTUP_PROFILES,
     "full",
@@ -673,10 +674,10 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
                     "molsysviewer.loaders.load_molsysmt",
                     "molsysviewer.loaders.array_native_molsys",
                 )
-            if profile in ("studio-layers", "studio-comparison"):
+            if profile in ("studio-layers", "studio-comparison", *_LAYERED_CANVAS):
                 from devtools.benchmarks.studio_layers import layer_modules
 
-                modules += layer_modules(comparison=profile == "studio-comparison")
+                modules += layer_modules(comparison=profile.endswith("-comparison"))
             if profile in ("scale-baseline", *_TAB_PROFILES):
                 modules += (
                     "molsysviewer.session",
@@ -891,6 +892,7 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
             # and Movie contention before a full native Studio download.
             result["browser_timeout_seconds"] = {
                 "interaction": 600,
+                **dict.fromkeys(_LAYERED_CANVAS, 900),
                 **dict.fromkeys(_STUDIO_PROFILES, 720),
                 "full": 420,
                 "movie-story": 360,

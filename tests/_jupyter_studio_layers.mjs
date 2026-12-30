@@ -2,8 +2,8 @@
 import { createRequire } from "node:module";
 import { join } from "node:path";
 
-export async function ready(page, root, comparison) {
-    if (comparison) {
+export async function ready(page, root, comparison, { readPicks = false } = {}) {
+    if (comparison || readPicks) {
         // Use the installed Mol* implementation for both interval and array loci.
         const js = join(root, "molsysviewer", "js");
         const req = createRequire(join(js, "package.json"));
