@@ -64,6 +64,12 @@ median through the verified draw with mixed p95 results. Keep the
 current runtime for P7 and P8. First-use costs and physical
 presentation remain pending.
 
+The [P7 session and project study](performance/session_project_20261230.md)
+separates warm Python recovery from the first read and the
+JupyterLab cell through verified capture. Both live formats
+restored the selected lining and the subsequent benzene selection.
+Continue with HTML export and an offline opening of the same scene.
+
 The [P3 181L profile](performance/interaction_181l_20261229.md)
 checks picks and camera moves on software with Studio closed.
 The [Studio study](performance/studio_181l_20261229.md) checks the

@@ -102,9 +102,12 @@ sampling. The three trace p95 values through draw were 1.17–1.22 s.
 The [program study](performance/cold_tab_programs_20261230.md)
 traced 240 switches. Deferring emissive and tracing shaders
 saved 44 compilations per switch. The p95 still exceeded one
-second in every pair. Keep the current runtime for the P7
-export and P8 lifetime studies. Repeat presentation checks
-with the display attached.
+second in every pair. Keep the current runtime. Repeat presentation
+checks with the display attached.
+The [P7 recovery study](performance/session_project_20261230.md)
+verified sessions and projects, failed publication, live cameras
+and the first selection after recovery. Continue with HTML export
+and offline opening, then the remaining P7 formats and P8 lifetime.
 Repeat C1 on the dedicated GPU with the same provider on both sides.
 Verify first draw and pick, the visible response to cancellation, late
 events and renderer disposal with binary delivery and fallback.

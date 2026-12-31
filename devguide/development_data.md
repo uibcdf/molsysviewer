@@ -7152,3 +7152,23 @@ The verifier checks the native program counts, geometry witnesses,
 both reductions, the paired differences and the separate software
 control. Read the [live replay](performance/cold_tab_programs_20261230.md#replay)
 before building the experiment.
+
+## December 30 session and project recovery
+
+The [P7 recovery study](performance/session_project_20261230.md)
+uses `qualification/pre-1.0/2026-12-30-p7-project/`. Check the
+[inventory](development_data.sha256) and all 22 entries. The
+six Python runs and three JupyterLab runs include raw timing,
+camera, frame, selection and coordinate witnesses. The original
+files come from [the 181L reference](#december-24-collection-renderer-comparison)
+and [the mixed project](#december-24-collection-windows-and-projects).
+The new archives and
+PNGs are represented by hashes. The records include changed
+pixel counts and the failed publication checks.
+
+Review the three diagnostic drivers before running them.
+Set `R` to the verified directory and run
+`python -B "$R/verify.py.txt" | cmp - "$R/summary.json"`.
+Each timing series lists three observations followed by the
+median. The [live replay](performance/session_project_20261230.md#replay)
+uses fresh output folders.
