@@ -10,6 +10,12 @@ from molsysviewer import demo
     ("values", "cast", "expected"),
     [
         (["007", "007", ""], str, ["007", "007", ""]),
+        (["007", " -4", "007"], int, [7, -4, 7]),
+        (["009", "X", "070"], int, [9, 2, 70]),
+        (np.array(["", "nan", "007"], dtype=object), str, ["", "nan", "007"]),
+        (np.array([None, "C", np.str_("N")], dtype=object), str, [1, "C", "N"]),
+        (np.array([2, 7, -3], dtype=object), int, [2, 7, -3]),
+        (np.array([[2], [3], [1]], dtype=object), int, [1, 2, 3]),
         ([5, 2, 5], int, [5, 2, 5]),
         ([True, np.int64(3), "009"], int, [1, 3, 9]),
         ([None, np.inf, "bad"], int, [1, 2, 3]),
@@ -21,6 +27,9 @@ def test_wire_columns_preserve_scalar_types_defaults_and_ownership(values, cast,
     column = _column(values, 3, default=lambda row: row + 1, cast=cast)
     assert column == expected and column is not values
     assert list(map(type, column)) == list(map(type, expected))
+    if isinstance(values, np.ndarray):
+        values.fill(None)
+        assert column == expected
 
 
 @pytest.fixture

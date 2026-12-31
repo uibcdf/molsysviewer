@@ -49,13 +49,22 @@ def _column(
     # Most native getters already supplied the final Python scalars. Keep
     # the connector's list independent. A bool or NumPy scalar still needs
     # conversion, even if it compares equal to the corresponding integer.
-    if (
-        cast in (int, str)
-        and type(values) is list
-        and len(values) == n_atoms
-        and all(type(value) is cast for value in values)
-    ):
-        return values.copy()
+    if cast in (int, str):
+        if type(values) is np.ndarray and values.dtype == object and values.shape == (n_atoms,):
+            # Object arrays preserve the exact scalar types, including missing
+            # entries. tolist already detaches the column from the provider.
+            if all(type(value) is cast for value in values):
+                return values.tolist()
+        elif type(values) is list and len(values) == n_atoms:
+            if all(type(value) is cast for value in values):
+                return values.copy()
+            # Atom and group identifiers commonly arrive as decimal strings.
+            # Keep int's parsing rules and fall through for per-row defaults.
+            if cast is int and all(type(value) is str for value in values):
+                try:
+                    return list(map(int, values))
+                except ValueError:
+                    pass
     array = np.asarray(values, dtype=object)
     if array.ndim != 1 or array.shape[0] != n_atoms:
         return [default(index) if callable(default) else default for index in range(n_atoms)]
