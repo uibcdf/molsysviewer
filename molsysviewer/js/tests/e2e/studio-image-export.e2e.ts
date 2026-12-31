@@ -10,6 +10,40 @@ import { PythonFixtureBridge } from "./python-fixture-bridge";
 import { captureCanvasPopupControllers, mountCanvasPopupFixture } from "./canvas-popup-fixture";
 
 const dir = dirname(fileURLToPath(import.meta.url));
+
+async function firstMarkedImage(page: Page) {
+    await page.evaluate(async () => {
+        const c = (window as any).__mirrorController;
+        await c.handleMessage({ op: "set_active_selection", atom_indices: [0, 1, 2] }, { throwOnError: true });
+    });
+    await page.waitForFunction(() => {
+        const c = (window as any).__mirrorController, canvas = c.plugin.canvas3d;
+        return !canvas.commitQueueSize.value && !canvas.camera.transition.inTransition
+            && canvas.getRenderObjects().some((o: any) => o.state.visible && o.values.tMarker?.ref.value.array.some((v: number) => v & 2));
+    });
+    const { first, repeat, dimensions } = await page.evaluate(async () => {
+        const c = (window as any).__mirrorController;
+        const pass = c.plugin.helpers.viewportScreenshot.imagePass;
+        const render = pass.render;
+        let dimensions: number[][] | undefined;
+        pass.render = function (...args: unknown[]) {
+            const values = pass.drawPass.marking.antialiasing?.smaa.weightsRenderable.values;
+            dimensions = values && [values.tArea, values.tSearch].map(cell =>
+                [cell.ref.value.getWidth(), cell.ref.value.getHeight()]);
+            return render.apply(this, args);
+        };
+        const capture = () => c.getImageDataUri({ width: 640, height: 480, signal: new AbortController().signal });
+        try {
+            const first = await capture();
+            return { first, dimensions, repeat: await capture() };
+        } finally {
+            pass.render = render;
+        }
+    });
+    assert.deepEqual(dimensions, [[160, 560], [66, 33]], "first marked render needs both edge textures");
+    assert.equal((await decode(page, first)).sha256, (await decode(page, repeat)).sha256);
+}
+
 async function capture(panel: Page, source: Page, authority: Page, workspace: string, name: string, transparent: boolean) {
     await panel.getByLabel("Resolution Scale", { exact: true }).selectOption("1");
     await panel.getByLabel("Transparent Background", { exact: true }).setChecked(transparent);
@@ -201,6 +235,7 @@ async function run() {
             assert.equal(downloads.length, 3, "a closed origin must not fall back to another canvas");
             assert.equal(unrelated.length, 0, "only the requesting panel may download");
             assert.deepEqual(await nativeState(witness), witnessBefore);
+            await firstMarkedImage(witness);
             assert.equal((await nativeState(panel)).animating, false);
             await panel.close();
             assert.deepEqual(await page.evaluate(() => (window as any).__popupFixtureErrors), []);

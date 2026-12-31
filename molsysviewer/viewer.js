@@ -159220,7 +159220,14 @@ var abortError = () => new DOMException("Image asset loading cancelled.", "Abort
 async function waitForImageAssets(pass, signals = [], timeoutMs = 5e3) {
   if (signals.some((signal) => signal.aborted)) throw abortError();
   if (pass.props.postprocessing.antialiasing.name !== "smaa") return;
-  return waitForSmaaTextures(pass.drawPass, signals, timeoutMs);
+  const { drawPass, scene } = pass;
+  const passes = [drawPass];
+  if (pass.props.postprocessing.enabled && MarkingPass.hasMarking(scene, pass.props)) {
+    const marking = drawPass.marking;
+    marking.getAntialiasing(pass.props.postprocessing);
+    passes.push(drawPass.marking);
+  }
+  await Promise.all(passes.map((source) => waitForSmaaTextures(source, signals, timeoutMs)));
 }
 async function waitForSmaaTextures(pass, signals = [], timeoutMs = 5e3) {
   const aborted = () => signals.some((signal) => signal.aborted);

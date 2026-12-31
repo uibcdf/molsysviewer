@@ -47,6 +47,7 @@ def test_reviewed_readers_cover_their_native_inputs():
     assert files("image-assets") == {
         "lib/mol-canvas3d/passes/image.js",
         "lib/mol-canvas3d/passes/draw.js",
+        "lib/mol-canvas3d/passes/marking.js",
         "lib/mol-canvas3d/passes/postprocessing.js",
         "lib/mol-canvas3d/passes/smaa.js",
         "lib/mol-gl/webgl/texture.js",

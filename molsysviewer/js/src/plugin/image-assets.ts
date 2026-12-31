@@ -1,6 +1,7 @@
 import type { ImagePass } from "molstar/lib/mol-canvas3d/passes/image";
 import type { DrawPass } from "molstar/lib/mol-canvas3d/passes/draw";
-import type { MarkingPass } from "molstar/lib/mol-canvas3d/passes/marking";
+import { MarkingPass } from "molstar/lib/mol-canvas3d/passes/marking";
+import type { Scene } from "molstar/lib/mol-gl/scene";
 
 type Texture = { getWidth(): number; getHeight(): number };
 type Smaa = { supported: boolean; weightsRenderable?: { values: {
@@ -16,7 +17,18 @@ const abortError = () => new DOMException("Image asset loading cancelled.", "Abo
 export async function waitForImageAssets(pass: ImagePass, signals: readonly AbortSignal[] = [], timeoutMs = 5000): Promise<void> {
     if (signals.some(signal => signal.aborted)) throw abortError();
     if (pass.props.postprocessing.antialiasing.name !== "smaa") return;
-    return waitForSmaaTextures((pass as unknown as { drawPass: DrawPass }).drawPass, signals, timeoutMs);
+    const { drawPass, scene } = pass as unknown as { drawPass: DrawPass; scene: Scene };
+    const passes: (DrawPass | MarkingPass)[] = [drawPass];
+    // #434: the native marking pass creates its own SMAA textures on the
+    // first sample. Acquire them before rendering the first marked image.
+    if (pass.props.postprocessing.enabled && MarkingPass.hasMarking(scene, pass.props)) {
+        const marking = drawPass.marking as unknown as {
+            getAntialiasing(props: ImagePass["props"]["postprocessing"]): unknown;
+        };
+        marking.getAntialiasing(pass.props.postprocessing);
+        passes.push(drawPass.marking);
+    }
+    await Promise.all(passes.map(source => waitForSmaaTextures(source, signals, timeoutMs)));
 }
 
 /** Marking has a separate SMAA pass, created on the first highlight. */

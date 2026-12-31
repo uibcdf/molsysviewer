@@ -6,7 +6,8 @@ function assetPass() {
     let area = false, search = false;
     const areaTexture = { getWidth: () => area ? 160 : 1, getHeight: () => area ? 560 : 1 };
     const searchTexture = { getWidth: () => search ? 66 : 1, getHeight: () => search ? 33 : 1 };
-    const pass: any = { props: { postprocessing: { antialiasing: { name: "smaa" } } },
+    const pass: any = { scene: { markerAverage: 0 }, props: {
+        marking: { enabled: true }, postprocessing: { enabled: true, antialiasing: { name: "smaa" } } },
         drawPass: { antialiasing: { smaa: { supported: true, weightsRenderable: { values: {
             tArea: { ref: { value: areaTexture } }, tSearch: { ref: { value: searchTexture } },
         } } } } } };
@@ -21,6 +22,33 @@ test("image readiness waits for the actual native texture dimensions without dra
     assert.equal(complete, false, "one uploaded asset and a 1x1 placeholder are not readiness");
     f.loaded(); await pending; assert.equal(complete, true);
     await waitForImageAssets(f.pass);
+});
+
+test("the first marked export waits for its own SMAA textures without a warm-up draw", async () => {
+    const main = assetPass(), edges = assetPass();
+    main.loaded();
+    const { pass } = main;
+    let acquired = 0;
+    pass.drawPass.marking = {
+        getAntialiasing(props: unknown) {
+            assert.equal(props, pass.props.postprocessing);
+            acquired++;
+            this.antialiasing = edges.pass.drawPass.antialiasing;
+        },
+    };
+    await waitForImageAssets(pass);
+    assert.equal(acquired, 0);
+    pass.scene.markerAverage = 0.5;
+    const pending = waitForImageAssets(pass, [], 20);
+    edges.loadedArea();
+    await assert.rejects(pending, /PNG was not rendered/);
+    assert.equal(acquired, 1);
+    const abort = new AbortController();
+    const cancelled = waitForImageAssets(pass, [abort.signal]);
+    abort.abort();
+    await assert.rejects(cancelled, { name: "AbortError" });
+    edges.loaded();
+    await waitForImageAssets(pass);
 });
 
 test("image asset cancellation and controller retirement reject without waiting for the deadline", async () => {
