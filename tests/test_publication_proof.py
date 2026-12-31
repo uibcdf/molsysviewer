@@ -3,6 +3,7 @@ from shutil import which
 from xml.etree import ElementTree as ET
 
 import pytest
+from molsysviewer._private import publication
 from molsysviewer.figures import PublicationSpec
 
 Image = pytest.importorskip("PIL.Image")
@@ -57,6 +58,22 @@ def test_vector_plot_remains_text_and_keeps_the_declared_clip():
         pdf = proof.render("pdf")
         assert pdf.startswith(b"%PDF-") and b"/Font " in pdf
         assert proof.render("pdf") == pdf
+
+
+def test_vector_proof_reuses_only_its_own_bounded_svg(monkeypatch):
+    plot = b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 4 3"><text>Thr76</text></svg>'
+    spec = PublicationSpec(layout="stacked")
+    film = png((4, 3), "red")
+    proof = spec.compose(film, plot=plot)
+    original = proof.render("svg")
+    assert proof.render("svg") is original
+    assert spec.compose(film, plot=plot.replace(b"Thr76", b"Thr77")).render("svg") != original
+
+    monkeypatch.setattr(publication, "_MAX_CACHED_SVG_BYTES", len(original) - 1)
+    large = spec.compose(film, plot=plot)
+    assert large.render("svg") == original
+    assert large._svg_cache is None
+    assert spec.compose(film, plot=plot).info() == proof.info()
 
 
 @pytest.mark.parametrize(

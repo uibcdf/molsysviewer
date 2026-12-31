@@ -9,7 +9,7 @@ import os
 import re
 import subprocess
 import xml.etree.ElementTree as ET
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from hashlib import sha256
 from io import BytesIO
 from pathlib import Path
@@ -22,6 +22,7 @@ if TYPE_CHECKING:
     from ..figures import PublicationSpec
 
 MAX_ASSET_BYTES = 16 * 1024 * 1024
+_MAX_CACHED_SVG_BYTES = 2 * 1024 * 1024
 _PNG = b"\x89PNG\r\n\x1a\n"
 _SVG = "http://www.w3.org/2000/svg"
 _PAPER = {"white": "#ffffff", "dark": "#101827", "transparent": None}
@@ -164,6 +165,7 @@ class PublicationProof:
     _scene_rect: tuple[int, int, int, int]
     _plot_rect: tuple[int, int, int, int] | None
     _panel_record: bytes | None = None
+    _svg_cache: bytes | None = field(default=None, init=False, repr=False, compare=False)
 
     def info(self):
         """Return the versioned recipe, source hashes and resolved pixel rectangles."""
@@ -194,6 +196,8 @@ class PublicationProof:
             yield "plot", self._plot, self._plot_rect
 
     def _svg(self):
+        if self._svg_cache is not None:
+            return self._svg_cache
         width, height = self.size_px
         width_mm = self._spec.width_mm
         svg = ET.Element(
@@ -231,7 +235,12 @@ class PublicationProof:
                     node.set("id", f"layer-{name}-{identifier}")
             nested.attrib.update(position, preserveAspectRatio="none")
             group.append(nested)
-        return ET.tostring(svg, encoding="utf-8", xml_declaration=True)
+        data = ET.tostring(svg, encoding="utf-8", xml_declaration=True)
+        # The proof owns immutable inputs. Reuse the same sanitized image and
+        # plot across formats, keeping large or raster-only proofs uncached.
+        if len(data) <= _MAX_CACHED_SVG_BYTES and any(layer.vector for _, layer, _ in self._placements()):
+            object.__setattr__(self, "_svg_cache", data)
+        return data
 
     def render(self, format="png", *, preview=False):
         """Return PNG, SVG or PDF bytes. A screen preview is a reduced PNG."""
