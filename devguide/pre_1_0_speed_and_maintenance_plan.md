@@ -1,6 +1,6 @@
 # Speed and maintainability before MolSysViewer 1.0
 
-**2026-12-29. Speed review in progress.** MolSysViewer owns
+**2026-12-31. Speed and maintenance review in progress.** MolSysViewer owns
 the measurements and fixes. The principal maintainer decides which
 limitations are acceptable for the supported profile. Use the
 [G5 evidence](pre_1_0_consolidation_plan.md#development-checks-g5) and
@@ -76,8 +76,13 @@ The [P7 panel study](performance/publication_panels_20261230.md)
 verified the paired print and replay on two rendering paths.
 The [P7 vector study](performance/publication_vectors_20261230.md)
 verified both TcTIM layouts and measured bounded SVG reuse.
-Continue with video. Check the
-optional rendering paths before P8.
+The [December 31 study](performance/movie_recovery_20261231.md)
+records native Movie, structural Cycles on CPU and the 30-cycle
+JupyterLab recovery trial. The same study covers the P4 keyboard
+and freeze fixes, the M1 history replay, ownership paths and three M4
+rehearsals. Continue with the spatial query, the heap trend, the cold
+tab target, physical C1 and visible presentation. Recheck the affected
+paths and complete M2, M3 and M5 before the final decision.
 
 The [P3 181L profile](performance/interaction_181l_20261229.md)
 checks picks and camera moves on software with Studio closed.

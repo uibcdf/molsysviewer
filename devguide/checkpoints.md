@@ -114,8 +114,15 @@ The [P7 panel study](performance/publication_panels_20261230.md)
 verified the paired figure, bundle replay and failed publication.
 The [P7 vector study](performance/publication_vectors_20261230.md)
 verified SVG, PDF, PNG and preview and reduced repeated assembly.
-Continue with video, then the remaining P7 rendering checks
-and P8 lifetime.
+The [December 31 study](performance/movie_recovery_20261231.md)
+covers P7 native video and structural Cycles on CPU, P8 JupyterLab
+recovery and P4 keyboard input. Thirty MSVP recoveries matched all
+camera fields and pixels. All 306 first accepted keyboard draws matched
+the native component and kernel. Two sessions still froze the region
+above 25 ms. Follow up spatial selection in
+[MolSysMT #829](https://git.uibcdf.org/MolI/molsysmt/issues/829).
+The maintenance review includes the change history, ownership paths
+and three disposable rehearsals. Finish the branch and cache review.
 Repeat C1 on the dedicated GPU with the same provider on both sides.
 Verify first draw and pick, the visible response to cancellation, late
 events and renderer disposal with binary delivery and fallback.

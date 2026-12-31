@@ -7243,3 +7243,19 @@ Set `R` to the verified directory and run
 `python -B "$R/verify.py.txt" | cmp - "$R/summary.json"`.
 Review the [replay](performance/publication_vectors_20261230.md#replay)
 before running the drivers in fresh scratch space.
+
+## December 31 video and recovery
+
+The [P7, P8 and P4 study](performance/movie_recovery_20261231.md)
+uses `qualification/pre-1.0/2026-12-31-p7-movie/`. Verify the
+[inventory](development_data.sha256) and all 115 entries. The record
+contains native Movie observations, structural Cycles inputs and
+receipts, camera and heap histories, device samples, keyboard trials,
+the public contract check and disposable maintenance rehearsals.
+The `exact` series is the automatic camera check on `78a1a98e`.
+The `fixed` keyboard series uses `b227bd9c`.
+
+Set `R` to the verified directory and run
+`python -B "$R/verify.py.txt" | cmp - "$R/summary.json"`.
+Read the [replay](performance/movie_recovery_20261231.md#replay)
+before using the recorded launchers in fresh scratch space.

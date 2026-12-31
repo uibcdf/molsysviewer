@@ -1,5 +1,8 @@
 # Archived implementation plans
 
+- [Forgejo #438 · Dynamic freeze](dynamic_freeze_draw.md) — A static summary keeps the first draw pending until the new membership is applied.
+- [Forgejo #437 · Plot keys](trajectory_range_keyboard.md) — The focused range retains native navigation in JupyterLab and popups.
+- [Forgejo #436 · Collection camera](collection_camera_after_bootstrap.md) — A new mount restores the saved pose after the requested frame is ready.
 - [Forgejo #435 · Publication SVG reuse](publication_svg_reuse.md) — A proof reuses its own small SVG across formats with a 2 MiB bound.
 - [Forgejo #434 · First marked PNG](first_marked_png.md) — Waiting for the marking SMAA textures preserves the selection edges from the first export.
 - [Forgejo #433 · First selection on Vulkan](first_selection_vulkan_context_loss.md) — Moving the depth lookup before the mask condition preserves the context and both marked captures in JupyterLab.

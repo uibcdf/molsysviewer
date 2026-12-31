@@ -926,3 +926,12 @@ index imports this owner. The guard retains bare-component styling and
 representation-reset assertions using the native cell-map interface. It does
 not qualify actual molecular geometry or widget lifecycle. `validate_guard`
 checks the exact owner, assertions, index import and documented build/runner.
+
+### Controller frame readiness unit guard
+
+Use `molsysviewer/js/tests/unit/viewer-controller-message-refresh.test.ts`
+as the exact selector. From `molsysviewer/js`, run `npm run test:js`.
+The canonical unit index imports the controller check. It requires a
+frozen region to block capture while its request is outstanding and
+allows capture after retirement. The [live trajectory study](performance/movie_recovery_20261231.md)
+checks the native component and the kernel separately.

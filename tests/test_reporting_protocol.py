@@ -67,6 +67,7 @@ EXPORTED_PAGE_FRAMING_BROWSER_GUARD = "molsysviewer/js/tests/e2e/exported-page-f
 GROUP_PANEL_UNIT_GUARD = "molsysviewer/js/tests/unit/group-panel.test.ts"
 ADDON_PANEL_UNIT_GUARD = "molsysviewer/js/tests/unit/addon-panel-lifecycle.test.ts"
 STATE_HANDLER_UNIT_GUARD = "molsysviewer/js/tests/unit/state-handler.test.ts"
+FRAME_READINESS_UNIT_GUARD = "molsysviewer/js/tests/unit/viewer-controller-message-refresh.test.ts"
 MESSAGE_TOLL_GUARD = "molsysviewer/js/tests/perf/message-toll.perf.ts"
 
 
@@ -92,7 +93,7 @@ def validate_guard(root: Path, selector: str) -> list[str]:
         ):
             return []
         return [f"guard {selector!r} does not resolve to test:perf"]
-    if selector in {GROUP_PANEL_UNIT_GUARD, ADDON_PANEL_UNIT_GUARD, STATE_HANDLER_UNIT_GUARD}:
+    if selector in {GROUP_PANEL_UNIT_GUARD, ADDON_PANEL_UNIT_GUARD, STATE_HANDLER_UNIT_GUARD, FRAME_READINESS_UNIT_GUARD}:
         js_root = root / "molsysviewer/js"
         try:
             entry = (root / selector).read_text(encoding="utf-8")
@@ -111,6 +112,13 @@ def validate_guard(root: Path, selector: str) -> list[str]:
                 'import { MolSysViewerController } from "../../src/managers/viewer-controller";' in entry,
                 'test("addon CSS survives render content replacement"' in entry,
                 'import "./addon-panel-lifecycle.test";' in index,
+            ),
+            FRAME_READINESS_UNIT_GUARD: (
+                'import { MolSysViewerController } from "../../src/managers/viewer-controller";' in entry,
+                'test("a frozen region still needs its outstanding frame reply before capture"' in entry,
+                'assert.equal(controller.areFrameProjectionsCurrent(2), false);' in entry,
+                'assert.equal(controller.areFrameProjectionsCurrent(2), true);' in entry,
+                'import "./viewer-controller-message-refresh.test";' in index,
             ),
             STATE_HANDLER_UNIT_GUARD: (
                 'import { StateHandlers } from "../../src/managers/handlers/state-handlers";' in entry,
