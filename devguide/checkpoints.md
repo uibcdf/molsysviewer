@@ -109,8 +109,10 @@ verified sessions and projects, failed publication, live cameras
 and the first selection after recovery. The [P7 HTML study](performance/standalone_html_20261230.md)
 verified offline interaction and fixed truncation on a failed write.
 The [P7 PNG study](performance/marked_png_20261230.md) verified
-first-use marking, cancellation and retry in JupyterLab. Continue
-with panels, vector figures and video, then the remaining P7
+first-use marking, cancellation and retry in JupyterLab.
+The [P7 panel study](performance/publication_panels_20261230.md)
+verified the paired figure, bundle replay and failed publication.
+Continue with vector figures and video, then the remaining P7
 rendering checks and P8 lifetime.
 Repeat C1 on the dedicated GPU with the same provider on both sides.
 Verify first draw and pick, the visible response to cancellation, late

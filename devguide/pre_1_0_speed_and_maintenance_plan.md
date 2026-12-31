@@ -72,7 +72,9 @@ The [P7 standalone HTML study](performance/standalone_html_20261230.md)
 verified the same scene offline and preserved the existing page
 after an interrupted write. The [P7 PNG study](performance/marked_png_20261230.md)
 fixed the first marked export and measured two resolutions.
-Continue with panels, vector figures and video. Check the
+The [P7 panel study](performance/publication_panels_20261230.md)
+verified the paired print and replay on two rendering paths.
+Continue with vector figures and video. Check the
 optional rendering paths before P8.
 
 The [P3 181L profile](performance/interaction_181l_20261229.md)

@@ -6616,6 +6616,13 @@ observations in `inputs.json` cover 2,136 distinct import paths.
 The source, Rust extension and editable version files were checked
 separately. The human, optional Playwright and Cycles checks remain open.
 
+**Renderer clarification, December 30.** The software description
+above reflects the requested Qt configuration. The original records
+lack a WebGL renderer observation. The [P7 repeats](performance/publication_panels_20261230.md)
+reproduced `pair.png` with ANGLE on the RTX 2080 Ti. Forcing Mesa
+gave a different image with llvmpipe. The original renderer remains
+unverified.
+
 ## December 27 portable publication figures
 
 Use `qualification/pre-1.0/2026-12-27-publication-replay/` for
@@ -7204,3 +7211,19 @@ Set `R` to the verified directory and run
 `python -B "$R/verify.py.txt" | cmp - "$R/summary.json"`.
 The [replay](performance/marked_png_20261230.md#replay) uses
 the [session inputs](#december-30-session-and-project-recovery).
+
+## December 30 publication panels
+
+The [P7 panel study](performance/publication_panels_20261230.md)
+uses `qualification/pre-1.0/2026-12-30-p7-panels/`. Verify the
+[inventory](development_data.sha256) and all 30 entries. The
+`ref1` through `ref3` and `one` through `three` records include
+composition, replay, camera, panel and bundle hashes. The separate
+probes identify the renderer and the environment variable that
+changes the output. Use the [December 27 PNG](#december-27-named-publication-panels)
+as the reference. The figures and ZIPs are represented by hashes.
+
+Set `R` to the verified directory and run
+`python -B "$R/verify.py.txt" | cmp - "$R/summary.json"`.
+Review the [replay](performance/publication_panels_20261230.md#replay)
+before running the drivers in fresh scratch space.
