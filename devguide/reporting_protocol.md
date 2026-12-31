@@ -935,3 +935,8 @@ The canonical unit index imports the controller check. It requires a
 frozen region to block capture while its request is outstanding and
 allows capture after retirement. The [live trajectory study](performance/movie_recovery_20261231.md)
 checks the native component and the kernel separately.
+The same controller guard covers rapid returns to an earlier frame.
+It checks the two-query limit, both response orders, an older reply
+for the same frame, and the final plot seek receipt. The
+[trajectory receiver](../devtools/benchmarks/trajectory_receiving.py)
+also checks both keyboard directions after the 102 pointer samples.

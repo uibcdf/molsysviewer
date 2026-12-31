@@ -2,7 +2,7 @@
 
 ## Resume in one page
 
-**2026-12-29 — [Consolidation before 1.0](pre_1_0_consolidation_plan.md).**
+**2026-12-31 — [Consolidation before 1.0](pre_1_0_consolidation_plan.md).**
 All 31 consolidation tasks are verified in development.
 The [C5 comparison](performance/opening_decision_20261226.md) keeps
 typed topology and [tab reuse](performance/topology_reuse_20261226.md)
@@ -119,8 +119,16 @@ covers P7 native video and structural Cycles on CPU, P8 JupyterLab
 recovery and P4 keyboard input. Thirty MSVP recoveries matched all
 camera fields and pixels. All 306 first accepted keyboard draws matched
 the native component and kernel. Two sessions still froze the region
-above 25 ms. Follow up spatial selection in
-[MolSysMT #829](https://git.uibcdf.org/MolI/molsysmt/issues/829).
+above 25 ms. The [follow-up](performance/navigation_recovery_20261231.md)
+verified [MolSysMT #829](https://git.uibcdf.org/MolI/molsysmt/issues/829)
+with the default budget and fixed rapid returns in
+[#439](archive/rapid_plot_returns.md) on `c8b9d592`. The three GPU
+Movie runs showed both intermediate states. The nested widget
+control reproduced the DOM growth of 60 recoveries. Keep the JS
+heap investigation open in [#396](https://git.uibcdf.org/MolI/molsysviewer/issues/396).
+The [cold switch trial](performance/navigation_recovery_20261231.md#p6-pausing-the-incoming-tab)
+missed the one-second p95 target in all six launches. Keep the
+existing replay and measure the long waits after the draw.
 The maintenance review includes the change history, ownership paths
 and three disposable rehearsals. Finish the branch and cache review.
 Repeat C1 on the dedicated GPU with the same provider on both sides.

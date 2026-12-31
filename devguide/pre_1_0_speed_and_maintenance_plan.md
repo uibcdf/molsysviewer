@@ -61,8 +61,10 @@ The [native program study](performance/cold_tab_programs_20261230.md)
 followed the initial commit and component update. The pilot
 deferred two optional shader variants. It saved 19–51 ms at the
 median through the verified draw with mixed p95 results. Keep the
-current runtime for P7 and P8. First-use costs and physical
-presentation remain pending.
+current runtime for P7 and P8. In [180 further switches](performance/navigation_recovery_20261231.md#p6-pausing-the-incoming-tab)
+pausing the incoming canvas brought the draw forward, but the full
+p95 stayed above one second. The trial remains outside the product.
+First-use costs and physical presentation remain pending.
 
 The [P7 session and project study](performance/session_project_20261230.md)
 separates warm Python recovery from the first read and the
@@ -80,8 +82,11 @@ The [December 31 study](performance/movie_recovery_20261231.md)
 records native Movie, structural Cycles on CPU and the 30-cycle
 JupyterLab recovery trial. The same study covers the P4 keyboard
 and freeze fixes, the M1 history replay, ownership paths and three M4
-rehearsals. Continue with the spatial query, the heap trend, the cold
-tab target, physical C1 and visible presentation. Recheck the affected
+rehearsals. The [navigation and recovery study](performance/navigation_recovery_20261231.md)
+verified the spatial query inside JupyterLab, fixed a rapid return
+to the same frame and compared 60 MSVP cycles with three controls.
+Continue with the heap trend, the cold tab target, physical C1 and
+visible presentation. Recheck the affected
 paths and complete M2, M3 and M5 before the final decision.
 
 The [P3 181L profile](performance/interaction_181l_20261229.md)
@@ -98,10 +103,12 @@ measurements and pixel checks.
 The [P4 study](performance/trajectory_20261229.md) covers Movie
 seeks, preview and pause, the linked plot, comparison and dynamic
 region membership, eviction and JSON transport. The collection
-activation fix restores the initial region request. Investigate
-the default 25 ms budget and keyboard navigation in JupyterLab.
-Measure sustained scrubbing and the two skipped Movie states on
-the physical display. Keep the 1000 ms test budget explicit.
+activation fix restores the initial region request. On the
+[follow-up](performance/navigation_recovery_20261231.md#p4-default-budget)
+the default 25 ms budget held in all three MolSysMT `e94d746fe`
+kernels and the repeat on `c8b9d592`. Verify sustained scrubbing and
+the two intermediate Movie states on the physical display. Headless
+Vulkan drew both in three runs. Keep the 1000 ms test budget explicit.
 
 The [P5 study](performance/scientific_20261229.md) separates
 calculation, publication, drawing, selection, history and a

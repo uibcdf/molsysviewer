@@ -1,5 +1,6 @@
 # Archived implementation plans
 
+- [Forgejo #439 · Rapid plot returns](rapid_plot_returns.md) — A settled frame requires the last plot intent and the last dynamic membership to agree, including a return to the same frame.
 - [Forgejo #438 · Dynamic freeze](dynamic_freeze_draw.md) — A static summary keeps the first draw pending until the new membership is applied.
 - [Forgejo #437 · Plot keys](trajectory_range_keyboard.md) — The focused range retains native navigation in JupyterLab and popups.
 - [Forgejo #436 · Collection camera](collection_camera_after_bootstrap.md) — A new mount restores the saved pose after the requested frame is ready.

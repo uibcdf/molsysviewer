@@ -7259,3 +7259,21 @@ Set `R` to the verified directory and run
 `python -B "$R/verify.py.txt" | cmp - "$R/summary.json"`.
 Read the [replay](performance/movie_recovery_20261231.md#replay)
 before using the recorded launchers in fresh scratch space.
+
+## December 31 navigation and recovery
+
+The [navigation study](performance/navigation_recovery_20261231.md)
+uses `qualification/pre-1.0/2026-12-31-navigation-recovery/`.
+Verify its `SHA256SUMS` against the tracked manifest, then all
+listed files from the receipt directory. From this checkout set
+`R` to that verified directory, activate `MolI_dev@3.14` and run
+
+```bash
+PYTHONPATH="$PWD" python -B "$R/verify.py.txt" | cmp - "$R/summary.json"
+```
+
+The receipt keeps the measured data, source identities, observer
+copies, local checks, failure witnesses and bounded launch recipes.
+Follow the [replay notes](performance/navigation_recovery_20261231.md#replay)
+before using the scripts. Browser profiles, environments, temporary
+builds and Jupyter server files are disposable.
