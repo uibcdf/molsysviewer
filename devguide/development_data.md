@@ -7188,3 +7188,19 @@ Set `R` to the verified directory and run
 `python -B "$R/verify.py.txt" | cmp - "$R/summary.json"`.
 Review the [replay](performance/standalone_html_20261230.md#replay)
 before running the drivers in fresh scratch space.
+
+## December 30 marked PNG
+
+The [P7 PNG study](performance/marked_png_20261230.md) uses
+`qualification/pre-1.0/2026-12-30-p7-png/`. Verify the
+[inventory](development_data.sha256) and all 20 entries. The
+original `03e5d303` records include the repeat, render-target
+checksums and texture trace. The three `4174c981` runs retain
+kernel and browser timings, camera, frame, coordinates, marker
+and image hashes, cancellation and failed publication checks.
+The preliminary probe contributes only image hashes.
+
+Set `R` to the verified directory and run
+`python -B "$R/verify.py.txt" | cmp - "$R/summary.json"`.
+The [replay](performance/marked_png_20261230.md#replay) uses
+the [session inputs](#december-30-session-and-project-recovery).

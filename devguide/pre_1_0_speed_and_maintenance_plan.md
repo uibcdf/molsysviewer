@@ -70,8 +70,10 @@ JupyterLab cell through verified capture. Both live formats
 restored the selected lining and the subsequent benzene selection.
 The [P7 standalone HTML study](performance/standalone_html_20261230.md)
 verified the same scene offline and preserved the existing page
-after an interrupted write. Continue with PNG, panels, vector
-figures and video. Check the optional rendering paths before P8.
+after an interrupted write. The [P7 PNG study](performance/marked_png_20261230.md)
+fixed the first marked export and measured two resolutions.
+Continue with panels, vector figures and video. Check the
+optional rendering paths before P8.
 
 The [P3 181L profile](performance/interaction_181l_20261229.md)
 checks picks and camera moves on software with Studio closed.
