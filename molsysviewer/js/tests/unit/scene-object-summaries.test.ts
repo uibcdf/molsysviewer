@@ -46,16 +46,18 @@ test("scene-object summaries drive panels and visibility goes through Python", a
         setLayers: (items: any[]) => { layers = items; },
         setScene: (_summary: unknown) => {},
     };
+    let catalogUpdates = 0;
+    let workspaceUpdates = 0;
     controller.addonsPanel = {
         setActiveWorkspacePanel: (_panel: unknown) => {},
-        setAddons: (_items: unknown[]) => {},
+        setAddons: (_items: unknown[]) => { catalogUpdates++; },
         setAddonDiagnostics: (_items: unknown[]) => {},
         setAddonWorkbenchSections: (_items: unknown[]) => {},
     };
     controller.applyWorkbenchMessage = () => {};
     controller.refreshNavigatePanel = () => {};
     controller.syncStripOverlaysForMessage = () => {};
-    controller.refreshPanelWorkspaceChrome = () => {};
+    controller.refreshPanelWorkspaceChrome = () => { workspaceUpdates++; };
     // This existing summary-routing seam has no scene or DOM. Welcome and
     // workspace availability are received with real controllers in browser E2E.
     controller.updateWelcomeState = () => {};
@@ -72,6 +74,10 @@ test("scene-object summaries drive panels and visibility goes through Python", a
                 { tag: "site", provenance: "auto", hidden: false },
             ],
         });
+        assert.deepEqual([catalogUpdates, workspaceUpdates], [0, 0],
+            "A layer projection must leave the open add-on catalogue and its controls intact");
+        await controller.handleMessage({ op: "set_addon_runtime_summary", addons: [] }, { throwOnError: true });
+        assert.deepEqual([catalogUpdates, workspaceUpdates], [1, 1], "The runtime owns the catalogue");
         await controller.handleMessage({
             op: "set_annotation_summaries",
             annotations: [{

@@ -194436,7 +194436,7 @@ var PANEL_REFRESH_BY_OPERATION = {
   load_pdb_string: ["addons"],
   load_structure_from_url: ["addons"],
   load_pdb_id: ["addons"],
-  set_addon_runtime_summary: ["addons"]
+  set_addon_runtime_summary: ["addons", "workspace"]
 };
 function normalizeToElementLoci3(loci) {
   if (element_exports.Loci.is(loci)) return loci;
@@ -197744,8 +197744,8 @@ var MolSysViewerController = class _MolSysViewerController {
       const refreshTargets = PANEL_REFRESH_BY_OPERATION[msg.op] ?? [];
       if (refreshTargets.includes("addons")) this.applyWorkbenchMessage(msg);
       if (refreshTargets.includes("navigate")) this.refreshNavigatePanel(false);
-      if (refreshTargets.includes("addons")) this.refreshAddonsPanel(false);
-      if (refreshTargets.length > 0) this.refreshPanelWorkspaceChrome();
+      if (refreshTargets.includes("addons")) this.refreshAddonsPanel(refreshTargets.includes("workspace"));
+      if (refreshTargets.includes("navigate")) this.refreshPanelWorkspaceChrome();
       this.syncStripOverlaysForMessage(msg);
       if (typeof msg.op === "string" && msg.op.startsWith("add_") && !this.getStructureData() && !this.state.hasIntentionalViewpoint() && this.state.hasSceneContent()) {
         await this.frameLoadedStructure(1e4, true);
@@ -198046,7 +198046,7 @@ var MolSysViewerController = class _MolSysViewerController {
       };
     }
   }
-  refreshAddonsPanel(refreshChrome = true) {
+  refreshAddonsPanel(refreshWorkspace = true) {
     this.groupPanel.setLayers(
       [...this.layerSummaries].sort((left, right) => left.tag.localeCompare(right.tag))
     );
@@ -198109,6 +198109,7 @@ var MolSysViewerController = class _MolSysViewerController {
       fogEnabled: fogName === "on",
       fogIntensity: typeof fogIntensity === "number" ? fogIntensity / 100 : 0.5
     });
+    if (!refreshWorkspace) return;
     if (this.currentWorkspace === "core") {
       this.addonsPanel.setActiveWorkspacePanel(null);
     } else {
@@ -198157,7 +198158,7 @@ var MolSysViewerController = class _MolSysViewerController {
     );
     this.addonsPanel.setAddonDiagnostics(this.addonDiagnostics);
     this.addonsPanel.setAddonWorkbenchSections([]);
-    if (refreshChrome) this.refreshPanelWorkspaceChrome();
+    this.refreshPanelWorkspaceChrome();
   }
   buildAddonWorkspaceSummary(msg) {
     const specs = Array.isArray(msg?.workspace_specs) ? msg.workspace_specs : [];

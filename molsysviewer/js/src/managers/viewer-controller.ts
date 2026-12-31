@@ -79,7 +79,7 @@ import type { LayerSummary } from "../ui/panels/layers-panel";
 type SavedSelectionRecord = SavedSelectionSummary & { atom_indices: number[] };
 
 type InteractionKind = "hover" | "click" | "context";
-type PanelRefreshTarget = "navigate" | "addons";
+type PanelRefreshTarget = "navigate" | "addons" | "workspace";
 type SitePick = SitePickProjection & { index: number };
 
 // A message is not a request to repaint every Studio surface. This map is the
@@ -133,7 +133,7 @@ const PANEL_REFRESH_BY_OPERATION: Partial<Record<KnownViewerMessage["op"], reado
     load_pdb_string: ["addons"],
     load_structure_from_url: ["addons"],
     load_pdb_id: ["addons"],
-    set_addon_runtime_summary: ["addons"],
+    set_addon_runtime_summary: ["addons", "workspace"],
 };
 type AddonRuntimeSummary = {
     name: string;
@@ -3706,8 +3706,8 @@ export class MolSysViewerController {
             const refreshTargets = PANEL_REFRESH_BY_OPERATION[msg.op as KnownViewerMessage["op"]] ?? [];
             if (refreshTargets.includes("addons")) this.applyWorkbenchMessage(msg);
             if (refreshTargets.includes("navigate")) this.refreshNavigatePanel(false);
-            if (refreshTargets.includes("addons")) this.refreshAddonsPanel(false);
-            if (refreshTargets.length > 0) this.refreshPanelWorkspaceChrome();
+            if (refreshTargets.includes("addons")) this.refreshAddonsPanel(refreshTargets.includes("workspace"));
+            if (refreshTargets.includes("navigate")) this.refreshPanelWorkspaceChrome();
             this.syncStripOverlaysForMessage(msg);
             // Absolute geometry is also a complete scene. Camera authority
             // disables Mol*'s automatic first framing, so addon-first workspaces
@@ -4097,7 +4097,7 @@ export class MolSysViewerController {
         }
     }
 
-    private refreshAddonsPanel(refreshChrome = true): void {
+    private refreshAddonsPanel(refreshWorkspace = true): void {
         this.groupPanel.setLayers(
             [...this.layerSummaries].sort((left, right) => left.tag.localeCompare(right.tag)),
         );
@@ -4161,6 +4161,9 @@ export class MolSysViewerController {
             fogEnabled: fogName === "on",
             fogIntensity: typeof fogIntensity === "number" ? fogIntensity / 100 : 0.5,
         });
+        // Scene projections update Studio's tools. Only the runtime inventory
+        // and explicit workspace navigation can change the add-on catalogue.
+        if (!refreshWorkspace) return;
         if (this.currentWorkspace === "core") {
             this.addonsPanel.setActiveWorkspacePanel(null);
         } else {
@@ -4215,7 +4218,7 @@ export class MolSysViewerController {
         );
         this.addonsPanel.setAddonDiagnostics(this.addonDiagnostics);
         this.addonsPanel.setAddonWorkbenchSections([]);
-        if (refreshChrome) this.refreshPanelWorkspaceChrome();
+        this.refreshPanelWorkspaceChrome();
     }
 
     private buildAddonWorkspaceSummary(msg: any): WorkspaceRuntime[] {

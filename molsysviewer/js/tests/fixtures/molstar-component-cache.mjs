@@ -7,7 +7,9 @@ import { getChemicalComponentMap, getSaccharideComponentMap } from "molstar/lib/
 // Real native tables and readers; the build-time cache repair is the only
 // difference between the positive and original-provider controls.
 function visit(index, category = "absent", authOnly = false) {
-    const xyz = new Float32Array([0, 1, 2, 3, 4, 5, 6, 7, 8]);
+    // A small coordinate view can pin the complete trajectory backing store.
+    const xyz = new Float32Array(new ArrayBuffer(256 * 1024), 64, 9);
+    xyz.set([0, 1, 2, 3, 4, 5, 6, 7, 8]);
     const names = Column.ofStringArray(["ALA", "NAG", "HOH"]);
     const atom_site = Table.ofPartialColumns(BasicSchema.atom_site, {
         ...(authOnly ? {} : { label_comp_id: names }), auth_comp_id: names,
@@ -36,10 +38,13 @@ const summaries = [];
 for (const category of ["absent", "empty", "populated"]) {
     for (const authOnly of [false, true]) summaries.push(visit(0, category, authOnly).summary);
 }
-const refs = Array.from({ length: 5 }, (_, index) => visit(index).refs);
+const refs = new Map();
+for (const category of ["absent", "empty", "populated"]) {
+    refs.set(category, Array.from({ length: 30 }, (_, index) => visit(index, category, index % 2 === 1).refs));
+}
 assert.equal(typeof global.gc, "function", "This lifetime guard requires --expose-gc.");
 for (let i = 0; i < 8; i++) { await setImmediate(); global.gc(); }
-const retained = refs.map(row => ({
-    data: !!row.data.deref(), table: !!row.table.deref(), buffer: !!row.buffer.deref(),
-}));
+const retained = Object.fromEntries([...refs].map(([category, rows]) => [category, rows.map(row => ({
+    data: !!row.data.deref(), table: !!row.table.deref(), bytes: row.buffer.deref()?.byteLength ?? 0,
+}))]));
 console.log(JSON.stringify({ summaries, retained }));

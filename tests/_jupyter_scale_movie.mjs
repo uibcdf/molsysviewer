@@ -10,6 +10,7 @@ const config = JSON.parse(await readFile(process.env.MOLSYSVIEWER_JUPYTER_CAPTUR
 const inputs = await readHp35Inputs(process.env.MOLSYSVIEWER_HP35_STUDY, process.env.MOLSYSVIEWER_HP35_FIXTURE);
 const { plan } = inputs;
 const baseline = config.profile === "scale-baseline";
+const vulkan = baseline && process.env.MOLSYSVIEWER_HP35_VULKAN === "1";
 const mountOnly = baseline || config.profile === "scale-movie-mount";
 const systemVisit = process.env.MOLSYSVIEWER_HP35_SYSTEM_VISIT;
 assert.ok(!systemVisit || mountOnly && ["baseline", "candidate", "viewport"].includes(systemVisit));
@@ -29,7 +30,10 @@ if (referenceDirectory) {
 const { chromium } = createRequire(join(config.viewer_root, "molsysviewer/js/package.json"))("playwright");
 const browser = await chromium.launch({
     executablePath: process.env.PW_CHROMIUM_BIN || "/usr/bin/google-chrome",
-    args: ["--enable-gpu", "--use-gl=angle", "--use-angle=gl-egl", "--disable-software-rasterizer"],
+    args: vulkan
+        ? ["--enable-gpu", "--use-gl=angle", "--use-angle=vulkan", "--enable-features=Vulkan",
+            "--disable-vulkan-surface", "--disable-software-rasterizer"]
+        : ["--enable-gpu", "--use-gl=angle", "--use-angle=gl-egl", "--disable-software-rasterizer"],
 });
 const report = { outcome: "failed", stage: "scale Movie open", chrome: browser.version(), seeks: [], page_errors: [] };
 let page;
@@ -278,6 +282,7 @@ report(dict(sample=sample, seconds=monotonic() - started))`);
         const mounts = [report.open];
         if (baseline) {
             assert.match(report.open.native.renderer, /NVIDIA.*RTX 2080 Ti/);
+            if (vulkan) assert.match(report.open.native.renderer, /Vulkan/);
             const id = report.open.viewerId;
             report.stage = "scale Movie close";
             report.viewport = page.viewportSize();

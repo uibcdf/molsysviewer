@@ -355,8 +355,11 @@ def test_component_cache_repair_preserves_native_chemistry_and_releases_inputs(t
         results[variant] = json.loads(observed.stdout)
 
     assert results["adapted"]["summaries"] == results["native"]["summaries"]
-    assert results["native"]["retained"] == [{"data": True, "table": True, "buffer": True}] * 5
-    assert results["adapted"]["retained"] == [{"data": False, "table": False, "buffer": False}] * 5
+    released = [{"data": False, "table": False, "bytes": 0}] * 30
+    pinned = [{"data": True, "table": True, "bytes": 256 * 1024}] * 30
+    for category in ("absent", "empty", "populated"):
+        assert results["native"]["retained"][category] == (released if category == "populated" else pinned)
+        assert results["adapted"]["retained"][category] == released
 
 
 def test_native_probe_alias_overrides_an_unqualified_ancestor(tmp_path):
