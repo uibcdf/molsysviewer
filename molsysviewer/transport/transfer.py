@@ -87,11 +87,14 @@ class StructureTransfer:
         return self.state in TERMINAL_STATES
 
     def matches(self, event: Mapping[str, Any]) -> bool:
+        generation = event.get("generation")
         return (
-            event.get("viewer_id") == self.viewer_id
+            isinstance(generation, int)
+            and not isinstance(generation, bool)
+            and generation == self.generation
+            and event.get("viewer_id") == self.viewer_id
             and event.get("session_id") == self.session_id
             and event.get("stream_id") == self.stream_id
-            and event.get("generation") == self.generation
             and event.get("target_endpoint_id") == self.target_endpoint_id
         )
 

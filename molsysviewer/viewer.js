@@ -2731,7 +2731,7 @@ function Mat3() {
     return ret;
   }
   Mat32.zero = zero;
-  function identity3() {
+  function identity2() {
     const out = zero();
     out[0] = 1;
     out[1] = 0;
@@ -2744,7 +2744,7 @@ function Mat3() {
     out[8] = 1;
     return out;
   }
-  Mat32.identity = identity3;
+  Mat32.identity = identity2;
   function setIdentity(mat) {
     mat[0] = 1;
     mat[1] = 0;
@@ -2835,7 +2835,7 @@ function Mat3() {
     return out;
   }
   Mat32.create = create3;
-  const _id = identity3();
+  const _id = identity2();
   function isIdentity2(m, eps) {
     return areEqual4(m, _id, typeof eps === "undefined" ? EPSILON : eps);
   }
@@ -3132,7 +3132,7 @@ function Mat3() {
     return out;
   }
   Mat32.directionTransform = directionTransform;
-  Mat32.Identity = identity3();
+  Mat32.Identity = identity2();
   function innerProduct(a8, b16) {
     return a8[0] * b16[0] + a8[1] * b16[1] + a8[2] * b16[2] + a8[3] * b16[3] + a8[4] * b16[4] + a8[5] * b16[5] + a8[6] * b16[6] + a8[7] * b16[7] + a8[8] * b16[8];
   }
@@ -3183,12 +3183,12 @@ function Quat() {
     return ret;
   }
   Quat2.zero = zero;
-  function identity3() {
+  function identity2() {
     const out = zero();
     out[3] = 1;
     return out;
   }
-  Quat2.identity = identity3;
+  Quat2.identity = identity2;
   function setIdentity(out) {
     out[0] = 0;
     out[1] = 0;
@@ -3201,7 +3201,7 @@ function Quat() {
   }
   Quat2.hasNaN = hasNaN;
   function create3(x, y, z, w) {
-    const out = identity3();
+    const out = identity2();
     out[0] = x;
     out[1] = y;
     out[2] = z;
@@ -3605,7 +3605,7 @@ function Quat() {
     return `[${a8[0].toPrecision(precision)} ${a8[1].toPrecision(precision)} ${a8[2].toPrecision(precision)}  ${a8[3].toPrecision(precision)}]`;
   }
   Quat2.toString = toString8;
-  Quat2.Identity = identity3();
+  Quat2.Identity = identity2();
 })(Quat || (Quat = {}));
 
 // node_modules/molstar/lib/mol-math/misc.js
@@ -3671,7 +3671,7 @@ function Mat4() {
     return ret;
   }
   Mat42.zero = zero;
-  function identity3() {
+  function identity2() {
     const out = zero();
     out[0] = 1;
     out[1] = 0;
@@ -3691,7 +3691,7 @@ function Mat4() {
     out[15] = 1;
     return out;
   }
-  Mat42.identity = identity3;
+  Mat42.identity = identity2;
   function setIdentity(mat) {
     mat[0] = 1;
     mat[1] = 0;
@@ -3736,7 +3736,7 @@ function Mat4() {
     return out;
   }
   Mat42.ofRows = ofRows;
-  const _id = identity3();
+  const _id = identity2();
   function isIdentity2(m, eps) {
     return areEqual4(m, _id, typeof eps === "undefined" ? EPSILON : eps);
   }
@@ -4152,7 +4152,7 @@ function Mat4() {
     let x = axis[0], y = axis[1], z = axis[2];
     let len = Math.sqrt(x * x + y * y + z * z);
     if (Math.abs(len) < EPSILON) {
-      return identity3();
+      return identity2();
     }
     len = 1 / len;
     x *= len;
@@ -4754,7 +4754,7 @@ function Mat4() {
   Mat42.rotZYZ90 = mul(zero(), Mat42.rotZY90, Mat42.rotZ90);
   Mat42.rotZ90X180 = mul(zero(), Mat42.rotZ90, Mat42.rotX180);
   Mat42.rotY90Z180 = mul(zero(), Mat42.rotY90, Mat42.rotZ180);
-  Mat42.id = identity3();
+  Mat42.id = identity2();
 })(Mat4 || (Mat4 = {}));
 
 // node_modules/molstar/lib/mol-math/linear-algebra/tensor.js
@@ -20045,9 +20045,9 @@ function operatorKey(op4) {
   return parts.join(",");
 }
 function closeGroup(generators, maxOrder = 1024) {
-  const identity3 = Mat4.identity();
-  const result2 = [identity3];
-  const seen = /* @__PURE__ */ new Set([operatorKey(identity3)]);
+  const identity2 = Mat4.identity();
+  const result2 = [identity2];
+  const seen = /* @__PURE__ */ new Set([operatorKey(identity2)]);
   const gens = generators.map(wrapTranslation);
   for (let i = 0; i < result2.length; i++) {
     for (const g2 of gens) {
@@ -97041,7 +97041,7 @@ function matchParticleTargetFiles(particles, files, excludedTargetIds) {
     }
     entries3.push(file);
   }
-  const matches = [];
+  const matches2 = [];
   for (const [base, entries3] of filesByBase) {
     if (entries3.length !== 1) {
       warnings.push(`Cannot match particle target files named '${base}' because the filename is not unique.`);
@@ -97054,9 +97054,9 @@ function matchParticleTargetFiles(particles, files, excludedTargetIds) {
       warnings.push(`Could not match particle target file '${entries3[0].name}' to an entity name.`);
       continue;
     }
-    matches.push({ file: entries3[0], targetIds });
+    matches2.push({ file: entries3[0], targetIds });
   }
-  return { matches, warnings };
+  return { matches: matches2, warnings };
 }
 async function particleTargetFromParsed(plugin, ctx, parsed, name) {
   var _a, _b;
@@ -172510,9 +172510,9 @@ function validateMovieImportProvenance(value, destinationCount) {
       throw new Error("Legacy Movie association requires a declared target and unknown source identity.");
     }
     for (const key3 of ["source_identity", "target_identity"]) {
-      const identity3 = target[key3];
-      if (!identity3 || typeof identity3 !== "object" || Array.isArray(identity3) || Object.entries(identity3).some(([field2, value2]) => !["uid", "definition_sha256", "analysis_name", "analysis_revision", "op"].includes(field2) || value2 !== null && typeof value2 !== "string")) throw new Error("Invalid Movie import identity.");
-      const definition = identity3.definition_sha256;
+      const identity2 = target[key3];
+      if (!identity2 || typeof identity2 !== "object" || Array.isArray(identity2) || Object.entries(identity2).some(([field2, value2]) => !["uid", "definition_sha256", "analysis_name", "analysis_revision", "op"].includes(field2) || value2 !== null && typeof value2 !== "string")) throw new Error("Invalid Movie import identity.");
+      const definition = identity2.definition_sha256;
       if (definition != null) digest(definition);
     }
   }
@@ -173998,11 +173998,11 @@ function targetTitle(target) {
   if (target.kind === "empty") return "Canvas";
   if (target.kind === "shape") return target.tag?.trim() || target.shape_name?.trim() || "Shape";
   if (target.kind === "interaction") {
-    const identity3 = target.entity_ref;
+    const identity2 = target.entity_ref;
     return [
-      identity3?.interaction_type || "Interaction",
+      identity2?.interaction_type || "Interaction",
       target.tag?.trim(),
-      Number.isInteger(identity3?.frame) ? `structure ${identity3.frame}` : ""
+      Number.isInteger(identity2?.frame) ? `structure ${identity2.frame}` : ""
     ].filter(Boolean).join(" \xB7 ");
   }
   if (target.kind === "measurement") return target.tag?.trim() || target.measurement_name?.trim() || "Measurement";
@@ -174425,8 +174425,8 @@ var ViewerContextMenu = class {
     const needsSelectionAtoms = ["focus_selection", "save_selection", "create_region_from_selection", "create_section_from_selection", "add_label_from_selection", "expand_selection"].includes(action);
     if (["inspect_picked_interaction", "select_picked_interaction", "focus_picked_interaction"].includes(action)) {
       const target = this.currentTarget;
-      const identity3 = target?.kind === "interaction" ? target.entity_ref : void 0;
-      const valid = !!identity3 && ["frame", "query_offset", "occurrence_index"].every((key3) => Number.isSafeInteger(identity3[key3]) && Number(identity3[key3]) >= 0) && ["analysis_name", "analysis_revision", "query_revision"].every((key3) => typeof identity3[key3] === "string" && !!identity3[key3]);
+      const identity2 = target?.kind === "interaction" ? target.entity_ref : void 0;
+      const valid = !!identity2 && ["frame", "query_offset", "occurrence_index"].every((key3) => Number.isSafeInteger(identity2[key3]) && Number(identity2[key3]) >= 0) && ["analysis_name", "analysis_revision", "query_revision"].every((key3) => typeof identity2[key3] === "string" && !!identity2[key3]);
       if (!valid) {
         button2.disabled = true;
         button2.setAttribute("aria-disabled", "true");
@@ -178268,19 +178268,19 @@ var ViewportPanel = class extends BasePanel {
     if (item2.hidden) cardItem.style.opacity = "0.62";
     const top = document.createElement("div");
     Object.assign(top.style, { display: "flex", alignItems: "center", gap: "6px", minWidth: "0" });
-    const identity3 = document.createElement("div");
-    Object.assign(identity3.style, { display: "flex", flexDirection: "column", flex: "1 1 auto", minWidth: "0" });
+    const identity2 = document.createElement("div");
+    Object.assign(identity2.style, { display: "flex", flexDirection: "column", flex: "1 1 auto", minWidth: "0" });
     const tag2 = document.createElement("strong");
     tag2.textContent = item2.tag;
     Object.assign(tag2.style, { fontSize: "11px", overflow: "hidden", textOverflow: "ellipsis", color: "#f4f4f5" });
-    identity3.appendChild(tag2);
+    identity2.appendChild(tag2);
     if (item2.owner) {
       const owner = document.createElement("span");
       owner.textContent = item2.owner;
       Object.assign(owner.style, { fontSize: "9px", color: "rgba(244,244,245,0.48)" });
-      identity3.appendChild(owner);
+      identity2.appendChild(owner);
     }
-    top.appendChild(identity3);
+    top.appendChild(identity2);
     const visibility2 = makeButton2(item2.hidden ? "Show" : "Hide", () => this.ctx.onAction("set_section_visibility", {
       tag: item2.tag,
       visible: item2.hidden
@@ -180031,9 +180031,9 @@ var SavedListTools = class {
     Object.assign(summary2.style, { fontSize: "11px", cursor: "pointer" });
     management.append(summary2, actions);
     const batchButtons = [];
-    const matches = () => this.rows.filter((item2) => this.search.matches(`${item2.tag} ${item2.text}`));
+    const matches2 = () => this.rows.filter((item2) => this.search.matches(`${item2.tag} ${item2.text}`));
     const refresh = () => {
-      const visible = new Set(matches());
+      const visible = new Set(matches2());
       for (const item2 of this.rows) {
         item2.row.hidden = !visible.has(item2);
         item2.row.style.display = visible.has(item2) ? item2.display : "none";
@@ -180045,7 +180045,7 @@ var SavedListTools = class {
     };
     toolbar.append(input, status, management);
     const mark = makeButton2("Mark matches", () => {
-      for (const item2 of matches()) this.marked.add(item2.tag);
+      for (const item2 of matches2()) this.marked.add(item2.tag);
       this.confirmation = null;
       this.repaint();
     });
@@ -180466,9 +180466,9 @@ var LayersPanel = class extends BasePanel {
     row3.style.opacity = layer.hidden ? "0.48" : "1";
     const head = document.createElement("div");
     Object.assign(head.style, { display: "flex", alignItems: "center", gap: "6px" });
-    const identity3 = document.createElement("div");
-    identity3.textContent = `${layer.tag}${layer.owner ? ` \xB7 from ${layer.owner}` : ""}`;
-    Object.assign(identity3.style, {
+    const identity2 = document.createElement("div");
+    identity2.textContent = `${layer.tag}${layer.owner ? ` \xB7 from ${layer.owner}` : ""}`;
+    Object.assign(identity2.style, {
       flex: "1 1 0",
       minWidth: "0",
       overflow: "hidden",
@@ -180478,7 +180478,7 @@ var LayersPanel = class extends BasePanel {
       fontSize: "12px",
       fontWeight: "650"
     });
-    head.appendChild(identity3);
+    head.appendChild(identity2);
     row3.appendChild(head);
     const summary2 = document.createElement("div");
     summary2.textContent = `${layer.members.length} member${layer.members.length === 1 ? "" : "s"}`;
@@ -187600,11 +187600,11 @@ var AnnotationsPanel = class extends BasePanel {
       btnRow.appendChild(button2);
     }
     row3.appendChild(btnRow);
-    const identity3 = document.createElement("div");
-    identity3.textContent = item2.broken ? `${item2.tag} \xB7 anchor broken${item2.owner ? ` \xB7 from ${item2.owner}` : ""}` : `${item2.tag} \xB7 ${item2.nAtoms} atom${item2.nAtoms === 1 ? "" : "s"}${item2.layerTag && item2.layerTag !== item2.tag ? ` \xB7 layer: ${item2.layerTag}` : ""}${item2.owner ? ` \xB7 from ${item2.owner}` : ""}`;
-    identity3.setAttribute("data-molsysviewer-annotation-identity", item2.tag);
-    Object.assign(identity3.style, { fontSize: "10px", color: "rgba(244,244,245,0.58)", marginTop: "4px" });
-    row3.appendChild(identity3);
+    const identity2 = document.createElement("div");
+    identity2.textContent = item2.broken ? `${item2.tag} \xB7 anchor broken${item2.owner ? ` \xB7 from ${item2.owner}` : ""}` : `${item2.tag} \xB7 ${item2.nAtoms} atom${item2.nAtoms === 1 ? "" : "s"}${item2.layerTag && item2.layerTag !== item2.tag ? ` \xB7 layer: ${item2.layerTag}` : ""}${item2.owner ? ` \xB7 from ${item2.owner}` : ""}`;
+    identity2.setAttribute("data-molsysviewer-annotation-identity", item2.tag);
+    Object.assign(identity2.style, { fontSize: "10px", color: "rgba(244,244,245,0.58)", marginTop: "4px" });
+    row3.appendChild(identity2);
     if (this.editDetailsTag === item2.tag) {
       row3.appendChild(this.renderDetails(item2));
     }
@@ -188639,13 +188639,13 @@ var note3 = (text2) => {
   Object.assign(el.style, { fontSize: "11px", color: "rgba(244,244,245,0.65)", overflowWrap: "anywhere" });
   return el;
 };
-function field(parent, label2, value, key3, change, type3 = "text", identity3) {
+function field(parent, label2, value, key3, change, type3 = "text", identity2) {
   const wrap = document.createElement("label");
   wrap.appendChild(note3(label2));
   const input = document.createElement("input");
   input.type = type3;
   input.value = value;
-  if (identity3) input.setAttribute("data-molsysviewer-interaction-control", identity3);
+  if (identity2) input.setAttribute("data-molsysviewer-interaction-control", identity2);
   input.setAttribute("data-molsysviewer-interaction-field", key3);
   Object.assign(input.style, {
     width: "100%",
@@ -188897,11 +188897,11 @@ var InteractionsPanel = class extends BasePanel {
     }
     this.scheduleRender();
   }
-  inspectOccurrence(tag2, identity3, selectParticipants = false) {
+  inspectOccurrence(tag2, identity2, selectParticipants = false) {
     if (!this.backendAvailable || !this.items.some((item2) => item2.tag === tag2)) return;
     this.inspecting = tag2;
     this.inspection = null;
-    this.emit("inspect_interaction_occurrence", { tag: tag2, identity: identity3, select_participants: selectParticipants, request_id: ++this.requestId });
+    this.emit("inspect_interaction_occurrence", { tag: tag2, identity: identity2, select_participants: selectParticipants, request_id: ++this.requestId });
   }
   openObject(tag2) {
     const item2 = this.items.find((item3) => item3.tag === tag2);
@@ -189688,7 +189688,7 @@ var InteractionsPanel = class extends BasePanel {
             detail.setAttribute("data-molsysviewer-interaction-observation", String(observation.occurrence_index));
             detail.appendChild(note3(`#${observation.occurrence_index} ${observation.interaction_type} \xB7 ${observation.participants.map((p6) => `${p6.role} [${p6.atom_indices.join(",")}]`).join(" \u2192 ")} \xB7 ${Object.entries(observation.measurements).map(([name, value]) => `${name}: ${value ?? "unavailable"} ${data.measure_units[name] ?? ""}`).join("; ")} \xB7 evidence ${observation.evidence ?? ""}${observation.image_vectors ? ` \xB7 images ${JSON.stringify(observation.image_vectors)}` : ""}`));
             const actions2 = row2();
-            const identity3 = {
+            const identity2 = {
               tag: item2.tag,
               frame: data.frame,
               occurrence_index: observation.occurrence_index,
@@ -189696,13 +189696,13 @@ var InteractionsPanel = class extends BasePanel {
               query_revision: data.query_revision
             };
             for (const [label2, action] of [["Select participants", "select_interaction_observation"], ["Focus participants", "focus_interaction_observation"]]) {
-              const button2 = makeButton2(label2, () => this.emit(action, identity3));
+              const button2 = makeButton2(label2, () => this.emit(action, identity2));
               button2.setAttribute("data-molsysviewer-interaction-observation-action", action);
               actions2.appendChild(button2);
             }
             const frames = (offset4) => this.emit(
               "inspect_interaction_trajectory",
-              { ...identity3, offset: offset4, request_id: ++this.requestId }
+              { ...identity2, offset: offset4, request_id: ++this.requestId }
             );
             actions2.appendChild(makeButton2("Source frames", () => frames(Math.floor(data.frame / 20) * 20)));
             detail.appendChild(actions2);
@@ -189752,13 +189752,13 @@ var InteractionsPanel = class extends BasePanel {
     const status = note3("");
     status.setAttribute("role", "status");
     const filter5 = () => {
-      let matches = 0;
+      let matches2 = 0;
       for (const entry of entries3) {
         const visible2 = this.analysisSearch.matches(entry.text);
         entry.card.style.display = visible2 ? "flex" : "none";
-        if (visible2) matches++;
+        if (visible2) matches2++;
       }
-      status.textContent = `${matches}/${entries3.length} analyses match${!matches && entries3.length ? " \xB7 No matches" : ""}`;
+      status.textContent = `${matches2}/${entries3.length} analyses match${!matches2 && entries3.length ? " \xB7 No matches" : ""}`;
     };
     stored.appendChild(this.analysisSearch.field("Search stored analyses", filter5));
     stored.appendChild(status);
@@ -190463,10 +190463,10 @@ var ShapesPanel = class extends BasePanel {
     row3.style.opacity = item2.hidden ? "0.48" : "1";
     const head = document.createElement("div");
     Object.assign(head.style, { display: "flex", alignItems: "center", gap: "6px" });
-    const identity3 = document.createElement("div");
-    identity3.textContent = `${item2.kind} \xB7 ${item2.tag}${item2.owner ? ` \xB7 from ${item2.owner}` : ""}`;
-    identity3.setAttribute("data-molsysviewer-shape-identity", item2.tag);
-    Object.assign(identity3.style, {
+    const identity2 = document.createElement("div");
+    identity2.textContent = `${item2.kind} \xB7 ${item2.tag}${item2.owner ? ` \xB7 from ${item2.owner}` : ""}`;
+    identity2.setAttribute("data-molsysviewer-shape-identity", item2.tag);
+    Object.assign(identity2.style, {
       flex: "1 1 0",
       minWidth: "0",
       overflow: "hidden",
@@ -190476,7 +190476,7 @@ var ShapesPanel = class extends BasePanel {
       fontSize: "12px",
       fontWeight: "650"
     });
-    head.appendChild(identity3);
+    head.appendChild(identity2);
     row3.appendChild(head);
     const btnRow = document.createElement("div");
     Object.assign(btnRow.style, {
@@ -193027,8 +193027,8 @@ var GroupPanel = class {
   stageInteractionContext(atoms2, calculate) {
     this.interactionsPanel.stageContextAtoms(atoms2, calculate);
   }
-  inspectInteractionOccurrence(tag2, identity3) {
-    this.interactionsPanel.inspectOccurrence(tag2, identity3);
+  inspectInteractionOccurrence(tag2, identity2) {
+    this.interactionsPanel.inspectOccurrence(tag2, identity2);
   }
   openInteractionObject(tag2) {
     this.interactionsPanel.openObject(tag2);
@@ -201413,8 +201413,11 @@ function metadataKinds(metadata) {
   }
   return kinds;
 }
-function identity2(message) {
-  return `${message.viewer_id}\0${message.session_id}\0${message.stream_id}`;
+function sameEndpoint(a8, b16) {
+  return a8.viewer_id === b16.viewer_id && a8.session_id === b16.session_id && a8.stream_id === b16.stream_id && a8.target_endpoint_id === b16.target_endpoint_id;
+}
+function matches(active2, message) {
+  return message.generation === active2.begin.generation && sameEndpoint(active2.begin, message);
 }
 function targetIdentity(message) {
   return message.target_endpoint_id ? { target_endpoint_id: message.target_endpoint_id } : {};
@@ -201428,6 +201431,7 @@ var ArrayNativeStreamReceiver = class {
     this.active = null;
   }
   async handle(message, buffers = []) {
+    const owner = this.active;
     try {
       if (message.op === "structure_data_begin") {
         this.begin(message, buffers);
@@ -201439,6 +201443,11 @@ var ArrayNativeStreamReceiver = class {
       }
       await this.chunk(message, buffers);
     } catch (error2) {
+      if (this.endpointIdentity && !sameEndpoint(this.endpointIdentity, message)) throw error2;
+      if (message.op === "structure_data_chunk") {
+        if (!owner || this.active !== owner || !matches(owner, message)) throw error2;
+        this.active = null;
+      }
       const errorMessage = error2 instanceof Error ? error2.message : String(error2);
       this.notify({
         event: "structure_data_error",
@@ -201450,9 +201459,6 @@ var ArrayNativeStreamReceiver = class {
         chunk_id: message.op === "structure_data_chunk" ? message.chunk_id : void 0,
         error: errorMessage
       });
-      if (message.op !== "structure_data_begin" && this.active?.begin.generation === message.generation) {
-        this.active = null;
-      }
       throw error2;
     }
   }
@@ -201465,8 +201471,7 @@ var ArrayNativeStreamReceiver = class {
     if (message.protocol_version !== ARRAY_NATIVE_PROTOCOL_VERSION) {
       throw new Error(`Unsupported array-native stream version ${message.protocol_version}`);
     }
-    const incomingIdentity = identity2(message);
-    if (this.endpointIdentity !== null && incomingIdentity !== this.endpointIdentity) {
+    if (this.endpointIdentity && !sameEndpoint(this.endpointIdentity, message)) {
       throw new Error("Array-native stream identity does not belong to this endpoint");
     }
     if (!Number.isInteger(message.generation) || message.generation <= this.latestGeneration) {
@@ -201481,8 +201486,6 @@ var ArrayNativeStreamReceiver = class {
       throw new Error("Invalid array-native stream metadata");
     }
     const decoded = topology === void 0 ? { atoms: atoms2, bonds } : decodeTypedTopology(topology, buffers, nAtoms);
-    this.endpointIdentity = incomingIdentity;
-    this.latestGeneration = message.generation;
     this.active = {
       begin: { ...message, chunk_count: chunkCount },
       topology: decoded,
@@ -201493,6 +201496,9 @@ var ArrayNativeStreamReceiver = class {
       time: kinds.has("time") ? new Float64Array(nStructures) : void 0,
       kinds
     };
+    const { viewer_id, session_id, stream_id, target_endpoint_id } = message;
+    this.endpointIdentity = { viewer_id, session_id, stream_id, target_endpoint_id };
+    this.latestGeneration = message.generation;
     this.notify({
       event: "structure_data_begin_ack",
       viewer_id: message.viewer_id,
@@ -201503,9 +201509,7 @@ var ArrayNativeStreamReceiver = class {
     });
   }
   cancel(message) {
-    if (this.active && identity2(message) === this.endpointIdentity && message.generation === this.active.begin.generation) {
-      this.active = null;
-    }
+    if (this.active && matches(this.active, message)) this.active = null;
   }
   async chunk(message, buffers) {
     const active2 = this.active;
@@ -201515,10 +201519,10 @@ var ArrayNativeStreamReceiver = class {
     if (message.protocol_version !== ARRAY_NATIVE_PROTOCOL_VERSION) {
       throw new Error(`Unsupported array-native stream version ${message.protocol_version}`);
     }
-    if (identity2(message) !== this.endpointIdentity || message.generation !== active2.begin.generation) {
+    if (!matches(active2, message)) {
       throw new Error("Array-native chunk identity or generation mismatch");
     }
-    if (message.chunk_id !== active2.nextChunkId || message.structure_start !== active2.nextStructureStart) {
+    if (active2.nextChunkId >= active2.begin.chunk_count || message.chunk_id !== active2.nextChunkId || message.structure_start !== active2.nextStructureStart) {
       throw new Error("Duplicate, out-of-order, or non-contiguous array-native chunk");
     }
     const structureCount = positiveInteger(message.structure_count, "structure_count");
@@ -201553,11 +201557,10 @@ var ArrayNativeStreamReceiver = class {
       chunk_id: message.chunk_id,
       ...targetIdentity(message)
     });
-    if (active2.nextChunkId !== active2.begin.chunk_count) return;
+    if (this.active !== active2 || active2.nextChunkId !== active2.begin.chunk_count) return;
     if (active2.nextStructureStart !== active2.begin.metadata.n_structures) {
       throw new Error("Array-native stream ended before all structures arrived");
     }
-    this.active = null;
     await this.onComplete(active2.begin, {
       ...active2.topology,
       meta: active2.begin.metadata.meta,
@@ -201567,6 +201570,8 @@ var ArrayNativeStreamReceiver = class {
       box: active2.box,
       time: active2.time
     });
+    if (this.active !== active2) return;
+    this.active = null;
     this.notify({
       event: "structure_data_complete",
       viewer_id: message.viewer_id,
@@ -202096,6 +202101,7 @@ var bootPopup = async (loadedModule) => {
   const retire = () => {
     if (popupDisposed) return;
     popupDisposed = true;
+    arrayNativeStream.dispose();
     visualStateCaptures.dispose();
     window.removeEventListener("message", onPopupMessage);
     sceneReady = false;
@@ -203458,14 +203464,14 @@ var collectionSurface = {
         abort2.signal.throwIfAborted();
         const canvas = operation2.surface.canvas;
         const generation = state().generation;
-        const identity3 = { view_id: target.id, mount_id: canvas.id, ticket, generation };
+        const identity2 = { view_id: target.id, mount_id: canvas.id, ticket, generation };
         const frame2 = await canvas.draw(
           { collectionId, clientId, generation, ticket },
           abort2.signal,
-          () => send("bind", identity3)
+          () => send("bind", identity2)
         );
         if (pending !== operation2 || disposed) return;
-        if (explicit) send("drawn", { ...identity3, structure_index: frame2 });
+        if (explicit) send("drawn", { ...identity2, structure_index: frame2 });
         else install(operation2, generation);
       } catch (error2) {
         if (pending !== operation2 || disposed) return;
@@ -203790,16 +203796,16 @@ function looksLikeEnvelope(value) {
   return typeof v5.protocolVersion === "number" && typeof v5.direction === "string" && typeof v5.action === "string" && "payload" in v5;
 }
 var WidgetEnvelopeAdapter = class {
-  constructor(viewerId, sessionId, identity3) {
+  constructor(viewerId, sessionId, identity2) {
     this.viewerId = viewerId;
     this.sessionId = sessionId;
-    this.identity = identity3;
+    this.identity = identity2;
     // Repeated displays share the widget endpoint and Python's deduplication
     // state. Every render and remount needs its own message ID prefix.
     this.messagePrefix = createSecureRuntimeId("wh");
     this.sequence = 0;
     this.pythonEndpoint = `python:${viewerId}`;
-    this.widgetHostEndpoint = identity3?.endpointId || `widget-host:${sessionId}`;
+    this.widgetHostEndpoint = identity2?.endpointId || `widget-host:${sessionId}`;
   }
   /** browser -> Python. `send` carries the wire message (raw for raw/data-plane
    * actions, an envelope otherwise); `rejected` must NOT reach `model.send`. */

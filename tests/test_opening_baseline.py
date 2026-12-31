@@ -14,6 +14,7 @@ from devtools.benchmarks.opening_baseline import (
     _launch,
     cold_switches,
     phase_times,
+    summarize_hp35,
     tab_intervals,
     tab_work_intervals,
 )
@@ -176,6 +177,31 @@ def test_software_stages_cannot_substitute_for_hardware(tmp_path, profile, rende
     (tmp_path / "observations.json").write_text(json.dumps(dict(renderer=renderer, outcome=outcome)))
     with pytest.raises(ValueError, match=error):
         _launch(tmp_path, tabs=True, stages=stages)
+
+
+def test_hp35_vulkan_diagnostic_rejects_other_hardware_lanes(tmp_path):
+    folder = tmp_path / "large-1"
+    folder.mkdir()
+    command = dict(
+        profile="scale-baseline",
+        state="completed",
+        exit_code=0,
+        browser_exit_code=0,
+        node_runtime=dict(sha256="node"),
+        process_cleanup=dict(survivors=[], errors=[]),
+        peak_bytes=dict(samples=1, process_rss=1, browser_rss=1, tree_rss=2),
+    )
+    inputs = dict(modules=dict.fromkeys(REQUIRED_MODULES, ["path", "digest"]), runtime="runtime")
+    report = dict(
+        outcome="passed",
+        chrome="chrome",
+        viewport=dict(width=1440, height=1100),
+        open=dict(native=dict(renderer="ANGLE (NVIDIA RTX 2080 Ti, OpenGL)")),
+    )
+    for name, data in (("command-result", command), ("baseline-inputs", inputs), ("observations", report)):
+        (folder / f"{name}.json").write_text(json.dumps(data))
+    with pytest.raises(ValueError, match="Vulkan renderer for HP35"):
+        summarize_hp35(tmp_path, vulkan=True)
 
 
 def test_gpu_stage_diagnostics_require_matching_profile_and_renderer(tmp_path):

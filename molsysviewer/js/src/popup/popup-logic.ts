@@ -579,6 +579,7 @@ export const bootPopup = async (loadedModule?: any) => {
     const retire = () => {
         if (popupDisposed) return;
         popupDisposed = true;
+        arrayNativeStream.dispose();
         visualStateCaptures.dispose();
         window.removeEventListener("message", onPopupMessage);
         sceneReady = false;

@@ -99,8 +99,15 @@ function metadataKinds(metadata: StreamMetadata): Set<StructuralArrayKind> {
     return kinds;
 }
 
-function identity(message: StreamMessage): string {
-    return `${message.viewer_id}\u0000${message.session_id}\u0000${message.stream_id}`;
+type StreamEndpoint = Pick<StreamMessage, "viewer_id" | "session_id" | "stream_id" | "target_endpoint_id">;
+
+function sameEndpoint(a: StreamEndpoint, b: StreamEndpoint): boolean {
+    return a.viewer_id === b.viewer_id && a.session_id === b.session_id &&
+        a.stream_id === b.stream_id && a.target_endpoint_id === b.target_endpoint_id;
+}
+
+function matches(active: ActiveStream, message: StreamMessage): boolean {
+    return message.generation === active.begin.generation && sameEndpoint(active.begin, message);
 }
 
 function targetIdentity(message: StreamMessage): Record<string, unknown> {
@@ -110,7 +117,7 @@ function targetIdentity(message: StreamMessage): Record<string, unknown> {
 }
 
 export class ArrayNativeStreamReceiver {
-    private endpointIdentity: string | null = null;
+    private endpointIdentity: StreamEndpoint | null = null;
     private latestGeneration = 0;
     private active: ActiveStream | null = null;
 
@@ -123,6 +130,7 @@ export class ArrayNativeStreamReceiver {
     ) {}
 
     async handle(message: StreamMessage, buffers: readonly DataView[] = []): Promise<void> {
+        const owner = this.active;
         try {
             if (message.op === "structure_data_begin") {
                 this.begin(message, buffers);
@@ -134,6 +142,14 @@ export class ArrayNativeStreamReceiver {
             }
             await this.chunk(message, buffers);
         } catch (error) {
+            // The popup relay stamps its own endpoint on outgoing events. Never
+            // let it attribute a foreign error to a live Python transfer.
+            if (this.endpointIdentity && !sameEndpoint(this.endpointIdentity, message)) throw error;
+            if (message.op === "structure_data_chunk") {
+                // A cancelled load may reject after disposal and generation reuse.
+                if (!owner || this.active !== owner || !matches(owner, message)) throw error;
+                this.active = null;
+            }
             const errorMessage = error instanceof Error ? error.message : String(error);
             this.notify({
                 event: "structure_data_error",
@@ -145,12 +161,6 @@ export class ArrayNativeStreamReceiver {
                 chunk_id: message.op === "structure_data_chunk" ? message.chunk_id : undefined,
                 error: errorMessage,
             });
-            if (
-                message.op !== "structure_data_begin" &&
-                this.active?.begin.generation === message.generation
-            ) {
-                this.active = null;
-            }
             throw error;
         }
     }
@@ -165,8 +175,7 @@ export class ArrayNativeStreamReceiver {
         if (message.protocol_version !== ARRAY_NATIVE_PROTOCOL_VERSION) {
             throw new Error(`Unsupported array-native stream version ${message.protocol_version}`);
         }
-        const incomingIdentity = identity(message);
-        if (this.endpointIdentity !== null && incomingIdentity !== this.endpointIdentity) {
+        if (this.endpointIdentity && !sameEndpoint(this.endpointIdentity, message)) {
             throw new Error("Array-native stream identity does not belong to this endpoint");
         }
         if (!Number.isInteger(message.generation) || message.generation <= this.latestGeneration) {
@@ -182,8 +191,6 @@ export class ArrayNativeStreamReceiver {
             throw new Error("Invalid array-native stream metadata");
         }
         const decoded = topology === undefined ? { atoms: atoms!, bonds } : decodeTypedTopology(topology, buffers, nAtoms);
-        this.endpointIdentity = incomingIdentity;
-        this.latestGeneration = message.generation;
         this.active = {
             begin: { ...message, chunk_count: chunkCount },
             topology: decoded,
@@ -194,6 +201,9 @@ export class ArrayNativeStreamReceiver {
             time: kinds.has("time") ? new Float64Array(nStructures) : undefined,
             kinds,
         };
+        const { viewer_id, session_id, stream_id, target_endpoint_id } = message;
+        this.endpointIdentity = { viewer_id, session_id, stream_id, target_endpoint_id };
+        this.latestGeneration = message.generation;
         this.notify({
             event: "structure_data_begin_ack",
             viewer_id: message.viewer_id,
@@ -205,13 +215,7 @@ export class ArrayNativeStreamReceiver {
     }
 
     private cancel(message: StructureDataCancelMessage): void {
-        if (
-            this.active &&
-            identity(message) === this.endpointIdentity &&
-            message.generation === this.active.begin.generation
-        ) {
-            this.active = null;
-        }
+        if (this.active && matches(this.active, message)) this.active = null;
     }
 
     private async chunk(
@@ -225,13 +229,11 @@ export class ArrayNativeStreamReceiver {
         if (message.protocol_version !== ARRAY_NATIVE_PROTOCOL_VERSION) {
             throw new Error(`Unsupported array-native stream version ${message.protocol_version}`);
         }
-        if (
-            identity(message) !== this.endpointIdentity ||
-            message.generation !== active.begin.generation
-        ) {
+        if (!matches(active, message)) {
             throw new Error("Array-native chunk identity or generation mismatch");
         }
         if (
+            active.nextChunkId >= active.begin.chunk_count ||
             message.chunk_id !== active.nextChunkId ||
             message.structure_start !== active.nextStructureStart
         ) {
@@ -274,12 +276,11 @@ export class ArrayNativeStreamReceiver {
             ...targetIdentity(message),
         });
 
-        if (active.nextChunkId !== active.begin.chunk_count) return;
+        if (this.active !== active || active.nextChunkId !== active.begin.chunk_count) return;
         if (active.nextStructureStart !== active.begin.metadata.n_structures) {
             throw new Error("Array-native stream ended before all structures arrived");
         }
 
-        this.active = null;
         await this.onComplete(active.begin, {
             ...active.topology,
             meta: active.begin.metadata.meta,
@@ -289,6 +290,8 @@ export class ArrayNativeStreamReceiver {
             box: active.box,
             time: active.time,
         });
+        if (this.active !== active) return;
+        this.active = null;
         this.notify({
             event: "structure_data_complete",
             viewer_id: message.viewer_id,

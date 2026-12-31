@@ -452,19 +452,18 @@ def summarize_reuse(root: Path):
     return result
 
 
-def summarize(root: Path):
+def summarize_hp35(root: Path, *, vulkan=False):
+    """Check six independent launches, optionally on the headless Vulkan lane."""
     result = {}
     kernels = set()
-    for size in (*SIZES, "tabs"):
+    for size in SIZES:
         trials = []
-        for index in range(1, 2 if size == "tabs" else 4):
+        for index in range(1, 4):
             folder = root / f"{size}-{index}"
-            tabs = size == "tabs"
-            identity, peaks, report = _launch(folder, tabs=tabs)
+            identity, peaks, report = _launch(folder, tabs=False)
             _require(result.setdefault("identity", identity) == identity, "Mixed runtime, browser or module identities")
-            if tabs:
-                result["tabs"] = dict(cold_switches(report, peaks["browser_rss"]), peaks=peaks)
-                continue
+            if vulkan:
+                _require("Vulkan" in identity["renderer"], "Expected the Vulkan renderer for HP35")
             _require(report["viewport"] == {"width": 1440, "height": 1100}, "Inconsistent HP35 viewport")
             pid = report["timing"]["pid"]
             _require(pid not in kernels, "Repeated HP35 kernel")
@@ -476,9 +475,18 @@ def summarize(root: Path):
             signature["coordinates"] = report["open"]["native"]["coordinates"]
             signature["fixed"] = {key: report["fixed"][key] for key in ("camera", "png")}
             _require(result.setdefault(size, signature) == signature, "Camera, image or canvas changed across launches")
-        if trials:
-            medians = {key: median(row["ms"][key] for row in trials) for key in trials[0]["ms"]}
-            result[size].update(samples=trials, median_ms=medians, target_draw_ms=round(0.7 * medians["draw"], 3))
+        medians = {key: median(row["ms"][key] for row in trials) for key in trials[0]["ms"]}
+        result[size].update(samples=trials, median_ms=medians)
+    return result
+
+
+def summarize(root: Path):
+    result = summarize_hp35(root)
+    for size in SIZES:
+        result[size]["target_draw_ms"] = round(0.7 * result[size]["median_ms"]["draw"], 3)
+    identity, peaks, report = _launch(root / "tabs-1", tabs=True)
+    _require(result["identity"] == identity, "Mixed runtime, browser or module identities")
+    result["tabs"] = dict(cold_switches(report, peaks["browser_rss"]), peaks=peaks)
     return result
 
 
@@ -486,6 +494,13 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("root", type=Path)
     mode = parser.add_mutually_exclusive_group()
+    mode.add_argument(
+        "--vulkan-hp35",
+        action="store_const",
+        const=lambda root: summarize_hp35(root, vulkan=True),
+        dest="reduce",
+        help="Inspect six HP35 launches on Vulkan without assigning a C1 target or a tab result.",
+    )
     mode.add_argument(
         "--reuse",
         action="store_const",

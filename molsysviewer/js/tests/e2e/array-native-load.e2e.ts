@@ -159,14 +159,34 @@ async function checkTypedTopology(page: Page, workspace: string) {
                 for (const [i, metadata] of [sample.old, sample.new].entries()) {
                     const id = {
                         protocol_version: 1, viewer_id: "gold", session_id: "same",
-                        stream_id: "structures:main", generation: i + 1,
+                        stream_id: "structures:main", generation: i ? 3 : 1,
                     };
-                    await receiver.handle({ ...id, op: "structure_data_begin", chunk_count: 1, metadata },
-                        i ? sample.topology.map(data) : []);
-                    await receiver.handle({
+                    const begin = { ...id, op: "structure_data_begin", chunk_count: 1, metadata };
+                    const chunk = {
                         ...id, op: "structure_data_chunk", chunk_id: 0, structure_start: 0,
                         structure_count: metadata.n_structures, structural_arrays: metadata.structural_arrays,
-                    }, sample.axes.map(data));
+                    };
+                    const reject = async (patch: object, reason: string) => {
+                        try {
+                            await receiver.handle({ ...chunk, ...patch }, sample.axes.map(data));
+                        } catch (error) {
+                            if (error instanceof Error && error.message.includes(reason)) return;
+                            throw error;
+                        }
+                        throw new Error("Accepted a retired or foreign coordinate chunk");
+                    };
+                    if (i) {
+                        const previous = controller.getStructureData();
+                        await receiver.handle({ ...begin, generation: 2 }, sample.topology.map(data));
+                        await receiver.handle({ ...id, op: "structure_data_cancel", generation: 2 });
+                        await reject({ generation: 2 }, "no active generation");
+                        if (!previous || controller.getStructureData() !== previous) throw new Error("Lost previous scene");
+                    }
+                    await receiver.handle(begin, i ? sample.topology.map(data) : []);
+                    // A popup retiring its own generation must leave the main load intact.
+                    await receiver.handle({ ...id, op: "structure_data_cancel", target_endpoint_id: "popup" });
+                    await reject({ session_id: "retired" }, "identity or generation");
+                    await receiver.handle(chunk, sample.axes.map(data));
                 }
                 return { snapshots, events };
             } finally {
@@ -174,9 +194,8 @@ async function checkTypedTopology(page: Page, workspace: string) {
                 controller.dispose();
             }
         }, sample);
-        assert.deepEqual(result.events, Array(2).fill([
-            "structure_data_begin_ack", "structure_data_chunk_ack", "structure_data_complete",
-        ]).flat());
+        const success = ["structure_data_begin_ack", "structure_data_chunk_ack", "structure_data_complete"];
+        assert.deepEqual(result.events, [...success, "structure_data_begin_ack", ...success]);
         const [old, typed] = result.snapshots;
         assert.deepEqual(typed, old, name);
         assert.deepEqual(typed.atoms, sample.old.atoms);

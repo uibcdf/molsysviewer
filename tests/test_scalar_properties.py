@@ -195,6 +195,11 @@ def test_studio_scale_invalid_ranges_and_replacement():
         assert old["total"] == old["missing"] == 3
         assert old["palette_size"] == 4096 and len(old["palette"]) == 256
         assert old["palette"][0] == 0 and old["palette"][-1] == 4095
+        # Studio receives a disposable projection of the cached legend.
+        disposable = scale(view)
+        disposable["palette"].clear()
+        disposable["value_range"][0] = -1
+        assert scale(view) == old
         for invalid in [
             [],
             [0],

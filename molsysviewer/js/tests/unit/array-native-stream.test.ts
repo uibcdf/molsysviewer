@@ -213,3 +213,81 @@ test("array-native cancellation releases partial arrays and rejects late chunks"
         /Late array-native chunk has no active generation/,
     );
 });
+
+for (const foreign of [
+    { viewer_id: "view-b" }, { session_id: "session-b" }, { stream_id: "structures:other" },
+    { target_endpoint_id: "popup-b" }, { target_endpoint_id: undefined },
+]) {
+    test(`array-native foreign ${Object.keys(foreign)[0]}=${Object.values(foreign)[0]} cannot drop a partial popup transfer`, async () => {
+        const completed: number[][] = [];
+        const relayed: Record<string, unknown>[] = [];
+        const receiver = new ArrayNativeStreamReceiver(event => {
+            relayed.push(bindStreamEventToEndpoint(event, "popup-a"));
+        }, async (_, data) => {
+            completed.push([...data.coordinates]);
+        });
+        const target = { target_endpoint_id: "popup-a" };
+        await receiver.handle({ ...begin(), ...target });
+        const [first, a] = chunk(0, 0, [0, 1, 2, 3, 4, 5]);
+        const [last, b] = chunk(1, 1, [6, 7, 8, 9, 10, 11]);
+        await receiver.handle({ ...first, ...target }, a);
+        await assert.rejects(receiver.handle({ ...begin(2), ...target, ...foreign }), /does not belong/);
+        await receiver.handle({ op: "structure_data_cancel", ...identity, ...target, ...foreign, generation: 1 });
+        await assert.rejects(receiver.handle({ ...last, ...target, ...foreign }, b), /identity or generation/);
+        await receiver.handle({ ...last, ...target }, b);
+        assert.deepEqual(completed, [[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]]);
+        assert.deepEqual(relayed.map(event => event.event), [
+            "structure_data_begin_ack", "structure_data_chunk_ack", "structure_data_chunk_ack", "structure_data_complete",
+        ]);
+    });
+}
+
+test("array-native reports a current load failure once and accepts the next generation", async () => {
+    const events: string[] = [];
+    const receiver = new ArrayNativeStreamReceiver(event => events.push(String(event.event)), async message => {
+        if (message.generation === 1) throw new Error("current load failed");
+    });
+    await receiver.handle(begin());
+    await receiver.handle(...chunk(0, 0, [0, 1, 2, 3, 4, 5]));
+    await assert.rejects(receiver.handle(...chunk(1, 1, [6, 7, 8, 9, 10, 11])), /current load failed/);
+    assert.deepEqual(events, ["structure_data_begin_ack", "structure_data_chunk_ack",
+        "structure_data_chunk_ack", "structure_data_error"]);
+    await receiver.handle(begin(2));
+    await receiver.handle(...chunk(0, 0, [0, 1, 2, 3, 4, 5], 2));
+    await receiver.handle(...chunk(1, 1, [6, 7, 8, 9, 10, 11], 2));
+    assert.equal(events.at(-1), "structure_data_complete");
+});
+
+for (const action of ["cancel", "replace", "dispose", "dispose and reject"]) {
+    test(`array-native ${action} retires outstanding completion even on generation reuse`, async () => {
+        const events: string[] = [];
+        let release!: () => void;
+        const gate = new Promise<void>(resolve => { release = resolve; });
+        let loads = 0;
+        const receiver = new ArrayNativeStreamReceiver(event => events.push(String(event.event)), async () => {
+            if (++loads !== 1) return;
+            await gate;
+            if (action === "dispose and reject") throw new Error("old load failed");
+        });
+        await receiver.handle(begin());
+        await receiver.handle(...chunk(0, 0, [0, 1, 2, 3, 4, 5]));
+        const retired = receiver.handle(...chunk(1, 1, [6, 7, 8, 9, 10, 11]));
+        if (action === "cancel") {
+            await receiver.handle({ op: "structure_data_cancel", ...identity, generation: 1 });
+        } else if (action.startsWith("dispose")) {
+            receiver.dispose();
+        }
+        const next = action.startsWith("dispose") ? 1 : 2;
+        if (action !== "cancel") await receiver.handle(begin(next));
+        events.length = 0;
+        release();
+        if (action === "dispose and reject") await assert.rejects(retired, /old load failed/);
+        else await retired;
+        assert.deepEqual(events, []);
+        if (action === "cancel") await receiver.handle(begin(next));
+        await receiver.handle(...chunk(0, 0, [0, 1, 2, 3, 4, 5], next));
+        await receiver.handle(...chunk(1, 1, [6, 7, 8, 9, 10, 11], next));
+        assert.equal(events.at(-1), "structure_data_complete");
+        assert.equal(loads, 2);
+    });
+}

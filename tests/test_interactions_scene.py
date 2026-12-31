@@ -63,6 +63,25 @@ def test_interaction_editor_system_revision_survives_frames_but_changes_on_reloa
     assert view.interactions._summary_message()["system_revision"] != initial
 
 
+def test_interaction_signature_lifetime_follows_the_analysis_and_system(view):
+    interactions = view.interactions
+    interactions.add("contacts", tag="first")
+    revision = interactions.records()[0]["analysis_revision"]
+    interactions.add("contacts", tag="second")
+    view.player.go_to_structure(1)
+    assert [row["analysis_revision"] for row in interactions.records()] == [revision, revision]
+    assert list(interactions._signature_cache.values()) == [revision]
+    old_tokens = set(interactions._signature_cache)
+    view.load(view.molsys, mode="replace")
+    interactions.add("contacts", tag="again")
+    assert list(interactions._signature_cache.values()) == [revision]
+    assert old_tokens.isdisjoint(interactions._signature_cache)
+    interactions.clear()
+    interactions.delete_analysis("contacts")
+    assert interactions._signature_cache == {}
+    view.close()
+
+
 @pytest.mark.skipif(
     not hasattr(msm.Interactions, "temporal_presence"), reason="MolSysMT temporal presence API unavailable"
 )

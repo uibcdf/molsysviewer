@@ -159,6 +159,18 @@ def test_acknowledgement_must_belong_to_the_transfer_target_endpoint():
     assert accepted.disposition is AckDisposition.SEND_CHUNK
 
 
+@pytest.mark.parametrize("generation", [True, 1.0, "1", None])
+@pytest.mark.parametrize("event", ["structure_data_begin_ack", "structure_data_error"])
+def test_invalid_generation_cannot_advance_or_retire_a_transfer(event, generation):
+    manager, transfer, _, _ = make_manager()
+    assert transfer.generation == 1
+    response = manager.handle_event({**identity(transfer), "generation": generation, "event": event})
+    assert response.disposition is AckDisposition.FOREIGN
+    assert manager.active is transfer
+    assert transfer.state is TransferState.WAITING_BEGIN_ACK
+    complete(manager, transfer)
+
+
 def test_fallback_factory_is_bound_to_the_transfer_generation():
     manager, first, _, _ = make_manager()
     observed: list[int] = []
