@@ -89,9 +89,15 @@ The [transfer and Studio study](performance/transfer_ownership_20261231.md)
 verified HP35 on Vulkan, cancellation, replacement, JSON fallback,
 the camera restore, Studio refreshes and weak ownership across 30 cycles.
 It includes the M1 update, M2 and M3 ownership and cache decisions and
-the M5 fix for [#440](archive/binary_transfer_ownership.md). Continue with
-the cold tab target, replacement latency, JupyterLab retaining paths,
-physical C1 and visible presentation. Recheck the affected paths and
+the M5 fix for [#440](archive/binary_transfer_ownership.md).
+The [replacement study](performance/replacement_20261231.md) records the
+P2 sender correction for [#441](archive/python_transfer_replacement.md),
+P3 paced camera draws, P6 cold program queries and P8 surviving comm
+paths in both molecular and nested outputs. Three M4 challenges caught
+the loss of endpoint ownership, scene order and failed chunk isolation.
+Continue with [#442](pending_bugs/vulkan_collection_activation.md),
+the cold activation target, physical C1 and visible presentation.
+Recheck #396 after upstream changes. Review the affected paths and
 remaining risks after deciding the speed exceptions.
 
 The [P3 181L profile](performance/interaction_181l_20261229.md)

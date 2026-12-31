@@ -134,10 +134,18 @@ reduced redundant Studio updates, isolated binary transfers in
 retry and JSON delivery on HP35. The last 181L activation p95 was
 1.092 s. The full check took 1.476 s at p95. Restoring the saved
 camera was necessary on 29 of 30 switches.
-Next, separate replacement preparation from cancellation latency,
-profile cold program setup under matched load and compare retaining
-paths with the nested-widget control. The 150 sampled controllers and
-coordinate buffers were released, but the JS heap grew by 9.39 MiB.
+The [replacement study](performance/replacement_20261231.md) fixed
+[#441](archive/python_transfer_replacement.md). Cancelling the old
+HP35 transfer reached the browser in 141 ms at the median, down from
+3,543 ms. The six 181L cold activation p95 values were 1.15–1.35 s.
+All 330 paced camera changes matched, with draw intervals of 21.6–23.1 ms
+at p95. JupyterLab retained disposed comms and detached outputs even in
+the nested control without MolSysViewer. The 50 molecular controllers
+and sampled coordinate buffers were released. Keep #396 open.
+Next, isolate the three [failed Vulkan launches](pending_bugs/vulkan_collection_activation.md)
+and profile which program variants a cold scene needs before its first
+draw. Repeating the lookup after the first query per program took only
+about 5 ms in total at the median. Leave that path uncached.
 The [maintenance review](performance/transfer_ownership_20261231.md#maintenance-decisions)
 includes updated change history, cache lifetimes and scoped coverage.
 Revisit the risk register after the speed decisions.

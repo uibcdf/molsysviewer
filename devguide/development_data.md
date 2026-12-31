@@ -7299,3 +7299,28 @@ PYTHONPATH="$PWD" python -B "$R/verify.py.txt" | cmp - "$R/summary.json"
 See the [replay](performance/transfer_ownership_20261231.md#replay)
 for fresh runs. The receipt keeps two diagnostics without positive
 SM samples separate from their qualified repeats.
+
+## December 31 structure replacement
+
+The [replacement and interaction study](performance/replacement_20261231.md)
+compares HP35 under interruption, 181L cold tabs, sustained camera
+input and retained objects after closing notebook outputs. The 388
+files include failed launches and deliberately failing regression
+checks. Use Linux and `MolI_dev@3.14` with the observer at
+`c451f33b2251d2b1ef58c8982e1af7b34c76b1cf` and product code at
+`c4b205332da8c56b8a824a1c7f4b6fc44c425773`.
+
+```bash
+set -eo pipefail
+root=/fast_data_2/MolI/molsysviewer/local_data
+rel=qualification/pre-1.0/2026-12-31-replacement
+R="$root/$rel"
+grep -F "  $rel/SHA256SUMS" devguide/development_data.sha256 | (cd "$root" && sha256sum -c -)
+(cd "$R" && sha256sum -c --quiet SHA256SUMS)
+PYTHONPATH="$PWD" python -B "$R/verify.py.txt" | cmp - "$R/summary.json"
+```
+
+Follow the [replay](performance/replacement_20261231.md#replay) for
+fresh trials. Driver paths point to temporary directories that were
+retired after verification. Keep raw JupyterLab heaps and browser
+profiles out of shared data.

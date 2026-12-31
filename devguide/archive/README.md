@@ -1,5 +1,6 @@
 # Archived implementation plans
 
+- [Forgejo #441 · Python transfer replacement](python_transfer_replacement.md) — Only the current endpoint and projection can begin a load, abandon its buffers or fall back to JSON.
 - [Forgejo #440 · Binary transfer ownership](binary_transfer_ownership.md) — Only the current transfer can deliver a verdict, even after cancellation, popup retirement and generation reuse.
 - [Forgejo #439 · Rapid plot returns](rapid_plot_returns.md) — A settled frame requires the last plot intent and the last dynamic membership to agree, including a return to the same frame.
 - [Forgejo #438 · Dynamic freeze](dynamic_freeze_draw.md) — A static summary keeps the first draw pending until the new membership is applied.
