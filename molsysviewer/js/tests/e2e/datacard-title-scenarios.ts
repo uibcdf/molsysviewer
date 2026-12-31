@@ -23,7 +23,8 @@ export async function checkDataCardTitles(context: BrowserContext, dir: string):
             await page.setContent('<!doctype html><html><body><div id="root" style="width:1000px;height:720px"></div></body></html>');
             await page.addScriptTag({ path: resolve(dir, "harness.bundle.js") });
             await page.evaluate(async load => {
-                const controller = await (window as any).Harness.createController("root");
+                // The fixture generator has exited. Only the browser owns playback.
+                const controller = await (window as any).Harness.createController("root", { hasAuthority: false });
                 await controller.handleMessage(load);
             }, fixture.load);
             await page.waitForFunction(expected => (window as any).__controller.getStructureData()?.elementCount === expected,
@@ -80,6 +81,9 @@ export async function checkDataCardTitles(context: BrowserContext, dir: string):
             });
             await popup!.mouse.click(point.x, point.y);
             await page.waitForFunction(() => (window as any).__controller.trajectory.getTrajectoryState().currentFrame === 2);
+            assert.equal(await page.evaluate(() => (window as any).__messages.some(
+                (message: any) => message.action === "set_trajectory_frame",
+            )), false, "A standalone card must not send a seek to Python");
             assert.deepEqual(errors, []);
             console.log("[E2E DataCard] literal initial/updated/reopened/restored titles and ordinary popup navigation passed");
         } finally {

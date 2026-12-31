@@ -14,7 +14,8 @@ const errors: string[] = [];
 async function mount(target: Page | Frame, fixture: any) {
     await target.addScriptTag({ path: resolve(directory, "harness.bundle.js") });
     await target.evaluate(async fixture => {
-        const controller = await (window as any).Harness.createController("root");
+        // The Python fixture supplies data only. The keyboard drives the local trajectory.
+        const controller = await (window as any).Harness.createController("root", { hasAuthority: false });
         await controller.handleMessage(fixture.load);
         await controller.handleMessage({ op: "set_trajectory_plot", options: fixture.plots.initial });
     }, fixture);

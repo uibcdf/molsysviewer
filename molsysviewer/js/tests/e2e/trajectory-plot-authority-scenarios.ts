@@ -60,11 +60,23 @@ async function inspect(bridge: PythonFixtureBridge, source: Page) {
 async function clickAndReceive(page: Page, source: Page, sample: number, tag = "authority-plot") {
     const before = await source.evaluate(() => (window as any).__plotAuthorityIntents.length);
     await clickSample(page, sample, tag);
+    await receivePlotSeek(page, source, before, sample);
+}
+
+async function receivePlotSeek(page: Page, source: Page, before: number, sample: number) {
     // A popup posts asynchronously to its opener. Draining an empty host queue
     // cannot acknowledge a message that has not arrived there yet.
     await source.waitForFunction(({ before, sample }) => (window as any).__plotAuthorityIntents
         .slice(before).some((event: any) => event.index === sample), { before, sample });
     await source.evaluate(() => (window as any).__popupFixtureDrain());
+    const sent = await source.evaluate(before => (window as any).__plotAuthorityIntents.slice(before), before);
+    assert.equal(sent.length, 1, "One plot gesture must submit exactly one seek");
+    assert.ok(typeof sent[0].requestId === "string" && sent[0].requestId.length > 0);
+    // Even a seek to the current frame needs a reply on its originating surface.
+    await page.waitForFunction(() => {
+        const controller = (window as any).__mirrorController;
+        return controller && !controller.pendingPlotSeek;
+    });
 }
 
 async function capturePlotIntents(source: Page) {
@@ -72,12 +84,12 @@ async function capturePlotIntents(source: Page) {
         const w = window as any;
         const model = w.__popupWidgetModel;
         const send = model.send.bind(model);
-        const intents: { index: number }[] = [];
+        const intents: { index: number; requestId: string }[] = [];
         w.__plotAuthorityIntents = intents;
         model.send = (message: any) => {
             const event = message.protocolVersion === undefined ? message : message.payload;
             if (event?.event === "interaction_context_action" && event.action === "set_trajectory_frame") {
-                intents.push({ index: event.index });
+                intents.push({ index: event.index, requestId: event.request_id });
             }
             return send(message);
         };
@@ -302,9 +314,7 @@ export async function checkTrajectoryPlotAuthority(context: BrowserContext, dir:
                 for (const [key, frame] of [["End", 2], ["ArrowLeft", 1], ["Home", 0]] as const) {
                     const mark = await source.evaluate(() => (window as any).__plotAuthorityIntents.length);
                     await slider.focus(); await slider.press(key);
-                    await source.waitForFunction(({ mark, frame }) => (window as any).__plotAuthorityIntents
-                        .slice(mark).some((event: any) => event.index === frame), { mark, frame });
-                    await source.evaluate(() => (window as any).__popupFixtureDrain());
+                    await receivePlotSeek(endpoint, source, mark, frame);
                     state = await inspect(bridge, source); expectedCallbacks.push(frame);
                     assert.equal(state.index, frame);
                     assert.deepEqual(state.callbacks.map((event: any) => event.frame), expectedCallbacks);
