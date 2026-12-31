@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import pytest
 
 pytest.importorskip("anywidget")
@@ -34,6 +36,30 @@ def test_export_html_namespace_delegates(monkeypatch, tmp_path):
         # resolved by the implementation, not defaulted twice.
         "background": "auto",
     }
+
+
+def test_html_export_preserves_the_page_after_an_interrupted_write(tmp_path, monkeypatch):
+    from molsysviewer import demo
+
+    output = tmp_path / "page.html"
+    with demo["dialanine"] as view:
+        view.export.html(str(output))
+        previous = output.read_bytes()
+        write = Path.write_text
+
+        def interrupted(path, text, **options):
+            write(path, text[:100], **options)
+            raise OSError("Interrupted write")
+
+        with monkeypatch.context() as failure:
+            failure.setattr(Path, "write_text", interrupted)
+            with pytest.raises(OSError, match="Interrupted write"):
+                view.export.html(str(output), title="Replacement")
+        assert output.read_bytes() == previous
+        assert list(tmp_path.iterdir()) == [output]
+        view.export.html(str(output), title="Replacement")
+        assert output.read_bytes() != previous
+        assert list(tmp_path.iterdir()) == [output]
 
 
 def test_studio_html_export_delivers_a_download_reply_without_host_file(tmp_path, monkeypatch):

@@ -4,6 +4,7 @@ import base64
 import json
 import os
 import re
+import tempfile
 import time
 import uuid
 import warnings
@@ -12,6 +13,7 @@ from collections import OrderedDict, deque
 from contextlib import contextmanager
 from contextvars import copy_context
 from copy import deepcopy
+from pathlib import Path
 from threading import RLock
 from types import SimpleNamespace
 from typing import Any, Dict, Mapping, Sequence
@@ -3731,7 +3733,6 @@ class View(
 
         messages_url = None
         if shares_runtime and not inline_messages:
-            from pathlib import Path
             from urllib.parse import quote
 
             output = Path(output_filename)
@@ -3771,8 +3772,17 @@ class View(
             host_event_transport=host_event_transport,
             messages_url=messages_url,
         )
-        with open(output_filename, "w", encoding="utf-8") as f:
-            f.write(html)
+        # Publish only after writing and closing the complete document. Keep
+        # the previous page available if encoding, writing or closing fails.
+        destination = Path(output_filename)
+        if destination.is_symlink():
+            destination = destination.resolve()
+        with tempfile.TemporaryDirectory(dir=destination.parent, prefix=".msv-html-") as directory:
+            staged = Path(directory) / "view.html"
+            staged.write_text(html, encoding="utf-8")
+            if destination.exists():
+                staged.chmod(destination.stat().st_mode & 0o777)
+            os.replace(staged, destination)
 
     def _resolve_shared_runtime_urls(
         self,
@@ -3781,8 +3791,6 @@ class View(
         shared_runtime: str | Sequence[str] | None,
     ) -> list[str]:
         """Turn the public ``shared_runtime`` choice into runtime candidate URLs."""
-        from pathlib import Path
-
         from .._private.runtime_asset import (
             is_release_version,
             place_runtime_asset,
@@ -4275,7 +4283,6 @@ class View(
         import os
         import pathlib
         import sys
-        import tempfile
 
         os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
         # Enable SwiftShader software WebGL so Mol* renders without a GPU.
