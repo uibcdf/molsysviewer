@@ -165,6 +165,20 @@ test("viewer controller does not request dynamic-region evaluation without frame
     assert.deepStrictEqual(messages, [{ event: "request_dynamic_region_evaluation", frame: 0, request_id: 1 }]);
 });
 
+test("a frozen region still needs its outstanding frame reply before capture", () => {
+    const controller = Object.create(MolSysViewerController.prototype);
+    const ready = { isFrameReady: () => true };
+    Object.assign(controller, {
+        systemSyncState: "synchronized", plugin: { state: { data: { behaviors: { isUpdating: { value: false } } } } },
+        trajectory: { isCaptureFrameReady: () => true }, boxDisplay: ready, shapes: ready, interactions: ready,
+        annotations: { isGeometryCurrent: () => true }, movie: { isCaptureSafe: true },
+        state: { hasFrameDependentDynamicRegions: () => false }, dynamicRegionRequests: new Map([[1, 2]]),
+    });
+    assert.equal(controller.areFrameProjectionsCurrent(2), false);
+    controller.dynamicRegionRequests.clear();
+    assert.equal(controller.areFrameProjectionsCurrent(2), true);
+});
+
 test("camera S9 diagnostic reports an inside-scene camera and ignores an outside one", () => {
     const messages: unknown[] = [];
     const controller = Object.create(MolSysViewerController.prototype);

@@ -199143,7 +199143,8 @@ var MolSysViewerController = class _MolSysViewerController {
   }
   areFrameProjectionsCurrent(frame2) {
     if (this.systemSyncState !== "synchronized" || this.plugin.state.data.behaviors.isUpdating.value || !this.trajectory.isCaptureFrameReady(frame2) || !this.boxDisplay.isFrameReady(frame2) || !this.shapes.isFrameReady(frame2) || !this.interactions.isFrameReady(frame2) || !this.annotations.isGeometryCurrent() || !this.movie.isCaptureSafe) return false;
-    if (this.state.hasFrameDependentDynamicRegions() && (this.dynamicRegionEvaluationInFlight !== null || this.dynamicRegionEvaluationPendingFrame !== null || this.dynamicRegionEvaluationAppliedFrame !== frame2)) return false;
+    if (this.dynamicRegionRequests.size) return false;
+    if (this.state.hasFrameDependentDynamicRegions() && (this.dynamicRegionEvaluationPendingFrame !== null || this.dynamicRegionEvaluationAppliedFrame !== frame2)) return false;
     return true;
   }
   notifyTrajectoryState() {

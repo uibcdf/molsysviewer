@@ -5358,8 +5358,11 @@ export class MolSysViewerController {
             || !this.trajectory.isCaptureFrameReady(frame) || !this.boxDisplay.isFrameReady(frame)
             || !this.shapes.isFrameReady(frame) || !this.interactions.isFrameReady(frame)
             || !this.annotations.isGeometryCurrent() || !this.movie.isCaptureSafe) return false;
-        if (this.state.hasFrameDependentDynamicRegions() && (this.dynamicRegionEvaluationInFlight !== null
-            || this.dynamicRegionEvaluationPendingFrame !== null || this.dynamicRegionEvaluationAppliedFrame !== frame)) return false;
+        // A budget warning can freeze the last dynamic region before the
+        // correlated reply finishes projecting its atoms into the component.
+        if (this.dynamicRegionRequests.size) return false;
+        if (this.state.hasFrameDependentDynamicRegions() && (this.dynamicRegionEvaluationPendingFrame !== null
+            || this.dynamicRegionEvaluationAppliedFrame !== frame)) return false;
         return true;
     }
 
