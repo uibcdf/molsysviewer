@@ -65,6 +65,7 @@ STUDIO_RESULT_DOMAINS = {
     "compare_interfaces": "interactions",
     "list_comparison_tabs": "viewport",
     "compare_tab": "viewport",
+    "set_trajectory_frame": "trajectory",
     "update_structure_comparison": "viewport",
     "create_region_from_selection": "regions",
     "create_region_from_saved_selection": "regions",

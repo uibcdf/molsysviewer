@@ -7,7 +7,7 @@ test("numeric x positions, events and playhead agree for irregular samples", () 
     withFakeDom(() => {
         const host = new FakeElement();
         const sought: number[] = [];
-        const overlay = new TrajectoryPlotOverlay(host as unknown as HTMLElement, frame => sought.push(frame));
+        const overlay = new TrajectoryPlotOverlay(host as unknown as HTMLElement, frame => { sought.push(frame); });
         overlay.set({ visible: true, width: 440, n_frames: 4, x: [10, 11, 20, 11],
             series: [{ label: "values", values: [1, 2, 3, 4] }], events: [{ frame: 1 }] });
         const svg = host.find("svg")!;
@@ -135,6 +135,7 @@ function numericText(svg: FakeElement, name: string): FakeElement {
 }
 
 class FakeElement {
+    public value = "";
     public readonly style: Record<string, string> = {};
     public children: FakeElement[] = [];
     public textContent = "";
@@ -248,7 +249,7 @@ test("TrajectoryPlotOverlay seeks to the clicked frame", () => {
     withFakeDom(() => {
         const host = new FakeElement();
         const seeks: number[] = [];
-        const overlay = new TrajectoryPlotOverlay(host as unknown as HTMLElement, (f) => seeks.push(f));
+        const overlay = new TrajectoryPlotOverlay(host as unknown as HTMLElement, (f) => { seeks.push(f); });
 
         overlay.set({ visible: true, n_frames: 5, series: [{ label: "s", values: [0, 1, 2, 3, 4] }] });
         const card = host.children[0];
@@ -258,6 +259,32 @@ test("TrajectoryPlotOverlay seeks to the clicked frame", () => {
         svg.dispatch("click", { clientX: 234, clientY: 80 });
         assert.deepStrictEqual(seeks, [2]);
     });
+});
+
+test("trajectory plot keeps the native range on the latest input through older frame projections", async () => {
+    const finish: ((ok: boolean) => void)[] = [];
+    const { overlay, slider } = withFakeDom(() => {
+        const host = new FakeElement();
+        const overlay = new TrajectoryPlotOverlay(host as unknown as HTMLElement,
+            () => new Promise<boolean>(resolve => finish.push(resolve)));
+        overlay.set({ visible: true, n_frames: 3, series: [{ label: "distance", values: [2, 3, 4] }] });
+        return { overlay, slider: host.find("input")! };
+    });
+    slider.value = "2";
+    slider.dispatch("input", {});
+    slider.value = "0";
+    slider.dispatch("input", {});
+    finish[0](true);
+    await Promise.resolve();
+    withFakeDom(() => overlay.setFrame(2));
+    assert.equal(slider.value, "0", "overwriting Home here would swallow the next End key");
+    assert.equal(slider.attributes["aria-valuetext"], undefined);
+    withFakeDom(() => overlay.setFrame(0));
+    finish[1](true);
+    await Promise.resolve();
+    assert.match(slider.attributes["aria-valuetext"], /index 0;/);
+    withFakeDom(() => overlay.setFrame(1));
+    assert.equal(slider.value, "1", "a completed seek releases the range for external navigation");
 });
 
 test("TrajectoryPlotOverlay handles multiple plot cards simultaneously", () => {

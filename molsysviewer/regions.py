@@ -105,7 +105,7 @@ class Region(ScalarColorOwner):
     def mode(self) -> str:
         return self._mode
 
-    def _set_mode(self, mode: str) -> None:
+    def _set_mode(self, mode: str, *, sync: bool = True) -> None:
         normalized = str(mode or "static").strip().lower()
         if normalized not in {"static", "dynamic"}:
             raise ValueError("Region.mode must be 'static' or 'dynamic'.")
@@ -116,7 +116,8 @@ class Region(ScalarColorOwner):
             self._view._clear_dynamic_region_cache(self.uid)  # noqa: SLF001
         self._mode = normalized
         if (
-            previous != normalized
+            sync
+            and previous != normalized
             and hasattr(self._view, "_sync_region_summaries_runtime")
             and getattr(self._view, "_regions", {}).get(self.tag) is self
         ):

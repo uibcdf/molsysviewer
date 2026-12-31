@@ -176186,7 +176186,8 @@ var TrajectoryPlotOverlay = class {
     for (const entry of this.entries.values()) {
       if (!entry.playhead || entry.nFrames <= 0) continue;
       const clamped = Math.max(0, Math.min(entry.nFrames - 1, frame2));
-      if (entry.frameInput) entry.frameInput.value = String(clamped);
+      const updateInput = !entry.pendingInput || entry.frameInput?.value === String(clamped);
+      if (entry.frameInput && updateInput) entry.frameInput.value = String(clamped);
       if (entry.frameOutput) entry.frameOutput.textContent = `${clamped + 1} / ${entry.nFrames}`;
       const x = this.frameToX(clamped, entry);
       entry.playhead.setAttribute("x1", String(x));
@@ -176213,7 +176214,7 @@ var TrajectoryPlotOverlay = class {
           raw2 = `${xRaw} \xB7 ${opts.series.map((s) => `${s.label}: ${reading(s, true)}`).join(" \xB7 ")}`;
         }
         this.setNumericText(entry.readoutText, display, raw2);
-        entry.frameInput?.setAttribute("aria-valuetext", `Structure ${clamped + 1} of ${entry.nFrames}; index ${clamped}; ${raw2}${opts.y_label ? `; ${opts.y_label}` : ""}`);
+        if (updateInput) entry.frameInput?.setAttribute("aria-valuetext", `Structure ${clamped + 1} of ${entry.nFrames}; index ${clamped}; ${raw2}${opts.y_label ? `; ${opts.y_label}` : ""}`);
       }
     }
   }
@@ -176274,9 +176275,21 @@ var TrajectoryPlotOverlay = class {
         event.stopPropagation();
       }
     });
-    input.addEventListener("input", () => {
+    input.addEventListener("input", async () => {
       const frame2 = Number(input.value);
-      if (this.entries.get(entry.tag) === entry && Number.isInteger(frame2) && frame2 >= 0 && frame2 < entry.nFrames) this.onSeek(frame2);
+      if (this.entries.get(entry.tag) !== entry || !Number.isInteger(frame2) || frame2 < 0 || frame2 >= entry.nFrames) return;
+      input.removeAttribute("aria-valuetext");
+      const seek = this.onSeek(frame2);
+      if (!seek) return;
+      entry.pendingInput = seek;
+      try {
+        await seek;
+      } finally {
+        if (entry.pendingInput === seek) {
+          entry.pendingInput = void 0;
+          if (this.entries.get(entry.tag) === entry && this.currentFrame !== frame2) this.setFrame(this.currentFrame);
+        }
+      }
     });
     const output = document.createElement("output");
     output.setAttribute("aria-label", "Selected structure");
@@ -194885,13 +194898,12 @@ var MolSysViewerController = class _MolSysViewerController {
     };
     this.toolStatusOverlay = new ToolStatusOverlay(host);
     this.legendOverlay = new LegendOverlay(host);
-    this.trajectoryPlotOverlay = new TrajectoryPlotOverlay(host, (frame2) => {
-      void this.trajectory.setTrajectoryFrame(frame2);
-      if (this.hasPythonAuthority()) {
-        const intent = trajectorySyncToAuthority({ op: "set_trajectory_frame", index: frame2 });
-        if (intent) this.notify?.(intent);
-      }
-    }, void 0, (tag2) => this.notify?.({ event: "trajectory_plot_hidden", tag: tag2 }));
+    this.trajectoryPlotOverlay = new TrajectoryPlotOverlay(
+      host,
+      (frame2) => this.seekFromPlot(frame2),
+      void 0,
+      (tag2) => this.notify?.({ event: "trajectory_plot_hidden", tag: tag2 })
+    );
     this.resultPlotOverlay = new ResultPlotOverlay(
       host,
       (message) => this.notify?.(message),
@@ -196091,6 +196103,8 @@ var MolSysViewerController = class _MolSysViewerController {
   }
   dispose() {
     this.disposed = true;
+    this.pendingPlotSeek?.resolve(false);
+    this.pendingPlotSeek = void 0;
     this.canvasHost.removeEventListener("pointerleave", this.clearCanvasHover);
     this.canvasHover.dispose();
     this.hideWelcomeCard();
@@ -196842,7 +196856,8 @@ var MolSysViewerController = class _MolSysViewerController {
           this.groupPanel.updateSystemFiles(msg);
           break;
         case "studio_action_result":
-          if (msg.action === "download_image") this.imageDownloads.receive(msg);
+          if (msg.action === "set_trajectory_frame") this.finishPlotSeek(msg.request_id, msg.ok);
+          else if (msg.action === "download_image") this.imageDownloads.receive(msg);
           else {
             this.groupPanel.updateStudioAction(msg);
             this.addonsPanel.updateStudioAction(msg);
@@ -197103,7 +197118,6 @@ var MolSysViewerController = class _MolSysViewerController {
         }
         case "set_whole_summary":
           this.state.setWholeSummary(msg);
-          this.refreshNavigatePanel(false);
           break;
         case "set_annotation_summaries": {
           const records = Array.isArray(msg.annotations) ? msg.annotations : [];
@@ -197188,12 +197202,13 @@ var MolSysViewerController = class _MolSysViewerController {
             requestedFrame === void 0 ? null : msg.request_id
           );
           if (action === "ignore") break;
-          if (action !== "complete") {
+          const apply = action === "apply" && msg.request_id === this.dynamicRegionRequestSequence;
+          if (apply || action === "project") {
             await this.state.setDynamicRegionAtoms(msg);
             if (msg.regions?.length) this.refreshRegionMarks();
           }
-          if (action === "apply" || action === "complete") {
-            this.handleDynamicRegionEvaluationResponse(msg.frame, msg.request_id, action === "apply");
+          if (action !== "project") {
+            this.handleDynamicRegionEvaluationResponse(msg.frame, msg.request_id, apply);
           } else if (this.dynamicRegionEvaluationInFlight === null) {
             this.dynamicRegionEvaluationAppliedFrame = msg.frame;
             this.plugin.canvas3d?.requestDraw();
@@ -197697,6 +197712,7 @@ var MolSysViewerController = class _MolSysViewerController {
           break;
         }
         case "backend_error_occurred": {
+          if (msg.action === "set_trajectory_frame") this.finishPlotSeek(msg.request_id, false);
           if (msg.trigger_event === "request_dynamic_region_evaluation") {
             const id = msg.request_id;
             const frame2 = this.dynamicRegionRequests.get(id);
@@ -199029,6 +199045,24 @@ var MolSysViewerController = class _MolSysViewerController {
       console.warn("[MolSysViewer] setCameraSnapshot failed", err);
     }
   }
+  seekFromPlot(frame2) {
+    if (!this.hasPythonAuthority() || !this.notify) return this.trajectory.setTrajectoryFrame(frame2);
+    const intent = trajectorySyncToAuthority({ op: "set_trajectory_frame", index: frame2 });
+    const id = createSecureRuntimeId("plot-seek");
+    this.pendingPlotSeek?.resolve(false);
+    const result2 = new Promise((resolve) => {
+      this.pendingPlotSeek = { id, resolve };
+    });
+    this.notify({ ...intent, request_id: id });
+    return result2;
+  }
+  finishPlotSeek(id, ok) {
+    const pending = this.pendingPlotSeek;
+    if (!pending || pending.id !== id) return;
+    this.pendingPlotSeek = void 0;
+    pending.resolve(ok);
+    this.plugin.canvas3d?.requestDraw();
+  }
   prepareFrameDependentQueries(frame2) {
     if (this.isPanelOnly) return;
     this.interactions.onFrame(frame2);
@@ -199038,13 +199072,14 @@ var MolSysViewerController = class _MolSysViewerController {
     if (this.disposed || this.isPanelOnly || !this.state.hasFrameDependentDynamicRegions()) return;
     const normalizedFrame = Math.max(0, Math.trunc(Number(frame2) || 0));
     this.dynamicRegionObservedFrame = normalizedFrame;
-    for (const [id, requestedFrame] of this.dynamicRegionRequests) {
-      if (requestedFrame !== normalizedFrame) continue;
+    const latest = this.dynamicRegionRequestSequence;
+    if (this.dynamicRegionRequests.get(latest) === normalizedFrame) {
       this.dynamicRegionEvaluationInFlight = normalizedFrame;
-      this.dynamicRegionRequestId = id;
+      this.dynamicRegionRequestId = latest;
       this.dynamicRegionEvaluationPendingFrame = null;
       return;
     }
+    this.dynamicRegionEvaluationAppliedFrame = null;
     this.dynamicRegionEvaluationInFlight = null;
     this.dynamicRegionRequestId = null;
     if (this.dynamicRegionRequests.size >= 2) {
@@ -199077,7 +199112,7 @@ var MolSysViewerController = class _MolSysViewerController {
       this.dynamicRegionEvaluationInFlight = null;
       this.dynamicRegionRequestId = null;
     }
-    if (applied) this.dynamicRegionEvaluationAppliedFrame = completed;
+    if (applied && requestId === this.dynamicRegionRequestSequence) this.dynamicRegionEvaluationAppliedFrame = completed;
     this.dynamicRegionEvaluationPendingFrame = null;
     const current2 = this.trajectory.getTrajectoryState().currentFrame;
     if (this.dynamicRegionEvaluationAppliedFrame !== current2 && (retryCurrent || current2 !== completed)) {
@@ -199142,6 +199177,7 @@ var MolSysViewerController = class _MolSysViewerController {
     return readCanvasDraw(canvas, current2, 29e3, signal, ready);
   }
   areFrameProjectionsCurrent(frame2) {
+    if (this.pendingPlotSeek) return false;
     if (this.systemSyncState !== "synchronized" || this.plugin.state.data.behaviors.isUpdating.value || !this.trajectory.isCaptureFrameReady(frame2) || !this.boxDisplay.isFrameReady(frame2) || !this.shapes.isFrameReady(frame2) || !this.interactions.isFrameReady(frame2) || !this.annotations.isGeometryCurrent() || !this.movie.isCaptureSafe) return false;
     if (this.dynamicRegionRequests.size) return false;
     if (this.state.hasFrameDependentDynamicRegions() && (this.dynamicRegionEvaluationPendingFrame !== null || this.dynamicRegionEvaluationAppliedFrame !== frame2)) return false;

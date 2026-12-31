@@ -635,6 +635,7 @@ export class MolSysViewerController {
     private readonly pointPlacement: PointPlacementOverlay;
     private readonly legendOverlay: LegendOverlay;
     private readonly trajectoryPlotOverlay: TrajectoryPlotOverlay;
+    private pendingPlotSeek?: { id: string; resolve: (ok: boolean) => void };
     private readonly resultPlotOverlay: ResultPlotOverlay;
     private readonly webglStatusOverlay: WebGLStatusOverlay;
     private readonly systemSyncOverlay: SystemSyncOverlay;
@@ -1203,15 +1204,8 @@ export class MolSysViewerController {
 
         this.toolStatusOverlay = new ToolStatusOverlay(host);
         this.legendOverlay = new LegendOverlay(host);
-        this.trajectoryPlotOverlay = new TrajectoryPlotOverlay(host, (frame) => {
-            void this.trajectory.setTrajectoryFrame(frame);
-            // A plot click is the same user navigation intent as the slider.
-            // Keep raw/render projections silent to avoid authority feedback.
-            if (this.hasPythonAuthority()) {
-                const intent = trajectorySyncToAuthority({ op: "set_trajectory_frame", index: frame });
-                if (intent) this.notify?.(intent);
-            }
-        }, undefined, tag => this.notify?.({ event: "trajectory_plot_hidden", tag }));
+        this.trajectoryPlotOverlay = new TrajectoryPlotOverlay(host, frame => this.seekFromPlot(frame),
+            undefined, tag => this.notify?.({ event: "trajectory_plot_hidden", tag }));
         this.resultPlotOverlay = new ResultPlotOverlay(host,
             message => this.notify?.(message),
             () => this.systemSyncState === "synchronized",
@@ -2076,6 +2070,8 @@ export class MolSysViewerController {
 
     dispose(): void {
         this.disposed = true;
+        this.pendingPlotSeek?.resolve(false);
+        this.pendingPlotSeek = undefined;
         this.canvasHost.removeEventListener("pointerleave", this.clearCanvasHover);
         this.canvasHover.dispose();
         this.hideWelcomeCard();
@@ -2879,7 +2875,8 @@ export class MolSysViewerController {
                 case "system_load_result": this.groupPanel.updateSystemLoading(msg.request_id, msg.ok, msg.n_atoms, msg.n_structures, msg.n_sources, msg.error_message); break;
                 case "system_file_browse_result": this.groupPanel.updateSystemFiles(msg); break;
                 case "studio_action_result":
-                    if (msg.action === "download_image") this.imageDownloads.receive(msg);
+                    if (msg.action === "set_trajectory_frame") this.finishPlotSeek(msg.request_id, msg.ok);
+                    else if (msg.action === "download_image") this.imageDownloads.receive(msg);
                     else { this.groupPanel.updateStudioAction(msg); this.addonsPanel.updateStudioAction(msg); }
                     break;
                 case "show_studio_cycles_still":
@@ -3081,7 +3078,6 @@ export class MolSysViewerController {
                 }
                 case "set_whole_summary":
                     this.state.setWholeSummary(msg as any);
-                    this.refreshNavigatePanel(false);
                     break;
                 case "set_annotation_summaries": {
                     const records = Array.isArray((msg as any).annotations) ? (msg as any).annotations : [];
@@ -3167,12 +3163,13 @@ export class MolSysViewerController {
                     const action = dynamicRegionReplyAction(msg, this.trajectory.getTrajectoryState().currentFrame,
                         requestedFrame ?? null, requestedFrame === undefined ? null : msg.request_id!);
                     if (action === "ignore") break;
-                    if (action !== "complete") {
+                    const apply = action === "apply" && msg.request_id === this.dynamicRegionRequestSequence;
+                    if (apply || action === "project") {
                         await this.state.setDynamicRegionAtoms(msg);
                         if (msg.regions?.length) this.refreshRegionMarks();
                     }
-                    if (action === "apply" || action === "complete") {
-                        this.handleDynamicRegionEvaluationResponse(msg.frame, msg.request_id, action === "apply");
+                    if (action !== "project") {
+                        this.handleDynamicRegionEvaluationResponse(msg.frame, msg.request_id, apply);
                     } else if (this.dynamicRegionEvaluationInFlight === null) {
                         this.dynamicRegionEvaluationAppliedFrame = msg.frame!;
                         this.plugin.canvas3d?.requestDraw();
@@ -3673,6 +3670,7 @@ export class MolSysViewerController {
                 }
 
                 case "backend_error_occurred": {
+                    if (msg.action === "set_trajectory_frame") this.finishPlotSeek(msg.request_id, false);
                     if ((msg as any).trigger_event === "request_dynamic_region_evaluation") {
                         const id = (msg as any).request_id;
                         const frame = this.dynamicRegionRequests.get(id);
@@ -5216,6 +5214,26 @@ export class MolSysViewerController {
         }
     }
 
+    private seekFromPlot(frame: number): Promise<boolean> {
+        if (!this.hasPythonAuthority() || !this.notify) return this.trajectory.setTrajectoryFrame(frame);
+        // Only the authoritative projection moves this model. A local replay
+        // could otherwise look settled before older Python seeks arrive.
+        const intent = trajectorySyncToAuthority({ op: "set_trajectory_frame", index: frame });
+        const id = createSecureRuntimeId("plot-seek");
+        this.pendingPlotSeek?.resolve(false);
+        const result = new Promise<boolean>(resolve => { this.pendingPlotSeek = { id, resolve }; });
+        this.notify({ ...intent, request_id: id });
+        return result;
+    }
+
+    private finishPlotSeek(id: unknown, ok: boolean) {
+        const pending = this.pendingPlotSeek;
+        if (!pending || pending.id !== id) return;
+        this.pendingPlotSeek = undefined;
+        pending.resolve(ok);
+        this.plugin.canvas3d?.requestDraw();
+    }
+
     private prepareFrameDependentQueries(frame: number) {
         if (this.isPanelOnly) return;
         this.interactions.onFrame(frame);
@@ -5230,13 +5248,16 @@ export class MolSysViewerController {
         // During collection activation the model can arrive before the region
         // summaries. Only record an observation when a query can be made.
         this.dynamicRegionObservedFrame = normalizedFrame;
-        for (const [id, requestedFrame] of this.dynamicRegionRequests) {
-            if (requestedFrame !== normalizedFrame) continue;
+        // Python updates the region in request order. On A → B → A only the
+        // last request can leave both the kernel and the canvas on A.
+        const latest = this.dynamicRegionRequestSequence;
+        if (this.dynamicRegionRequests.get(latest) === normalizedFrame) {
             this.dynamicRegionEvaluationInFlight = normalizedFrame;
-            this.dynamicRegionRequestId = id;
+            this.dynamicRegionRequestId = latest;
             this.dynamicRegionEvaluationPendingFrame = null;
             return;
         }
+        this.dynamicRegionEvaluationAppliedFrame = null;
         this.dynamicRegionEvaluationInFlight = null;
         this.dynamicRegionRequestId = null;
         if (this.dynamicRegionRequests.size >= 2) {
@@ -5274,7 +5295,7 @@ export class MolSysViewerController {
             this.dynamicRegionEvaluationInFlight = null;
             this.dynamicRegionRequestId = null;
         }
-        if (applied) this.dynamicRegionEvaluationAppliedFrame = completed;
+        if (applied && requestId === this.dynamicRegionRequestSequence) this.dynamicRegionEvaluationAppliedFrame = completed;
         this.dynamicRegionEvaluationPendingFrame = null;
         const current = this.trajectory.getTrajectoryState().currentFrame;
         if (this.dynamicRegionEvaluationAppliedFrame !== current && (retryCurrent || current !== completed)) {
@@ -5352,6 +5373,7 @@ export class MolSysViewerController {
     }
 
     private areFrameProjectionsCurrent(frame: number): boolean {
+        if (this.pendingPlotSeek) return false;
         // Native labels and centroid measurements are dependencies in this tree.
         // Callouts and other explicit projections expose their own applied state.
         if (this.systemSyncState !== "synchronized" || this.plugin.state.data.behaviors.isUpdating.value

@@ -89,6 +89,7 @@ interface PlotCardEntry {
     playhead?: SVGLineElement;
     readoutText?: SVGTextElement;
     frameInput?: HTMLInputElement;
+    pendingInput?: Promise<boolean>;
     frameOutput?: HTMLOutputElement;
     frameNavigationDocument?: Document;
     nFrames: number;
@@ -114,7 +115,7 @@ export class TrajectoryPlotOverlay {
 
     constructor(
         private readonly host: HTMLElement,
-        private readonly onSeek: (frame: number) => void,
+        private readonly onSeek: (frame: number) => void | Promise<boolean>,
         private readonly onPopout?: (tag: string) => void,
         private readonly onHide?: (tag: string) => void,
     ) {}
@@ -224,7 +225,10 @@ export class TrajectoryPlotOverlay {
         for (const entry of this.entries.values()) {
             if (!entry.playhead || entry.nFrames <= 0) continue;
             const clamped = Math.max(0, Math.min(entry.nFrames - 1, frame));
-            if (entry.frameInput) entry.frameInput.value = String(clamped);
+            // A late frame can move the thumb back to the next key's destination.
+            // Native ranges then swallow that key because the value looks unchanged.
+            const updateInput = !entry.pendingInput || entry.frameInput?.value === String(clamped);
+            if (entry.frameInput && updateInput) entry.frameInput.value = String(clamped);
             if (entry.frameOutput) entry.frameOutput.textContent = `${clamped + 1} / ${entry.nFrames}`;
             const x = this.frameToX(clamped, entry);
             entry.playhead.setAttribute("x1", String(x));
@@ -256,7 +260,7 @@ export class TrajectoryPlotOverlay {
                     raw = `${xRaw} · ${opts.series.map(s => `${s.label}: ${reading(s, true)}`).join(" · ")}`;
                 }
                 this.setNumericText(entry.readoutText, display, raw);
-                entry.frameInput?.setAttribute("aria-valuetext", `Structure ${clamped + 1} of ${entry.nFrames}; index ${clamped}; ${raw}${opts.y_label ? `; ${opts.y_label}` : ""}`);
+                if (updateInput) entry.frameInput?.setAttribute("aria-valuetext", `Structure ${clamped + 1} of ${entry.nFrames}; index ${clamped}; ${raw}${opts.y_label ? `; ${opts.y_label}` : ""}`);
             }
         }
     }
@@ -314,9 +318,19 @@ export class TrajectoryPlotOverlay {
                 event.stopPropagation();
             }
         });
-        input.addEventListener("input", () => {
+        input.addEventListener("input", async () => {
             const frame = Number(input.value);
-            if (this.entries.get(entry.tag) === entry && Number.isInteger(frame) && frame >= 0 && frame < entry.nFrames) this.onSeek(frame);
+            if (this.entries.get(entry.tag) !== entry || !Number.isInteger(frame) || frame < 0 || frame >= entry.nFrames) return;
+            input.removeAttribute("aria-valuetext");
+            const seek = this.onSeek(frame);
+            if (!seek) return;
+            entry.pendingInput = seek;
+            try { await seek; } finally {
+                if (entry.pendingInput === seek) {
+                    entry.pendingInput = undefined;
+                    if (this.entries.get(entry.tag) === entry && this.currentFrame !== frame) this.setFrame(this.currentFrame);
+                }
+            }
         });
         const output = document.createElement("output");
         output.setAttribute("aria-label", "Selected structure");

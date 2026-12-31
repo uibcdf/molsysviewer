@@ -20,8 +20,8 @@ def _coordinates(xyz, reference):
     return error
 
 
-def _row(row, source, index, last):
-    frame = _TARGETS[index % 6]
+def _row(row, source, index, last, *, targets=_TARGETS):
+    frame = targets[index % len(targets)]
     stamp, start, applied, draw, end = (row[k] for k in ("stamp", "input", "applied", "draw", "next"))
     _require(
         last <= stamp <= start <= applied <= draw <= end < math.inf
@@ -84,6 +84,15 @@ def _launch(folder):
     for i, row in enumerate(rows):
         worst = max(worst, _row(row, source, i, last))
         last = row["next"]
+    # Older receipts only measured isolated clicks. Keep their coverage explicit.
+    rapid = data.get("rapid", [])
+    if "rapid" in data:
+        _require(len(rapid) == 2, "Incomplete keyboard replay")
+        for i, inputs in enumerate(([9, 0, 9, 0, 9], [0, 9, 0, 9, 0])):
+            row = rapid[i]
+            _require(row["inputs"] == inputs, "Wrong keyboard replay")
+            worst = max(worst, _row(row, source, i, last, targets=(9, 0)))
+            last = row["next"]
     metrics = {
         f"{a}_to_{b}": _stats([round(r[b] - r[a], 3) for r in rows])
         for a, b in (("stamp", "input"), ("input", "applied"), ("applied", "draw"), ("draw", "next"), ("stamp", "next"))
@@ -96,7 +105,9 @@ def _launch(folder):
         times=source["times"],
         node=command["node_runtime"]["sha256"],
     )
-    return identity, dict(metrics_ms=metrics, max_error_angstrom=worst, peaks=command["peak_bytes"])
+    return identity, dict(
+        metrics_ms=metrics, max_error_angstrom=worst, rapid_returns=len(rapid), peaks=command["peak_bytes"]
+    )
 
 
 def verify(folders):

@@ -67,6 +67,17 @@ test("viewer controller does not rebuild System chrome for non-invalidating mess
     assert.strictEqual(stripSyncs, 2);
 });
 
+test("one Whole summary refreshes navigation once, after updating the scene state", async () => {
+    const controller = Object.create(MolSysViewerController.prototype) as any;
+    const steps: string[] = [];
+    controller.state = { setWholeSummary() { steps.push("state"); } };
+    controller.refreshNavigatePanel = () => steps.push("navigate");
+    controller.refreshPanelWorkspaceChrome = () => steps.push("chrome");
+    controller.syncStripOverlaysForMessage = () => {};
+    await controller.handleMessage({ op: "set_whole_summary" }, { throwOnError: true });
+    assert.deepEqual(steps, ["state", "navigate", "chrome"]);
+});
+
 test("viewer controller maps section summaries through to the Viewport panel", async () => {
     const controller = Object.create(MolSysViewerController.prototype) as any;
     let received: any = null;
@@ -142,6 +153,38 @@ test("viewer controller coalesces dynamic-region frame evaluation requests", () 
     assert.equal((controller as any).dynamicRegionEvaluationAppliedFrame, 3);
 });
 
+test("rapid dynamic region returns leave the final frame last in both Python and Mol*", async () => {
+    for (const order of [[1, 2, 3], [2, 1, 3], [2, 3, 1], [1, 3, 2]]) {
+        const controller = Object.create(MolSysViewerController.prototype) as any;
+        const requests: number[] = [];
+        const applied: number[] = [];
+        let currentFrame = 9;
+        Object.assign(controller, {
+            dynamicRegionRequestSequence: 0, dynamicRegionRequests: new Map(),
+            dynamicRegionEvaluationAppliedFrame: 0,
+            plugin: { canvas3d: { requestDraw() {} } },
+            trajectory: { getTrajectoryState: () => ({ currentFrame }) },
+            state: {
+                hasFrameDependentDynamicRegions: () => true,
+                setDynamicRegionAtoms: ({ request_id }: { request_id: number }) => applied.push(request_id),
+            },
+            notify: ({ frame }: { frame: number }) => requests.push(frame),
+            syncStripOverlaysForMessage() {}, refreshPanelWorkspaceChrome() {},
+        });
+        for (currentFrame of [9, 0, 9, 0, 9]) controller.requestDynamicRegionEvaluationForFrame(currentFrame);
+        assert.deepStrictEqual(requests, [9, 0], "at most two evaluations may run concurrently");
+        for (const request_id of order) {
+            const frame = requests[request_id - 1];
+            await controller.handleMessage({ op: "set_dynamic_region_atoms", request_id, frame, regions: [] },
+                { throwOnError: true });
+            assert.deepStrictEqual(requests, [9, 0, 9], "Python stores membership in query order");
+        }
+        assert.deepStrictEqual(applied, [3], "an older answer for the same frame cannot replace the final projection");
+        assert.equal(controller.dynamicRegionEvaluationAppliedFrame, 9);
+        assert.equal(controller.dynamicRegionRequests.size, 0);
+    }
+});
+
 test("viewer controller does not request dynamic-region evaluation without frame-dependent regions", () => {
     const controller = Object.create(MolSysViewerController.prototype) as MolSysViewerController & {
         state: { hasFrameDependentDynamicRegions(): boolean };
@@ -163,6 +206,41 @@ test("viewer controller does not request dynamic-region evaluation without frame
     probe.prepareFrameDependentQueries(0);
     probe.prepareFrameDependentQueries(0);
     assert.deepStrictEqual(messages, [{ event: "request_dynamic_region_evaluation", frame: 0, request_id: 1 }]);
+});
+
+test("only the requesting plot's last trajectory intent can release a capture draw", async () => {
+    const controller = Object.create(MolSysViewerController.prototype) as any;
+    const messages: any[] = [];
+    let draws = 0;
+    Object.assign(controller, {
+        notify: (msg: any) => messages.push(msg),
+        plugin: { canvas3d: { requestDraw() { draws++; } } },
+        syncStripOverlaysForMessage() {}, refreshPanelWorkspaceChrome() {},
+    });
+    const first = controller.seekFromPlot(9);
+    const second = controller.seekFromPlot(0);
+    const last = controller.seekFromPlot(9);
+    assert.deepStrictEqual(messages.map(m => m.index), [9, 0, 9]);
+    assert.equal(new Set(messages.map(m => m.request_id)).size, 3);
+    const reply = (request_id: string, ok = true) => controller.handleMessage({
+        op: "studio_action_result", action: "set_trajectory_frame", domain: "trajectory", request_id, ok,
+    }, { throwOnError: true });
+    await reply(messages[0].request_id);
+    await reply("other-canvas");
+    assert.equal(draws, 0);
+    assert.equal(controller.areFrameProjectionsCurrent(9), false);
+    await reply(messages[2].request_id);
+    await reply(messages[1].request_id);
+    assert.deepStrictEqual(await Promise.all([first, second, last]), [false, false, true]);
+    assert.equal(draws, 1);
+    const refused = controller.seekFromPlot(10);
+    await reply(messages[3].request_id, false);
+    assert.equal(await refused, false);
+    assert.equal(draws, 2);
+    controller.initOptions = { hasAuthority: false };
+    controller.trajectory = { setTrajectoryFrame: async (frame: number) => frame === 4 };
+    assert.equal(await controller.seekFromPlot(4), true);
+    assert.equal(messages.length, 4);
 });
 
 test("a frozen region still needs its outstanding frame reply before capture", () => {

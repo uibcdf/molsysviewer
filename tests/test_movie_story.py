@@ -89,6 +89,7 @@ def test_plot_navigation_keeps_the_source_time_and_reference_frame():
     for change in (
         dict(other=xyz),
         dict(component=[1]),
+        dict(kernel=dict(index=1, mode="dynamic", atoms=[1, 2, 3, 5])),
         dict(applied=5),
         dict(readout=row["readout"].replace("90", "20")),
     ):

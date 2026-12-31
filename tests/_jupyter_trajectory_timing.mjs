@@ -17,11 +17,13 @@ function install(source) {
         }
         return xyz;
     };
-    let pending, row;
+    let pending, row, inputs, count;
     const input = event => {
         if (!pending || event.target !== plot || !event.isTrusted) return;
+        inputs.push(Number(plot.value));
+        if (inputs.length < count) return;
         if (row) throw Error("Repeated input");
-        row = { stamp: event.timeStamp, input: performance.now(), target: Number(plot.value) };
+        row = { inputs, stamp: event.timeStamp, input: performance.now(), target: Number(plot.value) };
     };
     document.addEventListener("input", input, true);
     const applied = c.onTrajectoryState(state => {
@@ -54,7 +56,11 @@ function install(source) {
         });
     });
     window.frameProbe = {
-        arm() { this.result = new Promise(resolve => { pending = resolve; }); },
+        arm(expected = 1) {
+            inputs = [];
+            count = expected;
+            this.result = new Promise(resolve => { pending = resolve; });
+        },
         ready: () => c.readMovingVisualState()?.structure_index === 0 && c.comparison.pane?.didDraw.value > 0,
         stop() {
             draw.unsubscribe();
@@ -76,7 +82,21 @@ export async function measureTrajectory(page, kernel, output) {
     const source = await kernel("print('MSV_CAPTURE_JSON '+json.dumps(evidence()))");
     const scene = await page.evaluate(install, source);
     assert.equal(scene.runtime, source.runtime);
+    if (process.env.MOLSYSVIEWER_TIMING_VULKAN === "1") assert.match(scene.renderer, /Vulkan.*NVIDIA.*RTX 2080 Ti/);
     await page.waitForFunction(() => window.frameProbe.ready());
+    const settled = async inputs => {
+        const row = await page.evaluate(() => Promise.race([window.frameProbe.result, new Promise(resolve =>
+            setTimeout(() => resolve({timeout: true}), 12000))]));
+        assert.ok(row.active && row.frame === row.target && row.plot === row.frame && row.reference === 2, JSON.stringify(row));
+        assert.deepEqual(row.inputs, inputs);
+        assert.equal(row.target, inputs.at(-1));
+        row.kernel = await kernel("print('MSV_CAPTURE_JSON '+json.dumps(witness()))");
+        assert.equal(row.kernel.index, row.frame);
+        assert.equal(row.kernel.mode, "dynamic", JSON.stringify(row.kernel));
+        assert.deepEqual(row.atoms, row.kernel.atoms);
+        assert.deepEqual(row.component, row.kernel.atoms);
+        return row;
+    };
     const rows = [];
     const sequence = [1, 2, 1, 9, 8, 0];
     for (let i=0; i<102; i++) {
@@ -85,19 +105,22 @@ export async function measureTrajectory(page, kernel, output) {
         const x = box.x + 8 + (box.width - 16) * target / 9;
         await page.evaluate(() => window.frameProbe.arm());
         await page.mouse.click(x, box.y + box.height / 2);
-        const row = await page.evaluate(() => Promise.race([window.frameProbe.result, new Promise(resolve =>
-            setTimeout(() => resolve({timeout: true}), 12000))]));
-        assert.ok(row.active && row.frame === row.target && row.plot === row.frame && row.reference === 2, JSON.stringify(row));
-        assert.equal(row.target, target);
-        row.kernel = await kernel("print('MSV_CAPTURE_JSON '+json.dumps(witness()))");
-        assert.equal(row.kernel.index, row.frame);
-        assert.equal(row.kernel.mode, "dynamic", JSON.stringify(row.kernel));
+        const row = await settled([target]);
         rows.push(row);
         if (i % 20 === 0) console.log("plot", i, row.frame, Math.round(row.next-row.stamp));
+    }
+    // #439. Leave the original timing population intact and verify both
+    // directions without waiting for intermediate evaluations or draws.
+    const rapid = [];
+    await slider.focus();
+    for (const inputs of [[9, 0, 9, 0, 9], [0, 9, 0, 9, 0]]) {
+        await page.evaluate(n => window.frameProbe.arm(n), inputs.length);
+        for (const frame of inputs) await page.keyboard.press(frame === 9 ? "End" : "Home");
+        rapid.push(await settled(inputs));
     }
     await page.evaluate(() => window.frameProbe.stop());
     const closed = await kernel("origins()\nview.viewer.close()\nview.close()\nprint('MSV_CAPTURE_JSON '+json.dumps(view.closed))");
     assert.ok(closed);
     await page.waitForFunction(() => window.__captureControllers.every(c => c.disposed));
-    await writeFile(join(output,"trajectory-timing.json"), JSON.stringify({scene, source, rows, closed}));
+    await writeFile(join(output,"trajectory-timing.json"), JSON.stringify({scene, source, rows, rapid, closed}));
 }

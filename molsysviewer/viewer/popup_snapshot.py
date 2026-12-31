@@ -230,14 +230,15 @@ class PopupSnapshotMixin:
         loaded = self._molsys is not None
         active_atoms = len(self.active_selection.atom_indices)
         measure_settings = self.measurements.settings(skip_digestion=True)
+        available_attributes = self._available_region_attributes()
         messages: list[dict] = [
             {
                 "op": "set_region_summaries",
-                "regions": self._region_summary_records(),
+                "regions": self._region_summary_records(available_attributes),
                 "representations": self.representations,
                 "presets": self.presets,
             },
-            {"op": "set_whole_summary", **self._whole_summary_record()},
+            {"op": "set_whole_summary", **self._whole_summary_record(available_attributes)},
             {"op": "set_layer_summaries", "layers": self._layer_summary_records()},
             {
                 "op": "set_annotation_summaries",

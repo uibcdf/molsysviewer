@@ -276,6 +276,7 @@ class RegionsMixin:
     def _evaluate_dynamic_regions_for_frame(self, structure_index: int, *, full: bool = False) -> list[dict[str, Any]]:
         changed: list[dict[str, Any]] = []
         projections: list[dict[str, Any]] = []
+        frozen = False
         frame = int(structure_index)
         budget_ms = float(getattr(self, "_dynamic_region_evaluation_budget_ms", 25.0))
         for region in self._dynamic_regions_requiring_frame_evaluation():
@@ -289,8 +290,10 @@ class RegionsMixin:
                     continue
                 cached = self._cache_dynamic_region_atoms(region.uid, frame, evaluated)
                 if elapsed_ms > budget_ms:
-                    region._set_mode("static")  # noqa: SLF001
-                    self._clear_dynamic_region_cache(region.uid)
+                    # Publish mode and membership together after all projections.
+                    # _set_mode already invalidates this region's cache.
+                    region._set_mode("static", sync=False)  # noqa: SLF001
+                    frozen = True
                     emit_from_catalog(
                         CATALOG["dynamic_region_evaluation_over_budget"],
                         package_root=PACKAGE_ROOT,
@@ -321,8 +324,10 @@ class RegionsMixin:
                 continue
             region._set_atom_indices(cached)  # noqa: SLF001
             changed.append(projection)
-        if changed:
-            self._sync_region_summaries_runtime()
+        if changed or frozen:
+            # A frame changes region membership and overlaps, never the
+            # composition or representation of the whole system.
+            self._sync_region_summaries_runtime(include_whole=False)
         return projections if full else changed
 
     def _label_for_split_region(self, *, element_label: str, item_index: int) -> str | None:
@@ -563,15 +568,11 @@ class RegionsMixin:
     def _available_region_attributes(self) -> list[str]:
         if self._molsys is None:
             return []
-        available = set(
-            msm.get_attributes(
-                self._molsys,
-                include_none=False,
-                output_type="list",
-                skip_digestion=True,
-            )
-        )
-        return [name for name in self._REGION_ATTRIBUTE_CANDIDATES if name in available]
+        return [
+            name
+            for name in self._REGION_ATTRIBUTE_CANDIDATES
+            if msm.has_attribute(self._molsys, name, include_none=False, skip_digestion=True)
+        ]
 
     def _region_summary_records(self, available_attributes: list[str] | None = None) -> list[dict[str, Any]]:
         if available_attributes is None:
@@ -694,20 +695,12 @@ class RegionsMixin:
         recipe = python_data(state)
         return f"region_state = {pformat(recipe, sort_dicts=False)}\nview.import_state(region_state, clear_first=False)"
 
-    def _sync_region_summaries_runtime(self) -> None:
+    def _sync_region_summaries_runtime(self, *, include_whole: bool = True) -> None:
         if getattr(self, "_region_batch_depth", 0) > 0:
             self._region_batch_summary_dirty = True
             return
-        # One inventory for the whole synchronization. Both summaries ask the molecular
-        # system the same question -- which of the region attributes it actually carries --
-        # and traversing it twice was 43% of `regions.add`: measured 46.71 ms against
-        # 26.62 ms on `demo['dialanine']` with the second traversal removed
-        # (uibcdf/molsysviewer#32).
-        #
-        # Deliberately operation-local, and passed rather than stored. A cache on the view
-        # or on the molecular system would have to know when the system changes underneath
-        # it, and a live edit that adds atoms changes exactly this answer. The value lives
-        # for one synchronization, which is the longest it is provably still true.
+        # Share this inventory only within one synchronization. An edit can
+        # change the available attributes even when the system identity stays fixed.
         available_attributes = self._available_region_attributes()
         self._send_runtime_only(
             {
@@ -717,7 +710,8 @@ class RegionsMixin:
                 "presets": self.presets,
             }
         )
-        self._sync_whole_summary_runtime(available_attributes)
+        if include_whole:
+            self._sync_whole_summary_runtime(available_attributes)
 
     def _whole_summary_record(self, available_attributes: list[str] | None = None) -> dict[str, Any]:
         from ..demo import demo

@@ -701,6 +701,8 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
                     "molsysviewer.loaders._static_topology",
                     "molsysviewer.loaders._typed_topology",
                 )
+            if profile in (*_TAB_PROFILES, "trajectory-timing", "movie-timing"):
+                modules += ("molsysviewer.regions", "molsysviewer.viewer.regions", "molsysviewer.viewer.popup_snapshot")
             if profile in _TAB_PROFILES and os.environ.get("MOLSYSVIEWER_EXPERIMENTAL_TOPOLOGY_CACHE") == "1":
                 modules += ("molsysviewer.transport._topology_cache",)
             if profile == "collection-interfaces":
@@ -766,9 +768,11 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
                     "molsysviewer.widget",
                     "molsysviewer.player",
                     "molsysviewer.trajectory_plot",
-                    "molsysviewer.viewer.regions",
+                    "molsysviewer.viewer.panel_actions",
                     "molsysviewer.viewer.scene",
                     "molsysmt.basic.select",
+                    "molsysmt.basic.selector.molsysmt",
+                    "molsysmt.structure.get_contacts",
                 )
             if profile == "movie-story":
                 modules += ("imageio", "imageio_ffmpeg")

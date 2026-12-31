@@ -266,3 +266,23 @@ def test_one_synchronization_asks_the_system_for_its_attributes_once():
         "attribute inventory; both summaries must share one"
     )
     assert during_first >= 1, "the inventory was never built at all"
+
+
+def test_panel_snapshot_reads_only_one_fresh_attribute_inventory(monkeypatch):
+    with _fresh_view() as view:
+        view.regions.add(atom_indices=[0, 1], tag="one")
+        calls = []
+        read = view._available_region_attributes
+
+        def counted():
+            calls.append(read())
+            return calls[-1]
+
+        monkeypatch.setattr(view, "_available_region_attributes", counted)
+        for i in (1, 2):
+            messages = {m["op"]: m for m in view._build_panel_snapshot(include_addons=False)}
+            assert len(calls) == i
+            available = msm.get_attributes(view.molsys, include_none=False, output_type="list")
+            expected = [a for a in view._REGION_ATTRIBUTE_CANDIDATES if a in available]
+            assert messages["set_region_summaries"]["regions"][0]["available_attributes"] == expected
+            assert messages["set_whole_summary"]["available_attributes"] == expected

@@ -77,6 +77,7 @@ export async function measure(page, operation, kernel, output, id) {
     const {hydrogen, acceptor} = metadata.context;
     const scene = await page.evaluate(observe, {id, hydrogen, acceptor});
     assert.equal(scene.runtime, metadata.origin.runtime);
+    if (process.env.MOLSYSVIEWER_TIMING_VULKAN === "1") assert.match(scene.renderer, /Vulkan.*NVIDIA.*RTX 2080 Ti/);
     const runs = [];
     try {
         const times = [1000, 1500, 2000, 2500, 2000, 1500];

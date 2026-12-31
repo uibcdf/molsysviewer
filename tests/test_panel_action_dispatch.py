@@ -71,6 +71,33 @@ def test_remote_context_focus_and_clear_use_authoritative_selection_state():
     assert view.active_selection.atom_indices == []
 
 
+def test_plot_seek_receipt_follows_the_projected_frame_and_targets_its_owner():
+    with demo["pentalanine"] as view:
+        sent = []
+        view.widget.send = sent.append
+        view._ready = True  # noqa: SLF001
+        intent = {
+            "action": "set_trajectory_frame",
+            "index": 9,
+            "request_id": "plot-seek-9",
+            "_studio_owner_endpoint_id": "plot-canvas",
+        }
+        dispatch_panel_action(view, intent)
+        assert view.player.index == 9
+        assert any(msg["op"] == "set_trajectory_frame" and msg["index"] == 9 for msg in sent[:-1])
+        assert sent[-1] == {
+            "op": "studio_action_result",
+            "domain": "trajectory",
+            "action": "set_trajectory_frame",
+            "request_id": intent["request_id"],
+            "target_endpoint_id": "plot-canvas",
+            "ok": True,
+        }
+        with pytest.raises(ValueError):
+            dispatch_panel_action(view, {**intent, "index": -1})
+        assert sent[-1]["request_id"] == intent["request_id"] and sent[-1]["ok"] is False
+
+
 def test_trajectory_context_actions_mutate_python_authority_and_project_summary():
     view = demo["pentalanine"]
     sent = []

@@ -160,3 +160,43 @@ def test_dynamic_region_export_omits_runtime_atom_cache(monkeypatch):
 
     assert record["mode"] == "dynamic"
     assert "atom_indices" not in record
+
+
+def test_frame_projection_publishes_one_consistent_inventory_on_freeze():
+    with demo["pentalanine"] as source, source.extract(structure_indices=[0, 8, 3]) as view:
+        region = view.regions.add(selection="atom_index > 0 within 0.45 nm without pbc of atom_index==0", tag="near")
+        region.mode = "dynamic"
+        # Exercise a real change in membership without depending on process speed.
+        before = region.atom_indices
+        frame = next(i for i in (1, 2) if tuple(view._evaluate_region_provenance(region, structure_index=i)) != before)
+        sent = []
+        view.widget.send = sent.append
+        view._ready = True
+        view._dynamic_region_evaluation_budget_ms = -1
+        view._handle_dynamic_region_evaluation_request({"frame": frame, "request_id": 21})
+
+        summaries = [message for message in sent if message["op"] == "set_region_summaries"]
+        assert len(summaries) == 1
+        summary = summaries[0]["regions"][0]
+        assert summary["mode"] == region.mode == "static"
+        assert tuple(summary["atom_indices"]) == region.atom_indices != before
+        warning = next(message for message in sent if message["op"] == "dynamic_region_evaluation_warning")
+        reply = next(message for message in sent if message["op"] == "set_dynamic_region_atoms")
+        assert warning["atom_indices"] == summary["atom_indices"] == reply["regions"][0]["atom_indices"]
+        assert reply["request_id"] == 21 and reply["frame"] == frame
+        assert not view._dynamic_region_cache
+        assert all(message["op"] != "set_whole_summary" for message in sent)
+
+
+def test_freeze_with_unchanged_atoms_still_publishes_static_mode():
+    with _fresh_view() as view:
+        region = _dynamic_query_region(view)
+        sent = []
+        view.widget.send = sent.append
+        view._ready = True
+        view._dynamic_region_evaluation_budget_ms = -1
+        assert view._evaluate_dynamic_regions_for_frame(0) == []
+        summaries = [message for message in sent if message["op"] == "set_region_summaries"]
+        assert len(summaries) == 1
+        assert summaries[0]["regions"][0]["mode"] == region.mode == "static"
+        assert all(message["op"] != "set_whole_summary" for message in sent)
