@@ -36,6 +36,27 @@ try {
     page.on('pageerror', error => errors.push([stage, String(error), String(error.cause ?? '')].join(' ')));
     await page.addInitScript(({ lifetime, timed, stages, gpuLifetime }) => {
         if (gpuLifetime) window.lifetimeRenderers = [];
+        if (stages) {
+            window.tabContextEvents = [];
+            for (const type of ['webglcontextlost', 'webglcontextrestored']) {
+                window.addEventListener(type, event => {
+                    const canvas = event.target.closest('[data-molsysviewer-collection-canvas]');
+                    const active = canvas?.closest('[data-active-view-id]')?.dataset.activeViewId;
+                    window.tabContextEvents.push({
+                        type, time: performance.now(), attached: event.target.isConnected,
+                        active: !!active && active === canvas?.dataset.molsysviewerCollectionCanvas,
+                    });
+                }, true);
+            }
+        }
+        window.collectionRenderer = gl => {
+            const info = gl.getExtension('WEBGL_debug_renderer_info');
+            if (gl.isContextLost()) throw Error('WebGL context lost before renderer verification');
+            if (!info) throw Error('Renderer verification requires WEBGL_debug_renderer_info');
+            const renderer = gl.getParameter(info.UNMASKED_RENDERER_WEBGL);
+            if (gl.isContextLost()) throw Error('WebGL context lost during renderer verification');
+            return renderer;
+        };
         let runtime;
         // Jupyter can keep a detached output node alive. Neither the lifetime
         // list nor a lookup through that DOM node may own its controller.
@@ -76,7 +97,7 @@ try {
                     }
                     if (gpuLifetime) {
                         const gl = this.plugin.canvas3d.webgl.gl;
-                        window.lifetimeRenderers.push(gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL));
+                        window.lifetimeRenderers.push(window.collectionRenderer(gl));
                     }
                     if (timed) {
                         const nodes = [...document.querySelectorAll('[data-molsysviewer-canvas-output]')];
@@ -469,7 +490,7 @@ try {
                 runtime: controller.model.get('runtime_bundle_digest'), bytes: window.stagedBytes,
                 sites, camera: controller.getCameraSnapshot(),
                 controllers: window.retiredControllers.length,
-                renderer: gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL) };
+                renderer: window.collectionRenderer(gl) };
         }, stages);
         const initial = await surface();
         const { renderer } = initial;
@@ -481,9 +502,25 @@ try {
         assert.match(renderer, vulkan ? /Vulkan.*NVIDIA.*RTX 2080 Ti/ : gpu ? /NVIDIA.*RTX 2080 Ti/ : /llvmpipe|SwiftShader/i);
         for (let index = 0; index < 30; index++) {
             const name = index % 2 ? 'A' : 'B';
+            stage = `cold switch ${index + 1} to ${name}`;
             const started = performance.now();
             await cell(0).getByRole('tab', { name, exact: true }).click();
-            await assertOutput(0, name, 0, 1441);
+            try {
+                await assertOutput(0, name, 0, 1441);
+            } catch (error) {
+                const diagnostic = await page.evaluate(() => {
+                    const host = document.querySelector('[data-active-view-id]');
+                    return {
+                        events: window.tabContextEvents,
+                        controllers: window.retiredControllers.length,
+                        selected: document.querySelector('[role="tab"][data-view-id][aria-selected="true"]')?.textContent,
+                        active: [...(host?.children ?? [])].some(node =>
+                            node.dataset.molsysviewerCollectionCanvas === host.dataset.activeViewId),
+                    };
+                }).catch(() => null);
+                console.error('Tab activation failed', diagnostic);
+                throw error;
+            }
             const sample = await surface();
             const ms = performance.now() - started;
             ids[name] ??= sample.viewer;
@@ -505,6 +542,17 @@ try {
             if (bytes > limit) break;
         }
         const opened = await heapBytes();
+        if (stages && process.env.MOLSYSVIEWER_BENCHMARK_ORBIT === '1') {
+            stage = 'sustained 181L orbit';
+            const { observeSustainedOrbit } = await import('./_jupyter_sustained_orbit.mjs');
+            const orbit = await observeSustainedOrbit(page, { viewer: ids.A, sites: witnesses.A.sites });
+            await writeFile(`${output}/orbit.json`, JSON.stringify(orbit));
+        }
+        if (stages) {
+            const events = await page.evaluate(() => window.tabContextEvents);
+            await writeFile(`${output}/contexts.json`, JSON.stringify(events));
+            assert.deepEqual(events.filter(row => row.active && row.type === 'webglcontextlost'), []);
+        }
         await clear(0);
         await execute(1);
         await cell(1).getByText('TABS_RELEASED', { exact: true }).waitFor();

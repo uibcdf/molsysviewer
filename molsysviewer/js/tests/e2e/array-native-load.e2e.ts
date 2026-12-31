@@ -159,7 +159,7 @@ async function checkTypedTopology(page: Page, workspace: string) {
                 for (const [i, metadata] of [sample.old, sample.new].entries()) {
                     const id = {
                         protocol_version: 1, viewer_id: "gold", session_id: "same",
-                        stream_id: "structures:main", generation: i ? 3 : 1,
+                        stream_id: "structures:main", generation: i ? 4 : 1,
                     };
                     const begin = { ...id, op: "structure_data_begin", chunk_count: 1, metadata };
                     const chunk = {
@@ -177,10 +177,18 @@ async function checkTypedTopology(page: Page, workspace: string) {
                     };
                     if (i) {
                         const previous = controller.getStructureData();
+                        const model = previous?.models[0];
                         await receiver.handle({ ...begin, generation: 2 }, sample.topology.map(data));
                         await receiver.handle({ ...id, op: "structure_data_cancel", generation: 2 });
                         await reject({ generation: 2 }, "no active generation");
-                        if (!previous || controller.getStructureData() !== previous) throw new Error("Lost previous scene");
+                        // A failed retry must not erase the last committed scene.
+                        await receiver.handle({ ...begin, generation: 3 }, sample.topology.map(data));
+                        await reject({ generation: 3, structure_count: metadata.n_structures + 1 }, "declared structure range");
+                        await reject({ generation: 3 }, "no active generation");
+                        if (!model || controller.getStructureData() !== previous ||
+                            controller.getStructureData()?.models[0] !== model || snapshots.length !== 1) {
+                            throw new Error("Lost previous scene during cancellation or failed retry");
+                        }
                     }
                     await receiver.handle(begin, i ? sample.topology.map(data) : []);
                     // A popup retiring its own generation must leave the main load intact.
@@ -195,7 +203,8 @@ async function checkTypedTopology(page: Page, workspace: string) {
             }
         }, sample);
         const success = ["structure_data_begin_ack", "structure_data_chunk_ack", "structure_data_complete"];
-        assert.deepEqual(result.events, [...success, "structure_data_begin_ack", ...success]);
+        assert.deepEqual(result.events, [...success, "structure_data_begin_ack",
+            "structure_data_begin_ack", "structure_data_error", ...success]);
         const [old, typed] = result.snapshots;
         assert.deepEqual(typed, old, name);
         assert.deepEqual(typed.atoms, sample.old.atoms);

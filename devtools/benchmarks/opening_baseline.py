@@ -414,6 +414,12 @@ def summarize_stages(root: Path, *, gpu=False, work=False):
         # Some operations run only on the first mount. Count their absence as zero.
         keys = sorted({key for sample in intervals for key in sample})
         result["work_ms"] = _summarize_intervals([{k: sample.get(k, 0) for k in keys} for sample in intervals])
+    if (root / "orbit.json").exists():
+        from devtools.benchmarks.sustained_orbit import summarize_orbit
+
+        orbit = _read(root / "orbit.json")
+        _require(orbit["viewer"] == report["draws"][-1]["trace"]["target"], "Orbit belongs to a different view")
+        result["orbit"] = summarize_orbit(orbit, report["witnesses"]["A"]["camera"])
     return result
 
 

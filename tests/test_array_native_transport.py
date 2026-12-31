@@ -63,6 +63,37 @@ def test_reentrant_replacement_keeps_the_new_transfer_and_never_queues_old_json(
         assert second.release_count == 1 and not manager.has_active
 
 
+@pytest.mark.parametrize("abandon", ["replacement", "fallback"])
+def test_completed_nested_load_does_not_restore_the_superseded_sender(abandon):
+    with demo["dialanine"] as view:
+        view._frontend_capabilities = {"binary_structure_data": [1], "max_buffer_bytes": 16 * 1024 * 1024}
+        projection = view._current_molecular_projection
+        manager = view._structure_transfer_manager(None)
+        sent = []
+
+        def send(message, buffers=None):
+            sent.append((message["op"], message.get("generation")))
+            if sent[-1] == ("structure_data_cancel", 1):
+                assert view._try_send_array_native_molsys(projection)
+                second = manager.active
+                for event in ("structure_data_begin_ack", "structure_data_chunk_ack", "structure_data_complete"):
+                    view._handle_binary_structure_event({**second.begin_message, "event": event, "chunk_id": 0})
+
+        view.widget.send = send
+        assert view._try_send_array_native_molsys(projection)
+        if abandon == "replacement":
+            assert view._try_send_array_native_molsys(projection)
+        else:
+            view._fallback_binary_structure_stream("rejected by connector")
+        assert sent == [
+            ("structure_data_begin", 1),
+            ("structure_data_cancel", 1),
+            ("structure_data_begin", 2),
+            ("structure_data_chunk", 2),
+        ]
+        assert not manager.blocks_scene and not projection.is_materialized
+
+
 @pytest.mark.parametrize("endpoint", [None, "popup-review"])
 def test_forwarded_begin_failure_cancels_before_json_and_releases_scene(endpoint):
     with demo["dialanine"] as view:
