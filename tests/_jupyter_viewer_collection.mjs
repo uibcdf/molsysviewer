@@ -45,13 +45,14 @@ try {
             set: (node, controller) => controllers.set(node, new WeakRef(controller)),
         } : controllers;
         window.retiredControllers = [];
+        if (lifetime) window.drawnRadii = [];
         Object.defineProperty(window, '__molsysviewer_anywidget_runtime__', {
             configurable: true, get: () => runtime, set(value) {
                 runtime = value;
                 const Controller = value?.module?.MolSysViewerController;
                 if (!Controller) return;
                 const draw = Controller.prototype.waitForCollectionDraw;
-                Controller.prototype.waitForCollectionDraw = async function (frame, atoms, signal) {
+                Controller.prototype.waitForCollectionDraw = async function (frame, atoms, signal, camera) {
                     if (window.loseNextCanvas) {
                         window.loseNextCanvas = false;
                         const gl = this.plugin.canvas3d.webgl.gl;
@@ -68,7 +69,11 @@ try {
                         }, { once: true });
                         window.drawing = true;
                     }
-                    const applied = await draw.call(this, frame, atoms, signal);
+                    const applied = await draw.call(this, frame, atoms, signal, camera);
+                    if (lifetime && applied === 1) {
+                        const { radius, radiusMax } = this.getCameraSnapshot();
+                        window.drawnRadii.push([radius, radiusMax]);
+                    }
                     if (gpuLifetime) {
                         const gl = this.plugin.canvas3d.webgl.gl;
                         window.lifetimeRenderers.push(gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL));
@@ -868,6 +873,7 @@ try {
             if (!retained.at(-1)) break;
         }
         assert.equal(await page.evaluate(() => window.retiredControllers.length), 60);
+        assert.deepEqual(await page.evaluate(() => window.drawnRadii), Array(30).fill([7, 8]));
         const gpuEvidence = {};
         if (gpuLifetime) {
             const renderers = await page.evaluate(() => window.lifetimeRenderers);

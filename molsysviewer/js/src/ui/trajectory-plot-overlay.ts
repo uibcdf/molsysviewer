@@ -307,6 +307,13 @@ export class TrajectoryPlotOverlay {
         const input = document.createElement("input");
         input.type = "range"; input.min = "0"; input.step = "1";
         Object.assign(input.style, { minWidth: "0", flex: "1 1 auto" });
+        // Notebook shortcuts can cancel the native range action at an ancestor.
+        input.addEventListener("keydown", event => {
+            if (!event.altKey && !event.ctrlKey && !event.metaKey &&
+                ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End", "PageUp", "PageDown"].includes(event.key)) {
+                event.stopPropagation();
+            }
+        });
         input.addEventListener("input", () => {
             const frame = Number(input.value);
             if (this.entries.get(entry.tag) === entry && Number.isInteger(frame) && frame >= 0 && frame < entry.nFrames) this.onSeek(frame);

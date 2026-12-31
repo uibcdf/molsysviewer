@@ -23,6 +23,12 @@ async def cycle():
     with msv.demo['dialanine'] as first, msv.demo['pentalanine'] as seed:
         with seed.extract(structure_indices=[0, 8, 3]) as second, msv.Viewer(first, second) as owner:
             second.player.go_to_structure(1)
+            # The first molecular fit can arrive after the collection bind.
+            second.camera.set_snapshot(dict(
+                mode="perspective", fov=0.7853981633974483,
+                position=[8.84, 10.48, 26.68], target=[8.84, 10.48, -0.67], up=[0, 1, 0],
+                radius=7.0, radiusMax=8.0, fog=15, clipFar=True, minNear=1, minFar=0,
+            ))
             display(owner.show())
             async with asyncio.timeout(15):
                 while not owner._presentation.has_renderer:

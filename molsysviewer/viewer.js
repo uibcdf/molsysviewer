@@ -176269,6 +176269,11 @@ var TrajectoryPlotOverlay = class {
     input.min = "0";
     input.step = "1";
     Object.assign(input.style, { minWidth: "0", flex: "1 1 auto" });
+    input.addEventListener("keydown", (event) => {
+      if (!event.altKey && !event.ctrlKey && !event.metaKey && ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End", "PageUp", "PageDown"].includes(event.key)) {
+        event.stopPropagation();
+      }
+    });
     input.addEventListener("input", () => {
       const frame2 = Number(input.value);
       if (this.entries.get(entry.tag) === entry && Number.isInteger(frame2) && frame2 >= 0 && frame2 < entry.nFrames) this.onSeek(frame2);
@@ -199118,15 +199123,23 @@ var MolSysViewerController = class _MolSysViewerController {
     };
   }
   /** An activation needs the applied molecular scene, including its frame-dependent overlays. */
-  async waitForCollectionDraw(frame2, atoms2, signal) {
+  async waitForCollectionDraw(frame2, atoms2, signal, camera2) {
     const canvas = this.plugin.canvas3d;
     if (!canvas || this.disposed) throw new Error("The collection canvas is unavailable.");
     if (this.webglContextLost || canvas.webgl.gl.isContextLost()) throw new Error("The collection canvas was lost.");
     const current2 = () => this.trajectory.getTrajectoryState().currentFrame;
-    return readCanvasDraw(canvas, current2, 29e3, signal, () => {
+    const ready = () => {
       if (this.disposed || canvas.webgl.gl.isContextLost()) throw new Error("The collection canvas was lost.");
       return !this.structureLoadPending && !canvas.commitQueueSize.value && !canvas.camera.transition.inTransition && !this.plugin.isBusy && current2() === frame2 && (this.getStructureData()?.elementCount ?? 0) === atoms2 && this.areFrameProjectionsCurrent(frame2);
-    });
+    };
+    if (camera2) {
+      await readCanvasDraw(canvas, current2, 29e3, signal, ready);
+      signal.throwIfAborted();
+      this.cancelInitialFraming();
+      this.state.markIntentionalViewpoint();
+      canvas.camera.setState(camera2, 0);
+    }
+    return readCanvasDraw(canvas, current2, 29e3, signal, ready);
   }
   areFrameProjectionsCurrent(frame2) {
     if (this.systemSyncState !== "synchronized" || this.plugin.state.data.behaviors.isUpdating.value || !this.trajectory.isCaptureFrameReady(frame2) || !this.boxDisplay.isFrameReady(frame2) || !this.shapes.isFrameReady(frame2) || !this.interactions.isFrameReady(frame2) || !this.annotations.isGeometryCurrent() || !this.movie.isCaptureSafe) return false;
@@ -207819,8 +207832,7 @@ function render({ model, el, runtimeSource }) {
           collectionDraws.delete(ticket);
           const draw = messageQueue.then(async () => {
             const controller = await controllerPromise;
-            if (message.camera) await controller.setCameraSnapshot(message.camera, 0);
-            return controller.waitForCollectionDraw(message.structure_index, message.n_atoms, signal);
+            return controller.waitForCollectionDraw(message.structure_index, message.n_atoms, signal, message.camera);
           });
           draw.then(resolve, reject).finally(() => signal.removeEventListener("abort", cancel));
         });

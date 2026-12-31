@@ -1772,8 +1772,7 @@ export function render({ model, el, runtimeSource }: { model: any; el: HTMLEleme
                         // Freeze the queued scene prefix before awaiting the draw.
                         const draw = messageQueue.then(async () => {
                             const controller = await controllerPromise;
-                            if (message.camera) await controller.setCameraSnapshot(message.camera, 0);
-                            return controller.waitForCollectionDraw(message.structure_index, message.n_atoms, signal);
+                            return controller.waitForCollectionDraw(message.structure_index, message.n_atoms, signal, message.camera);
                         });
                         draw.then(resolve, reject).finally(() => signal.removeEventListener("abort", cancel));
                     });

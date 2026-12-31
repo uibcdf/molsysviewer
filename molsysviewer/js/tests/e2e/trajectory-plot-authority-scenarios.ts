@@ -288,6 +288,17 @@ export async function checkTrajectoryPlotAuthority(context: BrowserContext, dir:
             const expectedCallbacks = [1, 2, 0];
             for (const endpoint of [source, popup]) {
                 const slider = endpoint.locator('[data-molsysviewer-plot-navigation="authority-plot"] input');
+                // Reproduce a notebook shortcut handler that cancels navigation.
+                await slider.evaluate(input => {
+                    document.addEventListener("keydown", event => {
+                        if (event.target === input && !event.ctrlKey) event.preventDefault();
+                    });
+                    document.addEventListener("keydown", event => {
+                        if (event.target === input && event.ctrlKey) input.dataset.shortcut = event.key;
+                    });
+                    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Home", ctrlKey: true, bubbles: true }));
+                });
+                assert.equal(await slider.getAttribute("data-shortcut"), "Home");
                 for (const [key, frame] of [["End", 2], ["ArrowLeft", 1], ["Home", 0]] as const) {
                     const mark = await source.evaluate(() => (window as any).__plotAuthorityIntents.length);
                     await slider.focus(); await slider.press(key);

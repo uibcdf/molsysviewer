@@ -5325,18 +5325,30 @@ export class MolSysViewerController {
     }
 
     /** An activation needs the applied molecular scene, including its frame-dependent overlays. */
-    async waitForCollectionDraw(frame: number, atoms: number, signal: AbortSignal): Promise<number> {
+    async waitForCollectionDraw(frame: number, atoms: number, signal: AbortSignal, camera?: Camera.Snapshot): Promise<number> {
         const canvas = this.plugin.canvas3d;
         if (!canvas || this.disposed) throw new Error("The collection canvas is unavailable.");
         if (this.webglContextLost || canvas.webgl.gl.isContextLost()) throw new Error("The collection canvas was lost.");
         const current = () => this.trajectory.getTrajectoryState().currentFrame;
-        return readCanvasDraw(canvas, current, 29000, signal, () => {
+        const ready = () => {
             if (this.disposed || canvas.webgl.gl.isContextLost()) throw new Error("The collection canvas was lost.");
             return !this.structureLoadPending && !canvas.commitQueueSize.value
                 && !canvas.camera.transition.inTransition && !this.plugin.isBusy
                 && current() === frame && (this.getStructureData()?.elementCount ?? 0) === atoms
                 && this.areFrameProjectionsCurrent(frame);
-        });
+        };
+        if (camera) {
+            // The binary bootstrap can still be in flight when the mount binds.
+            // Its initial fit would overwrite a pose applied to an empty scene.
+            await readCanvasDraw(canvas, current, 29000, signal, ready);
+            signal.throwIfAborted();
+            // Mol*'s reset command substitutes the current scene radiusMax.
+            // A saved pose can legitimately retain the fit from an earlier frame.
+            this.cancelInitialFraming();
+            this.state.markIntentionalViewpoint();
+            canvas.camera.setState(camera, 0);
+        }
+        return readCanvasDraw(canvas, current, 29000, signal, ready);
     }
 
     private areFrameProjectionsCurrent(frame: number): boolean {
