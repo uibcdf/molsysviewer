@@ -106,8 +106,10 @@ second in every pair. Keep the current runtime. Repeat presentation
 checks with the display attached.
 The [P7 recovery study](performance/session_project_20261230.md)
 verified sessions and projects, failed publication, live cameras
-and the first selection after recovery. Continue with HTML export
-and offline opening, then the remaining P7 formats and P8 lifetime.
+and the first selection after recovery. The [P7 HTML study](performance/standalone_html_20261230.md)
+verified offline interaction and fixed truncation on a failed write.
+Continue with PNG, panels, vector figures and video, then the
+remaining P7 rendering checks and P8 lifetime.
 Repeat C1 on the dedicated GPU with the same provider on both sides.
 Verify first draw and pick, the visible response to cancellation, late
 events and renderer disposal with binary delivery and fallback.

@@ -113,8 +113,8 @@ pixel difference in this scene. The main comparison uses two
 selections with distinct images. The preliminary runs are excluded.
 
 The focused tests passed 177 cases, skipped two and deselected
-six. Hosted CI remains pending. The next P7 measurement covers
-HTML publication and an offline opening of the same scene.
+six. Hosted CI remains pending. The [next P7 measurement](standalone_html_20261230.md)
+covers HTML publication and an offline opening of the same scene.
 
 ## Replay
 

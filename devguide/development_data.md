@@ -7172,3 +7172,19 @@ Set `R` to the verified directory and run
 Each timing series lists three observations followed by the
 median. The [live replay](performance/session_project_20261230.md#replay)
 uses fresh output folders.
+
+## December 30 standalone HTML
+
+The [P7 HTML study](performance/standalone_html_20261230.md)
+uses `qualification/pre-1.0/2026-12-30-p7-html/`. Check the
+[inventory](development_data.sha256) and all 21 entries. The
+three original and three corrected exports have separate Python
+and browser records. The files retain page and image hashes,
+pixel counts, the device samples, the failed write and retry,
+and the focused test results. The [session study](#december-30-session-and-project-recovery)
+supplies the reference state and images.
+
+Set `R` to the verified directory and run
+`python -B "$R/verify.py.txt" | cmp - "$R/summary.json"`.
+Review the [replay](performance/standalone_html_20261230.md#replay)
+before running the drivers in fresh scratch space.

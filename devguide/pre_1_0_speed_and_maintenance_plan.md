@@ -68,7 +68,10 @@ The [P7 session and project study](performance/session_project_20261230.md)
 separates warm Python recovery from the first read and the
 JupyterLab cell through verified capture. Both live formats
 restored the selected lining and the subsequent benzene selection.
-Continue with HTML export and an offline opening of the same scene.
+The [P7 standalone HTML study](performance/standalone_html_20261230.md)
+verified the same scene offline and preserved the existing page
+after an interrupted write. Continue with PNG, panels, vector
+figures and video. Check the optional rendering paths before P8.
 
 The [P3 181L profile](performance/interaction_181l_20261229.md)
 checks picks and camera moves on software with Studio closed.
