@@ -1,5 +1,6 @@
 # Archived implementation plans
 
+- [Forgejo #435 · Publication SVG reuse](publication_svg_reuse.md) — A proof reuses its own small SVG across formats with a 2 MiB bound.
 - [Forgejo #434 · First marked PNG](first_marked_png.md) — Waiting for the marking SMAA textures preserves the selection edges from the first export.
 - [Forgejo #433 · First selection on Vulkan](first_selection_vulkan_context_loss.md) — Moving the depth lookup before the mask condition preserves the context and both marked captures in JupyterLab.
 - [Forgejo #431 · Closed view cache](closed_molecular_cache.md) — Closing a view releases the portable molecular copy while preserving the source for explicit reads.

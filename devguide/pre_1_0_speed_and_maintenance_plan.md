@@ -74,7 +74,9 @@ after an interrupted write. The [P7 PNG study](performance/marked_png_20261230.m
 fixed the first marked export and measured two resolutions.
 The [P7 panel study](performance/publication_panels_20261230.md)
 verified the paired print and replay on two rendering paths.
-Continue with vector figures and video. Check the
+The [P7 vector study](performance/publication_vectors_20261230.md)
+verified both TcTIM layouts and measured bounded SVG reuse.
+Continue with video. Check the
 optional rendering paths before P8.
 
 The [P3 181L profile](performance/interaction_181l_20261229.md)

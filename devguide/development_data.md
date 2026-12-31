@@ -7227,3 +7227,19 @@ Set `R` to the verified directory and run
 `python -B "$R/verify.py.txt" | cmp - "$R/summary.json"`.
 Review the [replay](performance/publication_panels_20261230.md#replay)
 before running the drivers in fresh scratch space.
+
+## December 30 vector publication
+
+The [P7 vector study](performance/publication_vectors_20261230.md)
+uses `qualification/pre-1.0/2026-12-30-p7-vector/`. Verify the
+[inventory](development_data.sha256) and all 18 entries. The
+three runs per revision cover both TcTIM layouts. The records
+include timings, output hashes, PDF text boxes, image hashes
+and release of the proof. The large-output control records
+the uncached path. The [print review](#december-21-publication-review-at-178-mm)
+supplies the reference PDFs and input paths.
+
+Set `R` to the verified directory and run
+`python -B "$R/verify.py.txt" | cmp - "$R/summary.json"`.
+Review the [replay](performance/publication_vectors_20261230.md#replay)
+before running the drivers in fresh scratch space.

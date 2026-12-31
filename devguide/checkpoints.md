@@ -112,8 +112,10 @@ The [P7 PNG study](performance/marked_png_20261230.md) verified
 first-use marking, cancellation and retry in JupyterLab.
 The [P7 panel study](performance/publication_panels_20261230.md)
 verified the paired figure, bundle replay and failed publication.
-Continue with vector figures and video, then the remaining P7
-rendering checks and P8 lifetime.
+The [P7 vector study](performance/publication_vectors_20261230.md)
+verified SVG, PDF, PNG and preview and reduced repeated assembly.
+Continue with video, then the remaining P7 rendering checks
+and P8 lifetime.
 Repeat C1 on the dedicated GPU with the same provider on both sides.
 Verify first draw and pick, the visible response to cancellation, late
 events and renderer disposal with binary delivery and fallback.
