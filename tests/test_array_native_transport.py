@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 import molsysviewer.viewer.core as viewer_core
+import numpy as np
 import pytest
 from molsysviewer.demo import demo
 from molsysviewer.loaders.array_native_molsys import serialize_array_native_molsys
+from molsysviewer.transport.transfer import structure_chunks
 
 
 def _capture_widget_send(view):
@@ -14,6 +16,160 @@ def _capture_widget_send(view):
 
     view.widget.send = send  # type: ignore[method-assign]
     return sent
+
+
+@pytest.mark.parametrize("endpoint", [None, "popup-review"])
+@pytest.mark.parametrize("boundary", ["begin", "chunk", "cancel", "fallback", "rejected_begin"])
+def test_reentrant_replacement_keeps_the_new_transfer_and_never_queues_old_json(endpoint, boundary):
+    with demo["dialanine"] as view:
+        view._frontend_capabilities = {"binary_structure_data": [1], "max_buffer_bytes": 16 * 1024 * 1024}
+        if endpoint:
+            view._endpoint_transfers.register(endpoint, "canvas")
+        projection = view._current_molecular_projection
+        sent = []
+        replaced = []
+
+        def start():
+            return view._try_send_array_native_molsys(projection, target_endpoint_id=endpoint)
+
+        def send(message, buffers=None):
+            op = message["op"]
+            sent.append(op)
+            if boundary == "rejected_begin" and message.get("generation") == 1 and op == "structure_data_begin":
+                raise RuntimeError("begin forwarded before rejection")
+            if message.get("generation") == 1 and op == "structure_data_" + (
+                "cancel" if boundary in {"fallback", "rejected_begin"} else boundary
+            ):
+                replaced.append(start())
+                if boundary in {"begin", "chunk"}:
+                    raise RuntimeError("retired connector failed after handing off")
+
+        view.widget.send = send
+        assert start()
+        manager = view._structure_transfer_manager(endpoint)
+        if boundary == "chunk":
+            view._handle_binary_structure_event({**manager.active.begin_message, "event": "structure_data_begin_ack"})
+        elif boundary == "fallback":
+            view._fallback_binary_structure_stream("connector rejected", target_endpoint_id=endpoint)
+        elif boundary == "cancel":
+            assert start()
+        assert replaced == [True]
+        assert manager.active is not None and manager.active.generation == 2
+        assert not view._endpoint_transfers.state(endpoint).deferred
+        assert "load_molsys_payload" not in sent and not projection.is_materialized
+        second = manager.active
+        for event in ("structure_data_begin_ack", "structure_data_chunk_ack", "structure_data_complete"):
+            view._handle_binary_structure_event({**second.begin_message, "event": event, "chunk_id": 0})
+        assert second.release_count == 1 and not manager.has_active
+
+
+@pytest.mark.parametrize("endpoint", [None, "popup-review"])
+def test_forwarded_begin_failure_cancels_before_json_and_releases_scene(endpoint):
+    with demo["dialanine"] as view:
+        view._frontend_capabilities = {"binary_structure_data": [1], "max_buffer_bytes": 16 * 1024 * 1024}
+        if endpoint:
+            view._endpoint_transfers.register(endpoint, "canvas")
+        sent = []
+
+        def send(message, buffers=None):
+            sent.append(message)
+            if message["op"] == "structure_data_begin":
+                view._send_widget_message({"op": "set_trajectory_frame", "index": 0}, defer_for_endpoint=endpoint)
+                raise RuntimeError("begin forwarded before rejection")
+
+        view.widget.send = send
+        with pytest.warns(RuntimeWarning, match="connector failed while starting"):
+            assert view._try_send_array_native_molsys(view._current_molecular_projection, target_endpoint_id=endpoint)
+        assert [m["op"] for m in sent] == [
+            "structure_data_begin",
+            "structure_data_cancel",
+            "load_molsys_payload",
+            "set_trajectory_frame",
+        ]
+        assert all(m.get("target_endpoint_id") == endpoint for m in sent[:3])
+        assert not view._structure_transfer_manager(endpoint).blocks_scene
+
+
+@pytest.mark.parametrize("interrupt", ["return", "raise"])
+def test_default_sender_discards_a_superseded_projection_during_serialization(monkeypatch, interrupt):
+    with demo["dialanine"] as view:
+        view._frontend_capabilities = {"binary_structure_data": [1], "max_buffer_bytes": 16 * 1024 * 1024}
+        sent = _capture_widget_send(view)
+        original = viewer_core.serialize_array_native_molsys
+        old = view._current_molecular_projection
+
+        def replace(*args, **kwargs):
+            payload = original(*args, **kwargs)
+            view.load(demo._source("pentalanine"), mode="replace")
+            if interrupt == "raise":
+                raise ValueError("retired serializer")
+            return payload
+
+        with monkeypatch.context() as patch:
+            patch.setattr(viewer_core, "serialize_array_native_molsys", replace)
+            assert view._try_send_array_native_molsys(old)
+        assert view._try_send_array_native_molsys(old)
+        assert not sent and not view._structure_transfer_manager(None).has_active
+        assert view._try_send_array_native_molsys(view._current_molecular_projection)
+        assert sent[-1][0]["metadata"]["n_atoms"] == view.molsys.get_n_atoms()
+
+
+def test_replacement_releases_old_buffers_before_serialization_and_preserves_scene_order(monkeypatch):
+    with demo["dialanine"] as view:
+        view._frontend_capabilities = {"binary_structure_data": [1], "max_buffer_bytes": 16 * 1024 * 1024}
+        sent = _capture_widget_send(view)
+        projection = view._current_molecular_projection
+        assert view._try_send_array_native_molsys(projection)
+        first = view._structure_transfer_manager(None).active
+        view._send_widget_message({"op": "set_trajectory_frame", "index": 0})
+        send = view.widget.send
+
+        def on_cancel(message, buffers=None):
+            send(message, buffers)
+            if message["op"] == "structure_data_cancel":
+                view._send_widget_message({"op": "set_trajectory_frame", "index": 1})
+
+        view.widget.send = on_cancel
+        original = viewer_core.serialize_array_native_molsys
+        observed = []
+
+        def prepare(*args, **kwargs):
+            observed.append((first.release_count, first.payload is None, sent[-1][0]["op"]))
+            return original(*args, **kwargs)
+
+        monkeypatch.setattr(viewer_core, "serialize_array_native_molsys", prepare)
+        assert view._try_send_array_native_molsys(projection)
+        assert observed == [(1, True, "structure_data_cancel")]
+        assert [msg["op"] for msg, _ in sent] == [
+            "structure_data_begin",
+            "structure_data_cancel",
+            "structure_data_begin",
+        ]
+        for event in ("structure_data_begin_ack", "structure_data_chunk_ack", "structure_data_complete"):
+            view._handle_binary_structure_event({**sent[2][0], "event": event, "chunk_id": 0})
+        assert [msg["index"] for msg, _ in sent if msg["op"] == "set_trajectory_frame"] == [0, 1]
+
+
+def test_chunk_boundaries_preserve_array_metadata_and_zero_copy_bytes():
+    with demo["dialanine"] as view:
+        single = view.molsys.structures.copy()
+        for _ in range(4):
+            view.molsys.structures.append_structures(single, skip_digestion=True)
+        payload = serialize_array_native_molsys(view.molsys)
+        frame = max(a.nbytes // 5 for a in payload.arrays)
+        assert not structure_chunks(payload, frame - 1)
+        chunks = structure_chunks(payload, 2 * frame)
+        assert [(msg["structure_start"], msg["structure_count"]) for msg, _ in chunks] == [(0, 2), (2, 2), (4, 1)]
+        for i, (array, full) in enumerate(zip(payload.arrays, payload.metadata["structural_arrays"], strict=True)):
+            assert b"".join(buffers[i] for _, buffers in chunks) == array.tobytes()
+            assert full["shape"] == list(array.shape)
+            for msg, buffers in chunks:
+                assert np.shares_memory(buffers[i].obj, array)
+                assert msg["structural_arrays"][i] == {
+                    **full,
+                    "shape": [msg["structure_count"], *array.shape[1:]],
+                    "byte_length": buffers[i].nbytes,
+                }
 
 
 def test_popup_json_fallback_precedes_its_scene_even_while_primary_stream_is_active():
@@ -41,6 +197,8 @@ def test_popup_json_fallback_precedes_its_scene_even_while_primary_stream_is_act
         )
         view._send_runtime_only({"op": "set_trajectory_frame", "index": 0})
         assert [message["op"] for message in sent if message.get("target_endpoint_id") == "popup-review"] == [
+            # The connector can reject after forwarding the begin packet.
+            "structure_data_cancel",
             "load_molsys_payload",
             "set_trajectory_frame",
         ]

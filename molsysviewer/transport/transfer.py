@@ -2,10 +2,57 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from ..loaders.array_native_molsys import ArrayNativeMolSysPayload
+
+
+def structure_chunks(
+    payload: ArrayNativeMolSysPayload,
+    max_buffer_bytes: int,
+) -> list[tuple[dict[str, Any], list[memoryview]]]:
+    """Slice all structural arrays on the same whole-frame boundaries."""
+    metadata = payload.metadata
+    count = int(metadata["n_structures"])
+    largest_frame = max(array.nbytes // count for array in payload.arrays)
+    step = max_buffer_bytes // largest_frame
+    if step < 1:
+        return []
+    chunks = []
+    for chunk_id, start in enumerate(range(0, count, step)):
+        stop = min(start + step, count)
+        descriptors = []
+        buffers = []
+        for array, descriptor in zip(payload.arrays, metadata["structural_arrays"], strict=True):
+            part = array[start:stop]
+            descriptors.append(
+                {
+                    **descriptor,
+                    "shape": list(part.shape),
+                    "buffer_index": len(buffers),
+                    "byte_length": part.nbytes,
+                }
+            )
+            buffers.append(memoryview(part).cast("B"))
+        chunks.append(
+            (
+                {
+                    "op": "structure_data_chunk",
+                    "protocol_version": metadata["protocol_version"],
+                    "chunk_id": chunk_id,
+                    "structure_start": start,
+                    "structure_count": stop - start,
+                    "structural_arrays": descriptors,
+                },
+                buffers,
+            )
+        )
+    return chunks
 
 
 class TransferState(str, Enum):
@@ -170,6 +217,25 @@ class StructureTransferManager:
         self.monotonic = monotonic
         self._generation = 0
         self._active: StructureTransfer | None = None
+        self._preparing: object | None = None
+
+    @property
+    def blocks_scene(self) -> bool:
+        return self.has_active or self._preparing is not None
+
+    @contextmanager
+    def preparing(self) -> Iterator[Callable[[], bool]]:
+        """Hold scene messages while replacing a stream or preparing its fallback.
+
+        A synchronous connector can start another load, even one that finishes
+        before it returns. The outer operation must then stay superseded.
+        """
+        token = self._preparing = object()
+        try:
+            yield lambda: self._preparing is token
+        finally:
+            if self._preparing is token:
+                self._preparing = None
 
     @property
     def active(self) -> StructureTransfer | None:
@@ -218,6 +284,7 @@ class StructureTransferManager:
             deadline=self.monotonic() + self.timeout_s,
         )
         self._active = transfer
+        self._preparing = None
         return transfer
 
     def cancel(self, reason: str) -> TransferTermination | None:

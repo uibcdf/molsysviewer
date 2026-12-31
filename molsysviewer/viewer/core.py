@@ -79,6 +79,7 @@ from ..transport import (
     is_lazy_molecular_message,
 )
 from ..transport._topology_cache import _Source
+from ..transport.transfer import structure_chunks
 from ..whole import Whole
 from ..widget import MolSysViewerWidget, _NotebookOwnerCallbacks
 from .camera import CameraManager
@@ -1211,6 +1212,31 @@ class View(
     def _iter_structure_transfer_managers(self):
         yield from self._endpoint_transfers.iter_managers()
 
+    def _projection_is_current(self, message: Mapping[str, Any]) -> bool:
+        return not self.closed and (
+            not is_lazy_molecular_message(message)
+            or (
+                message is self._current_molecular_projection
+                and message.molecular_revision == self._molecular_projection_revision
+            )
+        )
+
+    @contextmanager
+    def _preparing_delivery(self, manager: StructureTransferManager, endpoint: str | None):
+        """Check the endpoint and the projection again after a connector calls back."""
+        projection = self._current_molecular_projection
+        revision = self._molecular_projection_revision
+        with manager.preparing() as reserved:
+            yield (
+                lambda: (
+                    reserved()
+                    and not self.closed
+                    and self._structure_transfer_manager(endpoint) is manager
+                    and self._current_molecular_projection is projection
+                    and self._molecular_projection_revision == revision
+                )
+            )
+
     def _try_send_array_native_molsys(
         self,
         message: Mapping[str, Any],
@@ -1225,6 +1251,9 @@ class View(
         """
         # Main-thread entry point: a stalled previous stream is released here.
         self._check_binary_structure_ack_timeout()
+        if not self._projection_is_current(message):
+            # Obsolete work cannot fall back to JSON either.
+            return True
         if message.get("op") != "load_molsys_payload" or self._molsys is None:
             return False
         reference_sender = getattr(self.widget, "_send_array_native_reference", None)
@@ -1257,131 +1286,107 @@ class View(
         if max_buffer_bytes < 12 * int(self._molsys.get_n_atoms()):
             return False
 
+        manager = self._structure_transfer_manager(target_endpoint_id, create=True)
+        if manager is None:
+            raise RuntimeError("structure transfer manager was not created")
         transfer: StructureTransfer | None = None
-        manager: StructureTransferManager | None = None
         reuse = None
-        try:
-            # Experimental on the primary AnyWidget stream only. A host's
-            # capabilities do not negotiate a protocol for a relayed popup.
-            versions = self._frontend_capabilities.get("binary_topology")
-            typed = (
-                target_endpoint_id is None
-                and os.environ.get("MOLSYSVIEWER_EXPERIMENTAL_TYPED_TOPOLOGY") == "1"
-                and isinstance(versions, (tuple, list))
-                and any(type(version) is int and version == TOPOLOGY_VERSION for version in versions)
-            )
-            limit = max_buffer_bytes if typed else None
-            owner = self._viewer
-            if owner is not None and owner._topology_cache is not None and is_lazy_molecular_message(message):
-                if message is not self._current_molecular_projection:
-                    return True
-                reuse = owner._topology_cache.request(self, message, limit)
-                if reuse is not None and not reuse.current():
-                    # Obsolete work must not start a transfer or a JSON fallback.
-                    return True
-            source = None
-            if (
-                target_endpoint_id is None
-                and not typed
-                and isinstance(message, LazyMolecularMessage)
-                and not message.is_materialized
-                and message is self._current_molecular_projection
-            ):
-                source = _Source.capture(self, message)
-            payload = serialize_array_native_molsys(
-                self._molsys,
-                chemical_state=self._chemical_state,
-                topology_buffer_limit=limit,
-                _reuse=reuse,
-            )
-            metadata = payload.metadata
-            n_structures = int(metadata["n_structures"])
-            bytes_per_structure = max(int(array.nbytes // n_structures) for array in payload.arrays)
-            structures_per_chunk = max_buffer_bytes // bytes_per_structure
-            if structures_per_chunk < 1:
-                return False
-            chunks: list[tuple[dict[str, Any], list[memoryview]]] = []
-            for chunk_id, structure_start in enumerate(range(0, n_structures, structures_per_chunk)):
-                structure_count = min(
-                    structures_per_chunk,
-                    n_structures - structure_start,
-                )
-                arrays = tuple(array[structure_start : structure_start + structure_count] for array in payload.arrays)
-                descriptors: list[dict[str, Any]] = []
-                for buffer_index, (array, complete_descriptor) in enumerate(
-                    zip(arrays, metadata["structural_arrays"], strict=True)
-                ):
-                    descriptor = dict(complete_descriptor)
-                    descriptor["shape"] = [
-                        structure_count,
-                        *complete_descriptor["shape"][1:],
-                    ]
-                    descriptor["buffer_index"] = buffer_index
-                    descriptor["byte_length"] = array.nbytes
-                    descriptors.append(descriptor)
-                chunk_message: dict[str, Any] = {
-                    "op": "structure_data_chunk",
-                    "protocol_version": ARRAY_NATIVE_PROTOCOL_VERSION,
-                    "chunk_id": chunk_id,
-                    "structure_start": structure_start,
-                    "structure_count": structure_count,
-                    "structural_arrays": descriptors,
-                }
-                chunks.append(
-                    (
-                        chunk_message,
-                        [memoryview(array).cast("B") for array in arrays],
-                    )
-                )
+        with self._preparing_delivery(manager, target_endpoint_id) as owns_delivery:
 
-            begin = {
-                "op": "structure_data_begin",
-                "protocol_version": ARRAY_NATIVE_PROTOCOL_VERSION,
-                "chunk_count": len(chunks),
-                "metadata": metadata,
-                "label": message.get("label"),
-                "multiple_structures": bool(message.get("multiple_structures")),
-            }
-            if reuse is not None and not reuse.current():
-                return True
-            manager = self._structure_transfer_manager(target_endpoint_id, create=True)
-            if manager is None:
-                raise RuntimeError("structure transfer manager was not created")
+            def current():
+                return owns_delivery() and (reuse is None or reuse.current())
+
             self._cancel_binary_structure_stream(
                 "replaced by newer generation",
                 target_endpoint_id=target_endpoint_id,
             )
-            # The connector owns the begin packet. Keep only the detached
-            # static fields for a possible rejection of this generation.
-            inventory = _fallback_inventory(metadata) if source is not None else None
-
-            def fallback(generation):
-                if inventory is not None and source.matches(self) and self._current_molecular_projection is message:
-                    return message.materialize(transfer_generation=generation, _inventory=inventory)
-                return self._materialize_molecular_projection(message, transfer_generation=generation)
-
-            transfer = manager.start(
-                begin_message=begin,
-                chunks=chunks,
-                fallback_factory=fallback,
-                # Keep the parent ndarrays alive while chunk memoryviews are in flight.
-                payload=payload,
-                target_endpoint_id=target_endpoint_id,
-            )
-            self._transmit_widget_message(transfer.begin_message, list(payload.topology_buffers) or None)
-            return True
-        except Exception as exc:
-            if transfer is None and reuse is not None and not reuse.current():
+            if not current():
                 return True
-            if transfer is not None and manager is not None:
-                manager.fallback(f"connector failed while starting structure transfer: {exc}")
-            warn(
-                StructureStreamFallbackWarning(
-                    f"Array-native AnyWidget delivery failed; using JSON fallback: {exc}",
-                ),
-                stacklevel=2,
-            )
-            return False
+            try:
+                # Experimental on the primary AnyWidget stream only. A host's
+                # capabilities do not negotiate a protocol for a relayed popup.
+                versions = self._frontend_capabilities.get("binary_topology")
+                typed = (
+                    target_endpoint_id is None
+                    and os.environ.get("MOLSYSVIEWER_EXPERIMENTAL_TYPED_TOPOLOGY") == "1"
+                    and isinstance(versions, (tuple, list))
+                    and any(type(version) is int and version == TOPOLOGY_VERSION for version in versions)
+                )
+                limit = max_buffer_bytes if typed else None
+                owner = self._viewer
+                if owner is not None and owner._topology_cache is not None and is_lazy_molecular_message(message):
+                    reuse = owner._topology_cache.request(self, message, limit)
+                    if reuse is not None and not reuse.current():
+                        # Obsolete work must not start a transfer or a JSON fallback.
+                        return True
+                source = None
+                if (
+                    target_endpoint_id is None
+                    and not typed
+                    and isinstance(message, LazyMolecularMessage)
+                    and not message.is_materialized
+                    and message is self._current_molecular_projection
+                ):
+                    source = _Source.capture(self, message)
+                payload = serialize_array_native_molsys(
+                    self._molsys,
+                    chemical_state=self._chemical_state,
+                    topology_buffer_limit=limit,
+                    _reuse=reuse,
+                )
+                metadata = payload.metadata
+                if not current():
+                    return True
+                chunks = structure_chunks(payload, max_buffer_bytes)
+                if not chunks:
+                    return False
+                begin = {
+                    "op": "structure_data_begin",
+                    "protocol_version": ARRAY_NATIVE_PROTOCOL_VERSION,
+                    "chunk_count": len(chunks),
+                    "metadata": metadata,
+                    "label": message.get("label"),
+                    "multiple_structures": bool(message.get("multiple_structures")),
+                }
+                # The connector owns the begin packet. Keep only the detached
+                # static fields for a possible rejection of this generation.
+                inventory = _fallback_inventory(metadata) if source is not None else None
+
+                def fallback(generation):
+                    if inventory is not None and source.matches(self) and self._current_molecular_projection is message:
+                        return message.materialize(transfer_generation=generation, _inventory=inventory)
+                    return self._materialize_molecular_projection(message, transfer_generation=generation)
+
+                transfer = manager.start(
+                    begin_message=begin,
+                    chunks=chunks,
+                    fallback_factory=fallback,
+                    # Keep the parent ndarrays alive while chunk memoryviews are in flight.
+                    payload=payload,
+                    target_endpoint_id=target_endpoint_id,
+                )
+                self._transmit_widget_message(transfer.begin_message, list(payload.topology_buffers) or None)
+                return True
+            except Exception as exc:
+                if transfer is None:
+                    if not current():
+                        return True
+                else:
+                    # A connector may have delivered begin before reporting
+                    # failure. Retire that receiver just as for a failed chunk.
+                    if manager.active is transfer and self._structure_transfer_manager(target_endpoint_id) is manager:
+                        self._fallback_binary_structure_stream(
+                            f"connector failed while starting structure transfer: {exc}",
+                            target_endpoint_id=target_endpoint_id,
+                        )
+                    return True
+                warn(
+                    StructureStreamFallbackWarning(
+                        f"Array-native AnyWidget delivery failed; using JSON fallback: {exc}",
+                    ),
+                    stacklevel=2,
+                )
+                return False
 
     def _check_binary_structure_ack_timeout(self) -> None:
         """Release a stream whose acknowledgement never arrived.
@@ -1453,12 +1458,21 @@ class View(
             )
 
     def _transmit_binary_structure_chunk(self, chunk: TransferChunk) -> None:
+        endpoint = chunk.message.get("target_endpoint_id")
+        manager = self._structure_transfer_manager(endpoint)
+        owner = manager.active if manager is not None else None
         try:
             self._transmit_widget_message(chunk.message, buffers=chunk.buffers)
         except Exception as exc:
+            if (
+                owner is None
+                or self._structure_transfer_manager(endpoint) is not manager
+                or manager.active is not owner
+            ):
+                return
             self._fallback_binary_structure_stream(
                 f"connector failed while sending chunk {chunk.message['chunk_id']}: {exc}",
-                target_endpoint_id=chunk.message.get("target_endpoint_id"),
+                target_endpoint_id=endpoint,
             )
 
     def _fallback_binary_structure_stream(
@@ -1479,35 +1493,45 @@ class View(
     ) -> None:
         transfer = termination.transfer
         reason = termination.reason
-        # Tell the receiver to drop its half too; a frontend that is merely slow
-        # (rather than gone) must not apply a generation Python has abandoned.
-        self._transmit_binary_structure_cancel(
-            transfer,
-            reason,
-            caller="View._fallback_binary_structure_stream.cancel",
-        )
-        # Materialize only after the abandoned receiver has been cancelled. If
-        # the molecular revision changed unexpectedly, the lazy projection
-        # raises instead of sending coordinates from a different generation.
-        fallback = transfer.materialize_fallback()
-        emit_from_catalog(
-            CATALOG["structure_data_stream_fallback"],
-            package_root=PACKAGE_ROOT,
-            meta=META,
-            extra=context_extra(
-                caller="molsysviewer.viewer._fallback_binary_structure_stream",
-                operation="array-native-structure-stream",
-                failure_class="stream_fallback_to_json",
-                last_failure_reason=reason,
-            ),
-        )
-        warn(
-            StructureStreamFallbackWarning(
-                f"Array-native stream failed; using JSON fallback: {reason}",
-            ),
-            stacklevel=2,
-        )
         target_endpoint_id = transfer.target_endpoint_id
+        manager = self._structure_transfer_manager(target_endpoint_id)
+        if manager is None or manager.has_active or self.closed:
+            return
+        with self._preparing_delivery(manager, target_endpoint_id) as current:
+            # Tell the receiver to drop its half too; a frontend that is merely slow
+            # (rather than gone) must not apply a generation Python has abandoned.
+            self._transmit_binary_structure_cancel(
+                transfer,
+                reason,
+                caller="View._fallback_binary_structure_stream.cancel",
+            )
+            # Materialize only after the abandoned receiver has been cancelled. If
+            # the molecular revision changed unexpectedly, the lazy projection
+            # raises instead of sending coordinates from a different generation.
+            if not current():
+                return
+            fallback = transfer.materialize_fallback()
+            if not current():
+                return
+            emit_from_catalog(
+                CATALOG["structure_data_stream_fallback"],
+                package_root=PACKAGE_ROOT,
+                meta=META,
+                extra=context_extra(
+                    caller="molsysviewer.viewer._fallback_binary_structure_stream",
+                    operation="array-native-structure-stream",
+                    failure_class="stream_fallback_to_json",
+                    last_failure_reason=reason,
+                ),
+            )
+            warn(
+                StructureStreamFallbackWarning(
+                    f"Array-native stream failed; using JSON fallback: {reason}",
+                ),
+                stacklevel=2,
+            )
+            if not current():
+                return
         if target_endpoint_id is not None:
             # A popup-targeted stream must not fall back into the host, which
             # already holds this structure; the JSON load carries the target so
@@ -1597,7 +1621,7 @@ class View(
         use ``_transmit_widget_message`` directly to keep the handshake runnable.
         """
         manager = self._structure_transfer_manager(defer_for_endpoint)
-        if manager is not None and manager.has_active:
+        if manager is not None and manager.blocks_scene:
             self._endpoint_transfers.defer(defer_for_endpoint, message, buffers)
             return
         self._transmit_widget_message(message, buffers)
@@ -1668,7 +1692,7 @@ class View(
         try:
             while state.deferred:
                 manager = self._structure_transfer_manager(target_endpoint_id)
-                if manager is not None and manager.has_active:
+                if manager is not None and manager.blocks_scene:
                     # A newer generation started mid-flush; the rest waits for it
                     # rather than overtaking the structure it is about to replace.
                     break
