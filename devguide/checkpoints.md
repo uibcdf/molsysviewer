@@ -128,9 +128,19 @@ control reproduced the DOM growth of 60 recoveries. Keep the JS
 heap investigation open in [#396](https://git.uibcdf.org/MolI/molsysviewer/issues/396).
 The [cold switch trial](performance/navigation_recovery_20261231.md#p6-pausing-the-incoming-tab)
 missed the one-second p95 target in all six launches. Keep the
-existing replay and measure the long waits after the draw.
-The maintenance review includes the change history, ownership paths
-and three disposable rehearsals. Finish the branch and cache review.
+existing replay. The [transfer and Studio study](performance/transfer_ownership_20261231.md)
+reduced redundant Studio updates, isolated binary transfers in
+[#440](archive/binary_transfer_ownership.md) and verified cancellation,
+retry and JSON delivery on HP35. The last 181L activation p95 was
+1.092 s. The full check took 1.476 s at p95. Restoring the saved
+camera was necessary on 29 of 30 switches.
+Next, separate replacement preparation from cancellation latency,
+profile cold program setup under matched load and compare retaining
+paths with the nested-widget control. The 150 sampled controllers and
+coordinate buffers were released, but the JS heap grew by 9.39 MiB.
+The [maintenance review](performance/transfer_ownership_20261231.md#maintenance-decisions)
+includes updated change history, cache lifetimes and scoped coverage.
+Revisit the risk register after the speed decisions.
 Repeat C1 on the dedicated GPU with the same provider on both sides.
 Verify first draw and pick, the visible response to cancellation, late
 events and renderer disposal with binary delivery and fallback.

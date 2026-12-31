@@ -7277,3 +7277,25 @@ copies, local checks, failure witnesses and bounded launch recipes.
 Follow the [replay notes](performance/navigation_recovery_20261231.md#replay)
 before using the scripts. Browser profiles, environments, temporary
 builds and Jupyter server files are disposable.
+
+## December 31 transfer ownership
+
+The [transfer and Studio study](performance/transfer_ownership_20261231.md)
+uses `qualification/pre-1.0/2026-12-31-transfer-ownership/`. It covers
+the 181L tab, camera and selection probes, six ordinary HP35 launches,
+interrupted delivery and JSON recovery, 30 JupyterLab recovery cycles
+and the maintenance controls. Run from this checkout in `MolI_dev@3.14`.
+
+```bash
+set -eo pipefail
+root=/fast_data_2/MolI/molsysviewer/local_data
+rel=qualification/pre-1.0/2026-12-31-transfer-ownership
+R="$root/$rel"
+grep -F "  $rel/SHA256SUMS" devguide/development_data.sha256 | (cd "$root" && sha256sum -c -)
+(cd "$R" && sha256sum -c --quiet SHA256SUMS)
+PYTHONPATH="$PWD" python -B "$R/verify.py.txt" | cmp - "$R/summary.json"
+```
+
+See the [replay](performance/transfer_ownership_20261231.md#replay)
+for fresh runs. The receipt keeps two diagnostics without positive
+SM samples separate from their qualified repeats.

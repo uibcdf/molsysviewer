@@ -940,3 +940,13 @@ It checks the two-query limit, both response orders, an older reply
 for the same frame, and the final plot seek receipt. The
 [trajectory receiver](../devtools/benchmarks/trajectory_receiving.py)
 also checks both keyboard directions after the 102 pointer samples.
+
+### Binary structure receiver unit guard
+
+Use `molsysviewer/js/tests/unit/array-native-stream.test.ts` for
+transfer isolation. The unit index imports the real receiver tests.
+From `molsysviewer/js`, run `npm run build:test:js` followed by
+`node --test --test-name-pattern=array-native tests/unit/dist-index.js`.
+Check that foreign messages preserve the two original coordinate chunks,
+retired callbacks deliver no verdict and a current load failure reaches
+Python. The sender checks are in `tests/test_structure_transfer.py`.

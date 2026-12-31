@@ -13,7 +13,7 @@ separate. These two steps precede the human walkthrough and editorial review.
 | Step | Starts from | Finish with | State |
 | --- | --- | --- | --- |
 | 1. [Speed](#1-speed-across-workflows) | Clean G5 revision, checked runtime, proposed scope and named comparison inputs | Results by operation and host, fixes with matched measurements and an explicit disposition for every miss | C5 replayed. [P1](performance/startup_20261228.md) and [P2](performance/startup_20261228.md#ordered-atom-identity) in progress |
-| 2. [Maintenance](#2-maintenance-risk) | Step 1 output, including any optimizations and remaining experimental paths | Reviewed ownership and risk register, targeted simplifications, preserved scientific contracts and repeated timings for affected workflows | Waiting for step 1 |
+| 2. [Maintenance](#2-maintenance-risk) | Step 1 output, including any optimizations and remaining experimental paths | Reviewed ownership and risk register, targeted simplifications, preserved scientific contracts and repeated timings for affected workflows | [Scoped review in progress](performance/transfer_ownership_20261231.md#maintenance-decisions). Final decision follows step 1 |
 
 Record the revision, input, result, counterexample or missing evidence,
 owner and next action for every row below. Keep long receipts with
@@ -85,9 +85,14 @@ and freeze fixes, the M1 history replay, ownership paths and three M4
 rehearsals. The [navigation and recovery study](performance/navigation_recovery_20261231.md)
 verified the spatial query inside JupyterLab, fixed a rapid return
 to the same frame and compared 60 MSVP cycles with three controls.
-Continue with the heap trend, the cold tab target, physical C1 and
-visible presentation. Recheck the affected
-paths and complete M2, M3 and M5 before the final decision.
+The [transfer and Studio study](performance/transfer_ownership_20261231.md)
+verified HP35 on Vulkan, cancellation, replacement, JSON fallback,
+the camera restore, Studio refreshes and weak ownership across 30 cycles.
+It includes the M1 update, M2 and M3 ownership and cache decisions and
+the M5 fix for [#440](archive/binary_transfer_ownership.md). Continue with
+the cold tab target, replacement latency, JupyterLab retaining paths,
+physical C1 and visible presentation. Recheck the affected paths and
+remaining risks after deciding the speed exceptions.
 
 The [P3 181L profile](performance/interaction_181l_20261229.md)
 checks picks and camera moves on software with Studio closed.
@@ -124,8 +129,9 @@ precedes the draw. The [one-atom probe](archive/first_selection_vulkan_context_l
 isolated the mask draw in the unmodified native renderer.
 [The #433 correction](archive/first_selection_vulkan_context_loss.md#resolution)
 preserves the context and both capture replies on headless Vulkan.
-Compare cold and warm selection on the corrected build before
-attributing the remaining latency.
+[Six cold and warm runs](performance/transfer_ownership_20261231.md#first-selection)
+preserved all marked draws. Keep the first-use path free of a mandatory
+warm-up. Measure sustained input separately.
 For fresh measurements [verify the unit provider](units_and_quantities.md#checking-the-unit-provider)
 before and after loading a structure. Keep earlier inputs separate.
 Keep event delivery and frame scheduling separate from native work.

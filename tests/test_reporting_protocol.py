@@ -68,6 +68,7 @@ GROUP_PANEL_UNIT_GUARD = "molsysviewer/js/tests/unit/group-panel.test.ts"
 ADDON_PANEL_UNIT_GUARD = "molsysviewer/js/tests/unit/addon-panel-lifecycle.test.ts"
 STATE_HANDLER_UNIT_GUARD = "molsysviewer/js/tests/unit/state-handler.test.ts"
 FRAME_READINESS_UNIT_GUARD = "molsysviewer/js/tests/unit/viewer-controller-message-refresh.test.ts"
+STREAM_UNIT_GUARD = "molsysviewer/js/tests/unit/array-native-stream.test.ts"
 MESSAGE_TOLL_GUARD = "molsysviewer/js/tests/perf/message-toll.perf.ts"
 
 
@@ -93,7 +94,13 @@ def validate_guard(root: Path, selector: str) -> list[str]:
         ):
             return []
         return [f"guard {selector!r} does not resolve to test:perf"]
-    if selector in {GROUP_PANEL_UNIT_GUARD, ADDON_PANEL_UNIT_GUARD, STATE_HANDLER_UNIT_GUARD, FRAME_READINESS_UNIT_GUARD}:
+    if selector in {
+        GROUP_PANEL_UNIT_GUARD,
+        ADDON_PANEL_UNIT_GUARD,
+        STATE_HANDLER_UNIT_GUARD,
+        FRAME_READINESS_UNIT_GUARD,
+        STREAM_UNIT_GUARD,
+    }:
         js_root = root / "molsysviewer/js"
         try:
             entry = (root / selector).read_text(encoding="utf-8")
@@ -103,6 +110,13 @@ def validate_guard(root: Path, selector: str) -> list[str]:
         except (OSError, ValueError, KeyError) as error:
             return [f"guard {selector!r} cannot be indexed: {error}"]
         owner_requirements = {
+            STREAM_UNIT_GUARD: (
+                'from "../../src/messages/array-native-stream";' in entry,
+                "new ArrayNativeStreamReceiver(" in entry,
+                "cannot drop a partial popup transfer" in entry,
+                "retires outstanding completion even on generation reuse" in entry,
+                'import "./array-native-stream.test";' in index,
+            ),
             GROUP_PANEL_UNIT_GUARD: (
                 'import { GroupPanel } from "../../src/ui/group-panel";' in entry,
                 'test("GroupPanel test DOM resolves scoped options and preserves prepend order"' in entry,
@@ -116,8 +130,8 @@ def validate_guard(root: Path, selector: str) -> list[str]:
             FRAME_READINESS_UNIT_GUARD: (
                 'import { MolSysViewerController } from "../../src/managers/viewer-controller";' in entry,
                 'test("a frozen region still needs its outstanding frame reply before capture"' in entry,
-                'assert.equal(controller.areFrameProjectionsCurrent(2), false);' in entry,
-                'assert.equal(controller.areFrameProjectionsCurrent(2), true);' in entry,
+                "assert.equal(controller.areFrameProjectionsCurrent(2), false);" in entry,
+                "assert.equal(controller.areFrameProjectionsCurrent(2), true);" in entry,
                 'import "./viewer-controller-message-refresh.test";' in index,
             ),
             STATE_HANDLER_UNIT_GUARD: (
