@@ -142,10 +142,15 @@ All 330 paced camera changes matched, with draw intervals of 21.6–23.1 ms
 at p95. JupyterLab retained disposed comms and detached outputs even in
 the nested control without MolSysViewer. The 50 molecular controllers
 and sampled coordinate buffers were released. Keep #396 open.
-Next, isolate the three [failed Vulkan launches](pending_bugs/vulkan_collection_activation.md)
-and profile which program variants a cold scene needs before its first
-draw. Repeating the lookup after the first query per program took only
-about 5 ms in total at the median. Leave that path uncached.
+The [tab recovery study](performance/tab_recovery_20261231.md) fixed
+[#443](archive/collection_draw_context.md) and verified disposal of
+all three rejected canvases. Five first-switch failures involved GPU
+process replacement. A two-canvas control also failed without Mol*
+or JupyterLab. Both browser routes remain affected in the notebook.
+Next repeat [#442](pending_bugs/vulkan_collection_activation.md) on the
+connected display. Keep the cold activation target open. Leave the
+location path uncached and the depth programs enabled. Only two
+cylinder depth variants linked without observed use on 181L.
 The [maintenance review](performance/transfer_ownership_20261231.md#maintenance-decisions)
 includes updated change history, cache lifetimes and scoped coverage.
 Revisit the risk register after the speed decisions.

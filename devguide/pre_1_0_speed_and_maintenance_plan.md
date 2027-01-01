@@ -95,8 +95,15 @@ P2 sender correction for [#441](archive/python_transfer_replacement.md),
 P3 paced camera draws, P6 cold program queries and P8 surviving comm
 paths in both molecular and nested outputs. Three M4 challenges caught
 the loss of endpoint ownership, scene order and failed chunk isolation.
-Continue with [#442](pending_bugs/vulkan_collection_activation.md),
-the cold activation target, physical C1 and visible presentation.
+The [P3, P6 and P8 follow-up](performance/tab_recovery_20261231.md)
+closed [#443](archive/collection_draw_context.md) and checked 90
+completed switches and 276 changed poses. Five additional starts
+lost the active context when the browser GPU process changed.
+The compositor experiment did not prevent that loss. Keep the
+current depth passes and the three launch results separate.
+Continue with the small [#442](pending_bugs/vulkan_collection_activation.md)
+control on the connected display, the cold activation target, physical
+C1 and visible presentation.
 Recheck #396 after upstream changes. Review the affected paths and
 remaining risks after deciding the speed exceptions.
 

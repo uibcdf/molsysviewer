@@ -7324,3 +7324,30 @@ Follow the [replay](performance/replacement_20261231.md#replay) for
 fresh trials. Driver paths point to temporary directories that were
 retired after verification. Keep raw JupyterLab heaps and browser
 profiles out of shared data.
+
+## December 31 tab recovery
+
+The [cold tab recovery study](performance/tab_recovery_20261231.md)
+uses product `351ed8fff8850bb2d66167f5e35416079dffed4a` and receiver
+`1b20396341618f928d8725478e802c188c3ea02c`. Its 214 files include
+successful and failed launches, program analysis, controlled context
+loss and weak references. Replay in `MolI_dev@3.14` from the checkout.
+The two earlier series supply the original program traces and 181L
+reference packets.
+
+```bash
+set -eo pipefail
+root=/fast_data_2/MolI/molsysviewer/local_data
+for name in 2026-12-30-tab-programs 2026-12-31-replacement 2026-12-31-tab-recovery; do
+    rel=qualification/pre-1.0/$name
+    grep -F "  $rel/SHA256SUMS" devguide/development_data.sha256 | (cd "$root" && sha256sum -c -)
+    (cd "$root/$rel" && sha256sum -c --quiet SHA256SUMS)
+done
+R="$root/qualification/pre-1.0/2026-12-31-tab-recovery"
+PYTHONPATH="$PWD" python -B "$R/verify.py.txt" | cmp - "$R/summary.json"
+```
+
+Use the [replay procedure](performance/tab_recovery_20261231.md#replay)
+for fresh trials. Driver copies document the run settings and refer
+to retired scratch directories. Keep raw JupyterLab and browser logs
+out of the shared receipt.

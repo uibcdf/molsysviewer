@@ -25,13 +25,26 @@ and process result from each in the [shared receipt](../development_data.md#dece
 | tabA | WebGL reported a lost context before renderer verification. | Whether Chromium reset the GPU process, a controller retired, or a different condition caused the loss. |
 | paced2 | The first B tab did not become selected within 35 seconds. | The active controller, first missing event and context state during the wait. |
 
-Use the [replay](../performance/replacement_20261231.md#replay) in
-fresh sessions. Compare the standard and instrumented stage observers.
-Record context events, selected tab, active surface, controller count
-and browser process state at the first failure. The [driver](../../tests/_jupyter_viewer_collection.mjs)
-now reports an explicit renderer failure and collects the selection
-diagnostic on a timeout. Two subsequent successes had empty event logs.
-They leave all three earlier observations open.
+## December 31 follow-up
+
+Five fresh [failed switches](../performance/tab_recovery_20261231.md#vulkan-on-ixtlilton)
+recorded a lost active context and a new GPU process. Four included
+Chromium diagnostics showing an allocation failure in ANGLE Vulkan.
+The two with the new browser observer confirmed that A remained
+selected, attached and lost during the wait for B. Keep the three
+earlier observations separate. Their logs lack this process evidence.
+
+The [two-canvas reproducer](../../devtools/benchmarks/tab_contexts.mjs)
+can lose the first context before uploading a buffer. Removing the
+compositor flags passed that small control but still failed twice
+in JupyterLab. Keep both routes explicit. The correction to
+[incoming draw rejection](../archive/collection_draw_context.md)
+protects a healthy outgoing canvas. It cannot restore a lost device.
+
+Next compare the same browser with the dedicated display attached.
+Run the [small control first](../performance/tab_recovery_20261231.md#replay).
+Preserve the first GL error and process identity, then compare a
+fresh browser build on the same adapter if the loss persists.
 
 Do not pool these failures, disable GPU identity checks, extend the
 deadline or retry silently. Recheck the same steps on the connected

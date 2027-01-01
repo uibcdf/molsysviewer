@@ -1,5 +1,6 @@
 # Archived implementation plans
 
+- [Forgejo #443 · Lost collection canvas](collection_draw_context.md) — An incoming canvas must stay live through its draw acknowledgement before the active view can change.
 - [Forgejo #441 · Python transfer replacement](python_transfer_replacement.md) — Only the current endpoint and projection can begin a load, abandon its buffers or fall back to JSON.
 - [Forgejo #440 · Binary transfer ownership](binary_transfer_ownership.md) — Only the current transfer can deliver a verdict, even after cancellation, popup retirement and generation reuse.
 - [Forgejo #439 · Rapid plot returns](rapid_plot_returns.md) — A settled frame requires the last plot intent and the last dynamic membership to agree, including a return to the same frame.
