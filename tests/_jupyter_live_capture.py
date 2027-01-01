@@ -559,7 +559,6 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
                 "view.annotations.add('Capture control', atom_indices=[0], tag='capture-label')",
                 "_coordinates = msv.pyunitwizard.get_value(view.get_coordinates(), to_unit='angstrom').copy()",
                 f"_output = Path({str(output / 'notebooks')!r})",
-                f"_documented_live_state = {_documented_live_state(root)!r}",
                 "def inspect_file(name, kind):",
                 "    path = _output / name",
                 "    if kind == 'state':",
@@ -867,6 +866,11 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
                 }
                 for index, source in enumerate(cells)
             ]
+        # Only the original setup cell runs the documented save. Collection
+        # and benchmark notebooks replace it and can run in a source export.
+        setup = notebook["cells"][0]
+        if setup["id"] == "capture-setup":
+            setup["source"].insert(0, f"_documented_live_state = {_documented_live_state(root)!r}\n")
         (output / "notebooks/capture.ipynb").write_text(json.dumps(notebook))
         with (output / "server.log").open("w") as log:
             (output / "server.log").chmod(0o600)

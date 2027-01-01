@@ -12,6 +12,7 @@ from devtools.benchmarks.opening_baseline import (
     WEBGL_LIMIT,
     _check_framing,
     _launch,
+    _tab_gpu,
     cold_switches,
     phase_times,
     summarize_hp35,
@@ -221,6 +222,58 @@ def test_gpu_stage_diagnostics_require_matching_profile_and_renderer(tmp_path):
         _launch(tmp_path, tabs=True, stages=True)
     with pytest.raises(ValueError, match="profile"):
         _launch(tmp_path, tabs=True)
+
+
+@pytest.mark.parametrize(
+    "fault",
+    [
+        "route",
+        "restart",
+        "failure",
+        "no_pid",
+        "lost",
+        "controller",
+        "count",
+        "selection",
+        "event",
+        "missing_event",
+        "missing_log",
+    ],
+)
+def test_vulkan_receipt_requires_the_same_gpu_and_an_intact_final_surface(tmp_path, fault):
+    report = {"vulkanRoute": "angle", "draws": [{"trace": {"target": "A"}}]}
+    canvas = dict(view="A", controller="A", lost=False)
+    surface = dict(controllers=31, active="A", selected="A", canvases=[canvas], events=[])
+    health = dict(route="angle", stage="complete", initial=[887], final=[887], surface=surface)
+    source = tmp_path / "tab-health.json"
+    source.write_text(json.dumps(health))
+    (tmp_path / "contexts.json").write_text("[]")
+    assert _tab_gpu(tmp_path, report) == "angle"
+    if fault == "route":
+        report["vulkanRoute"] = "compositor"
+    elif fault == "restart":
+        health["final"] = [888]
+    elif fault == "failure":
+        (tmp_path / "tab-failure.json").write_text("{}")
+    elif fault == "missing_log":
+        (tmp_path / "contexts.json").unlink()
+    elif fault == "no_pid":
+        health.update(initial=[], final=[])
+    elif fault == "lost":
+        canvas["lost"] = True
+    elif fault == "controller":
+        canvas["controller"] = "B"
+    elif fault == "count":
+        surface["controllers"] = 30
+    elif fault == "selection":
+        surface["selected"] = "B"
+    else:
+        surface["events"].append(dict(type="webglcontextlost", active=False, attached=True))
+        if fault == "event":
+            (tmp_path / "contexts.json").write_text(json.dumps(surface["events"]))
+    source.write_text(json.dumps(health))
+    with pytest.raises(ValueError):
+        _tab_gpu(tmp_path, report)
 
 
 def test_cold_stages_follow_the_clicked_tab_and_previous_controller(switches):

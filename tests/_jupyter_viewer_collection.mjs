@@ -8,7 +8,7 @@ const config = JSON.parse(await readFile(settings, 'utf8'));
 const output = dirname(settings);
 const { chromium } = createRequire(`${config.viewer_root}/molsysviewer/js/package.json`)('playwright');
 const errors = [];
-let browser, stage = 'launch';
+let browser, tabHealth, stage = 'launch';
 try {
     const useVulkan = process.env.MOLSYSVIEWER_COLLECTION_VULKAN === '1';
     const windows = useVulkan &&
@@ -18,12 +18,14 @@ try {
     const gpu = config.profile === 'collection-budget' || config.profile === 'collection-gpu-stages';
     const stages = config.profile === 'collection-stages' || config.profile === 'collection-gpu-stages';
     const timed = gpu || stages;
+    const tabGPU = vulkan || timed ? await import('./_jupyter_tab_gpu.mjs') : null;
+    const route = gpu && stages ? process.env.MOLSYSVIEWER_TAB_VULKAN ?? 'compositor' : 'compositor';
     browser = await chromium.launch({ headless: true, executablePath: process.env.PW_CHROMIUM_BIN || undefined,
-        args: vulkan ? ['--enable-gpu', '--use-gl=angle', '--use-angle=vulkan', '--enable-features=Vulkan',
-            '--disable-vulkan-surface', '--disable-software-rasterizer']
+        args: vulkan ? tabGPU.tabVulkanArgs(route)
             : gpu ? ['--use-gl=angle', '--use-angle=gl-egl', '--disable-software-rasterizer']
             : ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
     const page = await browser.newPage({ viewport: timed ? { width: 1920, height: 1080 } : { width: 1440, height: 1050 } });
+    if (gpu && stages) tabHealth = await tabGPU.watchTabGPU(browser, page, route);
     const observer = windows ? await (await import('./_jupyter_collection_windows.mjs')).observeWindows(page, output) : null;
     if (stages) {
         const { installTabClock } = await import('./_jupyter_collection_stages.mjs');
@@ -34,7 +36,7 @@ try {
         await page.addInitScript({ path: `${config.viewer_root}/devtools/e2e/comparison-hit.js` });
     }
     page.on('pageerror', error => errors.push([stage, String(error), String(error.cause ?? '')].join(' ')));
-    await page.addInitScript(({ lifetime, timed, stages, gpuLifetime }) => {
+    await page.addInitScript(({ lifetime, timed, stages, gpuLifetime, recovery }) => {
         if (gpuLifetime) window.lifetimeRenderers = [];
         if (stages) {
             window.tabContextEvents = [];
@@ -61,7 +63,7 @@ try {
         // Jupyter can keep a detached output node alive. Neither the lifetime
         // list nor a lookup through that DOM node may own its controller.
         const controllers = new WeakMap();
-        window.collectionControllers = timed ? {
+        window.collectionControllers = timed || recovery ? {
             get: node => controllers.get(node)?.deref(),
             set: (node, controller) => controllers.set(node, new WeakRef(controller)),
         } : controllers;
@@ -78,6 +80,9 @@ try {
                     window.loseNextCanvas = undefined;
                     const lose = () => {
                         const gl = this.plugin.canvas3d.webgl.gl;
+                        (window.failedMounts ??= []).push({
+                            controller: new WeakRef(this), canvas: new WeakRef(gl.canvas), gl: new WeakRef(gl),
+                        });
                         gl.getExtension('WEBGL_lose_context').loseContext();
                         if (gl.isContextLost()) window.contextLost = loss;
                     };
@@ -136,7 +141,8 @@ try {
                 if (stages) window.traceCollection(Controller);
             },
         });
-    }, { lifetime: config.profile === 'collection-lifetime', timed, stages, gpuLifetime });
+    }, { lifetime: config.profile === 'collection-lifetime', timed, stages, gpuLifetime,
+        recovery: config.profile === 'viewer-collection' });
     await page.goto(`http://127.0.0.1:${config.port}/lab/tree/capture.ipynb?token=${config.token}`,
         { waitUntil: 'domcontentloaded' });
     const cell = index => page.locator('.jp-NotebookPanel:visible .jp-Cell').nth(index);
@@ -483,6 +489,7 @@ try {
         const heapBytes = async () => (await heap.send('Performance.getMetrics')).metrics
             .find(row => row.name === 'JSHeapUsedSize').value;
         const inputs = JSON.parse(await readFile(`${output}/baseline-inputs.json`, 'utf8'));
+        stage = 'initial tab A';
         await execute(0);
         await assertOutput(0, 'A', 0, 1441);
         const surface = () => page.evaluate(traceStages => {
@@ -516,17 +523,7 @@ try {
             try {
                 await assertOutput(0, name, 0, 1441);
             } catch (error) {
-                const diagnostic = await page.evaluate(() => {
-                    const host = document.querySelector('[data-active-view-id]');
-                    return {
-                        events: window.tabContextEvents,
-                        controllers: window.retiredControllers.length,
-                        selected: document.querySelector('[role="tab"][data-view-id][aria-selected="true"]')?.textContent,
-                        active: [...(host?.children ?? [])].some(node =>
-                            node.dataset.molsysviewerCollectionCanvas === host.dataset.activeViewId),
-                    };
-                }).catch(() => null);
-                console.error('Tab activation failed', diagnostic);
+                if (!tabHealth) console.error('Tab activation failed', await tabGPU.tabSurface(page));
                 throw error;
             }
             const sample = await surface();
@@ -556,11 +553,22 @@ try {
             const orbit = await observeSustainedOrbit(page, { viewer: ids.A, sites: witnesses.A.sites });
             await writeFile(`${output}/orbit.json`, JSON.stringify(orbit));
         }
+        if (tabHealth) {
+            const health = await tabHealth('complete');
+            await writeFile(`${output}/tab-health.json`, JSON.stringify(health));
+            assert.equal(health.initial.length, 1);
+            assert.deepEqual(health.final, health.initial, 'The GPU process restarted');
+            assert.equal(health.surface?.active, ids.A);
+            assert.equal(health.surface.selected, ids.A);
+            assert.equal(health.surface.controllers, 31);
+            assert.deepEqual(health.surface.canvases, [{ view: ids.A, controller: ids.A, lost: false }]);
+        }
         if (stages) {
             const events = await page.evaluate(() => window.tabContextEvents);
             await writeFile(`${output}/contexts.json`, JSON.stringify(events));
-            assert.deepEqual(events.filter(row => row.active && row.type === 'webglcontextlost'), []);
+            assert.deepEqual(events.filter(row => (row.active || row.attached) && row.type === 'webglcontextlost'), []);
         }
+        stage = 'collection cleanup';
         await clear(0);
         await execute(1);
         await cell(1).getByText('TABS_RELEASED', { exact: true }).waitFor();
@@ -578,6 +586,7 @@ try {
         const withinLimit = draws.length === 30 && draws.every(row => row.bytes <= limit && (stages || row.ms <= 7732.12));
         await writeFile(`${output}/observations.json`, JSON.stringify({renderer, limit, draws, kernel, retained, witnesses,
             heap: { opened, closed }, viewport: page.viewportSize(), chrome: browser.version(),
+            ...(tabHealth ? { vulkanRoute: route } : {}),
             outcome: withinLimit ? (stages ? 'diagnostic' : 'passed') : 'budget_exceeded'}));
     } else if (config.profile === 'collection-popups' || mixed) {
         const confirm = async (index, marker) => {
@@ -1018,6 +1027,21 @@ try {
         window.collectionControllers.get(node).getCameraSnapshot());
     assert.deepEqual(camera.position, [0, 0, 45]);
     await assertOutput(8, 'Pentalanine', 2, 62, false);
+    stage = 'release all three rejected collection canvases';
+    const inspector = await page.context().newCDPSession(page);
+    let remaining;
+    try {
+        for (const delay of [0, 250, 1000, 4000]) {
+            if (delay) await page.waitForTimeout(delay);
+            await inspector.send('HeapProfiler.collectGarbage');
+            remaining = await page.evaluate(() => window.failedMounts.map(row =>
+                Object.keys(row).filter(key => row[key].deref())));
+            if (remaining.every(fields => !fields.length)) break;
+        }
+    } finally {
+        await inspector.detach();
+    }
+    assert.deepEqual(remaining, [[], [], []]);
     stage = 'one active playback clock for the pinned and collection outputs';
     await execute(14);
     await cell(14).getByText('PLAYING', { exact: true }).waitFor();
@@ -1053,10 +1077,15 @@ try {
     assert.deepEqual(errors, []);
     await writeFile(`${output}/observations.json`, JSON.stringify({ outcome: 'passed', frames: [0, 2, 0],
         pinned: true, follower: true, redisplayed: true, transferred: true, cancelled: true, capture_cells: [6],
-        failed_restore: true, losses, retried_frame: 5, playback_clocks: 1 }));
+        failed_restore: true, losses, remaining, retried_frame: 5, playback_clocks: 1 }));
     }
     if (observer) await observer.finish();
 } catch (error) {
+    if (tabHealth) {
+        const diagnostic = await tabHealth(stage);
+        await writeFile(`${output}/tab-failure.json`, JSON.stringify(diagnostic));
+        console.error('Tab check failed', diagnostic);
+    }
     console.error(stage, error, errors);
     process.exitCode = 1;
 } finally {

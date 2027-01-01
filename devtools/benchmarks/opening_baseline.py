@@ -277,6 +277,49 @@ def tab_intervals(rows):
         yield intervals
 
 
+def _tab_gpu(folder, report):
+    """Validate the same active canvas and GPU process at the end of the tab series."""
+    route = report.get("vulkanRoute")
+    _require(
+        (folder / "tab-health.json").is_file()
+        and (folder / "contexts.json").is_file()
+        and not (folder / "tab-failure.json").exists(),
+        "Incomplete Vulkan tab observation",
+    )
+    health = _read(folder / "tab-health.json")
+    events = _read(folder / "contexts.json")
+    _require(
+        route in ("compositor", "angle") and health["route"] == route and health["stage"] == "complete",
+        "Incomplete Vulkan tab observation",
+    )
+    _require(
+        len(health["initial"]) == 1
+        and type(health["initial"][0]) is int
+        and health["initial"][0] > 0
+        and health["initial"] == health["final"],
+        "Missing or restarted GPU process",
+    )
+    surface = health["surface"]
+    target = report["draws"][-1]["trace"]["target"]
+    _require(
+        surface["controllers"] == SWITCHES + 1
+        and surface["selected"] == surface["active"] == target
+        and len(surface["canvases"]) == 1,
+        "Unexpected active tab",
+    )
+    canvas = surface["canvases"][0]
+    _require(
+        canvas["controller"] == canvas["view"] == target and canvas["lost"] is False,
+        "Lost or misassigned tab canvas",
+    )
+    _require(
+        surface["events"] == events
+        and not any(e["type"] == "webglcontextlost" and (e["active"] or e["attached"]) for e in events),
+        "Inconsistent context events or loss on an attached canvas",
+    )
+    return route
+
+
 def _launch(folder: Path, *, tabs, stages=False, gpu_stages=False):
     cmd = _read(folder / "command-result.json")
     inputs = _read(folder / "baseline-inputs.json")
@@ -310,6 +353,10 @@ def _launch(folder: Path, *, tabs, stages=False, gpu_stages=False):
         "runtime": inputs["runtime"],
         "modules": {k: v[1] for k, v in inputs["modules"].items()},
     }
+    if gpu_stages and (
+        "vulkanRoute" in report or (folder / "tab-health.json").exists() or (folder / "tab-failure.json").exists()
+    ):
+        identity["vulkan_route"] = _tab_gpu(folder, report)
     peaks = cmd["peak_bytes"]
     _require(all(peaks[k] > 0 for k in ("samples", "process_rss", "browser_rss", "tree_rss")), "Missing RSS samples")
     viewport = report["viewport"]
@@ -420,6 +467,11 @@ def summarize_stages(root: Path, *, gpu=False, work=False):
         orbit = _read(root / "orbit.json")
         _require(orbit["viewer"] == report["draws"][-1]["trace"]["target"], "Orbit belongs to a different view")
         result["orbit"] = summarize_orbit(orbit, report["witnesses"]["A"]["camera"])
+        # A short but correct drag is useful for diagnosis. It cannot establish the p95 target.
+        result["orbit_intervals"] = {
+            "count": len(orbit["draws"]) - 1,
+            "enough_for_comparison": len(orbit["draws"]) - 1 >= 100,
+        }
     return result
 
 

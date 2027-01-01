@@ -21,6 +21,7 @@ def orbit():
         before=camera(0),
         after=camera(0),
         dpr=1,
+        width=1488,
         height=480,
         commanded=path,
         inputs=[dict(time=16 * i + 1, stamp=16 * i, x=x, y=0) for i, x in enumerate(path)],
@@ -79,6 +80,32 @@ def test_invalid_clock_or_repeated_camera_cannot_be_counted_as_movement(orbit):
     del orbit["sent"]
     orbit["draws"] = orbit["draws"][23::24]
     with pytest.raises(ValueError, match="Repeated camera"):
+        summarize_orbit(orbit, orbit["before"])
+
+
+@pytest.mark.parametrize(
+    "fault", ["width", "axis", "time", "origin", "draw", "offset", "command", "vector", "nonfinite"]
+)
+def test_orbit_rejects_invalid_surface_geometry_and_nonphysical_clock(orbit, fault):
+    if fault == "width":
+        orbit["width"] = 1008
+    elif fault == "axis":
+        orbit["before"]["up"] = [0, 0, 1]
+    elif fault == "time":
+        orbit["inputs"][5]["time"] = True
+    elif fault == "origin":
+        orbit["inputs"][0]["stamp"] = 2
+    elif fault == "draw":
+        orbit["draws"][9]["time"] = float("inf")
+    elif fault == "offset":
+        orbit["inputs"][1]["y"] = False
+    elif fault == "command":
+        orbit["commanded"][0] = False
+    elif fault == "vector":
+        orbit["draws"][0]["camera"]["up"][1] = True
+    else:
+        orbit["draws"][0]["camera"]["up"][2] = float("nan")
+    with pytest.raises(ValueError):
         summarize_orbit(orbit, orbit["before"])
 
 

@@ -7,6 +7,10 @@ from statistics import median
 import numpy as np
 
 
+def _number(value):
+    return type(value) in (int, float) and isfinite(value)
+
+
 def _distribution(values):
     values = sorted(values)
     if not values or any(not isfinite(t) or t < 0 for t in values):
@@ -17,7 +21,10 @@ def _distribution(values):
 def _matches(camera, initial, offset):
     # Mol* rotates both the eye vector and up around the screen vertical.
     # The saved 181L up vector is not perpendicular to its line of sight.
-    if camera.keys() != initial.keys() or len(camera["position"]) != 3:
+    if camera.keys() != initial.keys() or any(
+        not isinstance(vector, list) or len(vector) != 3 or not all(map(_number, vector))
+        for vector in (camera.get("position"), camera.get("up"), camera.get("target"))
+    ):
         return False
     if dict(camera, position=initial["position"], up=initial["up"]) != initial:
         return False
@@ -42,17 +49,28 @@ def summarize_orbit(report, initial):
     """Keep delivery, camera changes and drawing distinct from display presentation."""
     xs = [6 * (12 - abs(i % 24 - 12)) for i in range(121)]
     inputs, draws = report["inputs"], report["draws"]
-    if (report["dpr"], report["height"]) != (1, 480) or report["commanded"] != xs:
+    size = report["dpr"], report.get("width"), report["height"]
+    if (
+        not all(map(_number, size))
+        or size != (1, 1488, 480)
+        or report["commanded"] != xs
+        or not all(map(_number, report["commanded"]))
+    ):
         raise ValueError("Changed orbit sequence or viewport")
-    if report["before"] != initial or not _matches(report["after"], initial, 0):
+    if report["before"] != initial or not all(_matches(report[key], initial, 0) for key in ("before", "after")):
         raise ValueError("Orbit did not start and finish at the saved camera")
+    if any(
+        not all(_number(row[k]) for k in ("time", "stamp", "x", "y")) or not 0 <= row["stamp"] <= row["time"]
+        for row in inputs
+    ) or any(not _number(row["time"]) for row in draws):
+        raise ValueError("Invalid orbit event coordinates or clock")
     points = [(row["x"], row["y"]) for row in inputs]
     requested = [(x, 0) for x in xs]
     if "sent" in report:
         # Chromium may combine pointer moves before delivery. Require an
         # ordered subsequence and both endpoints, keeping the counts separate.
         sent = report["sent"]
-        if len(sent) != len(xs) - 1 or not all(isfinite(t) and t >= 0 for t in sent):
+        if len(sent) != len(xs) - 1 or not all(_number(t) and t >= 0 for t in sent):
             raise ValueError("Incomplete orbit command clock")
         if any(a >= b for a, b in pairwise(sent)):
             raise ValueError("Nonmonotonic orbit command clock")
