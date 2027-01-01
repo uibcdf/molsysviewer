@@ -92,8 +92,10 @@ from molsysviewer.viewer.frontend_requests import FrontendRequestError
 reference.player.go_to_structure(5)
 reference.camera.set_snapshot({'position': [0, 0, 45], 'target': [0, 0, 0], 'up': [0, 1, 0]})
 try:
-    await destination.activate_view_async(reference)
-except FrontendRequestError:
+    await destination.activate_view_async(reference, timeout=10.0)
+except FrontendRequestError as error:
+    assert "renderer_refused" in str(error), str(error)
+    assert destination._presentation._pending is None
     assert destination.active_view is B and B.player.index == 2
 else:
     raise AssertionError('A lost canvas committed its switch')

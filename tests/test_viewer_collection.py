@@ -525,6 +525,7 @@ def test_collection_switch_and_redisplay_in_jupyterlab(tmp_path):
         "cancelled": True,
         "capture_cells": [6],
         "failed_restore": True,
+        "losses": ["before", "drawn", "waiting"],
         "retried_frame": 5,
         "playback_clocks": 1,
     }

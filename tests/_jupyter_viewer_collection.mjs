@@ -74,11 +74,18 @@ try {
                 if (!Controller) return;
                 const draw = Controller.prototype.waitForCollectionDraw;
                 Controller.prototype.waitForCollectionDraw = async function (frame, atoms, signal, camera) {
-                    if (window.loseNextCanvas) {
-                        window.loseNextCanvas = false;
+                    const loss = window.loseNextCanvas;
+                    window.loseNextCanvas = undefined;
+                    const lose = () => {
                         const gl = this.plugin.canvas3d.webgl.gl;
                         gl.getExtension('WEBGL_lose_context').loseContext();
-                        window.contextLost = gl.isContextLost();
+                        if (gl.isContextLost()) window.contextLost = loss;
+                    };
+                    if (loss === 'before') lose();
+                    if (loss === 'waiting') {
+                        // No future didDraw can tell the client this context is lost.
+                        this.plugin.canvas3d.pause(true);
+                        queueMicrotask(lose);
                     }
                     if (window.holdNextDraw) {
                         window.holdNextDraw = false;
@@ -91,6 +98,7 @@ try {
                         window.drawing = true;
                     }
                     const applied = await draw.call(this, frame, atoms, signal, camera);
+                    if (loss === 'drawn') lose();
                     if (lifetime && applied === 1) {
                         const { radius, radiusMax } = this.getCameraSnapshot();
                         window.drawnRadii.push([radius, radiusMax]);
@@ -988,12 +996,20 @@ try {
     await execute(11);
     await cell(11).getByText('CAPTURE_CONFIRMED', { exact: true }).waitFor();
     assert.deepEqual(await page.evaluate(() => window.captures), [6]);
-    stage = 'failed restoration of a hidden edited view';
-    await page.evaluate(() => { window.loseNextCanvas = true; });
-    await execute(12);
-    await cell(12).getByText('RESTORE_REJECTED', { exact: true }).waitFor();
-    assert.ok(await page.evaluate(() => window.contextLost));
-    await assertOutput(6, 'Pentalanine', 2, 62);
+    const losses = ['before', 'drawn', 'waiting'];
+    const original = await cell(6).locator('[data-active-view-id]').getAttribute('data-active-view-id');
+    for (const loss of losses) {
+        stage = 'reject lost tab canvas ' + loss;
+        await page.evaluate(value => { window.loseNextCanvas = value; window.contextLost = null; }, loss);
+        await run(12, 'RESTORE_REJECTED');
+        assert.equal(await page.evaluate(() => window.contextLost), loss);
+        await assertOutput(6, 'Pentalanine', 2, 62);
+        const viewport = cell(6).locator('[data-active-view-id]');
+        assert.equal(await viewport.getAttribute('data-active-view-id'), original);
+        assert.equal(await viewport.locator('[data-molsysviewer-collection-canvas]').count(), 1);
+        assert.ok(await viewport.locator('[data-molsysviewer-canvas-output]').evaluate(node =>
+            !window.collectionControllers.get(node).plugin.canvas3d.webgl.gl.isContextLost()));
+    }
     stage = 'retry with updated frame and camera';
     await execute(13);
     await cell(13).getByText('RESTORE_CONFIRMED', { exact: true }).waitFor();
@@ -1037,7 +1053,7 @@ try {
     assert.deepEqual(errors, []);
     await writeFile(`${output}/observations.json`, JSON.stringify({ outcome: 'passed', frames: [0, 2, 0],
         pinned: true, follower: true, redisplayed: true, transferred: true, cancelled: true, capture_cells: [6],
-        failed_restore: true, retried_frame: 5, playback_clocks: 1 }));
+        failed_restore: true, losses, retried_frame: 5, playback_clocks: 1 }));
     }
     if (observer) await observer.finish();
 } catch (error) {

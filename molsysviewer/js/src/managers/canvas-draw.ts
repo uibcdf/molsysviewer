@@ -1,4 +1,26 @@
-import type { Canvas3D } from "molstar/lib/mol-canvas3d/canvas3d";
+import type { Canvas3D, Canvas3DContext } from "molstar/lib/mol-canvas3d/canvas3d";
+
+/** A collection candidate must keep the same live context through its draw acknowledgement.
+ * The outgoing tab and restoration of a visible canvas remain independent.
+ */
+export async function guardCollectionDraw<T>(context: Canvas3DContext | undefined, parent: AbortSignal,
+    draw: (signal: AbortSignal) => Promise<T>): Promise<T> {
+    parent.throwIfAborted();
+    const error = () => new Error("The collection canvas was lost.");
+    if (!context || context.webgl.isContextLost) throw error();
+    const lost = new AbortController();
+    const signal = AbortSignal.any([parent, lost.signal]);
+    const subscription = context.contextLost?.subscribe(() => lost.abort(error()));
+    try {
+        const result = await draw(signal);
+        signal.throwIfAborted();
+        // gl.isContextLost() can become true before the browser dispatches the event.
+        if (context.webgl.isContextLost) throw error();
+        return result;
+    } finally {
+        subscription?.unsubscribe();
+    }
+}
 
 /** Read synchronously inside a fresh completed draw, before later state advances.
  * The reader must not change the scene or return an asynchronous operation.

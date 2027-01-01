@@ -171686,6 +171686,22 @@ var TrajectoryHandlers = class {
 };
 
 // src/managers/canvas-draw.ts
+async function guardCollectionDraw(context2, parent, draw) {
+  parent.throwIfAborted();
+  const error2 = () => new Error("The collection canvas was lost.");
+  if (!context2 || context2.webgl.isContextLost) throw error2();
+  const lost = new AbortController();
+  const signal = AbortSignal.any([parent, lost.signal]);
+  const subscription = context2.contextLost?.subscribe(() => lost.abort(error2()));
+  try {
+    const result2 = await draw(signal);
+    signal.throwIfAborted();
+    if (context2.webgl.isContextLost) throw error2();
+    return result2;
+  } finally {
+    subscription?.unsubscribe();
+  }
+}
 async function readCanvasDraw(canvas, read, timeoutMs = 3e4, signal, ready) {
   return new Promise((resolve, reject) => {
     let requested = false;
@@ -207860,11 +207876,12 @@ function render({ model, el, runtimeSource }) {
   collectionCanvases.set(el, {
     id: collectionMountId,
     popups: popupMgr,
-    async draw(request, signal, bind2) {
+    async draw(request, parent, bind2) {
       await initialReady;
-      signal.throwIfAborted();
+      parent.throwIfAborted();
+      const controller = await controllerPromise;
       const { ticket } = request;
-      return new Promise((resolve, reject) => {
+      return guardCollectionDraw(controller.plugin.canvas3dContext, parent, (signal) => new Promise((resolve, reject) => {
         const cancel = () => {
           collectionDraws.delete(ticket);
           reject(signal.reason);
@@ -207874,14 +207891,20 @@ function render({ model, el, runtimeSource }) {
           if (!matchesCollectionDraw(envelope, request, collectionMountId)) return;
           const message = envelope.payload;
           collectionDraws.delete(ticket);
-          const draw = messageQueue.then(async () => {
-            const controller = await controllerPromise;
+          const draw = messageQueue.then(() => {
+            signal.throwIfAborted();
             return controller.waitForCollectionDraw(message.structure_index, message.n_atoms, signal, message.camera);
           });
           draw.then(resolve, reject).finally(() => signal.removeEventListener("abort", cancel));
         });
-        bind2();
-      });
+        try {
+          bind2();
+        } catch (error2) {
+          collectionDraws.delete(ticket);
+          signal.removeEventListener("abort", cancel);
+          reject(error2);
+        }
+      }));
     }
   });
   console.log("[MolSysViewer] widget render init");

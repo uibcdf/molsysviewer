@@ -16,7 +16,7 @@ import { collectionCanvases } from "./ui/collection-surface";
 import { matchesCollectionDraw, type RuntimeEnvelope } from "./messages/runtime-router";
 import { createSecureRuntimeId } from "./messages/popup-channel";
 export { collectionSurface } from "./ui/collection-surface";
-import { waitForCanvasDraw } from "./managers/canvas-draw";
+import { guardCollectionDraw, waitForCanvasDraw } from "./managers/canvas-draw";
 import { captureStructuralGeometry } from "./messages/structural-geometry";
 import { CameraSync, CameraSyncState } from "./managers/camera-sync";
 import { syncTrajectoryFrames } from "./managers/trajectory-sync";
@@ -1755,11 +1755,12 @@ export function render({ model, el, runtimeSource }: { model: any; el: HTMLEleme
         collectionCanvases.set(el, {
             id: collectionMountId,
             popups: popupMgr,
-            async draw(request, signal, bind) {
+            async draw(request, parent, bind) {
                 await initialReady;
-                signal.throwIfAborted();
+                parent.throwIfAborted();
+                const controller = await controllerPromise;
                 const { ticket } = request;
-                return new Promise<number>((resolve, reject) => {
+                return guardCollectionDraw(controller.plugin.canvas3dContext, parent, signal => new Promise<number>((resolve, reject) => {
                     const cancel = () => {
                         collectionDraws.delete(ticket);
                         reject(signal.reason);
@@ -1770,14 +1771,18 @@ export function render({ model, el, runtimeSource }: { model: any; el: HTMLEleme
                         const message = envelope.payload as any;
                         collectionDraws.delete(ticket);
                         // Freeze the queued scene prefix before awaiting the draw.
-                        const draw = messageQueue.then(async () => {
-                            const controller = await controllerPromise;
+                        const draw = messageQueue.then(() => {
+                            signal.throwIfAborted();
                             return controller.waitForCollectionDraw(message.structure_index, message.n_atoms, signal, message.camera);
                         });
                         draw.then(resolve, reject).finally(() => signal.removeEventListener("abort", cancel));
                     });
-                    bind();
-                });
+                    try { bind(); } catch (error) {
+                        collectionDraws.delete(ticket);
+                        signal.removeEventListener("abort", cancel);
+                        reject(error);
+                    }
+                }));
             },
         });
 
