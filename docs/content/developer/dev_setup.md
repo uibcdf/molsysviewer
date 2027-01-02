@@ -75,23 +75,7 @@ check from the checkout root. Python's `-I` option keeps the current
 directory and `PYTHONPATH` out of the import search.
 
 ```bash
-python -I - <<'PY'
-from importlib.metadata import Distribution, version
-from pathlib import Path
-
-import molsysviewer as msv
-import versioningit
-
-installed = version("molsysviewer")
-checkout = versioningit.get_version()
-print(msv.__file__, msv.__version__, installed, checkout)
-assert Path(msv.__file__).resolve().parent == Path("molsysviewer").resolve()
-local = Path("molsysviewer.egg-info")
-if local.exists():
-    print(local, Distribution.at(local).version)
-    assert Distribution.at(local).version == checkout
-assert msv.__version__ == installed == checkout
-PY
+python -I -B devtools/check_editable_version.py
 ```
 
 If the values differ, confirm the intended environment and commit.
@@ -107,7 +91,9 @@ python -m pip check
 ```
 
 Start a fresh notebook kernel after the refresh. A new commit can
-change the version calculated by `versioningit` again.
+change the version calculated by `versioningit` again. Repeat the
+check before saving an MSV or MSVP for evidence. Each MSV manifest
+records the version imported by the process that writes it.
 
 ### Notebook kernel baseline
 

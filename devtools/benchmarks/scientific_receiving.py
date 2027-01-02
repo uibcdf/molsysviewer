@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 from statistics import median
 
-from devtools.benchmarks.opening_baseline import BROWSER_LIMIT, _read, _require
+from devtools.benchmarks.opening_baseline import BROWSER_LIMIT, _check_unit_provider, _read, _require
 
 _STEPS = ("calculate", "attach", "show", "select", "query", "undo", "redo", "edit", "next")
 _SOURCE = "dc4059415fd150416d6cfdfee797ed5b92077b8b95e2b5f8ea5aa0cd95acbd98"
@@ -131,7 +131,6 @@ def _launch(folder):
         source["frames"] == [0, 8, 3]
         and source["time_ps"] == [10, 90, 40]
         and source["sha256"] == _SOURCE
-        and source["units"] == "0.29.7"
         and len(source["xyz"]) == 3
         and len(source["groups"]) == 62
         and source["runtime"] == report["scene"]["runtime"]
@@ -146,6 +145,7 @@ def _launch(folder):
         contacts=report["rows"][0]["result"]["rows"],
         node=command["node_runtime"]["sha256"],
     )
+    _check_unit_provider(source, "units", identity)
     return identity, _verify_steps(report)
 
 

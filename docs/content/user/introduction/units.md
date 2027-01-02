@@ -1,11 +1,11 @@
 # Units
 
 :::{warning}
-Use **PyUnitWizard 0.29.7 or later**. Earlier versions could interpret
-2 nm as 2 m when given separate values and units with the optional
-`quantities` backend. If you used that combination, check each saved
-value against its original input in the same unit. Recompute affected
-results from those inputs. Upgrading cannot correct saved values.
+Use **PyUnitWizard 0.29.8 or later**. Before 0.29.7, the optional
+`quantities` backend could interpret 2 nm as 2 m. Through 0.29.7,
+pairing numeric text with a native unit could turn 2 nm into 2 nm².
+Check saved values against the original inputs and recompute affected
+results from those inputs.
 :::
 
 Many MolSysViewer arguments accept values with units (for example, camera durations or distances).

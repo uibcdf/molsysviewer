@@ -29,7 +29,7 @@ dependencies:
   - molsysmt>=0.23.0
   - numpy>=1.26
   - packaging>=23
-  - pyunitwizard>=0.25.0
+  - pyunitwizard>=0.29.8
   - smonitor>=0.13.0
   - traitlets>=5
   # Public MolSysMT 0.23.0 predates its #431 Pandas 3.1 warning-strict repair.

@@ -6,10 +6,9 @@ import sys
 from pathlib import Path
 from statistics import median
 
-from devtools.benchmarks.opening_baseline import BROWSER_LIMIT, WEBGL_LIMIT, _read, _require
+from devtools.benchmarks.opening_baseline import BROWSER_LIMIT, WEBGL_LIMIT, _check_unit_provider, _read, _require
 from devtools.benchmarks.startup_receiving import sample
 from devtools.benchmarks.studio_layers import receive_layers
-from packaging.version import Version
 
 # Source atom from each fixed target. Expand residue membership using the
 # Python topology independently of both native picking and visual selection.
@@ -336,11 +335,11 @@ def _launch(folder):
     peaks = command["peak_bytes"]
     _require(all(peaks[k] > 0 for k in ("tree_rss", "browser_rss", "samples")), "Missing memory samples")
     if profile != "interaction":
-        _require(
-            Version(source["pyunitwizard_metadata"]) == Version(source["pyunitwizard"]) >= Version("0.29.7"),
-            "Unverified kernel PyUnitWizard",
-        )
-        identity["pyunitwizard"] = source["pyunitwizard"]
+        # Older interaction receipts already recorded both versions.
+        if source["pyunitwizard"] == source["pyunitwizard_metadata"] == "0.29.7":
+            identity["pyunitwizard"] = source["pyunitwizard"]
+        else:
+            _check_unit_provider(source, "pyunitwizard", identity)
         _require(peaks["browser_rss"] <= BROWSER_LIMIT, "Interaction browser RSS budget")
         identity["profile"] = profile
     if profile.startswith("studio-"):

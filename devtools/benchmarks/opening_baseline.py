@@ -10,6 +10,8 @@ from math import ceil, isfinite
 from pathlib import Path
 from statistics import median
 
+from packaging.version import Version
+
 SIZES = {"large": 104_856, "xlarge": 314_568}
 SWITCHES = 30
 WEBGL_LIMIT = 1_171_167_496
@@ -31,6 +33,19 @@ REQUIRED_MODULES = {
 def _require(condition, message):
     if not condition:
         raise ValueError(message)
+
+
+def _check_unit_provider(record, key, identity):
+    """Replay the original 0.29.7 receipts and verify both versions for new runs."""
+    units = record[key]
+    if units == "0.29.7" and "pyunitwizard_metadata" not in record:
+        return
+    _require(
+        "pyunitwizard_metadata" in record
+        and Version(record["pyunitwizard_metadata"]) == Version(units) >= Version("0.29.8"),
+        "Unverified kernel PyUnitWizard",
+    )
+    identity["pyunitwizard"] = units
 
 
 def _read(path):

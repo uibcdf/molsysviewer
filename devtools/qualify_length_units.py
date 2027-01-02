@@ -1,4 +1,4 @@
-"""Run with pytest on the client environment for the PyUnitWizard 0.29.7 adoption check."""
+"""Run with pytest on the client environment for the PyUnitWizard 0.29.8 adoption check."""
 
 from importlib.metadata import version
 
@@ -11,7 +11,7 @@ from packaging.version import Version
 def units():
     import pyunitwizard as puw
 
-    assert Version(puw.__version__) == Version(version("pyunitwizard")) >= Version("0.29.7"), puw.__file__
+    assert Version(puw.__version__) == Version(version("pyunitwizard")) >= Version("0.29.8"), puw.__file__
     import molsysviewer as msv
 
     assert msv.pyunitwizard is puw
@@ -54,3 +54,16 @@ def test_separate_units_preserve_si_scale_and_section_position(units, form):
     metres = point.rescale("m") if form == "quantities" else point.to("m")
     np.testing.assert_allclose(metres.magnitude, expected_nm * 1e-9, rtol=1e-12, atol=0)
     np.testing.assert_allclose(section_point_nm(units, point), expected_nm, rtol=1e-12, atol=0)
+
+
+def test_numeric_text_with_native_unit_preserves_length(units):
+    pq = pytest.importorskip("quantities")
+    value = units.quantity("2", pq.nm)
+    assert units.get_value(value, to_unit="nm") == 2
+
+
+def test_angular_speed_preserves_radians(units):
+    with units.context(default_form="pint", default_parser="pint", standard_units=["Hz", "rad/s"]):
+        result = units.standardize(units.quantity(180, "degree/s"))
+        assert units.has_unit(result, "rad/s")
+        assert result.magnitude == pytest.approx(np.pi)

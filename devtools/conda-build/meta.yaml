@@ -48,7 +48,7 @@ requirements:
     - molsysmt >=0.23.0
     - numpy >=1.26
     - packaging >=23
-    - pyunitwizard >=0.25.0
+    - pyunitwizard >=0.29.8
     - smonitor >=0.13.0
     - traitlets >=5
 

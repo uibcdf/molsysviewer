@@ -9,7 +9,7 @@ Related: [digestion_and_dependencies.md](digestion_and_dependencies.md),
 
 ## Checking the unit provider
 
-Use [PyUnitWizard 0.29.7 or later](https://git.uibcdf.org/MolI/MolSysSuite/issues/160)
+Use [PyUnitWizard 0.29.8 or later](https://git.uibcdf.org/MolI/MolSysSuite/issues/160)
 for every backend. In a fresh kernel check `pyunitwizard.__version__`,
 `pyunitwizard.__file__` and `importlib.metadata.version("pyunitwizard")`.
 Repeat after loading the first structure. For an editable install
@@ -17,17 +17,19 @@ verify the underlying revision too. Stop on an unknown version, a
 mismatch or an older import. The [installation note](../README.md#installation)
 covers the scale error in older `quantities` inputs.
 
-On December 29, 2026 both the main and staging labels of `uibcdf`
-reached 0.29.5. The existing manifest and environment floors allow
-older imports. A successful solve alone cannot establish this minimum.
-Track the Conda build in [MolSysSuite #161](https://git.uibcdf.org/MolI/MolSysSuite/issues/161)
-and adoption in [MolSysViewer #41](https://git.uibcdf.org/MolI/molsysviewer/issues/41).
-When the channel supplies a qualifying version, update the Python
-manifest, recipe, development, test, source-pair and documentation
-environments and the [dependency checks](../tests/test_dependency_contract.py)
-together. Verify the resolved package in the actual user environment.
+The Python manifest, Conda recipe and development, test, source-pair
+and documentation environments require 0.29.8. The latest verified
+build on the `uibcdf` channel on December 29, 2026 was 0.29.5.
+For development use the [source installation instructions](https://git.uibcdf.org/MolI/pyunitwizard/src/branch/main/docs/content/about/installation.md)
+with tag `0.29.8` at `45f60c0c8ff266c5e0a7ba22fdc10198f849275e`
+until the channel provides a suitable build. Run the [client probe](../devtools/qualify_length_units.py)
+in the actual environment.
 
-### Isolated source check on Ixtlilton
+### Historical source check on Ixtlilton
+
+The December 29 receipt used PyUnitWizard 0.29.7. Use its original
+checkout and inputs only to reproduce that observation. New runs use
+the current minimum and record the module and distribution versions.
 
 Use the [Studio receipt](development_data.md#december-29-studio-hierarchy)
 after verifying its manifest and contents. Set `S` to the verified

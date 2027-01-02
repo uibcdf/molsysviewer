@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 from statistics import median
 
-from devtools.benchmarks.opening_baseline import BROWSER_LIMIT, WEBGL_LIMIT, _read, _require
+from devtools.benchmarks.opening_baseline import BROWSER_LIMIT, WEBGL_LIMIT, _check_unit_provider, _read, _require
 
 _SOURCE = "aa27b48aaa3a7e8e9db797232db574193473e461765ad24a573fbaf2c4553c2a"
 _SEEKS = (1000, 1500, 2000, 2500, 2000, 1500)
@@ -129,7 +129,6 @@ def _launch(folder):
         and context["hydrogen"] == 1547
         and context["acceptor"] == 2619
         and origin["runtime"] == scene["runtime"]
-        and origin["pyunitwizard"] == "0.29.7"
         and scene["viewport"] == [1440, 1100, 1]
         and scene["size"] == [1008, 480]
         and scene["samples"] == "temporal"
@@ -189,6 +188,7 @@ def _launch(folder):
         signatures=origin["analysis_signatures"],
         node=command["node_runtime"]["sha256"],
     )
+    _check_unit_provider(origin, "pyunitwizard", identity)
     return identity, result
 
 

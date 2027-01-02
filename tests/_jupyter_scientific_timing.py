@@ -24,7 +24,7 @@ def origins():
     assert paths == {expected!r}
     hashes = {{k: hashlib.sha256(Path(v).read_bytes()).hexdigest() for k,v in paths.items()}}
     assert hashes == {hashes!r}
-    assert Version(msv.pyunitwizard.__version__) == Version(version('pyunitwizard')) >= Version('0.29.7')
+    assert Version(msv.pyunitwizard.__version__) == Version(version('pyunitwizard')) >= Version('0.29.8')
     return hashes
 
 origins()
@@ -38,7 +38,8 @@ xyz = puw.get_value(view.get_coordinates(), to_unit='nm').copy()
 axis = [int(x) for x in msm.get(system, element='atom', group_index=True)]
 source = dict(pid=os.getpid(), hashes=origins(), runtime=view.widget.runtime_bundle_digest, view=view.id,
     sha256=hashlib.sha256(path.read_bytes()).hexdigest(), frames=frames, xyz=xyz.tolist(), groups=axis,
-    units=puw.__version__, time_ps=puw.get_value(system.structures.time, to_unit='ps').tolist())
+    units=puw.__version__, pyunitwizard_metadata=version('pyunitwizard'),
+    time_ps=puw.get_value(system.structures.time, to_unit='ps').tolist())
 contacts = view.interactions
 def measure(fn):
     start = perf_counter_ns()

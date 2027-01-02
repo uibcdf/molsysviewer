@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 from devtools.benchmarks.movie_receiving import _stats
-from devtools.benchmarks.opening_baseline import BROWSER_LIMIT, WEBGL_LIMIT, _read, _require
+from devtools.benchmarks.opening_baseline import BROWSER_LIMIT, WEBGL_LIMIT, _check_unit_provider, _read, _require
 
 _FRAMES = [0, 8, 3, 25, 100, 500, 1000, 1500, 2500, 3500]
 _TARGETS = (1, 2, 1, 9, 8, 0)
@@ -70,7 +70,6 @@ def _launch(folder):
         and source["frames"] == _FRAMES
         and source["atoms"] == 62
         and source["times"] == [10 * (i + 1) for i in _FRAMES]
-        and source["units"] == "0.29.7"
         and source["budget_ms"] == 1000.0
         and len(source["xyz"]) == 10
         and scene["runtime"] == source["runtime"]
@@ -105,9 +104,11 @@ def _launch(folder):
         times=source["times"],
         node=command["node_runtime"]["sha256"],
     )
-    return identity, dict(
-        metrics_ms=metrics, max_error_angstrom=worst, rapid_returns=len(rapid), peaks=command["peak_bytes"]
-    )
+    _check_unit_provider(source, "units", identity)
+    result = dict(metrics_ms=metrics, max_error_angstrom=worst, peaks=command["peak_bytes"])
+    if "rapid" in data:
+        result["rapid_returns"] = len(rapid)
+    return identity, result
 
 
 def verify(folders):

@@ -63,7 +63,7 @@ The [181L software profile](performance/cold_tabs_20261229.md)
 isolates draw and disposal. Keep drawing available to Movie during
 staging. [P3 on software](performance/interaction_181l_20261229.md)
 now covers 181L residue and atom picking, orbit and zoom with Studio
-closed. Use [PyUnitWizard 0.29.7 or later](units_and_quantities.md#checking-the-unit-provider).
+closed. Use [PyUnitWizard 0.29.8 or later](units_and_quantities.md#checking-the-unit-provider).
 The [Studio study](performance/studio_181l_20261229.md)
 adds nine launches with System, overlapping regions, geometric contacts,
 a surface, a label, a colour scale and explicit reference pairs.

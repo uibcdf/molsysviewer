@@ -21,7 +21,7 @@ def origins():
     assert paths == {expected!r}
     hashes = {{k: hashlib.sha256(Path(v).read_bytes()).hexdigest() for k,v in paths.items()}}
     assert hashes == {hashes!r}
-    assert Version(msv.pyunitwizard.__version__) == Version(version('pyunitwizard')) >= Version('0.29.7')
+    assert Version(msv.pyunitwizard.__version__) == Version(version('pyunitwizard')) >= Version('0.29.8')
     return hashes
 
 origins()
@@ -44,7 +44,7 @@ def evidence():
                 source=hashlib.sha256(path.read_bytes()).hexdigest(), frames=indices, times=times,
                 xyz=xyz.tolist(), values=values, atoms=view.molsys.get_n_atoms(), id=view.id,
                 names=list(system.topology.atoms.atom_name), units=puw.__version__,
-                budget_ms=view._dynamic_region_evaluation_budget_ms)
+                pyunitwizard_metadata=version('pyunitwizard'), budget_ms=view._dynamic_region_evaluation_budget_ms)
 def witness():
     return dict(index=view.player.index, atoms=list(region.atom_indices), mode=region.mode,
                 cache=[i for uid,i in view._dynamic_region_cache if uid==region.uid])

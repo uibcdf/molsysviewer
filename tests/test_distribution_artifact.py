@@ -44,7 +44,7 @@ REQUIRED_RUNTIME_VERSION_FLOORS = {
     "aiohttp": "3.10",
     "argdigest": "0.13.0",
     "molsysmt": "0.23.0",
-    "pyunitwizard": "0.25.0",
+    "pyunitwizard": "0.29.8",
 }
 
 
@@ -550,7 +550,7 @@ def test_python_314_source_pair_uses_exact_provider_commit_without_metadata_bypa
     dependencies = _conda_dependencies_by_name(environment["dependencies"])
     for name, floor, previous in (
         ("smonitor", "0.16.0", "0.15.99"),
-        ("pyunitwizard", "0.29.2", "0.29.1"),
+        ("pyunitwizard", "0.29.8", "0.29.7"),
         ("argdigest", "0.14.0", "0.13.99"),
         ("depdigest", "0.15.1", "0.15.0"),
     ):

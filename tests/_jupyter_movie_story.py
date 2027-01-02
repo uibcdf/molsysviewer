@@ -35,9 +35,10 @@ def _observe_identity(restored):
         from importlib.metadata import version
         from packaging.version import Version
         units = msv.pyunitwizard.__version__
-        if Version(units) != Version(version('pyunitwizard')) or Version(units) < Version('0.29.7'):
+        if Version(units) != Version(version('pyunitwizard')) or Version(units) < Version('0.29.8'):
             raise ValueError('Inconsistent PyUnitWizard in the Movie kernel')
-        result.update(pyunitwizard=units, runtime=view.widget.runtime_bundle_digest, pid=os.getpid())
+        result.update(pyunitwizard=units, pyunitwizard_metadata=version('pyunitwizard'),
+                      runtime=view.widget.runtime_bundle_digest, pid=os.getpid())
     return result
 
 def _receive(view, context, restored):

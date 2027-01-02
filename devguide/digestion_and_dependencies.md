@@ -111,9 +111,9 @@ Current rule:
 - do not mix local digestion/config with `molsysmt.pyunitwizard` aliases.
 
 Both components call `puw.configure.has_active_policy()` during package
-initialization. That API first appears in PyUnitWizard 0.25.0, so the wheel
-and Conda minimum must be at least 0.25.0; declaring an unconstrained
-PyUnitWizard dependency would permit a clean-install import failure.
+initialization. The [unit provider policy](units_and_quantities.md#checking-the-unit-provider)
+requires PyUnitWizard 0.29.8 or later for numeric text with native
+units and angular standardization.
 
 **Physical magnitudes (lengths, positions, …) must be quantities, never bare
 numbers.** This is a hard policy with its own document —

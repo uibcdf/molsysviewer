@@ -117,8 +117,8 @@ class Launch:
 
         units = pyunitwizard.__version__
         metadata = version("pyunitwizard")
-        if Version(units) < Version("0.29.7") or Version(units) != Version(metadata):
-            raise ValueError(f"PyUnitWizard requires matching versions >=0.29.7 (module {units}, metadata {metadata})")
+        if Version(units) < Version("0.29.8") or Version(units) != Version(metadata):
+            raise ValueError(f"PyUnitWizard requires matching versions >=0.29.8 (module {units}, metadata {metadata})")
         inputs = json.loads((self.output / "baseline-inputs.json").read_text(encoding="utf-8"))
         for name, (origin, checksum) in inputs["modules"].items():
             actual = Path(object.__getattribute__(sys.modules[name], "__dict__")["__file__"]).resolve()

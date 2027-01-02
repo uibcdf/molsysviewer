@@ -33,7 +33,7 @@ dependencies:
   - depdigest>=0.15.1
   # Floors declared by the exact MolSysMT source candidate.
   - smonitor>=0.16.0
-  - pyunitwizard>=0.29.2
+  - pyunitwizard>=0.29.8
   - aiohttp>=3.10
   - anywidget>=0.9.15
   - packaging>=23

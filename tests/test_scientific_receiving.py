@@ -1,7 +1,20 @@
 """Guard the scientific clock reducer with a deliberately stale contact projection."""
 
 import pytest
+from devtools.benchmarks.opening_baseline import _check_unit_provider
 from devtools.benchmarks.scientific_receiving import _links, verify
+
+
+def test_unit_provider_keeps_historical_identity_and_checks_new_runs():
+    identity = {}
+    _check_unit_provider({"units": "0.29.7"}, "units", identity)
+    assert identity == {}
+    _check_unit_provider({"units": "0.29.8", "pyunitwizard_metadata": "0.29.8"}, "units", identity)
+    assert identity == {"pyunitwizard": "0.29.8"}
+    with pytest.raises(ValueError, match="Unverified kernel"):
+        _check_unit_provider({"units": "0.29.8", "pyunitwizard_metadata": "0.29.7"}, "units", {})
+    with pytest.raises(ValueError, match="Unverified kernel"):
+        _check_unit_provider({"units": "0.29.8"}, "units", {})
 
 
 def test_scientific_series_needs_three_independent_launches(tmp_path):

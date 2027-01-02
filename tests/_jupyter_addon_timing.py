@@ -11,6 +11,7 @@ def notebook_cells(output, expected):
 import asyncio, hashlib, importlib, json, os, threading, time
 from pathlib import Path
 from importlib.metadata import version
+from packaging.version import Version
 import numpy as np
 import molsysviewer as msv
 import molsysmt as msm
@@ -22,7 +23,7 @@ def origins():
     assert paths == {expected!r}
     observed = {{k: hashlib.sha256(Path(p).read_bytes()).hexdigest() for k,p in paths.items()}}
     assert observed == {hashes!r}
-    assert msv.pyunitwizard.__version__ == version('pyunitwizard') == '0.29.7'
+    assert Version(msv.pyunitwizard.__version__) == Version(version('pyunitwizard')) >= Version('0.29.8')
     return observed
 
 origins()
@@ -41,7 +42,7 @@ native = provider.analyze_molecular_system
 def source():
     return dict(pid=os.getpid(), id=view.id, runtime=view.widget.runtime_bundle_digest,
         hashes=origins(), source=hashlib.sha256(path.read_bytes()).hexdigest(), atoms=view.molsys.get_n_atoms(),
-        initial=subscriptions())
+        initial=subscriptions(), pyunitwizard=msv.pyunitwizard.__version__, pyunitwizard_metadata=version('pyunitwizard'))
 
 async def draw(timings=None):
     stamp = time.perf_counter_ns
