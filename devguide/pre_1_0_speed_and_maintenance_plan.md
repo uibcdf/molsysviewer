@@ -53,6 +53,10 @@ The [January 2 repeat](performance/startup_palettes_20270102.md)
 keeps one batch per built-in palette and records mixed results for
 deferred registration. The first form lookup and atom-name query
 together took 282 → 7 ms with MolSysMT #833 on 181L.
+The [discovery repeat](performance/media_discovery_20270102.md)
+measured 1.54–1.56 s across the three automatic workflows.
+Use cumulative time through the first evaluation when reviewing
+provider changes. Keep the media backend guards in the maintenance review.
 
 The [December 28 study](performance/startup_20261228.md) covers the
 message preflight and P1 in Python, JupyterLab and Qt with software

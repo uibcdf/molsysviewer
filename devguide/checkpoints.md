@@ -176,8 +176,9 @@ passed 210 tests per input and recovered both HP35 sessions and the
 for first form detection. Preserve the separate count and form clocks.
 The [palette and form repeat](performance/startup_palettes_20270102.md)
 kept batch sampling and confirmed the MolSysMT #833 improvement
-through the first atom-name query. Review the remaining optional
-backend guards and follow PharmacophoreMT #227 for discovery.
+through the first atom-name query. The [media and discovery repeat](performance/media_discovery_20270102.md)
+checks Pillow, imageio and FFmpeg. Keep registration order and
+follow PharmacophoreMT #227 and the TopoMT import path.
 Repeat C1 on the dedicated GPU with the same provider on both sides.
 Verify first draw and pick, the visible response to cancellation, late
 events and renderer disposal with binary delivery and fallback.

@@ -82,6 +82,7 @@ def _read_asset(value):
     return data
 
 
+@dep_digest("PIL")
 def _read_png(data):
     from PIL import Image
 
@@ -260,6 +261,10 @@ class PublicationProof:
                 if image.size != size:
                     raise ValueError("The vector renderer returned an unexpected pixel grid.")
                 return _save_png(image, None if preview else self._spec.ppi)
+        return self._render_raster(size, scale, preview)
+
+    @dep_digest("PIL")
+    def _render_raster(self, size, scale, preview):
         from PIL import Image
 
         with Image.new("RGBA", size, _PAPER[self._spec.paper] or (0, 0, 0, 0)) as image:

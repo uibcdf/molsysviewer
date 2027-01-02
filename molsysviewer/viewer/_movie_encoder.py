@@ -8,6 +8,7 @@ import re
 import shutil
 from pathlib import Path
 
+from depdigest import dep_digest
 from smonitor.integrations import CatalogException
 
 from .._private.smonitor import CATALOG, META
@@ -116,19 +117,18 @@ async def run_encoder_probe(executable, arguments, timeout):
             await asyncio.wait_for(process.communicate(), 2)
 
 
+@dep_digest("imageio_ffmpeg")
+def locate_ffmpeg():
+    import imageio_ffmpeg
+
+    return imageio_ffmpeg.get_ffmpeg_exe(), imageio_ffmpeg.__version__
+
+
 async def encoder(format, timeout, codec="auto"):
     candidates = codec_candidates(format, codec)
     if not candidates:
         return None, {"name": "PNG/ZIP", "threads": 1}
-    from depdigest import dep_digest
-
-    @dep_digest("imageio_ffmpeg")
-    def locate():
-        import imageio_ffmpeg
-
-        return imageio_ffmpeg.get_ffmpeg_exe(), imageio_ffmpeg.__version__
-
-    executable, version = locate()
+    executable, version = locate_ffmpeg()
     resolved = Path(shutil.which(executable) or executable).resolve()
     with resolved.open("rb") as binary:
         digest = hashlib.file_digest(binary, "sha256").hexdigest()

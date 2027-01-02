@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import json
 import math
+import subprocess
+import sys
 from contextlib import ExitStack
 
 import pytest
@@ -470,17 +472,52 @@ def test_stop_sends_message(make_movie, sent_messages):
 # ── export ────────────────────────────────────────────────────────────────────
 
 
-def test_export_requires_imageio(make_movie):
-    """export() raises ImportError if imageio is absent (hard to mock; skip if present)."""
-    import importlib
+@pytest.mark.parametrize(("backend", "suffix"), [("imageio", ".gif"), ("imageio_ffmpeg", ".mp4"), ("PIL", ".gif")])
+def test_missing_export_backend_preserves_output_and_movie(tmp_path, backend, suffix):
+    code = """
+import asyncio
+import sys
+from pathlib import Path
 
-    if importlib.util.find_spec("imageio"):
-        pytest.skip("imageio is installed; cannot test ImportError path")
-    m = make_movie()
-    m.add_keyframe(0.0)
-    m.add_keyframe(1000.0)
-    with pytest.raises(ImportError, match="imageio"):
-        m.export("out.mp4")
+import molsysviewer as msv
+from molsysviewer._private.exceptions import LibraryNotFoundError
+from molsysviewer.viewer._movie_encoder import encoder
+
+backend, path = sys.argv[1], Path(sys.argv[2])
+sys.modules[backend] = None
+with msv.demo["dialanine"] as view:
+    view.movie.add_keyframe(0)
+    view.movie.add_keyframe(1000)
+    original = view.movie.to_dict()
+    try:
+        view.movie.export(path)
+    except ImportError as error:
+        assert isinstance(error.__cause__, LibraryNotFoundError)
+    else:
+        raise AssertionError("Export accepted a missing backend")
+    assert view.movie.to_dict() == original
+    assert view._movie_export_frames is None
+    assert path.read_bytes() == b"previous"
+    if backend == "imageio_ffmpeg":
+        assert asyncio.run(encoder("pngs", 1))[0] is None
+    else:
+        view.movie.clear()
+        view.movie.set_baseline(1000, camera={"position": [0, 0, 30], "target": [0, 0, 0], "up": [0, 1, 0]})
+        try:
+            asyncio.run(view.movie.export_async(path, format="pngs", overwrite=True))
+        except LibraryNotFoundError:
+            pass
+        else:
+            raise AssertionError("PNG export accepted a missing backend")
+        assert view.movie._export_job is None
+        assert path.read_bytes() == b"previous"
+        html = path.with_suffix(".html")
+        asyncio.run(view.movie.export_async(html, format="html"))
+        assert html.stat().st_size > 10000
+"""
+    path = tmp_path / ("out" + suffix)
+    path.write_bytes(b"previous")
+    subprocess.run([sys.executable, "-B", "-c", code, backend, str(path)], check=True, timeout=60)
 
 
 def test_export_requires_two_keyframes(make_movie):

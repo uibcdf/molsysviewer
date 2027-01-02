@@ -2,6 +2,8 @@
 
 import math
 
+from depdigest import dep_digest
+
 from .publication import _PAPER, _check_size, _rounded
 
 
@@ -28,6 +30,7 @@ def low_contrast(colours):
     return result
 
 
+@dep_digest("PIL")
 def _font(size, *, bold=False):
     from PIL import ImageFont
 
@@ -94,6 +97,7 @@ def _key(draw, rect, legend, font, ink, paper):
             )
 
 
+@dep_digest("PIL")
 def prepare_grid(spec, panels, height_mm, margin_mm, legends):
     """Lay out and paint every text label before starting a renderer."""
     from PIL import Image, ImageDraw

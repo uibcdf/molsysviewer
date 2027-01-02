@@ -37,10 +37,11 @@ def _dimensions(width, height):
 
 
 @dep_digest("imageio")
+@dep_digest("PIL")
 def require_movie_images():
-    import imageio
+    import imageio.v2 as imageio
 
-    return imageio.__version__
+    return imageio
 
 
 def _png(data_uri, width, height):
@@ -280,9 +281,7 @@ class _FrameSink:
             raise RuntimeError("Movie encoder rejected the frame stream.") from error
 
     def _rgb(self, blob):
-        import imageio.v2 as imageio
-
-        image = imageio.imread(io.BytesIO(blob), format="png")
+        image = require_movie_images().imread(io.BytesIO(blob), format="png")
         if image.shape != (self.height, self.width, 3) or image.dtype.name != "uint8":
             # Mol* opaque PNGs commonly contain an opaque alpha channel.
             if (

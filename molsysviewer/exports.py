@@ -5,6 +5,7 @@ from copy import deepcopy
 from pathlib import Path
 from typing import Any
 
+from depdigest import dep_digest
 from smonitor import signal
 
 from ._private.argdigest import digest
@@ -404,6 +405,7 @@ class ExportManager:
         )
 
     @signal(tags=["export", "figure"])
+    @dep_digest("PIL")
     @digest()
     def figure_bundle(
         self,

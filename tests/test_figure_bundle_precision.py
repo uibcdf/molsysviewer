@@ -1,11 +1,36 @@
 """The receipt must cover the producer's precision, including the low byte."""
 
+import subprocess
+import sys
 import zlib
 
 import pytest
 
 import molsysviewer as msv
 from tests._png_samples import rgb_png
+
+
+def test_missing_pillow_rejects_figure_before_creating_the_bundle(tmp_path):
+    code = """
+import sys
+from pathlib import Path
+
+import molsysviewer as msv
+from molsysviewer._private.exceptions import LibraryNotFoundError
+
+sys.modules["PIL"] = None
+root = Path(sys.argv[1])
+with msv.demo["dialanine"] as view:
+    try:
+        view.export.figure_bundle(root / "bundle", observation={"schema": "test.precision@1"})
+    except LibraryNotFoundError as error:
+        assert "Pillow" in str(error)
+    else:
+        raise AssertionError("Bundle accepted a missing backend")
+    assert not root.exists()
+    assert view.molsys.get_n_atoms() == 22
+"""
+    subprocess.run([sys.executable, "-B", "-c", code, str(tmp_path / "new")], check=True, timeout=60)
 
 
 def test_rgb16_producer_low_bits_survive_and_are_verified(tmp_path):

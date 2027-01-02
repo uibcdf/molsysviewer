@@ -3,6 +3,7 @@
 import textwrap
 
 import numpy as np
+from depdigest import dep_digest
 
 from .blender_cycles_still import AMBIENT_COLOR, LIGHTS, MOVIE_LIGHTING_PROFILE, movie_lighting
 from .cycles_projection import BASIS, perspective_position
@@ -110,6 +111,7 @@ def project_label(xyz, matrix, packet):
     return tuple(round(value) + origin for value, origin in zip(pixel, ORIGIN_PX, strict=True)) if pixel else None
 
 
+@dep_digest("PIL")
 def compose(overlay, packet, raw, observation, output):
     from PIL import Image, ImageDraw, ImageFont
 

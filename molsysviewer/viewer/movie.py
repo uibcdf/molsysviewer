@@ -783,16 +783,20 @@ class MovieManager:
             Absolute path to the written file.
         """
         self._view._require_single_viewport()
-        try:
-            # `imageio.v2` on purpose: the bare module's `imread` warns that v3 will change
-            # its behaviour, and this code wants the v2 semantics it was written against.
-            import imageio.v2 as imageio  # type: ignore[import]
-        except ImportError as exc:
-            raise ImportError(
-                "imageio is required for movie export. Install with: pip install imageio[ffmpeg]"
-            ) from exc
+        from .._private.exceptions import LibraryNotFoundError
+        from ._movie_export import require_movie_images
 
-        self._validate_ready()
+        try:
+            imageio = require_movie_images()
+            self._validate_ready()
+            if Path(path).suffix.lower() in {".mp4", ".webm"}:
+                from ._movie_encoder import locate_ffmpeg
+
+                locate_ffmpeg()
+        except LibraryNotFoundError as exc:
+            # The legacy synchronous API exposes missing writers as ImportError.
+            raise ImportError(str(exc)) from exc
+
         fps = int(fps)
         path = Path(path).resolve()
 
@@ -1160,10 +1164,10 @@ def _frame_rate_kwargs(path: Path, fps: int) -> dict:
 
 def _decode_frame(data_uri: str):
     """Decode a ``data:image/png;base64,...`` string to a numpy array via imageio."""
-    import imageio.v2 as imageio  # type: ignore[import]
+    from ._movie_export import require_movie_images
 
     _, encoded = data_uri.split(",", 1)
-    return imageio.imread(io.BytesIO(base64.b64decode(encoded)))
+    return require_movie_images().imread(io.BytesIO(base64.b64decode(encoded)))
 
 
 def _cross(a: list[float], b: list[float]) -> list[float]:

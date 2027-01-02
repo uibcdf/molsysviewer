@@ -5,6 +5,8 @@ import io
 import json
 from pathlib import Path
 
+from depdigest import dep_digest
+
 from .figure_observation import normalize_observation
 from .png import SIGNATURE, chunks, text_chunk
 
@@ -46,6 +48,7 @@ def _png_hash(parts):
     return digest.hexdigest()
 
 
+@dep_digest("PIL")
 def encode(source_png, output_png, session, spec, observation, description):
     from PIL import Image
 
@@ -76,6 +79,7 @@ def encode(source_png, output_png, session, spec, observation, description):
         stream.writelines(parts)
 
 
+@dep_digest("PIL")
 def read(png):
     from PIL import Image
 

@@ -15,6 +15,8 @@ from tempfile import TemporaryDirectory
 from uuid import uuid4
 from zipfile import ZIP_STORED, ZipFile
 
+from depdigest import dep_digest
+
 from .._private.cycles_worker import WORKER, _sha256, render_cpu_still, require_cycles
 from ._cycles_annotations import paint_callouts, project_callouts
 from ._cycles_studio import cycles_executable
@@ -236,6 +238,7 @@ async def _film(archive, work, executable, frame, rendering):
     return png, receipt, False
 
 
+@dep_digest("PIL")
 def _opaque_rgb(blob, size, padded, callouts):
     from PIL import Image
 

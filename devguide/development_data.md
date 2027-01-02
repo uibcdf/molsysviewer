@@ -7513,3 +7513,19 @@ for suffix in '' _batch _form; do
     python -B "$R/verify$suffix.py.txt" | cmp - "$R/summary$suffix.json" || exit 1
 done
 ```
+
+## January 2 media and discovery
+
+The [discovery study](performance/media_discovery_20270102.md)
+retains nine automatic starts and six preload observations under
+`qualification/pre-1.0/2027-01-02-media-discovery/`.
+
+```bash
+set -o pipefail
+root=/fast_data_2/MolI/molsysviewer/local_data
+rel=qualification/pre-1.0/2027-01-02-media-discovery
+R="$root/$rel"
+rg -F "  $rel/SHA256SUMS" devguide/development_data.sha256 | (cd "$root" && sha256sum -c -)
+(cd "$R" && sha256sum -c --quiet SHA256SUMS)
+python -B "$R/verify.py.txt" | cmp - "$R/summary.json"
+```

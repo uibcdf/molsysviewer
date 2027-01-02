@@ -3,6 +3,7 @@
 import math
 
 import numpy as np
+from depdigest import dep_digest
 
 from .._private.cycles_projection import BASIS, perspective_position
 from .._pyunitwizard import puw
@@ -103,6 +104,7 @@ def project_callouts(capture, camera_world):
     return result
 
 
+@dep_digest("PIL")
 def paint_callouts(image, callouts):
     from PIL import Image, ImageDraw, ImageFont
 
