@@ -165,6 +165,9 @@ target open and measure both activation and retirement on the RTX.
 The [collection ownership review](performance/ownership_review_20270101.md)
 verified reversed 181L pairs, independent windows and 30 release
 cycles. Repeat changed paths after the physical speed decisions.
+The [HP35 ANGLE diagnostic](performance/hp35_angle_20270101.md)
+verified six headless openings and the first native hit. Both sizes
+missed the targets. Follow PharmacophoreMT #227 for provider discovery.
 Repeat C1 on the dedicated GPU with the same provider on both sides.
 Verify first draw and pick, the visible response to cancellation, late
 events and renderer disposal with binary delivery and fallback.

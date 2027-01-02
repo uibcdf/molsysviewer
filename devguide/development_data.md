@@ -7440,3 +7440,21 @@ rg -F "  $rel/SHA256SUMS" devguide/development_data.sha256 | (cd "$root" && sha2
 (cd "$R" && sha256sum -c --quiet SHA256SUMS)
 PYTHONPATH="$PWD" python -B "$R/verify.py.txt" | cmp - "$R/summary.json"
 ```
+
+## January 1 HP35 on ANGLE
+
+The [HP35 study](performance/hp35_angle_20270101.md) uses
+`qualification/pre-1.0/2027-01-01-hp35-angle/`. The receipt includes
+six independent launches, the original and fixed-camera PNGs, graphics
+process samples, two Python profiles and four discovery observations.
+Verify the manifest and replay from the checkout in `MolI_dev@3.14`.
+
+```bash
+set -o pipefail
+root=/fast_data_2/MolI/molsysviewer/local_data
+rel=qualification/pre-1.0/2027-01-01-hp35-angle
+R="$root/$rel"
+rg -F "  $rel/SHA256SUMS" devguide/development_data.sha256 | (cd "$root" && sha256sum -c -)
+(cd "$R" && sha256sum -c --quiet SHA256SUMS)
+PYTHONPATH="$PWD" python -B "$R/verify.py.txt" | cmp - "$R/summary.json"
+```

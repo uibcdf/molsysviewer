@@ -29,15 +29,17 @@ if (referenceDirectory) {
     assert.equal(reference.archive.frames.length, 14);
 }
 const visible = visibleVulkan(vulkan);
+const vulkanRoute = process.env.MOLSYSVIEWER_HP35_VULKAN_ROUTE ?? "compositor";
 const { chromium } = createRequire(join(config.viewer_root, "molsysviewer/js/package.json"))("playwright");
 const browser = await chromium.launch({
     headless: !visible,
     executablePath: process.env.PW_CHROMIUM_BIN || "/usr/bin/google-chrome",
     args: vulkan
-        ? tabVulkanArgs("compositor", visible)
+        ? tabVulkanArgs(vulkanRoute, visible)
         : ["--enable-gpu", "--use-gl=angle", "--use-angle=gl-egl", "--disable-software-rasterizer"],
 });
 const report = { outcome: "failed", stage: "scale Movie open", chrome: browser.version(), seeks: [], page_errors: [] };
+if (vulkan) report.vulkanRoute = vulkanRoute;
 let page, cdp;
 try {
     page = await browser.newPage({ viewport: { width: 1440, height: 1100 } });

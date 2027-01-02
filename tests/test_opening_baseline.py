@@ -12,6 +12,8 @@ from devtools.benchmarks.opening_baseline import (
     WEBGL_LIMIT,
     _check_framing,
     _hp35_gpu,
+    _hp35_pick,
+    _identity_ms,
     _launch,
     _tab_gpu,
     cold_switches,
@@ -99,6 +101,31 @@ def test_typed_topology_times_are_nested_and_correlated(opening):
     kernel.pop(4)
     with pytest.raises(ValueError, match="session identity"):
         phase_times(kernel, browser, 6)
+
+
+def test_static_topology_identity_intervals_stay_inside_session_load(opening):
+    kernel, _ = opening
+    kernel[3:3] = _events(8_000, ("identity_start", 18), ("identity_end", 21))
+    assert _identity_ms(kernel) == 3
+    kernel[4]["ms"] = 8027
+    with pytest.raises(ValueError, match="session identity"):
+        _identity_ms(kernel)
+
+
+def test_hp35_pick_tracks_native_hit_without_renderer_local_object_id():
+    pick = dict(model=0, id=dict(objectId=7, instanceId=0, groupId=2), x=42, y=32)
+    report = dict(open=dict(pick=pick), scene=dict(width=1008, height=480))
+    assert _hp35_pick(report) == (0, 0, 2)
+    pick["id"]["objectId"] = 18
+    assert _hp35_pick(report) == (0, 0, 2)
+    pick["id"]["groupId"] = 3
+    assert _hp35_pick(report) == (0, 0, 3)
+    pick["model"] = 1
+    with pytest.raises(ValueError, match="pick witness"):
+        _hp35_pick(report)
+    pick.update(model=0, x=1008)
+    with pytest.raises(ValueError, match="pick witness"):
+        _hp35_pick(report)
 
 
 def test_missing_and_duplicate_events(opening):
@@ -227,11 +254,18 @@ def test_hp35_vulkan_diagnostic_rejects_other_hardware_lanes(tmp_path):
     with pytest.raises(ValueError, match="Vulkan renderer for HP35"):
         summarize_hp35(tmp_path, vulkan=True)
     report["open"]["native"]["renderer"] = "ANGLE (NVIDIA RTX 2080 Ti, Vulkan)"
+    report["vulkanRoute"] = "angle"
     report["desktop"] = dict(state="visible", width=1920, height=1080, outerWidth=1440, outerHeight=1100, dpr=1)
     report["timing"] = {"runtime": "runtime"}
     (folder / "observations.json").write_text(json.dumps(report))
     visible, _, _ = _launch(folder, tabs=False)
     assert visible["desktop"] == report["desktop"]
+    assert visible["vulkan_route"] == "angle"
+    report["vulkanRoute"] = "other"
+    (folder / "observations.json").write_text(json.dumps(report))
+    with pytest.raises(ValueError, match="Vulkan route"):
+        _launch(folder, tabs=False)
+    report["vulkanRoute"] = "compositor"
     for field, invalid in (("state", "hidden"), ("outerWidth", 0), ("dpr", 2)):
         altered = dict(report, desktop={**report["desktop"], field: invalid})
         (folder / "observations.json").write_text(json.dumps(altered))

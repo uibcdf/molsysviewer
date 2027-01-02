@@ -43,6 +43,19 @@ def _one(events, name):
     return matches[0]
 
 
+def _identity_ms(kernel):
+    """Count complete, disjoint identity checks nested inside the session load."""
+    events = [e for e in kernel if e["event"] in {"identity_start", "identity_end"}]
+    _require(
+        events
+        and [e["event"] for e in events] == ["identity_start", "identity_end"] * (len(events) // 2)
+        and _one(kernel, "session_load_start")["ms"] <= events[0]["ms"] <= events[-1]["ms"]
+        <= _one(kernel, "session_load_end")["ms"],
+        "Invalid session identity intervals",
+    )
+    return sum(b["ms"] - a["ms"] for a, b in zip(events[::2], events[1::2], strict=True))
+
+
 def phase_times(kernel, browser, expected_bytes):
     """Use monotonic time per process and same-host epoch time across processes."""
     sent = [e["bytes"] for e in kernel if e["event"] == "structure_data_chunk_send"]
@@ -115,14 +128,7 @@ def phase_times(kernel, browser, expected_bytes):
             _require(serialize["ms"] <= start < end <= serialized["ms"], "Invalid topology subphase")
             phases[step] = end - start
         _require(_one(kernel, "project_end")["ms"] <= _one(kernel, "encode_start")["ms"], "Overlap")
-        identities = [e for e in kernel if e["event"] in {"identity_start", "identity_end"}]
-        _require(
-            identities
-            and [e["event"] for e in identities] == ["identity_start", "identity_end"] * (len(identities) // 2)
-            and load["ms"] <= identities[0]["ms"] <= identities[-1]["ms"] <= loaded["ms"],
-            "Invalid session identity intervals",
-        )
-        phases["identities"] = sum(b["ms"] - a["ms"] for a, b in zip(identities[::2], identities[1::2], strict=True))
+        phases["identities"] = _identity_ms(kernel)
     _require(all(isfinite(v) and v >= 0 for v in phases.values()), "Invalid timing or unsynchronised clocks")
     _require(phases["metadata"] <= phases["send_to_receive"] and phases["h5msm"] <= phases["load"], "Invalid subphase")
     return {k: round(v, 3) for k, v in phases.items()}
@@ -363,6 +369,10 @@ def _launch(folder: Path, *, tabs, stages=False, gpu_stages=False):
             "Invalid Vulkan desktop observation",
         )
         identity["desktop"] = desktop
+    if not tabs and "vulkanRoute" in report:
+        route = report["vulkanRoute"]
+        _require(route in ("compositor", "angle") and "Vulkan" in renderer, "Invalid HP35 Vulkan route")
+        identity["vulkan_route"] = route
     if gpu_stages and (
         "vulkanRoute" in report or (folder / "tab-health.json").exists() or (folder / "tab-failure.json").exists()
     ):
@@ -578,6 +588,20 @@ def _hp35_gpu(report, *, required):
         )
 
 
+def _hp35_pick(report):
+    """Match the native hit across launches without using renderer-local object IDs."""
+    pick = report["open"]["pick"]
+    hit = pick["id"]
+    signature = (pick["model"], hit["instanceId"], hit["groupId"])
+    _require(
+        all(type(value) is int and value >= 0 for value in signature)
+        and signature[0] == 0
+        and 0 <= pick["x"] < report["scene"]["width"] and 0 <= pick["y"] < report["scene"]["height"],
+        "Invalid HP35 pick witness",
+    )
+    return signature
+
+
 def summarize_hp35(root: Path, *, vulkan=False, require_gpu_processes=False):
     """Check six independent launches with matching browser and renderer identities."""
     result = {}
@@ -590,6 +614,8 @@ def summarize_hp35(root: Path, *, vulkan=False, require_gpu_processes=False):
             _require(result.setdefault("identity", identity) == identity, "Mixed runtime, browser or module identities")
             if vulkan:
                 _require("Vulkan" in identity["renderer"], "Expected the Vulkan renderer for HP35")
+                if require_gpu_processes:
+                    _require("vulkan_route" in identity, "Missing HP35 Vulkan route")
             _hp35_gpu(report, required=require_gpu_processes)
             _require(report["viewport"] == {"width": 1440, "height": 1100}, "Inconsistent HP35 viewport")
             pid = report["timing"]["pid"]
@@ -601,6 +627,10 @@ def summarize_hp35(root: Path, *, vulkan=False, require_gpu_processes=False):
             signature = {key: scene[key] for key in ("width", "height", "camera", "png")}
             signature["coordinates"] = report["open"]["native"]["coordinates"]
             signature["fixed"] = {key: report["fixed"][key] for key in ("camera", "png")}
+            if require_gpu_processes:
+                signature["pick"] = _hp35_pick(report)
+                kernel = report["timing"]["python"][report["open"]["viewerId"]]
+                sample["ms"]["identities"] = round(_identity_ms(kernel), 3)
             _require(result.setdefault(size, signature) == signature, "Camera, image or canvas changed across launches")
         medians = {key: median(row["ms"][key] for row in trials) for key in trials[0]["ms"]}
         result[size].update(samples=trials, median_ms=medians)

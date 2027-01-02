@@ -37,6 +37,10 @@ target open and check the interval from activation through retirement
 alongside the next physical GPU comparison. Use the
 [display checklist](performance/display_checks_20270101.md) for the
 device, browser, process and window checks.
+The [HP35 ANGLE diagnostic](performance/hp35_angle_20270101.md)
+measured the first draw and pick on the disconnected RTX. Keep
+this route distinct from C1. Review discovery and first use with
+[PharmacophoreMT #227](https://git.uibcdf.org/MolI/pharmacophoremt/issues/227).
 
 The [December 28 study](performance/startup_20261228.md) covers the
 message preflight and P1 in Python, JupyterLab and Qt with software

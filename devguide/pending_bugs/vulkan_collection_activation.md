@@ -79,7 +79,8 @@ each. The first motion sequence fell short of 100 intervals.
 The one-second activation target remains open. Keep the ANGLE
 route diagnostic given the earlier losses in JupyterLab. The
 compositor failed before the notebook, so the current HP35
-compositor series remains pending.
+compositor series remains pending. The [separate HP35 ANGLE controls](../performance/hp35_angle_20270101.md)
+completed all six openings without a GPU process change.
 
 ## Next check
 
