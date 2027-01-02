@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Iterable, Mapping, Sequence
 
+from depdigest import dep_digest
 from smonitor import signal
 
 from ._private.argdigest import digest
@@ -221,9 +222,16 @@ def _parse_hex_color(text: str) -> int | None:
         return None
 
 
+@dep_digest("matplotlib")
+def _matplotlib():
+    import matplotlib
+
+    return matplotlib
+
+
 def _try_matplotlib_rgba(color: Any) -> tuple[float, float, float, float] | None:
     try:
-        import matplotlib.colors as mcolors
+        mcolors = _matplotlib().colors
     except Exception:
         return None
     try:
@@ -480,7 +488,7 @@ class ColorRegistry:
         token = palette.strip()
         mpl_name = token[4:] if token.lower().startswith("mpl:") else token
         try:
-            import matplotlib
+            matplotlib = _matplotlib()
         except Exception as exc:
             raise ValueError(f"Unknown palette {palette!r} and matplotlib is not available.") from exc
         try:
@@ -504,15 +512,14 @@ class ColorRegistry:
             return ContinuousPalette(name=name, colors=colors, source=source)
 
         try:
-            import matplotlib.colors as mcolors
+            mcolors = _matplotlib().colors
         except Exception:
             mcolors = None
 
         if mcolors is not None and isinstance(palette, mcolors.Colormap):
             steps = max(int(samples), 2)
-            colors = [
-                _rgb_to_int(tuple(float(channel) for channel in palette(idx / (steps - 1))[:3])) for idx in range(steps)
-            ]
+            positions = [idx / (steps - 1) for idx in range(steps)]
+            colors = [_rgb_to_int(rgb) for rgb in palette(positions)]
             return ContinuousPalette(name=name or getattr(palette, "name", None), colors=colors, source="matplotlib")
 
         raise ValueError(f"Unsupported palette value {palette!r}.")
@@ -522,12 +529,16 @@ colors = ColorRegistry()
 
 
 def _register_builtin_palettes() -> None:
-    for name in ("turbo", "viridis", "plasma", "magma", "inferno", "rainbow"):
+    # The perceptually uniform maps also carry a colour-vision safety tag.
+    cvd_maps = ("viridis", "cividis", "magma", "inferno", "plasma")
+    for name in ("turbo", "rainbow", *cvd_maps):
         try:
             colors.register_palette(name, f"mpl:{name}", overwrite=True)
-        except Exception:
-            # Keep import-time behavior soft when matplotlib is not available.
+        except ValueError:
+            # Matplotlib is optional. The native palettes remain available.
             continue
+        if name in cvd_maps:
+            colors.mark_cvd_safe(name)
 
 
 _register_builtin_palettes()
@@ -653,16 +664,6 @@ for _cvd_name, _cvd_colors in _CVD_SAFE_QUALITATIVE.items():
     colors.register_palette(_cvd_name, _cvd_colors, overwrite=True)
     colors.register_generated_scheme(_cvd_name, _cvd_name, fallback="#BBBBBB", overwrite=True)
     colors.mark_cvd_safe(_cvd_name)
-
-# Perceptually-uniform continuous colormaps are CVD-safe by construction; make
-# sure the strongest ones are registered and tagged (turbo/rainbow are not).
-for _cvd_cmap in ("viridis", "cividis", "magma", "inferno", "plasma"):
-    try:
-        colors.register_palette(_cvd_cmap, f"mpl:{_cvd_cmap}", overwrite=True)
-    except Exception:
-        continue
-    colors.mark_cvd_safe(_cvd_cmap)
-
 
 @signal()
 @digest()

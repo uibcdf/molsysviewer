@@ -174,6 +174,10 @@ The [integrated repeat](performance/integrated_first_use_20270102.md)
 passed 210 tests per input and recovered both HP35 sessions and the
 181L comparison. Follow [MolSysMT #833](https://git.uibcdf.org/MolI/molsysmt/issues/833)
 for first form detection. Preserve the separate count and form clocks.
+The [palette and form repeat](performance/startup_palettes_20270102.md)
+kept batch sampling and confirmed the MolSysMT #833 improvement
+through the first atom-name query. Review the remaining optional
+backend guards and follow PharmacophoreMT #227 for discovery.
 Repeat C1 on the dedicated GPU with the same provider on both sides.
 Verify first draw and pick, the visible response to cancellation, late
 events and renderer disposal with binary delivery and fallback.

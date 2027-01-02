@@ -1,3 +1,6 @@
+import subprocess
+import sys
+
 import pytest
 
 from molsysviewer import View, colors, normalize_color, normalize_colors
@@ -62,6 +65,46 @@ def test_color_registry_supports_matplotlib_colormaps():
     assert palette.source == "matplotlib"
     assert len(palette.colors) == 5
     assert all(isinstance(color, int) for color in palette.colors)
+
+
+def test_builtin_maps_match_scalar_sampling_and_preserve_registry_overrides():
+    mpl = pytest.importorskip("matplotlib")
+    from molsysviewer import ColorRegistry
+
+    for name in ("turbo", "rainbow", "viridis", "cividis", "magma", "inferno", "plasma"):
+        palette = colors.get_palette(name)
+        expected = [normalize_color(mpl.colormaps[name](i / 255)[:3]) for i in range(256)]
+        assert palette.colors == expected
+        assert palette is colors.resolve_palette(name)
+    custom = ColorRegistry()
+    assert custom.palette_names() == []
+    assert custom.register_palette("viridis", ["red"]).colors == [0xFF0000]
+    with pytest.raises(ValueError, match="already exists"):
+        colors.register_palette("viridis", ["red"])
+
+
+def test_optional_matplotlib_does_not_block_native_colours():
+    code = """
+import sys
+sys.modules["matplotlib"] = None
+from molsysviewer import colors
+from molsysviewer._private.argdigest.argument.cmap import digest_cmap
+from molsysviewer._private.argdigest.argument.colormap import digest_colormap
+from molsysviewer._private.exceptions import LibraryNotFoundError
+
+assert colors.get_scheme("element_cpk").mapping["C"] == 0x808080
+assert colors.get_palette("categorical_default").colors[0] == 0x0000FF
+assert "viridis" not in colors.palette_names()
+for digest in (digest_cmap, digest_colormap):
+    assert digest(None) is None
+    try:
+        digest("viridis")
+    except LibraryNotFoundError as error:
+        assert "matplotlib" in str(error)
+    else:
+        raise AssertionError("The missing Matplotlib dependency was accepted")
+"""
+    subprocess.run([sys.executable, "-B", "-c", code], check=True)
 
 
 def test_builtin_static_schemes_are_available():

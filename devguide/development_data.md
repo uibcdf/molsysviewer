@@ -7494,3 +7494,22 @@ rg -F "  $rel/SHA256SUMS" devguide/development_data.sha256 | (cd "$root" && sha2
 (cd "$R" && sha256sum -c --quiet SHA256SUMS)
 python -B "$R/verify.py.txt" | cmp - "$R/summary.json"
 ```
+
+## January 2 startup palettes
+
+The [startup study](performance/startup_palettes_20270102.md) uses
+`qualification/pre-1.0/2027-01-02-startup-palettes/`. The receipt
+contains 36 startup observations, six form checks, four colour
+catalogues, the tested modules, recipes and three summaries.
+
+```bash
+set -o pipefail
+root=/fast_data_2/MolI/molsysviewer/local_data
+rel=qualification/pre-1.0/2027-01-02-startup-palettes
+R="$root/$rel"
+rg -F "  $rel/SHA256SUMS" devguide/development_data.sha256 | (cd "$root" && sha256sum -c -)
+(cd "$R" && sha256sum -c --quiet SHA256SUMS)
+for suffix in '' _batch _form; do
+    python -B "$R/verify$suffix.py.txt" | cmp - "$R/summary$suffix.json" || exit 1
+done
+```

@@ -49,6 +49,10 @@ confirmed the same scientific results across the development wheel
 and source. Track the first form lookup in
 [MolSysMT #833](https://git.uibcdf.org/MolI/molsysmt/issues/833).
 Repeat with the actual producer pair before changing the startup decision.
+The [January 2 repeat](performance/startup_palettes_20270102.md)
+keeps one batch per built-in palette and records mixed results for
+deferred registration. The first form lookup and atom-name query
+together took 282 → 7 ms with MolSysMT #833 on 181L.
 
 The [December 28 study](performance/startup_20261228.md) covers the
 message preflight and P1 in Python, JupyterLab and Qt with software

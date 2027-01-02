@@ -14,6 +14,7 @@ LIBRARIES = {
     },
     "PIL": {"type": "soft", "pypi": "Pillow", "conda": "pillow", "channel": "conda-forge"},
     "imageio": {"type": "soft", "pypi": "imageio"},
+    "matplotlib": {"type": "soft", "pypi": "matplotlib", "conda": "matplotlib", "channel": "conda-forge"},
     "imageio_ffmpeg": {"type": "soft", "pypi": "imageio-ffmpeg", "conda": "imageio-ffmpeg", "channel": "conda-forge"},
     "numpy": {"type": "hard", "pypi": "numpy"},
     "molsysmt": {"type": "hard", "pypi": None, "conda": "molsysmt", "channel": "uibcdf"},
