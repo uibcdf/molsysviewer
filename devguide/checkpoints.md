@@ -2,7 +2,7 @@
 
 ## Resume in one page
 
-**2026-12-31 — [Consolidation before 1.0](pre_1_0_consolidation_plan.md).**
+**2027-01-01 — [Consolidation before 1.0](pre_1_0_consolidation_plan.md).**
 All 31 consolidation tasks are verified in development.
 The [C5 comparison](performance/opening_decision_20261226.md) keeps
 typed topology and [tab reuse](performance/topology_reuse_20261226.md)
@@ -147,13 +147,16 @@ The [tab recovery study](performance/tab_recovery_20261231.md) fixed
 all three rejected canvases. Five first-switch failures involved GPU
 process replacement. A two-canvas control also failed without Mol*
 or JupyterLab. Both browser routes remain affected in the notebook.
+The [current decisions](performance/speed_decisions_20270101.md#decisions-to-review-before-10)
+cover P1–P8 and M1–M5. The first Python selection improved at both
+HP35 sizes. Guard the shared Studio owner and the release of derived
+indices on close. Jupyter passed 30 recoveries with 5,000 structures.
+The capture guard now identifies the independent tab indicator.
+Keep #35, #36 and #396 open for their remaining scopes.
 Next repeat [#442](pending_bugs/vulkan_collection_activation.md) on the
-connected display. Keep the cold activation target open. Leave the
-location path uncached and the depth programs enabled. Only two
-cylinder depth variants linked without observed use on 181L.
-The [maintenance review](performance/transfer_ownership_20261231.md#maintenance-decisions)
-includes updated change history, cache lifetimes and scoped coverage.
-Revisit the risk register after the speed decisions.
+connected display. Keep the cold activation target open. Measure load,
+clipping and surface creation together. Leave depth programs enabled.
+Revisit the maintenance risk register after the speed decisions.
 Repeat C1 on the dedicated GPU with the same provider on both sides.
 Verify first draw and pick, the visible response to cancellation, late
 events and renderer disposal with binary delivery and fallback.

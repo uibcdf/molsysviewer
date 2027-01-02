@@ -15,6 +15,19 @@ supersedes: []
 
 # Moving popup capture deadline
 
+## January 1 guard correction
+
+After all eight moving saves, the cancellation check counted a pending
+project indicator as a capture timer. A second trial identified the
+callback. The [new control and negative case](../performance/speed_decisions_20270101.md#capture-and-frame-recovery)
+require immediate save cleanup and independent retirement of the actual
+indicator. The complete source test passed in 149.06 s on the package
+tree of `d019f7ae` with the guard in `9d03d56f`. This failure occurred
+after the popup was already working. The intermittent opening and
+historical deadline observations remain open.
+
+## Earlier source checks
+
 Source `c08d4990` introduced the two guarded corrections below. The
 complete actual-Jupyter work-file guard passes in `1018`, and Movie passes
 separately. The later [full Linux source recovery](https://github.com/uibcdf/molsysviewer/actions/runs/44118070148)

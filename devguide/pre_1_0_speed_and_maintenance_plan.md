@@ -1,6 +1,6 @@
 # Speed and maintainability before MolSysViewer 1.0
 
-**2026-12-31. Speed and maintenance review in progress.** MolSysViewer owns
+**2027-01-01. Speed and maintenance review in progress.** MolSysViewer owns
 the measurements and fixes. The principal maintainer decides which
 limitations are acceptable for the supported profile. Use the
 [G5 evidence](pre_1_0_consolidation_plan.md#development-checks-g5) and
@@ -24,6 +24,14 @@ An open regression, an unmeasured required path or an unreviewed exception
 keeps the relevant step open. Interrupt for blocking consumer reports.
 
 ## 1. Speed across workflows
+
+Start with the [current decisions](performance/speed_decisions_20270101.md#decisions-to-review-before-10)
+and the [verified inputs](development_data.md#january-1-speed-and-maintenance).
+The new HP35 results cover Python opening and selection. The notebook
+checks cover moving capture, 30 full-trajectory recoveries and independent
+windows. Keep GPU and installed evidence separate. Before deciding on a
+cold tab exception, repeat #442 on the dedicated display and measure
+native load together with clipping and pocket geometry.
 
 The [December 28 study](performance/startup_20261228.md) covers the
 message preflight and P1 in Python, JupyterLab and Qt with software
@@ -259,6 +267,11 @@ users, best safe alternative, owner and review decision. Keep the miss
 visible even when a limitation is accepted.
 
 ## 2. Maintenance risk
+
+The [January review](performance/speed_decisions_20270101.md#ownership-and-maintenance)
+recalculates churn after moving panel admission and delivery into one
+owner. Keep the close regression for derived atom indices. Continue
+with the same ownership checks after any changes from physical C1.
 
 **First assignment.** Follow a Studio panel switch from the real handle
 to the browser controller, Python owner, projected state and teardown.

@@ -7351,3 +7351,37 @@ Use the [replay procedure](performance/tab_recovery_20261231.md#replay)
 for fresh trials. Driver copies document the run settings and refer
 to retired scratch directories. Keep raw JupyterLab and browser logs
 out of the shared receipt.
+
+## January 1 speed and maintenance
+
+The [development report](performance/speed_decisions_20270101.md) uses
+`qualification/pre-1.0/2027-01-01-speed-maintenance/`. MolSysViewer
+`70d4aaf5bf6f1aade61ca369e1c0dba426e6b9a8` is the baseline and
+`d019f7aec15ef6762bc14f275f1abe8f79861e95` the final package tree.
+`9d03d56f8c5bfcd373f026d5e615ad46971e4b5b` fixes the notebook guard.
+MolSysMT `9c8625639843ccdc9ae5f2f5db2f957a5487ef1a`, Recorda
+`90017534c0d4019111f143f5b25c0301a901bb5a` and PyUnitWizard 0.29.7
+stay fixed. The new runtime SHA-256 is
+`4ebbfd12af1e618ebfc402eecc9b1d806947cbda7c7c41da50277cf8002e4425`.
+
+The 159 files include 47 process witnesses, HP35 observations, scope
+and failure records, the original driver copies and an offline verifier.
+The source exports use explicit version stamps. Both sides carry the
+same baseline MolSysViewer stamp. Use the loaded file hashes and Git
+trees in `provenance.json` to identify the code. The packet witnesses
+refer to existing shared sessions. No journals or server profiles are
+required. The sensitivity replay also reads the December 31 tab data.
+
+Run from the checkout with `MolI_dev@3.14` and shell pipeline failure
+propagation enabled.
+
+```bash
+root=/fast_data_2/MolI/molsysviewer/local_data
+rel=qualification/pre-1.0/2027-01-01-speed-maintenance
+R="$root/$rel"
+grep -F "  $rel/SHA256SUMS" devguide/development_data.sha256 | (cd "$root" && sha256sum -c -)
+(cd "$R" && sha256sum -c --quiet SHA256SUMS)
+python -B "$R/verify.py.txt" | cmp - "$R/summary.json"
+PYTHONPATH="$PWD" python -B "$R/sensitivity.py.txt" | cmp - "$R/sensitivity.json"
+python -B "$R/history.py.txt" | cmp - "$R/history.txt"
+```

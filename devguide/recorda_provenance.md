@@ -50,6 +50,14 @@ objects and coordinates from shared evidence.
 
 ## Reproduce the source check
 
+The [January 1 repeat](performance/speed_decisions_20270101.md#opening-and-first-selection)
+verified all three cases after changing how MolSysViewer hashes ordered
+identities. It used MolSysViewer `d019f7ae`, MolSysMT `9c862563` and
+Recorda `90017534`. The [shared receipt](development_data.md#january-1-speed-and-maintenance)
+includes a 2,161-module witness for the test process, including 11
+Recorda modules. The decision owner, effective source axes and optional
+recording behaviour are unchanged. The earlier source check follows.
+
 On Ixtlilton, Linux x86-64 and Python 3.14 in `MolI_dev@3.14`, use the
 [test](../tests/integration/test_recorda_receiving.py) with these sources.
 

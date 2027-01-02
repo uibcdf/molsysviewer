@@ -15,6 +15,16 @@ supersedes: []
 
 # Pre-save frame assertion — corrected diagnosis, still open
 
+## January 1 frame and lifetime controls
+
+The [nonconsecutive and full-trajectory controls](../performance/speed_decisions_20270101.md#capture-and-frame-recovery)
+passed 30 cycles each. The 5,000-structure test started at index 4,999.
+Half the cycles deliberately held the popup command. In every cycle
+Python reported index one after delivery and before saving. A distinct
+view recovered that frame and the original coordinates. No reopened
+view survived the per-cycle collection. These source checks leave the
+original observation and the future installed receiver open.
+
 ## Popup navigation before saving on December 14
 
 The [notebook control](../../tests/_jupyter_frame_authority.mjs) separates

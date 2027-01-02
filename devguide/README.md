@@ -811,6 +811,8 @@ Git retains the plan.
 
 Measured evidence, not estimates. Each records the command that reproduces it.
 
+- [Current speed and maintenance decisions](performance/speed_decisions_20270101.md)
+  — HP35 opening, first selection, Studio ownership and long Jupyter recovery.
 - [181L picking and camera controls in JupyterLab](performance/interaction_181l_20261229.md)
   — input, molecular identity, camera displacement and controller lifetime.
 - [181L System and Regions in Studio](performance/studio_181l_20261229.md)
