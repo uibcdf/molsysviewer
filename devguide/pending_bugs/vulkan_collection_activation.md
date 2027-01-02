@@ -42,6 +42,9 @@ in JupyterLab. Keep both routes explicit. The correction to
 protects a healthy outgoing canvas. It cannot restore a lost device.
 
 Next compare the same browser with the dedicated display attached.
+Use the [visible and headless controls](../performance/display_checks_20270101.md)
+on the same Chrome build. The January 1 adapter check exposed only
+the intended RTX. The display was disconnected.
 Run the [small control first](../performance/tab_recovery_20261231.md#replay).
 Preserve the first GL error and process identity, then compare a
 fresh browser build on the same adapter if the loss persists.

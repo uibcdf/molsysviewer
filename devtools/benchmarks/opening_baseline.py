@@ -353,6 +353,16 @@ def _launch(folder: Path, *, tabs, stages=False, gpu_stages=False):
         "runtime": inputs["runtime"],
         "modules": {k: v[1] for k, v in inputs["modules"].items()},
     }
+    if "desktop" in report:
+        desktop = report["desktop"]
+        _require(
+            isinstance(desktop, dict) and desktop.get("state") == "visible"
+            and all(type(desktop.get(k)) is int and desktop[k] > 0
+                    for k in ("width", "height", "outerWidth", "outerHeight"))
+            and desktop.get("dpr") == 1 and "Vulkan" in renderer and not software,
+            "Invalid Vulkan desktop observation",
+        )
+        identity["desktop"] = desktop
     if gpu_stages and (
         "vulkanRoute" in report or (folder / "tab-health.json").exists() or (folder / "tab-failure.json").exists()
     ):
@@ -549,8 +559,27 @@ def summarize_reuse(root: Path):
     return result
 
 
-def summarize_hp35(root: Path, *, vulkan=False):
-    """Check six independent launches, optionally on the headless Vulkan lane."""
+def _hp35_gpu(report, *, required):
+    """Verify browser process continuity without upgrading pre-observer receipts."""
+    if "gpu_processes" not in report and not required:
+        return
+    samples = report.get("gpu_processes")
+    pid = report.get("gpu_pid")
+    _require(
+        isinstance(samples, dict) and set(samples) == {"startup", "picked", "closed"}
+        and type(pid) is int and pid > 0,
+        "Incomplete HP35 GPU process evidence",
+    )
+    for stage, processes in samples.items():
+        _require(
+            isinstance(processes, list) and len(processes) == 1
+            and type(processes[0]) is int and processes[0] == pid,
+            f"Missing or restarted HP35 GPU process at {stage}",
+        )
+
+
+def summarize_hp35(root: Path, *, vulkan=False, require_gpu_processes=False):
+    """Check six independent launches with matching browser and renderer identities."""
     result = {}
     kernels = set()
     for size in SIZES:
@@ -561,6 +590,7 @@ def summarize_hp35(root: Path, *, vulkan=False):
             _require(result.setdefault("identity", identity) == identity, "Mixed runtime, browser or module identities")
             if vulkan:
                 _require("Vulkan" in identity["renderer"], "Expected the Vulkan renderer for HP35")
+            _hp35_gpu(report, required=require_gpu_processes)
             _require(report["viewport"] == {"width": 1440, "height": 1100}, "Inconsistent HP35 viewport")
             pid = report["timing"]["pid"]
             _require(pid not in kernels, "Repeated HP35 kernel")
@@ -591,6 +621,13 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("root", type=Path)
     mode = parser.add_mutually_exclusive_group()
+    mode.add_argument(
+        "--vulkan-hp35-checked",
+        action="store_const",
+        const=lambda root: summarize_hp35(root, vulkan=True, require_gpu_processes=True),
+        dest="reduce",
+        help="Require the same Chromium GPU process at startup, after the pick and after disposal in all six runs.",
+    )
     mode.add_argument(
         "--vulkan-hp35",
         action="store_const",

@@ -5,6 +5,7 @@ import { createRequire } from "node:module";
 import { join } from "node:path";
 import { assertHp35Sample, digest, readHp35Inputs, readHp35Native } from "../molsysviewer/js/tests/perf/hp35-section-oracle.mjs";
 import { traceHp35Mount } from "./_jupyter_hp35_mount.mjs";
+import { checkGpuProcess, desktopWitness, gpuProcesses, tabVulkanArgs, visibleVulkan } from "./_jupyter_tab_gpu.mjs";
 
 const config = JSON.parse(await readFile(process.env.MOLSYSVIEWER_JUPYTER_CAPTURE_SETTINGS, "utf8"));
 const inputs = await readHp35Inputs(process.env.MOLSYSVIEWER_HP35_STUDY, process.env.MOLSYSVIEWER_HP35_FIXTURE);
@@ -27,16 +28,17 @@ if (referenceDirectory) {
     assert.equal(reference.outcome, "passed");
     assert.equal(reference.archive.frames.length, 14);
 }
+const visible = visibleVulkan(vulkan);
 const { chromium } = createRequire(join(config.viewer_root, "molsysviewer/js/package.json"))("playwright");
 const browser = await chromium.launch({
+    headless: !visible,
     executablePath: process.env.PW_CHROMIUM_BIN || "/usr/bin/google-chrome",
     args: vulkan
-        ? ["--enable-gpu", "--use-gl=angle", "--use-angle=vulkan", "--enable-features=Vulkan",
-            "--disable-vulkan-surface", "--disable-software-rasterizer"]
+        ? tabVulkanArgs("compositor", visible)
         : ["--enable-gpu", "--use-gl=angle", "--use-angle=gl-egl", "--disable-software-rasterizer"],
 });
 const report = { outcome: "failed", stage: "scale Movie open", chrome: browser.version(), seeks: [], page_errors: [] };
-let page;
+let page, cdp;
 try {
     page = await browser.newPage({ viewport: { width: 1440, height: 1100 } });
     page.setDefaultTimeout(30_000);
@@ -71,8 +73,13 @@ try {
             window.hp35MountInputs = ${JSON.stringify(traceInputs)};
             window.traceHp35Mount = ${traceHp35Mount.toString()};` });
     }
-    const cdp = await browser.newBrowserCDPSession();
-    report.gpu_pid = (await cdp.send("SystemInfo.getProcessInfo")).processInfo.find(row => row.type === "GPU")?.id;
+    cdp = await browser.newBrowserCDPSession();
+    if (baseline) {
+        report.gpu_processes = {};
+        await checkGpuProcess(cdp, report, "startup");
+    } else {
+        report.gpu_pid = (await gpuProcesses(cdp))[0];
+    }
     console.log(`Chromium GPU PID ${report.gpu_pid}`);
     await page.goto(`http://127.0.0.1:${config.port}/lab/tree/capture.ipynb?token=${config.token}`,
         { waitUntil: "domcontentloaded" });
@@ -283,6 +290,8 @@ report(dict(sample=sample, seconds=monotonic() - started))`);
         if (baseline) {
             assert.match(report.open.native.renderer, /NVIDIA.*RTX 2080 Ti/);
             if (vulkan) assert.match(report.open.native.renderer, /Vulkan/);
+            if (visible) report.desktop = await desktopWitness(page);
+            await checkGpuProcess(cdp, report, "picked");
             const id = report.open.viewerId;
             report.stage = "scale Movie close";
             report.viewport = page.viewportSize();
@@ -363,6 +372,7 @@ report(dict(python=_mount_traces, closed=view.closed, pid=os.getpid(),
             report.memory.closed = await memory();
             report.remaining = await page.evaluate(() => window.hp35Controllers.length);
             assert.equal(report.remaining, 0, "A closed HP35 controller is still reachable after GC");
+            await checkGpuProcess(cdp, report, "closed");
         } else {
             if (systemVisit) await visitSystem(report.open.viewerId);
             report.stage = "scale Movie recovery";
@@ -493,6 +503,7 @@ report(dict(closed=closed, retained_at_close=close_status(),
 } catch (error) {
     report.error_type = error.name;
     console.error(report.stage, error.message);
+    if (baseline && cdp) report.gpu_at_failure = await gpuProcesses(cdp).catch(() => null);
     process.exitCode = 1;
 } finally {
     await writeFile(join(config.output, "observations.json"), JSON.stringify(report, null, 2) + "\n");

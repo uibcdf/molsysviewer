@@ -11,6 +11,7 @@ from devtools.benchmarks.opening_baseline import (
     REQUIRED_MODULES,
     WEBGL_LIMIT,
     _check_framing,
+    _hp35_gpu,
     _launch,
     _tab_gpu,
     cold_switches,
@@ -181,6 +182,27 @@ def test_software_stages_cannot_substitute_for_hardware(tmp_path, profile, rende
         _launch(tmp_path, tabs=True, stages=stages)
 
 
+def test_hp35_gpu_processes_distinguish_historical_and_current_evidence():
+    historical = {"gpu_pid": 42}
+    _hp35_gpu(historical, required=False)
+    with pytest.raises(ValueError, match="Incomplete"):
+        _hp35_gpu(historical, required=True)
+    current = dict(historical, gpu_processes={"startup": [42], "picked": [42], "closed": [42]})
+    _hp35_gpu(current, required=True)
+    del current["gpu_processes"]["picked"]
+    with pytest.raises(ValueError, match="Incomplete"):
+        _hp35_gpu(current, required=False)
+
+
+@pytest.mark.parametrize("stage", ["startup", "picked", "closed"])
+@pytest.mark.parametrize("processes", [[], [43], [42, 43], [42.0]])
+def test_hp35_gpu_process_discontinuity_is_rejected(stage, processes):
+    samples = {"startup": [42], "picked": [42], "closed": [42]}
+    samples[stage] = processes
+    with pytest.raises(ValueError, match=stage):
+        _hp35_gpu(dict(gpu_pid=42, gpu_processes=samples), required=True)
+
+
 def test_hp35_vulkan_diagnostic_rejects_other_hardware_lanes(tmp_path):
     folder = tmp_path / "large-1"
     folder.mkdir()
@@ -204,6 +226,21 @@ def test_hp35_vulkan_diagnostic_rejects_other_hardware_lanes(tmp_path):
         (folder / f"{name}.json").write_text(json.dumps(data))
     with pytest.raises(ValueError, match="Vulkan renderer for HP35"):
         summarize_hp35(tmp_path, vulkan=True)
+    report["open"]["native"]["renderer"] = "ANGLE (NVIDIA RTX 2080 Ti, Vulkan)"
+    report["desktop"] = dict(state="visible", width=1920, height=1080, outerWidth=1440, outerHeight=1100, dpr=1)
+    report["timing"] = {"runtime": "runtime"}
+    (folder / "observations.json").write_text(json.dumps(report))
+    visible, _, _ = _launch(folder, tabs=False)
+    assert visible["desktop"] == report["desktop"]
+    for field, invalid in (("state", "hidden"), ("outerWidth", 0), ("dpr", 2)):
+        altered = dict(report, desktop={**report["desktop"], field: invalid})
+        (folder / "observations.json").write_text(json.dumps(altered))
+        with pytest.raises(ValueError, match="desktop"):
+            _launch(folder, tabs=False)
+    del report["desktop"]
+    (folder / "observations.json").write_text(json.dumps(report))
+    headless, _, _ = _launch(folder, tabs=False)
+    assert visible != headless
 
 
 def test_gpu_stage_diagnostics_require_matching_profile_and_renderer(tmp_path):

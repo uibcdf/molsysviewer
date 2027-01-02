@@ -34,7 +34,9 @@ cold tab exception, repeat #442 on the dedicated display. The
 [January 1 activation study](performance/tab_activation_20270101.md)
 measured load, clipping and pocket geometry together. Keep the 1 s
 target open and check the interval from activation through retirement
-alongside the next physical GPU comparison.
+alongside the next physical GPU comparison. Use the
+[display checklist](performance/display_checks_20270101.md) for the
+device, browser, process and window checks.
 
 The [December 28 study](performance/startup_20261228.md) covers the
 message preflight and P1 in Python, JupyterLab and Qt with software

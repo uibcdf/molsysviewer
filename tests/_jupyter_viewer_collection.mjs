@@ -20,8 +20,9 @@ try {
     const timed = gpu || stages;
     const tabGPU = vulkan || timed ? await import('./_jupyter_tab_gpu.mjs') : null;
     const route = gpu && stages ? process.env.MOLSYSVIEWER_TAB_VULKAN ?? 'compositor' : 'compositor';
-    browser = await chromium.launch({ headless: true, executablePath: process.env.PW_CHROMIUM_BIN || undefined,
-        args: vulkan ? tabGPU.tabVulkanArgs(route)
+    const visible = tabGPU?.visibleVulkan(vulkan && stages) ?? false;
+    browser = await chromium.launch({ headless: !visible, executablePath: process.env.PW_CHROMIUM_BIN || undefined,
+        args: vulkan ? tabGPU.tabVulkanArgs(route, visible)
             : gpu ? ['--use-gl=angle', '--use-angle=gl-egl', '--disable-software-rasterizer']
             : ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
     const page = await browser.newPage({ viewport: timed ? { width: 1920, height: 1080 } : { width: 1440, height: 1050 } });
@@ -512,6 +513,7 @@ try {
                 renderer: window.collectionRenderer(gl) };
         }, stages);
         const initial = await surface();
+        const desktop = visible ? await tabGPU.desktopWitness(page) : undefined;
         const { renderer } = initial;
         const ids = { A: initial.viewer };
         const witnesses = { A: { sites: initial.sites, camera: initial.camera } };
@@ -590,7 +592,7 @@ try {
         const withinLimit = draws.length === 30 && draws.every(row => row.bytes <= limit && (stages || row.ms <= 7732.12));
         await writeFile(`${output}/observations.json`, JSON.stringify({renderer, limit, draws, kernel, retained, witnesses,
             heap: { opened, closed }, viewport: page.viewportSize(), chrome: browser.version(),
-            ...(tabHealth ? { vulkanRoute: route } : {}),
+            ...(tabHealth ? { vulkanRoute: route } : {}), desktop,
             outcome: withinLimit ? (stages ? 'diagnostic' : 'passed') : 'budget_exceeded'}));
     } else if (config.profile === 'collection-popups' || mixed) {
         const confirm = async (index, marker) => {

@@ -153,7 +153,8 @@ HP35 sizes. Guard the shared Studio owner and the release of derived
 indices on close. Jupyter passed 30 recoveries with 5,000 structures.
 The capture guard now identifies the independent tab indicator.
 Keep #35, #36 and #396 open for their remaining scopes.
-Next repeat [#442](pending_bugs/vulkan_collection_activation.md) on the
+Start with the [physical display checklist](performance/display_checks_20270101.md)
+and repeat [#442](pending_bugs/vulkan_collection_activation.md) on the
 connected display. The [181L activation study](performance/tab_activation_20270101.md)
 checked load, clipping, surface creation and disposal. The new Chrome
 build passed the two-canvas software control. Keep the cold activation

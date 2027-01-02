@@ -1,21 +1,23 @@
 // Host control for #442. Uses two WebGL2 canvases without MolSysViewer or Mol*.
 import { createRequire } from 'node:module';
 import { writeFile } from 'node:fs/promises';
-import { gpuProcesses, tabVulkanArgs } from '../../tests/_jupyter_tab_gpu.mjs';
+import { desktopWitness, gpuProcesses, tabVulkanArgs, visibleVulkan } from '../../tests/_jupyter_tab_gpu.mjs';
 
 const { chromium } = createRequire(new URL('../../molsysviewer/js/package.json', import.meta.url))('playwright');
 const [output, route = 'compositor'] = process.argv.slice(2);
 if (!output || !['compositor', 'angle', 'software'].includes(route)) {
     throw Error('Pass a fresh JSON path and compositor, angle or software.');
 }
+const visible = visibleVulkan(route !== 'software');
 const args = route !== 'software'
-    ? tabVulkanArgs(route)
+    ? tabVulkanArgs(route, visible)
     : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'];
-const browser = await chromium.launch({ headless: true, executablePath: process.env.PW_CHROMIUM_BIN, args });
+const browser = await chromium.launch({ headless: !visible, executablePath: process.env.PW_CHROMIUM_BIN, args });
 const report = { chrome: browser.version(), route, samples: [], processes: [], ok: false };
 try {
     const session = await browser.newBrowserCDPSession();
     const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
+    if (visible) report.desktop = await desktopWitness(page);
     await page.exposeFunction('note', row => report.samples.push(row));
     report.processes.push(await gpuProcesses(session));
     const passed = await page.evaluate(async hardware => {
