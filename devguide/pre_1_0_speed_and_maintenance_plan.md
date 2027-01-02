@@ -276,6 +276,11 @@ recalculates churn after moving panel admission and delivery into one
 owner. Keep the close regression for derived atom indices. Continue
 with the same ownership checks after any changes from physical C1.
 
+The [collection ownership review](performance/ownership_review_20270101.md)
+checks these paths with reversed atom order, an independent reference,
+both window modes and a negative selection control. Repeat after any
+changes to the controller or its scientific projections.
+
 **First assignment.** Follow a Studio panel switch from the real handle
 to the browser controller, Python owner, projected state and teardown.
 Then trace a right-hand comparison pick back to the selected source

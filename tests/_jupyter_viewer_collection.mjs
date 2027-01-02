@@ -318,7 +318,8 @@ try {
         assert.ok(await initial.evaluate(({ c, right, revision }) =>
             c.comparison.structure === right && c.comparisonRevision === revision));
         stage = 'apply explicit links and a separate representation';
-        await editor.fill(Array.from({ length: 1441 }, (_, i) => `${i},${i}`).join('\n'));
+        const pairs = Array.from({ length: 1441 }, (_, i) => [i, 1440 - i]);
+        await editor.fill(pairs.map(pair => pair.join(',')).join('\n'));
         await click('Apply reference');
         await summary.filter({ hasText: '1441 pairs · 0 unmatched left · 0 unmatched right' }).waitFor();
         await page.waitForFunction(({ c, left }) => c.getStructureData() === left
@@ -362,7 +363,7 @@ try {
         const copied = await page.evaluate(() => navigator.clipboard.readText());
         assert.ok(copied.includes("view.import_state(") && copied.includes("'reference_camera':")
             && copied.includes("'source_maps':") && copied.includes("'source_title': 'Translated'"));
-        assert.ok(copied.includes("'atom_pairs': [" + Array.from({ length: 1441 }, (_, i) => `[${i}, ${i}]`).join(', ') + "]"));
+        assert.ok(copied.includes("'atom_pairs': [" + pairs.map(pair => `[${pair.join(', ')}]`).join(', ') + "]"));
         assert.ok(!copied.includes(config.token) && !copied.includes(config.viewer_root));
         stage = 'save the mapped project';
         await run(7, 'SAVED');
@@ -398,16 +399,19 @@ try {
         assert.ok(hit, 'No atom visible on the restored right pane');
         await page.mouse.click(hit.x, hit.y);
         await page.waitForFunction(({ c }) => c.currentActiveSelection?.atom_indices.length === 1, recovered);
-        const atom = await recovered.evaluate(({ c }) => c.currentActiveSelection.atom_indices[0]);
-        await run(10, `SELECTED ${atom}`);
+        const left = await recovered.evaluate(({ c }) => c.currentActiveSelection.atom_indices[0]);
+        const right = 1440 - left;
+        assert.notEqual(left, right);
+        await run(10, `SELECTED ${left} FROM ${right}`);
         assert.equal(await recovered.evaluate(({ c }) => c.groupPanel.viewportPanel.pickDetail),
-            `Right ${atom} · Left ${atom}`);
+            `Right ${right} · Left ${left}`);
         await recovered.dispose();
         await run(11, 'CLOSED');
         assert.deepEqual(errors, []);
         await writeFile(`${output}/observations.json`, JSON.stringify({ outcome: 'passed',
             stale_rejected: true, source_closed: true, reference_pick: true, atoms: counts, frame: 8,
-            pairs: 1441, ambiguous_rejected: true, native_reused: true, copied_pairs: 1441, project_cameras: 2, recovered_pick: true }));
+            pairs: 1441, ambiguous_rejected: true, native_reused: true, copied_pairs: 1441, project_cameras: 2,
+            recovered_pick: true, picked_pair: [left, right] }));
     } else if (config.profile === 'collection-interfaces') {
         stage = 'reopen TcTIM sets in one live notebook output';
         await run(0, 'SETS_READY');

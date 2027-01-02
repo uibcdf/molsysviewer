@@ -67,7 +67,11 @@ view = msv.demo["181L"]
 view.title = "181L"
 view.whole.set_representation("cartoon")
 shift = msv.pyunitwizard.quantity([1, -2, 0.5], "nm")
-source = msv.new_view(msm.structure.translate(view.molsys, translation=shift))
+translated = msm.structure.translate(view.molsys, translation=shift)
+order = list(reversed(range(1441)))
+permuted = msm.permute_atoms(translated, order, return_report=True)
+assert permuted["report"]["output_to_source_atom_indices"].tolist() == order
+source = msv.new_view(permuted["molecular_system"])
 source.title = "Translated"
 owner = msv.Viewer(view, source)
 owner.show()
@@ -76,10 +80,10 @@ owner.show()
 comparison = view.export_state()["view"]["trajectory_comparison"]
 ref = comparison["reference"]
 assert ref["representation"] == "spacefill"
-assert ref["atom_pairs"] == [[i, i] for i in range(1441)]
+assert ref["atom_pairs"] == [[i, 1440 - i] for i in range(1441)]
 assert comparison["sync_cameras"] is True
 original = msv.pyunitwizard.get_value(view.get_coordinates(), to_unit="angstroms")[0]
-np.testing.assert_allclose(ref["payload"]["structures"][0]["coordinates"], original + [10, -20, 5])
+np.testing.assert_allclose(ref["payload"]["structures"][0]["coordinates"], original[order] + [10, -20, 5])
 source.close()
 view.whole.set_representation("line")
 check_origins()
@@ -110,8 +114,9 @@ restored.show()
 """,
         """
 selected, = member.active_selection.atom_indices
-assert pair["reference"]["atom_pairs"][selected] == [selected, selected]
-print(f"SELECTED {selected}")
+left, right = pair["reference"]["atom_pairs"][selected]
+assert selected == left == order[right] and left != right
+print(f"SELECTED {left} FROM {right}")
 """,
         """
 restored.close()

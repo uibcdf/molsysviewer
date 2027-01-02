@@ -158,7 +158,9 @@ connected display. The [181L activation study](performance/tab_activation_202701
 checked load, clipping, surface creation and disposal. The new Chrome
 build passed the two-canvas software control. Keep the cold activation
 target open and measure both activation and retirement on the RTX.
-Revisit the maintenance risk register after the speed decisions.
+The [collection ownership review](performance/ownership_review_20270101.md)
+verified reversed 181L pairs, independent windows and 30 release
+cycles. Repeat changed paths after the physical speed decisions.
 Repeat C1 on the dedicated GPU with the same provider on both sides.
 Verify first draw and pick, the visible response to cancellation, late
 events and renderer disposal with binary delivery and fallback.

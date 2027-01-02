@@ -255,7 +255,10 @@ def test_compare_tabs_in_jupyterlab(tmp_path):
     runner = runpy.run_path(str(Path(__file__).with_name("_jupyter_live_capture.py")))["run"]
     output = tmp_path / "collection-comparison"
     assert runner(output, profile="collection-comparison") == 0, f"Collection diagnostics in {output}"
-    assert json.loads((output / "observations.json").read_text()) == {
+    report = json.loads((output / "observations.json").read_text())
+    left, right = report.pop("picked_pair")
+    assert 0 <= left < 1441 and left != right and left + right == 1440
+    assert report == {
         "outcome": "passed",
         "stale_rejected": True,
         "source_closed": True,

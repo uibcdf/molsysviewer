@@ -7405,3 +7405,20 @@ rg -F "  $rel/SHA256SUMS" devguide/development_data.sha256 | (cd "$root" && sha2
 (cd "$R" && sha256sum -c --quiet SHA256SUMS)
 PYTHONPATH="$PWD" python -B "$R/verify.py.txt" | cmp - "$R/summary.json"
 ```
+
+## January 1 ownership review
+
+Use `qualification/pre-1.0/2027-01-01-ownership-review/` for the
+[collection review](performance/ownership_review_20270101.md).
+The summary lists every passing pytest case, the three browser results,
+the recorded module origins and the hashes of the receiving scripts.
+The original paths identify retired scratch. Check the manifest before
+using the text recipes.
+
+```bash
+root=/fast_data_2/MolI/molsysviewer/local_data
+rel=qualification/pre-1.0/2027-01-01-ownership-review
+R="$root/$rel"
+rg -F "  $rel/SHA256SUMS" devguide/development_data.sha256 | (cd "$root" && sha256sum -c -)
+(cd "$R" && sha256sum -c --quiet SHA256SUMS)
+```

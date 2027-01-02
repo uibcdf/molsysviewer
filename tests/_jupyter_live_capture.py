@@ -725,6 +725,7 @@ def run(output: Path, *, profile: str = "full", node=None) -> int:
                     "molsysviewer.viewer.panel_actions.viewport",
                     "molsysviewer._private.argdigest.argument.reference_atom_pairs",
                     "molsysmt.structure.translate",
+                    "molsysmt.basic.permute_atoms",
                     "molsysviewer.loaders.json_molsys",
                 )
             if profile in ("collection-tabs", "collection-popups", "collection-mixed"):
