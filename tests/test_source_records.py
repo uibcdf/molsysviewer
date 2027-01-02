@@ -1,5 +1,6 @@
 """Scientific source correspondence survives scene and system transfers."""
 
+import hashlib
 import json
 import zipfile
 from copy import deepcopy
@@ -10,6 +11,30 @@ import pytest
 
 import molsysviewer as msv
 from molsysviewer import pyunitwizard as puw
+
+
+@pytest.mark.parametrize("layout", ["C", "F", "reversed", "big-endian"])
+def test_binding_matches_ordered_values_across_chunks_without_writing_to_the_source(layout):
+    from molsysviewer.loaders._source_records import _update_binding_values
+
+    with msv.demo["pentalanine"] as view:
+        original = puw.get_value(view.molsys.structures.coordinates, to_unit="nm")
+        values = np.array(
+            original, dtype=">f8" if layout == "big-endian" else "<f8", order="F" if layout == "F" else "C"
+        )
+    if layout == "reversed":
+        values = values[::-1]
+    assert values.flags.c_contiguous == (layout in ("C", "big-endian"))
+    assert values.size > 65536
+    values.flat[65535:65537] = -0.0
+    before = values.tobytes()
+    canonical = values.astype("<f8", order="C", copy=True)
+    canonical[canonical == 0] = 0
+    expected = hashlib.sha256(json.dumps(values.shape).encode() + canonical.tobytes())
+    digest = hashlib.sha256()
+    _update_binding_values(digest, values)
+    assert digest.digest() == expected.digest()
+    assert values.tobytes() == before
 
 
 @pytest.fixture(scope="module")

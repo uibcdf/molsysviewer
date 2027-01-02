@@ -6,7 +6,7 @@ import os
 import tempfile
 from contextlib import nullcontext
 from copy import deepcopy
-from itertools import repeat
+from itertools import product, repeat
 from pathlib import Path
 from typing import Any
 
@@ -917,11 +917,15 @@ class StateMixin:
 
     def _invalidate_system_identity(self) -> None:
         """An announced edit can change identity without changing object or size."""
+        self._clear_identity_cache()
+        self._point_placement._retire(notify=False)
+
+    def _clear_identity_cache(self) -> None:
+        """Drop derived indices without changing the system or notifying a renderer."""
         self._structure_identity_memo = None
         self._atom_identities_memo = None
         self._atom_lookup_memo = None
         self._source_binding_memo = None
-        self._point_placement._retire(notify=False)
 
     def _export_focus_overlays(self) -> dict:
         """Which regions are focus overlays, and the style each was given.
@@ -1198,8 +1202,11 @@ class StateMixin:
             return cached[1]
         table = {}
         for index, identity in enumerate(identities):
-            if any(field not in (None, "", "None") for field in identity):
-                table[identity] = None if identity in table else index
+            table[identity] = None if identity in table else index
+        # All four anchor fields can be missing independently. Exclude the
+        # 81 uninformative keys once instead of scanning every atom's tuple.
+        for empty in product((None, "", "None"), repeat=4):
+            table.pop(empty, None)
         self._atom_lookup_memo = (identities, table)
         return table
 

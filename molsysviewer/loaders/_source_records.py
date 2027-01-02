@@ -85,6 +85,19 @@ def _uncovered_atom_runs(records, count):
     return missing
 
 
+def _update_binding_values(digest, values):
+    """Feed little-endian doubles in logical C order without altering the source."""
+    digest.update(json.dumps(values.shape).encode())
+    # Avoid gathering individual elements for contiguous trajectory storage.
+    flat = values.reshape(-1) if values.flags.c_contiguous else values.flat
+    for start in range(0, values.size, 65536):
+        # A contiguous slice may alias the original. Canonicalize signed
+        # zero on a private copy bounded to one chunk, even for float64.
+        chunk = np.array(flat[start : start + 65536], dtype="<f8", copy=True)
+        chunk[chunk == 0] = 0
+        digest.update(chunk)
+
+
 def _source_binding(molsys, identity):
     """Hash the ordered system in bounded chunks; callers cache the result.
 
@@ -102,13 +115,7 @@ def _source_binding(molsys, identity):
         if quantity is None:
             digest.update(b"none")
             continue
-        values = np.asarray(puw.get_value(quantity, to_unit=unit))
-        digest.update(json.dumps(values.shape).encode())
-        for start in range(0, values.size, 65536):
-            chunk = np.asarray(values.flat[start : start + 65536], dtype="<f8")
-            # -0.0 and +0.0 describe the same submitted coordinates.
-            chunk[chunk == 0] = 0
-            digest.update(chunk.tobytes())
+        _update_binding_values(digest, np.asarray(puw.get_value(quantity, to_unit=unit)))
     return {"n_atoms": count, "n_structures": frames, "fingerprint": "sha256:" + digest.hexdigest()}
 
 

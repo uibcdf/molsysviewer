@@ -341,6 +341,8 @@ class View(
         close_layout = getattr(layout, "close", None)
         if layout is not widget and callable(close_layout):
             actions.append(("viewer layout", close_layout))
+        # A notebook can retain the closed View long after its last draw.
+        actions.append(("molecular identity cache", self._clear_identity_cache))
         return actions
 
     def _detach_widget_message_callback(self):

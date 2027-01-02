@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import warnings
 from copy import deepcopy
+from itertools import product
 
 import molsysmt as msm
 import pytest
@@ -28,6 +29,31 @@ from molsysviewer.demo import demo
 
 import molsysviewer as msv
 from tests._edit_helpers import apply_remove
+
+
+def test_closing_releases_the_atom_index_even_when_the_view_is_still_referenced():
+    with demo["dialanine"] as view:
+        assert view._identities_for([0])
+        assert view._atom_lookup_memo is not None
+        system = view.molsys
+    assert view.closed and view.molsys is system
+    assert view._atom_lookup_memo is None
+    assert view._atom_identities_memo is None
+
+
+def test_atom_lookup_excludes_all_empty_spellings_and_never_resolves_duplicates():
+    empty = list(product((None, "", "None"), repeat=4))
+    duplicate = ("A", "001", None, "CA")
+    assigned = [(None, "", "None", "nan"), ("A", "", None, None), ("A", "1", None, "CA")]
+    rows = [duplicate, *empty, duplicate, *assigned, duplicate]
+    with demo["dialanine"] as view:
+        lookup = view._unique_atom_lookup(rows)
+        assert lookup is view._unique_atom_lookup(rows)
+        assert all(key not in lookup for key in empty)
+        assert lookup[duplicate] is None
+        for entry in assigned:
+            assert lookup[entry] == rows.index(entry)
+        assert view._unique_atom_lookup([duplicate]) == {duplicate: 0}
 
 
 @pytest.mark.parametrize("attribute", ["atom_name", "atom_type"])
