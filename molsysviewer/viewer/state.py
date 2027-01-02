@@ -6,7 +6,7 @@ import os
 import tempfile
 from contextlib import nullcontext
 from copy import deepcopy
-from itertools import product, repeat
+from itertools import islice, product, repeat
 from pathlib import Path
 from typing import Any
 
@@ -94,10 +94,28 @@ def _read_atom_identities(molsys, *, fingerprint=False, legacy_text=False):
     values = {name: map(str, column) for name, column in zip(available, columns, strict=True)}
     values.update(labels)
     count = molsys.get_n_atoms()
-    rows = list(zip(*(values.get(name, repeat(None, count)) for name in attributes), strict=True))
-    if len(rows) != count:
-        raise ValueError("Atom identity columns must cover every atom.")
-    return rows
+    rows = zip(*(values.get(name, repeat(None, count)) for name in attributes), strict=True)
+    # Even equally truncated columns must cover the complete atom range.
+    return (row for row, _ in zip(rows, range(count), strict=True))
+
+
+def _fingerprint_atom_rows(rows, *, nullable):
+    """Hash the existing compact JSON stream without retaining a second topology."""
+    import hashlib
+
+    digest = hashlib.sha256(b"[3,[" if nullable else b"[")
+    rows = iter(rows)
+    count = 0
+    while batch := list(islice(rows, 1024)):
+        if count:
+            digest.update(b",")
+        # Only tuples of strings and nulls reach this encoder. Keep the
+        # original escaping, omitting just the surrounding batch brackets.
+        encoded = json.dumps(batch, ensure_ascii=False, separators=(",", ":"), check_circular=False).encode("utf-8")
+        digest.update(memoryview(encoded)[1:-1])
+        count += len(batch)
+    digest.update(b"]]" if nullable else b"]")
+    return count, digest.hexdigest()
 
 
 def _structure_identity(molsys, *, legacy_text=False) -> dict | None:
@@ -114,15 +132,11 @@ def _structure_identity(molsys, *, legacy_text=False) -> dict | None:
 
     if molsys is None:
         return None
-    import hashlib
 
     identities = _read_atom_identities(molsys, fingerprint=True, legacy_text=legacy_text)
-    # Keep the existing bytes and bindings for ordinary complete systems.
     nullable = not legacy_text and _needs_nullable_labels(molsys)
-    payload = [3, identities] if nullable else identities
-    encoded = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
-    fingerprint = hashlib.sha256(encoded).hexdigest()
-    return {"n_atoms": len(identities), "fingerprint": f"sha256:{fingerprint}", "identity_schema": 3 if nullable else 2}
+    count, fingerprint = _fingerprint_atom_rows(identities, nullable=nullable)
+    return {"n_atoms": count, "fingerprint": f"sha256:{fingerprint}", "identity_schema": 3 if nullable else 2}
 
 
 class StateMixin:
@@ -1162,7 +1176,7 @@ class StateMixin:
         if cached is not None and cached[0] == marker:
             return cached[1]
         try:
-            identities = _read_atom_identities(molsys)
+            identities = list(_read_atom_identities(molsys))
         except Exception:
             # A system that cannot describe its atoms cannot anchor by identity. The
             # document simply carries no identity block, and by Contract S5 that is a

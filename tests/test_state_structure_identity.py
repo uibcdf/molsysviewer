@@ -18,6 +18,8 @@ a system of the same size whose indices address different atoms.
 
 from __future__ import annotations
 
+import hashlib
+import json
 import warnings
 from copy import deepcopy
 from itertools import product
@@ -29,6 +31,16 @@ from molsysviewer.demo import demo
 
 import molsysviewer as msv
 from tests._edit_helpers import apply_remove
+
+
+@pytest.mark.parametrize("nullable", [False, True])
+@pytest.mark.parametrize("count", [0, 1, 1023, 1024, 1025, 2048, 2049])
+def test_streamed_identity_matches_the_original_json_bytes(nullable, count):
+    from molsysviewer.viewer.state import _fingerprint_atom_rows
+
+    rows = [("A", "0001", "β", 'C"α\\\n', str(i), None if nullable and i % 2 else "None") for i in range(count)]
+    full = json.dumps([3, rows] if nullable else rows, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    assert _fingerprint_atom_rows(iter(rows), nullable=nullable) == (count, hashlib.sha256(full).hexdigest())
 
 
 def test_closing_releases_the_atom_index_even_when_the_view_is_still_referenced():
