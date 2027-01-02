@@ -60,6 +60,9 @@ provider changes. Keep the media backend guards in the maintenance review.
 The [TopoMT experiment](performance/topomt_discovery_20270102.md)
 keeps the discovery order and separates selection from the first
 pocket draw. The change is available for provider review.
+The [PharmacophoreMT comparison](performance/pharmacophore_discovery_20270102.md)
+shows a faster first selection in both import orders. Review the
+first workspace access and draw together before adopting the patch.
 
 The [December 28 study](performance/startup_20261228.md) covers the
 message preflight and P1 in Python, JupyterLab and Qt with software

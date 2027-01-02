@@ -181,6 +181,9 @@ checks Pillow, imageio and FFmpeg. Keep registration order and
 follow PharmacophoreMT #227. The [TopoMT comparison](performance/topomt_discovery_20270102.md)
 measured faster selection and a longer first pocket request. The
 provider review has a patch and six live notebook observations.
+The [PharmacophoreMT comparison](performance/pharmacophore_discovery_20270102.md)
+records both import orders, the first aromatic result and the
+recovered right-to-left pick. Follow #227 for the provider decision.
 Repeat C1 on the dedicated GPU with the same provider on both sides.
 Verify first draw and pick, the visible response to cancellation, late
 events and renderer disposal with binary delivery and fallback.

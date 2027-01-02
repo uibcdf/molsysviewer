@@ -12,6 +12,7 @@ from pathlib import Path
 
 import molsysviewer as msv
 import molsysmt
+import molsysmt._rust
 from molsysviewer_pharmacophoremt import get_addon, lifecycle
 
 def check_origins():

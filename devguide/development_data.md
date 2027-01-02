@@ -7548,3 +7548,21 @@ rg -F "  $rel/SHA256SUMS" devguide/development_data.sha256 | (cd "$root" && sha2
 (cd "$R" && sha256sum -c --quiet SHA256SUMS)
 python -B "$R/verify.py.txt" | cmp - "$R/summary.json"
 ```
+
+## January 2 PharmacophoreMT discovery
+
+The [aromatic match study](performance/pharmacophore_discovery_20270102.md)
+uses MolSysViewer `9b49270d`, MolSysMT `cdeb956ec` and PharmacophoreMT
+`12dd65fc`. The receipt includes the four-file `candidate.patch` for
+provider review, 24 Python probes, four live draw observations, the
+placement and comparison controls, focused test reports and scripts.
+
+```bash
+set -o pipefail
+root=/fast_data_2/MolI/molsysviewer/local_data
+rel=qualification/pre-1.0/2027-01-02-pharmacophore-discovery
+R="$root/$rel"
+rg -F "  $rel/SHA256SUMS" devguide/development_data.sha256 | (cd "$root" && sha256sum -c -)
+(cd "$R" && sha256sum -c --quiet SHA256SUMS)
+python -B "$R/verify.py.txt" | cmp - "$R/summary.json"
+```

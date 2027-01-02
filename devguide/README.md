@@ -811,6 +811,8 @@ Git retains the plan.
 
 Measured evidence, not estimates. Each records the command that reproduces it.
 
+- [PharmacophoreMT discovery and first aromatic match](performance/pharmacophore_discovery_20270102.md)
+  — both import orders, placement cancellation and comparison recovery.
 - [TopoMT discovery and first pocket](performance/topomt_discovery_20270102.md)
   — six fresh notebooks, native selection and first draw with saved fpocket results.
 - [Current speed and maintenance decisions](performance/speed_decisions_20270101.md)
