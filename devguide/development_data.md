@@ -7476,3 +7476,21 @@ rg -F "  $rel/SHA256SUMS" devguide/development_data.sha256 | (cd "$root" && sha2
 (cd "$R" && sha256sum -c --quiet SHA256SUMS)
 python -B "$R/verify.py.txt" | cmp - "$R/summary.json"
 ```
+
+## January 2 integrated first use
+
+The [integrated study](performance/integrated_first_use_20270102.md)
+uses `qualification/pre-1.0/2027-01-02-integrated-first-use/`.
+The receipt contains 14 Python observations, two scientific records,
+two JupyterLab comparisons, JUnit results, logs and text recipes.
+Run the offline reducer from the checkout in `MolI_dev@3.14`.
+
+```bash
+set -o pipefail
+root=/fast_data_2/MolI/molsysviewer/local_data
+rel=qualification/pre-1.0/2027-01-02-integrated-first-use
+R="$root/$rel"
+rg -F "  $rel/SHA256SUMS" devguide/development_data.sha256 | (cd "$root" && sha256sum -c -)
+(cd "$R" && sha256sum -c --quiet SHA256SUMS)
+python -B "$R/verify.py.txt" | cmp - "$R/summary.json"
+```

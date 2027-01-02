@@ -44,8 +44,11 @@ this route distinct from C1. Review discovery and first use with
 The [first scientific use study](performance/first_scientific_use_20270101.md)
 measured the cumulative cost through a benzene evaluation and a
 separate first MolSysMT query. The integrated factory moves work
-to the first tools request. Repeat with the actual producer pair
-before changing the startup decision.
+to the first tools request. The [integrated repeat](performance/integrated_first_use_20270102.md)
+confirmed the same scientific results across the development wheel
+and source. Track the first form lookup in
+[MolSysMT #833](https://git.uibcdf.org/MolI/molsysmt/issues/833).
+Repeat with the actual producer pair before changing the startup decision.
 
 The [December 28 study](performance/startup_20261228.md) covers the
 message preflight and P1 in Python, JupyterLab and Qt with software
