@@ -78,6 +78,13 @@ directory and `PYTHONPATH` out of the import search.
 python -I -B devtools/check_editable_version.py
 ```
 
+The check opens the bundled 181L example, saves a temporary MSV and
+reopens it. It checks the module and distribution versions before
+and after loading, the saved version and the recovered molecular
+binding. If the version changes only after opening 181L, inspect
+the [mmCIF reader's search path](../../../devguide/units_and_quantities.md#historical-source-check-on-ixtlilton)
+and the active environment before reinstalling.
+
 If the values differ, confirm the intended environment and commit.
 An editable reinstall can leave an old `molsysviewer.egg-info` in place.
 If it reports a stale version, check that it contains only ignored
