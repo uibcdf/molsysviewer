@@ -16,6 +16,7 @@ from devtools.benchmarks.opening_baseline import (
     cold_switches,
     phase_times,
     summarize_hp35,
+    tab_activation_costs,
     tab_intervals,
     tab_work_intervals,
 )
@@ -365,6 +366,31 @@ def test_draw_request_can_arrive_during_the_previous_load(switches):
     row["trace"]["received"] = 11
     with pytest.raises(ValueError, match="draw request"):
         next(tab_intervals([row]))
+
+
+def test_tab_activation_partitions_work_across_draw_request(switches):
+    row = switches["draws"][0]
+    row["trace"] = dict(
+        host="b", target="b", serial=2, retired=1, click=0, start=1, created=2, load=3, loaded=7,
+        received=11, wait=18, drawn=22, active=23, dispose=24, disposed=27, sampled=28,
+        prefix=[
+            dict(op="add_pocket_surface", start=7, end=9),
+            dict(op="set_sections", start=10, end=13),
+            dict(op="set_sections", start=14, end=15),
+            dict(op="label", start=15, end=18),
+        ],
+    )
+    assert next(tab_activation_costs([row])) == dict(
+        before_load=3, native_load=4, sections=4, pocket=2, other_handlers=3, gaps=2,
+        draw=4, activation=1, click_to_active=23, sections_after_request=3, pocket_after_request=0,
+        retirement=3,
+    )
+    row["trace"]["received"] = 4
+    costs = next(tab_activation_costs([row]))
+    assert costs["sections_after_request"] == 4 and costs["pocket_after_request"] == 2
+    del row["trace"]["received"]
+    with pytest.raises(ValueError, match="Missing draw request"):
+        next(tab_activation_costs([row]))
 
 
 def test_nearest_rank_and_distinct_switch_goals(switches):

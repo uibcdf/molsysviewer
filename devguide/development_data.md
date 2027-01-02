@@ -7385,3 +7385,23 @@ python -B "$R/verify.py.txt" | cmp - "$R/summary.json"
 PYTHONPATH="$PWD" python -B "$R/sensitivity.py.txt" | cmp - "$R/sensitivity.json"
 python -B "$R/history.py.txt" | cmp - "$R/history.txt"
 ```
+
+## January 1 tab activation
+
+The [181L diagnostic](performance/tab_activation_20270101.md) uses
+`qualification/pre-1.0/2027-01-01-tab-activation/` and the verified
+[December 31 controls](#december-31-tab-recovery). Each scene has six
+switches. The receipt includes the two-canvas software control, the
+source and driver recipes, browser and kernel results, and the reducer.
+The paths in the receipts identify the retired scratch directory.
+Run from the checkout in `MolI_dev@3.14`.
+
+```bash
+set -o pipefail
+root=/fast_data_2/MolI/molsysviewer/local_data
+rel=qualification/pre-1.0/2027-01-01-tab-activation
+R="$root/$rel"
+rg -F "  $rel/SHA256SUMS" devguide/development_data.sha256 | (cd "$root" && sha256sum -c -)
+(cd "$R" && sha256sum -c --quiet SHA256SUMS)
+PYTHONPATH="$PWD" python -B "$R/verify.py.txt" | cmp - "$R/summary.json"
+```

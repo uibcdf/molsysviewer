@@ -433,6 +433,43 @@ def tab_work_intervals(row):
     }
 
 
+def tab_activation_costs(rows):
+    """Partition click to activation, distinguishing scene work after the draw request."""
+    for row, intervals in zip(rows, tab_intervals(rows), strict=True):
+        trace = row["trace"]
+        _require("received" in trace, "Missing draw request for activation analysis")
+        work = tab_work_intervals(row)
+        operations = {"sections": "set_sections", "pocket": "add_pocket_surface"}
+        costs = {
+            "before_load": trace["load"] - trace["click"],
+            "native_load": trace["loaded"] - trace["load"],
+            "gaps": work["prefix_gaps"],
+            "draw": trace["drawn"] - trace["wait"],
+            "activation": trace["active"] - trace["drawn"],
+        }
+        for name, op in operations.items():
+            costs[name] = work.get(f"op:{op}", 0)
+        costs["other_handlers"] = work["prefix_work"] - costs["sections"] - costs["pocket"]
+        _require(abs(sum(costs.values()) - intervals["click_to_active"]) <= 0.001, "Incomplete activation")
+        # An early request can arrive while loading or inside a handler.
+        # Measure the overlap with the queue, not a predicted speedup.
+        after_request = {
+            name: sum(
+                max(0, entry["end"] - max(entry["start"], trace["received"]))
+                for entry in trace["prefix"]
+                if entry["op"] == op
+            )
+            for name, op in operations.items()
+        }
+        yield {
+            **costs,
+            "click_to_active": intervals["click_to_active"],
+            "sections_after_request": after_request["sections"],
+            "pocket_after_request": after_request["pocket"],
+            "retirement": trace["disposed"] - trace["dispose"],
+        }
+
+
 def _summarize_intervals(samples):
     timings = {}
     for field in samples[0]:
@@ -441,7 +478,7 @@ def _summarize_intervals(samples):
     return timings
 
 
-def summarize_stages(root: Path, *, gpu=False, work=False):
+def summarize_stages(root: Path, *, gpu=False, work=False, activation=False):
     """Validate all 30 cold switches against the requested diagnostic renderer."""
     identity, peaks, report = _launch(root, tabs=True, stages=True, gpu_stages=gpu)
     preparation = _preparation(report["kernel"], 1, False)
@@ -456,6 +493,8 @@ def summarize_stages(root: Path, *, gpu=False, work=False):
         "switches": {k: v for k, v in switches.items() if k not in ("target_met", "within_budget")},
         "intervals_ms": _summarize_intervals(samples),
     }
+    if activation:
+        result["activation_ms"] = _summarize_intervals(list(tab_activation_costs(report["draws"])))
     if work:
         intervals = [tab_work_intervals(row) for row in report["draws"]]
         # Some operations run only on the first mount. Count their absence as zero.
@@ -579,6 +618,13 @@ if __name__ == "__main__":
         const=lambda root: summarize_stages(root, gpu=True),
         dest="reduce",
         help="Inspect the 181L RTX 2080 Ti tab stages.",
+    )
+    mode.add_argument(
+        "--gpu-activation",
+        action="store_const",
+        const=lambda root: summarize_stages(root, gpu=True, activation=True),
+        dest="reduce",
+        help="Partition the 30 verified activations and measure scene work after the draw request.",
     )
     mode.add_argument(
         "--gpu-work",

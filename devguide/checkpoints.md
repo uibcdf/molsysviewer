@@ -154,8 +154,10 @@ indices on close. Jupyter passed 30 recoveries with 5,000 structures.
 The capture guard now identifies the independent tab indicator.
 Keep #35, #36 and #396 open for their remaining scopes.
 Next repeat [#442](pending_bugs/vulkan_collection_activation.md) on the
-connected display. Keep the cold activation target open. Measure load,
-clipping and surface creation together. Leave depth programs enabled.
+connected display. The [181L activation study](performance/tab_activation_20270101.md)
+checked load, clipping, surface creation and disposal. The new Chrome
+build passed the two-canvas software control. Keep the cold activation
+target open and measure both activation and retirement on the RTX.
 Revisit the maintenance risk register after the speed decisions.
 Repeat C1 on the dedicated GPU with the same provider on both sides.
 Verify first draw and pick, the visible response to cancellation, late

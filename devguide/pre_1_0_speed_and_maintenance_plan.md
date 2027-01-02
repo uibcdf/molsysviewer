@@ -30,8 +30,11 @@ and the [verified inputs](development_data.md#january-1-speed-and-maintenance).
 The new HP35 results cover Python opening and selection. The notebook
 checks cover moving capture, 30 full-trajectory recoveries and independent
 windows. Keep GPU and installed evidence separate. Before deciding on a
-cold tab exception, repeat #442 on the dedicated display and measure
-native load together with clipping and pocket geometry.
+cold tab exception, repeat #442 on the dedicated display. The
+[January 1 activation study](performance/tab_activation_20270101.md)
+measured load, clipping and pocket geometry together. Keep the 1 s
+target open and check the interval from activation through retirement
+alongside the next physical GPU comparison.
 
 The [December 28 study](performance/startup_20261228.md) covers the
 message preflight and P1 in Python, JupyterLab and Qt with software
