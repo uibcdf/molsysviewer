@@ -35,7 +35,13 @@ try {
             const ext = gl?.getExtension('WEBGL_debug_renderer_info');
             const renderer = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : null;
             await window.note({ i, renderer, lost: gl?.isContextLost() ?? null, size: [gl?.drawingBufferWidth, gl?.drawingBufferHeight] });
-            if (gl?.drawingBufferWidth !== 1488 || gl.drawingBufferHeight !== 480) return false;
+            // Context loss can arrive while the initial renderer sample crosses CDP.
+            // Keep the first failed check even when we never reach the first readback.
+            if (gl?.drawingBufferWidth !== 1488 || gl.drawingBufferHeight !== 480 || gl.isContextLost()) {
+                await window.note({ i, stage: 'before-clear', lost: gl?.isContextLost() ?? null,
+                    size: [gl?.drawingBufferWidth, gl?.drawingBufferHeight], error: gl?.getError() ?? null });
+                return false;
+            }
             if (!renderer || !(hardware ? /Vulkan.*NVIDIA.*RTX 2080 Ti/ : /SwiftShader|llvmpipe/i).test(renderer))
                 return false;
             contexts.push(gl);

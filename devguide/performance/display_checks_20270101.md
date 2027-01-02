@@ -23,6 +23,11 @@ mode, graphics process, device and workload for each run.
 | 9. Qt | The local transport and Qt Core checks passed. Repeat the native window, capture, close and recovery controls. Inspect pinned and following popups for [#12](https://git.uibcdf.org/MolI/molsysviewer/issues/12). |
 | 10. Decisions | Recheck the affected ownership and cache paths, retain misses and failed runs, then review support with the maintainer before the [human walkthrough](../pre_1_0_human_review.md). |
 
+The [headless RTX follow-up](../pending_bugs/vulkan_collection_activation.md#january-1-headless-repeat)
+confirmed the compositor loss on Chrome 159.0.8154.112 and
+completed 90 ANGLE switches with matching process evidence.
+Start the physical session with both small controls.
+
 ## Browser controls
 
 Run from the checkout in `MolI_dev@3.14`. Follow the

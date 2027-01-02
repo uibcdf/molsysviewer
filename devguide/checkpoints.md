@@ -157,7 +157,10 @@ Start with the [physical display checklist](performance/display_checks_20270101.
 and repeat [#442](pending_bugs/vulkan_collection_activation.md) on the
 connected display. The [181L activation study](performance/tab_activation_20270101.md)
 checked load, clipping, surface creation and disposal. The new Chrome
-build passed the two-canvas software control. Keep the cold activation
+build passed the two-canvas software control. The [headless RTX repeat](pending_bugs/vulkan_collection_activation.md#january-1-headless-repeat)
+lost the compositor context before the first clear. Three ANGLE
+notebooks completed 90 switches with verified GPU processes.
+Keep the cold activation
 target open and measure both activation and retirement on the RTX.
 The [collection ownership review](performance/ownership_review_20270101.md)
 verified reversed 181L pairs, independent windows and 30 release
