@@ -80,6 +80,7 @@ def test_declared_reader_uses_current_primary_without_projecting_or_changing_pen
         {"panel": "foreign"},
         {"_panel_endpoint_id": "closed-peer"},
         {"_panel_endpoint_id": []},
+        {"mount_id": "previous-mount"},
         {"content": {"type": "query", "id": "viewer.context"}},
         {"content": {"type": "action", "id": "write", "payload": {}}},
         {"content": {"type": "action", "id": "inspect", "payload": []}},
@@ -90,6 +91,20 @@ def test_pending_requests_require_exact_declared_type_and_mounted_endpoint_owner
     defer_box(case)
     send(case, **changes)
     assert all(not entry[2].reads for entry in case._active_panel_widgets.values())
+
+
+@pytest.mark.parametrize("pending", [False, True])
+def test_replaced_mount_cannot_use_the_current_panel_in_either_edit_state(case, pending):
+    old_mount = case._active_panel_widgets["peer"][2]._mount_id
+    case._mount_addon_panel("readonly-receiving", "report", endpoint_id="peer")
+    current = case._active_panel_widgets["peer"][2]
+    if pending:
+        defer_box(case)
+    send(case, "peer", mount_id=old_mount)
+    send(case, None, mount_id=current._mount_id)
+    assert all(not entry[2].reads for entry in case._active_panel_widgets.values())
+    send(case, "peer", mount_id=current._mount_id)
+    assert current.reads == [22]
 
 
 @pytest.mark.parametrize("payload", [{"scene": True}, {"recursive": True}])

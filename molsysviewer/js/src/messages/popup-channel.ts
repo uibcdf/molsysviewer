@@ -30,6 +30,22 @@ export type PopupWireMessage = {
     envelope: RuntimeEnvelope;
 };
 
+/** Stamp the sender's window, independently of the canvas its Studio follows. */
+export function ownWidgetPanelEvent(message: Record<string, unknown>, popupId?: string): Record<string, unknown> {
+    switch (message.event) {
+        case "panel_navigate":
+        case "panel_suspend":
+        case "panel_unmount":
+        case "addon_panel_action": {
+            const owned = { ...message };
+            if (popupId === undefined) delete owned._panel_endpoint_id;
+            else owned._panel_endpoint_id = popupId;
+            return owned;
+        }
+        default: return message;
+    }
+}
+
 function nonEmptyString(value: unknown): value is string {
     return typeof value === "string" && value.trim().length > 0;
 }

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Mapping
 from copy import deepcopy
 from dataclasses import dataclass
 from secrets import token_urlsafe
@@ -26,6 +27,80 @@ class _SuspendedPanel:
 
 
 class _PanelLifecycleMixin:
+    def _live_panel_endpoint(self, endpoint_id) -> bool:
+        # The host stamps this field after authenticating the popup. The
+        # primary endpoint has no popup id. Never reopen a retired window.
+        return endpoint_id is None or (isinstance(endpoint_id, str) and endpoint_id in self._endpoint_transfers.modes)
+
+    def _panel_action_owner(self, content: Mapping[str, Any]) -> AddonPanelWidget | None:
+        """Use the same owner for pending-state admission and actual delivery."""
+        endpoint_id = content.get("_panel_endpoint_id")
+        if content.get("event") != "addon_panel_action" or not self._live_panel_endpoint(endpoint_id):
+            return None
+        active = self._active_panel_widgets.get(endpoint_id)
+        if active is None or (content.get("addon"), content.get("panel")) != active[:2]:
+            return None
+        widget = active[2]
+        if widget._view is not self or content.get("mount_id") not in (None, widget._mount_id):
+            return None
+        return widget
+
+    def _is_read_only_addon_request(self, content: Mapping[str, Any]) -> bool:
+        from ..addons import AddonPanelWidget
+
+        widget = self._panel_action_owner(content)
+        return widget is not None and AddonPanelWidget._accepts_pending_action(widget, content.get("content"))
+
+    def _handle_panel_event(self, content: Mapping[str, Any]) -> None:
+        event = content.get("event")
+        if event == "addon_panel_action":
+            widget = self._panel_action_owner(content)
+            message = content.get("content")
+            if widget is not None and isinstance(message, dict):
+                widget._route_frontend_message(widget, message, [])  # noqa: SLF001
+            return
+
+        endpoint_id = content.get("_panel_endpoint_id")
+        if not self._live_panel_endpoint(endpoint_id):
+            return
+        addon_name, panel_id = content.get("addon"), content.get("panel")
+        if event == "panel_navigate":
+            if isinstance(addon_name, str) and isinstance(panel_id, str):
+                try:
+                    self._mount_addon_panel(addon_name.strip(), panel_id.strip(), endpoint_id=endpoint_id)
+                except Exception as exc:
+                    self._send_backend_error_ack(content, exc)
+            else:
+                self._unmount_addon_panel(endpoint_id=endpoint_id)
+            return
+        active = self._active_panel_widgets.get(endpoint_id)
+        mount_id = content.get("mount_id")
+        if event == "panel_suspend":
+            reason = content.get("reason")
+            if (
+                active is not None
+                and (addon_name, panel_id) == active[:2]
+                and mount_id == active[2]._mount_id
+                and isinstance(reason, str)
+            ):
+                try:
+                    self._suspend_addon_panel(endpoint_id, reason)
+                except Exception as exc:
+                    self._send_backend_error_ack(content, exc)
+        elif event == "panel_unmount":
+            if (
+                active is not None
+                and addon_name in (None, active[0])
+                and panel_id in (None, active[1])
+                and mount_id in (None, active[2]._mount_id)
+            ):
+                self._unmount_addon_panel(endpoint_id=endpoint_id)
+            elif isinstance(addon_name, str) and isinstance(panel_id, str):
+                key = (endpoint_id, addon_name, panel_id)
+                suspended = self._suspended_panel_widgets.get(key)
+                if suspended is not None and mount_id in (None, suspended.mount_id):
+                    self._discard_suspended_panel(key)
+
     def _mount_addon_panel(self, addon_name: str, panel_id: str, *, endpoint_id: str | None = None) -> None:
         self._unmount_addon_panel(endpoint_id=endpoint_id)
         key = (endpoint_id, addon_name, panel_id)

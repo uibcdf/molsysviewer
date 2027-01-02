@@ -2,7 +2,18 @@ import assert from "node:assert";
 import test from "node:test";
 
 import { bootPopup } from "../../src/popup/popup-logic";
-import type { PopupChannelIdentity } from "../../src/messages/popup-channel";
+import { ownWidgetPanelEvent, type PopupChannelIdentity } from "../../src/messages/popup-channel";
+
+test("widget panel events belong to the sending window even when Studio follows another canvas", () => {
+    for (const event of ["panel_navigate", "panel_suspend", "panel_unmount", "addon_panel_action"]) {
+        const fields = { event, addon: "contacts", panel: "list", mount_id: "current" };
+        const request = Object.freeze({ ...fields, _panel_endpoint_id: "other-window" });
+        assert.deepEqual(ownWidgetPanelEvent(request), fields);
+        assert.deepEqual(ownWidgetPanelEvent(request, "studio"), { ...fields, _panel_endpoint_id: "studio" });
+    }
+    const frame = { event: "frame_changed" };
+    assert.equal(ownWidgetPanelEvent(frame, "studio"), frame);
+});
 
 const TEST_CHANNEL: PopupChannelIdentity = {
     protocolVersion: 1,

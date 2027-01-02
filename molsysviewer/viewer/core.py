@@ -1910,24 +1910,6 @@ class View(
             return endpoint
         return self._canvas_event_target(endpoint)
 
-    def _is_read_only_addon_request(self, content: Mapping[str, Any]) -> bool:
-        """Classify only a currently mounted, endpoint-owned panel action."""
-        from ..addons import AddonPanelWidget
-
-        if content.get("event") != "addon_panel_action":
-            return False
-        endpoint = content.get("_panel_endpoint_id")
-        if endpoint is not None and (not isinstance(endpoint, str) or endpoint not in self._endpoint_transfers.modes):
-            return False
-        active = self._active_panel_widgets.get(endpoint)
-        return bool(
-            active is not None
-            and (content.get("addon"), content.get("panel")) == active[:2]
-            and active[2]._view is self
-            and content.get("mount_id") in (None, active[2]._mount_id)
-            and AddonPanelWidget._accepts_pending_action(active[2], content.get("content"))
-        )
-
     def _handle_frontend_event(self, content: Mapping[str, Any], *, _frame_receipt=None) -> None:
         if self.closed:
             return
@@ -2539,57 +2521,7 @@ class View(
         elif event == "panel_mode_state":
             self._last_panel_mode_state_event = dict(content)
         elif event in {"panel_navigate", "panel_unmount", "panel_suspend", "addon_panel_action"}:
-            # PopupHostManager stamps this private field after authenticating the
-            # source window. A late event cannot resurrect a closed endpoint.
-            endpoint_id = content.get("_panel_endpoint_id")
-            if endpoint_id is not None and (
-                not isinstance(endpoint_id, str) or endpoint_id not in self._endpoint_transfers.modes
-            ):
-                return
-            addon_name, panel_id = content.get("addon"), content.get("panel")
-            if event == "panel_navigate":
-                if isinstance(addon_name, str) and isinstance(panel_id, str):
-                    try:
-                        self._mount_addon_panel(addon_name.strip(), panel_id.strip(), endpoint_id=endpoint_id)
-                    except Exception as exc:
-                        self._send_backend_error_ack(content, exc)
-                else:
-                    self._unmount_addon_panel(endpoint_id=endpoint_id)
-                return
-            active = self._active_panel_widgets.get(endpoint_id)
-            mount_id = content.get("mount_id")
-            if event == "panel_suspend":
-                reason = content.get("reason")
-                if (
-                    active is not None
-                    and (addon_name, panel_id) == active[:2]
-                    and mount_id == active[2]._mount_id
-                    and isinstance(reason, str)
-                ):
-                    try:
-                        self._suspend_addon_panel(endpoint_id, reason)
-                    except Exception as exc:
-                        self._send_backend_error_ack(content, exc)
-            elif event == "panel_unmount":
-                if (
-                    active is not None
-                    and addon_name in (None, active[0])
-                    and panel_id in (None, active[1])
-                    and mount_id in (None, active[2]._mount_id)
-                ):
-                    self._unmount_addon_panel(endpoint_id=endpoint_id)
-                elif isinstance(addon_name, str) and isinstance(panel_id, str):
-                    key = (endpoint_id, addon_name, panel_id)
-                    suspended = self._suspended_panel_widgets.get(key)
-                    if suspended is not None and mount_id in (None, suspended.mount_id):
-                        self._discard_suspended_panel(key)
-            elif (
-                active is not None and (addon_name, panel_id) == active[:2] and mount_id in (None, active[2]._mount_id)
-            ):
-                _, _, widget = active
-                msg_content = content.get("content")
-                if isinstance(msg_content, dict):
-                    widget._route_frontend_message(widget, msg_content, [])  # noqa: SLF001
+            self._handle_panel_event(content)
         elif event == "viewer_init_failed":
             reason = content.get("reason", "unknown")
             message = content.get("message") or "Mol* viewer failed to initialize."

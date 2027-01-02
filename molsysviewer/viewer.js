@@ -159155,6 +159155,21 @@ var PluginContext = class {
 
 // src/messages/popup-channel.ts
 var POPUP_CHANNEL_PROTOCOL_VERSION = 1;
+function ownWidgetPanelEvent(message, popupId) {
+  switch (message.event) {
+    case "panel_navigate":
+    case "panel_suspend":
+    case "panel_unmount":
+    case "addon_panel_action": {
+      const owned = { ...message };
+      if (popupId === void 0) delete owned._panel_endpoint_id;
+      else owned._panel_endpoint_id = popupId;
+      return owned;
+    }
+    default:
+      return message;
+  }
+}
 function nonEmptyString(value) {
   return typeof value === "string" && value.trim().length > 0;
 }
@@ -207277,6 +207292,7 @@ function render({ model, el, runtimeSource }) {
   const workFileKey = (owner, requestId) => JSON.stringify([owner, requestId]);
   const sendEndpointAction = (message, owner, canvas) => {
     if (studioImages?.handle(owner, canvas, message)) return null;
+    message = ownWidgetPanelEvent(message, owner === envelopeAdapter.widgetHostEndpoint ? void 0 : owner);
     message = ownCanvasEvent(message, owner);
     if (message.event === "result_plot_selected") message = { ...message, canvas_mount_id: collectionMountId };
     message = ownStudioCaptureIntent(message, owner, canvas);
@@ -207782,10 +207798,9 @@ function render({ model, el, runtimeSource }) {
         case "molsysviewer-popup-interaction":
           if (data) {
             if (studioImages?.receive(popupMessage.channel.popupEndpointId, data)) break;
-            const panelEvent = ["panel_navigate", "panel_unmount", "panel_suspend", "addon_panel_action"].includes(data.event);
             const endpointId = popupMessage.channel.popupEndpointId;
             sendEndpointAction(
-              panelEvent ? { ...data, _panel_endpoint_id: popupMessage.channel.popupEndpointId } : data.event === "visual_state_snapshot" || data.event === "image_export" ? { ...data, _capture_endpoint_id: popupMessage.channel.popupEndpointId } : data,
+              data.event === "visual_state_snapshot" || data.event === "image_export" ? { ...data, _capture_endpoint_id: endpointId } : data,
               endpointId,
               popupMessage.channel.mode === "panel" ? panelCanvasEndpoints.get(endpointId) ?? endpointId : endpointId
             );

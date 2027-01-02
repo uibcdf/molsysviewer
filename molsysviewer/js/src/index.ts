@@ -14,7 +14,7 @@ import { resultSurface } from "./ui/presentation-surface";
 export { presentationSurface } from "./ui/presentation-surface";
 import { collectionCanvases } from "./ui/collection-surface";
 import { matchesCollectionDraw, type RuntimeEnvelope } from "./messages/runtime-router";
-import { createSecureRuntimeId } from "./messages/popup-channel";
+import { createSecureRuntimeId, ownWidgetPanelEvent } from "./messages/popup-channel";
 export { collectionSurface } from "./ui/collection-surface";
 import { guardCollectionDraw, waitForCanvasDraw } from "./managers/canvas-draw";
 import { captureStructuralGeometry } from "./messages/structural-geometry";
@@ -1041,6 +1041,7 @@ export function render({ model, el, runtimeSource }: { model: any; el: HTMLEleme
         const workFileKey = (owner: string, requestId: string) => JSON.stringify([owner, requestId]);
         const sendEndpointAction = (message: Record<string, unknown>, owner: string, canvas: string) => {
             if (studioImages?.handle(owner, canvas, message)) return null;
+            message = ownWidgetPanelEvent(message, owner === envelopeAdapter.widgetHostEndpoint ? undefined : owner);
             message = ownCanvasEvent(message, owner);
             if (message.event === "result_plot_selected") message = { ...message, canvas_mount_id: collectionMountId };
             message = ownStudioCaptureIntent(message, owner, canvas);
@@ -1640,13 +1641,10 @@ export function render({ model, el, runtimeSource }: { model: any; el: HTMLEleme
                             // Correlate with the authenticated sending endpoint;
                             // a PNG payload cannot name another renderer/owner.
                             if (studioImages?.receive(popupMessage.channel.popupEndpointId, data)) break;
-                            const panelEvent = ["panel_navigate", "panel_unmount", "panel_suspend", "addon_panel_action"].includes(data.event);
                             const endpointId = popupMessage.channel.popupEndpointId;
-                            sendEndpointAction(panelEvent
-                                ? { ...data, _panel_endpoint_id: popupMessage.channel.popupEndpointId }
-                                : data.event === "visual_state_snapshot" || data.event === "image_export"
-                                    ? { ...data, _capture_endpoint_id: popupMessage.channel.popupEndpointId }
-                                    : data,
+                            sendEndpointAction(data.event === "visual_state_snapshot" || data.event === "image_export"
+                                ? { ...data, _capture_endpoint_id: endpointId }
+                                : data,
                                 endpointId,
                                 popupMessage.channel.mode === "panel"
                                     ? panelCanvasEndpoints.get(endpointId) ?? endpointId
