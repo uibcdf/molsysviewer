@@ -57,6 +57,9 @@ The [discovery repeat](performance/media_discovery_20270102.md)
 measured 1.54–1.56 s across the three automatic workflows.
 Use cumulative time through the first evaluation when reviewing
 provider changes. Keep the media backend guards in the maintenance review.
+The [TopoMT experiment](performance/topomt_discovery_20270102.md)
+keeps the discovery order and separates selection from the first
+pocket draw. The change is available for provider review.
 
 The [December 28 study](performance/startup_20261228.md) covers the
 message preflight and P1 in Python, JupyterLab and Qt with software

@@ -7529,3 +7529,22 @@ rg -F "  $rel/SHA256SUMS" devguide/development_data.sha256 | (cd "$root" && sha2
 (cd "$R" && sha256sum -c --quiet SHA256SUMS)
 python -B "$R/verify.py.txt" | cmp - "$R/summary.json"
 ```
+
+## January 2 TopoMT discovery
+
+The [first pocket comparison](performance/topomt_discovery_20270102.md)
+uses MolSysViewer `6ee5b9af`, MolSysMT `cdeb956ec` and TopoMT
+`70572838`. The receipt retains six kernel observations, the public
+surface comparison, two focused test reports and the replay scripts.
+`topomt.patch` is the measured change. Use `delivery.patch` for review
+in TopoMT. The only difference is one blank line in `payloads.py`.
+
+```bash
+set -o pipefail
+root=/fast_data_2/MolI/molsysviewer/local_data
+rel=qualification/pre-1.0/2027-01-02-topomt-discovery
+R="$root/$rel"
+rg -F "  $rel/SHA256SUMS" devguide/development_data.sha256 | (cd "$root" && sha256sum -c -)
+(cd "$R" && sha256sum -c --quiet SHA256SUMS)
+python -B "$R/verify.py.txt" | cmp - "$R/summary.json"
+```

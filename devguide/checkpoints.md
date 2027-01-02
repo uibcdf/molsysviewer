@@ -178,7 +178,9 @@ The [palette and form repeat](performance/startup_palettes_20270102.md)
 kept batch sampling and confirmed the MolSysMT #833 improvement
 through the first atom-name query. The [media and discovery repeat](performance/media_discovery_20270102.md)
 checks Pillow, imageio and FFmpeg. Keep registration order and
-follow PharmacophoreMT #227 and the TopoMT import path.
+follow PharmacophoreMT #227. The [TopoMT comparison](performance/topomt_discovery_20270102.md)
+measured faster selection and a longer first pocket request. The
+provider review has a patch and six live notebook observations.
 Repeat C1 on the dedicated GPU with the same provider on both sides.
 Verify first draw and pick, the visible response to cancellation, late
 events and renderer disposal with binary delivery and fallback.
