@@ -293,8 +293,30 @@ async function delayedReply(work,kind){
  const status=await work.locator('[data-molsysviewer-work-file-status]').innerText();
  assert.match(status,kind==='cancel'?/cancelled/i:/timed?\s*out|request_timeout/i);
  await page.evaluate(()=>window.__releaseCapture());
- const late=await kernel(`print('MSV_CAPTURE_JSON '+json.dumps({'exists':(_output/${JSON.stringify(name)}).exists(),'pending':len(view._work_file_saves._pending),'captures':len(view._frontend_requests._pending),'timers':len(view.widget._scheduled_callbacks)}))`);
- assert.deepEqual(late,{exists:false,pending:0,captures:0,timers:0});
+ // A dirty project can still own its tab indicator. Require immediate save
+ // retirement, then check that this exact independent handle drains too.
+ const late=await kernel(`import asyncio
+async def _observe_retirement(path):
+    def snapshot():
+        scheduled = set(view.widget._scheduled_callbacks)
+        indicator = getattr(view._viewer, '_indicator_timer', None)
+        return dict(exists=path.exists(), pending=len(view._work_file_saves._pending),
+                    captures=len(view._frontend_requests._pending),
+                    other=len(scheduled - {indicator}), indicator=indicator in scheduled)
+    initial = current = snapshot()
+    clean = dict(exists=False, pending=0, captures=0, other=0)
+    async with asyncio.timeout(2):
+        while current == dict(clean, indicator=True):
+            await asyncio.sleep(0.02)
+            current = snapshot()
+    return dict(initial=initial, final=current)
+print('MSV_CAPTURE_JSON '+json.dumps(await _observe_retirement(_output/${JSON.stringify(name)})))`);
+ report.delayed_captures.at(-1).retirement=late;
+ const empty={exists:false,pending:0,captures:0,other:0};
+ const {indicator,...immediate}=late.initial;
+ assert.equal(typeof indicator,'boolean');
+ assert.deepEqual(immediate,empty);
+ assert.deepEqual(late.final,{...empty,indicator:false});
  report[kind==='cancel'?'no_late_write_after_cancel':'no_late_write_after_timeout']=true;
 }
 
