@@ -41,6 +41,11 @@ The [HP35 ANGLE diagnostic](performance/hp35_angle_20270101.md)
 measured the first draw and pick on the disconnected RTX. Keep
 this route distinct from C1. Review discovery and first use with
 [PharmacophoreMT #227](https://git.uibcdf.org/MolI/pharmacophoremt/issues/227).
+The [first scientific use study](performance/first_scientific_use_20270101.md)
+measured the cumulative cost through a benzene evaluation and a
+separate first MolSysMT query. The integrated factory moves work
+to the first tools request. Repeat with the actual producer pair
+before changing the startup decision.
 
 The [December 28 study](performance/startup_20261228.md) covers the
 message preflight and P1 in Python, JupyterLab and Qt with software

@@ -7458,3 +7458,21 @@ rg -F "  $rel/SHA256SUMS" devguide/development_data.sha256 | (cd "$root" && sha2
 (cd "$R" && sha256sum -c --quiet SHA256SUMS)
 PYTHONPATH="$PWD" python -B "$R/verify.py.txt" | cmp - "$R/summary.json"
 ```
+
+## January 1 first scientific use
+
+The [first-use study](performance/first_scientific_use_20270101.md)
+uses `qualification/pre-1.0/2027-01-01-first-scientific-use/`.
+The 12 records contain stage clocks, registration order, module
+origins and hashes. The text recipes refer to retired scratch paths.
+Run the offline reducer from the checkout in `MolI_dev@3.14`.
+
+```bash
+set -o pipefail
+root=/fast_data_2/MolI/molsysviewer/local_data
+rel=qualification/pre-1.0/2027-01-01-first-scientific-use
+R="$root/$rel"
+rg -F "  $rel/SHA256SUMS" devguide/development_data.sha256 | (cd "$root" && sha256sum -c -)
+(cd "$R" && sha256sum -c --quiet SHA256SUMS)
+python -B "$R/verify.py.txt" | cmp - "$R/summary.json"
+```
